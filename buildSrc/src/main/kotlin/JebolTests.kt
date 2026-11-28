@@ -18,6 +18,7 @@ import java.io.File
 const val TESTS_THAT_EXHAUST_THE_HEAP = "exhausts-the-heap"
 const val TESTS_THAT_OPEN_A_REAL_WINDOW = "opens-a-real-window"
 const val DISK_BACKED_TEMPORARY_ROOT = "/var/tmp"
+private const val SIXTEEN_BITS_KEEP_THE_PATH_SHORT = 0xffff
 
 val diskBackedTemporaryRoot: File =
     if (File.separatorChar == '/') File(DISK_BACKED_TEMPORARY_ROOT) else File(System.getProperty("java.io.tmpdir"))
@@ -81,9 +82,14 @@ fun Test.leavesJvmEvidenceBesideItsResults(dumpsTheHeapWhenItRunsOut: Boolean) {
     }
 }
 
+fun temporaryFolderFor(checkout: File, taskPath: String): File {
+    val folderName = taskPath.trimStart(':').replace(':', '-')
+    val checkoutName = Integer.toHexString(checkout.absolutePath.hashCode() and SIXTEEN_BITS_KEEP_THE_PATH_SHORT)
+    return File(diskBackedTemporaryRoot, "jebol-${System.getProperty("user.name")}/$checkoutName/$folderName")
+}
+
 fun Test.keepsTemporaryFilesOnDisk() {
-    val folderName = path.trimStart(':').replace(':', '-')
-    val temporaryFolder = File(diskBackedTemporaryRoot, "jebol-${System.getProperty("user.name")}/$folderName")
+    val temporaryFolder = temporaryFolderFor(project.rootProject.projectDir, path)
     jvmArgumentProviders.add(PlacesOnThisMachine(project.provider { listOf("-Djava.io.tmpdir=${temporaryFolder.path}") }))
     environment("TMPDIR", temporaryFolder.path)
     doFirst {
