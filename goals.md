@@ -233,8 +233,6 @@ Windows and macOS's code, and the page's scheduling are in):
 - *Web:* a job that fires with no page open runs JEBOL in the service worker
   (owner: run it there); and an end-to-end test of a firing, which Chrome can
   only start through DevTools with the service worker's registration id.
-- *Android:* the foreground-service proved under forced Doze, the script's
-  network and timers going on.
 - *Windows:* the packaged app's own firing, end to end, in
   `scripts/app-on-my-windows.ps1`; and `packageService` as a Windows Service.
 - *macOS:* tried on a Mac, through a script the owner runs; and
