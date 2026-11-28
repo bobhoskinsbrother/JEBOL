@@ -67,7 +67,41 @@ function MeanColourDistance($worn, $expected) {
     [int]($total / $counted)
 }
 
+function ToastShownUnder($id, $title) {
+    [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
+    [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
+    $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+    $xml.LoadXml("<toast><visual><binding template='ToastGeneric'><text>$title</text><text>Registered under HKEY_CURRENT_USER</text></binding></visual></toast>")
+    [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show([Windows.UI.Notifications.ToastNotification]::new($xml))
+    Start-Sleep 3
+    $shown = [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($id).Count -gt 0
+    [Windows.UI.Notifications.ToastNotificationManager]::History.Clear($id)
+    $shown
+}
+function RegisteredLauncher {
+    $app = "HKCU:\Software\Classes\AppUserModelId\$identity"
+    if (-not (Test-Path $app)) { throw "there is no $app" }
+    $values = Get-ItemProperty $app
+    if ($values.DisplayName -ne "Notes") { throw "its DisplayName is '$($values.DisplayName)'" }
+    if ($values.CustomActivator -ne $activator) { throw "its CustomActivator is '$($values.CustomActivator)'" }
+    (Get-ItemProperty "HKCU:\Software\Classes\CLSID\$activator\LocalServer32").'(default)'
+}
+function NothingRegistered {
+    -not (Test-Path "HKCU:\Software\Classes\AppUserModelId\$identity") -and -not (Test-Path "HKCU:\Software\Classes\CLSID\$activator")
+}
+function UninstallNotes {
+    $installerApi = New-Object -ComObject WindowsInstaller.Installer
+    foreach ($product in $installerApi.ProductsEx("", "", 7)) {
+        if ($product.InstallProperty("ProductName") -eq "Notes") {
+            $code = $product.GetType().InvokeMember("ProductCode", "GetProperty", $null, $product, $null)
+            $removing = Start-Process -Wait -PassThru msiexec.exe -ArgumentList "/x $code /quiet"
+            Say "removed $code, msiexec answered $($removing.ExitCode)"
+        }
+    }
+}
+
 $identity = "org.jebol.example.notes"
+$activator = "{23D03534-D7A4-36E8-A4A0-D957122EDB8F}"
 $example = "examples\an-app-of-ones-own"
 Say "Windows $([Environment]::OSVersion.Version), $(Get-Date)"
 Say "commit $(CommitBeingChecked)"
@@ -133,14 +167,7 @@ Check ".NET reads the .ico jebol-devtools wrote" {
 
 if ($Unattended) {
     Say "--- removing an earlier install, so the one checked is the one just made"
-    $installerApi = New-Object -ComObject WindowsInstaller.Installer
-    foreach ($product in $installerApi.ProductsEx("", "", 7)) {
-        if ($product.InstallProperty("ProductName") -eq "Notes") {
-            $code = $product.GetType().InvokeMember("ProductCode", "GetProperty", $null, $product, $null)
-            $removing = Start-Process -Wait -PassThru msiexec.exe -ArgumentList "/x $code /quiet"
-            Say "removed $code, msiexec answered $($removing.ExitCode)"
-        }
-    }
+    UninstallNotes
     Say "--- installing quietly"
     $installing = Start-Process -Wait -PassThru $installer.FullName -ArgumentList "/quiet"
     Say "the installer answered $($installing.ExitCode)"
@@ -223,12 +250,34 @@ $shot = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
 [System.Drawing.Graphics]::FromImage($shot).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
 $shot.Save("build\windows-app.png")
 Say "a screenshot is in build\windows-app.png"
+Check "the installed app registered itself, its activator starting the installed launcher" {
+    $registered = RegisteredLauncher
+    if ($registered -ne "`"$($installed.FullName)`"") { throw "its activator starts $registered" }
+    $registered
+}
 Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue
+if ($Unattended) {
+    Say "--- uninstalling quietly"
+    UninstallNotes
+    Check "the uninstaller left nothing of the app's registration" { NothingRegistered }
+}
 
-$portable = Start-Process "$packages\Notes\Notes.exe" -PassThru
+$portableLauncher = (Resolve-Path "$packages\Notes\Notes.exe").Path
+$portable = Start-Process $portableLauncher -PassThru
 Start-Sleep 20
 Check "the portable app runs from its folder" { -not $portable.HasExited }
+Check "the portable app registered itself, its activator starting the portable launcher" {
+    $registered = RegisteredLauncher
+    if ($registered -ne "`"$portableLauncher`"") { throw "its activator starts $registered" }
+    $registered
+}
 Stop-Process -Id $portable.Id -Force -ErrorAction SilentlyContinue
+Check "a toast under the portable app's identity is shown, by its registration alone" {
+    if (ToastShownUnder $identity "Notes") { "in the notification history" } else { $null }
+}
+$uninstalling = Start-Process -Wait -PassThru $portableLauncher -ArgumentList "--uninstall"
+Check "the portable app's --uninstall finished" { if ($uninstalling.ExitCode -eq 0) { "exit code 0" } else { $null } }
+Check "--uninstall left nothing of the app's registration" { NothingRegistered }
 
 Say "--- done; paste build\windows-app-report.txt back, and attach build\windows-app.png"
 if ($Unattended -and $script:failures -gt 0) { exit 1 }

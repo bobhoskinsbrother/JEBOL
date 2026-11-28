@@ -14,6 +14,7 @@ import org.jebol.adapter.host.ProcessEnvironment;
 import org.jebol.adapter.host.ThreadTasks;
 import org.jebol.adapter.host.Uts46;
 import org.jebol.adapter.host.WakeablePause;
+import org.jebol.adapter.host.WindowsAppRegistration;
 import org.jebol.application.Bounds;
 import org.jebol.application.Conclusion;
 import org.jebol.application.DriveLetterFiles;
@@ -154,6 +155,10 @@ public final class Repl {
         new ChosenScreen(arguments).chooseHeadlessMode();
 
         Optional<PackagedApp> packaged = PackagedApp.readFrom(arguments);
+        if (packaged.filter(PackagedApp::isUninstalling).isPresent()) {
+            return uninstall(packaged.get(), out, errors);
+        }
+        packaged.flatMap(PackagedApp::windowsRegistration).ifPresent(WindowsAppRegistration::register);
         Path root = packaged.map(PackagedApp::store).orElseGet(() -> readRoot(arguments));
         RebolArguments asked = new RebolArguments(List.of(
                 argumentsWithoutJebolOnlySwitches(new ChosenScreen(arguments).withoutSwitch())));
@@ -169,6 +174,20 @@ public final class Repl {
         }
         return new CommandLine(asked, startedIn, root)
                 .runThrough(interpreter, console, out, errors);
+    }
+
+    private static int uninstall(PackagedApp app, PrintStream out, PrintStream errors) {
+        Optional<WindowsAppRegistration> registration = app.windowsRegistration();
+        if (registration.isEmpty() || !WindowsAppRegistration.isRegistrySystem()) {
+            out.println(app.identity() + " registered nothing with this system, so there is nothing to remove.");
+            return 0;
+        }
+        if (!registration.get().uninstall()) {
+            errors.println(app.identity() + "'s registration with Windows could not be removed.");
+            return 1;
+        }
+        out.println(app.identity() + "'s registration with Windows is removed; deleting its folder removes the rest.");
+        return 0;
     }
 
     private static String findAppsEntry(String whereItPoints) {
@@ -188,9 +207,12 @@ public final class Repl {
         return entry.toString();
     }
 
-    private static String[] argumentsWithoutJebolOnlySwitches(String[] arguments) {
+    static String[] argumentsWithoutJebolOnlySwitches(String[] arguments) {
         List<String> reply = new ArrayList<>();
         for (int at = 0; at < arguments.length; at++) {
+            if (arguments[at].equals(PackagedApp.UNINSTALL_SWITCH)) {
+                continue;
+            }
             if (arguments[at].equals(ROOT_SWITCH) || arguments[at].equals(DATA_SWITCH)
                     || arguments[at].equals(CAFILE_SWITCH) || PackagedApp.isOwnSwitch(arguments[at])) {
                 at++;

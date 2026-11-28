@@ -53,6 +53,22 @@ class EachPlatformsProjectIsGeneratedOnceTest {
     }
 
     @Test
+    @DisplayName("the Windows uninstaller removes the AppUserModelID and the activator the app registered as it ran")
+    void theWindowsUninstallerRemovesTheRegistration() {
+        AnAppBuild build = AnAppBuild.of(ATestApp.smallestIn(directory));
+
+        build.run("generateProjects");
+
+        assertThat(build.read("windows/os-condition.wxf"))
+                .contains("""
+                        <RemoveRegistryKey Id="JebolAppUserModelIdRemoved" Root="HKCU" \
+                        Key="Software\\Classes\\AppUserModelId\\${jebol.identity}" Action="removeOnUninstall"/>""")
+                .contains("""
+                        <RemoveRegistryKey Id="JebolToastActivatorRemoved" Root="HKCU" \
+                        Key="Software\\Classes\\CLSID\\${jebol.activator}" Action="removeOnUninstall"/>""");
+    }
+
+    @Test
     @DisplayName("a project that is there is the developer's: generating again leaves an edited one exactly as it was")
     void anEditedProjectIsLeftAlone() throws Exception {
         AnAppBuild build = AnAppBuild.of(ATestApp.smallestIn(directory));

@@ -3,6 +3,7 @@ package org.jebol.devtools;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 public abstract class PackageWindows extends DesktopPackage {
@@ -19,6 +20,12 @@ public abstract class PackageWindows extends DesktopPackage {
 
     static String upgradeCode(AppDeclaration declaration) {
         return UUID.nameUUIDFromBytes(("jebol:" + declaration.identity()).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    static String toastActivator(AppDeclaration declaration) {
+        UUID made = UUID.nameUUIDFromBytes(("jebol:toast-activator:" + declaration.identity())
+                .getBytes(StandardCharsets.UTF_8));
+        return "{" + made.toString().toUpperCase(Locale.ROOT) + "}";
     }
 
     @Override

@@ -21,6 +21,8 @@
           <ShortcutProperty Key="System.AppUserModel.ID" Value="${jebol.identity}"/>
         </Shortcut>
         <RemoveFolder Id="JebolMenuGroupRemoved" On="uninstall"/>
+        <RemoveRegistryKey Id="JebolAppUserModelIdRemoved" Root="HKCU" Key="Software\Classes\AppUserModelId\${jebol.identity}" Action="removeOnUninstall"/>
+        <RemoveRegistryKey Id="JebolToastActivatorRemoved" Root="HKCU" Key="Software\Classes\CLSID\${jebol.activator}" Action="removeOnUninstall"/>
         <RegistryValue Root="HKCU" Key="Software\${jebol.publisher}\${jebol.title}"
                        Name="startMenuShortcut" Type="integer" Value="1" KeyPath="yes"/>
       </Component>
