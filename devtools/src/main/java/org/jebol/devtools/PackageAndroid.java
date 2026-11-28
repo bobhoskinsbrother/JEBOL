@@ -80,7 +80,8 @@ public abstract class PackageAndroid extends AppTask {
         }
         writeResources(declaration, work.resolve("res"));
         Placeholders placeholders = Placeholders.of(declaration)
-                .withWritten("androidPermissions", permissions(declaration.uses()));
+                .withWritten("androidPermissions", permissions(declaration.uses()))
+                .withWritten("androidForegroundService", foregroundServicePurpose(declaration.uses()));
         FilledFiles.fill(Projects.folderFor(appDirectory(), Platform.ANDROID).resolve("AndroidManifest.xml"),
                 work.resolve("AndroidManifest.xml"), placeholders);
         writeProperties(declaration, key, work.resolve("jebol.properties"));
@@ -96,6 +97,19 @@ public abstract class PackageAndroid extends AppTask {
                 .flatMap(service -> service.androidPermissions().stream())
                 .map(permission -> "    <uses-permission android:name=" + QUOTE + permission + QUOTE + " />")
                 .collect(Collectors.joining("\n"));
+    }
+
+    static String foregroundServicePurpose(Map<Service, String> uses) {
+        return Optional.ofNullable(uses.get(Service.FOREGROUND_SERVICE)).map(sentence -> """
+                        <service android:name="org.jebol.adapter.android.JebolForegroundService" tools:node="merge">
+                            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="%s" tools:replace="android:value" />
+                        </service>
+                """.formatted(escapedForXml(sentence))).orElse("");
+    }
+
+    private static String escapedForXml(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace(String.valueOf(QUOTE), "&quot;").replace("'", "&apos;");
     }
 
     private static void writeResources(AppDeclaration declaration, Path res) {

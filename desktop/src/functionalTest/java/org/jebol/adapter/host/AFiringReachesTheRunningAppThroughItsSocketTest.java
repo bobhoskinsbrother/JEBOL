@@ -2,8 +2,6 @@ package org.jebol.adapter.host;
 
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
-import org.jebol.testing.RunsOn;
-import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -16,8 +14,6 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC},
-        because = "a firing reaches a running app on Linux and macOS through a Unix socket; Windows uses COM")
 class AFiringReachesTheRunningAppThroughItsSocketTest {
 
     @TempDir
