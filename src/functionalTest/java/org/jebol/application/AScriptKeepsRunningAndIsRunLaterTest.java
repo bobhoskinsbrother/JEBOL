@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -288,7 +289,7 @@ class AScriptKeepsRunningAndIsRunLaterTest {
         @Test
         @DisplayName("a firing that reaches the running app runs its script there, with the app's words")
         void aFiringRunsItsScriptInTheRunningApp(@TempDir Path folder) throws Exception {
-            Files.writeString(folder.resolve("sync.reb"), "synced: synced + 1");
+            Files.write(folder.resolve("sync.reb"), "synced: synced + 1".getBytes(StandardCharsets.UTF_8));
             ARecordingBackground background = background();
             background.schedule(new Firing(Firing.Kind.JOB, "sync",
                     new Timing.Every(15, Timing.Unit.MINUTES), "sync.reb"));
@@ -304,7 +305,7 @@ class AScriptKeepsRunningAndIsRunLaterTest {
         @Test
         @DisplayName("a firing that started the app does not run its script again, since it is the script running")
         void aFiringThatStartedTheAppIsNotRunAgain(@TempDir Path folder) throws Exception {
-            Files.writeString(folder.resolve("sync.reb"), "synced: synced + 1");
+            Files.write(folder.resolve("sync.reb"), "synced: synced + 1".getBytes(StandardCharsets.UTF_8));
             ARecordingBackground background = background();
             background.schedule(new Firing(Firing.Kind.JOB, "sync",
                     new Timing.Every(15, Timing.Unit.MINUTES), "sync.reb"));

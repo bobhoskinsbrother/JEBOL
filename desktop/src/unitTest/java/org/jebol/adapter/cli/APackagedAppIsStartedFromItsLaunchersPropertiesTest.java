@@ -30,7 +30,8 @@ class APackagedAppIsStartedFromItsLaunchersPropertiesTest {
         String[] started = PackagedApp.argumentsFrom(LAUNCHED, new String[]{"notes.txt"});
 
         assertThat(started).endsWith("main.reb", "notes.txt");
-        assertThat(PackagedApp.readFrom(started).orElseThrow().carried()).isEqualTo(Path.of("/opt/notes/jebol-app"));
+        assertThat(PackagedApp.readFrom(started).orElseThrow().carried())
+                .isEqualTo(Path.of("/opt/notes/jebol-app").toAbsolutePath());
     }
 
     @Test

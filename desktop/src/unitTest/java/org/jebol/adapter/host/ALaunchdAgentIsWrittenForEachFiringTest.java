@@ -17,8 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ALaunchdAgentIsWrittenForEachFiringTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 28, 10, 0);
-    private static final LaunchdAgents AGENTS = new LaunchdAgents("com.example.notes",
-            Path.of("/Applications/Notes.app/Contents/MacOS/Notes"));
+    private static final Path LAUNCHER = Path.of("/Applications/Notes.app/Contents/MacOS/Notes");
+    private static final LaunchdAgents AGENTS = new LaunchdAgents("com.example.notes", LAUNCHER);
 
     private static Firing alarm(Timing timing) {
         return new Firing(Firing.Kind.ALARM, "wake", timing, "morning.reb");
@@ -35,7 +35,7 @@ class ALaunchdAgentIsWrittenForEachFiringTest {
     void startsTheLauncher() {
         assertThat(AGENTS.plistFor(alarm(new Timing.In(2, Timing.Unit.HOURS)), NOW))
                 .contains("<key>Label</key><string>jebol.com.example.notes.wake</string>")
-                .contains("<string>/Applications/Notes.app/Contents/MacOS/Notes</string>")
+                .contains("<string>" + LAUNCHER + "</string>")
                 .contains("<string>--fired</string><string>alarm</string><string>wake</string>");
     }
 

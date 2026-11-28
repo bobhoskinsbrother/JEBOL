@@ -34,6 +34,7 @@ public final class AppActivation implements AutoCloseable {
 
     public static AppActivation listen(Path socket, Consumer<Fired> hearing) {
         try {
+            Files.createDirectories(socket.toAbsolutePath().getParent());
             Files.deleteIfExists(socket);
             ServerSocketChannel server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
             server.bind(UnixDomainSocketAddress.of(socket));
