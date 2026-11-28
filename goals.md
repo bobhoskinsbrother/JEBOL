@@ -227,6 +227,20 @@ its code.
 **Done when** each of the three works on every platform in the table, proved
 by an end-to-end test on each, Android's foreground-service under forced Doze.
 
+**What is left** (2026-11-28; the core, Linux desktop and server, Android,
+Windows and macOS's code, and the page's scheduling are in):
+
+- *Web:* a job that fires with no page open runs JEBOL in the service worker
+  (owner: run it there); and an end-to-end test of a firing, which Chrome can
+  only start through DevTools with the service worker's registration id.
+- *Android:* the foreground-service proved under forced Doze, the script's
+  network and timers going on.
+- *Windows:* the packaged app's own firing, end to end, in
+  `scripts/app-on-my-windows.ps1`; and `packageService` as a Windows Service.
+- *macOS:* tried on a Mac, through a script the owner runs; and
+  `packageService` as a launchd daemon.
+- *iOS:* with goal 3.
+
 #### 2f, 2g, 2h. Notifications, location and the camera, on every platform
 
 On the web, Android, and the desktop on Linux, macOS and Windows; iOS with

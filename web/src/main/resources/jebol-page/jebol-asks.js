@@ -50,6 +50,62 @@ class JebolAsks {
     this.page.answer({ type: 'answer', ask: ask.ask, answer: 'refused', why: why });
   }
 
+  async periodicSync() {
+    if (!('serviceWorker' in navigator)) {
+      throw new Error('this browser has no service workers, so no Periodic Background Sync');
+    }
+    const registration = await navigator.serviceWorker.ready;
+    if (!registration.periodicSync) {
+      throw new Error('this browser has no Periodic Background Sync');
+    }
+    return registration.periodicSync;
+  }
+
+  async scheduledTags(sync) {
+    const tags = await sync.getTags();
+    return tags.map(tag => {
+      try {
+        return { tag: tag, scheduled: JSON.parse(tag) };
+      } catch (notJebols) {
+        return null;
+      }
+    }).filter(each => each !== null && typeof each.scheduled.name === 'string');
+  }
+
+  async answerSchedule(ask) {
+    const sync = await this.periodicSync();
+    const permission = await navigator.permissions.query({ name: 'periodic-background-sync' });
+    if (permission.state !== 'granted') {
+      throw new Error('this browser has not allowed the app Periodic Background Sync');
+    }
+    for (const each of await this.scheduledTags(sync)) {
+      if (each.scheduled.name === ask.name) {
+        await sync.unregister(each.tag);
+      }
+    }
+    const tag = JSON.stringify({ name: ask.name, timing: ask.timing, script: ask.script });
+    await sync.register(tag, { minInterval: Number(ask.interval) });
+    this.give(ask);
+  }
+
+  async answerCancelScheduled(ask) {
+    const sync = await this.periodicSync();
+    const found = (await this.scheduledTags(sync)).filter(each => each.scheduled.name === ask.name);
+    for (const each of found) {
+      await sync.unregister(each.tag);
+    }
+    if (found.length > 0) {
+      this.give(ask);
+    } else {
+      this.decline(ask);
+    }
+  }
+
+  async answerListScheduled(ask) {
+    const sync = await this.periodicSync();
+    this.give(ask, { scheduled: (await this.scheduledTags(sync)).map(each => each.scheduled) });
+  }
+
   answerColour(ask) {
     const prompt = this.showPrompt('The app asks you to choose a colour.', 'Use this colour', ['colour', 'hex']);
     const suggested = ask.suggested || '#000000';

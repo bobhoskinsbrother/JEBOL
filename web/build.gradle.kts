@@ -70,7 +70,8 @@ val copyPageScripts = tasks.register<Copy>("copyPageScripts") {
     description = "Put the page's scripts for the interpreter's asks and the history beside the WebAssembly module"
     from("src/main/resources/jebol-page/jebol-asks.js", "src/main/resources/jebol-page/jebol-navigation.js",
         "src/main/resources/jebol-page/jebol-paint.js", "src/main/resources/jebol-page/jebol-screen.js",
-        "src/main/resources/jebol-page/jebol-input.js", "site/jebol-loading.js", "site/jebol-runner.js")
+        "src/main/resources/jebol-page/jebol-input.js", "site/jebol-loading.js", "site/jebol-runner.js",
+        "site/jebol-service-worker.js")
     into(webBuild)
 }
 
@@ -195,7 +196,7 @@ tasks.register<Sync>("assembleSite") {
     from(webBuild) {
         include("jebol-web.wasm", "jebol-web-runtime.js", "jebol-worker.js", "jebol-asks.js",
             "jebol-navigation.js", "jebol-paint.js", "jebol-screen.js", "jebol-input.js", "jebol-loading.js",
-            "jebol-runner.js",
+            "jebol-runner.js", "jebol-service-worker.js",
             "NotoSans-Regular.ttf")
     }
     from(coreResources.file("org/jebol/fonts/NotoSans-OFL.txt"))
