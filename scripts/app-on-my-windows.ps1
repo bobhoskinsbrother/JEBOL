@@ -314,5 +314,45 @@ Check "an alarm that fires once is gone from Task Scheduler once it has fired" {
 Remove-Item "$alarmStore\fired.txt" -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force $alarmApp -ErrorAction SilentlyContinue
 
+Say "--- a packaged service runs as a Windows service, and its uninstaller removes it"
+$serviceApp = "examples\an-app-that-runs-as-a-service"
+if (Test-Path $serviceApp) { Remove-Item -Recurse -Force $serviceApp }
+Copy-Item -Recurse $example $serviceApp
+Remove-Item -Recurse -Force "$serviceApp\build" -ErrorAction SilentlyContinue
+Set-Content "$serviceApp\main.reb" "REBOL []`r`nwrite %service-ran.txt `"the service ran`"`r`nforever [wait 60]`r`n" -Encoding ASCII
+Push-Location $serviceApp
+OutputOf { ..\..\gradlew.bat packageService --console=plain -q } | ForEach-Object { Add-Content -Path "..\..\$report" -Value $_ -Encoding UTF8 }
+Pop-Location
+$serviceStore = "C:\Windows\System32\config\systemprofile\AppData\Roaming\$identity"
+New-Item -ItemType Directory -Force $serviceStore | Out-Null
+Remove-Item "$serviceStore\service-ran.txt" -ErrorAction SilentlyContinue
+$watcher = New-Object IO.FileSystemWatcher $serviceStore, "service-ran.txt"
+$watcher.EnableRaisingEvents = $true
+Register-ObjectEvent $watcher Created -SourceIdentifier jebolServiceRan | Out-Null
+$serviceInstaller = Get-ChildItem "$serviceApp\build\jebol\windows-service\package\*.exe" | Select-Object -First 1
+$installingService = Start-Process -Wait -PassThru $serviceInstaller.FullName -ArgumentList "/quiet"
+Check "the service's installer finished" { if ($installingService.ExitCode -eq 0) { "exit code 0" } else { $null } }
+Check "Windows runs it as a service named for its identity" {
+    $service = Get-Service -Name $identity -ErrorAction Stop
+    $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(60))
+    "$($service.Status)"
+}
+$ranEvent = Wait-Event -SourceIdentifier jebolServiceRan -Timeout 60
+Unregister-Event -SourceIdentifier jebolServiceRan
+$watcher.Dispose()
+Check "the service's script ran, with no window, in the service's own store" {
+    if ($ranEvent -or (Test-Path "$serviceStore\service-ran.txt")) { "service-ran.txt written" } else { $null }
+}
+Check "the service stops when Windows asks it to" {
+    Stop-Service -Name $identity -ErrorAction Stop
+    (Get-Service -Name $identity).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(60))
+    "Stopped"
+}
+UninstallNotes
+Check "the uninstaller removed the service" {
+    if (-not (Get-Service -Name $identity -ErrorAction SilentlyContinue)) { "no service left" } else { $null }
+}
+Remove-Item -Recurse -Force $serviceApp -ErrorAction SilentlyContinue
+
 Say "--- done; paste build\windows-app-report.txt back, and attach build\windows-app.png"
 if ($Unattended -and $script:failures -gt 0) { exit 1 }

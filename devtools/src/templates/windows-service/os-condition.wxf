@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <Condition Message="!(loc.OsConditionMessage)">
+      <![CDATA[Installed OR (VersionNT >= $(var.JpExecutableOSVersion))]]>
+    </Condition>
+
+    <CustomAction Id="JebolServiceCreate" Directory="INSTALLDIR" Execute="deferred" Impersonate="no" Return="check"
+                  ExeCommand="&quot;[SystemFolder]sc.exe&quot; create ${jebol.identity} binPath= &quot;\&quot;[INSTALLDIR]${jebol.title}.exe\&quot;&quot; start= auto DisplayName= &quot;${jebol.title}&quot;"/>
+    <CustomAction Id="JebolServiceStart" Directory="INSTALLDIR" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand="&quot;[SystemFolder]sc.exe&quot; start ${jebol.identity}"/>
+    <CustomAction Id="JebolServiceStop" Directory="INSTALLDIR" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand="&quot;[SystemFolder]sc.exe&quot; stop ${jebol.identity}"/>
+    <CustomAction Id="JebolServiceDelete" Directory="INSTALLDIR" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand="&quot;[SystemFolder]sc.exe&quot; delete ${jebol.identity}"/>
+
+    <InstallExecuteSequence>
+      <Custom Action="JebolServiceStop" Before="RemoveFiles">REMOVE="ALL"</Custom>
+      <Custom Action="JebolServiceDelete" After="JebolServiceStop">REMOVE="ALL"</Custom>
+      <Custom Action="JebolServiceCreate" After="InstallFiles">NOT REMOVE</Custom>
+      <Custom Action="JebolServiceStart" After="JebolServiceCreate">NOT REMOVE</Custom>
+    </InstallExecuteSequence>
+
+    <ComponentGroup Id="FragmentOsCondition"/>
+  </Fragment>
+</Wix>

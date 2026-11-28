@@ -56,6 +56,20 @@ class APackagedAppIsStartedFromItsLaunchersPropertiesTest {
     }
 
     @Test
+    @DisplayName("a packaged service on Windows runs as the Windows service named for its identity; elsewhere, or an app, does not")
+    void aWindowsServiceIsNamedForItsIdentity() {
+        Map<String, String> service = Map.of(
+                "jebol.packaged", "com.example.notes",
+                "jebol.carried", "/opt/notes/jebol-app",
+                "jebol.entry", "server.reb",
+                "jebol.service", "true");
+
+        assertThat(PackagedApp.windowsServiceName(service, "Windows 11")).contains("com.example.notes");
+        assertThat(PackagedApp.windowsServiceName(service, "Linux")).isEmpty();
+        assertThat(PackagedApp.windowsServiceName(LAUNCHED, "Windows 11")).isEmpty();
+    }
+
+    @Test
     @DisplayName("a packaged app's icon is optional")
     void theIconIsOptional() {
         Map<String, String> withoutIcon = Map.of(
