@@ -3,6 +3,8 @@ package org.jebol.adapter.cli;
 import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.adapter.host.WindowsAppRegistration;
 import org.jebol.application.LayeredFiles;
+import org.jebol.domain.host.Fired;
+import org.jebol.domain.host.Firing;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -20,6 +22,7 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
     static final String CARRIED_SWITCH = "--carried";
     static final String ICON_SWITCH = "--icon";
     static final String UNINSTALL_SWITCH = "--uninstall";
+    static final String FIRED_SWITCH = "--fired";
     static final String LAUNCHER_PROPERTY = "jpackage.app-path";
     static final String IDENTITY_PROPERTY = "jebol.packaged";
     static final String CARRIED_PROPERTY = "jebol.carried";
@@ -41,6 +44,20 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
         started.add(String.valueOf(launcherProperties.get(ENTRY_PROPERTY)));
         started.addAll(List.of(typed));
         return started.toArray(String[]::new);
+    }
+
+    static Optional<Fired> firedFrom(String[] arguments) {
+        for (int at = 0; at + 2 < arguments.length; at++) {
+            if (arguments[at].equals(FIRED_SWITCH)) {
+                try {
+                    return Optional.of(new Fired(Firing.Kind.valueOf(arguments[at + 1].toUpperCase(Locale.ROOT)),
+                            arguments[at + 2]));
+                } catch (IllegalArgumentException unknownKind) {
+                    return Optional.empty();
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     static Optional<PackagedApp> readFrom(String[] arguments) {

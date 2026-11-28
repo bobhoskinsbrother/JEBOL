@@ -214,6 +214,10 @@ public final class Repl {
             if (arguments[at].equals(PackagedApp.UNINSTALL_SWITCH)) {
                 continue;
             }
+            if (arguments[at].equals(PackagedApp.FIRED_SWITCH)) {
+                at += 2;
+                continue;
+            }
             if (arguments[at].equals(ROOT_SWITCH) || arguments[at].equals(DATA_SWITCH)
                     || arguments[at].equals(CAFILE_SWITCH) || PackagedApp.isOwnSwitch(arguments[at])) {
                 at++;
