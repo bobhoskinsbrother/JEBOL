@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>blurhash · JEBOL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+
+<p><a href="../index.html#modules">Using JEBOL</a></p>
+
+<h1>blurhash</h1>
+
+<p>BlurHash: a short string that encodes a blurred version of an image, used as a placeholder while the image loads. Available on Linux, Mac, Windows and the web.</p>
+
+<pre class="language-rebol">blurhash: import 'blurhash
+hash: blurhash/encode make image! [32x32 255.0.0]
+blurred: blurhash/decode hash 16x16</pre>
+
+<table>
+<tr><td><code>encode image</code></td><td>returns the image's hash, a string</td></tr>
+<tr><td><code>decode hash size</code></td><td>returns an image of <code>size</code> decoded from the hash. Given an image instead of a size, decodes into it. <code>/contrast</code> multiplies the contrast; the default is 1.</td></tr>
+</table>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../guide.js"></script>
+</body>
+</html>

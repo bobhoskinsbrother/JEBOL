@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Using JEBOL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+
+<h1>Using JEBOL</h1>
+
+<p>
+  <a href="#what">What JEBOL is</a> ·
+  <a href="#language">The language</a> ·
+  <a href="#running">Running scripts</a> ·
+  <a href="#modules">Modules</a> ·
+  <a href="#extensions">Extensions</a> ·
+  <a href="#ui">User interfaces</a> ·
+  <a href="#screens">Every screen</a> ·
+  <a href="#server">On a server</a> ·
+  <a href="#java">Embedding in Java</a> ·
+  <a href="#dialogs">Dialogs</a> ·
+  <a href="#apps">Building an app</a> ·
+  <a href="#reach">What a script can access</a> ·
+  <a href="#status">Status</a> ·
+  <a href="#reference">Reference</a>
+</p>
+
+<h2 id="what">What JEBOL is</h2>
+
+<p>REBOL was created by Carl Sassenrath. JEBOL is Rebol 3 (Oldes/Rebol3 3.22.5) ported to Java. It runs REBOL scripts from the command line, as an app on the web, Android, Linux, macOS and Windows, and inside a Java program.</p>
+
+<p>It needs Java 25 or later. The jar has no dependencies.</p>
+
+<h2 id="language">The language</h2>
+
+<p>REBOL has literal syntax for many datatypes:</p>
+
+<pre class="language-rebol">1  2.5  $3  50%  "text"  %file.txt  http://example.com  10:30  1-Jan-2026  1x2  #"a"  &lt;tag&gt;  me@example.com</pre>
+
+<p>A block contains values and is not evaluated until a function evaluates it. A set-word such as <code>data:</code> declares a word and sets its value.</p>
+
+<pre class="language-rebol">data: [name "Ana" age 34]
+select data 'age              ; 34
+double: func [n] [n * 2]
+double 21                     ; 42
+parse "a,b,c" [some [skip opt ","]]   ; true</pre>
+
+<p>The language itself is Rebol 3's: see <a href="https://github.com/Oldes/Rebol3">Oldes/Rebol3</a>. At the console, <code>help word</code> prints a word's usage and <code>source word</code> its definition.</p>
+
+<h2 id="running">Running scripts</h2>
+
+<div class="tabs">
+<div data-tab="Linux">
+<pre class="language-bash">unzip jebol-3.22.5.zip
+jebol-3.22.5/bin/jebol</pre>
+</div>
+<div data-tab="Mac">
+<pre class="language-bash">unzip jebol-3.22.5.zip
+jebol-3.22.5/bin/jebol</pre>
+</div>
+<div data-tab="Windows">
+<pre class="language-dos">jebol-3.22.5\bin\jebol.bat</pre>
+</div>
+<div data-tab="Web">
+<p>Scripts run in a browser page, served either by <code>jebol --screen=web</code> on a desktop or as a site built by <a href="#apps">packageWeb</a>.</p>
+</div>
+<div data-tab="Android">
+<p>Scripts run inside an app built by <a href="#apps">packageAndroid</a>.</p>
+</div>
+<div data-tab="iOS">
+<p>Not available yet.</p>
+</div>
+</div>
+
+<p>With no script, JEBOL starts the console:</p>
+
+<pre class="language-rebol">&gt;&gt; 2 + 3 * 4
+== 20</pre>
+
+<pre class="language-bash">jebol script.reb           # runs a script
+jebol my-app/              # runs my-app/main.reb
+jebol https://example.com/app/main.reb
+jebol --do "print 1 + 2"   # evaluates an expression and exits
+jebol -q                   # no banner
+jebol --help               # Rebol's own options</pre>
+
+<p>A folder without a <code>main.reb</code> is refused with exit status 2. Lines piped into the console are evaluated one at a time, as though typed.</p>
+
+<p>JEBOL adds these switches:</p>
+
+<table>
+<tr><td><code>--screen=window</code></td><td>displays the script's windows as native windows</td></tr>
+<tr><td><code>--screen=web</code></td><td>serves the script's windows to a browser page, prints the page's address, and starts the script when the page opens</td></tr>
+<tr><td><code>--root folder</code></td><td>restricts file access to <code>folder</code>, which the script sees as <code>/</code></td></tr>
+<tr><td><code>--data folder</code></td><td>sets <code>system/options/data</code></td></tr>
+<tr><td><code>--cafile file.pem</code></td><td>adds the certificate authorities in the file to the machine's</td></tr>
+</table>
+
+<p>To build from source: <code>./gradlew installDist</code>, then <code>build/install/jebol/bin/jebol</code>.</p>
+
+<h2 id="modules">Modules and extensions</h2>
+
+<p>A module from outside the build is fetched only if its SHA-256 is recorded first. Bytes that do not match fail with <code>invalid checksum (tampered file)</code>.</p>
+
+<pre class="language-rebol">extend system/modules 'greeting https://example.com/modules/greeting.reb
+put system/options/module-digests https://example.com/modules/greeting.reb #{CAF0557DBCFBF943E17F4B7840B5E1E43CC7A05D0BE45BDBABF9189C25D13E6B}
+import 'greeting</pre>
+
+<p id="extensions">Extensions, each imported by name, such as <code>import 'zstd</code>:</p>
+
+<table>
+<tr><td><a href="extensions/blend2d.html">blend2d</a></td><td>vector drawing</td></tr>
+<tr><td><a href="extensions/blurhash.html">blurhash</a></td><td>BlurHash image placeholders</td></tr>
+<tr><td><a href="extensions/brotli.html">brotli</a></td><td>Brotli compression</td></tr>
+<tr><td><a href="extensions/bzip2.html">bzip2</a></td><td>bzip2 compression</td></tr>
+<tr><td><a href="extensions/deflate.html">deflate</a></td><td>Deflate, zlib and gzip compression</td></tr>
+<tr><td><a href="extensions/easing.html">easing</a></td><td>easing functions for animation</td></tr>
+<tr><td><a href="extensions/mathpresso.html">mathpresso</a></td><td>compiled math expressions</td></tr>
+<tr><td><a href="extensions/sqlite.html">sqlite</a></td><td>SQLite databases</td></tr>
+<tr><td><a href="extensions/zlib-ng.html">zlib-ng</a></td><td>zlib-ng compression, with streaming</td></tr>
+<tr><td><a href="extensions/zstd.html">zstd</a></td><td>Zstandard compression</td></tr>
+</table>
+
+<p>All but sqlite are in JEBOL's jar on Linux, Mac, Windows and the web. On Android only sqlite is available. A packaged app lists the extensions it uses in <code>requires</code>.</p>
+
+<p>On the desktop, sqlite is a separate jar; see <a href="extensions/sqlite.html">its page</a>. Without it, <code>import 'sqlite</code> fails with <code>module not found</code>. <code>docs/writing-an-extension.md</code> shows how to write an extension.</p>
+
+<h2 id="ui">User interfaces</h2>
+
+<p>A script that uses <code>view</code> needs a screen: run it with <code>--screen=window</code> or <code>--screen=web</code>.</p>
+
+<p>VID is the R3 GUI (<a href="https://www.rebol.com/r3/docs/gui/gui.html">its guide</a>). It is loaded the first time <code>view</code> is called with a block; <code>load-gui</code> is not needed.</p>
+
+<pre class="language-rebol">view [
+    title "Opinion Survey"
+    panel 2 [
+        label "Name:"    entry: field
+        label "Comment:" area
+    ]
+    group [
+        button "Show"   do [print get-face entry]
+        button "Cancel" close
+    ]
+]</pre>
+
+<p>Each item is a style followed by its text, colour, size and actions. <code>words-of guie/styles</code> lists the styles once the GUI is loaded.</p>
+
+<table>
+<tr><td><code>do [...]</code></td><td>runs the block</td></tr>
+<tr><td><code>set name value</code></td><td>sets a face's value</td></tr>
+<tr><td><code>attach name</code></td><td>sets a face to this face's value</td></tr>
+<tr><td><code>reset</code>, <code>clear name</code></td><td>resets the panel's faces to their initial values, or clears one</td></tr>
+<tr><td><code>focus name</code></td><td>sends typing to a face</td></tr>
+<tr><td><code>of name</code></td><td>makes faces sharing a name exclusive</td></tr>
+<tr><td><code>submit target</code></td><td>sends the panel's values to a url, file or function</td></tr>
+<tr><td><code>close</code>, <code>alert "text"</code></td><td>closes the window, or shows a message</td></tr>
+<tr><td><code>browse url</code>, <code>launch file</code></td><td>opens a page, or runs a script</td></tr>
+<tr><td><code>halt</code>, <code>quit</code></td><td>stops the script, or the process</td></tr>
+</table>
+
+<p><code>view</code> waits for the window to close; <code>view/no-wait</code> returns the window immediately. <code>get-panel-var window 'entry</code> returns the face named <code>entry</code>. <code>get-face</code> and <code>set-face</code> get and set a face's value, and <code>do-face</code> runs its actions.</p>
+
+<p>A layout the GUI cannot parse prints <code>** GUI ERROR: Cannot parse the GUI dialect at:</code> and halts the script, with exit status 15. REBOL 2 layouts are not supported.</p>
+
+<p>DRAW supports every command except <code>effect</code>. <code>to image! gob</code> renders a gob to an image when a screen is attached.</p>
+
+<p>Examples, each run with <code>jebol --screen=window examples/name/</code>:</p>
+
+<table>
+<tr><td><code>r3-gui</code></td><td>the sliders and survey layouts, printing each change</td></tr>
+<tr><td><code>choose-colour</code></td><td>the colour chooser</td></tr>
+<tr><td><code>draw</code></td><td>what DRAW draws</td></tr>
+<tr><td><code>blend2d</code></td><td>Blend2D's 29 blend modes</td></tr>
+<tr><td><code>cursor</code></td><td>every cursor</td></tr>
+</table>
+
+<h2 id="screens">Every screen</h2>
+
+<p>The same script runs on a desktop, in a browser, on a tablet and on a phone. A window larger than the screen is resized if its flags include <code>resize</code>, and scaled down otherwise. An R3 GUI window lays out again for the available width and scrolls when taller than the screen. Dragging with a finger scrolls.</p>
+
+<p><code>size-class? none</code> returns the screen's size class and <code>size-class? window</code> a window's: <code>compact</code> under 600 wide, <code>medium</code> under 840, <code>expanded</code> from 840.</p>
+
+<p>A pointer event from a finger or pen includes <code>touch</code> in <code>event/flags</code>. <code>show-soft-keyboard/attach gob</code> shows the on-screen keyboard on devices that have one.</p>
+
+<p>An app keeps one navigation history. These words require a screen:</p>
+
+<table>
+<tr><td><code>go place</code></td><td>navigates to a place: a word, string, number or logic, or a block of them</td></tr>
+<tr><td><code>go/replace place</code></td><td>replaces the current place</td></tr>
+<tr><td><code>go-back</code>, <code>go-forward</code></td><td>moves one place back or forward</td></tr>
+<tr><td><code>current-place</code></td><td>returns the current place, as a block</td></tr>
+<tr><td><code>current-place/refused</code></td><td>returns the page address that could not be parsed as a place, or none</td></tr>
+<tr><td><code>unsaved-work true</code></td><td>asks the user to confirm a reload or close</td></tr>
+</table>
+
+<p>Back and Forward are sent to <code>system/ports/event</code> as <code>back</code> and <code>forward</code> events, with the place in <code>event/data</code>. On a page the place is the address: <code>[survey 3]</code> is <code>#survey%203</code>.</p>
+
+<h2 id="server">On a server</h2>
+
+<pre class="language-bash">jebol --screen=web my-app/   # the script runs here; a browser is its screen
+jebol server.reb             # a script that listens itself, e.g. open tcp://:8080</pre>
+
+<p>Use the server's own service manager to start the process and keep it running.</p>
+
+<h2 id="java">Embedding in Java</h2>
+
+<pre class="language-java">Interpreter interpreter = new JavaHost().create();
+ScriptOutcome outcome = interpreter.run("1 + 2");
+outcome.asHostValue();   // 3</pre>
+
+<p>An embedded interpreter has a 5-second time limit and cannot access files, the network, the clock or other programs until the host grants them.</p>
+
+<pre class="language-java">Extension shop = new Extension("shop", "1.0.0", List.of(new ExtensionCommand(
+        "lookup-price", "{The price of one item.} item [string!]",
+        call -> DecimalValue.of(priceOf(((StringValue) call.arguments().getFirst()).text())))));
+
+Interpreter interpreter = new JavaHost().withBounds(Bounds.standard().withTimeLimit(Duration.ofMillis(200)).add(shop));
+interpreter.define("vatRate", 0.2);
+ScriptOutcome outcome = interpreter.run("multiply lookup-price {widget} add 1 vatRate");</pre>
+
+<p><code>Bounds</code>: <code>withTimeLimit</code>, <code>withoutTimeLimit</code>, <code>withMaximumNesting</code> (10,000 by default), <code>withCheckEvery</code> (1,000 steps), and <code>withMemoryCeiling(bytes)</code>, above which the script gets a <code>no-memory</code> error it can catch.</p>
+
+<p>An interpreter is not thread-safe: use it from one thread at a time. <code>cancel()</code> is safe to call from another thread. The first interpreter takes about 430 ms to create; later ones about 50 ms.</p>
+
+<p><code>run</code> does not throw when a script fails. It returns a <code>ScriptOutcome</code> whose conclusion is one of:</p>
+
+<table>
+<tr><td><code>PRODUCED_VALUE</code></td><td>finished; <code>asHostValue()</code></td></tr>
+<tr><td><code>RAISED</code></td><td>an error; <code>errorId()</code>, <code>display()</code></td></tr>
+<tr><td><code>TIMED_OUT</code></td><td>the time limit passed</td></tr>
+<tr><td><code>CANCELLED</code></td><td>the host called <code>cancel()</code></td></tr>
+<tr><td><code>QUIT_EARLY</code></td><td>the script called QUIT; <code>asHostValue()</code></td></tr>
+<tr><td><code>HALTED</code></td><td>the script called HALT</td></tr>
+</table>
+
+<p>The interpreter can be reused after any of them.</p>
+
+<table>
+<tr><th>Java, through <code>define</code></th><th>REBOL</th></tr>
+<tr><td>Boolean</td><td>logic!</td></tr>
+<tr><td>Long, Integer, Short, Byte</td><td>integer!</td></tr>
+<tr><td>Double, Float</td><td>decimal!</td></tr>
+<tr><td>BigDecimal</td><td>money!</td></tr>
+<tr><td>String, Character</td><td>string!</td></tr>
+<tr><td>List</td><td>block!</td></tr>
+<tr><td>null, anything else</td><td>java-object!</td></tr>
+</table>
+
+<table>
+<tr><th>REBOL, through <code>asHostValue()</code></th><th>Java</th></tr>
+<tr><td>integer!</td><td>Long</td></tr>
+<tr><td>decimal!, percent!</td><td>Double</td></tr>
+<tr><td>money!</td><td>BigDecimal</td></tr>
+<tr><td>logic!</td><td>Boolean</td></tr>
+<tr><td>any string</td><td>String</td></tr>
+<tr><td>any block</td><td>List</td></tr>
+<tr><td>java-object!</td><td>the object</td></tr>
+<tr><td>none!, unset!</td><td>null</td></tr>
+<tr><td>anything else</td><td>its molded text</td></tr>
+</table>
+
+<p>To give a script access to a service, grant it in the bounds and supply its port:</p>
+
+<pre class="language-java">HostPorts ports = new JavaHost().ports()
+        .withFiles(FileSystemPort.rootFileSystem(Path.of("/srv/scripts")).readOnlyFileSystem());
+Interpreter interpreter = Interpreter.createOn(ports, OutputPort.discard(),
+        Bounds.standard().grant(HostService.FILES));</pre>
+
+<table>
+<tr><th>Service</th><th>Port</th></tr>
+<tr><td>FILES, WORKING_DIRECTORY</td><td><code>withFiles</code></td></tr>
+<tr><td>ENVIRONMENT</td><td><code>withEnvironment</code></td></tr>
+<tr><td>PROCESSES</td><td><code>withProcesses</code></td></tr>
+<tr><td>CONSOLE</td><td><code>withConsole</code></td></tr>
+<tr><td>CLOCK</td><td>none</td></tr>
+<tr><td>NETWORK</td><td><code>withNetwork</code></td></tr>
+<tr><td>WEB</td><td><code>withHttp</code></td></tr>
+<tr><td>CERTIFICATES</td><td><code>withCertificateAuthority</code></td></tr>
+<tr><td>WINDOWS</td><td><code>withWindows</code>, <code>withScreen</code></td></tr>
+<tr><td>NAVIGATION</td><td><code>withScreen</code></td></tr>
+<tr><td>CLIPBOARD</td><td><code>withClipboard</code></td></tr>
+<tr><td>MIDI</td><td><code>withMidiDevices</code></td></tr>
+</table>
+
+<p>Using a service the script does not have raises <code>no-service</code>: "files is not granted", or "this host does not allow files" after <code>markUnavailable</code>, or "this interpreter was given no filesystem to reach" when no port was supplied. SECURE cannot enable a service the bounds do not grant.</p>
+
+<p>An extension adds commands written in Java:</p>
+
+<pre class="language-java">Extension camera = new Extension("camera", "1.0.0", List.of(
+        new ExtensionCommand("snap", "{Takes a photo.} quality [integer!] /flash", call -> {
+            boolean flash = call.refinements().contains("flash");
+            return call.makeHandle("photo", takePhoto(call.arguments().getFirst(), flash));
+        }),
+        new ExtensionCommand("photo-size", "photo [handle!]",
+                call -> IntegerValue.of(call.unwrap(call.arguments().getFirst(), Photo.class).bytes()))))
+        .withHandleType(new HandleType("photo", Photo.class))
+        .startWith(postbox -> requireCamera());</pre>
+
+<p>Arguments are checked against the spec first; a wrong type is <code>expect-arg</code>. A Java exception becomes <code>command-fail</code>. <code>withScript</code> adds REBOL run once the commands exist, such as a scheme. <code>postbox.post</code> queues a port event from any thread. <code>interpreter.extensions()</code> reports why an extension was refused: <code>already-used</code>, <code>bad-extension</code>, <code>handle-exists</code> or <code>extension-init</code>. See <code>docs/writing-an-extension.md</code>.</p>
+
+<h2 id="dialogs">Dialogs</h2>
+
+<div class="tabs">
+<div data-tab="Linux">
+<p>With <code>--screen=window</code>, <code>request-file</code>, <code>request-dir</code>, <code>request-color</code> and <code>browse</code> open the operating system's dialogs. Without a screen they raise an error. <code>request-password</code> reads from the terminal.</p>
+</div>
+<div data-tab="Mac">
+<p>With <code>--screen=window</code>, <code>request-file</code>, <code>request-dir</code>, <code>request-color</code> and <code>browse</code> open the operating system's dialogs. Without a screen they raise an error. <code>request-password</code> reads from the terminal.</p>
+</div>
+<div data-tab="Windows">
+<p>With <code>--screen=window</code>, <code>request-file</code>, <code>request-dir</code>, <code>request-color</code> and <code>browse</code> open the operating system's dialogs. Without a screen they raise an error. <code>request-password</code> reads from the terminal.</p>
+</div>
+<div data-tab="Web">
+<p><code>request-file</code> and <code>request-dir</code> open the browser's file choosers and return a path such as <code>%/picked/1/notes.txt</code>.</p>
+</div>
+<div data-tab="Android">
+<p><code>request-file</code>, <code>request-file/save</code> and <code>request-dir</code> open Android's picker and return a path such as <code>%/picked/1/notes.txt</code> or <code>%/picked/2/Docs/</code>. The path refers to the user's file itself, not a copy, and stays valid across restarts until the user revokes access. <code>request-password</code> opens Android's password dialog and <code>request-color</code> JEBOL's colour dialog. <code>browse</code> opens a link or file in the default app for it. Each returns none on cancel or Back.</p>
+</div>
+<div data-tab="iOS">
+<p>Not available yet.</p>
+</div>
+</div>
+
+<h2 id="apps">Building an app</h2>
+
+<p>The <code>jebol-devtools</code> Gradle plugin packages a folder of REBOL scripts as an app. Describe the app in <code>app.reb</code>:</p>
+
+<pre class="language-rebol">title:     "Notes"
+id:        com.example.notes
+version:   1.2.3
+build:     7
+icon:      %icon.png
+summary:   "Quick notes that sync nowhere"
+publisher: "Example Ltd"
+contact:   dev@example.com
+website:   https://example.com/notes
+category:  productivity
+colour:    0.120.215
+uses: [
+    notifications "Notes reminds you of a note at the time you set"
+    camera        "Notes attaches a photo to a note"
+]
+requires: [sqlite]
+entry:     %main.reb</pre>
+
+<p>The first eight are required. <code>id</code>: two or more dotted parts, at most 129 characters. <code>build</code>: 1 to 2,100,000,000, only ever going up. <code>icon</code>: a square PNG of at least 1024 pixels. <code>category</code>: utility, productivity, game, education, graphics, audio, video, developer or network. <code>uses</code>: notifications, location or camera. Every fault is reported at once.</p>
+
+<pre class="language-kotlin">// settings.gradle.kts
+pluginManagement {
+    repositories {
+        maven(url = uri("path/to/JEBOL/build/devtools-repo"))
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+// build.gradle.kts
+plugins {
+    id("org.jebol.devtools") version "3.22.5"
+}</pre>
+
+<p><code>./gradlew :devtools:publishDevtools</code> in JEBOL puts the plugin in <code>build/devtools-repo</code>.</p>
+
+<p><code>generateProjects</code> writes each platform's project into the app's folder once; they are yours to edit. A platform's own copy of a script goes in its <code>files/</code> folder. <code>packageAll</code> builds every package this machine can; <code>-Pjebol.skip=android</code> skips one. Packages are written to <code>build/jebol/</code>.</p>
+
+<div class="tabs">
+<div data-tab="Linux">
+<p><code>packageDeb</code>: a <code>.deb</code> that includes its own Java. The app writes its files to <code>~/.local/share/&lt;id&gt;</code>, or <code>$XDG_DATA_HOME/&lt;id&gt;</code>.</p>
+</div>
+<div data-tab="Mac">
+<p><code>packageMac</code>, on a Mac: a <code>.app</code>, signed ad hoc. The app writes its files to <code>~/Library/Application Support/&lt;id&gt;</code>.</p>
+</div>
+<div data-tab="Windows">
+<p><code>packageWindows</code>, on Windows: an installer, and a portable folder. The app writes its files to <code>%APPDATA%\&lt;id&gt;</code>. Each time it starts, the app registers its name and icon with Windows for notifications. The uninstaller removes the registration; for the portable folder, run the app with <code>--uninstall</code>.</p>
+</div>
+<div data-tab="Web">
+<p><code>packageWeb</code>: a site for any static host, with a web app manifest and icons.</p>
+</div>
+<div data-tab="Android">
+<p><code>packageAndroid</code>, with the Android SDK: an APK and an <code>.aab</code>. A release build, <code>-Pjebol.release=true</code>, needs your own key:</p>
+<pre class="language-bash">keytool -genkeypair -v -keystore upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload</pre>
+<p>Name it in <code>android-signing.properties</code> beside <code>app.reb</code> (<code>storeFile</code>, <code>storePassword</code>, <code>keyAlias</code>, <code>keyPassword</code>), or in <code>JEBOL_ANDROID_STORE_FILE</code>, <code>JEBOL_ANDROID_STORE_PASSWORD</code>, <code>JEBOL_ANDROID_KEY_ALIAS</code> and <code>JEBOL_ANDROID_KEY_PASSWORD</code>. Keep it out of git and backed up: an app signed with a lost key cannot be updated.</p>
+</div>
+<div data-tab="iOS">
+<p>Not available yet.</p>
+</div>
+</div>
+
+<p>A desktop app's bundled files are read-only. Files it writes are stored separately and take precedence over a bundled file of the same name. Both appear under <code>%/</code>.</p>
+
+<h2 id="reach">What a script can access</h2>
+
+<div class="tabs">
+<div data-tab="Linux">
+<p>The command line grants every service. Rebol's default SECURE policy then allows reads and writes in the script's folder and <code>~/.rebol/</code>, and asks before any other file access. <code>--root folder</code> restricts file access to that folder.</p>
+</div>
+<div data-tab="Mac">
+<p>The command line grants every service. Rebol's default SECURE policy then allows reads and writes in the script's folder and <code>~/.rebol/</code>, and asks before any other file access. <code>--root folder</code> restricts file access to that folder.</p>
+</div>
+<div data-tab="Windows">
+<p>The command line grants every service. Rebol's default SECURE policy then allows reads and writes in the script's folder and Rebol's data folder, <code>system/options/data</code>, and asks before any other file access. <code>--root folder</code> restricts file access to that folder.</p>
+</div>
+<div data-tab="Web">
+<p>Available: files, stored in the browser when it provides storage and in memory otherwise; the clipboard; MIDI; http and https, through the browser. Not available: tcp, CALL, the environment, certificates.</p>
+</div>
+<div data-tab="Android">
+<p>Available: the app's private storage as the file system, with the app's bundled files readable, and <code>/tmp</code> cleared at each start; the environment variables <code>HOME</code>, <code>PWD</code>, <code>TMPDIR</code>, <code>LANG</code>, <code>USER</code> and <code>LOGNAME</code>; <code>tcp://</code>, <code>tls://</code> and <code>https://</code>, and plain <code>http://</code> where Android allows it; the clipboard while the app is in the foreground. Not available: CALL. Printed output goes to logcat with the tag <code>jebol</code>.</p>
+</div>
+<div data-tab="iOS">
+<p>Not available yet.</p>
+</div>
+</div>
+
+<p>SECURE can only restrict access further, never extend it:</p>
+
+<pre class="language-rebol">secure [file [allow read throw write]]
+secure [envr throw call throw net throw debug throw]
+secure (compose [file throw (folder) allow])</pre>
+
+<table>
+<tr><td><code>allow</code></td><td>permits it</td></tr>
+<tr><td><code>ask</code></td><td>asks at the console; denied if there is no console</td></tr>
+<tr><td><code>throw</code></td><td>raises a security error the script can catch</td></tr>
+<tr><td><code>quit</code></td><td>ends the process with status 101</td></tr>
+</table>
+
+<table>
+<tr><td><code>jebol -s</code>, <code>--secure allow</code></td><td>everything allowed</td></tr>
+<tr><td><code>jebol +s</code>, <code>--secure throw</code></td><td>the script does not run; exit status 1</td></tr>
+<tr><td><code>jebol --secure quit</code></td><td>exit status 101</td></tr>
+</table>
+
+<p>SECURE checks reading, writing and opening files and folders, opening tcp and udp ports, CALL, BROWSE, GET-ENV, SET-ENV, PROTECT, TRACE and LOAD-EXTENSION. It does not check DELETE, RENAME or QUERY of a file, SIZE?, EXISTS?, a port already open, or LIST-ENV. A symbolic link is checked against its target. An uncaught violation ends the command line with status 1.</p>
+
+<p>With <code>--root</code> or an embedded file port, <code>..</code> cannot go above the root, and a link pointing outside it raises a security violation.</p>
+
+<p>The command line trusts the machine's certificate authorities (the macOS keychain, the Windows root store or the Linux bundle) and the JVM's. <code>--cafile</code> adds more. Expired, self-signed, wrongly named and untrusted certificates are refused.</p>
+
+<h2 id="status">Status</h2>
+
+<p>Rebol's own test suite passes, except where real Rebol 3.22.5 fails too and the few places JEBOL differs on purpose; <code>docs/standing.md</code> lists them. Every Rebol 3 datatype is implemented. Running out of memory raises a <code>no-memory</code> error. Not yet written: worked examples, and a reference of every word.</p>
+
+<h2 id="reference">Reference</h2>
+
+<table>
+<tr><td>Embedding: bounds, services and ports</td><td><code>spec/embed.allium</code></td></tr>
+<tr><td>PARSE</td><td><code>spec/parse.allium</code></td></tr>
+<tr><td>Dialects and DELECT</td><td><code>spec/dialect.allium</code></td></tr>
+<tr><td>Values</td><td><code>spec/values.allium</code></td></tr>
+<tr><td>Functions</td><td><code>spec/natives.allium</code></td></tr>
+<tr><td>Loading source</td><td><code>spec/load.allium</code></td></tr>
+<tr><td>Evaluation</td><td><code>spec/eval.allium</code></td></tr>
+</table>
+
+<p>JEBOL is Copyright © 2026 Ben Hoskins, under the Apache License 2.0. It is a port of <a href="https://github.com/Oldes/Rebol3">Oldes/Rebol3</a>, from REBOL, created by Carl Sassenrath (© 2012 REBOL Technologies, © 2012–2026 Rebol Open Source Contributors), also Apache 2.0. The jar contains Rebol's library scripts and the R3 GUI, a few of them modified; <code>org/jebol/mezz/ORDER.txt</code> lists the changes. NOTICE must be kept when redistributing. REBOL is a trademark of REBOL Technologies; JEBOL is not affiliated with it.</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>

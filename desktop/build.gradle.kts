@@ -141,7 +141,10 @@ distributions {
             into("lib") {
                 from(shippedJar)
             }
-            from(core.files("LICENSE", "NOTICE", "using-jebol.md"))
+            from(core.files("LICENSE", "NOTICE"))
+            from(core.file("docs/index.html")) {
+                rename { "using-jebol.html" }
+            }
         }
     }
 }

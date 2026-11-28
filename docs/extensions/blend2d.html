@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>blend2d · JEBOL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+
+<p><a href="../index.html#modules">Using JEBOL</a></p>
+
+<h1>blend2d</h1>
+
+<p>Vector drawing into an image, with Blend2D's draw commands and blend modes. Available on Linux, Mac, Windows and the web. <code>examples/blend2d</code> shows the blend modes.</p>
+
+<pre class="language-rebol">b2d: import 'blend2d
+picture: b2d/draw 40x40 [fill 255.0.0 circle 20x20 15]
+label: b2d/draw 100x40 [fill 0.0.0 font (b2d/font %DejaVuSans.ttf) text 5x30 "Hi"]</pre>
+
+<table>
+<tr><td><code>draw image commands</code></td><td>draws the commands into an image, or into a new image of the given size, and returns it</td></tr>
+<tr><td><code>font file</code></td><td>returns a font handle loaded from a font file</td></tr>
+<tr><td><code>image from</code></td><td>returns an image handle made from an image or a file. Given a size, it raises an error, as in Rebol 3.</td></tr>
+<tr><td><code>path commands</code></td><td>returns a path handle made from path commands</td></tr>
+<tr><td><code>info</code></td><td>returns information about the library; <code>/of</code> about a handle</td></tr>
+<tr><td><code>set-threads count</code></td><td>sets the number of rendering threads</td></tr>
+</table>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../guide.js"></script>
+</body>
+</html>

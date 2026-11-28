@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>easing · JEBOL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+
+<p><a href="../index.html#modules">Using JEBOL</a></p>
+
+<h1>easing</h1>
+
+<p>Easing functions for animation. Available on Linux, Mac, Windows and the web.</p>
+
+<pre class="language-rebol">easing: import 'easing
+easing/in-quad 0.5                          ; 0.25
+easing/tween 0 100 0.5 'in-out-quad         ; 50
+easing/tween 0x0 100x50 0.25 'linear        ; 25x12.5</pre>
+
+<table>
+<tr><td><code>tween from to t ease</code></td><td>returns the value between <code>from</code> and <code>to</code> at <code>t</code>, 0.0 to 1.0, through the easing function named by <code>ease</code>. <code>from</code> and <code>to</code> are numbers, pairs or tuples.</td></tr>
+<tr><td><code>linear x</code></td><td>returns <code>x</code></td></tr>
+<tr><td><code>in-<i>curve</i> x</code>, <code>out-<i>curve</i> x</code></td><td>for <i>curve</i> one of <code>quad</code>, <code>cubic</code>, <code>quart</code>, <code>quint</code>, <code>sine</code>, <code>circ</code>, <code>expo</code>, <code>elastic</code>, <code>back</code>, <code>bounce</code></td></tr>
+<tr><td><code>in-out-<i>curve</i> x</code></td><td>the same curves except <code>quint</code></td></tr>
+</table>
+
+<p>Each function takes a decimal from 0.0 to 1.0 and returns a decimal.</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../guide.js"></script>
+</body>
+</html>

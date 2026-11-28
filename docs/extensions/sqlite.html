@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sqlite · JEBOL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+
+<p><a href="../index.html#modules">Using JEBOL</a></p>
+
+<h1>sqlite</h1>
+
+<p>SQLite databases: the <code>sqlite</code> module and <code>sqlite:</code> scheme of Rebol-SQLite 3.46.0.0, using SQLite 3.54.1. Available on Linux, Mac, Windows, the web and Android.</p>
+
+<div class="tabs">
+<div data-tab="Linux">
+<p>It is a separate jar. Put it on the class path beside JEBOL's, with the libraries built beside it:</p>
+<pre class="language-bash">./gradlew jar :extensions:sqlite:assembleExtension
+java -cp build/libs/jebol-3.22.5.jar:extensions/sqlite/build/jebol-extension/jebol-sqlite.jar org.jebol.adapter.cli.JebolLauncher script.r3</pre>
+</div>
+<div data-tab="Mac">
+<p>It is a separate jar. Put it on the class path beside JEBOL's, with the libraries built beside it:</p>
+<pre class="language-bash">./gradlew jar :extensions:sqlite:assembleExtension
+java -cp build/libs/jebol-3.22.5.jar:extensions/sqlite/build/jebol-extension/jebol-sqlite.jar org.jebol.adapter.cli.JebolLauncher script.r3</pre>
+</div>
+<div data-tab="Windows">
+<p>It is a separate jar. Put it on the class path beside JEBOL's, with the libraries built beside it:</p>
+<pre class="language-dos">gradlew jar :extensions:sqlite:assembleExtension
+java -cp build\libs\jebol-3.22.5.jar;extensions\sqlite\build\jebol-extension\jebol-sqlite.jar org.jebol.adapter.cli.JebolLauncher script.r3</pre>
+</div>
+<div data-tab="Web">
+<p>A packaged app includes it when <code>app.reb</code> lists it in <code>requires</code>.</p>
+</div>
+<div data-tab="Android">
+<p>A packaged app includes it when <code>app.reb</code> lists it in <code>requires</code>.</p>
+</div>
+<div data-tab="iOS">
+<p>Not available yet.</p>
+</div>
+</div>
+
+<pre class="language-rebol">sqlite: import 'sqlite
+db: sqlite/open %notes.db
+sqlite/exec db "CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT)"
+sqlite/eval db ["INSERT INTO notes (text) VALUES (?)" "first note"]
+sqlite/last-insert-id db                          ; 1
+sqlite/eval db "SELECT id, text FROM notes"       ; [1 "first note"]
+
+stmt: sqlite/prepare db "SELECT text FROM notes WHERE id = ?"
+sqlite/step/with stmt [1]                         ; ["first note"]
+sqlite/finalize stmt
+sqlite/close db</pre>
+
+<table>
+<tr><td><code>open file</code></td><td>opens a database and returns its handle</td></tr>
+<tr><td><code>close db</code></td><td>closes a database</td></tr>
+<tr><td><code>exec db sql</code></td><td>runs one or more statements separated by semicolons</td></tr>
+<tr><td><code>eval db query</code></td><td>runs a statement and returns its rows. The query is a string, a block of a string and its parameters, or a prepared statement.</td></tr>
+<tr><td><code>prepare db sql</code></td><td>returns a prepared statement</td></tr>
+<tr><td><code>step stmt</code></td><td>runs a prepared statement and returns a row. <code>/with</code> gives the parameters; <code>/rows</code> returns up to that many rows.</td></tr>
+<tr><td><code>columns stmt</code></td><td>returns a statement's column names</td></tr>
+<tr><td><code>reset stmt</code>, <code>finalize stmt</code></td><td>resets a statement to run again, or deletes it</td></tr>
+<tr><td><code>last-insert-id db</code></td><td>returns the rowid of the last INSERT</td></tr>
+<tr><td><code>trace db mask</code></td><td>sets debug tracing</td></tr>
+<tr><td><code>info</code></td><td>returns information about the library</td></tr>
+<tr><td><code>initialize</code>, <code>shutdown</code></td><td>initialize or release the library</td></tr>
+</table>
+
+<p>The scheme:</p>
+
+<pre class="language-rebol">shop: open/new sqlite:shop.db
+write shop {CREATE TABLE products (name TEXT); INSERT INTO products VALUES ('mug'),('kettle'),('plate')}
+insert shop {SELECT name FROM products ORDER BY name}
+take shop                                         ; ["kettle"]
+read/part shop 2                                  ; ["mug" "plate"]
+pick shop {SELECT count(*) FROM products}         ; [3]
+close shop</pre>
+
+<p><code>open/new</code> creates the file if it is missing. <code>write</code> runs statements, <code>insert</code> prepares one, and <code>take</code>, <code>read</code> and <code>pick</code> return rows.</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../guide.js"></script>
+</body>
+</html>

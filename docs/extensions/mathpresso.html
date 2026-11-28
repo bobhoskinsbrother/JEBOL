@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mathpresso · JEBOL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+
+<p><a href="../index.html#modules">Using JEBOL</a></p>
+
+<h1>mathpresso</h1>
+
+<p>Compiles a math expression once and evaluates it many times. Available on Linux, Mac, Windows and the web.</p>
+
+<pre class="language-rebol">mp: import 'mathpresso
+ctx: mp/context [x y]
+f: mp/compile ctx "x * y + 1"
+mp/eval f make vector! [decimal! 64 [3 4]]      ; 13.0</pre>
+
+<table>
+<tr><td><code>context names</code></td><td>returns a context declaring the variable names, a block of words</td></tr>
+<tr><td><code>compile context expression</code></td><td>compiles an expression string, returning a handle</td></tr>
+<tr><td><code>eval expression values</code></td><td>evaluates a compiled expression with the variables' values, a vector of 64-bit decimals in the context's order</td></tr>
+</table>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../guide.js"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zlib-ng · JEBOL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+
+<p><a href="../index.html#modules">Using JEBOL</a></p>
+
+<h1>zlib-ng</h1>
+
+<p>Deflate compression, raw or in the zlib or gzip format, with streaming. Available on Linux, Mac, Windows and the web.</p>
+
+<pre class="language-rebol">zlib: import 'zlib-ng
+packed: zlib/compress/zlib/level "zlib-ng text" 9
+to string! zlib/decompress/zlib packed</pre>
+
+<p>Streaming:</p>
+
+<pre class="language-rebol">enc: zlib/make-encoder
+zlib/write enc "streamed "
+packed: zlib/write/finish enc "text"
+
+dec: zlib/make-decoder
+zlib/write dec packed
+to string! zlib/read dec          ; "streamed text"</pre>
+
+<table>
+<tr><td><code>compress data</code></td><td>compresses a binary or string. <code>/level</code> 0 to 9. <code>/zlib</code> or <code>/gzip</code> selects the format; the default is raw Deflate. <code>/part</code> limits the input length.</td></tr>
+<tr><td><code>decompress data</code></td><td>decompresses a binary, with the same <code>/zlib</code> and <code>/gzip</code>. <code>/size</code> limits the output length. <code>/part</code> limits the input length.</td></tr>
+<tr><td><code>make-encoder</code></td><td>returns a streaming encoder. <code>/level</code> 0 to 9, default 6. <code>/window</code> 8 to 15 for zlib, -8 to -15 for raw Deflate, 24 to 31 for gzip. <code>/strategy</code> one of <code>z_filtered</code>, <code>z_huffman_only</code>, <code>z_rle</code>, <code>z_fixed</code>.</td></tr>
+<tr><td><code>make-zlib-encoder</code>, <code>make-gzip-encoder</code></td><td>return a zlib or gzip encoder. <code>/level</code> as above.</td></tr>
+<tr><td><code>make-decoder</code></td><td>returns a streaming decoder. <code>/window</code> as above; by default the format is detected.</td></tr>
+<tr><td><code>make-zlib-decoder</code>, <code>make-gzip-decoder</code></td><td>return a zlib or gzip decoder</td></tr>
+<tr><td><code>write codec data</code></td><td>adds data to a codec. <code>/finish</code> ends the stream and returns the encoded data; <code>/flush</code> returns the data encoded so far.</td></tr>
+<tr><td><code>read codec</code></td><td>returns the data a codec has produced</td></tr>
+<tr><td><code>version</code></td><td>returns the library version</td></tr>
+</table>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../guide.js"></script>
+</body>
+</html>
