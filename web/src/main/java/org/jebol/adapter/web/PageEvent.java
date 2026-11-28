@@ -1,10 +1,13 @@
 package org.jebol.adapter.web;
 
+import org.jebol.domain.host.Fired;
+import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.Navigation;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.value.EventCatalogue;
 
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -71,6 +74,24 @@ final class PageEvent {
                 navigation.reportArrival(index, address);
             }
         }));
+    }
+
+    boolean isFiring() {
+        return eventFields.text("type").filter("fired"::equals).isPresent();
+    }
+
+    Optional<Fired> readFiring() {
+        if (!isFiring()) {
+            return Optional.empty();
+        }
+        return eventFields.text("kind").flatMap(PageEvent::firingKind)
+                .flatMap(kind -> eventFields.text("name").map(name -> new Fired(kind, name)));
+    }
+
+    private static Optional<Firing.Kind> firingKind(String written) {
+        return Arrays.stream(Firing.Kind.values())
+                .filter(kind -> kind.name().equalsIgnoreCase(written))
+                .findFirst();
     }
 
     boolean isFile() {

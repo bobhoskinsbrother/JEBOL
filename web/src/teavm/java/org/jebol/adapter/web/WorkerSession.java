@@ -30,6 +30,7 @@ final class WorkerSession implements PageViewer {
 
     private final PickedFiles files;
     private final PageMidiDevices midi;
+    private final WebBackground background;
     private final OneSurfaceScreen screen;
     private final Interpreter interpreter;
     private final HistoryMessage history = new HistoryMessage();
@@ -42,6 +43,7 @@ final class WorkerSession implements PageViewer {
         WorkerRoundTrip page = new WorkerRoundTrip();
         files = new PickedFiles(new MemoryFiles(BrowserStore.openForPage()), PICK_FOLDER, page);
         midi = new PageMidiDevices(page, this::takePostedLines);
+        background = new WebBackground(page);
         HostPorts ports = HostPorts.none()
                 .withCarriedFiles(new ClasspathFiles())
                 .withMachine(new PropertiesMachine())
@@ -53,7 +55,8 @@ final class WorkerSession implements PageViewer {
                 .withWindows(new PageWindows(page, files))
                 .withClipboard(new PageClipboard(page))
                 .withMidiDevices(midi)
-                .withImages(new BrowserImageCodec(new BrowserImages()));
+                .withImages(new BrowserImageCodec(new BrowserImages()))
+                .withBackground(background);
         screen = PageScreen.showTo(this, ports.carriedFiles());
         interpreter = Interpreter.createOn(ports.withScreen(screen), this::relayPrinted,
                 addSiteExtensions(new ShippedPageBounds().bounds()));
@@ -147,6 +150,8 @@ final class WorkerSession implements PageViewer {
             }
         } else if (said.isKeyboardMeasurement()) {
             screen.measureKeyboard(said.height());
+        } else if (said.isFiring()) {
+            said.readFiring().ifPresent(background::hear);
         } else if (said.isFile()) {
             said.readFileName().ifPresent(name -> said.readFileText().ifPresent(text -> storeHandedFile(name, text)));
         } else if (said.isArrival() || said.isMove()) {

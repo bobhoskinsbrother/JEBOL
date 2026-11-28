@@ -32,16 +32,17 @@ class TheShippedPageGrantsFromTheSourceTest {
                 .containsExactlyInAnyOrder(
                         HostService.CONSOLE, HostService.FILES, HostService.WORKING_DIRECTORY,
                         HostService.CLOCK, HostService.WINDOWS, HostService.NAVIGATION,
-                        HostService.CLIPBOARD, HostService.MIDI, HostService.WEB);
+                        HostService.CLIPBOARD, HostService.MIDI, HostService.WEB, HostService.SCHEDULED_JOB);
     }
 
     @Test
-    @DisplayName("and marks the four a page has not got unavailable, naming a browser")
+    @DisplayName("and marks the six a page has not got unavailable, naming a browser")
     void marksWhatAPageHasNotGot() {
         assertThat(Arrays.stream(HostService.values()).filter(shipped::isUnavailable))
                 .containsExactlyInAnyOrder(
                         HostService.NETWORK, HostService.PROCESSES,
-                        HostService.ENVIRONMENT, HostService.CERTIFICATES);
+                        HostService.ENVIRONMENT, HostService.CERTIFICATES,
+                        HostService.FOREGROUND_SERVICE, HostService.ALARM);
         assertThat(shipped.hostName()).isEqualTo("a browser");
     }
 

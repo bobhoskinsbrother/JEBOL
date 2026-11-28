@@ -78,6 +78,16 @@
   }
 
   worker.onmessage = hearWorker;
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('jebol-service-worker.js').catch(problem =>
+        console.error('the service worker could not be registered: ' + problem));
+    navigator.serviceWorker.addEventListener('message', event => {
+      if (event.data && event.data.type === 'fired') {
+        postToWorker({ type: 'fired', kind: event.data.kind, name: event.data.name });
+      }
+    });
+  }
   worker.onerror = problem => {
     loading.fail('JEBOL could not start: ' + problem.message);
     finishTheLine();

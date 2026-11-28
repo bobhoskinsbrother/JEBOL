@@ -40,7 +40,7 @@ public final class AnOperatorAtThePage implements AutoCloseable {
     private static final Duration PATIENCE = Duration.ofSeconds(60);
 
     private static final List<String> PERMISSIONS_EVERY_PAGE_IS_GRANTED =
-            List.of("clipboardReadWrite", "clipboardSanitizedWrite", "midi", "midiSysex");
+            List.of("clipboardReadWrite", "clipboardSanitizedWrite", "midi", "midiSysex", "periodicBackgroundSync");
 
     private final PageBrowsers browsers;
     private final String browserName;
