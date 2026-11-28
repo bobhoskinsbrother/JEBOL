@@ -3,6 +3,8 @@ package org.jebol.android;
 import android.content.Context;
 
 import org.jebol.adapter.android.ActivityRequests;
+import org.jebol.adapter.android.AndroidBackground;
+import org.jebol.adapter.android.FiringHub;
 import org.jebol.adapter.android.AndroidHistory;
 import org.jebol.adapter.android.AndroidHost;
 import org.jebol.adapter.android.BrowsedFiles;
@@ -56,7 +58,9 @@ public final class AppSession implements AutoCloseable {
                 .orElse(given);
         OneSurfaceScreen screen = OneSurfaceScreen.showTo(view, history, ports.carriedFiles());
         view.reportTo(screen);
-        Interpreter interpreter = Interpreter.createOn(ports.withScreen(screen), output, bounds);
+        Interpreter interpreter = Interpreter.createOn(ports.withScreen(screen)
+                .withBackground(AndroidBackground.of(context)), output, bounds);
+        FiringHub.appStarted();
         return new AppSession(history, screen, interpreter);
     }
 
@@ -75,6 +79,9 @@ public final class AppSession implements AutoCloseable {
                 .grant(HostService.CLIPBOARD)
                 .grant(HostService.NETWORK)
                 .grant(HostService.CERTIFICATES)
+                .grant(HostService.FOREGROUND_SERVICE)
+                .grant(HostService.SCHEDULED_JOB)
+                .grant(HostService.ALARM)
                 .markUnavailable(HostService.MIDI)
                 .markUnavailable(HostService.WEB)
                 .markUnavailable(HostService.PROCESSES)
@@ -105,6 +112,7 @@ public final class AppSession implements AutoCloseable {
 
     @Override
     public void close() {
+        FiringHub.appStopped();
         interpreter.cancel();
     }
 }

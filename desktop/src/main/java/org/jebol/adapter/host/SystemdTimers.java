@@ -5,8 +5,6 @@ import org.jebol.domain.host.Timing;
 
 import java.nio.file.Path;
 import java.time.DayOfWeek;
-import java.time.Duration;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -23,10 +21,6 @@ public final class SystemdTimers {
     private static final Map<Timing.Unit, String> SPELLED = Map.of(
             Timing.Unit.SECONDS, "s", Timing.Unit.MINUTES, "min", Timing.Unit.HOURS, "h",
             Timing.Unit.DAYS, "d", Timing.Unit.WEEKS, "w");
-    private static final Map<Timing.Unit, Duration> LENGTHS = Map.of(
-            Timing.Unit.SECONDS, Duration.ofSeconds(1), Timing.Unit.MINUTES, Duration.ofMinutes(1),
-            Timing.Unit.HOURS, Duration.ofHours(1), Timing.Unit.DAYS, Duration.ofDays(1),
-            Timing.Unit.WEEKS, Duration.ofDays(7));
 
     private final String identity;
     private final Path launcher;
@@ -68,7 +62,7 @@ public final class SystemdTimers {
                 %s
                 [Install]
                 WantedBy=timers.target
-                """.formatted(identity, firing.name(), firing.kind().name(), TimingText.write(firing.timing()),
+                """.formatted(identity, firing.name(), firing.kind().name(), Timing.write(firing.timing()),
                 firing.script(), triggerFor(firing, now));
     }
 
@@ -78,10 +72,8 @@ public final class SystemdTimers {
                     OnActiveSec=%1$s
                     OnUnitActiveSec=%1$s
                     """.formatted(count + SPELLED.get(unit));
-            case Timing.At(Optional<LocalDate> date, LocalTime time) ->
-                    exactly(date.map(day -> day.atTime(time)).orElseGet(() -> nextAt(time, now)).format(MOMENT));
-            case Timing.In(int count, Timing.Unit unit) ->
-                    exactly(now.plus(LENGTHS.get(unit).multipliedBy(count)).format(MOMENT));
+            case Timing.At at -> exactly(at.nextFiringAfter(now).format(MOMENT));
+            case Timing.In in -> exactly(in.nextFiringAfter(now).format(MOMENT));
             case Timing.EveryDayAt(Optional<DayOfWeek> weekday, LocalTime time) -> exactly(weekday
                     .map(day -> day.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + " ")
                     .orElse("") + "*-*-* " + time.format(CLOCK));
@@ -95,12 +87,4 @@ public final class SystemdTimers {
                 """.formatted(calendar);
     }
 
-    private static LocalDateTime nextAt(LocalTime time, LocalDateTime now) {
-        LocalDateTime today = now.toLocalDate().atTime(time);
-        return today.isAfter(now) ? today : today.plusDays(1);
-    }
-
-    static boolean isOneOff(Timing timing) {
-        return timing instanceof Timing.At || timing instanceof Timing.In;
-    }
 }

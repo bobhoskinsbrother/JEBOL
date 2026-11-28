@@ -2,13 +2,19 @@ package org.jebol.adapter.cli;
 
 import org.jebol.adapter.host.AppActivation;
 import org.jebol.adapter.host.AwtTrayPresence;
+import org.jebol.adapter.host.DesktopBackground;
+import org.jebol.adapter.host.LaunchdAgents;
 import org.jebol.adapter.host.LinuxBackground;
+import org.jebol.adapter.host.MacBackground;
+import org.jebol.adapter.host.MacKeepAwake;
+import org.jebol.adapter.host.ScheduledTasks;
 import org.jebol.adapter.host.SystemdTimers;
 import org.jebol.adapter.host.TrayPresence;
+import org.jebol.adapter.host.WindowsBackground;
+import org.jebol.adapter.host.WindowsKeepAwake;
 import org.jebol.domain.host.BackgroundPort;
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
-import org.jebol.domain.host.Scheduled;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -26,13 +32,13 @@ final class LaunchedBackground implements AutoCloseable {
     private static final Path SYSTEM_UNITS = Path.of("/etc/systemd/system");
 
     private final BackgroundPort port;
-    private final Optional<LinuxBackground> linux;
+    private final Optional<DesktopBackground> desktop;
     private final Optional<Path> socket;
     private Optional<AppActivation> listening = Optional.empty();
 
-    private LaunchedBackground(BackgroundPort port, Optional<LinuxBackground> linux, Optional<Path> socket) {
+    private LaunchedBackground(BackgroundPort port, Optional<DesktopBackground> desktop, Optional<Path> socket) {
         this.port = port;
-        this.linux = linux;
+        this.desktop = desktop;
         this.socket = socket;
     }
 
@@ -41,7 +47,14 @@ final class LaunchedBackground implements AutoCloseable {
         if (packaged.isEmpty()) {
             return new LaunchedBackground(new BareScriptBackground(), Optional.empty(), Optional.empty());
         }
-        if (launcher.isEmpty() || !systemName.toLowerCase(Locale.ROOT).startsWith("linux")) {
+        String system = systemName.toLowerCase(Locale.ROOT);
+        if (launcher.isPresent() && system.startsWith("windows")) {
+            return onWindows(packaged.get(), Path.of(launcher.get()), environment, userHome);
+        }
+        if (launcher.isPresent() && system.startsWith("mac")) {
+            return onMac(packaged.get(), Path.of(launcher.get()), userHome);
+        }
+        if (launcher.isEmpty() || !system.startsWith("linux")) {
             return new LaunchedBackground(BackgroundPort.none(), Optional.empty(), Optional.empty());
         }
         String identity = packaged.get().identity();
@@ -56,6 +69,28 @@ final class LaunchedBackground implements AutoCloseable {
                 Optional.of(runtimeFolder(environment).resolve(identity + SOCKET_SUFFIX)));
     }
 
+    private static LaunchedBackground onWindows(PackagedApp app, Path launcher, Map<String, String> environment,
+                                                String userHome) {
+        Path folder = Optional.ofNullable(environment.get("LOCALAPPDATA")).map(Path::of)
+                .orElseGet(() -> Path.of(userHome, "AppData", "Local")).resolve(app.identity());
+        WindowsBackground windows = new WindowsBackground(new ScheduledTasks(app.identity(), launcher), folder,
+                arguments -> runCommand(List.of("schtasks"), arguments),
+                new AwtTrayPresence(app.identity(), app.icon()), new WindowsKeepAwake(), Clock.systemDefaultZone());
+        return new LaunchedBackground(windows, Optional.of(windows),
+                Optional.of(folder.resolve(app.identity() + SOCKET_SUFFIX)));
+    }
+
+    private static LaunchedBackground onMac(PackagedApp app, Path launcher, String userHome) {
+        Path library = Path.of(userHome, "Library");
+        MacBackground mac = new MacBackground(new LaunchdAgents(app.identity(), launcher),
+                library.resolve("LaunchAgents"),
+                library.resolve("Application Support").resolve("JEBOL").resolve(app.identity() + ".scheduled"),
+                arguments -> runCommand(List.of("launchctl"), arguments),
+                new AwtTrayPresence(app.identity(), app.icon()), new MacKeepAwake(), Clock.systemDefaultZone());
+        return new LaunchedBackground(mac, Optional.of(mac),
+                Optional.of(library.resolve("Caches").resolve(app.identity() + SOCKET_SUFFIX)));
+    }
+
     BackgroundPort port() {
         return port;
     }
@@ -65,18 +100,14 @@ final class LaunchedBackground implements AutoCloseable {
     }
 
     Optional<String> hearAsStartingAndFindScript(Fired fired) {
-        Optional<String> script = linux.flatMap(background -> background.listScheduled().stream()
-                .map(Scheduled::firing)
-                .filter(firing -> firing.name().equals(fired.name()))
-                .findFirst()
-                .map(Firing::script));
-        linux.ifPresent(background -> background.hear(new Fired(fired.kind(), fired.name(), true)));
+        Optional<String> script = desktop.flatMap(background -> background.find(fired.name())).map(Firing::script);
+        desktop.ifPresent(background -> background.hear(new Fired(fired.kind(), fired.name(), true)));
         return script;
     }
 
     void listen() {
-        if (linux.isPresent() && socket.isPresent()) {
-            listening = Optional.of(AppActivation.listen(socket.get(), linux.get()::hear));
+        if (desktop.isPresent() && socket.isPresent()) {
+            listening = Optional.of(AppActivation.listen(socket.get(), desktop.get()::hear));
         }
     }
 
@@ -101,8 +132,13 @@ final class LaunchedBackground implements AutoCloseable {
     }
 
     private static void runSystemctl(List<String> manager, List<String> arguments) {
-        List<String> command = new ArrayList<>(List.of("systemctl"));
-        command.addAll(manager);
+        List<String> program = new ArrayList<>(List.of("systemctl"));
+        program.addAll(manager);
+        runCommand(program, arguments);
+    }
+
+    private static void runCommand(List<String> program, List<String> arguments) {
+        List<String> command = new ArrayList<>(program);
         command.addAll(arguments);
         try {
             Process running = new ProcessBuilder(command).redirectErrorStream(true)
@@ -111,7 +147,7 @@ final class LaunchedBackground implements AutoCloseable {
                 throw new BackgroundPort.Unreachable(String.join(" ", command) + " failed with " + running.exitValue());
             }
         } catch (IOException unstarted) {
-            throw new BackgroundPort.Unreachable("systemctl could not be started: " + unstarted.getMessage());
+            throw new BackgroundPort.Unreachable(program.getFirst() + " could not be started: " + unstarted.getMessage());
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new BackgroundPort.Unreachable(String.join(" ", command) + " was interrupted");

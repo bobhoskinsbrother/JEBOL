@@ -9,7 +9,11 @@ public enum Service {
     NOTIFICATIONS(List.of("android.permission.POST_NOTIFICATIONS"), Optional.empty()),
     LOCATION(List.of("android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"),
             Optional.of("NSLocationWhenInUseUsageDescription")),
-    CAMERA(List.of("android.permission.CAMERA"), Optional.of("NSCameraUsageDescription"));
+    CAMERA(List.of("android.permission.CAMERA"), Optional.of("NSCameraUsageDescription")),
+    FOREGROUND_SERVICE(List.of("android.permission.FOREGROUND_SERVICE",
+            "android.permission.FOREGROUND_SERVICE_SPECIAL_USE", "android.permission.POST_NOTIFICATIONS"),
+            Optional.empty()),
+    ALARM(List.of("android.permission.SCHEDULE_EXACT_ALARM"), Optional.empty());
 
     private final List<String> androidPermissions;
     private final Optional<String> macUsageKey;
@@ -20,7 +24,7 @@ public enum Service {
     }
 
     public String word() {
-        return name().toLowerCase(Locale.ROOT);
+        return name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
     public List<String> androidPermissions() {

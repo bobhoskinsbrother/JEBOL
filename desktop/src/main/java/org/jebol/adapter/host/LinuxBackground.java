@@ -1,9 +1,9 @@
 package org.jebol.adapter.host;
 
-import org.jebol.domain.host.BackgroundPort;
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.Scheduled;
+import org.jebol.domain.host.Timing;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public final class LinuxBackground implements BackgroundPort {
+public final class LinuxBackground implements DesktopBackground {
 
     private static final String TIMER = ".timer";
     private static final String SERVICE = ".service";
@@ -52,11 +52,17 @@ public final class LinuxBackground implements BackgroundPort {
         this.clock = clock;
     }
 
+    @Override
+    public Optional<Firing> find(String name) {
+        return readTimer(name).map(Scheduled::firing);
+    }
+
+    @Override
     public void hear(Fired heard) {
         fired.add(heard);
         if (heard.kind() == Firing.Kind.ALARM) {
             readTimer(heard.name())
-                    .filter(scheduled -> SystemdTimers.isOneOff(scheduled.firing().timing()))
+                    .filter(scheduled -> scheduled.firing().timing().isOneOff())
                     .ifPresent(oneOff -> cancel(heard.name()));
         }
     }
@@ -136,7 +142,7 @@ public final class LinuxBackground implements BackgroundPort {
                     .collect(Collectors.toMap(line -> line.substring(0, line.indexOf('=')),
                             line -> line.substring(line.indexOf('=') + 1)));
             return Optional.of(new Scheduled(new Firing(Firing.Kind.valueOf(keys.get(KIND_KEY)), name,
-                    TimingText.read(keys.get(TIMING_KEY)), keys.get(SCRIPT_KEY)), true));
+                    Timing.read(keys.get(TIMING_KEY)), keys.get(SCRIPT_KEY)), true));
         } catch (IOException unread) {
             throw new UncheckedIOException(unread);
         }

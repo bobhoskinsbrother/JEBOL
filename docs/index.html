@@ -227,16 +227,16 @@ scheduled                                    ; [[sync [every 15 minutes] %sync.r
 <p>Each is a systemd user timer; a packaged service's are system timers. A foreground-service shows a tray icon where the desktop has a tray.</p>
 </div>
 <div data-tab="Mac">
-<p>Not available yet.</p>
+<p>Each is a launchd agent in <code>~/Library/LaunchAgents</code>. A foreground-service shows a menu-bar icon and keeps the Mac from sleeping.</p>
 </div>
 <div data-tab="Windows">
-<p>Not available yet.</p>
+<p>Each is a Task Scheduler task under <code>\JEBOL\&lt;id&gt;</code>; an alarm wakes the computer where its power settings allow. A foreground-service shows a notification-area icon and keeps the computer from sleeping.</p>
 </div>
 <div data-tab="Web">
 <p>Not available yet.</p>
 </div>
 <div data-tab="Android">
-<p>Not available yet.</p>
+<p>A foreground-service is a foreground service with an ongoing notification showing its purpose. A scheduled-job is a job Android runs at least every fifteen minutes; an alarm is set exactly where the user allows exact alarms, and is marked <code>inexact</code> otherwise. Alarms are set again after the phone restarts. <code>app.reb</code> lists <code>foreground-service</code> and <code>alarm</code> in <code>uses</code>.</p>
 </div>
 <div data-tab="iOS">
 <p>Not available yet.</p>
