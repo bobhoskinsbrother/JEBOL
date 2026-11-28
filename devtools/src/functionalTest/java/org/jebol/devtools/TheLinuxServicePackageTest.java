@@ -56,7 +56,8 @@ class TheLinuxServicePackageTest {
 
         String launcherSettings;
         try (Stream<Path> found = Files.walk(unpacked)) {
-            launcherSettings = Files.readString(found.filter(path -> path.toString().endsWith(".cfg"))
+            launcherSettings = Files.readString(found
+                    .filter(path -> path.toString().endsWith(".cfg") && path.getParent().endsWith("app"))
                     .findFirst().orElseThrow());
         }
         assertThat(launcherSettings)

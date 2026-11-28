@@ -28,6 +28,7 @@ import java.util.Optional;
 final class LaunchedBackground implements AutoCloseable {
 
     private static final String SOCKET_SUFFIX = ".socket";
+    private static final String SOCKET_IN_APPS_OWN_FOLDER = "app.socket";
     private static final String USER_MANAGER = "--user";
     private static final Path SYSTEM_UNITS = Path.of("/etc/systemd/system");
 
@@ -77,7 +78,7 @@ final class LaunchedBackground implements AutoCloseable {
                 arguments -> runCommand(List.of("schtasks"), arguments),
                 new AwtTrayPresence(app.identity(), app.icon()), new WindowsKeepAwake(), Clock.systemDefaultZone());
         return new LaunchedBackground(windows, Optional.of(windows),
-                Optional.of(folder.resolve(app.identity() + SOCKET_SUFFIX)));
+                Optional.of(folder.resolve(SOCKET_IN_APPS_OWN_FOLDER)));
     }
 
     private static LaunchedBackground onMac(PackagedApp app, Path launcher, String userHome) {

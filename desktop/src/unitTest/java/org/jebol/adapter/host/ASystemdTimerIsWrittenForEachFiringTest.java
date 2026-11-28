@@ -19,8 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ASystemdTimerIsWrittenForEachFiringTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 28, 10, 0);
-    private static final SystemdTimers TIMERS = new SystemdTimers("com.example.notes",
-            Path.of("/opt/com.example.notes/bin/notes"));
+    private static final Path LAUNCHER = Path.of("/opt/com.example.notes/bin/notes");
+    private static final SystemdTimers TIMERS = new SystemdTimers("com.example.notes", LAUNCHER);
 
     private static Firing alarm(Timing timing) {
         return new Firing(Firing.Kind.ALARM, "wake", timing, "morning.reb");
@@ -38,7 +38,7 @@ class ASystemdTimerIsWrittenForEachFiringTest {
         assertThat(TIMERS.serviceFor(alarm(new Timing.EveryDayAt(Optional.empty(), LocalTime.of(8, 30)))))
                 .contains("Type=oneshot")
                 .contains("""
-                        ExecStart="/opt/com.example.notes/bin/notes" --fired alarm wake""");
+                        ExecStart="%s" --fired alarm wake""".formatted(LAUNCHER));
     }
 
     @Test

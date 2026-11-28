@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class AFiringReachesTheRunningAppThroughItsSocketTest {
 
-    @TempDir
+    @TempDir(factory = AShortFolderForASocket.class)
     Path runtime;
 
     @Test
