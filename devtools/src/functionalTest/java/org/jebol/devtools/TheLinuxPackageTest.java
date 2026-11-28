@@ -39,6 +39,7 @@ class TheLinuxPackageTest {
 
     private static String run(String... command) throws IOException, InterruptedException {
         Process running = new ProcessBuilder(command).redirectErrorStream(true).start();
+        running.getOutputStream().close();
         String output = new String(running.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertThat(running.waitFor()).as(String.join(" ", command) + "\n" + output).isZero();
         return output;
@@ -107,12 +108,21 @@ class TheLinuxPackageTest {
         run("dpkg-deb", "-x", deb.toString(), unpacked.toString());
 
         assertThat(unpacked.resolve("opt/com.example.notes/lib/app/notes.cfg")).content()
-                .contains("arguments=--packaged")
-                .contains("arguments=com.example.notes")
-                .contains("arguments=--carried")
-                .contains("arguments=$APPDIR/jebol-app")
-                .contains("arguments=--screen=window")
-                .contains("arguments=main.reb");
+                .contains("java-options=-Djebol.packaged=com.example.notes")
+                .contains("java-options=-Djebol.carried=$APPDIR/jebol-app")
+                .contains("java-options=-Djebol.entry=main.reb")
+                .doesNotContain("arguments=");
+    }
+
+    @Test
+    @DisplayName("and an argument given to the launcher leaves it the packaged app, so --uninstall reaches the app")
+    void anArgumentLeavesItThePackagedApp() throws Exception {
+        Path unpacked = directory.resolve("given-an-argument");
+        run("dpkg-deb", "-x", deb.toString(), unpacked.toString());
+
+        String answered = run(unpacked.resolve("opt/com.example.notes/bin/notes").toString(), "--uninstall");
+
+        assertThat(answered).contains("com.example.notes registered nothing with this system");
     }
 
     @Test
@@ -122,8 +132,7 @@ class TheLinuxPackageTest {
         run("dpkg-deb", "-x", deb.toString(), unpacked.toString());
 
         assertThat(unpacked.resolve("opt/com.example.notes/lib/app/notes.cfg")).content()
-                .contains("arguments=--icon")
-                .contains("arguments=$APPDIR/jebol-app-icon.png");
+                .contains("java-options=-Djebol.icon=$APPDIR/jebol-app-icon.png");
         assertThat(unpacked.resolve("opt/com.example.notes/lib/app/jebol-app-icon.png")).isRegularFile();
     }
 }

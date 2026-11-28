@@ -4112,11 +4112,16 @@ the proof that it works.
 - **Android's runtime is the library `android/runtime`,** namespace
   `org.jebol.android.runtime`, since an app and a library may not share one;
   a generated manifest names `org.jebol.android.JebolActivity`.
-- **A packaged desktop app is started `--packaged <id> --carried
-  $APPDIR/jebol-app <entry>`.** Its store is the script's root, as `--root`
-  makes a folder one, with the carried files beneath it through
+- **A packaged desktop app's launcher sets `jebol.packaged`, `jebol.carried`,
+  `jebol.icon` and `jebol.entry` as Java options,** and JEBOL turns them into
+  `--packaged <id> --carried $APPDIR/jebol-app --icon … --screen=window
+  <entry>`, followed by whatever the launcher was given. They are not
+  jpackage's `--arguments`, which a launcher uses only when it is given no
+  arguments: `Notes.exe --uninstall` then started a plain console (found by
+  `ci try-windows --app`, 2026-11-28). Its store is the script's root, as
+  `--root` makes a folder one, with the carried files beneath it through
   `LayeredFiles`; R3's data folder, `.rebol/`, lands in the store. jpackage
-  expands `$APPDIR` in the launcher's arguments.
+  expands `$APPDIR` in Java options.
 - **A `.deb` installs its desktop entry as `<identity>.desktop`,** with
   install scripts of its own calling `xdg-desktop-menu --novendor`, since
   jpackage's would name it `<package>-<launcher>.desktop` and the desktop ID
