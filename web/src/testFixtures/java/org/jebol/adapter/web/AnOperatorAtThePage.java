@@ -30,6 +30,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -48,6 +50,8 @@ public final class AnOperatorAtThePage implements AutoCloseable {
     private final List<String> deniedPermissions = new ArrayList<>();
     private final BlockingQueue<UserPromptOpened> leavePrompts = new LinkedBlockingQueue<>();
     private Optional<UserPromptOpened> openLeavePrompt = Optional.empty();
+    private Optional<ChromesDevToolsSocket> serviceWorkersConsole = Optional.empty();
+    private final List<String> serviceWorkerSaid = new java.util.concurrent.CopyOnWriteArrayList<>();
     private Optional<BrowsingContextInspector> watchingForLeavePrompts = Optional.empty();
     private Optional<String> consoleRecorder = Optional.empty();
 
@@ -217,6 +221,70 @@ public final class AnOperatorAtThePage implements AutoCloseable {
 
     public void goesElsewhere(String path) {
         browser.get(origin + path);
+    }
+
+    public void leavesTheOrigin() {
+        browser.get("about:blank");
+    }
+
+    public void returnsToThePage() {
+        browser.get(origin + "/");
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<String> readThePeriodicSyncTags() {
+        return (List<String>) ((JavascriptExecutor) browser).executeAsyncScript("""
+                const answered = arguments[arguments.length - 1];
+                navigator.serviceWorker.ready
+                    .then(registration => registration.periodicSync.getTags())
+                    .then(answered, problem => answered([String(problem)]));
+                """);
+    }
+
+    @SuppressWarnings("unchecked")
+    public void firesThePeriodicSync(String tag) {
+        CompletableFuture<String> registration = new CompletableFuture<>();
+        try (ChromesDevToolsSocket devTools = ChromesDevToolsSocket.openOn((ChromeDriver) browser)) {
+            devTools.listen("ServiceWorker.workerRegistrationUpdated", updated ->
+                    ((List<Map<String, Object>>) updated.get("registrations")).stream()
+                            .filter(each -> !Boolean.TRUE.equals(each.get("isDeleted")))
+                            .filter(each -> String.valueOf(each.get("scopeURL")).startsWith(origin))
+                            .findFirst()
+                            .ifPresent(each -> registration.complete(String.valueOf(each.get("registrationId")))));
+            devTools.send("ServiceWorker.enable", Map.of());
+            String registered = registration.get(30, TimeUnit.SECONDS);
+            listenToTheServiceWorker();
+            devTools.send("ServiceWorker.dispatchPeriodicSyncEvent", Map.of(
+                    "origin", origin,
+                    "registrationId", registered,
+                    "tag", tag));
+            devTools.send("ServiceWorker.disable", Map.of());
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(interrupted);
+        } catch (ExecutionException | java.util.concurrent.TimeoutException unregistered) {
+            throw new IllegalStateException("Chrome reported no service worker for " + origin, unregistered);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void listenToTheServiceWorker() {
+        if (serviceWorkersConsole.isPresent()) {
+            return;
+        }
+        ChromesDevToolsSocket worker = ChromesDevToolsSocket.openOnServiceWorker((ChromeDriver) browser,
+                origin + "/jebol-service-worker.js");
+        worker.listen("Runtime.consoleAPICalled", called -> serviceWorkerSaid.add(called.get("type") + " "
+                + ((List<Map<String, Object>>) called.get("args")).stream()
+                        .map(argument -> String.valueOf(argument.getOrDefault("value", argument.get("description"))))
+                        .collect(Collectors.joining(" "))));
+        worker.listen("Runtime.exceptionThrown", thrown -> serviceWorkerSaid.add("thrown " + thrown.get("exceptionDetails")));
+        worker.send("Runtime.enable", Map.of());
+        serviceWorkersConsole = Optional.of(worker);
+    }
+
+    public List<String> readTheServiceWorkersConsole() {
+        return List.copyOf(serviceWorkerSaid);
     }
 
     public void waitUntilTheAddressIs(String hash) {
@@ -391,6 +459,7 @@ public final class AnOperatorAtThePage implements AutoCloseable {
         }
         try {
             watchingForLeavePrompts.ifPresent(BrowsingContextInspector::close);
+            serviceWorkersConsole.ifPresent(ChromesDevToolsSocket::close);
             consoleRecorder.ifPresent(new Script(browser)::removePreloadScript);
             if (userContext != null) {
                 new Browser(browser).removeUserContext(userContext);

@@ -15,4 +15,9 @@ public class WorkerInterpreter {
     public static void runScript(String source) {
         session.handOver(source);
     }
+
+    @JSExport
+    public static void runFiring(String kind, String name, String script) {
+        session.runFiring(kind, name, script);
+    }
 }

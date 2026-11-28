@@ -61,7 +61,7 @@ tasks.named<org.teavm.gradle.tasks.CopyWasmGCRuntimeTask>("copyWasmGCRuntime") {
 val copyWorkerScript = tasks.register<Copy>("copyWorkerScript") {
     group = "build"
     description = "Put the worker's shell script beside the WebAssembly module"
-    from("src/teavm/js/jebol-worker.js")
+    from("src/teavm/js/jebol-worker.js", "src/teavm/js/jebol-worker-host.js")
     into(webBuild)
 }
 
@@ -194,7 +194,7 @@ tasks.register<Sync>("assembleSite") {
     into(siteDirectory)
     from(theApp)
     from(webBuild) {
-        include("jebol-web.wasm", "jebol-web-runtime.js", "jebol-worker.js", "jebol-asks.js",
+        include("jebol-web.wasm", "jebol-web-runtime.js", "jebol-worker.js", "jebol-worker-host.js", "jebol-asks.js",
             "jebol-navigation.js", "jebol-paint.js", "jebol-screen.js", "jebol-input.js", "jebol-loading.js",
             "jebol-runner.js", "jebol-service-worker.js",
             "NotoSans-Regular.ttf")
