@@ -27,5 +27,11 @@ public enum HostService {
 
     CERTIFICATES,
 
-    NAVIGATION
+    NAVIGATION,
+
+    FOREGROUND_SERVICE,
+
+    SCHEDULED_JOB,
+
+    ALARM
 }

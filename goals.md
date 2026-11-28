@@ -214,6 +214,13 @@ opening a file with the app use the same channel.
   Windows, through `ci try-windows`; the web; macOS last, through a script the
   owner runs until goal 21.
 
+- On Linux, desktop and server, app activation is a Unix-domain socket at
+  `$XDG_RUNTIME_DIR/<identity>.socket`, owned by the running app; D-Bus waits
+  for 2f's clicks (owner, 2026-11-28).
+- A scheduled-job or alarm needs a packaged app's or service's identity: a
+  bare `jebol script.reb` is refused with `no-service`, and its
+  foreground-service only keeps the process running (owner, 2026-11-28).
+
 **Each platform's stage begins with its tests,** written and failing, before
 its code.
 

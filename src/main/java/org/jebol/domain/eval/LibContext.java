@@ -414,6 +414,11 @@ public final class LibContext {
         registerExtension(new GoForwardNative(grantedServices));
         registerExtension(new CurrentPlaceNative(grantedServices));
         registerExtension(new UnsavedWorkNative(grantedServices));
+        registerExtension(new ForegroundServiceNative(grantedServices));
+        registerExtension(new ScheduledJobNative(grantedServices));
+        registerExtension(new AlarmNative(grantedServices));
+        registerExtension(new CancelNative(grantedServices));
+        registerExtension(new ScheduledNative(grantedServices));
     }
 
     private void registerOperators() {

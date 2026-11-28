@@ -20,7 +20,8 @@ public record HostPorts(
         Optional<HttpPort> http,
         ClipboardPort clipboard,
         MidiDevices midiDevices,
-        TaskPort tasks) {
+        TaskPort tasks,
+        BackgroundPort background) {
 
     public HostPorts {
         checkNotNull(files, "files");
@@ -41,6 +42,7 @@ public record HostPorts(
         checkNotNull(clipboard, "clipboard");
         checkNotNull(midiDevices, "midi devices");
         checkNotNull(tasks, "tasks");
+        checkNotNull(background, "background");
     }
 
     public static HostPorts none() {
@@ -62,115 +64,122 @@ public record HostPorts(
                 Optional.empty(),
                 ClipboardPort.none(),
                 new NoMidiDevices(),
-                TaskPort.none());
+                TaskPort.none(),
+                BackgroundPort.none());
     }
 
     public HostPorts withFiles(FilePort port) {
         return new HostPorts(port, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withCarriedFiles(FilePort port) {
         return new HostPorts(files, port, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withDigests(DigestPort port) {
         return new HostPorts(files, carriedFiles, port, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withEnvironment(EnvironmentPort port) {
         return new HostPorts(files, carriedFiles, digests, port, images, console, windows, screen,
                 pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withImages(ImagePort port) {
         return new HostPorts(files, carriedFiles, digests, environment, port, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withConsole(ConsolePort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, port, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withWindows(WindowPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, port,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withScreen(ScreenPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 port, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withPause(PausePort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, port, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withProcesses(ProcessPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, port, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withMachine(MachinePort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, port, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withNetwork(NetworkPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, port, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withCertificateAuthority(CertificateAuthority authority) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, authority, secureTransport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withSecureTransport(SecureTransport transport) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, transport, http,
-                clipboard, midiDevices, tasks);
+                clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withHttp(HttpPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport,
-                Optional.of(port), clipboard, midiDevices, tasks);
+                Optional.of(port), clipboard, midiDevices, tasks, background);
     }
 
     public HostPorts withClipboard(ClipboardPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                port, midiDevices, tasks);
+                port, midiDevices, tasks, background);
     }
 
     public HostPorts withMidiDevices(MidiDevices devices) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, devices, tasks);
+                clipboard, devices, tasks, background);
     }
 
     public HostPorts withTasks(TaskPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, port);
+                clipboard, midiDevices, port, background);
+    }
+
+    public HostPorts withBackground(BackgroundPort port) {
+        return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
+                screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
+                clipboard, midiDevices, tasks, port);
     }
 
     private <T> void checkNotNull(T port, String which) {
