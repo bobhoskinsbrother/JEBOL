@@ -150,6 +150,17 @@ class AppRebIsReadTest {
     }
 
     @Test
+    @DisplayName("an identity longer than Windows' 129 characters is refused, since its scheduled toasts break past it")
+    void anIdentityTooLongForWindowsIsRefused() {
+        String longest = "com." + "a".repeat(125);
+        assertThat(refused(smallestReplacing("id", "id: " + longest + "b")))
+                .extracting(FieldFault::describe)
+                .containsExactly("id: expected at most 129 characters, as Windows' scheduled toasts need");
+        assertThat(longest).hasSize(129);
+        assertThat(declared(smallestReplacing("id", "id: " + longest)).identity()).isEqualTo(longest);
+    }
+
+    @Test
     @DisplayName("an identity in quotes is a string, not a word, and is the wrong type")
     void aQuotedIdentityIsTheWrongType() {
         assertThat(refused(smallestReplacing("id", "id: {com.example.notes}")))

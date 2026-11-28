@@ -43,6 +43,7 @@ public final class Placeholders {
         values.put("entry", declaration.entry());
         values.put("package", packageName(declaration));
         values.put("launcher", launcherName(declaration));
+        values.put("activator", PackageWindows.toastActivator(declaration));
         return new Placeholders(values, Set.of());
     }
 

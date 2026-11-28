@@ -41,11 +41,13 @@ says what a simply deleted app leaves behind.
   - `AppUserModelId\<ID>`: `DisplayName` (the app's `title`), `IconUri`
     (the icon the launcher is given) and `CustomActivator`, the activator's
     CLSID;
-  - `CLSID\{<CLSID>}\LocalServer32`: the launcher's `.exe`, which Windows
-    starts when a toast is clicked and the app is not running. Microsoft's
-    toolkit registers `"<exe>" -ToastActivated`, and COM appends its own
-    `-Embedding`; what this Windows passes is probed on the Windows machine
-    first, through `ci try-windows`, and the probe is kept as a test.
+  - `CLSID\{<CLSID>}\LocalServer32`: the launcher's `.exe`, quoted, which
+    Windows starts when a toast is clicked and the app is not running.
+    Whatever Windows adds to that command (Microsoft's toolkit registers
+    `-ToastActivated`, and COM appends `-Embedding`) reaches the app as an
+    argument it starts normally with. Telling a click's start from any other
+    is 2f's, which probes what this Windows passes, through `ci try-windows`,
+    and keeps the probe as a test.
   - The CLSID is made from the ID, as the installer's upgrade code is
     (`jebol:<ID>`, name-based), so it is the same on every start and every
     machine, and two apps never share one.
@@ -174,7 +176,8 @@ How each platform starts it, for the plan to confirm:
   launch.
 - *Windows:* the activator 2e registers: Windows starts the `.exe` named in
   its `LocalServer32`, which registers its COM class at once and receives
-  `INotificationActivationCallback::Activate`.
+  `INotificationActivationCallback::Activate`. What this Windows adds to that
+  command is probed first, through `ci try-windows`, and kept as a test.
 
 | Platform | Shown by | Asks the user | Click and dismiss | Faked, in the functional suite | Driven for real, in the end-to-end suite |
 | --- | --- | --- | --- | --- | --- |

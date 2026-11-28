@@ -40,6 +40,7 @@ public final class AppReb {
             "publisher", "contact", "website", "category", "colour", "uses", "requires", "entry", "icon-foreground");
 
     private static final Pattern IDENTITY_PART = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
+    private static final int LONGEST_WINDOWS_APP_USER_MODEL_ID = 129;
 
     private static final String A_STRING = "a string!";
     private static final String AN_ICON = "a square PNG of at least " + SMALLEST_ICON + " pixels";
@@ -175,6 +176,9 @@ public final class AppReb {
                 .map(WordValue::spelling);
         if (word.isPresent() && !isReverseDomain(word.get())) {
             faults.add(new FieldFault("id", Fault.MALFORMED, "a word of two or more dotted parts, like com.example.notes"));
+        } else if (word.isPresent() && word.get().length() > LONGEST_WINDOWS_APP_USER_MODEL_ID) {
+            faults.add(new FieldFault("id", Fault.MALFORMED,
+                    "at most " + LONGEST_WINDOWS_APP_USER_MODEL_ID + " characters, as Windows' scheduled toasts need"));
         }
         return word.orElse("");
     }

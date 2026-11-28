@@ -1,21 +1,26 @@
 package org.jebol.adapter.cli;
 
 import org.jebol.adapter.host.FileSystemPort;
+import org.jebol.adapter.host.WindowsAppRegistration;
 import org.jebol.application.LayeredFiles;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-record PackagedApp(String identity, Path carried, Optional<Path> icon) {
+record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean isUninstalling) {
 
     static final String PACKAGED_SWITCH = "--packaged";
     static final String CARRIED_SWITCH = "--carried";
     static final String ICON_SWITCH = "--icon";
+    static final String UNINSTALL_SWITCH = "--uninstall";
+    static final String LAUNCHER_PROPERTY = "jpackage.app-path";
+    private static final String WINDOWS_LAUNCHER_SUFFIX = ".exe";
 
     static Optional<PackagedApp> readFrom(String[] arguments) {
         Optional<String> identity = trailingArgument(PACKAGED_SWITCH, arguments);
@@ -28,7 +33,20 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon) {
                     + " <identity> and " + CARRIED_SWITCH + " <folder>");
         }
         return Optional.of(new PackagedApp(identity.get(), Path.of(carried.get()).toAbsolutePath().normalize(),
-                trailingArgument(ICON_SWITCH, arguments).map(Path::of)));
+                trailingArgument(ICON_SWITCH, arguments).map(Path::of), List.of(arguments).contains(UNINSTALL_SWITCH)));
+    }
+
+    Optional<WindowsAppRegistration> windowsRegistration() {
+        return Optional.ofNullable(System.getProperty(LAUNCHER_PROPERTY))
+                .map(Path::of)
+                .map(launcher -> WindowsAppRegistration.of(identity, titleOf(launcher), launcher, icon));
+    }
+
+    private static String titleOf(Path launcher) {
+        String name = launcher.getFileName().toString();
+        return name.toLowerCase(Locale.ROOT).endsWith(WINDOWS_LAUNCHER_SUFFIX)
+                ? name.substring(0, name.length() - WINDOWS_LAUNCHER_SUFFIX.length())
+                : name;
     }
 
     private static Optional<String> trailingArgument(String switchName, String[] arguments) {
