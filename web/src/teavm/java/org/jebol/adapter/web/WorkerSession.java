@@ -10,6 +10,8 @@ import org.jebol.application.OneSurfaceScreen;
 import org.jebol.application.ThreadPause;
 import org.jebol.application.WebExtensionProvider;
 import org.jebol.domain.host.FilePort;
+import org.jebol.domain.host.Fired;
+import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.HistoryEntry;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.ImagePort;
@@ -21,6 +23,7 @@ import org.teavm.jso.function.JSConsumer;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.ServiceLoader;
 
@@ -37,6 +40,7 @@ final class WorkerSession implements PageViewer {
     private final TextMeasurement measuredAsDrawn = new BrowserTextMeasurement();
     private final WebConsole console = new WebConsole();
     private Optional<ScriptHandOver> waitingForScript = Optional.empty();
+    private Optional<Fired> firingToHear = Optional.empty();
     private boolean pageHasSpoken;
 
     WorkerSession() {
@@ -74,6 +78,7 @@ final class WorkerSession implements PageViewer {
         say("booted", "");
         while (true) {
             String source = awaitScript().await();
+            hearHandedFiring();
             say("finished", interpreter.display(interpreter.run(source)));
         }
     }
@@ -84,6 +89,20 @@ final class WorkerSession implements PageViewer {
         waiting.ifPresentOrElse(
                 handOver -> handOver.resolve().accept(source),
                 () -> say("failed", "a script is already running in this worker"));
+    }
+
+    void runFiring(String kind, String name, String script) {
+        firingToHear = Optional.of(new Fired(Firing.Kind.valueOf(kind.toUpperCase(Locale.ROOT)), name, true));
+        handOver("do %/" + script.replaceFirst("^/+", ""));
+    }
+
+    private void hearHandedFiring() {
+        Optional<Fired> handed = firingToHear;
+        firingToHear = Optional.empty();
+        handed.ifPresent(fired -> {
+            takePostedLines();
+            background.hear(fired);
+        });
     }
 
     @Override

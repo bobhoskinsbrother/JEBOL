@@ -228,11 +228,9 @@ its code.
 by an end-to-end test on each, Android's foreground-service under forced Doze.
 
 **What is left** (2026-11-28; the core, Linux desktop and server, Android,
-Windows and macOS's code, and the page's scheduling are in):
+Windows and macOS's code, and the web's, a job with no page open running in
+the service worker, are in):
 
-- *Web:* a job that fires with no page open runs JEBOL in the service worker
-  (owner: run it there); and an end-to-end test of a firing, which Chrome can
-  only start through DevTools with the service worker's registration id.
 - *Windows:* the app stage of `scripts/app-on-my-windows.ps1`, which checks
   the packaged app's alarm and the packaged Windows Service, run on Windows
   (written, not yet run).
