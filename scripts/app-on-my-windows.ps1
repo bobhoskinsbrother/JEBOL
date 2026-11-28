@@ -279,5 +279,40 @@ $uninstalling = Start-Process -Wait -PassThru $portableLauncher -ArgumentList "-
 Check "the portable app's --uninstall finished" { if ($uninstalling.ExitCode -eq 0) { "exit code 0" } else { $null } }
 Check "--uninstall left nothing of the app's registration" { NothingRegistered }
 
+Say "--- an alarm the packaged app sets starts it again when it fires"
+$alarmApp = "examples\an-app-that-sets-an-alarm"
+if (Test-Path $alarmApp) { Remove-Item -Recurse -Force $alarmApp }
+Copy-Item -Recurse $example $alarmApp
+Remove-Item -Recurse -Force "$alarmApp\build" -ErrorAction SilentlyContinue
+Set-Content "$alarmApp\main.reb" "REBOL []`r`nalarm 'note [in 20 s] %note.reb`r`nprint `"set`"`r`nquit`r`n" -Encoding ASCII
+Set-Content "$alarmApp\note.reb" "REBOL []`r`nwrite %fired.txt `"note ran`"`r`nquit`r`n" -Encoding ASCII
+Push-Location $alarmApp
+OutputOf { ..\..\gradlew.bat packageWindows --console=plain -q } | ForEach-Object { Add-Content -Path "..\..\$report" -Value $_ -Encoding UTF8 }
+Pop-Location
+$alarmStore = Join-Path $env:APPDATA $identity
+New-Item -ItemType Directory -Force $alarmStore | Out-Null
+Remove-Item "$alarmStore\fired.txt" -ErrorAction SilentlyContinue
+$watcher = New-Object IO.FileSystemWatcher $alarmStore, "fired.txt"
+$watcher.EnableRaisingEvents = $true
+Register-ObjectEvent $watcher Created -SourceIdentifier jebolAlarmFired | Out-Null
+$setting = Start-Process -Wait -PassThru (Resolve-Path "$alarmApp\build\jebol\windows\package\Notes\Notes.exe").Path
+Check "the app set its alarm and ended" { if ($setting.ExitCode -eq 0) { "exit code 0" } else { $null } }
+Check "the alarm's task is in Task Scheduler" {
+    schtasks /Query /TN "\JEBOL\$identity\note" 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) { "\JEBOL\$identity\note" } else { $null }
+}
+$heard = Wait-Event -SourceIdentifier jebolAlarmFired -Timeout 150
+Unregister-Event -SourceIdentifier jebolAlarmFired
+$watcher.Dispose()
+Check "the alarm started the app with no window, which ran the alarm's script" {
+    if ($heard -and (Get-Content "$alarmStore\fired.txt" -Raw) -match "note ran") { "fired.txt written" } else { $null }
+}
+Check "an alarm that fires once is gone from Task Scheduler once it has fired" {
+    schtasks /Query /TN "\JEBOL\$identity\note" 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { "no task left" } else { $null }
+}
+Remove-Item "$alarmStore\fired.txt" -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force $alarmApp -ErrorAction SilentlyContinue
+
 Say "--- done; paste build\windows-app-report.txt back, and attach build\windows-app.png"
 if ($Unattended -and $script:failures -gt 0) { exit 1 }

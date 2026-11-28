@@ -235,6 +235,11 @@ Windows and macOS's code, and the page's scheduling are in):
   only start through DevTools with the service worker's registration id.
 - *Windows:* the packaged app's own firing, end to end, in
   `scripts/app-on-my-windows.ps1`; and `packageService` as a Windows Service.
+  The launcher itself is the service (owner, 2026-11-28): started as one, JEBOL
+  answers the Service Control Manager through `advapi32` over FFM
+  (`StartServiceCtrlDispatcherW`, `RegisterServiceCtrlHandlerExW`,
+  `SetServiceStatus`), and the installer registers it with Windows' own
+  `sc.exe`. No service wrapper is fetched or shipped.
 - *macOS:* tried on a Mac, through a script the owner runs; and
   `packageService` as a launchd daemon.
 - *iOS:* with goal 3.
