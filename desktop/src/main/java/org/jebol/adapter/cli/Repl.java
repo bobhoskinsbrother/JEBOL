@@ -23,6 +23,8 @@ import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.application.Interpreter;
 import org.jebol.application.LayeredFiles;
 import org.jebol.domain.host.FilePort;
+import org.jebol.domain.host.BackgroundPort;
+import org.jebol.domain.host.Fired;
 import org.jebol.application.ScriptOutcome;
 import org.jebol.domain.host.ConsolePort;
 import org.jebol.domain.host.HostPorts;
@@ -159,15 +161,26 @@ public final class Repl {
         if (packaged.filter(PackagedApp::isUninstalling).isPresent()) {
             return uninstall(packaged.get(), out, errors);
         }
+        LaunchedBackground background = LaunchedBackground.forLaunch(packaged,
+                Optional.ofNullable(System.getProperty(PackagedApp.LAUNCHER_PROPERTY)),
+                PackagedApp.isService(System.getProperties()), System.getProperty("os.name", ""), System.getenv(), System.getProperty("user.home", "."));
+        Optional<Fired> fired = PackagedApp.firedFrom(arguments);
+        if (fired.isPresent() && background.handOverToRunningApp(fired.get())) {
+            return 0;
+        }
+        Optional<String> firingsScript = fired.flatMap(background::hearAsStartingAndFindScript);
+        background.listen();
+        Runtime.getRuntime().addShutdownHook(new Thread(background::close));
         packaged.flatMap(PackagedApp::windowsRegistration).ifPresent(WindowsAppRegistration::register);
         Path root = packaged.map(PackagedApp::store).orElseGet(() -> readRoot(arguments));
         RebolArguments asked = new RebolArguments(List.of(
                 argumentsWithoutJebolOnlySwitches(new ChosenScreen(arguments).withoutSwitch())));
         asked.script().ifPresent(script -> asked.nameScript(packaged.isPresent()
-                ? "/" + script.replaceFirst("^/+", "")
+                ? "/" + firingsScript.orElse(script).replaceFirst("^/+", "")
                 : findAppsEntry(script)));
         boolean anythingWasAsked = asked.script().isPresent() || !asked.flags().isEmpty();
-        Interpreter interpreter = buildInterpreter(arguments, out, output, console, anythingWasAsked, root);
+        Interpreter interpreter = buildInterpreter(arguments, out, output, console, anythingWasAsked, root,
+                background.port());
         console.whenEscaped(interpreter::escape);
         console.askWhetherEscaped(interpreter::isEscaping);
         if (trapsCtrlC) {
@@ -247,11 +260,13 @@ public final class Repl {
     }
 
     private static Interpreter buildInterpreter(String[] arguments, PrintStream out, StreamOutput output,
-                                                ConsolePort console, boolean anythingWasAsked, Path root) {
+                                                ConsolePort console, boolean anythingWasAsked, Path root,
+                                                BackgroundPort background) {
         Bounds bounds = grantEveryHostService().withoutTimeLimit();
         ProcessEnvironment environment = new ProcessEnvironment();
         Interpreter interpreter = Interpreter.createOn(
-                portsFor(bounds, arguments, out, anythingWasAsked, root, environment, console),
+                portsFor(bounds, arguments, out, anythingWasAsked, root, environment, console)
+                        .withBackground(background),
                 output, bounds);
         applyDataSwitch(interpreter, environment, arguments);
         return interpreter;

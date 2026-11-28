@@ -133,7 +133,11 @@ public abstract class DesktopPackage extends AppTask {
     protected void finishPackages(AppDeclaration declaration, Path packages) {
     }
 
-    private static List<String> launchProperties(AppDeclaration declaration) {
+    protected String workFolderName() {
+        return platform().folder();
+    }
+
+    protected List<String> launchProperties(AppDeclaration declaration) {
         return List.of(
                 "-Djebol.packaged=" + declaration.identity(),
                 "-Djebol.carried=$APPDIR/" + CARRIED_FOLDER,

@@ -122,6 +122,17 @@ class TheLinuxBackgroundTest {
     }
 
     @Test
+    @DisplayName("a desktop app does not keep waiting for its firings, since its timers start it again; a service does")
+    void onlyAServiceWaitsForFirings() {
+        background.schedule(SYNC);
+        LinuxBackground service = new LinuxBackground(new SystemdTimers(IDENTITY, Path.of("/opt/notes/bin/notes")),
+                units, systemctl::add, TrayPresence.none(), NOW, true);
+
+        assertThat(background.canStillFire()).isFalse();
+        assertThat(service.canStillFire()).isTrue();
+    }
+
+    @Test
     @DisplayName("foreground-service shows the app in the tray with its purpose, and hides it when stopped")
     void foregroundServiceShowsTheTray() {
         background.keepRunning("Syncing your notes");

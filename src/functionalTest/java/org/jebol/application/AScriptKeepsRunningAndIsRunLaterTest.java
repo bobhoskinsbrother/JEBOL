@@ -1,16 +1,22 @@
 package org.jebol.application;
 
+import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.domain.host.BackgroundPort;
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.host.Scheduled;
+import org.jebol.domain.host.Timing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -32,6 +38,7 @@ class AScriptKeepsRunningAndIsRunLaterTest {
         private final Map<String, Scheduled> set = new LinkedHashMap<>();
         private final Deque<Fired> fired = new ArrayDeque<>();
         private final boolean exactAlarmsAllowed;
+        private boolean canStillFire;
 
         private ARecordingBackground(boolean exactAlarmsAllowed) {
             this.exactAlarmsAllowed = exactAlarmsAllowed;
@@ -71,6 +78,11 @@ class AScriptKeepsRunningAndIsRunLaterTest {
         public Optional<Fired> takeFired() {
             return Optional.ofNullable(fired.poll());
         }
+
+        @Override
+        public boolean canStillFire() {
+            return canStillFire;
+        }
     }
 
     private static ARecordingBackground background() {
@@ -89,6 +101,17 @@ class AScriptKeepsRunningAndIsRunLaterTest {
 
     private static String answerWith(BackgroundPort background, String source) {
         Interpreter interpreter = grantedOn(background);
+        interpreter.defineNewWordsIn(source);
+        return interpreter.display(interpreter.run(source));
+    }
+
+    private static String answerInFolder(Path folder, BackgroundPort background, String source) {
+        Interpreter interpreter = Interpreter.createOn(
+                AnInterpreter.standardPorts().withBackground(background)
+                        .withFiles(FileSystemPort.rootFileSystem(folder)),
+                OutputPort.discard(),
+                Bounds.standard().grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY)
+                        .grant(HostService.SCHEDULED_JOB).grant(HostService.ALARM));
         interpreter.defineNewWordsIn(source);
         return interpreter.display(interpreter.run(source));
     }
@@ -260,6 +283,52 @@ class AScriptKeepsRunningAndIsRunLaterTest {
                     system/ports/event/awake: func [event] [heard: event true]
                     wait [system/ports/event 5]
                     reduce [heard/type heard/data]""")).isEqualTo("[" + type + " sync]");
+        }
+
+        @Test
+        @DisplayName("a firing that reaches the running app runs its script there, with the app's words")
+        void aFiringRunsItsScriptInTheRunningApp(@TempDir Path folder) throws Exception {
+            Files.writeString(folder.resolve("sync.reb"), "synced: synced + 1");
+            ARecordingBackground background = background();
+            background.schedule(new Firing(Firing.Kind.JOB, "sync",
+                    new Timing.Every(15, Timing.Unit.MINUTES), "sync.reb"));
+            background.fired.add(new Fired(Firing.Kind.JOB, "sync", false));
+
+            assertThat(answerInFolder(folder, background, """
+                    synced: 0
+                    system/ports/event/awake: func [event] [true]
+                    wait [system/ports/event 5]
+                    synced""")).isEqualTo("1");
+        }
+
+        @Test
+        @DisplayName("a firing that started the app does not run its script again, since it is the script running")
+        void aFiringThatStartedTheAppIsNotRunAgain(@TempDir Path folder) throws Exception {
+            Files.writeString(folder.resolve("sync.reb"), "synced: synced + 1");
+            ARecordingBackground background = background();
+            background.schedule(new Firing(Firing.Kind.JOB, "sync",
+                    new Timing.Every(15, Timing.Unit.MINUTES), "sync.reb"));
+            background.fired.add(new Fired(Firing.Kind.JOB, "sync", true));
+
+            assertThat(answerInFolder(folder, background, """
+                    synced: 0
+                    system/ports/event/awake: func [event] [true]
+                    wait [system/ports/event 5]
+                    synced""")).isEqualTo("0");
+        }
+
+        @Test
+        @DisplayName("with no screen, waiting on events with no time limit waits for a firing while one can come")
+        void aServerWaitsForAFiring() {
+            ARecordingBackground background = background();
+            background.canStillFire = true;
+            background.fired.add(new Fired(Firing.Kind.JOB, "sync"));
+
+            assertThat(answerWith(background, """
+                    heard: none
+                    system/ports/event/awake: func [event] [heard: event true]
+                    wait system/ports/event
+                    heard/type""")).isEqualTo("job");
         }
 
         @Test

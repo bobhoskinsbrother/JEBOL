@@ -35,9 +35,16 @@ public final class LinuxBackground implements BackgroundPort {
     private final TrayPresence tray;
     private final Clock clock;
     private final ConcurrentLinkedQueue<Fired> fired = new ConcurrentLinkedQueue<>();
+    private final boolean waitsForFirings;
 
     public LinuxBackground(SystemdTimers timers, Path units, Consumer<List<String>> systemctl,
                            TrayPresence tray, Clock clock) {
+        this(timers, units, systemctl, tray, clock, false);
+    }
+
+    public LinuxBackground(SystemdTimers timers, Path units, Consumer<List<String>> systemctl,
+                           TrayPresence tray, Clock clock, boolean waitsForFirings) {
+        this.waitsForFirings = waitsForFirings;
         this.timers = timers;
         this.units = units;
         this.systemctl = systemctl;
@@ -111,6 +118,11 @@ public final class LinuxBackground implements BackgroundPort {
     @Override
     public Optional<Fired> takeFired() {
         return Optional.ofNullable(fired.poll());
+    }
+
+    @Override
+    public boolean canStillFire() {
+        return waitsForFirings && (!fired.isEmpty() || !listScheduled().isEmpty());
     }
 
     private Optional<Scheduled> readTimer(String name) {

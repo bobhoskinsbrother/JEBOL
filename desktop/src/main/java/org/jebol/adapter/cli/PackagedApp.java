@@ -28,6 +28,7 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
     static final String CARRIED_PROPERTY = "jebol.carried";
     static final String ICON_PROPERTY = "jebol.icon";
     static final String ENTRY_PROPERTY = "jebol.entry";
+    static final String SERVICE_PROPERTY = "jebol.service";
     private static final String WINDOW_SWITCH = "--screen=window";
     private static final String WINDOWS_LAUNCHER_SUFFIX = ".exe";
 
@@ -40,10 +41,16 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
                 CARRIED_SWITCH, String.valueOf(launcherProperties.get(CARRIED_PROPERTY))));
         Optional.ofNullable(launcherProperties.get(ICON_PROPERTY))
                 .ifPresent(icon -> started.addAll(List.of(ICON_SWITCH, icon.toString())));
-        started.add(WINDOW_SWITCH);
+        if (!isService(launcherProperties)) {
+            started.add(WINDOW_SWITCH);
+        }
         started.add(String.valueOf(launcherProperties.get(ENTRY_PROPERTY)));
         started.addAll(List.of(typed));
         return started.toArray(String[]::new);
+    }
+
+    static boolean isService(Map<?, ?> launcherProperties) {
+        return Boolean.parseBoolean(String.valueOf(launcherProperties.get(SERVICE_PROPERTY)));
     }
 
     static Optional<Fired> firedFrom(String[] arguments) {

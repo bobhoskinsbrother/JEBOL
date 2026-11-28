@@ -17,6 +17,10 @@ public interface BackgroundPort {
 
     Optional<Fired> takeFired();
 
+    default boolean canStillFire() {
+        return false;
+    }
+
     final class Unreachable extends RuntimeException {
 
         private static final long serialVersionUID = 1L;
