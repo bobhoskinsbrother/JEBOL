@@ -3,6 +3,7 @@ package org.jebol.adapter.cli;
 import org.jebol.adapter.host.ConfinedEnvironment;
 import org.jebol.adapter.host.ExtensionDescriptors;
 import org.jebol.adapter.host.JavaClipboard;
+import org.jebol.adapter.host.WindowsServiceHost;
 import org.jebol.adapter.host.JavaImage;
 import org.jebol.adapter.host.JavaProcess;
 import org.jebol.adapter.host.TerminalLending;
@@ -126,16 +127,27 @@ public final class Repl {
         CommandLineConsole console = CommandLineConsole.forThisProcess(
                 new FileInputStream(FileDescriptor.in), output, System.out);
         Runtime.getRuntime().addShutdownHook(new Thread(console::close));
-        int status;
+        int[] status = {REPORT_PRODUCED_VALUE};
+        Runnable running = () -> status[0] = runOrReportMisuse(arguments, console, output);
+        Optional<String> windowsService = PackagedApp.windowsServiceName(System.getProperties(),
+                System.getProperty("os.name", ""));
+        if (windowsService.isPresent()) {
+            WindowsServiceHost.run(windowsService.get(), running);
+        } else {
+            running.run();
+        }
+        console.close();
+        System.exit(status[0] == KEEP_PROCESS ? REPORT_PRODUCED_VALUE : status[0]);
+    }
+
+    private static int runOrReportMisuse(String[] arguments, CommandLineConsole console, StreamOutput output) {
         try {
-            status = runCommandLine(arguments, console, output, System.out, System.err,
+            return runCommandLine(arguments, console, output, System.out, System.err,
                     System.getProperty("user.dir", "."), true);
         } catch (IllegalArgumentException refused) {
             System.err.println(refused.getMessage());
-            status = REPORT_MISUSED_COMMAND_LINE;
+            return REPORT_MISUSED_COMMAND_LINE;
         }
-        console.close();
-        System.exit(status == KEEP_PROCESS ? REPORT_PRODUCED_VALUE : status);
     }
 
     static int runCommandLine(

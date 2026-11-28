@@ -41,8 +41,13 @@ public final class JebolDevtoolsPlugin implements Plugin<Project> {
         });
         TaskProvider<PackageDeb> deb = registerDesktop(project, "packageDeb", PackageDeb.class, extension, work, jdk,
                 "Make the app's .deb with jpackage, carrying its own Java runtime");
-        registerDesktop(project, "packageService", PackageLinuxService.class, extension, work, jdk,
-                "Make the app's server package with jpackage: a .deb that installs its launcher as a systemd service");
+        if (Platform.Machine.runningHere(System.getProperty("os.name", "")) == Platform.Machine.WINDOWS) {
+            registerDesktop(project, "packageService", PackageWindowsService.class, extension, work, jdk,
+                    "Make the app's server package with jpackage: an installer that registers its launcher as a Windows service");
+        } else {
+            registerDesktop(project, "packageService", PackageLinuxService.class, extension, work, jdk,
+                    "Make the app's server package with jpackage: a .deb that installs its launcher as a systemd service");
+        }
         TaskProvider<PackageMac> mac = registerDesktop(project, "packageMac", PackageMac.class, extension, work, jdk,
                 "Make the app's .app with jpackage, its usage strings in Info.plist, signed ad hoc");
         TaskProvider<PackageWindows> windows = registerDesktop(project, "packageWindows", PackageWindows.class,

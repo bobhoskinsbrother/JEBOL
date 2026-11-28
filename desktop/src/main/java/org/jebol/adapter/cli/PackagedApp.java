@@ -49,6 +49,13 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
         return started.toArray(String[]::new);
     }
 
+    static Optional<String> windowsServiceName(Map<?, ?> launcherProperties, String systemName) {
+        if (!isService(launcherProperties) || !systemName.toLowerCase(Locale.ROOT).startsWith("windows")) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(launcherProperties.get(IDENTITY_PROPERTY)).map(Object::toString);
+    }
+
     static boolean isService(Map<?, ?> launcherProperties) {
         return Boolean.parseBoolean(String.valueOf(launcherProperties.get(SERVICE_PROPERTY)));
     }
