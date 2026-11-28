@@ -267,9 +267,11 @@ quota the next time, failing `startEmulators` (2026-11-19).
 emulators' logs there, and empties it when it starts with no JEBOL emulator
 running, which clears the overlays of one that was killed rather than
 stopped. The test forks do the same for the same reason: `java.io.tmpdir` and
-`TMPDIR` are `/var/tmp/jebol-<user>/<task>/`, which is disk on Linux and on a
-Mac, emptied as the task starts, so the browsers Selenium starts keep their
-profiles there too. Two things fix where that folder can be. It must be
+`TMPDIR` are `/var/tmp/jebol-<user>/<checkout>/<task>/`, which is disk on Linux
+and on a Mac, emptied as the task starts, so the browsers Selenium starts keep
+their profiles there too. `<checkout>` is four hex digits of the checkout's
+path: without it, a suite starting in one checkout emptied the folder the same
+suite was using in another. Two more things fix where that folder can be. It must be
 outside the repository, because the command line's tests make a file "outside"
 a script's folder in it and expect the jar, started at the root, to refuse it.
 And it must be short: Chrome makes its `SingletonSocket` in
