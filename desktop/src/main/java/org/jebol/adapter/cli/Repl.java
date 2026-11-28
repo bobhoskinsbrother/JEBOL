@@ -117,7 +117,8 @@ public final class Repl {
     }
 
     public static void main(String[] decodedArguments) {
-        String[] arguments = WindowsCommandLine.asTheShellWroteThem(decodedArguments);
+        String[] arguments = PackagedApp.argumentsFrom(System.getProperties(),
+                WindowsCommandLine.asTheShellWroteThem(decodedArguments));
         writeUtf8UnlessToAWindowsConsole();
         StreamOutput output = new StreamOutput(System.out, System.err);
         CommandLineConsole console = CommandLineConsole.forThisProcess(

@@ -75,10 +75,12 @@ public abstract class DesktopPackage extends AppTask {
                 "--input", input.toString(),
                 "--main-jar", MAIN_JAR,
                 "--main-class", MAIN_CLASS,
-                "--arguments", launchArguments(declaration),
                 "--runtime-image", runtime.toString(),
                 "--resource-dir", resources.toString(),
                 "--dest", packages.toString()));
+        for (String property : launchProperties(declaration)) {
+            arguments.addAll(List.of("--java-options", property));
+        }
         for (List<String> each : platformArgumentSets(declaration, resources)) {
             List<String> run = new ArrayList<>(arguments);
             run.addAll(each);
@@ -131,10 +133,12 @@ public abstract class DesktopPackage extends AppTask {
     protected void finishPackages(AppDeclaration declaration, Path packages) {
     }
 
-    private static String launchArguments(AppDeclaration declaration) {
-        return String.join(" ", List.of("--packaged", declaration.identity(),
-                "--carried", "$APPDIR/" + CARRIED_FOLDER, "--icon", "$APPDIR/" + APP_ICON_FILE,
-                "--screen=window", quotedIfSpaced(declaration.entry())));
+    private static List<String> launchProperties(AppDeclaration declaration) {
+        return List.of(
+                "-Djebol.packaged=" + declaration.identity(),
+                "-Djebol.carried=$APPDIR/" + CARRIED_FOLDER,
+                "-Djebol.icon=$APPDIR/" + APP_ICON_FILE,
+                quotedIfSpaced("-Djebol.entry=" + declaration.entry()));
     }
 
     private static void copyTheAppsIcon(AppDeclaration declaration, Path input) {

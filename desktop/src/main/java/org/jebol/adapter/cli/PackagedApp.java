@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,7 +21,27 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
     static final String ICON_SWITCH = "--icon";
     static final String UNINSTALL_SWITCH = "--uninstall";
     static final String LAUNCHER_PROPERTY = "jpackage.app-path";
+    static final String IDENTITY_PROPERTY = "jebol.packaged";
+    static final String CARRIED_PROPERTY = "jebol.carried";
+    static final String ICON_PROPERTY = "jebol.icon";
+    static final String ENTRY_PROPERTY = "jebol.entry";
+    private static final String WINDOW_SWITCH = "--screen=window";
     private static final String WINDOWS_LAUNCHER_SUFFIX = ".exe";
+
+    static String[] argumentsFrom(Map<?, ?> launcherProperties, String[] typed) {
+        Object identity = launcherProperties.get(IDENTITY_PROPERTY);
+        if (identity == null) {
+            return typed;
+        }
+        List<String> started = new ArrayList<>(List.of(PACKAGED_SWITCH, identity.toString(),
+                CARRIED_SWITCH, String.valueOf(launcherProperties.get(CARRIED_PROPERTY))));
+        Optional.ofNullable(launcherProperties.get(ICON_PROPERTY))
+                .ifPresent(icon -> started.addAll(List.of(ICON_SWITCH, icon.toString())));
+        started.add(WINDOW_SWITCH);
+        started.add(String.valueOf(launcherProperties.get(ENTRY_PROPERTY)));
+        started.addAll(List.of(typed));
+        return started.toArray(String[]::new);
+    }
 
     static Optional<PackagedApp> readFrom(String[] arguments) {
         Optional<String> identity = trailingArgument(PACKAGED_SWITCH, arguments);
