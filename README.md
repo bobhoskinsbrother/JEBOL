@@ -465,4 +465,4 @@ also where the jar's size and the counts live.
 - `docs/porting-guide.md` — how to port a function, and what the authorities are
 - `docs/rebol-findings.md` — what reading Rebol's source turned up about Rebol
 - `docs/web-port.md` — how the web port is put together, and what it cost
-- `using-jebol.md` — the manual
+- `docs/index.html` — the guide, published on GitHub Pages and shipped in the zip as `using-jebol.html`

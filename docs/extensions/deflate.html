@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>deflate · JEBOL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+
+<p><a href="../index.html#modules">Using JEBOL</a></p>
+
+<h1>deflate</h1>
+
+<p>Deflate compression, raw or in the zlib or gzip format. Available on Linux, Mac, Windows and the web.</p>
+
+<pre class="language-rebol">deflate: import 'deflate
+packed: deflate/compress/gzip "deflate text"
+to string! deflate/decompress/gzip packed</pre>
+
+<table>
+<tr><td><code>compress data</code></td><td>compresses a binary or string. <code>/level</code> 1 to 9. <code>/zlib</code> or <code>/gzip</code> selects the format; the default is raw Deflate. <code>/part</code> limits the input length.</td></tr>
+<tr><td><code>decompress data</code></td><td>decompresses a binary, with the same <code>/zlib</code> and <code>/gzip</code>. <code>/size</code> limits the output length. <code>/part</code> limits the input length.</td></tr>
+<tr><td><code>version</code></td><td>returns the library version</td></tr>
+</table>
+
+<p>For streaming, use <a href="zlib-ng.html">zlib-ng</a>.</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../guide.js"></script>
+</body>
+</html>

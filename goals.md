@@ -190,7 +190,7 @@ How each platform starts it, for the plan to confirm:
 Steps: the plan; the Mac probe (ask permission with a block over FFM, show
 one notification; if blocks fail, back to the owner); `spec/notification.allium`;
 failing tests then adapters, one platform at a time; the example app shows a
-notification, end to end on every platform; `using-jebol.md`.
+notification, end to end on every platform; the guide, `docs/index.html`.
 
 **2g. Location.**
 
@@ -260,7 +260,7 @@ fixture first.
 **Done when**, for each of 2f, 2g and 2h: its rules are in `spec/`; every
 platform has an adapter with a unit, a functional and an end-to-end test
 driving the packaged example app; the refusals are tested on each; and
-`using-jebol.md` says what a script may reach where. Sources:
+the guide, `docs/index.html`, says what a script may reach where. Sources:
 `docs/platform-services-research.md`.
 
 ### 3. iOS, with the interpreter compiled ahead of time by GraalVM
@@ -377,7 +377,7 @@ Two homes: the flag and the example go in JEBOL; the server and its tools are a
 second Gradle build in this repo: one executable jar taking JEBOL's jar as its
 one dependency, with a gate of its own rather than `allTests`.
 
-1. **`--manual` prints `using-jebol.md` to standard output.** The file is
+1. **`--manual` prints the guide, `docs/index.html`, to standard output as text.** The file is
    copied into the jar's resources at build time. The same pass gives `--help`
    and `-V` their missing output: both are parsed today and neither is read.
 2. **One worked dialect with a test**, stating that DELECT matches by type in

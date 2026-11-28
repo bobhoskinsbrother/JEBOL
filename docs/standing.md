@@ -1,7 +1,7 @@
 # Where the port stands
 
 The counts, the measures and the deliberate differences from a real 3.22.5 live
-here and nowhere else. `README.md`, `docs/porting-guide.md`, `using-jebol.md` and
+here and nowhere else. `README.md`, `docs/porting-guide.md`, the guide (`docs/index.html`) and
 `CLAUDE.md` point here for them. What is left to do is `goals.md`.
 
 ## The measures
@@ -92,7 +92,7 @@ a baseline from the same machine rather than against the row.
   `show-soft-keyboard`, which R3 declares and neither of its hosts serves,
   raises a keyboard where the screen has one. The GUI's `layout-panel`
   shrinks a column towards its minimum where 2010's only grew it. Decision 79
-  and `using-jebol.md`, "Laying an App Out for Every Screen".
+  and the guide (`docs/index.html`), "Every screen".
 - **An app has a history, and `system/catalog/event-types` has 49 types where
   R3 has 47, on purpose.** `back` and `forward` come after the C's last, so no
   index the C fixed moves; `go`, `go-back`, `go-forward`, `current-place` and

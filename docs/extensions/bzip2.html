@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bzip2 · JEBOL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+
+<p><a href="../index.html#modules">Using JEBOL</a></p>
+
+<h1>bzip2</h1>
+
+<p>bzip2 compression. Available on Linux, Mac, Windows and the web.</p>
+
+<pre class="language-rebol">bzip2: import 'bzip2
+packed: bzip2/compress "bzip2 text"
+to string! bzip2/decompress packed</pre>
+
+<p>Streaming:</p>
+
+<pre class="language-rebol">enc: bzip2/make-encoder
+bzip2/write enc "streamed "
+packed: bzip2/write/finish enc "text"
+
+dec: bzip2/make-decoder
+bzip2/write dec packed
+to string! bzip2/read dec          ; "streamed text"</pre>
+
+<table>
+<tr><td><code>compress data</code></td><td>compresses a binary or string. <code>/level</code> sets the block size, 1 to 9 hundred kilobytes; the default is 6. <code>/part</code> limits the input length.</td></tr>
+<tr><td><code>decompress data</code></td><td>decompresses a binary. <code>/size</code> limits the output length. <code>/max</code> limits the memory used while decompressing; 0 means no limit. <code>/part</code> limits the input length.</td></tr>
+<tr><td><code>make-encoder</code>, <code>make-decoder</code></td><td>return a streaming codec handle. <code>/level</code> sets the encoder's block size.</td></tr>
+<tr><td><code>write codec data</code></td><td>adds data to a codec. <code>/finish</code> ends the stream and returns the encoded data. <code>/flush</code> raises an error.</td></tr>
+<tr><td><code>read codec</code></td><td>returns the data a codec has produced</td></tr>
+<tr><td><code>version</code></td><td>returns the library version</td></tr>
+</table>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../guide.js"></script>
+</body>
+</html>

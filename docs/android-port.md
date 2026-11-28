@@ -219,7 +219,7 @@ and the survey's opened off the screen's right edge until goal 2d.
 ## Touch, and every screen (goal 2d)
 
 Decision 79 has the choices, `spec/screen.allium` and `spec/android.allium`
-the rules, and `using-jebol.md` what a script sees.
+the rules, and the guide (`docs/index.html`) what a script sees.
 
 **A finger is touch.** `JebolView` reports a pointer whose tool type is
 anything but `TOOL_TYPE_MOUSE` as `ScreenEventDetail.Touched`, so a finger

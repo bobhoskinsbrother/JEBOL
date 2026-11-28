@@ -1,0 +1,11 @@
+:root { color-scheme: light dark; }
+body { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; font: 16px/1.6 "Noto Sans", system-ui, sans-serif; }
+pre { overflow-x: auto; padding: .5rem; border: 1px solid #8884; }
+code, pre { font: 14px/1.5 "Noto Sans Mono", ui-monospace, monospace; }
+pre.hljs { padding: .5rem; }
+table { border-collapse: collapse; }
+td, th { border: 1px solid #8884; padding: .2rem .4rem; text-align: left; vertical-align: top; }
+.tabs button { font: inherit; padding: .2rem .6rem; border: 1px solid #8884; background: none; color: inherit; cursor: pointer; }
+.tabs button[aria-selected=true] { font-weight: bold; }
+.tab { display: none; }
+.tab.shown { display: block; }
