@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,6 +15,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AScriptPastTheMemoryCeilingTest {
 
     private static final long ROOM_ABOVE_WHAT_IS_HELD = 48L * 1024 * 1024;
+    private static final int GARBAGE_PIECE = 64 * 1024;
+    private static final int SMALLEST_BYTES_AN_ARRAY_TAKES = 131072 * 4;
+    private static final int MOST_ARRAYS_THE_ROOM_HOLDS =
+            (int) (ROOM_ABOVE_WHAT_IS_HELD / SMALLEST_BYTES_AN_ARRAY_TAKES);
 
     private static String run(Interpreter interpreter, String source) {
         interpreter.defineNewWordsIn(source);
@@ -26,15 +32,25 @@ class AScriptPastTheMemoryCeilingTest {
                         .withMemoryCeiling(ceiling)));
     }
 
-    private static long heldNow() {
+    private static long heldAfterCollecting() {
         Runtime runtime = Runtime.getRuntime();
+        runtime.gc();
         return runtime.totalMemory() - runtime.freeMemory();
+    }
+
+    private static void leaveGarbageOfTwiceTheRoom() {
+        List<byte[]> dropped = new ArrayList<>();
+        for (long left = 2 * ROOM_ABOVE_WHAT_IS_HELD; left > 0; left -= GARBAGE_PIECE) {
+            dropped.add(new byte[GARBAGE_PIECE]);
+        }
+        dropped.clear();
     }
 
     @Test
     @DisplayName("a script that grows past the ceiling gets REBOL's own no-memory error, and the interpreter goes on")
     void growingPastTheCeilingIsNoMemory() {
-        Interpreter interpreter = withCeiling(heldNow() + ROOM_ABOVE_WHAT_IS_HELD);
+        leaveGarbageOfTwiceTheRoom();
+        Interpreter interpreter = withCeiling(heldAfterCollecting() + ROOM_ABOVE_WHAT_IS_HELD);
 
         assertThat(run(interpreter, """
                 held: copy []
@@ -42,13 +58,15 @@ class AScriptPastTheMemoryCeilingTest {
                 all [error? e e/type = 'internal e/id = 'no-memory]
                 """)).isEqualTo("#(true)");
         assertThat(run(interpreter, "(length? held) > 8")).isEqualTo("#(true)");
+        assertThat(run(interpreter, "length? held")).satisfies(count ->
+                assertThat(Integer.parseInt(count)).isLessThan(MOST_ARRAYS_THE_ROOM_HOLDS));
         assertThat(run(interpreter, "held: none 1 + 2")).isEqualTo("3");
     }
 
     @Test
     @DisplayName("a script that makes garbage well past the ceiling, holding little, is never stopped")
     void garbageIsNotHeld() {
-        Interpreter interpreter = withCeiling(heldNow() + ROOM_ABOVE_WHAT_IS_HELD);
+        Interpreter interpreter = withCeiling(heldAfterCollecting() + ROOM_ABOVE_WHAT_IS_HELD);
 
         assertThat(run(interpreter, """
                 loop 200 [array/initial 131072 0]
