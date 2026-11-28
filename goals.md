@@ -30,6 +30,67 @@ A packaged app run unzipped, without installing, writes
 running, and removes it when the app removes itself (decision 78). The plan
 says what a simply deleted app leaves behind.
 
+**The plan (agreed with the owner, 2026-11-28).**
+
+- **Every start of a packaged app on Windows registers it**, installed and
+  portable alike (owner, 2026-11-28), as Firefox does for both of its
+  builds. Writing the same values
+  again changes nothing, and a portable folder that has moved is re-pointed
+  at its new place on its next start. A bare `java -jar` never registers.
+- **What is written, all under `HKEY_CURRENT_USER\Software\Classes`:**
+  - `AppUserModelId\<ID>`: `DisplayName` (the app's `title`), `IconUri`
+    (the icon the launcher is given) and `CustomActivator`, the activator's
+    CLSID;
+  - `CLSID\{<CLSID>}\LocalServer32`: the launcher's `.exe`, which Windows
+    starts when a toast is clicked and the app is not running. Microsoft's
+    toolkit registers `"<exe>" -ToastActivated`, and COM appends its own
+    `-Embedding`; what this Windows passes is probed on the Windows machine
+    first, through `ci try-windows`, and the probe is kept as a test.
+  - The CLSID is made from the ID, as the installer's upgrade code is
+    (`jebol:<ID>`, name-based), so it is the same on every start and every
+    machine, and two apps never share one.
+- **Through the registry's own functions, by FFM** (`RegCreateKeyExW`,
+  `RegSetValueExW`, `RegDeleteTreeW` in `advapi32`), as `WindowsAppIdentity`
+  reaches `shell32`; no `reg.exe`.
+- **Hearing the click is 2f's** (owner, 2026-11-28): 2e registers the
+  activator, so Windows has somewhere to send a click, and 2f's "a click
+  reaches the app even when it is not running" gives every platform the
+  receiving end.
+- **The app removes itself with `--uninstall`** (owner, 2026-11-28).
+  `Notes.exe --uninstall` deletes both keys and exits without opening a
+  window. That is the whole of
+  a portable app's uninstall, with deleting its folder. The installed app's
+  uninstaller removes both keys itself: JEBOL's WiX fragment
+  (`devtools/src/templates/windows/os-condition.wxf`, which already sets the
+  shortcut's `System.AppUserModel.ID`) gains a `RemoveRegistryKey` for each,
+  on uninstall.
+- **A simply deleted app leaves both keys behind.** Windows then shows the
+  app's name in its notification settings with the default icon, and a
+  click on an old toast starts nothing. Nothing else breaks, and running the
+  app once more, then `--uninstall`, cleans it up.
+- **An ID longer than 129 characters is refused by the packager**, since
+  Windows' scheduled toasts break past it.
+- **`ci try-windows --app`** sends the working tree and runs
+  `scripts\app-on-my-windows.ps1 -Unattended` in the test user's session, so
+  the packaged app can be tried on Windows before anything is committed.
+
+**The tests, written first and failing:**
+
+- *Unit, on every desktop:* the keys and values for an ID, a title, a
+  launcher and an icon; the CLSID is stable, a valid GUID, and differs
+  between two IDs; `--uninstall` is read as the app's own switch, not
+  handed to the script; the packager refuses an ID over 129 characters; the
+  filled WiX fragment removes both keys on uninstall.
+- *Functional, on Windows:* registering an ID made for the test writes
+  exactly those values under `HKEY_CURRENT_USER`; registering again changes
+  nothing; a moved launcher is re-pointed; unregistering removes both keys
+  and nothing else.
+- *CI's Windows app stage:* after the portable app has run, its keys are
+  there and point at it; a toast the stage raises under its ID, as today's
+  probe does under its own until 2f gives the app `notification://`, appears
+  in Windows' notification history; `--uninstall` leaves neither key. The same for the
+  installed app, and its uninstaller leaves neither.
+
 **Done when** CI's Windows app stage reports the portable app registered and
 raising a toast.
 
@@ -95,6 +156,25 @@ close n
 `write` shows one at once; the same `tag` replaces it; `close` takes back what
 the port showed. One kind only for now: a title and a body, on one channel
 (owner, 2026-11-18).
+
+**A click reaches the app even when it is not running, on every platform**
+(owner, 2026-11-28). The click starts the app, and the script hears it as an
+`active` event on the `notification://` port it opens as it starts, with the
+`tag` the notification was shown with, so it can tell which one was clicked.
+How each platform starts it, for the plan to confirm:
+
+- *The web:* a service worker's `notificationclick` opens the page with
+  `clients.openWindow`, or brings forward one already open.
+- *Android:* the notification's `PendingIntent` starts the activity, which
+  hands the click to the script.
+- *Linux:* `ActionInvoked` goes only to a program still on the bus, so a
+  stopped app is started through its desktop entry, as a D-Bus activatable
+  application (`org.freedesktop.Application.ActivateAction`).
+- *macOS:* launching the `.app` delivers the response to the delegate set at
+  launch.
+- *Windows:* the activator 2e registers: Windows starts the `.exe` named in
+  its `LocalServer32`, which registers its COM class at once and receives
+  `INotificationActivationCallback::Activate`.
 
 | Platform | Shown by | Asks the user | Click and dismiss | Faked, in the functional suite | Driven for real, in the end-to-end suite |
 | --- | --- | --- | --- | --- | --- |

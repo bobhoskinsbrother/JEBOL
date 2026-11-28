@@ -4159,12 +4159,22 @@ the proof that it works.
   end-to-end test proves its window from outside -- mapped with its title,
   the app saying it is open, its store made -- and the example's button is
   clicked in Chrome and on the emulators.
-- **Windows' shortcut AppUserModelID is not written yet.** jpackage makes the
-  Start-menu shortcut in a WiX fragment it generates, which `--resource-dir`
-  does not replace, so the route above needs a template of JEBOL's own for
-  that fragment. The owner's Windows script reads back what the shortcut
-  carries and answers whether `HKEY_CURRENT_USER` serves a portable app's
-  registration; both routes are written from those answers.
+- **Windows' shortcut carries the AppUserModelID**, through a WiX fragment of
+  JEBOL's own (`devtools/src/templates/windows/os-condition.wxf`), and CI's
+  Windows app stage reads it back. The same stage's probe answered that a
+  registration under `HKEY_CURRENT_USER` alone lets an app no installer placed
+  raise a toast.
+- **Every packaged app on Windows registers itself as it starts, installed and
+  portable alike, and removes itself with `--uninstall`** (owner, 2026-11-28).
+  The registration is the AppUserModelID's display name, icon and activator,
+  with the activator's COM server pointing at the app's own launcher. The
+  installed app's uninstaller removes the same keys. A simply deleted app
+  leaves them, which costs nothing worse than its name in Windows'
+  notification settings. Goal 2e has the plan.
+- **A notification's click reaches its app even when the app is not running,
+  on every platform** (owner, 2026-11-28): the click starts the app, and its
+  script hears the click on the `notification://` port it opens. 2e registers
+  Windows' activator; the receiving end, everywhere, is goal 2f's.
 
 ## 79. Touch, and layout for every screen
 
