@@ -93,10 +93,12 @@ a baseline from the same machine rather than against the row.
   raises a keyboard where the screen has one. The GUI's `layout-panel`
   shrinks a column towards its minimum where 2010's only grew it. Decision 79
   and the guide (`docs/index.html`), "Every screen".
-- **An app has a history, and `system/catalog/event-types` has 49 types where
-  R3 has 47, on purpose.** `back` and `forward` come after the C's last, so no
-  index the C fixed moves; `go`, `go-back`, `go-forward`, `current-place` and
-  `unsaved-work` are JEBOL's own words. Decision 50 and `spec/nav.allium`.
+- **An app has a history, and `system/catalog/event-types` has 51 types where
+  R3 has 47, on purpose.** `back`, `forward`, `job` and `alarm` come after the
+  C's last, so no index the C fixed moves; `go`, `go-back`, `go-forward`,
+  `current-place` and `unsaved-work` are JEBOL's own words, and so are
+  `foreground-service`, `scheduled-job`, `alarm`, `cancel` and `scheduled`
+  (goal 2e2). Decision 50 and `spec/nav.allium`.
 - **GUI-METRIC/SET arranges a window, where R3 answers `command-fail`, on
   purpose.** `gui-metric/set 'minimize win`, `'maximize`, `'restore` and
   `'activate` act on an open window gob and answer it; without `/set` the four

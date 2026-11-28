@@ -77,7 +77,9 @@ public final class EventPath {
     private static boolean carriesData(int typeIndex) {
         return typeIndex == EventCatalogue.DROP_FILE
                 || typeIndex == EventCatalogue.BACK
-                || typeIndex == EventCatalogue.FORWARD;
+                || typeIndex == EventCatalogue.FORWARD
+                || typeIndex == EventCatalogue.JOB
+                || typeIndex == EventCatalogue.ALARM;
     }
 
     static java.util.Optional<EventValue> write(

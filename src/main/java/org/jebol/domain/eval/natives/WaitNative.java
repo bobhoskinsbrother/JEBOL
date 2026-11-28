@@ -7,6 +7,7 @@ import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.eval.Stopped;
 import org.jebol.domain.eval.EventPath;
 import org.jebol.domain.host.FilePort;
+import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Place;
 import org.jebol.domain.host.ScreenEvent;
 import org.jebol.domain.host.ScreenEventDetail;
@@ -29,9 +30,11 @@ import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.TimeValue;
 import org.jebol.domain.value.TypesetValue;
 import org.jebol.domain.value.Value;
+import org.jebol.domain.value.WordValue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -184,7 +187,23 @@ public class WaitNative extends PortWakingNative {
             }
             next = evaluator.ports().screen().acceptNextEvent();
         }
+        Optional<Fired> fired = evaluator.ports().background().takeFired();
+        while (fired.isPresent()) {
+            if (wakes(port, makeFiringEventFor(fired.get()), evaluator)) {
+                return true;
+            }
+            fired = evaluator.ports().background().takeFired();
+        }
         return false;
+    }
+
+    private EventValue makeFiringEventFor(Fired fired) {
+        String type = fired.kind().name().toLowerCase(Locale.ROOT);
+        EventValue made = EventPath.make(BlockValue.of(new ArrayList<>(List.of(
+                SetWordValue.of("type"), LitWordValue.of(type)))), UnaryOperator.identity()) instanceof EventValue built
+                ? built
+                : EventValue.fresh();
+        return made.withHeldData(WordValue.of(fired.name()));
     }
 
     private boolean isAnEventPort(Value asked) {

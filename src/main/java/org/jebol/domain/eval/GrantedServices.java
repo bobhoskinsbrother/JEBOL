@@ -42,7 +42,7 @@ public final class GrantedServices {
     }
 
     private String explainWhyNot(HostService service) {
-        String serviceName = service.name().toLowerCase(Locale.ROOT);
+        String serviceName = service.name().toLowerCase(Locale.ROOT).replace('_', '-');
         if (unavailable.contains(service)) {
             return hostName + " does not allow " + serviceName
                     + ", which is " + putIntoWords(ServiceRefusal.NOT_PRESENT);
