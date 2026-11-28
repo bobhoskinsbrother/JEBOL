@@ -65,4 +65,32 @@ say "--- what the app printed"
 cat build/mac-app-stdout.txt build/mac-app-stderr.txt >> "$report" 2>/dev/null || true
 osascript -e 'quit app "Notes"' >/dev/null 2>&1 || pkill -f "Notes.app/Contents/MacOS/Notes" || true
 
+say "--- an alarm the packaged app sets starts it again when it fires (goal 2e2)"
+alarm_app=examples/an-app-that-sets-an-alarm
+rm -rf "$alarm_app"
+cp -R "$example" "$alarm_app"
+rm -rf "$alarm_app/build"
+printf 'REBOL []\nalarm %snote [in 70 s] %%note.reb\nprint "set"\nquit\n' "'" > "$alarm_app/main.reb"
+printf 'REBOL []\nwrite %%fired.txt "note ran"\nquit\n' > "$alarm_app/note.reb"
+(cd "$alarm_app" && ../../gradlew packageMac --console=plain -q) | tee -a "$report"
+agent="$HOME/Library/LaunchAgents/jebol.$identity.note.plist"
+mkdir -p "$store"
+rm -f "$store/fired.txt"
+"$alarm_app/build/jebol/macos/package/Notes.app/Contents/MacOS/Notes" >> "$report" 2>&1 || true
+check "the app set its alarm as a launchd agent" test -f "$agent"
+for waited in $(seq 1 30); do
+    [ -f "$store/fired.txt" ] && break
+    sleep 5
+done
+check "the alarm started the app, which ran the alarm's script" grep -q "note ran" "$store/fired.txt"
+check "an alarm that fires once leaves no agent behind" test ! -f "$agent"
+rm -f "$store/fired.txt"
+rm -rf "$alarm_app"
+
+say "--- a packaged service is a .pkg that installs a launchd daemon (goal 2e2)"
+(cd "$example" && ../../gradlew packageService --console=plain -q) | tee -a "$report"
+service_pkg=$(ls "$example"/build/jebol/macos-service/package/*.pkg 2>/dev/null | head -1)
+check "the service's .pkg is there" test -f "$service_pkg"
+check "it installs a launchd daemon" sh -c "pkgutil --payload-files '$service_pkg' | grep -i 'LaunchDaemons/.*plist'"
+
 say "--- done; paste build/mac-app-report.txt back, and attach build/mac-app.png"

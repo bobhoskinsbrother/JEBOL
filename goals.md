@@ -233,15 +233,12 @@ Windows and macOS's code, and the page's scheduling are in):
 - *Web:* a job that fires with no page open runs JEBOL in the service worker
   (owner: run it there); and an end-to-end test of a firing, which Chrome can
   only start through DevTools with the service worker's registration id.
-- *Windows:* the packaged app's own firing, end to end, in
-  `scripts/app-on-my-windows.ps1`; and `packageService` as a Windows Service.
-  The launcher itself is the service (owner, 2026-11-28): started as one, JEBOL
-  answers the Service Control Manager through `advapi32` over FFM
-  (`StartServiceCtrlDispatcherW`, `RegisterServiceCtrlHandlerExW`,
-  `SetServiceStatus`), and the installer registers it with Windows' own
-  `sc.exe`. No service wrapper is fetched or shipped.
-- *macOS:* tried on a Mac, through a script the owner runs; and
-  `packageService` as a launchd daemon.
+- *Windows:* the app stage of `scripts/app-on-my-windows.ps1`, which checks
+  the packaged app's alarm and the packaged Windows Service, run on Windows
+  (written, not yet run).
+- *macOS:* `scripts/app-on-my-mac.sh`, which checks the packaged app's alarm
+  and that `packageService`'s .pkg installs a launchd daemon, run on a Mac by
+  the owner (written, not yet run).
 - *iOS:* with goal 3.
 
 #### 2f, 2g, 2h. Notifications, location and the camera, on every platform
