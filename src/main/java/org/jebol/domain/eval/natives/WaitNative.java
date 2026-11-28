@@ -18,6 +18,7 @@ import org.jebol.domain.value.AnyDecimalValue;
 import org.jebol.domain.value.CharacterValue;
 import org.jebol.domain.value.EventCatalogue;
 import org.jebol.domain.value.EventValue;
+import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.GobValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.LitWordValue;
@@ -167,11 +168,11 @@ public class WaitNative extends PortWakingNative {
     }
 
     private Value waitOnScreen(PortValue port, Evaluator evaluator) {
-        while (doesScreenStillHaveSomethingToSay(evaluator)) {
+        while (isThereSomethingStillToHear(evaluator)) {
             if (doesQueuedEventWake(port, evaluator)) {
                 return NoneValue.none();
             }
-            if (!doesScreenStillHaveSomethingToSay(evaluator)
+            if (!isThereSomethingStillToHear(evaluator)
                     || !sleepWithoutBeingInterrupted(SCREEN_POLL_MILLISECONDS, evaluator)) {
                 return NoneValue.none();
             }
@@ -189,12 +190,24 @@ public class WaitNative extends PortWakingNative {
         }
         Optional<Fired> fired = evaluator.ports().background().takeFired();
         while (fired.isPresent()) {
+            runFiringsScript(fired.get(), evaluator);
             if (wakes(port, makeFiringEventFor(fired.get()), evaluator)) {
                 return true;
             }
             fired = evaluator.ports().background().takeFired();
         }
         return false;
+    }
+
+    private void runFiringsScript(Fired fired, Evaluator evaluator) {
+        if (fired.startedTheApp()) {
+            return;
+        }
+        evaluator.ports().background().listScheduled().stream()
+                .filter(scheduled -> scheduled.firing().name().equals(fired.name()))
+                .findFirst()
+                .ifPresent(scheduled -> evaluator.evaluateSource(
+                        "do " + FileValue.of(scheduled.firing().script()).mold()));
     }
 
     private EventValue makeFiringEventFor(Fired fired) {
@@ -230,6 +243,10 @@ public class WaitNative extends PortWakingNative {
                 return NoneValue.none();
             }
         }
+    }
+
+    private boolean isThereSomethingStillToHear(Evaluator evaluator) {
+        return doesScreenStillHaveSomethingToSay(evaluator) || evaluator.ports().background().canStillFire();
     }
 
     private boolean doesScreenStillHaveSomethingToSay(Evaluator evaluator) {

@@ -42,6 +42,19 @@ class APackagedAppIsStartedFromItsLaunchersPropertiesTest {
     }
 
     @Test
+    @DisplayName("a packaged service starts from its entry with no window")
+    void aServiceHasNoWindow() {
+        Map<String, String> service = Map.of(
+                "jebol.packaged", "com.example.notes",
+                "jebol.carried", "/opt/notes/jebol-app",
+                "jebol.entry", "server.reb",
+                "jebol.service", "true");
+
+        assertThat(PackagedApp.argumentsFrom(service, new String[0]))
+                .containsExactly("--packaged", "com.example.notes", "--carried", "/opt/notes/jebol-app", "server.reb");
+    }
+
+    @Test
     @DisplayName("a packaged app's icon is optional")
     void theIconIsOptional() {
         Map<String, String> withoutIcon = Map.of(

@@ -41,6 +41,8 @@ public final class JebolDevtoolsPlugin implements Plugin<Project> {
         });
         TaskProvider<PackageDeb> deb = registerDesktop(project, "packageDeb", PackageDeb.class, extension, work, jdk,
                 "Make the app's .deb with jpackage, carrying its own Java runtime");
+        registerDesktop(project, "packageService", PackageLinuxService.class, extension, work, jdk,
+                "Make the app's server package with jpackage: a .deb that installs its launcher as a systemd service");
         TaskProvider<PackageMac> mac = registerDesktop(project, "packageMac", PackageMac.class, extension, work, jdk,
                 "Make the app's .app with jpackage, its usage strings in Info.plist, signed ad hoc");
         TaskProvider<PackageWindows> windows = registerDesktop(project, "packageWindows", PackageWindows.class,
@@ -88,7 +90,7 @@ public final class JebolDevtoolsPlugin implements Plugin<Project> {
         return project.getTasks().register(name, type, task -> {
             describe(task, description);
             task.getAppDirectory().set(extension.getAppDirectory());
-            task.getWorkDirectory().set(work.map(directory -> directory.dir(task.platform().folder())));
+            task.getWorkDirectory().set(work.map(directory -> directory.dir(task.workFolderName())));
             task.getJdk().set(jdk);
         });
     }
