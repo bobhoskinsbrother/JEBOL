@@ -298,7 +298,7 @@ Register-ObjectEvent $watcher Created -SourceIdentifier jebolAlarmFired | Out-Nu
 $setting = Start-Process -Wait -PassThru (Resolve-Path "$alarmApp\build\jebol\windows\package\Notes\Notes.exe").Path
 Check "the app set its alarm and ended" { if ($setting.ExitCode -eq 0) { "exit code 0" } else { $null } }
 Check "the alarm's task is in Task Scheduler" {
-    schtasks /Query /TN "\JEBOL\$identity\note" 2>&1 | Out-Null
+    OutputOf { schtasks /Query /TN "\JEBOL\$identity\note" } | Out-Null
     if ($LASTEXITCODE -eq 0) { "\JEBOL\$identity\note" } else { $null }
 }
 $heard = Wait-Event -SourceIdentifier jebolAlarmFired -Timeout 150
@@ -308,7 +308,7 @@ Check "the alarm started the app with no window, which ran the alarm's script" {
     if ($heard -and (Get-Content "$alarmStore\fired.txt" -Raw) -match "note ran") { "fired.txt written" } else { $null }
 }
 Check "an alarm that fires once is gone from Task Scheduler once it has fired" {
-    schtasks /Query /TN "\JEBOL\$identity\note" 2>&1 | Out-Null
+    OutputOf { schtasks /Query /TN "\JEBOL\$identity\note" } | Out-Null
     if ($LASTEXITCODE -ne 0) { "no task left" } else { $null }
 }
 Remove-Item "$alarmStore\fired.txt" -ErrorAction SilentlyContinue

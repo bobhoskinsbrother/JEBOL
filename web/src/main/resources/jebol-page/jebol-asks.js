@@ -1,3 +1,5 @@
+const MOST_ASKS_OF_A_SAVE_PICKER = 10;
+
 class JebolAsks {
 
   constructor(page) {
@@ -163,7 +165,7 @@ class JebolAsks {
         this.give(ask, { name: named });
         return;
       }
-      window.showSaveFilePicker({ suggestedName: named }).then(handle => {
+      this.openSavePicker(named, MOST_ASKS_OF_A_SAVE_PICKER).then(handle => {
         this.savedHandles.set(handle.name, handle);
         this.give(ask, { name: handle.name });
       }, problem => {
@@ -174,6 +176,16 @@ class JebolAsks {
         }
       });
     };
+  }
+
+  openSavePicker(named, asksLeft) {
+    return window.showSaveFilePicker({ suggestedName: named }).catch(problem => {
+      const clickIsStillLive = !!navigator.userActivation && navigator.userActivation.isActive;
+      if (problem && problem.name === 'NotAllowedError' && clickIsStillLive && asksLeft > 1) {
+        return this.openSavePicker(named, asksLeft - 1);
+      }
+      throw problem;
+    });
   }
 
   async answerSendSavedFile(ask) {

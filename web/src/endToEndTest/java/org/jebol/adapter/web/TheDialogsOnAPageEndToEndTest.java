@@ -19,6 +19,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ExtendWith(TheSuitesPageBrowsers.class)
 class TheDialogsOnAPageEndToEndTest {
 
+    private static final String A_SAVE_PICKER_REFUSED_THIS_MANY_TIMES = """
+            const refusals = %d;
+            const browsersOwn = window.showSaveFilePicker.bind(window);
+            window.timesTheSavePickerWasAsked = 0;
+            window.showSaveFilePicker = options => ++window.timesTheSavePickerWasAsked > refusals
+                ? browsersOwn(options)
+                : Promise.reject(new DOMException('User activation required.', 'NotAllowedError'));""";
+
     private final PageBrowsers browsers;
 
     @TempDir
@@ -215,6 +223,45 @@ class TheDialogsOnAPageEndToEndTest {
             operator.waitUntilOutputContains("done");
             assertThat(operator.readOutput()).contains("save _");
             assertThat(operator.listDownloads()).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a save picker Chrome refuses for want of a click it has not heard of yet is asked again inside that click")
+    void asksARefusedSavePickerAgainInsideTheClick() throws IOException {
+        try (ShippedRunner runner = new ShippedRunner().running("""
+                print ["save" mold request-file/save/file %draft.txt]
+                print "done"
+                """);
+             AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers,"chrome", runner).opensThePage()) {
+
+            operator.waitForThePromptSaying("save");
+            operator.runsInThePage(A_SAVE_PICKER_REFUSED_THIS_MANY_TIMES.formatted(2));
+            operator.accepts();
+
+            operator.waitUntilOutputContains("done");
+            assertThat(operator.readOutput()).contains("save _");
+            assertThat(operator.runsInThePage("return window.timesTheSavePickerWasAsked;")).isEqualTo(3L);
+        }
+    }
+
+    @Test
+    @DisplayName("a save picker refused however often it is asked is an access error, after a handful of asks")
+    void givesUpOnASavePickerThatIsAlwaysRefused() throws IOException {
+        try (ShippedRunner runner = new ShippedRunner().running("""
+                e: try [request-file/save/file %draft.txt]
+                print [e/id e/arg1]
+                print "done"
+                """);
+             AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers,"chrome", runner).opensThePage()) {
+
+            operator.waitForThePromptSaying("save");
+            operator.runsInThePage(A_SAVE_PICKER_REFUSED_THIS_MANY_TIMES.formatted(1000));
+            operator.accepts();
+
+            operator.waitUntilOutputContains("done");
+            assertThat(operator.readOutput()).anyMatch(line -> line.contains("User activation required."));
+            assertThat(operator.runsInThePage("return window.timesTheSavePickerWasAsked;")).isEqualTo(10L);
         }
     }
 

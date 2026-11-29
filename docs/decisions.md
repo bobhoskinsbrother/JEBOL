@@ -2054,6 +2054,17 @@ and it is the only change the file port needed. Where the browser has
 `showSaveFilePicker` the bytes go to the chosen file, and elsewhere they are a
 download.
 
+**A save picker Chrome refuses is asked again while the click is live.** The
+page's check that the click happened and the browser process's own can
+disagree: the picker's request reaches the browser process on another channel
+from the news of the click, and when it arrives first Chrome rejects it with
+"User activation required" although `navigator.userActivation.isActive` is true.
+Measured in headless Chrome 157, one click in a hundred was rejected on an idle
+machine and one in ten on a loaded one; asked again at once, all but one of 63
+went through on the second ask and that one on the third. So the page asks at
+most ten times, only for a `NotAllowedError` and only while its own check still
+reads true, and then hands the script the refusal.
+
 **What the gate cannot reach, and is checked by hand.** Chrome's own save
 dialog cannot be operated by WebDriver, and headless Chrome aborts it, so the
 gate proves the picker opens inside the click and that an aborted picker is
