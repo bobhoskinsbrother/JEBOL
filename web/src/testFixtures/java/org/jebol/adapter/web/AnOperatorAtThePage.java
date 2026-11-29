@@ -31,7 +31,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -51,7 +51,7 @@ public final class AnOperatorAtThePage implements AutoCloseable {
     private final BlockingQueue<UserPromptOpened> leavePrompts = new LinkedBlockingQueue<>();
     private Optional<UserPromptOpened> openLeavePrompt = Optional.empty();
     private Optional<ChromesDevToolsSocket> serviceWorkersConsole = Optional.empty();
-    private final List<String> serviceWorkerSaid = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<String> serviceWorkerSaid = new CopyOnWriteArrayList<>();
     private Optional<BrowsingContextInspector> watchingForLeavePrompts = Optional.empty();
     private Optional<String> consoleRecorder = Optional.empty();
 
@@ -252,18 +252,13 @@ public final class AnOperatorAtThePage implements AutoCloseable {
                             .findFirst()
                             .ifPresent(each -> registration.complete(String.valueOf(each.get("registrationId")))));
             devTools.send("ServiceWorker.enable", Map.of());
-            String registered = registration.get(30, TimeUnit.SECONDS);
+            String registered = registration.orTimeout(30, TimeUnit.SECONDS).join();
             listenToTheServiceWorker();
             devTools.send("ServiceWorker.dispatchPeriodicSyncEvent", Map.of(
                     "origin", origin,
                     "registrationId", registered,
                     "tag", tag));
             devTools.send("ServiceWorker.disable", Map.of());
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(interrupted);
-        } catch (ExecutionException | java.util.concurrent.TimeoutException unregistered) {
-            throw new IllegalStateException("Chrome reported no service worker for " + origin, unregistered);
         }
     }
 

@@ -59,11 +59,11 @@ final class ChromesDevToolsSocket implements AutoCloseable {
                     .findFirst()
                     .orElseThrow(() -> new IllegalStateException("Chrome lists no " + described + " among " + targets));
             Receiver receiver = new Receiver();
-            ChromesDevToolsSocket opened = new ChromesDevToolsSocket(
-                    client.newWebSocketBuilder().buildAsync(URI.create(address), receiver).get(ANSWER_SECONDS, TimeUnit.SECONDS));
+            ChromesDevToolsSocket opened = new ChromesDevToolsSocket(client.newWebSocketBuilder()
+                    .buildAsync(URI.create(address), receiver).orTimeout(ANSWER_SECONDS, TimeUnit.SECONDS).join());
             receiver.socket = opened;
             return opened;
-        } catch (IOException | java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException unreached) {
+        } catch (IOException unreached) {
             throw new IllegalStateException("Chrome's DevTools could not be reached at " + debugger, unreached);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -80,18 +80,11 @@ final class ChromesDevToolsSocket implements AutoCloseable {
         CompletableFuture<Map<String, Object>> answer = new CompletableFuture<>();
         unanswered.put(id, answer);
         socket.sendText(JSON.toJson(Map.of("id", id, "method", method, "params", params)), true).join();
-        try {
-            Map<String, Object> answered = answer.get(ANSWER_SECONDS, TimeUnit.SECONDS);
-            if (answered.containsKey("error")) {
-                throw new IllegalStateException(method + " was refused: " + answered.get("error"));
-            }
-            return answered;
-        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException unanswering) {
-            throw new IllegalStateException(method + " was not answered", unanswering);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(interrupted);
+        Map<String, Object> answered = answer.orTimeout(ANSWER_SECONDS, TimeUnit.SECONDS).join();
+        if (answered.containsKey("error")) {
+            throw new IllegalStateException(method + " was refused: " + answered.get("error"));
         }
+        return answered;
     }
 
     @SuppressWarnings("unchecked")

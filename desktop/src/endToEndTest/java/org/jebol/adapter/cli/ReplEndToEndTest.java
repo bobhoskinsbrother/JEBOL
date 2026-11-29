@@ -11,9 +11,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,7 +63,7 @@ class ReplEndToEndTest {
         }
     }
 
-    private static String sessionWithFiles(java.nio.file.Path directory, String... linesTyped) {
+    private static String sessionWithFiles(Path directory, String... linesTyped) {
         String typed = String.join("\n", List.of(linesTyped)) + "\nquit\n";
         ByteArrayOutputStream captured = new ByteArrayOutputStream();
         PrintStream output = new PrintStream(captured, true, StandardCharsets.UTF_8);
@@ -454,7 +457,7 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("lines written, a line appended, the whole read back")
-        void growsAListALineAtATime(@TempDir java.nio.file.Path directory) {
+        void growsAListALineAtATime(@TempDir Path directory) {
             String transcript = sessionWithFiles(directory,
                     "write/lines %list.txt [{milk} {eggs}]",
                     "write/append %list.txt {jam^/}",
@@ -467,7 +470,7 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("a correction seeks back and overwrites in place")
-        void overwritesACorrectionInPlace(@TempDir java.nio.file.Path directory) {
+        void overwritesACorrectionInPlace(@TempDir Path directory) {
             String transcript = sessionWithFiles(directory,
                     "write %score.txt {score 0}",
                     "write/seek %score.txt {9} 6",
@@ -478,7 +481,7 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("a negative bound is reported as an error, not obeyed")
-        void reportsANegativeBound(@TempDir java.nio.file.Path directory) {
+        void reportsANegativeBound(@TempDir Path directory) {
             String transcript = sessionWithFiles(directory,
                     "write/part %a.txt {abc} -1",
                     "1 + 1");
@@ -494,7 +497,7 @@ class ReplEndToEndTest {
     @DisplayName("a script named on the command line")
     class AScriptOnTheCommandLine {
 
-        private static Ran run(java.nio.file.Path directory, String... arguments) {
+        private static Ran run(Path directory, String... arguments) {
             ByteArrayOutputStream captured = new ByteArrayOutputStream();
             ByteArrayOutputStream reported = new ByteArrayOutputStream();
             int status = Repl.runCommandLine(arguments,
@@ -508,18 +511,18 @@ class ReplEndToEndTest {
         private record Ran(int exitStatus, String printed, String reported) {
         }
 
-        private static java.nio.file.Path writeAScriptSaying(
-                java.nio.file.Path directory, String fileName, String source)
-                throws java.io.IOException {
+        private static Path writeAScriptSaying(
+                Path directory, String fileName, String source)
+                throws IOException {
 
-            java.nio.file.Path written = directory.resolve(fileName);
-            java.nio.file.Files.writeString(written, source);
+            Path written = directory.resolve(fileName);
+            Files.writeString(written, source);
             return written;
         }
 
         @Test
         @DisplayName("runs, prints what it prints, and leaves with nought")
-        void runs(@TempDir java.nio.file.Path directory) throws Exception {
+        void runs(@TempDir Path directory) throws Exception {
             writeAScriptSaying(directory, "hello.r3", "print [{two and two is} 2 + 2]\n");
 
             Ran ran = run(directory, directory.resolve("hello.r3").toString());
@@ -530,7 +533,7 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("a script with a header runs the same way")
-        void aheaderChangesNothing(@TempDir java.nio.file.Path directory)
+        void aheaderChangesNothing(@TempDir Path directory)
                 throws Exception {
             writeAScriptSaying(directory, "hdr.r3",
                     "Rebol [Title: {T}]\nprint {with header}\n");
@@ -541,13 +544,13 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("and counts relative paths from its own directory, not the caller's")
-        void itcountsFromItsOwnDirectory(@TempDir java.nio.file.Path directory)
+        void itcountsFromItsOwnDirectory(@TempDir Path directory)
                 throws Exception {
 
-            java.nio.file.Path beside = directory.resolve("beside");
-            java.nio.file.Files.createDirectory(beside);
-            java.nio.file.Files.writeString(beside.resolve("data.txt"), "found it");
-            java.nio.file.Files.writeString(beside.resolve("reader.r3"),
+            Path beside = directory.resolve("beside");
+            Files.createDirectory(beside);
+            Files.writeString(beside.resolve("data.txt"), "found it");
+            Files.writeString(beside.resolve("reader.r3"),
                     "print read/string %data.txt\n");
 
             Ran ran = run(directory, beside.resolve("reader.r3").toString());
@@ -558,12 +561,12 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("a directory is an app, and the main.reb in it is what runs")
-        void runsADirectorysMain(@TempDir java.nio.file.Path directory)
+        void runsADirectorysMain(@TempDir Path directory)
                 throws Exception {
 
-            java.nio.file.Path app = directory.resolve("app");
-            java.nio.file.Files.createDirectory(app);
-            java.nio.file.Files.writeString(app.resolve("data.txt"), "its own file");
+            Path app = directory.resolve("app");
+            Files.createDirectory(app);
+            Files.writeString(app.resolve("data.txt"), "its own file");
             writeAScriptSaying(app, "main.reb",
                     "print join {from the app: } read/string %data.txt\n");
 
@@ -574,12 +577,61 @@ class ReplEndToEndTest {
         }
 
         @Test
+        @DisplayName("and an app.reb in it names the script that runs, with entry:")
+        void runsTheEntryAppRebNames(@TempDir Path directory) throws Exception {
+            Path app = directory.resolve("app");
+            Files.createDirectory(app);
+            Files.writeString(app.resolve("app.reb"), """
+                    title: "Notes"
+                    entry: %start.reb
+                    """);
+            writeAScriptSaying(app, "start.reb", "print {started from start.reb}\n");
+            writeAScriptSaying(app, "main.reb", "print {not this one}\n");
+
+            Ran ran = run(directory, app.toString());
+
+            assertThat(ran.printed()).isEqualTo("started from start.reb\n");
+            assertThat(ran.exitStatus()).isZero();
+        }
+
+        @Test
+        @DisplayName("and an app.reb with no entry: leaves main.reb as what runs")
+        void runsMainWhenAppRebNamesNoEntry(@TempDir Path directory) throws Exception {
+            Path app = directory.resolve("app");
+            Files.createDirectory(app);
+            Files.writeString(app.resolve("app.reb"), """
+                    title: "Notes"
+                    """);
+            writeAScriptSaying(app, "main.reb", "print {from main.reb}\n");
+
+            Ran ran = run(directory, app.toString());
+
+            assertThat(ran.printed()).isEqualTo("from main.reb\n");
+            assertThat(ran.exitStatus()).isZero();
+        }
+
+        @Test
+        @DisplayName("and an entry: outside the app's directory is refused")
+        void refusesAnEntryOutsideTheApp(@TempDir Path directory) throws Exception {
+            Path app = directory.resolve("app");
+            Files.createDirectory(app);
+            Files.writeString(app.resolve("app.reb"), """
+                    entry: %../elsewhere.reb
+                    """);
+            writeAScriptSaying(directory, "elsewhere.reb", "print {escaped}\n");
+
+            assertThatThrownBy(() -> run(directory, app.toString()))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("entry");
+        }
+
+        @Test
         @DisplayName("and a directory with no main.reb says what an app needs")
-        void refusesADirectoryWithNoMain(@TempDir java.nio.file.Path directory)
+        void refusesADirectoryWithNoMain(@TempDir Path directory)
                 throws Exception {
 
-            java.nio.file.Path empty = directory.resolve("empty");
-            java.nio.file.Files.createDirectory(empty);
+            Path empty = directory.resolve("empty");
+            Files.createDirectory(empty);
 
             assertThatThrownBy(() -> run(directory, empty.toString()))
                     .isInstanceOf(IllegalArgumentException.class)
@@ -588,7 +640,7 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("it can say where it is, where it came from and what followed it")
-        void itcanSayWhereItIs(@TempDir java.nio.file.Path directory) throws Exception {
+        void itcanSayWhereItIs(@TempDir Path directory) throws Exception {
             writeAScriptSaying(directory, "where.r3",
                     "print [what-dir system/options/script system/options/path]\n"
                     + "print mold system/options/args\n");
@@ -603,7 +655,7 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("QUIT/RETURN decides the number the process leaves with")
-        void quitDecidesTheStatus(@TempDir java.nio.file.Path directory)
+        void quitDecidesTheStatus(@TempDir Path directory)
                 throws Exception {
             writeAScriptSaying(directory, "q.r3", "quit/return 42\n");
 
@@ -613,7 +665,7 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("a script that fails says so and leaves with one")
-        void leavesWithOneWhenItFails(@TempDir java.nio.file.Path directory)
+        void leavesWithOneWhenItFails(@TempDir Path directory)
                 throws Exception {
             writeAScriptSaying(directory, "boom.r3", "print {before} 1 / 0 print {after}\n");
 
@@ -628,7 +680,7 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("a path that names nothing is a failure, not a console")
-        void failsWhenMissing(@TempDir java.nio.file.Path directory) {
+        void failsWhenMissing(@TempDir Path directory) {
             Ran ran = run(directory, directory.resolve("nope.r3").toString());
 
             assertThat(ran.reported()).contains("nope.r3");
@@ -637,7 +689,7 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("and it is granted the machine, as a shell tool has to be")
-        void itisGrantedTheMachine(@TempDir java.nio.file.Path directory)
+        void itisGrantedTheMachine(@TempDir Path directory)
                 throws Exception {
             writeAScriptSaying(directory, "writes.r3",
                     "write %made.txt {by the script} print read/string %made.txt\n");
@@ -645,18 +697,18 @@ class ReplEndToEndTest {
             Ran ran = run(directory, directory.resolve("writes.r3").toString());
 
             assertThat(ran.printed()).isEqualTo("by the script\n");
-            assertThat(java.nio.file.Files.exists(directory.resolve("made.txt"))).isTrue();
+            assertThat(Files.exists(directory.resolve("made.txt"))).isTrue();
         }
 
         @Test
         @DisplayName("--root confines the filesystem and every path is read inside it")
-        void therootSwitchConfinesTheScript(@TempDir java.nio.file.Path directory)
+        void therootSwitchConfinesTheScript(@TempDir Path directory)
                 throws Exception {
 
-            java.nio.file.Path inside = directory.resolve("inside");
-            java.nio.file.Files.createDirectory(inside);
-            java.nio.file.Files.writeString(inside.resolve("data.txt"), "inside it");
-            java.nio.file.Files.writeString(inside.resolve("s.r3"),
+            Path inside = directory.resolve("inside");
+            Files.createDirectory(inside);
+            Files.writeString(inside.resolve("data.txt"), "inside it");
+            Files.writeString(inside.resolve("s.r3"),
                     "print read/string %data.txt print mold what-dir\n");
 
             Ran ran = run(directory, "--root", directory.toString(),
@@ -668,13 +720,13 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("and a rooted script cannot read above its root")
-        void staysBelowItsRoot(@TempDir java.nio.file.Path directory)
+        void staysBelowItsRoot(@TempDir Path directory)
                 throws Exception {
 
-            java.nio.file.Path inside = directory.resolve("inside");
-            java.nio.file.Files.createDirectory(inside);
-            java.nio.file.Files.writeString(directory.resolve("secret.txt"), "not yours");
-            java.nio.file.Files.writeString(inside.resolve("peek.r3"),
+            Path inside = directory.resolve("inside");
+            Files.createDirectory(inside);
+            Files.writeString(directory.resolve("secret.txt"), "not yours");
+            Files.writeString(inside.resolve("peek.r3"),
                     "print mold try [read/string %/../secret.txt]\n");
 
             Ran ran = run(directory, "--root", inside.toString(), "/peek.r3");
@@ -684,10 +736,10 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("a byte order mark at the front is not part of the script")
-        void abyteOrderMarkIsNotSource(@TempDir java.nio.file.Path directory)
+        void abyteOrderMarkIsNotSource(@TempDir Path directory)
                 throws Exception {
 
-            java.nio.file.Files.write(directory.resolve("marked.r3"),
+            Files.write(directory.resolve("marked.r3"),
                     concatenate(new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF},
                             "Rebol [Title: {T}]\nprint {ran anyway}\n"
                                     .getBytes(StandardCharsets.UTF_8)));
@@ -707,7 +759,7 @@ class ReplEndToEndTest {
 
         @Test
         @DisplayName("-s is accepted and changes nothing, there being no security to lift")
-        void thesecuritySwitchIsAccepted(@TempDir java.nio.file.Path directory)
+        void thesecuritySwitchIsAccepted(@TempDir Path directory)
                 throws Exception {
             writeAScriptSaying(directory, "s.r3", "print {ran}\n");
 
