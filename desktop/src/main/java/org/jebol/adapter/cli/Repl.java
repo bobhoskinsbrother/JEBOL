@@ -2,6 +2,7 @@ package org.jebol.adapter.cli;
 
 import org.jebol.adapter.host.ConfinedEnvironment;
 import org.jebol.adapter.host.ExtensionDescriptors;
+import org.jebol.adapter.host.HeadlessStart;
 import org.jebol.adapter.host.JavaClipboard;
 import org.jebol.adapter.host.WindowsServiceHost;
 import org.jebol.adapter.host.JavaImage;
@@ -119,6 +120,7 @@ public final class Repl {
     }
 
     public static void main(String[] decodedArguments) {
+        HeadlessStart.chooseForThisProcess();
         String[] arguments = PackagedApp.argumentsFrom(System.getProperties(),
                 WindowsCommandLine.asTheShellWroteThem(decodedArguments));
         writeUtf8UnlessToAWindowsConsole();
