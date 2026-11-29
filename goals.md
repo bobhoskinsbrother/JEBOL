@@ -426,6 +426,68 @@ JEBOL runs under the same rules as any iOS app and calls iOS directly.
    task driving `xcodebuild`, Gluon's tools, or something else -- is asked
    when this goal is planned, not before.
 
+**Where it lives** (2026-11-29). As Android does: an `ios/` build of its own
+that takes the core through `includeBuild("..")`, and that the root build
+includes only on a Mac with Xcode and GraalVM, as it includes `android/` only
+where it finds an SDK (decision 73). It holds iOS's adapters, the Objective-C
+bridge, the native image's configuration (the resources, `ServiceLoader`
+entries and reflection it must be told of), and iOS's suites, outside
+`allTests`. `devtools/` gets only `PackageIos` and a template for the Xcode
+project, and carries what `ios/` builds, as it carries Android's runtime.
+Extensions are compiled into the app rather than loaded, so the packager
+chooses them from `app.reb`'s `requires`.
+
+**Memory** (step 1 and step 5). iOS does not page an app's dirty memory out:
+it compresses it, and kills an app over its limit outright (jetsam), with no
+exception. The limit depends on the device, and is far lower for widgets and
+app extensions. So:
+
+- The Java heap's maximum is set from `os_proc_available_memory()`, below
+  the limit, so that running out of memory reaches the script as
+  `no-memory` and `withMemoryCeiling` still holds, rather than iOS killing
+  the app first.
+- A memory warning from iOS starts a collection and drops caches: a
+  collector does not hand memory back by itself, and memory the heap has
+  grown into still counts.
+- Rebol's library is built into the image heap at compile time if it can be.
+  Its read-only pages are clean: they do not count against the limit, and it
+  takes most of the boot time away (reading the library is most of
+  `Interpreter.create()`).
+- To find out: how much address space native image reserves for its heap on
+  iOS, and whether `extended-virtual-addressing` or
+  `increased-memory-limit` is needed; and how long a serial collection
+  pauses the screen, as G1 is not available there.
+
+**Objective-C's objects and Java's** (step 3 and step 5). JEBOL's values stay
+under native image's garbage collector; iOS's objects are under ARC, which the
+Objective-C compiler inserts and which does not reach Java. Neither side holds
+the other's objects, only a token for them:
+
+- **A bridge in Objective-C, compiled with ARC**, is the only code that calls
+  iOS. Java sees plain C functions (`@CFunction`) and pointers. An object
+  handed to Java leaves ARC with `CFBridgingRetain`, and goes back with
+  `CFBridgingRelease` in the bridge's `jebol_release`.
+- **Each bridge function runs inside `@autoreleasepool`**, so what iOS
+  autoreleases during a call is freed when it returns, on the interpreter's
+  own thread as well, which has no pool of its own.
+- **Java holds an iOS object as a pointer in a wrapper** whose `Cleaner`
+  calls `jebol_release` once: when JEBOL closes it, or when the collector
+  finds the wrapper unreachable. The clean-up captures the pointer, never the
+  wrapper.
+- **iOS calls Java back through an `ObjectHandle`**, an integer, never a
+  reference: a block holding it makes no ARC cycle, and the collector sees
+  nothing from iOS. The callback is a `@CEntryPoint` that enters the isolate,
+  looks the handle up, and puts the result in the interpreter's postbox, so
+  JEBOL hears it as an event when it next waits. A handle is destroyed when
+  its port closes, or after a callback that comes once.
+- **Painting passes no iOS objects.** The surface calls go to the bridge as a
+  buffer of plain data, read on UIKit's main thread and drawn with Core
+  Graphics; a decoded picture is the one iOS object in it, by its pointer.
+- To find out: whether `Cleaner` runs under native image's collector as it
+  does on HotSpot; what entering the isolate from the main thread costs, as
+  every callback does it; and whether the bridge is one static library in
+  the Xcode project or one each extension brings.
+
 ### 4. A real MIDI device through `javax.sound.midi`
 
 The `midi` scheme is registered and its actor is `MidiSchemeActor`, behind
