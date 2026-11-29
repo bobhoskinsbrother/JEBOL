@@ -227,13 +227,10 @@ its code.
 **Done when** each of the three works on every platform in the table, proved
 by an end-to-end test on each, Android's foreground-service under forced Doze.
 
-**What is left** (2026-11-28; the core, Linux desktop and server, Android,
-Windows and macOS's code, and the web's, a job with no page open running in
-the service worker, are in):
+**What is left** (2026-11-29; the core, Linux desktop and server, Android,
+Windows desktop and service, macOS's code, and the web's, a job with no page
+open running in the service worker, are in):
 
-- *Windows:* the app stage of `scripts/app-on-my-windows.ps1`, which checks
-  the packaged app's alarm and the packaged Windows Service, run on Windows
-  (written, not yet run).
 - *macOS:* `scripts/app-on-my-mac.sh`, which checks the packaged app's alarm
   and that `packageService`'s .pkg installs a launchd daemon, run on a Mac by
   the owner (written, not yet run).
