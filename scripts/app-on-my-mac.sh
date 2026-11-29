@@ -63,7 +63,9 @@ check "it keeps a store under its identity" test -d "$store"
 screencapture -x build/mac-app.png && say "a screenshot is in build/mac-app.png"
 say "--- what the app printed"
 cat build/mac-app-stdout.txt build/mac-app-stderr.txt >> "$report" 2>/dev/null || true
-osascript -e 'quit app "Notes"' >/dev/null 2>&1 || pkill -f "Notes.app/Contents/MacOS/Notes" || true
+osascript -e "quit app id \"$identity\"" >/dev/null 2>&1 || true
+pkill -f "jebol/macos/package/Notes.app/Contents/MacOS/Notes" || true
+check "the app has quit, so nothing of it answers a later firing" sh -c "! pgrep -f 'jebol/macos/package/Notes.app/Contents/MacOS/Notes'"
 
 say "--- an alarm the packaged app sets starts it again when it fires (goal 2e2)"
 alarm_app=examples/an-app-that-sets-an-alarm
@@ -84,6 +86,12 @@ for waited in $(seq 1 30); do
 done
 check "the alarm started the app, which ran the alarm's script" grep -q "note ran" "$store/fired.txt"
 check "an alarm that fires once leaves no agent behind" test ! -f "$agent"
+say "--- what launchd knows of the alarm"
+cat "$agent" >> "$report" 2>&1 || say "(no agent file)"
+launchctl print "gui/$(id -u)/jebol.$identity.note" >> "$report" 2>&1 || say "(launchd has no job jebol.$identity.note)"
+log show --last 5m --style compact --predicate "eventMessage CONTAINS \"jebol.$identity\"" >> "$report" 2>&1 || true
+launchctl unload "$agent" >/dev/null 2>&1 || true
+rm -f "$agent"
 rm -f "$store/fired.txt"
 rm -rf "$alarm_app"
 
@@ -91,6 +99,12 @@ say "--- a packaged service is a .pkg that installs a launchd daemon (goal 2e2)"
 (cd "$example" && ../../gradlew packageService --console=plain -q) | tee -a "$report"
 service_pkg=$(ls "$example"/build/jebol/macos-service/package/*.pkg 2>/dev/null | head -1)
 check "the service's .pkg is there" test -f "$service_pkg"
-check "it installs a launchd daemon" sh -c "pkgutil --payload-files '$service_pkg' | grep -i 'LaunchDaemons/.*plist'"
+expanded=$(mktemp -d)/pkg
+pkgutil --expand-full "$service_pkg" "$expanded" >/dev/null 2>&1 || true
+check "it carries a launchd plist that starts the app's launcher" sh -c "grep -rl --include='*.plist' 'ProgramArguments' '$expanded' | xargs grep -l 'Notes'"
+check "its install script puts the plist in /Library/LaunchDaemons and loads it" sh -c "grep -rl 'LaunchDaemons' '$expanded' | xargs grep -l 'launchctl'"
+say "--- what the service's .pkg holds"
+(cd "$expanded" && find . -type f -not -path '*/runtime/*' -not -path '*/Contents/app/*') >> "$report" 2>&1 || true
+find "$expanded" -path '*Scripts*' -type f -exec sh -c 'echo "== $1"; cat "$1"' _ {} \; >> "$report" 2>&1 || true
 
 say "--- done; paste build/mac-app-report.txt back, and attach build/mac-app.png"
