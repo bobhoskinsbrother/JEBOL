@@ -25,12 +25,12 @@ final class ChromesDevToolsSocket implements AutoCloseable {
     private static final long ANSWER_SECONDS = 30;
 
     private final WebSocket socket;
+    private final Receiver receiver;
     private final AtomicInteger lastId = new AtomicInteger();
-    private final Map<Integer, CompletableFuture<Map<String, Object>>> unanswered = new ConcurrentHashMap<>();
-    private final Map<String, Consumer<Map<String, Object>>> listeners = new ConcurrentHashMap<>();
 
-    private ChromesDevToolsSocket(WebSocket socket) {
+    private ChromesDevToolsSocket(WebSocket socket, Receiver receiver) {
         this.socket = socket;
+        this.receiver = receiver;
     }
 
     static ChromesDevToolsSocket openOn(ChromeDriver chrome) {
@@ -48,9 +48,9 @@ final class ChromesDevToolsSocket implements AutoCloseable {
                                                       String described) {
         Map<String, Object> options = (Map<String, Object>) chrome.getCapabilities().getCapability("goog:chromeOptions");
         String debugger = String.valueOf(options.get("debuggerAddress"));
-        HttpClient client = HttpClient.newHttpClient();
         try {
-            String listed = client.send(HttpRequest.newBuilder(URI.create("http://" + debugger + "/json/list")).build(),
+            String listed = HttpClient.newHttpClient().send(
+                    HttpRequest.newBuilder(URI.create("http://" + debugger + "/json/list")).build(),
                     HttpResponse.BodyHandlers.ofString()).body();
             List<Map<String, Object>> targets = JSON.toType(listed, Json.LIST_OF_MAPS_TYPE);
             String address = targets.stream()
@@ -58,11 +58,7 @@ final class ChromesDevToolsSocket implements AutoCloseable {
                     .map(target -> String.valueOf(target.get("webSocketDebuggerUrl")))
                     .findFirst()
                     .orElseThrow(() -> new IllegalStateException("Chrome lists no " + described + " among " + targets));
-            Receiver receiver = new Receiver();
-            ChromesDevToolsSocket opened = new ChromesDevToolsSocket(client.newWebSocketBuilder()
-                    .buildAsync(URI.create(address), receiver).orTimeout(ANSWER_SECONDS, TimeUnit.SECONDS).join());
-            receiver.socket = opened;
-            return opened;
+            return connectedTo(URI.create(address));
         } catch (IOException unreached) {
             throw new IllegalStateException("Chrome's DevTools could not be reached at " + debugger, unreached);
         } catch (InterruptedException interrupted) {
@@ -71,37 +67,27 @@ final class ChromesDevToolsSocket implements AutoCloseable {
         }
     }
 
+    static ChromesDevToolsSocket connectedTo(URI address) {
+        Receiver receiver = new Receiver();
+        WebSocket socket = HttpClient.newHttpClient().newWebSocketBuilder()
+                .buildAsync(address, receiver).orTimeout(ANSWER_SECONDS, TimeUnit.SECONDS).join();
+        return new ChromesDevToolsSocket(socket, receiver);
+    }
+
     void listen(String event, Consumer<Map<String, Object>> listener) {
-        listeners.put(event, listener);
+        receiver.listeners.put(event, listener);
     }
 
     Map<String, Object> send(String method, Map<String, Object> params) {
         int id = lastId.incrementAndGet();
         CompletableFuture<Map<String, Object>> answer = new CompletableFuture<>();
-        unanswered.put(id, answer);
+        receiver.unanswered.put(id, answer);
         socket.sendText(JSON.toJson(Map.of("id", id, "method", method, "params", params)), true).join();
         Map<String, Object> answered = answer.orTimeout(ANSWER_SECONDS, TimeUnit.SECONDS).join();
         if (answered.containsKey("error")) {
             throw new IllegalStateException(method + " was refused: " + answered.get("error"));
         }
         return answered;
-    }
-
-    @SuppressWarnings("unchecked")
-    private void take(String text) {
-        Map<String, Object> said = JSON.toType(text, Json.MAP_TYPE);
-        Object id = said.get("id");
-        if (id instanceof Number number) {
-            CompletableFuture<Map<String, Object>> waiting = unanswered.remove(number.intValue());
-            if (waiting != null) {
-                waiting.complete(said);
-            }
-            return;
-        }
-        Consumer<Map<String, Object>> listener = listeners.get(String.valueOf(said.get("method")));
-        if (listener != null) {
-            listener.accept((Map<String, Object>) said.get("params"));
-        }
     }
 
     @Override
@@ -111,8 +97,9 @@ final class ChromesDevToolsSocket implements AutoCloseable {
 
     private static final class Receiver implements WebSocket.Listener {
 
+        private final Map<Integer, CompletableFuture<Map<String, Object>>> unanswered = new ConcurrentHashMap<>();
+        private final Map<String, Consumer<Map<String, Object>>> listeners = new ConcurrentHashMap<>();
         private final StringBuilder unfinished = new StringBuilder();
-        private volatile ChromesDevToolsSocket socket;
 
         @Override
         public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
@@ -120,10 +107,27 @@ final class ChromesDevToolsSocket implements AutoCloseable {
             if (last) {
                 String whole = unfinished.toString();
                 unfinished.setLength(0);
-                socket.take(whole);
+                take(whole);
             }
             webSocket.request(1);
             return null;
+        }
+
+        @SuppressWarnings("unchecked")
+        private void take(String text) {
+            Map<String, Object> said = JSON.toType(text, Json.MAP_TYPE);
+            Object id = said.get("id");
+            if (id instanceof Number number) {
+                CompletableFuture<Map<String, Object>> waiting = unanswered.remove(number.intValue());
+                if (waiting != null) {
+                    waiting.complete(said);
+                }
+                return;
+            }
+            Consumer<Map<String, Object>> listener = listeners.get(String.valueOf(said.get("method")));
+            if (listener != null) {
+                listener.accept((Map<String, Object>) said.get("params"));
+            }
         }
     }
 }
