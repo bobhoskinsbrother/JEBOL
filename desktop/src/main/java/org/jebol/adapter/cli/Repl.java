@@ -83,7 +83,6 @@ public final class Repl {
 
     private static final int REPORT_MISUSED_COMMAND_LINE = 2;
 
-    private static final String MAIN_REBOL_FILE = "main.reb";
 
     private static final Set<String> LEVELS_THAT_STOP_SHORT_OF_START = Set.of("base", "sys");
 
@@ -224,13 +223,7 @@ public final class Repl {
         if (!Files.isDirectory(asked)) {
             return whereItPoints;
         }
-        Path entry = asked.resolve(MAIN_REBOL_FILE);
-        if (!Files.isRegularFile(entry)) {
-            throw new IllegalArgumentException(whereItPoints
-                    + " is a directory, and an app is run from the "
-                    + MAIN_REBOL_FILE + " inside it, which is not there");
-        }
-        return entry.toString();
+        return AppEntry.find(asked).toString();
     }
 
     static String[] argumentsWithoutJebolOnlySwitches(String[] arguments) {
