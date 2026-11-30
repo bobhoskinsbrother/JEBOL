@@ -22,7 +22,9 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class AndroidBackground implements BackgroundPort {
 
@@ -36,6 +38,8 @@ public final class AndroidBackground implements BackgroundPort {
     private static final Object NOTIFICATIONS_CHANGED = new Object();
 
     private final Context context;
+    private static final Map<String, Firing> HEARD_ONE_OFFS = new ConcurrentHashMap<>();
+
     private final KeptFirings kept;
 
     private AndroidBackground(Context context, KeptFirings kept) {
@@ -114,9 +118,16 @@ public final class AndroidBackground implements BackgroundPort {
         return kept.find(name);
     }
 
+    @Override
+    public Optional<String> scriptOf(Fired heard) {
+        return Optional.ofNullable(HEARD_ONE_OFFS.get(heard.name())).map(Firing::script)
+                .or(() -> BackgroundPort.super.scriptOf(heard));
+    }
+
     public void heardAlarm(String name) {
         find(name).ifPresent(firing -> {
             if (firing.timing().isOneOff()) {
+                HEARD_ONE_OFFS.put(name, firing);
                 cancel(name);
             } else {
                 setAlarm(firing);

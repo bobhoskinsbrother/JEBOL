@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -35,6 +36,7 @@ public final class LinuxBackground implements DesktopBackground {
     private final TrayPresence tray;
     private final Clock clock;
     private final ConcurrentLinkedQueue<Fired> fired = new ConcurrentLinkedQueue<>();
+    private final Map<String, Firing> heardOneOffs = new ConcurrentHashMap<>();
     private final boolean waitsForFirings;
 
     public LinuxBackground(SystemdTimers timers, Path units, Consumer<List<String>> systemctl,
@@ -59,12 +61,22 @@ public final class LinuxBackground implements DesktopBackground {
 
     @Override
     public void hear(Fired heard) {
-        fired.add(heard);
         if (heard.kind() == Firing.Kind.ALARM) {
             readTimer(heard.name())
-                    .filter(scheduled -> scheduled.firing().timing().isOneOff())
-                    .ifPresent(oneOff -> cancel(heard.name()));
+                    .map(Scheduled::firing)
+                    .filter(firing -> firing.timing().isOneOff())
+                    .ifPresent(oneOff -> {
+                        heardOneOffs.put(oneOff.name(), oneOff);
+                        cancel(heard.name());
+                    });
         }
+        fired.add(heard);
+    }
+
+    @Override
+    public Optional<String> scriptOf(Fired heard) {
+        return Optional.ofNullable(heardOneOffs.get(heard.name())).map(Firing::script)
+                .or(() -> DesktopBackground.super.scriptOf(heard));
     }
 
     @Override

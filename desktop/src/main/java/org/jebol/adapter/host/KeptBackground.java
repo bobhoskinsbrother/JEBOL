@@ -7,7 +7,9 @@ import org.jebol.domain.host.Scheduled;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 public class KeptBackground implements DesktopBackground {
@@ -25,6 +27,7 @@ public class KeptBackground implements DesktopBackground {
     private final KeepAwake awake;
     private final Clock clock;
     private final ConcurrentLinkedQueue<Fired> fired = new ConcurrentLinkedQueue<>();
+    private final Map<String, Firing> heardOneOffs = new ConcurrentHashMap<>();
 
     public KeptBackground(KeptFirings kept, Registrar registrar, TrayPresence tray, KeepAwake awake, Clock clock) {
         this.kept = kept;
@@ -36,11 +39,19 @@ public class KeptBackground implements DesktopBackground {
 
     @Override
     public void hear(Fired heard) {
-        fired.add(heard);
         if (heard.kind() == Firing.Kind.ALARM) {
-            kept.find(heard.name()).filter(firing -> firing.timing().isOneOff())
-                    .ifPresent(oneOff -> cancel(heard.name()));
+            kept.find(heard.name()).filter(firing -> firing.timing().isOneOff()).ifPresent(oneOff -> {
+                heardOneOffs.put(oneOff.name(), oneOff);
+                cancel(heard.name());
+            });
         }
+        fired.add(heard);
+    }
+
+    @Override
+    public Optional<String> scriptOf(Fired heard) {
+        return Optional.ofNullable(heardOneOffs.get(heard.name())).map(Firing::script)
+                .or(() -> DesktopBackground.super.scriptOf(heard));
     }
 
     @Override

@@ -21,6 +21,14 @@ public interface BackgroundPort {
         return false;
     }
 
+    default Optional<String> scriptOf(Fired heard) {
+        return listScheduled().stream()
+                .map(Scheduled::firing)
+                .filter(firing -> firing.name().equals(heard.name()))
+                .map(Firing::script)
+                .findFirst();
+    }
+
     final class Unreachable extends RuntimeException {
 
         private static final long serialVersionUID = 1L;

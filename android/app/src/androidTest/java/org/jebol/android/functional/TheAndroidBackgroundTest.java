@@ -11,6 +11,7 @@ import android.service.notification.StatusBarNotification;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.jebol.adapter.android.AndroidBackground;
+import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.Scheduled;
 import org.jebol.domain.host.Timing;
@@ -87,6 +88,17 @@ class TheAndroidBackgroundTest {
 
         assertThat(AndroidBackground.hasPendingAlarm(context, "wake")).isTrue();
         assertThat(scheduled.isExact()).isEqualTo(context.getSystemService(AlarmManager.class).canScheduleExactAlarms());
+    }
+
+    @Test
+    @DisplayName("an alarm that fires once still names its script to the app's own background, though hearing it took it off the schedule")
+    void aHeardOneOffAlarmNamesItsScript() {
+        background.schedule(WAKE);
+
+        AndroidBackground.of(context).heardAlarm("wake");
+
+        assertThat(background.listScheduled()).isEmpty();
+        assertThat(background.scriptOf(new Fired(Firing.Kind.ALARM, "wake"))).contains("morning.reb");
     }
 
     @Test

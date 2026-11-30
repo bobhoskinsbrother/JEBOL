@@ -203,11 +203,8 @@ public class WaitNative extends PortWakingNative {
         if (fired.startedTheApp()) {
             return;
         }
-        evaluator.ports().background().listScheduled().stream()
-                .filter(scheduled -> scheduled.firing().name().equals(fired.name()))
-                .findFirst()
-                .ifPresent(scheduled -> evaluator.evaluateSource(
-                        "do " + FileValue.of(scheduled.firing().script()).mold()));
+        evaluator.ports().background().scriptOf(fired)
+                .ifPresent(script -> evaluator.evaluateSource("do " + FileValue.of(script).mold()));
     }
 
     private EventValue makeFiringEventFor(Fired fired) {

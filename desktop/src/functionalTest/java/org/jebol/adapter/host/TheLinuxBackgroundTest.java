@@ -122,6 +122,18 @@ class TheLinuxBackgroundTest {
     }
 
     @Test
+    @DisplayName("an alarm that fires once still names its script once heard, though its timer is gone")
+    void aHeardOneOffAlarmNamesItsScript() {
+        background.schedule(WAKE);
+        Fired heard = new Fired(Firing.Kind.ALARM, "wake");
+
+        background.hear(heard);
+
+        assertThat(background.listScheduled()).isEmpty();
+        assertThat(background.scriptOf(heard)).contains(WAKE.script());
+    }
+
+    @Test
     @DisplayName("a desktop app does not keep waiting for its firings, since its timers start it again; a service does")
     void onlyAServiceWaitsForFirings() {
         background.schedule(SYNC);
