@@ -18,6 +18,7 @@ class ALaunchdAgentIsWrittenForEachFiringTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 28, 10, 0);
     private static final Path LAUNCHER = Path.of("/Applications/Notes.app/Contents/MacOS/Notes");
+    private static final Path BUNDLE = Path.of("/Applications/Notes.app");
     private static final LaunchdAgents AGENTS = new LaunchdAgents("com.example.notes", LAUNCHER);
 
     private static Firing alarm(Timing timing) {
@@ -36,17 +37,18 @@ class ALaunchdAgentIsWrittenForEachFiringTest {
         assertThat(AGENTS.plistFor(alarm(new Timing.In(2, Timing.Unit.HOURS)), NOW))
                 .contains("<key>Label</key><string>jebol.com.example.notes.wake</string>")
                 .contains("<key>ProgramArguments</key><array><string>/usr/bin/open</string><string>-n</string>"
-                        + "<string>/Applications/Notes.app</string><string>--args</string>"
+                        + "<string>" + BUNDLE + "</string><string>--args</string>"
                         + "<string>--fired</string><string>alarm</string><string>wake</string></array>");
     }
 
     @Test
     @DisplayName("a launcher that is not in an .app is started itself")
     void startsALauncherOutsideAnApp() {
-        LaunchdAgents bare = new LaunchdAgents("com.example.notes", Path.of("/opt/notes/bin/notes"));
+        Path outsideAnApp = Path.of("/opt/notes/bin/notes");
+        LaunchdAgents bare = new LaunchdAgents("com.example.notes", outsideAnApp);
 
         assertThat(bare.plistFor(alarm(new Timing.In(2, Timing.Unit.HOURS)), NOW))
-                .contains("<key>ProgramArguments</key><array><string>/opt/notes/bin/notes</string>"
+                .contains("<key>ProgramArguments</key><array><string>" + outsideAnApp + "</string>"
                         + "<string>--fired</string><string>alarm</string><string>wake</string></array>");
     }
 
