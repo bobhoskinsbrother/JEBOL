@@ -11,7 +11,34 @@
 </head>
 <body>
 
-<p><a href="../index.html#modules">Using JEBOL</a> · <a href="https://github.com/bobhoskinsbrother/JEBOL">JEBOL on GitHub</a></p>
+<header class="top">
+  <a class="brand" href="../index.html">JEBOL</a>
+  <a href="../index.html">Guide</a>
+  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
+</header>
+
+<div class="layout">
+
+<nav class="pages">
+  <ul>
+    <li><a href="../index.html">Using JEBOL</a></li>
+  </ul>
+  <div class="group">Extensions</div>
+  <ul>
+    <li><a href="blend2d.html">blend2d</a></li>
+    <li><a href="blurhash.html">blurhash</a></li>
+    <li><a href="brotli.html">brotli</a></li>
+    <li><a href="bzip2.html">bzip2</a></li>
+    <li><a href="deflate.html">deflate</a></li>
+    <li><a href="easing.html">easing</a></li>
+    <li><a href="mathpresso.html">mathpresso</a></li>
+    <li><a href="sqlite.html">sqlite</a></li>
+    <li><a href="zlib-ng.html">zlib-ng</a></li>
+    <li><a href="zstd.html">zstd</a></li>
+  </ul>
+</nav>
+
+<main>
 
 <h1>sqlite</h1>
 
@@ -82,6 +109,12 @@ pick shop {SELECT count(*) FROM products}         ; [3]
 close shop</pre>
 
 <p><code>open/new</code> creates the file if it is missing. <code>write</code> runs statements, <code>insert</code> prepares one, and <code>take</code>, <code>read</code> and <code>pick</code> return rows.</p>
+
+</main>
+
+<aside class="toc"></aside>
+
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="../guide.js"></script>

@@ -142,8 +142,9 @@ distributions {
                 from(shippedJar)
             }
             from(core.files("LICENSE", "NOTICE"))
-            from(core.file("docs/index.html")) {
-                rename { "using-jebol.html" }
+            from(core.file("docs")) {
+                into("docs")
+                include("index.html", "guide.css", "guide.js", "extensions/*.html")
             }
         }
     }
