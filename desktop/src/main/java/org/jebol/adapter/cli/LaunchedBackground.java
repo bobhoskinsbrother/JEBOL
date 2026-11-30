@@ -96,6 +96,10 @@ final class LaunchedBackground implements AutoCloseable {
         return port;
     }
 
+    boolean rearmIfEarly(Fired fired) {
+        return desktop.map(background -> background.rearmIfEarly(fired)).orElse(false);
+    }
+
     boolean handOverToRunningApp(Fired fired) {
         return socket.map(path -> AppActivation.handOver(path, fired)).orElse(false);
     }

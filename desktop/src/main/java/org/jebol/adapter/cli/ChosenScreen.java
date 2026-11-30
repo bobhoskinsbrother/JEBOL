@@ -4,6 +4,7 @@ import org.jebol.adapter.host.AppIcon;
 import org.jebol.adapter.host.DesktopScreen;
 import org.jebol.adapter.host.WindowsAppIdentity;
 import org.jebol.adapter.host.DesktopWindows;
+import org.jebol.adapter.host.MacWindowServer;
 import org.jebol.application.OneSurfaceScreen;
 import org.jebol.adapter.web.PageScreen;
 import org.jebol.adapter.web.PageWindows;
@@ -18,6 +19,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 final class ChosenScreen {
 
@@ -44,18 +46,23 @@ final class ChosenScreen {
     }
 
     void chooseHeadlessMode() {
-        chooseHeadlessMode(System.getProperty("os.name", ""), System.getenv());
+        chooseHeadlessMode(System.getProperty("os.name", ""), System.getenv(), MacWindowServer::isReachable);
     }
 
-    void chooseHeadlessMode(String operatingSystem, Map<String, String> environment) {
-        boolean canShowWindow = isWindow() && canReachDisplay(operatingSystem, environment);
+    void chooseHeadlessMode(String operatingSystem, Map<String, String> environment,
+                            BooleanSupplier macWindowServer) {
+        boolean canShowWindow = isWindow() && canReachDisplay(operatingSystem, environment, macWindowServer);
         System.setProperty(HEADLESS_PROPERTY, Boolean.toString(!canShowWindow));
     }
 
-    static boolean canReachDisplay(String operatingSystem, Map<String, String> environment) {
+    private static boolean canReachDisplay(String operatingSystem, Map<String, String> environment,
+                                           BooleanSupplier macWindowServer) {
         String named = operatingSystem.toLowerCase(Locale.ROOT);
-        if (named.startsWith("windows") || named.startsWith("mac")) {
+        if (named.startsWith("windows")) {
             return true;
+        }
+        if (named.startsWith("mac")) {
+            return macWindowServer.getAsBoolean();
         }
         return !environment.getOrDefault(X_DISPLAY, "").isBlank()
                 || !environment.getOrDefault(WAYLAND_DISPLAY, "").isBlank();

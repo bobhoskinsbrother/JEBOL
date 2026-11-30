@@ -9,30 +9,26 @@ import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 
 @SuppressWarnings("restricted")
-final class MacWindowServer {
+public final class MacWindowServer {
 
-    private static final String CORE_GRAPHICS = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
-    private static final String CORE_FOUNDATION = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
+    private static final String SECURITY = "/System/Library/Frameworks/Security.framework/Security";
+    private static final int CALLER_SECURITY_SESSION = -1;
+    private static final int SESSION_HAS_GRAPHIC_ACCESS = 0x10;
+    private static final int NO_ERROR = 0;
 
     private MacWindowServer() {
     }
 
-    static boolean isReachable() {
-        Arena forever = Arena.global();
-        Linker linker = Linker.nativeLinker();
-        try {
-            MethodHandle session = linker.downcallHandle(
-                    SymbolLookup.libraryLookup(CORE_GRAPHICS, forever).find("CGSessionCopyCurrentDictionary").orElseThrow(),
-                    FunctionDescriptor.of(ValueLayout.ADDRESS));
-            MemorySegment found = (MemorySegment) session.invokeExact();
-            if (found.equals(MemorySegment.NULL)) {
-                return false;
-            }
-            MethodHandle release = linker.downcallHandle(
-                    SymbolLookup.libraryLookup(CORE_FOUNDATION, forever).find("CFRelease").orElseThrow(),
-                    FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
-            release.invokeExact(found);
-            return true;
+    public static boolean isReachable() {
+        try (Arena arena = Arena.ofConfined()) {
+            MethodHandle sessionInfo = Linker.nativeLinker().downcallHandle(
+                    SymbolLookup.libraryLookup(SECURITY, arena).find("SessionGetInfo").orElseThrow(),
+                    FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS,
+                            ValueLayout.ADDRESS));
+            MemorySegment session = arena.allocate(ValueLayout.JAVA_INT);
+            MemorySegment attributes = arena.allocate(ValueLayout.JAVA_INT);
+            int status = (int) sessionInfo.invokeExact(CALLER_SECURITY_SESSION, session, attributes);
+            return status != NO_ERROR || (attributes.get(ValueLayout.JAVA_INT, 0) & SESSION_HAS_GRAPHIC_ACCESS) != 0;
         } catch (Throwable unanswered) {
             return true;
         }

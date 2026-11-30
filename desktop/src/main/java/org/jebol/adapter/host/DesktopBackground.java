@@ -11,4 +11,8 @@ public interface DesktopBackground extends BackgroundPort {
     void hear(Fired fired);
 
     Optional<Firing> find(String name);
+
+    default boolean rearmIfEarly(Fired fired) {
+        return false;
+    }
 }
