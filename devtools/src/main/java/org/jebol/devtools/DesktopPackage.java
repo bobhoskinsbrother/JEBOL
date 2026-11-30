@@ -139,6 +139,7 @@ public abstract class DesktopPackage extends AppTask {
 
     protected List<String> launchProperties(AppDeclaration declaration) {
         return List.of(
+                "--enable-native-access=ALL-UNNAMED",
                 "-Djebol.packaged=" + declaration.identity(),
                 "-Djebol.carried=$APPDIR/" + CARRIED_FOLDER,
                 "-Djebol.icon=$APPDIR/" + APP_ICON_FILE,
