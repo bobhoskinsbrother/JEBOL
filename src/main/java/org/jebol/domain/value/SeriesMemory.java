@@ -113,8 +113,13 @@ public final class SeriesMemory {
      * the job. That showed up as a five million character string which made
      * the count go down rather than up, because the collection it triggered
      * freed more of the garbage left behind than the string added. So the
-     * count is read, a cycle is proven finished, and the reading is taken
+     * count is read, cycles are proven finished, and the reading is taken
      * again until two in a row agree.
+     *
+     * <p>A proven cycle is not yet a counted one: the collector hands its
+     * references over one at a time, in no promised order, so the proof can
+     * arrive ahead of a dead buffer of the same cycle. The proof of a second
+     * cycle cannot, which is why each reading follows two.
      *
      * <p>Bounded, because a JVM run with explicit collection disabled would
      * otherwise wait for something that is never going to happen.
@@ -125,7 +130,7 @@ public final class SeriesMemory {
         long heldBeforeCycle = Long.MAX_VALUE;
         while (System.nanoTime() < giveUpAt && heldBeforeCycle != HELD.get()) {
             heldBeforeCycle = HELD.get();
-            hasFinishedCollection();
+            collectUntilEveryDeadBufferIsQueued();
             removeCollectedReservations();
         }
         removeCollectedReservations();
@@ -134,13 +139,21 @@ public final class SeriesMemory {
 
     private static final long SECONDS_TO_WAIT_FOR_COLLECTION = 2;
 
+    private static final long MILLISECONDS_TO_WAIT_FOR_PROOF = 500;
+
+    private static void collectUntilEveryDeadBufferIsQueued() {
+        if (hasFinishedCollection()) {
+            hasFinishedCollection();
+        }
+    }
+
     private static boolean hasFinishedCollection() {
         ReferenceQueue<Object> proof = new ReferenceQueue<>();
         PhantomReference<Object> unreachable =
                 new PhantomReference<>(new Object(), proof);
         System.gc();
         try {
-            return proof.remove(50) != null;
+            return proof.remove(MILLISECONDS_TO_WAIT_FOR_PROOF) != null;
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
             return true;
