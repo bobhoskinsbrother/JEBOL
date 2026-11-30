@@ -388,6 +388,59 @@ driving the packaged example app; the refusals are tested on each; and
 the guide, `docs/index.html`, says what a script may reach where. Sources:
 `docs/platform-services-research.md`.
 
+#### 2i. A Material 3 look for the GUI, the default on every platform
+
+The GUI's look is the 2010 R3 GUI's own stylesheet in the borrowed
+`modules/r3-gui.reb`: a gold backdrop, gradient buttons, bevels and ivory
+fields. The GUI's code stays; its look becomes Material 3, Android's own,
+by default. The owner, 2026-11-30: the colours are derived from the app's
+`colour:` in `app.reb`, with Material's baseline when there is none; light
+only for now; Material is the default and the 2010 look stays one switch
+away.
+
+1. **The colour scheme from a seed, in Java.** Google's
+   `material-color-utilities` is Java under Apache 2.0: bring in the part that
+   turns one colour into a light scheme, the HCT colour space (`Hct`,
+   `Cam16`, `ViewingConditions`, `HctSolver`) and the tonal palettes, about
+   1,500 lines, with Google's headers kept and the licence in `NOTICE`. The
+   scheme is Material 3's light one, each role a fixed tone of one of five
+   palettes made from the seed (primary tone 40, on-primary 100,
+   primary-container 90, and so on). It sits in the core, pure arithmetic,
+   so the web and Android carry it. As the porting rules say: Google's own
+   source is compiled here as the reference first, a checked-in generator
+   records its answers for a set of seeds, and a unit test holds JEBOL's to
+   them exactly.
+2. **A native that gives REBOL the scheme.** `material-scheme seed` returns an
+   object with each role a `tuple!`; with no seed, the baseline `#6750A4`.
+3. **The app's colour reaches the script**, as `system/options/app-colour`:
+   from the launcher's settings in a packaged desktop app (`-Djebol.colour`),
+   from `app.reb` for `jebol my-app/`, from `app.json` on the web, from the
+   carried app on Android. A script with no app has none, and gets the
+   baseline.
+4. **The theme**, `modules/jebol-material.reb`, which `LOAD-GUI` loads after
+   `r3-gui.reb` unless the 2010 look is asked for (the switch's form is
+   settled against how `LOAD-GUI` is written). It restyles the GUI's styles,
+   their facets and `draw` blocks, with Material's roles, shapes, type and
+   state layers, and no gradients or bevels: backdrop, panel and group as
+   surface and surface-container; button and toggle filled and fully rounded,
+   40 high; check and radio; field, area and text-area outlined with 4-pixel
+   corners; text, title and label in Material's type scale set in Noto Sans,
+   the font JEBOL carries; slider, progress and scroller; text-list, the
+   drop-down arrow, head-bar and info. Hover, pressed and focus are state
+   layers (8%, 10%, a focus ring) rather than gradients.
+5. **Tests**: unit tests for the colours; a functional test per style
+   asserting its paint list (fills, corner radii and the colours of each
+   state) in both looks; the Java2D and browser pixel comparison as before;
+   each example looked at on Linux, the web and Android.
+6. **The docs**: the guide says the default look, the seed and the switch;
+   `ORDER.txt` notes the borrowed GUI is unchanged and restyled; a decision
+   records Material as the default.
+
+**Done when** every style in the list paints in Material on the desktop, the
+web and Android, its colours derived from the app's `colour:`, with its
+functional test in both looks; the 2010 look still answers its switch; and
+the guide says how to choose.
+
 ### 3. iOS, with the interpreter compiled ahead of time by GraalVM
 
 Not a web view: one would pause JEBOL whenever the app is in the background,
