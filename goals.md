@@ -428,18 +428,33 @@ away.
    the font JEBOL carries; slider, progress and scroller; text-list, the
    drop-down arrow, head-bar and info. Hover, pressed and focus are state
    layers (8%, 10%, a focus ring) rather than gradients.
+
+   **Spacing is part of the look, not only colour.** The theme sets each
+   style's layout facets (`margin`, `padding`, `spacing`, `init-size`,
+   `min-size`), so `layout-panel` places faces by Material's rules:
+   everything on a 4-point grid, gaps mostly 8 or 16; buttons 40 high with 24
+   at each side and 8 between them; text fields 56 high with 16 inside; list
+   rows 56 high (72 with two lines) with 16 at each side; panels 16 inside and
+   16 or 24 from the window's edge; each type style's size and line height
+   (body 14/20, label 14/20, title 22/28) setting how tall a row of text is;
+   and on a touch screen every control at least 48 by 48 to tap, though drawn
+   smaller. Material's units are density-independent: they are given in the
+   units the GUI's sizes already use, which goal 2d scales on a phone.
 5. **Tests**: unit tests for the colours; a functional test per style
    asserting its paint list (fills, corner radii and the colours of each
-   state) in both looks; the Java2D and browser pixel comparison as before;
-   each example looked at on Linux, the web and Android.
+   state) and its size and padding, in both looks; a functional test that
+   lays out a panel of mixed faces and asserts the gaps between them, so a
+   change of spacing fails a test; the Java2D and browser pixel comparison as
+   before; each example looked at on Linux, the web and Android.
 6. **The docs**: the guide says the default look, the seed and the switch;
    `ORDER.txt` notes the borrowed GUI is unchanged and restyled; a decision
    records Material as the default.
 
-**Done when** every style in the list paints in Material on the desktop, the
-web and Android, its colours derived from the app's `colour:`, with its
-functional test in both looks; the 2010 look still answers its switch; and
-the guide says how to choose.
+**Done when** every style in the list paints and is laid out in Material on
+the desktop, the web and Android, its colours derived from the app's
+`colour:` and its sizes and spacing Material's, with its functional test in
+both looks; a laid-out panel's gaps are held by a test; the 2010 look still
+answers its switch; and the guide says how to choose.
 
 ### 3. iOS, with the interpreter compiled ahead of time by GraalVM
 
