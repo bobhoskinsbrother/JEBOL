@@ -4375,3 +4375,64 @@ form.
 
 **Commits:** the plan, then one commit after `allTests`, `androidTests` and
 the owner's phone all pass.
+
+## 81. foreground-service, scheduled-job and alarm, on every platform
+
+Goal 2e2, part of 2e (owner, 2026-11-28). Three words of JEBOL's own, in the
+core, not an extension: `foreground-service` keeps a running script going
+while its app is off screen; `scheduled-job` runs a script every so often;
+`alarm` runs one at a set time; `cancel` and `scheduled` take them back and
+list them. Each is gated by a `HostService` grant and gives `no-service` where
+the platform, the bounds or the port has none. A firing reaches the script as
+a `job` or `alarm` event on `system/ports/event`, its name in `event/data`;
+WAIT runs the firing's script in the running app, asking the background for
+it (`BackgroundPort.scriptOf`), since a one-off alarm is off the schedule once
+heard. A firing that starts the app runs its script in place of the entry.
+A running app hears a firing through a socket of its own, which the launcher
+the platform starts hands it to.
+
+As built:
+
+| | foreground-service | scheduled-job | alarm |
+| --- | --- | --- | --- |
+| Android | a special-use foreground service, its notification shown at once | a persisted `JobScheduler` job, 15 minutes at least | `AlarmManager`, exact where the app may, inexact otherwise; set again at boot |
+| Web | `no-service` | Periodic Background Sync through JEBOL's service worker; with no page open, the service worker boots JEBOL and runs the script | `no-service` |
+| Linux desktop | a tray icon | a systemd user timer | a systemd user timer |
+| Linux server | | a systemd timer of the system unit `packageService`'s `.deb` installs | the same |
+| Windows desktop | a notification-area icon; sleep and EcoQoS held off | a Task Scheduler task made from its XML by `schtasks` | a Task Scheduler time trigger that wakes the computer |
+| Windows server | the launcher is the Windows service, answering the service control manager through `advapi32` over FFM; the installer runs `sc.exe` | a Task Scheduler task | the same |
+| macOS desktop | a menu-bar item; `caffeinate` holds off sleep | a launchd agent, `StartInterval` | a launchd agent: a one-off counts the exact seconds to its time, as launchd's calendar never fires the minute it is loaded in, and is set again for what is left if launchd fires it early after a sign-in; a daily one is a calendar interval. The agent opens the app with `open -n`, so cancelling the alarm cannot stop the app |
+| macOS server | a launchd daemon, which `packageService`'s `.pkg` installs and loads | | |
+
+Settled with the owner, 2026-11-28:
+
+- The timing block is the part of Rebol's `scheduler` dialect every platform
+  keeps: `every n unit` for a job; `at time`, `at date/time`, `in n unit` and
+  `every day|weekday at time` for an alarm. The rest is refused, naming the
+  word, so no script sets a timing one platform drops. `scheduler` itself is
+  unchanged.
+- A job is "at least this often", a floor the platform may stretch; an alarm
+  is exact where allowed, and `scheduled` says `inexact` where it is not.
+- What runs is a script of the app's, named by file, since it runs while the
+  app may not be running. The name is required, and setting it again replaces
+  it.
+- On a server `foreground-service` does nothing and answers true: the service
+  manager keeps it running.
+- `app.reb` declares `foreground-service` and `alarm` under `uses`, with the
+  sentence Android shows; a job needs no entry.
+- A job or alarm needs a packaged app's or service's identity: a bare
+  `jebol script.reb` gets `no-service`, and its foreground-service only keeps
+  the process running.
+- A firing that finds the app running runs there, never in a second copy, so
+  two copies never write the same files; 2f's clicks reach the app the same
+  way.
+
+A Mac with no window server, over SSH or as a daemon, runs headless: JEBOL
+asks the Security framework's `SessionGetInfo` for graphic access, as the
+JDK does before AWT starts. iOS's three are goal 3's.
+
+**Proved by** a test on each platform: systemd and Task Scheduler alarms
+starting the packaged app, and the Windows service, on CI's machines; the
+Mac's alarms, service package and headless start through `ci try-mac`; the
+foreground service under forced Doze on a phone; the page's job in Chrome,
+with a page open and with none.

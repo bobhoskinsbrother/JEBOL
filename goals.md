@@ -96,146 +96,6 @@ says what a simply deleted app leaves behind.
 **Done when** CI's Windows app stage reports the portable app registered and
 raising a toast.
 
-#### 2e2. foreground-service, scheduled-job and alarm, on every platform
-
-Part of 2e: 2e is not done until 2e2 is (owner, 2026-11-28). Three things a
-script asks for, each with its equivalent on every platform, and on a server
-too (owner, 2026-11-28):
-
-- **foreground-service:** the running script keeps running, timers and
-  network included, while its app is off screen.
-- **scheduled-job:** a script runs every so often, whether the app is running
-  or not.
-- **alarm:** a script runs at a set time, whether the app is running or not.
-
-**Agreed so far (owner, 2026-11-28):**
-
-| | foreground-service | scheduled-job | alarm |
-| --- | --- | --- | --- |
-| Android | a `Service` with `startForeground`, a declared type and its ongoing notification | WorkManager periodic work, 15 minutes at least | AlarmManager, exact with `SCHEDULE_EXACT_ALARM`, inexact without; set again at boot |
-| iOS (goal 3) | `BGContinuedProcessingTask` for a task the user started; nothing else | `BGTaskScheduler` | a local notification; the script runs when it is tapped |
-| Web | none: `no-service` | Periodic Background Sync where the browser has it, `no-service` elsewhere | none: `no-service` (owner: no push server) |
-| Linux desktop | keeps running after its last window closes, with a tray icon | a systemd user timer | a systemd user timer, `OnCalendar=` |
-| macOS desktop | the same, with a menu-bar item, App Nap held off | a launchd user agent, registered with `SMAppService` | a launchd agent, `StartCalendarInterval` |
-| Windows desktop | the same, with a notification-area icon, sleep and EcoQoS held off | a per-user Task Scheduler task, through `ITaskService` | a Task Scheduler time trigger, `WakeToRun` |
-| Server, Linux | a systemd system unit, restarted on failure | a systemd timer | a systemd timer, `OnCalendar=` |
-| Server, Windows | a Windows Service | a Task Scheduler task that runs with nobody logged in | a Task Scheduler time trigger |
-| Server, macOS | a launchd daemon, `KeepAlive` | launchd `StartInterval` | launchd `StartCalendarInterval` |
-| In a container | nothing: the runtime keeps it alive | left to the orchestrator (a CronJob) | left to the orchestrator |
-
-- **A server's service is made by a packaging task** in `jebol-devtools`
-  (owner, 2026-11-28), from `app.reb` as the desktop packages are: a systemd
-  unit, a Windows Service and a launchd plist.
-- **The web has no alarm, and scheduled-job only where the browser has
-  Periodic Background Sync;** elsewhere both are `no-service` (owner).
-- **The notification permission and the foreground-service's own ongoing
-  notification are 2e2's;** the rest of notifications stays 2f's.
-
-**The words (draft, for the owner to agree):**
-
-```rebol
-foreground-service "Syncing your notes"     ; starts it; the text is its notification's, or the tray's
-foreground-service none                     ; stops it
-
-scheduled-job 'sync [every 15 minutes] %sync.reb
-alarm 'wake [at 07:00] %morning.reb
-alarm 'pills [every day at 08:30] %pills.reb
-alarm 'call [in 2 hours] %call-back.reb
-
-cancel 'sync                                ; removes a scheduled-job or an alarm by name
-scheduled                                   ; [sync [every 15 minutes] %sync.reb  wake ...]
-```
-
-- **The timing block is Rebol's `scheduler` dialect**, the part of it every
-  platform can keep: `every n unit` for a scheduled-job; `at time`,
-  `at date`, `in n unit` and `every <day or weekday> at time` for an alarm.
-  The rest of that dialect (`not`, `from`, `times`, calendar days) is refused
-  with the word that is not accepted, so a script never sets a timing one
-  platform drops.
-- **A scheduled-job is "at least this often", an alarm "at this time".** A
-  scheduled-job's interval is a floor the platform may stretch (Android's 15
-  minutes, the browser's choice, iOS's); an alarm is exact where the platform
-  allows it, and says so: `scheduled` shows `inexact` beside an alarm Android
-  was not allowed to set exactly.
-- **What runs is a script of the app's, named by file,** never a block or a
-  function, because it runs while the app may not be running.
-- **The name is required, and setting one again replaces it,** so a script
-  that sets its jobs at every start leaves one of each, not one per start.
-- **`scheduler` itself is unchanged:** it plans work inside a running script,
-  and stops with it.
-- **They are core words, in lib, not an extension** (owner, 2026-11-28): every
-  platform has them, and only the web lacks some, which `no-service` covers. Each
-  platform supplies them through a host port, as files and the clipboard are,
-  so an embedded interpreter has none until its host grants them. Something
-  only one platform has (Android's widgets, say) is where a platform's own
-  dialect starts; this is not that.
-- **On a server, `foreground-service` does nothing and answers true:** the
-  service manager already keeps it running, from the packaging task.
-
-**App activation, built here and used by 2f** (owner, 2026-11-28). A
-scheduled-job or alarm that fires while the app is running runs in that app,
-not in a second copy, so two copies never write the same files and the script
-has the app's words, window and data. 2f's "a click reaches the app" and
-opening a file with the app use the same channel.
-
-| Platform | How a firing reaches the running app |
-| --- | --- |
-| Android, iOS | already in the app's process, which the system starts without a screen when the app is not running |
-| Windows | COM: the running app registers its activator class (`CoRegisterClassObject`), so the call reaches it rather than starting a process |
-| macOS | LaunchServices: started with `open`, the firing arrives as an Apple event; a local socket otherwise |
-| Linux | D-Bus: the running app owns its identity as a bus name (`org.freedesktop.Application`); a local socket where there is no session bus |
-| Server | a local socket to the running service |
-| Web | the service worker runs the script and posts an event to any open page, which cannot run it in place |
-
-- **The app running:** the named script runs in its interpreter the next time
-  it waits.
-- **The app not running:** the app starts with no window, runs the named
-  script, and exits, unless the script opens a window.
-
-- **The script hears why it runs as an event** (owner, 2026-11-28), as Back
-  and Forward arrive: on `system/ports/event`, of type `job` or `alarm`, with
-  the name in `event/data`. A script started cold finds it waiting the first
-  time it waits.
-
-**Settled at the start of the build (owner, 2026-11-28):**
-
-- Android's foreground-service is of type `specialUse`, with the sentence
-  from `app.reb`'s `uses` entry as its stated purpose.
-- `app.reb` declares them in `uses`, as it does notifications:
-  `uses: [foreground-service "…" alarm "…"]`. A scheduled-job needs no
-  permission and no entry.
-- On Linux the foreground-service registers a StatusNotifierItem; where no
-  tray shows it (GNOME without the AppIndicator extension) the app still keeps
-  running after its last window closes.
-- The Android foreground-service test forces Doze (`dumpsys deviceidle
-  force-idle`) for that test alone and releases it after, on the emulators and
-  on both CI phones.
-- The order: the core words and host port; Linux, desktop and server; Android;
-  Windows, through `ci try-windows`; the web; macOS last, through a script the
-  owner runs until goal 21.
-
-- On Linux, desktop and server, app activation is a Unix-domain socket at
-  `$XDG_RUNTIME_DIR/<identity>.socket`, owned by the running app; D-Bus waits
-  for 2f's clicks (owner, 2026-11-28).
-- A scheduled-job or alarm needs a packaged app's or service's identity: a
-  bare `jebol script.reb` is refused with `no-service`, and its
-  foreground-service only keeps the process running (owner, 2026-11-28).
-
-**Each platform's stage begins with its tests,** written and failing, before
-its code.
-
-**Done when** each of the three works on every platform in the table, proved
-by an end-to-end test on each, Android's foreground-service under forced Doze.
-
-**What is left** (2026-11-29; the core, Linux desktop and server, Android,
-Windows desktop and service, macOS's code, and the web's, a job with no page
-open running in the service worker, are in):
-
-- *macOS:* `scripts/app-on-my-mac.sh`, which checks the packaged app's alarm
-  and that `packageService`'s .pkg installs a launchd daemon, run on a Mac by
-  the owner (written, not yet run).
-- *iOS:* with goal 3.
-
 #### 2f, 2g, 2h. Notifications, location and the camera, on every platform
 
 On the web, Android, and the desktop on Linux, macOS and Windows; iOS with
@@ -287,7 +147,7 @@ the port showed. One kind only for now: a title and a body, on one channel
 (owner, 2026-11-28). The click starts the app, and the script hears it as an
 `active` event on the `notification://` port it opens as it starts, with the
 `tag` the notification was shown with, so it can tell which one was clicked.
-The click travels by 2e2's app activation, which reaches a running app or
+The click travels by the app activation of decision 81, which reaches a running app or
 starts a stopped one. How each platform starts it, for the plan to confirm:
 
 - *The web:* a service worker's `notificationclick` opens the page with
@@ -478,7 +338,13 @@ JEBOL runs under the same rules as any iOS app and calls iOS directly.
    does (`spec/nav.allium`).
 4. **iOS's adapters.** Files in the app's own sandbox and real sockets. CALL is
    refused: Apple does not allow an app to start another program.
-5. **A way to call iOS itself.** JEBOL reaches iOS's own features -- the
+5. **foreground-service, scheduled-job and alarm on iOS** (decision 81): a
+   `BGContinuedProcessingTask` for a task the user started, and nothing more,
+   for foreground-service; `BGTaskScheduler` for scheduled-job; a local
+   notification for alarm, its script running when it is tapped. A firing
+   reaches the app in its own process, which iOS starts with no screen when
+   it is not running.
+6. **A way to call iOS itself.** JEBOL reaches iOS's own features -- the
    camera, location, notifications, background work -- through GraalVM's
    direct calls into native code, one extension per feature.
    Whether the same compiled JEBOL fits inside a widget or an extension,
@@ -1069,7 +935,7 @@ decision 73.
    the core's own; the core stays at Java 21 for the desktop and TeaVM.
 3. *What Android 13 and 14 do differently.* Notifications need
    `POST_NOTIFICATIONS` from 33 (2f already plans for it); predictive
-   back, edge-to-edge and the foreground service types 2e2 names change
+   back, edge-to-edge and the foreground service types decision 81 names change
    at 34 and 35. Each difference gets a test, which the Android 13 phone
    runs on 13 and the others on 17.
 4. *CI.* The Android 13 phone joins the CI machine through the phones
