@@ -53,6 +53,23 @@ class ALaunchdAgentIsWrittenForEachFiringTest {
     }
 
     @Test
+    @DisplayName("an ampersand or angle bracket in the app's path or the firing's name is written as XML text")
+    void writesPathsAndNamesAsXmlText() {
+        Path launcher = Path.of("/Applications/Tom & Jerry.app/Contents/MacOS/Tom & Jerry");
+        LaunchdAgents agents = new LaunchdAgents("com.example.notes", launcher);
+        Firing named = new Firing(Firing.Kind.ALARM, "tea&<>", new Timing.In(2, Timing.Unit.HOURS), "tea.reb");
+
+        assertThat(agents.plistFor(named, NOW))
+                .contains("<key>Label</key><string>jebol.com.example.notes.tea&amp;&lt;&gt;</string>")
+                .contains("Tom &amp; Jerry.app</string>")
+                .contains("<string>tea&amp;&lt;&gt;</string>")
+                .doesNotContain("Tom & Jerry");
+        assertThat(new LaunchdAgents("com.example.notes", Path.of("/opt/Tom & Jerry/notes")).plistFor(named, NOW))
+                .contains("Tom &amp; Jerry")
+                .doesNotContain("Tom & Jerry");
+    }
+
+    @Test
     @DisplayName("a scheduled-job runs every interval, in seconds")
     void aJobRepeats() {
         Firing job = new Firing(Firing.Kind.JOB, "sync", new Timing.Every(15, Timing.Unit.MINUTES), "sync.reb");

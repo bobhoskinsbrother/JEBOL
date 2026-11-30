@@ -38,6 +38,18 @@ class AScheduledTaskIsWrittenForEachFiringTest {
     }
 
     @Test
+    @DisplayName("an ampersand or angle bracket in the app's path or the firing's name is written as XML text")
+    void writesPathsAndNamesAsXmlText() {
+        ScheduledTasks tasks = new ScheduledTasks("com.example.notes", Path.of("C:/Users/Tom & Jerry/Notes.exe"));
+        Firing named = new Firing(Firing.Kind.ALARM, "tea&<>", new Timing.In(2, Timing.Unit.HOURS), "tea.reb");
+
+        assertThat(tasks.taskXmlFor(named, NOW))
+                .contains("<Description>com.example.notes: tea&amp;&lt;&gt;</Description>")
+                .contains("<Command>C:\\Users\\Tom &amp; Jerry\\Notes.exe</Command>")
+                .contains("<Arguments>--fired alarm tea&amp;&lt;&gt;</Arguments>");
+    }
+
+    @Test
     @DisplayName("a scheduled-job repeats its interval from one interval after it is set, and runs late rather than not at all")
     void aJobRepeats() {
         Firing job = new Firing(Firing.Kind.JOB, "sync", new Timing.Every(15, Timing.Unit.MINUTES), "sync.reb");
