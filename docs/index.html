@@ -13,25 +13,36 @@
 </head>
 <body>
 
-<h1>Using JEBOL</h1>
+<header class="top">
+  <a class="brand" href="index.html">JEBOL</a>
+  <a href="index.html">Guide</a>
+  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
+</header>
 
-<p>
-  <a href="#what">What JEBOL is</a> ·
-  <a href="#language">The language</a> ·
-  <a href="#running">Running scripts</a> ·
-  <a href="#modules">Modules</a> ·
-  <a href="#extensions">Extensions</a> ·
-  <a href="#ui">User interfaces</a> ·
-  <a href="#screens">Every screen</a> ·
-  <a href="#background">In the background</a> ·
-  <a href="#server">On a server</a> ·
-  <a href="#java">Embedding in Java</a> ·
-  <a href="#dialogs">Dialogs</a> ·
-  <a href="#apps">Building an app</a> ·
-  <a href="#reach">What a script can access</a> ·
-  <a href="#status">Status</a> ·
-  <a href="#reference">Reference</a>
-</p>
+<div class="layout">
+
+<nav class="pages">
+  <ul>
+    <li><a href="index.html">Using JEBOL</a></li>
+  </ul>
+  <div class="group">Extensions</div>
+  <ul>
+    <li><a href="extensions/blend2d.html">blend2d</a></li>
+    <li><a href="extensions/blurhash.html">blurhash</a></li>
+    <li><a href="extensions/brotli.html">brotli</a></li>
+    <li><a href="extensions/bzip2.html">bzip2</a></li>
+    <li><a href="extensions/deflate.html">deflate</a></li>
+    <li><a href="extensions/easing.html">easing</a></li>
+    <li><a href="extensions/mathpresso.html">mathpresso</a></li>
+    <li><a href="extensions/sqlite.html">sqlite</a></li>
+    <li><a href="extensions/zlib-ng.html">zlib-ng</a></li>
+    <li><a href="extensions/zstd.html">zstd</a></li>
+  </ul>
+</nav>
+
+<main>
+
+<h1>Using JEBOL</h1>
 
 <h2 id="what">What JEBOL is</h2>
 
@@ -88,13 +99,13 @@ jebol-3.22.5/bin/jebol</pre>
 == 20</pre>
 
 <pre class="language-bash">jebol script.reb           # runs a script
-jebol my-app/              # runs my-app/main.reb
+jebol my-app/              # runs the app's entry
 jebol https://example.com/app/main.reb
 jebol --do "print 1 + 2"   # evaluates an expression and exits
 jebol -q                   # no banner
 jebol --help               # Rebol's own options</pre>
 
-<p>A folder without a <code>main.reb</code> is refused with exit status 2. Lines piped into the console are evaluated one at a time, as though typed.</p>
+<p>A folder is an app. It runs the script its <code>app.reb</code> names in <code>entry:</code>, or <code>main.reb</code> when there is no <code>app.reb</code> or no <code>entry:</code> in it. A folder whose entry is missing, or names a script outside the folder, is refused with exit status 2. Lines piped into the console are evaluated one at a time, as though typed.</p>
 
 <p>JEBOL adds these switches:</p>
 
@@ -393,7 +404,7 @@ uses: [
 requires: [sqlite]
 entry:     %main.reb</pre>
 
-<p>The first eight are required. <code>id</code>: two or more dotted parts, at most 129 characters. <code>build</code>: 1 to 2,100,000,000, only ever going up. <code>icon</code>: a square PNG of at least 1024 pixels. <code>category</code>: utility, productivity, game, education, graphics, audio, video, developer or network. <code>uses</code>: notifications, location or camera. Every fault is reported at once.</p>
+<p>The first eight are required. <code>id</code>: two or more dotted parts, at most 129 characters. <code>build</code>: 1 to 2,100,000,000, only ever going up. <code>icon</code>: a square PNG of at least 1024 pixels. <code>category</code>: utility, productivity, game, education, graphics, audio, video, developer or network. <code>uses</code>: notifications, location, camera, foreground-service or alarm. <code>entry</code>: the script the app runs, <code>main.reb</code> if it is left out; <code>jebol my-app/</code> runs the same one. Every fault is reported at once.</p>
 
 <pre class="language-kotlin">// settings.gradle.kts
 pluginManagement {
@@ -503,6 +514,12 @@ secure (compose [file throw (folder) allow])</pre>
 </table>
 
 <p>JEBOL is Copyright © 2026 Ben Hoskins, under the Apache License 2.0. It is a port of <a href="https://github.com/Oldes/Rebol3">Oldes/Rebol3</a>, from REBOL, created by Carl Sassenrath (© 2012 REBOL Technologies, © 2012–2026 Rebol Open Source Contributors), also Apache 2.0. The jar contains Rebol's library scripts and the R3 GUI, a few of them modified; <code>org/jebol/mezz/ORDER.txt</code> lists the changes. NOTICE must be kept when redistributing. REBOL is a trademark of REBOL Technologies; JEBOL is not affiliated with it.</p>
+
+</main>
+
+<aside class="toc"></aside>
+
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>

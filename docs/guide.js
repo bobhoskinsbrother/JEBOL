@@ -22,6 +22,25 @@ hljs.registerLanguage('rebol', () => {
   };
 });
 document.querySelectorAll('pre[class^=language-]').forEach(pre => hljs.highlightElement(pre));
+document.querySelectorAll('.pages a').forEach(link => {
+  if (link.href.split('#')[0] === location.href.split('#')[0]) link.setAttribute('aria-current', 'page');
+});
+const sections = document.querySelectorAll('main h2[id]');
+const toc = document.querySelector('.toc');
+if (toc && sections.length > 0) {
+  const heading = document.createElement('h2');
+  heading.textContent = 'On this page';
+  const list = document.createElement('ul');
+  sections.forEach(section => {
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = '#' + section.id;
+    link.textContent = section.textContent;
+    item.append(link);
+    list.append(item);
+  });
+  toc.append(heading, list);
+}
 document.querySelectorAll('.tabs').forEach(group => {
   const panes = [...group.children];
   const bar = document.createElement('div');
