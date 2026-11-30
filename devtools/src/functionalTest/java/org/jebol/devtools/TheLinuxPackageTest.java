@@ -115,6 +115,16 @@ class TheLinuxPackageTest {
     }
 
     @Test
+    @DisplayName("its launcher lets JEBOL call the system's own libraries, as the jar's manifest does for java -jar")
+    void itsLauncherEnablesNativeAccess() throws Exception {
+        Path unpacked = directory.resolve("native-access");
+        run("dpkg-deb", "-x", deb.toString(), unpacked.toString());
+
+        assertThat(unpacked.resolve("opt/com.example.notes/lib/app/notes.cfg")).content()
+                .contains("java-options=--enable-native-access=ALL-UNNAMED");
+    }
+
+    @Test
     @DisplayName("and an argument given to the launcher leaves it the packaged app, so --uninstall reaches the app")
     void anArgumentLeavesItThePackagedApp() throws Exception {
         Path unpacked = directory.resolve("given-an-argument");
