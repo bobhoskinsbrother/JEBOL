@@ -38,6 +38,7 @@ class AScriptKeepsRunningAndIsRunLaterTest {
         private final List<String> told = new ArrayList<>();
         private final Map<String, Scheduled> set = new LinkedHashMap<>();
         private final Deque<Fired> fired = new ArrayDeque<>();
+        private final Map<String, String> scriptsOfHeardFirings = new LinkedHashMap<>();
         private final boolean exactAlarmsAllowed;
         private boolean canStillFire;
 
@@ -83,6 +84,12 @@ class AScriptKeepsRunningAndIsRunLaterTest {
         @Override
         public boolean canStillFire() {
             return canStillFire;
+        }
+
+        @Override
+        public Optional<String> scriptOf(Fired heard) {
+            return Optional.ofNullable(scriptsOfHeardFirings.get(heard.name()))
+                    .or(() -> BackgroundPort.super.scriptOf(heard));
         }
     }
 
@@ -300,6 +307,21 @@ class AScriptKeepsRunningAndIsRunLaterTest {
                     system/ports/event/awake: func [event] [true]
                     wait [system/ports/event 5]
                     synced""")).isEqualTo("1");
+        }
+
+        @Test
+        @DisplayName("a one-off alarm runs the script its background names for it, though hearing it took it off the schedule")
+        void aOneOffAlarmRunsTheScriptItsBackgroundNames(@TempDir Path folder) throws Exception {
+            Files.write(folder.resolve("wake.reb"), "woken: woken + 1".getBytes(StandardCharsets.UTF_8));
+            ARecordingBackground background = background();
+            background.scriptsOfHeardFirings.put("wake", "wake.reb");
+            background.fired.add(new Fired(Firing.Kind.ALARM, "wake", false));
+
+            assertThat(answerInFolder(folder, background, """
+                    woken: 0
+                    system/ports/event/awake: func [event] [true]
+                    wait [system/ports/event 5]
+                    woken""")).isEqualTo("1");
         }
 
         @Test
