@@ -50,8 +50,10 @@ public final class ScheduledTasks {
                     </Exec>
                   </Actions>
                 </Task>
-                """.formatted(identity, firing.name(), triggerFor(firing.timing(), now), !isAlarm, isAlarm,
-                launcher.toString().replace('/', '\\'), firing.kind().name().toLowerCase(Locale.ROOT), firing.name());
+                """.formatted(XmlText.escape(identity), XmlText.escape(firing.name()),
+                triggerFor(firing.timing(), now), !isAlarm, isAlarm,
+                XmlText.escape(launcher.toString().replace('/', '\\')),
+                firing.kind().name().toLowerCase(Locale.ROOT), XmlText.escape(firing.name()));
     }
 
     private static String triggerFor(Timing timing, LocalDateTime now) {

@@ -48,15 +48,19 @@ public final class LaunchdAgents {
                 %s
                 </dict>
                 </plist>
-                """.formatted(label(firing.name()), starter(), firing.kind().name().toLowerCase(Locale.ROOT),
-                firing.name(), trigger);
+                """.formatted(XmlText.escape(label(firing.name())), starter(),
+                firing.kind().name().toLowerCase(Locale.ROOT), XmlText.escape(firing.name()), trigger);
     }
 
     private String starter() {
         return appBundle()
-                .map(bundle -> "<string>/usr/bin/open</string><string>-n</string><string>" + bundle
-                        + "</string><string>--args</string>")
-                .orElse("<string>" + launcher + "</string>");
+                .map(bundle -> "<string>/usr/bin/open</string><string>-n</string>" + stringElement(bundle)
+                        + "<string>--args</string>")
+                .orElseGet(() -> stringElement(launcher));
+    }
+
+    private static String stringElement(Path path) {
+        return "<string>" + XmlText.escape(path.toString()) + "</string>";
     }
 
     private Optional<Path> appBundle() {
