@@ -2,7 +2,6 @@ package org.jebol.adapter.cli;
 
 import org.jebol.adapter.host.ConfinedEnvironment;
 import org.jebol.adapter.host.ExtensionDescriptors;
-import org.jebol.adapter.host.HeadlessStart;
 import org.jebol.adapter.host.JavaClipboard;
 import org.jebol.adapter.host.WindowsServiceHost;
 import org.jebol.adapter.host.JavaImage;
@@ -120,7 +119,6 @@ public final class Repl {
     }
 
     public static void main(String[] decodedArguments) {
-        HeadlessStart.chooseForThisProcess();
         String[] arguments = PackagedApp.argumentsFrom(System.getProperties(),
                 WindowsCommandLine.asTheShellWroteThem(decodedArguments));
         writeUtf8UnlessToAWindowsConsole();
@@ -178,7 +176,7 @@ public final class Repl {
                 Optional.ofNullable(System.getProperty(PackagedApp.LAUNCHER_PROPERTY)),
                 PackagedApp.isService(System.getProperties()), System.getProperty("os.name", ""), System.getenv(), System.getProperty("user.home", "."));
         Optional<Fired> fired = PackagedApp.firedFrom(arguments);
-        if (fired.isPresent() && background.handOverToRunningApp(fired.get())) {
+        if (fired.isPresent() && (background.rearmIfEarly(fired.get()) || background.handOverToRunningApp(fired.get()))) {
             return 0;
         }
         Optional<String> firingsScript = fired.flatMap(background::hearAsStartingAndFindScript);

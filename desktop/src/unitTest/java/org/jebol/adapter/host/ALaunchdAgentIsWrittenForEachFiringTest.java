@@ -31,12 +31,23 @@ class ALaunchdAgentIsWrittenForEachFiringTest {
     }
 
     @Test
-    @DisplayName("the agent starts the app's launcher, telling it which firing it is")
-    void startsTheLauncher() {
+    @DisplayName("the agent asks macOS to open the app, telling it which firing it is, so the app is not the agent's job, which cancelling the alarm stops")
+    void opensTheApp() {
         assertThat(AGENTS.plistFor(alarm(new Timing.In(2, Timing.Unit.HOURS)), NOW))
                 .contains("<key>Label</key><string>jebol.com.example.notes.wake</string>")
-                .contains("<string>" + LAUNCHER + "</string>")
-                .contains("<string>--fired</string><string>alarm</string><string>wake</string>");
+                .contains("<key>ProgramArguments</key><array><string>/usr/bin/open</string><string>-n</string>"
+                        + "<string>/Applications/Notes.app</string><string>--args</string>"
+                        + "<string>--fired</string><string>alarm</string><string>wake</string></array>");
+    }
+
+    @Test
+    @DisplayName("a launcher that is not in an .app is started itself")
+    void startsALauncherOutsideAnApp() {
+        LaunchdAgents bare = new LaunchdAgents("com.example.notes", Path.of("/opt/notes/bin/notes"));
+
+        assertThat(bare.plistFor(alarm(new Timing.In(2, Timing.Unit.HOURS)), NOW))
+                .contains("<key>ProgramArguments</key><array><string>/opt/notes/bin/notes</string>"
+                        + "<string>--fired</string><string>alarm</string><string>wake</string></array>");
     }
 
     @Test
@@ -48,12 +59,22 @@ class ALaunchdAgentIsWrittenForEachFiringTest {
     }
 
     @Test
-    @DisplayName("an alarm at a time, on a date or in a while is a calendar interval naming its month, day, hour and minute")
-    void anAlarmOnce() {
+    @DisplayName("an alarm at a time, on a date or in a while starts after exactly the seconds until it, since launchd's calendar never fires the minute it is loaded in")
+    void anAlarmOnceCountsItsSeconds() {
+        assertThat(AGENTS.plistFor(alarm(new Timing.In(5, Timing.Unit.SECONDS)), NOW))
+                .contains("<key>StartInterval</key><integer>5</integer>")
+                .doesNotContain("StartCalendarInterval");
         assertThat(AGENTS.plistFor(alarm(new Timing.At(Optional.of(LocalDate.of(2026, 12, 1)), LocalTime.of(7, 30))), NOW))
-                .contains("<key>StartCalendarInterval</key><dict>"
-                        + "<key>Month</key><integer>12</integer><key>Day</key><integer>1</integer>"
-                        + "<key>Hour</key><integer>7</integer><key>Minute</key><integer>30</integer></dict>");
+                .contains("<key>StartInterval</key><integer>250200</integer>");
+    }
+
+    @Test
+    @DisplayName("an alarm whose time is given counts the seconds from now to that time")
+    void anAlarmCountsToItsDueTime() {
+        assertThat(AGENTS.plistFiringAt(alarm(new Timing.In(5, Timing.Unit.MINUTES)), NOW, NOW.plusSeconds(42)))
+                .contains("<key>StartInterval</key><integer>42</integer>");
+        assertThat(AGENTS.plistFiringAt(alarm(new Timing.In(5, Timing.Unit.MINUTES)), NOW, NOW.minusSeconds(3)))
+                .contains("<key>StartInterval</key><integer>1</integer>");
     }
 
     @Test

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -43,6 +44,13 @@ class ChosenScreenTest {
     }
 
     @Test
+    @DisplayName("a window asked for on a Mac with no window server, as over SSH or in a launchd daemon, leaves the process headless rather than dying at boot")
+    void aWindowOnAMacWithNoWindowServerStaysHeadless() {
+        assertThat(headlessAfter("Mac OS X", Map.of(), () -> false, "--screen=window")).isEqualTo("true");
+        assertThat(headlessAfter("Mac OS X", Map.of(), () -> true, "--screen=window")).isEqualTo("false");
+    }
+
+    @Test
     @DisplayName("a window screen is answered with this machine's own dialogs")
     void aWindowScreenBringsTheMachinesDialogs() {
         assertThat(new ChosenScreen(new String[] {"--screen=window"})
@@ -71,9 +79,14 @@ class ChosenScreenTest {
     }
 
     private String headlessAfter(String operatingSystem, Map<String, String> environment, String... arguments) {
+        return headlessAfter(operatingSystem, environment, () -> true, arguments);
+    }
+
+    private String headlessAfter(String operatingSystem, Map<String, String> environment,
+                                 BooleanSupplier macWindowServer, String... arguments) {
         String was = System.getProperty("java.awt.headless");
         try {
-            new ChosenScreen(arguments).chooseHeadlessMode(operatingSystem, environment);
+            new ChosenScreen(arguments).chooseHeadlessMode(operatingSystem, environment, macWindowServer);
             return System.getProperty("java.awt.headless");
         } finally {
             if (was == null) {
