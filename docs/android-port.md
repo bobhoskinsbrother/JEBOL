@@ -26,7 +26,7 @@ on ART in shards, and archives the results into
 | An app of one's own | `examples/an-app-of-ones-own`, packaged by `jebol-devtools` in the end-to-end suite and installed beside JEBOL's own app; `androidPackagingTests` runs the plugin's Android packaging tests through the core build |
 | The device suites | `androidUnitTests` and `androidFunctionalTests` are the app's `androidTest`, told apart by package (`org.jebol.android.unit` against the rest); `androidEndToEndTests` is `android/endtoend`, a self-instrumenting `com.android.test` APK that drives the installed app with UI Automator. All run under Jupiter (android-junit5); `TheAndroidPlatform` is the `PlatformUnderTest` the core's tests find through `ServiceLoader` on a device |
 | The emulators | `android/emulator.sh` creates a Pixel Tablet AVD (1280 by 800 dp) from the API 35 image and a Pixel 7 phone AVD (412 by 915 dp) from the API 37 image, for the machine's processor, boots N read-only instances with no window, the phone second, and waits for `sys.boot_completed`; two by default |
-| The shards | `androidUnitTests` and `androidFunctionalTests` install the APKs on every device, list the top-level classes once, deal them into about twelve batches a device, and each device takes the next batch from one queue as it comes free (`DeviceShards`, below); each device writes `TEST-shard-i.xml`. `androidEndToEndTests` runs every test on each of its devices (`DeviceShards.everyTestOnEachDevice`). Classes named by `-Pclasses` are dealt the same way, without the listing |
+| The shards | `androidUnitTests` and `androidFunctionalTests` install the APKs on every device, have each device list the top-level classes it can run (a class whose `@RunsOn` requirement a device lacks is left out of its list), deal them into about twelve batches a device, and each device takes the next batch of its own classes from one queue as it comes free (`DeviceShards`, below); each device writes `TEST-shard-i.xml`. `androidEndToEndTests` shares its batches across its devices the same way (owner, 2026-12-04: running every test on each device at once doubled its time for nothing). Classes named by `-Pclasses` are dealt the same way, without the listing |
 | A phone | `-Pdevice=<serial>,<serial>` runs the suites on those devices, phones over USB or emulators already running, and starts no emulator; `-PendToEndDevice=<serial>,<serial>` keeps the end-to-end suite on those alone. `scripts/android-on-my-phone.sh` installs the app, measures it and writes `build/phone-timings.txt` |
 | What a device cannot run | `@RunsOn` without `ANDROID` on the test, with its `because` (CLAUDE.md, "Where a test runs"), and `WhereRebolsSuiteEntriesRun` for Rebol's suite, by file, group or test; the test APK names its target in the resource `jebol-target` |
 | The API check | `scripts/AndroidApiGaps.java`, run by `./gradlew checkCoreForAndroid` with `--fail-on-gaps` over the core's jar |
@@ -241,10 +241,10 @@ Pixel Tablet on API 35, the app's least, as the first, and a Pixel 7 (412 by
 915 dp) on API 37 as the second. The phone is on 37 for its Chrome: API 35's
 image carries Chrome 124, which refuses the web build's WebAssembly
 (`exnref`, which Chrome has had since 137), and API 37's carries 145. On the
-tablet the Chrome test skips itself, saying so. The
-unit and functional suites shard across both as before, and the end-to-end
-suite runs every test on each (`DeviceShards.everyTestOnEachDevice`), so the
-examples are driven at both sizes. `TheSiteInChromeEndToEndTest` opens the
+tablet the Chrome test is left out of the tablet's list, so it goes to the
+phone. All three suites shard across both, the end-to-end suite included
+since 2026-12-04, so each example is driven at one size or the other, not
+both. `TheSiteInChromeEndToEndTest` opens the
 shipped site in the device's own Chrome, served from the host by `HostSite`
 at the address the run gives the device as `hostAddress` -- `10.0.2.2` from
 an emulator, `localhost` through `adb reverse` from a phone, or what
