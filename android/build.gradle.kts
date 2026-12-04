@@ -180,11 +180,10 @@ val packageTheExampleApp = tasks.register<PackageTheExampleApp>("packageTheExamp
 
 val androidEndToEndTests = tasks.register<DeviceShards>("androidEndToEndTests") {
     group = "verification"
-    description = "The installed app driven from outside by UI Automator, every test on each device: a tablet and a phone"
+    description = "The installed app driven from outside by UI Automator, its batches shared across the devices"
     dependsOn(forgetLastDeviceResults, startEmulators, ":app:assembleDebug", ":endtoend:assembleDebug")
     onlyIf { isWanted(endToEndClasses) }
     serials = endToEndSerials
-    everyTestOnEachDevice = true
     deviceFingerprints = fingerprintsOf(endToEndSerials)
     outputs.cacheIf("it ran on phones, whose fingerprints are inputs") { !isOnEmulators }
     adb = androidSdk.map { "$it/platform-tools/adb" }

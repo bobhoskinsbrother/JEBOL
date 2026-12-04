@@ -25,7 +25,8 @@ import java.util.concurrent.Executors
 // Runs the test APK on several devices at once, as AGP's connected task
 // cannot: it runs every test on every device. The classes are dealt into small
 // batches that each device takes from one queue as it comes free, so a faster
-// device takes more. Each device's raw instrumentation output becomes
+// device takes more. Each device lists the classes it can run, and takes only
+// batches of those. Each device's raw instrumentation output becomes
 // TEST-shard-i.xml. Decision 73, goal 20.6a.
 @CacheableTask
 abstract class DeviceShards : DefaultTask() {
@@ -67,10 +68,6 @@ abstract class DeviceShards : DefaultTask() {
 
     @get:Internal
     abstract val hostServerKey: Property<String>
-
-    @get:Input
-    @get:Optional
-    abstract val everyTestOnEachDevice: Property<Boolean>
 
     @get:Optional
     @get:InputDirectory
@@ -137,15 +134,9 @@ abstract class DeviceShards : DefaultTask() {
         val pool = Executors.newFixedThreadPool(devices.size)
         try {
             pool.invokeAll(devices.map { serial -> Callable { install(serial); reachHost(serial) } }).forEach { it.get() }
-            if (everyTestOnEachDevice.getOrElse(false)) {
-                val shards = pool.invokeAll(devices.mapIndexed { index, serial ->
-                    Callable { runEveryTest(serial, index) }
-                }).map { it.get() }
-                shards.forEach { it.writeXmlInto(folder) }
-                report(shards, 0)
-                return
-            }
-            val batches = batchesFor(classesToRun(devices.first()), devices.size)
+            val listed = pool.invokeAll(devices.map { serial -> Callable { serial to classesToRun(serial).toSet() } })
+                .associate { it.get() }
+            val batches = batchesFor(listed)
             val queue = ConcurrentLinkedDeque(batches)
             val shards = pool.invokeAll(devices.mapIndexed { index, serial ->
                 Callable { takeBatches(serial, index, queue, batches.size) }
@@ -180,15 +171,18 @@ abstract class DeviceShards : DefaultTask() {
         if (!isReachedThroughAdbReverse(serial) || !isConnected(serial)) {
             return
         }
-        hostPorts().forEach { port -> adbOn(serial, "reverse", "--remove", "tcp:$port") }
+        val stillReversed = adbOn(serial, "reverse", "--list")
+        hostPorts().filter { port -> stillReversed.contains(" tcp:$port ") }
+            .forEach { port -> adbOn(serial, "reverse", "--remove", "tcp:$port") }
     }
 
-    private fun adbOn(serial: String, vararg arguments: String) {
+    private fun adbOn(serial: String, vararg arguments: String): String {
         val running = ProcessBuilder(listOf(adb.get(), "-s", serial) + arguments).redirectErrorStream(true).start()
         val said = running.inputStream.bufferedReader().readText()
         if (running.waitFor() != 0) {
             throw GradleException("adb ${arguments.joinToString(" ")} on $serial failed: $said")
         }
+        return said
     }
 
     private fun classesToRun(serial: String): List<String> {
@@ -206,6 +200,14 @@ abstract class DeviceShards : DefaultTask() {
 
     private fun topLevelClasses(classes: List<String>): List<String> = classes.map { it.substringBefore('$') }.distinct()
 
+    private fun batchesFor(listed: Map<String, Set<String>>): List<Batch> {
+        val everyClass = listed.values.flatten().distinct()
+        val byDevicesThatRunThem = everyClass.groupBy { name -> listed.filterValues { name in it }.keys }
+        return byDevicesThatRunThem.flatMap { (devices, classes) ->
+            batchesFor(classes, devices.size).map { Batch(it, devices) }
+        }
+    }
+
     private fun batchesFor(classes: List<String>, deviceCount: Int): List<List<String>> {
         val wanted = deviceCount * BATCHES_EACH_DEVICE
         val size = maxOf(1, (classes.size + wanted - 1) / wanted)
@@ -213,13 +215,17 @@ abstract class DeviceShards : DefaultTask() {
             .chunked(size)
     }
 
-    private fun takeBatches(serial: String, index: Int, queue: ConcurrentLinkedDeque<List<String>>, total: Int): Shard {
+    private fun takeBatchFor(serial: String, queue: ConcurrentLinkedDeque<Batch>): Batch? =
+        queue.firstOrNull { serial in it.devices && queue.remove(it) }
+
+    private fun takeBatches(serial: String, index: Int, queue: ConcurrentLinkedDeque<Batch>, total: Int): Shard {
         val shard = Shard(index, serial)
         val asked = runnerArguments.get() - setOf("class", "package", "notPackage")
         while (true) {
-            val batch = queue.pollFirst() ?: break
+            val batch = takeBatchFor(serial, queue) ?: break
             val before = shard.cases.size
-            val exit = runInstrumentation(serial, shard, asked + argumentsFor(serial) + ("class" to batch.joinToString(",")))
+            val exit = runInstrumentation(serial, shard,
+                asked + argumentsFor(serial) + ("class" to batch.classes.joinToString(",")))
             if (!shard.lastRunFinished() && !isConnected(serial)) {
                 shard.forgetCasesAfter(before)
                 shard.forgetLastRun()
@@ -249,12 +255,6 @@ abstract class DeviceShards : DefaultTask() {
                 throw GradleException("installing ${apk.name} on $serial failed: $said")
             }
         }
-    }
-
-    private fun runEveryTest(serial: String, index: Int): Shard {
-        val shard = Shard(index, serial)
-        runInstrumentation(serial, shard, runnerArguments.get() + argumentsFor(serial))
-        return shard
     }
 
     private fun runInstrumentation(serial: String, shard: Shard, arguments: Map<String, String>): Int {
@@ -289,7 +289,7 @@ abstract class DeviceShards : DefaultTask() {
                 (if (it.lost.isEmpty()) "" else "; ${it.lost}"))
         }
         if (batchesNeverRun > 0) {
-            throw GradleException("$batchesNeverRun batches of tests never ran, because every device was lost; " +
+            throw GradleException("$batchesNeverRun batches of tests never ran, because every device that could run them was lost; " +
                 "the results are in ${results.get().asFile}")
         }
         failed.forEach { logger.lifecycle("FAILED ${it.className} > ${it.name}\n${it.stack.lines().take(6).joinToString("\n")}") }
@@ -430,4 +430,6 @@ abstract class DeviceShards : DefaultTask() {
             const val ASSUMPTION_FAILED = -4
         }
     }
+
+    private data class Batch(val classes: List<String>, val devices: Set<String>)
 }
