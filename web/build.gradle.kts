@@ -256,6 +256,9 @@ dependencies {
 
 tasks.named<Test>("endToEndTests") {
     dependsOn("buildWasmGC", "assembleSite")
+    if (browsersCollideOn(providers.systemProperty("os.name").get())) {
+        maxParallelForks = 1
+    }
 }
 
 tasks.withType<Test>().configureEach {

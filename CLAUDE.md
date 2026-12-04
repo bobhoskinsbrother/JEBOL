@@ -446,7 +446,9 @@ starts a browser: a test that drives the page itself takes `operator.browser()`
 from an `AnOperatorAtThePage` opened on its own server. A test reads the
 window's size from the page (`window.innerWidth`) rather than assuming one, and
 a test that resizes the window has it maximised again on close. Gradle runs end-to-end tests in several
-processes, and each starts its own. Each test works in a fresh WebDriver BiDi
+processes, and each starts its own -- except on a Mac, where macOS coalesces a
+second launch of `Firefox.app` into the first, so `:web:endToEndTests` runs a
+single fork there (`browsersCollideOn` in `buildSrc`, docs/on-a-mac.md). Each test works in a fresh WebDriver BiDi
 user context, which `AnOperatorAtThePage` removes on close, even when opening
 failed partway: its tabs, storage, cookies, permissions and history go with it,
 and the shared downloads folder is emptied. A browser serves one test at a
