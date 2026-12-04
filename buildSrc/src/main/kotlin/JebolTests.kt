@@ -112,6 +112,13 @@ fun Project.testTarget(): String {
     return (if (path == ":web") "WEB_" else "DESKTOP_") + named
 }
 
+// macOS treats a .app bundle as a single instance: a second launch of
+// /Applications/Firefox.app, even with its own profile and -no-remote, is
+// coalesced into the first running one, so two browser forks collide and all
+// but the first die as the session is created. The web suite therefore runs a
+// single fork on a Mac. docs/on-a-mac.md records the reproduction.
+fun browsersCollideOn(osName: String): Boolean = osName.startsWith("Mac")
+
 fun Test.runsTheTestsIn(
     suite: SourceSet,
     resultsName: String,

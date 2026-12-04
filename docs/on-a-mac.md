@@ -123,12 +123,44 @@ read after the page has arrived. That makes the two reads separate every time,
 on any machine, with no timing in the test. Without the fix the test waits out
 its 30 seconds as the Mac did; with it, the test takes about a tenth of a second.
 
+## Running the suites directly on server-three
+
+Run on the Mac mini `server-three` in the signed-in session, the unit and
+functional suites were green (31,887 tests), and so were the window suites
+(the desktop host, the page window, and the devtools launchd-alarm app). The
+only failures were in `:web:endToEndTests`, and every one was Firefox: 27 tests
+died at `newSession` with "Process unexpectedly closed with status 1", while
+their Chrome siblings passed.
+
+**macOS runs one Firefox of a bundle at a time.** `:web:endToEndTests` starts
+one browser per fork, and on this machine memory afforded three forks, so three
+Firefoxes started at once. macOS treats `/Applications/Firefox.app` as a single
+instance: the second and third launches, each with its own fresh profile and
+`-no-remote`, are coalesced into the first running one, so only the first gets
+a session and the rest exit. Reproduced every way — fresh profiles, the unique
+Marionette ports geckodriver assigns, serialized startup, `-new-instance` — the
+collision held; it is not defeatable from the Selenium side, and the symptom
+varies with timing ("status 1", "Session is already started", "Could not bind
+to port 2828"). Chrome is unaffected and runs three up.
+
+The fix is `browsersCollideOn(os.name)` in `buildSrc`: on a Mac the web suite
+runs a single fork (`web/build.gradle.kts`), so one Firefox is alive at a time,
+as the desktop window suites already run one fork. Linux and Windows keep a
+browser per fork. The alternative — a separate `Firefox.app` copy per fork,
+chosen by Gradle worker id — keeps the parallelism but makes the Mac role carry
+and re-sync N bundle copies; for one mini it was not worth it.
+
 ## Still to look out for
 
 - **Retina and Mac font smoothing in picture tests.** None failed on this
   Mac's run, which may have been on a screen at one pixel per point.
-- **Screen Recording and Accessibility.** Window tests that capture or type
-  need both granted to the Java the job runs; a blank capture is that first.
+- **Full Disk Access and Screen Recording for `/bin/bash`.** The signed-in
+  session's jobs cannot read the external drive at `~/Code` without Full Disk
+  Access, and cannot capture the screen without Screen Recording; both are
+  granted by hand at the Mac and the Mac play stops until the drive is
+  readable. Accessibility was not needed: the window suites passed with only
+  these two. Grant it only if a window test that types is later shown to need
+  it; a blank capture is the sign Screen Recording is missing.
 - **Cmd where Linux has Ctrl.** `DesktopSystem.MACOS` already chooses the
   chords; no test failed on it.
 - **The packaged `.app`.** The menu bar names the app from
