@@ -9,7 +9,6 @@ import org.jebol.adapter.android.LogcatOutput;
 import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.Fired;
-import org.jebol.domain.host.Firing;
 
 final class HeadlessFiring {
 
@@ -22,7 +21,7 @@ final class HeadlessFiring {
             return;
         }
         AndroidBackground background = AndroidBackground.of(context);
-        background.find(fired.name()).map(Firing::script).ifPresent(script -> {
+        background.scriptOf(fired).ifPresent(script -> {
             FiringHub.deliver(new Fired(fired.kind(), fired.name(), true));
             Bounds bounds = AppSession.appBounds();
             Interpreter interpreter = Interpreter.createOn(

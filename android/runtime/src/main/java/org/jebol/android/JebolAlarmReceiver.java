@@ -16,8 +16,8 @@ public final class JebolAlarmReceiver extends BroadcastReceiver {
         PendingResult finishing = goAsync();
         InterpreterThreads.start("jebol-alarm", () -> {
             try {
-                HeadlessFiring.deliver(context, new Fired(Firing.Kind.ALARM, name));
                 AndroidBackground.of(context).heardAlarm(name);
+                HeadlessFiring.deliver(context, new Fired(Firing.Kind.ALARM, name));
             } finally {
                 finishing.finish();
             }
