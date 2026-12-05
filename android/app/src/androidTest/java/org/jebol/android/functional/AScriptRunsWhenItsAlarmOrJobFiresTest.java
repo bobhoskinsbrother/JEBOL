@@ -47,6 +47,10 @@ class AScriptRunsWhenItsAlarmOrJobFiresTest {
                 REBOL []
                 write %ran.txt "the script ran"
                 """.getBytes(StandardCharsets.UTF_8));
+        Files.write(store.resolve("lists-scheduled.reb"), """
+                REBOL []
+                write %ran.txt mold scheduled
+                """.getBytes(StandardCharsets.UTF_8));
         background = AndroidBackground.of(context);
     }
 
@@ -55,6 +59,7 @@ class AScriptRunsWhenItsAlarmOrJobFiresTest {
         background.listScheduled().forEach(scheduled -> background.cancel(scheduled.firing().name()));
         shell("dumpsys deviceidle unforce");
         Files.deleteIfExists(store.resolve("fired.reb"));
+        Files.deleteIfExists(store.resolve("lists-scheduled.reb"));
         Files.deleteIfExists(store.resolve("ran.txt"));
     }
 
@@ -88,6 +93,18 @@ class AScriptRunsWhenItsAlarmOrJobFiresTest {
 
         assertThat(store.resolve("ran.txt")).hasContent("the script ran");
         assertThat(background.listScheduled()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an alarm that fires once is off the schedule before its script runs, as on the desktop")
+    void aOneOffAlarmIsForgottenBeforeItsScriptRuns() throws Exception {
+        background.schedule(new Firing(Firing.Kind.ALARM, "once", new Timing.In(10, Timing.Unit.SECONDS),
+                "lists-scheduled.reb"));
+        shell("dumpsys deviceidle force-idle");
+
+        waitForTheScriptToRun();
+
+        assertThat(store.resolve("ran.txt")).hasContent("[]");
     }
 
     @Test
