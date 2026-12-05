@@ -101,12 +101,25 @@ class AScriptInTheAppEndToEndTest {
     @DisplayName("QUIT leaves the app, and nothing is logged as an error")
     void quitLeavesTheApp() {
         TheApp app = TheApp.runningScript("""
-                view/no-wait make gob! [size: 300x200 color: 40.200.40]
+                window: view/no-wait make gob! [size: 300x200 color: 40.200.40]
+                window/offset: 10x150
+                show system/view/screen-gob
+                tapped: false
+                handle-events [
+                    name: 'taps
+                    priority: 100
+                    handler: func [event] [
+                        if event/type = 'up [tapped: true]
+                        none
+                    ]
+                ]
                 print "ready"
+                until [wait [system/ports/event 0:00:00.1] tapped]
                 quit
                 """);
         app.waitForLineStarting("ready", PATIENCE);
 
+        app.tapAt(new int[] {110, 200});
         app.device().wait(Until.gone(By.pkg(TheApp.PACKAGE).depth(0)), PATIENCE.toMillis());
 
         assertThat(app.isInFront()).isFalse();
