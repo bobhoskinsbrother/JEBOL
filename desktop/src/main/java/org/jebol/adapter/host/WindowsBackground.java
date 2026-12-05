@@ -1,5 +1,6 @@
 package org.jebol.adapter.host;
 
+import org.jebol.domain.host.BackgroundPort;
 import org.jebol.domain.host.Firing;
 
 import java.io.IOException;
@@ -28,6 +29,7 @@ public final class WindowsBackground extends KeptBackground {
                     Files.createDirectories(folder);
                     Files.write(xml, (BYTE_ORDER_MARK + tasks.taskXmlFor(firing, now))
                             .getBytes(StandardCharsets.UTF_16LE));
+                    boolean ignoredReplaced = deleteAnyTaskNamed(firing.name());
                     schtasks.accept(List.of("/Create", "/TN", tasks.taskName(firing.name()), "/XML", xml.toString(), "/F"));
                     Files.deleteIfExists(xml);
                 } catch (IOException unwritten) {
@@ -38,6 +40,15 @@ public final class WindowsBackground extends KeptBackground {
             @Override
             public void unregister(String name) {
                 schtasks.accept(List.of("/Delete", "/TN", tasks.taskName(name), "/F"));
+            }
+
+            private boolean deleteAnyTaskNamed(String name) {
+                try {
+                    unregister(name);
+                    return true;
+                } catch (BackgroundPort.Unreachable noTaskToReplace) {
+                    return false;
+                }
             }
         }, tray, awake, clock);
     }

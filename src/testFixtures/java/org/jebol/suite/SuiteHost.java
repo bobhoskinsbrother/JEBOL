@@ -89,7 +89,7 @@ final class SuiteHost {
                 .withEnvironment(new ProcessEnvironment())
                 .withProcesses(platform.processes())
                 .withImages(platform.images())
-                .withNetwork(new JavaSocket(PlatformUnderTest.current().hostNames()))
+                .withNetwork(new JavaSocket(platform.hostNames()).withAddressNames(platform.addressNames()))
                 .withSecureTransport(new JavaSecureTransport())
                 .withPause(new WakeablePause())
                 .withCertificateAuthority(new JavaCertificateAuthority());

@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.Locale;
+import java.util.Optional;
 
 public final class ScheduledTasks {
 
@@ -17,10 +18,12 @@ public final class ScheduledTasks {
 
     private final String identity;
     private final Path launcher;
+    private final Optional<String> userSid;
 
-    public ScheduledTasks(String identity, Path launcher) {
+    public ScheduledTasks(String identity, Path launcher, Optional<String> userSid) {
         this.identity = identity;
         this.launcher = launcher;
+        this.userSid = userSid;
     }
 
     public String taskName(String name) {
@@ -32,7 +35,7 @@ public final class ScheduledTasks {
         return """
                 <?xml version="1.0" encoding="UTF-16"?>
                 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-                  <RegistrationInfo><Description>%s: %s</Description></RegistrationInfo>
+                  <RegistrationInfo>%s<Description>%s: %s</Description></RegistrationInfo>
                   <Triggers>
                 %s  </Triggers>
                   <Settings>
@@ -50,10 +53,15 @@ public final class ScheduledTasks {
                     </Exec>
                   </Actions>
                 </Task>
-                """.formatted(XmlText.escape(identity), XmlText.escape(firing.name()),
+                """.formatted(securityDescriptorForUser(), XmlText.escape(identity), XmlText.escape(firing.name()),
                 triggerFor(firing.timing(), now), !isAlarm, isAlarm,
                 XmlText.escape(launcher.toString().replace('/', '\\')),
                 firing.kind().name().toLowerCase(Locale.ROOT), XmlText.escape(firing.name()));
+    }
+
+    private String securityDescriptorForUser() {
+        return userSid.map(sid -> "<SecurityDescriptor>D:(A;;FA;;;" + XmlText.escape(sid) + ")</SecurityDescriptor>")
+                .orElse("");
     }
 
     private static String triggerFor(Timing timing, LocalDateTime now) {

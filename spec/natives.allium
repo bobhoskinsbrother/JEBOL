@@ -17747,6 +17747,13 @@ invariant EverythingInTheSchemesIsAScheme {
 -- answers this machine's own name. `read dns://localhost` is `127.0.0.1` and
 -- `read dns://127.0.0.1` is "localhost".
 --
+-- An address's name is the one the system's resolver gives it, as
+-- `gethostbyaddr` gives it to dev-dns.c, and is not looked up again to see
+-- that it leads back to the address. Java's `getHostName` does that check
+-- and answers the bare address when it fails, so a Windows machine that
+-- names 127.0.0.1 after itself while its name resolves to its network
+-- address answered none where r3 answers the machine's name.
+--
 -- Any lookup that finds nothing answers none rather than failing, because
 -- "there is no such host" is a true answer a script has to act on, and one it
 -- will meet often. A refusal is for the service not being granted, which is a

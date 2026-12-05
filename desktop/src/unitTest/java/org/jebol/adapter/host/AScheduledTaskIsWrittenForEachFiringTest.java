@@ -16,8 +16,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AScheduledTaskIsWrittenForEachFiringTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 28, 10, 0);
+    private static final String ANAS_SID = "S-1-5-21-1004336348-1177238915-682003330-1001";
     private static final ScheduledTasks TASKS = new ScheduledTasks("com.example.notes",
-            Path.of("C:/Users/ana/AppData/Local/Notes/Notes.exe"));
+            Path.of("C:/Users/ana/AppData/Local/Notes/Notes.exe"), Optional.of(ANAS_SID));
 
     private static Firing alarm(Timing timing) {
         return new Firing(Firing.Kind.ALARM, "wake", timing, "morning.reb");
@@ -40,13 +41,32 @@ class AScheduledTaskIsWrittenForEachFiringTest {
     @Test
     @DisplayName("an ampersand or angle bracket in the app's path or the firing's name is written as XML text")
     void writesPathsAndNamesAsXmlText() {
-        ScheduledTasks tasks = new ScheduledTasks("com.example.notes", Path.of("C:/Users/Tom & Jerry/Notes.exe"));
+        ScheduledTasks tasks = new ScheduledTasks("com.example.notes", Path.of("C:/Users/Tom & Jerry/Notes.exe"),
+                Optional.empty());
         Firing named = new Firing(Firing.Kind.ALARM, "tea&<>", new Timing.In(2, Timing.Unit.HOURS), "tea.reb");
 
         assertThat(tasks.taskXmlFor(named, NOW))
                 .contains("<Description>com.example.notes: tea&amp;&lt;&gt;</Description>")
                 .contains("<Command>C:\\Users\\Tom &amp; Jerry\\Notes.exe</Command>")
                 .contains("<Arguments>--fired alarm tea&amp;&lt;&gt;</Arguments>");
+    }
+
+    @Test
+    @DisplayName("the user who sets a firing may delete its task, so a one-off set by an elevated app can still remove itself when it fires")
+    void theUserMayDeleteTheTask() {
+        assertThat(TASKS.taskXmlFor(alarm(new Timing.In(2, Timing.Unit.HOURS)), NOW))
+                .contains("<RegistrationInfo><SecurityDescriptor>D:(A;;FA;;;" + ANAS_SID
+                        + ")</SecurityDescriptor><Description>");
+    }
+
+    @Test
+    @DisplayName("with no user known, a task takes the security Task Scheduler gives it")
+    void noUserNoSecurityDescriptor() {
+        ScheduledTasks tasks = new ScheduledTasks("com.example.notes", Path.of("C:/Notes/Notes.exe"), Optional.empty());
+
+        assertThat(tasks.taskXmlFor(alarm(new Timing.In(2, Timing.Unit.HOURS)), NOW))
+                .contains("<RegistrationInfo><Description>")
+                .doesNotContain("SecurityDescriptor");
     }
 
     @Test

@@ -12,6 +12,7 @@ import org.jebol.adapter.host.JavaHost;
 import org.jebol.adapter.host.JavaSecureTransport;
 import org.jebol.adapter.host.JavaSocket;
 import org.jebol.adapter.host.ProcessEnvironment;
+import org.jebol.adapter.host.ResolverAddressNames;
 import org.jebol.adapter.host.ThreadTasks;
 import org.jebol.adapter.host.Uts46;
 import org.jebol.adapter.host.WakeablePause;
@@ -342,7 +343,7 @@ public final class Repl {
                 .withEnvironment(wholeMachine ? environment : ConfinedEnvironment.confine(environment, files))
                 .withProcesses(new JavaProcess(lending))
                 .withClipboard(new JavaClipboard())
-                .withNetwork(new JavaSocket(Uts46::toAsciiHostName))
+                .withNetwork(new JavaSocket(Uts46::toAsciiHostName).withAddressNames(ResolverAddressNames.builtIn()))
                 .withSecureTransport(new JavaSecureTransport())
                 .withPause(pause)
                 .withCertificateAuthority(cafile.isEmpty()

@@ -1,5 +1,6 @@
 package org.jebol.application;
 
+import org.jebol.adapter.host.AddressNames;
 import org.jebol.domain.host.HostNames;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.ImagePort;
@@ -20,6 +21,10 @@ public interface PlatformUnderTest {
     ImagePort images();
 
     HostNames hostNames();
+
+    default AddressNames addressNames() {
+        return AddressNames.checkedForward();
+    }
 
     default int timeLimitFactor() {
         return 1;
