@@ -35,6 +35,11 @@ public final class TheJvmDesktop implements PlatformUnderTest {
     }
 
     @Override
+    public AddressNames addressNames() {
+        return ResolverAddressNames.builtIn();
+    }
+
+    @Override
     public String toString() {
         return "the JVM's desktop";
     }

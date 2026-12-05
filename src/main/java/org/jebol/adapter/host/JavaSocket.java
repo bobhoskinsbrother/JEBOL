@@ -39,6 +39,7 @@ public final class JavaSocket implements NetworkPort {
     private static final int LARGEST_WRITE_R3_SENDS_AT_ONCE = 32_000;
 
     private final HostNames hostNames;
+    private final AddressNames addressNames;
     private final Predicate<String> cleartextAllowed;
     private final Runnable afterBytesLeave;
     private final WritesInFlight inFlight = new WritesInFlight(LONGEST_WAIT_FOR_A_PEERS_WRITE);
@@ -48,18 +49,24 @@ public final class JavaSocket implements NetworkPort {
     }
 
     public JavaSocket(HostNames hostNames, Predicate<String> cleartextAllowed) {
-        this(hostNames, cleartextAllowed, () -> {
+        this(hostNames, AddressNames.checkedForward(), cleartextAllowed, () -> {
         });
     }
 
     JavaSocket(HostNames hostNames, Runnable afterBytesLeave) {
-        this(hostNames, anyHost -> true, afterBytesLeave);
+        this(hostNames, AddressNames.checkedForward(), anyHost -> true, afterBytesLeave);
     }
 
-    private JavaSocket(HostNames hostNames, Predicate<String> cleartextAllowed, Runnable afterBytesLeave) {
+    private JavaSocket(HostNames hostNames, AddressNames addressNames, Predicate<String> cleartextAllowed,
+                       Runnable afterBytesLeave) {
         this.hostNames = hostNames;
+        this.addressNames = addressNames;
         this.cleartextAllowed = cleartextAllowed;
         this.afterBytesLeave = afterBytesLeave;
+    }
+
+    public JavaSocket withAddressNames(AddressNames named) {
+        return new JavaSocket(hostNames, named, cleartextAllowed, afterBytesLeave);
     }
 
     @Override
@@ -81,12 +88,7 @@ public final class JavaSocket implements NetworkPort {
 
     @Override
     public Optional<String> resolveHostName(String ipv4Address) {
-        try {
-            String hostName = InetAddress.getByName(ipv4Address).getHostName();
-            return hostName.equals(ipv4Address) ? Optional.empty() : Optional.of(hostName);
-        } catch (UnknownHostException notAddress) {
-            return Optional.empty();
-        }
+        return addressNames.nameOf(ipv4Address);
     }
 
     @Override

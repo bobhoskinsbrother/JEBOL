@@ -61,7 +61,8 @@ public final class AnInterpreter {
     }
 
     public static JavaSocket socket() {
-        return new JavaSocket(PlatformUnderTest.current().hostNames());
+        PlatformUnderTest platform = PlatformUnderTest.current();
+        return new JavaSocket(platform.hostNames()).withAddressNames(platform.addressNames());
     }
 
     public static HostPorts standardPorts() {

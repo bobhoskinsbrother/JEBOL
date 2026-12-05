@@ -1,5 +1,6 @@
 package org.jebol.adapter.host;
 
+import org.jebol.domain.host.BackgroundPort;
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.Scheduled;
@@ -42,10 +43,18 @@ public class KeptBackground implements DesktopBackground {
         if (heard.kind() == Firing.Kind.ALARM) {
             kept.find(heard.name()).filter(firing -> firing.timing().isOneOff()).ifPresent(oneOff -> {
                 heardOneOffs.put(oneOff.name(), oneOff);
-                cancel(heard.name());
+                cancelWithoutStoppingFiring(heard.name());
             });
         }
         fired.add(heard);
+    }
+
+    private void cancelWithoutStoppingFiring(String name) {
+        try {
+            cancel(name);
+        } catch (BackgroundPort.Unreachable systemKeepsSpentTask) {
+            kept.forget(name);
+        }
     }
 
     @Override

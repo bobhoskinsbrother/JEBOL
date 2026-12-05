@@ -1,5 +1,6 @@
 package org.jebol.adapter.host;
 
+import org.jebol.domain.host.BackgroundPort;
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.Scheduled;
@@ -45,8 +46,7 @@ class TheWindowsBackgroundTest {
 
     @BeforeEach
     void startTheBackground() {
-        background = new WindowsBackground(new ScheduledTasks("com.example.notes", Path.of("C:/Notes/Notes.exe")),
-                folder, arguments -> {
+        background = new WindowsBackground(notesTasks(), folder, arguments -> {
                     schtasks.add(arguments);
                     int xml = arguments.indexOf("/XML");
                     if (xml >= 0) {
@@ -77,6 +77,10 @@ class TheWindowsBackgroundTest {
                 }, NOW);
     }
 
+    private static ScheduledTasks notesTasks() {
+        return new ScheduledTasks("com.example.notes", Path.of("C:/Notes/Notes.exe"), Optional.empty());
+    }
+
     private static String readUtf16(Path file) {
         try {
             return new String(Files.readAllBytes(file), StandardCharsets.UTF_16);
@@ -86,14 +90,30 @@ class TheWindowsBackgroundTest {
     }
 
     @Test
-    @DisplayName("a scheduled-job is a task created from its XML, replacing one of the same name")
+    @DisplayName("a scheduled-job is a task created from its XML, once any task of the same name is deleted, so the new one takes its own security")
     void schedulesATask() {
         assertThat(background.schedule(SYNC)).isEqualTo(new Scheduled(SYNC, true));
 
-        assertThat(schtasks).hasSize(1);
-        assertThat(schtasks.getFirst()).containsSubsequence("/Create", "/TN", "\\JEBOL\\com.example.notes\\sync")
+        assertThat(schtasks).hasSize(2);
+        assertThat(schtasks.getFirst()).isEqualTo(List.of("/Delete", "/TN", "\\JEBOL\\com.example.notes\\sync", "/F"));
+        assertThat(schtasks.getLast()).containsSubsequence("/Create", "/TN", "\\JEBOL\\com.example.notes\\sync")
                 .contains("/F");
         assertThat(taskXml.getFirst()).contains("<Interval>PT15M</Interval>");
+    }
+
+    @Test
+    @DisplayName("a firing with no task of its name yet is still created, though the delete before it finds nothing")
+    void schedulesWhenThereIsNothingToDelete() {
+        List<List<String>> created = new ArrayList<>();
+        WindowsBackground fresh = new WindowsBackground(notesTasks(), folder, arguments -> {
+            if (arguments.contains("/Delete")) {
+                throw new BackgroundPort.Unreachable("schtasks /Delete failed with 1");
+            }
+            created.add(arguments);
+        }, TrayPresence.none(), KeepAwake.none(), NOW);
+
+        assertThat(fresh.schedule(SYNC)).isEqualTo(new Scheduled(SYNC, true));
+        assertThat(created).singleElement().satisfies(arguments -> assertThat(arguments).contains("/Create"));
     }
 
     @Test
@@ -103,8 +123,8 @@ class TheWindowsBackgroundTest {
         background.schedule(PILLS);
         schtasks.clear();
 
-        WindowsBackground restarted = new WindowsBackground(new ScheduledTasks("com.example.notes",
-                Path.of("C:/Notes/Notes.exe")), folder, schtasks::add, TrayPresence.none(), KeepAwake.none(), NOW);
+        WindowsBackground restarted = new WindowsBackground(notesTasks(), folder, schtasks::add,
+                TrayPresence.none(), KeepAwake.none(), NOW);
         assertThat(restarted.listScheduled()).containsExactly(new Scheduled(SYNC, true), new Scheduled(PILLS, true));
 
         assertThat(restarted.cancel("sync")).isTrue();
@@ -123,6 +143,24 @@ class TheWindowsBackgroundTest {
 
         assertThat(background.listScheduled()).containsExactly(new Scheduled(PILLS, true));
         assertThat(background.takeFired()).contains(new Fired(Firing.Kind.ALARM, "wake"));
+    }
+
+    @Test
+    @DisplayName("a one-off whose task Windows will not delete still fires: its script is found and the firing is heard")
+    void aOneOffFiresWhenItsTaskCannotBeDeleted() {
+        background.schedule(WAKE);
+        WindowsBackground refusingDeletes = new WindowsBackground(notesTasks(), folder, arguments -> {
+            if (arguments.contains("/Delete")) {
+                throw new BackgroundPort.Unreachable("schtasks /Delete failed with 1");
+            }
+        }, TrayPresence.none(), KeepAwake.none(), NOW);
+        Fired wake = new Fired(Firing.Kind.ALARM, "wake");
+
+        refusingDeletes.hear(wake);
+
+        assertThat(refusingDeletes.scriptOf(wake)).contains("morning.reb");
+        assertThat(refusingDeletes.takeFired()).contains(wake);
+        assertThat(refusingDeletes.listScheduled()).isEmpty();
     }
 
     @Test

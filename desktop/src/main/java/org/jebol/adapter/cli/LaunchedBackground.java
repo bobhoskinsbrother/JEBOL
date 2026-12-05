@@ -10,6 +10,7 @@ import org.jebol.adapter.host.MacKeepAwake;
 import org.jebol.adapter.host.ScheduledTasks;
 import org.jebol.adapter.host.SystemdTimers;
 import org.jebol.adapter.host.TrayPresence;
+import org.jebol.adapter.host.WindowsAccount;
 import org.jebol.adapter.host.WindowsBackground;
 import org.jebol.adapter.host.WindowsKeepAwake;
 import org.jebol.domain.host.BackgroundPort;
@@ -74,7 +75,8 @@ final class LaunchedBackground implements AutoCloseable {
                                                 String userHome) {
         Path folder = Optional.ofNullable(environment.get("LOCALAPPDATA")).map(Path::of)
                 .orElseGet(() -> Path.of(userHome, "AppData", "Local")).resolve(app.identity());
-        WindowsBackground windows = new WindowsBackground(new ScheduledTasks(app.identity(), launcher), folder,
+        WindowsBackground windows = new WindowsBackground(
+                new ScheduledTasks(app.identity(), launcher, WindowsAccount.currentUserSid()), folder,
                 arguments -> runCommand(List.of("schtasks"), arguments),
                 new AwtTrayPresence(app.identity(), app.icon()), new WindowsKeepAwake(), Clock.systemDefaultZone());
         return new LaunchedBackground(windows, Optional.of(windows),
