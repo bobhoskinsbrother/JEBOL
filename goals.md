@@ -72,35 +72,19 @@ the port showed. One kind only for now: a title and a body, on one channel
 **A click reaches the app even when it is not running, on every platform**
 (owner, 2026-11-28). The click starts the app, and the script hears it as an
 `active` event on the `notification://` port it opens as it starts, with the
-`tag` the notification was shown with, so it can tell which one was clicked.
-The click travels by the app activation of decision 81, which reaches a running app or
-starts a stopped one. How each platform starts it, for the plan to confirm:
-
-- *The web:* a service worker's `notificationclick` opens the page with
-  `clients.openWindow`, or brings forward one already open.
-- *Android:* the notification's `PendingIntent` starts the activity, which
-  hands the click to the script.
-- *Linux:* `ActionInvoked` goes only to a program still on the bus, so a
-  stopped app is started through its desktop entry, as a D-Bus activatable
-  application (`org.freedesktop.Application.ActivateAction`).
-- *macOS:* launching the `.app` delivers the response to the delegate set at
-  launch.
-- *Windows:* the activator 2e registers: Windows starts the `.exe` named in
-  its `LocalServer32`, which registers its COM class at once and receives
-  `INotificationActivationCallback::Activate`. What this Windows adds to that
-  command is probed first, through `ci try-windows`, and kept as a test.
+`tag` the notification was shown with. How each platform does it, and what
+the spikes proved, is decision 82.
 
 | Platform | Shown by | Asks the user | Click and dismiss | Faked, in the functional suite | Driven for real, in the end-to-end suite |
 | --- | --- | --- | --- | --- | --- |
 | The web | the page, `new Notification` | the page, `Notification.requestPermission`. Firefox wants a click or a key first, so the page shows a bar of its own the user clicks. | `onclick`, `onclose` | a preload script replacing `Notification` with a recorder, for click and dismiss; `permissions.setPermission` over BiDi in Firefox and `Browser.grantPermissions` over CDP in Chrome | WebDriver clicks the page's own bar; the browser hands the notification to the system, and it is clicked as that system's row says |
 | Android | `NotificationManager`, with a channel made on first use | `POST_NOTIFICATIONS`, API 33 and up, through the activity | a `PendingIntent` to the activity, and a `deleteIntent` | none needed | UI Automator opens the shade and clicks or swipes it; `pm grant` and `pm revoke` for the permission, which `jebol-phone`'s allow-list accepts for `org.jebol.*` alone |
-| Linux | `org.freedesktop.Notifications.Notify` on the session bus, with the `desktop-entry` hint | nothing: the desktop shows what it is sent | `ActionInvoked` for the `default` action, and `NotificationClosed` with reason 2 | a fake `Notifications` service on a private `dbus-daemon`, written with JEBOL's own D-Bus code, for click, dismiss and reasons | `java.awt.Robot` clicks GNOME's banner where GNOME puts it, top centre; the CI machine's session stays X11, which the ci role pins |
+| Linux | a packaged app on GNOME: `org.gtk.Notifications.AddNotification`; otherwise `org.freedesktop.Notifications.Notify` with the `desktop-entry` hint | nothing: the desktop shows what it is sent | GNOME: `org.freedesktop.Application.ActivateAction` on the app's bus name, starting it by D-Bus activation; no dismissal. Otherwise `ActionInvoked` and `NotificationClosed` with reason 2 | fake `Notifications` services on a private `dbus-daemon`, written with JEBOL's own D-Bus code | Mutter's remote desktop clicks GNOME's banner, top centre, on CI's Wayland desktop |
 | macOS | `UNUserNotificationCenter`, from the packaged `.app` | `requestAuthorizationWithOptions:completionHandler:` | a delegate's `didReceiveNotificationResponse:`, and a category with `customDismissAction` for a dismissal | none needed | `Robot` presses Allow or Don't Allow and the banner, top right, or its close button; two fixed bundle IDs, one always allowed and one always refused, so the state holds between runs. Needs Accessibility and Screen Recording given once by hand in goal 21's mac role, which fails the run at once without them |
 | Windows | `ToastNotificationManager.CreateToastNotifier`, with the app's AppUserModelID | none, as far as is known; the plan checks | the toast's `Activated` and `Dismissed` events | none needed | `Robot` clicks the toast, bottom right, or its close button; a refusal is the test user's `…\Notifications\Settings\<AUMID>\Enabled=0`; the windows role keeps Focus Assist off |
 
-Steps: the plan; the Mac probe (ask permission with a block over FFM, show
-one notification; if blocks fail, back to the owner); `spec/notification.allium`;
-failing tests then adapters, one platform at a time; the example app shows a
+Steps: failing tests then adapters, one platform at a time (the core, Linux,
+the web, Android, Windows, macOS); the example app shows a
 notification, end to end on every platform; the guide, `docs/index.html`.
 
 **2g. Location.**
