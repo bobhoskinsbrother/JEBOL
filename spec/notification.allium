@@ -1,0 +1,231 @@
+-- allium: 3
+--
+-- JEBOL: notification://, a notification a script shows, and the click or
+-- dismissal it hears back (goal 2f, decisions 78 and 82).
+--
+-- Scope: showing a notification of a title and a body, replacing one by its
+-- tag, taking back what a port showed, hearing a click and a dismissal, a
+-- click that starts the app, the grant, the user's permission, and how each
+-- platform does it.
+--
+-- Excludes:
+--   - Every other kind: progress, actions, pictures, groups, sounds, channels
+--     of the script's own (decision 78: one kind, for now).
+--   - iOS, which is goal 3's.
+--
+-- Dependencies: HostService grants and the packaged app's app.reb (decision
+-- 78); the app activation that reaches a running app or starts a stopped one
+-- (decision 81); the system port's event queue (decision 27).
+--
+-- Rebol has no notification of any kind -- its C, its mezz and its suite were
+-- searched on 2026-11-18 -- so every rule here is JEBOL's own.
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+-- One notification as the script asked for it.
+entity Notification {
+    title: String                    -- required, never empty
+    body: String?                    -- absent shows the title alone
+    tag: String?                     -- absent: never replaced, and heard as none
+    shown_by: NotificationPort?      -- the open port that showed it, if one did
+    on_screen: Boolean               -- shown and neither clicked, dismissed nor taken back
+}
+
+-- An opened notification://.
+entity NotificationPort {
+    open: Boolean
+}
+
+-- A click the platform reported that no open port has heard yet.
+entity HeldClick {
+    tag: String?
+}
+
+invariant ATaggedNotificationIsOnScreenOnce {
+    for a in Notification:
+        for b in Notification:
+            a != b and a.on_screen and b.on_screen and a.tag != null implies a.tag != b.tag
+}
+
+------------------------------------------------------------
+-- The grant
+------------------------------------------------------------
+
+-- notification:// needs HostService NOTIFICATIONS. A packaged app is given
+-- it only when its app.reb lists notifications under uses; the command line
+-- is given every service, as decision 42 grants it the machine.
+rule WithoutTheGrantNothingIsShown {
+    when: the_script_opens_or_writes(notification)
+    requires: not granted(NOTIFICATIONS)
+
+    ensures: raised(access, "no-service", "notification")
+}
+
+-- A platform that serves notifications only to an app it can name refuses a
+-- bare script: macOS and Windows. Linux shows a bare script's through the
+-- freedesktop service, which needs no name (decision 78). A web page, an
+-- Android app and a packaged desktop app always have one.
+rule APlatformThatNeedsAnAppRefusesABareScript {
+    when: the_script_opens_or_writes(notification)
+    requires: granted(NOTIFICATIONS)
+    requires: not running_as_a_packaged_app()
+    requires: the_platform_serves_only_an_app_it_can_name()
+
+    ensures: raised(access, "no-service", "notification", "a packaged app is needed")
+}
+
+------------------------------------------------------------
+-- Asking the user
+------------------------------------------------------------
+
+-- The platform's own prompt is shown at the first notification, never at
+-- start. A refusal is remembered by the platform, not by JEBOL.
+rule TheUserIsAskedAtFirstUse {
+    when: the_script_opens_or_writes(notification)
+    requires: granted(NOTIFICATIONS)
+    requires: the_platform_has_not_been_answered()
+
+    ensures: the_platform_asks_the_user()
+}
+
+rule TheUserSaidNo {
+    when: the_script_opens_or_writes(notification)
+    requires: the_user_refused()
+
+    ensures: raised(access, "cannot-open", "notification://", "the user refused")
+}
+
+------------------------------------------------------------
+-- Showing
+------------------------------------------------------------
+
+-- write takes a block of set-words: title (string!, required), body
+-- (string!) and tag (string!). Anything else is invalid.
+rule WriteShowsOne {
+    when: write(target, spec)
+    requires: is_the_scheme_or_an_open_port(target)
+
+    ensures: Notification.created(title: spec.title, body: spec.body, tag: spec.tag,
+                                  shown_by: open_port_or_none(target), on_screen: true)
+    ensures: answer = target
+}
+
+rule ASpecWithoutATitleIsInvalid {
+    when: write(target, spec)
+    requires: spec.title = null or spec.title = ""
+
+    ensures: raised(script, "invalid-arg", spec)
+}
+
+-- The same tag replaces the one on screen: one notification, never two.
+rule TheSameTagReplaces {
+    when: write(target, spec)
+    requires: spec.tag != null
+
+    ensures: for n in Notification where n.on_screen and n.tag = spec.tag: n.on_screen = false
+}
+
+-- close takes back every notification the port showed that is still on
+-- screen. One shown by a bare write stays until the user acts on it.
+rule CloseTakesBackWhatThePortShowed {
+    when: close(port)
+
+    ensures: for n in Notification where n.shown_by = port: n.on_screen = false
+    ensures: port.open = false
+}
+
+------------------------------------------------------------
+-- Hearing
+------------------------------------------------------------
+
+-- A click is an active event on the port, a dismissal a close event, each
+-- with the notification's tag in event/data. Both go to the port that showed
+-- the notification while it is open, and otherwise to the port opened first.
+rule AClickIsHeardAsActive {
+    when: the_user_clicks(n)
+
+    ensures: n.on_screen = false
+    ensures: queued(event(type: active, port: hearer(n), data: n.tag))
+}
+
+rule ADismissalIsHeardAsClose {
+    when: the_user_dismisses(n)
+    requires: the_platform_reports_dismissals()
+
+    ensures: n.on_screen = false
+    ensures: queued(event(type: close, port: hearer(n), data: n.tag))
+}
+
+-- With no port open, a click waits for the first one the script opens, so a
+-- script that opens notification:// as it starts hears the click that
+-- started it.
+rule AClickWithNoPortOpenWaits {
+    when: the_user_clicks(n)
+    requires: no_port_is_open()
+
+    ensures: HeldClick.created(tag: n.tag)
+}
+
+rule OpeningHearsTheHeldClicks {
+    when: open(port)
+
+    ensures: for held in HeldClick: queued(event(type: active, port: port, data: held.tag))
+    ensures: HeldClick.removed_all()
+}
+
+-- A click reaches the app even when it is not running: the platform starts
+-- it, the app runs its entry as on any start, and the click is held.
+rule AClickStartsAStoppedApp {
+    when: the_user_clicks(n)
+    requires: not the_app_is_running()
+    requires: running_as_a_packaged_app()
+
+    ensures: the_app_is_started()
+    ensures: HeldClick.created(tag: n.tag)
+}
+
+-- A dismissal while the app is stopped starts nothing and is never heard.
+rule ADismissalOfAStoppedAppIsNotHeard {
+    when: the_user_dismisses(n)
+    requires: not the_app_is_running()
+
+    ensures: nothing
+}
+
+------------------------------------------------------------
+-- Each platform
+------------------------------------------------------------
+
+-- The web: the page's service worker shows it (registration.showNotification)
+-- and hears notificationclick and notificationclose. A click with the page
+-- open brings that page forward and hands it the click; with none open it
+-- opens the site. Firefox asks only after a click on the page, so a page
+-- shows a bar of its own the user clicks first.
+--
+-- Android: NotificationManager on one channel made at first use; the
+-- POST_NOTIFICATIONS permission through the activity; a PendingIntent to the
+-- activity for the click and a deleteIntent for the dismissal.
+--
+-- Linux, a packaged app on GNOME: org.gtk.Notifications, its default action
+-- app.notification-clicked with the tag as target. GNOME starts a stopped
+-- app through D-Bus activation and calls org.freedesktop.Application
+-- ActivateAction on the app's own bus name, so the app owns its identity as
+-- a bus name and its .desktop file is DBusActivatable. GNOME reports no
+-- dismissal (owner, 2026-12-06), so close is never heard there.
+--
+-- Linux otherwise -- a bare script, or a desktop without GNOME's service:
+-- org.freedesktop.Notifications Notify with the desktop-entry hint and a
+-- default action; ActionInvoked is the click and NotificationClosed with
+-- reason 2 the dismissal, heard while the program runs. A click after it has
+-- stopped reaches nothing.
+--
+-- macOS: UNUserNotificationCenter from the packaged .app, its delegate set
+-- before the app finishes launching, so the response that launched it is
+-- delivered; a category with customDismissAction for the dismissal.
+--
+-- Windows: a toast through ToastNotificationManager with the app's
+-- AppUserModelID; its launch argument carries the tag. A click reaches the
+-- COM activator 2e registered, in the running app or by Windows starting the
+-- launcher; Dismissed is heard while the app runs.

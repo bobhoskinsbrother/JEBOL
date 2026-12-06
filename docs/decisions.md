@@ -4436,3 +4436,56 @@ starting the packaged app, and the Windows service, on CI's machines; the
 Mac's alarms, service package and headless start through `ci try-mac`; the
 foreground service under forced Doze on a phone; the page's job in Chrome,
 with a page open and with none.
+
+## 82. notification://, as each platform shows and answers it
+
+Goal 2f. Settled with the owner and by spikes on CI's machines, 2026-12-06.
+The rules are `spec/notification.allium`.
+
+- **The REBOL.** `write notification:// [title: .. body: .. tag: ..]` shows
+  one; an open port shows more, and its `close` takes back what it showed. A
+  click is an `active` event and a dismissal a `close` event on the port,
+  with the tag in `event/data`, as an alarm's name is; an untagged
+  notification is never replaced and is heard with `none`. A click with no
+  port open is held until the script opens one, which is how a click that
+  started the app is heard.
+- **The grant** is `HostService.NOTIFICATIONS`. A packaged app is given it
+  when its `app.reb` lists `notifications` under `uses`; the command line is
+  given every service, as decision 42 gives it the machine. On macOS and
+  Windows a bare script answers `no-service`, saying a packaged app is
+  needed; Linux shows its notifications through the freedesktop service.
+- **Linux: GNOME's own service for a packaged app, freedesktop elsewhere**
+  (owner). GNOME 50's `notificationDaemon.js` was read for what a click does:
+  only `org.gtk.Notifications` reaches a stopped app with the notification's
+  identity, by D-Bus activation and `org.freedesktop.Application.ActivateAction`
+  on the app's own bus name. It reports no dismissal, so on GNOME `close` is
+  never heard. A packaged app owns its identity as a bus name, its desktop
+  entry is `DBusActivatable`, and the `.deb` installs a D-Bus service file
+  that starts its launcher. A bare script, or a desktop without GNOME's
+  service, uses `org.freedesktop.Notifications`, hearing a click and a
+  dismissal while it runs. Proved on CI's machine: a real click on GNOME's
+  banner started an app that was not running, which heard
+  `ActivateAction("notification-clicked", ["<tag>"])`.
+- **Clicking on GNOME is Mutter's remote desktop.** GNOME 50 has no X11
+  session, so CI's desktop is Wayland and `java.awt.Robot` reaches nothing of
+  the shell's. The end-to-end test opens a `org.gnome.Mutter.RemoteDesktop`
+  session with a `ScreenCast` stream of the monitor, which gives absolute
+  pointer motion in the stream's logical pixels and a picture of the screen
+  through PipeWire, and clicks the banner at the top centre. A locked session
+  shows no banner and takes no input, so CI's desktop never locks
+  (jebol-ci 2a21668).
+- **macOS: Objective-C blocks over FFM work, and ad-hoc signing is enough
+  from an Applications folder.** A probe built with jpackage and signed ad hoc
+  passed `getNotificationSettingsWithCompletionHandler:`,
+  `requestAuthorizationWithOptions:completionHandler:` and
+  `addNotificationRequest:withCompletionHandler:` global blocks made in Java
+  (`_NSConcreteGlobalBlock`, `BLOCK_IS_GLOBAL`, the invoke function an upcall
+  stub), and a delegate class made at run time with `objc_allocateClassPair`
+  and `class_addMethod`; each block was called back. Run from `/tmp` the
+  system answered "Notifications are not allowed for this application"
+  without asking; copied to `~/Applications` it asked. A packaged app is
+  installed into `/Applications`, so no Developer ID is needed for 2f.
+- **The Mac's real clicks** are `java.awt.Robot`, which needs Accessibility
+  for `/bin/bash`, the program the `jebol.try` agent starts and macOS charges
+  the grant to. SIP is on, so no play can give it: the owner gives it once at
+  the Mac, as Full Disk Access was given.
