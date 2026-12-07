@@ -119,6 +119,8 @@ fun Project.testTarget(): String {
 // single fork on a Mac. docs/on-a-mac.md records the reproduction.
 fun browsersCollideOn(osName: String): Boolean = osName.startsWith("Mac")
 
+fun installedAppsCollideOn(osName: String): Boolean = osName.startsWith("Mac")
+
 fun Test.runsTheTestsIn(
     suite: SourceSet,
     resultsName: String,

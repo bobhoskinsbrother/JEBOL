@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.concurrent.CountDownLatch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -198,21 +199,24 @@ class AScriptReadsWhereItIsTest {
         @DisplayName("wait keeps waiting while the port's awake answers false, and returns when it answers true")
         void awakeDecidesWhenWaitReturns() throws InterruptedException {
             APlatformThatKnowsWhereItIs platform = new APlatformThatKnowsWhereItIs();
-            Interpreter interpreter = grantedOn(platform);
+            CountDownLatch firstMoveHeard = new CountDownLatch(1);
+            Interpreter interpreter = Interpreter.createOn(AnInterpreter.standardPorts().withLocation(platform),
+                    printed -> firstMoveHeard.countDown(), Bounds.standard().grant(HostService.LOCATION));
             answer(interpreter, """
                     seen: copy []
                     p: open location://
-                    p/awake: func [event] [append seen p/data/latitude 2 = length? seen]""");
-            Thread mover = Thread.ofVirtual().start(() -> {
+                    p/awake: func [event] [append seen p/data/latitude prin {heard} 2 = length? seen]""");
+            Thread mover = new Thread(() -> {
                 platform.move(BRANDENBURG_GATE);
                 try {
-                    Thread.sleep(300);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
+                    firstMoveHeard.await();
+                } catch (InterruptedException abandoned) {
+                    return;
                 }
                 platform.move(new Position(48.8584, 2.2945, 10.0, OptionalDouble.empty(), NOON,
                         LocationPrecision.FINE));
             });
+            mover.start();
             assertThat(answer(interpreter, "wait [p 10] seen")).isEqualTo("[52.5163 48.8584]");
             mover.join();
         }

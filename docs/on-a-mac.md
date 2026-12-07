@@ -150,6 +150,16 @@ browser per fork. The alternative — a separate `Firefox.app` copy per fork,
 chosen by Gradle worker id — keeps the parallelism but makes the Mac role carry
 and re-sync N bundle copies; for one mini it was not worth it.
 
+## The packaged-app tests run one fork
+
+The location and notification tests each copy the example app to
+`~/Applications`, under one title and bundle id, and remove it afterwards. Both
+keep their marker files in that app's one `Application Support` folder. In two
+forks at once, one replaced and then removed the app the other was driving: the
+notification test's first launch wrote no `shown.txt`, and its next two `open`
+calls exited 1. `installedAppsCollideOn(os.name)` in `buildSrc` gives
+`:devtools:endToEndTests` a single fork on a Mac.
+
 ## Still to look out for
 
 - **Retina and Mac font smoothing in picture tests.** None failed on this
