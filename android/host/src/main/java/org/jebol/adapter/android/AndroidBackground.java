@@ -35,7 +35,6 @@ public final class AndroidBackground implements BackgroundPort {
     private static final String ALARM_SCHEME = "jebol-alarm";
     private static final String KEPT = "scheduled-firings.txt";
     private static final Duration SHORTEST_JOB_INTERVAL = Duration.ofMinutes(15);
-    private static final Object NOTIFICATIONS_CHANGED = new Object();
 
     private final Context context;
     private static final Map<String, Firing> HEARD_ONE_OFFS = new ConcurrentHashMap<>();
@@ -59,16 +58,6 @@ public final class AndroidBackground implements BackgroundPort {
     public static boolean hasPendingAlarm(Context context, String name) {
         return PendingIntent.getBroadcast(context, jobIdFor(name), alarmIntent(context, name),
                 PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE) != null;
-    }
-
-    public static Object notificationsChanged() {
-        return NOTIFICATIONS_CHANGED;
-    }
-
-    static void tellNotificationsChanged() {
-        synchronized (NOTIFICATIONS_CHANGED) {
-            NOTIFICATIONS_CHANGED.notifyAll();
-        }
     }
 
     @Override
