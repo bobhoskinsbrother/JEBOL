@@ -19,9 +19,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -115,8 +117,21 @@ class TheLinuxNotificationsTest {
     @DisplayName("freedesktop's service, for a bare script or a desktop without GNOME's")
     class Freedesktop {
 
+        private final AtomicReference<DBusConnection> notificationsBus = new AtomicReference<>();
+
         private FreedesktopNotifications onBus(Optional<String> desktopEntry) {
-            return new FreedesktopNotifications(bus::connect, "Notes", desktopEntry);
+            return new FreedesktopNotifications(() -> {
+                DBusConnection connected = bus.connect();
+                notificationsBus.set(connected);
+                return connected;
+            }, "Notes", desktopEntry);
+        }
+
+        private void awaitEverySignalSoFarHandled(AFakeService service) throws InterruptedException {
+            CountDownLatch handled = new CountDownLatch(1);
+            notificationsBus.get().hear(FREEDESKTOP, "EverySignalSoFar", signal -> handled.countDown());
+            service.connection.emit(FREEDESKTOP_PATH, FREEDESKTOP, "EverySignalSoFar", "u", List.of(0L));
+            assertThat(handled.await(10, TimeUnit.SECONDS)).as("the signals before it handled").isTrue();
         }
 
         @Test
@@ -220,8 +235,7 @@ class TheLinuxNotificationsTest {
             service.connection.emit(FREEDESKTOP_PATH, FREEDESKTOP, "NotificationClosed", "uu",
                     List.of(1L, USER_DISMISSED));
             service.connection.emit(FREEDESKTOP_PATH, FREEDESKTOP, "ActionInvoked", "us", List.of(2L, "default"));
-            notifications.takeBack(Notification.keyForTag("a"));
-            service.nextCall();
+            awaitEverySignalSoFarHandled(service);
             Heard heard = new Heard();
             notifications.hear(heard);
             assertThat(heard.next()).isEqualTo("clicked " + Notification.keyForTag("b"));
