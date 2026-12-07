@@ -26,24 +26,24 @@ class TheShippedPageGrantsFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("the shipped page grants everything a page has: the clock, its history, the clipboard, MIDI and notifications among them")
+    @DisplayName("the shipped page grants everything a page has: the clock, its history, the clipboard, MIDI, notifications and location among them")
     void grantsEverythingAPageHas() {
         assertThat(Arrays.stream(HostService.values()).filter(shipped::grants))
                 .containsExactlyInAnyOrder(
                         HostService.CONSOLE, HostService.FILES, HostService.WORKING_DIRECTORY,
                         HostService.CLOCK, HostService.WINDOWS, HostService.NAVIGATION,
                         HostService.CLIPBOARD, HostService.MIDI, HostService.WEB, HostService.SCHEDULED_JOB,
-                        HostService.NOTIFICATIONS);
+                        HostService.NOTIFICATIONS, HostService.LOCATION);
     }
 
     @Test
-    @DisplayName("and marks the six a page has not got unavailable, naming a browser")
+    @DisplayName("and marks the seven a page has not got unavailable, location always among them, naming a browser")
     void marksWhatAPageHasNotGot() {
         assertThat(Arrays.stream(HostService.values()).filter(shipped::isUnavailable))
                 .containsExactlyInAnyOrder(
                         HostService.NETWORK, HostService.PROCESSES,
                         HostService.ENVIRONMENT, HostService.CERTIFICATES,
-                        HostService.FOREGROUND_SERVICE, HostService.ALARM);
+                        HostService.FOREGROUND_SERVICE, HostService.ALARM, HostService.LOCATION_ALWAYS);
         assertThat(shipped.hostName()).isEqualTo("a browser");
     }
 

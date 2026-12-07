@@ -1,0 +1,316 @@
+-- allium: 3
+--
+-- JEBOL: location://, where the device is, once or as it moves (goal 2g,
+-- decision 78).
+--
+-- Scope: reading one position, hearing each move on an open port, coarse and
+-- fine, location always (also while the app is not in front), the grant, the
+-- user's permission and asking again for more, a system whose location is
+-- off or has no source, and how each platform does it.
+--
+-- Excludes:
+--   - Heading, speed, geofences and addresses.
+--   - iOS, which is goal 3's.
+--
+-- Dependencies: HostService grants and the packaged app's app.reb (decision
+-- 78); the system port's event queue (decision 27); a port's spec/timeout, as
+-- R3's network schemes read it.
+--
+-- Rebol has no location of any kind -- its C, its mezz and its suite were
+-- searched on 2026-11-18 -- so every rule here is JEBOL's own. The URL forms
+-- follow R3's: crypt:CHACHA20 and crypt://CHACHA20 open the same port.
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+enum Precision {
+    coarse
+    | fine
+}
+
+-- What a script asked for, read from its URL.
+entity Request {
+    precision: Precision             -- bare means coarse (owner, 2026-11-18)
+    always: Boolean                  -- also while the app is not in front
+}
+
+-- One fix, as a script sees it: an object! of these fields.
+entity Position {
+    latitude: Decimal                -- degrees, north positive
+    longitude: Decimal               -- degrees, east positive
+    accuracy: Decimal                -- metres, the radius the platform gives
+    altitude: Decimal?               -- metres above the WGS84 ellipsoid, as the web gives it; none when the platform gives none
+    time: Timestamp                  -- a date! with its time and zone: when the fix was taken
+    precision: Precision             -- what the platform granted, which may be less than asked
+}
+
+-- An opened location://.
+entity LocationPort {
+    request: Request
+    open: Boolean
+    data: Position?                  -- the newest position heard, none before the first
+}
+
+------------------------------------------------------------
+-- The URL
+------------------------------------------------------------
+
+-- The words after the scheme are read in order, whichever of host, path and
+-- target decode-url puts them in: coarse or fine, then always, which is
+-- optional and so comes last (owner, 2026-12-07).
+--
+--   location://                 coarse        location:fine         fine
+--   location://coarse           coarse        location://fine       fine
+--   location://always           always coarse location:fine/always  always fine
+--   location://coarse/always    always coarse location://fine/always always fine
+--
+-- location: alone loads as a set-word, so the bare form is location:// only.
+rule AnyOtherWordIsAnInvalidSpec {
+    when: the_script_opens_or_reads(url)
+    requires: not one_of_the_forms_above(url)
+
+    ensures: raised(access, "invalid-spec", url)
+}
+
+------------------------------------------------------------
+-- The grant
+------------------------------------------------------------
+
+-- location:// needs HostService LOCATION, and location://always needs
+-- LOCATION_ALWAYS too. A packaged app is given LOCATION when its app.reb
+-- lists location under uses, and LOCATION_ALWAYS when it lists
+-- location always:
+--
+--   uses: [location "Notes tags a note with where you wrote it"]
+--   uses: [location always "Runs keeps your route with the screen off"]
+--
+-- Both declare coarse and fine; the script's URL decides which is asked for.
+-- always is a word of its own because Android and macOS fix at build time
+-- whether an app may ever ask for it, and Android's store reviews an app
+-- that can (owner, 2026-12-07). The command line is given every service, as
+-- decision 42 grants it the machine.
+rule WithoutTheGrantNothingIsRead {
+    when: the_script_opens_or_reads(location)
+    requires: not granted(LOCATION)
+
+    ensures: raised(access, "no-service", "location")
+}
+
+rule AlwaysNeedsItsOwnGrant {
+    when: the_script_opens_or_reads(location, request)
+    requires: request.always
+    requires: not granted(LOCATION_ALWAYS)
+
+    ensures: raised(access, "no-service", "location-always")
+}
+
+-- A system that serves location only to an app it can name refuses a bare
+-- script: Linux, whose GeoClue authorises by desktop ID, and macOS. Windows
+-- gives an unpackaged program location behind its one desktop-apps switch
+-- (decision 78).
+rule APlatformThatNeedsAnAppRefusesABareScript {
+    when: the_script_opens_or_reads(location)
+    requires: granted(LOCATION)
+    requires: not running_as_a_packaged_app()
+    requires: the_platform_serves_only_an_app_it_can_name()
+
+    ensures: raised(access, "no-service", "location", "a packaged app is needed")
+}
+
+-- A web page stops hearing moves when it is hidden, and its service worker
+-- cannot read a position, so the web has no location always (owner,
+-- 2026-12-07).
+rule TheWebHasNoAlways {
+    when: the_script_opens_or_reads(location, request)
+    requires: request.always
+    requires: on_the_web()
+
+    ensures: raised(access, "no-service", "location-always")
+}
+
+------------------------------------------------------------
+-- The system's own location
+------------------------------------------------------------
+
+-- Location switched off for the whole system, or a system with no source to
+-- give a position, is no-service, at once, never a timeout (owner,
+-- 2026-12-07). The tests switch it off and on again on every platform.
+rule LocationOffIsNoService {
+    when: the_script_opens_or_reads(location)
+    requires: granted(LOCATION)
+    requires: the_systems_location_is_off() or the_system_has_no_source()
+
+    ensures: raised(access, "no-service", "location", "location is off")
+}
+
+------------------------------------------------------------
+-- Asking the user
+------------------------------------------------------------
+
+-- The platform's own prompt is shown at the first read or open, never at
+-- start. A refusal is remembered by the platform, not by JEBOL.
+rule TheUserIsAskedAtFirstUse {
+    when: the_script_opens_or_reads(location)
+    requires: granted(LOCATION)
+    requires: the_platform_has_not_been_answered(request)
+
+    ensures: the_platform_asks_the_user(request)
+}
+
+-- Asking for what is not yet allowed asks again for that much: fine when
+-- only coarse was allowed, always when only in use was (owner, 2026-12-07).
+-- If the user still allows less, the script is given what was allowed.
+rule AskingForMoreAsksAgain {
+    when: the_script_opens_or_reads(location)
+    requires: the_user_allowed_less_than(request)
+    requires: the_platform_can_ask_again(request)
+
+    ensures: the_platform_asks_the_user(request)
+}
+
+rule FineWhenOnlyCoarseIsAllowedGivesCoarse {
+    when: a_position_is_given(position, request)
+    requires: request.precision = fine
+    requires: the_user_allowed_only_coarse()
+
+    ensures: position.precision = coarse
+}
+
+-- A platform that makes no difference between the two (the web, Windows)
+-- gives what it has, and says fine.
+rule APlatformWithOnePrecisionSaysFine {
+    when: a_position_is_given(position)
+    requires: not the_platform_distinguishes_coarse_from_fine()
+
+    ensures: position.precision = fine
+}
+
+-- Always asked for, and only in use allowed: an open port hears moves while
+-- the app is in front, as one opened without always would.
+rule AlwaysWhenOnlyInUseIsAllowedHearsInFront {
+    when: open(port)
+    requires: port.request.always
+    requires: the_user_allowed_only_in_use()
+
+    ensures: port.open = true
+}
+
+rule TheUserSaidNo {
+    when: the_script_opens_or_reads(location)
+    requires: the_user_refused()
+
+    ensures: raised(access, "cannot-open", url, "the user refused")
+}
+
+------------------------------------------------------------
+-- Reading
+------------------------------------------------------------
+
+-- read waits for one fix and answers it. It waits as long as the port's
+-- spec/timeout, 30 seconds unless the script opens the port with a spec
+-- block that says otherwise.
+rule ReadAnswersOnePosition {
+    when: read(location)
+    requires: a_fix_arrives_within(timeout_of(location))
+
+    ensures: answer = the_fix
+}
+
+rule NoFixInTimeIsATimeout {
+    when: read(location)
+    requires: not a_fix_arrives_within(timeout_of(location))
+
+    ensures: raised(access, "timeout", url)
+}
+
+------------------------------------------------------------
+-- Hearing moves
+------------------------------------------------------------
+
+-- Opening starts hearing, with no position until the first move.
+rule OpeningStartsHearing {
+    when: the_script_opens(location, request)
+
+    ensures: LocationPort.created(request: request, open: true, data: null)
+}
+
+-- An open port hears each move as a read event, with the position in
+-- port/data, the newest replacing the last: positions are never queued.
+rule EachMoveIsARead {
+    when: the_platform_reports(port, fix)
+    requires: port.open
+
+    ensures: port.data = fix
+    ensures: queued(event(type: read, port: port))
+}
+
+-- Without always, a platform that stops a hidden app's location (Android,
+-- the web) stops the port's moves until the app is in front again; the port
+-- stays open.
+rule WithoutAlwaysMovesStopBehind {
+    when: the_app_goes_behind(port)
+    requires: port.open
+    requires: not port.request.always or the_user_allowed_only_in_use()
+
+    ensures: no_moves_until_the_app_is_in_front(port)
+}
+
+-- Location switched off, or permission taken back, while a port is open: an
+-- error event, and the port closes.
+rule LosingLocationClosesThePort {
+    when: location_is_lost_while_open(port)
+    requires: port.open
+
+    ensures: queued(event(type: error, port: port))
+    ensures: port.open = false
+}
+
+rule CloseStopsHearing {
+    when: close(port)
+
+    ensures: the_platform_stops_reporting(port)
+    ensures: port.open = false
+}
+
+-- location:// is read, never written.
+rule WriteIsNoPortAction {
+    when: write(location, anything)
+
+    ensures: raised(script, "no-port-action", "write")
+}
+
+------------------------------------------------------------
+-- Each platform
+------------------------------------------------------------
+
+-- The web: the page's navigator.geolocation, getCurrentPosition for a read
+-- and watchPosition for an open port, enableHighAccuracy for fine, posting
+-- each position to the worker. One permission, so precision is fine.
+--
+-- Android: LocationManager.getCurrentLocation and requestLocationUpdates,
+-- through AOSP's own providers, never Google Play services; coarse asks
+-- ACCESS_COARSE_LOCATION, fine both, and fine after coarse asks again, which
+-- Android 12 and up shows as the upgrade dialog. Always asks
+-- ACCESS_BACKGROUND_LOCATION after the in-use grant, which Android 11 and up
+-- answers in its own settings page.
+--
+-- Linux: GeoClue2 on the system bus, from a packaged app: GetClient, then
+-- DesktopId (the app's), RequestedAccuracyLevel (city for coarse, exact for
+-- fine), Start, and LocationUpdated. GeoClue asks GNOME Shell's agent only
+-- for a Flatpak, so a .deb app is never asked: GNOME's switch alone decides,
+-- and its accuracy setting caps the level (decision 83).
+-- A Linux app keeps running behind other windows, so always asks nothing
+-- more.
+--
+-- macOS: CLLocationManager from the packaged .app, with a delegate;
+-- requestWhenInUseAuthorization, requestAlwaysAuthorization for always, and
+-- requestTemporaryFullAccuracyAuthorizationWithPurposeKey for fine after
+-- reduced accuracy was allowed. The bundle carries
+-- NSLocationWhenInUseUsageDescription, NSLocationTemporaryUsageDescriptionDictionary,
+-- and NSLocationAlwaysAndWhenInUseUsageDescription only for location always.
+--
+-- Windows: Windows.Devices.Geolocation.Geolocator, GetGeopositionAsync for a
+-- read and PositionChanged for an open port, DesiredAccuracy High for fine.
+-- An unpackaged app shares the one desktop-apps switch, which Windows 11
+-- 24H2 asks about at first use; one permission, so precision is fine.

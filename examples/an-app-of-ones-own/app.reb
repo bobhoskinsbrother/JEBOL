@@ -8,4 +8,7 @@ publisher: "JEBOL"
 contact:   jebol@example.org
 category:  productivity
 colour:    0.120.215
-uses:      [notifications "Reminds you how many notes you have"]
+uses:      [
+    notifications "Reminds you how many notes you have"
+    location "Shows where you are when you ask"
+]

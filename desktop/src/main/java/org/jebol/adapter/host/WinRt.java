@@ -13,6 +13,8 @@ import java.lang.invoke.MethodType;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -30,6 +32,7 @@ final class WinRt {
             ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
     static final FunctionDescriptor COUNT = FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS);
 
+    private static final UUID PARAMETERIZED_NAMESPACE = UUID.fromString("11f47ad5-7b73-42c0-abae-878b1e16adee");
     private static final int MULTITHREADED = 1;
     private static final int LOCAL_SERVER = 4;
     private static final int MULTIPLE_USE = 1;
@@ -204,6 +207,30 @@ final class WinRt {
         long high = (Integer.toUnsignedLong(bytes.getInt()) << 32) | ((bytes.getShort() & 0xFFFFL) << 16)
                 | (bytes.getShort() & 0xFFFFL);
         return new UUID(high, bytes.order(ByteOrder.BIG_ENDIAN).getLong());
+    }
+
+    static UUID parameterizedIid(String signature) {
+        try {
+            MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
+            sha1.update(ByteBuffer.allocate((int) GUID_BYTES)
+                    .putLong(PARAMETERIZED_NAMESPACE.getMostSignificantBits())
+                    .putLong(PARAMETERIZED_NAMESPACE.getLeastSignificantBits()).array());
+            byte[] hash = sha1.digest(signature.getBytes(StandardCharsets.UTF_8));
+            hash[6] = (byte) ((hash[6] & 0x0F) | 0x50);
+            hash[8] = (byte) ((hash[8] & 0x3F) | 0x80);
+            ByteBuffer bytes = ByteBuffer.wrap(hash, 0, (int) GUID_BYTES);
+            return new UUID(bytes.getLong(), bytes.getLong());
+        } catch (NoSuchAlgorithmException missing) {
+            throw new IllegalStateException(missing);
+        }
+    }
+
+    static String classSignature(String className, UUID defaultInterface) {
+        return "rc(" + className + ";{" + defaultInterface + "})";
+    }
+
+    static String interfaceSignature(UUID generic, String... arguments) {
+        return "pinterface({" + generic + "};" + String.join(";", arguments) + ")";
     }
 
     static MemorySegment guid(Arena arena, UUID uuid) {

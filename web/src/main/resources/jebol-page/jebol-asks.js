@@ -305,6 +305,73 @@ class JebolAsks {
     this.give(ask);
   }
 
+  positionFields(position) {
+    const fields = {
+      latitude: String(position.coords.latitude),
+      longitude: String(position.coords.longitude),
+      accuracy: String(position.coords.accuracy),
+      time: String(position.timestamp)
+    };
+    if (typeof position.coords.altitude === 'number') {
+      fields.altitude = String(position.coords.altitude);
+    }
+    return fields;
+  }
+
+  answerLocationFailure(ask, failure) {
+    if (failure.code === failure.PERMISSION_DENIED) {
+      this.decline(ask);
+    } else if (failure.code === failure.TIMEOUT) {
+      this.give(ask, { timedOut: 'yes' });
+    } else {
+      this.refuse(ask, 'location is off');
+    }
+  }
+
+  answerLocationRead(ask) {
+    if (!navigator.geolocation) {
+      this.refuse(ask, 'this browser has no location');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+        position => this.give(ask, this.positionFields(position)),
+        failure => this.answerLocationFailure(ask, failure),
+        { enableHighAccuracy: ask.fine === true, timeout: ask.timeout, maximumAge: 0 });
+  }
+
+  answerLocationWatch(ask) {
+    if (!navigator.geolocation) {
+      this.refuse(ask, 'this browser has no location');
+      return;
+    }
+    let answered = false;
+    const watch = navigator.geolocation.watchPosition(
+        position => {
+          if (!answered) {
+            answered = true;
+            this.give(ask, Object.assign({ watch: watch }, this.positionFields(position)));
+          } else {
+            this.page.tell(Object.assign({ type: 'location-moved', watch: watch }, this.positionFields(position)));
+          }
+        },
+        failure => {
+          if (!answered) {
+            answered = true;
+            navigator.geolocation.clearWatch(watch);
+            this.answerLocationFailure(ask, failure);
+          } else if (failure.code === failure.PERMISSION_DENIED) {
+            navigator.geolocation.clearWatch(watch);
+            this.page.tell({ type: 'location-lost', watch: watch });
+          }
+        },
+        { enableHighAccuracy: ask.fine === true, maximumAge: 0 });
+  }
+
+  answerLocationStop(ask) {
+    navigator.geolocation.clearWatch(ask.watch);
+    this.give(ask);
+  }
+
   async answerMidiPorts(ask) {
     const access = await this.reachMidi(ask);
     if (!access) {

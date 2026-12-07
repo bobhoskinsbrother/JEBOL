@@ -95,6 +95,7 @@ public abstract class PackageAndroid extends AppTask {
     static String permissions(Map<Service, String> uses) {
         return uses.keySet().stream()
                 .flatMap(service -> service.androidPermissions().stream())
+                .distinct()
                 .map(permission -> "    <uses-permission android:name=" + QUOTE + permission + QUOTE + " />")
                 .collect(Collectors.joining("\n"));
     }

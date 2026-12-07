@@ -29,3 +29,10 @@ sys/make-scheme [title: {Modules bundled with this build} name: 'bundled]
 ;; notification of any kind. A click and a dismissal reach the port's own
 ;; awake; the scheme's answers true for a script that sets none.
 sys/make-scheme [title: {Notifications} name: 'notification awake: func [event] [true]]
+
+;; LOCATION is this build's own (goal 2g): Rebol has no location of any
+;; kind. READ waits for one position as long as SPEC/TIMEOUT, as the network
+;; schemes wait; an open port's moves reach its own awake.
+sys/make-scheme [title: {Location} name: 'location awake: func [event] [true]
+    spec: make system/standard/port-spec-head [timeout: 30]
+]

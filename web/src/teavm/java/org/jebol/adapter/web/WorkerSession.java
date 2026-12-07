@@ -35,6 +35,7 @@ final class WorkerSession implements PageViewer {
     private final PageMidiDevices midi;
     private final WebBackground background;
     private final PageNotifications notifications;
+    private final PageLocation location;
     private final OneSurfaceScreen screen;
     private final Interpreter interpreter;
     private final HistoryMessage history = new HistoryMessage();
@@ -50,6 +51,7 @@ final class WorkerSession implements PageViewer {
         midi = new PageMidiDevices(page, this::takePostedLines);
         background = new WebBackground(page);
         notifications = new PageNotifications(page);
+        location = new PageLocation(page);
         HostPorts ports = HostPorts.none()
                 .withCarriedFiles(new ClasspathFiles())
                 .withMachine(new PropertiesMachine())
@@ -63,7 +65,8 @@ final class WorkerSession implements PageViewer {
                 .withMidiDevices(midi)
                 .withImages(new BrowserImageCodec(new BrowserImages()))
                 .withBackground(background)
-                .withNotifications(notifications);
+                .withNotifications(notifications)
+                .withLocation(location);
         screen = PageScreen.showTo(this, ports.carriedFiles());
         interpreter = Interpreter.createOn(ports.withScreen(screen), this::relayPrinted,
                 addSiteExtensions(new ShippedPageBounds().bounds()));
@@ -174,6 +177,8 @@ final class WorkerSession implements PageViewer {
             screen.measureKeyboard(said.height());
         } else if (said.isNotificationAnswer()) {
             notifications.take(said);
+        } else if (said.isLocationMove() || said.isLocationLoss()) {
+            location.take(said);
         } else if (said.isFiring()) {
             said.readFiring().ifPresent(background::hear);
         } else if (said.isFile()) {

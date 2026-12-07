@@ -255,7 +255,7 @@ public final class JebolActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        requests.deliverPermissions(requestCode, grantResults);
+        requests.deliverPermissions(requestCode, permissions, grantResults);
     }
 
     @Override

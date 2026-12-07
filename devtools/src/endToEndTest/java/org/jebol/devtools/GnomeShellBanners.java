@@ -1,7 +1,6 @@
 package org.jebol.devtools;
 
 import org.jebol.adapter.dbus.DBusConnection;
-import org.jebol.adapter.dbus.DBusVariant;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -14,9 +13,7 @@ import java.util.Set;
 
 final class GnomeShellBanners implements DesktopBanners {
 
-    private static final String ACCESSIBLE = "org.a11y.atspi.Accessible";
     private static final String CACHE = "org.a11y.atspi.Cache";
-    private static final String PROPERTIES = "org.freedesktop.DBus.Properties";
     private static final String ROOT = "/org/a11y/atspi/accessible/root";
     private static final String CACHE_PATH = "/org/a11y/atspi/cache";
     private static final long NOTIFICATION_ROLE = 101;
@@ -33,24 +30,8 @@ final class GnomeShellBanners implements DesktopBanners {
     }
 
     static GnomeShellBanners on(String sessionBus) throws Exception {
-        String address;
-        try (DBusConnection session = DBusConnection.open(sessionBus)) {
-            address = (String) session.call("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", "",
-                    List.of()).getFirst();
-        }
-        DBusConnection accessibility = DBusConnection.open(address);
-        List<?> applications = (List<?>) accessibility.call("org.a11y.atspi.Registry", ROOT, ACCESSIBLE,
-                "GetChildren", "", List.of()).getFirst();
-        for (Object application : applications) {
-            String bus = (String) ((List<?>) application).getFirst();
-            DBusVariant name = (DBusVariant) accessibility.call(bus, ROOT, PROPERTIES, "Get", "ss",
-                    List.of(ACCESSIBLE, "Name")).getFirst();
-            if ("gnome-shell".equals(name.value())) {
-                return new GnomeShellBanners(accessibility, bus, MutterPointer.onPrimaryMonitor(sessionBus));
-            }
-        }
-        accessibility.close();
-        throw new IllegalStateException("gnome-shell is not on the accessibility bus at " + address);
+        GnomeShellAccessibility reached = GnomeShellAccessibility.connect(sessionBus);
+        return new GnomeShellBanners(reached.connection(), reached.shell(), MutterPointer.onPrimaryMonitor(sessionBus));
     }
 
     @Override

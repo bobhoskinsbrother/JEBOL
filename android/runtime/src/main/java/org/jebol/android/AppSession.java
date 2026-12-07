@@ -5,6 +5,7 @@ import android.content.Intent;
 
 import org.jebol.adapter.android.ActivityRequests;
 import org.jebol.adapter.android.AndroidBackground;
+import org.jebol.adapter.android.AndroidLocation;
 import org.jebol.adapter.android.AndroidNotifications;
 import org.jebol.adapter.android.NotificationHub;
 import org.jebol.adapter.android.FiringHub;
@@ -63,7 +64,8 @@ public final class AppSession implements AutoCloseable {
         view.reportTo(screen);
         Interpreter interpreter = Interpreter.createOn(ports.withScreen(screen)
                 .withBackground(AndroidBackground.of(context))
-                .withNotifications(new AndroidNotifications(context, requests, () -> reopening(context, requests))),
+                .withNotifications(new AndroidNotifications(context, requests, () -> reopening(context, requests)))
+                .withLocation(new AndroidLocation(context, requests)),
                 output, bounds);
         FiringHub.appStarted();
         return new AppSession(history, screen, interpreter);
@@ -93,6 +95,8 @@ public final class AppSession implements AutoCloseable {
                 .grant(HostService.SCHEDULED_JOB)
                 .grant(HostService.ALARM)
                 .grant(HostService.NOTIFICATIONS)
+                .grant(HostService.LOCATION)
+                .grant(HostService.LOCATION_ALWAYS)
                 .markUnavailable(HostService.MIDI)
                 .markUnavailable(HostService.WEB)
                 .markUnavailable(HostService.PROCESSES)

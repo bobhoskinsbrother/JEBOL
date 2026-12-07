@@ -95,9 +95,9 @@ class TheSchemesRebolDeclaresFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("the build's own boot file declares BUNDLED and NOTIFICATION")
+        @DisplayName("the build's own boot file declares BUNDLED, NOTIFICATION and LOCATION")
         void declareTheBuildsOwn() {
-            assertThat(listBuildsOwnSchemes()).containsExactly(THE_BUILDS_OWN_SCHEME, "notification");
+            assertThat(listBuildsOwnSchemes()).containsExactly(THE_BUILDS_OWN_SCHEME, "notification", "location");
         }
 
         @Test

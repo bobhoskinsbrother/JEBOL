@@ -2,9 +2,10 @@ package org.jebol.devtools;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 public abstract class PackageMac extends DesktopPackage {
 
@@ -28,11 +29,23 @@ public abstract class PackageMac extends DesktopPackage {
     }
 
     static String usageStrings(Map<Service, String> uses) {
-        return uses.entrySet().stream()
-                .filter(use -> use.getKey().macUsageKey().isPresent())
-                .map(use -> "  <key>" + use.getKey().macUsageKey().get() + "</key>\n  <string>" + xml(use.getValue())
-                        + "</string>")
-                .collect(Collectors.joining("\n"));
+        Map<String, String> sentenceForKey = new LinkedHashMap<>();
+        uses.forEach((service, sentence) -> service.macUsageKeys()
+                .forEach(key -> sentenceForKey.putIfAbsent(key, sentence)));
+        List<String> entries = new ArrayList<>();
+        sentenceForKey.forEach((key, sentence) -> entries.add(keyAndString(key, sentence)));
+        uses.entrySet().stream().filter(use -> use.getKey().readsLocation()).findFirst()
+                .ifPresent(use -> entries.add(fineLocationPurpose(use.getValue())));
+        return String.join("\n", entries);
+    }
+
+    private static String keyAndString(String key, String sentence) {
+        return "  <key>" + key + "</key>\n  <string>" + xml(sentence) + "</string>";
+    }
+
+    private static String fineLocationPurpose(String sentence) {
+        return "  <key>NSLocationTemporaryUsageDescriptionDictionary</key>\n  <dict>\n  "
+                + keyAndString(Service.FINE_LOCATION_PURPOSE, sentence).replace("\n", "\n  ") + "\n  </dict>";
     }
 
     private static String xml(String text) {

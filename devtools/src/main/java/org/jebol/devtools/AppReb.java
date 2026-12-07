@@ -290,9 +290,15 @@ public final class AppReb {
         boolean sentenceMissing = false;
         List<String> unknown = new ArrayList<>();
         for (int at = 0; at < entries.size(); at++) {
-            if (!(entries.get(at) instanceof WordValue word)) {
+            if (!(entries.get(at) instanceof WordValue first)) {
                 sentenceMissing = true;
                 continue;
+            }
+            String words = first.spelling();
+            if (at + 1 < entries.size() && entries.get(at + 1) instanceof WordValue qualifier
+                    && Service.named(words + " " + qualifier.spelling()).isPresent()) {
+                words = words + " " + qualifier.spelling();
+                at++;
             }
             Optional<String> sentence = at + 1 < entries.size() && entries.get(at + 1) instanceof StringValue text
                     ? Optional.of(text.form())
@@ -300,9 +306,9 @@ public final class AppReb {
             if (sentence.isPresent()) {
                 at++;
             }
-            Optional<Service> service = Service.named(word.spelling());
+            Optional<Service> service = Service.named(words);
             if (service.isEmpty()) {
-                unknown.add(word.spelling());
+                unknown.add(words);
             } else if (sentence.isEmpty() || sentence.get().isBlank()) {
                 sentenceMissing = true;
             } else {
@@ -313,7 +319,8 @@ public final class AppReb {
             faults.add(new FieldFault("uses", Fault.MALFORMED, "a sentence for each service"));
         }
         unknown.forEach(word -> faults.add(new FieldFault("uses", Fault.UNKNOWN_WORD,
-                "one of notifications, location, camera, but was " + word)));
+                "one of notifications, location, location always, camera, foreground-service, alarm, but was "
+                        + word)));
         return uses;
     }
 

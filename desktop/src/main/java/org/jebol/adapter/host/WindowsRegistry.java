@@ -16,6 +16,7 @@ final class WindowsRegistry {
 
     private static final char WINDOWS_SEPARATOR = '\\';
     private static final long HKEY_CURRENT_USER = 0x80000001;
+    private static final long HKEY_LOCAL_MACHINE = 0x80000002;
     private static final int ERROR_SUCCESS = 0;
     private static final int ERROR_FILE_NOT_FOUND = 2;
     private static final int REG_OPTION_NON_VOLATILE = 0;
@@ -65,6 +66,14 @@ final class WindowsRegistry {
     }
 
     static Optional<String> read(String key, String name) {
+        return readFrom(currentUser(), key, name);
+    }
+
+    static Optional<String> readMachine(String key, String name) {
+        return readFrom(MemorySegment.ofAddress(HKEY_LOCAL_MACHINE), key, name);
+    }
+
+    private static Optional<String> readFrom(MemorySegment hive, String key, String name) {
         if (!isWindows()) {
             return Optional.empty();
         }
@@ -75,12 +84,12 @@ final class WindowsRegistry {
             MemorySegment size = arena.allocate(ValueLayout.JAVA_INT);
             MemorySegment subKey = wide(arena, key);
             MemorySegment valueName = wide(arena, name);
-            if ((int) get.invokeExact(currentUser(), subKey, valueName, RRF_RT_REG_SZ, MemorySegment.NULL,
+            if ((int) get.invokeExact(hive, subKey, valueName, RRF_RT_REG_SZ, MemorySegment.NULL,
                     MemorySegment.NULL, size) != ERROR_SUCCESS) {
                 return Optional.empty();
             }
             MemorySegment data = arena.allocate(size.get(ValueLayout.JAVA_INT, 0) + WIDE_CHARACTER_BYTES);
-            if ((int) get.invokeExact(currentUser(), subKey, valueName, RRF_RT_REG_SZ, MemorySegment.NULL, data, size)
+            if ((int) get.invokeExact(hive, subKey, valueName, RRF_RT_REG_SZ, MemorySegment.NULL, data, size)
                     != ERROR_SUCCESS) {
                 return Optional.empty();
             }
