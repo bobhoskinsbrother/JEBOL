@@ -27,6 +27,7 @@ import org.jebol.application.LayeredFiles;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.BackgroundPort;
 import org.jebol.domain.host.LocationPort;
+import org.jebol.domain.host.CameraPort;
 import org.jebol.domain.host.NotificationPort;
 import org.jebol.domain.host.Fired;
 import org.jebol.application.ScriptOutcome;
@@ -189,6 +190,9 @@ public final class Repl {
         LocationPort location = LaunchedLocation.forLaunch(packaged,
                 Optional.ofNullable(System.getProperty(PackagedApp.LAUNCHER_PROPERTY)),
                 System.getProperty("os.name", ""), System.getenv());
+        CameraPort camera = LaunchedCamera.forLaunch(packaged,
+                Optional.ofNullable(System.getProperty(PackagedApp.LAUNCHER_PROPERTY)),
+                System.getProperty("os.name", ""));
         background.listen();
         Runtime.getRuntime().addShutdownHook(new Thread(background::close));
         packaged.flatMap(PackagedApp::windowsRegistration).ifPresent(WindowsAppRegistration::register);
@@ -200,7 +204,7 @@ public final class Repl {
                 : findAppsEntry(script)));
         boolean anythingWasAsked = asked.script().isPresent() || !asked.flags().isEmpty();
         Interpreter interpreter = buildInterpreter(arguments, out, output, console, anythingWasAsked, root,
-                background.port(), notifications, location);
+                background.port(), notifications, location, camera);
         console.whenEscaped(interpreter::escape);
         console.askWhetherEscaped(interpreter::isEscaping);
         if (trapsCtrlC) {
@@ -276,14 +280,15 @@ public final class Repl {
     private static Interpreter buildInterpreter(String[] arguments, PrintStream out, StreamOutput output,
                                                 ConsolePort console, boolean anythingWasAsked, Path root,
                                                 BackgroundPort background, NotificationPort notifications,
-                                                LocationPort location) {
+                                                LocationPort location, CameraPort camera) {
         Bounds bounds = grantEveryHostService().withoutTimeLimit();
         ProcessEnvironment environment = new ProcessEnvironment();
         Interpreter interpreter = Interpreter.createOn(
                 portsFor(bounds, arguments, out, anythingWasAsked, root, environment, console)
                         .withBackground(background)
                         .withNotifications(notifications)
-                        .withLocation(location),
+                        .withLocation(location)
+                        .withCamera(camera),
                 output, bounds);
         applyDataSwitch(interpreter, environment, arguments);
         return interpreter;

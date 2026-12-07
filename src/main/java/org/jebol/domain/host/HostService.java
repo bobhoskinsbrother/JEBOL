@@ -39,5 +39,7 @@ public enum HostService {
 
     LOCATION,
 
-    LOCATION_ALWAYS
+    LOCATION_ALWAYS,
+
+    CAMERA
 }

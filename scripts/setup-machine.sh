@@ -88,6 +88,30 @@ install_android_sdk() {
         "$image" "${image/android-35/android-37.0}"
 }
 
+# camera://'s tests on Linux read a v4l2loopback device the test writes a
+# known picture into (goal 2h): /dev/video42, named "JEBOL test camera", which
+# shows its capture side only while a test writes, as a real camera's is only
+# there while plugged in. Ubuntu signs the module for its own kernels, so
+# Secure Boot needs no key of ours. The video group lets a run that is not at
+# the seat, as CI's is, open it.
+install_test_camera() {
+    if ! modinfo v4l2loopback >/dev/null 2>&1; then
+        sudo apt-get install -y "linux-main-modules-v4l2loopback-$(uname -r)" 2>/dev/null \
+            || sudo apt-get install -y v4l2loopback-dkms
+    fi
+    echo v4l2loopback | sudo tee /etc/modules-load.d/jebol-test-camera.conf >/dev/null
+    echo 'options v4l2loopback video_nr=42 card_label="JEBOL test camera" exclusive_caps=1' \
+        | sudo tee /etc/modprobe.d/jebol-test-camera.conf >/dev/null
+    if [ ! -e /dev/video42 ]; then
+        sudo modprobe -r v4l2loopback 2>/dev/null || true
+        sudo modprobe v4l2loopback
+    fi
+    if ! id -nG "$USER" | grep -qw video; then
+        echo "Adding $USER to the video group, so a run away from the seat opens the cameras; log in again to pick it up."
+        sudo usermod -aG video "$USER"
+    fi
+}
+
 install_pinned_allium() {
     export PATH="$HOME/.cargo/bin:$PATH"
     local allium_version
@@ -228,6 +252,9 @@ if [ ! -w /dev/kvm ]; then
     echo "Adding $USER to the kvm group, so the emulator runs at full speed; log in again to pick it up."
     sudo usermod -aG kvm "$USER"
 fi
+
+step "A camera the tests write into"
+install_test_camera
 
 step "PATH"
 if ! grep -qs '.cargo/bin' "$HOME/.bashrc" "$HOME/.profile"; then

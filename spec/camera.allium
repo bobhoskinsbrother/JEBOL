@@ -1,0 +1,387 @@
+-- allium: 3
+--
+-- JEBOL: camera://, a still or a stream of frames from a camera (goal 2h,
+-- decision 78).
+--
+-- Scope: reading one still, hearing frames on an open port and taking the
+-- newest, choosing a camera, a size and a rate, listing the cameras, the
+-- grant, the user's permission, a machine with no camera, and how each
+-- platform does it.
+--
+-- Excludes:
+--   - Recording video, sound, focus, zoom, the torch and photo settings
+--     (decision 78).
+--   - iOS, which is goal 3's.
+--   - Following the screen the app is on. A phone with two screens, or one
+--     that folds, reports a camera beside each as front; camera://front is
+--     the system's first of them, whichever screen is in use, and query
+--     lists the rest for a script to choose by number. A flip phone shown on
+--     its cover screen still reports its outer cameras as back, so
+--     camera://front there is the inner camera behind the fold.
+--
+-- Dependencies: HostService grants and the packaged app's app.reb (decision
+-- 78); the system port's event queue (decision 27); a port's spec/timeout, as
+-- R3's network schemes and location:// read it.
+--
+-- Rebol has no camera of any kind -- its C, its mezz and its suite were
+-- searched on 2026-11-18 for camera and webcam -- so every rule here is
+-- JEBOL's own. The URL forms follow location://'s (decision 83).
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+-- A REBOL pair!, as size: names it.
+value Pair {
+    x: Integer
+    y: Integer
+}
+
+-- A REBOL image!: its size, and four bytes a pixel.
+value Image {
+    size: Pair
+}
+
+enum Facing {
+    front                            -- towards the user: a phone's selfie camera, a laptop's
+    | back                           -- away from the user: a phone's main camera
+    | external                       -- a camera plugged in, or one whose system does not say
+}
+
+-- Which camera a script asked for, read from its URL.
+enum Choice {
+    first                            -- camera:// alone: the system's first, its default
+    | numbered                       -- camera://2: the second in query's list, counted from 1
+    | facing_front                   -- camera://front: the first that faces the user
+    | facing_back                    -- camera://back: the first that faces away
+}
+
+-- What a script asked for: the camera from its URL, the size and the rate
+-- from its spec block (owner, 2026-12-07).
+entity Request {
+    choice: Choice
+    number: Integer?                 -- for numbered alone
+    size: Pair?                      -- none: the camera's mode nearest 1280x720
+    rate: Decimal?                   -- frames a second; none: the mode's nearest to 30
+}
+
+-- One camera as query lists it: an object! of these fields.
+entity Camera {
+    id: Integer                      -- its place in the list, counted from 1, as camera://2 names it
+    name: String                     -- what the system calls it
+    facing: Facing
+}
+
+-- An opened camera://.
+entity CameraPort {
+    request: Request
+    open: Boolean
+    camera: Camera?                  -- the camera it opened
+    size: Pair?                      -- the size the camera gives, which may differ from the one asked for
+    rate: Decimal?                   -- the rate the camera gives
+    newest: Image?                   -- the newest frame, none before the first
+}
+
+------------------------------------------------------------
+-- The URL and the spec
+------------------------------------------------------------
+
+-- The word after the scheme chooses the camera, whichever of host, path and
+-- target decode-url puts it in:
+--
+--   camera://        the first        camera:2          the second
+--   camera://2       the second       camera:front      the first facing front
+--   camera://front   facing front     camera://back     facing back
+--
+-- camera: alone loads as a set-word, so the bare form is camera:// only.
+-- A spec block says the same in its host, and adds size and rate:
+--
+--   open [scheme: 'camera  size: 1280x720  rate: 30]
+--   read [scheme: 'camera  host: "front"  size: 640x480]
+rule AnyOtherWordIsAnInvalidSpec {
+    when: the_script_opens_or_reads(url)
+    requires: not one_of_the_forms_above(url)
+        or more_than_one_word(url)
+        or number_below_one(url)
+
+    ensures: raised(access, "invalid-spec", url)
+}
+
+-- size is a pair! of two positive whole numbers, rate a positive number;
+-- anything else in either is invalid-spec, before any camera is touched.
+rule ABadSizeOrRateIsAnInvalidSpec {
+    when: the_script_opens_or_reads(spec)
+    requires: not (spec.size = none or is_positive_whole_pair(spec.size))
+        or not (spec.rate = none or spec.rate > 0)
+
+    ensures: raised(access, "invalid-spec", spec)
+}
+
+-- No camera has every size: the platform gives the mode nearest what was
+-- asked, the size first (the least difference in area, then in width) and
+-- the rate among that size's modes. A script reads what it got from query
+-- on the open port, or from the image's size (owner, 2026-12-07).
+rule TheNearestModeIsGiven {
+    when: a_camera_starts(port, request)
+
+    ensures: port.size = nearest_size(modes_of(port.camera), request.size or 1280x720)
+    ensures: port.rate = nearest_rate(modes_of(port.camera, port.size), request.rate or 30)
+}
+
+------------------------------------------------------------
+-- The grant
+------------------------------------------------------------
+
+-- camera:// needs HostService CAMERA. A packaged app is given it when its
+-- app.reb lists camera under uses:
+--
+--   uses: [camera "Notes attaches a photo to a note"]
+--
+-- The command line is given every service, as decision 42 grants it the
+-- machine.
+rule WithoutTheGrantNothingIsCaptured {
+    when: the_script_opens_reads_or_queries(camera)
+    requires: not granted(CAMERA)
+
+    ensures: raised(access, "no-service", "camera")
+}
+
+-- macOS gives a camera only to a bundle that says why, so a bare script is
+-- refused there. Linux gives the device files to whoever may open them, and
+-- Windows gives unpackaged programs the camera behind its one desktop-apps
+-- switch, so a bare script reaches the camera on both (decision 78).
+rule APlatformThatNeedsAnAppRefusesABareScript {
+    when: the_script_opens_reads_or_queries(camera)
+    requires: granted(CAMERA)
+    requires: not running_as_a_packaged_app()
+    requires: the_platform_serves_only_an_app_it_can_name()
+
+    ensures: raised(access, "no-service", "camera", "a packaged app is needed")
+}
+
+------------------------------------------------------------
+-- The machine's cameras
+------------------------------------------------------------
+
+-- A machine with no camera at all, or the system's camera switched off for
+-- every app, is no-service, at once: nothing is asked and nothing waits.
+rule NoCameraIsNoService {
+    when: the_script_opens_or_reads(camera)
+    requires: granted(CAMERA)
+    requires: the_system_has_no_camera() or the_systems_camera_is_off()
+
+    ensures: raised(access, "no-service", "camera", "there is no camera")
+}
+
+-- A camera named that the machine does not have: camera://3 with two, or
+-- camera://front with none facing front.
+rule NoSuchCameraCannotOpen {
+    when: the_script_opens_or_reads(camera, request)
+    requires: granted(CAMERA)
+    requires: the_system_has_a_camera()
+    requires: not the_system_has(request.choice, request.number)
+
+    ensures: raised(access, "cannot-open", url, "there is no such camera")
+}
+
+-- A camera another program holds, where its system lets only one at a time.
+rule ACameraInUseCannotOpen {
+    when: the_script_opens_or_reads(camera, request)
+    requires: held_by_another_program(the_camera(request))
+
+    ensures: raised(access, "cannot-open", url, "the camera is in use")
+}
+
+-- R3's QUERY takes a field, as MIDI's does. query camera:// 'devices lists
+-- every camera, a block of Camera objects in the system's order, the first
+-- being camera://'s. An empty block when there is none: query never asks the
+-- user and never refuses for want of a camera. query camera:// none answers
+-- the field names, [devices], and needs no grant; an open port adds
+-- id name facing size rate. query on an open port with those fields, singly
+-- or as a block of get-words, answers its camera's and the size and rate it
+-- is giving.
+rule QueryNamesItsFields {
+    when: query(camera, field)
+    requires: field = none
+
+    ensures: answer = if camera.open then [devices, id, name, facing, size, rate] else [devices]
+}
+
+rule QueryListsTheCameras {
+    when: query(camera, field)
+    requires: field = devices
+    requires: granted(CAMERA)
+
+    ensures: answer = block_of(the_systems_cameras())
+}
+
+rule QueryOnAnOpenPortSaysWhatItGives {
+    when: query(port, field)
+    requires: port.open
+    requires: field in [id, name, facing, size, rate]
+
+    ensures: answer = field_of(object(id: port.camera.id, name: port.camera.name, facing: port.camera.facing,
+                                      size: port.size, rate: port.rate), field)
+}
+
+------------------------------------------------------------
+-- Asking the user
+------------------------------------------------------------
+
+-- The platform's own prompt is shown at the first read or open, never at
+-- start and never for query. A refusal is remembered by the platform, not by
+-- JEBOL. Linux asks nothing: the device file's permissions decide. Windows
+-- asks nothing of a desktop app: its switch decides.
+rule TheUserIsAskedAtFirstUse {
+    when: the_script_opens_or_reads(camera)
+    requires: granted(CAMERA)
+    requires: the_platform_has_not_been_answered()
+
+    ensures: the_platform_asks_the_user()
+}
+
+-- Refused by the user, now or before; on Windows, the desktop apps' switch
+-- off while the camera switch itself is on; on Linux, a device file the user
+-- may not open.
+rule TheUserSaidNo {
+    when: the_script_opens_or_reads(camera)
+    requires: the_user_refused()
+
+    ensures: raised(access, "cannot-open", url, "the user refused")
+}
+
+------------------------------------------------------------
+-- Reading a still
+------------------------------------------------------------
+
+-- read starts the camera, takes the first whole frame after it has settled,
+-- and stops it again: one image!. Settled is half a second after the first
+-- frame, which a camera's exposure needs to find the light; a camera whose
+-- timeout ends sooner gives the newest frame it has. It waits as long as the
+-- port's spec/timeout, 30 seconds unless a spec block says otherwise.
+rule ReadAnswersOneImage {
+    when: read(camera)
+    requires: a_frame_arrives_within(timeout_of(camera))
+
+    ensures: answer = image(the_frame)
+    ensures: the_camera_is_stopped()
+}
+
+rule NoFrameInTimeIsATimeout {
+    when: read(camera)
+    requires: not a_frame_arrives_within(timeout_of(camera))
+
+    ensures: raised(access, "timeout", url)
+    ensures: the_camera_is_stopped()
+}
+
+-- read on an open port answers its newest frame, as copy does, waiting for
+-- the first if none has come yet.
+rule ReadOnAnOpenPortIsTheNewest {
+    when: read(port)
+    requires: port.open
+
+    ensures: answer = copy(port.newest) or the_first_frame_within(timeout_of(port))
+}
+
+------------------------------------------------------------
+-- A stream of frames
+------------------------------------------------------------
+
+-- Opening starts the camera, with no frame until the first.
+rule OpeningStartsTheCamera {
+    when: the_script_opens(camera, request)
+
+    ensures: CameraPort.created(request: request, open: true, newest: null)
+}
+
+-- Each frame replaces the newest, and a read event is queued only when none
+-- for the port is already waiting: frames are never queued, and a script
+-- slower than the camera sees the newest when it looks (owner, 2026-11-18).
+rule EachFrameReplacesTheNewest {
+    when: the_platform_gives(port, frame)
+    requires: port.open
+
+    ensures: port.newest = frame
+    ensures: if not read_event_waiting(port): queued(event(type: read, port: port))
+}
+
+-- copy takes the newest frame as an image! of its own, which the next frame
+-- does not change; none before the first.
+rule CopyTakesTheNewest {
+    when: copy(port)
+    requires: port.open
+
+    ensures: answer = copy_of(port.newest) or none
+}
+
+-- A camera unplugged, taken by the system, or permission withdrawn while a
+-- port is open: an error event, and the port closes.
+rule LosingTheCameraClosesThePort {
+    when: the_camera_is_lost_while_open(port)
+    requires: port.open
+
+    ensures: queued(event(type: error, port: port))
+    ensures: port.open = false
+}
+
+rule CloseStopsTheCamera {
+    when: close(port)
+
+    ensures: the_platform_stops_the_camera(port)
+    ensures: port.open = false
+}
+
+rule OpeningAnOpenPortIsAlreadyOpen {
+    when: open(port)
+    requires: port.open
+
+    ensures: raised(access, "already-open", url)
+}
+
+-- camera:// is read, never written.
+rule WriteIsNoPortAction {
+    when: write(camera, anything)
+
+    ensures: raised(script, "no-port-action", "write")
+}
+
+------------------------------------------------------------
+-- Each platform
+------------------------------------------------------------
+
+-- The web: the page's navigator.mediaDevices.getUserMedia, with the size and
+-- rate as ideal constraints and the camera by enumerateDevices' deviceId or
+-- facingMode. The page keeps the newest frame of a video element; when the
+-- worker asks, it draws it into an OffscreenCanvas and posts its pixels'
+-- buffer to the worker as a transfer, so a frame is copied once, from the
+-- video into the buffer. An open port asks for the next frame on each
+-- requestVideoFrameCallback. The browser's prompt asks. Labels are empty
+-- until the page has been allowed, so query names a camera "camera 1" until
+-- then.
+--
+-- Android: Camera2 (android.hardware.camera2), never androidx.camera. The
+-- CameraManager's ids in order are query's list, LENS_FACING its facing; an
+-- ImageReader in YUV_420_888 at the nearest output size, turned into RGB;
+-- the rate is CONTROL_AE_TARGET_FPS_RANGE's nearest. CAMERA is asked at
+-- first use. A hidden app loses its camera, which is the error above.
+--
+-- Linux: V4L2 through FFM. The /dev/video* nodes whose VIDIOC_QUERYCAP says
+-- VIDEO_CAPTURE, in number order, are query's list, all external. Modes from
+-- VIDIOC_ENUM_FMT, ENUM_FRAMESIZES and ENUM_FRAMEINTERVALS; S_FMT and S_PARM,
+-- REQBUFS of four mmap buffers, QBUF, STREAMON, and a poll on the file for
+-- each DQBUF. YUYV is turned into RGB, MJPEG decoded by ImageIO with the
+-- standard Huffman tables a camera leaves out put back. EACCES on open is
+-- the user's refusal, EBUSY in use.
+--
+-- macOS: AVCaptureSession with an AVCaptureDeviceInput and an
+-- AVCaptureVideoDataOutput in BGRA, its sample-buffer delegate an
+-- Objective-C class made at run time over FFM, from the packaged .app with
+-- NSCameraUsageDescription. AVCaptureDeviceDiscoverySession lists the
+-- cameras; requestAccessForMediaType:completionHandler: asks.
+--
+-- Windows: Media Foundation through COM over FFM. MFEnumDeviceSources lists
+-- the cameras, all external; an IMFSourceReader with video processing on
+-- gives RGB32 from a synchronous ReadSample. E_ACCESSDENIED is the user's
+-- refusal (the desktop apps' switch), or no camera when the camera switch
+-- itself is off, which the registry tells apart as location's does.

@@ -2,6 +2,7 @@ package org.jebol.domain.eval.natives;
 
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.eval.ports.CameraSchemeActor;
 import org.jebol.domain.eval.ports.LocationSchemeActor;
 import org.jebol.domain.eval.ports.MidiSchemeActor;
 import org.jebol.domain.eval.ports.NotificationSchemeActor;
@@ -15,7 +16,7 @@ public class SetSchemeNative extends DefaultNative {
 
     private static final Set<String> SCHEMES_SERVED_NATIVELY = Set.of(
             "console", "tcp", "dns", "event", "checksum", "file", "dir", "crypt",
-            "clipboard", "udp", "midi", "system", "callback", "bundled", "notification", "location");
+            "clipboard", "udp", "midi", "system", "callback", "bundled", "notification", "location", "camera");
 
     private static final int WHERE_STANDARD_SCHEME_KEEPS_ITS_NAME = 0;
 
@@ -61,6 +62,9 @@ public class SetSchemeNative extends DefaultNative {
         }
         if (named.canonical().equals("location")) {
             return new LocationSchemeActor(granted);
+        }
+        if (named.canonical().equals("camera")) {
+            return new CameraSchemeActor(granted);
         }
         return new SchemeActorNative(named.canonical());
     }
