@@ -148,6 +148,9 @@ val publishDevtools = tasks.register("publishDevtools") {
 tasks.named<Test>("endToEndTests") {
     dependsOn(publishDevtools)
     systemProperty("jebol.exampleApp", core.file("examples/an-app-of-ones-own").path)
+    if (installedAppsCollideOn(providers.systemProperty("os.name").get())) {
+        maxParallelForks = 1
+    }
 }
 
 tasks.register<Test>("androidPackagingTests") {
