@@ -23,7 +23,8 @@ public record HostPorts(
         TaskPort tasks,
         BackgroundPort background,
         NotificationPort notifications,
-        LocationPort location) {
+        LocationPort location,
+        CameraPort camera) {
 
     public HostPorts {
         checkNotNull(files, "files");
@@ -47,6 +48,7 @@ public record HostPorts(
         checkNotNull(background, "background");
         checkNotNull(notifications, "notifications");
         checkNotNull(location, "location");
+        checkNotNull(camera, "camera");
     }
 
     public static HostPorts none() {
@@ -71,133 +73,140 @@ public record HostPorts(
                 TaskPort.none(),
                 BackgroundPort.none(),
                 NotificationPort.none(),
-                LocationPort.none());
+                LocationPort.none(),
+                CameraPort.none());
     }
 
     public HostPorts withFiles(FilePort port) {
         return new HostPorts(port, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withCarriedFiles(FilePort port) {
         return new HostPorts(files, port, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withDigests(DigestPort port) {
         return new HostPorts(files, carriedFiles, port, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withEnvironment(EnvironmentPort port) {
         return new HostPorts(files, carriedFiles, digests, port, images, console, windows, screen,
                 pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withImages(ImagePort port) {
         return new HostPorts(files, carriedFiles, digests, environment, port, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withConsole(ConsolePort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, port, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withWindows(WindowPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, port,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withScreen(ScreenPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 port, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withPause(PausePort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, port, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withProcesses(ProcessPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, port, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withMachine(MachinePort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, port, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withNetwork(NetworkPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, port, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withCertificateAuthority(CertificateAuthority authority) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, authority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withSecureTransport(SecureTransport transport) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, transport, http,
-                clipboard, midiDevices, tasks, background, notifications, location);
+                clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withHttp(HttpPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport,
-                Optional.of(port), clipboard, midiDevices, tasks, background, notifications, location);
+                Optional.of(port), clipboard, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withClipboard(ClipboardPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                port, midiDevices, tasks, background, notifications, location);
+                port, midiDevices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withMidiDevices(MidiDevices devices) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, devices, tasks, background, notifications, location);
+                clipboard, devices, tasks, background, notifications, location, camera);
     }
 
     public HostPorts withTasks(TaskPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, port, background, notifications, location);
+                clipboard, midiDevices, port, background, notifications, location, camera);
     }
 
     public HostPorts withBackground(BackgroundPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, port, notifications, location);
+                clipboard, midiDevices, tasks, port, notifications, location, camera);
     }
 
     public HostPorts withNotifications(NotificationPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, port, location);
+                clipboard, midiDevices, tasks, background, port, location, camera);
     }
 
     public HostPorts withLocation(LocationPort port) {
         return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
                 screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
-                clipboard, midiDevices, tasks, background, notifications, port);
+                clipboard, midiDevices, tasks, background, notifications, port, camera);
+    }
+
+    public HostPorts withCamera(CameraPort port) {
+        return new HostPorts(files, carriedFiles, digests, environment, images, console, windows,
+                screen, pause, processes, machine, network, certificateAuthority, secureTransport, http,
+                clipboard, midiDevices, tasks, background, notifications, location, port);
     }
 
     private <T> void checkNotNull(T port, String which) {

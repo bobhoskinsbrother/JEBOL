@@ -1,0 +1,80 @@
+ioctl VIDIOC_QUERYCAP              0x80685600
+ioctl VIDIOC_ENUM_FMT              0xC0405602
+ioctl VIDIOC_G_FMT                 0xC0D05604
+ioctl VIDIOC_S_FMT                 0xC0D05605
+ioctl VIDIOC_REQBUFS               0xC0145608
+ioctl VIDIOC_QUERYBUF              0xC0585609
+ioctl VIDIOC_QBUF                  0xC058560F
+ioctl VIDIOC_DQBUF                 0xC0585611
+ioctl VIDIOC_STREAMON              0x40045612
+ioctl VIDIOC_STREAMOFF             0x40045613
+ioctl VIDIOC_G_PARM                0xC0CC5615
+ioctl VIDIOC_S_PARM                0xC0CC5616
+ioctl VIDIOC_ENUM_FRAMESIZES       0xC02C564A
+ioctl VIDIOC_ENUM_FRAMEINTERVALS   0xC034564B
+value V4L2_CAP_VIDEO_CAPTURE       0x00000001
+value V4L2_CAP_VIDEO_OUTPUT        0x00000002
+value V4L2_CAP_STREAMING           0x04000000
+value V4L2_CAP_READWRITE           0x01000000
+value V4L2_CAP_DEVICE_CAPS         0x80000000
+value V4L2_BUF_TYPE_VIDEO_CAPTURE  0x00000001
+value V4L2_BUF_TYPE_VIDEO_OUTPUT   0x00000002
+value V4L2_MEMORY_MMAP             0x00000001
+value V4L2_PIX_FMT_YUYV            0x56595559
+value V4L2_PIX_FMT_MJPEG           0x47504A4D
+value V4L2_PIX_FMT_JPEG            0x4745504A
+value V4L2_FIELD_NONE              0x00000001
+value V4L2_FRMSIZE_TYPE_DISCRETE   0x00000001
+value V4L2_FRMSIZE_TYPE_CONTINUOUS 0x00000002
+value V4L2_FRMSIZE_TYPE_STEPWISE   0x00000003
+value V4L2_FRMIVAL_TYPE_DISCRETE   0x00000001
+value V4L2_CAP_TIMEPERFRAME        0x00001000
+size v4l2_capability              104
+offset v4l2_capability          card               16
+offset v4l2_capability          capabilities       84
+offset v4l2_capability          device_caps        88
+size v4l2_fmtdesc                 64
+offset v4l2_fmtdesc             index              0
+offset v4l2_fmtdesc             type               4
+offset v4l2_fmtdesc             pixelformat        44
+size v4l2_format                  208
+offset v4l2_format              type               0
+offset v4l2_format              fmt.pix.width      8
+offset v4l2_format              fmt.pix.height     12
+offset v4l2_format              fmt.pix.pixelformat 16
+offset v4l2_format              fmt.pix.field      20
+offset v4l2_format              fmt.pix.bytesperline 24
+offset v4l2_format              fmt.pix.sizeimage  28
+size v4l2_requestbuffers          20
+offset v4l2_requestbuffers      count              0
+offset v4l2_requestbuffers      type               4
+offset v4l2_requestbuffers      memory             8
+size v4l2_buffer                  88
+offset v4l2_buffer              index              0
+offset v4l2_buffer              type               4
+offset v4l2_buffer              bytesused          8
+offset v4l2_buffer              memory             60
+offset v4l2_buffer              m.offset           64
+offset v4l2_buffer              length             72
+size v4l2_streamparm              204
+offset v4l2_streamparm          type               0
+offset v4l2_streamparm          parm.capture.capability 4
+offset v4l2_streamparm          parm.capture.timeperframe.numerator 12
+offset v4l2_streamparm          parm.capture.timeperframe.denominator 16
+offset v4l2_streamparm          parm.output.timeperframe.numerator 12
+size v4l2_frmsizeenum             44
+offset v4l2_frmsizeenum         index              0
+offset v4l2_frmsizeenum         pixel_format       4
+offset v4l2_frmsizeenum         type               8
+offset v4l2_frmsizeenum         discrete.width     12
+offset v4l2_frmsizeenum         discrete.height    16
+offset v4l2_frmsizeenum         stepwise.max_width 16
+offset v4l2_frmsizeenum         stepwise.max_height 28
+size v4l2_frmivalenum             52
+offset v4l2_frmivalenum         index              0
+offset v4l2_frmivalenum         pixel_format       4
+offset v4l2_frmivalenum         width              8
+offset v4l2_frmivalenum         height             12
+offset v4l2_frmivalenum         type               16
+offset v4l2_frmivalenum         discrete.numerator 20
+offset v4l2_frmivalenum         discrete.denominator 24

@@ -36,3 +36,11 @@ sys/make-scheme [title: {Notifications} name: 'notification awake: func [event] 
 sys/make-scheme [title: {Location} name: 'location awake: func [event] [true]
     spec: make system/standard/port-spec-head [timeout: 30]
 ]
+
+;; CAMERA is this build's own (goal 2h): Rebol has no camera of any kind.
+;; READ takes one still, waiting as long as SPEC/TIMEOUT; SIZE and RATE ask
+;; for the nearest mode the camera has; an open port's frames reach its own
+;; awake as read events, and COPY takes the newest.
+sys/make-scheme [title: {Camera} name: 'camera awake: func [event] [true]
+    spec: make system/standard/port-spec-head [timeout: 30 size: none rate: none]
+]

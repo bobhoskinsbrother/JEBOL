@@ -64,6 +64,14 @@ public final class ImageStorage extends ProtectableStorage {
         return new ImageStorage(pixels, width, height, width * height);
     }
 
+    public static ImageStorage holding(int width, int height, byte[] redGreenBlueAlpha) {
+        if (redGreenBlueAlpha.length != width * height * BYTES_PIXEL) {
+            throw new IllegalArgumentException("a " + width + "x" + height + " image holds "
+                    + width * height * BYTES_PIXEL + " bytes, not " + redGreenBlueAlpha.length);
+        }
+        return new ImageStorage(redGreenBlueAlpha, width, height, width * height);
+    }
+
     /** The same pixels in a buffer of their own, for COPY and MAKE of an image. */
     public ImageStorage copy() {
         return new ImageStorage(
