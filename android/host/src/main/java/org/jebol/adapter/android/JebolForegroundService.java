@@ -28,14 +28,12 @@ public final class JebolForegroundService extends Service {
                 .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
                 .build();
         startForeground(NOTIFICATION, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        AndroidBackground.tellNotificationsChanged();
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
         stopForeground(STOP_FOREGROUND_REMOVE);
-        AndroidBackground.tellNotificationsChanged();
         super.onDestroy();
     }
 

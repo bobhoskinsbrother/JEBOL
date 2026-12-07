@@ -2,7 +2,6 @@ package org.jebol.android.functional;
 
 import android.Manifest;
 import android.app.AlarmManager;
-import android.app.NotificationManager;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.Context;
@@ -11,11 +10,14 @@ import android.service.notification.StatusBarNotification;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.jebol.adapter.android.AndroidBackground;
+import org.jebol.android.ShownNotifications;
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.Scheduled;
 import org.jebol.domain.host.Timing;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -23,9 +25,8 @@ import org.junit.jupiter.api.Timeout;
 
 import java.time.Duration;
 import java.time.LocalTime;
-import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,6 +42,16 @@ class TheAndroidBackgroundTest {
 
     private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
     private AndroidBackground background;
+
+    @BeforeAll
+    static void listen() throws InterruptedException {
+        ShownNotifications.startListening();
+    }
+
+    @AfterAll
+    static void stopListening() {
+        ShownNotifications.stopListening();
+    }
 
     @BeforeEach
     void startTheBackground() {
@@ -123,31 +134,17 @@ class TheAndroidBackgroundTest {
     void foregroundServiceShowsItsNotification() throws Exception {
         background.keepRunning("Syncing your notes");
 
-        assertThat(waitForNotificationSaying("Syncing your notes", true)).isTrue();
+        assertThat(isShowing(ShownNotifications.awaitUntil(
+                active -> isShowing(active, "Syncing your notes")), "Syncing your notes")).isTrue();
 
         background.stopKeepingRunning();
 
-        assertThat(waitForNotificationSaying("Syncing your notes", false)).isTrue();
+        assertThat(isShowing(ShownNotifications.awaitUntil(
+                active -> !isShowing(active, "Syncing your notes")), "Syncing your notes")).isFalse();
     }
 
-    private boolean waitForNotificationSaying(String text, boolean shown) throws InterruptedException {
-        NotificationManager notifications = context.getSystemService(NotificationManager.class);
-        long giveUpAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        Object changed = AndroidBackground.notificationsChanged();
-        synchronized (changed) {
-            while (isShowing(notifications.getActiveNotifications(), text) != shown) {
-                long left = giveUpAt - System.nanoTime();
-                if (left <= 0) {
-                    return false;
-                }
-                TimeUnit.NANOSECONDS.timedWait(changed, left);
-            }
-        }
-        return true;
-    }
-
-    private static boolean isShowing(StatusBarNotification[] active, String text) {
-        return Arrays.stream(active).anyMatch(each -> each.isOngoing()
+    private static boolean isShowing(List<StatusBarNotification> active, String text) {
+        return active.stream().anyMatch(each -> each.isOngoing()
                 && text.equals(String.valueOf(each.getNotification().extras.getCharSequence("android.text"))));
     }
 }
