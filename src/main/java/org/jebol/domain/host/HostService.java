@@ -35,5 +35,9 @@ public enum HostService {
 
     ALARM,
 
-    NOTIFICATIONS
+    NOTIFICATIONS,
+
+    LOCATION,
+
+    LOCATION_ALWAYS
 }

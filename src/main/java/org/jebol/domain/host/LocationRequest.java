@@ -1,0 +1,34 @@
+package org.jebol.domain.host;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+public record LocationRequest(LocationPrecision precision, boolean always) {
+
+    private static final String ALWAYS = "always";
+
+    public static Optional<LocationRequest> fromWords(List<String> words) {
+        List<String> left = new ArrayList<>(words);
+        boolean always = !left.isEmpty() && left.getLast().equals(ALWAYS);
+        if (always) {
+            left.removeLast();
+        }
+        if (left.isEmpty()) {
+            return Optional.of(new LocationRequest(LocationPrecision.COARSE, always));
+        }
+        if (left.size() > 1) {
+            return Optional.empty();
+        }
+        for (LocationPrecision precision : LocationPrecision.values()) {
+            if (precision.word().equals(left.getFirst())) {
+                return Optional.of(new LocationRequest(precision, always));
+            }
+        }
+        return Optional.empty();
+    }
+
+    public boolean isMoreThan(LocationRequest allowed) {
+        return precision.compareTo(allowed.precision) > 0 || always && !allowed.always;
+    }
+}

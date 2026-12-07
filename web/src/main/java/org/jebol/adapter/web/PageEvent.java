@@ -46,6 +46,22 @@ final class PageEvent {
         return eventFields.readWholeNumber("connection");
     }
 
+    boolean isLocationMove() {
+        return eventFields.text("type").filter("location-moved"::equals).isPresent();
+    }
+
+    boolean isLocationLoss() {
+        return eventFields.text("type").filter("location-lost"::equals).isPresent();
+    }
+
+    Optional<Integer> readWatch() {
+        return eventFields.readWholeNumber("watch");
+    }
+
+    Optional<String> readText(String field) {
+        return eventFields.text(field);
+    }
+
     Optional<byte[]> readOctets() {
         return new PageAnswer(posted).octets("octets");
     }

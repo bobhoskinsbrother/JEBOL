@@ -44,13 +44,14 @@ public final class AnOperatorAtThePage implements AutoCloseable {
 
     private static final List<String> PERMISSIONS_EVERY_PAGE_IS_GRANTED =
             List.of("clipboardReadWrite", "clipboardSanitizedWrite", "midi", "midiSysex", "periodicBackgroundSync",
-                    "notifications");
+                    "notifications", "geolocation");
 
     private final PageBrowsers browsers;
     private final String browserName;
     private final String origin;
     private final List<String> deniedPermissions = new ArrayList<>();
     private final List<String> askedPermissions = new ArrayList<>();
+    private Optional<Map<String, Object>> browsersPosition = Optional.empty();
     private final BlockingQueue<UserPromptOpened> leavePrompts = new LinkedBlockingQueue<>();
     private Optional<UserPromptOpened> openLeavePrompt = Optional.empty();
     private Optional<ChromesDevToolsSocket> serviceWorkersConsole = Optional.empty();
@@ -106,6 +107,21 @@ public final class AnOperatorAtThePage implements AutoCloseable {
         return this;
     }
 
+    public AnOperatorAtThePage whoseBrowserIsAt(double latitude, double longitude, double accuracy) {
+        browsersPosition = Optional.of(Map.of("latitude", latitude, "longitude", longitude, "accuracy", accuracy));
+        return this;
+    }
+
+    public AnOperatorAtThePage whoseBrowserHasNoPosition() {
+        browsersPosition = Optional.of(Map.of());
+        return this;
+    }
+
+    public void movesTheBrowserTo(double latitude, double longitude, double accuracy) {
+        ((ChromeDriver) browser).executeCdpCommand("Emulation.setGeolocationOverride",
+                Map.of("latitude", latitude, "longitude", longitude, "accuracy", accuracy));
+    }
+
     public AnOperatorAtThePage whoseLeavingIsWatched() {
         leavingWatched = true;
         return this;
@@ -152,10 +168,15 @@ public final class AnOperatorAtThePage implements AutoCloseable {
     }
 
     private void openChromeTabAt(String hash) {
-        Map<String, Object> created = ((ChromeDriver) browser).executeCdpCommand("Target.createTarget", Map.of(
-                "url", origin + "/" + hash,
+        ChromeDriver chrome = (ChromeDriver) browser;
+        Map<String, Object> created = chrome.executeCdpCommand("Target.createTarget", Map.of(
+                "url", browsersPosition.isPresent() ? "about:blank" : origin + "/" + hash,
                 "browserContextId", userContext));
         browser.switchTo().window((String) created.get("targetId"));
+        if (browsersPosition.isPresent()) {
+            chrome.executeCdpCommand("Emulation.setGeolocationOverride", browsersPosition.get());
+            browser.get(origin + "/" + hash);
+        }
     }
 
     private void settleChromesDownloadsAndPermissions() {

@@ -521,5 +521,79 @@ Check "the uninstaller removed the service" {
 }
 Remove-Item -Recurse -Force $serviceApp -ErrorAction SilentlyContinue
 
+Say "--- the packaged app reads where Windows says it is, and is refused when location is switched off"
+function SwitchLocation($switches) {
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $automation = [System.Windows.Automation.AutomationElement]
+    Start-Process 'ms-settings:privacy-location'
+    $window = $null
+    $deadline = (Get-Date).AddSeconds(30)
+    while (-not $window -and (Get-Date) -lt $deadline) {
+        Start-Sleep -Milliseconds 200
+        $window = $automation::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,
+            (New-Object System.Windows.Automation.PropertyCondition($automation::NameProperty, 'Settings')))
+    }
+    if (-not $window) { throw "Settings did not open its location page" }
+    try {
+        foreach ($wanted in $switches) {
+            $id, $state = $wanted.Split('=')
+            $switch = $null
+            $deadline = (Get-Date).AddSeconds(15)
+            while ((Get-Date) -lt $deadline) {
+                $switch = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                    (New-Object System.Windows.Automation.PropertyCondition($automation::AutomationIdProperty, $id)))
+                if ($switch -and $switch.Current.IsEnabled) { break }
+                Start-Sleep -Milliseconds 200
+            }
+            if (-not $switch) { throw "Settings has no $id" }
+            $toggle = $switch.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+            if ("$($toggle.Current.ToggleState)" -ne $state) { $toggle.Toggle() }
+        }
+    } finally {
+        $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+    }
+}
+$userSwitch = "SystemSettings_CapabilityAccess_Location_UserGlobal_ToggleSwitch"
+$desktopAppsSwitch = "SystemSettings_CapabilityAccess_Location_ClassicGlobal_ToggleSwitch"
+$locationApp = "examples\an-app-that-reads-location"
+if (Test-Path $locationApp) { Remove-Item -Recurse -Force $locationApp }
+Copy-Item -Recurse $example $locationApp
+Remove-Item -Recurse -Force "$locationApp\build" -ErrorAction SilentlyContinue
+Set-Content "$locationApp\main.reb" (@(
+    'REBOL []',
+    'here: try [read location://]',
+    'write %located.txt either error? here [rejoin ["not located " here/id " " here/arg1]] [rejoin ["located " here/precision]]',
+    'quit'
+) -join "`r`n") -Encoding ASCII
+Push-Location $locationApp
+OutputOf { ..\..\gradlew.bat packageWindows --console=plain -q } | ForEach-Object { Add-Content -Path "..\..\$report" -Value $_ -Encoding UTF8 }
+Pop-Location
+$locationStore = Join-Path $env:APPDATA $identity
+New-Item -ItemType Directory -Force $locationStore | Out-Null
+$locationLauncher = (Resolve-Path "$locationApp\build\jebol\windows\package\Notes\Notes.exe").Path
+function ReadLocationThroughTheApp {
+    Remove-Item "$locationStore\located.txt" -ErrorAction SilentlyContinue
+    Start-Process -Wait $locationLauncher | Out-Null
+    (Get-Content "$locationStore\located.txt" -Raw -ErrorAction SilentlyContinue)
+}
+SwitchLocation @("$userSwitch=On", "$desktopAppsSwitch=On")
+Check "with location on, the app reads a position" {
+    $said = ReadLocationThroughTheApp
+    if ($said -match '^located fine') { $said } else { throw "it wrote '$said'" }
+}
+SwitchLocation @("$desktopAppsSwitch=Off")
+Check "with the desktop apps' switch off, the app is refused, cannot-open" {
+    $said = ReadLocationThroughTheApp
+    if ($said -eq 'not located cannot-open location://') { $said } else { throw "it wrote '$said'" }
+}
+SwitchLocation @("$userSwitch=Off")
+Check "with location off, the app hears no-service" {
+    $said = ReadLocationThroughTheApp
+    if ($said -eq 'not located no-service location') { $said } else { throw "it wrote '$said'" }
+}
+Start-Process -Wait $locationLauncher -ArgumentList "--uninstall" | Out-Null
+Remove-Item "$locationStore\located.txt" -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force $locationApp -ErrorAction SilentlyContinue
+
 Say "--- done; paste build\windows-app-report.txt back, and attach build\windows-app.png"
 if ($Unattended -and $script:failures -gt 0) { exit 1 }

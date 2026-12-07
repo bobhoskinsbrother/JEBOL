@@ -22,16 +22,17 @@ What is left, in this order. Each stage gets its own plan commit (spec,
 failing tests, code, docs) before work starts. Touch left for later:
 long-press selection, pinch to zoom, more than one finger.
 
-#### 2g, 2h. Location and the camera, on every platform
+#### 2h. The camera, on every platform
 
 On the web, Android, and the desktop on Linux, macOS and Windows; iOS with
-goal 3 (decision 78). Rebol has neither, so the REBOL is JEBOL's own and goes
-into `spec/` first, as `notification://`'s did (decision 82).
+goal 3 (decision 78). Rebol has none, so the REBOL is JEBOL's own and goes
+into `spec/` first, as `notification://`'s and `location://`'s did
+(decisions 82 and 83).
 
-**Shared by both:**
-- `location://`, `camera://`: each a `HostPorts` port behind a `HostService`
-  grant of its own, given to a packaged app only if its `app.reb` declares it
-  under `uses`, as `notification://` is.
+**As location went:**
+- `camera://`: a `HostPorts` port behind a `HostService` grant of its own,
+  given to a packaged app only if its `app.reb` declares it under `uses`, as
+  `notification://` and `location://` are.
 - Device callbacks are queued for the interpreter, as screen events are
   (decision 27). Event types come from R3's catalogue: `open`, `read`,
   `active`, `close`, `error`.
@@ -49,45 +50,10 @@ into `spec/` first, as `notification://`'s did (decision 82).
   desktop on GNOME, a Swift presser in a launchd job of its own on macOS, UI
   Automation on Windows; on Android, UI Automator.
 
-Steps for each: failing tests then adapters, one platform at a time (the
-core, Linux, the web, Android, Windows, macOS); the example app uses it, end
-to end on every platform; the guide, `docs/index.html`. Notifications went
-that way, and decision 82 is what they settled.
-
-**2g. Location.**
-
-The REBOL proposed:
-
-```rebol
-here: read location://
-here/latitude here/longitude here/accuracy
-
-p: open location://
-p/awake: func [event] [
-    if event/type = 'read [print [p/data/latitude p/data/longitude]]
-    false
-]
-```
-
-A position is an `object!`: `latitude`, `longitude`, `accuracy`, `altitude`
-(or `none`) and `time`. `read` waits for one fix; an open port reports each
-move. `location://coarse` and `location://fine`, bare meaning coarse (owner,
-2026-11-18); fine asked for and only coarse allowed gives the coarse position,
-saying so.
-
-| Platform | Asked by | Asks the user | The test's fake |
-| --- | --- | --- | --- |
-| The web | the page: `getCurrentPosition` and `watchPosition` | the browser's prompt, which needs no click first | `emulation.setGeolocationOverride` and `permissions.setPermission` over BiDi in Firefox (139 and up); Chrome's CDP `Emulation.setGeolocationOverride`, or BiDi if Chrome has it by then |
-| Android | `LocationManager.getCurrentLocation` (API 30 and up) and `requestLocationUpdates`, through AOSP's own providers, never Google Play services | `ACCESS_FINE_LOCATION` or `ACCESS_COARSE_LOCATION` | `adb emu geo fix` on the emulator |
-| Linux | GeoClue2 on the system bus: `GetClient`, then `DesktopId` (the packaged app's), `RequestedAccuracyLevel`, `Start`, and the `LocationUpdated` signal | GeoClue's agent (GNOME Shell's), or `geoclue.conf` | a fake `org.freedesktop.GeoClue2` on a private bus, with `DBUS_SYSTEM_BUS_ADDRESS` pointed at it |
-| macOS | `CLLocationManager` with a delegate, from the packaged `.app` with `NSLocationUsageDescription` | `requestWhenInUseAuthorization` | CI's Mac: the prompt is pressed through accessibility; the position from `CLLocationManager`'s own simulation, which the plan checks |
-| Windows | `Windows.Devices.Geolocation.Geolocator`, `GetGeopositionAsync` | an unpackaged app shares the one "desktop apps" switch, and 24H2 prompts on first use; `RequestAccessAsync` is for packaged apps and throws outside an app container | CI's Windows machine: the prompt is pressed through accessibility; the plan finds how the position is faked |
-
-**The plan settles:** what a desktop with no location source answers
-(`timeout` or `no-service`), and which thread's run loop `CLLocationManager`
-uses on macOS. Its rules are `spec/location.allium`.
-
-**2h. The camera.**
+Steps: failing tests then adapters, one platform at a time (the core, Linux,
+the web, Android, Windows, macOS); the example app uses it, end to end on
+every platform; the guide, `docs/index.html`. Notifications and location went
+that way, and decisions 82 and 83 are what they settled.
 
 The REBOL proposed:
 
@@ -119,7 +85,7 @@ pictures are, so tests check pixels; how a frame reaches the page's worker
 copied once. Its rules are `spec/camera.allium`, and the Linux loopback
 fixture comes first.
 
-**Done when**, for each of 2g and 2h: its rules are in `spec/`; every
+**Done when**: its rules are in `spec/`; every
 platform has an adapter with a unit, a functional and an end-to-end test
 driving the packaged example app; the refusals are tested on each; and
 the guide, `docs/index.html`, says what a script may reach where. Sources:
@@ -1015,8 +981,8 @@ The Mac lends no Android emulators: its device time goes to iOS.
    back, and the app started far enough to make its store. jpackage builds
    for the processor it runs on, so this is the only proof of the Apple
    Silicon `.app`.
-4. *macOS's services.* The macOS probes of 2g and 2h -- location and the
-   camera, from the packaged `.app` -- run here, as notifications' did. The
+4. *macOS's services.* The macOS probes of 2h -- the camera, from the
+   packaged `.app` -- run here, as notifications' and location's did. The
    steps that need a person to click stay the owner's.
 5. *iOS's simulators.* Goal 3's simulator gate runs on this Mac at the start
    of a run, beside the Android stage, and its app is skipped like Android's

@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public abstract class PackageDeb extends DesktopPackage {
 
@@ -14,6 +15,7 @@ public abstract class PackageDeb extends DesktopPackage {
     private static final String DESKTOP_TEMPLATE = "app.desktop";
     private static final String POSTINST = "postinst";
     private static final String DBUS_ACTIVATABLE = "DBusActivatable=true";
+    private static final String GEOCLUE_REASON = "X-Geoclue-Reason=";
     private static final String DBUS_SERVICES = "/usr/share/dbus-1/services";
 
     @Override
@@ -43,11 +45,20 @@ public abstract class PackageDeb extends DesktopPackage {
     }
 
     static String desktopEntryFor(String filled, Map<Service, String> uses) {
-        if (!isStartedByDBus(uses) || filled.contains(DBUS_ACTIVATABLE)) {
-            return filled;
+        String entry = filled;
+        if (isStartedByDBus(uses) && !entry.contains(DBUS_ACTIVATABLE)) {
+            entry = endWithNewline(entry) + DBUS_ACTIVATABLE + "\n";
         }
-        String ended = filled.endsWith("\n") ? filled : filled + "\n";
-        return ended + DBUS_ACTIVATABLE + "\n";
+        Optional<String> locationReason = uses.entrySet().stream().filter(use -> use.getKey().readsLocation())
+                .map(Map.Entry::getValue).findFirst();
+        if (locationReason.isPresent() && !entry.contains(GEOCLUE_REASON)) {
+            entry = endWithNewline(entry) + GEOCLUE_REASON + locationReason.get().replace("\n", " ") + "\n";
+        }
+        return entry;
+    }
+
+    private static String endWithNewline(String text) {
+        return text.endsWith("\n") ? text : text + "\n";
     }
 
     static String dbusServiceFor(String identity, String launcher) {

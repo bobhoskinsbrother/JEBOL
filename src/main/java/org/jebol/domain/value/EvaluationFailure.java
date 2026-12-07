@@ -152,6 +152,7 @@ public enum EvaluationFailure {
 
     NO_SERVICE(ErrorCategory.ACCESS, "no-service",
             "a host service the script was not granted, or that nothing can offer"),
+    TIMEOUT(ErrorCategory.ACCESS, "timeout", "port action timed out"),
     CALL_FAIL(ErrorCategory.ACCESS, "call-fail", "external process failed"),
     NOT_HERE(ErrorCategory.INTERNAL, "not-here",
             "something this machine's operating system does not offer"),

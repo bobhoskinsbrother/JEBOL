@@ -207,6 +207,7 @@ public final class Ports {
             case "clipboard" -> granted.require(HostService.CLIPBOARD);
             case "midi" -> granted.require(HostService.MIDI);
             case "notification" -> granted.require(HostService.NOTIFICATIONS);
+            case "location" -> granted.require(HostService.LOCATION);
             default -> throw Raised.saying(EvaluationFailure.NO_SERVICE,
                     scheme.isEmpty()
                             ? "that port has no scheme"

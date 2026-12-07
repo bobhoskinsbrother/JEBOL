@@ -26,6 +26,7 @@ import org.jebol.application.Interpreter;
 import org.jebol.application.LayeredFiles;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.BackgroundPort;
+import org.jebol.domain.host.LocationPort;
 import org.jebol.domain.host.NotificationPort;
 import org.jebol.domain.host.Fired;
 import org.jebol.application.ScriptOutcome;
@@ -185,6 +186,9 @@ public final class Repl {
         NotificationPort notifications = LaunchedNotifications.forLaunch(packaged,
                 Optional.ofNullable(System.getProperty(PackagedApp.LAUNCHER_PROPERTY)),
                 System.getProperty("os.name", ""), System.getenv());
+        LocationPort location = LaunchedLocation.forLaunch(packaged,
+                Optional.ofNullable(System.getProperty(PackagedApp.LAUNCHER_PROPERTY)),
+                System.getProperty("os.name", ""), System.getenv());
         background.listen();
         Runtime.getRuntime().addShutdownHook(new Thread(background::close));
         packaged.flatMap(PackagedApp::windowsRegistration).ifPresent(WindowsAppRegistration::register);
@@ -196,7 +200,7 @@ public final class Repl {
                 : findAppsEntry(script)));
         boolean anythingWasAsked = asked.script().isPresent() || !asked.flags().isEmpty();
         Interpreter interpreter = buildInterpreter(arguments, out, output, console, anythingWasAsked, root,
-                background.port(), notifications);
+                background.port(), notifications, location);
         console.whenEscaped(interpreter::escape);
         console.askWhetherEscaped(interpreter::isEscaping);
         if (trapsCtrlC) {
@@ -271,13 +275,15 @@ public final class Repl {
 
     private static Interpreter buildInterpreter(String[] arguments, PrintStream out, StreamOutput output,
                                                 ConsolePort console, boolean anythingWasAsked, Path root,
-                                                BackgroundPort background, NotificationPort notifications) {
+                                                BackgroundPort background, NotificationPort notifications,
+                                                LocationPort location) {
         Bounds bounds = grantEveryHostService().withoutTimeLimit();
         ProcessEnvironment environment = new ProcessEnvironment();
         Interpreter interpreter = Interpreter.createOn(
                 portsFor(bounds, arguments, out, anythingWasAsked, root, environment, console)
                         .withBackground(background)
-                        .withNotifications(notifications),
+                        .withNotifications(notifications)
+                        .withLocation(location),
                 output, bounds);
         applyDataSwitch(interpreter, environment, arguments);
         return interpreter;

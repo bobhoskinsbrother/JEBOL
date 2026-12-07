@@ -22,6 +22,13 @@ window: view/no-wait/options [
             print "reminded"
         ]
     ]
+    button "Where am I" do [
+        either error? here: try [read location://] [
+            print rejoin ["not located " here/id " " here/arg1]
+        ][
+            print rejoin ["located " here/latitude " " here/longitude " " here/precision]
+        ]
+    ]
 ] [title: "Notes"]
 
 find-styles: func [gob style /local found] [
@@ -36,11 +43,13 @@ find-styles: func [gob style /local found] [
 centre-of: func [face] [second map-gob-offset/reverse face/gob face/gob/size / 2]
 
 loop 4 [wait [gui-event-port 0]]
-set [adder reminder] find-styles window 'button
+set [adder reminder locator] find-styles window 'button
 button-at: centre-of adder
 print rejoin ["button-at " button-at]
 print rejoin ["button-in-window " button-at - window/offset]
 print rejoin ["reminder-at " centre-of reminder]
 print rejoin ["reminder-in-window " (centre-of reminder) - window/offset]
+print rejoin ["locator-at " centre-of locator]
+print rejoin ["locator-in-window " (centre-of locator) - window/offset]
 print "open"
 wait [gui-event-port reminders]

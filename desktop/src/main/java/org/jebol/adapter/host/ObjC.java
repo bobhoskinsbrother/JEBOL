@@ -5,6 +5,7 @@ import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.StructLayout;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
@@ -56,6 +57,21 @@ final class ObjC {
     long sendForNumber(MemorySegment receiver, String selector) {
         return (long) call(message(FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS,
                 ValueLayout.ADDRESS)), receiver, selector(selector));
+    }
+
+    double sendForDecimal(MemorySegment receiver, String selector) {
+        return (double) call(message(FunctionDescriptor.of(ValueLayout.JAVA_DOUBLE, ValueLayout.ADDRESS,
+                ValueLayout.ADDRESS)), receiver, selector(selector));
+    }
+
+    double[] sendForTwoDecimals(MemorySegment receiver, String selector) {
+        StructLayout pair = MemoryLayout.structLayout(ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_DOUBLE);
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment answer = (MemorySegment) call(message(FunctionDescriptor.of(pair, ValueLayout.ADDRESS,
+                    ValueLayout.ADDRESS)), arena, receiver, selector(selector));
+            return new double[] {answer.get(ValueLayout.JAVA_DOUBLE, 0),
+                    answer.get(ValueLayout.JAVA_DOUBLE, Double.BYTES)};
+        }
     }
 
     MemorySegment string(String text) {
@@ -130,6 +146,9 @@ final class ObjC {
         }
         if (argument instanceof Boolean) {
             return ValueLayout.JAVA_BOOLEAN;
+        }
+        if (argument instanceof Double) {
+            return ValueLayout.JAVA_DOUBLE;
         }
         return ValueLayout.ADDRESS;
     }

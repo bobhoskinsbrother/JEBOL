@@ -4455,7 +4455,8 @@ The rules are `spec/notification.allium`.
   Windows a bare script answers `no-service`, saying a packaged app is
   needed; Linux shows its notifications through the freedesktop service.
 - **Linux: GNOME's own service for a packaged app, freedesktop elsewhere**
-  (owner). GNOME 50's `notificationDaemon.js` was read for what a click does:
+  (owner). Linux here is Ubuntu (GNOME), where it is built and tested
+  (owner, 2026-12-07); other desktops are untested. GNOME 50's `notificationDaemon.js` was read for what a click does:
   only `org.gtk.Notifications` reaches a stopped app with the notification's
   identity, by D-Bus activation and `org.freedesktop.Application.ActivateAction`
   on the app's own bus name. It reports no dismissal, so on GNOME `close` is
@@ -4570,3 +4571,116 @@ The rules are `spec/notification.allium`.
   never share a machine's desktop: each holds it while it runs, and CI's Mac
   job has an agent and a folder of its own, since run 13 read a try's result
   as its own.
+
+## 83. location://, as each platform finds and asks for it
+
+Goal 2g. Settled with the owner and by spikes on CI's machines, 2026-12-07.
+The rules are `spec/location.allium`.
+
+- **A scheme, as R3's own services are** (owner). `read location://` answers
+  one position and an open port hears each move as a `read` event with the
+  newest position in `port/data`, as `midi://` and `notification://` serve
+  theirs. Both spellings load: `location://fine` and `location:fine`, as R3
+  writes `checksum:md5` and `midi:1`. The words are a precision, `coarse`
+  (the default) or `fine`, then `always`, which is optional and so comes last
+  (owner): `location://fine/always`, `location:always`. Any other word is
+  `invalid-spec`. `write` is `no-port-action`.
+- **The position is an object**: `latitude`, `longitude`, `accuracy` in
+  metres, `altitude` in metres above the WGS84 ellipsoid or `none`, `time` a
+  `date!` in the machine's zone, and `precision`, the word for what the user
+  allowed (owner). Altitude is the ellipsoid's height because the web gives
+  only that and every platform can give it: Android's `getAltitude`,
+  CoreLocation's `ellipsoidalAltitude`, Windows' point when its reference is
+  the ellipsoid. Android's `getMslAltitudeMeters` put 34 m above the
+  ellipsoid in Berlin at -5.6 m above the sea.
+- **A read waits for the port's `timeout`, 30 seconds by default** (owner),
+  read from `port/spec/timeout` as an integer, a decimal or a `time!`, and no
+  fix in that time is `access timeout`, R3's own "port action timed out".
+- **The grants.** `HostService.LOCATION` for `coarse` and `fine`, and
+  `HostService.LOCATION_ALWAYS` for `always`, each refused `no-service` with
+  its name when not granted. In `app.reb`, `location "why"` declares both
+  precisions and `location always "why"` declares the background too (owner),
+  which `jebol-devtools` turns into each platform's declaration: Android's
+  coarse, fine and background permissions; the Mac's when-in-use and always
+  usage strings, with `JebolFineLocation` as the purpose key a request for
+  full accuracy names; the `.deb` entry's `X-Geoclue-Reason`.
+- **Off is `no-service`, refused `cannot-open`** (owner). Location switched
+  off, or no source, is `no-service`, "location is off", and nothing is asked.
+  The user's refusal is `cannot-open`, "the user refused". A platform asks at
+  the first read, and asks again when a script wants more than it has (owner):
+  Android asks for fine when only coarse is held and for the background when
+  `always` is wanted; the Mac asks for always and for temporary full accuracy.
+  What the user would not give is not an error: fine with only coarse allowed
+  answers coarse, and `always` with only in-use allowed hears while in front.
+  GNOME's agent asks once and never again, so there more is never asked for.
+  Windows has one precision and no prompt for desktop apps, so it says `fine`.
+- **The web has no `always`** (owner): a hidden page stops hearing moves, so
+  `LOCATION_ALWAYS` is unavailable on the page. Chrome's
+  `Emulation.setGeolocationOverride` reaches a page's `watchPosition`, which
+  hears `POSITION_UNAVAILABLE` before each new position and alone for an empty
+  override, so a watch ends only on `PERMISSION_DENIED`, and code 2 in a read
+  is "location is off".
+- **Linux is Ubuntu (GNOME): GeoClue, through GNOME's agent** (owner). The
+  `.deb`, GNOME Shell's agent, its switch and its permission store are what
+  is built and tested; KDE's agent and other desktops are untested, and a
+  desktop with no agent refuses an app GeoClue does not whitelist. GNOME's switch
+  (`org.gnome.system.location enabled`) off leaves the manager's
+  `AvailableAccuracyLevel` 0 and refuses `Start` with "Geolocation disabled
+  for UID 1000", which is off. GNOME Shell's agent finds the app by
+  `<DesktopId>.desktop`, so a bare script, with no desktop ID, is `no-service`,
+  a packaged app being needed. GNOME never asks the user about a `.deb`
+  app. GeoClue 2.7.2 (`gclue-service-client.c`) counts any client outside a
+  Flatpak sandbox as a system app and starts it without calling the agent's
+  `AuthorizeApp`, so GNOME's "Allow location access" dialog and its
+  permission store are for Flatpaks alone. This was seen on coding-one,
+  where a fresh desktop ID is given a position at once and gnome-shell makes
+  no `Lookup`. GNOME's switch is the user's only control, so a packaged app
+  gets a position or `no-service`. GeoClue caps the level asked for at
+  `AvailableAccuracyLevel`, the agent's maximum from
+  `org.gnome.system.location max-accuracy-level`, so `fine` reads as `coarse`
+  when that is below exact. CI's machine reads its place from GeoClue's static
+  source, `/etc/geolocation`, with the Wi-Fi source off, so no test depends on
+  a lookup on the internet (jebol-ci 1b52a3d). The end-to-end test switches
+  GNOME's setting with `gsettings` and puts it back as it found it.
+- **Windows: the Geolocator over WinRT and FFM.** A desktop JVM in the
+  signed-in session reads a position with no prompt; over SSH the call is
+  refused. The read's `IAsyncOperation<Geoposition>` and the event delegates
+  are named by IIDs derived from their signatures by WinRT's UUIDv5 rule,
+  checked against the SDK's IID for `IIterable<String>` and proved by the
+  operation answering `QueryInterface` for its own. The three delegates are
+  made once and route each call by the operation's or the geolocator's
+  address. Any of Settings' three switches off fails with `0x80070005` at
+  once, so the adapter reads the registry they write to tell why: the
+  machine's or the user's switch off (`ConsentStore\location`) is off, the
+  desktop apps' (`...\NonPackaged`) the user's refusal. Writing the registry
+  does not move a switch, and a write of the spike's own left HKLM stale until
+  it was written back. The tests flip the user's and the desktop apps'
+  switches through UI Automation; an unelevated session cannot flip the
+  machine's, which springs back, so it rests on.
+- **macOS: CLLocationManager on a run loop of its own.** CoreLocation calls a
+  manager's delegate on the run loop of the thread that made it, so the
+  adapter keeps one daemon thread in `CFRunLoopRun` and gives it work with
+  `CFRunLoopPerformBlock`, one global block draining a queue. A run loop with
+  no source returns from `CFRunLoopRun` at once and its thread ends, so the
+  thread adds an `NSMachPort` to it first. The `CLLocation` handed to
+  `didUpdateLocations` is autoreleased, so the position is read inside the
+  callback and never after it. A process in no bundle is `no-service`, a
+  packaged app being needed. On macOS 27 no script can switch Location
+  Services: root's write to locationd's preferences fails with "Operation
+  not permitted", over SSH and in the signed-in session alike (2026-12-07).
+  So the end-to-end test reads a position once the prompt is allowed, and
+  `no-service` for Location Services off is not tested on the Mac (owner,
+  2026-12-07). The test clears the app's saved window state and sets
+  `ApplePersistenceIgnoreState`, since after a killed run the "reopen
+  windows" alert otherwise holds the app at launch.
+- **Android: LocationManager, the fused provider first.** A runtime grant
+  leaves the location app-op at `foreground`, so an instrumented process with
+  no activity in front is not permitted (its registration is `{na}` and
+  `getCurrentLocation` answers null at once) until it holds the background
+  permission too. A request's minimum update interval defaults to its
+  interval and a position sooner than that is dropped, so it is 0 and every
+  move is heard. Tests set positions through test providers for fused, gps
+  and network, and switch location with `cmd location set-location-enabled`.
+  A refusal leaves `USER_SET` on the permission, which `pm revoke` keeps, and
+  a second refusal stops Android asking, so the example app's test clears its
+  own package's flags with `pm clear-permission-flags` beside each revoke.

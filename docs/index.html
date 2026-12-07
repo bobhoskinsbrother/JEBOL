@@ -280,7 +280,7 @@ close n                                      ; takes back what n showed</pre>
 
 <div class="tabs">
 <div data-tab="Linux">
-<p>A packaged app on GNOME uses GNOME's own notification service, and a click starts the app if it is not running. GNOME does not report dismissals. A bare script, or a desktop without GNOME's service, uses the freedesktop service, and hears clicks and dismissals while it runs. <code>app.reb</code> lists <code>notifications</code> in <code>uses</code>, so that a click can start the app.</p>
+<p>Ubuntu (GNOME). Other Linux desktops are untested. A packaged app on GNOME uses GNOME's own notification service, and a click starts the app if it is not running. GNOME does not report dismissals. A bare script, or a desktop without GNOME's service, uses the freedesktop service, and hears clicks and dismissals while it runs. <code>app.reb</code> lists <code>notifications</code> in <code>uses</code>, so that a click can start the app.</p>
 </div>
 <div data-tab="Mac">
 <p>Needs a packaged app installed in an Applications folder. macOS asks the user the first time. A bare script gets <code>no-service</code>.</p>
@@ -293,6 +293,48 @@ close n                                      ; takes back what n showed</pre>
 </div>
 <div data-tab="Android">
 <p>Android asks the user the first time. A click starts the app if it is not running. <code>app.reb</code> lists <code>notifications</code> in <code>uses</code>; without it the error is <code>no-service</code>.</p>
+</div>
+<div data-tab="iOS">
+<p>Not available yet.</p>
+</div>
+</div>
+
+<h2 id="location">Location</h2>
+
+<pre class="language-rebol">here: read location://                       ; coarse, the default
+print [here/latitude here/longitude here/accuracy here/precision]
+
+p: open location://fine
+p/awake: func [event] [
+    if event/type = 'read [print [p/data/latitude p/data/longitude]]
+    false
+]
+wait [p 60]
+close p
+
+read make port! [scheme: 'location timeout: 5]   ; seconds to wait, 30 by default</pre>
+
+<p><code>read</code> returns one position. An open port gets a <code>read</code> event for each move, with the newest position in <code>port/data</code>, until it is closed. The URL names a precision, <code>coarse</code> or <code>fine</code>, and then <code>always</code> for a port that keeps hearing moves while the app is in the background: <code>location://fine/always</code>. <code>location:fine</code> is the same as <code>location://fine</code>. Any other word is <code>invalid-spec</code>.</p>
+
+<p>A position is an object: <code>latitude</code> and <code>longitude</code> in degrees, <code>accuracy</code> in metres, <code>altitude</code> in metres above the WGS84 ellipsoid or <code>none</code>, <code>time</code> as a <code>date!</code>, and <code>precision</code>, <code>coarse</code> or <code>fine</code>, saying what the user allowed. Asking for <code>fine</code> when the user allows only coarse returns a coarse position.</p>
+
+<p>If location is switched off, the error is <code>no-service</code>, saying "location is off", and the user is not asked. If the user refuses, it is <code>cannot-open</code>, saying "the user refused". No position within the timeout is <code>timeout</code>.</p>
+
+<div class="tabs">
+<div data-tab="Linux">
+<p>Ubuntu (GNOME). Other Linux desktops are untested. Needs a packaged app. GNOME does not ask the user: an app installed from a <code>.deb</code> gets the position while location is on in Settings, and <code>no-service</code> while it is off. If Settings allows only an approximate location, <code>precision</code> is <code>coarse</code>. A bare script gets <code>no-service</code>.</p>
+</div>
+<div data-tab="Mac">
+<p>Needs a packaged app. macOS asks the user the first time, and asks again for full accuracy when the app wants <code>fine</code> and has only coarse. A bare script gets <code>no-service</code>.</p>
+</div>
+<div data-tab="Windows">
+<p>A packaged app and a bare script both work, and Windows does not ask. If location is off in Settings, the error is <code>no-service</code>; if "Let desktop apps access your location" is off, it is <code>cannot-open</code>. Windows has one precision, so <code>precision</code> is always <code>fine</code>.</p>
+</div>
+<div data-tab="Web">
+<p>The browser asks the user. A page has no location in the background, so <code>always</code> is <code>no-service</code>.</p>
+</div>
+<div data-tab="Android">
+<p>Android asks the user the first time, again for fine when the app has only coarse, and again for the background when the app wants <code>always</code>. <code>app.reb</code> lists <code>location</code> in <code>uses</code>, or <code>location always</code> for a port that keeps hearing in the background; without it the error is <code>no-service</code>.</p>
 </div>
 <div data-tab="iOS">
 <p>Not available yet.</p>

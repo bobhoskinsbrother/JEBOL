@@ -7,8 +7,10 @@ import android.content.pm.PackageManager;
 
 import org.jebol.domain.host.WindowPort;
 
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -23,7 +25,8 @@ public final class ActivityRequests {
     private final AtomicInteger nextRequestCode = new AtomicInteger(FIRST_REQUEST_CODE);
     private final Map<Integer, CompletableFuture<Optional<Intent>>> awaitingResults = new ConcurrentHashMap<>();
     private final Map<CompletableFuture<?>, Runnable> awaitingDialogs = new ConcurrentHashMap<>();
-    private final Map<Integer, CompletableFuture<Optional<Boolean>>> awaitingPermissions = new ConcurrentHashMap<>();
+    private final Map<Integer, CompletableFuture<Optional<Set<String>>>> awaitingPermissions =
+            new ConcurrentHashMap<>();
 
     public ActivityRequests(Activity activity) {
         this.activity = activity;
@@ -82,20 +85,30 @@ public final class ActivityRequests {
     }
 
     public boolean requestPermission(String permission) {
+        return requestPermissions(permission).contains(permission);
+    }
+
+    public Set<String> requestPermissions(String... permissions) {
         int requestCode = nextRequestCode.getAndIncrement();
-        CompletableFuture<Optional<Boolean>> answer = new CompletableFuture<>();
+        CompletableFuture<Optional<Set<String>>> answer = new CompletableFuture<>();
         awaitingPermissions.put(requestCode, answer);
-        activity.runOnUiThread(() -> activity.requestPermissions(new String[] {permission}, requestCode));
+        activity.runOnUiThread(() -> activity.requestPermissions(permissions, requestCode));
         try {
-            return await(answer, "the permission prompt").orElse(false);
+            return await(answer, "the permission prompt").orElse(Set.of());
         } finally {
             awaitingPermissions.remove(requestCode);
         }
     }
 
-    public void deliverPermissions(int requestCode, int[] grantResults) {
+    public void deliverPermissions(int requestCode, String[] permissions, int[] grantResults) {
+        Set<String> granted = new HashSet<>();
+        for (int at = 0; at < Math.min(permissions.length, grantResults.length); at++) {
+            if (grantResults[at] == PackageManager.PERMISSION_GRANTED) {
+                granted.add(permissions[at]);
+            }
+        }
         Optional.ofNullable(awaitingPermissions.get(requestCode)).ifPresent(answer -> answer.complete(Optional.of(
-                grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED)));
+                Set.copyOf(granted))));
     }
 
     public void deliver(int requestCode, int resultCode, Intent data) {
