@@ -23,6 +23,7 @@ final class WindowsRegistry {
     private static final int KEY_WRITE = 0x20006;
     private static final int REG_SZ = 1;
     private static final int RRF_RT_REG_SZ = 0x2;
+    private static final int RRF_RT_REG_DWORD = 0x18;
     private static final int WIDE_CHARACTER_BYTES = 2;
 
     private WindowsRegistry() {
@@ -84,6 +85,27 @@ final class WindowsRegistry {
                 return Optional.empty();
             }
             return Optional.of(data.getString(0, StandardCharsets.UTF_16LE));
+        } catch (Throwable unreadable) {
+            return Optional.empty();
+        }
+    }
+
+    static Optional<Integer> readNumber(String key, String name) {
+        if (!isWindows()) {
+            return Optional.empty();
+        }
+        try (Arena arena = Arena.ofConfined()) {
+            MethodHandle get = function(arena, "RegGetValueW", FunctionDescriptor.of(ValueLayout.JAVA_INT,
+                    ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
+                    ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+            MemorySegment size = arena.allocate(ValueLayout.JAVA_INT);
+            size.set(ValueLayout.JAVA_INT, 0, Integer.BYTES);
+            MemorySegment data = arena.allocate(ValueLayout.JAVA_INT);
+            if ((int) get.invokeExact(currentUser(), wide(arena, key), wide(arena, name), RRF_RT_REG_DWORD,
+                    MemorySegment.NULL, data, size) != ERROR_SUCCESS) {
+                return Optional.empty();
+            }
+            return Optional.of(data.get(ValueLayout.JAVA_INT, 0));
         } catch (Throwable unreadable) {
             return Optional.empty();
         }

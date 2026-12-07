@@ -3,6 +3,7 @@ package org.jebol.domain.eval.natives;
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.eval.ports.MidiSchemeActor;
+import org.jebol.domain.eval.ports.NotificationSchemeActor;
 import org.jebol.domain.eval.ports.SchemeActorNative;
 import org.jebol.domain.value.*;
 
@@ -13,7 +14,7 @@ public class SetSchemeNative extends DefaultNative {
 
     private static final Set<String> SCHEMES_SERVED_NATIVELY = Set.of(
             "console", "tcp", "dns", "event", "checksum", "file", "dir", "crypt",
-            "clipboard", "udp", "midi", "system", "callback", "bundled");
+            "clipboard", "udp", "midi", "system", "callback", "bundled", "notification");
 
     private static final int WHERE_STANDARD_SCHEME_KEEPS_ITS_NAME = 0;
 
@@ -53,6 +54,9 @@ public class SetSchemeNative extends DefaultNative {
     private Value makeNativeActorFor(AnyWordValue named) {
         if (named.canonical().equals("midi")) {
             return new MidiSchemeActor(granted);
+        }
+        if (named.canonical().equals("notification")) {
+            return new NotificationSchemeActor(granted);
         }
         return new SchemeActorNative(named.canonical());
     }

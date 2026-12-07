@@ -3,6 +3,7 @@ package org.jebol.adapter.android;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 
 import org.jebol.domain.host.WindowPort;
 
@@ -22,6 +23,7 @@ public final class ActivityRequests {
     private final AtomicInteger nextRequestCode = new AtomicInteger(FIRST_REQUEST_CODE);
     private final Map<Integer, CompletableFuture<Optional<Intent>>> awaitingResults = new ConcurrentHashMap<>();
     private final Map<CompletableFuture<?>, Runnable> awaitingDialogs = new ConcurrentHashMap<>();
+    private final Map<Integer, CompletableFuture<Optional<Boolean>>> awaitingPermissions = new ConcurrentHashMap<>();
 
     public ActivityRequests(Activity activity) {
         this.activity = activity;
@@ -79,6 +81,23 @@ public final class ActivityRequests {
         }
     }
 
+    public boolean requestPermission(String permission) {
+        int requestCode = nextRequestCode.getAndIncrement();
+        CompletableFuture<Optional<Boolean>> answer = new CompletableFuture<>();
+        awaitingPermissions.put(requestCode, answer);
+        activity.runOnUiThread(() -> activity.requestPermissions(new String[] {permission}, requestCode));
+        try {
+            return await(answer, "the permission prompt").orElse(false);
+        } finally {
+            awaitingPermissions.remove(requestCode);
+        }
+    }
+
+    public void deliverPermissions(int requestCode, int[] grantResults) {
+        Optional.ofNullable(awaitingPermissions.get(requestCode)).ifPresent(answer -> answer.complete(Optional.of(
+                grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED)));
+    }
+
     public void deliver(int requestCode, int resultCode, Intent data) {
         Optional.ofNullable(awaitingResults.get(requestCode)).ifPresent(answer ->
                 answer.complete(resultCode == Activity.RESULT_OK ? Optional.ofNullable(data) : Optional.empty()));
@@ -86,6 +105,7 @@ public final class ActivityRequests {
 
     public void cancelAll() {
         awaitingResults.values().forEach(answer -> answer.complete(Optional.empty()));
+        awaitingPermissions.values().forEach(answer -> answer.complete(Optional.empty()));
         awaitingDialogs.values().forEach(Runnable::run);
     }
 

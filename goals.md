@@ -22,16 +22,16 @@ What is left, in this order. Each stage gets its own plan commit (spec,
 failing tests, code, docs) before work starts. Touch left for later:
 long-press selection, pinch to zoom, more than one finger.
 
-#### 2f, 2g, 2h. Notifications, location and the camera, on every platform
+#### 2g, 2h. Location and the camera, on every platform
 
 On the web, Android, and the desktop on Linux, macOS and Windows; iOS with
-goal 3 (decision 78). Rebol has none of the three, so the REBOL is JEBOL's
-own and goes into `spec/` first.
+goal 3 (decision 78). Rebol has neither, so the REBOL is JEBOL's own and goes
+into `spec/` first, as `notification://`'s did (decision 82).
 
-**Shared by all three:**
-- `notification://`, `location://`, `camera://`: each a `HostPorts` port
-  behind a `HostService` grant of its own, given to a packaged app only if
-  its `app.reb` declares it under `uses`.
+**Shared by both:**
+- `location://`, `camera://`: each a `HostPorts` port behind a `HostService`
+  grant of its own, given to a packaged app only if its `app.reb` declares it
+  under `uses`, as `notification://` is.
 - Device callbacks are queued for the interpreter, as screen events are
   (decision 27). Event types come from R3's catalogue: `open`, `read`,
   `active`, `close`, `error`.
@@ -39,53 +39,20 @@ own and goes into `spec/` first.
   or the script is not in a packaged app; `access cannot-open` with "the user
   refused" when the user says no. Permission is asked at first use, by each
   platform's own prompt.
-- Desktop machinery written once: a D-Bus client (Linux), an Objective-C
-  bridge with blocks over FFM (macOS; 2f's first step proves blocks work),
-  and a WinRT/COM bridge over FFM (Windows). No native binary.
+- Desktop machinery written once, for notifications: a D-Bus client
+  (Linux), an Objective-C bridge with blocks over FFM (macOS) and a WinRT/COM
+  bridge over FFM (Windows). No native binary.
 - Every platform is faked at its boundary for the functional suite and
-  driven for real in the end-to-end suite, as each table says. Clicks and
-  prompts on the desktop are `java.awt.Robot` at the system's fixed banner
-  place (SikuliX if that proves unreliable), and on Android UI Automator.
+  driven for real in the end-to-end suite, as each table says. A prompt on
+  the desktop is pressed through the system's accessibility, as
+  notifications' banners are (decision 82): AT-SPI and Mutter's remote
+  desktop on GNOME, a Swift presser in a launchd job of its own on macOS, UI
+  Automation on Windows; on Android, UI Automator.
 
-**2f. Notifications.**
-
-```rebol
-write notification:// [title: "Backup" body: "Finished at 14:02"]
-
-n: open notification://
-write n [title: "New message" body: "From Sam" tag: "inbox"]
-n/awake: func [event] [
-    switch event/type [
-        active [print "the user clicked it"]
-        close  [print "the user dismissed it"]
-    ]
-    false
-]
-wait [n 60]
-close n
-```
-
-`write` shows one at once; the same `tag` replaces it; `close` takes back what
-the port showed. One kind only for now: a title and a body, on one channel
-(owner, 2026-11-18).
-
-**A click reaches the app even when it is not running, on every platform**
-(owner, 2026-11-28). The click starts the app, and the script hears it as an
-`active` event on the `notification://` port it opens as it starts, with the
-`tag` the notification was shown with. How each platform does it, and what
-the spikes proved, is decision 82.
-
-| Platform | Shown by | Asks the user | Click and dismiss | Faked, in the functional suite | Driven for real, in the end-to-end suite |
-| --- | --- | --- | --- | --- | --- |
-| The web | the page, `new Notification` | the page, `Notification.requestPermission`. Firefox wants a click or a key first, so the page shows a bar of its own the user clicks. | `onclick`, `onclose` | a preload script replacing `Notification` with a recorder, for click and dismiss; `permissions.setPermission` over BiDi in Firefox and `Browser.grantPermissions` over CDP in Chrome | WebDriver clicks the page's own bar; the browser hands the notification to the system, and it is clicked as that system's row says |
-| Android | `NotificationManager`, with a channel made on first use | `POST_NOTIFICATIONS`, API 33 and up, through the activity | a `PendingIntent` to the activity, and a `deleteIntent` | none needed | UI Automator opens the shade and clicks or swipes it; `pm grant` and `pm revoke` for the permission, which `jebol-phone`'s allow-list accepts for `org.jebol.*` alone |
-| Linux | a packaged app on GNOME: `org.gtk.Notifications.AddNotification`; otherwise `org.freedesktop.Notifications.Notify` with the `desktop-entry` hint | nothing: the desktop shows what it is sent | GNOME: `org.freedesktop.Application.ActivateAction` on the app's bus name, starting it by D-Bus activation; no dismissal. Otherwise `ActionInvoked` and `NotificationClosed` with reason 2 | fake `Notifications` services on a private `dbus-daemon`, written with JEBOL's own D-Bus code | Mutter's remote desktop clicks GNOME's banner, top centre, on CI's Wayland desktop |
-| macOS | `UNUserNotificationCenter`, from the packaged `.app` | `requestAuthorizationWithOptions:completionHandler:` | a delegate's `didReceiveNotificationResponse:`, and a category with `customDismissAction` for a dismissal | none needed | `Robot` presses Allow or Don't Allow and the banner, top right, or its close button; two fixed bundle IDs, one always allowed and one always refused, so the state holds between runs. Needs Accessibility and Screen Recording given once by hand in goal 21's mac role, which fails the run at once without them |
-| Windows | `ToastNotificationManager.CreateToastNotifier`, with the app's AppUserModelID | none, as far as is known; the plan checks | the toast's `Activated` and `Dismissed` events | none needed | `Robot` clicks the toast, bottom right, or its close button; a refusal is the test user's `…\Notifications\Settings\<AUMID>\Enabled=0`; the windows role keeps Focus Assist off |
-
-Steps: failing tests then adapters, one platform at a time (the core, Linux,
-the web, Android, Windows, macOS); the example app shows a
-notification, end to end on every platform; the guide, `docs/index.html`.
+Steps for each: failing tests then adapters, one platform at a time (the
+core, Linux, the web, Android, Windows, macOS); the example app uses it, end
+to end on every platform; the guide, `docs/index.html`. Notifications went
+that way, and decision 82 is what they settled.
 
 **2g. Location.**
 
@@ -113,12 +80,12 @@ saying so.
 | The web | the page: `getCurrentPosition` and `watchPosition` | the browser's prompt, which needs no click first | `emulation.setGeolocationOverride` and `permissions.setPermission` over BiDi in Firefox (139 and up); Chrome's CDP `Emulation.setGeolocationOverride`, or BiDi if Chrome has it by then |
 | Android | `LocationManager.getCurrentLocation` (API 30 and up) and `requestLocationUpdates`, through AOSP's own providers, never Google Play services | `ACCESS_FINE_LOCATION` or `ACCESS_COARSE_LOCATION` | `adb emu geo fix` on the emulator |
 | Linux | GeoClue2 on the system bus: `GetClient`, then `DesktopId` (the packaged app's), `RequestedAccuracyLevel`, `Start`, and the `LocationUpdated` signal | GeoClue's agent (GNOME Shell's), or `geoclue.conf` | a fake `org.freedesktop.GeoClue2` on a private bus, with `DBUS_SYSTEM_BUS_ADDRESS` pointed at it |
-| macOS | `CLLocationManager` with a delegate, from the packaged `.app` with `NSLocationUsageDescription` | `requestWhenInUseAuthorization` | CI's Mac: `Robot` answers the prompt; the position from `CLLocationManager`'s own simulation, which the plan checks |
-| Windows | `Windows.Devices.Geolocation.Geolocator`, `GetGeopositionAsync` | an unpackaged app shares the one "desktop apps" switch, and 24H2 prompts on first use; `RequestAccessAsync` is for packaged apps and throws outside an app container | CI's Windows machine: `Robot` answers the prompt; the plan finds how the position is faked |
+| macOS | `CLLocationManager` with a delegate, from the packaged `.app` with `NSLocationUsageDescription` | `requestWhenInUseAuthorization` | CI's Mac: the prompt is pressed through accessibility; the position from `CLLocationManager`'s own simulation, which the plan checks |
+| Windows | `Windows.Devices.Geolocation.Geolocator`, `GetGeopositionAsync` | an unpackaged app shares the one "desktop apps" switch, and 24H2 prompts on first use; `RequestAccessAsync` is for packaged apps and throws outside an app container | CI's Windows machine: the prompt is pressed through accessibility; the plan finds how the position is faked |
 
 **The plan settles:** what a desktop with no location source answers
 (`timeout` or `no-service`), and which thread's run loop `CLLocationManager`
-uses on macOS. Steps as 2f's, with `spec/location.allium`.
+uses on macOS. Its rules are `spec/location.allium`.
 
 **2h. The camera.**
 
@@ -144,15 +111,15 @@ picks one.
 | The web | the page: `getUserMedia` | the page draws the newest into an `OffscreenCanvas` and hands the worker its pixels when asked | the browser's prompt | Chrome's `--use-fake-device-for-media-stream` and `--use-fake-ui-for-media-stream`; Firefox's `media.navigator.streams.fake` and `media.navigator.permission.disabled` |
 | Android | Camera2, with no `androidx.camera` dependency | an `ImageReader` in `YUV_420_888`, turned into RGB | `CAMERA` | the emulator's virtual scene (back) and emulated (front) cameras |
 | Linux | V4L2 through FFM: `VIDIOC_QUERYCAP`, `S_FMT`, `REQBUFS`, `mmap`, `QBUF`, `DQBUF`, `STREAMON` | `YUYV` turned into RGB; `MJPEG` through ImageIO, with the standard Huffman tables a camera leaves out put back | nothing: the device file's permissions | a `v4l2loopback` device the test writes frames of a known picture into. `scripts/setup-machine.sh` installs `v4l2loopback-dkms`, which needs `sudo` once. |
-| macOS | `AVCaptureSession` and `AVCaptureVideoDataOutput`, with a sample-buffer delegate, from the packaged `.app` with `NSCameraUsageDescription` | `CVPixelBuffer` in BGRA | `AVCaptureDevice requestAccessForMediaType:completionHandler:` | CI's Mac, which has no camera: `Robot` answers the prompt, and the plan finds a virtual camera |
+| macOS | `AVCaptureSession` and `AVCaptureVideoDataOutput`, with a sample-buffer delegate, from the packaged `.app` with `NSCameraUsageDescription` | `CVPixelBuffer` in BGRA | `AVCaptureDevice requestAccessForMediaType:completionHandler:` | CI's Mac, which has no camera: the prompt is pressed through accessibility, and the plan finds a virtual camera |
 | Windows | Media Foundation: `MFEnumDeviceSources`, `IMFSourceReader` and a synchronous `ReadSample` | RGB32, through the reader's own video processing | the one "desktop apps" camera switch | CI's Windows machine, which has no camera: a virtual camera, such as OBS's, which the windows role installs |
 
 **The plan settles:** how a script asks for a size and a rate; what the fake
 pictures are, so tests check pixels; how a frame reaches the page's worker
-copied once. Steps as 2f's, with `spec/camera.allium`, the Linux loopback
-fixture first.
+copied once. Its rules are `spec/camera.allium`, and the Linux loopback
+fixture comes first.
 
-**Done when**, for each of 2f, 2g and 2h: its rules are in `spec/`; every
+**Done when**, for each of 2g and 2h: its rules are in `spec/`; every
 platform has an adapter with a unit, a functional and an end-to-end test
 driving the packaged example app; the refusals are tested on each; and
 the guide, `docs/index.html`, says what a script may reach where. Sources:
@@ -844,7 +811,7 @@ decision 73.
    Each is replaced by one the core already has, or by a small helper of
    the core's own; the core stays at Java 21 for the desktop and TeaVM.
 3. *What Android 13 and 14 do differently.* Notifications need
-   `POST_NOTIFICATIONS` from 33 (2f already plans for it); predictive
+   `POST_NOTIFICATIONS` from 33 (decision 82 asks for it); predictive
    back, edge-to-edge and the foreground service types decision 81 names change
    at 34 and 35. Each difference gets a test, which the Android 13 phone
    runs on 13 and the others on 17.
@@ -1048,9 +1015,9 @@ The Mac lends no Android emulators: its device time goes to iOS.
    back, and the app started far enough to make its store. jpackage builds
    for the processor it runs on, so this is the only proof of the Apple
    Silicon `.app`.
-4. *macOS's services.* The macOS probes of 2f to 2h -- notifications,
-   location and the camera, from the packaged `.app` -- run here. The steps
-   that need a person to click stay the owner's.
+4. *macOS's services.* The macOS probes of 2g and 2h -- location and the
+   camera, from the packaged `.app` -- run here, as notifications' did. The
+   steps that need a person to click stay the owner's.
 5. *iOS's simulators.* Goal 3's simulator gate runs on this Mac at the start
    of a run, beside the Android stage, and its app is skipped like Android's
    when it is identical to one that passed (goal 20, 4).

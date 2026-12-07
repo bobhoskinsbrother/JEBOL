@@ -96,7 +96,19 @@ class TheExampleAppsSiteEndToEndTest {
         String manifest = (String) ((JavascriptExecutor) operator.browser()).executeScript(
                 "return document.querySelector('link[rel=manifest]').href");
         assertThat(manifest).endsWith("/manifest.webmanifest");
-        String place = lineStartingWith("button-at ").substring("button-at ".length());
+        clickThePlaceAfter("button-at ");
+
+        waitForLine("notes 1");
+        clickThePlaceAfter("reminder-at ");
+        waitForLine("reminded");
+        assertThat(operator.readTheNotificationsShown()).containsExactly(
+                Map.of("title", "Notes", "body", "You have 1 notes", "tag", "tnotes"));
+        operator.clicksTheNotificationTagged("tnotes");
+        waitForLine("heard active notes");
+    }
+
+    private void clickThePlaceAfter(String prefix) {
+        String place = lineStartingWith(prefix).substring(prefix.length());
         int across = (int) Math.round(Double.parseDouble(place.substring(0, place.indexOf('x'))));
         int down = (int) Math.round(Double.parseDouble(place.substring(place.indexOf('x') + 1)));
         WebElement canvas = operator.browser().findElement(By.id("screen"));
@@ -104,8 +116,6 @@ class TheExampleAppsSiteEndToEndTest {
                 .moveToElement(canvas, across - canvas.getRect().getWidth() / 2, down - canvas.getRect().getHeight() / 2)
                 .click()
                 .perform();
-
-        waitForLine("notes 1");
     }
 
     private void answer(HttpExchange exchange) throws IOException {

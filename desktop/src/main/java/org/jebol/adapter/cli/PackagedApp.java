@@ -11,6 +11,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -31,6 +32,7 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
     static final String SERVICE_PROPERTY = "jebol.service";
     private static final String WINDOW_SWITCH = "--screen=window";
     private static final String WINDOWS_LAUNCHER_SUFFIX = ".exe";
+    private static final String STARTED_BY_COM = "-Embedding";
 
     static String[] argumentsFrom(Map<?, ?> launcherProperties, String[] typed) {
         Object identity = launcherProperties.get(IDENTITY_PROPERTY);
@@ -45,7 +47,7 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
             started.add(WINDOW_SWITCH);
         }
         started.add(String.valueOf(launcherProperties.get(ENTRY_PROPERTY)));
-        started.addAll(List.of(typed));
+        Arrays.stream(typed).filter(argument -> !argument.equals(STARTED_BY_COM)).forEach(started::add);
         return started.toArray(String[]::new);
     }
 

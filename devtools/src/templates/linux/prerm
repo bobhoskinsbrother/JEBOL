@@ -4,6 +4,7 @@ set -e
 case "$1" in
     remove|upgrade|deconfigure)
         xdg-desktop-menu uninstall --novendor /opt/${jebol.package}/lib/app/${jebol.identity}.desktop || true
+        rm -f /usr/share/dbus-1/services/${jebol.identity}.service
     ;;
 esac
 

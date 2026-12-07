@@ -33,5 +33,7 @@ public enum HostService {
 
     SCHEDULED_JOB,
 
-    ALARM
+    ALARM,
+
+    NOTIFICATIONS
 }

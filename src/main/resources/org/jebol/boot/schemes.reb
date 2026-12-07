@@ -24,3 +24,8 @@ sys/init-schemes
 ;; BUNDLED is this build's own and Rebol has no equivalent: it fetches a
 ;; module over the wire where this one reads it out of itself.
 sys/make-scheme [title: {Modules bundled with this build} name: 'bundled]
+
+;; NOTIFICATION is this build's own too (decision 82): Rebol shows no
+;; notification of any kind. A click and a dismissal reach the port's own
+;; awake; the scheme's answers true for a script that sets none.
+sys/make-scheme [title: {Notifications} name: 'notification awake: func [event] [true]]

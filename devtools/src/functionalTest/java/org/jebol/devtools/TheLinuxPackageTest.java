@@ -102,6 +102,26 @@ class TheLinuxPackageTest {
     }
 
     @Test
+    @DisplayName("an app that uses notifications is started by D-Bus: its entry is activatable and installing puts its service where D-Bus looks")
+    void itIsStartedByDBus() throws Exception {
+        Path unpacked = directory.resolve("dbus");
+        run("dpkg-deb", "-x", deb.toString(), unpacked.toString());
+        Path control = directory.resolve("dbus-control");
+        run("dpkg-deb", "-e", deb.toString(), control.toString());
+
+        assertThat(unpacked.resolve("opt/com.example.notes/lib/app/com.example.notes.desktop")).content()
+                .contains("DBusActivatable=true");
+        assertThat(unpacked.resolve("opt/com.example.notes/lib/app/com.example.notes.service")).content()
+                .contains("Name=com.example.notes")
+                .contains("Exec=/opt/com.example.notes/bin/notes");
+        assertThat(control.resolve("postinst")).content()
+                .contains("/opt/com.example.notes/lib/app/com.example.notes.service")
+                .contains("/usr/share/dbus-1/services/com.example.notes.service");
+        assertThat(control.resolve("prerm")).content()
+                .contains("rm -f /usr/share/dbus-1/services/com.example.notes.service");
+    }
+
+    @Test
     @DisplayName("its launcher starts JEBOL as the packaged app, from the declared entry, with a window")
     void itsLauncherStartsThePackagedApp() throws Exception {
         Path unpacked = directory.resolve("launcher");

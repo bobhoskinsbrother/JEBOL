@@ -14,6 +14,7 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 import org.jebol.adapter.android.ActivityRequests;
+import org.jebol.adapter.android.AndroidNotifications;
 import org.jebol.adapter.android.LogcatOutput;
 import org.jebol.android.runtime.R;
 import org.jebol.application.Interpreter;
@@ -58,6 +59,7 @@ public final class JebolActivity extends Activity {
         view = new JebolView(this);
         setContentView(keepClearOfSystemBars(view));
         Optional<String> resumeAt = Optional.ofNullable(saved).map(state -> state.getString(SAVED_PLACE));
+        AndroidNotifications.takeClickFrom(getIntent());
         String source = scriptGivenBy(getIntent());
         interpreting = startInterpreting(() -> run(source, resumeAt));
     }
@@ -71,6 +73,9 @@ public final class JebolActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (AndroidNotifications.takeClickFrom(intent).isPresent()) {
+            return;
+        }
         if (isDebugBuild() && intent.getBooleanExtra(RESTART_EXTRA, false)) {
             setIntent(intent);
             restartInPlace(scriptGivenBy(intent));
@@ -245,6 +250,12 @@ public final class JebolActivity extends Activity {
         if (running != null) {
             state.putString(SAVED_PLACE, running.history().currentAddress());
         }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        requests.deliverPermissions(requestCode, grantResults);
     }
 
     @Override

@@ -85,6 +85,8 @@
     navigator.serviceWorker.addEventListener('message', event => {
       if (event.data && event.data.type === 'fired') {
         postToWorker({ type: 'fired', kind: event.data.kind, name: event.data.name });
+      } else if (event.data && event.data.type === 'notification') {
+        postToWorker({ type: 'notification', answer: event.data.answer, key: event.data.key });
       }
     });
   }
