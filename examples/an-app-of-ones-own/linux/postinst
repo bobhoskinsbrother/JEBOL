@@ -4,6 +4,9 @@ set -e
 case "$1" in
     configure)
         xdg-desktop-menu install --novendor /opt/${jebol.package}/lib/app/${jebol.identity}.desktop || true
+        if [ -f /opt/${jebol.package}/lib/app/${jebol.identity}.service ]; then
+            install -D -m 644 /opt/${jebol.package}/lib/app/${jebol.identity}.service /usr/share/dbus-1/services/${jebol.identity}.service
+        fi
     ;;
 esac
 

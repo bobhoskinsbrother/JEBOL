@@ -52,6 +52,78 @@ function ProcessShowingWindowFor($launcher) {
         Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } |
         Select-Object -First 1
 }
+function PressToastSaying($text) {
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    if (-not ("JebolPointer" -as [type])) {
+        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class JebolShellWindows {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
+    public static IntPtr[] WithClass(string wanted) {
+        var found = new System.Collections.Generic.List<IntPtr>();
+        for (IntPtr at = FindWindowEx(IntPtr.Zero, IntPtr.Zero, wanted, null); at != IntPtr.Zero;
+             at = FindWindowEx(IntPtr.Zero, at, wanted, null)) {
+            found.Add(at);
+        }
+        return found.ToArray();
+    }
+}
+public static class JebolPointer {
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+    public static void ClickAt(int x, int y) {
+        SetCursorPos(x, y);
+        mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+        mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+    }
+}
+"@
+    }
+    $automation = [Windows.Automation.AutomationElement]
+    $everything = [Windows.Automation.Condition]::TrueCondition
+    $walker = [Windows.Automation.TreeWalker]::ControlViewWalker
+    $seen = @()
+    $toastHeldBackAfterAPressSeconds = 10
+    $giveUpAt = (Get-Date).AddSeconds($toastHeldBackAfterAPressSeconds)
+    $said = $null
+    while ((Get-Date) -lt $giveUpAt) {
+        $onScreen = $false
+        foreach ($handle in [JebolShellWindows]::WithClass("Windows.UI.Core.CoreWindow")) {
+            $window = $automation::FromHandle($handle)
+            $inside = @($window.FindAll([Windows.Automation.TreeScope]::Descendants, $everything))
+            $names = @($inside | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
+            $seen = $names
+            $saying = $inside | Where-Object {
+                $_.Current.Name -and $_.Current.Name.Contains($text) -and -not $_.Current.IsOffscreen -and
+                    -not [double]::IsNaN($_.Current.BoundingRectangle.Width)
+            } | Select-Object -First 1
+            if (-not $saying) { continue }
+            $onScreen = $true
+            if (-not $said) { $said = $names -join " | " }
+            PressToastElement $saying $window $walker
+            break
+        }
+        if ($said -and -not $onScreen) { return $said }
+        Start-Sleep -Milliseconds 100
+    }
+    if ($said) { throw "the toast saying '$text' was pressed and was still on screen after $toastHeldBackAfterAPressSeconds seconds" }
+    throw "no toast saying '$text' was seen within $toastHeldBackAfterAPressSeconds seconds; the shell's windows said [$($seen -join ' | ')]"
+}
+
+function PressToastElement($saying, $window, $walker) {
+    for ($at = $saying; $at -and -not $at.Equals($window); $at = $walker.GetParent($at)) {
+        $invoke = $null
+        if ($at.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
+            $invoke.Invoke()
+            return
+        }
+    }
+    $box = $saying.Current.BoundingRectangle
+    [JebolPointer]::ClickAt([int]($box.X + $box.Width / 2), [int]($box.Y + $box.Height / 2))
+}
+
 function MeanColourDistance($worn, $expected) {
     $total = 0
     $counted = 0
@@ -278,6 +350,101 @@ Check "a toast under the portable app's identity is shown, by its registration a
 $uninstalling = Start-Process -Wait -PassThru $portableLauncher -ArgumentList "--uninstall"
 Check "the portable app's --uninstall finished" { if ($uninstalling.ExitCode -eq 0) { "exit code 0" } else { $null } }
 Check "--uninstall left nothing of the app's registration" { NothingRegistered }
+
+Say "--- an app that shows toasts, packaged"
+$toastApp = "examples\an-app-that-shows-a-toast"
+if (Test-Path $toastApp) { Remove-Item -Recurse -Force $toastApp }
+Copy-Item -Recurse $example $toastApp
+Remove-Item -Recurse -Force "$toastApp\build" -ErrorAction SilentlyContinue
+Set-Content "$toastApp\main.reb" (@(
+    'REBOL []',
+    'n: open notification://',
+    'if exists? %show.txt [',
+    '    body: read/string %show.txt',
+    '    delete %show.txt',
+    '    write n [title: "Reminder" body: body tag: "clicked"]',
+    '    write %shown.txt "shown"',
+    '    if not exists? %wait.txt [quit]',
+    ']',
+    'heard: none',
+    'n/awake: func [event] [heard: event true]',
+    'wait [n 60]',
+    'write %heard.txt mold reduce [heard/type heard/data]',
+    'quit'
+) -join "`r`n") -Encoding ASCII
+Push-Location $toastApp
+OutputOf { ..\..\gradlew.bat packageWindows --console=plain -q } | ForEach-Object { Add-Content -Path "..\..\$report" -Value $_ -Encoding UTF8 }
+Pop-Location
+$toastStore = Join-Path $env:APPDATA $identity
+New-Item -ItemType Directory -Force $toastStore | Out-Null
+$toastLauncher = (Resolve-Path "$toastApp\build\jebol\windows\package\Notes\Notes.exe").Path
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
+function ForgetToastMarkers {
+    foreach ($marker in "show.txt", "shown.txt", "wait.txt", "heard.txt") {
+        Remove-Item "$toastStore\$marker" -ErrorAction SilentlyContinue
+    }
+}
+function WatchForToastMarker($marker) {
+    $watcher = New-Object IO.FileSystemWatcher $toastStore, $marker
+    $watcher.EnableRaisingEvents = $true
+    Register-ObjectEvent $watcher Created -SourceIdentifier "jebol-$marker" | Out-Null
+    $watcher
+}
+function AwaitToastMarker($watcher, $marker) {
+    $arrived = Wait-Event -SourceIdentifier "jebol-$marker" -Timeout 90
+    Unregister-Event -SourceIdentifier "jebol-$marker"
+    Remove-Event -SourceIdentifier "jebol-$marker" -ErrorAction SilentlyContinue
+    $watcher.Dispose()
+    if (-not $arrived -and -not (Test-Path "$toastStore\$marker")) { throw "the app wrote no $marker within 90 seconds" }
+    (Get-Content "$toastStore\$marker" -Raw).Trim()
+}
+function CheckToastPressed($body) {
+    Check "the toast on screen says its title and body, and is pressed" {
+        $said = PressToastSaying $body
+        if ($said.Contains("Reminder") -and $said.Contains($body)) { $said } else { throw "it said $said" }
+    }
+}
+function CheckClickHeard($heardWatcher) {
+    Check "the app heard the press as an active event with the tag" {
+        $said = AwaitToastMarker $heardWatcher "heard.txt"
+        if ($said -eq '[active "clicked"]') { $said } else { throw "it wrote $said" }
+    }
+}
+
+Say "--- a toast the packaged app shows while it runs, and a press on it that reaches the running app"
+ForgetToastMarkers
+$body = "Running $([guid]::NewGuid())"
+Set-Content "$toastStore\wait.txt" ""
+Set-Content "$toastStore\show.txt" $body -NoNewline
+$shownWatcher = WatchForToastMarker "shown.txt"
+$heardWatcher = WatchForToastMarker "heard.txt"
+Start-Process explorer.exe -ArgumentList "`"$toastLauncher`""
+Check "the running app, started from the desktop as the user starts it, showed its toast" { AwaitToastMarker $shownWatcher "shown.txt" }
+CheckToastPressed $body
+CheckClickHeard $heardWatcher
+Check "the running app that heard the press ended" {
+    $stillRunning = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $toastLauncher }
+    if (-not $stillRunning) { "ended" } else { $stillRunning | Stop-Process -Force; throw "it was still running" }
+}
+[Windows.UI.Notifications.ToastNotificationManager]::History.Clear($identity)
+
+Say "--- a toast the packaged app shows before it ends, and a press on it that starts the app again"
+ForgetToastMarkers
+$body = "Stopped $([guid]::NewGuid())"
+Set-Content "$toastStore\show.txt" $body -NoNewline
+$heardWatcher = WatchForToastMarker "heard.txt"
+$showing = Start-Process -Wait -PassThru $toastLauncher
+Check "the app showed its toast and ended" { if ($showing.ExitCode -eq 0) { "exit code 0" } else { $null } }
+Check "the toast is in Windows' history under the app's identity, with its tag" {
+    $tags = @([Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($identity) | ForEach-Object { $_.Tag })
+    if ($tags -contains "tclicked") { "tagged tclicked" } else { throw "the history holds [$($tags -join ', ')]" }
+}
+CheckToastPressed $body
+CheckClickHeard $heardWatcher
+[Windows.UI.Notifications.ToastNotificationManager]::History.Clear($identity)
+ForgetToastMarkers
+Start-Process -Wait $toastLauncher -ArgumentList "--uninstall" | Out-Null
+Remove-Item -Recurse -Force $toastApp -ErrorAction SilentlyContinue
 
 Say "--- an alarm the packaged app sets starts it again when it fires"
 $alarmApp = "examples\an-app-that-sets-an-alarm"

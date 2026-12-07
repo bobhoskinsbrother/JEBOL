@@ -4466,6 +4466,13 @@ The rules are `spec/notification.allium`.
   dismissal while it runs. Proved on CI's machine: a real click on GNOME's
   banner started an app that was not running, which heard
   `ActivateAction("notification-clicked", ["<tag>"])`.
+- **An app started while its last copy is quitting queues for its bus name.**
+  Asking for the name with `DO_NOT_QUEUE` was answered "exists" while the copy
+  D-Bus had just started for a click was still letting it go, so the next click
+  started a third copy, which heard nothing. The app now asks to queue
+  (`RequestName` flags 0, answered 1 or 2) and is given the name when the
+  quitting copy's connection closes; `TheLinuxNotificationsTest` holds both
+  copies on one bus and sees the owner pass from one to the other.
 - **Clicking on GNOME is Mutter's remote desktop.** GNOME 50 has no X11
   session, so CI's desktop is Wayland and `java.awt.Robot` reaches nothing of
   the shell's. The end-to-end test opens a `org.gnome.Mutter.RemoteDesktop`
@@ -4474,6 +4481,16 @@ The rules are `spec/notification.allium`.
   through PipeWire, and clicks the banner at the top centre. A locked session
   shows no banner and takes no input, so CI's desktop never locks
   (jebol-ci 2a21668).
+- **The test reads the banner from gnome-shell's accessibility tree, and
+  clicks until it is gone.** `GetItems` on gnome-shell's AT-SPI cache gives
+  every item's parent, name and role; the test finds the item saying the body,
+  climbs to the `notification` role (101) above it and reads every name under
+  that, so it asserts the title and body the banner shows, not only that one
+  appeared. A banner's extents are never on screen in AT-SPI, so the place is
+  the top centre, and a click during the banner's entrance is taken by
+  nothing: the test clicks every 100 milliseconds until the notification
+  leaves the tree, which a clicked one does. It fails if either takes longer
+  than three seconds.
 - **macOS: Objective-C blocks over FFM work, and ad-hoc signing is enough
   from an Applications folder.** A probe built with jpackage and signed ad hoc
   passed `getNotificationSettingsWithCompletionHandler:`,
@@ -4485,7 +4502,71 @@ The rules are `spec/notification.allium`.
   system answered "Notifications are not allowed for this application"
   without asking; copied to `~/Applications` it asked. A packaged app is
   installed into `/Applications`, so no Developer ID is needed for 2f.
-- **The Mac's real clicks** are `java.awt.Robot`, which needs Accessibility
-  for `/bin/bash`, the program the `jebol.try` agent starts and macOS charges
-  the grant to. SIP is on, so no play can give it: the owner gives it once at
-  the Mac, as Full Disk Access was given.
+- **The Mac's real presses are a Swift program in a launchd job of its own.**
+  macOS charges an Accessibility grant to the responsible program, and the
+  privacy database holds the test's own `java` refused, so the test does not
+  press from the JVM. It writes `press-in-a-process.swift` and a job plist to
+  a folder, and `launchctl bootstrap`s it into the signed-in session: the job
+  is `/bin/bash` running `xcrun swift`, and `/bin/bash` holds Accessibility,
+  Screen Recording and Full Disk Access. SIP is on, so no play can give them:
+  the owner gave them once at the Mac (macOS 27 calls Accessibility "Device
+  Control and Data Access"), and the Mac play reads them from the privacy
+  database and stops, listing the steps, if one is missing. The presser walks
+  the `NotificationCenter` process's accessibility tree and presses the
+  element whose text holds the body, the prompt's Allow by name, and says
+  what it pressed, which the test asserts holds the title and the body. A
+  process in no bundle never touches `UNUserNotificationCenter`, which raises
+  an Objective-C exception there that ends the JVM: it answers `no-service`
+  first.
+- **An app in front asks macOS to show its banner.** macOS shows no banner
+  for the app in front unless the delegate's
+  `willPresentNotification:withCompletionHandler:` answers banner, list and
+  sound, so the adapter answers that, and a write from the app in front
+  waits until macOS has asked.
+- **Windows: WinRT over FFM, and the activator 2e registers.** A toast is
+  shown with `CreateToastNotifierWithId`, tagged with the key (hashed to 64
+  characters past that) in the group `jebol`, and taken back from the
+  history. `Setting` answers `ERROR_NOT_FOUND` for an app registered only
+  under `HKCU\Software\Classes\AppUserModelId` until Windows has recorded it;
+  then the user's switch is read from
+  `…\Notifications\Settings\<id>\Enabled`, and an unregistered id is
+  `no-service`. Once Windows' notification platform has recorded the switch
+  off, writing `Enabled=1` does not turn it on again (seen on CI's machine), so
+  the refusal test uses a fresh identity each run. A click reaches the app
+  through the `CustomActivator` class the app registers with
+  `CoRegisterClassObject` at launch: a running app is called, and a stopped one
+  is started with `-Embedding`, which the launch drops. The functional test
+  makes that call from PowerShell as the shell makes it; dismissals come from
+  the toast's `Dismissed` event, `UserCanceled` alone.
+- **Windows' app stage presses the toast on screen.** The toast is a
+  `Windows.UI.Core.CoreWindow` titled "New notification" belonging to the
+  shell, which neither UI Automation's root nor `EnumWindows` lists, so the
+  stage finds it with `FindWindowEx` by its class. UI Automation reads the
+  toast's text, "New notification from <app>, <title>, <body>", and invokes
+  it. A press during the toast's entrance does nothing, so the stage presses
+  every 100 milliseconds until the toast leaves the screen, and asserts the
+  text it read. A running app started from the desktop hears the press
+  through its activator, and a stopped one is started and hears it. Windows
+  holds the next toast back about seven seconds after one is pressed
+  (6.9 and 7.2 measured), so the stage waits ten for a toast, not three.
+- **Android:** a `PendingIntent` to the activity that showed it, whose flags
+  are set rather than added to, since the launch intent carries
+  `CLEAR_TASK`, which would rebuild a running activity instead of reaching
+  `onNewIntent`. `POST_NOTIFICATIONS` comes from `uses`; an app without it is
+  `no-service`, rather than the silent denial Android gives.
+- **The web:** the page's prompt asks before the browser's, and the service
+  worker shows, clicks and closes, posting the answer to the page, or opening
+  it when none is open.
+- **WAIT on the window and a notification port together** delivered nothing
+  from the notification port: with `system/ports/event` among the ports, WAIT
+  listened to the screen alone. It now also delivers what the other ports
+  were posted.
+- **CI runs the GNOME test in the signed-in session** (owner: CI runs every
+  test). CI's Linux suites run under Xvfb as `laminar`, where GNOME's banner
+  does not exist, so the test needs `GNOME_DESKTOP` and is left out there; a
+  job of its own, `desktopSessionTests-linux`, runs `:devtools:windowTests`
+  with `-PrequirementsMustBeMet=true` in the desktop user's GNOME session
+  (jebol-ci 6fde303). The Mac's tests run in CI's Mac job. A try and a CI job
+  never share a machine's desktop: each holds it while it runs, and CI's Mac
+  job has an agent and a folder of its own, since run 13 read a try's result
+  as its own.

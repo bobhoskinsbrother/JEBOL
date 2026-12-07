@@ -18,6 +18,7 @@ public final class ShippedPageBounds {
                 .grant(HostService.MIDI)
                 .grant(HostService.WEB)
                 .grant(HostService.SCHEDULED_JOB)
+                .grant(HostService.NOTIFICATIONS)
                 .markUnavailable(HostService.FOREGROUND_SERVICE)
                 .markUnavailable(HostService.ALARM)
                 .markUnavailable(HostService.NETWORK)

@@ -76,6 +76,19 @@ final class PageEvent {
         }));
     }
 
+    boolean isNotificationAnswer() {
+        return eventFields.text("type").filter("notification"::equals).isPresent()
+                && eventFields.text("key").isPresent();
+    }
+
+    Optional<String> readNotificationKey() {
+        return isNotificationAnswer() ? eventFields.text("key") : Optional.empty();
+    }
+
+    Optional<String> readNotificationAnswer() {
+        return isNotificationAnswer() ? eventFields.text("answer") : Optional.empty();
+    }
+
     boolean isFiring() {
         return eventFields.text("type").filter("fired"::equals).isPresent();
     }

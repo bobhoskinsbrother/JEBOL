@@ -11,6 +11,7 @@ dependencies {
     implementation(core)
     "testFixturesImplementation"(gradleTestKit())
     "endToEndTestImplementation"(testFixtures(project(":web")))
+    "endToEndTestImplementation"(project(":desktop"))
 }
 
 val androidPackagingTest = sourceSets.create("androidPackagingTest") {
@@ -24,6 +25,7 @@ configurations.named("androidPackagingTestRuntimeOnly") {
     extendsFrom(configurations["functionalTestRuntimeOnly"])
 }
 resolvesForDesktopJava(androidPackagingTest)
+compilesForDesktopJava(sourceSets["endToEndTest"])
 
 gradlePlugin {
     plugins {

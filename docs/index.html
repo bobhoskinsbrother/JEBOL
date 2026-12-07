@@ -256,6 +256,49 @@ scheduled                                    ; [[sync [every 15 minutes] %sync.r
 </div>
 </div>
 
+<h2 id="notifications">Notifications</h2>
+
+<pre class="language-rebol">write notification:// [title: "Backup" body: "Finished at 14:02"]
+
+n: open notification://
+write n [title: "New message" body: "From Sam" tag: "inbox"]
+n/awake: func [event] [
+    switch event/type [
+        active [print ["clicked" event/data]]
+        close  [print ["dismissed" event/data]]
+    ]
+    false
+]
+wait [n 60]
+close n                                      ; takes back what n showed</pre>
+
+<p><code>write</code> shows one. <code>title</code> is required; <code>body</code> and <code>tag</code> are optional strings, and any other field is <code>invalid-arg</code>. A notification with the same <code>tag</code> replaces the one shown before it; one with no tag replaces nothing.</p>
+
+<p>A click is an <code>active</code> event on the port, and a dismissal a <code>close</code> event, with the tag in <code>event/data</code>, or <code>none</code> for an untagged one. A click that arrives before any port is open, including the click that started the app, goes to the first port the script opens. An app waiting on its window waits on both: <code>wait [gui-event-port n]</code>.</p>
+
+<p>If the user refuses, the error is <code>cannot-open</code>, saying "the user refused". Where nothing can show a notification, it is <code>no-service</code>, saying why.</p>
+
+<div class="tabs">
+<div data-tab="Linux">
+<p>A packaged app on GNOME uses GNOME's own notification service, and a click starts the app if it is not running. GNOME does not report dismissals. A bare script, or a desktop without GNOME's service, uses the freedesktop service, and hears clicks and dismissals while it runs. <code>app.reb</code> lists <code>notifications</code> in <code>uses</code>, so that a click can start the app.</p>
+</div>
+<div data-tab="Mac">
+<p>Needs a packaged app installed in an Applications folder. macOS asks the user the first time. A bare script gets <code>no-service</code>.</p>
+</div>
+<div data-tab="Windows">
+<p>Needs a packaged app, which registers itself on its first run. A click starts the app if it is not running. If the user turns the app's notifications off in Settings, the error is <code>cannot-open</code>. A bare script gets <code>no-service</code>.</p>
+</div>
+<div data-tab="Web">
+<p>The page asks the user first, in a prompt of its own, and then the browser asks. A click while the page is closed opens it.</p>
+</div>
+<div data-tab="Android">
+<p>Android asks the user the first time. A click starts the app if it is not running. <code>app.reb</code> lists <code>notifications</code> in <code>uses</code>; without it the error is <code>no-service</code>.</p>
+</div>
+<div data-tab="iOS">
+<p>Not available yet.</p>
+</div>
+</div>
+
 <h2 id="server">On a server</h2>
 
 <pre class="language-bash">jebol --screen=web my-app/   # the script runs here; a browser is its screen

@@ -73,16 +73,19 @@ public class WaitNative extends PortWakingNative {
         return (arguments, evaluator, context, refinements) -> {
             Value asked = arguments.getFirst();
             if (isAnEventPort(asked)) {
-                return waitOnScreen((PortValue) asked, evaluator);
+                return waitOnScreen((PortValue) asked, List.of(), evaluator);
             }
             List<Value> waitedOn = asked instanceof AnyBlockValue block
                     ? evaluator.evaluateEachOrRaise(block, context)
                     : List.of(asked);
             Optional<PortValue> eventPort = findEventPortAmong(waitedOn);
             if (eventPort.isPresent()) {
+                List<Value> otherPorts = waitedOn.stream()
+                        .filter(each -> each instanceof PortValue && !isAnEventPort(each))
+                        .toList();
                 return findHowLongToWaitAmong(waitedOn)
-                        .map(milliseconds -> waitOnScreenFor(eventPort.get(), milliseconds, evaluator))
-                        .orElseGet(() -> waitOnScreen(eventPort.get(), evaluator));
+                        .map(milliseconds -> waitOnScreenFor(eventPort.get(), otherPorts, milliseconds, evaluator))
+                        .orElseGet(() -> waitOnScreen(eventPort.get(), otherPorts, evaluator));
             }
             return waitForFirstToWakeWithin(waitedOn, findHowLongToWaitAmong(waitedOn), evaluator);
         };
@@ -167,10 +170,13 @@ public class WaitNative extends PortWakingNative {
         }
     }
 
-    private Value waitOnScreen(PortValue port, Evaluator evaluator) {
+    private Value waitOnScreen(PortValue port, List<Value> otherPorts, Evaluator evaluator) {
         while (isThereSomethingStillToHear(evaluator)) {
             if (doesQueuedEventWake(port, evaluator)) {
                 return NoneValue.none();
+            }
+            if (findOtherPortWoken(otherPorts, evaluator) instanceof PortValue woken) {
+                return woken;
             }
             if (!isThereSomethingStillToHear(evaluator)
                     || !sleepWithoutBeingInterrupted(SCREEN_POLL_MILLISECONDS, evaluator)) {
@@ -227,11 +233,22 @@ public class WaitNative extends PortWakingNative {
                 .findFirst();
     }
 
-    private Value waitOnScreenFor(PortValue port, long milliseconds, Evaluator evaluator) {
+    private Value findOtherPortWoken(List<Value> otherPorts, Evaluator evaluator) {
+        if (otherPorts.isEmpty()) {
+            return NoneValue.none();
+        }
+        evaluator.deliverWhatWasPosted();
+        return findWhicheverPortWoke(otherPorts, evaluator);
+    }
+
+    private Value waitOnScreenFor(PortValue port, List<Value> otherPorts, long milliseconds, Evaluator evaluator) {
         long deadline = System.nanoTime() + milliseconds * NANOSECONDS_IN_MILLISECOND;
         while (true) {
             if (doesQueuedEventWake(port, evaluator)) {
                 return port;
+            }
+            if (findOtherPortWoken(otherPorts, evaluator) instanceof PortValue woken) {
+                return woken;
             }
             long remainingNanoseconds = deadline - System.nanoTime();
             if (remainingNanoseconds <= 0

@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import org.openqa.selenium.json.Json;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -42,12 +43,14 @@ public final class AnOperatorAtThePage implements AutoCloseable {
     private static final Duration PATIENCE = Duration.ofSeconds(60);
 
     private static final List<String> PERMISSIONS_EVERY_PAGE_IS_GRANTED =
-            List.of("clipboardReadWrite", "clipboardSanitizedWrite", "midi", "midiSysex", "periodicBackgroundSync");
+            List.of("clipboardReadWrite", "clipboardSanitizedWrite", "midi", "midiSysex", "periodicBackgroundSync",
+                    "notifications");
 
     private final PageBrowsers browsers;
     private final String browserName;
     private final String origin;
     private final List<String> deniedPermissions = new ArrayList<>();
+    private final List<String> askedPermissions = new ArrayList<>();
     private final BlockingQueue<UserPromptOpened> leavePrompts = new LinkedBlockingQueue<>();
     private Optional<UserPromptOpened> openLeavePrompt = Optional.empty();
     private Optional<ChromesDevToolsSocket> serviceWorkersConsole = Optional.empty();
@@ -95,6 +98,11 @@ public final class AnOperatorAtThePage implements AutoCloseable {
 
     public AnOperatorAtThePage whoseBrowserDenies(String permission) {
         deniedPermissions.add(permission);
+        return this;
+    }
+
+    public AnOperatorAtThePage whoseBrowserAsksFor(String permission) {
+        askedPermissions.add(permission);
         return this;
     }
 
@@ -160,12 +168,19 @@ public final class AnOperatorAtThePage implements AutoCloseable {
                 "permissions", PERMISSIONS_EVERY_PAGE_IS_GRANTED,
                 "browserContextId", userContext));
         for (String permission : deniedPermissions) {
-            chrome.executeCdpCommand("Browser.setPermission", Map.of(
-                    "permission", Map.of("name", permission),
-                    "setting", "denied",
-                    "origin", origin,
-                    "browserContextId", userContext));
+            setChromesPermission(chrome, permission, "denied");
         }
+        for (String permission : askedPermissions) {
+            setChromesPermission(chrome, permission, "prompt");
+        }
+    }
+
+    private void setChromesPermission(ChromeDriver chrome, String permission, String setting) {
+        chrome.executeCdpCommand("Browser.setPermission", Map.of(
+                "permission", Map.of("name", permission),
+                "setting", setting,
+                "origin", origin,
+                "browserContextId", userContext));
     }
 
     private void watchForLeavePrompts() {
@@ -276,6 +291,48 @@ public final class AnOperatorAtThePage implements AutoCloseable {
         worker.listen("Runtime.exceptionThrown", thrown -> serviceWorkerSaid.add("thrown " + thrown.get("exceptionDetails")));
         worker.send("Runtime.enable", Map.of());
         serviceWorkersConsole = Optional.of(worker);
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> readTheNotificationsShown() {
+        Object shown = evaluateInTheServiceWorker("""
+                self.registration.getNotifications().then(shown => JSON.stringify(shown.map(each =>
+                    ({ title: each.title, body: each.body, tag: each.tag }))))""");
+        return new Json().toType(String.valueOf(shown), Json.LIST_OF_MAPS_TYPE);
+    }
+
+    public void clicksTheNotificationTagged(String tag) {
+        answerTheNotificationTagged(tag, "notificationclick");
+    }
+
+    public void dismissesTheNotificationTagged(String tag) {
+        answerTheNotificationTagged(tag, "notificationclose");
+    }
+
+    private void answerTheNotificationTagged(String tag, String eventName) {
+        Object answered = evaluateInTheServiceWorker("""
+                self.registration.getNotifications({ tag: %s }).then(shown => {
+                  if (shown.length === 0) {
+                    return 'none';
+                  }
+                  try {
+                    self.dispatchEvent(new NotificationEvent(%s, { notification: shown[0] }));
+                  } catch (extendingAnUntrustedEvent) {
+                  }
+                  return 'answered';
+                })""".formatted(new Json().toJson(tag), new Json().toJson(eventName)));
+        if (!"answered".equals(answered)) {
+            throw new IllegalStateException("no notification tagged " + tag + " was showing: " + answered);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Object evaluateInTheServiceWorker(String expression) {
+        listenToTheServiceWorker();
+        Map<String, Object> evaluated = serviceWorkersConsole.orElseThrow().send("Runtime.evaluate", Map.of(
+                "expression", expression, "awaitPromise", true, "returnByValue", true));
+        Map<String, Object> result = (Map<String, Object>) ((Map<String, Object>) evaluated.get("result")).get("result");
+        return result.get("value");
     }
 
     public List<String> readTheServiceWorkersConsole() {

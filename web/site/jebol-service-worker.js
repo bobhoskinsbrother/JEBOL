@@ -66,6 +66,42 @@ self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
+function jebolKeyOf(notification) {
+  return notification.data && typeof notification.data.jebolKey === 'string' ? notification.data.jebolKey : null;
+}
+
+function openPages() {
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+}
+
+self.addEventListener('notificationclick', event => {
+  const key = jebolKeyOf(event.notification);
+  if (key === null) {
+    return;
+  }
+  event.notification.close();
+  const told = { type: 'notification', answer: 'clicked', key: key };
+  event.waitUntil(openPages().then(pages => {
+    if (pages.length > 0) {
+      pages[0].postMessage(told);
+      return pages[0].focus().catch(() => null);
+    }
+    return self.clients.openWindow(self.registration.scope).then(page => page && page.postMessage(told));
+  }));
+});
+
+self.addEventListener('notificationclose', event => {
+  const key = jebolKeyOf(event.notification);
+  if (key === null) {
+    return;
+  }
+  event.waitUntil(openPages().then(pages => {
+    if (pages.length > 0) {
+      pages[0].postMessage({ type: 'notification', answer: 'dismissed', key: key });
+    }
+  }));
+});
+
 self.addEventListener('periodicsync', event => {
   let scheduled;
   try {

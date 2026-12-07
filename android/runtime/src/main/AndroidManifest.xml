@@ -12,6 +12,9 @@
             android:name="org.jebol.android.JebolAlarmReceiver"
             android:exported="false" />
         <receiver
+            android:name="org.jebol.adapter.android.JebolNotificationDismissed"
+            android:exported="false" />
+        <receiver
             android:name="org.jebol.android.JebolBootReceiver"
             android:exported="false">
             <intent-filter>

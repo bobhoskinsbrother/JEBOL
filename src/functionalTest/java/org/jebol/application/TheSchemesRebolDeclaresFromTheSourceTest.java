@@ -13,6 +13,8 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,13 +42,25 @@ class TheSchemesRebolDeclaresFromTheSourceTest {
         return declared;
     }
 
+    static List<String> listBuildsOwnSchemes() {
+        List<String> declared = new ArrayList<>();
+        Matcher named = Pattern.compile("sys/make-scheme \\[.*? name: '([a-z-]+)").matcher(readResource("/org/jebol/boot/schemes.reb"));
+        while (named.find()) {
+            declared.add(named.group(1));
+        }
+        return declared;
+    }
+
     private static String readTheBorrowedPortFile() {
         return readTheBorrowedFile("sys-ports.reb");
     }
 
     private static String readTheBorrowedFile(String name) {
-        try (InputStream open = TheSchemesRebolDeclaresFromTheSourceTest.class
-                .getResourceAsStream("/org/jebol/mezz/" + name)) {
+        return readResource("/org/jebol/mezz/" + name);
+    }
+
+    private static String readResource(String path) {
+        try (InputStream open = TheSchemesRebolDeclaresFromTheSourceTest.class.getResourceAsStream(path)) {
             return new String(open.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
@@ -81,11 +95,17 @@ class TheSchemesRebolDeclaresFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("nothing is registered that Rebol does not declare, bar the protocols and BUNDLED")
+        @DisplayName("the build's own boot file declares BUNDLED and NOTIFICATION")
+        void declareTheBuildsOwn() {
+            assertThat(listBuildsOwnSchemes()).containsExactly(THE_BUILDS_OWN_SCHEME, "notification");
+        }
+
+        @Test
+        @DisplayName("nothing is registered that Rebol does not declare, bar the protocols and the build's own")
         void inventNothingBesideBundled() {
             List<String> allowed = new ArrayList<>(listTheSchemesTheLibraryDeclares());
             allowed.addAll(listTheSchemesTheOptionalSysFilesDeclare());
-            allowed.add(THE_BUILDS_OWN_SCHEME);
+            allowed.addAll(listBuildsOwnSchemes());
             String registered = answerTo("mold sort copy words-of system/schemes");
             for (String name : registered
                     .replaceAll("[\\[\\]\"{}]", "").trim().split("\\s+")) {

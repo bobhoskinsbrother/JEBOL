@@ -1,9 +1,12 @@
 package org.jebol.android;
 
 import android.content.Context;
+import android.content.Intent;
 
 import org.jebol.adapter.android.ActivityRequests;
 import org.jebol.adapter.android.AndroidBackground;
+import org.jebol.adapter.android.AndroidNotifications;
+import org.jebol.adapter.android.NotificationHub;
 import org.jebol.adapter.android.FiringHub;
 import org.jebol.adapter.android.AndroidHistory;
 import org.jebol.adapter.android.AndroidHost;
@@ -59,9 +62,16 @@ public final class AppSession implements AutoCloseable {
         OneSurfaceScreen screen = OneSurfaceScreen.showTo(view, history, ports.carriedFiles());
         view.reportTo(screen);
         Interpreter interpreter = Interpreter.createOn(ports.withScreen(screen)
-                .withBackground(AndroidBackground.of(context)), output, bounds);
+                .withBackground(AndroidBackground.of(context))
+                .withNotifications(new AndroidNotifications(context, requests, () -> reopening(context, requests))),
+                output, bounds);
         FiringHub.appStarted();
         return new AppSession(history, screen, interpreter);
+    }
+
+    private static Intent reopening(Context context, Optional<ActivityRequests> requests) {
+        return requests.map(asked -> asked.activity().getIntent())
+                .orElseGet(() -> context.getPackageManager().getLaunchIntentForPackage(context.getPackageName()));
     }
 
     public static Bounds appBounds() {
@@ -82,6 +92,7 @@ public final class AppSession implements AutoCloseable {
                 .grant(HostService.FOREGROUND_SERVICE)
                 .grant(HostService.SCHEDULED_JOB)
                 .grant(HostService.ALARM)
+                .grant(HostService.NOTIFICATIONS)
                 .markUnavailable(HostService.MIDI)
                 .markUnavailable(HostService.WEB)
                 .markUnavailable(HostService.PROCESSES)
@@ -113,6 +124,7 @@ public final class AppSession implements AutoCloseable {
     @Override
     public void close() {
         FiringHub.appStopped();
+        NotificationHub.stopHearing();
         interpreter.cancel();
     }
 }

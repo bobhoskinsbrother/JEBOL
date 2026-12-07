@@ -35,6 +35,14 @@ class APackagedAppIsStartedFromItsLaunchersPropertiesTest {
     }
 
     @Test
+    @DisplayName("-Embedding, which Windows adds when a toast's click starts the app through COM, is not given to the script")
+    void comsEmbeddingIsNotTheScripts() {
+        String[] started = PackagedApp.argumentsFrom(LAUNCHED, new String[]{"-Embedding"});
+
+        assertThat(started).endsWith("--screen=window", "main.reb");
+    }
+
+    @Test
     @DisplayName("--uninstall given to the launcher reaches the packaged app")
     void uninstallReachesThePackagedApp() {
         String[] started = PackagedApp.argumentsFrom(LAUNCHED, new String[]{"--uninstall"});

@@ -261,6 +261,50 @@ class JebolAsks {
     }
   }
 
+  async notifyingRegistration(ask) {
+    if (!('serviceWorker' in navigator) || typeof Notification === 'undefined') {
+      this.refuse(ask, 'this browser has no notifications');
+      return null;
+    }
+    return navigator.serviceWorker.ready;
+  }
+
+  askToNotify() {
+    return new Promise(answered => {
+      const prompt = this.showPrompt('The app asks to show you notifications.', 'Allow…', []);
+      prompt.onYes = () => Notification.requestPermission().then(answered, () => answered('denied'));
+      prompt.onNo = () => answered('denied');
+      prompt.onCancel = () => answered('denied');
+    });
+  }
+
+  async answerNotificationShow(ask) {
+    const registration = await this.notifyingRegistration(ask);
+    if (!registration) {
+      return;
+    }
+    const permission = Notification.permission === 'default' ? await this.askToNotify() : Notification.permission;
+    if (permission !== 'granted') {
+      this.decline(ask);
+      return;
+    }
+    const shown = { tag: ask.key, data: { jebolKey: ask.key } };
+    if (typeof ask.body === 'string') {
+      shown.body = ask.body;
+    }
+    await registration.showNotification(ask.title, shown);
+    this.give(ask);
+  }
+
+  async answerNotificationClose(ask) {
+    const registration = await this.notifyingRegistration(ask);
+    if (!registration) {
+      return;
+    }
+    (await registration.getNotifications({ tag: ask.key })).forEach(shown => shown.close());
+    this.give(ask);
+  }
+
   async answerMidiPorts(ask) {
     const access = await this.reachMidi(ask);
     if (!access) {

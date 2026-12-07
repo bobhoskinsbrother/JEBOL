@@ -4,6 +4,9 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.Until;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -50,5 +53,22 @@ class AnAppOfOnesOwnEndToEndTest {
         app.tapAt(button);
 
         assertThat(app.waitForLineStarting("notes 1", PATIENCE)).isEqualTo("notes 1");
+    }
+
+    @Test
+    @DisplayName("the example app's reminder is in the shade, under the permission its app.reb uses, and a click on it is heard")
+    void itsReminderIsShownAndHeard() {
+        TheApp.notLaunched().shell("pm grant " + IDENTITY + " android.permission.POST_NOTIFICATIONS");
+        app = TheApp.launchedAfreshFromPackage(IDENTITY);
+        String line = app.waitForLineStarting("reminder-at ", PATIENCE);
+
+        app.tapAt(app.readPairAfter(line, "reminder-at "));
+        assertThat(app.waitForLineStarting("reminded", PATIENCE)).isEqualTo("reminded");
+        app.device().openNotification();
+        UiObject2 reminder = app.device().wait(Until.findObject(By.text("You have 0 notes")), PATIENCE.toMillis());
+        assertThat(reminder).as("the example app's reminder in the shade").isNotNull();
+        reminder.click();
+
+        assertThat(app.waitForLineStarting("heard ", PATIENCE)).isEqualTo("heard active notes");
     }
 }

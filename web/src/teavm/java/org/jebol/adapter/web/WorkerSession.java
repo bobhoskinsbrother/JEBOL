@@ -34,6 +34,7 @@ final class WorkerSession implements PageViewer {
     private final PickedFiles files;
     private final PageMidiDevices midi;
     private final WebBackground background;
+    private final PageNotifications notifications;
     private final OneSurfaceScreen screen;
     private final Interpreter interpreter;
     private final HistoryMessage history = new HistoryMessage();
@@ -48,10 +49,11 @@ final class WorkerSession implements PageViewer {
         files = new PickedFiles(new MemoryFiles(BrowserStore.openForPage()), PICK_FOLDER, page);
         midi = new PageMidiDevices(page, this::takePostedLines);
         background = new WebBackground(page);
+        notifications = new PageNotifications(page);
         HostPorts ports = HostPorts.none()
                 .withCarriedFiles(new ClasspathFiles())
                 .withMachine(new PropertiesMachine())
-                .withPause(new ThreadPause())
+                .withPause(new PageListeningPause(new ThreadPause(), this::takePostedLines))
                 .withDigests(new BrowserDigests())
                 .withConsole(console)
                 .withFiles(files)
@@ -60,7 +62,8 @@ final class WorkerSession implements PageViewer {
                 .withClipboard(new PageClipboard(page))
                 .withMidiDevices(midi)
                 .withImages(new BrowserImageCodec(new BrowserImages()))
-                .withBackground(background);
+                .withBackground(background)
+                .withNotifications(notifications);
         screen = PageScreen.showTo(this, ports.carriedFiles());
         interpreter = Interpreter.createOn(ports.withScreen(screen), this::relayPrinted,
                 addSiteExtensions(new ShippedPageBounds().bounds()));
@@ -169,6 +172,8 @@ final class WorkerSession implements PageViewer {
             }
         } else if (said.isKeyboardMeasurement()) {
             screen.measureKeyboard(said.height());
+        } else if (said.isNotificationAnswer()) {
+            notifications.take(said);
         } else if (said.isFiring()) {
             said.readFiring().ifPresent(background::hear);
         } else if (said.isFile()) {

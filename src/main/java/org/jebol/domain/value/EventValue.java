@@ -40,7 +40,8 @@ public record EventValue(
         Set<EventValue.Flag> flags,
         EventValue.Model model,
         int data,
-        Value attached) implements Value {
+        Value attached,
+        Value carried) implements Value {
 
     /** The flags byte. {@code EVF_*} in reb-event.h. */
     public enum Flag {
@@ -69,6 +70,17 @@ public record EventValue(
 
     public EventValue {
         flags = Set.copyOf(flags);
+    }
+
+    public EventValue(int typeIndex, Set<Flag> flags, Model model, int data, Value attached) {
+        this(typeIndex, flags, model, data, attached, NoneValue.none());
+    }
+
+    public EventValue withCarried(Value given) {
+        Set<Flag> now = EnumSet.noneOf(Flag.class);
+        now.addAll(flags);
+        now.add(Flag.HAS_DATA);
+        return new EventValue(typeIndex, now, model, data, attached, given);
     }
 
     /** What {@code CLEARS(out)} leaves: no type, no flags, model zero, no data. */
@@ -100,11 +112,11 @@ public record EventValue(
     };
 
     public EventValue withType(int index) {
-        return new EventValue(index, flags, model, data, attached);
+        return new EventValue(index, flags, model, data, attached, carried);
     }
 
     public EventValue withModel(Model given) {
-        return new EventValue(typeIndex, flags, given, data, attached);
+        return new EventValue(typeIndex, flags, given, data, attached, carried);
     }
 
     public EventValue withAttached(Model given, Value held) {
@@ -124,14 +136,14 @@ public record EventValue(
         now.addAll(flags);
         now.remove(raised == Flag.HAS_XY ? Flag.HAS_CODE : Flag.HAS_XY);
         now.add(raised);
-        return new EventValue(typeIndex, now, model, given, attached);
+        return new EventValue(typeIndex, now, model, given, attached, carried);
     }
 
     public EventValue withFlag(Flag raised) {
         Set<Flag> now = EnumSet.noneOf(Flag.class);
         now.addAll(flags);
         now.add(raised);
-        return new EventValue(typeIndex, now, model, data, attached);
+        return new EventValue(typeIndex, now, model, data, attached, carried);
     }
 
     public EventValue withHeldData(Value held) {

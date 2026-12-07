@@ -68,6 +68,9 @@ public final class EventPath {
     }
 
     private static Value heldData(EventValue event) {
+        if (event.model() == EventValue.Model.PORT) {
+            return event.has(EventValue.Flag.HAS_DATA) ? event.carried() : NoneValue.none();
+        }
         if (!event.has(EventValue.Flag.HAS_DATA) || !carriesData(event.typeIndex())) {
             return NoneValue.none();
         }
