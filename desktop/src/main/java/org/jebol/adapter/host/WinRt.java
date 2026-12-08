@@ -27,7 +27,6 @@ final class WinRt {
     static final int NO_INTERFACE = 0x80004002;
     static final int FAILED = 0x80004005;
     static final UUID UNKNOWN = UUID.fromString("00000000-0000-0000-C000-000000000046");
-    static final UUID AGILE = UUID.fromString("94EA2B94-E9CC-49E0-C0FF-EE64CA8F5B90");
     static final FunctionDescriptor QUERY_INTERFACE = FunctionDescriptor.of(ValueLayout.JAVA_INT,
             ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
     static final FunctionDescriptor COUNT = FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS);
@@ -159,14 +158,12 @@ final class WinRt {
         }
     }
 
-    static MemorySegment object(List<MemorySegment> methods) {
+    static MemorySegment vtable(List<MemorySegment> methods) {
         MemorySegment vtable = FOREVER.allocate(ValueLayout.ADDRESS, methods.size());
         for (int slot = 0; slot < methods.size(); slot++) {
             vtable.setAtIndex(ValueLayout.ADDRESS, slot, methods.get(slot));
         }
-        MemorySegment object = FOREVER.allocate(ValueLayout.ADDRESS);
-        object.set(ValueLayout.ADDRESS, 0, vtable);
-        return object;
+        return vtable;
     }
 
     static MemorySegment upcall(MethodHandle target, FunctionDescriptor shape) {
@@ -190,7 +187,7 @@ final class WinRt {
     private static int answerQuery(Set<UUID> interfaces, MemorySegment self, MemorySegment wanted, MemorySegment answer) {
         MemorySegment out = answer.reinterpret(ValueLayout.ADDRESS.byteSize());
         UUID asked = readGuid(wanted);
-        if (asked.equals(UNKNOWN) || asked.equals(AGILE) || interfaces.contains(asked)) {
+        if (asked.equals(UNKNOWN) || interfaces.contains(asked)) {
             out.set(ValueLayout.ADDRESS, 0, self);
             return OK;
         }

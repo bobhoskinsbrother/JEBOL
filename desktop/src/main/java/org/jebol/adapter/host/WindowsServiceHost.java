@@ -10,6 +10,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.locks.LockSupport;
 
 @SuppressWarnings("restricted")
 public final class WindowsServiceHost {
@@ -80,6 +81,13 @@ public final class WindowsServiceHost {
             report(SERVICE_STOPPED, 0);
         } catch (Throwable failed) {
             report(SERVICE_STOPPED, 0);
+        }
+        holdThreadUntilProcessExits();
+    }
+
+    private static void holdThreadUntilProcessExits() {
+        while (true) {
+            LockSupport.park();
         }
     }
 

@@ -94,9 +94,10 @@ public final class WindowsToasts implements NotificationPort {
         try {
             winRt = new WinRt();
             winRt.enterApartment();
-            dismissedHandler = WinRt.object(handlerMethods());            MemorySegment factory = WinRt.object(factoryMethods(WinRt.object(activationMethods())));
-            try (Arena arena = Arena.ofConfined()) {
-                int ignoredRegistered = winRt.registerClassObject(activator, factory, arena.allocate(ValueLayout.JAVA_INT));            }
+            SingleThreadCallback callbacks = SingleThreadCallback.windows();
+            dismissedHandler = callbacks.handOver(WinRt.vtable(handlerMethods()), DISMISSED_HANDLER, 0);
+            int ignoredRegistered = callbacks.registerClassObject(activator, WinRt.vtable(factoryMethods()),
+                    WinRt.vtable(activationMethods()));
         } catch (RuntimeException | LinkageError unserved) {
             winRt = null;
         }
@@ -327,11 +328,11 @@ public final class WindowsToasts implements NotificationPort {
         }
     }
 
-    private int createInstance(MemorySegment callback, MemorySegment self, MemorySegment outer, MemorySegment wanted,
-                               MemorySegment answer) {
+    private int createInstance(MemorySegment self, MemorySegment outer, MemorySegment wanted, MemorySegment answer) {
         MemorySegment out = answer.reinterpret(ValueLayout.ADDRESS.byteSize());
-        UUID asked = WinRt.readGuid(wanted);        if (asked.equals(ACTIVATION_CALLBACK) || asked.equals(WinRt.UNKNOWN)) {
-            out.set(ValueLayout.ADDRESS, 0, callback);
+        UUID asked = WinRt.readGuid(wanted);
+        if (asked.equals(ACTIVATION_CALLBACK) || asked.equals(WinRt.UNKNOWN)) {
+            out.set(ValueLayout.ADDRESS, 0, MemorySegment.ofAddress(SingleThreadCallback.readId(self)));
             return WinRt.OK;
         }
         out.set(ValueLayout.ADDRESS, 0, MemorySegment.NULL);
@@ -356,10 +357,10 @@ public final class WindowsToasts implements NotificationPort {
         return methods;
     }
 
-    private List<MemorySegment> factoryMethods(MemorySegment callback) {
+    private List<MemorySegment> factoryMethods() {
         List<MemorySegment> methods = new ArrayList<>(WinRt.unknownMethods(Set.of(CLASS_FACTORY)));
-        MethodHandle create = MethodHandles.insertArguments(bound("createInstance", MemorySegment.class,
-                MemorySegment.class, MemorySegment.class, MemorySegment.class, MemorySegment.class), 0, callback);
+        MethodHandle create = bound("createInstance", MemorySegment.class, MemorySegment.class, MemorySegment.class,
+                MemorySegment.class);
         methods.add(WinRt.upcall(create, shape(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
                 ValueLayout.ADDRESS)));
         try {

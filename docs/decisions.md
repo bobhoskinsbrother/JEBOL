@@ -4684,3 +4684,55 @@ The rules are `spec/location.allium`.
   A refusal leaves `USER_SET` on the permission, which `pm revoke` keeps, and
   a second refusal stops Android asking, so the example app's test clears its
   own package's flags with `pm clear-permission-flags` beside each revoke.
+
+## 84. Windows calls back on one thread of JEBOL's own
+
+CI run 24, 2026-12-07: one of Windows' four desktop functional forks froze in
+`HostMachineTest` and Gradle waited until the job was killed. Measured with
+`scripts/probes/upcall-thread-exit.sh`, whose transcript is beside it.
+
+- **What freezes.** On Windows a JVM freezes for good when a native thread
+  that made a Java upcall exits while Java starts a thread. The upcall
+  attached the thread to the JVM, its exit detaches it while Windows holds
+  the loader lock, and the detach needs the JVM's `Threads_lock`. The probe
+  freezes JDK 25 within a second, three runs in three, with `Threads_lock`
+  held by a thread the JVM does not list; with no threads started beside it,
+  or with allocating or loading a library instead, it runs thirty seconds.
+  No OpenJDK bug names it (JDK-8391662 is the same detach after the VM has
+  exited).
+- **How CI met it.** The frozen fork ran `WindowsLocationTest`, whose WinRT
+  callbacks ran as upcalls on Windows' thread pool, and a minute later
+  `HostMachineTest`, which starts threads with each interpreter: Windows
+  retired an idle pool thread while it ran. The fork's GC log stopped at the
+  same second, and its results stopped mid-class. A packaged app reading
+  location, showing a notification or running as a service could freeze the
+  same way.
+- **So no Java upcall runs on a thread Windows made and will end.**
+  `SingleThreadCallback` is one daemon thread in a single-threaded COM
+  apartment pumping messages. A callback object is built there and marshalled
+  from there, and WinRT, in the multithreaded apartment, is handed the proxy:
+  Windows' pool threads call the proxy, and COM delivers the call to that
+  thread. Windows registers a marshalling stub for each interface handed over
+  (`HKCR\Interface\{iid}\ProxyStubClsid32`, read on the CI machine): the
+  location's completion, move and status handlers, the toast's dismissal
+  handler and its activation callback. The objects no longer answer
+  `IAgileObject`, which would let COM skip the proxy.
+- **An object carries an id, not an address.** Through a proxy, the sender and
+  the operation a callback is given are proxies too, with addresses of their
+  own, so a read or a watch is found by the id its callback object carries
+  after its method table. A toast's class factory carries the address of its
+  activation callback the same way.
+- **The toast activator is registered from that thread**, so COM delivers an
+  activation from another process there rather than on its RPC threads.
+- **A Windows service's `ServiceMain` never returns.** Its thread is made by
+  the service dispatcher and attached by its upcall; it reports
+  `SERVICE_STOPPED` and parks, `StartServiceCtrlDispatcher` returns on that
+  report, and the process ends with the thread still attached.
+- **Held by tests.** `AWindowsCallbackIsBuiltOnlyBySingleThreadCallbackTest`
+  allows a callback object to be built only by `SingleThreadCallback` and an
+  upcall stub to be made only by `WinRt`, `ObjC` (the Mac, where a thread's
+  exit takes no such lock) and the service host; `SingleThreadCallbackTest`
+  calls a handed-over object from other threads and finds the call on its
+  thread; the location and toast tests record the thread each callback
+  arrives on; the app stage checks that a service whose script ends stops and
+  leaves no process.

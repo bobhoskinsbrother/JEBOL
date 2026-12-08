@@ -486,7 +486,8 @@ $serviceApp = "examples\an-app-that-runs-as-a-service"
 if (Test-Path $serviceApp) { Remove-Item -Recurse -Force $serviceApp }
 Copy-Item -Recurse $example $serviceApp
 Remove-Item -Recurse -Force "$serviceApp\build" -ErrorAction SilentlyContinue
-Set-Content "$serviceApp\main.reb" "REBOL []`r`nwrite %service-ran.txt `"the service ran`"`r`nforever [wait 60]`r`n" -Encoding ASCII
+Set-Content "$serviceApp\main.reb" ("REBOL []`r`neither exists? %service-ran.txt [`r`n    write %service-ended.txt `"the service ended`"`r`n][`r`n" +
+    "    write %service-ran.txt `"the service ran`"`r`n    forever [wait 60]`r`n]`r`n") -Encoding ASCII
 Push-Location $serviceApp
 OutputOf { ..\..\gradlew.bat packageService --console=plain -q } | ForEach-Object { Add-Content -Path "..\..\$report" -Value $_ -Encoding UTF8 }
 Pop-Location
@@ -514,6 +515,17 @@ Check "the service stops when Windows asks it to" {
     Stop-Service -Name $identity -ErrorAction Stop
     (Get-Service -Name $identity).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(60))
     "Stopped"
+}
+Check "a service whose script ends stops by itself, and its process ends" {
+    Remove-Item "$serviceStore\service-ended.txt" -ErrorAction SilentlyContinue
+    $servicePath = (Get-CimInstance Win32_Service -Filter "Name='$identity'").PathName
+    $serviceExe = [regex]::Match($servicePath, '^"?([^"]+?\.exe)').Groups[1].Value
+    (Get-Service -Name $identity).Start()
+    (Get-Service -Name $identity).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(60))
+    $left = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $serviceExe })
+    $left | ForEach-Object { Wait-Process -Id $_.ProcessId -Timeout 30 -ErrorAction SilentlyContinue }
+    $stillThere = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $serviceExe })
+    if ((Test-Path "$serviceStore\service-ended.txt") -and $stillThere.Count -eq 0) { "Stopped, no process left" } else { $null }
 }
 UninstallNotes
 Check "the uninstaller removed the service" {

@@ -37,12 +37,16 @@ class WindowsLocationTest {
 
         @Override
         public void moved(Position position) {
-            moves.add("moved");
+            moves.add("moved" + elsewhereThanTheCallbackThread());
         }
 
         @Override
         public void lost(String because) {
-            moves.add("lost " + because);
+            moves.add("lost " + because + elsewhereThanTheCallbackThread());
+        }
+
+        private static String elsewhereThanTheCallbackThread() {
+            return SingleThreadCallback.windows().isCurrent() ? "" : " on " + Thread.currentThread().getName();
         }
 
         String next() throws InterruptedException {

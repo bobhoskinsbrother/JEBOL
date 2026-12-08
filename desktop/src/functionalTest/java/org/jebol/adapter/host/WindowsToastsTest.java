@@ -51,14 +51,18 @@ class WindowsToastsTest {
         toasts.hear(new NotificationAnswers() {
             @Override
             public void clicked(String key) {
-                HEARD.add("clicked " + key);
+                HEARD.add("clicked " + key + elsewhereThanTheCallbackThread());
             }
 
             @Override
             public void dismissed(String key) {
-                HEARD.add("dismissed " + key);
+                HEARD.add("dismissed " + key + elsewhereThanTheCallbackThread());
             }
         });
+    }
+
+    private static String elsewhereThanTheCallbackThread() {
+        return SingleThreadCallback.windows().isCurrent() ? "" : " on " + Thread.currentThread().getName();
     }
 
     @AfterEach
