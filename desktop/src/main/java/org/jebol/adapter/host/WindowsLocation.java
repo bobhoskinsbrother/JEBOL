@@ -30,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class WindowsLocation implements LocationPort {
 
@@ -99,13 +100,14 @@ public final class WindowsLocation implements LocationPort {
 
     private static final Map<Long, CompletableFuture<Integer>> COMPLETIONS = new ConcurrentHashMap<>();
     private static final Map<Long, LocationMoves> WATCHES = new ConcurrentHashMap<>();
-    private static final MemorySegment COMPLETED_DELEGATE = delegate(GEOPOSITION_COMPLETED, "completed",
+    private static final AtomicLong NEXT_ID = new AtomicLong();
+    private static final MemorySegment COMPLETED_METHODS = delegateMethods(GEOPOSITION_COMPLETED, "completed",
             MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class, int.class),
             FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
-    private static final MemorySegment MOVED_DELEGATE = delegate(POSITION_CHANGED_HANDLER, "moved",
+    private static final MemorySegment MOVED_METHODS = delegateMethods(POSITION_CHANGED_HANDLER, "moved",
             MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class, MemorySegment.class),
             FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-    private static final MemorySegment STATUS_DELEGATE = delegate(STATUS_CHANGED_HANDLER, "statusChanged",
+    private static final MemorySegment STATUS_METHODS = delegateMethods(STATUS_CHANGED_HANDLER, "statusChanged",
             MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class, MemorySegment.class),
             FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
     private static final WinRt WIN_RT = new WinRt();
@@ -116,6 +118,7 @@ public final class WindowsLocation implements LocationPort {
         WIN_RT.enterApartment();
         MemorySegment geolocator = geolocatorFor(asked);
         MemorySegment operation = MemorySegment.NULL;
+        long id = NEXT_ID.incrementAndGet();
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment started = arena.allocate(ValueLayout.ADDRESS);
             long ticks = timeout.toMillis() * (TICKS_PER_SECOND / 1000);
@@ -125,9 +128,14 @@ public final class WindowsLocation implements LocationPort {
             operation = WIN_RT.query(started.get(ValueLayout.ADDRESS, 0), GEOPOSITION_OPERATION);
             WIN_RT.release(started.get(ValueLayout.ADDRESS, 0));
             CompletableFuture<Integer> finished = new CompletableFuture<>();
-            COMPLETIONS.put(operation.address(), finished);
-            WinRt.check(WIN_RT.invoke(operation, SET_COMPLETED, List.of(ValueLayout.ADDRESS), COMPLETED_DELEGATE),
-                    "hearing the position");
+            COMPLETIONS.put(id, finished);
+            MemorySegment completed = SingleThreadCallback.windows().handOver(COMPLETED_METHODS, GEOPOSITION_COMPLETED, id);
+            try {
+                WinRt.check(WIN_RT.invoke(operation, SET_COMPLETED, List.of(ValueLayout.ADDRESS), completed),
+                        "hearing the position");
+            } finally {
+                WIN_RT.release(completed);
+            }
             finished.get(timeout.plus(BEYOND_WINDOWS_OWN_TIMEOUT).toMillis(), TimeUnit.MILLISECONDS);
             MemorySegment result = arena.allocate(ValueLayout.ADDRESS);
             int answered = WIN_RT.invoke(operation, GET_RESULTS, List.of(ValueLayout.ADDRESS), result);
@@ -148,10 +156,8 @@ public final class WindowsLocation implements LocationPort {
         } catch (WinRt.Failure failed) {
             throw new Unreachable("location is unavailable: " + failed.getMessage());
         } finally {
-            if (!operation.equals(MemorySegment.NULL)) {
-                COMPLETIONS.remove(operation.address());
-                WIN_RT.release(operation);
-            }
+            COMPLETIONS.remove(id);
+            WIN_RT.release(operation);
             WIN_RT.release(geolocator);
         }
     }
@@ -161,28 +167,40 @@ public final class WindowsLocation implements LocationPort {
         requireSwitchedOn();
         WIN_RT.enterApartment();
         MemorySegment geolocator = geolocatorFor(asked);
+        long id = NEXT_ID.incrementAndGet();
         try (Arena arena = Arena.ofConfined()) {
             WinRt.check(WIN_RT.invoke(geolocator, SET_REPORT_INTERVAL, List.of(ValueLayout.JAVA_INT),
                     REPORT_EVERY_MILLISECONDS), "setting how often moves are heard");
-            WATCHES.put(geolocator.address(), moves);
+            WATCHES.put(id, moves);
             MemorySegment moveToken = arena.allocate(ValueLayout.JAVA_LONG);
             MemorySegment statusToken = arena.allocate(ValueLayout.JAVA_LONG);
-            WinRt.check(WIN_RT.invoke(geolocator, ADD_STATUS_CHANGED, List.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS),
-                    STATUS_DELEGATE, statusToken), "hearing location switched off");
-            WinRt.check(WIN_RT.invoke(geolocator, ADD_POSITION_CHANGED, List.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS),
-                    MOVED_DELEGATE, moveToken), "hearing moves");
+            addHandler(geolocator, ADD_STATUS_CHANGED, STATUS_METHODS, STATUS_CHANGED_HANDLER, id, statusToken,
+                    "hearing location switched off");
+            addHandler(geolocator, ADD_POSITION_CHANGED, MOVED_METHODS, POSITION_CHANGED_HANDLER, id, moveToken,
+                    "hearing moves");
             long moving = moveToken.get(ValueLayout.JAVA_LONG, 0);
             long status = statusToken.get(ValueLayout.JAVA_LONG, 0);
             return () -> {
                 WIN_RT.invoke(geolocator, REMOVE_POSITION_CHANGED, List.of(ValueLayout.JAVA_LONG), moving);
                 WIN_RT.invoke(geolocator, REMOVE_STATUS_CHANGED, List.of(ValueLayout.JAVA_LONG), status);
-                WATCHES.remove(geolocator.address());
+                WATCHES.remove(id);
                 WIN_RT.release(geolocator);
             };
         } catch (WinRt.Failure failed) {
-            WATCHES.remove(geolocator.address());
+            WATCHES.remove(id);
             WIN_RT.release(geolocator);
             throw new Unreachable("location is unavailable: " + failed.getMessage());
+        }
+    }
+
+    private static void addHandler(MemorySegment geolocator, int slot, MemorySegment methods, UUID handler, long id,
+                                   MemorySegment token, String what) {
+        MemorySegment proxy = SingleThreadCallback.windows().handOver(methods, handler, id);
+        try {
+            WinRt.check(WIN_RT.invoke(geolocator, slot, List.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS), proxy, token),
+                    what);
+        } finally {
+            WIN_RT.release(proxy);
         }
     }
 
@@ -285,18 +303,18 @@ public final class WindowsLocation implements LocationPort {
         }
     }
 
-    private static MemorySegment delegate(UUID handler, String name, MethodType type, FunctionDescriptor shape) {
+    private static MemorySegment delegateMethods(UUID handler, String name, MethodType type, FunctionDescriptor shape) {
         try {
             List<MemorySegment> methods = new ArrayList<>(WinRt.unknownMethods(Set.of(handler)));
             methods.add(WinRt.upcall(MethodHandles.lookup().findStatic(WindowsLocation.class, name, type), shape));
-            return WinRt.object(methods);
+            return WinRt.vtable(methods);
         } catch (ReflectiveOperationException missing) {
             throw new IllegalStateException(missing);
         }
     }
 
     private static int completed(MemorySegment self, MemorySegment operation, int status) {
-        CompletableFuture<Integer> waiting = COMPLETIONS.get(operation.address());
+        CompletableFuture<Integer> waiting = COMPLETIONS.get(SingleThreadCallback.readId(self));
         if (waiting != null) {
             waiting.complete(status);
         }
@@ -304,7 +322,7 @@ public final class WindowsLocation implements LocationPort {
     }
 
     private static int moved(MemorySegment self, MemorySegment geolocator, MemorySegment changed) {
-        LocationMoves moves = WATCHES.get(geolocator.address());
+        LocationMoves moves = WATCHES.get(SingleThreadCallback.readId(self));
         if (moves == null) {
             return WinRt.OK;
         }
@@ -322,7 +340,7 @@ public final class WindowsLocation implements LocationPort {
     }
 
     private static int statusChanged(MemorySegment self, MemorySegment geolocator, MemorySegment changed) {
-        LocationMoves moves = WATCHES.get(geolocator.address());
+        LocationMoves moves = WATCHES.get(SingleThreadCallback.readId(self));
         if (moves == null) {
             return WinRt.OK;
         }

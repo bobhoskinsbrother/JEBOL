@@ -1,0 +1,22 @@
+scripts/probes/upcall-thread-exit.sh 30 [allocating] [loading] [starting], on the Windows CI machine, 2026-12-08:
+each run starts native threads with CreateThread whose start routine is a Java upcall stub, so each is attached
+to the JVM by its upcall and detached as it exits, eight at a time, beside the Java work named.
+
+pid 13844 on 25.0.5.1+2-LTS beside [] -- no hang in 30 seconds
+pid 13136 on 25.0.5.1+2-LTS beside [allocating] -- no hang in 30 seconds
+pid 6048 on 25.0.5.1+2-LTS beside [loading] -- no hang in 30 seconds
+pid 11156 on 25.0.5.1+2-LTS beside [starting] -- FROZE after: pid 11156 on 25.0.5.1+2-LTS beside [starting]
+pid 6744 on 25.0.5.1+2-LTS beside [starting] -- FROZE after: pid 6744 on 25.0.5.1+2-LTS beside [starting]
+pid 11132 on 25.0.5.1+2-LTS beside [starting] -- FROZE after: pid 11132 on 25.0.5.1+2-LTS beside [starting]
+
+jhsdb jstack --mixed on a frozen run (beside allocating, starting and loading):
+
+Internal VM Mutex Threads_lock is owned by Unknown thread, nid=8436, address=0x0000019c986333b0
+Internal VM Mutex Heap_lock is owned by allocator, nid=15116, address=0x0000019c9e1d3c70
+"main" #3 prio=5 tid=0x0000019cfba59e30 nid=3984 sleeping
+   JavaThread state: _thread_blocked
+"Thread-669" #1165 daemon prio=5 tid=0x0000019c9e8966c0 nid=6540 runnable
+   JavaThread state: _thread_new
+
+main sleeps a second between lines and never printed its first: every Java thread is stopped at a safepoint
+that cannot begin, while Threads_lock is held by a thread the JVM no longer or not yet lists.
