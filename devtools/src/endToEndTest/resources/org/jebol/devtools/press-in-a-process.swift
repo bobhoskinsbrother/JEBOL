@@ -81,8 +81,12 @@ CFRunLoopAddSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(observer!),
 FileManager.default.createFile(atPath: "watching", contents: nil)
 if arguments[5] == "when-told" {
     let folder = open(".", O_EVTONLY)
-    let told = DispatchSource.makeFileSystemObjectSource(fileDescriptor: folder, eventMask: .write, queue: .main)
+    let told = DispatchSource.makeFileSystemObjectSource(fileDescriptor: folder, eventMask: [.write, .delete],
+                                                         queue: .main)
     told.setEventHandler {
+        if told.data.contains(.delete) {
+            exit(6)
+        }
         if FileManager.default.fileExists(atPath: "go") {
             CFRunLoopStop(CFRunLoopGetMain())
         }
