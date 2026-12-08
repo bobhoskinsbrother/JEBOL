@@ -63,6 +63,13 @@ final class MacAccessibility {
             Files.writeString(work.resolve("go"), "");
         }
 
+        void abandonIfUnfinished() throws IOException, InterruptedException {
+            if (Files.exists(work)) {
+                launchctl("bootout", job);
+                removeFolder(work);
+            }
+        }
+
         Pressed pressed() throws IOException, InterruptedException {
             Answer answer = finish();
             if (answer.status() != PRESSED) {
