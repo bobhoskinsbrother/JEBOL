@@ -11,10 +11,13 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class BootProcessFromTheSourceTest {
+
+    private static final Duration A_CHILD_JVM_STARTING_ON_A_BUSY_MACHINE = Duration.ofSeconds(30);
 
     private static String answerTo(String source) {
         Interpreter interpreter = makeAnInterpreterWithAHost();
@@ -23,7 +26,7 @@ class BootProcessFromTheSourceTest {
     }
 
     private static Interpreter makeAnInterpreterWithAHost() {
-        Bounds bounds = Bounds.standard();
+        Bounds bounds = Bounds.standard().withTimeLimit(A_CHILD_JVM_STARTING_ON_A_BUSY_MACHINE);
         for (HostService service : HostService.values()) {
             bounds = bounds.grant(service);
         }

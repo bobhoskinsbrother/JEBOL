@@ -1,7 +1,10 @@
 package org.jebol.adapter.host;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -91,7 +94,7 @@ public final class WindowsPrivacySwitches {
         String switches = ordered.entrySet().stream()
                 .map(each -> "'" + each.getKey() + "=" + (each.getValue() ? "On" : "Off") + "'")
                 .collect(Collectors.joining(", ", "$switches = @(", ")\n"));
-        powershell("$page = '" + page + "'\n" + switches + FLIPPING);
+        powershellAloneInSettings("$page = '" + page + "'\n" + switches + FLIPPING);
         ordered.forEach((id, on) -> requireConsent(consentOf(id), on ? "Allow" : "Deny", id));
     }
 
@@ -107,6 +110,17 @@ public final class WindowsPrivacySwitches {
         if (!found.orElse("").equals(expected)) {
             throw new IllegalStateException(what + " reads " + found.orElse("nothing") + " in the registry, not "
                     + expected);
+        }
+    }
+
+    private static synchronized void powershellAloneInSettings(String command) {
+        Path settingsLock = Path.of(System.getenv("TEMP"), "jebol-windows-settings.lock");
+        try (FileChannel settingsHeld = FileChannel.open(settingsLock, StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE)) {
+            settingsHeld.lock();
+            powershell(command);
+        } catch (IOException unlocked) {
+            throw new IllegalStateException(unlocked);
         }
     }
 

@@ -989,9 +989,7 @@ public final class Parser implements ParseWalk {
                     }
                 }
                 int where = past ? existing.storageLength() + 1 : existing.index();
-                for (int at = octets.size(); at > 0; at--) {
-                    existing.storage().insertAt(where, octets.get(at - 1));
-                }
+                existing.storage().insertAllAt(where, octets.stream().mapToInt(Integer::intValue).toArray());
             }
             default -> {
             }

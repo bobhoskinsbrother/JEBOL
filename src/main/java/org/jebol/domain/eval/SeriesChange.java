@@ -156,10 +156,7 @@ public final class SeriesChange {
                 }
             }
             case BinaryValue bytes -> {
-                int[] octets = SeriesContents.collectOctetsContributedBy(value);
-                for (int at = octets.length; at > 0; at--) {
-                    bytes.storage().insertAt(bytes.index(), octets[at - 1]);
-                }
+                bytes.storage().insertAllAt(bytes.index(), SeriesContents.collectOctetsContributedBy(value));
             }
         }
     }
