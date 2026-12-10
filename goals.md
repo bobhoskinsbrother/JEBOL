@@ -35,7 +35,7 @@ away.
 1. **The colour scheme from a seed, in Java.** Google's
    `material-color-utilities` is Java under Apache 2.0: bring in the part that
    turns one colour into a light Tonal Spot scheme by the 2021 rules
-   (decision 84): the HCT colour space (`Hct`, `Cam16`, `ViewingConditions`,
+   (decision 86): the HCT colour space (`Hct`, `Cam16`, `ViewingConditions`,
    `HctSolver`), the tonal palettes and the dynamic colours, with Google's
    headers kept and the licence in `NOTICE`. It sits in the core, pure arithmetic,
    so the web and Android carry it. As the porting rules say: Google's own
@@ -51,7 +51,7 @@ away.
    carried app on Android. A script with no app has none, and gets the
    baseline.
 4. **The theme**, `modules/jebol-material.reb`, which `LOAD-GUI` loads after
-   `r3-gui.reb`. The look is said in VID (decision 84): `look r3-2010` in a
+   `r3-gui.reb`. The look is said in VID (decision 86): `look r3-2010` in a
    layout applies to its panel and the panels inside it, and `look:` in
    `app.reb` is the app's own; each face records its look and is drawn by
    that look's style. It restyles the GUI's styles,

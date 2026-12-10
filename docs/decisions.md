@@ -4806,7 +4806,7 @@ and 2026-12-08. The rules are `spec/camera.allium`.
   AVFoundation's prompt through accessibility and accepts a still or
   `no-service` after Allow, and `cannot-open` after Don't Allow.
 
-## 84. Material 3, the GUI's default look
+## 86. Material 3, the GUI's default look
 
 Goal 2i. Settled with the owner, 2026-11-30 and 2026-12-10. The rules are
 `spec/gui-look.allium`.
@@ -4847,3 +4847,15 @@ Goal 2i. Settled with the owner, 2026-11-30 and 2026-12-10. The rules are
 - **Spacing is part of the look.** The theme sets each style's layout facets
   so faces sit on Material's 4-point grid, with its heights, paddings and
   gaps, and a test asserts the gaps of a laid-out panel.
+- **Every control is drawn by the 2021 rules, as the colours are.** The
+  mock-up first mixed eras: a 2025 slider (a 16-high track and a bar
+  handle), a 2023 progress bar (a gap and a `primary-container` track),
+  and the later 10% pressed layer. The spec holds the 2021 forms: a 4-high
+  slider track with a round 20 handle, one progress track in
+  `surface-variant`, a 12% pressed layer, a focus ring in `secondary`, and
+  Google's letter spacing on each type role.
+- **Where Material has no control, the GUI's is restyled rather than
+  replaced.** `toggle` stays a button, `secondary-container` when on and
+  outlined when off, not a Material switch, which means something
+  different; the scroller is a rounded `outline` bar, as Material defines
+  none.

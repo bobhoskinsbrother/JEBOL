@@ -1,7 +1,7 @@
 -- allium: 3
 --
 -- JEBOL: the GUI's look, Material 3 by default and the 2010 R3 GUI's on
--- request (goal 2i, decision 84).
+-- request (goal 2i, decision 86).
 --
 -- Scope: the colour scheme made from one seed colour, the native that gives
 -- it to a script, where an app's colour comes from on each platform, how an
@@ -254,12 +254,13 @@ invariant NoGradients {
         not draws_a_gradient(style)
 }
 
--- States are layers of the content colour over the container: hover 8%,
--- pressed 10%; focus is a 3-wide outline in on-primary-container, 2 outside
--- the shape; disabled is on-surface at 12% filled and 38% text.
+-- States are layers of the content colour over the container, as the 2021
+-- rules give them: hover 8%, pressed 12%; focus is a 3-wide outline in
+-- secondary, 2 outside the shape; disabled is on-surface at 12% filled and
+-- 38% text.
 config {
     hover_layer: Decimal = 0.08
-    pressed_layer: Decimal = 0.10
+    pressed_layer: Decimal = 0.12
     focus_ring_width: Integer = 3
     focus_ring_gap: Integer = 2
     disabled_container: Decimal = 0.12
@@ -274,11 +275,13 @@ config {
 --   18 and 20 across, 48 to tap.
 -- field, area and text-area: outlined in outline, primary 2 wide on focus,
 --   4 corners, 56 high, 16 inside, body large text.
--- text body 14/20, label 14/20 at weight 500, title 22/28, in Noto Sans.
+-- text body 14/20 spaced 0.25, body large 16/24 spaced 0.5, label 14/20 at
+--   weight 500 spaced 0.1, title 22/28 spaced 0, in Noto Sans.
 -- slider: active track primary, inactive surface-variant, 4 high, the
 --   handle a primary circle 20 across, as
 --   the 2021 rules draw it, not 2025's 16-high track and bar handle.
--- progress: 4 high, primary over primary-container.
+-- progress: one track 4 high, primary over surface-variant with no gap
+--   between, as the 2021 rules draw it, not 2023's gap and stop dot.
 -- scroller: outline thumb on surface-container-high, 8 wide, rounded.
 -- text-list: surface-container-low, rows 56 (72 with two lines), 16 each
 --   side, the chosen row secondary-container.
