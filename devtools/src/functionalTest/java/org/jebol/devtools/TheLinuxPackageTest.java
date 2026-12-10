@@ -131,6 +131,8 @@ class TheLinuxPackageTest {
                 .contains("java-options=-Djebol.packaged=com.example.notes")
                 .contains("java-options=-Djebol.carried=$APPDIR/jebol-app")
                 .contains("java-options=-Djebol.entry=main.reb")
+                .contains("java-options=-Djebol.colour=0.120.215")
+                .contains("java-options=-Djebol.look=material")
                 .doesNotContain("arguments=");
     }
 

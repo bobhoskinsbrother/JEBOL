@@ -103,6 +103,7 @@ public final class Interpreter {
         publishUserContext();
         library.load(evaluator);
         declareLauncherAfterLibraryLoads();
+        declareApp(DeclaredApp.NONE);
         library.registerSchemes();
         evaluator.installHostsHttpActor();
         boot.grantOnly(bounds.grantedServices());
@@ -466,6 +467,16 @@ public final class Interpreter {
             evaluator.ports().files().acceptFileFromOutsideRoot(file.text());
         }
         registerLauncherAsBoot(launcher);
+    }
+
+    public void declareApp(DeclaredApp app) {
+        if (systemPaths.follow("system", "options") instanceof ObjectValue(Context options)) {
+            options.register("app-colour", app.colourRgb().isPresent()
+                    ? TupleValue.of(app.colourRgb().getAsInt() >> 16 & 0xFF,
+                            app.colourRgb().getAsInt() >> 8 & 0xFF, app.colourRgb().getAsInt() & 0xFF)
+                    : NoneValue.none());
+            options.register("app-look", WordValue.of(app.look().word()));
+        }
     }
 
     private void registerLauncherAsBoot(Value launcher) {

@@ -36,7 +36,7 @@
     app.then(described => storeAppFiles(described.files)
         .then(() => fetch(described.entry))
         .then(response => response.text())
-        .then(source => postToWorker({ run: source })));
+        .then(source => postToWorker({ run: source, app: { colour: described.colour, look: described.look } })));
   }
 
   const asks = new JebolAsks({ answer: postToWorker, tell: postToWorker, key: postToWorker });

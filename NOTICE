@@ -69,6 +69,19 @@ written from it and ships inside the jar.
 
 ------------------------------------------------------------------------
 
+This product includes part of Material Color Utilities
+(https://github.com/material-foundation/material-color-utilities),
+Copyright 2021-2025 Google LLC, licensed under the Apache License,
+Version 2.0. The 21 files under
+src/main/java/org/jebol/domain/material/google/ are Google's Java at commit
+e7dd2e6b54aa20d9a820aa11598a020e04ff9aa1, carried by
+scripts/import-material-colour.py, which says what it changes in them: the
+package, the Android and Error Prone annotations and the comments removed,
+and the colours set to the 2021 rules alone. Each keeps Google's copyright
+and licence header and says it was changed. They ship inside the jar.
+
+------------------------------------------------------------------------
+
 This product includes a port of Rebol-Easing 1.0.0
 (https://github.com/Siskin-framework/Rebol-Easing), whose easing
 functions come from Warren Moore's AHEasing.

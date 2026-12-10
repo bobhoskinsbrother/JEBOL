@@ -1,6 +1,7 @@
 package org.jebol.devtools;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 final class Json {
@@ -29,8 +30,10 @@ final class Json {
         return QUOTE + escape(text) + QUOTE;
     }
 
-    static String appJson(List<String> files, String entry) {
+    static String appJson(List<String> files, Optional<String> colour, String look, String entry) {
         return "{" + quoted("files") + ":" + files.stream().map(Json::quoted).collect(Collectors.joining(",", "[", "]"))
+                + colour.map(tuple -> "," + quoted("colour") + ":" + quoted(tuple)).orElse("")
+                + "," + quoted("look") + ":" + quoted(look)
                 + "," + quoted("entry") + ":" + quoted(entry) + "}";
     }
 }

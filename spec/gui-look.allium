@@ -39,8 +39,11 @@ enum Look {
 enum Role {
     primary | on_primary | primary_container | on_primary_container
     | inverse_primary
+    | primary_fixed | primary_fixed_dim | on_primary_fixed | on_primary_fixed_variant
     | secondary | on_secondary | secondary_container | on_secondary_container
+    | secondary_fixed | secondary_fixed_dim | on_secondary_fixed | on_secondary_fixed_variant
     | tertiary | on_tertiary | tertiary_container | on_tertiary_container
+    | tertiary_fixed | tertiary_fixed_dim | on_tertiary_fixed | on_tertiary_fixed_variant
     | error | on_error | error_container | on_error_container
     | background | on_background
     | surface | on_surface | surface_variant | on_surface_variant
@@ -272,8 +275,9 @@ config {
 -- field, area and text-area: outlined in outline, primary 2 wide on focus,
 --   4 corners, 56 high, 16 inside, body large text.
 -- text body 14/20, label 14/20 at weight 500, title 22/28, in Noto Sans.
--- slider: active track primary, inactive primary-container, 16 high,
---   handle 4 by 44 primary.
+-- slider: active track primary, inactive surface-variant, 4 high, the
+--   handle a primary circle 20 across, as
+--   the 2021 rules draw it, not 2025's 16-high track and bar handle.
 -- progress: 4 high, primary over primary-container.
 -- scroller: outline thumb on surface-container-high, 8 wide, rounded.
 -- text-list: surface-container-low, rows 56 (72 with two lines), 16 each

@@ -17,6 +17,11 @@ public class WorkerInterpreter {
     }
 
     @JSExport
+    public static void runApp(String source, String colour, String look) {
+        session.handOverApp(source, colour, look);
+    }
+
+    @JSExport
     public static void runFiring(String kind, String name, String script) {
         session.runFiring(kind, name, script);
     }

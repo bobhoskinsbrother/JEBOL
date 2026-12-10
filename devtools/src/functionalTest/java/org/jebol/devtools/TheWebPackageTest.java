@@ -53,6 +53,19 @@ class TheWebPackageTest {
     }
 
     @Test
+    @DisplayName("app.json carries the colour and look app.reb declares, for the page's GUI")
+    void appJsonCarriesTheColourAndLook() {
+        AnAppBuild build = AnAppBuild.of(ATestApp.smallestIn(directory)
+                .withAppReb(ATestApp.SMALLEST_APP_REB + "colour: 0.120.215\nlook: r3-2010\n"));
+
+        build.run("packageWeb");
+
+        assertThat(build.read(SITE + "app.json"))
+                .contains(quoted("colour") + ":" + quoted("0.120.215"))
+                .contains(quoted("look") + ":" + quoted("r3-2010"));
+    }
+
+    @Test
     @DisplayName("app.json names the app's files and the entry app.reb declares")
     void appJsonNamesTheEntry() {
         AnAppBuild build = AnAppBuild.of(ATestApp.smallestIn(directory)
@@ -64,6 +77,8 @@ class TheWebPackageTest {
         assertThat(build.read(SITE + "app.json"))
                 .contains(quoted("start/notes.reb"))
                 .contains(quoted("main.reb"))
+                .contains(quoted("look") + ":" + quoted("material"))
+                .doesNotContain(quoted("colour"))
                 .endsWith("""
                         "entry":"start/notes.reb"}""")
                 .doesNotContain(quoted("app.reb"));

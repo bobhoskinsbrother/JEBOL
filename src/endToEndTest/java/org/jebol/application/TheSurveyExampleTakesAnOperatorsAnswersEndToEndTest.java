@@ -2,6 +2,8 @@ package org.jebol.application;
 
 import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.adapter.host.ProcessEnvironment;
+import org.jebol.domain.host.DeclaredApp;
+import org.jebol.domain.host.GuiLook;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.host.ScreenEventDetail;
@@ -75,6 +77,7 @@ class TheSurveyExampleTakesAnOperatorsAnswersEndToEndTest {
                                 Path.of("src/testFixtures/resources").toAbsolutePath())),
                 OutputPort.discard(),
                 everything);
+        interpreter.declareApp(DeclaredApp.withLook(GuiLook.R3_2010));
         interpreter.defineNewWordsIn(OPEN_THE_EXAMPLE);
         assertThat(interpreter.display(interpreter.run(OPEN_THE_EXAMPLE)))
                 .as("the example opens its window")

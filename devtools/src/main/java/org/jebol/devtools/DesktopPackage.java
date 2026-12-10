@@ -138,12 +138,15 @@ public abstract class DesktopPackage extends AppTask {
     }
 
     protected List<String> launchProperties(AppDeclaration declaration) {
-        return List.of(
+        List<String> properties = new ArrayList<>(List.of(
                 "--enable-native-access=ALL-UNNAMED",
                 "-Djebol.packaged=" + declaration.identity(),
                 "-Djebol.carried=$APPDIR/" + CARRIED_FOLDER,
-                "-Djebol.icon=$APPDIR/" + APP_ICON_FILE,
-                quotedIfSpaced("-Djebol.entry=" + declaration.entry()));
+                "-Djebol.icon=$APPDIR/" + APP_ICON_FILE));
+        declaration.declaredColour().ifPresent(colour -> properties.add("-Djebol.colour=" + colour.tuple()));
+        properties.add("-Djebol.look=" + declaration.look().word());
+        properties.add(quotedIfSpaced("-Djebol.entry=" + declaration.entry()));
+        return properties;
     }
 
     private static void copyTheAppsIcon(AppDeclaration declaration, Path input) {

@@ -62,7 +62,7 @@ if all [
 any [
 flags: select face 'debug
 all [
-style: select guie/styles face/style
+style: style-of face
 flags: select style 'debug
 ]
 ]
@@ -102,6 +102,8 @@ guie: context [
 debug: []
 remind: off
 styles: make map! 30
+looks: make map! 2
+looking: none
 fonts: make map! 20
 dialect: make object! 50
 actions: make object! 20
@@ -136,6 +138,7 @@ about: "Not documented."
 ]
 guie/face: object [
 style:
+look:
 facets:
 state:
 gob:
@@ -146,6 +149,17 @@ guie/face-state: object [
 mode: 'up
 over: no
 value: none
+]
+the-looks: [material r3-2010]
+current-look: does [any [guie/looking select system/options 'app-look 'material]]
+style-in-look: func [look [word!] name [word!] /local restyled] [
+any [
+all [restyled: select guie/looks look select restyled name]
+select guie/styles name
+]
+]
+style-of: func [face [object!]] [
+style-in-look any [select face 'look current-look] face/style
 ]
 guie/drag: context [
 face:
@@ -161,6 +175,7 @@ append guie/dialect [
 default: [set-word!]
 options: [block!]
 debug: [block!]
+look: [word!]
 ]
 system-cursors: context [
 app-start: 32650
@@ -273,7 +288,7 @@ act [word!] "Actor identifier"
 data {Argument to the actor (use block for multiple args).}
 ] [
 all [
-style: select guie/styles face/style
+style: style-of face
 actors: style/actors
 debug-gui 'do-style [act face/style select face/facets 'name]
 actor: select actors act
@@ -285,7 +300,7 @@ has-actor?: funct [
 face [object!]
 act [word!] "Actor identifier"
 ] [
-true? select select select guie/styles face/style 'actors act
+true? select select style-of face 'actors act
 ]
 do-related: funct [
 {Find related faces and call their specified actor id.}
@@ -356,7 +371,7 @@ style [word!] "Name of style"
 opts [object! block! map! none!] "Optional variations of style"
 /local face styl feel tmp
 ] [
-styl: guie/styles/:style
+styl: style-in-look current-look style
 opts: make object! opts
 face: make guie/face [
 options: opts
@@ -364,6 +379,7 @@ facets: make styl/faced opts
 state: make guie/face-state select styl 'state
 ]
 face/style: style
+face/look: current-look
 face/gob: make gob! reduce/no-set [data: face]
 face
 ]
@@ -371,7 +387,7 @@ make-options: funct [
 style [word!]
 values [block!]
 ] [
-assert-gui styl: guie/styles/:style ["Unknown style:" style]
+assert-gui styl: style-in-look current-look style ["Unknown style:" style]
 options: clear []
 foreach word words-of styl/options [
 if first values [repend options [to-set-word word first values]]
@@ -525,7 +541,7 @@ either word? field [
 any [
 select face/facets field
 all [
-style: select guie/styles face/style
+style: style-of face
 select style/facets field
 ]
 ]
@@ -535,7 +551,7 @@ if any-word? :word [
 set to word! :word any [
 select face/facets to-word word
 all [
-style: select guie/styles face/style
+style: style-of face
 select style/facets to-word word
 ]
 ]
@@ -627,7 +643,7 @@ if tmp: select face 'faces [
 forall tmp [draw-face/no-show first tmp]
 ]
 clear draw-buf
-style: select guie/styles face/style
+style: style-of face
 drw: any [select face 'draw select style 'draw]
 if word? d: get-facet face 'draw-mode [
 if block? d: select drw to-set-word d [drw: d]
@@ -763,7 +779,7 @@ panel [object!]
 no-grid: not get-facet panel 'grid
 unless block: select panel/options 'content [
 if all [
-style: select guie/styles panel/style
+style: style-of panel
 block: select style 'content
 block: copy block
 ] [
@@ -774,7 +790,10 @@ change/only d get-facet panel to-word c
 ]
 ]
 ]
+outer-look: guie/looking
+guie/looking: any [select panel 'look current-look]
 faces: parse-panel block
+guie/looking: outer-look
 trigs: none
 remove-each face faces [
 if t: get-facet face 'triggers [
@@ -879,6 +898,7 @@ opts: make block! 10
 trigs: make block! 2
 last-face: none
 forever [
+said: dial
 if error? err: try [
 dial: delect guie/dialect dial opts
 ] [
@@ -893,7 +913,15 @@ last-face: arg
 if name [extend last-face 'name name name: none]
 append pane last-face
 ]
-select guie/styles word [
+word = 'look [
+if all ['look = said/1 word? said/2 find the-looks said/2] [
+arg: said/2
+dial: skip said 2
+]
+unless find the-looks arg [fail-gui ["Unknown look:" any [arg said/2]]]
+guie/looking: arg
+]
+style-in-look current-look word [
 last-face: make-face word make-options word next opts
 if name [extend last-face 'name name name: none]
 append pane last-face
@@ -2305,6 +2333,7 @@ make-window-panel: funct [
 content
 opts
 ] [
+guie/looking: none
 panel: make-panel 'backdrop content opts
 win-face: make-face 'window [size: get-facet panel 'size]
 win-face/gob/text: find-title-text panel

@@ -1,10 +1,14 @@
 package org.jebol.adapter.cli;
 
+import org.jebol.domain.host.DeclaredApp;
+import org.jebol.domain.host.GuiLook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.OptionalInt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -86,6 +90,38 @@ class APackagedAppIsStartedFromItsLaunchersPropertiesTest {
                 "jebol.entry", "main.reb");
 
         assertThat(PackagedApp.argumentsFrom(withoutIcon, new String[0])).doesNotContain("--icon");
+    }
+
+    @Test
+    @DisplayName("a launcher's colour and look reach the app as --app-colour and --app-look, before the entry")
+    void theColourAndLookReachTheApp() {
+        Map<String, String> declared = new HashMap<>(LAUNCHED);
+        declared.put("jebol.colour", "0.120.215");
+        declared.put("jebol.look", "r3-2010");
+
+        String[] started = PackagedApp.argumentsFrom(declared, new String[0]);
+
+        assertThat(started).containsSubsequence("--app-colour", "0.120.215", "main.reb");
+        assertThat(started).containsSubsequence("--app-look", "r3-2010", "main.reb");
+        assertThat(PackagedApp.declaredAppFrom(started))
+                .isEqualTo(new DeclaredApp(OptionalInt.of(0x0078D7), GuiLook.R3_2010));
+    }
+
+    @Test
+    @DisplayName("with no colour or look given, the app has none and the material look")
+    void withNeitherTheAppHasNoneAndMaterial() {
+        String[] started = PackagedApp.argumentsFrom(LAUNCHED, new String[0]);
+
+        assertThat(started).doesNotContain("--app-colour", "--app-look");
+        assertThat(PackagedApp.declaredAppFrom(started)).isEqualTo(DeclaredApp.NONE);
+    }
+
+    @Test
+    @DisplayName("--app-colour and --app-look are JEBOL's own switches, so the script is not given them")
+    void theSwitchesAreJebolsOwn() {
+        assertThat(Repl.argumentsWithoutJebolOnlySwitches(new String[]{
+                "--app-colour", "0.120.215", "--app-look", "material", "main.reb"}))
+                .containsExactly("main.reb");
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.jebol.devtools;
 
+import org.jebol.domain.host.GuiLook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -285,6 +286,32 @@ class AppRebIsReadTest {
     @DisplayName("a colour is a tuple of three parts")
     void aColourIsThreeParts() {
         assertThat(refused(smallestWith("colour: 1.2.3.4\n"))).extracting(FieldFault::field).containsExactly("colour");
+    }
+
+    @Test
+    @DisplayName("a colour given is the GUI's seed, and none given leaves the GUI none, though the icons take white")
+    void aGivenColourIsTheGuisSeed() {
+        assertThat(declared(smallestWith("colour: 0.120.215\n")).declaredColour()).contains(new Colour(0, 120, 215));
+        assertThat(declared(ATestApp.smallestIn(directory)).declaredColour()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("look: is material or r3-2010, and material when absent")
+    void theLookIsMaterialOrTheOld() {
+        assertThat(declared(smallestWith("look: r3-2010\n")).look()).isEqualTo(GuiLook.R3_2010);
+        assertThat(declared(smallestWith("look: material\n")).look()).isEqualTo(GuiLook.MATERIAL);
+        assertThat(declared(ATestApp.smallestIn(directory)).look()).isEqualTo(GuiLook.MATERIAL);
+    }
+
+    @Test
+    @DisplayName("any other look is an unknown word, and so is a look given as text")
+    void anyOtherLookIsRefused() {
+        assertThat(refused(smallestWith("look: gold\n")))
+                .extracting(FieldFault::field, FieldFault::fault)
+                .containsExactly(tuple("look", Fault.UNKNOWN_WORD));
+        assertThat(refused(smallestWith("look: {material}\n")))
+                .extracting(FieldFault::field)
+                .containsExactly("look");
     }
 
     @Test

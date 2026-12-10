@@ -173,6 +173,7 @@ public final class JebolActivity extends Activity {
         session = opened;
         resumeAt.ifPresent(opened::resumeAt);
         Interpreter interpreter = opened.interpreter();
+        interpreter.declareApp(CarriedApp.read().declared());
         ScriptOutcome outcome = interpreter.run(source);
         output.flush();
         switch (outcome.conclusion()) {

@@ -9,6 +9,7 @@ import org.jebol.application.MemoryFiles;
 import org.jebol.application.OneSurfaceScreen;
 import org.jebol.application.ThreadPause;
 import org.jebol.application.WebExtensionProvider;
+import org.jebol.domain.host.DeclaredApp;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
@@ -90,6 +91,11 @@ final class WorkerSession implements PageViewer {
             hearHandedFiring();
             say("finished", interpreter.display(interpreter.run(source)));
         }
+    }
+
+    void handOverApp(String source, String colour, String look) {
+        interpreter.declareApp(DeclaredApp.fromWritten(colour, look));
+        handOver(source);
     }
 
     void handOver(String source) {

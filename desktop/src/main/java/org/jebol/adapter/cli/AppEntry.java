@@ -1,10 +1,13 @@
 package org.jebol.adapter.cli;
 
+import org.jebol.domain.host.DeclaredApp;
 import org.jebol.domain.read.Transcoder;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.SetWordValue;
+import org.jebol.domain.value.TupleValue;
 import org.jebol.domain.value.Value;
+import org.jebol.domain.value.WordValue;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -19,6 +22,8 @@ final class AppEntry {
     static final String DECLARATION = "app.reb";
     static final String DEFAULT_ENTRY = "main.reb";
     private static final String ENTRY_FIELD = "entry";
+    private static final String COLOUR_FIELD = "colour";
+    private static final String LOOK_FIELD = "look";
 
     private AppEntry() {
     }
@@ -38,7 +43,19 @@ final class AppEntry {
         return entry;
     }
 
+    static DeclaredApp declaredApp(Path app) {
+        Path declaration = app.toAbsolutePath().normalize().resolve(DECLARATION);
+        return DeclaredApp.fromWritten(
+                field(declaration, COLOUR_FIELD).filter(TupleValue.class::isInstance).map(Value::toString).orElse(null),
+                field(declaration, LOOK_FIELD).map(look -> look instanceof WordValue word ? word.form() : null)
+                        .orElse(null));
+    }
+
     private static Optional<String> declaredEntry(Path declaration) {
+        return field(declaration, ENTRY_FIELD).map(entry -> entry instanceof FileValue file ? file.form() : null);
+    }
+
+    private static Optional<Value> field(Path declaration, String name) {
         if (!Files.isRegularFile(declaration)) {
             return Optional.empty();
         }
@@ -46,10 +63,8 @@ final class AppEntry {
                 .map(AnyBlockValue::remaining)
                 .orElse(List.of());
         for (int at = 0; at + 1 < fields.size(); at++) {
-            if (fields.get(at) instanceof SetWordValue named
-                    && named.canonical().equals(ENTRY_FIELD)
-                    && fields.get(at + 1) instanceof FileValue file) {
-                return Optional.of(file.form());
+            if (fields.get(at) instanceof SetWordValue named && named.canonical().equals(name)) {
+                return Optional.of(fields.get(at + 1));
             }
         }
         return Optional.empty();

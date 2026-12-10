@@ -595,6 +595,42 @@ class ReplEndToEndTest {
         }
 
         @Test
+        @DisplayName("and an app.reb's colour: and look: reach the script as system/options/app-colour and app-look")
+        void theAppsColourAndLookReachTheScript(@TempDir Path directory) throws Exception {
+            Path app = directory.resolve("app");
+            Files.createDirectory(app);
+            Files.writeString(app.resolve("app.reb"), """
+                    title: "Notes"
+                    colour: 0.120.215
+                    look: r3-2010
+                    """);
+            writeAScriptSaying(app, "main.reb", "print [system/options/app-colour system/options/app-look]\n");
+
+            Ran ran = run(directory, app.toString());
+
+            assertThat(ran.reported()).isEmpty();
+            assertThat(ran.printed()).isEqualTo("0.120.215 r3-2010\n");
+            assertThat(ran.exitStatus()).isZero();
+        }
+
+        @Test
+        @DisplayName("and an app.reb with no colour: or look: leaves none and material")
+        void anAppWithNeitherHasNoneAndMaterial(@TempDir Path directory) throws Exception {
+            Path app = directory.resolve("app");
+            Files.createDirectory(app);
+            Files.writeString(app.resolve("app.reb"), """
+                    title: "Notes"
+                    """);
+            writeAScriptSaying(app, "main.reb", "print [system/options/app-colour system/options/app-look]\n");
+
+            Ran ran = run(directory, app.toString());
+
+            assertThat(ran.reported()).isEmpty();
+            assertThat(ran.printed()).isEqualTo("none material\n");
+            assertThat(ran.exitStatus()).isZero();
+        }
+
+        @Test
         @DisplayName("and an app.reb with no entry: leaves main.reb as what runs")
         void runsMainWhenAppRebNamesNoEntry(@TempDir Path directory) throws Exception {
             Path app = directory.resolve("app");

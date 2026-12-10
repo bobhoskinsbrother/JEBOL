@@ -3,6 +3,7 @@ package org.jebol.adapter.cli;
 import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.adapter.host.WindowsAppRegistration;
 import org.jebol.application.LayeredFiles;
+import org.jebol.domain.host.DeclaredApp;
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
 
@@ -30,6 +31,10 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
     static final String ICON_PROPERTY = "jebol.icon";
     static final String ENTRY_PROPERTY = "jebol.entry";
     static final String SERVICE_PROPERTY = "jebol.service";
+    static final String COLOUR_PROPERTY = "jebol.colour";
+    static final String LOOK_PROPERTY = "jebol.look";
+    static final String COLOUR_SWITCH = "--app-colour";
+    static final String LOOK_SWITCH = "--app-look";
     private static final String WINDOW_SWITCH = "--screen=window";
     private static final String WINDOWS_LAUNCHER_SUFFIX = ".exe";
     private static final String STARTED_BY_COM = "-Embedding";
@@ -43,6 +48,10 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
                 CARRIED_SWITCH, String.valueOf(launcherProperties.get(CARRIED_PROPERTY))));
         Optional.ofNullable(launcherProperties.get(ICON_PROPERTY))
                 .ifPresent(icon -> started.addAll(List.of(ICON_SWITCH, icon.toString())));
+        Optional.ofNullable(launcherProperties.get(COLOUR_PROPERTY))
+                .ifPresent(colour -> started.addAll(List.of(COLOUR_SWITCH, colour.toString())));
+        Optional.ofNullable(launcherProperties.get(LOOK_PROPERTY))
+                .ifPresent(look -> started.addAll(List.of(LOOK_SWITCH, look.toString())));
         if (!isService(launcherProperties)) {
             started.add(WINDOW_SWITCH);
         }
@@ -113,7 +122,13 @@ record PackagedApp(String identity, Path carried, Optional<Path> icon, boolean i
     }
 
     static boolean isOwnSwitch(String argument) {
-        return argument.equals(PACKAGED_SWITCH) || argument.equals(CARRIED_SWITCH) || argument.equals(ICON_SWITCH);
+        return argument.equals(PACKAGED_SWITCH) || argument.equals(CARRIED_SWITCH) || argument.equals(ICON_SWITCH)
+                || argument.equals(COLOUR_SWITCH) || argument.equals(LOOK_SWITCH);
+    }
+
+    static DeclaredApp declaredAppFrom(String[] arguments) {
+        return DeclaredApp.fromWritten(trailingArgument(COLOUR_SWITCH, arguments).orElse(null),
+                trailingArgument(LOOK_SWITCH, arguments).orElse(null));
     }
 
     Path store() {
