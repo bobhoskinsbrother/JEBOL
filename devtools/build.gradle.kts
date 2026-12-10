@@ -12,6 +12,7 @@ dependencies {
     "testFixturesImplementation"(gradleTestKit())
     "endToEndTestImplementation"(testFixtures(project(":web")))
     "endToEndTestImplementation"(project(":desktop"))
+    "endToEndTestImplementation"(testFixtures(project(":desktop")))
 }
 
 val androidPackagingTest = sourceSets.create("androidPackagingTest") {

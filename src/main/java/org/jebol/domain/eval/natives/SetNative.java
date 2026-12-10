@@ -64,7 +64,7 @@ public class SetNative extends DefaultNative {
     }
 
     private Value spreadOver(List<Value> words, Value supplied, Set<String> refinements) {
-        refuseEachUnassignable(words);
+        words.forEach(Value::refuseToBeWrittenWhenItReachesItsContextsOwnSelf);
         Optional<List<Value>> values = refinements.contains("only")
                 ? Optional.empty()
                 : Optional.of(supplied)
@@ -85,9 +85,18 @@ public class SetNative extends DefaultNative {
             if (onlySome && assigned instanceof NoneValue) {
                 continue;
             }
-            ((AnyWordValue) words.get(index)).findBoundSlot().setValue(assigned);
+            assignTo(words.get(index), assigned);
         }
         return supplied;
+    }
+
+    private static void assignTo(Value target, Value assigned) {
+        switch (target) {
+            case GetWordValue named when assigned instanceof WordValue word ->
+                    named.findBoundSlot().setValue(word.findBoundSlot().value());
+            case AnyWordValue word when !isUnassignable(word) -> word.findBoundSlot().setValue(assigned);
+            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, target);
+        }
     }
 
     private void refuseUnsetAmong(List<Value> words, List<Value> values) {

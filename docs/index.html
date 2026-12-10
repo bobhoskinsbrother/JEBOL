@@ -341,6 +341,48 @@ read make port! [scheme: 'location timeout: 5]   ; seconds to wait, 30 by defaul
 </div>
 </div>
 
+<h2 id="camera">Camera</h2>
+
+<pre class="language-rebol">shot: read camera://                         ; one image! from the first camera
+save %photo.png shot
+
+cam: open [scheme: 'camera size: 1280x720 rate: 30]
+cam/awake: func [event] [
+    if event/type = 'read [preview/image: copy cam  show preview]
+    false
+]
+print [query cam 'name query cam 'size query cam 'rate]
+close cam
+
+foreach c query camera:// 'devices [print [c/id c/name c/facing]]</pre>
+
+<p><code>read</code> returns one <code>image!</code>. An open port gets a <code>read</code> event for each new frame, and <code>copy</code> returns the newest one; frames are never queued. <code>query camera:// 'devices</code> returns the cameras as objects with <code>id</code>, <code>name</code> and <code>facing</code> (<code>front</code>, <code>back</code> or <code>external</code>). <code>query</code> on an open port also returns <code>size</code> and <code>rate</code>, the mode the camera gave.</p>
+
+<p>The URL chooses the camera: <code>camera://2</code> is the second in the list, and <code>camera://front</code> and <code>camera://back</code> the first facing each way. <code>size</code> and <code>rate</code> in the spec block ask for a mode, and the camera's nearest is given. <code>timeout</code> is the seconds <code>read</code> waits for a frame, 30 by default.</p>
+
+<p>Without the camera granted, or with no camera at all, the error is <code>no-service</code>. If the user refuses, it is <code>cannot-open</code>, saying "the user refused"; a camera that is not there is <code>cannot-open</code>, saying "there is no such camera", and one another program holds is <code>cannot-open</code>, saying "the camera is in use".</p>
+
+<div class="tabs">
+<div data-tab="Linux">
+<p>Video4Linux. A packaged app and a bare script both work, and nothing is asked: the camera's device file decides who may read it.</p>
+</div>
+<div data-tab="Mac">
+<p>Needs a packaged app. macOS asks the user the first time. A bare script gets <code>no-service</code>, saying a packaged app is needed.</p>
+</div>
+<div data-tab="Windows">
+<p>Media Foundation. A packaged app and a bare script both work, and Windows does not ask. If camera access is off in Settings, the error is <code>no-service</code>; if "Let desktop apps access your camera" is off, it is <code>cannot-open</code>.</p>
+</div>
+<div data-tab="Web">
+<p>The browser asks the user.</p>
+</div>
+<div data-tab="Android">
+<p>Android asks the user the first time. <code>app.reb</code> lists <code>camera</code> in <code>uses</code>; without it the error is <code>no-service</code>.</p>
+</div>
+<div data-tab="iOS">
+<p>Not available yet.</p>
+</div>
+</div>
+
 <h2 id="server">On a server</h2>
 
 <pre class="language-bash">jebol --screen=web my-app/   # the script runs here; a browser is its screen

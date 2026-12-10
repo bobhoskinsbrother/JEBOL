@@ -36,6 +36,7 @@ final class WorkerSession implements PageViewer {
     private final WebBackground background;
     private final PageNotifications notifications;
     private final PageLocation location;
+    private final PageCamera camera;
     private final OneSurfaceScreen screen;
     private final Interpreter interpreter;
     private final HistoryMessage history = new HistoryMessage();
@@ -52,6 +53,7 @@ final class WorkerSession implements PageViewer {
         background = new WebBackground(page);
         notifications = new PageNotifications(page);
         location = new PageLocation(page);
+        camera = new PageCamera(page);
         HostPorts ports = HostPorts.none()
                 .withCarriedFiles(new ClasspathFiles())
                 .withMachine(new PropertiesMachine())
@@ -66,7 +68,8 @@ final class WorkerSession implements PageViewer {
                 .withImages(new BrowserImageCodec(new BrowserImages()))
                 .withBackground(background)
                 .withNotifications(notifications)
-                .withLocation(location);
+                .withLocation(location)
+                .withCamera(camera);
         screen = PageScreen.showTo(this, ports.carriedFiles());
         interpreter = Interpreter.createOn(ports.withScreen(screen), this::relayPrinted,
                 addSiteExtensions(new ShippedPageBounds().bounds()));
@@ -179,6 +182,8 @@ final class WorkerSession implements PageViewer {
             notifications.take(said);
         } else if (said.isLocationMove() || said.isLocationLoss()) {
             location.take(said);
+        } else if (said.isCameraFrame() || said.isCameraLoss()) {
+            camera.take(said);
         } else if (said.isFiring()) {
             said.readFiring().ifPresent(background::hear);
         } else if (said.isFile()) {

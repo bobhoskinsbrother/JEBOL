@@ -49,14 +49,22 @@ final class ObjC {
                 shape.toArray(MemoryLayout[]::new))), withReceiver(receiver, selector, arguments));
     }
 
-    boolean sendForBoolean(MemorySegment receiver, String selector) {
-        return (boolean) call(message(FunctionDescriptor.of(ValueLayout.JAVA_BOOLEAN, ValueLayout.ADDRESS,
-                ValueLayout.ADDRESS)), receiver, selector(selector));
+    long sendForNumber(MemorySegment receiver, String selector, Object... arguments) {
+        List<MemoryLayout> shape = new ArrayList<>(List.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        for (Object argument : arguments) {
+            shape.add(layoutOf(argument));
+        }
+        return (long) call(message(FunctionDescriptor.of(ValueLayout.JAVA_LONG, shape.toArray(MemoryLayout[]::new))),
+                withReceiver(receiver, selector, arguments));
     }
 
-    long sendForNumber(MemorySegment receiver, String selector) {
-        return (long) call(message(FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS,
-                ValueLayout.ADDRESS)), receiver, selector(selector));
+    boolean sendForBoolean(MemorySegment receiver, String selector, Object... arguments) {
+        List<MemoryLayout> shape = new ArrayList<>(List.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+        for (Object argument : arguments) {
+            shape.add(layoutOf(argument));
+        }
+        return (boolean) call(message(FunctionDescriptor.of(ValueLayout.JAVA_BOOLEAN,
+                shape.toArray(MemoryLayout[]::new))), withReceiver(receiver, selector, arguments));
     }
 
     double sendForDecimal(MemorySegment receiver, String selector) {

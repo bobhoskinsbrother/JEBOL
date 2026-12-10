@@ -4736,3 +4736,72 @@ CI run 24, 2026-12-07: one of Windows' four desktop functional forks froze in
   thread; the location and toast tests record the thread each callback
   arrives on; the app stage checks that a service whose script ends stops and
   leaves no process.
+
+## 85. camera://, as each platform opens and asks for it
+
+Goal 2h. Settled with the owner and by spikes on CI's machines, 2026-12-07
+and 2026-12-08. The rules are `spec/camera.allium`.
+
+- **The URL chooses the camera, the spec block its picture** (owner).
+  `camera://2` is the second in `query`'s list, `camera://front` and
+  `camera://back` the first facing each way, and
+  `open [scheme: 'camera size: 1280x720 rate: 30]` asks for a size and a
+  rate, of which the camera's nearest mode is given.
+- **Production code uses each system's own camera interface and nothing
+  else.** No adapter knows a make of camera. What a test reads from is an
+  emulated camera, never the machine's own: a camera on the owner's USB switch
+  follows the owner between machines, so CI cannot count on one.
+- **Windows is tested against an ONVIF camera served by the test itself.**
+  Windows takes network cameras that conform to ONVIF Profile S into Media
+  Foundation's list once they are paired, so `AnOnvifCamera` answers
+  WS-Discovery, the device and media services and RTSP from inside the test
+  JVM, on the address the machine reaches the discovery group from, and
+  `NetworkCameraPairing` pairs it through WinRT with no click:
+  `DeviceInformation.CreateFromIdAsync` for `NetworkCamera#urn:uuid:...` as
+  an association endpoint, then the custom pairing for `ConfirmOnly`, whose
+  `PairingRequested` handler calls `Accept`. The basic `PairAsync` fails for
+  a network camera, from SSH and from the signed-in session alike.
+- **Windows reads the stream once, when it pairs.** Pairing ends in an RTSP
+  `DESCRIBE` and Windows keeps the media types it found. A camera whose
+  stream changes after pairing fails to open with `MF_E_NOT_FOUND`
+  (`0xC00D36D5`) straight after its next `DESCRIBE`, never reaching `SETUP`,
+  while Media Foundation's own RTSP source, given the same URL, reads it.
+  Microsoft says the same in its own words: a camera another ONVIF client
+  reconfigured stops working until it is paired again. So the test unpairs
+  and pairs before its tests and unpairs after them, and no machine keeps a
+  camera that is not there. Windows also keeps the camera's service address
+  from discovery, so the camera serves on fixed ports, 8902 and 8903.
+- **The stream is uncompressed H.264.** The camera's first stream was RFC 2435
+  JPEG, which failed the same way, but only under a stale pairing, so whether
+  Windows reads it is not known; H.264 is what every ONVIF client reads. `ColourBarsInH264`
+  writes each picture as an instantaneous-refresh slice of `I_PCM`
+  macroblocks, raw samples with no transform, so the encoder is a page of
+  bit-writing rather than a codec, at 320x240 and ten pictures a second, the
+  parameter sets in the SDP and before every picture, sent as FU-A
+  fragments. GStreamer's `rtspsrc ! rtph264depay ! avdec_h264` decodes it to
+  the eight bars exactly, and its parameter-set bytes are pinned by
+  `AnOnvifCameraStreamsUncompressedH264Test`.
+- **Windows' pairing calls back on `SingleThreadCallback`** (decision 84).
+  The pairing's completion and `PairingRequested` handlers are handed over as
+  proxies, as location's and the toasts' are, so no Windows pool thread that
+  ran a Java upcall is left to exit.
+- **Windows is switched off through Settings, as location is.** The tests
+  and the app stage flip the two camera switches on `ms-settings:privacy-webcam`
+  through UI Automation, `WindowsPrivacySwitches` serving both pages, and the
+  app stage serves and pairs the ONVIF camera from a Gradle task,
+  `:desktop:pairAnOnvifCamera`, until its input closes.
+- **Linux reads V4L2 over FFM,** YUYV first and MJPEG or JPEG where that is
+  all a camera has, and asks nobody: the device file's permissions decide. The
+  tests write colour bars into a `v4l2loopback` camera at `/dev/video42`,
+  and a `.deb` of the example app reads them.
+- **The web draws the newest frame of `getUserMedia`'s stream into a canvas**
+  and hands the worker its pixels when asked. Chrome's test camera plays a
+  file of the bars; Firefox's own fake is read for its size.
+- **Android reads Camera2 through an `ImageReader` in `YUV_420_888`,** with
+  no `androidx.camera`, under the `CAMERA` permission `app.reb` declares.
+  The emulator's back and front cameras are what the tests read.
+- **CI's Mac has no camera and gets no virtual one.** From macOS 14 a virtual
+  camera is a camera extension that a person approves in System Settings,
+  which nothing unattended can do. So the Mac's end-to-end test presses
+  AVFoundation's prompt through accessibility and accepts a still or
+  `no-service` after Allow, and `cannot-open` after Don't Allow.

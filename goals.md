@@ -22,75 +22,6 @@ What is left, in this order. Each stage gets its own plan commit (spec,
 failing tests, code, docs) before work starts. Touch left for later:
 long-press selection, pinch to zoom, more than one finger.
 
-#### 2h. The camera, on every platform
-
-On the web, Android, and the desktop on Linux, macOS and Windows; iOS with
-goal 3 (decision 78). Rebol has none, so the REBOL is JEBOL's own and goes
-into `spec/` first, as `notification://`'s and `location://`'s did
-(decisions 82 and 83).
-
-**As location went:**
-- `camera://`: a `HostPorts` port behind a `HostService` grant of its own,
-  given to a packaged app only if its `app.reb` declares it under `uses`, as
-  `notification://` and `location://` are.
-- Device callbacks are queued for the interpreter, as screen events are
-  (decision 27). Event types come from R3's catalogue: `open`, `read`,
-  `active`, `close`, `error`.
-- The same refusals everywhere: `access no-service` when not granted, absent,
-  or the script is not in a packaged app; `access cannot-open` with "the user
-  refused" when the user says no. Permission is asked at first use, by each
-  platform's own prompt.
-- Desktop machinery written once, for notifications: a D-Bus client
-  (Linux), an Objective-C bridge with blocks over FFM (macOS) and a WinRT/COM
-  bridge over FFM (Windows). No native binary.
-- Every platform is faked at its boundary for the functional suite and
-  driven for real in the end-to-end suite, as each table says. A prompt on
-  the desktop is pressed through the system's accessibility, as
-  notifications' banners are (decision 82): AT-SPI and Mutter's remote
-  desktop on GNOME, a Swift presser in a launchd job of its own on macOS, UI
-  Automation on Windows; on Android, UI Automator.
-
-Steps: failing tests then adapters, one platform at a time (the core, Linux,
-the web, Android, Windows, macOS); the example app uses it, end to end on
-every platform; the guide, `docs/index.html`. Notifications and location went
-that way, and decisions 82 and 83 are what they settled.
-
-The REBOL proposed:
-
-```rebol
-shot: read camera://
-
-cam: open camera://
-cam/awake: func [event] [
-    if event/type = 'read [preview/image: copy cam  show preview]
-    false
-]
-query camera://
-```
-
-`read` is one `image!`; an open port reports each frame and `copy` takes the
-newest, never queuing them. `query camera://` lists cameras; `camera://2`
-picks one.
-
-| Platform | Captured by | Its frames | Asks the user | The test's fake |
-| --- | --- | --- | --- | --- |
-| The web | the page: `getUserMedia` | the page draws the newest into an `OffscreenCanvas` and hands the worker its pixels when asked | the browser's prompt | Chrome's `--use-fake-device-for-media-stream` and `--use-fake-ui-for-media-stream`; Firefox's `media.navigator.streams.fake` and `media.navigator.permission.disabled` |
-| Android | Camera2, with no `androidx.camera` dependency | an `ImageReader` in `YUV_420_888`, turned into RGB | `CAMERA` | the emulator's virtual scene (back) and emulated (front) cameras |
-| Linux | V4L2 through FFM: `VIDIOC_QUERYCAP`, `S_FMT`, `REQBUFS`, `mmap`, `QBUF`, `DQBUF`, `STREAMON` | `YUYV` turned into RGB; `MJPEG` through ImageIO, with the standard Huffman tables a camera leaves out put back | nothing: the device file's permissions | a `v4l2loopback` device the test writes frames of a known picture into. `scripts/setup-machine.sh` installs `v4l2loopback-dkms`, which needs `sudo` once. |
-| macOS | `AVCaptureSession` and `AVCaptureVideoDataOutput`, with a sample-buffer delegate, from the packaged `.app` with `NSCameraUsageDescription` | `CVPixelBuffer` in BGRA | `AVCaptureDevice requestAccessForMediaType:completionHandler:` | CI's Mac, which has no camera: the prompt is pressed through accessibility, and the plan finds a virtual camera |
-| Windows | Media Foundation: `MFEnumDeviceSources`, `IMFSourceReader` and a synchronous `ReadSample` | RGB32, through the reader's own video processing | the one "desktop apps" camera switch | CI's Windows machine, which has no camera: a virtual camera, such as OBS's, which the windows role installs |
-
-**The plan settles:** how a script asks for a size and a rate; what the fake
-pictures are, so tests check pixels; how a frame reaches the page's worker
-copied once. Its rules are `spec/camera.allium`, and the Linux loopback
-fixture comes first.
-
-**Done when**: its rules are in `spec/`; every
-platform has an adapter with a unit, a functional and an end-to-end test
-driving the packaged example app; the refusals are tested on each; and
-the guide, `docs/index.html`, says what a script may reach where. Sources:
-`docs/platform-services-research.md`.
-
 #### 2i. A Material 3 look for the GUI, the default on every platform
 
 The GUI's look is the 2010 R3 GUI's own stylesheet in the borrowed
@@ -981,9 +912,9 @@ The Mac lends no Android emulators: its device time goes to iOS.
    back, and the app started far enough to make its store. jpackage builds
    for the processor it runs on, so this is the only proof of the Apple
    Silicon `.app`.
-4. *macOS's services.* The macOS probes of 2h -- the camera, from the
-   packaged `.app` -- run here, as notifications' and location's did. The
-   steps that need a person to click stay the owner's.
+4. *macOS's services.* The camera's, notifications' and location's
+   packaged-`.app` tests run here, their prompts pressed through
+   accessibility. The steps that need a person to click stay the owner's.
 5. *iOS's simulators.* Goal 3's simulator gate runs on this Mac at the start
    of a run, beside the Android stage, and its app is skipped like Android's
    when it is identical to one that passed (goal 20, 4).

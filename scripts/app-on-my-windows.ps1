@@ -534,10 +534,10 @@ Check "the uninstaller removed the service" {
 Remove-Item -Recurse -Force $serviceApp -ErrorAction SilentlyContinue
 
 Say "--- the packaged app reads where Windows says it is, and is refused when location is switched off"
-function SwitchLocation($switches) {
+function SwitchPrivacy($page, $switches) {
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
     $automation = [System.Windows.Automation.AutomationElement]
-    Start-Process 'ms-settings:privacy-location'
+    Start-Process "ms-settings:privacy-$page"
     $window = $null
     $deadline = (Get-Date).AddSeconds(30)
     while (-not $window -and (Get-Date) -lt $deadline) {
@@ -545,7 +545,7 @@ function SwitchLocation($switches) {
         $window = $automation::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,
             (New-Object System.Windows.Automation.PropertyCondition($automation::NameProperty, 'Settings')))
     }
-    if (-not $window) { throw "Settings did not open its location page" }
+    if (-not $window) { throw "Settings did not open its $page page" }
     try {
         foreach ($wanted in $switches) {
             $id, $state = $wanted.Split('=')
@@ -588,17 +588,17 @@ function ReadLocationThroughTheApp {
     Start-Process -Wait $locationLauncher | Out-Null
     (Get-Content "$locationStore\located.txt" -Raw -ErrorAction SilentlyContinue)
 }
-SwitchLocation @("$userSwitch=On", "$desktopAppsSwitch=On")
+SwitchPrivacy location @("$userSwitch=On", "$desktopAppsSwitch=On")
 Check "with location on, the app reads a position" {
     $said = ReadLocationThroughTheApp
     if ($said -match '^located fine') { $said } else { throw "it wrote '$said'" }
 }
-SwitchLocation @("$desktopAppsSwitch=Off")
+SwitchPrivacy location @("$desktopAppsSwitch=Off")
 Check "with the desktop apps' switch off, the app is refused, cannot-open" {
     $said = ReadLocationThroughTheApp
     if ($said -eq 'not located cannot-open location://') { $said } else { throw "it wrote '$said'" }
 }
-SwitchLocation @("$userSwitch=Off")
+SwitchPrivacy location @("$userSwitch=Off")
 Check "with location off, the app hears no-service" {
     $said = ReadLocationThroughTheApp
     if ($said -eq 'not located no-service location') { $said } else { throw "it wrote '$said'" }
@@ -606,6 +606,71 @@ Check "with location off, the app hears no-service" {
 Start-Process -Wait $locationLauncher -ArgumentList "--uninstall" | Out-Null
 Remove-Item "$locationStore\located.txt" -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force $locationApp -ErrorAction SilentlyContinue
+
+Say "--- the packaged app takes a still from Windows' camera, and is refused when the camera is switched off"
+$cameraUserSwitch = "SystemSettings_CapabilityAccess_Camera_UserGlobal_ToggleSwitch"
+$cameraDesktopAppsSwitch = "SystemSettings_CapabilityAccess_Camera_ClassicGlobal_ToggleSwitch"
+$onvif = New-Object System.Diagnostics.Process
+$onvif.StartInfo.FileName = (Resolve-Path ".\gradlew.bat").Path
+$onvif.StartInfo.Arguments = "--no-daemon --console=plain -q :desktop:pairAnOnvifCamera"
+$onvif.StartInfo.UseShellExecute = $false
+$onvif.StartInfo.RedirectStandardInput = $true
+$onvif.StartInfo.RedirectStandardOutput = $true
+$null = $onvif.Start()
+$pairing = $null
+while ($null -ne ($line = $onvif.StandardOutput.ReadLine())) {
+    Add-Content -Path $report -Value $line -Encoding UTF8
+    if ($line -eq 'paired') { $pairing = $line; break }
+}
+Check "the tests' ONVIF camera is served and paired" {
+    if ($pairing) { $pairing } else { throw "the camera did not pair; its output is in the report" }
+}
+$cameraApp = "examples\an-app-that-takes-a-photo"
+if (Test-Path $cameraApp) { Remove-Item -Recurse -Force $cameraApp }
+Copy-Item -Recurse $example $cameraApp
+Remove-Item -Recurse -Force "$cameraApp\build" -ErrorAction SilentlyContinue
+Set-Content "$cameraApp\main.reb" (@(
+    'REBOL []',
+    'shot: try [read camera://1]',
+    'write %camera.txt either error? shot [rejoin ["no camera " shot/id " " shot/arg1]] [rejoin ["camera " shot/size]]',
+    'quit'
+) -join "`r`n") -Encoding ASCII
+Push-Location $cameraApp
+OutputOf { ..\..\gradlew.bat packageWindows --console=plain -q } | ForEach-Object { Add-Content -Path "..\..\$report" -Value $_ -Encoding UTF8 }
+Pop-Location
+$cameraStore = Join-Path $env:APPDATA $identity
+New-Item -ItemType Directory -Force $cameraStore | Out-Null
+$cameraLauncher = (Resolve-Path "$cameraApp\build\jebol\windows\package\Notes\Notes.exe").Path
+function TakePhotoThroughTheApp {
+    Remove-Item "$cameraStore\camera.txt" -ErrorAction SilentlyContinue
+    Start-Process -Wait $cameraLauncher | Out-Null
+    (Get-Content "$cameraStore\camera.txt" -Raw -ErrorAction SilentlyContinue)
+}
+try {
+    SwitchPrivacy webcam @("$cameraUserSwitch=On", "$cameraDesktopAppsSwitch=On")
+    Check "with the camera on, the app takes a still" {
+        $said = TakePhotoThroughTheApp
+        if ($said -match '^camera \d+x\d+$') { $said } else { throw "it wrote '$said'" }
+    }
+    SwitchPrivacy webcam @("$cameraDesktopAppsSwitch=Off")
+    Check "with the desktop apps' camera switch off, the app is refused, cannot-open" {
+        $said = TakePhotoThroughTheApp
+        if ($said -eq 'no camera cannot-open camera://1') { $said } else { throw "it wrote '$said'" }
+    }
+    SwitchPrivacy webcam @("$cameraUserSwitch=Off")
+    Check "with the camera off, the app hears no-service" {
+        $said = TakePhotoThroughTheApp
+        if ($said -eq 'no camera no-service camera') { $said } else { throw "it wrote '$said'" }
+    }
+} finally {
+    SwitchPrivacy webcam @("$cameraUserSwitch=On", "$cameraDesktopAppsSwitch=On")
+    $onvif.StandardInput.Close()
+    $null = $onvif.WaitForExit(120000)
+    Add-Content -Path $report -Value $onvif.StandardOutput.ReadToEnd() -Encoding UTF8
+}
+Start-Process -Wait $cameraLauncher -ArgumentList "--uninstall" | Out-Null
+Remove-Item "$cameraStore\camera.txt" -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force $cameraApp -ErrorAction SilentlyContinue
 
 Say "--- done; paste build\windows-app-report.txt back, and attach build\windows-app.png"
 if ($Unattended -and $script:failures -gt 0) { exit 1 }

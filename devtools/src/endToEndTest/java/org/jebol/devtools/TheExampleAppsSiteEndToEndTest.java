@@ -27,6 +27,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -80,7 +81,7 @@ class TheExampleAppsSiteEndToEndTest {
     }
 
     @Test
-    @DisplayName("the example app packaged for the web opens in a page with its title and manifest, and a click on its button is heard")
+    @DisplayName("the example app packaged for the web opens in a page with its title and manifest, a click on its button is heard, and its camera page lists, streams and takes a photo from the browser's camera")
     void theExampleRunsInAPage() throws IOException {
         TheExampleApp example = TheExampleApp.copiedInto(scratch);
         example.run("packageWeb");
@@ -105,6 +106,25 @@ class TheExampleAppsSiteEndToEndTest {
                 Map.of("title", "Notes", "body", "You have 1 notes", "tag", "tnotes"));
         operator.clicksTheNotificationTagged("tnotes");
         waitForLine("heard active notes");
+
+        clickThePlaceAfter("cameras-at ");
+        waitForLineStarting("camera 1: ");
+        clickThePlaceAfter("camera-at ");
+        waitForLineStarting("camera ", " 640x480 at ", ", frame 3");
+        clickThePlaceAfter("photo-at ");
+        waitForLineStarting("camera Photo 640x480 saved as ");
+        clickThePlaceAfter("camera-at ");
+        waitForLine("camera Camera off");
+    }
+
+    private void waitForLineStarting(String prefix, String... alsoHolding) {
+        try {
+            new WebDriverWait(operator.browser(), Duration.ofSeconds(90)).until(anything -> linesSoFar().stream()
+                    .anyMatch(line -> line.startsWith(prefix) && Stream.of(alsoHolding).allMatch(line::contains)));
+        } catch (TimeoutException late) {
+            throw new AssertionError("the page never said a line starting " + prefix + " holding "
+                    + List.of(alsoHolding) + "; it said: " + linesSoFar(), late);
+        }
     }
 
     private void clickThePlaceAfter(String prefix) {

@@ -258,16 +258,21 @@ final class TheApp {
     }
 
     String waitForLineStarting(String start, Duration patience) {
+        return waitForLineStartingAndHolding(start, "", patience);
+    }
+
+    String waitForLineStartingAndHolding(String start, String holding, Duration patience) {
         long givenUpAt = System.nanoTime() + patience.toNanos();
         while (System.nanoTime() < givenUpAt) {
-            Optional<String> found = printed().stream().filter(line -> line.startsWith(start)).reduce((a, b) -> b);
+            Optional<String> found = printed().stream()
+                    .filter(line -> line.startsWith(start) && line.contains(holding)).reduce((a, b) -> b);
             if (found.isPresent()) {
                 return found.get();
             }
             pause();
         }
-        throw new AssertionError("nothing starting " + start + " was printed in " + patience + "; printed: "
-                + printed());
+        throw new AssertionError("nothing starting " + start + " holding " + holding + " was printed in "
+                + patience + "; printed: " + printed());
     }
 
     String waitForLineStartingOtherThan(String start, String was, Duration patience) {

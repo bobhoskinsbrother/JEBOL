@@ -20,6 +20,7 @@ public final class ShippedPageBounds {
                 .grant(HostService.SCHEDULED_JOB)
                 .grant(HostService.NOTIFICATIONS)
                 .grant(HostService.LOCATION)
+                .grant(HostService.CAMERA)
                 .markUnavailable(HostService.LOCATION_ALWAYS)
                 .markUnavailable(HostService.FOREGROUND_SERVICE)
                 .markUnavailable(HostService.ALARM)

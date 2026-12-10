@@ -56,12 +56,12 @@ class WindowsLocationTest {
 
     @BeforeEach
     void switchLocationOn() {
-        TheWindowsLocationSwitches.switchAppsLocationOn();
+        WindowsPrivacySwitches.LOCATION.switchAppsOn();
     }
 
     @AfterAll
     static void switchLocationOff() {
-        TheWindowsLocationSwitches.switchAppsLocationOff();
+        WindowsPrivacySwitches.LOCATION.switchAppsOff();
     }
 
     @Test
@@ -79,7 +79,7 @@ class WindowsLocationTest {
     @Test
     @DisplayName("the desktop apps' switch off is the user's refusal")
     void desktopAppsOffIsRefused() {
-        TheWindowsLocationSwitches.switchDesktopAppsOff();
+        WindowsPrivacySwitches.LOCATION.switchDesktopAppsOff();
 
         assertThatThrownBy(() -> location.read(FINE, READ_WITHIN)).isInstanceOf(LocationPort.RefusedByUser.class);
     }
@@ -87,7 +87,7 @@ class WindowsLocationTest {
     @Test
     @DisplayName("the user's location switch off is unreachable, saying location is off")
     void userLocationOffIsOff() {
-        TheWindowsLocationSwitches.switchUserLocationOff();
+        WindowsPrivacySwitches.LOCATION.switchUserOff();
 
         assertThatThrownBy(() -> location.read(FINE, READ_WITHIN))
                 .isInstanceOf(LocationPort.Unreachable.class).hasMessage("location is off");
@@ -101,7 +101,7 @@ class WindowsLocationTest {
         try {
             assertThat(heard.next()).isEqualTo("moved");
 
-            TheWindowsLocationSwitches.switchUserLocationOff();
+            WindowsPrivacySwitches.LOCATION.switchUserOff();
 
             String next = heard.next();
             while ("moved".equals(next)) {

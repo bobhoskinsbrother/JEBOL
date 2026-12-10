@@ -44,7 +44,7 @@ public final class AnOperatorAtThePage implements AutoCloseable {
 
     private static final List<String> PERMISSIONS_EVERY_PAGE_IS_GRANTED =
             List.of("clipboardReadWrite", "clipboardSanitizedWrite", "midi", "midiSysex", "periodicBackgroundSync",
-                    "notifications", "geolocation");
+                    "notifications", "geolocation", "videoCapture");
 
     private final PageBrowsers browsers;
     private final String browserName;
