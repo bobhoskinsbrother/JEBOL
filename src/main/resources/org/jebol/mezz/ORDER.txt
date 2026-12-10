@@ -133,7 +133,7 @@
 #                        SHOW-SOFT-KEYBOARD/ATTACH with its gob.
 #                        TouchAndLayoutOnEveryScreenFromTheSourceTest pins
 #                        these.
-#                        For the looks (goal 2i, decision 84): GUIE keeps
+#                        For the looks (goal 2i, decision 86): GUIE keeps
 #                        LOOKS, a map of each look's styles beside the 2010
 #                        STYLES, and LOOKING, the look a layout said; a face
 #                        records its LOOK when made, and every lookup of a
