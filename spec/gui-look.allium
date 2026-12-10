@@ -1,0 +1,294 @@
+-- allium: 3
+--
+-- JEBOL: the GUI's look, Material 3 by default and the 2010 R3 GUI's on
+-- request (goal 2i, decision 84).
+--
+-- Scope: the colour scheme made from one seed colour, the native that gives
+-- it to a script, where an app's colour comes from on each platform, how an
+-- app and a panel choose their look, and what Material 3 makes of each of
+-- the GUI's styles: colours, shapes, states, type and spacing.
+--
+-- Excludes:
+--   - A dark scheme, contrast levels and the other variants (owner,
+--     2026-11-30: light only for now).
+--   - Material's 2025 and 2026 colour rules (Expressive): the 2021 rules are
+--     the library's default and what Android 12 to 15 shipped.
+--   - Motion, elevation shadows and ripples.
+--
+-- Dependencies: the borrowed modules/r3-gui.reb, whose code stays and whose
+-- styles are restyled; app.reb and jebol-devtools' packaging (decision 78);
+-- the carried Noto Sans; goal 2d's scaling of GUI units on a phone.
+--
+-- Rebol has no Material and no theme of any kind: the 2010 look is the
+-- stylesheet inside r3-gui.reb. Every rule here is JEBOL's own, and the
+-- colours are Google's material-color-utilities' (Apache 2.0) to the last
+-- digit.
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+enum Look {
+    material
+    | r3_2010                        -- written r3-2010 in a script and app.reb
+}
+
+-- The roles of Material 3's light scheme, each a tuple! of three parts. A
+-- script names them as the material-scheme object's words, kebab-cased:
+-- on-primary, surface-container-high.
+enum Role {
+    primary | on_primary | primary_container | on_primary_container
+    | inverse_primary
+    | secondary | on_secondary | secondary_container | on_secondary_container
+    | tertiary | on_tertiary | tertiary_container | on_tertiary_container
+    | error | on_error | error_container | on_error_container
+    | background | on_background
+    | surface | on_surface | surface_variant | on_surface_variant
+    | surface_dim | surface_bright
+    | surface_container_lowest | surface_container_low | surface_container
+    | surface_container_high | surface_container_highest
+    | inverse_surface | inverse_on_surface | surface_tint
+    | outline | outline_variant | shadow | scrim
+}
+
+-- A colour as the GUI uses it: a tuple! of three parts, red green blue.
+value Colour {
+    red: Integer
+    green: Integer
+    blue: Integer
+}
+
+entity Scheme {
+    seed: Colour
+}
+
+-- One role's colour in a scheme: every scheme has one for each Role.
+entity SchemeColour {
+    scheme: Scheme
+    role: Role
+    colour: Colour
+}
+
+-- The app a script was started from, as its declaration gives it.
+entity App {
+    colour: Colour?                  -- app.reb's colour
+    look: Look?                      -- app.reb's look
+}
+
+-- What system/options holds for the GUI.
+entity GuiOptions {
+    app: App?                        -- none for a script run with no app
+    app_colour: Colour?
+    app_look: Look
+}
+
+-- A panel of the GUI, and a face in one.
+entity Panel {
+    options: GuiOptions
+    look: Look
+    parent: Panel?
+    said_look: Look?                 -- the look keyword in its own content
+}
+
+entity Face {
+    look: Look
+    panel: Panel
+    style_name: String               -- button, field, text-list, ...
+}
+
+------------------------------------------------------------
+-- The scheme
+------------------------------------------------------------
+
+config {
+    baseline_seed: String = "103.80.164"    -- #6750A4, Material's own
+}
+
+-- Google's SchemeTonalSpot, light, contrast 0, spec 2021, phone: the seed in
+-- HCT, five tonal palettes from it (primary at the seed's hue and chroma 36,
+-- secondary chroma 16, tertiary the hue turned 60 degrees at chroma 24,
+-- neutral 6, neutral variant 8) and each role a tone of one of them, as
+-- MaterialDynamicColors gives it.
+rule TheSchemeIsGooglesTonalSpot {
+    when: material_scheme(seed)
+
+    ensures: Scheme.created(seed: seed)
+}
+
+-- Held to a table that Google's own Java, compiled here, wrote for a set of
+-- seeds, exactly: not to within a unit.
+invariant EveryRoleMatchesGooglesTable {
+    for each in SchemeColour:
+        each.colour = googles_tonal_spot_light(each.scheme.seed, each.role)
+}
+
+-- material-scheme with none, or with no argument's worth of colour given,
+-- is the baseline.
+rule NoSeedIsTheBaseline {
+    when: material_scheme(none)
+
+    ensures: material_scheme(config.baseline_seed)
+}
+
+-- The seed is a tuple! of three parts. Four parts' alpha is ignored; any
+-- other type is the native's own argument error.
+rule TheSeedIsThreeParts {
+    when: material_scheme(seed)
+    requires: has_four_parts(seed)
+
+    ensures: material_scheme(first_three_parts(seed))
+}
+
+------------------------------------------------------------
+-- The app's colour and look reach the script
+------------------------------------------------------------
+
+-- system/options/app-colour is the app's colour: app.reb's colour field, a
+-- tuple! of three parts, carried to wherever the app runs.
+--
+--   packaged desktop app   the launcher's -Djebol.colour
+--   jebol my-app/          my-app/app.reb, read at start
+--   the web                app.json beside the page
+--   Android                the carried app's app.json
+--
+-- A script run with no app has none, and the theme uses the baseline.
+rule TheAppsColourReachesTheScript {
+    when: the_app_starts(app, options)
+
+    ensures: options.app_colour = app.colour
+}
+
+-- system/options/app-look is the app's look, from app.reb's look field, a
+-- word, carried the same way: -Djebol.look, app.reb, app.json. No field,
+-- and no app, is material.
+rule TheAppsLookReachesTheScript {
+    when: the_app_starts(app, options)
+
+    ensures:
+        if app.look != null:
+            options.app_look = app.look
+        else:
+            options.app_look = material
+}
+
+-- Any word but material or r3-2010 in app.reb's look is a fault jebol-devtools
+-- reports with the others, before anything is packaged.
+rule AnUnknownLookIsAFault {
+    when: devtools_reads(app_reb)
+    requires: not is_a_look(app_reb.look)
+
+    ensures: field_fault(look, malformed, "material or r3-2010")
+}
+
+------------------------------------------------------------
+-- Choosing the look in VID
+------------------------------------------------------------
+
+-- look is a keyword of the layout dialect, beside default, options and
+-- debug: `look r3-2010` or `look material`. It applies to the faces after it
+-- in that panel and to every panel inside them, which may say look again.
+rule LookIsAKeywordOfTheDialect {
+    when: a_panel_is_parsed(panel, word)
+    requires: is_a_look(word)
+
+    ensures: panel.said_look = word
+}
+
+-- A face takes the look said before it in its panel; a panel that says
+-- none takes its parent's, and a window, which has no parent, the app's.
+rule AFaceTakesItsPanelsLook {
+    when: a_face_is_made(face, options)
+
+    ensures:
+        if face.panel.said_look != null:
+            face.look = face.panel.said_look
+        else if face.panel.parent != null:
+            face.look = face.panel.parent.look
+        else:
+            face.look = options.app_look
+}
+
+-- Each look has its own set of styles, and a face is drawn, sized and laid
+-- out by its own look's style of its name. The ten places in r3-gui.reb
+-- that select guie/styles by face/style select through the face's look;
+-- ORDER.txt lists them.
+invariant AFaceIsDrawnByItsOwnLook {
+    for face in Face:
+        drawn_by(face) = the_style(face.look, face.style_name)
+}
+
+-- The 2010 look is r3-gui.reb's own stylesheet, unchanged.
+invariant The2010LookIsTheBorrowedOne {
+    styles(r3_2010) = r3_gui_reb_styles
+}
+
+-- An unknown word after look fails as the dialect fails, naming it.
+rule AnUnknownLookFailsTheLayout {
+    when: a_panel_is_parsed(panel, word)
+    requires: not is_a_look(word)
+
+    ensures: fail_gui("Unknown look:", word)
+}
+
+------------------------------------------------------------
+-- Material 3's styles
+------------------------------------------------------------
+
+-- The theme is modules/jebol-material.reb, made with stylize from the 2010
+-- styles, so their actors and facets stay and their draw blocks and layout
+-- facets change. Its colours are the scheme of the app's colour, made once
+-- when the GUI loads.
+rule MaterialStylesUseTheAppsScheme {
+    when: the_gui_loads(options)
+
+    ensures: the_theme_uses(material_scheme(options.app_colour))
+}
+
+-- No gradient, bevel or 3D edge anywhere in the material look: each fill is
+-- one colour.
+invariant NoGradients {
+    for style in styles(material):
+        not draws_a_gradient(style)
+}
+
+-- States are layers of the content colour over the container: hover 8%,
+-- pressed 10%; focus is a 3-wide outline in on-primary-container, 2 outside
+-- the shape; disabled is on-surface at 12% filled and 38% text.
+config {
+    hover_layer: Decimal = 0.08
+    pressed_layer: Decimal = 0.10
+    focus_ring_width: Integer = 3
+    focus_ring_gap: Integer = 2
+    disabled_container: Decimal = 0.12
+    disabled_content: Decimal = 0.38
+}
+
+-- backdrop is surface; panel and group surface-container-low, 12 corners.
+-- button: primary, text on-primary, fully rounded, 40 high, 24 each side.
+-- toggle on: secondary-container, text on-secondary-container; off: outlined
+--   in outline, text primary.
+-- check and radio: primary when set, on-surface-variant outline when not,
+--   18 and 20 across, 48 to tap.
+-- field, area and text-area: outlined in outline, primary 2 wide on focus,
+--   4 corners, 56 high, 16 inside, body large text.
+-- text body 14/20, label 14/20 at weight 500, title 22/28, in Noto Sans.
+-- slider: active track primary, inactive primary-container, 16 high,
+--   handle 4 by 44 primary.
+-- progress: 4 high, primary over primary-container.
+-- scroller: outline thumb on surface-container-high, 8 wide, rounded.
+-- text-list: surface-container-low, rows 56 (72 with two lines), 16 each
+--   side, the chosen row secondary-container.
+-- drop-down: as field, with the arrow in on-surface-variant.
+-- head-bar: surface-container, title 22/28. info: as field, unfocusable.
+invariant EachStyleIsAsTheTableAbove {
+    for style in styles(material):
+        paint_list(style, each state) = table_above(style)
+}
+
+-- Spacing: everything on a 4 grid. A panel is 16 inside and 24 from the
+-- window's edge; faces 8 apart, 16 between groups. On a touch screen every
+-- control takes at least 48 by 48, though drawn smaller.
+invariant SpacingIsOnTheGrid {
+    for face in laid_out(material):
+        on_the_four_grid(face)
+}
