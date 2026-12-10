@@ -2,12 +2,16 @@ package org.jebol.android.functional;
 
 import android.Manifest;
 import android.content.Context;
+import android.hardware.camera2.CameraAccessException;
 import androidx.test.platform.app.InstrumentationRegistry;
 import org.jebol.adapter.android.AndroidCamera;
 import org.jebol.adapter.android.AndroidHost;
 import org.jebol.android.AppSession;
+import org.jebol.android.SystemsCameras;
 import org.jebol.application.Interpreter;
 import org.jebol.application.ListedFiles;
+import org.jebol.domain.host.CameraFacing;
+import org.jebol.domain.host.FrameSize;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,21 +44,24 @@ class AScriptUsesTheCameraOnAndroidTest {
     }
 
     @Test
-    @DisplayName("query lists the emulator's back and front cameras, the back first")
-    void listsTheCameras() {
+    @DisplayName("query lists the device's cameras in the system's order, numbered from one, each facing as the system says")
+    void listsTheCameras() throws CameraAccessException {
         assertThat(run("""
                 cams: query camera:// 'devices
-                reduce [length? cams cams/1/id cams/1/facing cams/2/facing]"""))
-                .isEqualTo("[2 1 back front]");
+                ids: copy [] facings: copy []
+                foreach cam cams [append ids cam/id append facings cam/facing]
+                reduce [ids facings]"""))
+                .isEqualTo("[" + SystemsCameras.idsAsWords(context) + " " + SystemsCameras.facingsAsWords(context) + "]");
     }
 
     @Test
-    @DisplayName("read camera://front answers one image at the size asked for")
-    void readsTheFront() {
+    @DisplayName("read camera://front answers one image at the front camera's size nearest the one asked for")
+    void readsTheFront() throws CameraAccessException {
+        FrameSize nearest = SystemsCameras.sizeNearest(context, Optional.of(CameraFacing.FRONT), new FrameSize(640, 480));
         assertThat(run("""
                 shot: read [scheme: 'camera host: "front" size: 640x480]
                 reduce [image? shot shot/size]"""))
-                .isEqualTo("[#(true) 640x480]");
+                .isEqualTo("[#(true) " + nearest.width() + "x" + nearest.height() + "]");
     }
 
     @Test

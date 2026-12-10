@@ -1,5 +1,10 @@
 package org.jebol.android.endtoend;
 
+import android.hardware.camera2.CameraAccessException;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
+
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
@@ -9,6 +14,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,6 +26,7 @@ class ACameraReachesTheExampleAppEndToEndTest {
     private static final String IDENTITY = "org.jebol.example.notes";
     private static final Duration PATIENCE = Duration.ofSeconds(60);
     private static final String PERMISSION_DIALOG = "com.android.permissioncontroller:id/";
+    private static final Pattern NUMBER_AND_FACING = Pattern.compile("(\\d+): [^(]*\\((\\w+)\\)");
 
     private final TheApp shell = TheApp.notLaunched();
     private TheApp app;
@@ -56,13 +66,42 @@ class ACameraReachesTheExampleAppEndToEndTest {
     }
 
     @Test
-    @DisplayName("Cameras lists the emulator's back and front cameras, which needs no permission")
-    void listsTheCameras() {
+    @DisplayName("Cameras lists the device's cameras in the system's order, each facing as the system says, which needs no permission")
+    void listsTheCameras() throws CameraAccessException {
         launch();
 
         tap("cameras");
 
-        assertThat(app.waitForLineStarting("camera 1: ", PATIENCE)).contains("(back)").contains("2: ").contains("(front)");
+        String listed = app.waitForLineStarting("camera 1: ", PATIENCE);
+        List<String> numbersAndFacings = new ArrayList<>();
+        Matcher each = NUMBER_AND_FACING.matcher(listed);
+        while (each.find()) {
+            numbersAndFacings.add(each.group(1) + " " + each.group(2));
+        }
+        assertThat(numbersAndFacings).containsExactlyElementsOf(systemsNumbersAndFacings());
+    }
+
+    private static List<String> systemsNumbersAndFacings() throws CameraAccessException {
+        CameraManager manager = InstrumentationRegistry.getInstrumentation().getContext()
+                .getSystemService(CameraManager.class);
+        String[] ids = manager.getCameraIdList();
+        List<String> expected = new ArrayList<>();
+        for (int at = 0; at < ids.length; at++) {
+            Integer lens = manager.getCameraCharacteristics(ids[at]).get(CameraCharacteristics.LENS_FACING);
+            expected.add((at + 1) + " " + facingWord(lens));
+        }
+        return expected;
+    }
+
+    private static String facingWord(Integer lens) {
+        if (lens == null) {
+            return "external";
+        }
+        return switch (lens) {
+            case CameraCharacteristics.LENS_FACING_BACK -> "back";
+            case CameraCharacteristics.LENS_FACING_FRONT -> "front";
+            default -> "external";
+        };
     }
 
     @Test

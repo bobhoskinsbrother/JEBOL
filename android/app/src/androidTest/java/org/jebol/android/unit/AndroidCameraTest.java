@@ -2,8 +2,10 @@ package org.jebol.android.unit;
 
 import android.Manifest;
 import android.content.Context;
+import android.hardware.camera2.CameraAccessException;
 import androidx.test.platform.app.InstrumentationRegistry;
 import org.jebol.adapter.android.AndroidCamera;
+import org.jebol.android.SystemsCameras;
 import org.jebol.domain.host.CameraDevice;
 import org.jebol.domain.host.CameraFacing;
 import org.jebol.domain.host.CameraFrame;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -67,22 +70,24 @@ class AndroidCameraTest {
     }
 
     @Test
-    @DisplayName("the emulator's cameras are listed in the system's order, numbered from one, a back and a front")
-    void listsBackAndFront() {
+    @DisplayName("the device's cameras are listed in the system's order, numbered from one, a back and a front among them")
+    void listsBackAndFront() throws CameraAccessException {
+        List<CameraFacing> systemsFacings = SystemsCameras.facingsInOrder(context);
         List<CameraDevice> cameras = camera.cameras();
 
-        assertThat(cameras).extracting(CameraDevice::id).containsExactly(1, 2);
-        assertThat(cameras).extracting(CameraDevice::facing)
-                .containsExactlyInAnyOrder(CameraFacing.BACK, CameraFacing.FRONT);
+        assertThat(cameras).extracting(CameraDevice::id)
+                .containsExactlyElementsOf(IntStream.rangeClosed(1, systemsFacings.size()).boxed().toList());
+        assertThat(cameras).extracting(CameraDevice::facing).containsExactlyElementsOf(systemsFacings);
+        assertThat(systemsFacings).contains(CameraFacing.BACK, CameraFacing.FRONT);
     }
 
     @Test
     @DisplayName("a still is a picture at the mode nearest 640x480, opaque and not one colour")
-    void takesAStill() {
-        CameraFrame still = camera.still(CameraRequest.FIRST_CAMERA.withSize(new FrameSize(640, 480)),
-                Duration.ofSeconds(20));
+    void takesAStill() throws CameraAccessException {
+        FrameSize asked = new FrameSize(640, 480);
+        CameraFrame still = camera.still(CameraRequest.FIRST_CAMERA.withSize(asked), Duration.ofSeconds(20));
 
-        assertThat(still.size()).isEqualTo(new FrameSize(640, 480));
+        assertThat(still.size()).isEqualTo(SystemsCameras.sizeNearest(context, Optional.empty(), asked));
         assertThat(still.redGreenBlueAlpha()[3]).isEqualTo((byte) 255);
         assertThat(isNotOneColour(still)).isTrue();
     }
