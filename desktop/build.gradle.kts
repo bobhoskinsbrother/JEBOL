@@ -165,6 +165,14 @@ tasks.named<JavaExec>("run") {
     workingDir = core.layout.projectDirectory.asFile
 }
 
+tasks.register<JavaExec>("pairAnOnvifCamera") {
+    description = "Serves the tests' ONVIF camera and pairs it to Windows until its input closes, for the app stage"
+    classpath = sourceSets["testFixtures"].runtimeClasspath
+    mainClass = "org.jebol.adapter.host.APairedOnvifCamera"
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    standardInput = System.`in`
+}
+
 // The desktop's tests drive the command line's page as the web's drive a
 // site's, so they share the web's browser fixtures, and they need the
 // launcher's classes beside the console's.

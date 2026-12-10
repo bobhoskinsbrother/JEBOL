@@ -26,14 +26,14 @@ class TheShippedPageGrantsFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("the shipped page grants everything a page has: the clock, its history, the clipboard, MIDI, notifications and location among them")
+    @DisplayName("the shipped page grants everything a page has: the clock, its history, the clipboard, MIDI, notifications, location and the camera among them")
     void grantsEverythingAPageHas() {
         assertThat(Arrays.stream(HostService.values()).filter(shipped::grants))
                 .containsExactlyInAnyOrder(
                         HostService.CONSOLE, HostService.FILES, HostService.WORKING_DIRECTORY,
                         HostService.CLOCK, HostService.WINDOWS, HostService.NAVIGATION,
                         HostService.CLIPBOARD, HostService.MIDI, HostService.WEB, HostService.SCHEDULED_JOB,
-                        HostService.NOTIFICATIONS, HostService.LOCATION);
+                        HostService.NOTIFICATIONS, HostService.LOCATION, HostService.CAMERA);
     }
 
     @Test

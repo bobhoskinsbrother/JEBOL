@@ -234,9 +234,6 @@ public class WaitNative extends PortWakingNative {
     }
 
     private Value findOtherPortWoken(List<Value> otherPorts, Evaluator evaluator) {
-        if (otherPorts.isEmpty()) {
-            return NoneValue.none();
-        }
         evaluator.deliverWhatWasPosted();
         return findWhicheverPortWoke(otherPorts, evaluator);
     }

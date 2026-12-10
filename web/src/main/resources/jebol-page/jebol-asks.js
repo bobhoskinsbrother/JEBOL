@@ -1,4 +1,5 @@
 const MOST_ASKS_OF_A_SAVE_PICKER = 10;
+const CAMERA_FIRST_FRAME_WAIT = 10000;
 
 class JebolAsks {
 
@@ -9,6 +10,8 @@ class JebolAsks {
     this.midiAccess = null;
     this.midiConnections = new Map();
     this.midiConnectionsMade = 0;
+    this.cameraStreams = new Map();
+    this.cameraStreamsOpened = 0;
     this.prompt = null;
     this.typing = null;
   }
@@ -369,6 +372,217 @@ class JebolAsks {
 
   answerLocationStop(ask) {
     navigator.geolocation.clearWatch(ask.watch);
+    this.give(ask);
+  }
+
+  hasCameras() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  }
+
+  async listCameraInputs() {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices.filter(device => device.kind === 'videoinput');
+  }
+
+  cameraFacing(facingModes) {
+    const modes = facingModes || [];
+    if (modes.includes('user')) {
+      return 'front';
+    }
+    if (modes.includes('environment')) {
+      return 'back';
+    }
+    return 'external';
+  }
+
+  inputFacing(input) {
+    const capabilities = typeof input.getCapabilities === 'function' ? input.getCapabilities() : {};
+    return this.cameraFacing(capabilities.facingMode);
+  }
+
+  async answerCameraList(ask) {
+    if (!this.hasCameras()) {
+      this.refuse(ask, 'this browser has no camera');
+      return;
+    }
+    const inputs = await this.listCameraInputs();
+    this.give(ask, {
+      cameras: inputs.map((input, at) => ({ name: input.label || 'camera ' + (at + 1), facing: this.inputFacing(input) }))
+    });
+  }
+
+  async cameraInputsWithIds() {
+    const inputs = await this.listCameraInputs();
+    if (inputs.length === 0 || inputs.every(input => input.deviceId)) {
+      return inputs;
+    }
+    const asking = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    asking.getTracks().forEach(track => track.stop());
+    return this.listCameraInputs();
+  }
+
+  async cameraConstraints(ask) {
+    const video = { width: { ideal: ask.width }, height: { ideal: ask.height }, frameRate: { ideal: ask.rate } };
+    if (ask.choice === 'front') {
+      video.facingMode = { exact: 'user' };
+    } else if (ask.choice === 'back') {
+      video.facingMode = { exact: 'environment' };
+    } else if (ask.choice === 'numbered') {
+      const inputs = await this.cameraInputsWithIds();
+      if (ask.number > inputs.length) {
+        throw Object.assign(new Error('there is no such camera'), { name: 'NotFoundError' });
+      }
+      video.deviceId = { exact: inputs[ask.number - 1].deviceId };
+    }
+    return { video: video, audio: false };
+  }
+
+  async answerCameraFailure(ask, failure) {
+    const name = failure && failure.name;
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      this.decline(ask);
+    } else if (name === 'NotReadableError' || name === 'AbortError') {
+      this.refuse(ask, 'the camera is in use');
+    } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+      const inputs = await this.listCameraInputs();
+      this.refuse(ask, inputs.length === 0 ? 'there is no camera' : 'there is no such camera');
+    } else {
+      this.refuse(ask, String(failure && failure.message || failure));
+    }
+  }
+
+  async openCamera(ask) {
+    if (!this.hasCameras()) {
+      this.refuse(ask, 'this browser has no camera');
+      return null;
+    }
+    try {
+      const media = await navigator.mediaDevices.getUserMedia(await this.cameraConstraints(ask));
+      const video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.srcObject = media;
+      await video.play();
+      return { media: media, video: video, track: media.getVideoTracks()[0] };
+    } catch (failure) {
+      await this.answerCameraFailure(ask, failure);
+      return null;
+    }
+  }
+
+  closeCamera(opened) {
+    opened.media.getTracks().forEach(track => track.stop());
+    opened.video.srcObject = null;
+  }
+
+  awaitVideoFrame(video, until) {
+    return new Promise(resolve => {
+      const giveUp = setTimeout(resolve, Math.max(0, until - performance.now()));
+      if (typeof video.requestVideoFrameCallback === 'function') {
+        video.requestVideoFrameCallback(() => {
+          clearTimeout(giveUp);
+          resolve();
+        });
+      }
+    });
+  }
+
+  cameraFrame(video) {
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const drawing = canvas.getContext('2d', { willReadFrequently: true });
+    drawing.drawImage(video, 0, 0, width, height);
+    return { width: width, height: height, octets: this.asBase64(drawing.getImageData(0, 0, width, height).data) };
+  }
+
+  async answerCameraStill(ask) {
+    const opened = await this.openCamera(ask);
+    if (!opened) {
+      return;
+    }
+    try {
+      const deadline = performance.now() + ask.timeout;
+      while (opened.video.videoWidth === 0 && performance.now() < deadline) {
+        await this.awaitVideoFrame(opened.video, deadline);
+      }
+      const settled = performance.now() + ask.settling;
+      while (performance.now() < Math.min(settled, deadline)) {
+        await this.awaitVideoFrame(opened.video, Math.min(settled, deadline));
+      }
+      this.give(ask, opened.video.videoWidth === 0 ? { timedOut: 'yes' } : this.cameraFrame(opened.video));
+    } finally {
+      this.closeCamera(opened);
+    }
+  }
+
+  async answerCameraOpen(ask) {
+    const opened = await this.openCamera(ask);
+    if (!opened) {
+      return;
+    }
+    const frameInterval = 1000 / ask.rate;
+    const firstFrameDeadline = performance.now() + CAMERA_FIRST_FRAME_WAIT;
+    while (opened.video.videoWidth === 0 && performance.now() < firstFrameDeadline) {
+      await this.awaitVideoFrame(opened.video, performance.now() + frameInterval);
+    }
+    if (opened.video.videoWidth === 0) {
+      this.closeCamera(opened);
+      this.refuse(ask, 'the camera sent no picture');
+      return;
+    }
+    const stream = ++this.cameraStreamsOpened;
+    const held = { opened: opened, pending: false, stopped: false, frameInterval: frameInterval };
+    this.cameraStreams.set(stream, held);
+    opened.track.addEventListener('ended', () => {
+      if (!held.stopped) {
+        held.stopped = true;
+        this.cameraStreams.delete(stream);
+        this.closeCamera(opened);
+        this.page.tell({ type: 'camera-lost', stream: stream, why: 'the camera was lost' });
+      }
+    });
+    const settings = opened.track.getSettings();
+    const inputs = await this.listCameraInputs();
+    const at = inputs.findIndex(input => input.deviceId === settings.deviceId);
+    this.give(ask, Object.assign({
+      stream: stream,
+      id: at + 1 || 1,
+      name: (at >= 0 && inputs[at].label) || opened.track.label || 'camera 1',
+      facing: settings.facingMode ? this.cameraFacing([settings.facingMode])
+          : at >= 0 ? this.inputFacing(inputs[at]) : 'external',
+      rate: String(settings.frameRate || ask.rate)
+    }, this.cameraFrame(opened.video)));
+    this.streamCameraFrames(stream, held);
+  }
+
+  async streamCameraFrames(stream, held) {
+    while (!held.stopped) {
+      await this.awaitVideoFrame(held.opened.video, performance.now() + held.frameInterval);
+      if (!held.stopped && !held.pending) {
+        held.pending = true;
+        this.page.tell(Object.assign({ type: 'camera-frame', stream: stream }, this.cameraFrame(held.opened.video)));
+      }
+    }
+  }
+
+  answerCameraNext(ask) {
+    const held = this.cameraStreams.get(ask.stream);
+    if (held) {
+      held.pending = false;
+    }
+    this.give(ask);
+  }
+
+  answerCameraStop(ask) {
+    const held = this.cameraStreams.get(ask.stream);
+    if (held) {
+      held.stopped = true;
+      this.cameraStreams.delete(ask.stream);
+      this.closeCamera(held.opened);
+    }
     this.give(ask);
   }
 

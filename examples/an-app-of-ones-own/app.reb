@@ -11,4 +11,5 @@ colour:    0.120.215
 uses:      [
     notifications "Reminds you how many notes you have"
     location "Shows where you are when you ask"
+    camera "Shows the camera and takes a photo when you ask"
 ]

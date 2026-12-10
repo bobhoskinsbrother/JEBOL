@@ -154,7 +154,9 @@ public final class PageBrowsers implements ExtensionContext.Store.CloseableResou
     private WebDriver openChrome(Configuration wanted) {
         ChromeOptions asked = new ChromeOptions();
         asked.addArguments("--headless=new", "--no-sandbox", "--window-size=1000,700",
-                "--force-device-scale-factor=1", "--hide-scrollbars");
+                "--force-device-scale-factor=1", "--hide-scrollbars",
+                "--use-fake-device-for-media-stream",
+                "--use-file-for-fake-video-capture=" + ChromesFakeCamera.writeBarsVideo());
         asked.setExperimentalOption("prefs", Map.of("download.prompt_for_download", false));
         speakBidi(asked, wanted);
         return new ChromeDriver(asked);
@@ -171,6 +173,7 @@ public final class PageBrowsers implements ExtensionContext.Store.CloseableResou
         profile.setPreference("midi.testing", true);
         profile.setPreference("midi.prompt.testing", true);
         profile.setPreference("media.navigator.permission.disabled", true);
+        profile.setPreference("media.navigator.streams.fake", true);
         profile.setPreference("dom.webmidi.gated", false);
         profile.setPreference("dom.disable_beforeunload", false);
         if (wanted.everyPopupBlocked()) {

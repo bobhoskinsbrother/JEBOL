@@ -54,6 +54,22 @@ final class PageEvent {
         return eventFields.text("type").filter("location-lost"::equals).isPresent();
     }
 
+    boolean isCameraFrame() {
+        return eventFields.text("type").filter("camera-frame"::equals).isPresent();
+    }
+
+    boolean isCameraLoss() {
+        return eventFields.text("type").filter("camera-lost"::equals).isPresent();
+    }
+
+    Optional<Integer> readStream() {
+        return eventFields.readWholeNumber("stream");
+    }
+
+    Optional<Integer> readWholeNumber(String field) {
+        return eventFields.readWholeNumber(field);
+    }
+
     Optional<Integer> readWatch() {
         return eventFields.readWholeNumber("watch");
     }

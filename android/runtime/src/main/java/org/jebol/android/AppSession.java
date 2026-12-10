@@ -5,6 +5,7 @@ import android.content.Intent;
 
 import org.jebol.adapter.android.ActivityRequests;
 import org.jebol.adapter.android.AndroidBackground;
+import org.jebol.adapter.android.AndroidCamera;
 import org.jebol.adapter.android.AndroidLocation;
 import org.jebol.adapter.android.AndroidNotifications;
 import org.jebol.adapter.android.NotificationHub;
@@ -65,7 +66,8 @@ public final class AppSession implements AutoCloseable {
         Interpreter interpreter = Interpreter.createOn(ports.withScreen(screen)
                 .withBackground(AndroidBackground.of(context))
                 .withNotifications(new AndroidNotifications(context, requests, () -> reopening(context, requests)))
-                .withLocation(new AndroidLocation(context, requests)),
+                .withLocation(new AndroidLocation(context, requests))
+                .withCamera(new AndroidCamera(context, requests)),
                 output, bounds);
         FiringHub.appStarted();
         return new AppSession(history, screen, interpreter);
@@ -97,6 +99,7 @@ public final class AppSession implements AutoCloseable {
                 .grant(HostService.NOTIFICATIONS)
                 .grant(HostService.LOCATION)
                 .grant(HostService.LOCATION_ALWAYS)
+                .grant(HostService.CAMERA)
                 .markUnavailable(HostService.MIDI)
                 .markUnavailable(HostService.WEB)
                 .markUnavailable(HostService.PROCESSES)

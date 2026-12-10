@@ -94,6 +94,7 @@ start)
         fi
         nohup "$sdk/emulator/emulator" -avd "$(avd_of "$at")" -port "$((first_port - 2 * at))" -read-only -no-window \
             -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory "$megabytes_each" \
+            -camera-back emulated -camera-front emulated \
             > "$temporary_folder_on_disk/jebol-emulator-$at.log" 2>&1 &
     done
     for ((at = 0; at < count; at++)); do

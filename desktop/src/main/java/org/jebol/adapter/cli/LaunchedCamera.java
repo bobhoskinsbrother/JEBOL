@@ -1,5 +1,7 @@
 package org.jebol.adapter.cli;
 
+import org.jebol.adapter.host.MacCamera;
+import org.jebol.adapter.host.MediaFoundationCamera;
 import org.jebol.adapter.host.V4l2Camera;
 import org.jebol.domain.host.CameraDevice;
 import org.jebol.domain.host.CameraFrames;
@@ -20,6 +22,13 @@ final class LaunchedCamera {
         String system = systemName.toLowerCase(Locale.ROOT);
         if (system.startsWith("linux")) {
             return new V4l2Camera();
+        }
+        if (system.startsWith("windows")) {
+            return new MediaFoundationCamera();
+        }
+        Optional<String> identity = packaged.filter(app -> launcher.isPresent()).map(PackagedApp::identity);
+        if (system.startsWith("mac") && identity.isPresent()) {
+            return MacCamera.startedFor(identity.get());
         }
         if (system.startsWith("mac")) {
             return new NeedingAPackagedApp();

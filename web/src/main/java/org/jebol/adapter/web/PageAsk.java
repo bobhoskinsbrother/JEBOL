@@ -48,6 +48,10 @@ public final class PageAsk {
         return withWritten(field, Integer.toString(number));
     }
 
+    public PageAsk with(String field, double number) {
+        return withWritten(field, Double.toString(number));
+    }
+
     public PageAsk withOctets(String field, byte[] octets) {
         return with(field, Base64.getEncoder().encodeToString(octets));
     }

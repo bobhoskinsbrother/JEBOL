@@ -203,8 +203,17 @@ rule ACameraInUseCannotOpen {
 rule QueryNamesItsFields {
     when: query(camera, field)
     requires: field = none
+    requires: not camera.open
 
-    ensures: answer = if camera.open then [devices, id, name, facing, size, rate] else [devices]
+    ensures: answer = [devices]
+}
+
+rule QueryOnAnOpenPortNamesItsFields {
+    when: query(camera, field)
+    requires: field = none
+    requires: camera.open
+
+    ensures: answer = [devices, id, name, facing, size, rate]
 }
 
 rule QueryListsTheCameras {
@@ -352,11 +361,12 @@ rule WriteIsNoPortAction {
 
 -- The web: the page's navigator.mediaDevices.getUserMedia, with the size and
 -- rate as ideal constraints and the camera by enumerateDevices' deviceId or
--- facingMode. The page keeps the newest frame of a video element; when the
--- worker asks, it draws it into an OffscreenCanvas and posts its pixels'
--- buffer to the worker as a transfer, so a frame is copied once, from the
--- video into the buffer. An open port asks for the next frame on each
--- requestVideoFrameCallback. The browser's prompt asks. Labels are empty
+-- facingMode (exact, so a missing back camera is no such camera). A still is
+-- one ask: the page opens the camera, waits out the settling on
+-- requestVideoFrameCallback, draws one frame into a canvas and answers its
+-- RGBA. An open port's page sends a frame on the page channel only when the
+-- worker has taken the last one and asked for the next, so at most one frame
+-- is ever in flight and none queue. The browser's prompt asks. Labels are empty
 -- until the page has been allowed, so query names a camera "camera 1" until
 -- then.
 --

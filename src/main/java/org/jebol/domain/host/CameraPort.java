@@ -13,6 +13,26 @@ public interface CameraPort {
         return SETTLING;
     }
 
+    default CameraFrame still(CameraRequest asked, Duration timeout) {
+        NewestFrame newest = new NewestFrame(settling(), System::nanoTime);
+        CameraStream stream = open(asked, new CameraFrames() {
+
+            @Override
+            public void arrived(CameraFrame frame) {
+                newest.offer(frame);
+            }
+
+            @Override
+            public void lost(String because) {
+            }
+        });
+        try {
+            return newest.awaitSettled(timeout);
+        } finally {
+            stream.stop();
+        }
+    }
+
     Duration SETTLING = Duration.ofMillis(500);
 
     final class Unreachable extends RuntimeException {

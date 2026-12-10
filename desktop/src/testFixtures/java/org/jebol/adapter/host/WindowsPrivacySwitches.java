@@ -4,16 +4,17 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-public final class TheWindowsLocationSwitches {
+public final class WindowsPrivacySwitches {
 
-    private static final String DEVICE = "DialogToggle";
-    private static final String USER = "SystemSettings_CapabilityAccess_Location_UserGlobal_ToggleSwitch";
-    private static final String DESKTOP_APPS = "SystemSettings_CapabilityAccess_Location_ClassicGlobal_ToggleSwitch";
-    private static final String CONSENT = WindowsLocation.CONSENT;
+    public static final WindowsPrivacySwitches LOCATION = new WindowsPrivacySwitches("location", "Location",
+            WindowsLocation.CONSENT, WindowsLocation.DESKTOP_APPS_CONSENT);
+    public static final WindowsPrivacySwitches CAMERA = new WindowsPrivacySwitches("webcam", "Camera",
+            MediaFoundationCamera.CONSENT, MediaFoundationCamera.DESKTOP_APPS_CONSENT);
 
     private static final String FLIPPING = """
             Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -23,14 +24,22 @@ public final class TheWindowsLocationSwitches {
               while ((Get-Date) -lt $deadline) { $found = & $test; if ($found) { return $found }; Start-Sleep -Milliseconds 200 }
               throw "no $what in $seconds s"
             }
-            Start-Process 'ms-settings:privacy-location'
+            function Find-Switches($window) {
+              $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+                ForEach-Object { $_.Current.AutomationId } | Where-Object { $_ -like '*ToggleSwitch*' }
+            }
+            Start-Process "ms-settings:privacy-$page"
             $window = Wait-For 'Settings window' 30 { $automation::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,
                 (New-Object System.Windows.Automation.PropertyCondition($automation::NameProperty, 'Settings'))) }
             try {
               foreach ($wanted in $switches) {
                 $id, $state = $wanted.Split('=')
-                $switch = Wait-For "enabled $id" 15 { $e = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
-                    (New-Object System.Windows.Automation.PropertyCondition($automation::AutomationIdProperty, $id))); if ($e -and $e.Current.IsEnabled) { $e } }
+                try {
+                  $switch = Wait-For "enabled $id" 15 { $e = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                      (New-Object System.Windows.Automation.PropertyCondition($automation::AutomationIdProperty, $id))); if ($e -and $e.Current.IsEnabled) { $e } }
+                } catch {
+                  throw "$_; the page's switches are: $((Find-Switches $window) -join ', ')"
+                }
                 $toggle = $switch.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
                 if ("$($toggle.Current.ToggleState)" -ne $state) { $toggle.Toggle() }
                 $null = Wait-For "$id $state" 10 { "$($toggle.Current.ToggleState)" -eq $state }
@@ -41,44 +50,53 @@ public final class TheWindowsLocationSwitches {
             }
             """;
 
-    private TheWindowsLocationSwitches() {
+    private final String page;
+    private final String user;
+    private final String desktopApps;
+    private final String consent;
+    private final String desktopAppsConsent;
+
+    private WindowsPrivacySwitches(String page, String capability, String consent, String desktopAppsConsent) {
+        this.page = page;
+        this.user = "SystemSettings_CapabilityAccess_" + capability + "_UserGlobal_ToggleSwitch";
+        this.desktopApps = "SystemSettings_CapabilityAccess_" + capability + "_ClassicGlobal_ToggleSwitch";
+        this.consent = consent;
+        this.desktopAppsConsent = desktopAppsConsent;
     }
 
-    public static void switchAppsLocationOn() {
-        requireConsent(consentOf(DEVICE), "Allow", "the device's location switch, which only an administrator flips,");
-        flip(Map.of(USER, true, DESKTOP_APPS, true));
+    public void switchAppsOn() {
+        requireConsent(WindowsRegistry.readMachine(consent, "Value"), "Allow",
+                "the device's " + page + " switch, which only an administrator flips,");
+        flip(Map.of(user, true, desktopApps, true));
     }
 
-    public static void switchAppsLocationOff() {
-        flip(Map.of(DESKTOP_APPS, false, USER, false));
+    public void switchAppsOff() {
+        flip(Map.of(desktopApps, false, user, false));
     }
 
-    public static void switchUserLocationOff() {
-        flip(Map.of(USER, false));
+    public void switchUserOff() {
+        flip(Map.of(user, false));
     }
 
-    public static void switchDesktopAppsOff() {
-        flip(Map.of(DESKTOP_APPS, false));
+    public void switchDesktopAppsOff() {
+        flip(Map.of(desktopApps, false));
     }
 
-    private static void flip(Map<String, Boolean> wanted) {
+    private void flip(Map<String, Boolean> wanted) {
         Map<String, Boolean> ordered = new LinkedHashMap<>();
-        for (String id : turningOn(wanted) ? new String[] {USER, DESKTOP_APPS} : new String[] {DESKTOP_APPS, USER}) {
+        List<String> order = turningOn(wanted) ? List.of(user, desktopApps) : List.of(desktopApps, user);
+        for (String id : order) {
             Optional.ofNullable(wanted.get(id)).ifPresent(state -> ordered.put(id, state));
         }
         String switches = ordered.entrySet().stream()
                 .map(each -> "'" + each.getKey() + "=" + (each.getValue() ? "On" : "Off") + "'")
                 .collect(Collectors.joining(", ", "$switches = @(", ")\n"));
-        powershell(switches + FLIPPING);
+        powershell("$page = '" + page + "'\n" + switches + FLIPPING);
         ordered.forEach((id, on) -> requireConsent(consentOf(id), on ? "Allow" : "Deny", id));
     }
 
-    private static Optional<String> consentOf(String id) {
-        return switch (id) {
-            case DEVICE -> WindowsRegistry.readMachine(CONSENT, "Value");
-            case USER -> WindowsRegistry.read(CONSENT, "Value");
-            default -> WindowsRegistry.read(WindowsLocation.DESKTOP_APPS_CONSENT, "Value");
-        };
+    private Optional<String> consentOf(String id) {
+        return WindowsRegistry.read(id.equals(user) ? consent : desktopAppsConsent, "Value");
     }
 
     private static boolean turningOn(Map<String, Boolean> wanted) {

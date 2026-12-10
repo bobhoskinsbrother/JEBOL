@@ -114,23 +114,8 @@ public final class CameraSchemeActor extends DefaultNative implements ServesPort
         }
         CameraRequest asked = readRequest(port);
         CameraPort camera = evaluator.ports().camera();
-        NewestFrame newest = new NewestFrame(camera.settling(), System::nanoTime);
-        CameraStream stream = startStream(port, () -> camera.open(asked, new CameraFrames() {
-
-            @Override
-            public void arrived(CameraFrame frame) {
-                newest.offer(frame);
-            }
-
-            @Override
-            public void lost(String because) {
-            }
-        }));
-        try {
-            return awaitImage(port, () -> newest.awaitSettled(readTimeout(port)));
-        } finally {
-            stream.stop();
-        }
+        Duration timeout = readTimeout(port);
+        return awaitImage(port, () -> startStill(port, () -> camera.still(asked, timeout)));
     }
 
     private Value awaitImage(PortValue port, FrameAwaited awaited) {
@@ -139,6 +124,26 @@ public final class CameraSchemeActor extends DefaultNative implements ServesPort
         } catch (NewestFrame.TimedOut timedOut) {
             throw Raised.of(EvaluationFailure.TIMEOUT, readPortReference(port));
         }
+    }
+
+    private CameraFrame startStill(PortValue port, FrameAwaited taken) {
+        try {
+            return taken.await();
+        } catch (CameraPort.Unreachable unreachable) {
+            throw refuseUnreachable(unreachable);
+        } catch (CameraPort.RefusedByUser | CameraPort.NoSuchCamera | CameraPort.InUse cannotOpen) {
+            throw refuseOpening(port, cannotOpen);
+        }
+    }
+
+    private static Raised refuseUnreachable(CameraPort.Unreachable unreachable) {
+        return Raised.saying(EvaluationFailure.NO_SERVICE, SERVICE_WORD + ": " + unreachable.getMessage(),
+                StringValue.of(SERVICE_WORD));
+    }
+
+    private Raised refuseOpening(PortValue port, RuntimeException cannotOpen) {
+        return Raised.of(EvaluationFailure.CANNOT_OPEN, readPortReference(port),
+                StringValue.of(cannotOpen.getMessage()));
     }
 
     private Value open(PortValue port, Evaluator evaluator) {
@@ -176,11 +181,9 @@ public final class CameraSchemeActor extends DefaultNative implements ServesPort
         try {
             return started.start();
         } catch (CameraPort.Unreachable unreachable) {
-            throw Raised.saying(EvaluationFailure.NO_SERVICE, SERVICE_WORD + ": " + unreachable.getMessage(),
-                    StringValue.of(SERVICE_WORD));
+            throw refuseUnreachable(unreachable);
         } catch (CameraPort.RefusedByUser | CameraPort.NoSuchCamera | CameraPort.InUse cannotOpen) {
-            throw Raised.of(EvaluationFailure.CANNOT_OPEN, readPortReference(port),
-                    StringValue.of(cannotOpen.getMessage()));
+            throw refuseOpening(port, cannotOpen);
         }
     }
 
