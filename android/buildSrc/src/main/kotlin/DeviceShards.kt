@@ -19,6 +19,7 @@ import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Internal
 import java.io.File
 import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.Executors
 
@@ -90,6 +91,10 @@ abstract class DeviceShards : DefaultTask() {
 
     private val hostServerArguments = mutableMapOf<String, String>()
 
+    private val reversedPorts = ConcurrentHashMap<String, ReversedPorts>()
+
+    private val portsOnDevices = ConcurrentHashMap<String, Map<String, String>>()
+
     private companion object {
         const val BATCHES_EACH_DEVICE = 12
         const val MIXING = -0x61c88647
@@ -149,31 +154,30 @@ abstract class DeviceShards : DefaultTask() {
         }
     }
 
-    private fun hostPorts(): List<String> = hostServerArguments.filterKeys { it.endsWith("Port") }.values.toList()
+    private fun hostPorts(): Map<String, String> = hostServerArguments.filterKeys { it.endsWith("Port") }
 
-    private fun isReachedThroughAdbReverse(serial: String): Boolean =
-        !hostAddresses.getOrElse(emptyMap()).containsKey(serial) && !serial.startsWith("emulator-")
+    private fun isReachedThroughAdbReverse(serial: String): Boolean = hostAddressFor(serial) == HOST_THROUGH_ADB_REVERSE
 
     private fun hostAddressFor(serial: String): String = hostAddresses.getOrElse(emptyMap())[serial]
         ?: if (serial.startsWith("emulator-")) EMULATORS_HOST else HOST_THROUGH_ADB_REVERSE
 
     private fun argumentsFor(serial: String): Map<String, String> =
-        if (hostServerArguments.isEmpty()) emptyMap() else hostServerArguments + ("hostAddress" to hostAddressFor(serial))
+        if (hostServerArguments.isEmpty()) emptyMap()
+        else hostServerArguments + portsOnDevices[serial].orEmpty() + ("hostAddress" to hostAddressFor(serial))
 
     private fun reachHost(serial: String) {
         if (!isReachedThroughAdbReverse(serial)) {
             return
         }
-        hostPorts().forEach { port -> adbOn(serial, "reverse", "tcp:$port", "tcp:$port") }
+        val ports = ReversedPorts { arguments -> adbOn(serial, *arguments.toTypedArray()) }
+        reversedPorts[serial] = ports
+        portsOnDevices[serial] = ports.reverse(hostPorts())
     }
 
     private fun releaseHost(serial: String) {
-        if (!isReachedThroughAdbReverse(serial) || !isConnected(serial)) {
-            return
+        if (isConnected(serial)) {
+            reversedPorts[serial]?.release()
         }
-        val stillReversed = adbOn(serial, "reverse", "--list")
-        hostPorts().filter { port -> stillReversed.contains(" tcp:$port ") }
-            .forEach { port -> adbOn(serial, "reverse", "--remove", "tcp:$port") }
     }
 
     private fun adbOn(serial: String, vararg arguments: String): String {

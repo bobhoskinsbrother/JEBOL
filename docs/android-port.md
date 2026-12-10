@@ -248,7 +248,14 @@ both. `TheSiteInChromeEndToEndTest` opens the
 shipped site in the device's own Chrome, served from the host by `HostSite`
 at the address the run gives the device as `hostAddress` -- `10.0.2.2` from
 an emulator, `localhost` through `adb reverse` from a phone, or what
-`-PhostAddress=<serial>=<address>` names. It wakes the screen and passes a
+`-PhostAddress=<serial>=<address>` names. Through `adb reverse` the device
+listens on the host's own port number, or, where the phone already holds that
+number, which stopped run 34 (2026-12-10), on the first free one from 27100,
+and the tests are told which. Never ask for `tcp:0`: the adb server notes the
+reverses it will allow by the port as asked, so a second `tcp:0` replaces the
+first's note, and the first connection through the first reverse aborts the
+server (`disallowed connect`, adb 37.0.3). `-PhostAddress=<serial>=localhost`
+takes an emulator through `adb reverse` too. It wakes the screen and passes a
 swipe lock itself, as the app's tests do: a sleeping screen shows black and no
 window in front. Chrome's first-run screens are passed by its command-line file
 and gesture navigation switched on, and a swipe from the screen's left edge
