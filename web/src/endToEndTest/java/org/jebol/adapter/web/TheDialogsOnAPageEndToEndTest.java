@@ -27,6 +27,12 @@ class TheDialogsOnAPageEndToEndTest {
                 ? browsersOwn(options)
                 : Promise.reject(new DOMException('User activation required.', 'NotAllowedError'));""";
 
+    private static final String A_SAVE_PICKER_REFUSED_TWICE_THEN_CANCELLED = """
+            window.timesTheSavePickerWasAsked = 0;
+            window.showSaveFilePicker = options => ++window.timesTheSavePickerWasAsked > 2
+                ? Promise.reject(new DOMException('The user aborted a request.', 'AbortError'))
+                : Promise.reject(new DOMException('User activation required.', 'NotAllowedError'));""";
+
     private final PageBrowsers browsers;
 
     @TempDir
@@ -236,7 +242,7 @@ class TheDialogsOnAPageEndToEndTest {
              AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers,"chrome", runner).opensThePage()) {
 
             operator.waitForThePromptSaying("save");
-            operator.runsInThePage(A_SAVE_PICKER_REFUSED_THIS_MANY_TIMES.formatted(2));
+            operator.runsInThePage(A_SAVE_PICKER_REFUSED_TWICE_THEN_CANCELLED);
             operator.accepts();
 
             operator.waitUntilOutputContains("done");
