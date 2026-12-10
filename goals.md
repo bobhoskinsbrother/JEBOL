@@ -34,26 +34,27 @@ away.
 
 1. **The colour scheme from a seed, in Java.** Google's
    `material-color-utilities` is Java under Apache 2.0: bring in the part that
-   turns one colour into a light scheme, the HCT colour space (`Hct`,
-   `Cam16`, `ViewingConditions`, `HctSolver`) and the tonal palettes, about
-   1,500 lines, with Google's headers kept and the licence in `NOTICE`. The
-   scheme is Material 3's light one, each role a fixed tone of one of five
-   palettes made from the seed (primary tone 40, on-primary 100,
-   primary-container 90, and so on). It sits in the core, pure arithmetic,
+   turns one colour into a light Tonal Spot scheme by the 2021 rules
+   (decision 84): the HCT colour space (`Hct`, `Cam16`, `ViewingConditions`,
+   `HctSolver`), the tonal palettes and the dynamic colours, with Google's
+   headers kept and the licence in `NOTICE`. It sits in the core, pure arithmetic,
    so the web and Android carry it. As the porting rules say: Google's own
    source is compiled here as the reference first, a checked-in generator
    records its answers for a set of seeds, and a unit test holds JEBOL's to
    them exactly.
 2. **A native that gives REBOL the scheme.** `material-scheme seed` returns an
    object with each role a `tuple!`; with no seed, the baseline `#6750A4`.
-3. **The app's colour reaches the script**, as `system/options/app-colour`:
-   from the launcher's settings in a packaged desktop app (`-Djebol.colour`),
+3. **The app's colour and look reach the script**, as
+   `system/options/app-colour` and `system/options/app-look`: from the
+   launcher's settings in a packaged desktop app (`-Djebol.colour`, `-Djebol.look`),
    from `app.reb` for `jebol my-app/`, from `app.json` on the web, from the
    carried app on Android. A script with no app has none, and gets the
    baseline.
 4. **The theme**, `modules/jebol-material.reb`, which `LOAD-GUI` loads after
-   `r3-gui.reb` unless the 2010 look is asked for (the switch's form is
-   settled against how `LOAD-GUI` is written). It restyles the GUI's styles,
+   `r3-gui.reb`. The look is said in VID (decision 84): `look r3-2010` in a
+   layout applies to its panel and the panels inside it, and `look:` in
+   `app.reb` is the app's own; each face records its look and is drawn by
+   that look's style. It restyles the GUI's styles,
    their facets and `draw` blocks, with Material's roles, shapes, type and
    state layers, and no gradients or bevels: backdrop, panel and group as
    surface and surface-container; button and toggle filled and fully rounded,

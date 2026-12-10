@@ -4805,3 +4805,45 @@ and 2026-12-08. The rules are `spec/camera.allium`.
   which nothing unattended can do. So the Mac's end-to-end test presses
   AVFoundation's prompt through accessibility and accepts a still or
   `no-service` after Allow, and `cannot-open` after Don't Allow.
+
+## 84. Material 3, the GUI's default look
+
+Goal 2i. Settled with the owner, 2026-11-30 and 2026-12-10. The rules are
+`spec/gui-look.allium`.
+
+- **Material 3 is the default on every platform** (owner). The borrowed
+  `r3-gui.reb` keeps its code, and its 2010 stylesheet stays as the second
+  look, `r3-2010`, unchanged.
+- **The colours come from the app's `colour:`** in `app.reb`, with Material's
+  baseline `#6750A4` when there is none (owner). Light only for now.
+- **Tonal Spot, by the 2021 rules** (owner). Google's
+  `material-color-utilities` builds a scheme from a seed two ways: the
+  classic fixed-tone `Scheme`, which Google has deprecated and which has no
+  surface-container roles, and the dynamic schemes. Tonal Spot is Android's
+  own default and has every role the theme uses. Of its three rule sets, 2021
+  is the library's default and what Android 12 to 15 shipped; 2025 and 2026
+  (Expressive) are left out. The Java is Apache 2.0 and is carried with
+  Google's headers, its licence in `NOTICE`, and only the files the 2021 Tonal
+  Spot path reaches.
+- **Held to Google's answers exactly.** A checked-in generator fetches
+  Google's source at a pinned commit, compiles it here, and writes every role
+  for a set of seeds; a unit test holds JEBOL's to that table digit for digit.
+- **The look is said in VID, at app and panel level** (owner: "rebol vid is
+  a dialect. should this not be a variation of that dialect?", then "both").
+  `look` is a keyword of the layout dialect beside `default`, `options` and
+  `debug`: `view [look r3-2010 button "Go"]`. It applies to the faces after
+  it in its panel and to the panels inside them; a panel that says none takes
+  its parent's, and a window the app's, from `app.reb`'s `look:` field, which
+  reaches the script as `system/options/app-look`. A global switch was
+  rejected: a second window asking for the other look would get the first
+  one's.
+- **Each look has its own set of styles, and each face records its look.**
+  The places in `r3-gui.reb` that select `guie/styles` by `face/style` select
+  through the face's look instead; `ORDER.txt` lists each edit.
+- **The app's colour and look reach the script** as
+  `system/options/app-colour` and `system/options/app-look`: from the
+  packaged launcher's `-Djebol.colour` and `-Djebol.look`, from `app.reb` for
+  `jebol my-app/`, from `app.json` on the web and on Android.
+- **Spacing is part of the look.** The theme sets each style's layout facets
+  so faces sit on Material's 4-point grid, with its heights, paddings and
+  gaps, and a test asserts the gaps of a laid-out panel.
