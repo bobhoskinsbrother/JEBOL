@@ -5,7 +5,9 @@ var jebol = null;
 onmessage = function (event) {
   var said = event.data;
   if (said && typeof said.run === 'string') {
-    if (jebol) {
+    if (jebol && said.app) {
+      jebol.runApp(said.run, said.app.colour || null, said.app.look || null);
+    } else if (jebol) {
       jebol.runScript(said.run);
     } else {
       self.postMessage({ type: 'failed', text: 'the interpreter was not ready to run a script' });

@@ -133,6 +133,19 @@
 #                        SHOW-SOFT-KEYBOARD/ATTACH with its gob.
 #                        TouchAndLayoutOnEveryScreenFromTheSourceTest pins
 #                        these.
+#                        For the looks (goal 2i, decision 84): GUIE keeps
+#                        LOOKS, a map of each look's styles beside the 2010
+#                        STYLES, and LOOKING, the look a layout said; a face
+#                        records its LOOK when made, and every lookup of a
+#                        face's style goes through STYLE-OF, which reads that
+#                        look's style and falls back to the 2010 one; the
+#                        dialect takes LOOK and a word, which holds for the
+#                        faces after it and inside panels made after it, and
+#                        whose name is read as written, since DELECT would
+#                        look it up as a variable; an unknown look is a
+#                        GUI error; each window starts from
+#                        system/options/app-look. TheLookIsSaidInVidTest pins
+#                        these.
 #
 # BorrowedFilesLoadWholeTest fails if any file stops partway, and its list
 # of known stops is empty. A file that stops defines nothing below the line

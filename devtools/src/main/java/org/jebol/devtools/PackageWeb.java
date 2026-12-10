@@ -34,7 +34,7 @@ public abstract class PackageWeb extends AppTask {
         fillProject(declaration, site);
         BufferedImage icon = IconImage.read(declaration.icon());
         ICON_SIZES.forEach(size -> IconSizes.writePng(icon, size, site.resolve("icons/icon-" + size + ".png")));
-        AppFiles.writeAppJson(names, declaration.entry(), site.resolve("app.json"));
+        AppFiles.writeAppJson(names, declaration, site.resolve("app.json"));
         getLogger().lifecycle("made the site in " + site);
     }
 

@@ -1,5 +1,6 @@
 package org.jebol.devtools;
 
+import org.jebol.domain.host.GuiLook;
 import org.jebol.domain.read.TranscodeResult;
 import org.jebol.domain.read.Transcoder;
 import org.jebol.domain.value.AnyBlockValue;
@@ -37,7 +38,8 @@ public final class AppReb {
     public static final int LARGEST_BUILD = 2_100_000_000;
 
     private static final List<String> FIELDS = List.of("title", "id", "version", "build", "icon", "summary",
-            "publisher", "contact", "website", "category", "colour", "uses", "requires", "entry", "icon-foreground");
+            "publisher", "contact", "website", "category", "colour", "look", "uses", "requires", "entry",
+            "icon-foreground");
 
     private static final Pattern IDENTITY_PART = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
     private static final int LONGEST_WINDOWS_APP_USER_MODEL_ID = 129;
@@ -130,13 +132,15 @@ public final class AppReb {
         String contact = required("contact", "an email!", EmailValue.class).map(AnyStringValue::form).orElse("");
         Optional<String> website = optional("website", "a url!", UrlValue.class).map(AnyStringValue::form);
         Category category = category();
-        Colour colour = colour();
+        Optional<Colour> declaredColour = colour();
+        GuiLook look = wordFromList("look", GuiLook::fromWord, "material, r3-2010").orElse(GuiLook.MATERIAL);
         Map<Service, String> uses = uses();
         List<String> requires = requires();
         String entry = entry();
         Optional<Path> iconForeground = icon("icon-foreground", false);
         return new AppDeclaration(directory, title, identity, version, build, icon, summary, publisher, contact,
-                website, category, colour, uses, requires, entry, iconForeground);
+                website, category, declaredColour.orElse(Colour.WHITE), declaredColour, look, uses, requires, entry,
+                iconForeground);
     }
 
     private <T extends Value> Optional<T> required(String field, String expected, Class<T> type) {
@@ -267,17 +271,17 @@ public final class AppReb {
         return found;
     }
 
-    private Colour colour() {
+    private Optional<Colour> colour() {
         Optional<TupleValue> tuple = optional("colour", "a tuple! of three parts, like 0.120.215", TupleValue.class);
         if (tuple.isEmpty()) {
-            return Colour.WHITE;
+            return Optional.empty();
         }
         if (tuple.get().segmentCount() != 3) {
             faults.add(new FieldFault("colour", Fault.MALFORMED, "a tuple! of three parts, like 0.120.215"));
-            return Colour.WHITE;
+            return Optional.empty();
         }
         int[] segments = tuple.get().segments();
-        return new Colour(segments[0], segments[1], segments[2]);
+        return Optional.of(new Colour(segments[0], segments[1], segments[2]));
     }
 
     private Map<Service, String> uses() {

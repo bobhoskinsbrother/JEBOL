@@ -1,5 +1,7 @@
 package org.jebol.devtools;
 
+import org.jebol.domain.host.GuiLook;
+
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +20,8 @@ public record AppDeclaration(
         Optional<String> website,
         Category category,
         Colour colour,
+        Optional<Colour> declaredColour,
+        GuiLook look,
         Map<Service, String> uses,
         List<String> requires,
         String entry,

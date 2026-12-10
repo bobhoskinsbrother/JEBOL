@@ -78,10 +78,11 @@ public final class AppFiles {
         }
     }
 
-    public static void writeAppJson(List<String> names, String entry, Path target) {
+    public static void writeAppJson(List<String> names, AppDeclaration declaration, Path target) {
         try {
             Files.createDirectories(target.toAbsolutePath().getParent());
-            Files.writeString(target, Json.appJson(names, entry));
+            Files.writeString(target, Json.appJson(names, declaration.declaredColour().map(Colour::tuple),
+                    declaration.look().word(), declaration.entry()));
         } catch (IOException unwritten) {
             throw new UncheckedIOException(unwritten);
         }

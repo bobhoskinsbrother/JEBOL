@@ -29,6 +29,7 @@ import org.jebol.domain.host.BackgroundPort;
 import org.jebol.domain.host.LocationPort;
 import org.jebol.domain.host.CameraPort;
 import org.jebol.domain.host.NotificationPort;
+import org.jebol.domain.host.DeclaredApp;
 import org.jebol.domain.host.Fired;
 import org.jebol.application.ScriptOutcome;
 import org.jebol.domain.host.ConsolePort;
@@ -199,12 +200,17 @@ public final class Repl {
         Path root = packaged.map(PackagedApp::store).orElseGet(() -> readRoot(arguments));
         RebolArguments asked = new RebolArguments(List.of(
                 argumentsWithoutJebolOnlySwitches(new ChosenScreen(arguments).withoutSwitch())));
+        DeclaredApp declared = packaged.isPresent()
+                ? PackagedApp.declaredAppFrom(arguments)
+                : asked.script().filter(Repl::isAnAppFolder).map(folder -> AppEntry.declaredApp(Path.of(folder)))
+                        .orElse(DeclaredApp.NONE);
         asked.script().ifPresent(script -> asked.nameScript(packaged.isPresent()
                 ? "/" + firingsScript.orElse(script).replaceFirst("^/+", "")
                 : findAppsEntry(script)));
         boolean anythingWasAsked = asked.script().isPresent() || !asked.flags().isEmpty();
         Interpreter interpreter = buildInterpreter(arguments, out, output, console, anythingWasAsked, root,
                 background.port(), notifications, location, camera);
+        interpreter.declareApp(declared);
         console.whenEscaped(interpreter::escape);
         console.askWhetherEscaped(interpreter::isEscaping);
         if (trapsCtrlC) {
@@ -229,14 +235,11 @@ public final class Repl {
     }
 
     private static String findAppsEntry(String whereItPoints) {
-        if (whereItPoints.isEmpty() || isAnHttpsUrl(whereItPoints)) {
-            return whereItPoints;
-        }
-        Path asked = Path.of(whereItPoints);
-        if (!Files.isDirectory(asked)) {
-            return whereItPoints;
-        }
-        return AppEntry.find(asked).toString();
+        return isAnAppFolder(whereItPoints) ? AppEntry.find(Path.of(whereItPoints)).toString() : whereItPoints;
+    }
+
+    private static boolean isAnAppFolder(String whereItPoints) {
+        return !whereItPoints.isEmpty() && !isAnHttpsUrl(whereItPoints) && Files.isDirectory(Path.of(whereItPoints));
     }
 
     static String[] argumentsWithoutJebolOnlySwitches(String[] arguments) {

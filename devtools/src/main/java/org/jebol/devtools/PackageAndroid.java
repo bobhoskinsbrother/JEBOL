@@ -71,7 +71,7 @@ public abstract class PackageAndroid extends AppTask {
         Path work = getWorkDirectory().get().getAsFile().toPath();
         AppFiles.deleteRecursively(work);
         List<String> names = AppFiles.overlay(declaration, Platform.ANDROID, work.resolve("resources/jebol-app"));
-        AppFiles.writeAppJson(names, declaration.entry(), work.resolve("resources/jebol-app/app.json"));
+        AppFiles.writeAppJson(names, declaration, work.resolve("resources/jebol-app/app.json"));
         Carried.copyFolder(RUNTIME, work.resolve("runtime"));
         for (String extension : declaration.requires()) {
             if (Carried.has("runtime/extensions/" + extension + "/android")) {

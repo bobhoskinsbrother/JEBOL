@@ -403,6 +403,7 @@ public final class LibContext {
         registerExtension(new GuiMetricNative(grantedServices));
         registerExtension(new ShowSoftKeyboardNative(grantedServices));
         registerExtension(new CaretToOffsetNative(grantedServices));
+        registerExtension(new MaterialSchemeNative());
         registerExtension(new OffsetToCaretNative(grantedServices));
         registerExtension(new SizeTextNative(grantedServices));
         registerExtension(new TlsClientNative(grantedServices));
