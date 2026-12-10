@@ -82,6 +82,22 @@ public final class BinaryStorage extends ProtectableStorage {
         bytes[oneBasedIndex - 1] = (byte) octet;
     }
 
+    public void insertAllAt(int oneBasedIndex, int[] octets) {
+        admitChange();
+        byte[] incoming = new byte[octets.length];
+        for (int at = 0; at < octets.length; at++) {
+            incoming[at] = requireOctet(octets[at]);
+        }
+        if (length + incoming.length > bytes.length) {
+            bytes = Arrays.copyOf(bytes, Math.max(length + incoming.length, bytes.length * 2));
+            reserved.growTo(bytes.length);
+        }
+        System.arraycopy(bytes, oneBasedIndex - 1, bytes, oneBasedIndex - 1 + incoming.length,
+                length - (oneBasedIndex - 1));
+        System.arraycopy(incoming, 0, bytes, oneBasedIndex - 1, incoming.length);
+        length += incoming.length;
+    }
+
     public int removeAt(int oneBasedIndex) {
         admitChange();
         int taken = bytes[oneBasedIndex - 1] & 0xFF;

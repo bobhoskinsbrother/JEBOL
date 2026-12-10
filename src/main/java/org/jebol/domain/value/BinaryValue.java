@@ -190,9 +190,7 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
         for (int at = storageLength(); at >= index; at--) {
             storage.removeAt(at);
         }
-        for (int at = kept.size(); at > 0; at--) {
-            storage.insertAt(index, kept.get(at - 1));
-        }
+        storage.insertAllAt(index, kept.stream().mapToInt(Integer::intValue).toArray());
         return this;
     }
 

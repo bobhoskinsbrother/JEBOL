@@ -88,9 +88,7 @@ public final class BinaryActions extends SeriesActions {
     public Value insert(Asked asked) {
         BinaryValue held = (BinaryValue) bytes.clampToTail();
         int[] octets = collectOctetsContributedBy(asked);
-        for (int at = octets.length; at > 0; at--) {
-            held.storage().insertAt(held.index(), octets[at - 1]);
-        }
+        held.storage().insertAllAt(held.index(), octets);
         return held.atIndex(held.index() + octets.length);
     }
 
