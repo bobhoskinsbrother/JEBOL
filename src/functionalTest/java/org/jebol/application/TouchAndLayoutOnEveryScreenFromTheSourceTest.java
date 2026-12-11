@@ -393,6 +393,105 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
         }
 
         @Test
+        @DisplayName("on a phone 412 wide every radio and check is as wide as its mark and its whole label")
+        void choicesKeepTheirLabelsOnAPhone() {
+            Interpreter interpreter = onAScreenOf(412, 915);
+            answerTo(interpreter, "w: view/no-wait survey");
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, """
+                    cut: copy []
+                    walk: func [gob] [
+                        foreach sub any [gob/pane []] [
+                            if all [object? sub/data find [radio check] sub/data/style] [
+                                needs: (first size-text-face sub/data 2000x100)
+                                    + first select select face-font? sub/data 'para 'origin
+                                if sub/size/x < needs [append cut reduce [select sub/data/facets 'text-body sub/size/x needs]]
+                            ]
+                            walk sub
+                        ]
+                    ]
+                    walk w
+                    empty? cut""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("a group that names no column count wraps the faces that do not fit onto the next row, as flex-wrap does")
+        void aGroupWrapsOnAPhone() {
+            Interpreter interpreter = onAScreenOf(300, 915);
+            answerTo(interpreter, """
+                    w: view/no-wait [group [a: radio {Agree} b: radio {Disagree} c: radio {Not sure}] field]""");
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, """
+                    a: face-named w 'a  b: face-named w 'b  c: face-named w 'c
+                    reduce [a/gob/offset/y = b/gob/offset/y  c/gob/offset/y > a/gob/offset/y  c/gob/offset/x = a/gob/offset/x]"""))
+                    .isEqualTo("[#(true) #(true) #(true)]");
+        }
+
+        @Test
+        @DisplayName("a grid whose last row is short is as wide as all its columns, not only its last")
+        void aShortLastRowCountsEveryColumn() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, "w: view/no-wait [p: panel 2 [button {A} button {Wider than A} button {C}]]");
+
+            assertThat(answerTo(interpreter, """
+                    p: face-named w 'p
+                    p/grid/tot-sizes/1/x = ((first p/grid/col-sizes/1) + (first p/grid/col-sizes/4))"""))
+                    .isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("a window that showed all it holds grows with the rows its groups wrapped onto, so none of it scrolls")
+        void aWindowGrowsWithItsWrappedRows() {
+            Interpreter interpreter = onAScreenOf(300, 915);
+            answerTo(interpreter, """
+                    w: view/no-wait [group [a: radio {Agree} b: radio {Disagree} c: radio {Not sure}] field]""");
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "w/size/y = w/1/size/y")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("and the 2010 look wraps the same way")
+        void the2010LookWrapsToo() {
+            Interpreter interpreter = onAScreenOf(220, 915);
+            answerTo(interpreter, """
+                    w: view/no-wait [look r3-2010 group [a: radio {Agree} b: radio {Disagree} c: radio {Not sure}] field]""");
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, """
+                    a: face-named w 'a  c: face-named w 'c
+                    c/gob/offset/y > a/gob/offset/y""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("and keeps them in one row when there is room")
+        void aGroupKeepsOneRowWhenItFits() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, """
+                    w: view/no-wait [group [a: radio {Agree} b: radio {Disagree} c: radio {Not sure}] field]""");
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, """
+                    a: face-named w 'a  c: face-named w 'c
+                    c/gob/offset/y = a/gob/offset/y""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("but a group that names its column count keeps it on a phone")
+        void aGroupWithAColumnCountKeepsIt() {
+            Interpreter interpreter = onAScreenOf(412, 915);
+            answerTo(interpreter, """
+                    w: view/no-wait [group 3 [a: radio {Agree} b: radio {Disagree} c: radio {Not sure}] field]""");
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, """
+                    a: face-named w 'a  c: face-named w 'c
+                    c/gob/offset/y = a/gob/offset/y""")).isEqualTo(TRUE);
+        }
+
+        @Test
         @DisplayName("but a plain gob window, which cannot take another size, keeps its own")
         void aFixedWindowKeepsItsSize() {
             Interpreter interpreter = onAScreenOf(300, 800);
@@ -608,6 +707,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
         void tappingAFieldTakesTheTyping() {
             Interpreter interpreter = onAScreenOf(384, 800);
             answerTo(interpreter, "w: view/no-wait survey");
+            deliver(interpreter);
 
             tap(interpreter, readPlace(interpreter, "on-screen w face-named w 'name-field"));
 
@@ -630,6 +730,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
         void tappingAwayLowersIt() {
             Interpreter interpreter = onAScreenOf(384, 800);
             answerTo(interpreter, "w: view/no-wait survey");
+            deliver(interpreter);
             tap(interpreter, readPlace(interpreter, "on-screen w face-named w 'name-field"));
 
             tap(interpreter, readPlace(interpreter, "w/offset + 5x5"));

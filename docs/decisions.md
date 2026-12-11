@@ -4249,6 +4249,20 @@ proportion to how far each can shrink; the last already takes what is left.
 Heights do not shrink: a window shorter than its layout keeps its top panel
 at the layout's height, shows what fits, and scrolls.
 
+**A group that names no column count wraps, as CSS's `flex-wrap: wrap`
+does** (owner, 2026-12-11: "the correct behaviour when no style is specified
+is to flow to the next row"). Shrinking alone squeezed the survey's three
+radios below their labels on a 412-wide phone, as a radio's minimum width is
+the button's 50 it inherits. Now a group whose faces the layout wrote and
+whose column count it did not name takes the most columns whose faces fit at
+their natural widths, the rest wrapping onto further rows; the window lays
+out again so each row makes room, and a window that showed all it held grows
+with them. A group given a count (`group 3 [...]`) keeps it and shrinks, and
+a style's own parts, as an area's text and scroller, never wrap. Wrapping
+also showed a fault in R3's `collect-sizes`: a grid whose last row is short
+summed its width from the column the last row stopped at, so it counted only
+the last column.
+
 **The page says it is laid out for the phone's width.** `runner.html` had no
 viewport tag, so a phone's browser laid it out 980 pixels wide and scaled it
 down, and every script measured a screen wider than the phone. It now has

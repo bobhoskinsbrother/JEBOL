@@ -101,6 +101,7 @@ remove/part d 2
 guie: context [
 debug: []
 remind: off
+wrapped: false
 styles: make map! 30
 looks: make map! 2
 looking: none
@@ -1083,6 +1084,7 @@ row: skip row 3
 grid/rows: grid/rows + 1
 ]
 nat-size: min-size: max-size: 0x0
+col: grid/col-sizes
 forskip col 3 [
 nat-size/x: nat-size/x + col/1/x
 min-size/x: min-size/x + col/2/x
@@ -1106,6 +1108,7 @@ debug-gui 'resize-panel [panel/style select panel 'name "to" size]
 panel/gob/size: size
 panel/facets/size: size
 panel/facets/area-size: size - 2x2
+if all [wraps? panel wrap-grid panel size/x] [guie/wrapped: true]
 size: layout-panel panel
 if get-facet panel 'trim-size [
 panel/gob/size: size
@@ -1114,6 +1117,64 @@ panel/facets/area-size: size - 2x2
 ]
 if do-actor [do-style panel 'on-resize size]
 draw-face/no-show panel
+]
+wraps?: func [
+{True for a panel whose faces the layout wrote, in a grid with no column count; a style's own parts, as an area's, never wrap.}
+panel [object!]
+] [
+all [
+select panel 'grid
+0 = get-facet panel 'columns
+select panel/options 'content
+]
+]
+width-in-columns: funct [
+"The natural width of faces laid in cols columns, gap apart."
+faces [block!]
+cols [integer!]
+gap [number!]
+] [
+widths: array/initial cols 0
+place: 0
+foreach face faces [
+column: place % cols + 1
+widths/:column: max widths/:column first any [get-facet face 'size 0x0]
+place: place + 1
+]
+total: cols - 1 * gap
+foreach column-wide widths [total: total + column-wide]
+total
+]
+wrap-grid: funct [
+{Gives a wrapping panel the most columns whose faces fit wide at their natural widths, the rest wrapping onto further rows; true if its columns changed.}
+panel [object!]
+wide [number!]
+] [
+grid: panel/grid
+margin: get-facet panel 'margin
+spacer: get-facet panel 'spacer
+cols: length? panel/faces
+while [cols > 1] [
+if (width-in-columns panel/faces cols spacer/x) + (2 * margin/x) <= (wide + 0.5) [break]
+cols: cols - 1
+]
+if any [zero? cols cols = grid/cols] [return false]
+grid/cols: cols
+grid/rows: 0
+collect-sizes panel
+true
+]
+recollect-sizes: funct [
+"Collects again the sizes of a panel and of every panel inside it, innermost first."
+panel [object!]
+] [
+foreach face any [select panel 'faces []] [
+if select face 'faces [recollect-sizes face]
+]
+if grid: select panel 'grid [
+grid/rows: 0
+collect-sizes panel
+]
 ]
 natural-height?: funct [
 panel [object!]
@@ -2529,8 +2590,17 @@ actors: [
 on-resize: [
 if face/gob/1 [
 panel: face/gob/1/data
+showed-all: arg/y >= natural-height? panel
+room: system/view/screen-gob/size/y - face/gob/offset/y
+loop 4 [
+guie/wrapped: false
+if showed-all [arg/y: max arg/y min room natural-height? panel]
 tall: max arg/y natural-height? panel
 resize-panel panel as-pair arg/x tall
+unless guie/wrapped [break]
+recollect-sizes panel
+]
+if face/gob/size/y < arg/y [face/gob/size: as-pair face/gob/size/x arg/y]
 held: face/gob/1/offset
 face/gob/1/offset: as-pair held/x max arg/y - tall min 0 held/y
 ]
