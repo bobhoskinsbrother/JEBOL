@@ -94,6 +94,19 @@ public final class ParityScenes {
             show system/view/screen-gob
             """;
 
+    public static final String A_CENTRED_LABEL_SPACED_BY_10 = """
+            system/view/screen-gob/color: 255.255.255
+            labelled: make gob! [size: 300x200]
+            labelled/text: compose [
+                font (make object! [size: 20 color: 0.0.0 space: 10x0])
+                para (make object! [origin: 0x0 margin: 0x0 align: 'center valign: 'middle])
+                "MMMMMM"
+            ]
+            view/no-wait labelled
+            system/view/screen-gob/1/offset: 20x10
+            show system/view/screen-gob
+            """;
+
     public static final String A_LABEL_TOO_LONG_FOR_ITS_GOB = """
             system/view/screen-gob/color: 255.255.255
             labelled: make gob! [size: 300x200]

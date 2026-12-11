@@ -61,6 +61,7 @@ load-gui: use [gui-view] [
 			(
 				gui: load bundled://r3-gui.reb
 				do gui
+				do load bundled://jebol-material.reb
 				gui-view: get bind 'view first find gui [view:]
 			)
 		]

@@ -22,6 +22,7 @@ final class RichText {
     private double size = PaintInstruction.Writing.ORDINARY_SIZE;
     private boolean bold;
     private boolean italic;
+    private double spacing;
     private TextLayout layout = TextLayout.STANDARD;
     private NextObjectKind nextObject = NextObjectKind.FONT;
     private Optional<ObjectValue> caretObject = Optional.empty();
@@ -47,7 +48,7 @@ final class RichText {
         for (int offset = 0; offset < items.size(); offset++) {
             switch (items.get(offset)) {
                 case AnyStringValue said -> {
-                    runs.add(new TextRun(said.text(), colour, size, bold, italic));
+                    runs.add(new TextRun(said.text(), colour, size, bold, italic, spacing));
                     places.add(block.index() + offset);
                 }
                 case TupleValue parts -> colour = Colour.ofTuple(parts);
@@ -118,6 +119,8 @@ final class RichText {
                 .map(TupleValue.class::cast)
                 .ifPresent(parts -> colour = Colour.ofTuple(parts));
         readField(fields, "style").ifPresent(this::takeStyle);
+        readField(fields, "space").filter(PairValue.class::isInstance).map(PairValue.class::cast)
+                .ifPresent(space -> spacing = space.x());
         PairValue shadow = readField(fields, "shadow").flatMap(this::readShadowsOffsetIn)
                 .orElse(PairValue.of(0, 0));
         layout = layout.withShadow(roundToWholePixels(shadow.x()), roundToWholePixels(shadow.y()));

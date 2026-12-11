@@ -10,6 +10,7 @@ import org.jebol.domain.value.PairValue;
 import java.awt.*;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.awt.font.TextAttribute;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
@@ -18,6 +19,7 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.Map;
 
 import static java.awt.Font.*;
 
@@ -237,9 +239,13 @@ public final class Java2DSurface implements Surface {
     }
 
     private  Font convertToAwtFont(TextRun text) {
-        return face.deriveFont(
+        Font sized = face.deriveFont(
                 (text.bold() ? BOLD : PLAIN) | (text.italic() ? ITALIC : PLAIN),
                 (float) text.size());
+        if (text.spacing() == 0 || text.size() <= 0) {
+            return sized;
+        }
+        return sized.deriveFont(Map.of(TextAttribute.TRACKING, (float) (text.spacing() / text.size())));
     }
 
     private Paint convertToAwtPaint(Gradient gradient) {

@@ -1146,6 +1146,13 @@ exit
 ]
 face: parent-face? face
 ]
+scroll-window-by window dy
+]
+scroll-window-by: funct [
+"Scrolls a window whose top panel is taller than it by dy, down being negative."
+window [gob!]
+dy [number!]
+] [
 if all [panel: window/1 window/size/y < panel/size/y] [
 held: panel/offset
 panel/offset: as-pair held/x max window/size/y - panel/size/y min 0 held/y + dy
@@ -2090,13 +2097,18 @@ do-style event/window/data 'on-window event
 ]
 ]
 scroll-line: scroll-page: context [
-do-event: func [event /local face] [
+do-event: func [event /local face window] [
 if over-face [
 face: over-face
 until [
 event: do-style face 'on-scroll-event event
 not all [face: parent-face? face event? event]
 ]
+]
+if all [event? event window: event/window] [
+scroll-window-by window either event/type = 'scroll-page [
+event/offset/y / 10 * window/size/y
+] [event/offset/y]
 ]
 ]
 ]

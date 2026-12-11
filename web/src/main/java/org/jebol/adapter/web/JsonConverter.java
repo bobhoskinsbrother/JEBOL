@@ -92,7 +92,8 @@ final class JsonConverter {
                 writeTextField("colour", font.colour().asCss()),
                 writeNumberField("size", font.size()),
                 writeNestedField("bold", String.valueOf(font.bold())),
-                writeNestedField("italic", String.valueOf(font.italic())));
+                writeNestedField("italic", String.valueOf(font.italic())),
+                writeNumberField("spacing", font.spacing()));
     }
 
     private static String asSelection(List<PlacedPatch> patches) {

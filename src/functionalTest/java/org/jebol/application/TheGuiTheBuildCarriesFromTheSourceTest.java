@@ -1,5 +1,7 @@
 package org.jebol.application;
 
+import org.jebol.domain.host.DeclaredApp;
+import org.jebol.domain.host.GuiLook;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.host.ScreenEventDetail;
@@ -372,6 +374,7 @@ class TheGuiTheBuildCarriesFromTheSourceTest {
         @DisplayName("GET-FACET given set-words sets the words, which SET refuses to do with a set-word")
         void getFacetSetsTheWordsOfSetWords() {
             Interpreter interpreter = interpreter();
+            interpreter.declareApp(DeclaredApp.withLook(GuiLook.R3_2010));
 
             assertThat(answerTo(interpreter, """
                     load-gui

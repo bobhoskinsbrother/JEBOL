@@ -145,11 +145,11 @@ public final class TextLines {
             return piece.wide();
         }
         int end = piece.text().offsetByCodePoints(0, characters);
-        return measure.textExtent(withText(piece.font(), piece.text().substring(0, end))).wide();
+        return measureWidth(piece.font(), piece.text().substring(0, end));
     }
 
-    private TextRun withText(TextRun font, String text) {
-        return new TextRun(text, font.colour(), font.size(), font.bold(), font.italic());
+    private double measureWidth(TextRun font, String text) {
+        return measure.textExtent(font.withText(text)).wide() + font.spacingAfterEach(text);
     }
 
     private record Letter(int run, int character, int codePoint) {
@@ -306,7 +306,7 @@ public final class TextLines {
     }
 
     private Piece makePiece(int run, int from, String text, TextRun font) {
-        return new Piece(run, from, text, font, measure.textExtent(withText(font, text)).wide());
+        return new Piece(run, from, text, font, measureWidth(font, text));
     }
 
     private Line makeLine(List<Piece> pieces) {
@@ -317,7 +317,7 @@ public final class TextLines {
         double ascent = 0;
         double descent = 0;
         for (Piece piece : pieces) {
-            TextExtent extent = measure.textExtent(withText(piece.font(), piece.text()));
+            TextExtent extent = measure.textExtent(piece.font().withText(piece.text()));
             ascent = Math.max(ascent, extent.ascent());
             descent = Math.max(descent, extent.descent());
         }

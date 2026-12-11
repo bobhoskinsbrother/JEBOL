@@ -108,6 +108,7 @@ class JebolPainter {
     for (const line of lines) {
       for (const piece of line.pieces) {
         brush.font = JebolPainter.fontFor(piece);
+        brush.letterSpacing = (piece.spacing || 0) + 'px';
         brush.fillStyle = colourOverride || piece.colour;
         brush.fillText(piece.text, piece.across + movedAcross, piece.baseline + movedDown);
       }

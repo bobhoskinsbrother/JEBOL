@@ -12,6 +12,7 @@ import org.jebol.domain.host.OutputPort;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
@@ -371,6 +372,24 @@ class AnOperatorInABrowserDrivesAGuiEndToEndTest {
         placeTheOperatorAt(Integer.parseInt(middle[0]), Integer.parseInt(middle[1])).click().perform();
     }
 
+    private void wheelTheWindowUntilInView(String style, int index) {
+        int pageHigh = ((Number) ((JavascriptExecutor) browser).executeScript("return window.innerHeight")).intValue();
+        int across = Integer.parseInt(answerTo("to integer! the-window/offset/x + 4"));
+        int down = pageHigh / 2;
+        placeTheOperatorAt(across, down).perform();
+        try {
+            new PageWait(browser, Duration.ofSeconds(20)).until(anything -> {
+                new Actions(browser)
+                        .scrollFromOrigin(WheelInput.ScrollOrigin.fromViewport(across, down), 0, 100)
+                        .perform();
+                answerTo("wait [gui-event-port 0.05]");
+                return "#(true)".equals(answerTo("(second the-middle-of '%s %d) < %d".formatted(style, index, pageHigh - 8)));
+            });
+        } catch (TimeoutException neverInView) {
+            throw new AssertionError("the wheel never brought " + style + " " + index + " into view", neverInView);
+        }
+    }
+
     private void waitUntilTheGuiHasHeard(String question) {
         try {
             new PageWait(browser, Duration.ofSeconds(20)).until(anything -> {
@@ -398,6 +417,7 @@ class AnOperatorInABrowserDrivesAGuiEndToEndTest {
         waitUntilTheGuiHasHeard("chosen? 'radio 2");
         assertThat(answerTo("reduce [chosen? 'radio 1  chosen? 'radio 3]")).isEqualTo("[#(false) #(false)]");
 
+        wheelTheWindowUntilInView("button", 2);
         clickAsTheOperator("button", 2);
         waitUntilTheGuiHasHeard("""
                 all [empty? get-face the-face 'field 1  not chosen? 'radio 2]""");

@@ -81,7 +81,8 @@
 #                        folder is absent, where R3 makes that folder, and the
 #                        path to it would otherwise fail as invalid-path
 #                        rather than "module not found".
-#   view-funcs.reb       adds LOAD-GUI, which loads bundled://r3-gui.reb once
+#   view-funcs.reb       adds LOAD-GUI, which loads bundled://r3-gui.reb once,
+#                        then bundled://jebol-material.reb (decision 86),
 #                        and answers the GUI's VIEW, and VIEW hands a layout
 #                        block to it. Rebol 3.22 carries no VID, and this is
 #                        where VIEW would otherwise call a LAYOUT nothing
@@ -130,7 +131,9 @@
 #                        (SCROLL-BY-FINGER), and the press it began with is
 #                        undone; a finger in text scrolls where a mouse
 #                        selects; FOCUS on a face that edits text calls
-#                        SHOW-SOFT-KEYBOARD/ATTACH with its gob.
+#                        SHOW-SOFT-KEYBOARD/ATTACH with its gob; a wheel turn
+#                        no face takes scrolls the window the same way
+#                        (SCROLL-WINDOW-BY, from the SCROLL-LINE handler).
 #                        TouchAndLayoutOnEveryScreenFromTheSourceTest pins
 #                        these.
 #                        For the looks (goal 2i, decision 86): GUIE keeps
@@ -145,7 +148,11 @@
 #                        look it up as a variable; an unknown look is a
 #                        GUI error; each window starts from
 #                        system/options/app-look. TheLookIsSaidInVidTest pins
-#                        these.
+#                        these. The 2010 styles themselves are unchanged:
+#   modules/jebol-material.reb, JEBOL's own, which LOAD-GUI does after
+#                        r3-gui.reb, builds Material's styles in a copy of
+#                        guie/styles and keeps them in guie/looks/material.
+#                        EachStyleIsDrawnInItsLookTest pins both looks.
 #
 # BorrowedFilesLoadWholeTest fails if any file stops partway, and its list
 # of known stops is empty. A file that stops defines nothing below the line

@@ -204,8 +204,10 @@ public final class AndroidSurface implements Surface {
 
         for (PlacedText.PlacedLine line : lines) {
             for (PlacedText.PlacedPiece piece : line.pieces()) {
-                Paint paint = convertToTextPaint(face, piece.font());
-                paint.setColor(isEveryRunOneColour ? everyRunIn : convertToColour(piece.font().colour()));
+                TextRun font = piece.font();
+                Paint paint = convertToTextPaint(face, font);
+                paint.setColor(isEveryRunOneColour ? everyRunIn : convertToColour(font.colour()));
+                paint.setLetterSpacing(font.size() > 0 ? (float) (font.spacing() / font.size()) : 0);
                 onto.drawText(piece.text(), (float) piece.across() + movedAcross,
                         (float) piece.baseline() + movedDown, paint);
             }

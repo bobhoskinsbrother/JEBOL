@@ -4854,8 +4854,35 @@ Goal 2i. Settled with the owner, 2026-11-30 and 2026-12-10. The rules are
   slider track with a round 20 handle, one progress track in
   `surface-variant`, a 12% pressed layer, a focus ring in `secondary`, and
   Google's letter spacing on each type role.
+- **Letter spacing is `font/space`'s x, as R2 meant it.** R3 3.22 reads
+  `font/space` into `space_x` and `space_y` in its Windows host and uses
+  neither; Rebol's suite asserts nothing about it. JEBOL spaces letters by
+  its x: the core adds it after each letter when it measures, so wrapping
+  and the caret agree on every platform, and each renderer draws with its
+  platform's own spacing (Java2D tracking, the canvas's `letterSpacing`,
+  Android's letter spacing, each adding it after a letter, as
+  `ParityWithJava2DTest` measured on the emulator). Its y, the space
+  between lines, is not read.
+- **Weight 500 is drawn bold.** JEBOL carries Noto Sans Regular only, and
+  synthesises bold; Material's labels at 500 are drawn bold rather than
+  carrying Noto Sans Medium, about half a megabyte more in the jar.
 - **Where Material has no control, the GUI's is restyled rather than
   replaced.** `toggle` stays a button, `secondary-container` when on and
   outlined when off, not a Material switch, which means something
   different; the scroller is a rounded `outline` bar, as Material defines
   none.
+- **A restyle that changes a facet the parent keeps in `faced` clears it in
+  its own `faced`.** R3's `make-style` gives a style with no `faced` its
+  parent's, already filled from the parent's facets, and `merge-values`
+  fills only fields that are none, so 2010's red scroller fills outlived
+  Material's. The scroller says `faced: [btn-fill:]`, as the toggle says
+  `text-style`; no other Material style changes a facet its parent keeps
+  there.
+- **DRAW's `text` writes with the pen off**, in the font's colour, or black
+  when it has none. The 2010 text list draws its rows after `pen false`,
+  and R3 shows them; JEBOL wrote nothing until Material's labels, drawn the
+  same way, went missing. R3's `agg_text` is not in the checked-in source.
+- **The mouse wheel scrolls a window taller than its space**, as a finger
+  drag already did, by 30 a notch and a window's height a page, when
+  nothing under the pointer scrolls first. Material's survey is about 600
+  high, and a browser page shorter than that left Reset out of reach.

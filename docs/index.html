@@ -166,6 +166,15 @@ import 'greeting</pre>
 
 <p>Each item is a style followed by its text, colour, size and actions. <code>words-of guie/styles</code> lists the styles once the GUI is loaded.</p>
 
+<p>Faces are drawn in Material 3, its colours a light scheme made from the app's <code>colour:</code> in <code>app.reb</code>, or from Material's baseline purple when there is none. <code>look r3-2010</code> in a layout draws the faces after it, and the faces of panels after it, as the 2010 R3 GUI did; <code>look material</code> switches back. <code>look: r3-2010</code> in <code>app.reb</code> makes the 2010 look the app's own. <code>material-scheme 0.120.215</code> returns the scheme for a colour, an object of Material's 49 colour roles, each a tuple.</p>
+
+<pre class="language-rebol">view [
+    button "Material"
+    look r3-2010
+    button "2010"
+    panel [button "2010 too"]
+]</pre>
+
 <table>
 <tr><td><code>do [...]</code></td><td>runs the block</td></tr>
 <tr><td><code>set name value</code></td><td>sets a face's value</td></tr>
@@ -524,6 +533,7 @@ contact:   dev@example.com
 website:   https://example.com/notes
 category:  productivity
 colour:    0.120.215
+look:      material
 uses: [
     notifications "Notes reminds you of a note at the time you set"
     camera        "Notes attaches a photo to a note"
@@ -531,7 +541,7 @@ uses: [
 requires: [sqlite]
 entry:     %main.reb</pre>
 
-<p>The first eight are required. <code>id</code>: two or more dotted parts, at most 129 characters. <code>build</code>: 1 to 2,100,000,000, only ever going up. <code>icon</code>: a square PNG of at least 1024 pixels. <code>category</code>: utility, productivity, game, education, graphics, audio, video, developer or network. <code>uses</code>: notifications, location, camera, foreground-service or alarm. <code>entry</code>: the script the app runs, <code>main.reb</code> if it is left out; <code>jebol my-app/</code> runs the same one. Every fault is reported at once.</p>
+<p>The first eight are required. <code>id</code>: two or more dotted parts, at most 129 characters. <code>build</code>: 1 to 2,100,000,000, only ever going up. <code>icon</code>: a square PNG of at least 1024 pixels. <code>category</code>: utility, productivity, game, education, graphics, audio, video, developer or network. <code>colour</code>: the colour the GUI's scheme is made from, and the background of the Android icon. <code>look</code>: material, the default, or r3-2010. <code>uses</code>: notifications, location, camera, foreground-service or alarm. <code>entry</code>: the script the app runs, <code>main.reb</code> if it is left out; <code>jebol my-app/</code> runs the same one. Every fault is reported at once.</p>
 
 <pre class="language-kotlin">// settings.gradle.kts
 pluginManagement {

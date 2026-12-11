@@ -216,6 +216,41 @@ class TheDesktopPaintsWhatTheSpecSaysOfTextColourAndCornersFromTheSourceTest {
     }
 
     @Nested
+    @DisplayName("a font's letter spacing, its space's x")
+    class LetterSpacing {
+
+        @Test
+        @DisplayName("spreads the ink by the spacing between each pair of letters")
+        void spreadsTheInk() {
+            Ink plain = findTheInkOf(paintALabel("""
+                    font (make object! [size: 12 space: 0x0])
+                    para (make object! [origin: 0x0 margin: 0x0 align: 'left valign: 'top])
+                    "llll"
+                    """));
+            Ink spaced = findTheInkOf(paintALabel("""
+                    font (make object! [size: 12 space: 4x0])
+                    para (make object! [origin: 0x0 margin: 0x0 align: 'left valign: 'top])
+                    "llll"
+                    """));
+
+            assertThat(spaced.left()).isEqualTo(plain.left());
+            assertThat(spaced.right() - plain.right()).isBetween(11, 13);
+        }
+
+        @Test
+        @DisplayName("is drawn as it is measured, so a centred spaced label stays in the middle, less half the spacing after its last letter")
+        void keepsASpacedLabelCentred() {
+            Ink ink = findTheInkOf(paintALabel("""
+                    font (make object! [size: 12 space: 6x0])
+                    para (make object! [origin: 0x0 margin: 0x0 align: 'center valign: 'middle])
+                    "MMMM"
+                    """));
+
+            assertThat(ink.middleAcross()).isCloseTo(WIDE / 2.0 - 3, within(2.0));
+        }
+    }
+
+    @Nested
     @DisplayName("a font's shadow")
     class TheShadow {
 
