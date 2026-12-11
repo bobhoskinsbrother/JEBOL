@@ -287,4 +287,49 @@ class TextLinesFromTheSourceTest {
             assertThat(linesOf().findCaretNearest(5, 5, noInset, aBox).isNowhere()).isTrue();
         }
     }
+
+    @Nested
+    @DisplayName("a font's letter spacing")
+    class LetterSpacing {
+
+        private TextRun spacedBy(double spacing, String text) {
+            return new TextRun(text, Colour.BLACK, 12, false, false, spacing);
+        }
+
+        @Test
+        @DisplayName("widens a line by the spacing after each of its characters")
+        void widensTheLine() {
+            assertThat(linesOf(spacedBy(1, "abc")).widest()).isEqualTo(21);
+            assertThat(linesOf(spacedBy(0.5, "abcd")).widest()).isEqualTo(26);
+        }
+
+        @Test
+        @DisplayName("puts the caret after the spaced characters before it")
+        void placesTheCaretAfterTheSpacing() {
+            assertThat(linesOf(spacedBy(1, "abc")).caretPlace(0, 2, noInset, aBox).across()).isEqualTo(14);
+        }
+
+        @Test
+        @DisplayName("finds the character a pointer is nearest among spaced characters")
+        void findsTheNearestSpacedCharacter() {
+            assertThat(linesOf(spacedBy(4, "abcd")).findCaretNearest(21, 5, noInset, aBox))
+                    .isEqualTo(new TextLines.RunAndCharacter(0, 2));
+        }
+
+        @Test
+        @DisplayName("wraps sooner, as spaced words take more room")
+        void wrapsSooner() {
+            assertThat(new TextLines(List.of(makeAPlainRun("ab cd")), halfASizePerCharacter, 32).lines())
+                    .hasSize(1);
+            assertThat(new TextLines(List.of(spacedBy(2, "ab cd")), halfASizePerCharacter, 32).lines())
+                    .hasSize(2);
+        }
+
+        @Test
+        @DisplayName("is none unless the run is given one")
+        void isNoneByDefault() {
+            assertThat(makeAPlainRun("abc").spacing()).isZero();
+            assertThat(linesOf(makeAPlainRun("abc")).widest()).isEqualTo(18);
+        }
+    }
 }

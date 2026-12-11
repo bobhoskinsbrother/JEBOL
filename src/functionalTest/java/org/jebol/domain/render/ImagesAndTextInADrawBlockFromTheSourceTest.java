@@ -207,10 +207,24 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("with the pen off there is nothing to write with, so nothing is written")
-        void writesNothingWithThePenOff() {
-            assertThat(drawTheDrawingOf("", "pen off text vectorial 0x0 200x40 [{none}]"))
-                    .isEmpty();
+        @DisplayName("with the pen off it still writes, in black, as the 2010 GUI writes a text list's rows after pen false")
+        void writesInBlackWithThePenOff() {
+            TextRun written = ((PaintInstruction.Writing) drawTheDrawingOf(
+                    "", "pen off text vectorial 0x0 200x40 [{rows}]").getFirst()).runs().getFirst();
+
+            assertThat(written.text()).isEqualTo("rows");
+            assertThat(written.colour()).isEqualTo(Colour.BLACK);
+        }
+
+        @Test
+        @DisplayName("and with the pen off a font's colour is the text's colour")
+        void writesInTheFontsColourWithThePenOff() {
+            TextRun written = ((PaintInstruction.Writing) drawTheDrawingOf("""
+                    written: reduce ['font make object! [color: 0.0.255] {blue}]""", """
+                    pen off text vectorial 0x0 200x40 (reduce [written])""")
+                    .getFirst()).runs().getFirst();
+
+            assertThat(written.colour()).isEqualTo(new Colour(0, 0, 255));
         }
 
         @Test

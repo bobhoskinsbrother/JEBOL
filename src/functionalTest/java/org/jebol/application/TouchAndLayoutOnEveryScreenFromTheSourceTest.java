@@ -488,6 +488,69 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
         }
 
         @Test
+        @DisplayName("a mouse wheel's notch down over a window taller than its space scrolls what it holds up by 30")
+        void aWheelScrollsATallWindow() {
+            Interpreter interpreter = onAScreenOf(1280, 200);
+            answerTo(interpreter, "w: view/no-wait survey  held: w/1/offset/y");
+            int[] at = readPlace(interpreter, "w/offset + 4x150");
+
+            point(ScreenEventType.MOVE, at[0], at[1]);
+            screen.report(ScreenEventType.SCROLL_LINE, new ScreenEventDetail.Scrolled(at[0], at[1], -30));
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "held - w/1/offset/y")).isEqualTo("30.0");
+        }
+
+        @Test
+        @DisplayName("a page of the wheel scrolls it by the window's height, and never past its end")
+        void aPageOfTheWheelScrollsByTheWindow() {
+            Interpreter interpreter = onAScreenOf(1280, 200);
+            answerTo(interpreter, "w: view/no-wait survey  held: w/1/offset/y");
+            int[] at = readPlace(interpreter, "w/offset + 4x150");
+
+            point(ScreenEventType.MOVE, at[0], at[1]);
+            screen.report(ScreenEventType.SCROLL_PAGE, new ScreenEventDetail.Scrolled(at[0], at[1], -10));
+            deliver(interpreter);
+            assertThat(answerTo(interpreter, "held - w/1/offset/y")).isEqualTo("200.0");
+
+            for (int page = 0; page < 10; page++) {
+                screen.report(ScreenEventType.SCROLL_PAGE, new ScreenEventDetail.Scrolled(at[0], at[1], -10));
+            }
+            deliver(interpreter);
+            assertThat(answerTo(interpreter, "w/1/offset/y = (w/size/y - w/1/size/y)")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("the wheel leaves a window that fits its space where it is")
+        void aWheelLeavesAWindowThatFits() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, "w: view/no-wait [button {A}]  held: w/1/offset");
+            int[] at = readPlace(interpreter, "w/offset + 4x4");
+
+            point(ScreenEventType.MOVE, at[0], at[1]);
+            screen.report(ScreenEventType.SCROLL_LINE, new ScreenEventDetail.Scrolled(at[0], at[1], -30));
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "held = w/1/offset")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("the wheel over a text area scrolls the area, and not the window round it")
+        void aWheelOverATextAreaScrollsTheArea() {
+            Interpreter interpreter = onAScreenOf(1280, 300);
+            answerTo(interpreter, """
+                    w: view/no-wait [a: area 300x100 (form array/initial 40 {line^/}) b: area 300x400]
+                    held: w/1/offset/y""");
+            int[] at = readPlace(interpreter, "on-screen w face-named w 'a");
+
+            point(ScreenEventType.MOVE, at[0], at[1]);
+            screen.report(ScreenEventType.SCROLL_LINE, new ScreenEventDetail.Scrolled(at[0], at[1], -30));
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "held = w/1/offset/y")).isEqualTo(TRUE);
+        }
+
+        @Test
         @DisplayName("a drag that began on a button and scrolled leaves the button unclicked")
         void aScrollFromAButtonDoesNotClickIt() {
             Interpreter interpreter = onAScreenOf(1280, 200);

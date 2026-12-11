@@ -272,11 +272,12 @@ config {
 -- toggle on: secondary-container, text on-secondary-container; off: outlined
 --   in outline, text primary.
 -- check and radio: primary when set, on-surface-variant outline when not,
---   18 and 20 across, 48 to tap.
+--   18 and 20 across, on a row 40 high.
 -- field, area and text-area: outlined in outline, primary 2 wide on focus,
 --   4 corners, 56 high, 16 inside, body large text.
 -- text body 14/20 spaced 0.25, body large 16/24 spaced 0.5, label 14/20 at
---   weight 500 spaced 0.1, title 22/28 spaced 0, in Noto Sans.
+--   weight 500 spaced 0.1, title 22/28 spaced 0, in Noto Sans; the spacing is
+--   font/space's x, and weight 500 is drawn bold, as only Regular is carried.
 -- slider: active track primary, inactive surface-variant, 4 high, the
 --   handle a primary circle 20 across, as
 --   the 2021 rules draw it, not 2025's 16-high track and bar handle.
@@ -293,8 +294,10 @@ invariant EachStyleIsAsTheTableAbove {
 }
 
 -- Spacing: everything on a 4 grid. A panel is 16 inside and 24 from the
--- window's edge; faces 8 apart, 16 between groups. On a touch screen every
--- control takes at least 48 by 48, though drawn smaller.
+-- window's edge (16 on a compact screen); faces 8 apart. Not yet built:
+-- every control taking at least 48 by 48 on a touch screen, though drawn
+-- smaller, which waits on the screen saying it is touched; today only each
+-- pointer event says so.
 invariant SpacingIsOnTheGrid {
     for face in laid_out(material):
         on_the_four_grid(face)

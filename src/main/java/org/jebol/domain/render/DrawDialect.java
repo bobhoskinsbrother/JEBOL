@@ -465,15 +465,14 @@ public final class DrawDialect {
 
         private void writeText(List<Value> arguments) {
             if (TEXT_BLOCK >= arguments.size()
-                    || !(arguments.get(TEXT_BLOCK) instanceof AnyBlockValue written)
-                    || state.strokeColour().isEmpty()) {
+                    || !(arguments.get(TEXT_BLOCK) instanceof AnyBlockValue written)) {
                 return;
             }
             PairValue at = read.readPairAt(arguments, TEXT_OFFSET)
                     .orElse(PairValue.of(0, 0));
             PairValue size = read.readPairAt(arguments, TEXT_OFFSET + 1)
                     .orElse(PairValue.of(wide - at.x(), high - at.y()));
-            RichText.Line line = new RichText(state.strokeColour().orElseThrow()).lineIn(written);
+            RichText.Line line = new RichText(state.strokeColour().orElse(Colour.BLACK)).lineIn(written);
             if (line.runs().isEmpty()) {
                 return;
             }

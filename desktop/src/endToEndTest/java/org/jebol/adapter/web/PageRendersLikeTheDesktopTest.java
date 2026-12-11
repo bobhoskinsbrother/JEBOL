@@ -167,6 +167,30 @@ class PageRendersLikeTheDesktopTest {
     }
 
     @Test
+    @DisplayName("and a label spaced by 10 spreads its six letters 50 wider in the browser, still centred less half the spacing after the last")
+    void spacesASpacedLabel() throws Exception {
+        int[] plain = findInkAcross(paintInTheBrowser(ParityScenes.A_CENTRED_LABEL));
+        int[] spaced = findInkAcross(paintInTheBrowser(ParityScenes.A_CENTRED_LABEL_SPACED_BY_10));
+
+        assertThat((spaced[1] - spaced[0]) - (plain[1] - plain[0])).isBetween(47, 53);
+        assertThat((spaced[0] + spaced[1]) / 2.0).isCloseTo(165.0, within(2.0));
+    }
+
+    private int[] findInkAcross(BufferedImage shown) {
+        int left = Integer.MAX_VALUE;
+        int right = -1;
+        for (int down = 0; down < shown.getHeight(); down++) {
+            for (int across = 0; across < shown.getWidth(); across++) {
+                if (isInk(readTheColourAt(shown, across, down))) {
+                    left = Math.min(left, across);
+                    right = Math.max(right, across);
+                }
+            }
+        }
+        return new int[] {left, right};
+    }
+
+    @Test
     @DisplayName("and a label too long for its gob wraps inside it in the browser too, onto more than one line")
     void wrapsALongLabel() throws Exception {
         BufferedImage shown = paintInTheBrowser(ParityScenes.A_LABEL_TOO_LONG_FOR_ITS_GOB);
