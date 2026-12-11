@@ -5,6 +5,7 @@ import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
+import org.jebol.domain.host.TouchTarget;
 import org.jebol.domain.host.WindowHistory;
 import org.jebol.domain.render.DrawingCommand;
 import org.jebol.domain.render.TextMeasurement;
@@ -108,6 +109,13 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
 
         List<DrawingCommand> readTheLastPainted() {
             return painted.getLast();
+        }
+
+        private TouchTarget touchTarget = TouchTarget.REACH;
+
+        @Override
+        public TouchTarget touchTarget() {
+            return touchTarget;
         }
     }
 
@@ -883,6 +891,162 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
             seen(interpreter);
 
             assertThat(viewer.timesTypingReleased).isZero();
+        }
+    }
+
+    @Nested
+    @DisplayName("touch targets")
+    class TouchTargets {
+
+        private static final String BESIDE = """
+                below: func [face gap] [
+                    second map-gob-offset/reverse face/gob as-pair face/gob/size/x / 2 face/gob/size/y - 1 + gap
+                ]
+                above: func [face gap] [
+                    second map-gob-offset/reverse face/gob as-pair face/gob/size/x / 2 0 - gap
+                ]
+                hit: none
+                """;
+
+        private Interpreter showing(Interpreter interpreter, String layout) {
+            answerTo(interpreter, BESIDE);
+            answerTo(interpreter, "w: view/no-wait " + layout);
+            deliver(interpreter);
+            answerTo(interpreter, "foreach name [a b c p] [set name face-named w name]");
+            return interpreter;
+        }
+
+        private Interpreter onAPhoneApp() {
+            viewer.touchTarget = TouchTarget.LAYOUT;
+            return onAScreenOf(412, 915);
+        }
+
+        private void click(Interpreter interpreter, int[] at) {
+            point(ScreenEventType.DOWN, at[0], at[1]);
+            point(ScreenEventType.UP, at[0], at[1]);
+            deliver(interpreter);
+        }
+
+        @Test
+        @DisplayName("the desktop and the web press by reach")
+        void theDesktopAndTheWebReach() {
+            assertThat(answerTo(onAScreenOf(1280, 800), "system/view/touch-target")).isEqualTo("reach");
+        }
+
+        @Test
+        @DisplayName("a mobile app's screen lays out for touch")
+        void aMobileAppLaysOut() {
+            assertThat(answerTo(onAPhoneApp(), "system/view/touch-target")).isEqualTo("layout");
+        }
+
+        @Test
+        @DisplayName("under reach a check stays 40 high, and a tap 3 below it checks it")
+        void aTapBesideACheckChecksIt() {
+            Interpreter interpreter = showing(onAScreenOf(800, 600), "[c: check {Remember me}]");
+
+            tap(interpreter, readPlace(interpreter, "below c 3"));
+
+            assertThat(answerTo(interpreter, "reduce [to integer! c/gob/size/y get-face c]")).isEqualTo("[40 #(true)]");
+        }
+
+        @Test
+        @DisplayName("under reach a mouse's click beside it checks it too, as Material Web's target takes any pointer")
+        void aClickBesideACheckChecksIt() {
+            Interpreter interpreter = showing(onAScreenOf(800, 600), "[c: check {Remember me}]");
+
+            click(interpreter, readPlace(interpreter, "below c 3"));
+
+            assertThat(answerTo(interpreter, "get-face c")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("a tap beyond the reach checks nothing")
+        void aTapBeyondTheReachChecksNothing() {
+            Interpreter interpreter = showing(onAScreenOf(800, 600), "[c: check {Remember me}]");
+
+            tap(interpreter, readPlace(interpreter, "below c 6"));
+
+            assertThat(answerTo(interpreter, "true = get-face c")).isEqualTo(FALSE);
+        }
+
+        @Test
+        @DisplayName("of two buttons, a tap in the gap between them goes to the nearer")
+        void theNearerTakesIt() {
+            Interpreter interpreter = showing(onAScreenOf(800, 600), """
+                    [a: button {One} do [hit: 'one] b: button {Two} do [hit: 'two]]""");
+
+            tap(interpreter, readPlace(interpreter, "below a 2"));
+            String first = answerTo(interpreter, "hit");
+            tap(interpreter, readPlace(interpreter, "above b 2"));
+
+            assertThat(first + " " + answerTo(interpreter, "hit")).isEqualTo("one two");
+        }
+
+        @Test
+        @DisplayName("the 2010 look's check takes a tap beside it too")
+        void the2010LookReachesToo() {
+            Interpreter interpreter = showing(onAScreenOf(800, 600), "[look r3-2010 c: check {Remember me}]");
+
+            tap(interpreter, readPlace(interpreter, "below c 2"));
+
+            assertThat(answerTo(interpreter, "get-face c")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("under layout a check takes 48 of height and is drawn 40 high in its middle")
+        void aCheckTakesRoom() {
+            Interpreter interpreter = showing(onAPhoneApp(), "[c: check {Remember me}]");
+
+            assertThat(answerTo(interpreter, "reduce [to integer! c/gob/size/y to integer! c/facets/area-size/y]")).isEqualTo("[48 38]");
+        }
+
+        @Test
+        @DisplayName("under layout a button's row is 48 high, and a tap 3 from its top edge presses it")
+        void aButtonTakesRoom() {
+            Interpreter interpreter = showing(onAPhoneApp(), "[b: button {Go} do [hit: 'go]]");
+
+            tap(interpreter, readPlace(interpreter, "above b -2"));
+
+            assertThat(answerTo(interpreter, "reduce [to integer! b/gob/size/y hit]")).isEqualTo("[48 go]");
+        }
+
+        @Test
+        @DisplayName("under layout a press reaches a face 20 high at its place in what is drawn, 14 below the room's top")
+        void aPressIsPlacedInTheDrawing() {
+            Interpreter interpreter = onAPhoneApp();
+            answerTo(interpreter, "load-gui");
+            assertThat(answerTo(interpreter, """
+                    stylize [
+                        pressed-at: box [
+                            facets: [size: 100x20 min-size: 100x20 max-size: 100x20]
+                            actors: [on-click: [set 'hit arg/offset none]]
+                        ]
+                    ]
+                    'styled""")).isEqualTo("styled");
+            showing(interpreter, "[p: pressed-at]");
+            assertThat(answerTo(interpreter, "object? p")).isEqualTo(TRUE);
+
+            tap(interpreter, readPlace(interpreter, "above p -16"));
+
+            assertThat(answerTo(interpreter, "reduce [to integer! p/gob/size/y to integer! hit/y]")).isEqualTo("[48 2]");
+        }
+
+        @Test
+        @DisplayName("a script on the desktop that sets layout before VIEW gets the room")
+        void aScriptChoosesLayout() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, "system/view/touch-target: 'layout");
+            showing(interpreter, "[c: check {Remember me}]");
+
+            assertThat(answerTo(interpreter, "to integer! c/gob/size/y")).isEqualTo("48");
+        }
+
+        @Test
+        @DisplayName("under layout the 2010 look's button takes room too")
+        void the2010LookTakesRoom() {
+            Interpreter interpreter = showing(onAPhoneApp(), "[look r3-2010 b: button {Go}]");
+
+            assertThat(answerTo(interpreter, "b/gob/size/y >= 48")).isEqualTo(TRUE);
         }
     }
 }

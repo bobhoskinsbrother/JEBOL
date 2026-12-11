@@ -211,6 +211,7 @@ import 'greeting</pre>
 <p><code>size-class? none</code> returns the screen's size class and <code>size-class? window</code> a window's: <code>compact</code> under 600 wide, <code>medium</code> under 840, <code>expanded</code> from 840.</p>
 
 <p>A pointer event from a finger or pen includes <code>touch</code> in <code>event/flags</code>. <code>show-soft-keyboard/attach gob</code> shows the on-screen keyboard on devices that have one.</p>
+<p>Every control is at least 48 by 48 to a finger. On Android, <code>system/view/touch-target</code> is <code>layout</code>: a control smaller than that gets a 48 by 48 space in its layout and is drawn in the middle of it. On the desktop and the web it is <code>reach</code>: nothing moves, and a press just outside a control, within 48 by 48 of its centre, goes to the nearest one. A script can set <code>system/view/touch-target</code> before <code>view</code>.</p>
 
 <p>An app keeps one navigation history. These words require a screen:</p>
 
