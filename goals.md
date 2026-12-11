@@ -18,78 +18,9 @@ something a real 3.22.5 does not is a defect.
 
 ### 2. Android, with the interpreter running on Android's own Java
 
-What is left, in this order. Each stage gets its own plan commit (spec,
-failing tests, code, docs) before work starts. Touch left for later:
-long-press selection, pinch to zoom, more than one finger.
-
-#### 2i. A Material 3 look for the GUI, the default on every platform
-
-The GUI's look is the 2010 R3 GUI's own stylesheet in the borrowed
-`modules/r3-gui.reb`: a gold backdrop, gradient buttons, bevels and ivory
-fields. The GUI's code stays; its look becomes Material 3, Android's own,
-by default. The owner, 2026-11-30: the colours are derived from the app's
-`colour:` in `app.reb`, with Material's baseline when there is none; light
-only for now; Material is the default and the 2010 look stays one switch
-away.
-
-1. **The colour scheme from a seed, in Java.** Google's
-   `material-color-utilities` is Java under Apache 2.0: bring in the part that
-   turns one colour into a light Tonal Spot scheme by the 2021 rules
-   (decision 86): the HCT colour space (`Hct`, `Cam16`, `ViewingConditions`,
-   `HctSolver`), the tonal palettes and the dynamic colours, with Google's
-   headers kept and the licence in `NOTICE`. It sits in the core, pure arithmetic,
-   so the web and Android carry it. As the porting rules say: Google's own
-   source is compiled here as the reference first, a checked-in generator
-   records its answers for a set of seeds, and a unit test holds JEBOL's to
-   them exactly.
-2. **A native that gives REBOL the scheme.** `material-scheme seed` returns an
-   object with each role a `tuple!`; with no seed, the baseline `#6750A4`.
-3. **The app's colour and look reach the script**, as
-   `system/options/app-colour` and `system/options/app-look`: from the
-   launcher's settings in a packaged desktop app (`-Djebol.colour`, `-Djebol.look`),
-   from `app.reb` for `jebol my-app/`, from `app.json` on the web, from the
-   carried app on Android. A script with no app has none, and gets the
-   baseline.
-4. **The theme**, `modules/jebol-material.reb`, which `LOAD-GUI` loads after
-   `r3-gui.reb`. The look is said in VID (decision 86): `look r3-2010` in a
-   layout applies to its panel and the panels inside it, and `look:` in
-   `app.reb` is the app's own; each face records its look and is drawn by
-   that look's style. It restyles the GUI's styles,
-   their facets and `draw` blocks, with Material's roles, shapes, type and
-   state layers, and no gradients or bevels: backdrop, panel and group as
-   surface and surface-container; button and toggle filled and fully rounded,
-   40 high; check and radio; field, area and text-area outlined with 4-pixel
-   corners; text, title and label in Material's type scale set in Noto Sans,
-   the font JEBOL carries; slider, progress and scroller; text-list, the
-   drop-down arrow, head-bar and info. Hover, pressed and focus are state
-   layers (8%, 10%, a focus ring) rather than gradients.
-
-   **Spacing is part of the look, not only colour.** The theme sets each
-   style's layout facets (`margin`, `padding`, `spacing`, `init-size`,
-   `min-size`), so `layout-panel` places faces by Material's rules:
-   everything on a 4-point grid, gaps mostly 8 or 16; buttons 40 high with 24
-   at each side and 8 between them; text fields 56 high with 16 inside; list
-   rows 56 high (72 with two lines) with 16 at each side; panels 16 inside and
-   16 or 24 from the window's edge; each type style's size and line height
-   (body 14/20, label 14/20, title 22/28) setting how tall a row of text is;
-   and on a touch screen every control at least 48 by 48 to tap, though drawn
-   smaller. Material's units are density-independent: they are given in the
-   units the GUI's sizes already use, which goal 2d scales on a phone.
-5. **Tests**: unit tests for the colours; a functional test per style
-   asserting its paint list (fills, corner radii and the colours of each
-   state) and its size and padding, in both looks; a functional test that
-   lays out a panel of mixed faces and asserts the gaps between them, so a
-   change of spacing fails a test; the Java2D and browser pixel comparison as
-   before; each example looked at on Linux, the web and Android.
-6. **The docs**: the guide says the default look, the seed and the switch;
-   `ORDER.txt` notes the borrowed GUI is unchanged and restyled; a decision
-   records Material as the default.
-
-**Done when** every style in the list paints and is laid out in Material on
-the desktop, the web and Android, its colours derived from the app's
-`colour:` and its sizes and spacing Material's, with its functional test in
-both looks; a laid-out panel's gaps are held by a test; the 2010 look still
-answers its switch; and the guide says how to choose.
+What is left is the touch the stages put off: long-press selection, pinch
+to zoom, and more than one finger. Each gets its own plan commit (spec,
+failing tests, code, docs) before work starts.
 
 ### 3. iOS, with the interpreter compiled ahead of time by GraalVM
 
