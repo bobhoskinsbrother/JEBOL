@@ -133,7 +133,15 @@
 #                        selects; FOCUS on a face that edits text calls
 #                        SHOW-SOFT-KEYBOARD/ATTACH with its gob; a wheel turn
 #                        no face takes scrolls the window the same way
-#                        (SCROLL-WINDOW-BY, from the SCROLL-LINE handler).
+#                        (SCROLL-WINDOW-BY, from the SCROLL-LINE handler);
+#                        a group whose layout named no column count wraps
+#                        what does not fit onto further rows (WRAPS?,
+#                        WRAP-GRID, RECOLLECT-SIZES, GUIE/WRAPPED, called from
+#                        RESIZE-PANEL and the WINDOW style's ON-RESIZE, which
+#                        lays out again and grows a window that showed all it
+#                        held); COLLECT-SIZES sums its column widths from the
+#                        head, where 2010's started at the column a short last
+#                        row stopped at.
 #                        TouchAndLayoutOnEveryScreenFromTheSourceTest pins
 #                        these.
 #                        For the looks (goal 2i, decision 86): GUIE keeps
