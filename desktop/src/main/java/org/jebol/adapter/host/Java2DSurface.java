@@ -3,6 +3,7 @@ package org.jebol.adapter.host;
 import org.jebol.domain.host.ImagePort;
 import org.jebol.domain.render.*;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.ImageStorage;
 import org.jebol.domain.value.ImageValue;
 import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.PairValue;
@@ -18,6 +19,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.util.List;
 import java.util.Map;
 
@@ -346,19 +348,21 @@ public final class Java2DSurface implements Surface {
         return new Color(colour.red(), colour.green(), colour.blue(), colour.opacity());
     }
 
-     BufferedImage asAwtImage(ImageValue pixels) {
+    static BufferedImage asAwtImage(ImageValue pixels) {
         PairValue size = pixels.size();
         int wide = Math.max(1, (int) Math.round(size.x()));
         int high = Math.max(1, (int) Math.round(size.y()));
         BufferedImage drawable =
                 new BufferedImage(wide, high, BufferedImage.TYPE_INT_ARGB);
-        for (int down = 0; down < high; down++) {
-            for (int across = 0; across < wide; across++) {
-                int[] parts = pixels.readPixelAt(down * wide + across + 1);
-                drawable.setRGB(across, down, new Color(
-                        parts[0], parts[1], parts[2],
-                        parts.length >= 4 ? parts[3] : OPAQUE).getRGB());
-            }
+        int[] argb = ((DataBufferInt) drawable.getRaster().getDataBuffer()).getData();
+        byte[] rgba = pixels.copyPixelsFromHere();
+        int shown = Math.min(argb.length, rgba.length / ImageStorage.BYTES_PIXEL);
+        for (int pixel = 0; pixel < shown; pixel++) {
+            int at = pixel * ImageStorage.BYTES_PIXEL;
+            argb[pixel] = (rgba[at + 3] & 0xFF) << 24
+                    | (rgba[at] & 0xFF) << 16
+                    | (rgba[at + 1] & 0xFF) << 8
+                    | rgba[at + 2] & 0xFF;
         }
         return drawable;
     }

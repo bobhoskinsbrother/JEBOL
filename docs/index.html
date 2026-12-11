@@ -357,7 +357,11 @@ save %photo.png shot
 
 cam: open [scheme: 'camera size: 1280x720 rate: 30]
 cam/awake: func [event] [
-    if event/type = 'read [preview/image: copy cam  show preview]
+    if all [event/type = 'read open? event/port] [
+        preview/facets/img: copy event/port
+        draw-face preview
+        show-now
+    ]
     false
 ]
 print [query cam 'name query cam 'size query cam 'rate]
@@ -365,7 +369,7 @@ close cam
 
 foreach c query camera:// 'devices [print [c/id c/name c/facing]]</pre>
 
-<p><code>read</code> returns one <code>image!</code>. An open port gets a <code>read</code> event for each new frame, and <code>copy</code> returns the newest one; frames are never queued. <code>query camera:// 'devices</code> returns the cameras as objects with <code>id</code>, <code>name</code> and <code>facing</code> (<code>front</code>, <code>back</code> or <code>external</code>). <code>query</code> on an open port also returns <code>size</code> and <code>rate</code>, the mode the camera gave.</p>
+<p><code>read</code> returns one <code>image!</code>. An open port gets a <code>read</code> event for each new frame, and <code>copy</code> returns the newest one; frames are never queued. A frame that arrives just before <code>close</code> still sends its event, so the handler checks <code>open? event/port</code>. A camera event is not a GUI event, so the handler calls <code>show-now</code> to draw the faces it changed. <code>query camera:// 'devices</code> returns the cameras as objects with <code>id</code>, <code>name</code> and <code>facing</code> (<code>front</code>, <code>back</code> or <code>external</code>). <code>query</code> on an open port also returns <code>size</code> and <code>rate</code>, the mode the camera gave.</p>
 
 <p>The URL chooses the camera: <code>camera://2</code> is the second in the list, and <code>camera://front</code> and <code>camera://back</code> the first facing each way. <code>size</code> and <code>rate</code> in the spec block ask for a mode, and the camera's nearest is given. <code>timeout</code> is the seconds <code>read</code> waits for a frame, 30 by default.</p>
 

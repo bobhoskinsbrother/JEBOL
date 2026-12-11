@@ -375,6 +375,22 @@ class AScriptUsesTheCameraTest {
         }
 
         @Test
+        @DisplayName("a frame heard just before close still reaches the handler, whose port says it is closed")
+        void frameBeforeCloseArrivesClosed() {
+            APlatformWithCameras platform = new APlatformWithCameras();
+            platform.framesAsItStarts = List.of();
+            Interpreter interpreter = grantedOn(platform);
+            answer(interpreter, """
+                    heard: copy []
+                    cam: open camera://
+                    cam/awake: func [event] [append heard reduce [event/type open? event/port] false]
+                    """);
+            platform.deliver(RED_THEN_BLUE);
+            assertThat(answer(interpreter, "close cam cam: none wait [system/ports/event 0.1] heard"))
+                    .isEqualTo("[read #(false)]");
+        }
+
+        @Test
         @DisplayName("opening an open port is already-open")
         void alreadyOpen() {
             assertThat(errorId(grantedOn(new APlatformWithCameras()), "cam: open camera:// open cam"))
