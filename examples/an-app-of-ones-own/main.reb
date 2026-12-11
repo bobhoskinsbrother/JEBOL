@@ -64,15 +64,17 @@ window: view/no-wait/options [
             ][
                 camera: opened
                 frames: 0
-                camera/awake: func [event] [
-                    if event/type = 'read [
+                camera/awake: func [event /local cam] [
+                    cam: event/port
+                    if all [event/type = 'read open? cam] [
                         frames: frames + 1
-                        preview/facets/img: copy camera
+                        preview/facets/img: copy cam
                         draw-face preview
                         say-camera rejoin [
-                            query camera 'name ", " query camera 'size " at " query camera 'rate
+                            query cam 'name ", " query cam 'size " at " query cam 'rate
                             " a second, frame " frames
                         ]
+                        show-now
                     ]
                     false
                 ]

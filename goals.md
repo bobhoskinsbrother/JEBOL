@@ -924,3 +924,63 @@ The Mac lends no Android emulators: its device time goes to iOS.
 the Apple Silicon `.app` is built and checked unattended, and the external
 drive holds the Mac's caches with the internal disk's use flat from run to
 run.
+
+### 22. The camera's stream and recording
+
+`camera://` gives a still or a stream of frames (goal 2h, decision 78), and
+decision 78 left recording out. Run by hand on Linux on 2026-12-11, a 640x480
+stream at 30 a second showed how little of the stream had been looked at:
+the window drew one frame, because a camera event is not a GUI event and
+nothing called `show-now`; every frame was turned into a picture one pixel at
+a time, about 600 MB a second of garbage; and stopping the camera ended the
+app, because the frame already queued reached a handler that read the closed
+port. Those three are fixed in the example, the guide and `Java2DSurface`.
+This goal is the rest, in two parts, each with its own plan commit.
+
+**The stream.** A live preview at the camera's rate, on every platform,
+without stutter, measured rather than watched:
+
+1. *A measure first.* A test that drives a camera at a known rate -- the
+   emulated cameras CI already reads -- and counts the frames that reach the
+   screen, not the ones that reach the script. Frames drawn a second, and the
+   gap between frames, on Linux, Windows, macOS, the web and Android. Each
+   fix below is judged by it.
+2. *Each frame's cost from camera to screen.* Today a frame is copied from
+   the platform into the port, copied again by `copy`, converted again for
+   the toolkit, and the whole window repainted with every shape
+   antialiased. Find which copies can go, whether the preview can repaint
+   only its own gob, and what each platform's renderer costs for a full
+   frame (XRender's mask uploads were the hottest call on Linux).
+3. *How a script should show a stream.* Whether the image face should take
+   a camera port directly and redraw itself on each frame, so a script never
+   writes the `awake` handler, `open?` check and `show-now` the example
+   needed. The guide teaches whichever is settled.
+4. *Streaming out.* Whether "streaming" also means sending the frames
+   somewhere -- to a server, or between two apps -- is to be settled with
+   the owner before the spec.
+
+**Recording.** Video from a camera into a file, R3 having nothing to follow:
+
+1. *What a script writes.* How a recording starts and stops -- a field in
+   `open`'s spec block, a `write` to the open port, or a scheme of its own --
+   what it records into (a file, or a binary), and whether sound comes with
+   it, which needs the microphone and its own permission on every platform.
+   Settled with the owner, then the spec.
+2. *The format.* One container and codec every platform can write: MP4 with
+   H.264 is what phones and browsers read, though which formats the
+   browser's `MediaRecorder` writes differs between browsers and is to be
+   checked in each. Whether a script may
+   choose, and what a platform that cannot write the choice answers.
+3. *Each platform's encoder.* Android's `MediaRecorder` or CameraX's
+   `VideoCapture`, macOS's `AVAssetWriter`, Windows' Media Foundation sink
+   writer, the browser's `MediaRecorder`. Linux has no encoder of its own;
+   GStreamer and FFmpeg are LGPL, so whether calling a system's copy through
+   FFM is allowed is a licensing question to settle before anything else
+   there, and the shipped jar takes no dependency.
+4. *Tests.* A recording read back: its length, size, rate and a frame's
+   pixels against what the emulated camera gave, on every platform.
+
+**Done when** the preview keeps the camera's rate on every platform by the
+measure in 1, a script can record a clip on every platform that has an
+encoder and gets a catchable error where none is, the guide shows both, and
+the decision that replaces 78's exclusion is written.
