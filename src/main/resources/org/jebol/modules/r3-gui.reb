@@ -633,6 +633,43 @@ unview face
 ]
 ]
 --- "R3 GUI - Face: draw"
+touch-target-size: 48x48
+takes-a-press?: func [
+"Whether a face's style takes a press: it has an ON-CLICK actor."
+face
+] [
+all [object? face object? select face 'facets has-actor? face 'on-click]
+]
+room-for-touch: func [
+{The size a face takes in its layout: under a layout touch target, at least the target for a face that takes a press.}
+face [object!] size [pair!]
+] [
+either all [
+'layout = select system/view 'touch-target
+size/x >= 0
+size/y >= 0
+takes-a-press? face
+] [max size touch-target-size] [size]
+]
+give-room-for-touch: func [
+"Gives a face its room, its drawing centred in it."
+face [object!] room [pair!]
+/local inset
+] [
+inset: max 0x0 room - face/gob/size / 2
+if inset <> 0x0 [face/gob/size: max face/gob/size room]
+either in face/facets 'touch-inset [
+face/facets/touch-inset: inset
+] [
+if inset <> 0x0 [extend face/facets 'touch-inset inset]
+]
+]
+inset-for-touch: func [
+"How far a face's drawing sits inside its room."
+face [object!]
+] [
+any [select face/facets 'touch-inset 0x0]
+]
 draw-face: funct [
 "Given a face, generate its DRAW block."
 face [object!]
@@ -663,6 +700,8 @@ repend draw-buf ['text make-text face get-facet face 'text-body]
 ]
 if empty? draw-buf [exit]
 drw: copy draw-buf
+inset: inset-for-touch face
+if inset <> 0x0 [insert drw reduce ['translate inset]]
 debug-face face 'redraw [drw]
 either drw/1 = 'text [
 face/gob/text: drw/2
@@ -1007,18 +1046,20 @@ if min-size [size: max min-size size]
 ] [
 size: get-facet face 'size
 ]
+room: room-for-touch face size
 align: x
 switch get-facet face 'align [
-right [align: cell-size/x - size/x + x]
-center [align: cell-size/x - size/x / 2 + x]
+right [align: cell-size/x - room/x + x]
+center [align: cell-size/x - room/x / 2 + x]
 ]
 face/gob/offset: as-pair align y
-if size/x > cell-size/x [
+if room/x > cell-size/x [
 print "Problem???"
 ]
 do-style face 'on-resize size
+give-room-for-touch face room
 max-y: max max-y face/gob/size/y
-x: x + spacer/x + either packed [size/x] [cell-size/x]
+x: x + spacer/x + either packed [room/x] [cell-size/x]
 max-x: max x max-x
 ]
 unless fourth row [
@@ -1070,9 +1111,9 @@ append/dup clear col 0x0 grid/cols * 3
 forskip faces 0 [
 forskip col 3 [
 unless face: first+ faces [break]
-nat-size: any [get-facet face 'size 0x0]
-min-size: any [get-facet face 'min-size nat-size]
-max-size: any [get-facet face 'max-size nat-size]
+nat-size: room-for-touch face any [get-facet face 'size 0x0]
+min-size: room-for-touch face any [get-facet face 'min-size nat-size]
+max-size: room-for-touch face any [get-facet face 'max-size nat-size]
 row/1: max row/1 nat-size
 row/2: max row/2 min-size
 row/3: max row/3 max-size
@@ -1993,6 +2034,57 @@ face/state/mode: 'up
 draw-face face
 ]
 ]
+map-face-event: func [
+"MAP-EVENT, with the offset a place in what the face draws."
+event [event!]
+/local face
+] [
+event: map-event event
+face: event/gob/data
+if all [takes-a-press? face event/gob = face/gob] [
+event/offset: event/offset - inset-for-touch face
+]
+event
+]
+reach-press: func [
+{A press on nothing that takes one, moved onto the nearest face whose reach holds it, under a reach touch target.}
+event [event!]
+/local point nearest best walk
+] [
+if 'reach <> select system/view 'touch-target [return event]
+point: map-event event
+if takes-a-press? point/gob/data [return event]
+point: event/offset
+nearest: best: none
+walk: func [gob at /local face centre half gap far] [
+foreach sub any [gob/pane []] [
+face: sub/data
+if all [
+takes-a-press? face
+sub = face/gob
+positive? sub/size/x
+positive? sub/size/y
+] [
+centre: at + sub/offset + (sub/size / 2)
+half: max sub/size / 2 touch-target-size / 2
+gap: abs point - centre
+if all [gap/x <= half/x gap/y <= half/y] [
+far: (gap/x * gap/x) + (gap/y * gap/y)
+if any [none? best far < best] [
+best: far
+nearest: reduce [at + sub/offset sub/size]
+]
+]
+]
+walk sub at + sub/offset
+]
+]
+walk event/window 0x0
+if nearest [
+event/offset: max nearest/1 min point nearest/1 + nearest/2 - 1x1
+]
+event
+]
 handlers: context [
 down: up: context [
 down-face: none
@@ -2006,7 +2098,7 @@ aux-down: context [
 do-event: func [event face /local where] [
 where: event/offset
 finger: either find any [event/flags []] 'touch [reduce [where none false where]] [none]
-event: map-event event
+event: map-face-event reach-press event
 face: event/gob/data
 until [
 not all [
@@ -2041,7 +2133,7 @@ show drag/gob
 remove find/last event/window drag/gob
 cursor system-cursors/arrow
 ]
-event: map-event event
+event: map-face-event reach-press event
 face: event/gob/data
 event/offset: do-style face 'locate event
 if down-face = face [do-style down-face 'on-click event]
@@ -2077,7 +2169,7 @@ either not drag/gob [
 drag/delta: event/offset - drag/start
 if any [drag/active not zero? drag/delta] [
 drag/active: true
-drag/event: map-event event
+drag/event: map-face-event event
 do-style drag/face 'on-drag drag
 ]
 ] [
@@ -2086,7 +2178,7 @@ drag/active: true
 window: event/window
 drag/gob/offset: drag/gob/size / -2 + event/offset
 remove find/last event/window drag/gob
-event: map-event event
+event: map-face-event event
 face: event/gob/data
 append window drag/gob
 show-later drag/gob
@@ -2115,7 +2207,7 @@ over-where: where
 ]
 ]
 ] [
-event: map-event event
+event: map-face-event event
 face: event/gob/data
 do-style face 'on-move event
 either over-face <> face [
@@ -2175,7 +2267,7 @@ event/offset/y / 10 * window/size/y
 ]
 drop-file: context [
 do-event: func [event /local gob ofs face where] [
-event: map-event event
+event: map-face-event event
 face: event/gob/data
 event/offset: do-style face 'locate event
 do-feel face 'on-drop event

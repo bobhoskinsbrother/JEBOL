@@ -181,6 +181,10 @@ public interface ScreenPort {
     default void showSoftKeyboard(Optional<GobValue> attached) {
     }
 
+    default TouchTarget touchTarget() {
+        return TouchTarget.REACH;
+    }
+
     /** Changes what the pointer looks like, and with no display does nothing. */
     default void useCursor(ScreenCursor cursor) {
     }

@@ -2029,6 +2029,78 @@ rule FocusingAFieldAsksForTheKeyboard {
     ensures: the_gui_called_show_soft_keyboard_attached_to(face.gob)
 }
 
+-- === Touch targets (goal 2i, owner 2026-12-11) ===========================
+--
+-- Material's rule: every control is at least 48 by 48 dp to press, though it
+-- may be drawn smaller. Google's kits meet it two ways, and JEBOL follows the
+-- kit of each platform (owner): Android's views and Compose give a small
+-- control 48 of layout and draw it centred inside (minimumInteractiveComponentSize);
+-- Material Web leaves the layout alone and lets the pressable area reach
+-- past the control's edges (its touch-target). It is JEBOL's own, for both
+-- looks, as R3's GUI knows nothing of fingers.
+--
+-- A face that takes a press is one whose style has an ON-CLICK actor.
+
+config {
+    touch_target: Integer = 48   -- dp, across and down
+}
+
+enum TouchTarget {
+    layout    -- the face takes 48 of layout, drawn its own size in the middle
+    | reach   -- the layout is unchanged; the press reaches past the face
+}
+
+-- Each host says which, in `system/view/touch-target`, before any script
+-- runs: Android (and iOS, goal 3) `layout`; the desktop and the web, a phone's
+-- browser included, `reach`. A script may set it before VIEW.
+rule EachHostSaysItsTouchTarget {
+    when: the_interpreter_starts_on(screen)
+
+    ensures: system_view_touch_target() =
+        if the_screen_is_a_mobile_apps(screen): layout else: reach
+}
+
+-- Under `layout`, a face that takes a press and would be laid out smaller
+-- than the touch target across or down is given the touch target in that
+-- direction: its row and column make room for it, and the face is drawn at
+-- the size it would have had, centred in the room. A pointer's offset reaches
+-- the face as a place in what is drawn.
+rule ALayoutTargetMakesRoom {
+    when: the_gui_lays_out(face)
+    requires: system_view_touch_target() = layout
+    requires: the_face_takes_a_press(face)
+
+    ensures: face.gob.size = max(the_size_it_would_have(face),
+                                 as_pair(config.touch_target, config.touch_target))
+    ensures: the_face_is_drawn_at(the_size_it_would_have(face),
+                                  centred_in: face.gob.size)
+    ensures: the_offset_a_pointer_reaches_it_with() = the_place_in_its_drawing()
+}
+
+-- Under `reach`, nothing is laid out differently. A press -- of any pointer,
+-- as Material Web's touch target takes any -- that lands on nothing that
+-- takes a press goes to the face that takes a press whose reach holds it:
+-- its box grown, about its centre, to the touch target across and down
+-- where it is smaller. Of two, the nearer centre. Its release goes there
+-- too, so the face is clicked.
+rule AReachTargetTakesAPressBesideIt {
+    when: a_pointer_presses_at(point)
+    requires: system_view_touch_target() = reach
+    requires: not the_face_under_it_takes_a_press(point)
+    requires: some_face_reaches(point)
+
+    ensures: the_press_goes_to(the_nearest_face_reaching(point))
+}
+
+-- A press on a face that takes one is that face's, though another's reach
+-- covers the place too.
+rule APressOnAControlIsItsOwn {
+    when: a_pointer_presses_at(point)
+    requires: the_face_under_it_takes_a_press(point)
+
+    ensures: the_press_goes_to(the_face_under(point))
+}
+
 ------------------------------------------------------------
 -- Invariants
 ------------------------------------------------------------
@@ -2069,6 +2141,7 @@ surface TheScreen {
         WindowArrangement
         ScreenEventKind
         SurfaceCall
+        TouchTarget
 
     @guarantee TheToolkitLivesEntirelyBehindThisPort
         -- Four requests cross this boundary and every one of them is about

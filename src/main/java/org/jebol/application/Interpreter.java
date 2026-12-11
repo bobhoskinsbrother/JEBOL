@@ -402,6 +402,13 @@ public final class Interpreter {
         }
         handOverRootGobTo(ports.screen());
         dispatchDrawDialectTo(ports.screen());
+        declareTouchTarget(ports.screen());
+    }
+
+    private void declareTouchTarget(ScreenPort port) {
+        if (systemPaths.follow("system", "view") instanceof ObjectValue(Context view)) {
+            view.register("touch-target", WordValue.of(port.touchTarget().word()));
+        }
     }
 
     private void setDirectoriesFromFilePort(FilePort files) {

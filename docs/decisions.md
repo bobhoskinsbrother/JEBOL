@@ -4900,3 +4900,33 @@ Goal 2i. Settled with the owner, 2026-11-30 and 2026-12-10. The rules are
   drag already did, by 30 a notch and a window's height a page, when
   nothing under the pointer scrolls first. Material's survey is about 600
   high, and a browser page shorter than that left Reset out of reach.
+
+## 87. Touch targets of 48 by 48
+
+Goal 2i. Settled with the owner, 2026-12-11. The rules are the touch-target
+section of `spec/screen.allium`.
+
+- **A face takes a press when its style has an `on-click` actor.** In
+  `r3-gui.reb` those are `clicker` (so `button` and `arrow-button`),
+  `toggle` (so `check` and `radio`), `slider`, `scroller`, `text-area` (so
+  `field`, `area`, `info`, `code-area` and `doc`), `sensor` (so `image`) and
+  `text-list-box`. `text`, `label`, `panel`, `group` and `backdrop` have
+  none.
+- **A mobile app lays out for touch** (owner: "mobile approach for
+  mobile"), as Compose and Android's own views do. Under
+  `system/view/touch-target` `'layout` a face that takes a press is given a
+  room of at least 48 by 48 in its layout, and is drawn at its own size in
+  the middle of it. A 40-high button sits in a 48-high row. A press anywhere
+  in the room is the face's, at the place in what it draws.
+- **The web and the desktop reach** (owner: "web approach for web and
+  desktop"), as Material Web's `touch-target` does: nothing moves, and under
+  `'reach` a press on no face that takes one goes to the nearest face that
+  does whose box, grown to 48 by 48 about its centre, holds it. A press on a
+  face that takes one is always its own. It applies to any pointer, a mouse
+  included (owner).
+- **Each host says which** (owner): Android's screen says `layout`, every
+  other screen `reach`, and the interpreter writes it to
+  `system/view/touch-target` when it starts. A script may set it before
+  VIEW. iOS will say `layout`.
+- **It is the GUI's, not a look's** (owner: "a jebol level feature
+  irrespective of look"): both `material` and `r3-2010` get it.

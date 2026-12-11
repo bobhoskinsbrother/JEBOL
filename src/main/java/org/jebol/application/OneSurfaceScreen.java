@@ -8,6 +8,7 @@ import org.jebol.domain.host.ScreenEvent;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenPort;
 import org.jebol.domain.host.ShownWindow;
+import org.jebol.domain.host.TouchTarget;
 import org.jebol.domain.host.WindowArrangement;
 import org.jebol.domain.host.WindowsOnOneSurface;
 import org.jebol.domain.render.TextMeasurement;
@@ -516,6 +517,11 @@ public final class OneSurfaceScreen extends GobScreen {
         viewer.useCursor(cursor);
     }
 
+    @Override
+    public TouchTarget touchTarget() {
+        return viewer.touchTarget();
+    }
+
     public interface Viewer {
         boolean isConnected();
         void paint(List<DrawingCommand> painting);
@@ -527,6 +533,9 @@ public final class OneSurfaceScreen extends GobScreen {
         default void releaseTyping() {
         }
         default void useCursor(ScreenCursor cursor) {
+        }
+        default TouchTarget touchTarget() {
+            return TouchTarget.REACH;
         }
         default int screenDpi() {
             return CSS_PIXELS_PER_INCH;

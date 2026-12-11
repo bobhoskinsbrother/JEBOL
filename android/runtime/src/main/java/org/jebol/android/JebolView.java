@@ -30,6 +30,7 @@ import org.jebol.application.OneSurfaceScreen;
 import org.jebol.domain.host.ImagePort;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
+import org.jebol.domain.host.TouchTarget;
 import org.jebol.domain.render.DrawingCommand;
 import org.jebol.domain.render.TextMeasurement;
 
@@ -102,6 +103,11 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
     @Override
     public int screenDpi() {
         return density.screenDpi();
+    }
+
+    @Override
+    public TouchTarget touchTarget() {
+        return TouchTarget.LAYOUT;
     }
 
     @Override

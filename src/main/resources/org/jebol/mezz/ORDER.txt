@@ -156,7 +156,22 @@
 #                        look it up as a variable; an unknown look is a
 #                        GUI error; each window starts from
 #                        system/options/app-look. TheLookIsSaidInVidTest pins
-#                        these. The 2010 styles themselves are unchanged:
+#                        these.
+#                        For touch targets (goal 2i, decision 87): a face
+#                        whose style has ON-CLICK (TAKES-A-PRESS?) is at
+#                        least 48x48 under system/view/touch-target 'layout:
+#                        COLLECT-SIZES counts its ROOM-FOR-TOUCH, LAYOUT-PANEL
+#                        places that room and GIVE-ROOM-FOR-TOUCH grows the
+#                        gob to it, keeping the face's own size for ON-RESIZE
+#                        and recording facets/touch-inset; DRAW-FACE starts
+#                        its block with TRANSLATE by that inset, and the
+#                        pointer handlers subtract it (MAP-FACE-EVENT). Under
+#                        'reach, a press and its release on no face that
+#                        takes one move onto the nearest that does whose box,
+#                        grown to 48x48 about its centre, holds them
+#                        (REACH-PRESS). TouchAndLayoutOnEveryScreenFromThe
+#                        SourceTest pins both.
+#                        The 2010 styles themselves are unchanged:
 #   modules/jebol-material.reb, JEBOL's own, which LOAD-GUI does after
 #                        r3-gui.reb, builds Material's styles in a copy of
 #                        guie/styles and keeps them in guie/looks/material.

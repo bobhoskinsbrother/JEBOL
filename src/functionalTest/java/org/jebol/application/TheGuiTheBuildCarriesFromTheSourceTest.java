@@ -273,14 +273,14 @@ class TheGuiTheBuildCarriesFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("keeps its event port in a word of its own, and leaves system/view as Rebol declares it")
+        @DisplayName("keeps its event port in a word of its own, and leaves system/view as Rebol declares it with the host's touch target")
         void keepsItsEventPortInItsOwnWord() {
             Interpreter interpreter = interpreter();
 
             assertThat(answerTo(interpreter, """
                     view/no-wait [button "Go"]
                     reduce [port? gui-event-port block? gui-event-port/extra/handlers words-of system/view]"""))
-                    .isEqualTo("[#(true) #(true) [screen-gob handler metrics]]");
+                    .isEqualTo("[#(true) #(true) [screen-gob handler metrics touch-target]]");
         }
 
         @Test
