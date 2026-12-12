@@ -1998,6 +1998,12 @@ ep: open [scheme: 'event]
 gui-event-port: ep
 ep/extra: context [handlers: copy []]
 ep/awake: funct [event] [
+unless event/window [
+foreach hand gui-event-port/extra/handlers [
+if all [event? event hand/name <> 'gui] [event: hand/do-event event]
+]
+return tail? system/view/screen-gob
+]
 either all [
 obj: event/window/data
 obj: select obj 'handler
