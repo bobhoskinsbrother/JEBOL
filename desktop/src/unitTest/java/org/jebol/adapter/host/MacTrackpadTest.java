@@ -39,10 +39,10 @@ class MacTrackpadTest {
     }
 
     @Test
-    @DisplayName("fingers moving right go back and left forward, as Safari's do, which the JDK names the other way round, and up or down nowhere")
+    @DisplayName("fingers moving left go back and right forward, which the JDK calls swipedRight and swipedLeft, and up or down nowhere")
     void aSwipeGoesBackOrForward() {
-        assertThat(MacTrackpad.swiped("swipedLeft")).contains(ScreenEventType.BACK);
-        assertThat(MacTrackpad.swiped("swipedRight")).contains(ScreenEventType.FORWARD);
+        assertThat(MacTrackpad.swiped("swipedRight")).contains(ScreenEventType.BACK);
+        assertThat(MacTrackpad.swiped("swipedLeft")).contains(ScreenEventType.FORWARD);
         assertThat(MacTrackpad.swiped("swipedUp")).isEmpty();
         assertThat(MacTrackpad.swiped("swipedDown")).isEmpty();
     }

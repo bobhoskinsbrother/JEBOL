@@ -1421,7 +1421,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
             assertThat(readPaintedLines()).contains(
                     "1. Pinch and turn two fingers on the grey box: the line below says what it heard.",
                     "2. Pinch and turn two fingers on the checkered picture: it zooms and turns.",
-                    "3. Swipe right with three fingers: back a page. Swipe left: forward.",
+                    "3. Swipe left with three fingers: back a page. Swipe right: forward.",
                     "4. Ctrl and the wheel over the grey box: a zoom with the control flag.");
         }
 
