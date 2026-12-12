@@ -1,5 +1,7 @@
 REBOL [title: "Notes"]
 
+do %camera-view.reb
+
 notes: 0
 camera: none
 frames: 0
@@ -68,8 +70,7 @@ window: view/no-wait/options [
                     cam: event/port
                     if all [event/type = 'read open? cam] [
                         frames: frames + 1
-                        preview/facets/img: copy cam
-                        draw-face preview
+                        show-picture preview copy cam
                         say-camera rejoin [
                             query cam 'name ", " query cam 'size " at " query cam 'rate
                             " a second, frame " frames
@@ -90,7 +91,7 @@ window: view/no-wait/options [
         ]
     ]
     text "Camera off" 640x20
-    image 640x480
+    camera-view 640x480
 ] [title: "Notes"]
 
 find-styles: func [gob style /local found] [
@@ -107,7 +108,7 @@ centre-of: func [face] [second map-gob-offset/reverse face/gob face/gob/size / 2
 loop 4 [wait [gui-event-port 0]]
 set [adder reminder locator lister switcher snapper] find-styles window 'button
 camera-status: second find-styles window 'text
-preview: first find-styles window 'image
+preview: first find-styles window 'camera-view
 button-at: centre-of adder
 print rejoin ["button-at " button-at]
 print rejoin ["button-in-window " button-at - window/offset]
