@@ -123,6 +123,12 @@ val functionalTests = tasks.named<Test>("functionalTests") {
 // cannot drift from them. CarriedFixtures reads it, on the JVM and on ART alike.
 writesItsFixtureIndex()
 
+tasks.named<ProcessResources>("processTestFixturesResources") {
+    from("examples/an-app-of-ones-own/camera-view.reb") {
+        into("examples/an-app-of-ones-own")
+    }
+}
+
 // The core's functional tests as a jar, which android/ dexes into its test APK
 // and runs on ART against Android's platform (goal 2a step 7).
 tasks.register<Jar>("functionalTestJar") {
