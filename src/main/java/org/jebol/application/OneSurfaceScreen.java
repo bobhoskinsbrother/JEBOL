@@ -3,7 +3,7 @@ package org.jebol.application;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.ImagePort;
 import org.jebol.domain.host.NavigationPort;
-import org.jebol.domain.host.DoublePressRule;
+import org.jebol.domain.host.PressRule;
 import org.jebol.domain.host.PointerFlag;
 import org.jebol.domain.host.PointerPresses;
 import org.jebol.domain.host.PointerReport;
@@ -50,6 +50,7 @@ public final class OneSurfaceScreen extends GobScreen {
     private final WindowsOnOneSurface surface = new WindowsOnOneSurface();
     private final Queue<ScreenPost> posts = new ConcurrentLinkedQueue<>();
     private final PointerPresses presses;
+    private final LongSupplier millisecondsNow;
     private final Queue<ScreenMeasurement> measurements = new ConcurrentLinkedQueue<>();
     private final Map<GobStorage, PlaceBeforeMaximising> maximised = new IdentityHashMap<>();
     private final Set<GobStorage> minimised = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -66,7 +67,8 @@ public final class OneSurfaceScreen extends GobScreen {
         super(millisecondsNow, navigation);
         this.viewer = viewer;
         this.font = font;
-        this.presses = new PointerPresses(viewer.doublePressRule());
+        this.millisecondsNow = millisecondsNow;
+        this.presses = new PointerPresses(viewer.pressRule());
     }
 
     public static OneSurfaceScreen showTo(Viewer viewer, NavigationPort navigation, FilePort files) {
@@ -193,7 +195,7 @@ public final class OneSurfaceScreen extends GobScreen {
     }
 
     public void reportPointer(PointerReport report) {
-        posts.add(new ScreenPost.Pointed(report));
+        posts.add(new ScreenPost.Pointed(report, millisecondsNow.getAsLong()));
     }
 
     public void hideSurface() {
@@ -461,10 +463,11 @@ public final class OneSurfaceScreen extends GobScreen {
         for (ScreenPost next = posts.poll(); next != null; next = posts.poll()) {
             List<ScreenReport> reports = switch (next) {
                 case ScreenPost.Reported(ScreenReport report) -> List.of(report);
-                case ScreenPost.Pointed(PointerReport report) -> presses.take(report);
+                case ScreenPost.Pointed(PointerReport report, long receivedAt) -> presses.take(report, receivedAt);
             };
             reports.forEach(this::address);
         }
+        presses.passTime(millisecondsNow.getAsLong()).forEach(this::address);
     }
 
     private void address(ScreenReport report) {
@@ -556,8 +559,8 @@ public final class OneSurfaceScreen extends GobScreen {
         default TouchTarget touchTarget() {
             return TouchTarget.REACH;
         }
-        default DoublePressRule doublePressRule() {
-            return DoublePressRule.onThePage();
+        default PressRule pressRule() {
+            return PressRule.onThePage();
         }
         default int screenDpi() {
             return CSS_PIXELS_PER_INCH;
@@ -574,7 +577,7 @@ public final class OneSurfaceScreen extends GobScreen {
         record Reported(ScreenReport report) implements ScreenPost {
         }
 
-        record Pointed(PointerReport report) implements ScreenPost {
+        record Pointed(PointerReport report, long receivedAt) implements ScreenPost {
         }
     }
 

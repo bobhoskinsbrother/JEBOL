@@ -1924,7 +1924,7 @@ true [select-none face/state]
 focus face
 ]
 save-clip-text: func [txt] [
-write clipboard:// enline to-binary txt
+write clipboard:// enline copy txt
 ]
 load-clip-text: does [
 to-string deline read clipboard://
@@ -2159,7 +2159,7 @@ unpress finger/2
 ]
 ]
 if finger/3 [
-scroll-by-finger finger/2 event/offset/y - finger/4/y event/window
+if finger/4 [scroll-by-finger finger/2 event/offset/y - finger/4/y event/window]
 finger/4: event/offset
 ]
 exit
@@ -2251,8 +2251,12 @@ do-style event/window/data 'on-window event
 ]
 scroll-line: scroll-page: context [
 do-event: func [event /local face window] [
-if over-face [
-face: over-face
+if all [finger finger/2] [
+unless finger/3 [unpress finger/2]
+finger/3: true
+finger/4: none
+]
+if face: any [all [finger finger/2] over-face] [
 until [
 event: do-style face 'on-scroll-event event
 not all [face: parent-face? face event? event]
@@ -2280,7 +2284,7 @@ priority: 0
 print "handler added"
 do-event: func [event] [
 debug-gui 'events [event/type event/offset]
-handlers/(event/type)/do-event event
+unless touch-selection/takes? event [handlers/(event/type)/do-event event]
 show-now
 none
 ]
@@ -2670,6 +2674,329 @@ name: "courier new"
 ]
 anti-alias: off
 ]
+touch-menu: base [
+font: [
+size: 14
+]
+para: [
+align: 'center
+valign: 'middle
+wrap?: false
+]
+anti-alias: on
+]
+]
+--- "JEBOL - Touch selection"
+touch-selection: context [
+face: none
+window: none
+items: none
+marks: none
+menu-places: none
+handle-places: none
+grabbed: none
+grab-offset: none
+extending: false
+swallowing: false
+pressed-word: none
+labels: [cut "Cut" copy "Copy" paste "Paste" select-all "Select all"]
+handle-radius: 10
+handle-reach: 24
+menu-high: 48
+menu-gap: 8
+colours: does [
+either all [value? 'material-look object? get 'material-look] [
+reduce [
+material-look/scheme/primary
+material-look/scheme/surface-container-highest
+material-look/scheme/on-surface
+]
+] [
+reduce [0.90.200 64.64.64 white]
+]
+]
+within-window: func [gob [gob!] offset [pair!] /local mapped] [
+mapped: map-gob-offset/reverse gob offset
+either same? first mapped window [second mapped] [(second mapped) - window/offset]
+]
+place-in-window: func [index [string!] /local tgob] [
+tgob: sub-gob? face
+within-window tgob caret-to-offset tgob back tail tgob/text index
+]
+on-screen: func [place [pair!]] [place + window/offset]
+end-of: func [end [word!]] [
+either end = 'head [face/state/mark-head] [face/state/mark-tail]
+]
+set-end: func [end [word!] index [string!]] [
+either end = 'head [face/state/mark-head: index] [face/state/mark-tail: index]
+face/state/cursor: face/state/mark-tail
+]
+make-drawn: func [spot [pair!] size [pair!] drawing [block!] /local gob] [
+gob: make gob! [offset: spot size: size data: face]
+gob/draw: drawing
+gob
+]
+row-high: does [second face-char-size? face]
+has-selection?: does [
+all [face/state/mark-head face/state/mark-head <> face/state/mark-tail]
+]
+choose-items: does [
+items: case [
+has-selection? [[cut copy paste select-all]]
+empty? face/facets/text-edit [[paste]]
+true [[paste select-all]]
+]
+]
+open: func [text-face [object!] win [gob!]] [
+face: text-face
+window: win
+move-cursor face 'full-word 1 true
+unless face/state/mark-head [
+face/state/mark-head: face/state/mark-tail: face/state/cursor
+]
+pressed-word: reduce [face/state/mark-head face/state/mark-tail]
+extending: true
+choose-items
+redraw/without-menu
+]
+extend-to: func [point [pair!] /local tgob cur at-finger] [
+tgob: sub-gob? face
+unless cur: offset-to-caret tgob point - within-window tgob 0x0 [exit]
+at-finger: first cur
+case [
+(index? at-finger) < index? first pressed-word [
+face/state/mark-head: at-finger
+face/state/mark-tail: second pressed-word
+]
+(index? at-finger) > index? second pressed-word [
+face/state/mark-head: first pressed-word
+face/state/mark-tail: at-finger
+]
+true [
+face/state/mark-head: first pressed-word
+face/state/mark-tail: second pressed-word
+]
+]
+face/state/cursor: face/state/mark-tail
+]
+close: does [
+if marks [
+foreach gob marks [remove find window gob]
+show window
+]
+face: window: items: marks: menu-places: handle-places: grabbed: none
+extending: false
+]
+refresh-face: does [
+update-text-caret face
+see-caret face
+update-scrollers face sub-gob? face
+show-later face
+]
+redraw: func [/without-menu /local colour head-at tail-at row half] [
+if marks [foreach gob marks [remove find window gob]]
+marks: copy []
+handle-places: copy []
+menu-places: copy []
+refresh-face
+colour: colours
+row: row-high
+if has-selection? [
+foreach end [head tail] [
+head-at: place-in-window end-of end
+half: as-pair 0 row + handle-radius
+repend handle-places [end head-at + half]
+append marks make-drawn
+head-at + half - as-pair handle-radius handle-radius
+as-pair handle-radius * 2 handle-radius * 2
+compose [
+pen off
+fill-pen (colour/1)
+circle (as-pair handle-radius handle-radius) (handle-radius)
+]
+]
+]
+unless without-menu [append marks make-menu colour row]
+foreach gob marks [append window gob]
+show window
+]
+make-menu: func [colour row /local font widths wide spot top bottom menu item-gob left measured] [
+font: what-font? 'touch-menu
+widths: copy []
+foreach item items [
+measured: make gob! [size: 400x100]
+measured/text: reduce ['font font/font 'para font/para select labels item]
+append widths max 48 24 + first size-text measured
+]
+wide: 0
+foreach width widths [wide: wide + width]
+top: place-in-window any [face/state/mark-head face/state/cursor]
+bottom: place-in-window any [face/state/mark-tail face/state/cursor]
+spot: as-pair
+(min top/x bottom/x) + (max top/x bottom/x) / 2 - (wide / 2)
+(min top/y bottom/y) - menu-high - menu-gap
+if spot/y < 0 [
+spot/y: (max top/y bottom/y) + row + (handle-radius * 2) + menu-gap
+]
+spot: max 0x0 min spot window/size - as-pair wide menu-high
+menu: make-drawn spot as-pair wide menu-high compose [
+pen off
+fill-pen (colour/2)
+box 0x0 (as-pair wide - 1 menu-high - 1) 8
+]
+left: 0
+repeat index length? items [
+item: pick items index
+item-gob: make gob! [offset: 0x0 size: 1x1 data: face]
+item-gob/offset: as-pair left 0
+item-gob/size: as-pair pick widths index menu-high
+item-gob/text: reduce [
+'font make font/font [color: colour/3]
+'para font/para
+'anti-alias true
+select labels item
+]
+append menu item-gob
+repend menu-places [item spot + as-pair left 0 item-gob/size]
+left: left + pick widths index
+]
+menu
+]
+item-at: func [point [pair!] /local found] [
+foreach [item at size] any [menu-places []] [
+if all [
+point/x >= at/x point/y >= at/y
+point/x < (at/x + size/x) point/y < (at/y + size/y)
+] [found: item]
+]
+found
+]
+handle-at: func [point [pair!] /local found nearest gap far] [
+foreach [end centre] any [handle-places []] [
+gap: point - centre
+far: (gap/x * gap/x) + (gap/y * gap/y)
+if all [far <= (handle-reach * handle-reach) any [none? nearest far < nearest]] [
+found: end
+nearest: far
+]
+]
+found
+]
+act: func [item [word!]] [
+attempt [
+switch item [
+cut [remove-text-face/clip face none]
+copy [copy-text-face face]
+paste [insert-text-face face load-clip-text]
+select-all [select-all face]
+]
+]
+either item = 'select-all [
+choose-items
+redraw
+] [
+refresh-face
+close
+]
+]
+move-end: func [end [word!] point [pair!] /local tgob cur] [
+tgob: sub-gob? face
+if cur: offset-to-caret tgob point - within-window tgob 0x0 [
+set-end end first cur
+]
+]
+long-pressed?: func [event] [
+all [event/type = 'alt-down find any [event/flags []] 'touch]
+]
+take-long-press: func [event /local finger pressed] [
+finger: gui-events/finger
+pressed: all [finger finger/2]
+either all [object? pressed in pressed/facets 'text-edit] [
+gui-events/finger: none
+gui-events/drag: none
+open pressed event/window
+true
+] [
+if pressed [gui-events/unpress pressed]
+gui-events/finger: none
+false
+]
+]
+pointer-event?: func [event] [
+find [down alt-down aux-down move up alt-up aux-up] event/type
+]
+lift?: func [event] [
+find [up alt-up aux-up] event/type
+]
+takes?: func [event /local item end] [
+if swallowing [
+unless pointer-event? event [return false]
+if lift? event [swallowing: false]
+return true
+]
+if all [not face long-pressed? event] [return take-long-press event]
+unless face [return false]
+switch/default event/type [
+down alt-down aux-down [
+case [
+any [grabbed extending] [true]
+item: item-at event/offset [
+swallowing: true
+act item
+true
+]
+end: handle-at event/offset [
+grabbed: end
+grab-offset: event/offset - (place-in-window end-of end) - as-pair 0 row-high / 2
+redraw/without-menu
+true
+]
+true [
+close
+false
+]
+]
+]
+move [
+case [
+grabbed [
+move-end grabbed event/offset - grab-offset
+redraw/without-menu
+true
+]
+extending [
+extend-to event/offset
+redraw/without-menu
+true
+]
+true [false]
+]
+]
+up alt-up aux-up [
+case [
+any [grabbed extending] [
+grabbed: none
+extending: false
+choose-items
+redraw
+true
+]
+true [false]
+]
+]
+key control [
+close
+false
+]
+] [false]
+]
+]
+touch-menu-place: func [item [word!] /local place] [
+place: find touch-selection/menu-places item
+touch-selection/on-screen place/2 + (place/3 / 2)
+]
+touch-handle-place: func [end [word!]] [
+touch-selection/on-screen select touch-selection/handle-places end
 ]
 --- "REBOL 3 GUI Styles - Panels and groups"
 stylize [
@@ -3644,10 +3971,10 @@ switch arg/type [
 scroll-line [dy: arg/offset/y / -30]
 scroll-page [dy: negate arg/offset/y]
 ]
-if all [dy bars: select face 'attached] [
+either all [dy bars: select face 'attached] [
 bump-scroll first bars dy
-]
 none
+] [arg]
 ]
 on-click: [
 either arg/type = 'down [

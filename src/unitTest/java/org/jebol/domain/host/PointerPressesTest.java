@@ -15,9 +15,23 @@ class PointerPressesTest {
     private static final long WINDOW_MILLISECONDS = 300;
     private static final double TOUCH_SLOP = 20;
     private static final double DOUBLE_PRESS_SLOP = 100;
+    private static final long LONG_PRESS_MILLISECONDS = 400;
 
-    private final PointerPresses presses =
-            new PointerPresses(new DoublePressRule(WINDOW_MILLISECONDS, TOUCH_SLOP, DOUBLE_PRESS_SLOP));
+    private final PointerPresses pointerPresses = new PointerPresses(
+            new PressRule(WINDOW_MILLISECONDS, TOUCH_SLOP, DOUBLE_PRESS_SLOP, LONG_PRESS_MILLISECONDS));
+
+    private final ReportsReceivedWhenMade presses = new ReportsReceivedWhenMade();
+
+    private final class ReportsReceivedWhenMade {
+
+        List<ScreenReport> take(PointerReport report) {
+            return pointerPresses.take(report, report.atMillis());
+        }
+
+        List<ScreenReport> passTime(long now) {
+            return pointerPresses.passTime(now);
+        }
+    }
 
     private static PointerReport report(PointerChange change, int pointer, long at, double across, double down) {
         return new PointerReport(change, pointer, at, across, down, PointerButton.MAIN, false, false, false);
@@ -242,24 +256,300 @@ class PointerPressesTest {
     }
 
     @Nested
+    @DisplayName("a long press")
+    class ALongPress {
+
+        @Test
+        @DisplayName("a finger held in place for the long-press time is alt-down where it pressed, saying touch")
+        void aHeldFingerIsAltDown() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+
+            assertThat(presses.passTime(1_000 + LONG_PRESS_MILLISECONDS - 1)).isEmpty();
+            assertThat(presses.passTime(1_000 + LONG_PRESS_MILLISECONDS))
+                    .containsExactly(pointer(ScreenEventType.ALT_DOWN, 50, 50, PointerFlag.TOUCH));
+        }
+
+        @Test
+        @DisplayName("it is said once, however long the finger stays")
+        void itIsSaidOnce() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+            presses.passTime(1_000 + LONG_PRESS_MILLISECONDS);
+
+            assertThat(presses.passTime(5_000)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("its lift is alt-up, so a script sees R3's right click")
+        void itsLiftIsAltUp() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+            presses.passTime(1_000 + LONG_PRESS_MILLISECONDS);
+
+            assertThat(presses.take(byTouch(lift(1_600, 52, 51))))
+                    .containsExactly(pointer(ScreenEventType.ALT_UP, 52, 51, PointerFlag.TOUCH));
+        }
+
+        @Test
+        @DisplayName("a cancel after it is alt-up too")
+        void aCancelAfterItIsAltUp() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+            presses.passTime(1_000 + LONG_PRESS_MILLISECONDS);
+
+            assertThat(presses.take(byTouch(report(PointerChange.CANCEL, 0, 1_600, 50, 50))))
+                    .containsExactly(pointer(ScreenEventType.ALT_UP, 50, 50, PointerFlag.TOUCH));
+        }
+
+        @Test
+        @DisplayName("the finger's moves after it are still moves, so it can drag")
+        void movesAfterItAreMoves() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+            presses.passTime(1_000 + LONG_PRESS_MILLISECONDS);
+
+            assertThat(presses.take(byTouch(move(1_500, 120, 50))))
+                    .containsExactly(pointer(ScreenEventType.MOVE, 120, 50, PointerFlag.TOUCH));
+        }
+
+        @Test
+        @DisplayName("a finger that wandered past the touch slop first is no long press")
+        void aWanderedFingerIsNot() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+            presses.take(byTouch(move(1_100, 50 + TOUCH_SLOP + 1, 50)));
+            presses.take(byTouch(move(1_200, 50, 50)));
+
+            assertThat(presses.passTime(1_000 + LONG_PRESS_MILLISECONDS)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("a finger that wandered only within the touch slop still long-presses")
+        void aFingerWithinTheSlopStillIs() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+            presses.take(byTouch(move(1_100, 50 + TOUCH_SLOP, 50)));
+
+            assertThat(presses.passTime(1_000 + LONG_PRESS_MILLISECONDS))
+                    .containsExactly(pointer(ScreenEventType.ALT_DOWN, 50, 50, PointerFlag.TOUCH));
+        }
+
+        @Test
+        @DisplayName("a finger lifted before the time is no long press")
+        void aLiftedFingerIsNot() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+            presses.take(byTouch(lift(1_100, 50, 50)));
+
+            assertThat(presses.passTime(1_000 + LONG_PRESS_MILLISECONDS)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("a mouse held down is no long press, as a desktop has none")
+        void aHeldMouseIsNot() {
+            presses.take(press(1_000, 50, 50));
+
+            assertThat(presses.passTime(5_000)).isEmpty();
+            assertThat(presses.take(lift(5_000, 50, 50)))
+                    .containsExactly(pointer(ScreenEventType.UP, 50, 50));
+        }
+
+        @Test
+        @DisplayName("a lift received after the time, with no time passed between, says the long press first")
+        void aLateLiftSaysTheLongPressFirst() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+
+            assertThat(presses.take(byTouch(lift(1_000 + LONG_PRESS_MILLISECONDS + 50, 50, 50))))
+                    .containsExactly(
+                            pointer(ScreenEventType.ALT_DOWN, 50, 50, PointerFlag.TOUCH),
+                            pointer(ScreenEventType.ALT_UP, 50, 50, PointerFlag.TOUCH));
+        }
+
+        @Test
+        @DisplayName("a long press is no tap, so a quick press after it is plain")
+        void aLongPressIsNoTap() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+            presses.passTime(1_000 + LONG_PRESS_MILLISECONDS);
+            presses.take(byTouch(lift(1_450, 50, 50)));
+
+            assertThat(presses.take(byTouch(press(1_500, 50, 50))))
+                    .containsExactly(pointer(ScreenEventType.DOWN, 50, 50, PointerFlag.TOUCH));
+        }
+
+        @Test
+        @DisplayName("the keys held at the press are said with it")
+        void theKeysAtThePressAreSaid() {
+            presses.take(holding(byTouch(press(1_000, 50, 50)), false, true));
+
+            assertThat(presses.passTime(1_000 + LONG_PRESS_MILLISECONDS))
+                    .containsExactly(pointer(ScreenEventType.ALT_DOWN, 50, 50, PointerFlag.SHIFT, PointerFlag.TOUCH));
+        }
+
+        @Test
+        @DisplayName("a second finger held down is no long press of its own")
+        void aSecondFingerIsNot() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+            presses.take(byTouch(lift(1_050, 50, 50)));
+            presses.take(byTouch(press(2_000, 50, 50)));
+            presses.take(ofPointer(byTouch(press(2_010, 90, 90)), 1));
+            presses.take(byTouch(lift(2_020, 50, 50)));
+
+            assertThat(presses.passTime(3_000)).isEmpty();
+        }
+    }
+
+    private static ScreenReport scrolled(int across, int down, int amount) {
+        return new ScreenReport(ScreenEventType.SCROLL_LINE, new ScreenEventDetail.Scrolled(across, down, amount));
+    }
+
+    @Nested
+    @DisplayName("two fingers")
+    class TwoFingers {
+
+        private void twoFingersDown() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+            presses.take(ofPointer(byTouch(press(1_010, 150, 50)), 1));
+        }
+
+        @Test
+        @DisplayName("a second finger touching is not heard of itself")
+        void theSecondFingersTouchIsNotHeard() {
+            presses.take(byTouch(press(1_000, 50, 50)));
+
+            assertThat(presses.take(ofPointer(byTouch(press(1_010, 150, 50)), 1))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("moving the two together scrolls a line of their movement down, at the point between them")
+        void movingTogetherScrolls() {
+            twoFingersDown();
+
+            assertThat(presses.take(byTouch(move(1_020, 50, 60))))
+                    .containsExactly(scrolled(100, 55, 5));
+            assertThat(presses.take(ofPointer(byTouch(move(1_030, 150, 60)), 1)))
+                    .containsExactly(scrolled(100, 60, 5));
+        }
+
+        @Test
+        @DisplayName("moving them up scrolls the other way, as a wheel turned towards the operator does")
+        void movingUpScrollsTheOtherWay() {
+            twoFingersDown();
+
+            assertThat(presses.take(byTouch(move(1_020, 50, 40))))
+                    .containsExactly(scrolled(100, 45, -5));
+        }
+
+        @Test
+        @DisplayName("a movement of less than a whole dp waits until it makes one")
+        void aPartOfADpWaits() {
+            twoFingersDown();
+
+            assertThat(presses.take(byTouch(move(1_020, 50, 51)))).isEmpty();
+            assertThat(presses.take(byTouch(move(1_030, 50, 52))))
+                    .containsExactly(scrolled(100, 51, 1));
+        }
+
+        @Test
+        @DisplayName("moving across alone scrolls nothing, as R3 reads only the vertical wheel")
+        void movingAcrossScrollsNothing() {
+            twoFingersDown();
+
+            assertThat(presses.take(byTouch(move(1_020, 55, 50)))).isEmpty();
+            assertThat(presses.take(ofPointer(byTouch(move(1_030, 155, 50)), 1))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("the first finger's moves are no moves while two are down")
+        void theFirstFingersMovesAreNotMoves() {
+            twoFingersDown();
+
+            assertThat(presses.take(byTouch(move(1_020, 45, 50)))).isEmpty();
+        }
+
+
+        @Test
+        @DisplayName("the first finger's lift is still its up, so the press it began ends")
+        void theFirstFingersLiftIsUp() {
+            twoFingersDown();
+            presses.take(byTouch(move(1_020, 50, 80)));
+
+            assertThat(presses.take(byTouch(lift(1_030, 50, 80))))
+                    .containsExactly(pointer(ScreenEventType.UP, 50, 80, PointerFlag.TOUCH));
+        }
+
+        @Test
+        @DisplayName("once the second lifts, the first's moves are moves again")
+        void afterTheSecondLiftsTheFirstMovesAgain() {
+            twoFingersDown();
+
+            assertThat(presses.take(ofPointer(byTouch(lift(1_020, 150, 50)), 1))).isEmpty();
+            assertThat(presses.take(byTouch(move(1_030, 50, 90))))
+                    .containsExactly(pointer(ScreenEventType.MOVE, 50, 90, PointerFlag.TOUCH));
+        }
+
+        @Test
+        @DisplayName("once the first lifts, the second is heard no more")
+        void afterTheFirstLiftsTheSecondIsNotHeard() {
+            twoFingersDown();
+            presses.take(byTouch(lift(1_020, 50, 50)));
+
+            assertThat(presses.take(ofPointer(byTouch(move(1_030, 150, 90)), 1))).isEmpty();
+            assertThat(presses.take(ofPointer(byTouch(lift(1_040, 150, 90)), 1))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("a third finger is not heard, and the two keep scrolling")
+        void aThirdFingerIsNotHeard() {
+            twoFingersDown();
+
+            assertThat(presses.take(ofPointer(byTouch(press(1_020, 100, 100)), 2))).isEmpty();
+            assertThat(presses.take(ofPointer(byTouch(move(1_030, 100, 200)), 2))).isEmpty();
+            assertThat(presses.take(byTouch(move(1_040, 50, 70))))
+                    .containsExactly(scrolled(100, 60, 10));
+        }
+
+        @Test
+        @DisplayName("two fingers down are no long press")
+        void twoFingersAreNoLongPress() {
+            twoFingersDown();
+
+            assertThat(presses.passTime(5_000)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("a press after two fingers is no double")
+        void aPressAfterTwoFingersIsNoDouble() {
+            twoFingersDown();
+            presses.take(ofPointer(byTouch(lift(1_020, 150, 50)), 1));
+            presses.take(byTouch(lift(1_030, 50, 50)));
+
+            assertThat(presses.take(byTouch(press(1_100, 50, 50))))
+                    .containsExactly(pointer(ScreenEventType.DOWN, 50, 50, PointerFlag.TOUCH));
+        }
+
+        @Test
+        @DisplayName("a mouse held with a finger makes no two fingers")
+        void aMouseAndAFingerAreNotTwo() {
+            presses.take(press(1_000, 50, 50));
+            presses.take(ofPointer(byTouch(press(1_010, 150, 50)), 1));
+
+            assertThat(presses.take(move(1_020, 50, 80)))
+                    .containsExactly(pointer(ScreenEventType.MOVE, 50, 80));
+        }
+    }
+
+    @Nested
     @DisplayName("more than one pointer")
     class MoreThanOnePointer {
 
         @Test
-        @DisplayName("a second pointer touching while the first is down is ignored, and so are its moves and lift")
+        @DisplayName("a second pointer's touch and lift while the first is down are not heard as presses")
         void aSecondPointerIsIgnored() {
             presses.take(byTouch(press(1_000, 5, 6)));
 
             assertThat(presses.take(ofPointer(byTouch(press(1_010, 50, 60)), 1))).isEmpty();
-            assertThat(presses.take(ofPointer(byTouch(move(1_020, 55, 65)), 1))).isEmpty();
-            assertThat(presses.take(ofPointer(byTouch(lift(1_030, 55, 65)), 1))).isEmpty();
+            assertThat(presses.take(ofPointer(byTouch(move(1_020, 55, 60)), 1))).isEmpty();
+            assertThat(presses.take(ofPointer(byTouch(lift(1_030, 55, 60)), 1))).isEmpty();
         }
 
         @Test
-        @DisplayName("the first pointer is still heard while a second is down")
-        void theFirstIsStillHeard() {
+        @DisplayName("a second mouse pointer leaves the first heard")
+        void theFirstIsStillHeardBesideAMouse() {
             presses.take(byTouch(press(1_000, 5, 6)));
-            presses.take(ofPointer(byTouch(press(1_010, 50, 60)), 1));
+            presses.take(ofPointer(press(1_010, 50, 60), 1));
 
             assertThat(presses.take(byTouch(move(1_020, 7, 8))))
                     .containsExactly(pointer(ScreenEventType.MOVE, 7, 8, PointerFlag.TOUCH));

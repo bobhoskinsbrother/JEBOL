@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -125,15 +126,18 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
     }
 
     private final SomebodyLooking viewer = new SomebodyLooking();
+    private final AtomicLong now = new AtomicLong(1_000_000);
     private final OneSurfaceScreen screen =
-            OneSurfaceScreen.showTo(viewer, new WindowHistory(), new ClasspathFiles());
+            OneSurfaceScreen.showTo(viewer, new WindowHistory(), new ClasspathFiles(), now::get);
+    private final RememberedClipboard clipboard = new RememberedClipboard("");
 
     private Interpreter onAScreenOf(int wide, int high) {
         Interpreter interpreter = Interpreter.createOn(
-                AnInterpreter.standardPorts().withScreen(screen),
+                AnInterpreter.standardPorts().withScreen(screen).withClipboard(clipboard),
                 OutputPort.discard(),
                 Bounds.standard()
                         .grant(HostService.WINDOWS)
+                        .grant(HostService.CLIPBOARD)
                         .withTimeLimit(Duration.ofSeconds(50)));
         screen.measure(wide, high);
         answerTo(interpreter, GUI_HELPERS);
@@ -198,6 +202,46 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
 
     private static int[] moved(int[] at, int across, int down) {
         return new int[] {at[0] + across, at[1] + down};
+    }
+
+    private static Interpreter watchingEveryPress(Interpreter interpreter) {
+        answerTo(interpreter, """
+                seen: copy []
+                w: view/no-wait make gob! [size: 300x300 color: 10.20.30]
+                handle-events [
+                    name: 'watching
+                    priority: 90
+                    handler: func [event] [
+                        if find [down up alt-down alt-up aux-down aux-up] event/type [
+                            append/only seen reduce [event/type event/offset event/flags]
+                        ]
+                        event
+                    ]
+                ]""");
+        return interpreter;
+    }
+
+    private static Interpreter withAField(Interpreter interpreter, String text) {
+        return withAField(interpreter, text, "");
+    }
+
+    private static Interpreter withAField(Interpreter interpreter, String text, String above) {
+        answerTo(interpreter, """
+                w: view/no-wait [%s words: field 300x24 %s box 300x150]
+                words: face-named w 'words
+                shown: sub-gob? words
+                place-of: func [index] [
+                    second map-gob-offset/reverse shown
+                        1x8 + caret-to-offset shown back tail shown/text at words/facets/text-edit index
+                ]
+                selected: does [
+                    all [words/state/mark-head copy/part words/state/mark-head words/state/mark-tail]
+                ]""".formatted(above, text));
+        return interpreter;
+    }
+
+    private static Interpreter withAField(Interpreter interpreter) {
+        return withAField(interpreter, "{hello world}");
     }
 
     @Nested
@@ -350,38 +394,6 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
     @DisplayName("pointers a platform reports raw")
     class RawPointers {
 
-        private Interpreter watchingEveryPress(Interpreter interpreter) {
-            answerTo(interpreter, """
-                    seen: copy []
-                    w: view/no-wait make gob! [size: 300x300 color: 10.20.30]
-                    handle-events [
-                        name: 'watching
-                        priority: 90
-                        handler: func [event] [
-                            if find [down up alt-down alt-up aux-down aux-up] event/type [
-                                append/only seen reduce [event/type event/offset event/flags]
-                            ]
-                            event
-                        ]
-                    ]""");
-            return interpreter;
-        }
-
-        private Interpreter withAField(Interpreter interpreter) {
-            answerTo(interpreter, """
-                    w: view/no-wait [words: field 300x24 "hello world"]
-                    words: face-named w 'words
-                    shown: sub-gob? words
-                    place-of: func [index] [
-                        second map-gob-offset/reverse shown
-                            1x8 + caret-to-offset shown back tail shown/text at words/facets/text-edit index
-                    ]
-                    selected: does [
-                        all [words/state/mark-head copy/part words/state/mark-head words/state/mark-tail]
-                    ]""");
-            return interpreter;
-        }
-
         @Test
         @DisplayName("a finger's two quick taps on a field select the word under them")
         void twoQuickTapsSelectTheWord() {
@@ -470,6 +482,353 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
 
             assertThat(answerTo(interpreter, "wait [system/ports/event 0]  seen"))
                     .isEqualTo("[[down 10x20 [touch]] [up 10x20 [touch]]]");
+        }
+    }
+
+    @Nested
+    @DisplayName("a long press")
+    class ALongPress {
+
+        private void fingerAt(PointerChange change, int[] place) {
+            fingerReports(change, 0, now.get(), place);
+        }
+
+        private void holdFinger(Interpreter interpreter, int[] place) {
+            now.addAndGet(1_000);
+            fingerAt(PointerChange.DOWN, place);
+            deliver(interpreter);
+            now.addAndGet(500);
+            deliver(interpreter);
+        }
+
+        private void longPress(Interpreter interpreter, int[] place) {
+            holdFinger(interpreter, place);
+            fingerAt(PointerChange.UP, place);
+            deliver(interpreter);
+        }
+
+        private void fingerTaps(Interpreter interpreter, int[] place) {
+            now.addAndGet(1_000);
+            fingerAt(PointerChange.DOWN, place);
+            now.addAndGet(50);
+            fingerAt(PointerChange.UP, place);
+            deliver(interpreter);
+        }
+
+        private void dragFinger(Interpreter interpreter, int[] from, int[] to) {
+            now.addAndGet(1_000);
+            fingerAt(PointerChange.DOWN, from);
+            for (int step = 1; step <= 6; step++) {
+                now.addAndGet(20);
+                fingerAt(PointerChange.MOVE, new int[] {
+                        from[0] + (to[0] - from[0]) * step / 6, from[1] + (to[1] - from[1]) * step / 6});
+                deliver(interpreter);
+            }
+            fingerAt(PointerChange.UP, to);
+            deliver(interpreter);
+        }
+
+        private int[] menuPlace(Interpreter interpreter, String item) {
+            return readPlace(interpreter, "touch-menu-place '" + item);
+        }
+
+        private int[] handlePlace(Interpreter interpreter, String end) {
+            return readPlace(interpreter, "touch-handle-place '" + end);
+        }
+
+        @Test
+        @DisplayName("a finger held still for the long-press time is down, then alt-down, then alt-up as it lifts")
+        void isAltDownThenAltUp() {
+            Interpreter interpreter = watchingEveryPress(onAScreenOf(1280, 800));
+            int[] place = moved(readPlace(interpreter, "w/offset"), 10, 20);
+
+            fingerAt(PointerChange.DOWN, place);
+            now.addAndGet(500);
+            fingerAt(PointerChange.UP, place);
+
+            assertThat(answerTo(interpreter, "wait [system/ports/event 0]  seen"))
+                    .isEqualTo("[[down 10x20 [touch]] [alt-down 10x20 [touch]] [alt-up 10x20 [touch]]]");
+        }
+
+        @Test
+        @DisplayName("a finger lifted a moment before the long-press time is a tap")
+        void aShorterHoldIsATap() {
+            Interpreter interpreter = watchingEveryPress(onAScreenOf(1280, 800));
+            int[] place = moved(readPlace(interpreter, "w/offset"), 10, 20);
+
+            fingerAt(PointerChange.DOWN, place);
+            now.addAndGet(499);
+            fingerAt(PointerChange.UP, place);
+
+            assertThat(answerTo(interpreter, "wait [system/ports/event 0]  seen"))
+                    .isEqualTo("[[down 10x20 [touch]] [up 10x20 [touch]]]");
+        }
+
+        @Test
+        @DisplayName("a mouse held down as long is a plain press, as a desktop has no long press")
+        void aHeldMouseIsAPlainPress() {
+            Interpreter interpreter = watchingEveryPress(onAScreenOf(1280, 800));
+            int[] place = moved(readPlace(interpreter, "w/offset"), 10, 20);
+
+            screen.reportPointer(raw(PointerChange.DOWN, 0, now.get(), place, PointerButton.MAIN, false, false));
+            now.addAndGet(2_000);
+            screen.reportPointer(raw(PointerChange.UP, 0, now.get(), place, PointerButton.MAIN, false, false));
+
+            assertThat(answerTo(interpreter, "wait [system/ports/event 0]  seen"))
+                    .isEqualTo("[[down 10x20 _] [up 10x20 _]]");
+        }
+
+        @Test
+        @DisplayName("on a field's word, it selects the word")
+        void selectsTheWord() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            assertThat(answerTo(interpreter, "to tag! any [selected {}]")).isEqualTo("<world>");
+        }
+
+        @Test
+        @DisplayName("on a field's word, it shows a menu of cut, copy, paste and select all")
+        void showsTheMenu() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            assertThat(answerTo(interpreter, "touch-selection/items")).isEqualTo("[cut copy paste select-all]");
+        }
+
+        @Test
+        @DisplayName("the menu sits above the selection where there is room, inside the window")
+        void theMenuSitsAboveTheSelection() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800), "{hello world}", "box 300x150");
+
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            assertThat(answerTo(interpreter, "(second touch-menu-place 'copy) < second place-of 9")).isEqualTo(TRUE);
+            assertThat(answerTo(interpreter, "(first touch-menu-place 'cut) >= w/offset/x")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("the menu sits below the selection where there is no room above it")
+        void theMenuSitsBelowTheSelectionAtTheTop() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            assertThat(answerTo(interpreter, "(second touch-menu-place 'copy) > second place-of 9")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("moving the finger before it lifts moves the selection's tail, as Android's does")
+        void movingTheHeldFingerMovesTheTail() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            int[] hello = readPlace(interpreter, "place-of 3");
+
+            holdFinger(interpreter, hello);
+            int[] world = readPlace(interpreter, "place-of 10");
+            for (int step = 1; step <= 6; step++) {
+                now.addAndGet(20);
+                fingerAt(PointerChange.MOVE, new int[] {
+                        hello[0] + (world[0] - hello[0]) * step / 6, hello[1] + (world[1] - hello[1]) * step / 6});
+                deliver(interpreter);
+            }
+            fingerAt(PointerChange.UP, world);
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "to tag! any [selected {}]")).isEqualTo("<hello wor>");
+        }
+
+        @Test
+        @DisplayName("a finger that stays inside the word it pressed keeps the whole word, as a finger's tremble would lose it")
+        void aFingerInsideTheWordKeepsIt() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            int[] world = readPlace(interpreter, "place-of 9");
+
+            holdFinger(interpreter, world);
+            for (int index : new int[] {8, 10, 9}) {
+                now.addAndGet(20);
+                fingerAt(PointerChange.MOVE, readPlace(interpreter, "place-of " + index));
+                deliver(interpreter);
+            }
+            fingerAt(PointerChange.UP, world);
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "to tag! any [selected {}]")).isEqualTo("<world>");
+        }
+
+        @Test
+        @DisplayName("moving the finger back past the word's start moves the head, and keeps the word")
+        void movingBackMovesTheHead() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            int[] world = readPlace(interpreter, "place-of 9");
+            int[] hello = readPlace(interpreter, "place-of 3");
+
+            holdFinger(interpreter, world);
+            now.addAndGet(20);
+            fingerAt(PointerChange.MOVE, hello);
+            deliver(interpreter);
+            fingerAt(PointerChange.UP, hello);
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "to tag! any [selected {}]")).isEqualTo("<llo world>");
+        }
+
+        @Test
+        @DisplayName("in an empty field, the menu offers only paste")
+        void anEmptyFieldOffersPaste() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800), "{}");
+
+            longPress(interpreter, readPlace(interpreter, "place-of 1"));
+
+            assertThat(answerTo(interpreter, "touch-selection/items")).isEqualTo("[paste]");
+        }
+
+        @Test
+        @DisplayName("copy puts the word on the clipboard, keeps the text and closes the menu")
+        void copyCopies() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            fingerTaps(interpreter, menuPlace(interpreter, "copy"));
+
+            assertThat(clipboard.held()).isEqualTo("world");
+            assertThat(answerTo(interpreter, "words/facets/text-edit")).isEqualTo("\"hello world\"");
+            assertThat(answerTo(interpreter, "touch-selection/face")).isEqualTo("_");
+        }
+
+        @Test
+        @DisplayName("cut puts the word on the clipboard and takes it from the text")
+        void cutCuts() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            fingerTaps(interpreter, menuPlace(interpreter, "cut"));
+
+            assertThat(clipboard.held()).isEqualTo("world");
+            assertThat(answerTo(interpreter, "to tag! words/facets/text-edit")).isEqualTo("<hello >");
+        }
+
+        @Test
+        @DisplayName("paste puts the clipboard's text in place of the word")
+        void pastePastes() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            clipboard.hold("there");
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            fingerTaps(interpreter, menuPlace(interpreter, "paste"));
+
+            assertThat(answerTo(interpreter, "to tag! words/facets/text-edit")).isEqualTo("<hello there>");
+        }
+
+        @Test
+        @DisplayName("paste in an empty field puts the clipboard's text in it")
+        void pasteFillsAnEmptyField() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800), "{}");
+            clipboard.hold("there");
+            longPress(interpreter, readPlace(interpreter, "place-of 1"));
+
+            fingerTaps(interpreter, menuPlace(interpreter, "paste"));
+
+            assertThat(answerTo(interpreter, "to tag! words/facets/text-edit")).isEqualTo("<there>");
+        }
+
+        @Test
+        @DisplayName("select all selects the whole text and keeps the menu")
+        void selectAllSelectsEverything() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            fingerTaps(interpreter, menuPlace(interpreter, "select-all"));
+
+            assertThat(answerTo(interpreter, "to tag! any [selected {}]")).isEqualTo("<hello world>");
+            assertThat(answerTo(interpreter, "same? touch-selection/face words")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("dragging the handle at the selection's head moves the head")
+        void theHeadHandleMovesTheHead() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            dragFinger(interpreter, handlePlace(interpreter, "head"),
+                    moved(readPlace(interpreter, "place-of 1"), 0, 30));
+
+            assertThat(answerTo(interpreter, "to tag! any [selected {}]")).isEqualTo("<hello world>");
+        }
+
+        @Test
+        @DisplayName("dragging the handle at the selection's tail moves the tail")
+        void theTailHandleMovesTheTail() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            dragFinger(interpreter, handlePlace(interpreter, "tail"),
+                    moved(readPlace(interpreter, "place-of 10"), 0, 30));
+
+            assertThat(answerTo(interpreter, "to tag! any [selected {}]")).isEqualTo("<wor>");
+        }
+
+        @Test
+        @DisplayName("a handle sits below its end of the selection")
+        void aHandleSitsBelowItsEnd() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            assertThat(answerTo(interpreter, "(second touch-handle-place 'head) > second place-of 7")).isEqualTo(TRUE);
+            assertThat(answerTo(interpreter, "(first touch-handle-place 'head) < first touch-handle-place 'tail"))
+                    .isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("a tap elsewhere in the field closes the menu, and places the cursor as a tap does")
+        void aTapElsewhereClosesTheMenu() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            fingerTaps(interpreter, readPlace(interpreter, "place-of 3"));
+
+            assertThat(answerTo(interpreter, "touch-selection/face")).isEqualTo("_");
+            assertThat(answerTo(interpreter, "selected")).isEqualTo("_");
+            assertThat(answerTo(interpreter, "index? words/state/cursor")).isEqualTo("3");
+        }
+
+        @Test
+        @DisplayName("typing closes the menu")
+        void typingClosesTheMenu() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            screen.report(ScreenEventType.KEY, new ScreenEventDetail.Typed('x'));
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "touch-selection/face")).isEqualTo("_");
+            assertThat(answerTo(interpreter, "to tag! words/facets/text-edit")).isEqualTo("<hello x>");
+        }
+
+        @Test
+        @DisplayName("the menu and the handles are drawn in the window, and gone once it closes")
+        void theMarksAreDrawnAndRemoved() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            String panes = "length? w/pane";
+            String before = answerTo(interpreter, panes);
+            longPress(interpreter, readPlace(interpreter, "place-of 9"));
+
+            assertThat(answerTo(interpreter, panes)).isEqualTo(String.valueOf(Integer.parseInt(before) + 3));
+
+            fingerTaps(interpreter, readPlace(interpreter, "place-of 3"));
+            assertThat(answerTo(interpreter, panes)).isEqualTo(before);
+        }
+
+        @Test
+        @DisplayName("on a button, it shows no menu")
+        void aButtonShowsNoMenu() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, "w: view/no-wait [go: button {Go}]  go: face-named w 'go");
+
+            longPress(interpreter, readPlace(interpreter, "on-screen w go"));
+
+            assertThat(answerTo(interpreter, "touch-selection/face")).isEqualTo("_");
         }
     }
 
@@ -844,6 +1203,124 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
             mouseDrags(interpreter, moved(at, -60, 0), moved(at, 40, 0));
 
             assertThat(answerTo(interpreter, "none? text-face/state/mark-head")).isEqualTo(FALSE);
+        }
+    }
+
+    @Nested
+    @DisplayName("two fingers")
+    class TwoFingers {
+
+        private void bothTouch(int[] first, int[] second) {
+            now.addAndGet(1_000);
+            fingerReports(PointerChange.DOWN, 0, now.get(), first);
+            fingerReports(PointerChange.DOWN, 1, now.get(), second);
+        }
+
+        private void bothMove(Interpreter interpreter, int[] first, int[] second, int down) {
+            for (int step = 1; step <= 6; step++) {
+                now.addAndGet(16);
+                fingerReports(PointerChange.MOVE, 0, now.get(), moved(first, 0, down * step / 6));
+                fingerReports(PointerChange.MOVE, 1, now.get(), moved(second, 0, down * step / 6));
+                deliver(interpreter);
+            }
+        }
+
+        private void bothLift(Interpreter interpreter, int[] first, int[] second) {
+            fingerReports(PointerChange.UP, 1, now.get(), second);
+            fingerReports(PointerChange.UP, 0, now.get(), first);
+            deliver(interpreter);
+        }
+
+        @Test
+        @DisplayName("moving up together over a window taller than its space scrolls what it holds up as far")
+        void scrollATallWindow() {
+            Interpreter interpreter = onAScreenOf(1280, 200);
+            answerTo(interpreter, "w: view/no-wait survey  held: w/1/offset/y");
+            int[] first = readPlace(interpreter, "w/offset + 200x150");
+            int[] second = moved(first, 60, 0);
+
+            bothTouch(first, second);
+            bothMove(interpreter, first, second, -60);
+            bothLift(interpreter, moved(first, 0, -60), moved(second, 0, -60));
+
+            assertThat(answerTo(interpreter, "reduce [held - w/1/offset/y  clicked]")).isEqualTo("[60.0 #(false)]");
+        }
+
+        @Test
+        @DisplayName("begun on a button, they scroll and leave the button unclicked")
+        void leaveAButtonUnclicked() {
+            Interpreter interpreter = onAScreenOf(1280, 200);
+            answerTo(interpreter, """
+                    w: view/no-wait [go: button "Go" do [clicked: true] area 300x600]
+                    held: w/1/offset/y""");
+            int[] first = readPlace(interpreter, "on-screen w face-named w 'go");
+            int[] second = moved(first, 0, 60);
+
+            bothTouch(first, second);
+            bothMove(interpreter, first, second, -40);
+            bothLift(interpreter, moved(first, 0, -40), moved(second, 0, -40));
+
+            assertThat(answerTo(interpreter, "reduce [held > w/1/offset/y  clicked]")).isEqualTo("[#(true) #(false)]");
+        }
+
+        @Test
+        @DisplayName("over a text area, they scroll the area and not the window round it")
+        void scrollATextArea() {
+            Interpreter interpreter = onAScreenOf(1280, 300);
+            answerTo(interpreter, """
+                    w: view/no-wait [a: area 300x100 (form array/initial 40 {line^/}) b: area 300x400]
+                    a: face-named w 'a
+                    text-face: a/gob/1/data
+                    held: w/1/offset/y
+                    held-text: text-face/gob/1/offset/y""");
+            int[] first = readPlace(interpreter, "on-screen w a");
+            int[] second = moved(first, 40, 0);
+
+            bothTouch(first, second);
+            bothMove(interpreter, first, second, -60);
+            bothLift(interpreter, moved(first, 0, -60), moved(second, 0, -60));
+
+            assertThat(answerTo(interpreter, "reduce [held = w/1/offset/y  text-face/gob/1/offset/y < held-text]"))
+                    .isEqualTo("[#(true) #(true)]");
+        }
+
+        @Test
+        @DisplayName("begun on a field, which has no scroll bar, they scroll the window round it")
+        void scrollTheWindowRoundAField() {
+            Interpreter interpreter = onAScreenOf(1280, 200);
+            answerTo(interpreter, """
+                    w: view/no-wait [entry: field "words" area 300x600]
+                    held: w/1/offset/y""");
+            int[] first = readPlace(interpreter, "on-screen w face-named w 'entry");
+            int[] second = moved(first, 0, 60);
+
+            bothTouch(first, second);
+            bothMove(interpreter, first, second, -40);
+            bothLift(interpreter, moved(first, 0, -40), moved(second, 0, -40));
+
+            assertThat(answerTo(interpreter, "held - w/1/offset/y")).isEqualTo("40.0");
+        }
+
+        @Test
+        @DisplayName("once one lifts, the other goes on scrolling from where it is, without a jump")
+        void theFingerLeftGoesOnScrolling() {
+            Interpreter interpreter = onAScreenOf(1280, 200);
+            answerTo(interpreter, "w: view/no-wait survey");
+            int[] first = readPlace(interpreter, "w/offset + 200x150");
+            int[] second = moved(first, 60, 0);
+            bothTouch(first, second);
+            bothMove(interpreter, first, second, -40);
+            fingerReports(PointerChange.UP, 1, now.get(), moved(second, 0, -40));
+            deliver(interpreter);
+            answerTo(interpreter, "held: w/1/offset/y");
+
+            for (int step = 1; step <= 4; step++) {
+                now.addAndGet(16);
+                fingerReports(PointerChange.MOVE, 0, now.get(), moved(first, 0, -40 - 5 * step));
+                deliver(interpreter);
+            }
+
+            assertThat(answerTo(interpreter, "held - w/1/offset/y")).isEqualTo("15.0");
         }
     }
 

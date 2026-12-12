@@ -3,6 +3,7 @@ package org.jebol.android.unit;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -122,13 +123,27 @@ class AndroidPointersTest {
     @DisplayName("taken from the device's ViewConfiguration, a quick second tap in place says double")
     void fromTheDevicesConfiguration() {
         PointerPresses presses = new PointerPresses(
-                AndroidPointers.doublePressRule(InstrumentationRegistry.getInstrumentation().getTargetContext()));
-        presses.take(new PointerReport(PointerChange.DOWN, 0, 1_000, 50, 50, PointerButton.MAIN, true, false, false));
-        presses.take(new PointerReport(PointerChange.UP, 0, 1_050, 50, 50, PointerButton.MAIN, true, false, false));
+                AndroidPointers.pressRule(InstrumentationRegistry.getInstrumentation().getTargetContext()));
+        presses.take(new PointerReport(PointerChange.DOWN, 0, 1_000, 50, 50, PointerButton.MAIN, true, false, false), 1_000);
+        presses.take(new PointerReport(PointerChange.UP, 0, 1_050, 50, 50, PointerButton.MAIN, true, false, false), 1_050);
 
         assertThat(presses.take(new PointerReport(PointerChange.DOWN, 0, 1_150, 51, 51,
-                PointerButton.MAIN, true, false, false)))
+                PointerButton.MAIN, true, false, false), 1_150))
                 .containsExactly(new ScreenReport(ScreenEventType.DOWN,
                         new ScreenEventDetail.Pointer(51, 51, Set.of(PointerFlag.DOUBLE, PointerFlag.TOUCH))));
+    }
+
+    @Test
+    @DisplayName("taken from the device's ViewConfiguration, a finger held past its long press time is alt-down")
+    void aLongPressFromTheDevicesConfiguration() {
+        long longPress = ViewConfiguration.getLongPressTimeout();
+        PointerPresses presses = new PointerPresses(
+                AndroidPointers.pressRule(InstrumentationRegistry.getInstrumentation().getTargetContext()));
+        presses.take(new PointerReport(PointerChange.DOWN, 0, 1_000, 50, 50, PointerButton.MAIN, true, false, false), 1_000);
+
+        assertThat(presses.passTime(1_000 + longPress - 1)).isEmpty();
+        assertThat(presses.passTime(1_000 + longPress))
+                .containsExactly(new ScreenReport(ScreenEventType.ALT_DOWN,
+                        new ScreenEventDetail.Pointer(50, 50, Set.of(PointerFlag.TOUCH))));
     }
 }

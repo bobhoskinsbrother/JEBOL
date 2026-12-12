@@ -452,6 +452,31 @@ class TheGuiTheBuildCarriesFromTheSourceTest {
         }
 
         @Test
+        @DisplayName("control and C copy a field's selection to the clipboard, ENLINE given the text, which 3.22 takes where it refuses a binary")
+        void controlCCopiesTheSelection() {
+            RememberedClipboard clipboard = new RememberedClipboard("");
+            Interpreter interpreter = Interpreter.createOn(
+                    AnInterpreter.standardPorts().withScreen(screen).withClipboard(clipboard),
+                    OutputPort.discard(),
+                    Bounds.standard()
+                            .grant(HostService.WINDOWS)
+                            .grant(HostService.CLIPBOARD)
+                            .withTimeLimit(Duration.ofSeconds(50)));
+            answerTo(interpreter, FACE_FINDER);
+            answerTo(interpreter, """
+                    window: view/no-wait [entry: field "copy me"]
+                    entry: face-named window 'entry
+                    focus entry
+                    select-all entry""");
+            GobValue window = screen.listWhatOpened().getFirst();
+
+            screen.actAsTheOperator(ScreenEventType.KEY, window, new ScreenEventDetail.Typed('\u0003'));
+            assertThat(waitForEvents(interpreter)).isEqualTo("fine");
+
+            assertThat(clipboard.held()).isEqualTo("copy me");
+        }
+
+        @Test
         @DisplayName("RESET with no name resets every face in its panel, as the guide's survey expects")
         void resetWithNoNameResetsThePanel() {
             Interpreter interpreter = interpreter();

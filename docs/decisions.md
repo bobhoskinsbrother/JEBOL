@@ -4950,6 +4950,40 @@ Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
   system's own double-click time holds. The right button is `alt-down` and
   the middle `aux-down` everywhere, as `host-event.c` sends them, and the
   page no longer shows the browser's menu on a right click.
+- **A finger held still is a long press (stage 1).** `PointerPresses` times
+  it on the screen's own clock, stamped as each report arrives, since
+  Android's event times and the page's are on clocks of their own; the
+  screen passes the time on each poll, and a report that arrives after the
+  time hears the long press first, so a quiet poll never loses one. It is
+  `alt-down` where the finger pressed, after the `down`, then `alt-up` at the
+  lift, both saying `touch`; it is no tap. Only a finger or a pen's tip, on
+  the main button, is timed: a desktop has no long press. Android gives the
+  timeout from `ViewConfiguration`; the page 500 ms. `DoublePressRule`
+  became `PressRule`, holding the long-press time beside the double
+  press's. The GUI's `TOUCH-SELECTION` takes the `alt-down` in a face that
+  edits text before the face hears it, selects the word, and adds the
+  handles and the menu to the window as gobs, the menu above the selection
+  or below it at a window's top, kept inside the window. The finger moving
+  before it lifts grows the selection from the word, as Android's does: it
+  keeps the whole word while the finger is inside it, since a held finger
+  trembles and Android reports every tremble as a move. It reads the press
+  through `GUI-EVENTS/FINGER`, so the `down` that began it is the one that
+  chose the face. Building it found that the 2010 GUI's `SAVE-CLIP-TEXT`
+  gave `ENLINE` a binary, which 3.22 refuses, so no copy or cut had reached
+  the clipboard from a field, by key or otherwise; it now gives a copy of
+  the text.
+- **Two fingers scroll (stage 2).** A second finger touching while a first
+  is down begins it, and the point between them moving down or up is a
+  `scroll-line` at that point carrying the dp moved, whole dps only, the rest
+  kept for the next move. It is a wheel's event rather than one of its own,
+  so every face that takes a wheel takes two fingers, and no script changes.
+  The first finger's moves are held back meanwhile, or the GUI would scroll
+  by it as well; its lift is still its `up`. In the GUI a scroll while a
+  finger is down starts from the face the finger pressed, since no move told
+  the GUI what a finger is over, and undoes the press, as a finger's own
+  scroll does. Building it found that a text face with no scroll bar
+  answered a scroll with none, so a wheel over a field never scrolled the
+  window round it; it now passes the scroll on.
 - **One recogniser in the core.** Android and the page report raw pointers
   (each finger's id, down, move, up, place and time); the Mac's trackpad and
   Ctrl plus wheel on Windows and in the page report a ready-made zoom,

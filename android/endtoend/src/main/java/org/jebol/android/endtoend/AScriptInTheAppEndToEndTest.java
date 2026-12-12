@@ -73,6 +73,66 @@ class AScriptInTheAppEndToEndTest {
     }
 
     @Test
+    @DisplayName("a long press on a field's word selects it, and the menu's Copy puts it on the clipboard")
+    void aLongPressCopiesAWord() {
+        TheApp app = TheApp.runningScript("""
+                write clipboard:// ""
+                w: view/no-wait [words: field 300x24 "hello world" box 300x150]
+                walk: func [gob] [
+                    foreach sub any [gob/pane []] [
+                        if all [object? sub/data 'words = select sub/data 'name] [words: sub/data]
+                        walk sub
+                    ]
+                ]
+                walk w
+                shown: first words/gob/pane
+                world-at: second map-gob-offset/reverse shown
+                    1x8 + caret-to-offset shown back tail shown/text at words/facets/text-edit 9
+                loop 4 [wait [gui-event-port 0]]
+                print rejoin ["world-at " world-at]
+                menu-shown: false
+                copied: ""
+                forever [
+                    wait [gui-event-port 0:00:00.1]
+                    if all [not menu-shown block? touch-selection/menu-places not empty? touch-selection/menu-places] [
+                        menu-shown: true
+                        print rejoin ["copy-at " touch-menu-place 'copy]
+                    ]
+                    held: attempt [read clipboard://]
+                    if all [string? held held <> copied] [copied: held  print rejoin ["clipboard " held]]
+                ]
+                """);
+        int[] world = app.readPairAfter(app.waitForLineStarting("world-at ", PATIENCE), "world-at ");
+
+        app.longPressAt(world);
+        int[] copy = app.readPairAfter(app.waitForLineStarting("copy-at ", PATIENCE), "copy-at ");
+        app.tapAt(copy);
+
+        assertThat(app.waitForLineStarting("clipboard ", PATIENCE)).isEqualTo("clipboard world");
+    }
+
+    @Test
+    @DisplayName("two fingers moving up together scroll a window taller than the screen")
+    void twoFingersScrollATallWindow() {
+        TheApp app = TheApp.runningScript("""
+                w: view/no-wait [box 300x700 box 300x700 box 300x700]
+                loop 4 [wait [gui-event-port 0]]
+                was: w/1/offset/y
+                print rejoin ["middle-at " w/offset + (w/size / 2)]
+                until [
+                    wait [gui-event-port 0:00:00.1]
+                    w/1/offset/y <> was
+                ]
+                print rejoin ["scrolled-by " was - w/1/offset/y]
+                """);
+        int[] middle = app.readPairAfter(app.waitForLineStarting("middle-at ", PATIENCE), "middle-at ");
+
+        app.twoFingersMoveDown(new int[] {middle[0] - 50, middle[1] + 100}, new int[] {middle[0] + 50, middle[1] + 100}, -200);
+
+        assertThat(app.waitForLineStarting("scrolled-by ", PATIENCE)).doesNotStartWith("scrolled-by -");
+    }
+
+    @Test
     @DisplayName("a single tap on a field's word places the caret there and selects nothing")
     void aSingleTapPlacesTheCaret() {
         TheApp app = TheApp.runningScript(A_FIELD_THAT_SAYS_WHAT_IS_SELECTED);

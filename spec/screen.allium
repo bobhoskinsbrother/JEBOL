@@ -1917,13 +1917,47 @@ rule APointerEventSaysTheKeysHeld {
 }
 
 -- Where raw pointers arrive, the first down is the pointer until it lifts or
--- is cancelled, and every other pointer is ignored meanwhile. Moved here
--- from android.allium, since the page is held to it too.
+-- is cancelled, and no other pointer is ever a press of its own: its touch,
+-- moves and lift are heard as nothing, but for the second finger of two
+-- below. Moved here from android.allium, since the page is held to it too.
 rule ASecondPointerIsIgnored {
     when: another_pointer_touches(window)
     requires: a_pointer_is_down()
 
     ensures: the_screen_hears_nothing()
+}
+
+-- Two fingers moving together scroll (goal 2's stage 2, decision 88). With a
+-- first finger down, a second finger's touch begins it: as either moves, the
+-- point between them moves, and each whole dp it moves down or up is a
+-- `scroll-line` at that point carrying the dp, as a wheel's turn carries its
+-- amount -- moving down carries the content down, as a turn away from the
+-- operator does. Movement across scrolls nothing, as R3 reads only the
+-- vertical wheel. The first finger's moves are not moves while the second is
+-- down, so the GUI does not scroll by the finger too; its lift is still its
+-- `up`. Once the second lifts, the first's moves are moves again; once the
+-- first lifts, the second is heard no more. A third finger is not heard. Two
+-- fingers are no long press and no tap. Only fingers and pens make two: a
+-- mouse is never one of them.
+rule TwoFingersMovingTogetherScroll {
+    when: two_fingers_move(window, centre, moved_down)
+    requires: moved_down != 0
+
+    ensures: the_screen_reports(port, scroll_line, window)
+    ensures: the_event_offset_is(moved_down)
+}
+
+-- In the GUI, a scroll while a finger is down starts from the face the finger
+-- pressed rather than the one a mouse last moved over, and undoes the press,
+-- as a finger's own scroll does, so the lift clicks nothing; the finger left
+-- after the other lifts goes on scrolling from where it then is. A text face
+-- with no scroll bar of its own passes the scroll on, so a window scrolls
+-- round a field.
+rule AScrollWhileAFingerIsDownUndoesThePress {
+    when: a_scroll_arrives_while_a_finger_is_down(face)
+
+    ensures: the_scroll_starts_from(face)
+    ensures: nothing_is_clicked()
 }
 
 config {
@@ -1968,6 +2002,63 @@ rule AMousesDragInTextSelects {
     when: a_mouse_drags_in_text(face)
 
     ensures: the_text_is_selected(face)
+}
+
+-- A finger held still is a long press (goal 2's stage 1, decision 88). R3
+-- has no long press; it is R3's right click, so a script hears `alt-down`
+-- where the finger pressed, after the `down` it heard when the finger
+-- touched, and `alt-up` when it lifts. Both still say `touch`. It is no tap,
+-- so the press after it is never a double. The time is counted on the
+-- screen's own clock from when the press arrived, so a test passes the time
+-- rather than sleeping; a lift that arrives after the time is heard after
+-- the `alt-down` it was due. A mouse and a pen's barrel are never held into
+-- one: a desktop has no long press.
+rule AHeldFingerIsALongPress {
+    when: a_finger_is_held(window, held_for)
+    requires: held_for >= config.long_press_time
+    requires: the_finger_moved_at_most(config.touch_slop)
+
+    ensures: the_screen_reports(port, alt-down, window)
+    ensures: the_events_flags_include(touch)
+}
+
+rule ALongPressLiftsAsAltUp {
+    when: the_finger_lifts_after_a_long_press(window)
+
+    ensures: the_screen_reports(port, alt-up, window)
+}
+
+-- Android gives the recogniser ViewConfiguration's long-press timeout; the
+-- page gives it this.
+config {
+    long_press_time: Integer = 500    -- ms, on the page
+}
+
+-- A long press in a face that edits text selects the word under the finger,
+-- as a double press does, and the GUI shows a handle under each end of the
+-- selection and a menu above it -- below it where the window has no room
+-- above -- of Cut, Copy, Paste and Select all; in an empty field, Paste
+-- alone. The face never hears the `alt-down` or `alt-up`. A finger kept down
+-- after the long press moves the selection's tail; a handle dragged moves its
+-- end. An item acts on the clipboard as the keys do, and closes the menu, all
+-- but Select all, which keeps it. A press anywhere else, or a key, closes it
+-- and is then heard as it would have been. The handles and the menu are gobs
+-- the GUI adds to the window, drawn in the window's look.
+rule ALongPressInTextSelectsAndShowsTheMenu {
+    when: a_long_press_in_text(face)
+
+    ensures: the_word_under_it_is_selected(face)
+    ensures: the_selection_shows_its_handles_and_menu(face)
+}
+
+-- A long press anywhere else is the face's alt click, as R3's right click is,
+-- and the press it began with is undone.
+rule ALongPressElsewhereIsTheAltClick {
+    when: a_long_press_on(face)
+    requires: not the_face_edits_text(face)
+
+    ensures: the_face_hears(alt-down)
+    ensures: nothing_is_clicked()
 }
 
 -- A window's space is where it is shown: the whole screen on a one-surface

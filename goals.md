@@ -18,23 +18,26 @@ something a real 3.22.5 does not is a defect.
 
 ### 2. Android, with the interpreter running on Android's own Java
 
-What is left is the touch the stages put off: long-press selection, pinch
-to zoom, and more than one finger. Desktops have some of these gestures too,
-on trackpads, so the work is done once in the core and every platform feeds
-it (decision 88). Each stage gets its own plan commit (spec, failing tests, code, docs)
+What is left is the touch the stages put off: pinch to zoom and rotate.
+Desktops have some of these gestures too, on trackpads, so the
+work is done once in the core and every platform feeds it (decision 88).
+Each stage gets its own plan commit (spec, failing tests, code, docs)
 before work starts, and is run on Android, on Chrome on the phone emulator
 and on the Mac before `ci push`.
 
 **What is true today.**
-- **Android.** `JebolView.onTouchEvent` sends one finger: down, move and up,
-  in dp, with the `touch` flag. A second finger is ignored until the first
-  lifts (`spec/android.allium`, `ASecondFingerIsIgnored`). Telling a single
-  tap from a double tap is Android's own code.
-- **The page.** `jebol-input.js` does the same with pointer events, and drops
-  every pointer that is not the primary one.
+- **One recogniser.** Android and the page report every raw pointer to
+  `OneSurfaceScreen`, whose `PointerPresses` makes R3's events of them: the
+  first pointer down is the pointer and every other is ignored
+  (`spec/screen.allium`, `ASecondPointerIsIgnored`); a second quick press says
+  `double`; a finger held still is a long press, `alt-down` then `alt-up`;
+  two fingers moving together are `scroll-line`, as a wheel is. Every host
+  sends the right button as `alt-down` and the middle as `aux-down`, with
+  `control` and `shift`, as R3's does (stages 0 to 2).
 - **The GUI.** A finger past 8 dp scrolls (`scroll-by-finger`). A finger never
-  selects text; a mouse drag does, as R3's does. A double tap selects a word
-  (`click-text-face`), and cut, copy and paste work on a selection.
+  selects text by dragging; a mouse drag does, as R3's does. A double press
+  selects a word (`click-text-face`); a long press in text selects one, with
+  handles and a menu of Cut, Copy, Paste and Select all (`touch-selection`).
 - **R3 has no touch or gesture events.** `event-types` ends at `char`; the
   `touch` flag is JEBOL's own (decision 79).
 - **The screen draws a window scaled and moved** (`ShownWindow`) and maps a
@@ -44,7 +47,7 @@ and on the Mac before `ci push`.
 
 | Gesture | Android | Page | Mac | Windows | Linux |
 | --- | --- | --- | --- | --- | --- |
-| Two-finger scroll | stage 2 | trackpad: a wheel already | trackpad: a wheel already | touchpad: a wheel already | touchpad: a wheel already |
+| Two-finger scroll | two fingers, done | trackpad: a wheel already | trackpad: a wheel already | touchpad: a wheel already | touchpad: a wheel already |
 | Two-finger tap | none | the OS sends a right click | the OS sends a right click | the OS sends a right click | the OS sends a right click |
 | Pinch | two fingers | trackpad: wheel with Ctrl; touch: two pointers | trackpad: magnification events | touchpad: wheel with Ctrl | not delivered to Java |
 | Rotate | two fingers | Safari only | trackpad: rotation events | not delivered to Java | not delivered to Java |
@@ -56,74 +59,6 @@ The Mac's events are in the JDK's `com.apple.eawt.event`
 `GestureUtilities`), present in JDK 25 on the CI Mac. `java.desktop` contains
 the package but does not export it, so the Mac app and the Mac test runs need
 `--add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED`.
-
-**Stage 0: one recogniser in the core, and every host reports a press as
-R3's does.** Three gaps found while planning it are fixed here, since each
-later stage stands on them:
-- Only Android counts a double press. A double click on the desktop or in the
-  page, or a double tap in the page, selects nothing, where R3's host sets
-  `double` from Windows' `WM_LBUTTONDBLCLK`.
-- No host sends `alt-down`, `alt-up`, `aux-down` or `aux-up`: a right or
-  middle press is a plain `down`, where R3's host sends the right button as
-  `alt-down` and the middle as `aux-down` (`host-event.c`).
-- No pointer event says `control` or `shift`, where R3's `Check_Modifiers`
-  adds both, and the GUI's `click-text-face` reads `shift` to extend a
-  selection.
-
-The work:
-- A pointer event's detail is `ScreenEventDetail.Pointer(across, down,
-  flags)`, the flags any of `double`, `control`, `shift` and `touch`,
-  replacing `Touched` and `PressedTwice`. `At` stays for a plain pointer, a
-  size and a place.
-- Android and the page report raw pointers to `OneSurfaceScreen`: the
-  pointer's id, down, move, up or cancel, its place in dp, the time, its
-  button, whether a finger or a pen made it, and control and shift. A core
-  class, `PointerPresses`, turns them into events: the first pointer down is
-  the pointer until it lifts and every other is ignored, as
-  `ASecondFingerIsIgnored` says today; a second press of the same button
-  within the window and the slop says `double`, a third does not. Android's
-  `DoubleTaps` moves into it, with its test, and Android gives it
-  `ViewConfiguration`'s numbers in dp; the page gives it 500 ms, 8 dp slop
-  and 100 dp double-tap slop.
-- The page sends every pointer with its id, button and keys, and Android
-  reads a mouse's buttons and the meta state.
-- The desktop sends the right button as `alt-down` and `alt-up` and the
-  middle as `aux-down` and `aux-up`, takes `double` from AWT's click count
-  (an even count, as Windows sends a double for the second click and a plain
-  press for the third), so the system's own double-click time holds as it
-  does for R3, and `control` and `shift` from the modifiers. The back and
-  forward buttons stay as they are.
-- The finger rules move from `spec/android.allium` to `spec/screen.allium`.
-- Tests: unit tests on `PointerPresses` at each boundary (the window, the
-  slop, a third press, another button between, a second pointer, a cancel);
-  functional tests that each detail reaches a script with its flags and
-  type, that a double click selects a word and a shift-click extends a
-  selection; a desktop window test of a double click and a right click; a
-  Chrome test of a double click, a touch double tap and a right click; the
-  Android double-tap test stays green.
-
-The long-press timer is stage 1's, where something first reads it.
-
-**Stage 1: long press.**
-- In a text face: the word under the finger is selected, with a handle at
-  each end; dragging a handle moves that end (`mark-head`, `mark-tail`). A
-  menu above the selection offers Cut, Copy, Paste and Select all, and closes
-  on a tap elsewhere or after an action. In an empty field it offers Paste.
-- Anywhere else: a long press is `alt-down` then `alt-up`, R3's right click,
-  which faces already take.
-- From a finger on Android and in the page, after 500 ms held within the
-  slop. The timer runs on the screen's scheduled events with an injected
-  clock, so no test sleeps.
-- Tests: functional tests for the selection, the handles and each menu action
-  on the clipboard; an end-to-end test on Android and on the phone's Chrome
-  that long-presses a word in the example and copies it.
-
-**Stage 2: more than one finger.**
-- Android and the page pass every finger to the recogniser. The first finger
-  stays the pointer, so no script changes.
-- Two fingers moving together scroll what is under them.
-- Tests: unit tests on the recogniser; a two-finger scroll on Android, which
-  UI Automator can inject.
 
 **Stage 3: zoom and rotate.**
 - Two new events, `zoom` and `rotate`: the offset is the gesture's centre,
