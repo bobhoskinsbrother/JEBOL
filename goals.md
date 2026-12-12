@@ -257,8 +257,7 @@ one dependency, with a gate of its own rather than `allTests`.
    any order where PARSE matches by position, and written so a rule that does
    not match raises rather than answering false and being dropped. This is the
    example an AI author copies.
-3. **The dev-tools project.** An executable jar of its own, hand-rolled
-   JSON-RPC over stdio, one long-lived interpreter session, so an editor or an
+3. **Add to the dev-tools project.** JSON-RPC over stdio, one long-lived interpreter session, so an editor or an
    AI tool starts it once and keeps talking to it.
 4. **`run`.** Evaluate a script under a scope the call declares - granted
    services, file root, limits, nothing granted by default - and report every
@@ -850,59 +849,7 @@ under half an hour across the phones and the CI machine's emulators, a run
 goes unit suites, devices, then desktops, and every machine runs the
 targets of 4c and nothing else.
 
-### 21. A Mac in CI: the desktop suites, the app and iOS's simulators
-
-The owner, 2026-11-27: an Apple Silicon Mac of the owner's joins CI, due the
-week of 2026-11-30, and everything that builds or runs on macOS is this goal;
-its specifics are in jebol-ci-config.
-
-How a run is spread across the machines once it is here, devices first
-(goal 20, 4b):
-- the CI machine: the phones and its own emulators for Android, then
-  Linux's suites;
-- the Mac: iOS's simulators, beside the Android stage, once goal 3 has a
-  gate; then macOS's suites and the app;
-- the Windows machine: Windows's suites and its app stage. It lends no
-  emulators (goal 20, 4a).
-
-The Mac lends no Android emulators: its device time goes to iOS.
-
-1. *The machine, set up by jebol-ci's roles.* A `mac` role as `windows` is:
-   reached by Laminar over SSH, a test user that signs in at boot so the
-   window tests have a session, Screen Recording and Accessibility granted
-   to the runner once by hand, a JDK, and Xcode's command-line tools (Xcode
-   itself with goal 3). It is ready again after a power cycle with nobody at
-   it. Its own disk is small, so a 1 TB USB-C drive holds what grows:
-   Gradle's caches, Xcode's derived data and simulator runtimes, and the
-   run's working folder. The role formats it as APFS, mounts it at a fixed
-   path, points those folders at it, and a run that finds it missing fails
-   at once saying so, rather than filling the internal disk.
-2. *The desktop suites, every push.* `allTests` runs on it as a stage of
-   every run, beside the CI machine's. macOS is expected to meet what Linux
-   never shows: temporary folders behind the `/var` and `/tmp` links to
-   `/private`, a disk that ignores case though JEBOL's file port says it
-   minds it, names stored decomposed, Cmd where Linux has Ctrl, and Retina's
-   twice-sized pixels in every picture test (`docs/on-a-mac.md` says where
-   each is expected and what R3 does).
-3. *The app, every push.* The example app's `packageMac` and the checks
-   `scripts/app-on-my-mac.sh` makes, unattended: the bundle built for arm64,
-   its signature verified, its `Info.plist` and `.icns` (`iconutil`) read
-   back, and the app started far enough to make its store. jpackage builds
-   for the processor it runs on, so this is the only proof of the Apple
-   Silicon `.app`.
-4. *macOS's services.* The camera's, notifications' and location's
-   packaged-`.app` tests run here, their prompts pressed through
-   accessibility. The steps that need a person to click stay the owner's.
-5. *iOS's simulators.* Goal 3's simulator gate runs on this Mac at the start
-   of a run, beside the Android stage, and its app is skipped like Android's
-   when it is identical to one that passed (goal 20, 4).
-
-**Done when** the Mac's desktop job and app stage are green in every run,
-the Apple Silicon `.app` is built and checked unattended, and the external
-drive holds the Mac's caches with the internal disk's use flat from run to
-run.
-
-### 22. The camera's stream and recording
+### 21. The camera's stream and recording
 
 `camera://` gives a still or a stream of frames (goal 2h, decision 78), and
 decision 78 left recording out. Run by hand on Linux on 2026-12-11, a 640x480
