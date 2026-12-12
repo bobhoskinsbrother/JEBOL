@@ -7,16 +7,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Timeout(60)
 class TheExampleFitsItsCameraPictureTest {
 
-    private static final Path CAMERA_VIEW = Path.of("examples/an-app-of-ones-own/camera-view.reb");
+    private static final String CAMERA_VIEW = "/examples/an-app-of-ones-own/camera-view.reb";
 
     private final RecordingScreen screen = RecordingScreen.measure(1024, 768);
 
@@ -27,7 +28,7 @@ class TheExampleFitsItsCameraPictureTest {
                 Bounds.standard()
                         .grant(HostService.WINDOWS)
                         .withTimeLimit(Duration.ofSeconds(50)));
-        answerTo(interpreter, Files.readString(CAMERA_VIEW));
+        answerTo(interpreter, carriedSource(CAMERA_VIEW));
         answerTo(interpreter, """
                 window: view/no-wait [camera-view 640x480]
                 wait [gui-event-port 0]
@@ -48,6 +49,12 @@ class TheExampleFitsItsCameraPictureTest {
                 ]
                 """);
         return interpreter;
+    }
+
+    private static String carriedSource(String resource) throws IOException {
+        try (InputStream carried = TheExampleFitsItsCameraPictureTest.class.getResourceAsStream(resource)) {
+            return new String(Objects.requireNonNull(carried, resource).readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     private static String answerTo(Interpreter interpreter, String source) {
