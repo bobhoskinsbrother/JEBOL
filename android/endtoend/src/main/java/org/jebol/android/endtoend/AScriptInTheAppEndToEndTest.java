@@ -133,6 +133,29 @@ class AScriptInTheAppEndToEndTest {
     }
 
     @Test
+    @DisplayName("two fingers drawn apart on a face that takes on-zoom zoom it by the change in their distance")
+    void twoFingersDrawnApartZoom() {
+        TheApp app = TheApp.runningScript("""
+                load-gui
+                stylize [zoomer: box [actors: [on-zoom: [set 'zoomed zoomed * arg/data  set 'how arg/flags]]]]
+                zoomed: 1.0  how: none
+                w: view/no-wait [z: zoomer 300x300]
+                loop 4 [wait [gui-event-port 0]]
+                print rejoin ["middle-at " w/offset + (w/size / 2)]
+                until [
+                    wait [gui-event-port 0:00:00.1]
+                    zoomed >= 2.0
+                ]
+                print rejoin ["zoomed-past-twice " mold how]
+                """);
+        int[] middle = app.readPairAfter(app.waitForLineStarting("middle-at ", PATIENCE), "middle-at ");
+
+        app.twoFingersMoveApart(middle, 80, 200);
+
+        assertThat(app.waitForLineStarting("zoomed-past-twice ", PATIENCE)).isEqualTo("zoomed-past-twice [touch]");
+    }
+
+    @Test
     @DisplayName("a single tap on a field's word places the caret there and selects nothing")
     void aSingleTapPlacesTheCaret() {
         TheApp app = TheApp.runningScript(A_FIELD_THAT_SAYS_WHAT_IS_SELECTED);

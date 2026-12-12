@@ -14,6 +14,9 @@ stylize [
             pen edge-color
             line-width edge-size
             box 1x1 area-size 3
+            clip 0x0 area-size
+            translate picture-origin
+            scale picture-zoom picture-zoom
             image img fit-from fit-to
         ]
     ]

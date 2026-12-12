@@ -129,13 +129,28 @@ public final class PointerPresses {
         TwoFingers moved = isFirst
                 ? twoFingers.get().firstAt(report.across(), report.down())
                 : twoFingers.get().secondAt(report.across(), report.down());
+        int centreAcross = (int) Math.floor(moved.centreAcross());
+        int centreDown = (int) Math.floor(moved.centreDown());
+        List<ScreenReport> reports = new ArrayList<>();
         int whole = (int) moved.unscrolled();
-        twoFingers = Optional.of(moved.scrolledBy(whole));
-        if (whole == 0) {
-            return List.of();
+        moved = moved.scrolledBy(whole);
+        boolean zooming = moved.isZooming(rule.touchSlop());
+        if (whole != 0 && !zooming) {
+            reports.add(new ScreenReport(ScreenEventType.SCROLL_LINE,
+                    new ScreenEventDetail.Scrolled(centreAcross, centreDown, whole)));
         }
-        return List.of(new ScreenReport(ScreenEventType.SCROLL_LINE, new ScreenEventDetail.Scrolled(
-                (int) Math.floor(moved.centreAcross()), (int) Math.floor(moved.centreDown()), whole)));
+        if (zooming) {
+            reports.add(new ScreenReport(ScreenEventType.ZOOM, new ScreenEventDetail.Gestured(
+                    centreAcross, centreDown, moved.apart() / moved.zoomedAt(), Set.of(PointerFlag.TOUCH))));
+            moved = moved.zoomed();
+        }
+        if (moved.isRotating() && moved.unturned() != 0) {
+            reports.add(new ScreenReport(ScreenEventType.ROTATE, new ScreenEventDetail.Gestured(
+                    centreAcross, centreDown, moved.unturned(), Set.of(PointerFlag.TOUCH))));
+            moved = moved.turned();
+        }
+        twoFingers = Optional.of(moved);
+        return reports;
     }
 
     private List<ScreenReport> lift(PointerReport report, boolean couldTap) {
@@ -224,19 +239,61 @@ public final class PointerPresses {
     }
 
     private record TwoFingers(int second, double firstAcross, double firstDown, double secondAcross,
-                              double secondDown, double scrolledTo) {
+                              double secondDown, double scrolledTo, double zoomedAt, boolean zooming,
+                              double turnedTo, boolean rotating) {
+
+        private static final double ROTATION_SLOP_DEGREES = 15;
 
         static TwoFingers touching(double firstAcross, double firstDown, PointerReport second) {
             double centre = (firstDown + second.down()) / 2;
-            return new TwoFingers(second.pointer(), firstAcross, firstDown, second.across(), second.down(), centre);
+            double apart = Math.hypot(second.across() - firstAcross, second.down() - firstDown);
+            double angle = Math.toDegrees(Math.atan2(second.down() - firstDown, second.across() - firstAcross));
+            return new TwoFingers(second.pointer(), firstAcross, firstDown, second.across(), second.down(), centre,
+                    apart, false, angle, false);
         }
 
         TwoFingers firstAt(double across, double down) {
-            return new TwoFingers(second, across, down, secondAcross, secondDown, scrolledTo);
+            return new TwoFingers(second, across, down, secondAcross, secondDown, scrolledTo, zoomedAt, zooming,
+                    turnedTo, rotating);
         }
 
         TwoFingers secondAt(double across, double down) {
-            return new TwoFingers(second, firstAcross, firstDown, across, down, scrolledTo);
+            return new TwoFingers(second, firstAcross, firstDown, across, down, scrolledTo, zoomedAt, zooming,
+                    turnedTo, rotating);
+        }
+
+        double apart() {
+            return Math.hypot(secondAcross - firstAcross, secondDown - firstDown);
+        }
+
+        double angle() {
+            return Math.toDegrees(Math.atan2(secondDown - firstDown, secondAcross - firstAcross));
+        }
+
+        boolean isZooming(double slop) {
+            return zooming || Math.abs(apart() - zoomedAt) > slop;
+        }
+
+        TwoFingers zoomed() {
+            return new TwoFingers(second, firstAcross, firstDown, secondAcross, secondDown, scrolledTo, apart(), true,
+                    turnedTo, rotating);
+        }
+
+        double unturned() {
+            double turned = angle() - turnedTo;
+            if (turned > 180) {
+                return turned - 360;
+            }
+            return turned <= -180 ? turned + 360 : turned;
+        }
+
+        boolean isRotating() {
+            return rotating || Math.abs(unturned()) > ROTATION_SLOP_DEGREES;
+        }
+
+        TwoFingers turned() {
+            return new TwoFingers(second, firstAcross, firstDown, secondAcross, secondDown, scrolledTo, zoomedAt,
+                    zooming, angle(), true);
         }
 
         double centreAcross() {
@@ -252,7 +309,8 @@ public final class PointerPresses {
         }
 
         TwoFingers scrolledBy(int whole) {
-            return new TwoFingers(second, firstAcross, firstDown, secondAcross, secondDown, scrolledTo + whole);
+            return new TwoFingers(second, firstAcross, firstDown, secondAcross, secondDown, scrolledTo + whole,
+                    zoomedAt, zooming, turnedTo, rotating);
         }
     }
 

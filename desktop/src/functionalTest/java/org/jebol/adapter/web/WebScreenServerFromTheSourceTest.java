@@ -7,6 +7,7 @@ import org.jebol.application.OneSurfaceScreen;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.host.PointerFlag;
 import org.jebol.domain.host.ScreenEvent;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
@@ -343,6 +344,18 @@ class WebScreenServerFromTheSourceTest {
             assertThat(readWhatIsQueuedAfterPosting("""
                     {"type":"%s","across":50,"down":60,"amount":%d}""".formatted(kind, amount)))
                     .contains(makeAnEvent(expected, new ScreenEventDetail.Scrolled(50, 60, amount)));
+        }
+
+        @Test
+        @DisplayName("a zoom posted from the page, as Ctrl and the wheel give one, reaches the window at its place in it")
+        @Timeout(20)
+        void carriesAZoom() throws Exception {
+            showAWindowAt(10, 20);
+
+            assertThat(readWhatIsQueuedAfterPosting("""
+                    {"type":"zoom","across":50,"down":60,"amount":1.25,"control":1}"""))
+                    .contains(makeAnEvent(ScreenEventType.ZOOM,
+                            new ScreenEventDetail.Gestured(40, 40, 1.25, Set.of(PointerFlag.CONTROL))));
         }
 
         @ParameterizedTest(name = "a wheel turn with {0} is not delivered")

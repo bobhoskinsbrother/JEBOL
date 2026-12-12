@@ -121,7 +121,11 @@ val shippedJar = tasks.register<Jar>("shippedJar") {
     from(layout.buildDirectory.dir("generated/carried-extensions"))
     dependsOn(listCarriedExtensions)
     manifest {
-        attributes("Main-Class" to application.mainClass.get(), "Enable-Native-Access" to "ALL-UNNAMED")
+        attributes(
+            "Main-Class" to application.mainClass.get(),
+            "Enable-Native-Access" to "ALL-UNNAMED",
+            "Add-Exports" to "java.desktop/com.apple.eawt.event",
+        )
     }
 }
 
@@ -163,6 +167,12 @@ listOf("distZip", "distTar").forEach { archive ->
 tasks.named<JavaExec>("run") {
     standardInput = System.`in`
     workingDir = core.layout.projectDirectory.asFile
+}
+
+if (providers.systemProperty("os.name").get().startsWith("Mac")) {
+    tasks.withType<Test>().configureEach {
+        jvmArgs("--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED")
+    }
 }
 
 tasks.register<JavaExec>("pairAnOnvifCamera") {

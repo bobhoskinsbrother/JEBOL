@@ -2269,6 +2269,36 @@ event/offset/y / 10 * window/size/y
 ]
 ]
 ]
+zoom: rotate: context [
+wheel-notch: 1.25
+do-event: func [event /local actor mapped face flags] [
+if all [finger finger/2] [
+unless finger/3 [unpress finger/2]
+finger/3: true
+finger/4: none
+]
+actor: either event/type = 'zoom ['on-zoom] ['on-rotate]
+mapped: map-face-event event
+face: mapped/gob/data
+while [all [object? face not has-actor? face actor]] [face: parent-face? face]
+if object? face [
+do-style face actor mapped
+exit
+]
+if event/type <> 'zoom [exit]
+flags: any [event/flags []]
+case [
+find flags 'touch [zoom-window event/window event/data event/offset]
+find flags 'control [
+handlers/scroll-page/do-event make event! compose [
+type: 'scroll-page
+window: (event/window)
+offset: (as-pair 0 10 * round (log-e event/data) / log-e wheel-notch)
+]
+]
+]
+]
+]
 drop-file: context [
 do-event: func [event /local gob ofs face where] [
 event: map-face-event event
@@ -4292,12 +4322,30 @@ edge-size: [number!]
 ]
 faced: [
 img: make image! 50x50
+picture-origin: 0x0
+picture-zoom: 1.0
 ]
 draw: [
 pen edge-color
 line-width edge-size
 box 1x1 area-size 3
+clip 0x0 area-size
+translate picture-origin
+scale picture-zoom picture-zoom
 image img
+]
+actors: [
+on-zoom: [
+was: face/facets/picture-zoom
+zoomed: max 1.0 min 5.0 was * arg/data
+centre: arg/offset
+face/facets/picture-origin: either zoomed = 1.0 [0x0] [
+centre - (centre - face/facets/picture-origin * (zoomed / was))
+]
+face/facets/picture-zoom: zoomed
+draw-face face
+none
+]
 ]
 ]
 icon: image [

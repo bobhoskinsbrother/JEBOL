@@ -10,6 +10,7 @@ import java.util.Map;
 public abstract class PackageMac extends DesktopPackage {
 
     private static final int LONGEST_MAC_PACKAGE_NAME = 16;
+    private static final String MAC_GESTURES_EXPORTED = "--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED";
 
     @Override
     protected Platform platform() {
@@ -19,6 +20,13 @@ public abstract class PackageMac extends DesktopPackage {
     @Override
     protected String launcherName(AppDeclaration declaration) {
         return declaration.title();
+    }
+
+    @Override
+    protected List<String> launchProperties(AppDeclaration declaration) {
+        List<String> properties = new ArrayList<>(super.launchProperties(declaration));
+        properties.add(MAC_GESTURES_EXPORTED);
+        return properties;
     }
 
     @Override

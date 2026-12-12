@@ -1207,6 +1207,146 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
     }
 
     @Nested
+    @DisplayName("zoom and rotate")
+    class ZoomAndRotate {
+
+        private static final String A_FACE_THAT_ZOOMS_AND_TURNS = """
+                load-gui
+                stylize [
+                    zoomer: box [
+                        actors: [
+                            on-zoom: [set 'zoomed zoomed * arg/data  set 'zoomed-by arg/flags]
+                            on-rotate: [set 'rotated rotated + arg/data]
+                        ]
+                    ]
+                ]
+                zoomed: 1.0  rotated: 0.0  zoomed-by: none
+                w: view/no-wait [z: zoomer 300x300 box 300x100]""";
+
+        private void fingersAt(PointerChange change, int[] centre, double apart, double degrees) {
+            double across = Math.cos(Math.toRadians(degrees)) * apart / 2;
+            double down = Math.sin(Math.toRadians(degrees)) * apart / 2;
+            fingerReports(change, 0, now.get(), new int[] {
+                    (int) Math.round(centre[0] - across), (int) Math.round(centre[1] - down)});
+            fingerReports(change, 1, now.get(), new int[] {
+                    (int) Math.round(centre[0] + across), (int) Math.round(centre[1] + down)});
+        }
+
+        private void pinch(Interpreter interpreter, int[] centre, double from, double to, double turned) {
+            now.addAndGet(1_000);
+            fingersAt(PointerChange.DOWN, centre, from, 0);
+            for (int step = 1; step <= 6; step++) {
+                now.addAndGet(16);
+                fingersAt(PointerChange.MOVE, centre, from + (to - from) * step / 6, turned * step / 6);
+                deliver(interpreter);
+            }
+            fingersAt(PointerChange.UP, centre, to, turned);
+            deliver(interpreter);
+        }
+
+        private void tap(Interpreter interpreter, int[] place) {
+            now.addAndGet(1_000);
+            fingerReports(PointerChange.DOWN, 0, now.get(), place);
+            now.addAndGet(50);
+            fingerReports(PointerChange.UP, 0, now.get(), place);
+            deliver(interpreter);
+        }
+
+        @Test
+        @DisplayName("a pinch on a face that takes on-zoom gives it the factor, the touch flag with it")
+        void aFaceTakesAPinch() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, A_FACE_THAT_ZOOMS_AND_TURNS);
+
+            pinch(interpreter, readPlace(interpreter, "on-screen w face-named w 'z"), 100, 200, 0);
+
+            assertThat(answerTo(interpreter, "reduce [round/to zoomed 0.01  zoomed-by]"))
+                    .isEqualTo("[2.0 [touch]]");
+        }
+
+        @Test
+        @DisplayName("two fingers turned on a face that takes on-rotate give it the angle, clockwise")
+        void aFaceTakesATurn() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, A_FACE_THAT_ZOOMS_AND_TURNS);
+
+            pinch(interpreter, readPlace(interpreter, "on-screen w face-named w 'z"), 160, 160, 90);
+
+            assertThat(answerTo(interpreter, "reduce [round rotated  zoomed]")).isEqualTo("[90.0 1.0]");
+        }
+
+        @Test
+        @DisplayName("a zoom with control held, as Ctrl and the wheel give one, goes to a face that takes on-zoom")
+        void aFaceTakesAWheelsZoom() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, A_FACE_THAT_ZOOMS_AND_TURNS);
+            int[] at = readPlace(interpreter, "on-screen w face-named w 'z");
+
+            point(ScreenEventType.MOVE, at[0], at[1]);
+            screen.report(ScreenEventType.ZOOM,
+                    new ScreenEventDetail.Gestured(at[0], at[1], 1.25, Set.of(PointerFlag.CONTROL)));
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "reduce [zoomed  zoomed-by]")).isEqualTo("[1.25 [control]]");
+        }
+
+        @Test
+        @DisplayName("a zoom with control held that no face takes is the page of the wheel R3 sends for Ctrl")
+        void aWheelsZoomNoFaceTakesIsAPage() {
+            Interpreter interpreter = onAScreenOf(1280, 200);
+            answerTo(interpreter, "w: view/no-wait survey  held: w/1/offset/y");
+            int[] at = readPlace(interpreter, "w/offset + 4x150");
+
+            point(ScreenEventType.MOVE, at[0], at[1]);
+            screen.report(ScreenEventType.ZOOM,
+                    new ScreenEventDetail.Gestured(at[0], at[1], 0.8, Set.of(PointerFlag.CONTROL)));
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "held - w/1/offset/y")).isEqualTo("200.0");
+        }
+
+        @Test
+        @DisplayName("a pinch on an image zooms its picture about the fingers, and drawn back to one it is whole again")
+        void anImageZoomsItsPicture() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, """
+                    load-gui
+                    w: view/no-wait [pic: image 200x200]""");
+            int[] middle = readPlace(interpreter, "on-screen w face-named w 'pic");
+
+            pinch(interpreter, middle, 100, 200, 0);
+            assertThat(answerTo(interpreter, """
+                    pic: face-named w 'pic
+                    reduce [round/to pic/facets/picture-zoom 0.01  round/to pic/facets/picture-origin 5]"""))
+                    .isEqualTo("[2.0 -100x-100]");
+
+            pinch(interpreter, middle, 200, 50, 0);
+            assertThat(answerTo(interpreter, "reduce [pic/facets/picture-zoom  pic/facets/picture-origin]"))
+                    .isEqualTo("[1.0 0x0]");
+        }
+
+        @Test
+        @DisplayName("a pinch no face takes zooms the window, and a tap then lands on what it shows there")
+        void aPinchNoFaceTakesZoomsTheWindow() {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            answerTo(interpreter, """
+                    clicked: false
+                    w: view/no-wait [box 300x150 go: button "Go" do [clicked: true] box 300x150]""");
+            int[] go = readPlace(interpreter, "on-screen w face-named w 'go");
+            int[] centre = moved(go, 0, -40);
+            int[] belowGo = moved(go, 0, 40);
+
+            tap(interpreter, belowGo);
+            assertThat(answerTo(interpreter, "clicked")).isEqualTo(FALSE);
+
+            pinch(interpreter, centre, 100, 200, 0);
+            tap(interpreter, belowGo);
+
+            assertThat(answerTo(interpreter, "clicked")).isEqualTo(TRUE);
+        }
+    }
+
+    @Nested
     @DisplayName("two fingers")
     class TwoFingers {
 

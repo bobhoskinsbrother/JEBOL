@@ -5,6 +5,7 @@ import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.Navigation;
 import org.jebol.domain.host.PointerButton;
 import org.jebol.domain.host.PointerChange;
+import org.jebol.domain.host.PointerFlag;
 import org.jebol.domain.host.PointerReport;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
@@ -13,6 +14,7 @@ import org.jebol.domain.value.EventCatalogue;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 final class PageEvent {
 
@@ -178,7 +180,18 @@ final class PageEvent {
             case CLOSE, RESIZE, OFFSET -> Optional.of(new ScreenEventDetail.NothingMore());
             case SCROLL_LINE, SCROLL_PAGE -> wheelTurn();
             case BACK, FORWARD, MINIMIZE, MAXIMIZE, RESTORE -> Optional.empty();
+            case ZOOM, ROTATE -> gesture();
         };
+    }
+
+    private Optional<ScreenEventDetail> gesture() {
+        Optional<Integer> across = eventFields.readWholeNumber("across");
+        Optional<Integer> down = eventFields.readWholeNumber("down");
+        Optional<Double> amount = eventFields.readNumber("amount");
+        return across.isPresent() && down.isPresent() && amount.isPresent()
+                ? Optional.of(new ScreenEventDetail.Gestured(across.get(), down.get(), amount.get(),
+                        isHeld("control") ? Set.of(PointerFlag.CONTROL) : Set.of()))
+                : Optional.empty();
     }
 
     private Optional<ScreenEventDetail> wheelTurn() {

@@ -157,7 +157,15 @@
 #                        text face with no scroll bar of its own passes a
 #                        scroll event on to what holds it, where 2010's
 #                        answered none and so kept a wheel over a field from
-#                        scrolling the window.
+#                        scrolling the window; HANDLERS gains ZOOM and
+#                        ROTATE, JEBOL's own events, which go to the first
+#                        face under their point with ON-ZOOM or ON-ROTATE,
+#                        and a zoom no face takes zooms the window if a
+#                        finger made it and is R3's page of the wheel if Ctrl
+#                        did; the IMAGE style gains PICTURE-ORIGIN and
+#                        PICTURE-ZOOM in FACED and an ON-ZOOM that zooms its
+#                        picture about the fingers, from one to five times,
+#                        clipped to the face.
 #                        TouchAndLayoutOnEveryScreenFromTheSourceTest pins
 #                        these.
 #                        For the looks (goal 2i, decision 86): GUIE keeps

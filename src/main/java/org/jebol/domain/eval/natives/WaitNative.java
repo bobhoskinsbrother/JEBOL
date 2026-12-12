@@ -25,6 +25,7 @@ import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.LitWordValue;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.NoneValue;
+import org.jebol.domain.value.DecimalValue;
 import org.jebol.domain.value.PairValue;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.PortValue;
@@ -283,6 +284,8 @@ public class WaitNative extends PortWakingNative {
         return switch (detail) {
             case ScreenEventDetail.Arrived(Place place) -> made.withHeldData(place.asBlock());
             case ScreenEventDetail.Pointer(int across, int down, Set<PointerFlag> flags) -> raisePointerFlags(made, flags);
+            case ScreenEventDetail.Gestured(int across, int down, double amount, Set<PointerFlag> flags) ->
+                    raisePointerFlags(made, flags).withCarried(DecimalValue.of(amount));
             default -> made;
         };
     }
@@ -314,6 +317,8 @@ public class WaitNative extends PortWakingNative {
                     .orElse(List.of());
             case ScreenEventDetail.Scrolled(int across, int down, int amount) ->
                     List.of(SetWordValue.of("offset"), PairValue.of(0, amount));
+            case ScreenEventDetail.Gestured(int across, int down, double amount, Set<PointerFlag> flags) ->
+                    List.of(SetWordValue.of("offset"), PairValue.of(across, down));
             case ScreenEventDetail.Arrived arrived -> List.of();
             case ScreenEventDetail.NothingMore nothing -> List.of();
         };

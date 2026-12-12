@@ -320,19 +320,32 @@ final class TheApp {
     }
 
     void twoFingersMoveDown(int[] firstDp, int[] secondDp, int downDp) {
+        moveTwoFingers(firstDp, new int[] {firstDp[0], firstDp[1] + downDp},
+                secondDp, new int[] {secondDp[0], secondDp[1] + downDp});
+    }
+
+    void twoFingersMoveApart(int[] centreDp, int fromApartDp, int toApartDp) {
+        moveTwoFingers(new int[] {centreDp[0] - fromApartDp / 2, centreDp[1]},
+                new int[] {centreDp[0] - toApartDp / 2, centreDp[1]},
+                new int[] {centreDp[0] + fromApartDp / 2, centreDp[1]},
+                new int[] {centreDp[0] + toApartDp / 2, centreDp[1]});
+    }
+
+    private void moveTwoFingers(int[] firstFromDp, int[] firstToDp, int[] secondFromDp, int[] secondToDp) {
         Rect view = theViewsBounds();
         UiObject screen = device.findObject(new UiSelector().packageName(packageName).className("android.view.View"));
-        if (!screen.performMultiPointerGesture(pathDown(view, firstDp, downDp), pathDown(view, secondDp, downDp))) {
+        if (!screen.performMultiPointerGesture(pathBetween(view, firstFromDp, firstToDp),
+                pathBetween(view, secondFromDp, secondToDp))) {
             throw new AssertionError("two fingers could not be put on the app's view");
         }
     }
 
-    private MotionEvent.PointerCoords[] pathDown(Rect view, int[] fromDp, int downDp) {
+    private MotionEvent.PointerCoords[] pathBetween(Rect view, int[] fromDp, int[] toDp) {
         MotionEvent.PointerCoords[] path = new MotionEvent.PointerCoords[TWO_FINGER_STEPS + 1];
         for (int step = 0; step <= TWO_FINGER_STEPS; step++) {
             MotionEvent.PointerCoords at = new MotionEvent.PointerCoords();
-            at.x = view.left + toPixels(fromDp[0]);
-            at.y = view.top + toPixels(fromDp[1] + downDp * step / TWO_FINGER_STEPS);
+            at.x = view.left + toPixels(fromDp[0] + (toDp[0] - fromDp[0]) * step / TWO_FINGER_STEPS);
+            at.y = view.top + toPixels(fromDp[1] + (toDp[1] - fromDp[1]) * step / TWO_FINGER_STEPS);
             at.pressure = 1;
             at.size = 1;
             path[step] = at;

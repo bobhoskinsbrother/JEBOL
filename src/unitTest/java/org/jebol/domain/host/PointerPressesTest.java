@@ -395,6 +395,16 @@ class PointerPressesTest {
         return new ScreenReport(ScreenEventType.SCROLL_LINE, new ScreenEventDetail.Scrolled(across, down, amount));
     }
 
+    private static ScreenReport zoomed(int across, int down, double factor) {
+        return new ScreenReport(ScreenEventType.ZOOM,
+                new ScreenEventDetail.Gestured(across, down, factor, Set.of(PointerFlag.TOUCH)));
+    }
+
+    private static ScreenReport rotated(int across, int down, double degrees) {
+        return new ScreenReport(ScreenEventType.ROTATE,
+                new ScreenEventDetail.Gestured(across, down, degrees, Set.of(PointerFlag.TOUCH)));
+    }
+
     @Nested
     @DisplayName("two fingers")
     class TwoFingers {
@@ -459,6 +469,92 @@ class PointerPressesTest {
             assertThat(presses.take(byTouch(move(1_020, 45, 50)))).isEmpty();
         }
 
+        @Test
+        @DisplayName("drawn apart past the slop, they zoom by how far apart they now are, at the point between them")
+        void drawnApartTheyZoom() {
+            twoFingersDown();
+
+            assertThat(presses.take(ofPointer(byTouch(move(1_020, 250, 50)), 1)))
+                    .containsExactly(zoomed(150, 50, 2.0));
+        }
+
+        @Test
+        @DisplayName("drawn together, they zoom by less than one")
+        void drawnTogetherTheyZoomOut() {
+            twoFingersDown();
+
+            assertThat(presses.take(ofPointer(byTouch(move(1_020, 100, 50)), 1)))
+                    .containsExactly(zoomed(75, 50, 0.5));
+        }
+
+        @Test
+        @DisplayName("drawn apart by less than the slop, they do not zoom")
+        void withinTheSlopTheyDoNotZoom() {
+            twoFingersDown();
+
+            assertThat(presses.take(ofPointer(byTouch(move(1_020, 155, 50)), 1))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("once zooming, each move zooms by its own share, so the shares multiply to the whole")
+        void eachMoveZoomsByItsShare() {
+            twoFingersDown();
+            presses.take(ofPointer(byTouch(move(1_020, 250, 50)), 1));
+
+            assertThat(presses.take(byTouch(move(1_030, -50, 50))))
+                    .containsExactly(zoomed(100, 50, 1.5));
+            assertThat(presses.take(byTouch(move(1_040, -49, 50))))
+                    .containsExactly(zoomed(100, 50, 299.0 / 300.0));
+        }
+
+        @Test
+        @DisplayName("once zooming, moving both together is a zoom of one at the new point between them, and no scroll")
+        void onceZoomingAMoveTogetherPans() {
+            twoFingersDown();
+            presses.take(ofPointer(byTouch(move(1_020, 250, 50)), 1));
+
+            assertThat(presses.take(byTouch(move(1_030, 50, 90))))
+                    .containsExactly(zoomed(150, 70, Math.hypot(200, 40) / 200));
+            assertThat(presses.take(ofPointer(byTouch(move(1_040, 250, 90)), 1)))
+                    .containsExactly(zoomed(150, 90, 200 / Math.hypot(200, 40)));
+        }
+
+        @Test
+        @DisplayName("turned past fifteen degrees, they rotate by the angle turned, clockwise as the screen's down is")
+        void turnedTheyRotate() {
+            twoFingersDown();
+
+            assertThat(presses.take(ofPointer(byTouch(move(1_020, 50, 150)), 1)))
+                    .containsExactly(scrolled(50, 100, 50), rotated(50, 100, 90.0));
+        }
+
+        @Test
+        @DisplayName("turned the other way, the angle is less than nothing")
+        void turnedBackTheyRotateBack() {
+            twoFingersDown();
+
+            assertThat(presses.take(ofPointer(byTouch(move(1_020, 50, -50)), 1)))
+                    .containsExactly(scrolled(50, 0, -50), rotated(50, 0, -90.0));
+        }
+
+        @Test
+        @DisplayName("turned less than fifteen degrees, they do not rotate")
+        void withinFifteenDegreesTheyDoNotRotate() {
+            twoFingersDown();
+
+            assertThat(presses.take(ofPointer(byTouch(move(1_020, 150, 70)), 1)))
+                    .containsExactly(scrolled(100, 60, 10));
+        }
+
+        @Test
+        @DisplayName("once rotating, each move rotates by the angle it turned")
+        void eachMoveRotatesByItsShare() {
+            twoFingersDown();
+            presses.take(ofPointer(byTouch(move(1_020, 50, 150)), 1));
+
+            assertThat(presses.take(ofPointer(byTouch(move(1_030, -50, 50)), 1)))
+                    .containsExactly(scrolled(0, 50, -50), rotated(0, 50, 90.0));
+        }
 
         @Test
         @DisplayName("the first finger's lift is still its up, so the press it began ends")

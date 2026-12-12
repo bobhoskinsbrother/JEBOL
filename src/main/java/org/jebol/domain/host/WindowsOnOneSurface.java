@@ -28,7 +28,7 @@ public final class WindowsOnOneSurface {
         forgetWindowsNoLongerShowing(showingFromBottomToTop);
         List<GobValue> heardBy = switch (kind) {
             case DOWN, ALT_DOWN, AUX_DOWN -> findWhoHearsPress(detail, showingFromBottomToTop);
-            case MOVE, UP, ALT_UP, AUX_UP, SCROLL_LINE, SCROLL_PAGE ->
+            case MOVE, UP, ALT_UP, AUX_UP, SCROLL_LINE, SCROLL_PAGE, ZOOM, ROTATE ->
                     findWhoHearsPointer(kind, detail, showingFromBottomToTop);
             case KEY, KEY_UP, CONTROL, CONTROL_UP -> findWhoHearsKey(showingFromBottomToTop);
             case CLOSE -> showingFromBottomToTop;
@@ -99,6 +99,10 @@ public final class WindowsOnOneSurface {
                 across = atAcross;
                 down = atDown;
             }
+            case ScreenEventDetail.Gestured(int atAcross, int atDown, double amount, Set<PointerFlag> flags) -> {
+                across = atAcross;
+                down = atDown;
+            }
             default -> {
                 return Optional.empty();
             }
@@ -132,6 +136,10 @@ public final class WindowsOnOneSurface {
             case ScreenEventDetail.Pointer(int across, int down, Set<PointerFlag> flags) -> {
                 int[] within = shownAt.apply(window).mapBack(across, down);
                 yield new ScreenEventDetail.Pointer(within[0], within[1], flags);
+            }
+            case ScreenEventDetail.Gestured(int across, int down, double amount, Set<PointerFlag> flags) -> {
+                int[] within = shownAt.apply(window).mapBack(across, down);
+                yield new ScreenEventDetail.Gestured(within[0], within[1], amount, flags);
             }
             default -> detail;
         };

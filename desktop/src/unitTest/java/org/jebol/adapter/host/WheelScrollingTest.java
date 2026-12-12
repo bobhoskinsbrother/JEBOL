@@ -123,6 +123,22 @@ class WheelScrollingTest {
         }
 
         @Test
+        @DisplayName("is a zoom with Control held, in by a quarter for each notch away from the operator")
+        void controlIsAZoom() {
+            assertThat(WheelScrolling.zoomsWith(InputEvent.CTRL_DOWN_MASK)).isTrue();
+            assertThat(WheelScrolling.zoomFor(-1.0)).isEqualTo(1.25);
+            assertThat(WheelScrolling.zoomFor(1.0)).isEqualTo(0.8);
+            assertThat(WheelScrolling.zoomFor(-0.5)).isEqualTo(Math.sqrt(1.25));
+        }
+
+        @Test
+        @DisplayName("but no zoom without Control, or with Shift beside it, which is a sideways turn")
+        void noZoomWithoutControl() {
+            assertThat(WheelScrolling.zoomsWith(0)).isFalse();
+            assertThat(WheelScrolling.zoomsWith(InputEvent.SHIFT_DOWN_MASK | InputEvent.CTRL_DOWN_MASK)).isFalse();
+        }
+
+        @Test
         @DisplayName("and a sideways turn is not kept toward the next vertical notch")
         void aSidewaysTurnIsNotKept() {
             WheelScrolling wheel = new WheelScrolling();

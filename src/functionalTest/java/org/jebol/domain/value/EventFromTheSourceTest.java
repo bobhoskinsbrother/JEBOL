@@ -43,7 +43,22 @@ class EventFromTheSourceTest {
         void letsAScriptReadTheCatalogue() {
             assertThat(answerTo("block? system/catalog/event-types")).isEqualTo(TRUE);
             assertThat(answerTo("first system/catalog/event-types")).isEqualTo("ignore");
-            assertThat(answerTo("length? system/catalog/event-types")).isEqualTo("49");
+            assertThat(answerTo("length? system/catalog/event-types")).isEqualTo("53");
+        }
+
+        @Test
+        @DisplayName("the catalogue a script reads is word for word the one the datatype reads")
+        void theScriptsCatalogueIsTheDatatypes() {
+            assertThat(answerTo("to tag! form system/catalog/event-types"))
+                    .isEqualTo("<" + String.join(" ", EventCatalogue.TYPES) + ">");
+        }
+
+        @Test
+        @DisplayName("JEBOL's job, alarm, zoom and rotate come after back and forward, in the order the datatype reads")
+        void jebolsOwnComeLast() {
+            assertThat(answerTo("to tag! form skip system/catalog/event-types 49")).isEqualTo("<job alarm zoom rotate>");
+            assertThat(answerTo("e: make event! [type: 'zoom] e/type")).isEqualTo("zoom");
+            assertThat(answerTo("e: make event! [type: 'rotate] e/type")).isEqualTo("rotate");
         }
 
         @Test

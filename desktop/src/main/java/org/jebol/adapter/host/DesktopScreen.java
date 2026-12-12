@@ -571,6 +571,12 @@ public final class DesktopScreen extends GobScreen {
 
             @Override
             public void mouseWheelMoved(MouseWheelEvent turnedBy) {
+                if (WheelScrolling.zoomsWith(turnedBy.getModifiersEx())) {
+                    post(ScreenEventType.ZOOM, gob, new ScreenEventDetail.Gestured(
+                            unscaled(gob, turnedBy.getX()), unscaled(gob, turnedBy.getY()),
+                            WheelScrolling.zoomFor(turnedBy.getPreciseWheelRotation()), Set.of(PointerFlag.CONTROL)));
+                    return;
+                }
                 boolean scrollsByBlock = turnedBy.getScrollType() == MouseWheelEvent.WHEEL_BLOCK_SCROLL;
                 wheel.take(turnedBy.getPreciseWheelRotation(), turnedBy.getModifiersEx(), scrollsByBlock)
                         .ifPresent(turning -> post(turning.kind(), gob,
@@ -578,6 +584,10 @@ public final class DesktopScreen extends GobScreen {
                                         unscaled(gob, turnedBy.getY()), turning.amount())));
             }
         });
+        if (frame.getContentPane() instanceof JComponent pane) {
+            MacTrackpad.listenTo(pane, gestured -> post(gestured.type(), gob, gestured.detail()),
+                    at -> new Point(unscaled(gob, at.x), unscaled(gob, at.y)));
+        }
     }
 
     private void queueKey(int keyCode, char typed, ScreenEventType typing, ScreenEventType naming,

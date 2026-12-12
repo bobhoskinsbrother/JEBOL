@@ -357,8 +357,8 @@ class AScriptKeepsRunningAndIsRunLaterTest {
         @Test
         @DisplayName("job and alarm are event types Rebol's catalogue lists")
         void theCatalogueListsThem() {
-            assertThat(answerTo("reduce [find system/catalog/event-types 'job  find system/catalog/event-types 'alarm]"))
-                    .doesNotContain("none");
+            assertThat(answerTo("reduce [index? find system/catalog/event-types 'job  index? find system/catalog/event-types 'alarm]"))
+                    .isEqualTo("[50 51]");
         }
     }
 

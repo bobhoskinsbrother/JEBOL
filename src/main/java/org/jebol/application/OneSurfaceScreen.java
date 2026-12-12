@@ -4,6 +4,7 @@ import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.ImagePort;
 import org.jebol.domain.host.NavigationPort;
 import org.jebol.domain.host.PressRule;
+import org.jebol.domain.host.PointerChange;
 import org.jebol.domain.host.PointerFlag;
 import org.jebol.domain.host.PointerPresses;
 import org.jebol.domain.host.PointerReport;
@@ -15,6 +16,7 @@ import org.jebol.domain.host.ScreenPort;
 import org.jebol.domain.host.ShownWindow;
 import org.jebol.domain.host.TouchTarget;
 import org.jebol.domain.host.WindowArrangement;
+import org.jebol.domain.host.WindowZoom;
 import org.jebol.domain.host.WindowsOnOneSurface;
 import org.jebol.domain.render.TextMeasurement;
 import org.jebol.domain.host.ScreenEventType;
@@ -62,6 +64,8 @@ public final class OneSurfaceScreen extends GobScreen {
     private Optional<String> titleShown = Optional.empty();
     private Optional<GobValue> keptAboveTheKeyboard = Optional.empty();
     private int keyboardHigh;
+    private final Map<GobStorage, WindowZoom> zooms = new IdentityHashMap<>();
+    private Optional<int[]> zoomedFrom = Optional.empty();
 
     private OneSurfaceScreen(Viewer viewer, NavigationPort navigation, DefaultFont font, LongSupplier millisecondsNow) {
         super(millisecondsNow, navigation);
@@ -368,9 +372,11 @@ public final class OneSurfaceScreen extends GobScreen {
             page.replaceAll(command -> DrawingCommand.placeUnder(command, Transform.moveBy(0, -raisedBy)));
         }
         for (GobValue window : shownElsewhere) {
-            Transform outer = whereShown(window).asTransform();
+            ShownWindow shown = whereShown(window);
+            Transform outer = shown.asTransform();
             PaintList.ofWindow(window, drawDialect).calls(textMeasurement())
-                    .forEach(command -> page.add(DrawingCommand.placeUnder(command, outer)));
+                    .forEach(command -> page.add(DrawingCommand.confineTo(
+                            DrawingCommand.placeUnder(command, outer), shown.frame())));
         }
         return page;
     }
@@ -378,16 +384,34 @@ public final class OneSurfaceScreen extends GobScreen {
     private boolean isShownElsewhere(GobValue window) {
         ShownWindow shown = whereShown(window);
         return shown.scale() != 1.0
+                || shown.zoom().isZoomed()
                 || shown.across() != (int) Math.round(window.storage().offset().x())
                 || shown.down() + raisedForKeyboard() != (int) Math.round(window.storage().offset().y());
     }
 
     private ShownWindow whereShown(GobValue window) {
         GobStorage held = window.storage();
+        WindowZoom zoom = zooms.getOrDefault(held, WindowZoom.NONE);
         if (viewport.x() <= 0 || viewport.y() <= 0) {
-            return ShownWindow.of(PairValue.of(Double.MAX_VALUE, Double.MAX_VALUE), held.size(), held.offset(), 0);
+            return ShownWindow.of(PairValue.of(Double.MAX_VALUE, Double.MAX_VALUE), held.size(), held.offset(), 0)
+                    .withZoom(zoom);
         }
-        return ShownWindow.of(viewport, held.size(), held.offset(), raisedForKeyboard());
+        return ShownWindow.of(viewport, held.size(), held.offset(), raisedForKeyboard()).withZoom(zoom);
+    }
+
+    @Override
+    public void zoomWindow(GobValue window, double factor, PairValue centre) {
+        ShownWindow shown = whereShown(window);
+        int[] to = shown.mapForward(centre.x(), centre.y());
+        int[] from = zoomedFrom.orElse(to);
+        WindowZoom next = shown.zoom().zoomedBy(factor, from[0], from[1], to[0], to[1], shown);
+        if (next.isZoomed()) {
+            zooms.put(window.storage(), next);
+        } else {
+            zooms.remove(window.storage());
+        }
+        zoomedFrom = Optional.of(to);
+        isPictureRequired = true;
     }
 
     private int raisedForKeyboard() {
@@ -463,7 +487,12 @@ public final class OneSurfaceScreen extends GobScreen {
         for (ScreenPost next = posts.poll(); next != null; next = posts.poll()) {
             List<ScreenReport> reports = switch (next) {
                 case ScreenPost.Reported(ScreenReport report) -> List.of(report);
-                case ScreenPost.Pointed(PointerReport report, long receivedAt) -> presses.take(report, receivedAt);
+                case ScreenPost.Pointed(PointerReport report, long receivedAt) -> {
+                    if (report.change() == PointerChange.DOWN) {
+                        zoomedFrom = Optional.empty();
+                    }
+                    yield presses.take(report, receivedAt);
+                }
             };
             reports.forEach(this::address);
         }

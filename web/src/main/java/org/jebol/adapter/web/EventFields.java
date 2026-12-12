@@ -169,6 +169,19 @@ final class EventFields {
         }
     }
 
+    Optional<Double> readNumber(String field) {
+        String posted = asPosted.get(field);
+        if (posted == null || isQuoted(posted)) {
+            return Optional.empty();
+        }
+        try {
+            double read = Double.parseDouble(posted);
+            return Double.isFinite(read) ? Optional.of(read) : Optional.empty();
+        } catch (NumberFormatException notNumber) {
+            return Optional.empty();
+        }
+    }
+
     List<String> itemsIn(String field) {
         return Optional.ofNullable(asPosted.get(field))
                 .filter(posted -> posted.startsWith("[") && posted.endsWith("]"))
