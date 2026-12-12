@@ -5018,7 +5018,13 @@ Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
   on Back: the R3 GUI's event port found its handler through
   `event/window/data`, and Back and Forward carry no window, so every GUI
   app raised an error on either, on every screen. A windowless event now
-  goes down `handle-events`' handlers, as the core's own view does. The
+  goes down `handle-events`' handlers, as the core's own view does, and
+  what they changed is shown then. The check the owner ran by hand is
+  `examples/gesture-check`, and `TouchAndLayoutOnEveryScreenFromTheSourceTest`
+  drives it as fingers and reads what is painted, so the next try by hand
+  answers only what the hardware sends. Its laptop run showed the Mac's
+  rotation reaching the face, so the image style turns its picture as it
+  zooms it. The
   Mac sends it for a three-finger swipe, or a two-finger one where the
   system's "Swipe between pages" is set to it; the default two-finger swipe
   reaches Java as a sideways scroll, which posts nothing, as in R3, and is

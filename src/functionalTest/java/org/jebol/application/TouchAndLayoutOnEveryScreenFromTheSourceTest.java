@@ -12,7 +12,9 @@ import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.host.TouchTarget;
 import org.jebol.domain.host.WindowHistory;
 import org.jebol.domain.render.DrawingCommand;
+import org.jebol.domain.render.PlacedText;
 import org.jebol.domain.render.TextMeasurement;
+import org.jebol.domain.render.Transform;
 import org.jebol.domain.value.PairValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -20,13 +22,19 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 class TouchAndLayoutOnEveryScreenFromTheSourceTest {
 
@@ -138,6 +146,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                 Bounds.standard()
                         .grant(HostService.WINDOWS)
                         .grant(HostService.CLIPBOARD)
+                        .grant(HostService.NAVIGATION)
                         .withTimeLimit(Duration.ofSeconds(50)));
         screen.measure(wide, high);
         answerTo(interpreter, GUI_HELPERS);
@@ -1343,6 +1352,147 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
             tap(interpreter, belowGo);
 
             assertThat(answerTo(interpreter, "clicked")).isEqualTo(TRUE);
+        }
+    }
+
+    @Nested
+    @DisplayName("the gesture check example, as it is painted")
+    class TheGestureCheckExample {
+
+        private static final String GESTURE_CHECK = "/examples/gesture-check/gesture-check.reb";
+
+        private Interpreter showingTheCheck() throws IOException {
+            Interpreter interpreter = onAScreenOf(1280, 800);
+            try (InputStream carried = TouchAndLayoutOnEveryScreenFromTheSourceTest.class
+                    .getResourceAsStream(GESTURE_CHECK)) {
+                answerTo(interpreter, new String(Objects.requireNonNull(carried, GESTURE_CHECK).readAllBytes(),
+                        StandardCharsets.UTF_8));
+            }
+            deliver(interpreter);
+            return interpreter;
+        }
+
+        private void twoFingers(Interpreter interpreter, int[] centre, double from, double to, double turned) {
+            now.addAndGet(1_000);
+            fingersAt(PointerChange.DOWN, centre, from, 0);
+            for (int step = 1; step <= 6; step++) {
+                now.addAndGet(16);
+                fingersAt(PointerChange.MOVE, centre, from + (to - from) * step / 6, turned * step / 6);
+                deliver(interpreter);
+            }
+            fingersAt(PointerChange.UP, centre, to, turned);
+            deliver(interpreter);
+        }
+
+        private void fingersAt(PointerChange change, int[] centre, double apart, double degrees) {
+            double across = Math.cos(Math.toRadians(degrees)) * apart / 2;
+            double down = Math.sin(Math.toRadians(degrees)) * apart / 2;
+            fingerReports(change, 0, now.get(), new int[] {
+                    (int) Math.round(centre[0] - across), (int) Math.round(centre[1] - down)});
+            fingerReports(change, 1, now.get(), new int[] {
+                    (int) Math.round(centre[0] + across), (int) Math.round(centre[1] + down)});
+        }
+
+        private List<String> readPaintedLines() {
+            return viewer.readTheLastPainted().stream()
+                    .filter(DrawingCommand.Text.class::isInstance)
+                    .map(DrawingCommand.Text.class::cast)
+                    .flatMap(text -> text.text().lines().stream())
+                    .map(line -> line.pieces().stream().map(PlacedText.PlacedPiece::text)
+                            .collect(Collectors.joining()))
+                    .toList();
+        }
+
+        private Transform readPictureTransform() {
+            return viewer.readTheLastPainted().stream()
+                    .filter(DrawingCommand.Picture.class::isInstance)
+                    .map(DrawingCommand.Picture.class::cast)
+                    .filter(picture -> picture.image().size().equals(PairValue.of(300, 200)))
+                    .findFirst()
+                    .orElseThrow()
+                    .transform();
+        }
+
+        @Test
+        @DisplayName("each instruction is painted whole on a line of its own")
+        void eachInstructionIsPaintedWhole() throws IOException {
+            showingTheCheck();
+
+            assertThat(readPaintedLines()).contains(
+                    "1. Pinch and turn two fingers on the grey box: the line below says what it heard.",
+                    "2. Pinch and turn two fingers on the checkered picture: it zooms and turns.",
+                    "3. Swipe right with three fingers: back a page. Swipe left: forward.",
+                    "4. Ctrl and the wheel over the grey box: a zoom with the control flag.");
+        }
+
+        @Test
+        @DisplayName("a pinch on the grey box is painted on the line below the instructions")
+        void aPinchIsPainted() throws IOException {
+            Interpreter interpreter = showingTheCheck();
+
+            twoFingers(interpreter, readPlace(interpreter, "on-screen checking face-named checking 'pad"), 100, 200, 0);
+
+            assertThat(readPaintedLines()).anyMatch(line -> line.startsWith("zoom ")
+                    && line.contains("total 2.0") && line.contains("[touch]"));
+        }
+
+        @Test
+        @DisplayName("a turn on the grey box is painted on that line, clockwise")
+        void aTurnIsPainted() throws IOException {
+            Interpreter interpreter = showingTheCheck();
+
+            twoFingers(interpreter, readPlace(interpreter, "on-screen checking face-named checking 'pad"), 160, 160, 90);
+
+            assertThat(readPaintedLines()).anyMatch(line -> line.startsWith("rotate ")
+                    && line.contains("total 90"));
+        }
+
+        @Test
+        @DisplayName("Ctrl and the wheel over the grey box are painted as a zoom saying control")
+        void controlAndTheWheelArePainted() throws IOException {
+            Interpreter interpreter = showingTheCheck();
+            int[] at = readPlace(interpreter, "on-screen checking face-named checking 'pad");
+
+            point(ScreenEventType.MOVE, at[0], at[1]);
+            screen.report(ScreenEventType.ZOOM,
+                    new ScreenEventDetail.Gestured(at[0], at[1], 1.25, Set.of(PointerFlag.CONTROL)));
+            deliver(interpreter);
+
+            assertThat(readPaintedLines()).anyMatch(line -> line.startsWith("zoom 1.25")
+                    && line.contains("[control]"));
+        }
+
+        @Test
+        @DisplayName("an operator's Back is painted on the history line, as a swipe gives one")
+        void backIsPainted() throws IOException {
+            Interpreter interpreter = showingTheCheck();
+
+            screen.navigation().reportMoveRequest(ScreenEventType.BACK);
+            deliver(interpreter);
+
+            assertThat(readPaintedLines()).contains("History: at [page 2]");
+        }
+
+        @Test
+        @DisplayName("a pinch on the picture paints it twice as large")
+        void aPinchZoomsThePicture() throws IOException {
+            Interpreter interpreter = showingTheCheck();
+
+            twoFingers(interpreter, readPlace(interpreter, "on-screen checking face-named checking 'picture"), 100, 200, 0);
+
+            Transform drawn = readPictureTransform();
+            assertThat(Math.hypot(drawn.acrossScale(), drawn.downSkew())).isCloseTo(2.0, within(0.05));
+        }
+
+        @Test
+        @DisplayName("a turn on the picture paints it turned the same way")
+        void aTurnTurnsThePicture() throws IOException {
+            Interpreter interpreter = showingTheCheck();
+
+            twoFingers(interpreter, readPlace(interpreter, "on-screen checking face-named checking 'picture"), 160, 160, 90);
+
+            Transform drawn = readPictureTransform();
+            assertThat(Math.toDegrees(Math.atan2(drawn.downSkew(), drawn.acrossScale()))).isCloseTo(90.0, within(2.0));
         }
     }
 

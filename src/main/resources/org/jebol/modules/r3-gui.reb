@@ -2002,6 +2002,7 @@ unless event/window [
 foreach hand gui-event-port/extra/handlers [
 if all [event? event hand/name <> 'gui] [event: hand/do-event event]
 ]
+show-now
 return tail? system/view/screen-gob
 ]
 either all [
@@ -4330,17 +4331,30 @@ faced: [
 img: make image! 50x50
 picture-origin: 0x0
 picture-zoom: 1.0
+picture-angle: 0.0
+picture-pivot: 0x0
+picture-unpivot: 0x0
 ]
 draw: [
 pen edge-color
 line-width edge-size
 box 1x1 area-size 3
 clip 0x0 area-size
+translate picture-pivot
+rotate picture-angle
+translate picture-unpivot
 translate picture-origin
 scale picture-zoom picture-zoom
 image img
 ]
 actors: [
+on-rotate: [
+face/facets/picture-pivot: face/facets/area-size / 2
+face/facets/picture-unpivot: negate face/facets/picture-pivot
+face/facets/picture-angle: modulo face/facets/picture-angle + arg/data 360
+draw-face face
+none
+]
 on-zoom: [
 was: face/facets/picture-zoom
 zoomed: max 1.0 min 5.0 was * arg/data
