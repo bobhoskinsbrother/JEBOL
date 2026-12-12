@@ -44,6 +44,16 @@ print-places: does [
 ]
 places: does [reduce [middle-on-screen the-scroller middle-on-screen the-slider middle-on-screen the-field]]
 
+gui-awake: :gui-event-port/awake
+gui-event-port/awake: func [event /local woken] [
+    woken: gui-awake event
+    if find [up alt-up] event/type [
+        print-places
+        print "lifted"
+    ]
+    woken
+]
+
 loop 4 [wait [gui-event-port 0]]
 print-places
 print "open"

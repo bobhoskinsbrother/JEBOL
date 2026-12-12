@@ -41,6 +41,7 @@ final class TheApp {
     private static final String RESTART_EXTRA = "restart";
     private static final String TRUST_EXTRA = "trust";
     private static final String RESTART_MARKER = "restarted ";
+    private static final String LIFTED = "lifted";
     private static final int COLOUR_SAMPLE_STEP = 12;
     private static final Duration TO_OPEN = Duration.ofSeconds(30);
     private static final long POLL_MILLISECONDS = 200;
@@ -357,6 +358,22 @@ final class TheApp {
         Rect view = theViewsBounds();
         device.drag(view.left + toPixels(fromDp[0]), view.top + toPixels(fromDp[1]),
                 view.left + toPixels(toDp[0]), view.top + toPixels(toDp[1]), 40);
+    }
+
+    void dragAndWaitForTheLift(int[] fromDp, int[] toDp, Duration patience) {
+        long liftsBefore = countLifts();
+        drag(fromDp, toDp);
+        long givenUpAt = System.nanoTime() + patience.toNanos();
+        while (countLifts() == liftsBefore) {
+            if (System.nanoTime() > givenUpAt) {
+                throw new AssertionError("the finger was not heard to lift in " + patience + "; printed: " + printed());
+            }
+            pause();
+        }
+    }
+
+    private long countLifts() {
+        return printed().stream().filter(LIFTED::equals).count();
     }
 
     Rect theViewsBounds() {
