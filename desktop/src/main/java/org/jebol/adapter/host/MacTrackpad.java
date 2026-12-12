@@ -32,8 +32,8 @@ final class MacTrackpad {
 
     static Optional<ScreenEventType> swiped(String direction) {
         return switch (direction) {
-            case "swipedLeft" -> Optional.of(ScreenEventType.BACK);
-            case "swipedRight" -> Optional.of(ScreenEventType.FORWARD);
+            case "swipedRight" -> Optional.of(ScreenEventType.BACK);
+            case "swipedLeft" -> Optional.of(ScreenEventType.FORWARD);
             default -> Optional.empty();
         };
     }

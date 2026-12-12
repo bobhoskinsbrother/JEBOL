@@ -57,7 +57,7 @@ checking: view/no-wait [
     title "Gesture Check"
     text "1. Pinch and turn two fingers on the grey box: the line below says what it heard." 600x24
     text "2. Pinch and turn two fingers on the checkered picture: it zooms and turns." 600x24
-    text "3. Swipe right with three fingers: back a page. Swipe left: forward." 600x24
+    text "3. Swipe left with three fingers: back a page. Swipe right: forward." 600x24
     text "4. Ctrl and the wheel over the grey box: a zoom with the control flag." 600x24
     heard: status-line "Nothing heard yet."
     place: status-line "History: at [page 3]"

@@ -5009,12 +5009,13 @@ Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
   never held `job` and `alarm`, though the datatype took them and a test
   said it did: the test looked for "none" where a script shows `_`.
 - **Swipe back on the Mac (stage 4).** The same listener takes the JDK's
-  `SwipeListener`: fingers moving right are Back and left Forward, as in
-  Safari, through the history the mouse's side buttons already move. The
-  JDK's `GestureHandler` calls `swipedLeft` when the swipe's x is below
-  nothing, and on the owner's Intel MacBook fingers moving right arrive as
-  `swipedLeft`, so the names are the reverse of the fingers' way; the first
-  build followed the names and was backwards. That same try crashed the app
+  `SwipeListener`: fingers moving left are Back and right Forward, through
+  the history the mouse's side buttons already move. That is the owner's
+  choice after trying both on an Intel MacBook, and the reverse of Safari's
+  default. The JDK's `GestureHandler` calls `swipedLeft` when the swipe's x
+  is below nothing, and on that MacBook fingers moving right arrive as
+  `swipedLeft`, so the JDK's names are the reverse of the fingers' way and
+  Back is `swipedRight`. The first try crashed the app
   on Back: the R3 GUI's event port found its handler through
   `event/window/data`, and Back and Forward carry no window, so every GUI
   app raised an error on either, on every screen. A windowless event now
