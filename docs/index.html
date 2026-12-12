@@ -359,8 +359,7 @@ save %photo.png shot
 cam: open [scheme: 'camera size: 1280x720 rate: 30]
 cam/awake: func [event] [
     if all [event/type = 'read open? event/port] [
-        preview/facets/img: copy event/port
-        draw-face preview
+        show-picture preview copy event/port
         show-now
     ]
     false
@@ -370,7 +369,7 @@ close cam
 
 foreach c query camera:// 'devices [print [c/id c/name c/facing]]</pre>
 
-<p><code>read</code> returns one <code>image!</code>. An open port gets a <code>read</code> event for each new frame, and <code>copy</code> returns the newest one; frames are never queued. A frame that arrives just before <code>close</code> still sends its event, so the handler checks <code>open? event/port</code>. A camera event is not a GUI event, so the handler calls <code>show-now</code> to draw the faces it changed. <code>query camera:// 'devices</code> returns the cameras as objects with <code>id</code>, <code>name</code> and <code>facing</code> (<code>front</code>, <code>back</code> or <code>external</code>). <code>query</code> on an open port also returns <code>size</code> and <code>rate</code>, the mode the camera gave.</p>
+<p><code>read</code> returns one <code>image!</code>. An open port gets a <code>read</code> event for each new frame, and <code>copy</code> returns the newest one; frames are never queued. A frame that arrives just before <code>close</code> still sends its event, so the handler checks <code>open? event/port</code>. A camera event is not a GUI event, so the handler calls <code>show-now</code> to draw the faces it changed. A camera may not have the size asked for, and the GUI's <code>image</code> face draws a picture at its own size from its top-left corner, so a larger frame is cut off. The example app's <code>camera-view.reb</code> adds a <code>camera-view</code> style and <code>show-picture face picture</code>, which draws the frame as large as fits the face, centred, with its shape kept. DRAW's <code>image picture from to</code> stretches it as it is painted, so nothing is resized in the script. <code>query camera:// 'devices</code> returns the cameras as objects with <code>id</code>, <code>name</code> and <code>facing</code> (<code>front</code>, <code>back</code> or <code>external</code>). <code>query</code> on an open port also returns <code>size</code> and <code>rate</code>, the mode the camera gave.</p>
 
 <p>The URL chooses the camera: <code>camera://2</code> is the second in the list, and <code>camera://front</code> and <code>camera://back</code> the first facing each way. <code>size</code> and <code>rate</code> in the spec block ask for a mode, and the camera's nearest is given. <code>timeout</code> is the seconds <code>read</code> waits for a frame, 30 by default.</p>
 
