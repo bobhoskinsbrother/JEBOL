@@ -6,21 +6,13 @@ class JebolInput {
     window.addEventListener('resize', () => this.reportViewportSize());
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', pointer => {
-      if (pointer.isPrimary) {
-        canvas.setPointerCapture(pointer.pointerId);
-        this.reportPointer('down', pointer);
-      }
+      canvas.setPointerCapture(pointer.pointerId);
+      this.reportPointer('down', pointer);
     });
-    canvas.addEventListener('pointerup', pointer => {
-      if (pointer.isPrimary) {
-        this.reportPointer('up', pointer);
-      }
-    });
-    canvas.addEventListener('pointermove', pointer => {
-      if (pointer.isPrimary) {
-        this.reportPointer('move', pointer);
-      }
-    });
+    canvas.addEventListener('pointerup', pointer => this.reportPointer('up', pointer));
+    canvas.addEventListener('pointercancel', pointer => this.reportPointer('cancel', pointer));
+    canvas.addEventListener('pointermove', pointer => this.reportPointer('move', pointer));
+    canvas.addEventListener('contextmenu', menu => menu.preventDefault());
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => this.reportKeyboard());
     }
@@ -33,13 +25,29 @@ class JebolInput {
     this.report({ type: 'measure', wide: window.innerWidth, high: window.innerHeight });
   }
 
-  reportPointer(kind, pointer) {
+  reportPointer(change, pointer) {
     this.report({
-      type: kind,
+      type: 'pointer',
+      change: change,
+      id: pointer.pointerId,
+      at: Math.round(pointer.timeStamp),
       across: Math.round(pointer.offsetX),
       down: Math.round(pointer.offsetY),
-      pointer: JebolInput.isTouch(pointer) ? 'touch' : 'mouse'
+      button: JebolInput.nameButton(pointer.button),
+      pointer: JebolInput.isTouch(pointer) ? 'touch' : 'mouse',
+      control: pointer.ctrlKey ? 1 : 0,
+      shift: pointer.shiftKey ? 1 : 0
     });
+  }
+
+  static nameButton(button) {
+    if (button === 2) {
+      return 'secondary';
+    }
+    if (button === 1) {
+      return 'middle';
+    }
+    return 'main';
   }
 
   static isTouch(pointer) {

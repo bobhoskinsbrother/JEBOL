@@ -3,6 +3,9 @@ package org.jebol.adapter.host;
 import org.jebol.application.DefaultFont;
 import org.jebol.domain.host.WindowHistory;
 import org.jebol.domain.host.FilePort;
+import org.jebol.domain.host.PointerButton;
+import org.jebol.domain.host.PointerFlag;
+import org.jebol.domain.host.PointerPresses;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.host.GobScreen;
@@ -84,19 +87,51 @@ public final class DesktopScreen extends GobScreen {
         chords.keyDirection(keyCode, modifiers).ifPresent(navigation()::reportMoveRequest);
     }
 
-    void pressButton(int button, int across, int down, GobValue window) {
+    void pressButton(int button, int across, int down, int modifiersEx, int clickCount, GobValue window) {
         if (chords.isSidewaysTurn(button)) {
             return;
         }
-        post(ScreenEventType.DOWN, window, new ScreenEventDetail.At(across, down));
+        Set<PointerFlag> flags = flagsHeld(modifiersEx);
+        if (isDoubleClick(clickCount)) {
+            flags.add(PointerFlag.DOUBLE);
+        }
+        post(PointerPresses.pressType(pointerButton(button)), window, new ScreenEventDetail.Pointer(across, down, flags));
         chords.buttonDirection(button).ifPresent(navigation()::reportMoveRequest);
     }
 
-    void releaseButton(int button, int across, int down, GobValue window) {
+    void releaseButton(int button, int across, int down, int modifiersEx, GobValue window) {
         if (chords.isSidewaysTurn(button)) {
             return;
         }
-        post(ScreenEventType.UP, window, new ScreenEventDetail.At(across, down));
+        post(PointerPresses.liftType(pointerButton(button)), window,
+                new ScreenEventDetail.Pointer(across, down, flagsHeld(modifiersEx)));
+    }
+
+    void movePointer(int across, int down, int modifiersEx, GobValue window) {
+        post(ScreenEventType.MOVE, window, new ScreenEventDetail.Pointer(across, down, flagsHeld(modifiersEx)));
+    }
+
+    private static boolean isDoubleClick(int clickCount) {
+        return clickCount > 0 && clickCount % 2 == 0;
+    }
+
+    private static PointerButton pointerButton(int button) {
+        return switch (button) {
+            case MouseEvent.BUTTON2 -> PointerButton.MIDDLE;
+            case MouseEvent.BUTTON3 -> PointerButton.SECONDARY;
+            default -> PointerButton.MAIN;
+        };
+    }
+
+    private static Set<PointerFlag> flagsHeld(int modifiersEx) {
+        Set<PointerFlag> flags = EnumSet.noneOf(PointerFlag.class);
+        if ((modifiersEx & InputEvent.CTRL_DOWN_MASK) != 0) {
+            flags.add(PointerFlag.CONTROL);
+        }
+        if ((modifiersEx & InputEvent.SHIFT_DOWN_MASK) != 0) {
+            flags.add(PointerFlag.SHIFT);
+        }
+        return flags;
     }
 
     public DesktopScreen wearing(AppIcon appsOwn) {
@@ -495,12 +530,14 @@ public final class DesktopScreen extends GobScreen {
 
             @Override
             public void mousePressed(MouseEvent down) {
-                pressButton(down.getButton(), unscaled(gob, down.getX()), unscaled(gob, down.getY()), gob);
+                pressButton(down.getButton(), unscaled(gob, down.getX()), unscaled(gob, down.getY()),
+                        down.getModifiersEx(), down.getClickCount(), gob);
             }
 
             @Override
             public void mouseReleased(MouseEvent up) {
-                releaseButton(up.getButton(), unscaled(gob, up.getX()), unscaled(gob, up.getY()), gob);
+                releaseButton(up.getButton(), unscaled(gob, up.getX()), unscaled(gob, up.getY()),
+                        up.getModifiersEx(), gob);
             }
 
             @Override
@@ -519,12 +556,13 @@ public final class DesktopScreen extends GobScreen {
 
             @Override
             public void mouseMoved(MouseEvent moved) {
-                post(ScreenEventType.MOVE, gob, locatePointer(gob, moved));
+                movePointer(unscaled(gob, moved.getX()), unscaled(gob, moved.getY()), moved.getModifiersEx(), gob);
             }
 
             @Override
             public void mouseDragged(MouseEvent dragged) {
-                post(ScreenEventType.MOVE, gob, locatePointer(gob, dragged));
+                movePointer(unscaled(gob, dragged.getX()), unscaled(gob, dragged.getY()), dragged.getModifiersEx(),
+                        gob);
             }
         });
         frame.getContentPane().addMouseWheelListener(new MouseWheelListener() {
@@ -540,10 +578,6 @@ public final class DesktopScreen extends GobScreen {
                                         unscaled(gob, turnedBy.getY()), turning.amount())));
             }
         });
-    }
-
-    private ScreenEventDetail locatePointer(GobValue gob, MouseEvent pointer) {
-        return new ScreenEventDetail.At(unscaled(gob, pointer.getX()), unscaled(gob, pointer.getY()));
     }
 
     private void queueKey(int keyCode, char typed, ScreenEventType typing, ScreenEventType naming,

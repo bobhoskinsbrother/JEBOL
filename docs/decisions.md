@@ -4936,6 +4936,20 @@ section of `spec/screen.allium`.
 Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
 `goals.md`, goal 2.
 
+- **Every host reports a press as R3's does (stage 0).** Planning found
+  three gaps: only Android counted a double press, no host sent `alt-down`
+  or `aux-down`, and no pointer event said `control` or `shift`. A pointer
+  event's detail is now `ScreenEventDetail.Pointer` with its flags, in place
+  of `Touched` and `PressedTwice`. Android and the page report raw pointers
+  to `OneSurfaceScreen`, whose `PointerPresses` counts the second press of
+  the same button within the window and the slop (Android's
+  `ViewConfiguration` numbers in dp; the page 500 ms, 8 dp and 100 dp) and
+  ignores any pointer but the first, as `DoubleTaps` and `JebolView` did.
+  The desktop takes `double` from AWT's click count on an even count, as
+  Windows alternates `WM_LBUTTONDBLCLK` and `WM_LBUTTONDOWN`, so the
+  system's own double-click time holds. The right button is `alt-down` and
+  the middle `aux-down` everywhere, as `host-event.c` sends them, and the
+  page no longer shows the browser's menu on a right click.
 - **One recogniser in the core.** Android and the page report raw pointers
   (each finger's id, down, move, up, place and time); the Mac's trackpad and
   Ctrl plus wheel on Windows and in the page report a ready-made zoom,

@@ -9,6 +9,7 @@ import org.jebol.domain.eval.EventPath;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Place;
+import org.jebol.domain.host.PointerFlag;
 import org.jebol.domain.host.ScreenEvent;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.value.AnyBlockValue;
@@ -281,19 +282,29 @@ public class WaitNative extends PortWakingNative {
     private EventValue raiseFlags(EventValue made, ScreenEventDetail detail) {
         return switch (detail) {
             case ScreenEventDetail.Arrived(Place place) -> made.withHeldData(place.asBlock());
-            case ScreenEventDetail.Touched touched -> made.withFlag(EventValue.Flag.TOUCH);
-            case ScreenEventDetail.PressedTwice(ScreenEventDetail press) ->
-                    raiseFlags(made.withFlag(EventValue.Flag.DOUBLE), press);
+            case ScreenEventDetail.Pointer(int across, int down, Set<PointerFlag> flags) -> raisePointerFlags(made, flags);
             default -> made;
         };
     }
 
+    private static EventValue raisePointerFlags(EventValue made, Set<PointerFlag> flags) {
+        EventValue raised = made;
+        for (PointerFlag flag : flags) {
+            raised = raised.withFlag(switch (flag) {
+                case DOUBLE -> EventValue.Flag.DOUBLE;
+                case CONTROL -> EventValue.Flag.CONTROL;
+                case SHIFT -> EventValue.Flag.SHIFT;
+                case TOUCH -> EventValue.Flag.TOUCH;
+            });
+        }
+        return raised;
+    }
+
     private List<Value> writeDetail(ScreenEventDetail detail) {
         return switch (detail) {
-            case ScreenEventDetail.PressedTwice(ScreenEventDetail press) -> writeDetail(press);
             case ScreenEventDetail.At(int across, int down) ->
                     List.of(SetWordValue.of("offset"), PairValue.of(across, down));
-            case ScreenEventDetail.Touched(int across, int down) ->
+            case ScreenEventDetail.Pointer(int across, int down, Set<PointerFlag> flags) ->
                     List.of(SetWordValue.of("offset"), PairValue.of(across, down));
             case ScreenEventDetail.Typed(int codepoint) ->
                     List.of(SetWordValue.of("key"), CharacterValue.of(codepoint));

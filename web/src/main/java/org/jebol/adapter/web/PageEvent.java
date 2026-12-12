@@ -3,6 +3,9 @@ package org.jebol.adapter.web;
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.Navigation;
+import org.jebol.domain.host.PointerButton;
+import org.jebol.domain.host.PointerChange;
+import org.jebol.domain.host.PointerReport;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.value.EventCatalogue;
@@ -165,7 +168,7 @@ final class PageEvent {
 
     Optional<ScreenEventDetail> readDetails(ScreenEventType eventType) {
         return switch (eventType) {
-            case DOWN, UP, MOVE -> pointerLocation();
+            case DOWN, UP, MOVE, ALT_DOWN, ALT_UP, AUX_DOWN, AUX_UP -> Optional.empty();
             case KEY, KEY_UP -> eventFields.readWholeNumber("code")
                     .filter(this::isCharacter)
                     .map(ScreenEventDetail.Typed::new);
@@ -201,14 +204,41 @@ final class PageEvent {
                 && (code < Character.MIN_SURROGATE || code > Character.MAX_SURROGATE);
     }
 
-    private Optional<ScreenEventDetail> pointerLocation() {
-        Optional<Integer> across = eventFields.readWholeNumber("across");
-        Optional<Integer> down = eventFields.readWholeNumber("down");
-        if (across.isEmpty() || down.isEmpty()) {
+    boolean isPointer() {
+        return eventFields.text("type").filter("pointer"::equals).isPresent();
+    }
+
+    Optional<PointerReport> readPointer() {
+        if (!isPointer()) {
             return Optional.empty();
         }
-        return Optional.of(eventFields.text("pointer").filter("touch"::equals).isPresent()
-                ? new ScreenEventDetail.Touched(across.get(), down.get())
-                : new ScreenEventDetail.At(across.get(), down.get()));
+        Optional<PointerChange> change = eventFields.text("change").flatMap(PageEvent::findChangeNamed);
+        Optional<Integer> pointer = eventFields.readWholeNumber("id");
+        Optional<Integer> at = eventFields.readWholeNumber("at");
+        Optional<Integer> across = eventFields.readWholeNumber("across");
+        Optional<Integer> down = eventFields.readWholeNumber("down");
+        if (change.isEmpty() || pointer.isEmpty() || at.isEmpty() || across.isEmpty() || down.isEmpty()) {
+            return Optional.empty();
+        }
+        PointerButton button = eventFields.text("button").flatMap(PageEvent::findButtonNamed).orElse(PointerButton.MAIN);
+        return Optional.of(new PointerReport(change.get(), pointer.get(), at.get(), across.get(), down.get(), button,
+                eventFields.text("pointer").filter("touch"::equals).isPresent(),
+                isHeld("control"), isHeld("shift")));
+    }
+
+    private boolean isHeld(String key) {
+        return eventFields.readWholeNumber(key).filter(held -> held != 0).isPresent();
+    }
+
+    private static Optional<PointerChange> findChangeNamed(String word) {
+        return Arrays.stream(PointerChange.values())
+                .filter(change -> change.name().toLowerCase(Locale.ROOT).equals(word))
+                .findFirst();
+    }
+
+    private static Optional<PointerButton> findButtonNamed(String word) {
+        return Arrays.stream(PointerButton.values())
+                .filter(button -> button.name().toLowerCase(Locale.ROOT).equals(word))
+                .findFirst();
     }
 }

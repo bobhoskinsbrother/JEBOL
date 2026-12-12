@@ -3,6 +3,11 @@ package org.jebol.application;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.ImagePort;
 import org.jebol.domain.host.NavigationPort;
+import org.jebol.domain.host.DoublePressRule;
+import org.jebol.domain.host.PointerFlag;
+import org.jebol.domain.host.PointerPresses;
+import org.jebol.domain.host.PointerReport;
+import org.jebol.domain.host.ScreenReport;
 import org.jebol.domain.host.ScreenCursor;
 import org.jebol.domain.host.ScreenEvent;
 import org.jebol.domain.host.ScreenEventDetail;
@@ -44,6 +49,7 @@ public final class OneSurfaceScreen extends GobScreen {
     private final List<GobValue> gobValues = new ArrayList<>();
     private final WindowsOnOneSurface surface = new WindowsOnOneSurface();
     private final Queue<ScreenPost> posts = new ConcurrentLinkedQueue<>();
+    private final PointerPresses presses;
     private final Queue<ScreenMeasurement> measurements = new ConcurrentLinkedQueue<>();
     private final Map<GobStorage, PlaceBeforeMaximising> maximised = new IdentityHashMap<>();
     private final Set<GobStorage> minimised = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -60,6 +66,7 @@ public final class OneSurfaceScreen extends GobScreen {
         super(millisecondsNow, navigation);
         this.viewer = viewer;
         this.font = font;
+        this.presses = new PointerPresses(viewer.doublePressRule());
     }
 
     public static OneSurfaceScreen showTo(Viewer viewer, NavigationPort navigation, FilePort files) {
@@ -182,7 +189,11 @@ public final class OneSurfaceScreen extends GobScreen {
     }
 
     public void report(ScreenEventType kind, ScreenEventDetail detail) {
-        posts.add(new ScreenPost(kind, detail));
+        posts.add(new ScreenPost.Reported(new ScreenReport(kind, detail)));
+    }
+
+    public void reportPointer(PointerReport report) {
+        posts.add(new ScreenPost.Pointed(report));
     }
 
     public void hideSurface() {
@@ -413,12 +424,9 @@ public final class OneSurfaceScreen extends GobScreen {
     }
 
     private boolean isOnAttachedGob(ScreenEventDetail detail) {
-        if (detail instanceof ScreenEventDetail.PressedTwice(ScreenEventDetail press)) {
-            return isOnAttachedGob(press);
-        }
         int[] at = switch (detail) {
             case ScreenEventDetail.At(int across, int down) -> new int[] {across, down};
-            case ScreenEventDetail.Touched(int across, int down) -> new int[] {across, down};
+            case ScreenEventDetail.Pointer(int across, int down, Set<PointerFlag> flags) -> new int[] {across, down};
             default -> null;
         };
         if (at == null || keptAboveTheKeyboard.isEmpty()) {
@@ -451,16 +459,27 @@ public final class OneSurfaceScreen extends GobScreen {
 
     private void addressAllEvents() {
         for (ScreenPost next = posts.poll(); next != null; next = posts.poll()) {
-            if (next.type() == ScreenEventType.DOWN && keptAboveTheKeyboard.isPresent()
-                    && !isOnAttachedGob(next.detail())) {
-                lowerKeyboard();
-            }
-            List<ScreenEvent> events = surface.address(next.type(), next.detail(), listWindowsFromBottomToTop(),
-                    this::whereShown);
-            for (ScreenEvent event : events) {
-                queued.add(event.type(), event.window(), event.detail());
-            }
+            List<ScreenReport> reports = switch (next) {
+                case ScreenPost.Reported(ScreenReport report) -> List.of(report);
+                case ScreenPost.Pointed(PointerReport report) -> presses.take(report);
+            };
+            reports.forEach(this::address);
         }
+    }
+
+    private void address(ScreenReport report) {
+        if (isPress(report.type()) && keptAboveTheKeyboard.isPresent() && !isOnAttachedGob(report.detail())) {
+            lowerKeyboard();
+        }
+        List<ScreenEvent> events = surface.address(report.type(), report.detail(), listWindowsFromBottomToTop(),
+                this::whereShown);
+        for (ScreenEvent event : events) {
+            queued.add(event.type(), event.window(), event.detail());
+        }
+    }
+
+    private static boolean isPress(ScreenEventType type) {
+        return type == ScreenEventType.DOWN || type == ScreenEventType.ALT_DOWN || type == ScreenEventType.AUX_DOWN;
     }
 
     private void dispatchToInterpreter(int wide, int high) {
@@ -537,6 +556,9 @@ public final class OneSurfaceScreen extends GobScreen {
         default TouchTarget touchTarget() {
             return TouchTarget.REACH;
         }
+        default DoublePressRule doublePressRule() {
+            return DoublePressRule.onThePage();
+        }
         default int screenDpi() {
             return CSS_PIXELS_PER_INCH;
         }
@@ -547,7 +569,13 @@ public final class OneSurfaceScreen extends GobScreen {
         }
     }
 
-    private record ScreenPost(ScreenEventType type, ScreenEventDetail detail) {
+    private sealed interface ScreenPost {
+
+        record Reported(ScreenReport report) implements ScreenPost {
+        }
+
+        record Pointed(PointerReport report) implements ScreenPost {
+        }
     }
 
     private record ScreenMeasurement(int width, int height) {

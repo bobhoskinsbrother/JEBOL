@@ -45,6 +45,9 @@ handle-events [
     priority: 90
     handler: func [event] [
         print ["clicked" event/offset]
+        if find [down alt-down aux-down] event/type [
+            print ["pressed" event/type mold any [event/flags []]]
+        ]
         event
     ]
 ]
@@ -298,8 +301,19 @@ const keysThatTypeAControlCharacter = {
   Backspace: 8, Tab: 9, Enter: 13, Escape: 27, Delete: 127
 };
 
-function tellWhereThePointerIs(kind, pointer) {
-  tellTheWorker({ type: kind, across: Math.round(pointer.offsetX), down: Math.round(pointer.offsetY) });
+function tellWhereThePointerIs(change, pointer) {
+  tellTheWorker({
+    type: 'pointer',
+    change: change,
+    id: pointer.pointerId,
+    at: Math.round(pointer.timeStamp),
+    across: Math.round(pointer.offsetX),
+    down: Math.round(pointer.offsetY),
+    button: pointer.button === 2 ? 'secondary' : pointer.button === 1 ? 'middle' : 'main',
+    pointer: pointer.pointerType === 'touch' || pointer.pointerType === 'pen' ? 'touch' : 'mouse',
+    control: pointer.ctrlKey ? 1 : 0,
+    shift: pointer.shiftKey ? 1 : 0
+  });
 }
 
 function theCharacterTyped(pressed) {
@@ -321,9 +335,15 @@ function tellTheKey(pressed, typing, naming) {
 }
 
 window.addEventListener('resize', sayHowBigWeAre);
-canvas.addEventListener('mousedown', pointer => tellWhereThePointerIs('down', pointer));
-canvas.addEventListener('mouseup', pointer => tellWhereThePointerIs('up', pointer));
-canvas.addEventListener('mousemove', pointer => tellWhereThePointerIs('move', pointer));
+canvas.style.touchAction = 'none';
+canvas.addEventListener('pointerdown', pointer => {
+  canvas.setPointerCapture(pointer.pointerId);
+  tellWhereThePointerIs('down', pointer);
+});
+canvas.addEventListener('pointerup', pointer => tellWhereThePointerIs('up', pointer));
+canvas.addEventListener('pointercancel', pointer => tellWhereThePointerIs('cancel', pointer));
+canvas.addEventListener('pointermove', pointer => tellWhereThePointerIs('move', pointer));
+canvas.addEventListener('contextmenu', menu => menu.preventDefault());
 window.addEventListener('keydown', pressed => tellTheKey(pressed, 'key', 'control'));
 window.addEventListener('keyup', pressed => tellTheKey(pressed, 'key-up', 'control-up'));
 window.addEventListener('beforeunload', () => tellTheWorker({ type: 'close' }));

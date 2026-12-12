@@ -221,11 +221,14 @@ and the survey's opened off the screen's right edge until goal 2d.
 Decision 79 has the choices, `spec/screen.allium` and `spec/android.allium`
 the rules, and the guide (`docs/index.html`) what a script sees.
 
-**A finger is touch.** `JebolView` reports a pointer whose tool type is
-anything but `TOOL_TYPE_MOUSE` as `ScreenEventDetail.Touched`, so a finger
-and a stylus say `touch` in `event/flags` and a mouse plugged into the
-device does not. An unknown tool type is a finger: on a touchscreen that is
-what it is.
+**A finger is touch.** `JebolView` hands every pointer to `AndroidPointers`,
+which reports each as it touches, moves, lifts or is cancelled: its id, its
+place in dp, the time, its button, the keys held, and whether a finger or a
+stylus made it, so those say `touch` in `event/flags` and a mouse plugged
+into the device does not. The core's `PointerPresses` decides what the
+script hears: the first pointer down and no other, and `double` on a second
+press within `ViewConfiguration`'s double-tap timeout and slop (decision
+88). A mouse's secondary button is `alt-down` and its tertiary `aux-down`.
 
 **The keyboard rises for a field alone.** `JebolView` is a text editor only
 while the keyboard is wanted, so a tap on a slider raises nothing. The 2010

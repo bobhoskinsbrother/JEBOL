@@ -3,6 +3,10 @@ package org.jebol.application;
 import org.jebol.adapter.host.ClasspathFiles;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.host.PointerButton;
+import org.jebol.domain.host.PointerChange;
+import org.jebol.domain.host.PointerFlag;
+import org.jebol.domain.host.PointerReport;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.host.TouchTarget;
@@ -19,6 +23,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -151,7 +156,16 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
     }
 
     private void touch(ScreenEventType kind, int across, int down) {
-        screen.report(kind, new ScreenEventDetail.Touched(across, down));
+        screen.report(kind, new ScreenEventDetail.Pointer(across, down, Set.of(PointerFlag.TOUCH)));
+    }
+
+    private static PointerReport raw(PointerChange change, int pointer, long at, int[] place,
+                                     PointerButton button, boolean byTouch, boolean shift) {
+        return new PointerReport(change, pointer, at, place[0], place[1], button, byTouch, false, shift);
+    }
+
+    private void fingerReports(PointerChange change, int pointer, long at, int[] place) {
+        screen.reportPointer(raw(change, pointer, at, place, PointerButton.MAIN, true, false));
     }
 
     private void point(ScreenEventType kind, int across, int down) {
@@ -261,7 +275,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
         private void touchTwice(Interpreter interpreter, int[] at) {
             tap(interpreter, at);
             screen.report(ScreenEventType.DOWN,
-                    new ScreenEventDetail.PressedTwice(new ScreenEventDetail.Touched(at[0], at[1])));
+                    new ScreenEventDetail.Pointer(at[0], at[1], Set.of(PointerFlag.DOUBLE, PointerFlag.TOUCH)));
             touch(ScreenEventType.UP, at[0], at[1]);
             deliver(interpreter);
         }
@@ -270,7 +284,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
             point(ScreenEventType.DOWN, at[0], at[1]);
             point(ScreenEventType.UP, at[0], at[1]);
             screen.report(ScreenEventType.DOWN,
-                    new ScreenEventDetail.PressedTwice(new ScreenEventDetail.At(at[0], at[1])));
+                    new ScreenEventDetail.Pointer(at[0], at[1], Set.of(PointerFlag.DOUBLE)));
             point(ScreenEventType.UP, at[0], at[1]);
             deliver(interpreter);
         }
@@ -322,13 +336,140 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                     ]""");
             int[] corner = readPlace(interpreter, "w/offset");
 
-            screen.report(ScreenEventType.DOWN, new ScreenEventDetail.PressedTwice(
-                    new ScreenEventDetail.Touched(corner[0] + 10, corner[1] + 20)));
-            screen.report(ScreenEventType.DOWN, new ScreenEventDetail.PressedTwice(
-                    new ScreenEventDetail.At(corner[0] + 30, corner[1] + 40)));
+            screen.report(ScreenEventType.DOWN, new ScreenEventDetail.Pointer(
+                    corner[0] + 10, corner[1] + 20, Set.of(PointerFlag.DOUBLE, PointerFlag.TOUCH)));
+            screen.report(ScreenEventType.DOWN, new ScreenEventDetail.Pointer(
+                    corner[0] + 30, corner[1] + 40, Set.of(PointerFlag.DOUBLE)));
 
             assertThat(answerTo(interpreter, "wait [system/ports/event 0]  seen"))
                     .isEqualTo("[[10x20 [double touch]] [30x40 [double]]]");
+        }
+    }
+
+    @Nested
+    @DisplayName("pointers a platform reports raw")
+    class RawPointers {
+
+        private Interpreter watchingEveryPress(Interpreter interpreter) {
+            answerTo(interpreter, """
+                    seen: copy []
+                    w: view/no-wait make gob! [size: 300x300 color: 10.20.30]
+                    handle-events [
+                        name: 'watching
+                        priority: 90
+                        handler: func [event] [
+                            if find [down up alt-down alt-up aux-down aux-up] event/type [
+                                append/only seen reduce [event/type event/offset event/flags]
+                            ]
+                            event
+                        ]
+                    ]""");
+            return interpreter;
+        }
+
+        private Interpreter withAField(Interpreter interpreter) {
+            answerTo(interpreter, """
+                    w: view/no-wait [words: field 300x24 "hello world"]
+                    words: face-named w 'words
+                    shown: sub-gob? words
+                    place-of: func [index] [
+                        second map-gob-offset/reverse shown
+                            1x8 + caret-to-offset shown back tail shown/text at words/facets/text-edit index
+                    ]
+                    selected: does [
+                        all [words/state/mark-head copy/part words/state/mark-head words/state/mark-tail]
+                    ]""");
+            return interpreter;
+        }
+
+        @Test
+        @DisplayName("a finger's two quick taps on a field select the word under them")
+        void twoQuickTapsSelectTheWord() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            int[] world = readPlace(interpreter, "place-of 9");
+
+            fingerReports(PointerChange.DOWN, 0, 1_000, world);
+            fingerReports(PointerChange.UP, 0, 1_050, world);
+            fingerReports(PointerChange.DOWN, 0, 1_200, world);
+            fingerReports(PointerChange.UP, 0, 1_250, world);
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "to tag! any [selected {}]")).isEqualTo("<world>");
+        }
+
+        @Test
+        @DisplayName("two taps farther apart in time than the page's window select nothing")
+        void twoSlowTapsSelectNothing() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            int[] world = readPlace(interpreter, "place-of 9");
+
+            fingerReports(PointerChange.DOWN, 0, 1_000, world);
+            fingerReports(PointerChange.UP, 0, 1_050, world);
+            fingerReports(PointerChange.DOWN, 0, 1_551, world);
+            fingerReports(PointerChange.UP, 0, 1_600, world);
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "selected")).isEqualTo("_");
+        }
+
+        @Test
+        @DisplayName("a shift press after a double tap moves the selection's end to it, as click-text-face does")
+        void aShiftPressExtendsTheSelection() {
+            Interpreter interpreter = withAField(onAScreenOf(1280, 800));
+            int[] world = readPlace(interpreter, "place-of 9");
+            int[] hello = readPlace(interpreter, "place-of 3");
+
+            fingerReports(PointerChange.DOWN, 0, 1_000, world);
+            fingerReports(PointerChange.UP, 0, 1_050, world);
+            fingerReports(PointerChange.DOWN, 0, 1_200, world);
+            fingerReports(PointerChange.UP, 0, 1_250, world);
+            screen.reportPointer(raw(PointerChange.DOWN, 0, 3_000, hello, PointerButton.MAIN, false, true));
+            screen.reportPointer(raw(PointerChange.UP, 0, 3_050, hello, PointerButton.MAIN, false, true));
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "index? words/state/mark-tail")).isEqualTo("3");
+        }
+
+        @Test
+        @DisplayName("a right press reaches the script as alt-down and alt-up, saying shift when it was held")
+        void aRightPressIsAlt() {
+            Interpreter interpreter = watchingEveryPress(onAScreenOf(1280, 800));
+            int[] corner = readPlace(interpreter, "w/offset");
+            int[] place = moved(corner, 10, 20);
+
+            screen.reportPointer(raw(PointerChange.DOWN, 0, 1_000, place, PointerButton.SECONDARY, false, true));
+            screen.reportPointer(raw(PointerChange.UP, 0, 1_050, place, PointerButton.SECONDARY, false, false));
+
+            assertThat(answerTo(interpreter, "wait [system/ports/event 0]  seen"))
+                    .isEqualTo("[[alt-down 10x20 [shift]] [alt-up 10x20 _]]");
+        }
+
+        @Test
+        @DisplayName("a middle press reaches the script as aux-down and aux-up")
+        void aMiddlePressIsAux() {
+            Interpreter interpreter = watchingEveryPress(onAScreenOf(1280, 800));
+            int[] place = moved(readPlace(interpreter, "w/offset"), 10, 20);
+
+            screen.reportPointer(raw(PointerChange.DOWN, 0, 1_000, place, PointerButton.MIDDLE, false, false));
+            screen.reportPointer(raw(PointerChange.UP, 0, 1_050, place, PointerButton.MIDDLE, false, false));
+
+            assertThat(answerTo(interpreter, "wait [system/ports/event 0]  seen"))
+                    .isEqualTo("[[aux-down 10x20 _] [aux-up 10x20 _]]");
+        }
+
+        @Test
+        @DisplayName("a second finger touching while the first is down is not heard")
+        void aSecondFingerIsNotHeard() {
+            Interpreter interpreter = watchingEveryPress(onAScreenOf(1280, 800));
+            int[] corner = readPlace(interpreter, "w/offset");
+
+            fingerReports(PointerChange.DOWN, 0, 1_000, moved(corner, 10, 20));
+            fingerReports(PointerChange.DOWN, 1, 1_010, moved(corner, 100, 100));
+            fingerReports(PointerChange.UP, 1, 1_020, moved(corner, 100, 100));
+            fingerReports(PointerChange.UP, 0, 1_030, moved(corner, 10, 20));
+
+            assertThat(answerTo(interpreter, "wait [system/ports/event 0]  seen"))
+                    .isEqualTo("[[down 10x20 [touch]] [up 10x20 [touch]]]");
         }
     }
 

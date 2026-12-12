@@ -10,11 +10,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Dimension;
 import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.Keys;
 import org.openqa.selenium.Rectangle;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.interactions.Actions;
+import org.openqa.selenium.interactions.Pause;
+import org.openqa.selenium.interactions.PointerInput;
+import org.openqa.selenium.interactions.Sequence;
+import org.openqa.selenium.remote.RemoteWebDriver;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -167,6 +172,88 @@ class AScriptInAPageTagRunsInABrowserEndToEndTest {
                 70 - where.getWidth() / 2, 80 - where.getHeight() / 2).click().perform();
 
         waitUntilTheOutputSays(10, "clicked 50x5");
+    }
+
+    private WebElement waitForTheCanvasToClick() {
+        waitUntilTheOutputSays(9, "open");
+        WebElement canvas = browser.findElement(By.id("screen"));
+        waitUntilThePageSaysOrGivesUp("a canvas as wide as the window to click",
+                () -> canvas.getRect().getWidth() == readTheWindowsInnerWidth());
+        return canvas;
+    }
+
+    private static int fromCentre(int place, int extent) {
+        return place - extent / 2;
+    }
+
+    private List<String> readThePresses() {
+        return readTheLinesSoFar().stream().filter(line -> line.startsWith("pressed ")).toList();
+    }
+
+    private void waitForPresses(int count) {
+        waitUntilThePageSaysOrGivesUp(count + " presses", () -> readThePresses().size() >= count);
+    }
+
+    private void fingerTapsTwice(int across, int down) {
+        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+        Sequence tapping = new Sequence(finger, 0)
+                .addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), across, down))
+                .addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()))
+                .addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()))
+                .addAction(new Pause(finger, Duration.ofMillis(80)))
+                .addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()))
+                .addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+        ((RemoteWebDriver) browser).perform(List.of(tapping));
+    }
+
+    @Test
+    @DisplayName("a double click reaches the script as a down and then a down saying double")
+    void aDoubleClickSaysDouble() {
+        WebElement canvas = waitForTheCanvasToClick();
+        Rectangle where = canvas.getRect();
+
+        new Actions(browser).moveToElement(canvas, fromCentre(70, where.getWidth()), fromCentre(80, where.getHeight()))
+                .doubleClick().perform();
+
+        waitForPresses(2);
+        assertThat(readThePresses()).containsExactly("pressed down []", "pressed down [double]");
+    }
+
+    @Test
+    @DisplayName("a right click reaches the script as alt-down, as R3's host sends the right button")
+    void aRightClickIsAltDown() {
+        WebElement canvas = waitForTheCanvasToClick();
+        Rectangle where = canvas.getRect();
+
+        new Actions(browser).moveToElement(canvas, fromCentre(70, where.getWidth()), fromCentre(80, where.getHeight()))
+                .contextClick().perform();
+
+        waitForPresses(1);
+        assertThat(readThePresses()).containsExactly("pressed alt-down []");
+    }
+
+    @Test
+    @DisplayName("a click with shift held reaches the script saying shift")
+    void aShiftClickSaysShift() {
+        WebElement canvas = waitForTheCanvasToClick();
+        Rectangle where = canvas.getRect();
+
+        new Actions(browser).moveToElement(canvas, fromCentre(70, where.getWidth()), fromCentre(80, where.getHeight()))
+                .keyDown(Keys.SHIFT).click().keyUp(Keys.SHIFT).perform();
+
+        waitForPresses(1);
+        assertThat(readThePresses()).containsExactly("pressed down [shift]");
+    }
+
+    @Test
+    @DisplayName("a finger's double tap reaches the script as a down saying touch and then one saying double and touch")
+    void aDoubleTapSaysDoubleAndTouch() {
+        waitForTheCanvasToClick();
+
+        fingerTapsTwice(70, 80);
+
+        waitForPresses(2);
+        assertThat(readThePresses()).containsExactly("pressed down [touch]", "pressed down [double touch]");
     }
 
     @Test
