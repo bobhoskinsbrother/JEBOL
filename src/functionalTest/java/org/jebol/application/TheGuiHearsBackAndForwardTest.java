@@ -58,6 +58,22 @@ class TheGuiHearsBackAndForwardTest {
     }
 
     @Test
+    @DisplayName("a face a handler changes on Back is drawn then, as after a window's own event, not left waiting for the next one")
+    void whatAHandlerChangesIsShown() {
+        Interpreter interpreter = showingAGuiWindow();
+
+        assertThat(answerTo(interpreter, """
+                handle-events [
+                    name: 'shower
+                    priority: 80
+                    do-event: func [event] [show-later w  event]
+                ]
+                go-back
+                loop 3 [wait [gui-event-port 0]]
+                empty? guie/shows""")).isEqualTo("#(true)");
+    }
+
+    @Test
     @DisplayName("and the window still takes its own events after them")
     void theWindowStillWorksAfterThem() {
         Interpreter interpreter = showingAGuiWindow();

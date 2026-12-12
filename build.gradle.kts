@@ -127,6 +127,9 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
     from("examples/an-app-of-ones-own/camera-view.reb") {
         into("examples/an-app-of-ones-own")
     }
+    from("examples/gesture-check/gesture-check.reb") {
+        into("examples/gesture-check")
+    }
 }
 
 // The core's functional tests as a jar, which android/ dexes into its test APK
