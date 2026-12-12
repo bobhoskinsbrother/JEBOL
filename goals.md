@@ -19,8 +19,100 @@ something a real 3.22.5 does not is a defect.
 ### 2. Android, with the interpreter running on Android's own Java
 
 What is left is the touch the stages put off: long-press selection, pinch
-to zoom, and more than one finger. Each gets its own plan commit (spec,
-failing tests, code, docs) before work starts.
+to zoom, and more than one finger. Desktops have some of these gestures too,
+on trackpads, so the work is done once in the core and every platform feeds
+it (decision 88). Each stage gets its own plan commit (spec, failing tests, code, docs)
+before work starts, and is run on Android, on Chrome on the phone emulator
+and on the Mac before `ci push`.
+
+**What is true today.**
+- **Android.** `JebolView.onTouchEvent` sends one finger: down, move and up,
+  in dp, with the `touch` flag. A second finger is ignored until the first
+  lifts (`spec/android.allium`, `ASecondFingerIsIgnored`). Telling a single
+  tap from a double tap is Android's own code.
+- **The page.** `jebol-input.js` does the same with pointer events, and drops
+  every pointer that is not the primary one.
+- **The GUI.** A finger past 8 dp scrolls (`scroll-by-finger`). A finger never
+  selects text; a mouse drag does, as R3's does. A double tap selects a word
+  (`click-text-face`), and cut, copy and paste work on a selection.
+- **R3 has no touch or gesture events.** `event-types` ends at `char`; the
+  `touch` flag is JEBOL's own (decision 79).
+- **The screen draws a window scaled and moved** (`ShownWindow`) and maps a
+  press back through it; raising a field above the keyboard uses it.
+
+**How each platform delivers the gestures.**
+
+| Gesture | Android | Page | Mac | Windows | Linux |
+| --- | --- | --- | --- | --- | --- |
+| Two-finger scroll | stage 2 | trackpad: a wheel already | trackpad: a wheel already | touchpad: a wheel already | touchpad: a wheel already |
+| Two-finger tap | none | the OS sends a right click | the OS sends a right click | the OS sends a right click | the OS sends a right click |
+| Pinch | two fingers | trackpad: wheel with Ctrl; touch: two pointers | trackpad: magnification events | touchpad: wheel with Ctrl | not delivered to Java |
+| Rotate | two fingers | Safari only | trackpad: rotation events | not delivered to Java | not delivered to Java |
+| Long press | a held finger | a held touch pointer | none | touchscreen: a right click already | none |
+| Swipe back | Back gesture, wired | browser Back, wired | trackpad: swipe events | mouse back button | mouse back button |
+
+The Mac's events are in the JDK's `com.apple.eawt.event`
+(`MagnificationListener`, `RotationListener`, `SwipeListener`, through
+`GestureUtilities`), present in JDK 25 on the CI Mac. `java.desktop` contains
+the package but does not export it, so the Mac app and the Mac test runs need
+`--add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED`.
+
+**Stage 0: one gesture recogniser in the core.**
+- Android and the page report raw pointers: each finger's id, down, move and
+  up, position and time.
+- The Mac's magnification, rotation and swipe, and Ctrl plus wheel on Windows
+  and in the page, report a ready-made amount at a point.
+- A core class turns both into taps, double taps, long presses, scrolls,
+  zooms and rotations, so the GUI never asks where a gesture came from.
+  Android's tap counting moves into it.
+- Thresholds: 8 dp slop, today's double-tap window, 500 ms for a long press.
+  The long-press timer runs on the screen's scheduled events with an injected
+  clock, so no test sleeps.
+- The finger rules move from `spec/android.allium` to `spec/screen.allium`.
+- Tests: unit tests on each boundary of the recogniser; the Android and web
+  end-to-end tests stay green.
+
+**Stage 1: long press.**
+- In a text face: the word under the finger is selected, with a handle at
+  each end; dragging a handle moves that end (`mark-head`, `mark-tail`). A
+  menu above the selection offers Cut, Copy, Paste and Select all, and closes
+  on a tap elsewhere or after an action. In an empty field it offers Paste.
+- Anywhere else: a long press is `alt-down` then `alt-up`, R3's right click,
+  which faces already take.
+- From a finger on Android and in the page.
+- Tests: functional tests for the selection, the handles and each menu action
+  on the clipboard; an end-to-end test on Android and on the phone's Chrome
+  that long-presses a word in the example and copies it.
+
+**Stage 2: more than one finger.**
+- Android and the page pass every finger to the recogniser. The first finger
+  stays the pointer, so no script changes.
+- Two fingers moving together scroll what is under them.
+- Tests: unit tests on the recogniser; a two-finger scroll on Android, which
+  UI Automator can inject.
+
+**Stage 3: zoom and rotate.**
+- Two new events, `zoom` and `rotate`: the offset is the gesture's centre,
+  `zoom` carries a scale factor and `rotate` an angle. They go in
+  `docs/standing.md` beside the `touch` flag, as JEBOL's own.
+- The event goes to the face under the centre; a face with an `on-zoom` or
+  `on-rotate` actor takes it. The image face and the example's camera preview
+  will.
+- A finger pinch no face takes zooms the whole window, as a phone browser
+  does, from 1x to 5x, and a drag pans it. A desktop Ctrl plus wheel no face
+  takes stays an ordinary wheel.
+- From two fingers (Android, the page), the Mac's trackpad, and Ctrl plus
+  wheel (Windows, the page).
+- Tests: unit tests on the scale, the angle and the centre; a functional test
+  that a tap after a window zoom lands on the right face; a pinch on Android;
+  a Mac window test that drives the magnification listener.
+
+**Stage 4: swipe back on the Mac.** A trackpad swipe goes to the history's
+Back, as Android's Back gesture does. Small; it does not hold the goal open.
+
+What is left out, and the choices behind the stages, are decision 88.
+
+Goal 2 leaves this file when stage 3 is green on CI.
 
 ### 3. iOS, with the interpreter compiled ahead of time by GraalVM
 

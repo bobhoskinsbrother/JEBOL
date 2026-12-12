@@ -4930,3 +4930,37 @@ section of `spec/screen.allium`.
   VIEW. iOS will say `layout`.
 - **It is the GUI's, not a look's** (owner: "a jebol level feature
   irrespective of look"): both `material` and `r3-2010` get it.
+
+## 88. Gestures, recognised once in the core
+
+Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
+`goals.md`, goal 2.
+
+- **One recogniser in the core.** Android and the page report raw pointers
+  (each finger's id, down, move, up, place and time); the Mac's trackpad and
+  Ctrl plus wheel on Windows and in the page report a ready-made zoom,
+  rotation or swipe at a point. The core turns both into taps, double taps,
+  long presses, scrolls, zooms and rotations, so the GUI never asks where a
+  gesture came from, and every boundary has a unit test on the JVM.
+- **A long press in text selects**, with a handle at each end and a menu
+  of Cut, Copy, Paste and Select all; anywhere else it is `alt-down` then
+  `alt-up`, R3's right click.
+- **The long-press menu is drawn by the GUI in REBOL**, the same on Android
+  and in the page, rather than Android's floating toolbar, which the page
+  would still need a copy of.
+- **Two fingers are a gesture only.** The first finger stays the pointer and
+  events carry no finger number; two fingers scroll, pinch and rotate.
+- **Zoom and rotate are events a face can take.** `zoom` and `rotate` come
+  after the C's last event type, as `back` and the others do: the offset is
+  the centre, `zoom` carries a scale factor and `rotate` an angle. The face
+  under the centre takes one with `on-zoom` or `on-rotate`. A finger pinch no
+  face takes zooms the whole window, from 1x to 5x, as a phone browser does;
+  a desktop Ctrl plus wheel no face takes stays an ordinary wheel, since a
+  desktop app zooms its content and not its window.
+- **The Mac's trackpad through `com.apple.eawt.event`**, which `java.desktop`
+  contains and does not export: the Mac app and its test runs get
+  `--add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED`.
+- **Left out.** Touchscreens on Windows and Linux desktops, which Java sees as
+  a mouse: telling a finger apart needs `WM_POINTER` or XInput2 in native
+  code, and Windows already makes press-and-hold a right click. Pinch and
+  rotate on Linux trackpads, and rotate on Windows, which Java never receives.
