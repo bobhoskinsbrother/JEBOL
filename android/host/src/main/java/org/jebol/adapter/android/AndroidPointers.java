@@ -5,7 +5,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
 
-import org.jebol.domain.host.DoublePressRule;
+import org.jebol.domain.host.PressRule;
 import org.jebol.domain.host.PointerButton;
 import org.jebol.domain.host.PointerChange;
 import org.jebol.domain.host.PointerReport;
@@ -18,12 +18,13 @@ public final class AndroidPointers {
     private AndroidPointers() {
     }
 
-    public static DoublePressRule doublePressRule(Context context) {
+    public static PressRule pressRule(Context context) {
         ViewConfiguration configuration = ViewConfiguration.get(context);
         Density density = new Density(context.getResources().getDisplayMetrics().density);
-        return new DoublePressRule(ViewConfiguration.getDoubleTapTimeout(),
+        return new PressRule(ViewConfiguration.getDoubleTapTimeout(),
                 density.toExactDp(configuration.getScaledTouchSlop()),
-                density.toExactDp(configuration.getScaledDoubleTapSlop()));
+                density.toExactDp(configuration.getScaledDoubleTapSlop()),
+                ViewConfiguration.getLongPressTimeout());
     }
 
     public static List<PointerReport> reportsFor(MotionEvent event, Density density) {

@@ -22,7 +22,7 @@ import org.jebol.adapter.android.AndroidPixelSurface;
 import org.jebol.adapter.android.AndroidSurface;
 import org.jebol.adapter.android.Density;
 import org.jebol.adapter.android.AndroidPointers;
-import org.jebol.domain.host.DoublePressRule;
+import org.jebol.domain.host.PressRule;
 import org.jebol.domain.host.PointerReport;
 import org.jebol.adapter.android.KeyboardEdit;
 import org.jebol.adapter.android.LogcatOutput;
@@ -49,7 +49,7 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
     private static final TextMeasurement MEASURED_AS_DRAWN = AndroidSurface.measurement(CARRIED_FACE);
 
     private final Density density;
-    private final DoublePressRule doublePresses;
+    private final PressRule presses;
     private volatile List<DrawingCommand> newestPainting = List.of();
     private volatile OneSurfaceScreen screen;
     private volatile boolean painting = true;
@@ -59,7 +59,7 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
     public JebolView(Context context) {
         super(context);
         density = new Density(context.getResources().getDisplayMetrics().density);
-        doublePresses = AndroidPointers.doublePressRule(context);
+        presses = AndroidPointers.pressRule(context);
         setFocusable(true);
         setFocusableInTouchMode(true);
     }
@@ -208,8 +208,8 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
     }
 
     @Override
-    public DoublePressRule doublePressRule() {
-        return doublePresses;
+    public PressRule pressRule() {
+        return presses;
     }
 
     @Override

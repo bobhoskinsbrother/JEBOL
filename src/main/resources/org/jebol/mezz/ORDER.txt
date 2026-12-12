@@ -119,7 +119,10 @@
 #                        the fourth inverted, 2010's transparency becoming
 #                        3.22's opacity, and SPAN-COLORS scales a transparency
 #                        as 2010 did; RESET with no name resets the panel the
-#                        button is in, which the guide's survey expects.
+#                        button is in, which the guide's survey expects;
+#                        SAVE-CLIP-TEXT gives ENLINE a copy of the text, where
+#                        2010's gave it a binary, which 3.22's ENLINE refuses,
+#                        so no copy or cut reached the clipboard.
 #                        TheGuiTheBuildCarriesFromTheSourceTest pins each one.
 #                        For touch and every screen (goal 2d, decision 79):
 #                        LAYOUT-PANEL shrinks a panel's columns towards their
@@ -142,6 +145,19 @@
 #                        held); COLLECT-SIZES sums its column widths from the
 #                        head, where 2010's started at the column a short last
 #                        row stopped at.
+#                        For gestures (goal 2, decision 88): TOUCH-SELECTION,
+#                        JEBOL's own, takes a finger's long press in a face
+#                        that edits text before the GUI's handlers do,
+#                        selects the word and adds handles and a menu to the
+#                        window, the GUI's handler asking it first of every
+#                        event; a scroll event while a finger is down starts
+#                        from the face the finger pressed and undoes the
+#                        press, as a finger's own scroll does, and the
+#                        finger's next move scrolls from where it then is; a
+#                        text face with no scroll bar of its own passes a
+#                        scroll event on to what holds it, where 2010's
+#                        answered none and so kept a wheel over a field from
+#                        scrolling the window.
 #                        TouchAndLayoutOnEveryScreenFromTheSourceTest pins
 #                        these.
 #                        For the looks (goal 2i, decision 86): GUIE keeps

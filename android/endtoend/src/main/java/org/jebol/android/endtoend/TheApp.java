@@ -7,11 +7,14 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.view.MotionEvent;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.UiObject;
 import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.UiSelector;
 import androidx.test.uiautomator.Until;
 
 import android.os.ParcelFileDescriptor;
@@ -42,6 +45,8 @@ final class TheApp {
     private static final Duration TO_OPEN = Duration.ofSeconds(30);
     private static final long POLL_MILLISECONDS = 200;
     private static final int COLOUR_ALLOWANCE = 6;
+    private static final int LONG_PRESS_STEPS = 200;
+    private static final int TWO_FINGER_STEPS = 20;
 
     private static final int TEXTS_TO_NAME = 12;
 
@@ -305,6 +310,34 @@ final class TheApp {
         int down = view.top + toPixels(dp[1]);
         device.click(across, down);
         device.click(across, down);
+    }
+
+    void longPressAt(int[] dp) {
+        Rect view = theViewsBounds();
+        int across = view.left + toPixels(dp[0]);
+        int down = view.top + toPixels(dp[1]);
+        device.swipe(across, down, across, down, LONG_PRESS_STEPS);
+    }
+
+    void twoFingersMoveDown(int[] firstDp, int[] secondDp, int downDp) {
+        Rect view = theViewsBounds();
+        UiObject screen = device.findObject(new UiSelector().packageName(packageName).className("android.view.View"));
+        if (!screen.performMultiPointerGesture(pathDown(view, firstDp, downDp), pathDown(view, secondDp, downDp))) {
+            throw new AssertionError("two fingers could not be put on the app's view");
+        }
+    }
+
+    private MotionEvent.PointerCoords[] pathDown(Rect view, int[] fromDp, int downDp) {
+        MotionEvent.PointerCoords[] path = new MotionEvent.PointerCoords[TWO_FINGER_STEPS + 1];
+        for (int step = 0; step <= TWO_FINGER_STEPS; step++) {
+            MotionEvent.PointerCoords at = new MotionEvent.PointerCoords();
+            at.x = view.left + toPixels(fromDp[0]);
+            at.y = view.top + toPixels(fromDp[1] + downDp * step / TWO_FINGER_STEPS);
+            at.pressure = 1;
+            at.size = 1;
+            path[step] = at;
+        }
+        return path;
     }
 
     void drag(int[] fromDp, int[] toDp) {

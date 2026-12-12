@@ -257,6 +257,23 @@ class AScriptInAPageTagRunsInABrowserEndToEndTest {
     }
 
     @Test
+    @DisplayName("a finger held still reaches the script as a down and then an alt-down, both saying touch")
+    void aHeldFingerIsAltDown() {
+        waitForTheCanvasToClick();
+        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+        Sequence holding = new Sequence(finger, 0)
+                .addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), 70, 80))
+                .addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()))
+                .addAction(new Pause(finger, Duration.ofMillis(900)))
+                .addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+
+        ((RemoteWebDriver) browser).perform(List.of(holding));
+
+        waitForPresses(2);
+        assertThat(readThePresses()).containsExactly("pressed down [touch]", "pressed alt-down [touch]");
+    }
+
+    @Test
     @DisplayName("a browser resized while the script waits is taken, and the script sees the new size")
     void takesABrowserResizeWhileTheScriptWaits() {
         waitUntilTheOutputSays(9, "open");
