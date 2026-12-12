@@ -126,6 +126,10 @@ class TheExamplesOnAPhoneEndToEndTest {
                 .orElseThrow(() -> new AssertionError("the page never said " + prefix + "; it said: " + readTheLinesSoFar()));
     }
 
+    private long countLifts() {
+        return readTheLinesSoFar().stream().filter("lifted"::equals).count();
+    }
+
     private static int[] readPlace(String line, String prefix) {
         String[] halves = line.substring(prefix.length()).trim().split("x");
         return new int[] {(int) Math.round(Double.parseDouble(halves[0])), (int) Math.round(Double.parseDouble(halves[1]))};
@@ -162,9 +166,9 @@ class TheExamplesOnAPhoneEndToEndTest {
             }
             int from = PHONE_HIGH / 2;
             int by = Math.max(-from + CLEAR_OF_THE_EDGE, Math.min(from - CLEAR_OF_THE_EDGE, PHONE_HIGH / 2 - at[1]));
+            long lifts = countLifts();
             fingerDrags(new int[] {THE_PANELS_MARGIN, from}, new int[] {THE_PANELS_MARGIN, from + by});
-            waitUntilThePageSays("where " + prefix + "moved to",
-                    () -> !findTheLastLineStartingWith(prefix).equals(line));
+            waitUntilThePageSays("the finger lifted", () -> countLifts() > lifts);
         }
         throw new AssertionError(prefix + "never came into view; the page said: " + readTheLinesSoFar());
     }

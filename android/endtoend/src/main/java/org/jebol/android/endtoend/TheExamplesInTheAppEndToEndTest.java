@@ -16,6 +16,8 @@ class TheExamplesInTheAppEndToEndTest {
 
     private static final int THE_PANELS_MARGIN_DP = 6;
 
+    private static final int DRAGS_TO_REACH_A_PLACE = 6;
+
     private TheApp app;
 
     @BeforeEach
@@ -25,23 +27,18 @@ class TheExamplesInTheAppEndToEndTest {
     }
 
     private int[] bringIntoView(String place) {
-        String line = app.waitForLineStarting(place, PATIENCE);
-        int[] at = app.readPairAfter(line, place);
-        int[] view = app.theViewsSizeInDp();
-        int high = view[1];
-        if (at[1] >= CLEAR_OF_THE_EDGE_DP && at[1] <= high - CLEAR_OF_THE_EDGE_DP) {
-            return at;
+        for (int drags = 0; drags <= DRAGS_TO_REACH_A_PLACE; drags++) {
+            int[] at = app.readPairAfter(app.waitForLineStarting(place, PATIENCE), place);
+            int high = app.theViewsSizeInDp()[1];
+            if (at[1] >= CLEAR_OF_THE_EDGE_DP && at[1] <= high - CLEAR_OF_THE_EDGE_DP) {
+                return at;
+            }
+            int from = high / 2;
+            int by = Math.max(-from + CLEAR_OF_THE_EDGE_DP, Math.min(from - CLEAR_OF_THE_EDGE_DP, high / 2 - at[1]));
+            app.dragAndWaitForTheLift(new int[] {THE_PANELS_MARGIN_DP, from},
+                    new int[] {THE_PANELS_MARGIN_DP, from + by}, PATIENCE);
         }
-        int from = high / 2;
-        int by = Math.max(-from + CLEAR_OF_THE_EDGE_DP, Math.min(from - CLEAR_OF_THE_EDGE_DP, high / 2 - at[1]));
-        app.drag(new int[] {THE_PANELS_MARGIN_DP, from}, new int[] {THE_PANELS_MARGIN_DP, from + by});
-        return bringIntoView(place, app.waitForLineStartingOtherThan(place, line, PATIENCE));
-    }
-
-    private int[] bringIntoView(String place, String movedTo) {
-        int[] at = app.readPairAfter(movedTo, place);
-        int high = app.theViewsSizeInDp()[1];
-        return at[1] >= CLEAR_OF_THE_EDGE_DP && at[1] <= high - CLEAR_OF_THE_EDGE_DP ? at : bringIntoView(place);
+        throw new AssertionError(place + "never came into view; printed: " + app.printed());
     }
 
     @Test
