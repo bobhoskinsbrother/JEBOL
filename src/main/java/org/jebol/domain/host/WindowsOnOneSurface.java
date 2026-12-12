@@ -6,6 +6,7 @@ import org.jebol.domain.value.PairValue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 public final class WindowsOnOneSurface {
@@ -26,8 +27,8 @@ public final class WindowsOnOneSurface {
         shownAt = whereShown;
         forgetWindowsNoLongerShowing(showingFromBottomToTop);
         List<GobValue> heardBy = switch (kind) {
-            case DOWN -> findWhoHearsPress(detail, showingFromBottomToTop);
-            case MOVE, UP, SCROLL_LINE, SCROLL_PAGE ->
+            case DOWN, ALT_DOWN, AUX_DOWN -> findWhoHearsPress(detail, showingFromBottomToTop);
+            case MOVE, UP, ALT_UP, AUX_UP, SCROLL_LINE, SCROLL_PAGE ->
                     findWhoHearsPointer(kind, detail, showingFromBottomToTop);
             case KEY, KEY_UP, CONTROL, CONTROL_UP -> findWhoHearsKey(showingFromBottomToTop);
             case CLOSE -> showingFromBottomToTop;
@@ -68,7 +69,7 @@ public final class WindowsOnOneSurface {
     private List<GobValue> findWhoHearsPointer(ScreenEventType kind, ScreenEventDetail detail,
                                                List<GobValue> showing) {
         Optional<GobValue> heardBy = pressedIn.or(() -> findTopmostWindowUnder(detail, showing));
-        if (kind == ScreenEventType.UP) {
+        if (kind == ScreenEventType.UP || kind == ScreenEventType.ALT_UP || kind == ScreenEventType.AUX_UP) {
             pressedIn = Optional.empty();
         }
         return heardBy.stream().toList();
@@ -90,16 +91,13 @@ public final class WindowsOnOneSurface {
                 across = atAcross;
                 down = atDown;
             }
-            case ScreenEventDetail.Touched(int atAcross, int atDown) -> {
+            case ScreenEventDetail.Pointer(int atAcross, int atDown, Set<PointerFlag> flags) -> {
                 across = atAcross;
                 down = atDown;
             }
             case ScreenEventDetail.Scrolled(int atAcross, int atDown, int amount) -> {
                 across = atAcross;
                 down = atDown;
-            }
-            case ScreenEventDetail.PressedTwice(ScreenEventDetail press) -> {
-                return findTopmostWindowUnder(press, showing);
             }
             default -> {
                 return Optional.empty();
@@ -131,12 +129,10 @@ public final class WindowsOnOneSurface {
                 int[] within = shownAt.apply(window).mapBack(across, down);
                 yield new ScreenEventDetail.At(within[0], within[1]);
             }
-            case ScreenEventDetail.Touched(int across, int down) -> {
+            case ScreenEventDetail.Pointer(int across, int down, Set<PointerFlag> flags) -> {
                 int[] within = shownAt.apply(window).mapBack(across, down);
-                yield new ScreenEventDetail.Touched(within[0], within[1]);
+                yield new ScreenEventDetail.Pointer(within[0], within[1], flags);
             }
-            case ScreenEventDetail.PressedTwice(ScreenEventDetail press) ->
-                    new ScreenEventDetail.PressedTwice(countFromWindow(press, window));
             default -> detail;
         };
     }

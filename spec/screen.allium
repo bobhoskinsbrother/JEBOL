@@ -1861,21 +1861,69 @@ rule TouchIsReadLastAmongTheFlags {
     ensures: the_events_flags_are([shift, touch])
 }
 
--- Whether a press is the second of two is the platform's to say, as how it
--- measures text is: each knows its own double-click time and distance, and
--- they differ. R3's Windows host takes Windows' word for it -- a
--- WM_LBUTTONDBLCLK falls through to WM_LBUTTONDOWN with EVF_DOUBLE set
--- (`host-event.c`) -- and Android counts a press as the second when it comes
--- within ViewConfiguration's double-tap timeout of a tap's lifting and closer
--- than its double-tap slop to where that tap pressed. A tap is a press that
--- stayed within the touch slop, and the press after a second is a first
--- again. The second press is still a `down`, and still says `touch` if a
--- finger made it; the GUI's click-text-face then selects the word under it.
+-- Whether a press is the second of two is the platform's to say where it
+-- has a word for it, as how it measures text is: each knows its own
+-- double-click time and distance, and they differ. R3's Windows host takes
+-- Windows' word for it -- a WM_LBUTTONDBLCLK falls through to WM_LBUTTONDOWN
+-- with EVF_DOUBLE set (`host-event.c`) -- and the desktop takes AWT's click
+-- count, which follows the system's setting. Where the platform hands over
+-- raw pointers (Android and the page), PointerPresses counts: a press is the
+-- second when it is of the same button, comes within the window of the
+-- first's lifting, and is closer than the double-tap slop to where the first
+-- pressed, the first having stayed within the touch slop. The press after a
+-- second is a first again. The second press is still its button's down, and
+-- still says `touch` if a finger made it; the GUI's click-text-face then
+-- selects the word under it.
 rule ASecondPressSaysDouble {
-    when: the_screen_reports(port, down, window)
-    requires: the_platform_counts_the_press_as_the_second()
+    when: the_screen_reports(port, kind, window)
+    requires: kind = down or kind = alt-down or kind = aux-down
+    requires: the_press_is_counted_as_the_second()
 
     ensures: the_events_flags_include(double)
+}
+
+-- Android gives PointerPresses ViewConfiguration's numbers in dp; the page,
+-- which has no system's word, gives it these.
+config {
+    page_double_press_window: Integer = 500   -- ms
+    page_double_press_slop: Integer = 100     -- dp
+}
+
+-- Each button reports as R3's host reports it: the main one as `down` and
+-- `up`, the secondary (the right) as `alt-down` and `alt-up`, the middle as
+-- `aux-down` and `aux-up` (`host-event.c`, WM_RBUTTONDOWN and
+-- WM_MBUTTONDOWN). A finger and a pen are the main button. The back and
+-- forward buttons are nav.allium's. On the desktop AWT counts the clicks,
+-- and a press says `double` on an even count, as Windows sends
+-- WM_LBUTTONDBLCLK for the second click and WM_LBUTTONDOWN for the third.
+rule EachButtonReportsAsR3s {
+    when: a_button_is_pressed(button, window)
+
+    ensures:
+        if button = main: the_screen_reports(port, down, window)
+        else if button = secondary: the_screen_reports(port, alt-down, window)
+        else if button = middle: the_screen_reports(port, aux-down, window)
+}
+
+-- A pointer event says `control` and `shift` when those keys were held, as
+-- R3's Check_Modifiers adds them; click-text-face extends a selection on a
+-- shift press.
+rule APointerEventSaysTheKeysHeld {
+    when: the_screen_reports(port, kind, window)
+    requires: kind in {down, up, move, alt-down, alt-up, aux-down, aux-up}
+
+    ensures: the_events_flags_include(control) = the_control_key_was_held()
+    ensures: the_events_flags_include(shift) = the_shift_key_was_held()
+}
+
+-- Where raw pointers arrive, the first down is the pointer until it lifts or
+-- is cancelled, and every other pointer is ignored meanwhile. Moved here
+-- from android.allium, since the page is held to it too.
+rule ASecondPointerIsIgnored {
+    when: another_pointer_touches(window)
+    requires: a_pointer_is_down()
+
+    ensures: the_screen_hears_nothing()
 }
 
 config {

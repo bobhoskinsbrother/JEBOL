@@ -57,20 +57,52 @@ The Mac's events are in the JDK's `com.apple.eawt.event`
 the package but does not export it, so the Mac app and the Mac test runs need
 `--add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED`.
 
-**Stage 0: one gesture recogniser in the core.**
-- Android and the page report raw pointers: each finger's id, down, move and
-  up, position and time.
-- The Mac's magnification, rotation and swipe, and Ctrl plus wheel on Windows
-  and in the page, report a ready-made amount at a point.
-- A core class turns both into taps, double taps, long presses, scrolls,
-  zooms and rotations, so the GUI never asks where a gesture came from.
-  Android's tap counting moves into it.
-- Thresholds: 8 dp slop, today's double-tap window, 500 ms for a long press.
-  The long-press timer runs on the screen's scheduled events with an injected
-  clock, so no test sleeps.
+**Stage 0: one recogniser in the core, and every host reports a press as
+R3's does.** Three gaps found while planning it are fixed here, since each
+later stage stands on them:
+- Only Android counts a double press. A double click on the desktop or in the
+  page, or a double tap in the page, selects nothing, where R3's host sets
+  `double` from Windows' `WM_LBUTTONDBLCLK`.
+- No host sends `alt-down`, `alt-up`, `aux-down` or `aux-up`: a right or
+  middle press is a plain `down`, where R3's host sends the right button as
+  `alt-down` and the middle as `aux-down` (`host-event.c`).
+- No pointer event says `control` or `shift`, where R3's `Check_Modifiers`
+  adds both, and the GUI's `click-text-face` reads `shift` to extend a
+  selection.
+
+The work:
+- A pointer event's detail is `ScreenEventDetail.Pointer(across, down,
+  flags)`, the flags any of `double`, `control`, `shift` and `touch`,
+  replacing `Touched` and `PressedTwice`. `At` stays for a plain pointer, a
+  size and a place.
+- Android and the page report raw pointers to `OneSurfaceScreen`: the
+  pointer's id, down, move, up or cancel, its place in dp, the time, its
+  button, whether a finger or a pen made it, and control and shift. A core
+  class, `PointerPresses`, turns them into events: the first pointer down is
+  the pointer until it lifts and every other is ignored, as
+  `ASecondFingerIsIgnored` says today; a second press of the same button
+  within the window and the slop says `double`, a third does not. Android's
+  `DoubleTaps` moves into it, with its test, and Android gives it
+  `ViewConfiguration`'s numbers in dp; the page gives it 500 ms, 8 dp slop
+  and 100 dp double-tap slop.
+- The page sends every pointer with its id, button and keys, and Android
+  reads a mouse's buttons and the meta state.
+- The desktop sends the right button as `alt-down` and `alt-up` and the
+  middle as `aux-down` and `aux-up`, takes `double` from AWT's click count
+  (an even count, as Windows sends a double for the second click and a plain
+  press for the third), so the system's own double-click time holds as it
+  does for R3, and `control` and `shift` from the modifiers. The back and
+  forward buttons stay as they are.
 - The finger rules move from `spec/android.allium` to `spec/screen.allium`.
-- Tests: unit tests on each boundary of the recogniser; the Android and web
-  end-to-end tests stay green.
+- Tests: unit tests on `PointerPresses` at each boundary (the window, the
+  slop, a third press, another button between, a second pointer, a cancel);
+  functional tests that each detail reaches a script with its flags and
+  type, that a double click selects a word and a shift-click extends a
+  selection; a desktop window test of a double click and a right click; a
+  Chrome test of a double click, a touch double tap and a right click; the
+  Android double-tap test stays green.
+
+The long-press timer is stage 1's, where something first reads it.
 
 **Stage 1: long press.**
 - In a text face: the word under the finger is selected, with a handle at
@@ -79,7 +111,9 @@ the package but does not export it, so the Mac app and the Mac test runs need
   on a tap elsewhere or after an action. In an empty field it offers Paste.
 - Anywhere else: a long press is `alt-down` then `alt-up`, R3's right click,
   which faces already take.
-- From a finger on Android and in the page.
+- From a finger on Android and in the page, after 500 ms held within the
+  slop. The timer runs on the screen's scheduled events with an injected
+  clock, so no test sleeps.
 - Tests: functional tests for the selection, the handles and each menu action
   on the clipboard; an end-to-end test on Android and on the phone's Chrome
   that long-presses a word in the example and copies it.

@@ -273,6 +273,10 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
             screen.measureKeyboard(pageEvent.height());
             return;
         }
+        if (pageEvent.isPointer()) {
+            pageEvent.readPointer().ifPresent(screen::reportPointer);
+            return;
+        }
         pageEvent.asEvent().ifPresent(kind ->
                 pageEvent.readDetails(kind).ifPresent(detail -> screen.report(kind, detail)));
     }

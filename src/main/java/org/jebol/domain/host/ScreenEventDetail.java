@@ -1,5 +1,9 @@
 package org.jebol.domain.host;
 
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.Set;
+
 /**
  * What a window reported beside the type of event: where it happened, or which
  * key it was.
@@ -12,15 +16,10 @@ public sealed interface ScreenEventDetail {
     record At(int across, int down) implements ScreenEventDetail {
     }
 
-    record Touched(int across, int down) implements ScreenEventDetail {
-    }
+    record Pointer(int across, int down, Set<PointerFlag> flags) implements ScreenEventDetail {
 
-    record PressedTwice(ScreenEventDetail press) implements ScreenEventDetail {
-
-        public PressedTwice {
-            if (!(press instanceof At || press instanceof Touched)) {
-                throw new IllegalArgumentException("only a mouse's press or a finger's is pressed twice, not " + press);
-            }
+        public Pointer {
+            flags = flags.isEmpty() ? Set.of() : Collections.unmodifiableSet(EnumSet.copyOf(flags));
         }
     }
 

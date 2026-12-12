@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -104,6 +105,16 @@ class WebScreenServerFromTheSourceTest {
     }
 
     private String lastPostSaid = "nothing posted yet";
+
+    private static String pointerPosted(String change, Object across, Object down) {
+        return """
+                {"type":"pointer","change":"%s","id":1,"at":1000,"across":%s,"down":%s,\
+                "button":"main","pointer":"mouse","control":0,"shift":0}""".formatted(change, across, down);
+    }
+
+    private static ScreenEventDetail.Pointer plainAt(int across, int down) {
+        return new ScreenEventDetail.Pointer(across, down, Set.of());
+    }
 
     private java.io.InputStream openThePictureStream() throws Exception {
         HttpResponse<java.io.InputStream> streaming = client.send(
@@ -256,7 +267,6 @@ class WebScreenServerFromTheSourceTest {
         @CsvSource({
                 "move, 50,  60,  40,  40",
                 "down, 50,  60,  40,  40",
-                "up,   50,  60,  40,  40",
                 "move, 10,  20,  0,   0",
                 "move, 11,  21,  1,   1",
                 "move, 108, 118, 98,  98",
@@ -268,10 +278,9 @@ class WebScreenServerFromTheSourceTest {
                                               int windowAcross, int windowDown) throws Exception {
             showAWindowAt(10, 20);
 
-            assertThat(readWhatIsQueuedAfterPosting("""
-                    {"type":"%s","across":%d,"down":%d}""".formatted(kind, pageAcross, pageDown)))
+            assertThat(readWhatIsQueuedAfterPosting(pointerPosted(kind, pageAcross, pageDown)))
                     .contains(makeAnEvent(ScreenEventType.valueOf(kind.toUpperCase(Locale.ROOT)),
-                            new ScreenEventDetail.At(windowAcross, windowDown)));
+                            plainAt(windowAcross, windowDown)));
         }
 
         @ParameterizedTest(name = "a {0} at {1}x{2}, on no window, is not delivered")
@@ -292,8 +301,7 @@ class WebScreenServerFromTheSourceTest {
         void dropsAPointerEventOnNoWindow(String kind, int pageAcross, int pageDown) throws Exception {
             showAWindowAt(10, 20);
 
-            assertThat(readWhatIsQueuedAfterPosting("""
-                    {"type":"%s","across":%d,"down":%d}""".formatted(kind, pageAcross, pageDown))).isEmpty();
+            assertThat(readWhatIsQueuedAfterPosting(pointerPosted(kind, pageAcross, pageDown))).isEmpty();
         }
 
         @Test
@@ -302,14 +310,11 @@ class WebScreenServerFromTheSourceTest {
         void keepsADragThatLeavesTheWindowWithIt() throws Exception {
             showAWindowAt(10, 20);
 
-            assertThat(readWhatIsQueuedAfterPosting("""
-                    {"type":"down","across":50,"down":60}""")).isPresent();
-            assertThat(readWhatIsQueuedAfterPosting("""
-                    {"type":"move","across":0,"down":0}"""))
-                    .contains(makeAnEvent(ScreenEventType.MOVE, new ScreenEventDetail.At(-10, -20)));
-            assertThat(readWhatIsQueuedAfterPosting("""
-                    {"type":"up","across":200,"down":300}"""))
-                    .contains(makeAnEvent(ScreenEventType.UP, new ScreenEventDetail.At(190, 280)));
+            assertThat(readWhatIsQueuedAfterPosting(pointerPosted("down", 50, 60))).isPresent();
+            assertThat(readWhatIsQueuedAfterPosting(pointerPosted("move", 0, 0)))
+                    .contains(makeAnEvent(ScreenEventType.MOVE, plainAt(-10, -20)));
+            assertThat(readWhatIsQueuedAfterPosting(pointerPosted("up", 200, 300)))
+                    .contains(makeAnEvent(ScreenEventType.UP, plainAt(190, 280)));
         }
 
         @ParameterizedTest(name = "a {0} posted from the page is not delivered")
@@ -366,28 +371,35 @@ class WebScreenServerFromTheSourceTest {
                     {"type":"scroll-line","across":0,"down":0,"amount":30}""")).isEmpty();
         }
 
-        @ParameterizedTest(name = "a move posted with {0} is not delivered")
-        @ValueSource(strings = {
-                """
-                {"type":"move"}""",
-                """
-                {"type":"move","across":5}""",
-                """
-                {"type":"move","down":5}""",
-                """
-                {"type":"move","across":"x","down":5}""",
-                """
-                {"type":"move","across":5.5,"down":5}""",
-                """
-                {"type":"move","across":true,"down":5}""",
-                """
-                {"type":"down","across":"","down":5}""",
-                """
-                {"type":"up","across":"5","down":5}""",
+        @ParameterizedTest(name = "a {0} posted with {1} across and {2} down is not delivered")
+        @CsvSource(delimiter = '|', value = {
+                "move | \"x\" | 5",
+                "move | 5.5   | 5",
+                "move | true  | 5",
+                "move | 5     | null",
+                "down | \"\"  | 5",
+                "up   | \"5\" | 5",
         })
         @DisplayName("a pointer event without two whole numbers for where it is is not delivered at all")
         @Timeout(20)
-        void dropsAPointerEventWithoutAPlace(String body) throws Exception {
+        void dropsAPointerEventWithoutAPlace(String change, String across, String down) throws Exception {
+            showAWindowAt(10, 20);
+
+            assertThat(readWhatIsQueuedAfterPosting(pointerPosted(change, across, down))).isEmpty();
+        }
+
+        @ParameterizedTest(name = "a pointer posted as {0} is not delivered")
+        @ValueSource(strings = {
+                """
+                {"type":"pointer"}""",
+                """
+                {"type":"pointer","change":"move","id":1,"at":1000,"across":5}""",
+                """
+                {"type":"pointer","change":"move","id":1,"at":1000,"down":5}""",
+        })
+        @DisplayName("a pointer event missing its place is not delivered at all")
+        @Timeout(20)
+        void dropsAPointerEventMissingItsPlace(String body) throws Exception {
             showAWindowAt(10, 20);
 
             assertThat(readWhatIsQueuedAfterPosting(body)).isEmpty();
@@ -400,8 +412,8 @@ class WebScreenServerFromTheSourceTest {
             showAWindowAt(10, 20);
 
             assertThat(readWhatIsQueuedAfterPosting("""
-                    {"type":"move","across":15,"down":25,"buttons":1}"""))
-                    .contains(makeAnEvent(ScreenEventType.MOVE, new ScreenEventDetail.At(5, 5)));
+                    {"type":"pointer","change":"move","id":1,"at":1000,"across":15,"down":25,"buttons":1}"""))
+                    .contains(makeAnEvent(ScreenEventType.MOVE, plainAt(5, 5)));
         }
 
         @ParameterizedTest(name = "{0} with code {1} types the character {1}")
@@ -538,18 +550,16 @@ class WebScreenServerFromTheSourceTest {
         @DisplayName("a click where only the lower window is reaches the lower window")
         @Timeout(20)
         void reachTheLowerWithAClickOnIt() throws Exception {
-            assertThat(readWhatIsQueuedAfterPosting("""
-                    {"type":"down","across":20,"down":30}"""))
-                    .contains(new ScreenEvent(ScreenEventType.DOWN, lower, new ScreenEventDetail.At(10, 10)));
+            assertThat(readWhatIsQueuedAfterPosting(pointerPosted("down", 20, 30)))
+                    .contains(new ScreenEvent(ScreenEventType.DOWN, lower, plainAt(10, 10)));
         }
 
         @Test
         @DisplayName("a click where both windows are reaches the upper one, opened last")
         @Timeout(20)
         void reachTheUpperWithAClickOnTheOverlap() throws Exception {
-            assertThat(readWhatIsQueuedAfterPosting("""
-                    {"type":"down","across":80,"down":90}"""))
-                    .contains(new ScreenEvent(ScreenEventType.DOWN, upper, new ScreenEventDetail.At(20, 20)));
+            assertThat(readWhatIsQueuedAfterPosting(pointerPosted("down", 80, 90)))
+                    .contains(new ScreenEvent(ScreenEventType.DOWN, upper, plainAt(20, 20)));
         }
 
         @Test
@@ -559,8 +569,7 @@ class WebScreenServerFromTheSourceTest {
             assertThat(readWhatIsQueuedAfterPosting("""
                     {"type":"key","code":97}"""))
                     .contains(new ScreenEvent(ScreenEventType.KEY, upper, new ScreenEventDetail.Typed('a')));
-            assertThat(readWhatIsQueuedAfterPosting("""
-                    {"type":"down","across":20,"down":30}""")).isPresent();
+            assertThat(readWhatIsQueuedAfterPosting(pointerPosted("down", 20, 30))).isPresent();
             assertThat(readWhatIsQueuedAfterPosting("""
                     {"type":"key","code":98}"""))
                     .contains(new ScreenEvent(ScreenEventType.KEY, lower, new ScreenEventDetail.Typed('b')));

@@ -21,7 +21,9 @@ import org.jebol.adapter.android.AndroidKeys;
 import org.jebol.adapter.android.AndroidPixelSurface;
 import org.jebol.adapter.android.AndroidSurface;
 import org.jebol.adapter.android.Density;
-import org.jebol.adapter.android.DoubleTaps;
+import org.jebol.adapter.android.AndroidPointers;
+import org.jebol.domain.host.DoublePressRule;
+import org.jebol.domain.host.PointerReport;
 import org.jebol.adapter.android.KeyboardEdit;
 import org.jebol.adapter.android.LogcatOutput;
 import org.jebol.adapter.host.ClasspathFiles;
@@ -47,18 +49,17 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
     private static final TextMeasurement MEASURED_AS_DRAWN = AndroidSurface.measurement(CARRIED_FACE);
 
     private final Density density;
-    private final DoubleTaps taps;
+    private final DoublePressRule doublePresses;
     private volatile List<DrawingCommand> newestPainting = List.of();
     private volatile OneSurfaceScreen screen;
     private volatile boolean painting = true;
-    private boolean fingerDown;
     private volatile boolean keyboardWanted;
     private boolean hasDrawnFirst;
 
     public JebolView(Context context) {
         super(context);
         density = new Density(context.getResources().getDisplayMetrics().density);
-        taps = DoubleTaps.from(context);
+        doublePresses = AndroidPointers.doublePressRule(context);
         setFocusable(true);
         setFocusableInTouchMode(true);
     }
@@ -189,45 +190,26 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        switch (event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN -> {
-                fingerDown = true;
-                requestFocus();
-                taps.press(event.getEventTime(), event.getX(0), event.getY(0));
-                reportAt(ScreenEventType.DOWN, event);
-            }
-            case MotionEvent.ACTION_MOVE -> {
-                if (fingerDown) {
-                    taps.move(event.getX(0), event.getY(0));
-                    reportAt(ScreenEventType.MOVE, event);
-                }
-            }
-            case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (fingerDown) {
-                    fingerDown = false;
-                    taps.lift(event.getEventTime());
-                    reportAt(ScreenEventType.UP, event);
-                }
-            }
-            default -> {
-                return true;
-            }
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            requestFocus();
         }
+        AndroidPointers.reportsFor(event, density).forEach(this::reportPointer);
         return true;
     }
 
-    private void reportAt(ScreenEventType type, MotionEvent event) {
+    private void reportPointer(PointerReport report) {
         if (isTiming()) {
-            Log.d(TIMING_TAG, "touched " + type.name().toLowerCase(Locale.ROOT) + " " + event.getEventTime());
+            Log.d(TIMING_TAG, "touched " + report.change().name().toLowerCase(Locale.ROOT) + " " + report.atMillis());
         }
-        int across = density.toDp(event.getX(0));
-        int down = density.toDp(event.getY(0));
-        ScreenEventDetail press = event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE
-                ? new ScreenEventDetail.At(across, down)
-                : new ScreenEventDetail.Touched(across, down);
-        report(type, type == ScreenEventType.DOWN && taps.wasPressedTwice()
-                ? new ScreenEventDetail.PressedTwice(press)
-                : press);
+        OneSurfaceScreen given = screen;
+        if (given != null) {
+            given.reportPointer(report);
+        }
+    }
+
+    @Override
+    public DoublePressRule doublePressRule() {
+        return doublePresses;
     }
 
     @Override

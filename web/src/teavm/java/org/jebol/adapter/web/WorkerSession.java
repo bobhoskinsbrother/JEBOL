@@ -196,6 +196,8 @@ final class WorkerSession implements PageViewer {
             said.readFileName().ifPresent(name -> said.readFileText().ifPresent(text -> storeHandedFile(name, text)));
         } else if (said.isArrival() || said.isMove()) {
             said.reportHistory(screen.navigation());
+        } else if (said.isPointer()) {
+            said.readPointer().ifPresent(screen::reportPointer);
         } else if (said.isMidiArrival()) {
             said.readConnection().ifPresent(connection ->
                     said.readOctets().ifPresent(octets -> midi.takeArrival(connection, octets)));

@@ -15,6 +15,7 @@ import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -179,7 +180,7 @@ class AWindowsHistoryAndItsCloseTest {
             DesktopScreen screen = screenAsking(new AnOperatorAskedToConfirm(true));
             screen.navigation().goTo(place("a"));
 
-            screen.pressButton(4, 5, 6, window);
+            screen.pressButton(4, 5, 6, 0, 1, window);
 
             assertThat(everyEventOn(screen)).extracting(ScreenEvent::type)
                     .containsExactlyInAnyOrder(ScreenEventType.DOWN, ScreenEventType.BACK);
@@ -191,7 +192,7 @@ class AWindowsHistoryAndItsCloseTest {
             DesktopScreen screen = screenOnLinux();
             screen.navigation().goTo(place("a"));
 
-            screen.pressButton(6, 5, 6, window);
+            screen.pressButton(6, 5, 6, 0, 1, window);
 
             assertThat(everyEventOn(screen)).extracting(ScreenEvent::type)
                     .containsExactlyInAnyOrder(ScreenEventType.DOWN, ScreenEventType.BACK);
@@ -206,10 +207,10 @@ class AWindowsHistoryAndItsCloseTest {
             screen.navigation().goBack();
             everyEventOn(screen);
 
-            screen.pressButton(4, 5, 6, window);
-            screen.releaseButton(4, 5, 6, window);
-            screen.pressButton(5, 5, 6, window);
-            screen.releaseButton(5, 5, 6, window);
+            screen.pressButton(4, 5, 6, 0, 1, window);
+            screen.releaseButton(4, 5, 6, 0, window);
+            screen.pressButton(5, 5, 6, 0, 1, window);
+            screen.releaseButton(5, 5, 6, 0, window);
 
             assertThat(everyEventOn(screen)).isEmpty();
             assertThat(screen.navigation().current()).isEqualTo(place("a"));
@@ -220,10 +221,10 @@ class AWindowsHistoryAndItsCloseTest {
         void releasingIsAnUp() {
             DesktopScreen screen = screenOnLinux();
 
-            screen.releaseButton(1, 5, 6, window);
+            screen.releaseButton(1, 5, 6, 0, window);
 
             assertThat(everyEventOn(screen)).extracting(ScreenEvent::type, ScreenEvent::detail)
-                    .containsExactly(tuple(ScreenEventType.UP, new ScreenEventDetail.At(5, 6)));
+                    .containsExactly(tuple(ScreenEventType.UP, new ScreenEventDetail.Pointer(5, 6, Set.of())));
         }
 
         @Test
@@ -232,7 +233,7 @@ class AWindowsHistoryAndItsCloseTest {
             DesktopScreen screen = screenAsking(new AnOperatorAskedToConfirm(true));
             screen.navigation().goTo(place("a"));
 
-            screen.pressButton(1, 5, 6, window);
+            screen.pressButton(1, 5, 6, 0, 1, window);
 
             assertThat(everyEventOn(screen)).extracting(ScreenEvent::type).containsExactly(ScreenEventType.DOWN);
         }

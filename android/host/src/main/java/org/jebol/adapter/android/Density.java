@@ -14,6 +14,10 @@ public record Density(float pixelsPerDp) {
         return (int) Math.floor(pixels / pixelsPerDp);
     }
 
+    public double toExactDp(float pixels) {
+        return pixels / (double) pixelsPerDp;
+    }
+
     public int screenDpi() {
         return Math.round(DPI_OF_ONE_DP_PER_PIXEL * pixelsPerDp);
     }
