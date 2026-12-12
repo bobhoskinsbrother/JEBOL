@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -163,14 +164,15 @@ class EmbeddingTest {
         @Test
         @DisplayName("a host can stop a running script from another thread")
         void letsAHostCancel() throws Exception {
-            Interpreter interpreter = AnInterpreter.create();
+            CountDownLatch scriptIsRunning = new CountDownLatch(1);
+            Interpreter interpreter = AnInterpreter.createWithOutput(text -> scriptIsRunning.countDown());
             ExecutorService worker = Executors.newSingleThreadExecutor();
             try {
                 Future<ScriptOutcome> running =
-                        worker.submit(() ->
-                                interpreter.run("while [true] [1]"));
+                        worker.submit(() -> interpreter.run("""
+                                print "running" while [true] [1]"""));
 
-                Thread.sleep(150);
+                scriptIsRunning.await();
                 interpreter.cancel();
 
                 assertThat(running.get().conclusion()).isEqualTo(Conclusion.CANCELLED);
