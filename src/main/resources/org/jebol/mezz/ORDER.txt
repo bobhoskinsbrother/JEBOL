@@ -165,7 +165,11 @@
 #                        did; the IMAGE style gains PICTURE-ORIGIN and
 #                        PICTURE-ZOOM in FACED and an ON-ZOOM that zooms its
 #                        picture about the fingers, from one to five times,
-#                        clipped to the face.
+#                        clipped to the face; INIT-VIEW-SYSTEM's AWAKE sends
+#                        an event with no window, as Back and Forward are,
+#                        down HANDLE-EVENTS' handlers but the GUI's own,
+#                        where it raised an error reaching for
+#                        EVENT/WINDOW/DATA.
 #                        TouchAndLayoutOnEveryScreenFromTheSourceTest pins
 #                        these.
 #                        For the looks (goal 2i, decision 86): GUIE keeps
