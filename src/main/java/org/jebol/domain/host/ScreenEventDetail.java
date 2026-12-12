@@ -35,6 +35,17 @@ public sealed interface ScreenEventDetail {
     record Scrolled(int across, int down, int amount) implements ScreenEventDetail {
     }
 
+    /**
+     * Where a zoom or a rotation happened, and by how much: a zoom's scale factor or a rotation's
+     * degrees, clockwise.
+     */
+    record Gestured(int across, int down, double amount, Set<PointerFlag> flags) implements ScreenEventDetail {
+
+        public Gestured {
+            flags = flags.isEmpty() ? Set.of() : Collections.unmodifiableSet(EnumSet.copyOf(flags));
+        }
+    }
+
     /** Where the app's history arrived: the place now current. */
     record Arrived(Place place) implements ScreenEventDetail {
     }

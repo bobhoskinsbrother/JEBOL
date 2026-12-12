@@ -64,11 +64,15 @@ public final class EventPath {
     }
 
     private static boolean isADroppedFile(EventValue event) {
-        return event.has(EventValue.Flag.HAS_DATA);
+        return event.has(EventValue.Flag.HAS_DATA) && !isAGesture(event);
+    }
+
+    private static boolean isAGesture(EventValue event) {
+        return event.typeIndex() == EventCatalogue.ZOOM || event.typeIndex() == EventCatalogue.ROTATE;
     }
 
     private static Value heldData(EventValue event) {
-        if (event.model() == EventValue.Model.PORT) {
+        if (event.model() == EventValue.Model.PORT || isAGesture(event)) {
             return event.has(EventValue.Flag.HAS_DATA) ? event.carried() : NoneValue.none();
         }
         if (!event.has(EventValue.Flag.HAS_DATA) || !carriesData(event.typeIndex())) {

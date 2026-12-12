@@ -17,6 +17,8 @@ public class RoundAction extends DefaultNative implements ActionValue {
 
     private static final double HALFWAY = 0.5;
 
+    private static final double PERCENT_STEP = 0.01;
+
     @Override
     public String nativeName() {
         return "round";
@@ -42,16 +44,39 @@ public class RoundAction extends DefaultNative implements ActionValue {
                 return roundTime(time, scale);
             }
             if (subject instanceof PairValue(double x, double y)) {
-                return PairValue.of(roundHalfAway(x), roundHalfAway(y));
+                double step = scale.map(Comparison::asDouble).orElse(1.0);
+                return PairValue.of(DecimalRounding.round(x, refinements, step),
+                        DecimalRounding.round(y, refinements, step));
             }
             if (subject instanceof MoneyValue || scale.filter(MoneyValue.class::isInstance).isPresent()) {
                 return roundAsMoneyRounds(subject, scale, refinements);
+            }
+            if (subject instanceof AnyDecimalValue) {
+                return roundDecimal(subject, scale, refinements);
             }
             double value = Comparison.asDouble(subject);
             if (scale.isEmpty()) {
                 return roundKeepingDatatype(subject, roundBy(value, refinements));
             }
             return roundToMultiple(subject, value, scale.get());
+        };
+    }
+
+    private Value roundDecimal(Value subject, Optional<Value> scale, Set<String> refinements) {
+        double value = Comparison.asDouble(subject);
+        boolean isPercent = subject instanceof PercentValue;
+        if (scale.isEmpty()) {
+            double rounded = DecimalRounding.round(value, refinements, isPercent ? PERCENT_STEP : 1.0);
+            return isPercent ? PercentValue.of(toFifteenDigits(rounded)) : DecimalValue.of(rounded);
+        }
+        if (scale.get() instanceof TimeValue) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, scale.get());
+        }
+        double rounded = DecimalRounding.round(value, refinements, Comparison.asDouble(scale.get()));
+        return switch (scale.get()) {
+            case IntegerValue ignored -> IntegerValue.of((long) rounded);
+            case PercentValue ignored -> PercentValue.of(toFifteenDigits(rounded));
+            default -> isPercent ? PercentValue.of(toFifteenDigits(rounded)) : DecimalValue.of(toFifteenDigits(rounded));
         };
     }
 

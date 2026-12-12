@@ -75,6 +75,16 @@ class JebolInput {
 
   reportWheel(wheel) {
     wheel.preventDefault();
+    if (wheel.ctrlKey && !wheel.shiftKey) {
+      this.report({
+        type: 'zoom',
+        across: Math.round(wheel.offsetX),
+        down: Math.round(wheel.offsetY),
+        amount: Math.pow(JebolInput.zoomANotch, -JebolInput.countNotches(wheel)),
+        control: 1
+      });
+      return;
+    }
     this.turned += JebolInput.countNotches(wheel);
     const whole = Math.trunc(this.turned);
     if (whole === 0) {
@@ -122,3 +132,4 @@ JebolInput.pixelsPerNotch = 100;
 JebolInput.linesPerNotch = 3;
 JebolInput.lineScroll = 30;
 JebolInput.pageScroll = 10;
+JebolInput.zoomANotch = 1.25;

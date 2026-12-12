@@ -68,4 +68,11 @@ class TheMacServicePackageTest {
                 .contains("java-options=-Djebol.packaged=com.example.notes")
                 .contains("java-options=-Djebol.service=true");
     }
+
+    @Test
+    @DisplayName("and lets it hear the trackpad's pinch and rotation, which java.desktop holds without exporting")
+    void itsLauncherHearsTheTrackpad() {
+        assertThat(expanded.resolve("Notes-app.pkg/Payload/Notes.app/Contents/app/Notes.cfg")).content()
+                .contains("java-options=--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED");
+    }
 }

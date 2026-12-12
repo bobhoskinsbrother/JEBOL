@@ -131,7 +131,8 @@ class WhatEachScreenNativeDeclaresTest {
                 Arguments.of(new GuiMetricNative(granted), "gui-metric", Set.of("set", "display")),
                 Arguments.of(new ShowNative(granted), "show", Set.of()),
                 Arguments.of(new CursorNative(granted), "cursor", Set.of()),
-                Arguments.of(new ShowSoftKeyboardNative(granted), "show-soft-keyboard", Set.of("attach")));
+                Arguments.of(new ShowSoftKeyboardNative(granted), "show-soft-keyboard", Set.of("attach")),
+                Arguments.of(new ZoomWindowNative(granted), "zoom-window", Set.of()));
     }
 
     @ParameterizedTest(name = "{1}")
@@ -152,6 +153,17 @@ class WhatEachScreenNativeDeclaresTest {
             InitTopWindowNative definition = new InitTopWindowNative(new GrantedServices());
             assertThat(definition.parametersAsWritten()).extracting(Parameter::name).containsExactly("gob");
             assertThat(findTheDeclaredParameter(definition, "gob").acceptedTypes()).containsExactly(GobValue.TYPE);
+        }
+
+        @Test
+        @DisplayName("zoom-window, JEBOL's own, takes a window's gob, a factor and the pair it zooms about")
+        void zoomWindowTakesAGobAFactorAndACentre() {
+            ZoomWindowNative definition = new ZoomWindowNative(new GrantedServices());
+            assertThat(definition.parametersAsWritten()).extracting(Parameter::name)
+                    .containsExactly("window", "factor", "centre");
+            assertThat(findTheDeclaredParameter(definition, "factor").acceptedTypes())
+                    .containsExactlyInAnyOrder(DecimalValue.TYPE, IntegerValue.TYPE);
+            assertThat(findTheDeclaredParameter(definition, "centre").acceptedTypes()).containsExactly(PairValue.TYPE);
         }
 
         @Test

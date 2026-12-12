@@ -7472,3 +7472,22 @@ bytes as they are when stdout is redirected. So a parent's
 asserts exactly that (`out == "á🙂^/"`). JEBOL's command line writes what the
 interpreter prints, unchanged, on every system. `AStreamWritesLinesAsRebolPrintsThemTest`,
 `BootProcessFromTheSourceTest`.
+
+## 255. ROUND of a decimal, a percent and a pair is one function, `Round_Dec`
+
+`f-round.c`'s `Round_Dec` rounds a decimal, and `t-decimal.c` and
+`t-pair.c` both call it, a pair once for each part. So every refinement
+holds with `/to` as without it (`round/to/down 7.9 2` is 6), a pair takes
+them all (`round/floor -1.5x1.5` is `-2x1`), and a scale of 0 returns the
+number untouched (`round/to 3.3x7.7 0` is `3.3x7.7`). A percent without
+`/to` rounds to a scale of 0.01, so `round 12.5%` is 13%, and a percent
+rounded to a decimal scale stays a percent.
+
+It decides a half by comparing the bits of the number's fraction with the
+bits of a half, and anything within ten units in the last place is a half:
+`round 0.49999999999999994` is 1.0. A scale below the number's last digit
+returns the number. A scale too small to be normal goes through `frexp`,
+and the arithmetic there makes `round/to 1e-320 1e-321` 0.0; JEBOL keeps
+that, as it is what R3 answers. JEBOL had rounded a pair half away from
+zero whatever was asked and ignored the mode once a scale was given.
+`DecimalRounding` is the port; `RoundingModesTest`.

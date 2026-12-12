@@ -4984,6 +4984,29 @@ Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
   scroll does. Building it found that a text face with no scroll bar
   answered a scroll with none, so a wheel over a field never scrolled the
   window round it; it now passes the scroll on.
+- **Zoom and rotate (stage 3).** Two fingers whose distance changes past the
+  touch slop zoom: each move is a `zoom` carrying the new distance over the
+  last, so a face multiplies them, and once zooming no move is a scroll, a
+  move of both together being a zoom of one at the new point, which is how
+  the window pans. Turned past fifteen degrees they `rotate`, clockwise. The
+  fifteen is wide because the page reports two fingers one at a time, so a
+  pair scrolling down is briefly turned. The factor or angle is
+  `event/data`, beside the window: R3 keeps gob and data in one slot, and
+  JEBOL's event already carried a value beside it for ports, so
+  `map-event` keeps it. A pinch no face takes calls `zoom-window`, JEBOL's
+  own, and the screen keeps each window's factor and pan, so drawing, hits
+  and the soft keyboard all go through the one transform, clipped to the
+  window's frame. Ctrl and the wheel, on the desktop and the page, are a
+  `zoom` saying `control`, 1.25 a notch, because R3 posts Ctrl's wheel as a
+  `scroll-page` with no flag and the GUI could not tell it apart; one no face
+  takes is made the page R3 would have sent. Chrome reports a trackpad's
+  pinch as a wheel with Ctrl, so on the page it is the same. The Mac's
+  trackpad comes through `com.apple.eawt.event` by reflection, as only a
+  Mac's JDK has it: the shipped jar's manifest exports it, harmless where the
+  package is not, and the packaged Mac app and the Mac's test runs pass
+  `--add-exports`. Building it found that `system/catalog/event-types`
+  never held `job` and `alarm`, though the datatype took them and a test
+  said it did: the test looked for "none" where a script shows `_`.
 - **One recogniser in the core.** Android and the page report raw pointers
   (each finger's id, down, move, up, place and time); the Mac's trackpad and
   Ctrl plus wheel on Windows and in the page report a ready-made zoom,

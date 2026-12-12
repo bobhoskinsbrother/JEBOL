@@ -237,6 +237,12 @@ catalog: object [
 
 		back
 		forward
+
+		job
+		alarm
+
+		zoom
+		rotate
 	]
 	event-keys: [
 		; Event types. Order dependent for C and REBOL.

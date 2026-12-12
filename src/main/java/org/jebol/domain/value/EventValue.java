@@ -124,6 +124,14 @@ public record EventValue(
     }
 
     /**
+     * The event with another gob, as {@code map-event} gives it, keeping what it carries: a zoom's
+     * factor or a rotation's angle, which JEBOL holds beside the gob where R3 has one slot for both.
+     */
+    public EventValue withGobKeepingCarried(Value gob) {
+        return new EventValue(typeIndex, flags, Model.GUI, data, gob, carried);
+    }
+
+    /**
      * The data field written, with one reading flag raised and the other lowered.
      *
      * <p>Every arm that writes that field does both: {@code CLR_FLAG(...,

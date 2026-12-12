@@ -402,6 +402,7 @@ public final class LibContext {
         registerExtension(new ShowNative(grantedServices));
         registerExtension(new GuiMetricNative(grantedServices));
         registerExtension(new ShowSoftKeyboardNative(grantedServices));
+        registerExtension(new ZoomWindowNative(grantedServices));
         registerExtension(new CaretToOffsetNative(grantedServices));
         registerExtension(new MaterialSchemeNative());
         registerExtension(new OffsetToCaretNative(grantedServices));

@@ -37,7 +37,7 @@ public class MapEventNative extends GobMappingNative {
                 PairValue.of(event.offsetX(), event.offsetY()))).remaining();
         PairValue inside = (PairValue) gobAndPoint.get(1);
         return event
-                .withAttached(EventValue.Model.GUI, gobAndPoint.getFirst())
+                .withGobKeepingCarried(gobAndPoint.getFirst())
                 .withData(EventValue.packedOffset(
                                 (int) Math.round(inside.x()), (int) Math.round(inside.y())),
                         EventValue.Flag.HAS_XY);

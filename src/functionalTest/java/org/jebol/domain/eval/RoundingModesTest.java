@@ -72,4 +72,42 @@ class RoundingModesTest {
         assertThat(answerTo("mold reduce [round/to 1.234 0.01 round/to 17 5]"))
                 .isEqualTo("\"[1.23 15]\"");
     }
+
+    @Test
+    @DisplayName("/to rounds to a multiple by the mode given with it, as R3's Round_Dec does")
+    void aScaleKeepsTheMode() {
+        assertThat(answerTo("""
+                reduce [round/to/down 7.9 2  round/to/even 5.0 2  round/to/half-ceiling -2.5 1
+                    round/to/down 7.9 2.0  round/to/floor -7.1 2]"""))
+                .isEqualTo("[6 4 -2 6.0 -8]");
+    }
+
+    @Test
+    @DisplayName("a percent rounds to whole percents, and stays a percent rounded to a decimal")
+    void aPercentRoundsToWholePercents() {
+        assertThat(answerTo("reduce [round 12.5%  round/down 12.5%  round/to 12.5% 0.1  round/to 1.26 10%]"))
+                .isEqualTo("[13% 12% 10% 130%]");
+    }
+
+    @Test
+    @DisplayName("a pair rounds each part by the mode and to the scale, and a scale of nothing leaves it")
+    void aPairRoundsEachPart() {
+        assertThat(answerTo("""
+                reduce [round/floor -1.5x1.5  round/even 2.5x3.5  round/to/down 3.3x7.7 2
+                    round/to 1.5x2.5 0.5  round/to 3.3x7.7 0  round/to/ceiling 1.1x-1.1 0.5]"""))
+                .isEqualTo("[-2x1 2x4 2x6 1.5x2.5 3.3x7.7 1.5x-1]");
+    }
+
+    @Test
+    @DisplayName("within ten units in the last place of a half is a half, and a scale below the last place leaves it")
+    void aHalfIsTolerant() {
+        assertThat(answerTo("reduce [round 0.49999999999999994  round 0.4999999999999  round/to 1.234e300 1e-300]"))
+                .isEqualTo("[1.0 0.0 1.234e300]");
+    }
+
+    @Test
+    @DisplayName("a scale too small to be normal goes through R3's subnormal arithmetic, which gives nothing here")
+    void aSubnormalScaleFollowsTheC() {
+        assertThat(answerTo("round/to 1e-320 1e-321")).isEqualTo("0.0");
+    }
 }

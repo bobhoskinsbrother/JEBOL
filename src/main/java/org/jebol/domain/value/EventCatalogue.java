@@ -45,7 +45,8 @@ public final class EventCatalogue {
             "control", "control-up",
             "char",
             "back", "forward",
-            "job", "alarm");
+            "job", "alarm",
+            "zoom", "rotate");
 
     /**
      * {@code system/catalog/event-keys}, in order.
@@ -74,6 +75,8 @@ public final class EventCatalogue {
     public static final int FORWARD = TYPES.indexOf("forward");
     public static final int JOB = TYPES.indexOf("job");
     public static final int ALARM = TYPES.indexOf("alarm");
+    public static final int ZOOM = TYPES.indexOf("zoom");
+    public static final int ROTATE = TYPES.indexOf("rotate");
 
     /** Where a type word sits, or nothing when the list has not got it. */
     public static Optional<Integer> findTypeIndexOf(String word) {

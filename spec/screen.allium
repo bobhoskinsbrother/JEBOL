@@ -1960,6 +1960,49 @@ rule AScrollWhileAFingerIsDownUndoesThePress {
     ensures: nothing_is_clicked()
 }
 
+-- Two fingers drawn apart or together zoom (goal 2's stage 3, decision 88).
+-- Once their distance has changed by more than the touch slop, every move is
+-- a `zoom` at the point between them, its `event/data` the new distance over
+-- the last, so the factors multiply to the whole, and none is a scroll: a
+-- move of both together is a zoom of one at the new point, which pans. The
+-- event says `touch`. Turned past fifteen degrees, every move is also a
+-- `rotate`, its `event/data` the degrees turned, clockwise as the screen's
+-- down is. The Mac's trackpad gives the same events with no flag; Ctrl and
+-- the wheel give a `zoom` saying `control`, a quarter in for each notch away
+-- from the operator.
+rule TwoFingersDrawnApartZoom {
+    when: two_fingers_change_their_distance(window, centre, factor)
+    requires: the_change_passed_the_slop()
+
+    ensures: the_screen_reports(port, zoom, window)
+    ensures: the_event_data_is(factor)
+}
+
+rule TwoFingersTurnedRotate {
+    when: two_fingers_turn(window, centre, degrees)
+    requires: the_turn_passed_fifteen_degrees()
+
+    ensures: the_screen_reports(port, rotate, window)
+    ensures: the_event_data_is(degrees)
+}
+
+-- In the GUI a `zoom` or `rotate` goes to the face under its point, then to
+-- each face holding it, and the first with an `on-zoom` or `on-rotate` actor
+-- takes it. A `zoom` no face takes zooms the window if a finger made it,
+-- from one to five times, keeping what is under the fingers under them, as a
+-- phone browser zooms a page, and taps land where the zoomed window shows
+-- them; it is R3's page of the wheel if Ctrl made it; and it is nothing if a
+-- trackpad made it, as a desktop app zooms its content and not its window.
+rule AZoomNoFaceTakes {
+    when: a_zoom_arrives(window, centre, factor, flags)
+    requires: no_face_under(centre).takes(on_zoom)
+
+    ensures:
+        if flags.contains(touch): the_window_zooms_about(window, centre, factor)
+        else if flags.contains(control): the_gui_scrolls_a_page(window, factor)
+        else: nothing_happens()
+}
+
 config {
     -- How far a finger may move between touching and lifting and still be a
     -- tap, in dp: Android's ViewConfiguration default.

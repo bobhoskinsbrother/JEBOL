@@ -91,4 +91,18 @@ class TheExampleFitsItsCameraPictureTest {
                 reduce [drawn/2/size drawn/10 = view-face/facets/fit-from drawn/11 = view-face/facets/fit-to]"""))
                 .isEqualTo("[1280x720 #(true) #(true)]");
     }
+
+    @Test
+    @DisplayName("a pinch zooms the frame about the fingers, inside the face, as the image style it comes from does")
+    void aPinchZoomsTheFrame() throws IOException {
+        Interpreter interpreter = showingCameraView();
+        answerTo(interpreter, """
+                fitted 1280 720
+                do-style view-face 'on-zoom context [data: 2.0  offset: 100x50]""");
+
+        assertThat(answerTo(interpreter, """
+                drawn: view-face/gob/draw
+                reduce [select drawn 'translate  copy/part next find drawn 'scale 2  pick find drawn 'clip 3]"""))
+                .isEqualTo("[-100x-50 [2.0 2.0] 638x478]");
+    }
 }

@@ -32,7 +32,9 @@ public enum ScreenEventType {
     FORWARD("forward"),
     MINIMIZE("minimize"),
     MAXIMIZE("maximize"),
-    RESTORE("restore");
+    RESTORE("restore"),
+    ZOOM("zoom"),
+    ROTATE("rotate");
 
     private final String spelling;
 

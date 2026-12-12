@@ -18,7 +18,7 @@ something a real 3.22.5 does not is a defect.
 
 ### 2. Android, with the interpreter running on Android's own Java
 
-What is left is the touch the stages put off: pinch to zoom and rotate.
+What is left is the Mac's trackpad swipe, stage 4.
 Desktops have some of these gestures too, on trackpads, so the
 work is done once in the core and every platform feeds it (decision 88).
 Each stage gets its own plan commit (spec, failing tests, code, docs)
@@ -38,6 +38,10 @@ and on the Mac before `ci push`.
   selects text by dragging; a mouse drag does, as R3's does. A double press
   selects a word (`click-text-face`); a long press in text selects one, with
   handles and a menu of Cut, Copy, Paste and Select all (`touch-selection`).
+- **Zoom and rotate.** Two fingers drawn apart or turned, the Mac's trackpad
+  and Ctrl with the wheel send `zoom` and `rotate`, JEBOL's own events, to
+  the face under them; the image style zooms its picture, and a pinch no
+  face takes zooms the window (stage 3).
 - **R3 has no touch or gesture events.** `event-types` ends at `char`; the
   `touch` flag is JEBOL's own (decision 79).
 - **The screen draws a window scaled and moved** (`ShownWindow`) and maps a
@@ -59,22 +63,6 @@ The Mac's events are in the JDK's `com.apple.eawt.event`
 `GestureUtilities`), present in JDK 25 on the CI Mac. `java.desktop` contains
 the package but does not export it, so the Mac app and the Mac test runs need
 `--add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED`.
-
-**Stage 3: zoom and rotate.**
-- Two new events, `zoom` and `rotate`: the offset is the gesture's centre,
-  `zoom` carries a scale factor and `rotate` an angle. They go in
-  `docs/standing.md` beside the `touch` flag, as JEBOL's own.
-- The event goes to the face under the centre; a face with an `on-zoom` or
-  `on-rotate` actor takes it. The image face and the example's camera preview
-  will.
-- A finger pinch no face takes zooms the whole window, as a phone browser
-  does, from 1x to 5x, and a drag pans it. A desktop Ctrl plus wheel no face
-  takes stays an ordinary wheel.
-- From two fingers (Android, the page), the Mac's trackpad, and Ctrl plus
-  wheel (Windows, the page).
-- Tests: unit tests on the scale, the angle and the centre; a functional test
-  that a tap after a window zoom lands on the right face; a pinch on Android;
-  a Mac window test that drives the magnification listener.
 
 **Stage 4: swipe back on the Mac.** A trackpad swipe goes to the history's
 Back, as Android's Back gesture does. Small; it does not hold the goal open.

@@ -90,12 +90,17 @@ a baseline from the same machine rather than against the row.
   comes after R3's `double`, `control` and `shift`, and MAKE EVENT! sets it no
   more than R3 sets any flag. `size-class?` is JEBOL's own word, and
   `show-soft-keyboard`, which R3 declares and neither of its hosts serves,
-  raises a keyboard where the screen has one. The GUI's `layout-panel`
+  raises a keyboard where the screen has one. `zoom-window` is JEBOL's own
+  too: a pinch no face takes zooms the window, as a phone browser does, and
+  Ctrl with the wheel is a `zoom` that is R3's page of the wheel where no
+  face takes it. The GUI's `layout-panel`
   shrinks a column towards its minimum where 2010's only grew it. Decision 79
   and the guide (`docs/index.html`), "Every screen".
-- **An app has a history, and `system/catalog/event-types` has 51 types where
-  R3 has 47, on purpose.** `back`, `forward`, `job` and `alarm` come after the
-  C's last, so no index the C fixed moves; `go`, `go-back`, `go-forward`,
+- **An app has a history, and `system/catalog/event-types` has 53 types where
+  R3 has 47, on purpose.** `back`, `forward`, `job`, `alarm`, `zoom` and
+  `rotate` come after the C's last, so no index the C fixed moves; `zoom` and
+  `rotate` carry their factor and angle in `event/data` beside the window,
+  where R3 has one slot for both (decision 88); `go`, `go-back`, `go-forward`,
   `current-place` and `unsaved-work` are JEBOL's own words, and so are
   `foreground-service`, `scheduled-job`, `alarm`, `cancel` and `scheduled`
   (goal 2e2). Decision 50 and `spec/nav.allium`.
