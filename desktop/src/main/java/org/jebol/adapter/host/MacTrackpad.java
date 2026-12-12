@@ -30,11 +30,20 @@ final class MacTrackpad {
                 new ScreenEventDetail.Gestured(across, down, -anticlockwise, Set.of()));
     }
 
+    static Optional<ScreenEventType> swiped(String direction) {
+        return switch (direction) {
+            case "swipedRight" -> Optional.of(ScreenEventType.BACK);
+            case "swipedLeft" -> Optional.of(ScreenEventType.FORWARD);
+            default -> Optional.empty();
+        };
+    }
+
     static boolean isAvailable() {
         return findGestureUtilities().isPresent();
     }
 
-    static void listenTo(JComponent component, Consumer<ScreenReport> heard, UnaryOperator<Point> placeInWindow) {
+    static void listenTo(JComponent component, Consumer<ScreenReport> heard, UnaryOperator<Point> placeInWindow,
+                         Consumer<ScreenEventType> navigated) {
         Optional<Class<?>> utilities = findGestureUtilities();
         if (utilities.isEmpty()) {
             return;
@@ -44,9 +53,11 @@ final class MacTrackpad {
             Class<?> listenerType = Class.forName(GESTURES + ".GestureListener", false, loader);
             Class<?> magnifying = Class.forName(GESTURES + ".MagnificationListener", false, loader);
             Class<?> rotating = Class.forName(GESTURES + ".RotationListener", false, loader);
+            Class<?> swiping = Class.forName(GESTURES + ".SwipeListener", false, loader);
             Object listener = Proxy.newProxyInstance(MacTrackpad.class.getClassLoader(),
-                    new Class<?>[] {magnifying, rotating},
-                    (proxy, method, arguments) -> answer(proxy, method, arguments, component, heard, placeInWindow));
+                    new Class<?>[] {magnifying, rotating, swiping},
+                    (proxy, method, arguments) -> answer(proxy, method, arguments, component, heard, placeInWindow,
+                            navigated));
             utilities.get().getMethod("addGestureListenerTo", JComponent.class, listenerType)
                     .invoke(null, component, listener);
         } catch (ReflectiveOperationException | RuntimeException withoutGestures) {
@@ -55,9 +66,14 @@ final class MacTrackpad {
     }
 
     private static Object answer(Object proxy, Method method, Object[] arguments, JComponent component,
-                                 Consumer<ScreenReport> heard, UnaryOperator<Point> placeInWindow)
+                                 Consumer<ScreenReport> heard, UnaryOperator<Point> placeInWindow,
+                                 Consumer<ScreenEventType> navigated)
             throws ReflectiveOperationException {
         switch (method.getName()) {
+            case "swipedLeft", "swipedRight", "swipedUp", "swipedDown" -> {
+                swiped(method.getName()).ifPresent(navigated);
+                return null;
+            }
             case "magnify" -> {
                 Point at = placeInWindow.apply(pointerOver(component));
                 heard.accept(zoomed(readDouble(arguments[0], "getMagnification"), at.x, at.y));

@@ -18,7 +18,7 @@ something a real 3.22.5 does not is a defect.
 
 ### 2. Android, with the interpreter running on Android's own Java
 
-What is left is the Mac's trackpad swipe, stage 4.
+Every stage is built: what is left is CI running stages 3 and 4.
 Desktops have some of these gestures too, on trackpads, so the
 work is done once in the core and every platform feeds it (decision 88).
 Each stage gets its own plan commit (spec, failing tests, code, docs)
@@ -64,12 +64,9 @@ The Mac's events are in the JDK's `com.apple.eawt.event`
 the package but does not export it, so the Mac app and the Mac test runs need
 `--add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED`.
 
-**Stage 4: swipe back on the Mac.** A trackpad swipe goes to the history's
-Back, as Android's Back gesture does. Small; it does not hold the goal open.
-
 What is left out, and the choices behind the stages, are decision 88.
 
-Goal 2 leaves this file when stage 3 is green on CI.
+Goal 2 leaves this file when stages 3 and 4 are green on CI.
 
 ### 3. iOS, with the interpreter compiled ahead of time by GraalVM
 

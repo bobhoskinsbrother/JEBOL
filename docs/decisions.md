@@ -2164,8 +2164,9 @@ numbers the side buttons four and five on Windows and macOS and six and seven
 on X11, where four and five are a sideways scroll; a sideways scroll posts
 nothing anywhere, as in R3, and so neither does Shift over the wheel, which
 Java on Windows and macOS cannot tell from it (finding 250, 2026-11-14). The
-trackpad's swipe in a window is an open question in the spec: Java has no
-public way to hear it.
+trackpad's swipe in a window was an open question, since Java has no public
+way to hear it; decision 88's stage 4 hears it on macOS through the JDK's
+own `com.apple.eawt.event`.
 
 **The first window's title is the app's.** On a page it is the tab's title;
 in a window it is the first window's title bar, which now follows its text on
@@ -5007,6 +5008,13 @@ Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
   `--add-exports`. Building it found that `system/catalog/event-types`
   never held `job` and `alarm`, though the datatype took them and a test
   said it did: the test looked for "none" where a script shows `_`.
+- **Swipe back on the Mac (stage 4).** The same listener takes the JDK's
+  `SwipeListener`: a swipe to the right is Back and to the left Forward, as
+  in Safari, through the history the mouse's side buttons already move. The
+  Mac sends it for a three-finger swipe, or a two-finger one where the
+  system's "Swipe between pages" is set to it; the default two-finger swipe
+  reaches Java as a sideways scroll, which posts nothing, as in R3, and is
+  not read as a swipe, since it cannot be told from scrolling sideways.
 - **One recogniser in the core.** Android and the page report raw pointers
   (each finger's id, down, move, up, place and time); the Mac's trackpad and
   Ctrl plus wheel on Windows and in the page report a ready-made zoom,
