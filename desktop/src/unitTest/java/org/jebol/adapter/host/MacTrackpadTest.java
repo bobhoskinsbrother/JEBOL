@@ -39,12 +39,21 @@ class MacTrackpadTest {
     }
 
     @Test
+    @DisplayName("a swipe to the right goes back and a swipe to the left forward, as Safari's do, and up or down nowhere")
+    void aSwipeGoesBackOrForward() {
+        assertThat(MacTrackpad.swiped("swipedRight")).contains(ScreenEventType.BACK);
+        assertThat(MacTrackpad.swiped("swipedLeft")).contains(ScreenEventType.FORWARD);
+        assertThat(MacTrackpad.swiped("swipedUp")).isEmpty();
+        assertThat(MacTrackpad.swiped("swipedDown")).isEmpty();
+    }
+
+    @Test
     @RunsOn(value = TestTarget.DESKTOP_MAC, because = "only a Mac's JDK has com.apple.eawt.event")
     @DisplayName("on a Mac a window's pane is given to the JDK's gesture handler")
     void aPaneIsGivenToTheGestureHandler() {
         JPanel pane = new JPanel();
 
-        MacTrackpad.listenTo(pane, heard -> { }, at -> at);
+        MacTrackpad.listenTo(pane, heard -> { }, at -> at, direction -> { });
 
         assertThat(pane.getClientProperty("com.apple.eawt.event.internalGestureHandler")).isNotNull();
     }

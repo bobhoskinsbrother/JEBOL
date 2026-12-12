@@ -586,7 +586,7 @@ public final class DesktopScreen extends GobScreen {
         });
         if (frame.getContentPane() instanceof JComponent pane) {
             MacTrackpad.listenTo(pane, gestured -> post(gestured.type(), gob, gestured.detail()),
-                    at -> new Point(unscaled(gob, at.x), unscaled(gob, at.y)));
+                    at -> new Point(unscaled(gob, at.x), unscaled(gob, at.y)), navigation()::reportMoveRequest);
         }
     }
 

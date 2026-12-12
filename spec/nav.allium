@@ -604,8 +604,16 @@ surface TheNavigationWords {
         -- or the examples.
 }
 
-------------------------------------------------------------
--- Open questions
-------------------------------------------------------------
+-- On macOS a trackpad's swipe moves a window's history, as Safari's does: to
+-- the right is Back and to the left Forward (goal 2's stage 4, decision 88).
+-- Java hears it through the JDK's com.apple.eawt.event, which the Mac app
+-- and the Mac's test runs export. A sideways scroll is not read as a swipe,
+-- since it cannot be told from scrolling sideways, and it posts nothing, as
+-- in R3. Elsewhere a window has no swipe; a page has the browser's own.
+rule AMacSwipeMovesAWindowsHistory {
+    when: the_operator_swipes_on_a_mac_trackpad(window, direction)
 
-open question "How does a swipe move a desktop window back and forward? That a swipe moves an app back and forward on every platform is decided. In a browser it already works, because the browser's own swipe moves its history and JEBOL's history is the browser's. A desktop window has two ways to hear one. On macOS, Java hears a real swipe, but only by reaching into a part of the JDK that is not public. On every system, a sideways scroll could be read as back and forward, though that cannot tell a swipe from scrolling sideways. Try both on a real trackpad, then choose."
+    ensures:
+        if direction = right: GoBackAskedByTheOperator(history)
+        else if direction = left: GoForwardAskedByTheOperator(history)
+}
