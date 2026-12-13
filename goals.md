@@ -11,62 +11,10 @@ how to work on any goal is in `docs/porting-guide.md`.
 
 ## The goals
 
-Ordered by importance. The two that take JEBOL to Android and iOS come
-first, with the defects that would hurt there fixed before each stage.
+Ordered by importance. The one that takes JEBOL to iOS comes first, with
+the defects that would hurt there fixed before each stage.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
-
-### 2. Android, with the interpreter running on Android's own Java
-
-Every stage is built: what is left is CI running stages 3 and 4.
-Desktops have some of these gestures too, on trackpads, so the
-work is done once in the core and every platform feeds it (decision 88).
-Each stage gets its own plan commit (spec, failing tests, code, docs)
-before work starts, and is run on Android, on Chrome on the phone emulator
-and on the Mac before `ci push`.
-
-**What is true today.**
-- **One recogniser.** Android and the page report every raw pointer to
-  `OneSurfaceScreen`, whose `PointerPresses` makes R3's events of them: the
-  first pointer down is the pointer and every other is ignored
-  (`spec/screen.allium`, `ASecondPointerIsIgnored`); a second quick press says
-  `double`; a finger held still is a long press, `alt-down` then `alt-up`;
-  two fingers moving together are `scroll-line`, as a wheel is. Every host
-  sends the right button as `alt-down` and the middle as `aux-down`, with
-  `control` and `shift`, as R3's does (stages 0 to 2).
-- **The GUI.** A finger past 8 dp scrolls (`scroll-by-finger`). A finger never
-  selects text by dragging; a mouse drag does, as R3's does. A double press
-  selects a word (`click-text-face`); a long press in text selects one, with
-  handles and a menu of Cut, Copy, Paste and Select all (`touch-selection`).
-- **Zoom and rotate.** Two fingers drawn apart or turned, the Mac's trackpad
-  and Ctrl with the wheel send `zoom` and `rotate`, JEBOL's own events, to
-  the face under them; the image style zooms its picture, and a pinch no
-  face takes zooms the window (stage 3).
-- **R3 has no touch or gesture events.** `event-types` ends at `char`; the
-  `touch` flag is JEBOL's own (decision 79).
-- **The screen draws a window scaled and moved** (`ShownWindow`) and maps a
-  press back through it; raising a field above the keyboard uses it.
-
-**How each platform delivers the gestures.**
-
-| Gesture | Android | Page | Mac | Windows | Linux |
-| --- | --- | --- | --- | --- | --- |
-| Two-finger scroll | two fingers, done | trackpad: a wheel already | trackpad: a wheel already | touchpad: a wheel already | touchpad: a wheel already |
-| Two-finger tap | none | the OS sends a right click | the OS sends a right click | the OS sends a right click | the OS sends a right click |
-| Pinch | two fingers | trackpad: wheel with Ctrl; touch: two pointers | trackpad: magnification events | touchpad: wheel with Ctrl | not delivered to Java |
-| Rotate | two fingers | Safari only | trackpad: rotation events | not delivered to Java | not delivered to Java |
-| Long press | a held finger | a held touch pointer | none | touchscreen: a right click already | none |
-| Swipe back | Back gesture, wired | browser Back, wired | trackpad: swipe events | mouse back button | mouse back button |
-
-The Mac's events are in the JDK's `com.apple.eawt.event`
-(`MagnificationListener`, `RotationListener`, `SwipeListener`, through
-`GestureUtilities`), present in JDK 25 on the CI Mac. `java.desktop` contains
-the package but does not export it, so the Mac app and the Mac test runs need
-`--add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED`.
-
-What is left out, and the choices behind the stages, are decision 88.
-
-Goal 2 leaves this file when stages 3 and 4 are green on CI.
 
 ### 3. iOS, with the interpreter compiled ahead of time by GraalVM
 
