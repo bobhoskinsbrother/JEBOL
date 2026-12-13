@@ -1,0 +1,194 @@
+# Rebol's library in JEBOL, and what JEBOL changed in it
+
+The files in this folder are Rebol's own library, from Oldes/Rebol3, under the
+Apache License 2.0. JEBOL loads them rather than rewriting them: an
+implementation that can only be extended in its host language cannot borrow,
+and this is twenty-five thousand lines worth borrowing from. `ORDER.txt` is
+the order they load in. This file says what is left out, what is changed and
+why the order is what it is.
+
+## The order
+
+The order and the grouping are not JEBOL's invention. They are the three lists
+in Rebol's own `make/rebol3.nest`, and the C runs them in this order in
+`Do_Global_Block`:
+
+    mezz-base-files   rebind 1 -- new words to lib, bind deep to lib
+    mezz-sys-files    rebind 2 -- new words to sys, bind deep to lib then sys
+    mezz-lib-files    run afterwards from sys-start, into lib
+
+In `ORDER.txt`, "-> sys" after a name is the second group. The default is lib.
+
+A file whose own header says `Type: module` overrides both and gets a context of
+its own, from which only its `Exports:` escape. That is in the file rather than
+in `ORDER.txt`, because the file is what declares it.
+
+Guessing a file's group from its name is wrong, which is why the marks are data.
+`sys-codec.reb` is in Rebol's sys list and carries the comment "export to lib!",
+and the mechanism behind that comment is its last line:
+`export [register-codec decode encode encoding?]`. EXPORT is a function in
+`sys-base.reb` that copies each named word into lib. So the file loads into sys
+and four of its words reach lib because it says so.
+
+JEBOL used to interleave the three groups and put the sys files last, which is
+why `base-funcs.reb` went missing for so long without anyone noticing. It is
+second in Rebol's list, ahead of everything that uses FUNC, FUNCTION, APPLY,
+DEFAULT, MODULE and CAUSE-ERROR, and JEBOL carried its own versions of those in
+the prelude instead.
+
+### Where JEBOL's order differs from Rebol's
+
+- **The files Rebol imports on demand are booted.** Rebol comments them out of
+  its lib list because it reaches them through IMPORT. JEBOL has no IMPORT for
+  them yet, so a codec that is not booted cannot be reached at all. Each
+  registers itself through REGISTER-CODEC, which `sys-codec.reb` exports.
+- **`prot-mysql.reb` loads before the system object is sealed,** not with the
+  other protocols. It ends with `put system/catalog/errors 'MySQL make object!
+  [...]`, and PROTECT-SYSTEM protects `system/catalog` deeply, so loading it
+  afterwards stops the file on that line and leaves JEBOL without the MySQL
+  error category. Rebol never meets this, since it imports the file long after
+  boot.
+- **`mezz-tail.reb` is the last of what Rebol boots, and comes before the
+  on-demand imports.** It sets the three aliases the rest of the library reads
+  (`codecs: :system/codecs` among them) and then calls PROTECT-SYSTEM. Sealing
+  the system object first does not hurt the codecs that follow, because
+  PROTECT-SYSTEM ends by unprotecting the one part they write to,
+  `unprotect/values [system/options system/catalog/file-types]`, and
+  REGISTER-CODEC appends to `system/catalog/file-types`. The codecs come after
+  it because that is where Rebol's own imports happen: `codecs` and `keys-of`
+  are its aliases, and a file loaded before it cannot see them, which is what
+  stopped `codec-image-ext.reb`.
+- **`codec-der.reb` before `codec-crt.reb`,** which opens with
+  `der-codec: system/codecs/DER`. Rebol never has to decide, since it imports
+  each on demand.
+- **`codec-image.reb` before `codec-image-ext.reb`,** for the same reason. The
+  extension opens each of its blocks with `if find codecs 'png`, and
+  `codec-image.reb` is what registers png, jpeg, gif, bmp, dds and tiff. The
+  other way about, every guard was false and every `put` was skipped without a
+  word, which left the image codecs with no `size?`.
+- **`sys-ports-midi.reb` is the last sys file,** because Rebol's include-midi
+  option appends it to mezz-sys-files. It ends with `append/only system/schemes
+  [...]`, which only works while `system/schemes` is still a block: init-schemes,
+  run just before `prot-mysql.reb`, makes `system/schemes` an object. Loaded any
+  later, appending a block of set-words to the object writes each set-word in as
+  though it were a scheme.
+
+## What is left out
+
+- **`base-collected.reb`,** generated from the C sources by Rebol's own build.
+  JEBOL has no such generator, so there is nothing to collect.
+- **`mezz-osx-dialogs.reb`,** macOS only in Rebol. It unsets REQUEST-DIR,
+  REQUEST-FILE and REQUEST-COLOR and defines its own, each of which shells out
+  to `osascript`. JEBOL serves those three through its WINDOWS service, which
+  works on every platform and asks the host's grant first.
+- **`sys-ports-audio.reb`:** JEBOL serves no audio port.
+
+## What is changed from Rebol's copy
+
+- **`prot-tls.reb`** is JEBOL's own, not Rebol's: R3's tls scheme as a script
+  sees it, with the handshake done by the host's TLS through four natives. Do
+  not take Rebol's copy over it.
+- **`prot-http.reb`** writes the Host line from ASCII-HOST of the host, so a
+  host written in Unicode is asked for by the name it is registered as. Keep the
+  edit when taking a newer copy.
+- **`mezz-banner.reb`:** the banner's title line says "(JEBOL port)" where
+  Rebol's says "(Oldes branch)". Keep the edit when taking a newer copy.
+- **`sys-start.reb`** runs a script given as an https url through the same path
+  as a file: header, `system/script`, NEEDS, module or script, QUIT. A url has
+  no directory to run in and no local file to check, so those two steps are the
+  file's alone. Keep the edit, or `jebol https://...` stops being a script.
+- **`codec-der.reb`, `codec-utc-time.reb` and `codec-crt.reb`** decode
+  GENERALIZED_TIME as well as UTC_TIME, which X.509 permits for a certificate's
+  validity. A real 3.22.5 stops at the first GeneralizedTime and loses
+  everything after it, which stopped a certificate from a company's TLS
+  inspector being read at all. Keep all three edits.
+- **`sys-load.reb`:** DOWNLOAD-EXTENSION checks a module's bytes against the
+  SHA-256 in `system/options/module-digests` before it decompresses, writes or
+  loads them, refuses an address outside the build that has none, and lets a
+  mismatch or a refused network escape its TRY rather than become "module not
+  found". The table is declared in JEBOL's `sysobj.reb`. Keep the edit, or
+  every fetched module goes unchecked. IMPORT of a word looks in
+  `system/options/modules` only when it is set: JEBOL leaves it none where the
+  data folder is absent, and the path to it would otherwise fail as
+  invalid-path rather than "module not found".
+- **`view-funcs.reb`** adds LOAD-GUI, which loads `bundled://r3-gui.reb` once,
+  then `bundled://jebol-material.reb`, answers the GUI's VIEW, and VIEW hands a
+  layout block to it. Rebol 3.22 carries no VID, and this is where VIEW would
+  otherwise call a LAYOUT nothing defines. Keep the edit. It also adds
+  SIZE-CLASS?, Android's three size classes for a window's width.
+
+And two outside this folder, because nowhere else records a borrowed file that
+differs from Rebol's:
+
+- **`modules/unicode-utils.reb`:** the checkout's copy closes its
+  `make vector!` specification one bracket short, so no interpreter reads it;
+  the bundled copy adds the missing bracket. Upstream's master had the same
+  fault on 2026-10-20. SuiteSelectionTest names this file as the one bundled
+  module allowed to differ. Check upstream before taking a newer copy.
+- **`modules/r3-gui.reb`,** the 2010 R3 GUI, version 0.2.1, from the body of
+  http://www.rebol.com/r3/gui.r. It is not a module and is not in
+  `system/modules`; LOAD-GUI reads it. TheGuiTheBuildCarriesFromTheSourceTest,
+  TouchAndLayoutOnEveryScreenFromTheSourceTest, TheLookIsSaidInVidTest and
+  EachStyleIsDrawnInItsLookTest pin the edits.
+  - **To run on 3.22:** a REBOL header replaces the block and its A70 version
+    check; the face object's trailing set-word is given none; GET-FACET
+    converts a set-word before SET, which refuses one;
+    `system/view/event-port` is the word `gui-event-port`, and a port's LOCALS
+    is its EXTRA; the show queue is shown a gob at a time, because 3.22's SHOW
+    of a block shows nothing; the key dispatcher and the text face take CONTROL
+    events as they take KEY, since 3.22 reports named keys that way; the eight
+    colours written with four numbers have the fourth inverted, 2010's
+    transparency becoming 3.22's opacity, and SPAN-COLORS scales a transparency
+    as 2010 did; RESET with no name resets the panel the button is in, which
+    the guide's survey expects; SAVE-CLIP-TEXT gives ENLINE a copy of the text,
+    where 2010's gave it a binary, which 3.22's ENLINE refuses.
+  - **Touch and every screen:** LAYOUT-PANEL shrinks a panel's columns towards
+    their minimum widths when it is narrower than their natural ones; the
+    window keeps its top panel as tall as its layout and shows what fits; a
+    finger's drag past an 8 dp slop that no face takes scrolls a text area or
+    the window (SCROLL-BY-FINGER), and the press it began with is undone; a
+    finger in text scrolls where a mouse selects; FOCUS on a face that edits
+    text calls SHOW-SOFT-KEYBOARD/ATTACH with its gob; a wheel turn no face
+    takes scrolls the window the same way (SCROLL-WINDOW-BY, from the
+    SCROLL-LINE handler); a group whose layout named no column count wraps what
+    does not fit onto further rows (WRAPS?, WRAP-GRID, RECOLLECT-SIZES,
+    GUIE/WRAPPED, called from RESIZE-PANEL and the WINDOW style's ON-RESIZE);
+    COLLECT-SIZES sums its column widths from the head.
+  - **Gestures:** TOUCH-SELECTION, JEBOL's own, takes a finger's long press in
+    a face that edits text before the GUI's handlers do, selects the word and
+    adds handles and a menu to the window; a scroll event while a finger is
+    down starts from the face the finger pressed and undoes the press; a text
+    face with no scroll bar of its own passes a scroll event on to what holds
+    it; HANDLERS gains ZOOM and ROTATE, JEBOL's own events, which go to the
+    first face under their point with ON-ZOOM or ON-ROTATE, and a zoom no face
+    takes zooms the window if a finger made it and is R3's page of the wheel if
+    Ctrl did; the IMAGE style gains PICTURE-ORIGIN and PICTURE-ZOOM in FACED,
+    an ON-ZOOM that zooms its picture about the fingers from one to five times,
+    and an ON-ROTATE that turns it about the face's centre with PICTURE-ANGLE;
+    INIT-VIEW-SYSTEM's AWAKE sends an event with no window, as Back and Forward
+    are, down HANDLE-EVENTS' handlers but the GUI's own, and then shows what
+    they changed.
+  - **Looks:** GUIE keeps LOOKS, a map of each look's styles beside the 2010
+    STYLES, and LOOKING, the look a layout said; a face records its LOOK when
+    made, and every lookup of a face's style goes through STYLE-OF, which reads
+    that look's style and falls back to the 2010 one; the dialect takes LOOK
+    and a word, which holds for the faces after it and inside panels made after
+    it; an unknown look is a GUI error; each window starts from
+    `system/options/app-look`.
+  - **Touch targets:** a face whose style has ON-CLICK (TAKES-A-PRESS?) is at
+    least 48x48 under `system/view/touch-target 'layout`: COLLECT-SIZES counts
+    its ROOM-FOR-TOUCH, LAYOUT-PANEL places that room and GIVE-ROOM-FOR-TOUCH
+    grows the gob to it, keeping the face's own size for ON-RESIZE and
+    recording `facets/touch-inset`; DRAW-FACE starts its block with TRANSLATE
+    by that inset, and the pointer handlers subtract it (MAP-FACE-EVENT). Under
+    `'reach`, a press and its release on no face that takes one move onto the
+    nearest that does whose box, grown to 48x48 about its centre, holds them
+    (REACH-PRESS).
+  - The 2010 styles themselves are unchanged. **`modules/jebol-material.reb`,**
+    JEBOL's own, which LOAD-GUI runs after `r3-gui.reb`, builds Material's
+    styles in a copy of `guie/styles` and keeps them in
+    `guie/looks/material`.
+
+BorrowedFilesLoadWholeTest fails if any file stops partway, and its list of
+known stops is empty. A file that stops defines nothing below the line it
+stopped on and says so nowhere else.

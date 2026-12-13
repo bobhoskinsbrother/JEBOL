@@ -1,13 +1,4 @@
 #!/bin/sh
-# The root and the leaf the Android end-to-end suite's TLS server on the host
-# presents to the app, at whichever address the run gives the device: 10.0.2.2
-# from an emulator, localhost through adb reverse from a phone. A set of its
-# own, so the core's fixtures from make-test-certificates.sh stay as they are.
-# The root is handed to a debug build for one launch only; nothing trusts it
-# otherwise. The two certificates are checked in. The leaf's private key never
-# is: it is written to ~/.config/jebol/device-host-key.pem, goes into
-# jebol-ci-config's vault as device_host_private_key, and the toolchain role
-# installs it there on each machine that runs the device suites.
 set -eu
 
 endtoend="$(cd "$(dirname "$0")/.." && pwd)/android/endtoend"

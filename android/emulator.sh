@@ -1,29 +1,4 @@
 #!/usr/bin/env bash
-# Boots, or shuts down, the emulators androidTests runs the device suites on.
-#
-#   android/emulator.sh start [N]   create the AVD if it is missing, boot N
-#                                   read-only instances of it (one by default)
-#                                   with no window, and wait until Android says
-#                                   each has finished booting
-#   android/emulator.sh stop [N]    shut them down
-#   android/emulator.sh serials [N] print the instances' serials, one a line
-#
-# A Pixel Tablet -- 2560 by 1600 pixels at 320 dpi, so 1280 by 800 dp, the size
-# goal 2b proves the examples on (decision 75) -- running the API 35 Google APIs
-# image, and as the second a Pixel 7 phone on the API 37 image, whose Chrome is
-# new enough for the web build (goal 2d), each for the machine's processor:
-# x86_64 under KVM on
-# Linux and on an Intel Mac, arm64-v8a under the Mac's own hypervisor on Apple
-# Silicon. The SDK is ANDROID_HOME, else where Android Studio puts it on each
-# system (~/Android/Sdk, ~/Library/Android/sdk). The instances take the ports
-# from 5584 down, two apart, so they never take over an emulator someone is
-# using from 5554 up, and each adb port stays inside the 5555 to 5585 adb
-# watches: the phone at 5586 had its adb connection drop mid-run. Read-only
-# lets one AVD run several times at once. The suites are split
-# across them in shards (decision 73). scripts/setup-machine.sh installs the
-# image. Gradle Managed Devices would do this, but refused the image sdkmanager
-# installs and stalled fetching its own (decision 73).
-
 set -euo pipefail
 
 if [ "$(uname -s)" = Darwin ]; then

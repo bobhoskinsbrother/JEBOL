@@ -1,7 +1,7 @@
 -- allium: 3
 --
 -- JEBOL: notification://, a notification a script shows, and the click or
--- dismissal it hears back (goal 2f, decisions 78 and 82).
+-- dismissal it hears back.
 --
 -- Scope: showing a notification of a title and a body, replacing one by its
 -- tag, taking back what a port showed, hearing a click and a dismissal, a
@@ -10,12 +10,12 @@
 --
 -- Excludes:
 --   - Every other kind: progress, actions, pictures, groups, sounds, channels
---     of the script's own (decision 78: one kind, for now).
---   - iOS, which is goal 3's.
+--     of the script's own: one kind, for now.
+--   - iOS.
 --
--- Dependencies: HostService grants and the packaged app's app.reb (decision
--- 78); the app activation that reaches a running app or starts a stopped one
--- (decision 81); the system port's event queue (decision 27).
+-- Dependencies: HostService grants and the packaged app's app.reb; the app
+-- activation that reaches a running app or starts a stopped one; the system
+-- port's event queue.
 --
 -- Rebol has no notification of any kind -- its C, its mezz and its suite were
 -- searched on 2026-11-18 -- so every rule here is JEBOL's own.
@@ -55,7 +55,7 @@ invariant ATaggedNotificationIsOnScreenOnce {
 
 -- notification:// needs HostService NOTIFICATIONS. A packaged app is given
 -- it only when its app.reb lists notifications under uses; the command line
--- is given every service, as decision 42 grants it the machine.
+-- is given every service, as it is given the machine.
 rule WithoutTheGrantNothingIsShown {
     when: the_script_opens_or_writes(notification)
     requires: not granted(NOTIFICATIONS)
@@ -65,7 +65,7 @@ rule WithoutTheGrantNothingIsShown {
 
 -- A platform that serves notifications only to an app it can name refuses a
 -- bare script: macOS and Windows. Linux shows a bare script's through the
--- freedesktop service, which needs no name (decision 78). A web page, an
+-- freedesktop service, which needs no name. A web page, an
 -- Android app and a packaged desktop app always have one.
 rule APlatformThatNeedsAnAppRefusesABareScript {
     when: the_script_opens_or_writes(notification)
@@ -227,5 +227,5 @@ rule ADismissalOfAStoppedAppIsNotHeard {
 --
 -- Windows: a toast through ToastNotificationManager with the app's
 -- AppUserModelID; its launch argument carries the tag. A click reaches the
--- COM activator 2e registered, in the running app or by Windows starting the
--- launcher; Dismissed is heard while the app runs.
+-- COM activator the packager registered, in the running app or by Windows
+-- starting the launcher; Dismissed is heard while the app runs.

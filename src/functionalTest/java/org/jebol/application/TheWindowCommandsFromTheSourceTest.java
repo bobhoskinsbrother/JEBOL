@@ -142,7 +142,7 @@ class TheWindowCommandsFromTheSourceTest {
 
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"restore", "minimize", "maximize", "activate"})
-        @DisplayName("under /set the four arrange a window instead, so a value that is not one is invalid-arg (decision 72)")
+        @DisplayName("under /set the four arrange a window instead, so a value that is not one is invalid-arg")
         void refusesAValueThatIsNoWindowUnderSet(String word) {
             Interpreter interpreter = grantedInterpreterOn(screen);
             answerFrom(interpreter, "failed: try [gui-metric/set '" + word + " true]");

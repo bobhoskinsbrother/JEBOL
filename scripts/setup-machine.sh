@@ -1,41 +1,4 @@
 #!/usr/bin/env bash
-# Installs what `./gradlew allTests` needs on a fresh Ubuntu machine, and on a
-# Mac the pinned allium (through rustup, into ~/.cargo) and the Android SDK.
-#
-#   scripts/setup-machine.sh
-#
-# Safe to run again: each step checks before it installs. On Ubuntu it asks
-# for sudo; on a Mac it needs none.
-#
-# On macOS it installs the Android SDK into ~/Library/Android/sdk, where
-# Android Studio puts it: the command-line tools for the Mac's processor, the
-# same platform, build tools and emulator as on Ubuntu, and the API 35 and 37
-# images the processor runs -- arm64-v8a on Apple Silicon, x86_64 on Intel -- then
-# adds ANDROID_HOME to ~/.zprofile. Everything else allTests needs on a Mac is
-# the README's Building section.
-#
-#   Java 21           openjdk-21-jdk, the core's and Android's toolchain, and Gradle's
-#                     daemon (gradle-daemon-jvm.properties; decision 76)
-#   Java 25           openjdk-25-jdk, the desktop's toolchain for FFM, the tests' and
-#                     jpackage, and the java on the PATH (decision 78)
-#   fakeroot          jpackage's .deb (goal 2e)
-#   allium            cargo install allium-cli, pinned, for checkSpec (needs rustup and a C linker);
-#                     a newer one checks spec/ by rules the spec was not written to
-#   python3           scripts/allium_report.py and the parity scripts
-#   Chrome            endToEndTests, from Google's apt repository
-#   Firefox           endToEndTests, from Mozilla's apt repository, never the snap
-#   zsh, openssl      scripts/build-r3.sh and scripts/make-test-certificates.sh
-#   Android SDK       android/ and checkCoreForAndroid, in ~/Android/Sdk: the
-#                     command-line tools, platform 35, build tools 37 (d8) and
-#                     36 (the Android Gradle Plugin's own), the emulator and an
-#                     x86_64 API 35 and API 37 images (goal 2)
-#
-# A Firefox snap is removed, and its profile in ~/snap/firefox with it.
-#
-# Installing the Android SDK accepts Google's Android SDK licence on your
-# behalf, as Android Studio asks you to; read it at
-# https://developer.android.com/studio/terms before running this.
-
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -54,9 +17,6 @@ check() {
     fi
 }
 
-# The command-line tools are pinned and checked against the digest Google
-# publishes for them in https://dl.google.com/android/repository/repository2-3.xml;
-# sdkmanager fetches and checks everything after them itself.
 install_android_sdk() {
     local android_sdk=$1 command_line_tools=$2 command_line_tools_sha1=$3 image=$4
     local sdkmanager="$android_sdk/cmdline-tools/latest/bin/sdkmanager"
@@ -77,23 +37,13 @@ install_android_sdk() {
         mv "$fetched/cmdline-tools" "$android_sdk/cmdline-tools/latest"
         rm -rf "$fetched"
     fi
-    echo "Accepting the Android SDK licence, as the header of this script says."
-    # yes dies of SIGPIPE when sdkmanager stops reading, which pipefail would
-    # count as the pipeline failing; only sdkmanager's own status counts.
+    echo "Accepting Google's Android SDK licence on your behalf, as Android Studio asks you to: https://developer.android.com/studio/terms"
     { yes || true; } | "$sdkmanager" --sdk_root="$android_sdk" --licenses >/dev/null
-    # sdkmanager can stop at a prompt of its own even with every licence accepted,
-    # and with nothing on its input it waits there for good.
     { yes || true; } | "$sdkmanager" --sdk_root="$android_sdk" \
         "platforms;android-35" "build-tools;37.0.0" "build-tools;36.0.0" "platform-tools" "emulator" \
         "$image" "${image/android-35/android-37.0}"
 }
 
-# camera://'s tests on Linux read a v4l2loopback device the test writes a
-# known picture into (goal 2h): /dev/video42, named "JEBOL test camera", which
-# shows its capture side only while a test writes, as a real camera's is only
-# there while plugged in. Ubuntu signs the module for its own kernels, so
-# Secure Boot needs no key of ours. The video group lets a run that is not at
-# the seat, as CI's is, open it.
 install_test_camera() {
     if ! modinfo v4l2loopback >/dev/null 2>&1; then
         sudo apt-get install -y "linux-main-modules-v4l2loopback-$(uname -r)" 2>/dev/null \

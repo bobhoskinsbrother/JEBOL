@@ -1,7 +1,6 @@
 -- allium: 3
 --
--- JEBOL: location://, where the device is, once or as it moves (goal 2g,
--- decision 78).
+-- JEBOL: location://, where the device is, once or as it moves.
 --
 -- Scope: reading one position, hearing each move on an open port, coarse and
 -- fine, location always (also while the app is not in front), the grant, the
@@ -10,11 +9,10 @@
 --
 -- Excludes:
 --   - Heading, speed, geofences and addresses.
---   - iOS, which is goal 3's.
+--   - iOS.
 --
--- Dependencies: HostService grants and the packaged app's app.reb (decision
--- 78); the system port's event queue (decision 27); a port's spec/timeout, as
--- R3's network schemes read it.
+-- Dependencies: HostService grants and the packaged app's app.reb; the system
+-- port's event queue; a port's spec/timeout, as R3's network schemes read it.
 --
 -- Rebol has no location of any kind -- its C, its mezz and its suite were
 -- searched on 2026-11-18 -- so every rule here is JEBOL's own. The URL forms
@@ -89,7 +87,7 @@ rule AnyOtherWordIsAnInvalidSpec {
 -- always is a word of its own because Android and macOS fix at build time
 -- whether an app may ever ask for it, and Android's store reviews an app
 -- that can (owner, 2026-12-07). The command line is given every service, as
--- decision 42 grants it the machine.
+-- it is given the machine.
 rule WithoutTheGrantNothingIsRead {
     when: the_script_opens_or_reads(location)
     requires: not granted(LOCATION)
@@ -107,8 +105,7 @@ rule AlwaysNeedsItsOwnGrant {
 
 -- A system that serves location only to an app it can name refuses a bare
 -- script: Linux, whose GeoClue authorises by desktop ID, and macOS. Windows
--- gives an unpackaged program location behind its one desktop-apps switch
--- (decision 78).
+-- gives an unpackaged program location behind its one desktop-apps switch.
 rule APlatformThatNeedsAnAppRefusesABareScript {
     when: the_script_opens_or_reads(location)
     requires: granted(LOCATION)
@@ -299,7 +296,7 @@ rule WriteIsNoPortAction {
 -- DesktopId (the app's), RequestedAccuracyLevel (city for coarse, exact for
 -- fine), Start, and LocationUpdated. GeoClue asks GNOME Shell's agent only
 -- for a Flatpak, so a .deb app is never asked: GNOME's switch alone decides,
--- and its accuracy setting caps the level (decision 83).
+-- and its accuracy setting caps the level.
 -- A Linux app keeps running behind other windows, so always asks nothing
 -- more.
 --

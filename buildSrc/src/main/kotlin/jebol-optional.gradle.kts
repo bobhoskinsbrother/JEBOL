@@ -3,11 +3,6 @@ plugins {
     `java-test-fixtures`
 }
 
-// One of R3's optional compressors: its codec, its provider named in
-// META-INF/services, its tests and its fixtures. Unlike an extension it has no
-// descriptor, because nothing imports it: OptionalCompressions finds it on the
-// classpath. OptionalParts.kt lists them for the carriers and the gate.
-
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)

@@ -21,7 +21,7 @@ distribution archive.
 
 The files under src/main/resources/org/jebol/mezz/ are copies of Rebol's
 own library, taken from src/mezz/ upstream. A few are modified, and
-src/main/resources/org/jebol/mezz/ORDER.txt names each one, what was changed
+src/main/resources/org/jebol/mezz/CHANGES.md names each one, what was changed
 and why. Every other file is unmodified. They are loaded
 and evaluated at startup, and they are the part of the borrowed code that
 ships: they are inside the jar under org/jebol/mezz/, and thus inside the
@@ -32,8 +32,8 @@ src/main/resources/org/jebol/modules/r3-gui.reb is the R3 GUI, version
 file Rebol's LOAD-GUI fetched in 2010. Neither the file nor its documentation
 at https://www.rebol.com/r3/docs/gui/gui.html states a licence; JEBOL treats
 it as licensed under the Apache License, Version 2.0, as Rebol's own source
-is. It is modified so that it runs on Rebol 3.22, and ORDER.txt lists each
-edit. It ships inside the jar.
+is. It is modified so that it runs on Rebol 3.22, and mezz/CHANGES.md lists
+each edit. It ships inside the jar.
 
 The files under src/testFixtures/resources/rebol-suite/ are unmodified test
 scripts, taken from src/tests/ upstream. They do not ship.

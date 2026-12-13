@@ -1,6 +1,6 @@
 # Notifications, location and the camera: what each platform demands
 
-Research for goals 2e to 2h and decision 78, done on 2026-11-18 from web
+Research for decision 78, done on 2026-11-18 from web
 searches. The sources are developer forums, vendor pages and manuals as well
 as first-party documentation, and each finding says which kind it rests on.
 **Each stage's plan re-checks the findings it depends on against the
@@ -55,7 +55,7 @@ reports.*
   https://kiwix.lema.org/stackoverflow.com_en_all_2023-11/questions/24460372/nsusernotificationcenter-defaultnotificationcenter-returns-nil
 
 For JEBOL: a `java` process has the JDK's identity or none, never the app's,
-so notifications on macOS come from a packaged `.app` (goal 2e). An embedded
+so notifications on macOS come from a packaged `.app`. An embedded
 `Info.plist` cannot be given to the JDK's own `java` binary.
 
 **Location needs a bundle with `NSLocationUsageDescription`.** *First-party
@@ -101,7 +101,7 @@ blogs; Apple's documentation for the API.*
   https://developer.apple.com/tutorials/data/documentation/bundleresources/information-property-list/nscamerausagedescription.md
 - Briefcase pairs the camera's usage string with the entitlement
   `com.apple.security.device.camera`, which a sandboxed or hardened-runtime
-  app may also need. 2h checks this for an ad-hoc-signed jpackage app.
+  app may also need, unchecked for an ad-hoc-signed jpackage app.
   https://briefcase.beeware.org/en/v0.3.19/reference/platforms/macOS/xcode.html
 
 **FFM and Objective-C.** *Mailing list and other languages' bindings; no Java
@@ -123,7 +123,7 @@ example found.*
 
 For JEBOL: a block is a struct (`isa`, flags, `invoke`, descriptor) whose
 `invoke` would be an FFM upcall stub. Nothing found shows Java doing it,
-which is why 2f's first Mac step is a probe.
+which is why the first step on the Mac was a probe.
 
 ## Windows
 
@@ -197,8 +197,8 @@ vendors for the unpackaged case, since no Microsoft page covers it.*
   https://www.barco.com/en/support/knowledge-base/can-i-use-app-id-to-manage-location-services-for-the-clickshare-app-on-windows-11-24h2-or-later
   https://yomotherboard.com/?p=92508
 
-**The camera** (Media Foundation) was not searched on 2026-11-18; 2h's plan
-does it.
+**The camera** (Media Foundation) was not searched on 2026-11-18; decision
+85 has what building it found.
 
 ## Linux
 
@@ -234,8 +234,7 @@ For JEBOL: a desktop with no GPS and no Wi-Fi database may get no fix at all.
 **Notifications** go through `org.freedesktop.Notifications` on the session
 bus, which shows what any client sends and needs no identity. **V4L2**, for
 the camera, is the kernel's interface; `v4l2loopback` gives tests a device to
-write into. Neither was searched on 2026-11-18, since neither was in doubt;
-2f's and 2h's plans read the specifications.
+write into. Neither was searched on 2026-11-18, since neither was in doubt.
 
 ## The browser
 
@@ -276,7 +275,7 @@ unconfirmed.*
 **Fake cameras** in the browsers (`--use-fake-device-for-media-stream`,
 `--use-fake-ui-for-media-stream` in Chrome; `media.navigator.streams.fake`,
 `media.navigator.permission.disabled` in Firefox) are known flags, not
-searched on 2026-11-18. 2h checks them.
+searched on 2026-11-18.
 
 ## Android
 

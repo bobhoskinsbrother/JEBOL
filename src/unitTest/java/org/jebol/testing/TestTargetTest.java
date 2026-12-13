@@ -14,8 +14,8 @@ class TestTargetTest {
     private static final String ART = "Dalvik";
 
     @Test
-    @DisplayName("the targets are goal 20.4c's, one for one")
-    void namesTheTargetsOfGoalTwentyFourC() {
+    @DisplayName("the targets are one for each system a test can run on, desktop, web, Android and iOS")
+    void namesEverySystemATestCanRunOn() {
         assertThat(Arrays.stream(TestTarget.values()).map(Enum::name)).containsExactly(
                 "DESKTOP_LINUX", "DESKTOP_MAC", "DESKTOP_WINDOWS",
                 "WEB_LINUX", "WEB_MAC", "WEB_WINDOWS",
@@ -75,10 +75,10 @@ class TestTargetTest {
     }
 
     @Test
-    @DisplayName("iOS is refused until goal 3 gives it a runner")
+    @DisplayName("iOS is refused until it has a test runner")
     void iosIsRefusedUntilItHasARunner() {
         assertThatThrownBy(() -> TestTarget.named("IOS", "Mac OS X", HOTSPOT))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("goal 3");
+                .hasMessageContaining("has no test runner yet");
     }
 }

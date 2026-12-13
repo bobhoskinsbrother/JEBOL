@@ -6,15 +6,10 @@ plugins {
     id("org.teavm") version "0.16.0"
 }
 
-// The page's ports and the browser's own program. The core is the program;
-// what the browser needs on top of it is here. The command line's
-// --screen=web, which serves this page from the JVM, is the desktop's.
 val core = rootProject
 
 dependencies {
     implementation(core)
-    // The web build's substitution targets and library resources are written
-    // against these, and they are never on the shipped jar's classpath.
     "teavmImplementation"(core)
     CARRIED_EXTENSIONS.forEach { "teavmImplementation"(project(":extensions:$it")) }
     OPTIONAL_PARTS.forEach { "teavmImplementation"(project(":optional:$it")) }
@@ -44,9 +39,6 @@ teavm {
     }
 }
 
-// What the web build makes stays where the root build always put it, so every
-// script, test and page that names build/generated/teavm or build/site still
-// finds it.
 val webBuild = core.layout.buildDirectory.dir("generated/teavm/wasm-gc")
 val coreResources = core.layout.projectDirectory.dir("src/main/resources")
 
@@ -88,9 +80,6 @@ tasks.named("buildWasmGC") {
 
 val extensionProjects = listOf("sqlite")
 
-// An extension reaches a site as a jar named with -Pextensions: its classes join
-// the WasmGC build, which finds its web provider through META-INF/services, and its
-// assets go beside jebol-web.wasm. Decision 63.
 val siteExtensionJars: FileCollection = files(providers.gradleProperty("extensions")
     .map { named -> named.split(",").map(String::trim).filter(String::isNotEmpty).map { core.file(it) } }
     .getOrElse(emptyList()))
@@ -221,8 +210,6 @@ tasks.register<Sync>("assembleSite") {
     }
 }
 
-// TeaVM only embeds a resource it is told about. The list is written from the
-// resources themselves so it cannot drift from them.
 val writeTheWebResourceList = tasks.register("writeTheWebResourceList") {
     group = "build"
     description = "List the library files the web build must carry"
@@ -246,8 +233,6 @@ tasks.named("processTeavmResources") {
     dependsOn(writeTheWebResourceList)
 }
 
-// The web's tests build their interpreters on the platform they run on, as
-// the core's do; on the JVM that is the desktop's.
 dependencies {
     listOf("unitTest", "functionalTest", "endToEndTest", "networkTest").forEach { suite ->
         add("${suite}RuntimeOnly", testFixtures(project(":desktop")))

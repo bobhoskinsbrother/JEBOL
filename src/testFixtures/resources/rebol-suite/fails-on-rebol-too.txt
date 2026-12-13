@@ -553,7 +553,7 @@ struct-test.r3 / Invalid struct construction / Invalid array type initialisation
 # bottom of two two-by-two images whose top rows differ. n-image.c subtracts
 # the size twice, so the height goes negative and nothing is compared. JEBOL
 # clips the rectangle to the edge and answers 50%. docs/standing.md,
-# "image-diff/part clips at the edge"; decision 71.
+# "image-diff/part clips at the edge".
 #
 #   >> i1: make image! [2x2 0.0.0]  i2: make image! [2x2 255.255.255]
 #   >> i1/1: 255.255.255  i1/2: 255.255.255

@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Packages examples/an-app-of-ones-own as a macOS .app with jebol-devtools,
-# checks it with the Mac's own tools, opens it as Finder would, and writes what
-# it found to build/mac-app-report.txt, the file to paste back. Goal 2e.
-#
-#   scripts/app-on-my-mac.sh
-#
-# Needs a JDK 21 or newer on the PATH to run Gradle; Gradle fetches the JDK 25
-# jpackage comes from. Xcode's command-line tools give codesign, plutil and
-# iconutil: xcode-select --install.
-
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

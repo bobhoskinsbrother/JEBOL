@@ -1,6 +1,6 @@
 Rebol [
 	title: "NEAR and WHERE of errors, by how the failing call's last argument arrived"
-	purpose: {Run by hand on ./r3-head and the jar; goal 1e's grid starts from what it finds.}
+	purpose: {Run by hand on ./r3-head and the jar, to compare the two.}
 ]
 
 show: func [label failure] [

@@ -1,17 +1,3 @@
-"""Ask a real Rebol what every infix operator answers with NONE on its left, and write the answers as a TSV.
-
-    python3 scripts/operator-none-sweep.py --out src/testFixtures/resources/org/jebol/operator-none-as-r3-answers.tsv
-
-An operator further into its series than its head takes NONE as its left
-operand (goal 1f, `AnOperatorFurtherInTakesNoneOnItsLeft` in `spec/eval.allium`),
-so every operator's action meets NONE. Each operator `boot/ops.reb` names is
-written as `none <op> 1`, `none <op> none` and `none <op> {a}`, and each case is
-run on `./r3-head`, one case per process.
-
-The answer for each case is the four lines `OperatorWithNoneOnItsLeftAnswersAsR3DoesTest`
-reads out of JEBOL: the error's id and its three arguments molded flat, or
-`value` and the molded result with two empty lines when the case raises nothing.
-"""
 import argparse
 import os
 import subprocess

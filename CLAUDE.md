@@ -268,10 +268,10 @@ becomes a test, and that test is what stays.
 ## Running the suite
 
 **`./gradlew allTests` is the gate.** Four projects hold code and each keeps
-the tests of its own (goal 2a step 4): the root is the core every platform
+the tests of its own: the root is the core every platform
 carries, `desktop/` the command line, the window and the JVM's own machine,
 `web/` the page and the browser's program, and `devtools/` `jebol-devtools`, the
-Gradle plugin that packages an app of one's own (goal 2e). Each has the same four source sets,
+Gradle plugin that packages an app of one's own (decision 78). Each has the same four source sets,
 `src/unitTest`, `src/functionalTest`, `src/endToEndTest` and `src/networkTest`,
 built by the `jebol-suites` convention in `buildSrc`. The gate runs the spec
 check, then every project's unit suite, then every functional suite, then every
@@ -474,7 +474,8 @@ authorities, and the borrowed DER/CRT codecs decode the GeneralizedTime
 validity certificates a TLS inspector presents. `--cafile file.pem` adds
 authorities to the machine's. A script may be given by https url and runs
 through the same path as a file; `sys-start.reb` is edited for that, and
-ORDER.txt lists the edit beside the other borrowed-file changes.
+`mezz/CHANGES.md` lists the edit beside the other borrowed-file changes.
+`mezz/ORDER.txt` is the load order alone.
 
 The functional tests take about five minutes, and their floor is
 `Interpreter.create()`: about 54ms warm, and one full run
@@ -546,6 +547,22 @@ on the grounds that it named the C function each expectation was read from --
 and that carve-out kept three hundred and sixty essays in the test tree. The
 evidence is worth having and it belongs in `docs/`, where the next reader looks
 for it, rather than above a class they have to open the file to find.
+
+## Goals and decisions stay in their own files
+
+**Nothing outside `goals.md`, `docs/`, `README.md` and this file names a goal
+or a decision.** No
+"goal 3", "decision 78", "stage 2" or "2e" in code, comments, build files,
+scripts, specs, carried REBOL files, test fixtures or their READMEs.
+
+A goal is deleted when it is done, and its stage numbers with it, so every
+mention of one left elsewhere becomes a dangling pointer. A decision number
+is not a reason either: the file should say what it does and why in its own
+words, or say nothing.
+
+`goals.md` and `docs/decisions.md` may point at each other, and the other
+notes in `docs/`, `README.md` and this file may point at a decision. Nothing
+else may. A test's display name and its `@RunsOn` reason are code too.
 
 ## Writing tests that carry REBOL source
 

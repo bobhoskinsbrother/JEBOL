@@ -2,17 +2,11 @@ plugins {
     id("com.android.test")
 }
 
-// androidEndToEndTests: the installed app, driven from this test APK's own
-// process by UI Automator, as a person drives it -- taps, typing on the soft
-// keyboard, Back, turning the device, Home. It runs on one emulator alone,
-// since UI tests share a screen (goal 2b, decision 75).
 android {
     namespace = "org.jebol.android.endtoend"
     compileSdk = 35
     targetProjectPath = ":app"
 
-    // The tests run in this APK's own process, as Macrobenchmark's do, so
-    // force-stopping, killing and relaunching the app never ends them.
     experimentalProperties["android.experimental.self-instrumenting"] = true
 
     defaultConfig {

@@ -1,10 +1,9 @@
 # The Android port
 
-The interpreter running on Android's own Java, ART. Goal 2a -- the core runs
-on ART -- is finished, so its text is gone from `goals.md` and this note is
-the record of it. The later stages (2b onwards: the app, Android's adapters,
-touch) add to it. It carries what the code cannot; `CLAUDE.md` carries the
-method and decision 73 the choices.
+The interpreter running on Android's own Java, ART, and the app, Android's
+adapters and touch built on it. This note is the record of it. It carries
+what the code cannot; `CLAUDE.md` carries the method and decision 73 the
+choices.
 
 ---
 
@@ -19,8 +18,8 @@ on ART in shards, and archives the results into
 | Piece | Where |
 | --- | --- |
 | The build | `android/`, a Gradle build of its own that takes the core through `includeBuild("..")`, so the root build and `allTests` need no Android SDK (decision 73) |
-| The host | `android/host`: `AndroidHost` and `AndroidMachine`, which gives the process number; the screen's adapters -- `AndroidSurface`, `AndroidPixelSurface`, `Density`, `AndroidKeys`, `AndroidHistory` -- and `LogcatOutput`; it runs no programs and has no picture codec until 2c |
-| The runtime | `android/runtime`, a library (namespace `org.jebol.android.runtime`) over `android/host`: `JebolActivity`, `JebolView` (the `OneSurfaceScreen.Viewer`), `AppSession` and `CarriedApp`. Every app is built on it: JEBOL's own, and each one `jebol-devtools` packages, which carries its release AAR (goal 2e, decision 78) |
+| The host | `android/host`: `AndroidHost` and `AndroidMachine`, which gives the process number; the screen's adapters -- `AndroidSurface`, `AndroidPixelSurface`, `Density`, `AndroidKeys`, `AndroidHistory` -- and `LogcatOutput`; it runs no programs, and its picture codec is `AndroidImage` |
+| The runtime | `android/runtime`, a library (namespace `org.jebol.android.runtime`) over `android/host`: `JebolActivity`, `JebolView` (the `OneSurfaceScreen.Viewer`), `AppSession` and `CarriedApp`. Every app is built on it: JEBOL's own, and each one `jebol-devtools` packages, which carries its release AAR (decision 78) |
 | The app | `android/app`, `org.jebol.android`, JEBOL's own app over the runtime, with `examples/r3-gui` carried as Java resources under `jebol-app/` with an `app.json` |
 | SQLite | `android/sqlite`: `SqliteOnAndroid`, the extension's `android` setup, and `AndroidSqliteEngine`, SQLite's statement interface over `android.database.sqlite` (decision 78). SQLite's own functional tests run in `androidFunctionalTests` on it |
 | An app of one's own | `examples/an-app-of-ones-own`, packaged by `jebol-devtools` in the end-to-end suite and installed beside JEBOL's own app; `androidPackagingTests` runs the plugin's Android packaging tests through the core build |
@@ -30,7 +29,7 @@ on ART in shards, and archives the results into
 | A phone | `-Pdevice=<serial>,<serial>` runs the suites on those devices, phones over USB or emulators already running, and starts no emulator; `-PendToEndDevice=<serial>,<serial>` keeps the end-to-end suite on those alone. `scripts/android-on-my-phone.sh` installs the app, measures it and writes `build/phone-timings.txt` |
 | What a device cannot run | `@RunsOn` without `ANDROID` on the test, with its `because` (CLAUDE.md, "Where a test runs"), and `WhereRebolsSuiteEntriesRun` for Rebol's suite, by file, group or test; the test APK names its target in the resource `jebol-target` |
 | The API check | `scripts/AndroidApiGaps.java`, run by `./gradlew checkCoreForAndroid` with `--fail-on-gaps` over the core's jar |
-| The SDK | `scripts/setup-machine.sh` installs it in `~/Android/Sdk` on Ubuntu and `~/Library/Android/sdk` on a Mac; the root build finds it there, or by `ANDROID_HOME`, and takes `android/` in (decision 73). Checked on Ubuntu only: the Mac's branch and `scripts/check-android-build.sh` there were left unrun when goal 2b closed (owner, 2026-11-17) |
+| The SDK | `scripts/setup-machine.sh` installs it in `~/Android/Sdk` on Ubuntu and `~/Library/Android/sdk` on a Mac; the root build finds it there, or by `ANDROID_HOME`, and takes `android/` in (decision 73). Checked on Ubuntu only: the Mac's branch and `scripts/check-android-build.sh` there were left unrun (owner, 2026-11-17) |
 
 Measured on 2026-11-18: the app's debug APK is 6,017 KB and the test APK,
 which dexes every core test and fixture, 47,742 KB. The first interpreter on
@@ -129,7 +128,7 @@ Hang guards in the tests' interpreters stretch ten times on the emulator
 (`PlatformUnderTest.timeLimitFactor`), since ART under emulation is slower
 than the JVM on the same machine.
 
-## The app (goal 2b)
+## The app
 
 `examples/r3-gui` runs in the app on the tablet emulator, drawn by the
 domain's paint list on Android's `Canvas` and driven by touch and the
@@ -177,7 +176,7 @@ test still launches cold and takes about 9 s. The whole suite, with the
 restart's own two tests, is 16 tests in 67.8 s. On the owner's phone
 (2026-11-18), the twelve tests both runs share went from 111.8 s to 90.0 s.
 One of them is the survey's field, which fails on a phone and waits out its
-minute either way (goal 2d's). Without it, eleven tests went from 47.5 s to
+minute either way. Without it, eleven tests went from 47.5 s to
 28.4 s. The phone needs Stay awake on, which `adb shell svc power stayon usb`
 sets. The restart's test asks whether the last window's colour is left on
 the screen, not whether the view is blank, because a Samsung draws its Edge
@@ -197,7 +196,7 @@ of each, the comparison for the owner's phone):
 The first picture waits on the interpreter's boot and the GUI's loading on
 ART, which is most of the three seconds; a frame on the emulator is the
 software renderer filling 4 million pixels. The phone's own figures are the
-judgement (goal 2b).
+judgement.
 
 **How quick it is, on a phone** (2026-11-17, the owner's Samsung Galaxy S24
 Ultra, SM-S928B, Android 16, API 36, arm64, 1080x2340 at density 450; the
@@ -211,12 +210,13 @@ same `AndroidTimingsTest`, through `scripts/android-on-my-phone.sh`):
 | a frame while the slider is dragged | 49 ms | 87 ms |
 
 The owner used it by hand and called it "pretty quick": snappy enough, so
-the phone part of goal 2b closed without a profile. A tap answers inside the
+the phone's part closed without a profile. A tap answers inside the
 100 ms that reads as instant; a drag runs at about twenty frames a second,
 which is goal 9's to raise. On that phone the sliders' window fits upright
-and the survey's opened off the screen's right edge until goal 2d.
+and the survey's opened off the screen's right edge until the touch work
+below.
 
-## Touch, and every screen (goal 2d)
+## Touch, and every screen
 
 Decision 79 has the choices, `spec/screen.allium` and `spec/android.allium`
 the rules, and the guide (`docs/index.html`) what a script sees.
@@ -297,7 +297,7 @@ Their tests moved to `optional/`, so the device suite lost them, Brotli's
 levels 10 and 11 among them, which had been 25 of 165 emulator-minutes.
 Rebol's suite on the device takes the branch a Core build takes.
 
-## Ports (goal 2c)
+## Ports
 
 Every port in `HostPorts` has Android's answer, put together by
 `AndroidHost.appPorts` from a `Context`. Decision 77 has the owner's choices;
@@ -305,13 +305,13 @@ Every port in `HostPorts` has Android's answer, put together by
 
 | Port | Android's | Where it differs from the desktop, and why |
 | --- | --- | --- |
-| files | `MountedFiles`: `%/picked/` mounted on `DocumentFiles` (goal 2c2, below), over `LayeredFiles`: a `FileSystemPort` rooted at `files/jebol` in the app's private storage, laid over `ListedFiles`, the APK's `jebol-app/` files read in place | Past the app's storage, the script reaches only what the user picked. A carried file cannot be deleted or renamed (`read-only`); deleting the store's own file of a carried name shows the carried one again |
+| files | `MountedFiles`: `%/picked/` mounted on `DocumentFiles` (below), over `LayeredFiles`: a `FileSystemPort` rooted at `files/jebol` in the app's private storage, laid over `ListedFiles`, the APK's `jebol-app/` files read in place | Past the app's storage, the script reaches only what the user picked. A carried file cannot be deleted or renamed (`read-only`); deleting the store's own file of a carried name shows the carried one again |
 | carried files, digests, machine | `ClasspathFiles`, `JvmDigests`, `AndroidMachine`, as before | |
 | environment | `AndroidEnvironment`: `HOME` and `PWD` `/`, `TMPDIR` `/tmp`, `LANG` the device's locale as `en_GB.UTF-8`, `USER` and `LOGNAME` the app's identifier | Nothing of the device's process environment (`PATH`, `ANDROID_DATA`, `BOOTCLASSPATH`) is told. `TMPDIR` is in the store, not the cache, because the cache is outside what a script can reach; the app empties it as it starts |
 | images | `AndroidImage`: `BitmapFactory` decodes PNG, JPEG, BMP, WebP and HEIF in each picture's own colour space, and the stored bytes are copied out with `copyPixelsToBuffer`; `Bitmap.compress` writes PNG, JPEG (quality 75) and lossless WebP; the core's `BitmapWriter` and GIF codec do BMP and GIF both ways | No TIFF, which Android cannot read; WebP and HEIF, which the desktop cannot, reached through `image/load/as` and `image/save/as`, since Rebol's library registers no codec for WebP and HEIF's on macOS alone. Only GIF has frames past the first |
 | console | none: printing is logcat (decision 77) | |
-| screen | 2b's `OneSurfaceScreen` | |
-| windows | `AndroidWindows` (goal 2c2, below) | |
+| screen | `OneSurfaceScreen` (decision 75) | |
+| windows | `AndroidWindows` (below) | |
 | pause | `WakeablePause` | |
 | processes | `ProcessPort.none()`, PROCESSES marked unavailable | CALL refuses as a page's does, and `system/options/boot` is none |
 | network | `JavaSocket` with `AndroidHostNames` (`android.icu.text.IDNA`), asking `NetworkSecurityPolicy` before plain http | Plain `http://` is refused where Android's policy refuses it: everywhere in a release build, everywhere but `10.0.2.2` and `localhost` in a debug one. `tcp://` and `https://` are never asked |
@@ -351,7 +351,7 @@ being ended by an `OutOfMemoryError` on some other thread. A collection's
 answer is trusted for a quarter of a second, so a script making garbage just
 under the ceiling does not collect on every check.
 
-## The user's own files, and the dialogs (goal 2c2)
+## The user's own files, and the dialogs
 
 Decision 80 has the owner's choices, and `spec/android.allium`, "The user's
 own files and the dialogs", the rules.

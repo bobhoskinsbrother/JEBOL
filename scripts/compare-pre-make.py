@@ -1,23 +1,3 @@
-"""Run Rebol's own pre-make with ./r3-head and with the JEBOL jar, and compare
-every file each writes.
-
-    python3 scripts/compare-pre-make.py [core|bulk]
-
-Each interpreter gets a fresh copy of rebol3-source/ at the same absolute path,
-so the paths pre-make writes into its files are the same. It resolves the nest
-with scripts/resolve-nest.r3, which must give the same spec from both, then runs
-make/pre-make.r3 from make/, as build-r3.sh does.
-
-Pre-make stamps the build with `now` in three places: the copyright line at the
-head of the boot data and of the host init code, and the version string in
-gen-bootdefs.h. The two zlib blobs, Native_Specs in b-boot.c and Reb_Init_Code
-in host-init.h, are decompressed and compared without their first line; their
-sizes in gen-boot.h and host-init.h follow the compressed length and are set
-aside with them. Every other byte of every file must be equal.
-
-Needs ./r3-head and build/libs/jebol-3.22.5.jar.
-"""
-
 import difflib
 import platform
 import re

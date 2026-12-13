@@ -1,4 +1,4 @@
-# 2026-11-09, ./r3-head and the jar at goal 1e, both answer the same
+# 2026-11-09, ./r3-head and the jar, both answer the same
 
 ## r3-head
 written: refused -> expect-arg | near: [try [f 6] show "written: operator refused" try [1 + "a"] sh #(block!) | where: [try do either either if -apply-] #(block!)

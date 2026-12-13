@@ -19,23 +19,10 @@ idea {
     }
 }
 
-// The root is the core every platform shares: the domain, the application and
-// the adapters a desktop, a browser and a phone all use. desktop/ holds the
-// command line, the window and the JVM's own machine, and builds what ships;
-// web/ holds the page and the browser's program. Each keeps the tests of its
-// own code. Goal 2a step 4.
-
 group = "org.jebol"
 version = "3.22.5"
 
 java {
-    // The core is 21, since Android's ART and TeaVM both stop there; the
-    // desktop and the tests' launcher are 25. Decisions 76 and 78.
-    //
-    // A reader raising this should know ArchUnit 1.4.1 carries an ASM that
-    // stops at class file 69, so a 26 compiles a test tree that
-    // ClassFileImporter reads as empty and every rule over it passes saying
-    // nothing. EveryPropertyIsActuallyRunTest's guards caught it; decision 55.
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
     }
@@ -87,9 +74,6 @@ tasks.withType<JavaCompile>().configureEach {
 
 val functionalTest = sourceSets["functionalTest"]
 
-// The core's tests build their interpreters on the platform they run on, which
-// they find through ServiceLoader as a PlatformUnderTest. On the JVM that is
-// the desktop's; on a phone, Android's.
 dependencies {
     "testFixturesApi"(project(":test-targets"))
     listOf("unitTest", "functionalTest", "endToEndTest", "networkTest").forEach { suite ->
@@ -98,7 +82,6 @@ dependencies {
 }
 
 val unitTests = tasks.named<Test>("unitTests") {
-    // The architecture tests read every project's classes, main and test.
     PROJECTS_WITH_SUITES.forEach { path ->
         val inProject = if (path == ":") "" else "$path:"
         dependsOn("${inProject}classes")
@@ -125,9 +108,6 @@ val functionalTests = tasks.named<Test>("functionalTests") {
     )
 }
 
-// A Java resource cannot be listed inside a jar or an APK, so the fixtures
-// carry a list of their own files, written from the files themselves so it
-// cannot drift from them. CarriedFixtures reads it, on the JVM and on ART alike.
 writesItsFixtureIndex()
 
 tasks.named<ProcessResources>("processTestFixturesResources") {
@@ -142,8 +122,6 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
     }
 }
 
-// The core's functional tests as a jar, which android/ dexes into its test APK
-// and runs on ART against Android's platform (goal 2a step 7).
 tasks.register<Jar>("functionalTestJar") {
     group = "build"
     description = "The core's functional tests as a jar, for android/ to run on ART"
@@ -269,10 +247,6 @@ abstract class ArchiveTestResults : DefaultTask() {
     }
 }
 
-// The gate, project by project and in order: every unit suite, then every
-// functional suite, then every end-to-end suite, then the window that needs a
-// display. The machine's cores are spent one stage at a time, because the
-// functional tests' five-second bounds do not survive sharing them.
 val unitStage = listOf(":unitTests", ":desktop:unitTests", ":web:unitTests", ":devtools:unitTests") +
     extensionsWithSuite("unitTest").map { ":extensions:$it:unitTests" } +
     optionalPartsWithSuite("unitTest").map { ":optional:$it:unitTests" }
@@ -351,12 +325,6 @@ tasks.jacocoTestReport {
     }
 }
 
-// The core is what Android carries, so it may reach nothing Android 35's
-// android.jar lacks and no class it does not carry itself. javac cannot
-// compile against android.jar as the platform past level 8, so
-// scripts/AndroidApiGaps.java reads the core's jar instead and writes what it
-// found to scripts/android-api-gaps.txt (goal 2a). It needs the SDK, so it is
-// not part of allTests; ANDROID_HOME, or ~/Android/Sdk, says where it is.
 tasks.register<Exec>("checkCoreForAndroid") {
     group = "verification"
     description = "Fails if the core reaches anything Android 35 lacks or any class it does not carry"

@@ -461,7 +461,7 @@ rule InfixOperatorContinuesTheWalk {
 -- succeeds then leaves the stack a cell short, and a block that checks its
 -- balance ends in `missing-arg`; the guidance below says which. Where R3
 -- reads that cell as a value, JEBOL still passes NONE, a deliberate
--- difference (decision 66): R3's left is the last argument of the native
+-- difference: R3's left is the last argument of the native
 -- that started the walk -- a block for `reduce/into next [5 + 1] []`, a word
 -- for `do/next [x: + 1] 'p` -- and a walker that does not check is corrupted
 -- rather than failed, so `reduce next [5 <> 0 7]` answers `[7]` and
@@ -520,7 +520,6 @@ rule AnOperatorFurtherInTakesNoneOnItsLeft {
         -- walks that collect each value (`reduce`, `ajoin`, `print`,
         -- `apply`, `wait`) forgive it and answer the operator's value.
         -- Rebol's own suite asserts the `do next [1 <> 0]` case (issue 903).
-        -- Decision 66.
 }
 
 -- === Dispatch ==============================================
@@ -1680,5 +1679,5 @@ surface Evaluating {
 -- argument slot open, the block that ran it ends in an argument-less
 -- missing-arg if that block is one R3 checks. JEBOL reproduces all three,
 -- because agreeing with the C comes first and a script catching by id sees
--- every one of them (decision 66). AnOperatorAtTheHeadOfItsSeriesFails,
+-- every one of them. AnOperatorAtTheHeadOfItsSeriesFails,
 -- AnOperatorFurtherInTakesNoneOnItsLeft and EvaluationConcludes say so.

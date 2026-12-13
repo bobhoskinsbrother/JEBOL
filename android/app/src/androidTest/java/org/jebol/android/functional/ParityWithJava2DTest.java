@@ -58,7 +58,7 @@ class ParityWithJava2DTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("shapes")
-    @DisplayName("each shape scene agrees with Java2D's reference within decision 35's bound")
+    @DisplayName("each shape scene agrees with Java2D's reference within the agreed pixel bound")
     void agreesWithJava2D(ParityScenes.Shapes scene) throws Exception {
         ArgbPicture painted = paintOnArt(scene.rebol());
         ArgbPicture reference;

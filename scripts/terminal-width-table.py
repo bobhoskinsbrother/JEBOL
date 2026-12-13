@@ -1,19 +1,3 @@
-"""Ports Rebol's terminal-width tables from the C into a Java source file.
-
-`UTF8_Width` in `rebol3-source/src/core/s-unicode.c` answers how many columns
-one character takes on a terminal, and it does it from four sorted range
-tables: two of characters that take none and two of characters that take two.
-The tables are themselves generated, from `UnicodeData.txt` and
-`EastAsianWidth.txt`, and they are large enough that copying them by hand
-would be a transcription exercise with no reader.
-
-So this reads them out of the C and writes
-`src/main/java/org/jebol/domain/value/TerminalWidth.java`. Run it when Rebol's
-tables change; the generated file is checked in, so the build does not read
-the C itself.
-
-    python3 scripts/terminal-width-table.py
-"""
 import os
 import re
 import sys
@@ -29,7 +13,6 @@ RANGE = re.compile(r"\{(0x[0-9A-Fa-f]+),(0x[0-9A-Fa-f]+)\}")
 
 
 def ranges_named(text):
-    """Every table in the C, as {name: [(lower, upper), ...]}."""
     found = {}
     for match in TABLE.finditer(text):
         body = "\n".join(
@@ -40,7 +23,6 @@ def ranges_named(text):
 
 
 def as_java_array(pairs):
-    """One flat array of lower, upper, lower, upper, wrapped at four pairs."""
     lines = []
     for at in range(0, len(pairs), 4):
         run = pairs[at:at + 4]

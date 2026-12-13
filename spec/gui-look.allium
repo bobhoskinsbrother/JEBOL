@@ -1,7 +1,7 @@
 -- allium: 3
 --
 -- JEBOL: the GUI's look, Material 3 by default and the 2010 R3 GUI's on
--- request (goal 2i, decision 86).
+-- request.
 --
 -- Scope: the colour scheme made from one seed colour, the native that gives
 -- it to a script, where an app's colour comes from on each platform, how an
@@ -16,8 +16,8 @@
 --   - Motion, elevation shadows and ripples.
 --
 -- Dependencies: the borrowed modules/r3-gui.reb, whose code stays and whose
--- styles are restyled; app.reb and jebol-devtools' packaging (decision 78);
--- the carried Noto Sans; goal 2d's scaling of GUI units on a phone.
+-- styles are restyled; app.reb and jebol-devtools' packaging; the carried
+-- Noto Sans; the scaling of GUI units on a phone.
 --
 -- Rebol has no Material and no theme of any kind: the 2010 look is the
 -- stylesheet inside r3-gui.reb. Every rule here is JEBOL's own, and the
@@ -214,7 +214,7 @@ rule AFaceTakesItsPanelsLook {
 -- Each look has its own set of styles, and a face is drawn, sized and laid
 -- out by its own look's style of its name. The ten places in r3-gui.reb
 -- that select guie/styles by face/style select through the face's look;
--- ORDER.txt lists them.
+-- mezz/CHANGES.md lists them.
 invariant AFaceIsDrawnByItsOwnLook {
     for face in Face:
         drawn_by(face) = the_style(face.look, face.style_name)

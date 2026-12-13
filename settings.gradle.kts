@@ -1,7 +1,4 @@
 plugins {
-    // Lets Gradle download the JDK the toolchain and the daemon ask for, so the
-    // JDK on the PATH does not have to be 21 and no machine needs one
-    // installed by hand.
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 

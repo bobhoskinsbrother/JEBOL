@@ -22,7 +22,6 @@ secure [file allow]
 
 nest: load %rebol3.nest
 
-;- every top-level `name: [...]` in the nest, so `:name` can be followed
 named: make map! []
 scan-names: func [block][
 	while [not tail? block][
@@ -34,10 +33,6 @@ scan-names: func [block][
 ]
 scan-names nest
 
-;- the build is for the machine it runs on, macOS or Linux, so the platform
-;- tests are settled by the fifth argument. A word test is one of the nest's
-;- predicates; a paren test reads system/platform or system/build/arch, and is
-;- evaluated against the target rather than whatever Rebol is running this.
 target-os: to word! fifth arguments
 target: make object! [
 	platform: select [macos macOS linux Linux] target-os
@@ -65,7 +60,6 @@ listed: [
 spec: make map! []
 foreach key listed [spec/:key: copy []]
 
-;- a file list may hold `#if condition [...]` and may name another list
 collect-into: func [into block][
 	while [not tail? block][
 		case [
@@ -97,8 +91,6 @@ follow: func [block /local key value][
 			set-word? first block [
 				key: to word! first block
 				value: second block
-				;- `file:` adds one source and `files:` adds several, the same
-				;- way `core-files:` adds a list. lz4 and xxhash arrive so.
 				if find [file files] key [key: 'core-files]
 				either find listed key [
 					case [
@@ -114,16 +106,9 @@ follow: func [block /local key value][
 	]
 ]
 
-;- The top-level `config:` is the enabled set rather than a menu of choices,
-;- which two things settle. The shipped binary has `task!` and INCLUDE_TASK
-;- appears nowhere else, and opt-dependencies.h derives every MBEDTLS_* option
-;- from INCLUDE_MBEDTLS, which also appears nowhere else. Leaving it out builds
-;- a binary that will not compile and then will not link.
 follow nest
 follow select named either 'bulk = wanted ['include-rebol-bulk]['include-rebol-core]
 
-;- pre-make.r3 runs other scripts with DO, and DO of a file moves the working
-;- directory, so every path it is given has to be absolute
 spec/root:     clean-path %../
 spec/source:   %src/
 spec/version:  3.22.5

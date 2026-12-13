@@ -158,9 +158,9 @@ entity BinaryStorage {
 -- RGBA on Android and BGRA elsewhere, so the same image is laid out three ways
 -- depending on where Rebol was built. What a script sees is fixed either way --
 -- molding writes `RRGGBB` and a pixel is the tuple `r.g.b.a` -- so the fixed
--- order is the language and the varying one is an implementation detail. See
--- decision 20: JEBOL is meant for desktop, the web and Android, and Android is
--- the platform Rebol treats differently.
+-- order is the language and the varying one is an implementation detail.
+-- JEBOL is meant for desktop, the web and Android, and Android is the
+-- platform Rebol treats differently.
 --
 -- Alpha is stored for every pixel whether the image uses one or not, which is why
 -- molding asks `Image_Has_Alpha` before writing the second binary rather than
@@ -696,8 +696,7 @@ variant AnyBlockValue : Value {
 -- because such a table outlives every interpreter that fills it. A word
 -- bound to a context that holds a slot of its own for it carries that
 -- slot's own copy of the name, so finding the slot is an identity compare;
--- a function's call frames and its body share their copies the same way
--- (decision 68).
+-- a function's call frames and its body share their copies the same way.
 variant AnyWordValue : Value {
     spelling: String            -- case preserved as written
     canonical: String           -- lowercased, the form used for comparison
@@ -1249,7 +1248,7 @@ invariant RefinementArgumentsHaveOwners {
 -- receiver owns; the rules below say what that copy is.
 
 ------------------------------------------------------------
--- Values crossing between interpreters (decision 70)
+-- Values crossing between interpreters
 ------------------------------------------------------------
 
 -- A value handed from one interpreter to another arrives as a copy the
@@ -1264,7 +1263,7 @@ invariant RefinementArgumentsHaveOwners {
 --
 -- The copy is made on the sender's thread, when DO is called. After that a
 -- change in either interpreter never reaches the other. A task's body is the
--- first user; goal 6's copied interpreter is the second.
+-- first user; a debugger's copied interpreter would be the second.
 rule AValueCrossesAsACopyTheReceiverOwns {
     when: a_value_crosses(value, sender, receiver)
 

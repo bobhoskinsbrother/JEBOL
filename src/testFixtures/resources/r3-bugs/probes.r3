@@ -1,4 +1,4 @@
-Rebol [Title: "The Rebol bugs goal 1k fixes, the one goal 1m matches, and the boundaries around them"]
+Rebol [Title: "The Rebol bugs JEBOL fixes, the one it matches, and the boundaries around them"]
 
 show: func [label [string!] answer [any-type!]] [
 	print [label "|" case [

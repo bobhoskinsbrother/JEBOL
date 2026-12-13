@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""Regenerate docs/obligations.md from the specs.
-
-`allium plan` derives the test obligations a spec implies. This turns them
-into the checklist the test audit runs against, one row per obligation
-with a column for the test that discharges it.
-
-Existing test assignments are preserved: a row whose obligation id is
-already in the file keeps whatever is in its test column. New obligations
-arrive as `(none)`, which is the point — a spec change should show up as
-an undischarged row rather than quietly widening the gap.
-
-    python3 scripts/obligations.py
-"""
 
 import collections
 import glob
@@ -27,7 +14,6 @@ ROW = re.compile(r"^\| `([^`]+)` — (.*?) \| (.*) \|$")
 
 
 def existing_assignments():
-    """Map obligation id to whatever is currently in its test column."""
     if not os.path.exists(OUTPUT):
         return {}
     assignments = {}

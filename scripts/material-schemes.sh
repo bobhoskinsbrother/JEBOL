@@ -1,8 +1,4 @@
 #!/bin/bash
-# Writes the colour roles of Google's own Tonal Spot light scheme, from
-# material-color-utilities' Java compiled here at a pinned commit, for the
-# seeds in MaterialSchemes.java. JEBOL's port is held to the table exactly
-# (decision 84).
 set -euo pipefail
 
 commit=e7dd2e6b54aa20d9a820aa11598a020e04ff9aa1

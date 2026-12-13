@@ -8,10 +8,6 @@ plugins {
     id("de.mannodermaus.android-junit") version "2.0.2" apply false
 }
 
-// Android's gate: first that the core reaches nothing Android lacks, then the
-// three device suites on emulators this build boots and shuts down itself, or
-// on a phone plugged in over USB. Not part of allTests, because it needs the
-// Android SDK. CLAUDE.md, "Running the suite"; decisions 73 and 75.
 val core = gradle.includedBuilds.single { it.name != "android" }
 val coreForAndroid = core.task(":checkCoreForAndroid")
 val emulatorScript = layout.projectDirectory.file("emulator.sh").asFile.path
@@ -26,24 +22,13 @@ val androidSdk = providers.environmentVariable("ANDROID_HOME")
     .orElse(sdkDirFromLocalProperties)
     .orElse(defaultSdkForThisSystem)
 
-// How many emulators the suites are split across: -Pemulators=N, two unless
-// asked. Each holds about 3.6 GB beyond what Android is given; three left less
-// than 2 GB free beside IntelliJ on 2026-11-16, the condition that ran a 22 GB
-// machine out of memory the day before (decision 75).
 val emulators = providers.gradleProperty("emulators").map(String::toInt).orElse(2)
 
-// -Pdevice=<serial>[,<serial>...] runs the suites on those devices, phones over
-// USB or emulators already running, sharded across them as across emulators,
-// and starts and stops no emulator.
 val device = providers.gradleProperty("device")
 val deviceSerials = device.map { it.split(",").map(String::trim).filter(String::isNotEmpty) }
     .orElse(emulators.map { count -> (0 until count).map { "emulator-${5584 - 2 * it}" } })
 val isOnEmulators = !device.isPresent
 
-// -PendToEndDevice=<serial>[,<serial>...] runs the end-to-end suite, every test
-// on each, on those devices alone, while the unit and functional suites share
-// every device -Pdevice names: CI names its phones here, and its phones and
-// emulators there (goal 20.4a).
 val hostAddressesGiven = providers.gradleProperty("hostAddress")
     .map { given ->
         given.split(",").map(String::trim).filter(String::isNotEmpty)
@@ -90,9 +75,6 @@ val stopEmulators = tasks.register<Exec>("stopEmulators") {
 
 val deviceResults = layout.projectDirectory.dir("build/device-results")
 
-// A suite that does not run -- skipped by -Pclasses, or never reached because
-// an earlier one failed -- must not leave its last run's results to be
-// archived as this one's, so every suite's are cleared once, first.
 val forgetLastDeviceResults = tasks.register<Delete>("forgetLastDeviceResults") {
     delete(deviceResults)
 }
@@ -101,9 +83,6 @@ val unitPackage = "org.jebol.android.unit"
 val endToEndPackage = "org.jebol.android.endtoend"
 val fixturesPackage = "org.jebol.android.fixtures"
 
-// -Pclasses=a.B,c.D runs only those classes. AndroidJUnitRunner drops its
-// package filter once it is given classes, so each run is handed the named
-// classes that are its own, and a run with none of them is skipped.
 val namedClasses = providers.gradleProperty("classes").map { it.split(",").map(String::trim).filter(String::isNotEmpty) }
 fun classesOf(isOwn: (String) -> Boolean) = namedClasses.map { named -> named.filter(isOwn) }
 val isUnit = { name: String -> name.startsWith("$unitPackage.") }
@@ -125,9 +104,6 @@ fun isWanted(classes: Provider<List<String>>) = !namedClasses.isPresent || class
 val theAppsApk = layout.projectDirectory.file("app/build/outputs/apk/debug/app-debug.apk")
 val appTestApk = layout.projectDirectory.file("app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk")
 
-// AGP's connected task runs every test on every device, so the shards are run
-// here instead: shard i of N on the i-th emulator, all at once. The archive and
-// the shutdown hang off each run, so a failing run is archived and stopped too.
 val androidUnitTests = tasks.register<DeviceShards>("androidUnitTests") {
     group = "verification"
     description = "Android's adapters on their own, with no interpreter, in shards across the devices"

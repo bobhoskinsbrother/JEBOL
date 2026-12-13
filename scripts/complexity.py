@@ -1,26 +1,4 @@
 #!/usr/bin/env python3
-"""How much deciding each method does, which is the type-major refactor's measure.
-
-Cyclomatic complexity is one plus the branch points: every if, while, for,
-case, catch, &&, ||, ternary and switch guard. It is a crude number and a
-useful one here, because the thing that refactor removes -- a registration table
-deciding what an action means for each datatype -- is made of exactly those.
-
-It moves where the work happens and nowhere else. Migrating APPEND, INSERT,
-CLEAR, REMOVE and LENGTH? into the datatypes took defineSeries from 263 to
-227, while defineSet stayed at 162 because nothing in it had been touched.
-Counting `case` arms saw neither, because an if-chain is dispatch too.
-
-    python3 scripts/complexity.py            the twenty worst
-    python3 scripts/complexity.py 60         the sixty worst
-    python3 scripts/complexity.py --ceilings check nothing has got worse
-
-Three things are deliberately not measured away and should stay high:
-BrotliDictionaryMatches.findAll carries "Do not tidy it" because its shape is
-the C's, converted mechanically; LzmaEncoder and the other compressors are the
-same kind of port; and SymmetryPartitionSort is Rebol's own sort.
-"""
-
 import glob
 import os
 import re
@@ -38,17 +16,10 @@ CEILINGS = 'scripts/complexity-ceilings.txt'
 
 
 def blanked(match):
-    """Keeps the newlines, so every line number stays where it was."""
     return '\n' * match.group(0).count('\n')
 
 
 def scrubbed(text):
-    """A brace inside a literal or a comment is not a brace.
-
-    Every one of these was found by the counter getting an answer wrong: a
-    text block holding REBOL source, `case '{' ->` in the reader, and
-    `{@code ...}` in javadoc each made a method look hundreds of lines long.
-    """
     text = re.sub(r'"""(.|\n)*?"""', blanked, text)
     text = re.sub(r"'(\\.|[^'\\])'", "''", text)
     text = re.sub(r'"(\\.|[^"\\\n])*"', '""', text)
@@ -100,11 +71,6 @@ def report(measured, howMany):
 
 
 def checkCeilings(measured):
-    """Fails when a method has got worse than it was recorded at.
-
-    A ratchet rather than a limit: nothing has to come down, but nothing may
-    go up, so a refactor that stalls cannot quietly undo itself.
-    """
     if not os.path.exists(CEILINGS):
         print(f'no {CEILINGS} yet -- writing what is there now')
         writeCeilings(measured)
@@ -134,8 +100,6 @@ def writeCeilings(measured):
         key = f'{where}:{name}'
         worst[key] = max(worst.get(key, 0), score)
     with open(CEILINGS, 'w') as written:
-        written.write('# cyclomatic complexity ceilings -- see scripts/complexity.py\n')
-        written.write('# a method may not do more deciding than it does here.\n')
         for key in sorted(worst, key=lambda k: (-worst[k], k)):
             if worst[key] > 5:
                 written.write(f'{worst[key]}\t{key}\n')

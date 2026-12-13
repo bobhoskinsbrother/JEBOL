@@ -1,5 +1,3 @@
-# cyclomatic complexity ceilings -- see scripts/complexity.py
-# a method may not do more deciding than it does here.
 225	BrotliDictionaryMatches.java:findAll
 62	Evaluator.java:writeThroughPath
 61	Evaluator.java:selectWith

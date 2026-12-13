@@ -35,9 +35,9 @@
 --     DRAW's effect out under `#ifdef TEMP_REMOVED` in `agg_graphics.cpp`,
 --     and 3.22 builds neither `host-draw.c` nor `host-effect.c`, whose
 --     `FX_*` routines are not in the tree at all. The behaviour lived in
---     REBOL 2's View, so painting it is a port from R2, and that is goal 16.
+--     REBOL 2's View, so painting it is a port from R2, not yet made.
 --     Until then SHOW and `to image!` refuse a draw block that uses it with
---     feature-na (decision 72): ShowRefusesADrawBlockThatUsesEffect.
+--     feature-na: ShowRefusesADrawBlockThatUsesEffect.
 --   - image-options and image-pattern. Declared in draw.reb, absent from
 --     dial-draw.reb, so DELECT cannot read either of them in any Rebol.
 --
@@ -879,7 +879,7 @@ rule ACommandThisBuildDoesNotPaintIsSkipped {
 --
 -- feature-na is what R3 raises for something its build left out. The C's
 -- shape for a draw block it cannot read, `dialect`, was rejected because it
--- says the script is wrong when the script is right (decision 72). Rebol's
+-- says the script is wrong when the script is right. Rebol's
 -- suite asserts neither. The word `effect` where it is an argument -- inside
 -- a `text` or a `shape` block, or as a word argument -- is not a command and
 -- is not refused.
@@ -906,7 +906,7 @@ rule AnImageOfAGobRefusesEffectToo {
 
 -- A gob whose content is an effect block is not a draw block, and every R3
 -- has shown it and painted nothing. It still does, and keeps its block.
--- Raising here too was offered and declined (decision 72).
+-- Raising here too was offered and declined.
 rule AnEffectGobPaintsNothingAndKeepsItsBlock {
     when: script_shows(run, gob)
     requires: gob.content_kind = effect
@@ -970,7 +970,7 @@ surface TheDrawDialect {
     @guarantee WhatIsNotPaintedYetIsRefusedRatherThanHidden
         -- Of the 34 commands in dial-draw.reb, EFFECT is the one not painted,
         -- and SHOW refuses it with feature-na rather than show a picture
-        -- missing something. Painting it is goal 16, a port from REBOL 2.
+        -- missing something. Painting it would be a port from REBOL 2.
         --
         -- The gap is the same gap everywhere, because it is decided in one
         -- place. A renderer cannot quietly support something the others do
