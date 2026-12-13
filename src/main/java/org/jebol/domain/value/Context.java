@@ -195,6 +195,23 @@ public final class Context {
         throw new IllegalStateException("no context holds \"" + canonicalName + "\"; ask knows() first");
     }
 
+    public Context visibleHolderOrNone(String canonicalName) {
+        if (unbound || lacksLentFrame()) {
+            return null;
+        }
+        if (supersededBy != null) {
+            return findResolvingFrame().visibleHolderOrNone(canonicalName);
+        }
+        ContextSlot own = slotsByCanonicalName.get(canonicalName);
+        if (own != null) {
+            return own.isHidden() ? null : this;
+        }
+        if (answersToItsOwnSelf(canonicalName)) {
+            return this;
+        }
+        return parent == null ? null : parent.visibleHolderOrNone(canonicalName);
+    }
+
     public ContextSlot findSlotFor(String canonicalName) {
         if (unbound) {
             throw new IllegalStateException("the unbound context holds no slots; ask knows() first");

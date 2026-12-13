@@ -158,7 +158,7 @@ The 12 files that differ between native Linux and the JVM:
 | `compress-test`, `port-test` | Raw inflate (above) |
 | `series-test`, `unicode-test` | No UTF-16LE charset |
 | `file-test` | `system/platform` is `TeaVM`, so its Linux-only tests are skipped |
-| `protect-test` | A JEBOL defect, on the JVM too: `Context.contextHolding` throws `IllegalStateException` ("no context holds "f"; ask knows() first"), which Rebol's harness reaches and JEBOL's own grading does not |
+| `protect-test` | A JEBOL defect, on the JVM too, since fixed: binding a block to an object that had hidden one of its words threw `IllegalStateException` from `Context.contextHolding` ("no context holds "f"; ask knows() first") when nothing above the object held the word. R3 leaves such a word as it was. Rebol's harness reached it and JEBOL's own grading did not |
 
 ### Running it in the simulator
 

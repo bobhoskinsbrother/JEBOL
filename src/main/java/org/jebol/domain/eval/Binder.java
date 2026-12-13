@@ -241,10 +241,9 @@ public final class Binder {
             Value value, Context context, Set<String> names) {
 
         return switch (value) {
-            case AnyWordValue word when names.contains(word.canonical()) ->
-                    word.bindTo(context.contains(word.canonical())
-                            ? context.contextHolding(word.canonical())
-                            : context);
+            case AnyWordValue word when names.contains(word.canonical()) -> context.contains(word.canonical())
+                    ? bindWhereVisible(word, context)
+                    : word.bindTo(context);
             case AnyWordValue word -> word;
             case AnyBlockValue nested -> bindOnly(nested, context, names);
             case MapValue map -> {
@@ -259,9 +258,7 @@ public final class Binder {
 
     private static Value bindValue(Value value, Context context) {
         return switch (value) {
-            case AnyWordValue word -> context.contains(word.canonical())
-                    ? word.bindTo(context.contextHolding(word.canonical()))
-                    : word;
+            case AnyWordValue word -> bindWhereVisible(word, context);
             case AnyBlockValue block -> bind(block, context);
             case MapValue map -> {
                 for (Value key : map.keys()) {
@@ -271,6 +268,11 @@ public final class Binder {
             }
             default -> value;
         };
+    }
+
+    private static Value bindWhereVisible(AnyWordValue word, Context context) {
+        Context holder = context.visibleHolderOrNone(word.canonical());
+        return holder == null ? word : word.bindTo(holder);
     }
 
     public static AnyBlockValue bindAndDefine(AnyBlockValue block, Context context) {
