@@ -16,109 +16,154 @@ the defects that would hurt there fixed before each stage.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
 
-### 3. iOS, with the interpreter compiled ahead of time by GraalVM
+### 3. iOS, with the core compiled to C by TeaVM
 
-Not a web view: one would pause JEBOL whenever the app is in the background,
-keep it out of widgets, the Watch and app extensions, and make every call to
-iOS an asynchronous message with its data copied. Compiled to native code,
-JEBOL runs under the same rules as any iOS app and calls iOS directly.
+The core reaches iOS through TeaVM's C backend, with coroutines on, and Xcode
+compiles that C (decision 89). The spikes that chose this route, and every
+flag and workaround they needed, are in `docs/ios-port.md`.
 
-1. **A native image on the desktop first.** Build JEBOL with GraalVM Native
-   Image on macOS and run the gate's examples. This proves ahead-of-time
-   compiling works: the borrowed REBOL library files must be bundled as
-   resources, and nothing may depend on code being loaded at run time.
-2. **A minimal iOS app.** Gluon's tools for GraalVM on iOS: an app that
-   prints `1 + 2` on a simulator, then on a phone. Signing and Xcode are part
-   of this step.
-3. **The app.** One view draws the domain's surface calls with iOS's own
-   drawing; touches, the keyboard, and pausing and resuming are handled as
-   on Android, using goal 2d's work in the 2010 GUI. iOS has no system
-   back gesture, so the app recognises a swipe from the left edge as back
-   and from the right edge as forward, the way a browser on the phone
-   does (`spec/nav.allium`).
-4. **iOS's adapters.** Files in the app's own sandbox and real sockets. CALL is
-   refused: Apple does not allow an app to start another program.
-5. **foreground-service, scheduled-job and alarm on iOS** (decision 81): a
-   `BGContinuedProcessingTask` for a task the user started, and nothing more,
-   for foreground-service; `BGTaskScheduler` for scheduled-job; a local
-   notification for alarm, its script running when it is tapped. A firing
-   reaches the app in its own process, which iOS starts with no screen when
-   it is not running.
-6. **A way to call iOS itself.** JEBOL reaches iOS's own features -- the
-   camera, location, notifications, background work -- through GraalVM's
-   direct calls into native code, one extension per feature.
-   Whether the same compiled JEBOL fits inside a widget or an extension,
-   within the memory iOS allows them, is measured here.
-6. **A gate on the simulator**, as on Android: the examples driven in the app,
-   a gate of its own.
-7. **The packager makes an iOS app from the same `app.reb`** (goal 2e). 2e's
-   packager is Gradle, as Android's own build is, and iOS is built by Xcode.
-   The owner, 2026-11-21: how the one packager reaches Xcode -- a Gradle
-   task driving `xcodebuild`, Gluon's tools, or something else -- is asked
-   when this goal is planned, not before.
+**How JEBOL lives in an iOS app.** It is the web build's arrangement, with a
+thread in place of the browser's worker (decision 28):
+
+- **One thread for JEBOL.** Swift starts a thread that runs `main`. TeaVM's
+  runtime lets only that thread run Java, and inside it every
+  `java.lang.Thread` is one of TeaVM's green threads. They switch wherever
+  one blocks, so the app's interpreter and a headless job's interpreter
+  interleave there.
+- **Swift never touches a Java object.** Everything from iOS (touches, keys,
+  the lifecycle, location fixes, camera frames, a job firing, an answer to a
+  question JEBOL asked) arrives as bytes. Swift appends them to a queue in C,
+  behind a mutex, and calls `teavm_interrupt()`. On Apple that writes a byte
+  to the pipe TeaVM's event loop sleeps on, which is safe from any thread. A
+  green thread drains the queue, hands each event to its interpreter's
+  postbox and wakes its pause, as `PageListeningPause` does with the page's
+  messages.
+- **Draw lists go the other way.** JEBOL calls an exported C function, which
+  copies the surface calls and hands them to the main thread
+  (`DispatchQueue.main`). The view replays them with Core Graphics, as the
+  page replays them on a canvas.
+- **A question to iOS** (`read location://`, the clipboard, a dialog) is a
+  request in the queue's other direction. Its green thread waits for the
+  answer, which comes back through the queue, as `WorkerRoundTrip` does on
+  the web.
+- **Stopping a script from outside** (iOS ending a background task, the user
+  tapping stop) has to reach a script that is computing and never waits, so
+  no green thread would run to drain the queue. Swift sets a C flag that the
+  interpreter reads through `@Import` at the checks it already makes for its
+  own deadline.
+
+**Services** (decision 81), as `HeadlessFiring` and `FiringHub` do them on
+Android. Both move from `android/runtime` into the core, so that iOS uses
+them too:
+
+| A script asks for | Android | iOS |
+| --- | --- | --- |
+| `scheduled-job` | `JobScheduler` runs `JebolJobService` | `BGTaskScheduler`: an app refresh, about 30 s, when iOS chooses |
+| `alarm` | `AlarmManager` sends `JebolAlarmReceiver` | A local notification. Its script runs when it is tapped |
+| `foreground-service` | `JebolForegroundService` keeps the process with an ongoing notification | `BGContinuedProcessingTask` for a task the user started, with iOS's own progress display |
+| A location watch in the background | A foreground service | Background location updates (the "location" background mode and "Always" permission). iOS keeps the app running while they flow |
+| Occasional location without staying awake | A scheduled job | Significant-change location or visit monitoring. iOS wakes or relaunches the app after about 500 m of movement |
+
+A firing goes to the running app's interpreter as an event when there is one.
+When there is none, a headless interpreter runs the job's script and posts
+"done", and Swift completes the task. When iOS starts the process just for a
+firing, it has no screen, and JEBOL boots in about 0.3 s, well inside an
+app refresh's budget. A wait that spans a suspension ends late, as on
+Android's doze.
+
+**Steps:**
+
+1. **The core builds for TeaVM C on every push, and runs on Linux.** `ios/`
+   (below) carries the spike's plugin (clone, entropy), its build-each-file
+   script and the flags `docs/ios-port.md` lists. A native Linux binary runs
+   Rebol's suite through its own harness, beside the JVM, and the two must
+   match. This needs no Mac and catches a TeaVM regression on every push.
+   Fixed in the core first:
+   - `Encodings.inflate` passes the dummy byte raw inflate needs;
+   - `Molder.renderImage` no longer makes TeaVM reuse one variable for an
+     integer and a pointer;
+   - UTF-16LE does not depend on the JDK's charsets;
+   - `protect-test`'s `IllegalStateException` from `Context.contextHolding`,
+     which the JVM throws too.
+2. **The same in the simulator, on the CI Mac.** `xcrun simctl spawn` runs
+   the binary and the suite inside a simulator this stage creates and
+   deletes. The binary lives on the internal disk: on an external volume,
+   macOS asks for permission before the simulator's loader may open it.
+3. **The bridge and a minimal app.** The JEBOL thread, the C queue, draw
+   lists out, the stop flag, and a SwiftUI app whose one view shows
+   `1 + 2`. Then the same on a phone, with signing.
+4. **The app.** The view replays the surface calls. Touches, the keyboard,
+   and pausing and resuming are handled as on Android, using the 2010 GUI's
+   touch work (decisions 79 and 88). iOS has no system back gesture, so the
+   app recognises a swipe from the left edge as back and from the right edge
+   as forward, the way a browser on the phone does (`spec/nav.allium`).
+5. **iOS's ports**, the ones in the table below that need nothing from iOS's
+   UI or devices: files, digests, ciphers, environment, machine, network,
+   TLS, images, console and tasks.
+6. **The services** in the table above.
+7. **iOS's own features**, the rest of the table below: the screen's input
+   and dialogs, clipboard, notifications, location, camera and MIDI. Each
+   has a Swift half that talks to JEBOL through the queue.
+8. **A gate on the simulator**, as on Android: the examples driven in the
+   app, a gate of its own.
+9. **The packager makes an iOS app from the same `app.reb`**
+   (`jebol-devtools`, decision 78). The packager is a Gradle plugin, as
+   Android's own build is Gradle, and iOS is built by Xcode.
+   The owner, 2026-11-21: how the one packager reaches Xcode is asked when
+   this step is planned, not before.
+
+**The ports.** Every port in `HostPorts`, what Android uses for it, and what
+iOS will:
+
+| Port | Android | iOS |
+| --- | --- | --- |
+| `files` | The app's store folder (`FileSystemPort`) | The app's sandbox, through TeaVM's file classes: the spike's copy of `FileSystemPort`, without `FileChannel` and with its own `relativize` |
+| `carriedFiles` | `ClasspathFiles` | `ClasspathFiles`: TeaVM compiles the resources into the binary |
+| `digests` | `JvmDigests` | CommonCrypto, with SHA-3 from the core's own `Sha3`. The spike's `probe_digests.h` does all but SHA-3 |
+| Ciphers (`javax.crypto`) | The JDK's | CommonCrypto and Security. Today the web's stand-ins refuse, which fails six of Rebol's suite files |
+| `environment` | `AndroidEnvironment` | A map. TeaVM has no `System.getenv()` |
+| `machine` | `AndroidMachine` | An iOS machine port: the system, its version and the home folder. `PropertiesMachine` reports `TeaVM` |
+| `processes` | Refused | Refused: Apple does not allow an app to start another program |
+| `network` | `JavaSocket` | Sockets through `@Import`, or Network.framework. TeaVM has no sockets |
+| `secureTransport`, `certificateAuthority` | `JavaSecureTransport`, `JavaCertificateAuthority` | Network.framework's TLS, with `SecTrust` as the authority |
+| `http` | None: HTTP runs over the sockets | None |
+| `images` | `AndroidImage` | ImageIO (`CGImageSource`, `CGImageDestination`) |
+| `console` (a line read from the operator) | Not given | None. A script's printing is output, not this port: `LogcatOutput` on Android, the unified log (`os_log`) on iOS |
+| `pause` | `WakeablePause` | `WakeablePause` on TeaVM's green threads, wrapped to drain the C queue after each slice |
+| `tasks` | `ThreadTasks` | `ThreadTasks` on TeaVM's green threads. To prove in the simulator |
+| `screen` | `OneSurfaceScreen`: `AndroidSurface`, `AndroidPointers`, `AndroidKeys`, `KeyboardEdit`, `AndroidHistory`, `Density` | `OneSurfaceScreen`: Core Graphics replays the surface calls, Core Text measures text with the carried font, touches, the soft keyboard (`UITextInput`), and the edge swipes for history |
+| `windows` | `AndroidWindows`: dialogs, `PasswordDialog`, `ColourDialog`, `PickedDocuments` | `UIAlertController`, a secure text field, `UIColorPickerViewController`, `UIDocumentPickerViewController`, and `UIApplication.open` for `browse` |
+| `clipboard` | `AndroidClipboard` | `UIPasteboard` |
+| `background` | `AndroidBackground` | The services table above |
+| `notifications` | `AndroidNotifications` | `UNUserNotificationCenter` |
+| `location` | `AndroidLocation` | Core Location, as above |
+| `camera` | `AndroidCamera`, `Camera2Session` | AVFoundation (`AVCaptureSession`). Frames go through the queue into `NewestFrame` |
+| `midiDevices` | None | CoreMIDI |
 
 **Where it lives** (2026-11-29). As Android does: an `ios/` build of its own
 that takes the core through `includeBuild("..")`, and that the root build
-includes only on a Mac with Xcode and GraalVM, as it includes `android/` only
-where it finds an SDK (decision 73). It holds iOS's adapters, the Objective-C
-bridge, the native image's configuration (the resources, `ServiceLoader`
-entries and reflection it must be told of), and iOS's suites, outside
-`allTests`. `devtools/` gets only `PackageIos` and a template for the Xcode
-project, and carries what `ios/` builds, as it carries Android's runtime.
-Extensions are compiled into the app rather than loaded, so the packager
-chooses them from `app.reb`'s `requires`.
+includes only on a Mac with Xcode, as it includes `android/` only where it
+finds an SDK (decision 73). Step 1's Linux build is the exception: it needs
+only TeaVM and a C compiler. `ios/` holds the TeaVM plugin, iOS's adapters,
+the C queue and the Swift bridge, the Xcode project's template, and iOS's
+suites, outside `allTests`. `devtools/` gets only `PackageIos`, and carries
+what `ios/` builds, as it carries Android's runtime. Extensions are compiled
+into the app rather than loaded, so the packager chooses them from
+`app.reb`'s `requires`.
 
-**Memory** (step 1 and step 5). iOS does not page an app's dirty memory out:
-it compresses it, and kills an app over its limit outright (jetsam), with no
-exception. The limit depends on the device, and is far lower for widgets and
-app extensions. So:
+**Memory.** iOS does not page an app's dirty memory out: it compresses it,
+and kills an app over its limit outright (jetsam), with no exception. So:
 
-- The Java heap's maximum is set from `os_proc_available_memory()`, below
-  the limit, so that running out of memory reaches the script as
-  `no-memory` and `withMemoryCeiling` still holds, rather than iOS killing
-  the app first.
-- A memory warning from iOS starts a collection and drops caches: a
-  collector does not hand memory back by itself, and memory the heap has
-  grown into still counts.
-- Rebol's library is built into the image heap at compile time if it can be.
-  Its read-only pages are clean: they do not count against the limit, and it
-  takes most of the boot time away (reading the library is most of
-  `Interpreter.create()`).
-- To find out: how much address space native image reserves for its heap on
-  iOS, and whether `extended-virtual-addressing` or
-  `increased-memory-limit` is needed; and how long a serial collection
-  pauses the screen, as G1 is not available there.
-
-**Objective-C's objects and Java's** (step 3 and step 5). JEBOL's values stay
-under native image's garbage collector; iOS's objects are under ARC, which the
-Objective-C compiler inserts and which does not reach Java. Neither side holds
-the other's objects, only a token for them:
-
-- **A bridge in Objective-C, compiled with ARC**, is the only code that calls
-  iOS. Java sees plain C functions (`@CFunction`) and pointers. An object
-  handed to Java leaves ARC with `CFBridgingRetain`, and goes back with
-  `CFBridgingRelease` in the bridge's `jebol_release`.
-- **Each bridge function runs inside `@autoreleasepool`**, so what iOS
-  autoreleases during a call is freed when it returns, on the interpreter's
-  own thread as well, which has no pool of its own.
-- **Java holds an iOS object as a pointer in a wrapper** whose `Cleaner`
-  calls `jebol_release` once: when JEBOL closes it, or when the collector
-  finds the wrapper unreachable. The clean-up captures the pointer, never the
-  wrapper.
-- **iOS calls Java back through an `ObjectHandle`**, an integer, never a
-  reference: a block holding it makes no ARC cycle, and the collector sees
-  nothing from iOS. The callback is a `@CEntryPoint` that enters the isolate,
-  looks the handle up, and puts the result in the interpreter's postbox, so
-  JEBOL hears it as an event when it next waits. A handle is destroyed when
-  its port closes, or after a callback that comes once.
-- **Painting passes no iOS objects.** The surface calls go to the bridge as a
-  buffer of plain data, read on UIKit's main thread and drawn with Core
-  Graphics; a decoded picture is the one iOS object in it, by its pointer.
-- To find out: whether `Cleaner` runs under native image's collector as it
-  does on HotSpot; what entering the isolate from the main thread costs, as
-  every callback does it; and whether the bridge is one static library in
-  the Xcode project or one each extension brings.
-
+- The heap's maximum sits below the limit `os_proc_available_memory()`
+  reports, so that running out reaches the script as `no-memory` and
+  `withMemoryCeiling` still holds, rather than iOS killing the app first.
+  TeaVM fixes the heap's sizes when it generates the C (`teavm_initHeap` in
+  the generated `main`), and a maximum of 2048 MB or more overflows. So the
+  maximum is chosen at start-up by an entry point of JEBOL's own.
+- A memory warning from iOS runs a full collection
+  (`teavm_gc_collectFull`, which TeaVM exports) and drops caches.
+- To find out: the footprint on a phone. On Linux it is about 75 MB for
+  `1 + 2` and 270 MB for 300,000 objects; the heap starts at 1 MB and grows.
 ### 4. A real MIDI device through `javax.sound.midi`
 
 The `midi` scheme is registered and its actor is `MidiSchemeActor`, behind

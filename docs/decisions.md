@@ -5058,3 +5058,39 @@ Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
   a mouse: telling a finger apart needs `WM_POINTER` or XInput2 in native
   code, and Windows already makes press-and-hold a right click. Pinch and
   rotate on Linux trackpads, and rotate on Windows, which Java never receives.
+
+## 89. iOS runs the core through TeaVM's C backend, with coroutines on
+
+Settled with the owner, 2026-12-13, after two spikes. What they measured,
+and every flag and workaround, is in `docs/ios-port.md`. What is left to do
+is goal 3.
+
+- **TeaVM 0.17.1's C backend, compiled by Xcode's clang.** iOS forbids JIT
+  compilation, so the core has to arrive as machine code. TeaVM's C runs the
+  core natively and in the iOS simulator, where 66 of Rebol's 68 suite files
+  give the same output as native Linux. It boots in 0.27 s and runs 15 to 33
+  times faster than a JVM without a JIT. Its collector moves objects, frees
+  cycles and has a ceiling.
+- **Not J2ObjC.** It ran the core too, but 4 to 5 times slower than TeaVM,
+  peaking at 4 to 9 GB on scripts TeaVM runs in 86 to 270 MB. It frees memory
+  by reference counting, so every cycle a script makes leaks, and iOS kills
+  an app over its memory limit without warning.
+- **Not GraalVM.** It reaches iOS only through Gluon's builds of GraalVM 23,
+  frozen since about 2024.
+- **Not OpenJDK Mobile.** It runs an interpreter under JEBOL's own interpreter.
+- **Not a web view.** It pauses JEBOL in the background, and every call to
+  iOS becomes an asynchronous message.
+- **Coroutines on.** TeaVM's C runtime has one heap and lets one operating
+  system thread run Java. With coroutines on, `java.lang.Thread` becomes
+  TeaVM's green threads on that one thread. They switch wherever one blocks:
+  `wait`, a pause slice, a question to Swift. So several interpreters can
+  interleave, as two do on Android when a headless job is still running and
+  the user opens the app. The blocking calls the core already makes
+  (`Object.wait`, `Thread.sleep`, `ReferenceQueue.remove`) work as they are,
+  so no plugin has to rewrite them. The cost, measured: about 15 to 25% in
+  speed, and a binary of 42 MB rather than 22 MB. The owner chose it over a
+  single interpreter that has to finish before another can start.
+- **TeaVM's defects are worked around from outside.** TeaVM does not accept
+  pull requests written by Claude. Every defect so far yielded to its plugin
+  interface, to C that JEBOL links in, or to a compiler flag, and none needed
+  a fork. A fork, pinned and with tested patches, is the fallback.
