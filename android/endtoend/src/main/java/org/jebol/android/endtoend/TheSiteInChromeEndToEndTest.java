@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -42,6 +43,12 @@ class TheSiteInChromeEndToEndTest {
     private static final int[] SECOND_BLUE = {40, 60, 200};
     private static final int SAMPLE_STEP = 16;
     private static final String CHROMES_FLAGS = "_ --disable-fre --no-default-browser-check --no-first-run\n";
+    private static final String CHROMES_COMMAND_LINE = "/data/local/tmp/chrome-command-line";
+    private static final String POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS";
+    private static final String NAVIGATION_OVERLAYS = "com.android.internal.systemui.navbar.";
+    private static final String GESTURAL_NAVIGATION = NAVIGATION_OVERLAYS + "gestural";
+    private static final String CUSTOM_TAB_SESSION = "android.support.customtabs.extra.SESSION";
+    private static final String EPHEMERAL_BROWSING = "androidx.browser.customtabs.extra.ENABLE_EPHEMERAL_BROWSING";
 
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private final UiDevice device = UiDevice.getInstance(instrumentation);
@@ -54,16 +61,15 @@ class TheSiteInChromeEndToEndTest {
         String host = TheHost.address();
         String port = TheHost.port("hostSitePort");
         TheApp.notLaunched().wakeAndPassSwipeScreen();
-        shell("pm grant " + CHROME + " android.permission.POST_NOTIFICATIONS");
-        shell("cmd overlay enable com.android.internal.systemui.navbar.gestural");
-        shell("am set-debug-app --persistent " + CHROME);
-        writeThroughTheShell("/data/local/tmp/chrome-command-line", CHROMES_FLAGS);
-        shell("am force-stop " + CHROME);
-        Intent opening = new Intent(Intent.ACTION_VIEW, Uri.parse("http://" + host + ":" + port + "/"));
-        opening.setPackage(CHROME);
-        opening.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        instrumentation.getContext().startActivity(opening);
+        String navigationBefore = enabledNavigationOverlay();
+        boolean chromeMayNotifyBefore = chromeMayNotify();
         try {
+            shell("pm grant " + CHROME + " " + POST_NOTIFICATIONS);
+            shell("cmd overlay enable-exclusive --category " + GESTURAL_NAVIGATION);
+            shell("am set-debug-app --persistent " + CHROME);
+            writeChromesCommandLine();
+            shell("am force-stop " + CHROME);
+            instrumentation.getContext().startActivity(customTabOpening("http://" + host + ":" + port + "/"));
             assertThat(waitUntilShowing(STARTING_GREEN))
                     .as(() -> "the site opened at its first place; " + describeScreen()).isTrue();
             int middle = device.getDisplayHeight() / 2;
@@ -74,8 +80,45 @@ class TheSiteInChromeEndToEndTest {
             assertThat(waitUntilShowing(STARTING_GREEN))
                     .as(() -> "the swipe took the site back to its first place; " + describeScreen()).isTrue();
         } finally {
-            shell("am force-stop " + CHROME);
+            putChromeAndTheNavigationBack(navigationBefore, chromeMayNotifyBefore);
         }
+    }
+
+    private Intent customTabOpening(String address) {
+        Intent opening = new Intent(Intent.ACTION_VIEW, Uri.parse(address));
+        opening.setPackage(CHROME);
+        opening.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        Bundle session = new Bundle();
+        session.putBinder(CUSTOM_TAB_SESSION, null);
+        opening.putExtras(session);
+        opening.putExtra(EPHEMERAL_BROWSING, true);
+        return opening;
+    }
+
+    private void putChromeAndTheNavigationBack(String navigationBefore, boolean chromeMayNotifyBefore) {
+        shell("am force-stop " + CHROME);
+        shell("am clear-debug-app");
+        shell("rm -f " + CHROMES_COMMAND_LINE);
+        if (!navigationBefore.isEmpty()) {
+            shell("cmd overlay enable-exclusive --category " + navigationBefore);
+        }
+        if (!chromeMayNotifyBefore) {
+            shell("pm revoke " + CHROME + " " + POST_NOTIFICATIONS);
+        }
+    }
+
+    private String enabledNavigationOverlay() {
+        for (String line : shell("cmd overlay list android").split("\n")) {
+            String overlay = line.trim();
+            if (overlay.startsWith("[x] " + NAVIGATION_OVERLAYS)) {
+                return overlay.substring("[x] ".length()).trim();
+            }
+        }
+        return "";
+    }
+
+    private boolean chromeMayNotify() {
+        return shell("dumpsys package " + CHROME).contains(POST_NOTIFICATIONS + ": granted=true");
     }
 
     private boolean waitUntilShowing(int[] colour) {
@@ -153,11 +196,11 @@ class TheSiteInChromeEndToEndTest {
                 .collect(Collectors.joining(", "));
     }
 
-    private void writeThroughTheShell(String path, String text) {
-        ParcelFileDescriptor[] streams = instrumentation.getUiAutomation().executeShellCommandRw("tee " + path);
+    private void writeChromesCommandLine() {
+        ParcelFileDescriptor[] streams = instrumentation.getUiAutomation().executeShellCommandRw("tee " + CHROMES_COMMAND_LINE);
         try (FileOutputStream writing = new ParcelFileDescriptor.AutoCloseOutputStream(streams[1]);
              FileInputStream reading = new ParcelFileDescriptor.AutoCloseInputStream(streams[0])) {
-            writing.write(text.getBytes(StandardCharsets.UTF_8));
+            writing.write(CHROMES_FLAGS.getBytes(StandardCharsets.UTF_8));
             writing.close();
             reading.readAllBytes();
         } catch (IOException failed) {
