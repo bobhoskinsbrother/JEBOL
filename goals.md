@@ -844,8 +844,13 @@ targets of 4c and nothing else.
 
 ### 21. The camera's stream and recording
 
-`camera://` gives a still or a stream of frames (goal 2h, decision 78), and
-decision 78 left recording out. Run by hand on Linux on 2026-12-11, a 640x480
+`camera://` already works on every platform (decisions 78 and 85, the rules
+in `spec/camera.allium`). `read camera://` starts the camera and returns the
+first whole frame after it has settled, as an `image!`. An opened port keeps
+only its newest frame: each frame replaces the last, and a `read` event is
+queued only when none for the port is already waiting, so frames never pile
+up. `copy` takes the newest frame as an `image!` of its own. Recording, and
+anything beyond pictures (sound, focus, zoom, the torch), was left out. Run by hand on Linux on 2026-12-11, a 640x480
 stream at 30 a second showed how little of the stream had been looked at:
 the window drew one frame, because a camera event is not a GUI event and
 nothing called `show-now`; every frame was turned into a picture one pixel at
