@@ -44,6 +44,10 @@
 # `clean` keeps them; local history, not source.
 /test-history/
 
+# Probes and spikes: throwaway builds that must survive a reboot, which /tmp
+# does not. Local only, and kept out of the IDE's index by build.gradle.kts.
+/spikes/
+
 # The Allium CLI's one-time notice marker, when the cache directory is not
 # writable and it falls back to the project root.
 /.allium-cli-notice-shown
