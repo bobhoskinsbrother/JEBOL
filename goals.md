@@ -82,9 +82,7 @@ Android's doze.
    - `Encodings.inflate` passes the dummy byte raw inflate needs;
    - `Molder.renderImage` no longer makes TeaVM reuse one variable for an
      integer and a pointer;
-   - UTF-16LE does not depend on the JDK's charsets;
-   - `protect-test`'s `IllegalStateException` from `Context.contextHolding`,
-     which the JVM throws too.
+   - UTF-16LE does not depend on the JDK's charsets.
 2. **The same in the simulator, on the CI Mac.** `xcrun simctl spawn` runs
    the binary and the suite inside a simulator this stage creates and
    deletes. The binary lives on the internal disk: on an external volume,

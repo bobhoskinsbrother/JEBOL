@@ -141,5 +141,36 @@ class BindingToAWordAsksOnlyItsContextFromTheSourceTest {
                     b: [nowhere-at-all] bind b target
                     e: try [get first b] e/id""")).isEqualTo("no-value");
         }
+
+        @Test
+        @DisplayName("leaves a word the object hid where it was, as R3 does")
+        void leavesAHiddenWordWhereItWas() {
+            assertThat(answerTo("""
+                    o: make object! [f: 1 g: self protect/hide 'f]
+                    f: 'outer
+                    do in o [f]""")).isEqualTo("outer");
+        }
+
+        @Test
+        @DisplayName("leaves an unbound word the object hid unbound, as R3 does")
+        void leavesAnUnboundHiddenWordUnbound() {
+            assertThat(answerTo("""
+                    o: make object! [g: 1]
+                    do bind [protect/hide 'g] o
+                    w: to word! rejoin ["g" ""]
+                    b: in o reduce [w]
+                    e: try [do b]
+                    reduce [e/id e/arg1 same? first b w]"""))
+                    .isEqualTo("[not-defined g #(true)]");
+        }
+
+        @Test
+        @DisplayName("lets a path through SELF to a hidden word fail as an invalid path")
+        void letsAPathThroughSelfToAHiddenWordFail() {
+            assertThat(answerTo("""
+                    o: make object! [f: 1 g: self h: does [f] protect/hide 'f]
+                    e: try [do in o [self/f]] reduce [e/id e/arg2]"""))
+                    .isEqualTo("[invalid-path f]");
+        }
     }
 }
