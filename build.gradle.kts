@@ -9,7 +9,14 @@ plugins {
     java
     jacoco
     `maven-publish`
+    idea
     id("jebol-suites")
+}
+
+idea {
+    module {
+        excludeDirs.add(file("spikes"))
+    }
 }
 
 // The root is the core every platform shares: the domain, the application and
