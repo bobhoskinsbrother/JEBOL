@@ -69,11 +69,15 @@ same runs.
 
 ### How the build is made
 
-- **Coroutines off** (`asyncEnabled = false`). TeaVM's coroutines make every
-  method resumable, which costs speed and size: with them, the generated C is
-  297 MB and the binary 42 MB; without, 168 MB and 22 MB. Turning them off
-  makes TeaVM refuse any blocking call, and the core has three. They are
-  listed under "Blocking calls".
+- **Coroutines.** The spike's later runs had them off
+  (`asyncEnabled = false`), and its suite and simulator numbers are from
+  those runs. TeaVM's coroutines make every method resumable, which costs
+  speed and size: with them, the generated C is 297 MB and the binary 42 MB;
+  without, 168 MB and 22 MB, and about 15 to 25% faster. Turning them off
+  makes TeaVM refuse any blocking call, and the core has three, listed under
+  "Blocking calls". Decision 89 turns them on all the same, for TeaVM's green
+  threads, so that several interpreters can interleave, and so the blocking
+  calls need no rewriting.
 - **One generated file at a time.** TeaVM writes a single `all.c` that
   includes every other file. Compiling it as one unit at `-O2` peaks at 7 to
   9 GB of memory, and three such builds at once brought down the development
@@ -113,8 +117,8 @@ same runs.
 
 ### Blocking calls
 
-With coroutines off, TeaVM refuses these, so the build's plugin rewrites the
-calls:
+With coroutines off, TeaVM refuses these, so the spike's plugin rewrote the
+calls. With coroutines on, as decision 89 chose, they stay as they are:
 
 - `SeriesMemory.hasFinishedCollection` waits up to 500 ms on a
   `ReferenceQueue`. TeaVM's `System.gc()` is a full collection that queues
@@ -239,13 +243,15 @@ cycles its scripts make cannot stay under the limit.
 
 ## The route
 
-TeaVM's C backend. It is faster, its memory has a ceiling and it collects
-cycles. Its cost is the work J2ObjC would have saved:
+TeaVM's C backend, with coroutines on (decision 89). It is faster, its
+memory has a ceiling and it collects cycles. Its cost is the work J2ObjC
+would have saved:
 
 - **One thread.** No other thread may touch TeaVM's objects, and iOS's main
-  thread must not block. So JEBOL runs on a thread of its own, and touches,
-  camera frames, location and lifecycle events go to it through a queue,
-  while draw lists come back.
+  thread must not block. So JEBOL runs on a thread of its own, with TeaVM's
+  green threads inside it, and touches, camera frames, location and
+  lifecycle events go to it through a queue, while draw lists come back.
+  Goal 3 says how.
 - **A C bridge.** Swift calls a few exported C functions and passes bytes; it
   does not see JEBOL's classes.
 - **Adapters in C.** Files and digests were done in the spike. Sockets, TLS,
