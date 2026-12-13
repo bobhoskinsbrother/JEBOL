@@ -13,13 +13,18 @@ import org.jebol.domain.render.DrawingCommand;
 import org.jebol.domain.render.TextMeasurement;
 import org.jebol.domain.value.PairValue;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +34,8 @@ class TheExamplesSayWhereTheyRestWhenAFingerLiftsFromTheSourceTest {
     private static final int PHONE_WIDE = 384;
     private static final int PHONE_HIGH = 800;
     private static final int MARGIN = 6;
+    private static final String EXAMPLE = "examples/r3-gui";
+    private static final List<String> EXAMPLE_FILES = List.of("main.reb", "sliders.r", "survey.r");
 
     private static final class SomebodyLooking implements OneSurfaceScreen.Viewer {
 
@@ -113,15 +120,27 @@ class TheExamplesSayWhereTheyRestWhenAFingerLiftsFromTheSourceTest {
         }
     }
 
+    private static void copyCarriedExample(Path root) throws IOException {
+        Path folder = Files.createDirectories(root.resolve(EXAMPLE));
+        for (String file : EXAMPLE_FILES) {
+            String carried = "/" + EXAMPLE + "/" + file;
+            try (InputStream source = TheExamplesSayWhereTheyRestWhenAFingerLiftsFromTheSourceTest.class
+                    .getResourceAsStream(carried)) {
+                Files.copy(Objects.requireNonNull(source, carried), folder.resolve(file));
+            }
+        }
+    }
+
     @ParameterizedTest
     @EnumSource(Finger.class)
     @DisplayName("once the finger lifts, the places printed are where the faces came to rest, and then lifted")
-    void theFacesPlacesAreSaidOnceTheFingerLifts(Finger finger) {
+    void theFacesPlacesAreSaidOnceTheFingerLifts(Finger finger, @TempDir Path root) throws IOException {
+        copyCarriedExample(root);
         FingerOnceOpen operator = new FingerOnceOpen(finger.press, finger.lift);
         Interpreter interpreter = Interpreter.createOn(
                 AnInterpreter.standardPorts()
                         .withScreen(screen)
-                        .withFiles(FileSystemPort.rootFileSystem(Path.of("").toAbsolutePath())),
+                        .withFiles(FileSystemPort.rootFileSystem(root)),
                 operator,
                 Bounds.standard()
                         .grant(HostService.WINDOWS)
