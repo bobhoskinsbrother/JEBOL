@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# Checks that this machine builds and runs JEBOL's Android side, and writes
-# what it found to build/android-check.txt to paste back. Goal 2b step 0;
-# written for the owner's Mac, and runs the same on Ubuntu.
-#
-#   scripts/check-android-build.sh [class]
-#
-# It installs the Android SDK if there is none (scripts/setup-machine.sh),
-# checks that the root build takes android/ in, then runs one device test class
-# on one emulator it boots and shuts down itself: TheCoreBootsOnArtTest unless a
-# class is named. The IDE half is by hand -- the report ends with it.
-
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

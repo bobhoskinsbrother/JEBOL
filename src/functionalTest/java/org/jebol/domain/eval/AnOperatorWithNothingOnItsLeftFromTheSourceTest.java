@@ -199,7 +199,7 @@ class AnOperatorWithNothingOnItsLeftFromTheSourceTest {
     }
 
     @Nested
-    @DisplayName("where r3 reads a cell it does not own, decision 66")
+    @DisplayName("where r3 reads a cell it does not own")
     class WhereR3ReadsACellItDoesNotOwn {
 
         @ParameterizedTest(name = "{0} gives {1}")

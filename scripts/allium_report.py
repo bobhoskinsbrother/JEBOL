@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""Summarise `allium check` / `allium analyse` output.
-
-The CLI prints one JSON object per spec file with no separator between
-them, so the stream is decoded object by object rather than parsed in one
-go. It also exits non-zero on mere warnings, which is why this script
-judges the diagnostics itself rather than trusting that exit code.
-
-Fails on any error, any analysis finding, and any warning whose message is
-not in spec/.allium-warning-allowlist.
-"""
 
 import json
 import os

@@ -23,12 +23,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.Executors
 
-// Runs the test APK on several devices at once, as AGP's connected task
-// cannot: it runs every test on every device. The classes are dealt into small
-// batches that each device takes from one queue as it comes free, so a faster
-// device takes more. Each device lists the classes it can run, and takes only
-// batches of those. Each device's raw instrumentation output becomes
-// TEST-shard-i.xml. Decision 73, goal 20.6a.
 @CacheableTask
 abstract class DeviceShards : DefaultTask() {
 

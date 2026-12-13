@@ -479,7 +479,7 @@ of them.
 
 ## Streaming
 
-The `brotli` module (goal 1b, decision 58) drives Brotli as a stream:
+The `brotli` module (decision 58) drives Brotli as a stream:
 `BrotliStreamEncoder` and `BrotliStreamDecoder` are the C's
 `BrotliEncoderCompressStream` and `BrotliDecoderDecompressStream` with unlimited
 output, which is how Rebol-Brotli calls them. Every call is checked against the

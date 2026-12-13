@@ -6,7 +6,7 @@ Rebol [
 	}
 	Purpose: {
 		Settles what COMPRESS and DECOMPRESS answer for a method the build
-		lacks (goal 2a step 6, docs/rebol-findings.md 252). Run it on
+		lacks (docs/rebol-findings.md 252). Run it on
 		./r3-core and on ./r3-head: the first is the product JEBOL's core
 		matches, the second the one its shipped jar matches.
 	}

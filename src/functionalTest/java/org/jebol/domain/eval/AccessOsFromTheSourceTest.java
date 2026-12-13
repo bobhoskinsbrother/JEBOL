@@ -123,7 +123,7 @@ class AccessOsFromTheSourceTest {
         @Test
         @DisplayName("and the system's own process, 4 on Windows and 1 elsewhere, nobody may signal: permission-denied, as a real Rebol says")
         @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
-                because = "it signals a process, and an Android app starts none to signal: its process port refuses as a page's does (decision 77)")
+                because = "it signals a process, and an Android app starts none to signal: its process port refuses as a page's does")
         void deniesSignallingWhatCannotBeSignalled() {
             String systemsOwn = expected(on(TestTarget.DESKTOP_WINDOWS, "4"), elsewhere("1"));
 

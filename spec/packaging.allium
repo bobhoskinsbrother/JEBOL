@@ -1,7 +1,7 @@
 -- allium: 3
 --
 -- JEBOL: an app of one's own, packaged for every platform from one directory
--- by jebol-devtools (goal 2e, decision 78).
+-- by jebol-devtools.
 --
 -- Scope: app.reb, the one REBOL block an app declares itself in; what a wrong
 -- one raises; the project generated once for each platform; the values every
@@ -11,10 +11,10 @@
 -- packaged desktop app writes into; and Android's signing.
 --
 -- Excludes:
---   - Granting what `uses` declares. 2e writes it into Android's manifest and
---     macOS's Info.plist; 2f, 2g and 2h each turn their own entry into a
---     HostService grant.
---   - iOS, which goal 3 joins to the same app.reb.
+--   - Granting what `uses` declares. The packager writes it into Android's
+--     manifest and macOS's Info.plist; notification.allium, location.allium
+--     and camera.allium each turn their own entry into a HostService grant.
+--   - iOS.
 --   - Extensions that are not JEBOL's own, signing with a Developer ID or for
 --     Windows, and publishing the plugin for the world: later goals.
 --

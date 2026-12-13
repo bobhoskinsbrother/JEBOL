@@ -7272,7 +7272,7 @@ two identical runs": a port on the first run, `no-create` on the second. That
 was wrong, and the cause is worth more than the finding was. **`r3 script.r3`
 changes into the folder that holds the script before running it**, so a probe
 kept in one folder and run from a fresh one makes its files beside the script,
-and the second run finds what the first left. Goal 1k caught the same thing in
+and the second run finds what the first left. The same thing showed in
 `r3-bugs/probes.txt`, where `file there after rename` answered differently on
 its first run. Copy the script into the fresh folder; `r3-bugs/generate.sh`
 does.
@@ -7283,7 +7283,7 @@ a directory already there, or one whose parent is missing, is `no-create`
 naming the reference; and an open port is `already-open`. CREATE does the same
 and also leaves the port open. JEBOL refused `open/new` as `cannot-open` and
 made nothing, and CREATE of a directory already there answered the port;
-goal 1k matched both (`CreatingADirectoryMakesItAndOpensThePort`,
+JEBOL matched both (`CreatingADirectoryMakesItAndOpensThePort`,
 `APortsStateGatesItsVerbsFromTheSourceTest`). The `checksum-test.r3` case this
 finding cited as the first of two is worth re-reading with the same cause in
 mind.
@@ -7294,7 +7294,7 @@ mind.
 no colour. The image arm of `CHANGE` reads an integer `/part` into the variable
 that counts what was given and leaves the rectangle's width and height at
 nought, so the copy returns before writing a pixel. Only a pair, a shape, says
-how much to write. JEBOL copies it (owner's answer, goal 1k), as
+how much to write. JEBOL copies it (owner's answer), as
 `PartAsACountOnAnImageWritesNothing`. `ImageAsASeriesFromTheSourceTest`.
 
 ## 248. The three authenticated ciphers take a header three different ways, and CCM is one message a write
@@ -7400,7 +7400,7 @@ thread reports, so the peer's `read` could be queued first. A read now waits,
 for at most a second, for a write of 32,000 bytes or fewer from its own peer
 in the same process to report. Hidden while JEBOL used virtual threads,
 whose blocked reader woke later; shown by the move to platform threads for
-Android (goal 2a). `AWriteIsHeardBeforeItsPeerReadsItTest`, `WritesInFlightTest`.
+Android. `AWriteIsHeardBeforeItsPeerReadsItTest`, `WritesInFlightTest`.
 
 ## 252. A build without a compressor answers `invalid-arg`, and Rebol's own test expects `feature-na`
 
@@ -7424,7 +7424,7 @@ so on the one build that takes that branch the assertion fails: the Core
 product passes 64 of the file's 68 and fails exactly those four. They are in
 `fails-on-rebol-too.txt` either way -- a Bulk build never runs them, a Core
 build runs them and they fail -- and JEBOL's core, which carries none of the
-six (goal 2a step 6), answers `invalid-arg` as the Core product does.
+six (decision 74), answers `invalid-arg` as the Core product does.
 `CompressionCatalogueFromTheSourceTest`.
 
 ## 253. Without LZMA, an LZMA archive stops `codecs-test.r3`, ZIP's deflate tests with it

@@ -1,7 +1,6 @@
 -- allium: 3
 --
--- JEBOL: camera://, a still or a stream of frames from a camera (goal 2h,
--- decision 78).
+-- JEBOL: camera://, a still or a stream of frames from a camera.
 --
 -- Scope: reading one still, hearing frames on an open port and taking the
 -- newest, choosing a camera, a size and a rate, listing the cameras, the
@@ -9,9 +8,8 @@
 -- platform does it.
 --
 -- Excludes:
---   - Recording video, sound, focus, zoom, the torch and photo settings
---     (decision 78).
---   - iOS, which is goal 3's.
+--   - Recording video, sound, focus, zoom, the torch and photo settings.
+--   - iOS.
 --   - Following the screen the app is on. A phone with two screens, or one
 --     that folds, reports a camera beside each as front; camera://front is
 --     the system's first of them, whichever screen is in use, and query
@@ -19,13 +17,13 @@
 --     its cover screen still reports its outer cameras as back, so
 --     camera://front there is the inner camera behind the fold.
 --
--- Dependencies: HostService grants and the packaged app's app.reb (decision
--- 78); the system port's event queue (decision 27); a port's spec/timeout, as
--- R3's network schemes and location:// read it.
+-- Dependencies: HostService grants and the packaged app's app.reb; the system
+-- port's event queue; a port's spec/timeout, as R3's network schemes and
+-- location:// read it.
 --
 -- Rebol has no camera of any kind -- its C, its mezz and its suite were
 -- searched on 2026-11-18 for camera and webcam -- so every rule here is
--- JEBOL's own. The URL forms follow location://'s (decision 83).
+-- JEBOL's own. The URL forms follow location://'s.
 
 ------------------------------------------------------------
 -- Entities
@@ -137,8 +135,7 @@ rule TheNearestModeIsGiven {
 --
 --   uses: [camera "Notes attaches a photo to a note"]
 --
--- The command line is given every service, as decision 42 grants it the
--- machine.
+-- The command line is given every service, as it is given the machine.
 rule WithoutTheGrantNothingIsCaptured {
     when: the_script_opens_reads_or_queries(camera)
     requires: not granted(CAMERA)
@@ -149,7 +146,7 @@ rule WithoutTheGrantNothingIsCaptured {
 -- macOS gives a camera only to a bundle that says why, so a bare script is
 -- refused there. Linux gives the device files to whoever may open them, and
 -- Windows gives unpackaged programs the camera behind its one desktop-apps
--- switch, so a bare script reaches the camera on both (decision 78).
+-- switch, so a bare script reaches the camera on both.
 rule APlatformThatNeedsAnAppRefusesABareScript {
     when: the_script_opens_reads_or_queries(camera)
     requires: granted(CAMERA)

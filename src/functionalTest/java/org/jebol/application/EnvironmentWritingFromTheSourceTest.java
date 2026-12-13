@@ -126,7 +126,7 @@ class EnvironmentWritingFromTheSourceTest {
     @Test
     @DisplayName("a program started afterwards inherits what was set")
     @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
-            because = "it starts a program, and an Android app runs none: CALL refuses as a page's does (decision 77)")
+            because = "it starts a program, and an Android app runs none: CALL refuses as a page's does")
     void passesItToAStartedProgram() {
         Interpreter interpreter = Interpreter.createOn(
                 AnInterpreter.standardPorts()

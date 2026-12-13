@@ -1,40 +1,4 @@
 #!/usr/bin/env python3
-"""Ask a running JEBOL and a running Rebol the same questions about every
-function, and print where they disagree.
-
-`c-parity.py` reads declarations: Rebol's boot files against a dump of
-JEBOL's native registry. That is the right measure for "is this function
-here, with these arguments", and it is blind by construction to everything a
-declaration does not say. It reported 279 of 279 matching while a booted
-JEBOL answered `native!` where Rebol answers `action!` for all sixty of
-Rebol's actions, returned none from `words-of` on every function, and
-dropped every refinement from `spec-of`. None of that can show up in a
-comparison of two files, because neither file is wrong.
-
-So this compares two interpreters instead. It asks each function three
-questions that only a running one can answer:
-
-    type?      what datatype the function reports itself as
-    words-of   the words it says it takes, refinements included
-    spec-of    the specification itself, text for text -- not its length,
-               which is what this asked for until 2026-09-14 and why a
-               widened type list and a rewritten docstring both read as
-               agreement
-
-The function list comes from `./r3-head`, so it is Rebol's list rather than
-JEBOL's, and a function JEBOL does not have at all shows up as ABSENT rather
-than silently dropping out of both sides.
-
-The fields are separated by a tab because `|` is a function name. Using it as
-the separator made this report `|` absent from JEBOL, which it is not -- a
-measuring tool telling a lie about the one function whose name it could not
-parse, which is the fault it exists to find in other things.
-
-Usage:
-    ./gradlew testFixturesClasses
-    python3 scripts/runtime-parity.py            # a summary and the groups
-    python3 scripts/runtime-parity.py --all      # every differing function
-"""
 
 import os
 import subprocess

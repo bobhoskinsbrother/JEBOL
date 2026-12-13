@@ -5,7 +5,7 @@
 what it answered. An error shows as `[error id arg1]`, a port as `port`, an
 image as `[image size rgb alpha]`.
 
-The `utf` probes are the one bug goal 1m matches rather than fixes. A string
+The `utf` probes are the one bug JEBOL matches rather than fixes. A string
 they answer shows as `[text ascii joined]`: its ASCII bytes and the four-byte
 characters joined from pairs. That is what R3 and JEBOL can share, because R3
 stores the invalid bytes raw and JEBOL holds U+FFFD for each (finding 249).
@@ -29,6 +29,5 @@ files it left here, and `file there after rename` answered differently on its
 first run than on every run after. Finding 246.
 
 `TheRebolBugsTranscriptFromTheSourceTest` reads all three files. Every line
-JEBOL answers equals `probes.txt`, except the lines decision 71 fixes on
-purpose; each of those must differ from `probes.txt` and equal
+JEBOL answers equals `probes.txt`, except the lines JEBOL fixes on purpose; each of those must differ from `probes.txt` and equal
 `probes-fixed.txt`. Regenerate both transcripts after changing `probes.r3`.

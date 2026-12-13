@@ -1,24 +1,3 @@
-"""Ask a real Rebol where every refusal is located, and write the answers as a TSV.
-
-    python3 scripts/near-and-where-sweep.py --out src/testFixtures/resources/org/jebol/near-and-where-as-r3-answers.tsv
-
-Every native and action named in `rebol3-source`, and every infix operator
-whose symbol `boot/ops.reb` gives it, is called once per typed argument: the
-arguments before the chosen one are given a value their datatype accepts, the
-chosen one is given a value its datatype refuses, written by hand and again
-made by a paren. A refusal is found before the call begins, so the native is
-never run and no case writes, waits or quits.
-
-The cases come from `c-surface.txt`, which is Rebol's own source read by
-`scripts/c-surface.py`, and each answer comes from `./r3-head`, one case per
-process. A case whose process does not exit cleanly is reported on standard
-error and left out, because a raise from a body the case never meant to reach
-would otherwise sit in the file as an answer.
-
-The answer for each case is the same three lines `NearAndWhereAnswerAsR3DoesTest`
-reads out of JEBOL: the id, the near molded flat, and the where cut at its try
--- the calls a script wrote, without the boot's own walk under them.
-"""
 import argparse
 import glob
 import os
@@ -42,10 +21,6 @@ print mold/flat w
 
 PARAMETER = re.compile(r"([^\s/<>]+)<([^>]*)>|(/[^\s]+)")
 
-# A value of each datatype, written as source. The first one whose datatype a
-# parameter accepts stands before it; the first one whose datatype a parameter
-# refuses is the refusal. Datatypes no line can name are simply left out, so a
-# parameter that only wants one of those is skipped rather than guessed at.
 VALUES = [
     ("1", "integer!"),
     ("1.5", "decimal!"),
@@ -81,7 +56,6 @@ VALUES = [
     ("none", "none!"),
 ]
 
-# A parameter typed any of these accepts every value, so nothing refuses it.
 ACCEPTS_EVERYTHING = {"any-type!"}
 
 

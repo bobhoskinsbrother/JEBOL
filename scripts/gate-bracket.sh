@@ -1,31 +1,4 @@
 #!/usr/bin/env bash
-# Time ./gradlew allTests at several of Gradle's worker caps, and record what
-# the machine was doing while it ran.
-#
-# --max-workers is the one lever that bounds every suite's test forks at once:
-# a Test task's maxParallelForks is per task, but each fork takes a worker
-# lease from this pool, so the cap decides how many run together across the
-# three suites. On a machine with little memory that is what decides whether
-# the end-to-end browsers survive the functional suite running beside them.
-#
-# Each run archives its own test-history/<stamp>/summary.txt, failing runs
-# included, so the per-suite walls and failure counts come from there rather
-# than from parsing Gradle's output.
-#
-# Each run clears the three suites' results first, because Gradle holds a Test
-# task up to date when nothing it depends on has changed. Without that, the
-# second run of the gate runs no tests, archives the first run's result XML
-# under a fresh stamp, and reports per-suite walls from a run that happened
-# hours ago -- a row that looks like a measurement and is not one.
-#
-# Usage:
-#   scripts/gate-bracket.sh                 # 6, 8 and 12, one run each
-#   scripts/gate-bracket.sh 4 6 8 12        # those caps, one run each
-#   scripts/gate-bracket.sh -r 3 6 12       # three runs of each, median taken
-#
-# One run each side cannot see a change smaller than the gate's own spread,
-# which is tens of seconds. Use -r 2 or more before believing a difference.
-
 set -u
 
 cd "$(dirname "$0")/.."
@@ -34,7 +7,13 @@ repeats=1
 while getopts "r:h" option; do
     case "$option" in
         r) repeats="$OPTARG" ;;
-        h) awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
+        h) printf '%s\n' \
+               "Times ./gradlew allTests at several of Gradle's worker caps." \
+               "  scripts/gate-bracket.sh                 6, 8 and 12, one run each" \
+               "  scripts/gate-bracket.sh 4 6 8 12        those caps, one run each" \
+               "  scripts/gate-bracket.sh -r 3 6 12       three runs of each, median taken" \
+               "One run each side cannot see a change smaller than tens of seconds; use -r 2 or more."
+           exit 0 ;;
         *) echo "try -h" >&2; exit 2 ;;
     esac
 done

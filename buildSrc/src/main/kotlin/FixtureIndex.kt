@@ -2,9 +2,6 @@ import org.gradle.api.Project
 import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.kotlin.dsl.getByType
 
-// CarriedFixtures reads every jebol-fixtures.txt on the classpath to know what
-// a project's fixtures carry, since a resource folder cannot be listed inside a
-// jar or an APK.
 fun Project.writesItsFixtureIndex() {
     val fixturesRoot = file("src/testFixtures/resources")
     val fixtures = fileTree(fixturesRoot)

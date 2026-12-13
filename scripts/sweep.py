@@ -1,23 +1,3 @@
-"""Turn a suite file into a probe script and diff r3-head against JEBOL.
-
-    python3 scripts/sweep.py image-test.r3
-
-Rewrites every `--assert X` in the file as `probe try [X]`, runs the result
-through a real Rebol and through JEBOL, and prints the assertions whose two
-answers differ. It is the fastest way to see what a suite file actually gets
-wrong, because it shows both answers side by side rather than a pass or a
-fail.
-
-Needs `./r3-head` (a built 3.22.5) and a compiled JEBOL:
-`./gradlew testFixturesClasses` first, since the JEBOL side runs through
-`org.jebol.suite.SweepRunner`.
-
-Two things it will not tell you:
-
-  * It stops being useful once the probe script itself dies -- everything
-    after the first raise reads as a difference. When a file shows "N
-    assertions, N differ", fix the first one and sweep again.
-"""
 import collections
 import glob
 import os

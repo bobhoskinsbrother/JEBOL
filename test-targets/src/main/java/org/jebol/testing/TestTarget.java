@@ -54,7 +54,7 @@ public enum TestTarget {
         boolean onArt = virtualMachineName != null && virtualMachineName.contains(ARTS_OWN_NAME);
         switch (runtime) {
             case NONE_YET -> throw new IllegalStateException(name()
-                    + " has no test runner until goal 3 gives it one");
+                    + " has no test runner yet");
             case ART -> {
                 if (!onArt) {
                     throw new IllegalStateException(name() + " runs on Android's runtime, and this is "

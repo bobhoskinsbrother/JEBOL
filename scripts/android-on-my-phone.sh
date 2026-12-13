@@ -1,19 +1,4 @@
 #!/usr/bin/env bash
-# Puts the JEBOL app on a phone plugged in over USB, measures it, and leaves it
-# installed to be used by hand. Goal 2b step 9. Writes everything it measured
-# to build/phone-timings.txt, which is the file to paste back.
-#
-#   scripts/android-on-my-phone.sh [--with-tests] [--profile] [serial]
-#
-#   --with-tests   also run androidEndToEndTests on the phone (-Pdevice)
-#   --profile      after the timings, record a ten second simpleperf profile
-#                  while you drag the slider, into build/phone-drag.perf.data
-#   serial         which device, when more than one is plugged in
-#
-# Before running it: on the phone, Settings > About phone > tap Build number
-# seven times, then Settings > System > Developer options > USB debugging on.
-# Plug it in and accept "Allow USB debugging?" on the phone.
-
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -25,7 +10,7 @@ for argument in "$@"; do
     case "$argument" in
     --with-tests) with_tests=true ;;
     --profile) profile=true ;;
-    -*) echo "unknown switch $argument; see the top of $0" >&2; exit 2 ;;
+    -*) echo "unknown switch $argument; usage: scripts/android-on-my-phone.sh [--with-tests] [--profile] [serial]" >&2; exit 2 ;;
     *) serial=$argument ;;
     esac
 done
@@ -68,7 +53,7 @@ on_phone() { "$adb" -s "$serial" "$@"; }
 level=$(on_phone shell getprop ro.build.version.sdk | tr -d '\r')
 if [ "$level" -lt 35 ]; then
     echo "This phone runs API $level (Android $(on_phone shell getprop ro.build.version.release | tr -d '\r'));" >&2
-    echo "the app needs API 35, Android 15, at the least (decision 73). It cannot be installed here." >&2
+    echo "the app needs API 35, Android 15, at the least. It cannot be installed here." >&2
     exit 1
 fi
 

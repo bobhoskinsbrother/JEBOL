@@ -1950,8 +1950,8 @@ host.
 The borrowed `codec-der.reb`, `codec-utc-time.reb` and `codec-crt.reb` decoded
 only `UTC_TIME`, so a certificate that wrote its validity the other way lost
 everything after that field and the handshake stopped at "Missing public key in
-certifiate". The three files now decode both forms, and ORDER.txt records the
-edits. That is what made github readable behind this machine's TLS inspector,
+certifiate". The three files now decode both forms, and `mezz/CHANGES.md`
+records the edits. That is what made github readable behind this machine's TLS inspector,
 and it is why the nine github assertions came off `fails-on-rebol-too.txt`: a
 real 3.22.5 still cannot read them, and JEBOL now can. Standing says so.
 
@@ -1960,7 +1960,7 @@ same path as `jebol main.reb`: the header is read, `system/script` is filled,
 `NEEDS:` are imported, a module is imported as a module, and QUIT is not caught
 on the way out. A url has no directory to run in and no local file to check, so
 those two steps are the file's alone; `sys-start.reb` carries the branch and
-ORDER.txt the note. A url that cannot be fetched is reported and leaves with
+`mezz/CHANGES.md` the note. A url that cannot be fetched is reported and leaves with
 one, as a missing file does. `./gradlew networkTests` runs a real github
 script, with its arguments, at the command line.
 
@@ -1999,7 +1999,7 @@ the port boundary: `ReplPortsTest` pins that the command line hands
 recording operator that answers with colours. The real chooser is proved by
 running the example, not by the gate.
 
-**What this leaves: the page's own dialogs, which are goal 1's.** A browser
+**What this leaves: the page's own dialogs.** A browser
 has a colour picker, file and directory choosers and a save picker, so a page
 fills four of the five needs with its own controls; the fifth, the password,
 is one Rebol form everywhere, because no environment has a password dialog
@@ -2223,7 +2223,7 @@ the script choosing what to run, as DO of a url is. The table is the one place
 an address is chosen for the script rather than by it.
 
 **All of it is REBOL.** The change is twenty-odd lines in `sys-load.reb`, listed
-in ORDER.txt, and one field in `sysobj.reb`; no Java was added.
+in `mezz/CHANGES.md`, and one field in `sysobj.reb`; no Java was added.
 
 ## 52. VID is the 2010 R3 GUI, carried in the build and loaded by VIEW
 
@@ -2256,7 +2256,7 @@ that is what the guide's scripts call. `system/contexts/lib` keeps Rebol's.
 
 **The edits 3.22 needs are made in the file, not by a program that rewrites
 it as it loads.** The examples' loader made eight rewrites to the loaded
-block every run; each is now an edit listed in ORDER.txt and pinned by
+block every run; each is now an edit listed in `mezz/CHANGES.md` and pinned by
 `TheGuiTheBuildCarriesFromTheSourceTest`. Each was checked against what 3.22
 does, to keep a rewrite from hiding a JEBOL defect: `./r3-head` refuses a
 trailing set-word in an object and a set-word given to SET, its `system/view`
@@ -2590,7 +2590,7 @@ difference and it is the point: there is no address to fetch.
 noise of `scripts/timing.py boot`: medians of 58.0 and 51.1 ms without it, 53.4
 and 53.7 ms with it.
 
-**Brotli comes by this route too, not as a jar of its own (goal 1b).** Decision
+**Brotli comes by this route too, not as a jar of its own.** Decision
 63's jar is for an extension that needs a library or should not ship in every
 build. Rebol-Brotli 0.1.0 needs neither, since the Brotli port is already in
 the core, so `BrotliExtension` is bundled as bzip2 and zstd are. It is also the
@@ -2604,7 +2604,7 @@ object and ignored a field of a module, so a module made by IMPORT kept
 `lib-boot` among its words where R3's hides it. A path now hides a field of any
 value that carries a context: an object, a module, a port or a task.
 
-**Amended 2026-11-15 (goal 2a step 5): the nine are jars of their own, and the
+**Amended 2026-11-15: the nine are jars of their own, and the
 core carries none.** R3's own build (`make/rebol3.nest`) puts deflate in its
 base, LZMA, LZ4, LZAV, LZW, Crush and Brotli among the natives of its Bulk
 product, and none of these nine anywhere: each is a native extension IMPORT
@@ -2737,8 +2737,8 @@ mode, verbosity, a work factor other than 30, and `AssertH`.
 
 ## 63. An extension is one jar with setups, named in a descriptor
 
-**Agreed on 2026-11-07, for SQLite first and Postgres next.** Goals 1a and 13
-hold the work. Decision 0 already wanted this: REBOL against a Java Postgres driver,
+**Agreed on 2026-11-07, for SQLite first and Postgres next.** Goal 13 holds
+Postgres. Decision 0 already wanted this: REBOL against a Java Postgres driver,
 rather than reimplementing it.
 
 **One jar, with a setup per platform.** The jar carries a descriptor,
@@ -2828,7 +2828,7 @@ compile under TeaVM.
 
 ## 64. The command line's console is R3's, and a site prints to the browser's console
 
-**Agreed on 2026-11-08, goal 1c.** The reference is
+**Agreed on 2026-11-08.** The reference is
 `src/testFixtures/resources/console/`: 134 cases run through `./r3-head` at a
 terminal of its own and through pipes, and the same cases through the jar.
 
@@ -3110,7 +3110,7 @@ cannot quietly go.
 
 ## 69. A confined script's home is inside its root, and the environment says so
 
-Owner's decision, 2026-11-14 (goal 1j).
+Owner's decision, 2026-11-14.
 
 `start` in the borrowed `sys-start.reb` reads home from `get-env "HOME"`, then
 `USERPROFILE`, and works out `data` from it. Under `--root` the command line
@@ -3171,7 +3171,7 @@ environment it inherits, as its parent's did.
 
 ## 70. Values cross between interpreters by deep copy
 
-Owner's decision, 2026-11-14 (goal 1j).
+Owner's decision, 2026-11-14.
 
 A task's body used to cross to its child interpreter as molded text, so
 anything that MOLD and LOAD do not preserve was lost on the way. R3 offers no
@@ -3230,7 +3230,7 @@ tested by `AValueCrossingToATaskIsACopyTest` and `DoOfATaskFromTheSourceTest`.
 
 ## 71. Which Rebol bugs JEBOL fixes, and which it matches
 
-Owner's decisions, 2026-10-23, revised 2026-11-14 (goal 1k) once
+Owner's decisions, 2026-10-23, revised 2026-11-14 once
 `src/testFixtures/resources/r3-bugs/probes.r3` had been run through `./r3-head` and the
 jar.
 
@@ -3255,11 +3255,11 @@ jar.
   dns, console and event answer the port, as R3 does, since a second open
   there holds nothing new. Raising on every scheme was rejected for that
   reason.
-- **DETAB and ENTAB work from the position to the tail** (2026-11-14, goal
-  1m), where R3 passes the length from the position as where to stop and
+- **DETAB and ENTAB work from the position to the tail** (2026-11-14), where
+  R3 passes the length from the position as where to stop and
   loses the tail of a series walked into.
-- **ENTAB keeps leading spaces still pending at the end** (2026-11-14, goal
-  1m), where R3 writes them only when another character follows.
+- **ENTAB keeps leading spaces still pending at the end** (2026-11-14), where
+  R3 writes them only when another character follows.
 
 **Matched rather than fixed:** the authenticated ciphers. With `tag-length`
 set, the 2026-10-23 measurement of GCM swallowing a message does not
@@ -3270,7 +3270,7 @@ Raising where bytes vanish was offered and declined; JEBOL matches R3,
 including the three CCM shapes it got wrong, and the shapes are rules and a
 finding.
 
-**Matched too, owner's decision 2026-11-14 (goal 1m): a false surrogate pair
+**Matched too, owner's decision 2026-11-14: a false surrogate pair
 resets a rejected UTF-8 decode.** `UTF8_Copy_Surrogates` retries
 `Decode_Surrogate_Pair` at every byte after a reject, and the pair check only
 masks bits, so six ASCII bytes of the right shape turn bytes that are not
@@ -3283,7 +3283,7 @@ U+FFFD for each invalid sequence, which is what its MOLD and `to binary!`
 show; its `length?` and its walk over that string disagree with each other
 and are not matched.
 
-**Matched too, owner's decision 2026-11-14 (goal 1m): DETAB counts a column for
+**Matched too, owner's decision 2026-11-14: DETAB counts a column for
 each UTF-8 byte.** R3 stores strings as UTF-8 and `Detab_Bytes` counts stored
 bytes, so `é` takes two columns. Counting characters was offered and
 declined: pre-make detabs the natives' specs, and the file it writes would
@@ -3309,7 +3309,7 @@ finding 248 has the cipher shapes and finding 249 the decoder's.
 
 ## 72. DRAW refuses `effect` at SHOW, and GUI-METRIC/SET moves a window
 
-Owner's decisions, 2026-11-14 (goal 1l).
+Owner's decisions, 2026-11-14.
 
 **No Rebol 3 paints `effect`.** 3.22 builds no DRAW at all: `host-draw.c`
 and `host-effect.c` are in the tree and not in `make/rebol3.nest`, and the
@@ -3360,7 +3360,7 @@ library calls `/set`, and the C never reads `val`. So:
   write `gob->size` and `gob->offset` in `host-event.c`. When the interpreter
   takes a desktop `resize` or `offset`, it writes the window gob's size or
   offset on its own thread; minimising writes neither. Owner's choice,
-  2026-11-14: goal 1l's plan assumed this already happened, and it did not.
+  2026-11-14: the plan assumed this already happened, and it did not.
 - **A browser keeps its own stacking order.** The page paints its windows,
   and addresses events to them, bottom to top in an order `BrowserScreen`
   keeps: a window opens on top and `activate` lifts it there. The screen
@@ -3398,7 +3398,7 @@ in `spec/draw.allium`; `GuiMetricSetArrangesAnOpenWindow`,
 
 ## 73. Android: API 35, Java 21, the one way of drawing, and a build of its own
 
-Owner's decisions, 2026-11-14, planning goal 2.
+Owner's decisions, 2026-11-14.
 
 **API 35 at the least.** Android 15, about 41% of active devices in Google's
 October 2026 figures: Pixel 6 and Galaxy S21 onwards. It is the first level
@@ -3420,7 +3420,7 @@ app is to be looked at once it builds for the platform.
 **An `android/` build in this repo, in Java.** Its own Gradle build, so the
 root build, `allTests` and the shipped jar need no Android SDK and take no
 dependency. The desktop and the web move into subprojects of their own
-first (goal 2a step 4, the owner's call 2026-11-14), so the root is the core
+first (the owner's call, 2026-11-14), so the root is the core
 every platform shares and Android takes it whole rather than a jar that
 leaves the desktop out by name. `desktop/` holds the command line, the window,
 the JVM's own machine and programs and the command line's page server, and
@@ -3439,7 +3439,7 @@ beside `allTests`, as `networkTests` is. Installing the SDK, the emulator and
 its system images is part of setting up a machine.
 
 **The emulator is booted by the build, not by Gradle Managed Devices**
-(2026-11-15, goal 2a step 6). AGP 9.5's managed device called the x86_64 API
+(2026-11-15). AGP 9.5's managed device called the x86_64 API
 35 Google APIs image `sdkmanager` installs missing while it lay in its proper
 place, used it once it was moved anywhere else, and its own download of the
 same image stalled at 550 MB of 1.36 GB. So `android/emulator.sh` creates the
@@ -3448,8 +3448,8 @@ and waits for `sys.boot_completed`, and `androidTests` runs the device suites
 with `connectedDebugAndroidTest` between starting and stopping it. A cold boot
 under KVM takes about 19 seconds, and the first interpreter on ART about 1.2.
 
-**The device run is split across emulators in shards** (2026-11-15, goal 2a
-step 7). The core's functional suite and Rebol's are 25,800 cases, nearly all
+**The device run is split across emulators in shards** (2026-11-15). The
+core's functional suite and Rebol's are 25,800 cases, nearly all
 of which build an interpreter; the JVM gate spends 72 minutes of CPU on them
 across twenty processes, while one instrumentation process on one emulator
 took 2 hours 18 minutes. AGP's connected task runs every test on every device
@@ -3478,7 +3478,7 @@ and Rebol's suite withholds what `WhereRebolsSuiteEntriesRun` names for
 twin for Rebol's suite, are gone.
 Withholding a suite test withholds every step of it, its setup included, and
 a step holding several tests is judged by the tests inside it. The causes:
-no programs and no picture codec until 2c; the repository's own folders; a TLS
+no programs, and at first no picture codec; the repository's own folders; a TLS
 server that sends its chain out of order, which Android's BoringSSL refuses to
 be; file creation times, which Android's file system does not keep; and jqwik,
 whose engine reads generics through a method ART lacks. Hang guards in the
@@ -3491,8 +3491,8 @@ jar's resources into the APK and `getResourceAsStream` reads them on ART, so
 `ClasspathFiles` and `LibrarySource` stay as they are and the suites' fixtures
 arrive the same way; assets would need an `AssetManager` adapter for no gain.
 
-**The gaps were closed on the JVM side, not around Android** (2026-11-14, goal
-2a steps 2 and 3). Measured from the class files by `AndroidApiGaps`: Java 9's
+**The gaps were closed on the JVM side, not around Android** (2026-11-14).
+Measured from the class files by `AndroidApiGaps`: Java 9's
 covariant `flip` on `ByteBuffer` and `CharBuffer` (now `Buffers.flip`, on a
 `Buffer`), virtual threads and `Thread.Builder` (now named daemon platform
 threads), the DTLS-only `NEED_UNWRAP_AGAIN`, and `ProcessHandle` (the JVM's
@@ -3501,8 +3501,8 @@ own way). Everything left was the desktop's and the command line's, which
 moved out of the core. `checkCoreForAndroid` fails the build on any new gap.
 `docs/android-port.md` is the record.
 
-**The root build takes `android/` in when it finds an SDK** (2026-11-16,
-goal 2b step 0). IntelliJ imports the root build, and a build nothing
+**The root build takes `android/` in when it finds an SDK** (2026-11-16).
+IntelliJ imports the root build, and a build nothing
 includes opens as plain folders, so `settings.gradle.kts` looks for the SDK
 where the Android Gradle Plugin does -- `ANDROID_HOME`, `ANDROID_SDK_ROOT`,
 `sdk.dir` in `android/local.properties` -- then where Android Studio installs
@@ -3535,7 +3535,7 @@ which would make every machine install the SDK.
 
 ## 74. R3's Bulk compressors are optional parts of the core
 
-Owner's call, 2026-11-15, goal 2a step 6.
+Owner's call, 2026-11-15.
 
 **What R3 does.** Brotli, LZMA, LZ4, LZAV, LZW and Crush are C core code in R3
 behind compile switches (`INCLUDE_BROTLI`, `INCLUDE_LZMA`, ...): its Bulk
@@ -3598,7 +3598,8 @@ which is what a Bulk product is and not what every platform should carry.
 
 ## 75. The Android app: one surface, the life Android gives it, and parity painted ahead
 
-Owner's decisions, 2026-11-16, planning goal 2b; the rest settled building it.
+Owner's decisions, 2026-11-16, before the app was built; the rest settled
+building it.
 
 **A phone is a page, not a desktop.** Every window is painted on the one view
 the app owns, so the page's one-surface screen moved into the core as
@@ -3640,7 +3641,7 @@ work it asks with the app's own dialog, Cancel staying.
 
 **Printing is logcat.** One line per finished line under the tag `jebol`, at
 info, or error for error output; a part line is held until it ends. Whether
-printing also shows on the screen is 2c's to settle.
+printing also shows on the screen is decision 77's.
 
 **A debug build runs the script it is given.** The launch intent's `script`
 extra replaces the carried app, so an end-to-end test starts the app on its
@@ -3659,7 +3660,7 @@ where the ink falls, since hinting differs by platform.
 **The examples are proved on a tablet.** Both windows fit a Pixel Tablet's
 1280 by 800 dp -- laid out, sliders is 330x399 at 20x20 and the survey
 465x431.5 at 620x20 -- so every device suite runs on that AVD; fitting a
-phone's screen is goal 2d's. The default is two emulators: three left under
+phone's screen is decision 79's. The default is two emulators: three left under
 2 GB free beside IntelliJ, the condition that ran the machine out of memory
 on 2026-11-15.
 
@@ -3722,7 +3723,7 @@ Android rarely reaches; and a `com.android.test` APK in the app's process.
 
 ## 76. Every JVM the build uses is 21, and AGP is the IDE's newest
 
-Owner's decisions, 2026-11-17, during goal 2b. Decision 78 changes it: the
+Owner's decisions, 2026-11-17. Decision 78 changes it: the
 desktop and the shipped jar move to 25 for FFM, and the core and Android
 stay at 21.
 
@@ -3767,8 +3768,8 @@ and an IDE that cannot see `android/`.
 
 ## 77. Android's ports
 
-Owner's decisions, from 2026-11-17, for goal 2c. Each of the stage's open
-questions is answered here as the owner answers it.
+Owner's decisions, from 2026-11-17. Each open question about Android's ports
+is answered here as the owner answered it.
 
 **What a script prints goes to the console alone: on Android, logcat.**
 Nothing printed shows on the app's screen. A developer reads the console,
@@ -3804,7 +3805,7 @@ would expect, with values that mean the app's own places:
 - `TMPDIR` is a folder in the app's cache;
 - `LANG` is the device's locale.
 
-A script's `set-env` is its own. Goal 2c's plan writes the full list.
+A script's `set-env` is its own.
 
 **The APK's files are read in place, beneath the app's storage.** This is how
 Android expects an app to treat what it ships: the APK is read-only, and an
@@ -3877,7 +3878,7 @@ own `access no-connect`, with Android's policy as its reason.
 
 ## 78. The camera, location and notifications are ports on every platform
 
-Owner's decisions, 2026-11-18, for goals 2f, 2g and 2h.
+Owner's decisions, 2026-11-18.
 
 **Every platform, not Android alone.** Each of the three -- notifications,
 location and the camera, in that order -- is a feature of the
@@ -3911,10 +3912,10 @@ the desktop-apps switch. Where a system serves only an app it can name,
 `java -jar` refuses with `no-service` and says a packaged app is needed.
 
 **Location comes coarse and fine,** in a scheme whose form leaves room for
-both and for what follows (goal 2g).
+both and for what follows (decision 83).
 
 **One kind of notification, for now.** Android has several flavours (heads-up,
-ongoing, progress, messaging, big picture, actions, groups). 2f does the
+ongoing, progress, messaging, big picture, actions, groups). JEBOL does the
 plain one alone: a title and a body, on one channel, with a click and a
 dismissal heard. The other platforms match that and nothing more.
 
@@ -3924,17 +3925,16 @@ macOS, a Start-menu shortcut carrying an AppUserModelID on Windows, a desktop
 ID on Linux. So someone writing REBOL packages a directory of it as an app of
 their own, for the web, Android, Linux, macOS and Windows. The app's name,
 identity, icons and the services it uses are declared once. The packager is
-goal 2e, widened from Android alone, and the move to Java 25 is its first
-step. JEBOL builds an example app with it to prove it works, and ships no
-app of its own.
+widened from Android alone, and the move to Java 25 is its first step. JEBOL
+builds an example app with it to prove it works, and ships no app of its own.
 
 **Each platform follows the convention other frameworks use.** On Windows
 the developer declares the app's ID once. The packager's installer sets it on
 the Start-menu shortcut, as Electron's installers do, and the app declares the
 same ID when it starts. A portable app, run without installing, registers its
 ID in the registry on first start, as the Windows App SDK and Firefox do, and
-this is in 2e rather than later. A bare `java -jar` never registers. On
-Android the example app is signed with the debug key. A developer's release
+this is in the packager rather than later. A bare `java -jar` never
+registers. On Android the example app is signed with the debug key. A developer's release
 build is signed with their own key, through `android-signing.properties` with
 Gradle's four field names, or the `JEBOL_ANDROID_*` variables in CI, kept out
 of version control as Flutter's `key.properties` is, and the packager makes an
@@ -4012,9 +4012,10 @@ uses: [
   JEBOL reads it, and drawing it would need a library or a renderer of
   JEBOL's own.
 - `uses` names `notifications`, `location` and `camera`, each with the
-  sentence the system shows. In 2e it is read, checked, and written into
-  Android's manifest and macOS's `Info.plist`; each of 2f, 2g and 2h turns
-  its own entry into the `HostService` grant the app's interpreter is given.
+  sentence the system shows. The packager reads it, checks it and writes it
+  into Android's manifest and macOS's `Info.plist`; notifications, location
+  and the camera (decisions 82, 83 and 85) each turn their own entry into the
+  `HostService` grant the app's interpreter is given.
 - A wrong file is reported whole: every fault at once, each naming the field
   and what was expected, and nothing is made until the file is clean.
 - Signing stays out of it. `app.reb` is committed; keys and passwords are in
@@ -4036,7 +4037,7 @@ How iOS joins, since Xcode builds it, is asked when goal 3 is planned.
 to their own app's build, as Flutter's tool is** (owner, 2026-11-21). It is
 a project of its own in this repository, outside the core, so the core
 carries none of it; it is released at the core's version, and the two are
-kept in step. 2e builds it and publishes it locally; the example app under
+kept in step. The build makes it and publishes it locally; the example app under
 `examples/` applies it exactly as a developer outside JEBOL would, which is
 the proof that it works.
 
@@ -4071,8 +4072,8 @@ the proof that it works.
   installer.
 - **Each platform's own settings belong in its generated project,** so the
   per-platform blocks once proposed for `app.reb` are not needed.
-- Java 25 for the desktop is 2e's first step, not 2f's, and is committed on
-  its own once `allTests` passes.
+- Java 25 for the desktop is the packager's first step, ahead of
+  notifications, and is committed on its own once `allTests` passes.
 
 **What the packaging takes from JEBOL** (owner, 2026-11-21).
 - **JEBOL's Android runtime becomes a library.** The activity, the view and
@@ -4104,7 +4105,7 @@ the proof that it works.
   cannot, since macOS runs only on Apple's hardware. Until then the Mac and
   Windows packages are checked by the owner's scripts, as above.
 
-**What building 2e settled** (2026-11-21).
+**What building the packager settled** (2026-11-21).
 - **`jebol-devtools.jar` carries the runtime an app is made from**, rather
   than each piece being published beside it: the shipped jar, the web
   runtime, SQLite's jars and page files, and Android's runtime (its two AARs
@@ -4187,15 +4188,15 @@ the proof that it works.
   with the activator's COM server pointing at the app's own launcher. The
   installed app's uninstaller removes the same keys. A simply deleted app
   leaves them, which costs nothing worse than its name in Windows'
-  notification settings. Goal 2e has the plan.
+  notification settings.
 - **A notification's click reaches its app even when the app is not running,
   on every platform** (owner, 2026-11-28): the click starts the app, and its
-  script hears the click on the `notification://` port it opens. 2e registers
-  Windows' activator; the receiving end, everywhere, is goal 2f's.
+  script hears the click on the `notification://` port it opens. The packager
+  registers Windows' activator; the receiving end, everywhere, is decision 82.
 
 ## 79. Touch, and layout for every screen
 
-Owner's decisions, 2026-11-18, for goal 2d.
+Owner's decisions, 2026-11-18.
 
 **Layout follows the mobile world's answer, and it is the same on every
 platform.** An app written for the screen lays itself out responsively: it
@@ -4318,7 +4319,7 @@ would make a mouse on a tablet scroll as a finger does.
 
 ## 80. The user's own files on Android, and the dialogs a script asks for
 
-Owner's decisions, 2026-11-20, for goal 2c2.
+Owner's decisions, 2026-11-20.
 
 **A picked file is the user's file, not a copy.** `request-file` and
 `request-dir` open Android's own picker (`ACTION_OPEN_DOCUMENT`,
@@ -4393,7 +4394,7 @@ the owner's phone all pass.
 
 ## 81. foreground-service, scheduled-job and alarm, on every platform
 
-Goal 2e2, part of 2e (owner, 2026-11-28). Three words of JEBOL's own, in the
+Owner, 2026-11-28. Three words of JEBOL's own, in the
 core, not an extension: `foreground-service` keeps a running script going
 while its app is off screen; `scheduled-job` runs a script every so often;
 `alarm` runs one at a set time; `cancel` and `scheduled` take them back and
@@ -4439,8 +4440,8 @@ Settled with the owner, 2026-11-28:
   `jebol script.reb` gets `no-service`, and its foreground-service only keeps
   the process running.
 - A firing that finds the app running runs there, never in a second copy, so
-  two copies never write the same files; 2f's clicks reach the app the same
-  way.
+  two copies never write the same files; a notification's click reaches the
+  app the same way.
 
 A Mac with no window server, over SSH or as a daemon, runs headless: JEBOL
 asks the Security framework's `SessionGetInfo` for graphic access, as the
@@ -4454,7 +4455,7 @@ with a page open and with none.
 
 ## 82. notification://, as each platform shows and answers it
 
-Goal 2f. Settled with the owner and by spikes on CI's machines, 2026-12-06.
+Settled with the owner and by spikes on CI's machines, 2026-12-06.
 The rules are `spec/notification.allium`.
 
 - **The REBOL.** `write notification:// [title: .. body: .. tag: ..]` shows
@@ -4539,8 +4540,8 @@ The rules are `spec/notification.allium`.
   `willPresentNotification:withCompletionHandler:` answers banner, list and
   sound, so the adapter answers that, and a write from the app in front
   waits until macOS has asked.
-- **Windows: WinRT over FFM, and the activator 2e registers.** A toast is
-  shown with `CreateToastNotifierWithId`, tagged with the key (hashed to 64
+- **Windows: WinRT over FFM, and the activator the packager registers.** A
+  toast is shown with `CreateToastNotifierWithId`, tagged with the key (hashed to 64
   characters past that) in the group `jebol`, and taken back from the
   history. `Setting` answers `ERROR_NOT_FOUND` for an app registered only
   under `HKCU\Software\Classes\AppUserModelId` until Windows has recorded it;
@@ -4589,7 +4590,7 @@ The rules are `spec/notification.allium`.
 
 ## 83. location://, as each platform finds and asks for it
 
-Goal 2g. Settled with the owner and by spikes on CI's machines, 2026-12-07.
+Settled with the owner and by spikes on CI's machines, 2026-12-07.
 The rules are `spec/location.allium`.
 
 - **A scheme, as R3's own services are** (owner). `read location://` answers
@@ -4754,8 +4755,8 @@ CI run 24, 2026-12-07: one of Windows' four desktop functional forks froze in
 
 ## 85. camera://, as each platform opens and asks for it
 
-Goal 2h. Settled with the owner and by spikes on CI's machines, 2026-12-07
-and 2026-12-08. The rules are `spec/camera.allium`.
+Settled with the owner and by spikes on CI's machines, 2026-12-07 and
+2026-12-08. The rules are `spec/camera.allium`.
 
 - **The URL chooses the camera, the spec block its picture** (owner).
   `camera://2` is the second in `query`'s list, `camera://front` and
@@ -4823,7 +4824,7 @@ and 2026-12-08. The rules are `spec/camera.allium`.
 
 ## 86. Material 3, the GUI's default look
 
-Goal 2i. Settled with the owner, 2026-11-30 and 2026-12-10. The rules are
+Settled with the owner, 2026-11-30 and 2026-12-10. The rules are
 `spec/gui-look.allium`.
 
 - **Material 3 is the default on every platform** (owner). The borrowed
@@ -4854,7 +4855,7 @@ Goal 2i. Settled with the owner, 2026-11-30 and 2026-12-10. The rules are
   one's.
 - **Each look has its own set of styles, and each face records its look.**
   The places in `r3-gui.reb` that select `guie/styles` by `face/style` select
-  through the face's look instead; `ORDER.txt` lists each edit.
+  through the face's look instead; `mezz/CHANGES.md` lists each edit.
 - **The app's colour and look reach the script** as
   `system/options/app-colour` and `system/options/app-look`: from the
   packaged launcher's `-Djebol.colour` and `-Djebol.look`, from `app.reb` for
@@ -4904,7 +4905,7 @@ Goal 2i. Settled with the owner, 2026-11-30 and 2026-12-10. The rules are
 
 ## 87. Touch targets of 48 by 48
 
-Goal 2i. Settled with the owner, 2026-12-11. The rules are the touch-target
+Settled with the owner, 2026-12-11. The rules are the touch-target
 section of `spec/screen.allium`.
 
 - **A face takes a press when its style has an `on-click` actor.** In
@@ -4934,10 +4935,9 @@ section of `spec/screen.allium`.
 
 ## 88. Gestures, recognised once in the core
 
-Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
-`goals.md`, goal 2.
+Settled with the owner, 2026-12-12.
 
-- **Every host reports a press as R3's does (stage 0).** Planning found
+- **Every host reports a press as R3's does.** Planning found
   three gaps: only Android counted a double press, no host sent `alt-down`
   or `aux-down`, and no pointer event said `control` or `shift`. A pointer
   event's detail is now `ScreenEventDetail.Pointer` with its flags, in place
@@ -4951,7 +4951,7 @@ Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
   system's own double-click time holds. The right button is `alt-down` and
   the middle `aux-down` everywhere, as `host-event.c` sends them, and the
   page no longer shows the browser's menu on a right click.
-- **A finger held still is a long press (stage 1).** `PointerPresses` times
+- **A finger held still is a long press.** `PointerPresses` times
   it on the screen's own clock, stamped as each report arrives, since
   Android's event times and the page's are on clocks of their own; the
   screen passes the time on each poll, and a report that arrives after the
@@ -4973,7 +4973,7 @@ Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
   gave `ENLINE` a binary, which 3.22 refuses, so no copy or cut had reached
   the clipboard from a field, by key or otherwise; it now gives a copy of
   the text.
-- **Two fingers scroll (stage 2).** A second finger touching while a first
+- **Two fingers scroll.** A second finger touching while a first
   is down begins it, and the point between them moving down or up is a
   `scroll-line` at that point carrying the dp moved, whole dps only, the rest
   kept for the next move. It is a wheel's event rather than one of its own,
@@ -4985,7 +4985,7 @@ Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
   scroll does. Building it found that a text face with no scroll bar
   answered a scroll with none, so a wheel over a field never scrolled the
   window round it; it now passes the scroll on.
-- **Zoom and rotate (stage 3).** Two fingers whose distance changes past the
+- **Zoom and rotate.** Two fingers whose distance changes past the
   touch slop zoom: each move is a `zoom` carrying the new distance over the
   last, so a face multiplies them, and once zooming no move is a scroll, a
   move of both together being a zoom of one at the new point, which is how
@@ -5008,7 +5008,7 @@ Goal 2's last stages. Settled with the owner, 2026-12-12. The stages are in
   `--add-exports`. Building it found that `system/catalog/event-types`
   never held `job` and `alarm`, though the datatype took them and a test
   said it did: the test looked for "none" where a script shows `_`.
-- **Swipe back on the Mac (stage 4).** The same listener takes the JDK's
+- **Swipe back on the Mac.** The same listener takes the JDK's
   `SwipeListener`: fingers moving left are Back and right Forward, through
   the history the mouse's side buttons already move. That is the owner's
   choice after trying both on an Intel MacBook, and the reverse of Safari's

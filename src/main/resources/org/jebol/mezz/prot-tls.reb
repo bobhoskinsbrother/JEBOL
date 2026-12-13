@@ -5,7 +5,7 @@ REBOL [
 	purpose: {
 		R3's tls scheme as a script sees it -- the port, its extra fields, its
 		events, the upgrade of an open connection and the listening server --
-		with the handshake and the records done by the host. See decision 65.
+		with the handshake and the records done by the host.
 	}
 ]
 

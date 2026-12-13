@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# Opens the example app, Notes, so its camera can be checked by hand: plug a
-# camera in, press Cameras to list them, Start or stop the camera to see the
-# live picture, and Take a photo to save one. Builds the app the way this
-# machine needs it each time, so it is always the checkout as it stands.
-#
-#   scripts/camera-by-hand.sh               Linux: the .deb, unpacked and run without installing
-#                                           macOS: the .app, put in ~/Applications, where macOS asks for the camera
-#   scripts/camera-by-hand.sh --web         the web build, served on localhost and opened in the browser
-#   scripts/camera-by-hand.sh --android [serial]
-#                                           the APK, installed on the phone plugged in over USB and started
-#
-# Windows has its own: scripts\camera-by-hand.ps1.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 checkout=$PWD
@@ -68,5 +56,5 @@ case "${1:-}" in
     --web) on_the_web ;;
     --android) on_a_phone "${2:-}" ;;
     "") if [ "$(uname -s)" = Darwin ]; then on_mac; else on_linux; fi ;;
-    *) echo "unknown switch $1; see the top of $0" >&2; exit 2 ;;
+    *) echo "unknown switch $1; usage: scripts/camera-by-hand.sh [--web | --android [serial]]" >&2; exit 2 ;;
 esac

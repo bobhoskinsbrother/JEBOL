@@ -40,7 +40,7 @@ class SuiteHostTest {
     @Test
     @DisplayName("a process can be started, rather than refused")
     @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
-            because = "it starts a program, and an Android app runs none: CALL refuses as a page's does (decision 77)")
+            because = "it starts a program, and an Android app runs none: CALL refuses as a page's does")
     void aprocessCanBeStarted() {
         assertThat(readTheErrorIdFrom("call/shell/wait \"exit 0\""))
                 .as("evaluation-test and module-test shell out; 'no way to start "

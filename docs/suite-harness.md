@@ -510,7 +510,7 @@ took two out, `make map! 111` two more, NOW's refinements and
 the rest of the way, loading `mezz-tail.reb` before the on-demand imports took two,
 and filing a loaded module in `system/modules` took the last. `mezz-osx-dialogs.reb`
 came off a different way: it is no longer loaded at all, because what it defines is
-what the WINDOWS port serves. See ORDER.txt.
+what the WINDOWS port serves. See `mezz/CHANGES.md`.
 
 **Read an entry as the first thing in the way, never as the whole of what is
 missing.** `prot-tls.reb` made the point five times: it stopped on `binary` until

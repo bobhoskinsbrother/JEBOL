@@ -179,7 +179,7 @@ class WhatEachPortNativeDeclaresTest {
     @Test
     @DisplayName("a program that is not there is refused with call-fail, naming the system's reason")
     @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
-            because = "it starts a program, and an Android app runs none: CALL refuses as a page's does (decision 77)")
+            because = "it starts a program, and an Android app runs none: CALL refuses as a page's does")
     void refusesAProgramThatIsNotThere(@TempDir Path directory) throws IOException {
         String systemsReason = expected(
                 on(TestTarget.DESKTOP_WINDOWS, "The system cannot find the file specified."),

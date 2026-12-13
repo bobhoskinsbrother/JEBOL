@@ -12,7 +12,7 @@ rest of Rebol; the licence is reproduced in `LICENSE`.
 | `test1-deflate.swf` | a `CWS` (zlib) movie of 25 frames |
 | `test2-lzma.swf` | the same movie as `ZWS` (LZMA) |
 
-They are here because LZMA is an optional part of the core (goal 2a step 6),
+They are here because LZMA is an optional part of the core,
 and what an archive does without it is a behaviour of JEBOL's own: the core
 reads the deflated and stored ones, and answers `invalid-arg` naming `lzma` for
 the others, as R3's Core product does. Rebol's suite asserts the same loads in

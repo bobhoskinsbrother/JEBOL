@@ -2147,7 +2147,7 @@ rule TheByteOrderMarkDecidesTheEncodingAndIsNotPartOfTheText {
 --
 -- "Decode" is the C's decision, not strict UTF-8's: `UTF8_Copy_Surrogates`
 -- answers text for some bytes strict UTF-8 refuses, by the rules from
--- AFalseSurrogatePairResetsARejectedDecode down (decision 71).
+-- AFalseSurrogatePairResetsARejectedDecode down.
 rule BytesThatDoNotDecodeComeBackAsBytes {
     when: EvaluateFileRead(request)
     requires: request.decodes_the_bytes
@@ -2175,7 +2175,7 @@ rule EveryDecodeOfBytesToTextDecidesAlike {
 --
 -- So `#{E1626320}` then `-a!=p! ok` is text, with `-a!=p!` become U+28421,
 -- and `#{E1626320}` then `hello ok` is not. Rebol's own pre-make reads
--- `u-parse.c` only because of this (decision 71: matched, not fixed).
+-- `u-parse.c` only because of this: matched, not fixed.
 --
 -- A real pair of `ED` sequences takes the same path, which is how finding 99
 -- joins it: the DFA rejects `ED A0`, and the six bytes from the `ED` are a
@@ -2216,7 +2216,7 @@ rule ThePairCheckReadsZeroPastEitherEnd {
 -- for each invalid sequence in them, which is what R3's MOLD and TO BINARY!
 -- show. R3's LENGTH? and its walk over the same string disagree with each
 -- other on those bytes and are not matched: a JEBOL string is code points
--- and cannot hold an invalid byte (decision 71).
+-- and cannot hold an invalid byte.
 rule TheTextIsTheStoredBytesWithEachInvalidSequenceReplaced {
     when: DecodeBytesToText(bytes)
     requires: decodes_as_the_c_decides(bytes)
@@ -2229,8 +2229,8 @@ rule TheTextIsTheStoredBytesWithEachInvalidSequenceReplaced {
 -- byte the DFA accepted, counted from the binary's own position. R3 counts
 -- that offset from where its last joined pair left the decode and lays it on
 -- the binary's head, which is one byte early on a binary not at its head and
--- negative after a pair; JEBOL counts from the binary's position (owner's
--- decision 2026-11-14, goal 1m). Rebol's suite asserts only the id.
+-- negative after a pair; JEBOL counts from the binary's position (the owner,
+-- 2026-11-14). Rebol's suite asserts only the id.
 rule BytesThatDoNotDecodeAreInvalidUtfToString {
     when: EvaluateCall(to_string, bytes)
     requires: not decodes_as_the_c_decides(bytes)
@@ -2242,7 +2242,7 @@ rule BytesThatDoNotDecodeAreInvalidUtfToString {
 -- and DO-CODEC raises bad-media for any error it is given. Where the offset
 -- is zero -- an invalid first byte, or a failure just after a pair -- R3
 -- takes the missing string as a string and crashes; JEBOL raises bad-media
--- there too (owner's decision 2026-11-14, goal 1m: match R3).
+-- there too (the owner, 2026-11-14: match R3).
 rule TheTextCodecRefusesBytesThatDoNotDecode {
     when: EvaluateCall(decode, text, bytes)
     requires: not decodes_as_the_c_decides(bytes)
@@ -3194,7 +3194,7 @@ rule TheClipboardOpensItselfForOneCallAndCloses {
 -- Opening the clipboard when it is already open is refused as already-open.
 --
 -- This is a place JEBOL answers what a real 3.22.5 does not, on purpose
--- (decision 71, docs/standing.md). A real 3.22.5 on Linux refuses too, but
+-- (docs/standing.md). A real 3.22.5 on Linux refuses too, but
 -- as `expect-arg open`, an error about an argument nobody gave -- and it
 -- answers CLOSE and OPEN? the same way once the port is open, so the refusal
 -- is its Linux clipboard device turning every action away, not a check for
@@ -3401,7 +3401,7 @@ rule OpeningMidiConnectsTheDevices {
 -- the host is not asked again.
 --
 -- This is a place JEBOL answers what a real 3.22.5 does not, on purpose
--- (decision 71, docs/standing.md). The C's `A_OPEN` asks the device to open
+-- (docs/standing.md). The C's `A_OPEN` asks the device to open
 -- whatever state the port is in, so a second OPEN connects again and the
 -- first connection is dropped without being closed -- a leak of a device the
 -- operator can see. The refusal comes after the grant is checked and before
@@ -4707,7 +4707,7 @@ rule TheChaChaCipherTakesItsHeaderAsAWholeWrite {
 -- message is lost with it. Prot-tls and Rebol's own suite both write the
 -- header as a write of its own, which is the one shape that works.
 --
--- Raising where the bytes vanish was offered and declined (decision 71): it
+-- Raising where the bytes vanish was offered and declined: it
 -- is what a real 3.22.5 does, and JEBOL matches it.
 rule TheChaChaCipherIgnoresTheLengthToAuthenticate {
     when: EvaluateCall(write, target, octets)
@@ -4770,8 +4770,7 @@ rule AWriteTooShortToHoldTheHeaderIsDiscarded {
 -- So the header comes from the front of the next write instead. With a
 -- four-byte header, a two-byte write and then a thirty-two byte message give
 -- twenty-eight bytes back, not thirty-two: the first four of the message went
--- in as the header. This is a real 3.22.5's answer, and JEBOL matches it
--- (decision 71).
+-- in as the header. This is a real 3.22.5's answer, and JEBOL matches it.
 rule AfterADiscardedHeaderTheNextWriteSuppliesIt {
     when: EvaluateCall(write, target, octets)
     requires: names_a_cipher_port(target)
@@ -4801,8 +4800,8 @@ rule AfterADiscardedHeaderTheNextWriteSuppliesIt {
 -- the length it gets does not fit -- so every later write fails as well, and
 -- READ answers none until the algorithm is set again.
 --
--- All of this is what a real 3.22.5 does, and JEBOL matches it, byte for byte
--- (decision 71). docs/rebol-findings.md has the shapes.
+-- All of this is what a real 3.22.5 does, and JEBOL matches it, byte for
+-- byte. docs/rebol-findings.md has the shapes.
 rule CounterWithCbcMacIsOneMessageAWrite {
     when: EvaluateCall(write, target, octets)
     requires: names_a_cipher_port(target)
@@ -5151,7 +5150,7 @@ rule AWrittenImageCarriesNoPosition {
 -- where the block stands.
 --
 -- This is a place JEBOL answers what a real 3.22.5 does not, on purpose
--- (decision 71, docs/standing.md). The C reads the block with
+-- (docs/standing.md). The C reads the block with
 -- `Tuples_To_RGBA` and then never steps past it, so the leftover check above
 -- fires on the block it has just used and `make image! [2x1 [1.1.1 2.2.2]]`
 -- is a malconstruct there, with every block, whatever it holds.
@@ -9388,7 +9387,7 @@ rule TrimTakesEverySeriesAndRefusesLater {
 -- much as 0 to 127, under every refinement and in SELECT.
 --
 -- This is a place JEBOL answers what a real 3.22.5 does not, on purpose
--- (decision 71, docs/standing.md). `Find_Str_Char` gives up on any number
+-- (docs/standing.md). `Find_Str_Char` gives up on any number
 -- above 0x7F before it looks at a byte -- a guard written for text, where a
 -- larger number is not one byte -- so `find #{00FF} 255` is none there and
 -- so is `select #{FF01} 255`. A char needle and a binary needle already find
@@ -11547,7 +11546,7 @@ rule HaltStopsTheScriptAndKeepsTheHost {
 -- STACK answers what the evaluator is in the middle of.
 --
 -- Reachable here because evaluation state lives in frames on the heap rather
--- than in host-language stack frames -- see decision 1. An implementation
+-- than in host-language stack frames. An implementation
 -- that used the host's own stack could not answer this at all.
 rule StackDepthCountsFrames {
     when: EvaluateCall(stack, offset)
@@ -16759,7 +16758,7 @@ rule ACornerOutsideBothImagesIsRefused {
 -- A rectangle reaching past the right or bottom edge is clipped to the edge.
 --
 -- This is a place JEBOL answers what a real 3.22.5 does not, on purpose
--- (decision 71, docs/standing.md). The C subtracts the size a second time --
+-- (docs/standing.md). The C subtracts the size a second time --
 -- `wide = maxx - ofsx - wide` where clipping is `maxx - ofsx` -- so a
 -- rectangle one column too wide has a negative width, nothing is compared,
 -- and `image-diff/part i1 i2 0x0 1x3` on two two-by-two images answers
@@ -17839,8 +17838,8 @@ rule TheNetworkSchemesRefuseWithoutTheGrant {
 -- unless /size says otherwise, counting columns from the series' position
 -- and again after every line feed. `Detab_Bytes` counts the stored bytes, and
 -- R3 stores a string as UTF-8, so a character takes as many columns as its
--- UTF-8 bytes: `detab "é^-x"` is `é` and two spaces. Matched (owner's
--- decision 2026-11-14, decision 71): Rebol's own pre-make detabs the natives'
+-- UTF-8 bytes: `detab "é^-x"` is `é` and two spaces. Matched (the owner,
+-- 2026-11-14): Rebol's own pre-make detabs the natives'
 -- specs, and counting characters would change the file it writes.
 rule DetabPadsEachTabToTheNextStop {
     when: EvaluateCall(detab, text, stop)
@@ -17859,7 +17858,7 @@ rule EntabTabsOnlyTheSpacesLeadingALine {
 -- Both work from the series' position to its tail. R3 passes its length from
 -- the position as if it were where to stop, so on a series walked into it
 -- loses the tail: `detab next "ab^-c"` is "b   ". Fixed on purpose
--- (decision 71, docs/standing.md).
+-- (docs/standing.md).
 rule TabbingWorksFromThePositionToTheTail {
     when: EvaluateCall(detab_or_entab, text, stop)
     ensures: the_bytes_read = text.from_its_position_to_its_tail
@@ -17867,7 +17866,7 @@ rule TabbingWorksFromThePositionToTheTail {
 
 -- Leading spaces still pending at the end are written out as spaces. R3
 -- writes them only when another character follows, so `entab "  "` is ""
--- there. Fixed on purpose (decision 71, docs/standing.md).
+-- there. Fixed on purpose (docs/standing.md).
 rule EntabKeepsSpacesPendingAtTheEnd {
     when: EvaluateCall(entab, text, stop)
     requires: text.ends_in_leading_spaces_short_of(stop)

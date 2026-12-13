@@ -1,6 +1,6 @@
 # What `./r3-head` prints at a terminal and through pipes
 
-The reference for goal 1c. `generate.sh` runs every case in `cases.txt` through
+The reference. `generate.sh` runs every case in `cases.txt` through
 `./r3-head`, built here from `rebol3-source/`, and writes `transcripts.txt`.
 JEBOL's `TheCommandLinesConsoleAnswersAsR3EndToEndTest` runs the same cases
 through the jar and compares.

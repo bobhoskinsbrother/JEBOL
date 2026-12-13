@@ -201,8 +201,8 @@ interpreters -- reads as missing.
 
 ### 6. Debugging and tracing
 
-**Before anything in JEBOL: a debugger on the reference.** Goal 1f's stack
-drift (decision 66) was found from about forty black-box probes on
+**Before anything in JEBOL: a debugger on the reference.** The stack drift
+of decision 66 was found from about forty black-box probes on
 `./r3-head` and a reading of `Push_Func`. A watch on `DSP` across `Do_Next`'s
 operator case would have shown it in one run. Have `scripts/build-r3.sh`
 build a second `./r3-head-debug` with symbols and no optimisation, and check
@@ -313,7 +313,7 @@ tier, from the profile:
    boot, which only a boot image in the strong sense would skip.
 3. **Rebol's own pre-make**, 2.98s on the jar against 0.16s on `./r3-head`
    (`scripts/compare-pre-make.py`, 2026-11-14). Three quadratic paths took it
-   from 267s to there in goal 1m; no single cause is left. The largest share,
+   from 267s to there; no single cause is left. The largest share,
    about 12 per cent of samples, is whole-string copies through
    `AnyStringValue.text()` from PARSE and FIND over long strings, which a
    view onto the code points would avoid.
@@ -380,7 +380,7 @@ The spec changes first: `AScriptMayComeFromAUrl` gains the new answer, with
 the root rule beside it.
 `AScriptGivenByUrlAtTheCommandLineEndToEndTest` grows two cases through the
 local TLS server it already builds: a relative include fetched from the
-served tree, and a `%../` refused with nothing requested. `ORDER.txt`'s note
+served tree, and a `%../` refused with nothing requested. `CHANGES.md`'s note
 on `sys-start.reb` says a url has no directory to run in, and stops being true
 the day this lands.
 
@@ -460,7 +460,7 @@ The sweeps so far are a grid per feature, answered by `./r3-head`:
 native refusing every argument), and `sweep.py` (each suite assertion as a
 probe). They are boundary analysis feature by feature, and they work. But
 they cannot find a difference that only appears when two features combine.
-Goal 1f is the proof: `print + 1` raises `cannot-use` in R3 and
+The proof: `print + 1` raises `cannot-use` in R3 and
 `missing-arg` in JEBOL, and no grid over `print` or over `+` would ever
 write it. A one-token mutation of `print 1 + 1` does.
 
@@ -650,8 +650,8 @@ script is told and what the GUI does with each:
 - how a change while running reaches a script, as a resize does.
 
 It belongs with the owner's later thought of one layout across every
-platform, as Flutter does layout. 2d's layouts that scale to the screen
-are the first piece of that.
+platform, as Flutter does layout. The layouts that scale to the screen
+(decision 79) are the first piece of that.
 
 **Done when** each setting is read on the desktop, on Android and in the
 page, a script can ask for it, and the GUI's examples follow text size and

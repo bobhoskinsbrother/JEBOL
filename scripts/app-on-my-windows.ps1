@@ -1,20 +1,3 @@
-# Packages examples\an-app-of-ones-own for Windows with jebol-devtools, installs
-# it, runs the installed and the portable app, reads back what Windows made of
-# them, and writes it all to build\windows-app-report.txt, the file to paste
-# back. Goal 2e.
-#
-# First it answers the question 2e left for this machine: does a registration
-# under HKEY_CURRENT_USER\Software\Classes\AppUserModelId let an app no
-# installer placed raise a toast? It asks you whether a toast appeared.
-#
-#   powershell -ExecutionPolicy Bypass -File scripts\app-on-my-windows.ps1
-#   powershell -ExecutionPolicy Bypass -File scripts\app-on-my-windows.ps1 -Unattended
-#
-# It installs what it needs with winget: a JDK 25 (Temurin) and the .NET SDK,
-# then the WiX toolset jpackage uses, as a .NET tool. -Unattended is the CI's:
-# the tools are already installed, Windows' notification history answers the
-# toast question, the installer runs quietly, and any FAIL exits with 1.
-
 param([switch]$Unattended)
 
 $ErrorActionPreference = "Stop"

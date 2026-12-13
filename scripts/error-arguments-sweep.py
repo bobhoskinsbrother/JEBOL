@@ -1,29 +1,3 @@
-"""Ask a real Rebol what every error carries in ARG1 to ARG3, and write the answers as a TSV.
-
-    python3 scripts/error-arguments-sweep.py --out src/testFixtures/resources/org/jebol/error-arguments-as-r3-answers.tsv
-
-The cases are two sets. The first is every refusal `near-and-where-sweep.py`
-wrote: a native or an action called with an argument its spec refuses, so
-the type checks before a call. The second is `RAISED_INSIDE` below, written by
-hand, one source for each place inside a native's body that raises -- which a
-refusal never reaches, and which is where JEBOL used to put English sentences
-where R3 puts values (goal 1g).
-
-A third set is generated: every parse keyword alone, and followed by one
-rule, over a string and over a block. And a fourth, `END_MARKER`, follows the
-end marker R3 leaves in a few parse errors through the places a script can
-take it: every native refuses it as an argument, an assignment refuses it,
-and a block holding one molds only as far as it. What a case molds is
-recorded by raising it, `cause-error 'user 'message` with the text as ARG1.
-
-Each answer comes from `./r3-head`, one case per process: the id, then
-`mold/flat` of ARG1, ARG2 and ARG3. An argument `mold` refuses as an end
-marker is written `#(end)`, as `mold` writes it inside an error; any other
-it refuses is `<unmoldable>`. A case that raises nothing is written as
-`no-error` with three empty columns. The debug build asserts on its way out
-after some cases, so a case is judged by what it printed rather than by how
-the process ended, and one R3 does not finish in ten seconds is left out.
-"""
 import argparse
 import os
 import re
@@ -54,7 +28,6 @@ either error? :e [
 """
 
 RAISED_INSIDE = [
-    # no-value, not-defined, locked-word, not-in-context, hidden
     "get first [zork]",
     "zork",
     "zork/a",
@@ -69,13 +42,11 @@ RAISED_INSIDE = [
     "hiding: make object! [p: 1] protect/hide in hiding 'p set hiding [1]",
     "hiding: make object! [a: 1] protect/hide in hiding 'a append hiding [a 3]",
     "hiding: make object! [a: 1] protect/hide in hiding 'a hiding/a: 2",
-    # not-related
     "1x2 + 1.2.3",
     "1 and true",
     "1 xor 1x2",
     "1.2.3 and true",
     "1x2 and 1.2.3",
-    # invalid-path and bad-path-set, read and written
     "block: [1 2] block/zz: 3",
     "object: make object! [p: 1] object/zz",
     "object: make object! [p: 1] object/zz: 3",
@@ -142,7 +113,6 @@ RAISED_INSIDE = [
     "binary: #{00} binary/1: -1",
     "binary: #{00} binary/1: 256",
     "append/1 [] 1",
-    # refinements that do not go together, or say nothing
     "copy/deep make struct! [a [uint8!]]",
     "copy/part make object! [] 1",
     "sort/all/compare/skip [1 2] 1 2",
@@ -151,7 +121,6 @@ RAISED_INSIDE = [
     "protect/hide [1]",
     "sort/skip make vector! 3 1",
     "binary/read/into binary #{0102} 2 []",
-    # out-of-range
     "find/skip [1 2] 1 0",
     "select/skip [1 2] 1 0",
     "sort/skip [1 2 3] 2",
@@ -162,7 +131,6 @@ RAISED_INSIDE = [
     "append #{} 256",
     "find #{00} 256",
     "reverse/part 1.2.3 -1",
-    # invalid-arg
     "put make object! [] 1 2",
     "sort/compare [1 2] 1",
     "sort/compare/skip [1 2] 3 2",
@@ -182,13 +150,11 @@ RAISED_INSIDE = [
     "set [/a] [1]",
     "assert/type [aa 1]",
     "binary/write #{} [BYTES 1]",
-    # past-end, missing-arg, not-same-type, vector-not-compatible
     "charset [#\"z\" - #\"a\"]",
     "remove make bitset! 8",
     "(make vector! [integer! 8 1]) < make vector! [decimal! 64 1]",
     "(make vector! [integer! 8 1]) = make vector! [decimal! 64 1]",
     "(make vector! [integer! 8 1]) + make vector! [integer! 16 1]",
-    # math
     "(make vector! [1]) / 0",
     "1.2.3 / 0",
     "9223372036854775807 + 1",
@@ -197,9 +163,7 @@ RAISED_INSIDE = [
     "shift 1 64",
     "shift 2 62",
     "for i 9223372036854775806 9223372036854775807 2 []",
-    # expect-val, cannot-use
     "reverse make image! 2x2",
-    # parse
     "parse [a] [zork]",
     "parse {a} [set 1]",
     "parse {a} [copy 1]",
@@ -214,7 +178,6 @@ RAISED_INSIDE = [
     "parse {a} [limit]",
     "parse {a} [to]",
     "parse {a} [thru 1.5]",
-    # not-related names the action and the left operand's datatype
     "1x2 + $1",
     "1x2 * 1:00",
     "1x2 - #\"a\"",
@@ -239,7 +202,6 @@ RAISED_INSIDE = [
     "(make vector! [decimal! 64 [1.5]]) and 1",
     "1 - make vector! [1]",
     "1x2 - make vector! [1]",
-    # cannot-use names the action and the datatype it was given
     "1-Jan-2000 + 1.2.3",
     "1-Jan-2000 * 2",
     "1-Jan-2000 - $1",
@@ -253,7 +215,6 @@ RAISED_INSIDE = [
     "select make image! 2x2 1",
     "find make vector! [1] 1",
     "to handle! 0",
-    # set operations refuse two datatypes that differ
     "union make bitset! 8 [a]",
     "union [a] make bitset! 8",
     "union make typeset! [integer!] [a]",
@@ -266,13 +227,11 @@ RAISED_INSIDE = [
     "union make map! [a 1] [b 2]",
     "exclude [a] make typeset! [integer!]",
     "unique/skip [1 2] -1",
-    # type-mismatch names both values
     "lerp 1.2.3 1x2 0.5",
     "lerp 1 1x2 0.5",
     "clamp 1 1.5 2",
     "clamp 1 1 2.5",
     "clamp 1.5 1 2",
-    # pick through the path rules
     "pick 1x2 0",
     "pick 1x2 'x",
     "pick 1x2 1.5",
@@ -286,7 +245,6 @@ RAISED_INSIDE = [
     "pick make image! 2x2 {a}",
     "pick make vector! 3 'size",
     "pick make vector! 3 {a}",
-    # gobs
     "gob: make gob! [] append gob make gob! [] gob/1: 3 length? gob",
     "gob: make gob! [] gob/1: make gob! [] length? gob",
     "gob: make gob! [] append gob make gob! [] poke gob 1 3",
@@ -296,7 +254,6 @@ RAISED_INSIDE = [
     "gob: make gob! [] insert/only gob make gob! []",
     "gob: make gob! [] append gob [3]",
     "gob: make gob! [] insert gob 3",
-    # the rest
     "struct: make struct! [a [uint8!]] change/part struct #{05} 1 struct/a",
     "collect-words/as [a] integer!",
     "factorial 171",
@@ -308,11 +265,9 @@ RAISED_INSIDE = [
     "make map! [a b c]",
     "append/dup [] 1 1x2",
     "protect/hide [zzq]",
-    # bytes that are never UTF-8 scan as a control character
     "load #{41C342}",
     "load #{41F642}",
     "load #{41FE42}",
-    # raising nothing where JEBOL raised
     "load #{FF}",
     "load #{41FF42}",
     "load #{41C042}",

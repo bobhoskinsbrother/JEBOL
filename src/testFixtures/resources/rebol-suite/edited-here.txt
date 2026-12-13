@@ -14,7 +14,7 @@
 codecs-test.r3   The SWF and ZIP groups are each one `if find codecs [...]`
                  block upstream, and JEBOL's harness runs a top-level block as
                  one step that stops at its first error. LZMA is an optional
-                 part of the core (goal 2a step 6, decision 74), so in the
+                 part of the core, so in the
                  core `load %units/files/test2-lzma.swf` and
                  `load %units/files/test-lzma.zip` answer invalid-arg, as R3's
                  Core product does, and took every assertion after them in

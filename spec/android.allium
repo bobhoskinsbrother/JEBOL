@@ -9,23 +9,23 @@
 -- process -- as a script hears them. And printing, which on a phone reaches a
 -- person only through the log. And the ports Android gives a script: its
 -- files, its environment, pictures, the clipboard, the network and TLS, and
--- what it may not have (decision 77).
+-- what it may not have.
 --
 -- And the user's own files, chosen through Android's picker and reached in
--- place, and the five dialogs a script asks for (goal 2c2, decision 80).
+-- place, and the five dialogs a script asks for.
 --
 -- Excludes:
 --   - What the pointers mean. The view reports each; screen.allium's
---     PointerPresses makes the events (decision 88).
+--     PointerPresses makes the events.
 --   - What a window looks like. The paint list is screen.allium's and the
---     view executes it as the desktop and the page do (decision 35).
+--     view executes it as the desktop and the page do.
 --
 -- Dependencies: OneSurfaceScreen, ScreenWindow and the screen events in
 -- screen.allium; the history, Back and the unsaved-work flag in nav.allium.
 --
 -- A phone is a page and not a desktop: one surface the platform owns, every
 -- window painted on it, so the app's screen is the core's OneSurfaceScreen with
--- Android's viewer and Android's history behind it (decision 75).
+-- Android's viewer and Android's history behind it.
 
 ------------------------------------------------------------
 -- Entities
@@ -290,7 +290,7 @@ rule ARotationIsAResize {
 
 -- Going to the background is minimize on every open window, and the view
 -- stops painting; coming back is restore on each, and a repaint. R3's own
--- hosts send the same two events (decision 72).
+-- hosts send the same two events.
 rule TheBackgroundIsMinimize {
     when: the_app_stops(view)
 
@@ -330,7 +330,7 @@ rule ARelaunchResumesAtTheSavedPlace {
 
 -- What a script prints is one logcat line per finished line, under the tag
 -- jebol: info, or error while error output is on. A part line is held until
--- it ends, which is the shape decision 64 gives a site's console.
+-- it ends, which is the shape a site's console has too.
 rule AFinishedLineIsOneLogLine {
     when: the_script_prints_up_to_a_line_end(text)
 
@@ -399,7 +399,7 @@ rule AReleaseBuildIgnoresARestart {
 }
 
 ------------------------------------------------------------
--- The ports (goal 2c, decision 77)
+-- The ports
 ------------------------------------------------------------
 
 -- The app's store is a folder in its own private storage, which no other app
@@ -562,7 +562,7 @@ rule AScriptPastTheCeilingGetsNoMemory {
 }
 
 ------------------------------------------------------------
--- The user's own files and the dialogs (goal 2c2, decision 80)
+-- The user's own files and the dialogs
 ------------------------------------------------------------
 
 -- One document or folder the user chose through Android's picker. The app

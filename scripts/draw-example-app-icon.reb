@@ -1,6 +1,6 @@
 REBOL [
     title: "Draw the example app's icon"
-    purpose: "Writes examples/an-app-of-ones-own/icon.png, the 1024 pixel icon goal 2e's packager makes every size from"
+    purpose: "Writes examples/an-app-of-ones-own/icon.png, the 1024 pixel icon jebol-devtools makes every size from"
 ]
 
 import blend2d

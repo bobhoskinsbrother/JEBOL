@@ -62,7 +62,7 @@ moves what was posted into the interpreter's own queue on the interpreter's
 own thread. The page's screen already worked this way; `DesktopScreen` now does
 too.
 
-**The page's screen is the core's `OneSurfaceScreen`** (goal 2b, decision 75),
+**The page's screen is the core's `OneSurfaceScreen`** (decision 75),
 since a phone paints the same way: every window on one surface the platform
 owns. The page supplies its `Viewer` as a `PageViewer` -- which adds the
 history calls and the cursor message -- and its `NavigationPort` as
@@ -181,7 +181,7 @@ fixed it. The general shape is worth remembering: when TeaVM says a class "was
 not found", it sometimes means the class will be stubbed rather than refused,
 and a stub without a hierarchy is invalid wasm wherever a cast touches it.
 
-## A page on a phone (goal 2d)
+## A page on a phone
 
 **The page reads pointer events,** not mouse events, so a finger reaches the
 screen: a down, its moves and an up, from the primary pointer alone, with

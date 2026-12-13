@@ -1,6 +1,6 @@
 # What Rebol-Brotli 0.1.0 and Brotli's streaming API answer
 
-The reference for goal 1b. `generate.sh` writes every file here from two
+The reference. `generate.sh` writes every file here from two
 sources fetched by tag:
 
 - **Rebol-Brotli 0.1.0** (https://github.com/Oldes/Rebol-Brotli, MIT), the

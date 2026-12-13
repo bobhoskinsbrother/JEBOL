@@ -38,7 +38,7 @@ is rewritten in Java against the C as the authority.
 **The REBOL is copied.** Everything in `src/mezz/*.reb` is loaded and run as it
 stands, from a vendored copy under `src/main/resources/org/jebol/mezz/`:
 Rebol's own library, `join`, `collect`, `split`, the codecs, the port schemes,
-`sys-load`. `ORDER.txt` there lists the few edits.
+`sys-load`. `CHANGES.md` there lists the few edits.
 
 **The declarations are copied too.** `actions.reb`, `natives.reb` and the
 specs Rebol's build collects out of comments in the C say what every built-in

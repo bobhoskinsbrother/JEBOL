@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Carries the part of Google's material-color-utilities that makes a light
-Tonal Spot scheme by the 2021 rules into the core, at a pinned commit
-(decision 84). Every file keeps Google's licence header and says it was
-changed; the changes are the same for each, and the few particular ones are
-in PARTICULAR_EDITS. Run again to bring in another commit.
-
-    scripts/import-material-colour.py
-"""
 import pathlib
 import re
 import subprocess

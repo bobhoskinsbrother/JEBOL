@@ -606,7 +606,7 @@ surface TheNavigationWords {
 
 -- On macOS a trackpad's swipe moves a window's history: fingers moving left
 -- are Back and right Forward, the owner's choice and the reverse of Safari's
--- default (goal 2's stage 4, decision 88).
+-- default.
 -- Java hears it through the JDK's com.apple.eawt.event, which the Mac app
 -- and the Mac's test runs export. A sideways scroll is not read as a swipe,
 -- since it cannot be told from scrolling sideways, and it posts nothing, as

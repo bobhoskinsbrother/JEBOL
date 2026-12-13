@@ -4,10 +4,6 @@ plugins {
     application
 }
 
-// The command line and the desktop's window, the JVM's own machine and
-// programs, and the command line's --screen=web, which serves the web
-// project's page from the JVM. It builds what ships: one jar with no
-// dependencies, and the distribution around it.
 val core = rootProject
 
 dependencies {
@@ -15,10 +11,6 @@ dependencies {
     implementation(project(":web"))
 }
 
-// R3's external extensions JEBOL ports ship inside the jar, as the site carries
-// them in its WebAssembly, so `import 'zstd` works on the desktop as it does in
-// R3. The shipped jar takes each one's jar task; none is on the desktop's own
-// classpath, so a core test that runs on the desktop's platform never sees them.
 val listCarriedExtensions = tasks.register("listCarriedExtensions") {
     group = "build"
     description = "Write META-INF/jebol/carried.txt, naming each extension the shipped jar carries"
@@ -32,9 +24,6 @@ val listCarriedExtensions = tasks.register("listCarriedExtensions") {
     }
 }
 
-// R3's optional compressors ship inside the jar as well, so the desktop answers
-// every method R3's Bulk product does. Each part names its provider in the
-// same services file, and the jar carries one: this one.
 val mergeOptionalCompressions = tasks.register("mergeOptionalCompressions") {
     group = "build"
     description = "Write the shipped jar's one services file naming every optional compressor it carries"
@@ -66,9 +55,6 @@ tasks.withType<JavaCompile>().configureEach {
     options.release.set(DESKTOP_JAVA)
 }
 
-// The first class a launch loads, built so that every Java from 8 on can load
-// it: it tells a Java too old for the rest of JEBOL so, in words, rather than
-// leaving the JVM to report a class file version. spec/repl.allium.
 val launcher = sourceSets.create("launcher")
 
 tasks.named<JavaCompile>(launcher.compileJavaTaskName) {
@@ -82,11 +68,6 @@ application {
     applicationDefaultJvmArgs = listOf("-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
 }
 
-// The jar runs the console on its own, so `java -jar` is a whole
-// installation: no launcher script, no dependencies, nothing to unpack. It is
-// the core, the page and the desktop in one, and it stays at
-// build/libs/jebol-3.22.5.jar in the root, where every script and page that
-// names it looks.
 val shippedJar = tasks.register<Jar>("shippedJar") {
     group = "build"
     description = "The jar that ships: the core, the web project's page and the desktop, with no dependencies"
@@ -183,9 +164,6 @@ tasks.register<JavaExec>("pairAnOnvifCamera") {
     standardInput = System.`in`
 }
 
-// The desktop's tests drive the command line's page as the web's drive a
-// site's, so they share the web's browser fixtures, and they need the
-// launcher's classes beside the console's.
 dependencies {
     listOf("unitTest", "functionalTest", "endToEndTest", "networkTest", "testFixtures").forEach { suite ->
         add("${suite}Implementation", testFixtures(project(":web")))
@@ -303,10 +281,6 @@ tasks.register<Sync>("windowsTryBundle") {
     from(options)
 }
 
-// Every other suite runs headless, and a JVM decides that once, when AWT
-// starts. A test that opens a real desktop window -- tagged
-// `opens-a-real-window` -- runs here instead, in one fork with the toolkit
-// switched on, and fails on a machine with no display rather than skipping.
 tasks.register<Test>("desktopWindowTests") {
     description = "The end-to-end tests that open a real desktop window, in one fork that is not headless"
     runsTheTestsIn(sourceSets["endToEndTest"], "desktopWindowTests")

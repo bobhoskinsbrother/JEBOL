@@ -16,7 +16,7 @@ public final class WhereRebolsSuiteEntriesRun {
 
     private static final Set<TestTarget> DESKTOPS = EnumSet.of(DESKTOP_LINUX, DESKTOP_MAC, DESKTOP_WINDOWS);
     private static final String STARTS_A_PROGRAM =
-            "an Android app runs no programs: CALL refuses as a page's does (decision 77), so nothing starts a second "
+            "an Android app runs no programs: CALL refuses as a page's does, so nothing starts a second "
                     + "interpreter or a shell";
 
     private record Entry(String named, Set<TestTarget> runsOn, String because) {
@@ -39,7 +39,7 @@ public final class WhereRebolsSuiteEntriesRun {
                             + "date; Rebol's own test says it may fail in CI and WSL for the same reason"),
             new Entry("checksum-test.r3 / file-checksum / file-checksum with bigger file", DESKTOPS,
                     "it checksums the file system/options/boot names, the launcher a program would start, and an "
-                            + "Android app starts none, so boot is none (decision 77)"));
+                            + "Android app starts none, so boot is none"));
 
     private WhereRebolsSuiteEntriesRun() {
     }

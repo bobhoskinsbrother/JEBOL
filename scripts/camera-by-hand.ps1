@@ -1,11 +1,3 @@
-# Opens the example app, Notes, so its camera can be checked by hand: plug a
-# camera in, press Cameras to list them, Start or stop the camera to see the
-# live picture, and Take a photo to save one. Builds the portable Windows app
-# from the checkout as it stands each time, and runs it without installing.
-#
-#   powershell -ExecutionPolicy Bypass -File scripts\camera-by-hand.ps1
-#
-# Settings > Privacy & security > Camera must let desktop apps use the camera.
 $ErrorActionPreference = 'Stop'
 $checkout = Split-Path -Parent $PSScriptRoot
 $example = Join-Path $checkout 'examples\an-app-of-ones-own'

@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Prints the Media Foundation GUIDs, constants and COM vtable slots that
-# MediaFoundationCamera uses, read from mingw-w64's copy of the Windows SDK
-# headers, which apt downloads without installing. Its output is
-# media-foundation-layout.txt beside it.
-#
-#   scripts/probes/media-foundation-layout.sh > scripts/probes/media-foundation-layout.txt
-
 set -euo pipefail
 
 work=$(mktemp -d)

@@ -13,7 +13,7 @@
 --   - Raw connections, other programs, the launch environment and a list of
 --     certificate authorities. A page has none of them; embed.allium's
 --     ABrowserOffersWhatItsPageCan marks them unavailable.
---   - A task's body, which runs nowhere on a page (decision 30).
+--   - A task's body, which runs nowhere on a page.
 --   - How a picture is painted. A decoded image is pixels, and the screen
 --     paints pixels the same way whatever format they came from.
 --

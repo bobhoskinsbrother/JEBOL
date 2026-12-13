@@ -612,7 +612,7 @@ rule AnUnconfinedScriptSeesTheMachinesDirectories {
         directory_at(interpreter.machine.home_directory + "/.jebol")
 }
 
--- A confined script's home is inside its root (decision 69).
+-- A confined script's home is inside its root.
 --
 -- Home is the machine's home written the way the script sees it: the path
 -- beneath the root when the machine's home really lies inside it, and the root
@@ -1185,7 +1185,7 @@ rule AHeadersExportsMayNotTakeANameTheLibraryHolds {
 -- `META-INF/jebol/extension.reb` on their classpath and add each jar's jvm
 -- setup to their bounds. A jar that cannot be read that way is refused as
 -- bad-extension and stops nothing else. A host embedding JEBOL reads none:
--- adding an extension to its bounds is the grant. Decision 63.
+-- adding an extension to its bounds is the grant.
 rule TheCommandLineAddsEveryJarsJvmSetup {
     when: interpreter: Interpreter.built
     requires: built_by_the_command_line(interpreter)
@@ -1307,7 +1307,7 @@ invariant RunsDoNotOverlap {
 -- Nothing a script makes outlives the interpreter that ran it. Once the host
 -- lets go of an interpreter, every word, name, series and context its
 -- scripts made can be collected: no static in the process remembers a
--- spelling a script read or made (decision 68), so a long-running host
+-- spelling a script read or made, so a long-running host
 -- whose scripts make words in a loop does not grow. The tables the process
 -- does share are bounded by the classpath and the library, never by what a
 -- script does. `NothingAScriptNamesOutlivesItsInterpreterTest` makes a

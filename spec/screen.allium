@@ -15,7 +15,7 @@
 --     REBOL, carried in the build and specified by its guide at
 --     https://www.rebol.com/r3/docs/gui/gui.html; this spec covers only how
 --     it is loaded, what VIEW hands it, and JEBOL's own edits for touch and
---     for laying a window out on every screen (goal 2d). Rebol 3.22 carries no VID: LAYOUT
+--     for laying a window out on every screen. Rebol 3.22 carries no VID: LAYOUT
 --     is defined nowhere in its mezzanine or boot files, and `view-funcs.reb`
 --     calls it anyway.
 --   - The five dialogs that ask the operator a question. Those are
@@ -106,7 +106,7 @@ enum ScreenEventKind {
 
 -- What GUI-METRIC/SET can do to a window. The four words boot/window.reb
 -- hands both hosts after the twelve metrics, and neither host handles: each
--- reaches RXR_BAD_ARGS. JEBOL goes past the C here (decision 72).
+-- reaches RXR_BAD_ARGS. JEBOL goes past the C here.
 enum WindowArrangement {
     restore        -- back to the size and place it had before
     | minimize     -- out of sight, still open
@@ -341,7 +341,7 @@ rule AMetricNameNoHostServesIsRefused {
 
 -- `gui-metric/set 'maximize win` arranges an open window and answers it, as
 -- SHOW answers its argument. The C never reads `val`, and nothing in the
--- library calls /set, so `val` being the window gob is JEBOL's (decision 72):
+-- library calls /set, so `val` being the window gob is JEBOL's:
 -- a logic acting on the newest window was rejected because a script may have
 -- several. /display is ignored by the four.
 rule GuiMetricSetArrangesAnOpenWindow {
@@ -433,7 +433,7 @@ rule AWindowSaysWhenItsStateChanges {
 -- A desktop window's gob follows the window, as WM_SIZE and WM_MOVE write
 -- gob->size and gob->offset. When the interpreter takes a resize or an
 -- offset from the desktop, it writes the window gob's size or offset on its
--- own thread; a minimise writes neither (decision 72).
+-- own thread; a minimise writes neither.
 rule ADesktopWindowsGobFollowsTheWindow {
     when: the_interpreter_takes(event)
     requires: is_a_desktop(event.port)
@@ -1693,7 +1693,7 @@ invariant AMaskedFormNeverShowsWhatWasTyped {
 -- A layout block is VID, and VID is the 2010 R3 GUI: version 0.2.1, the file
 -- `http://www.rebol.com/r3/gui.r` served and the commented-out LOAD-GUI in
 -- `mezz-help.reb` fetched. The build carries it as `bundled://r3-gui.reb`,
--- with the edits 3.22 needs made in the file and listed in ORDER.txt, and it
+-- with the edits 3.22 needs made in the file and listed in mezz/CHANGES.md, and it
 -- is REBOL from end to end: its styles are draw blocks, its faces are gobs,
 -- and everything beneath them is the port this spec describes.
 --
@@ -1821,14 +1821,14 @@ rule TheCarriedGuiRunsOn322 {
     ensures: reset_with_no_name_resets_the_whole_panel() = true
 }
 
--- === Touch, and layout for every screen (goal 2d, decision 79) =========
+-- === Touch, and layout for every screen =========
 --
 -- The mobile world's answer, made the same on every platform. An app written
 -- for the screen lays itself out responsively: it reflows to the width it has
 -- and scrolls down when it is taller. Content written for another screen gets
 -- a compatibility mode, as Android 12L letterboxes such an app and a phone's
 -- browser scales a desktop page. These rules are JEBOL's own, and so are the
--- edits to the 2010 GUI they need, each listed in ORDER.txt.
+-- edits to the 2010 GUI they need, each listed in mezz/CHANGES.md.
 
 -- A pointer event from a finger says so. `event/flags` answers `touch`
 -- after R3's own three, which R3 has no word for: its events carry nothing
@@ -1927,7 +1927,7 @@ rule ASecondPointerIsIgnored {
     ensures: the_screen_hears_nothing()
 }
 
--- Two fingers moving together scroll (goal 2's stage 2, decision 88). With a
+-- Two fingers moving together scroll. With a
 -- first finger down, a second finger's touch begins it: as either moves, the
 -- point between them moves, and each whole dp it moves down or up is a
 -- `scroll-line` at that point carrying the dp, as a wheel's turn carries its
@@ -1960,7 +1960,7 @@ rule AScrollWhileAFingerIsDownUndoesThePress {
     ensures: nothing_is_clicked()
 }
 
--- Two fingers drawn apart or together zoom (goal 2's stage 3, decision 88).
+-- Two fingers drawn apart or together zoom.
 -- Once their distance has changed by more than the touch slop, every move is
 -- a `zoom` at the point between them, its `event/data` the new distance over
 -- the last, so the factors multiply to the whole, and none is a scroll: a
@@ -2047,7 +2047,7 @@ rule AMousesDragInTextSelects {
     ensures: the_text_is_selected(face)
 }
 
--- A finger held still is a long press (goal 2's stage 1, decision 88). R3
+-- A finger held still is a long press. R3
 -- has no long press; it is R3's right click, so a script hears `alt-down`
 -- where the finger pressed, after the `down` it heard when the finger
 -- touched, and `alt-up` when it lifts. Both still say `touch`. It is no tap,
@@ -2211,7 +2211,7 @@ rule FocusingAFieldAsksForTheKeyboard {
     ensures: the_gui_called_show_soft_keyboard_attached_to(face.gob)
 }
 
--- === Touch targets (goal 2i, owner 2026-12-11) ===========================
+-- === Touch targets (owner, 2026-12-11) ===================================
 --
 -- Material's rule: every control is at least 48 by 48 dp to press, though it
 -- may be drawn smaller. Google's kits meet it two ways, and JEBOL follows the
@@ -2233,7 +2233,7 @@ enum TouchTarget {
 }
 
 -- Each host says which, in `system/view/touch-target`, before any script
--- runs: Android (and iOS, goal 3) `layout`; the desktop and the web, a phone's
+-- runs: Android (and iOS) `layout`; the desktop and the web, a phone's
 -- browser included, `reach`. A script may set it before VIEW.
 rule EachHostSaysItsTouchTarget {
     when: the_interpreter_starts_on(screen)
