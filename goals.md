@@ -908,3 +908,107 @@ without stutter, measured rather than watched:
 measure in 1, a script can record a clip on every platform that has an
 encoder and gets a catchable error where none is, the guide shows both, and
 the decision that replaces 78's exclusion is written.
+
+### 23. The interpreter's hot path, from reading it
+
+Decision 37 named what JFR could see and decision 38 took it out. What follows
+came from reading `Evaluator.walkFramesUntilDone` and everything it reaches,
+and **none of it is measured**: each item names work the code does on every
+call or every value walked, which is a reason to suspect it and not evidence
+that it costs anything. The instrument is `scripts/timing.py speed` on a branch
+against main, one change at a time, and an item that measures as noise is
+deleted from here with the figure that killed it.
+
+**Work done on every call that nothing reads.**
+
+1. **`readNameWrittenAt` runs eagerly** (`Evaluator.java:1108`, from
+   `startCall`, `startInfixCallIfOperatorFollows` and
+   `startInfixCallWithNoneOnLeft`). It reads the block, type-tests what it
+   finds, pulls a `spelling()`, and for a path calls `remaining()` -- a list
+   -- and indexes that. The string it builds is read only when an argument
+   error or NEAR is raised, so `i + 1` in a loop pays for it every iteration
+   and nothing ever looks. `PendingCall` should keep the position and read the
+   name when something asks for it.
+2. **`built.nativeName().equals("do")`** (`Evaluator.java:1163`) compares a
+   string on every native call in the system to find one native, and it is the
+   first conjunct so it always runs. A `reEvaluatesWhatItProduces` on
+   `NativeValue`, false by default and true on `DoNative`, takes it out.
+3. **Every `Frame` allocates an `ArrayDeque`** (`Evaluator.java:1873`), whose
+   no-argument constructor takes a sixteen-element array at once. That is one
+   per function call, per paren and per block pushed, and most frames hold no
+   pending call or one. Take it when the first call is pushed, or link the
+   calls through a field of their own.
+
+**The lookup done twice.** `deliver` calls `startInfixCallIfOperatorFollows`
+(`Evaluator.java:921`), which calls `findOperatorAt` (`:984`), which resolves
+the next word through the whole context chain to ask whether it is an `op!`.
+When it is not -- which is almost always -- the next `takeOneStep` resolves the
+same word again. The frame should keep the position it resolved and the slot
+it found, and `resolve` should take them when the position matches: nothing
+can change between the two.
+
+**Allocation on the path every value takes.** `deliver` wraps every value
+produced in `Optional.of` (`Evaluator.java:909`), `feedWaitingCall` (`:939`)
+returns another on each turn of that loop, `findOperatorAt` returns one per
+value delivered, `requireParameterAccepts` (`:969`) chains a `filter` and an
+`ifPresent` over two capturing lambdas, and `isSwitchedOnFor` (`:976`) builds
+an `Optional` and a bound method reference for every argument fed. It is the
+shape decision 38 removed when it took the stream pipelines out, one size
+down, and `invoke` is far too large to inline, so escape analysis does not
+reach the ones that cross it. Null and a boolean say the same thing here.
+
+**A bound word does not carry its slot, and the binding already knows it.**
+`Context.findSlotOrNone` (`Context.java:218`) searches by name on every
+lookup: it walks the parent chain, and at each level `SlotTable.findPosition`
+either scans up to eight names with `String.equals` or, above that, reads a
+`HashMap<String, Integer>` and unboxes the answer. The system context holds
+hundreds of slots, so every global word takes the map and the boxing, which is
+the `HashMap.getNode` and `String.equals` share decision 37 measured at 7 to 17
+per cent. The C puts the context and the index in the word's own cell, so a
+bound word's lookup is `slots[index]`, and `Context.sharedCanonicalName`
+(`:82`) already probes the context's own slots to hand the word its name and
+then throws the position away. Two sizes of fix:
+
+1. **The table.** `Map<String, Integer>` becomes an open-addressed `String[]`
+   and `int[]`, probed with `==` on the name the binding shared. No boxing, no
+   `equals`, and nothing outside `SlotTable` changes.
+2. **The word.** The bound word keeps the index. `SlotTable.add` only
+   appends, so an index stays good as a context grows; the care is
+   `supersededBy` and `giveWayTo`, where a lent frame is built from the same
+   list of names and the two sets of indices answer to each other, which is how
+   the C gets away with it.
+
+**The block's storage is a `List`.** `BlockStorage.items` is an `ArrayList`
+(`BlockStorage.java:15`), so `at` (`:74`) is an interface call, then
+ArrayList's own bounds check, then the array read, with a subtraction on each.
+It is on every value the interpreter reads, and the profile had it at 6 to 8
+per cent. A `Value[]` and a length of its own take out a dispatch and a layer
+of checking.
+
+**Two to measure before touching.**
+
+1. **The pattern switch in `takeOneStep`** (`Evaluator.java:888`) compiles to
+   `SwitchBootstraps.typeSwitch`, a cascade of type tests rather than a jump
+   table. `WordValue` is first, which is right, but a literal integer falls
+   through all ten cases into `default` and takes two more `instanceof` there,
+   and a literal is the commonest value in a loop body. An int tag feeding a
+   `tableswitch` would be one jump -- after reading what the bootstrap really
+   emits, which may already be better than it looks.
+2. **What a function call allocates**, counted from `startCall` and `push`: a
+   `PendingCall`, its argument list and that list's array, the declared-order
+   list, a `Frame`, the frame's deque and its array, an `OpenCall`, a locals
+   `Context`, its `SlotTable` and that table's two arrays. Eleven or so, where
+   the C writes into a stack it already has. Pooling frames and reusing one
+   argument buffer per depth is the direction, and the most invasive thing
+   here, so it waits for the rest.
+
+**The order.** 1 to 3 first, because they are small, local and cost nothing to
+undo. Then the table, which has the best ratio of work to effect of anything
+the profile has named. Then the double lookup and the allocation churn. The
+word's index and the block's storage are projects and come last.
+
+**Done when** each item above has either landed with the figure it moved
+`scripts/timing.py speed` by, or been deleted with the measurement that showed
+it was noise; the speed row in `docs/standing.md` says where the interpreter
+then stands against a real 3.22.5; and what the hot path turned out to cost is
+a decision rather than a goal.
