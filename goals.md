@@ -692,151 +692,13 @@ decision 73.
 CI on the Android 13 phone beside the two on Android 17, and decision 73
 says Android 13.
 
-### 20. What is left of CI
+### 20. An architecture review in CI
 
-CI runs on a machine of the owner's (decision 81; the machines and their
-roles are in the jebol-ci repository): every push runs everything, the full
-Android suite on the phones and the Windows job included, untouched code
-comes from Gradle's build cache, a push of documents alone runs nothing,
-and only a green run reaches GitHub. A red run starts its own Sonnet fixer
-in tmux, with the project's memory and rules, a fix that does not fix
-alerts the owner, and every agent in JEBOL is told while CI is red (proved
-on CI's self-test job, 2026-11-25). What is left of that; the Mac's part is
-goal 21:
-
-1. *Platform threads stand in for ART's races.* A functional run with
-   platform threads where virtual threads are used, beside the tight-heap
-   run that already exists, so a race shows in minutes rather than on a
-   phone. It joins every check-in.
-2. *The rules follow.* A check-in means the commit passed the smaller set
-   and was pushed through `ci push`; nobody waits on CI; a red run is the
-   first thing fixed, by its fixer, and a flake is still a fail.
-   CLAUDE.md's section on running the suite and the memory on earning a
-   check-in change to say so.
-3. *The first real fixer is checked.* When JEBOL's CI next goes red, its
-   fixer's commit is read against the rules it was given: the failing test
-   first, R3's answer where JEBOL and R3 differ, no `Co-Authored-By`
-   trailer, no home hardware named. What it gets wrong goes into its first
-   prompt.
-4. *Nothing runs against an app identical to one that passed* (owner,
-   2026-11-27). Each device suite takes the packages it installs, the app
-   and its test package, as its inputs, so a run whose packages are byte
-   for byte those of a passed run takes that suite from the cache, the
-   unit, functional and end-to-end suites alike; iOS's app does the same
-   when goal 3 has one. The packages build byte-identical from the same
-   sources, which a devtools test holds. Run 22 is the case: one Brotli
-   test's time limit changed, and the whole device stage ran again. The
-   Android progress line stops counting past its total.
-4a. *Emulators beside the phones* (owner, 2026-11-26). `DeviceShards`
-   deals batches of top-level classes from one queue to every device it is
-   given (`docs/android-port.md`). The CI machine boots two emulators of its
-   own under KVM for the Android stage. The Windows machine's three are left
-   out from 2026-11-27 (owner: little benefit seen): they were the slowest
-   devices in the pool, its processors were full with them, and their
-   traffic crossed Wi-Fi. Its role still installs them, and they return
-   only if runs prove the device stage the bottleneck and the Windows
-   machine's emulators shorten it. Retries stay off, because a flake is a
-   fail, and the end-to-end suite still runs every test on each phone,
-   because a phone is what it proves.
-4b. *Unit suites, then devices, then each system's own suites* (owner,
-   2026-11-27). A run goes in three steps. First the unit suites, on Linux
-   alone, a minute that fails a broken commit before anything long starts.
-   Then the functional and end-to-end suites on every kind of device, side
-   by side: the phones and emulators for Android, the Mac's simulators for
-   iOS. Last the functional and end-to-end suites of the native desktop
-   apps on Linux, Windows and macOS, each on its own machine, with the
-   desktop's own unit suite, because it meets the system.
-4c. *The suites are named for where they run* (owner, 2026-11-27). Today
-   every project has its own `unitTests`, `functionalTests` and
-   `endToEndTests`, beside `heapExhaustionTests`, `desktopWindowTests`,
-   `windowTests`, `functionalTestsOnAPhonesHeap`, `androidUnitTests`,
-   `androidPackagingTests` and the rest, and the Windows job picks three of
-   them by hand and runs no end-to-end suite. The names anyone runs become
-   these, suite then platform then system, and nothing else is documented
-   or called:
-
-   | Target | Where | What |
-   | --- | --- | --- |
-   | `unitTests` | Linux | every unit suite that touches no system: the core's, the web's, devtools', the extensions' and the optional compressors' |
-   | `functionalTestsAndroid` | phones and emulators | the core's functional tests from their jar, Android's own, SQLite's on ART, and Android's adapter tests, today's `androidUnitTests` |
-   | `endToEndTestsAndroid` | phones | the installed app driven by UI Automator, and today's `androidPackagingTests` |
-   | `functionalTestsIOS`, `endToEndTestsIOS` | the Mac's simulators | the same shape, built with goal 3 |
-   | `functionalTestsDesktop<System>` | Linux, Mac, Windows | the core's functional tests, the desktop's functional and unit suites, the extensions' and compressors' functional suites, the heap-exhaustion run |
-   | `functionalTestsWeb<System>` | Linux, Mac, Windows | the web's functional suite |
-   | `endToEndTestsDesktop<System>` | Linux, Mac, Windows | the command line, the window tests, devtools' and the extensions' end-to-end suites, and that system's app: the `.deb`, `app-on-my-mac.sh`, `app-on-my-windows.ps1` |
-   | `endToEndTestsWeb<System>` | Linux, Mac, Windows | the page in Chrome and Firefox, on every system; no Safari (owner) |
-   | `functionalTests<System>`, `endToEndTests<System>` | Linux, Mac, Windows | the web and desktop targets of that suite together |
-   | `networkTests` | Linux | as now |
-
-   A written test runs in every target that needs it: the core's
-   functional tests run in the three desktop targets and on Android. A
-   desktop or web target refuses the wrong system with a message naming
-   the one it runs on, rather than skipping its tests. Each target
-   archives under its own name. `allTests` is what the machine can run:
-   `unitTests` and its system's two targets. The per-project tasks stay as
-   the parts the targets are built from. `functionalTestsOnAPhonesHeap` is
-   dropped: the phones run the functional suite themselves. CI runs the
-   targets in `plan.md`'s three steps, and CLAUDE.md's section on running
-   the suite names only these. First a test per target that it holds
-   exactly the classes it should and refuses the wrong system; then the
-   build; then CLAUDE.md and CI.
-
-   *Where a test runs is said one way, on the test* (owner, 2026-11-27):
-   `@RunsOn(value = {...}, because = "...")`, with `TestTarget`'s
-   constants naming the targets above one for one -- `DESKTOP_LINUX`,
-   `DESKTOP_MAC`, `DESKTOP_WINDOWS`, `WEB_LINUX`, `WEB_MAC`, `WEB_WINDOWS`,
-   `ANDROID`, `IOS`. A test with none runs in every target its source set
-   feeds; `because` is required. On a class, a nested class or a method,
-   the innermost wins. A test for another target is left out of the run
-   before it starts, by a `PostDiscoveryFilter` on the JVM and on ART, so a
-   run's results hold only what that target runs and a skip is a real one.
-   Each run names its target (`jebol.target`, which the build sets, and the
-   test APK's own); a run naming none, or another system's, is refused.
-   It replaces every other way: `@EnabledOnOs`, `@DisabledOnOs`, the
-   `assumeTrue` on X11, `@EnabledIf("rebolsOwnSourceIsHere")` (the
-   repository checks run on `DESKTOP_LINUX` alone), `NotOnADevice` and both
-   `not-on-a-device` lists (Rebol's suite entries become a Java table keyed
-   by the same constants). A unit test fails on any of those returning.
-   What a device must have is `requires`, a typed `Needs` the platform
-   answers; a test expecting each system's own answer uses `expected(...)`.
-   Both are built; CLAUDE.md, "Where a test runs".
-5. *Later: an architecture review in CI* (owner, 2026-11-24) -- further
+*An architecture review in CI* (owner, 2026-11-24) -- further
    stages that review a change's design and can reject a build that every
    test passed. The rules already exist, in CLAUDE.md and
    `docs/decisions.md`; they move into a skill the stage runs over the
-   change, and a rejection is a failure like any other. Not part of this
-   goal's done.
-6. *CI provisions every environment* (owner, 2026-11-27; next, straight
-   after run 24 is green and every combination of tests it should have run
-   is checked). Machines change the way code does: jebol-ci and
-   jebol-ci-config are pushed to repositories on the CI machine, and a push
-   queues an `apply` job there that runs jebol-ci's tests, applies the play
-   to the CI machine, the Windows machine and the Mac at the pushed commits,
-   and on success mirrors both to GitHub. Coordination lives on CI; the
-   owner accepts the permissions that needs, kept narrow:
-   - an `apply` user alone holds the Vault password (0400) and the SSH keys
-     to the Windows machine and the Mac; `laminar`, `ben` and the red-run
-     fixer cannot read them;
-   - Laminar reaches it through one sudo rule that runs the apply script as
-     `apply`, with no arguments the caller chooses, so a job or the fixer
-     can queue an apply but run nothing else as `apply`;
-   - only pushed commits are applied, after jebol-ci's tests pass; the job
-     is queued in Laminar, so it never overlaps a test run, and runs in a
-     systemd scope of its own, so restarting Laminar does not end it;
-   - each apply is an archived run naming the commits and machines;
-   - the development machine stays the owner's to apply, and coding-one
-     keeps the guarded manual apply (`bin/refuse-unrecorded-changes`) for
-     bootstrapping and break-glass.
-   Its plan says how the job survives a play that breaks Laminar or SSH,
-   and how a first apply bootstraps the `apply` user from coding-one.
-
-**Done when** the platform-threads run is part of every check-in,
-CLAUDE.md describes the new way, the first real fixer's commit has been
-checked, a run whose device packages are unchanged takes its device suites
-from the cache, a run that changes the core has its device suites done in
-under half an hour across the phones and the CI machine's emulators, a run
-goes unit suites, devices, then desktops, and every machine runs the
-targets of 4c and nothing else.
+   change, and a rejection is a failure like any other. 
 
 ### 21. The camera's stream and recording
 
@@ -905,7 +767,7 @@ measure in 1, a script can record a clip on every platform that has an
 encoder and gets a catchable error where none is, the guide shows both, and
 the decision that replaces 78's exclusion is written.
 
-### 23. The interpreter's hot path, from reading it
+### 23. Optimisation of the interpreter via the hot path
 
 Decision 37 named what JFR could see and decision 38 took it out. What follows
 came from reading `Evaluator.walkFramesUntilDone` and everything it reaches,
