@@ -18,39 +18,36 @@ something a real 3.22.5 does not is a defect.
 
 ### 3. iOS, with the core compiled to C by TeaVM
 
-The core reaches iOS through TeaVM's C backend, with coroutines on, and Xcode
+The core reaches iOS through TeaVM's C backend, without coroutines, and Xcode
 compiles that C (decision 89). The spikes that chose this route, and every
 flag and workaround they needed, are in `docs/ios-port.md`.
 
 **How JEBOL lives in an iOS app.** It is the web build's arrangement, with a
 thread in place of the browser's worker (decision 28):
 
-- **One thread for JEBOL.** Swift starts a thread that runs `main`. TeaVM's
-  runtime lets only that thread run Java, and inside it every
-  `java.lang.Thread` is one of TeaVM's green threads. They switch wherever
-  one blocks, so the app's interpreter and a headless job's interpreter
-  interleave there.
+- **One thread for JEBOL, one interpreter at a time.** Swift starts a
+  thread that runs `main`. TeaVM's runtime lets only that thread run Java,
+  and without coroutines there are no other Java threads. A headless job
+  still running when the user opens the app finishes first, inside iOS's
+  budget for it, and the app's script starts after.
 - **Swift never touches a Java object.** Everything from iOS (touches, keys,
   the lifecycle, location fixes, camera frames, a job firing, an answer to a
   question JEBOL asked) arrives as bytes. Swift appends them to a queue in C,
-  behind a mutex, and calls `teavm_interrupt()`. On Apple that writes a byte
-  to the pipe TeaVM's event loop sleeps on, which is safe from any thread. A
-  green thread drains the queue, hands each event to its interpreter's
-  postbox and wakes its pause, as `PageListeningPause` does with the page's
-  messages.
+  behind a mutex. The interpreter's pause sleeps in short slices and drains
+  the queue between them, handing each event to the interpreter's postbox,
+  as `PageListeningPause` does with the page's messages.
 - **Draw lists go the other way.** JEBOL calls an exported C function, which
   copies the surface calls and hands them to the main thread
   (`DispatchQueue.main`). The view replays them with Core Graphics, as the
   page replays them on a canvas.
 - **A question to iOS** (`read location://`, the clipboard, a dialog) is a
-  request in the queue's other direction. Its green thread waits for the
-  answer, which comes back through the queue, as `WorkerRoundTrip` does on
-  the web.
+  request in the queue's other direction. The interpreter pauses until the
+  answer comes back through the queue, as `WorkerRoundTrip` does on the
+  web.
 - **Stopping a script from outside** (iOS ending a background task, the user
-  tapping stop) has to reach a script that is computing and never waits, so
-  no green thread would run to drain the queue. Swift sets a C flag that the
-  interpreter reads through `@Import` at the checks it already makes for its
-  own deadline.
+  tapping stop) has to reach a script that is computing and never pauses.
+  Swift sets a C flag that the interpreter reads through `@Import` at the
+  checks it already makes for its own deadline.
 
 **Services** (decision 81), as `HeadlessFiring` and `FiringHub` do them on
 Android. Both move from `android/runtime` into the core, so that iOS uses
@@ -74,7 +71,8 @@ Android's doze.
 **Steps:**
 
 1. **The core builds for TeaVM C on every push, and runs on Linux.** `ios/`
-   (below) carries the spike's plugin (clone, entropy), its build-each-file
+   (below) carries the spike's plugin (clone, entropy, the three blocking
+   calls rewritten), its build-each-file
    script and the flags `docs/ios-port.md` lists. A native Linux binary runs
    Rebol's suite through its own harness, beside the JVM, and the two must
    match. This needs no Mac and catches a TeaVM regression on every push.
@@ -127,8 +125,8 @@ iOS will:
 | `http` | None: HTTP runs over the sockets | None |
 | `images` | `AndroidImage` | ImageIO (`CGImageSource`, `CGImageDestination`) |
 | `console` (a line read from the operator) | Not given | None. A script's printing is output, not this port: `LogcatOutput` on Android, the unified log (`os_log`) on iOS |
-| `pause` | `WakeablePause` | `WakeablePause` on TeaVM's green threads, wrapped to drain the C queue after each slice |
-| `tasks` | `ThreadTasks` | `ThreadTasks` on TeaVM's green threads. To prove in the simulator |
+| `pause` | `WakeablePause` | A pause of iOS's own: it sleeps in short slices with `usleep` and drains the C queue between them, waking early when an event arrives |
+| `tasks` | `ThreadTasks` | Refused: without coroutines there is no thread for a task to run on |
 | `screen` | `OneSurfaceScreen`: `AndroidSurface`, `AndroidPointers`, `AndroidKeys`, `KeyboardEdit`, `AndroidHistory`, `Density` | `OneSurfaceScreen`: Core Graphics replays the surface calls, Core Text measures text with the carried font, touches, the soft keyboard (`UITextInput`), and the edge swipes for history |
 | `windows` | `AndroidWindows`: dialogs, `PasswordDialog`, `ColourDialog`, `PickedDocuments` | `UIAlertController`, a secure text field, `UIColorPickerViewController`, `UIDocumentPickerViewController`, and `UIApplication.open` for `browse` |
 | `clipboard` | `AndroidClipboard` | `UIPasteboard` |
