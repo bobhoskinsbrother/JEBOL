@@ -549,12 +549,18 @@ public final class Molder {
     }
 
     private static String hexText(byte[] octets) {
-        StringBuilder hex = new StringBuilder();
+        StringBuilder hex = new StringBuilder(octets.length * 2);
         for (byte octet : octets) {
-            hex.append("%02X".formatted(octet & 0xFF));
+            appendOctetAsHex(hex, octet & 0xFF);
         }
         return hex.toString();
     }
+
+    private static void appendOctetAsHex(StringBuilder into, int octet) {
+        into.append(HEX_DIGITS.charAt(octet >> 4 & 0xF)).append(HEX_DIGITS.charAt(octet & 0xF));
+    }
+
+    private static final String HEX_DIGITS = "0123456789ABCDEF";
 
     private static final int PIXELS_TO_LINE = 10;
 
@@ -579,8 +585,10 @@ public final class Molder {
                 alphas.append("\n");
             }
             int[] channels = shown.readPixelAt(pixel);
-            colours.append("%02X%02X%02X".formatted(channels[0], channels[1], channels[2]));
-            alphas.append("%02X".formatted(channels[3]));
+            appendOctetAsHex(colours, channels[0]);
+            appendOctetAsHex(colours, channels[1]);
+            appendOctetAsHex(colours, channels[2]);
+            appendOctetAsHex(alphas, channels[3]);
         }
         String closing = brokenIntoLines ? "\n}" : "}";
         return opens + size + " #{" + colours

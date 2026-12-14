@@ -5,7 +5,6 @@ import org.jebol.domain.eval.BitsetActions;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
-import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CoderResult;
 import java.nio.charset.CodingErrorAction;
@@ -334,6 +333,8 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
 
     private static final byte CONTROL_THE_SCANNER_SKIPS = 0x01;
 
+    private static final int UTF8_MARK_LENGTH = 3;
+
     private byte[] copyOctetsUpTo(int endIndex) {
         byte[] octets = new byte[Math.max(0, endIndex - index)];
         for (int at = 0; at < octets.length; at++) {
@@ -431,19 +432,20 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
     }
 
     private String textBehindMark(byte[] bytes, int marked) {
-        Charset markAnnounces = switch (marked) {
-            case 8 -> StandardCharsets.UTF_8;
-            case 16 -> StandardCharsets.UTF_16BE;
-            case -16 -> StandardCharsets.UTF_16LE;
-            case 32 -> Charset.forName("UTF-32BE");
-            default -> Charset.forName("UTF-32LE");
-        };
-        int width = Math.abs(marked) == 8 ? 3 : Math.abs(marked) / 8;
+        if (marked == 8) {
+            return utf8BehindMark(bytes);
+        }
+        int width = Math.abs(marked) / 8;
+        return WideUnicode.decode(bytes, width, bytes.length, width, marked > 0)
+                .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_UTF, this));
+    }
+
+    private String utf8BehindMark(byte[] bytes) {
         try {
-            return markAnnounces.newDecoder()
+            return StandardCharsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(bytes, width, bytes.length - width))
+                    .decode(ByteBuffer.wrap(bytes, UTF8_MARK_LENGTH, bytes.length - UTF8_MARK_LENGTH))
                     .toString();
         } catch (CharacterCodingException notText) {
             throw Raised.of(EvaluationFailure.INVALID_UTF, this);

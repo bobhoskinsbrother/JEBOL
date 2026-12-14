@@ -10,8 +10,6 @@ import org.jebol.domain.value.Value;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
-import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -19,12 +17,12 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
 public final class FileSystemPort implements FilePort {
@@ -38,7 +36,7 @@ public final class FileSystemPort implements FilePort {
 
     private final Set<String> hostFilesOutsideRoot = new HashSet<>();
 
-    private final Set<RandomAccessFile> heldFiles = ConcurrentHashMap.newKeySet();
+    private final Set<RandomAccessFile> heldFiles = Collections.synchronizedSet(new HashSet<>());
 
     private FileSystemPort(Path root, boolean writable) {
         this.root = root.toAbsolutePath().normalize();
@@ -67,7 +65,7 @@ public final class FileSystemPort implements FilePort {
     }
 
     private String workingDirectory(Path target) {
-        String relativePath = withForwardSlashes(root.relativize(target));
+        String relativePath = withForwardSlashes(RelativePaths.between(root, target));
         return relativePath.isEmpty() ? "/" : "/" + relativePath + "/";
     }
 
@@ -90,7 +88,7 @@ public final class FileSystemPort implements FilePort {
         if (!landed.startsWith(realRoot)) {
             return Optional.empty();
         }
-        String beneathRoot = withForwardSlashes(realRoot.relativize(landed));
+        String beneathRoot = withForwardSlashes(RelativePaths.between(realRoot, landed));
         return Optional.of(beneathRoot.isEmpty() ? "/" : "/" + beneathRoot);
     }
 
@@ -116,7 +114,7 @@ public final class FileSystemPort implements FilePort {
             return absolute;
         }
         try {
-            return existing.toRealPath().resolve(existing.relativize(absolute));
+            return existing.toRealPath().resolve(RelativePaths.between(existing, absolute));
         } catch (IOException unreadable) {
             return absolute;
         }
@@ -176,8 +174,16 @@ public final class FileSystemPort implements FilePort {
     @Override
     public void rename(String from, String to) {
         refuseIfReadOnly();
+        Path source = resolve(from).entry();
+        Path target = resolve(to).entry();
+        if (Files.exists(target) || Files.isSymbolicLink(target)) {
+            throw new Denied("cannot-open", "cannot rename " + from);
+        }
+        if (source.toFile().renameTo(target.toFile())) {
+            return;
+        }
         try {
-            Files.move(resolve(from).entry(), resolve(to).entry());
+            Files.move(source, target);
         } catch (IOException refused) {
             throw new Denied("cannot-open", "cannot rename " + from);
         }
@@ -225,7 +231,7 @@ public final class FileSystemPort implements FilePort {
     }
 
     private String asLocationFromRoot(Path real, boolean writtenAsDirectory) {
-        String written = "/" + withForwardSlashes(findRealRootPath().relativize(real));
+        String written = "/" + withForwardSlashes(RelativePaths.between(findRealRootPath(), real));
         return writtenAsDirectory || Files.isDirectory(real) ? ensureTrailingSlash(written) : written;
     }
 
@@ -254,7 +260,7 @@ public final class FileSystemPort implements FilePort {
     }
 
     private String asRebolPath(Path target, boolean isDirectory) {
-        String relative = withForwardSlashes(relativePathRoot.relativize(target));
+        String relative = withForwardSlashes(RelativePaths.between(relativePathRoot, target));
         return isDirectory ? ensureTrailingSlash(relative) : relative;
     }
 
@@ -294,10 +300,9 @@ public final class FileSystemPort implements FilePort {
     @Override
     public void writeAt(String path, long position, byte[] contents) {
         refuseIfReadOnly();
-        try (FileChannel channel = FileChannel.open(resolve(path).afterLinks(),
-                StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
-            channel.position(position);
-            channel.write(ByteBuffer.wrap(contents));
+        try (RandomAccessFile file = new RandomAccessFile(resolve(path).afterLinks().toFile(), "rw")) {
+            file.seek(position);
+            file.write(contents);
         } catch (IOException unwritable) {
             throw new Denied("cannot-open", "cannot write " + path, path);
         }
@@ -322,8 +327,11 @@ public final class FileSystemPort implements FilePort {
     }
 
     public void letGoOfEveryHeldFile() {
-        List<RandomAccessFile> held = List.copyOf(heldFiles);
-        heldFiles.removeAll(held);
+        List<RandomAccessFile> held;
+        synchronized (heldFiles) {
+            held = List.copyOf(heldFiles);
+            heldFiles.clear();
+        }
         held.forEach(FileSystemPort::closeHeld);
     }
 
@@ -378,7 +386,7 @@ public final class FileSystemPort implements FilePort {
         try {
             Deque<String> segments = new ArrayDeque<>();
             if (!path.startsWith("/")) {
-                addEach(withForwardSlashes(root.relativize(relativePathRoot)), segments);
+                addEach(withForwardSlashes(RelativePaths.between(root, relativePathRoot)), segments);
             }
             addEach(path, segments);
             Path resolved = root;
@@ -393,7 +401,7 @@ public final class FileSystemPort implements FilePort {
 
     private Path followLinksFrom(Path underRoot, String writtenPath) {
         Path realRoot = findRealRootPath();
-        Path landed = new LinksFollowed(writtenPath).from(realRoot, root.relativize(underRoot));
+        Path landed = new LinksFollowed(writtenPath).from(realRoot, RelativePaths.between(root, underRoot));
         if (!landed.startsWith(realRoot)) {
             throw denyOutsideRoot(writtenPath);
         }
@@ -561,7 +569,7 @@ public final class FileSystemPort implements FilePort {
                 return walked;
             }
             try {
-                return existing.toRealPath().resolve(existing.relativize(walked));
+                return existing.toRealPath().resolve(RelativePaths.between(existing, walked));
             } catch (IOException unresolvable) {
                 return walked;
             }
