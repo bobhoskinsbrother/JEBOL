@@ -48,7 +48,6 @@ class TheSiteInChromeEndToEndTest {
     private static final String NAVIGATION_OVERLAYS = "com.android.internal.systemui.navbar.";
     private static final String GESTURAL_NAVIGATION = NAVIGATION_OVERLAYS + "gestural";
     private static final String CUSTOM_TAB_SESSION = "android.support.customtabs.extra.SESSION";
-    private static final String EPHEMERAL_BROWSING = "androidx.browser.customtabs.extra.ENABLE_EPHEMERAL_BROWSING";
 
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private final UiDevice device = UiDevice.getInstance(instrumentation);
@@ -91,7 +90,6 @@ class TheSiteInChromeEndToEndTest {
         Bundle session = new Bundle();
         session.putBinder(CUSTOM_TAB_SESSION, null);
         opening.putExtras(session);
-        opening.putExtra(EPHEMERAL_BROWSING, true);
         return opening;
     }
 

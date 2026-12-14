@@ -65,19 +65,23 @@ guard AXIsProcessTrusted() else {
     print("untrusted")
     exit(4)
 }
-guard let running = NSWorkspace.shared.runningApplications.first(where: {
-    $0.executableURL?.lastPathComponent == processName
-}) else {
-    print(processName + " is not running")
-    exit(5)
+func runningProcess() -> NSRunningApplication? {
+    return NSWorkspace.shared.runningApplications.first(where: {
+        $0.executableURL?.lastPathComponent == processName
+    })
 }
-let application = AXUIElementCreateApplication(running.processIdentifier)
-var observer: AXObserver?
-AXObserverCreate(running.processIdentifier, { _, _, _, _ in }, &observer)
-for change in changes {
-    AXObserverAddNotification(observer!, application, change as CFString, nil)
+
+func awaitLaunch(until deadline: Date) -> NSRunningApplication? {
+    let launches = NSWorkspace.shared.observe(\.runningApplications, options: [.new]) { _, _ in }
+    defer { launches.invalidate() }
+    var found = runningProcess()
+    while found == nil && deadline.timeIntervalSinceNow > 0 {
+        CFRunLoopRunInMode(.defaultMode, deadline.timeIntervalSinceNow, true)
+        found = runningProcess()
+    }
+    return found
 }
-CFRunLoopAddSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(observer!), .defaultMode)
+
 FileManager.default.createFile(atPath: "watching", contents: nil)
 if arguments[5] == "when-told" {
     let folder = open(".", O_EVTONLY)
@@ -98,6 +102,17 @@ if arguments[5] == "when-told" {
     told.cancel()
 }
 let giveUpAt = Date().addingTimeInterval(patience)
+guard let running = awaitLaunch(until: giveUpAt) else {
+    print("absent: " + processName + " never ran")
+    exit(3)
+}
+let application = AXUIElementCreateApplication(running.processIdentifier)
+var observer: AXObserver?
+AXObserverCreate(running.processIdentifier, { _, _, _, _ in }, &observer)
+for change in changes {
+    AXObserverAddNotification(observer!, application, change as CFString, nil)
+}
+CFRunLoopAddSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(observer!), .defaultMode)
 var seen: [String] = []
 while true {
     seen = []
