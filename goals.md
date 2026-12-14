@@ -28,8 +28,11 @@ thread in place of the browser's worker (decision 28):
 - **One thread for JEBOL, one interpreter at a time.** Swift starts a
   thread that runs `main`. TeaVM's runtime lets only that thread run Java,
   and without coroutines there are no other Java threads. A headless job
-  still running when the user opens the app finishes first, inside iOS's
-  budget for it, and the app's script starts after.
+  still running when the user opens the app is stopped through the stop
+  flag, as an escape halts a script, Swift tells iOS the task did not
+  finish, and the app's script starts. What a stopped job leaves behind,
+  a file half written or state it meant to save, is still to be settled
+  when step 2 is planned (owner, 2026-12-14).
 - **Swift never touches a Java object.** Everything from iOS (touches, keys,
   the lifecycle, location fixes, camera frames, a job firing, an answer to a
   question JEBOL asked) arrives as bytes. Swift appends them to a queue in C,

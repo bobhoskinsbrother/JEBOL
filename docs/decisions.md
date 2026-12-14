@@ -5095,8 +5095,12 @@ is goal 3.
   in its coroutine transformation. What follows from it:
   - A firing goes to the running app's interpreter when there is one, so
     the only interpreter that ever runs without the app is a headless job's.
-    One still running when the user opens the app finishes first, inside
-    iOS's own budget for it, and the app's script starts after.
+    One still running when the user opens the app is stopped through the
+    stop flag, as an escape halts a script; Swift tells iOS the task did not
+    finish, and the app's script starts at once rather than after up to
+    30 s of the job (owner, 2026-12-14). What a stopped job leaves behind is
+    not settled yet: the owner is unsure what stopping does to a script's
+    state, and that is decided when the bridge is planned.
   - The core's three blocking calls (`Object.wait`, `ReferenceQueue.remove`
     with a timeout, and the pause's sleep) are rewritten by the build's
     TeaVM plugin, as the spike did, and the pause drains the queue from
