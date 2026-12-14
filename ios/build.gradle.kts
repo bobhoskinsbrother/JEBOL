@@ -19,7 +19,8 @@ sourceSets {
     main {
         java {
             srcDir(webTeavmSources)
-            include("org/jebol/ios/**", "org/teavm/classlib/**", "org/jebol/adapter/web/EveryLibraryResource.java")
+            include("org/jebol/ios/**", "org/teavm/classlib/**", "org/jebol/adapter/web/EveryLibraryResource.java",
+                    "org/jebol/adapter/web/Utf8EncoderKeepsSurrogatePairsWhole.java")
         }
         resources.srcDir(layout.buildDirectory.dir("generated/resource-list"))
     }
