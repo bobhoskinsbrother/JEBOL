@@ -5059,7 +5059,7 @@ Settled with the owner, 2026-12-12.
   code, and Windows already makes press-and-hold a right click. Pinch and
   rotate on Linux trackpads, and rotate on Windows, which Java never receives.
 
-## 89. iOS runs the core through TeaVM's C backend, with coroutines on
+## 89. iOS runs the core through TeaVM's C backend, without coroutines
 
 Settled with the owner, 2026-12-13, after two spikes. What they measured,
 and every flag and workaround, is in `docs/ios-port.md`. What is left to do
@@ -5080,16 +5080,29 @@ is goal 3.
 - **Not OpenJDK Mobile.** It runs an interpreter under JEBOL's own interpreter.
 - **Not a web view.** It pauses JEBOL in the background, and every call to
   iOS becomes an asynchronous message.
-- **Coroutines on.** TeaVM's C runtime has one heap and lets one operating
-  system thread run Java. With coroutines on, `java.lang.Thread` becomes
-  TeaVM's green threads on that one thread. They switch wherever one blocks:
-  `wait`, a pause slice, a question to Swift. So several interpreters can
-  interleave, as two do on Android when a headless job is still running and
-  the user opens the app. The blocking calls the core already makes
-  (`Object.wait`, `Thread.sleep`, `ReferenceQueue.remove`) work as they are,
-  so no plugin has to rewrite them. The cost, measured: about 15 to 25% in
-  speed, and a binary of 42 MB rather than 22 MB. The owner chose it over a
-  single interpreter that has to finish before another can start.
+- **Coroutines off: one interpreter runs at a time.** TeaVM's C runtime has
+  one heap and lets one operating system thread run Java. Coroutines would
+  have made `java.lang.Thread` into green threads on that thread, so that two
+  interpreters could interleave, and this decision first chose them for that.
+  Turned on, they miscompile: TeaVM's C for a loop that swaps two variables
+  after an inner loop holding a call that can suspend reads the wrong one, so
+  `Arrays.sort` with a comparator returns its array unsorted, and 54 of
+  Rebol's vector and series assertions fail. The answers are wrong with no
+  error, any of the core's loops of that shape could be hit, and TeaVM's
+  master of 2026-12-09 still does it. Coroutines also cost about 37% on the
+  additions and make the binary 61 MB rather than 22 MB. So the owner chose,
+  2026-12-14, a single interpreter at a time over a fork of TeaVM with a fix
+  in its coroutine transformation. What follows from it:
+  - A firing goes to the running app's interpreter when there is one, so
+    the only interpreter that ever runs without the app is a headless job's.
+    One still running when the user opens the app finishes first, inside
+    iOS's own budget for it, and the app's script starts after.
+  - The core's three blocking calls (`Object.wait`, `ReferenceQueue.remove`
+    with a timeout, and the pause's sleep) are rewritten by the build's
+    TeaVM plugin, as the spike did, and the pause drains the queue from
+    Swift between the slices it sleeps.
+  - Rebol's `task!` has no thread to run on, so the tasks port is refused
+    on iOS, as the processes port is.
 - **TeaVM's defects are worked around from outside.** TeaVM does not accept
   pull requests written by Claude. Every defect so far yielded to its plugin
   interface, to C that JEBOL links in, or to a compiler flag, and none needed

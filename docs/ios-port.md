@@ -75,9 +75,8 @@ same runs.
   speed and size: with them, the generated C is 297 MB and the binary 42 MB;
   without, 168 MB and 22 MB, and about 15 to 25% faster. Turning them off
   makes TeaVM refuse any blocking call, and the core has three, listed under
-  "Blocking calls". Decision 89 turns them on all the same, for TeaVM's green
-  threads, so that several interpreters can interleave, and so the blocking
-  calls need no rewriting.
+  "Blocking calls". Decision 89 keeps them off. Turned on, they miscompile:
+  see "Coroutines miscompile a swap" below.
 - **One generated file at a time.** TeaVM writes a single `all.c` that
   includes every other file. Compiling it as one unit at `-O2` peaks at 7 to
   9 GB of memory, and three such builds at once brought down the development
@@ -117,8 +116,8 @@ same runs.
 
 ### Blocking calls
 
-With coroutines off, TeaVM refuses these, so the spike's plugin rewrote the
-calls. With coroutines on, as decision 89 chose, they stay as they are:
+With coroutines off, as decision 89 keeps them, TeaVM refuses these, so the
+build's plugin rewrites the calls:
 
 - `SeriesMemory.hasFinishedCollection` waits up to 500 ms on a
   `ReferenceQueue`. TeaVM's `System.gc()` is a full collection that queues
@@ -129,6 +128,36 @@ calls. With coroutines on, as decision 89 chose, they stay as they are:
   The wait becomes a sleep, and the timeout is the answer. On iOS, frames would
   come from the Swift side.
 - The pause port sleeps with `usleep`, where the JVM uses `Thread.sleep`.
+
+### Coroutines miscompile a swap
+
+Tried on 2026-12-13 with TeaVM 0.17.1 and again with its master of
+2026-12-09 (d65d671), built from source. With `asyncEnabled = true`, every
+file of Rebol's suite gave the same output as the build without coroutines
+except two: 50 assertions of `vector-test` and 4 of `series-test` failed,
+all of them sorting a vector or computing its statistics.
+
+`VectorQuery.sortAscending` sorts with TeaVM's own `Arrays.sort(T[],
+Comparator)`, which merges into a second array and swaps the two at the end
+of each pass:
+
+```java
+Object[] tmp = first;
+first = second;
+second = tmp;
+```
+
+With coroutines on, the comparator's call can suspend, and the C TeaVM
+generates for that swap reads `tmp = second`, so both names end on one
+array and the sort returns its input unchanged. Compiling that one file at
+`-O0` gives the same, so it is TeaVM's C and not gcc. A copy of the sort in
+the probe fails the same way; a swap after a single suspending call, with
+no inner loop, is compiled correctly. The likely place is
+`CoroutineTransformation`, which redefines the variables it restores after
+a resume and then rebuilds SSA with `PhiUpdater`, but that is not proven.
+
+The same build ran the additions in 4.95 s against 3.6 s without
+coroutines, and its binary is 61 MB.
 
 ### Adapters iOS needs
 
@@ -243,15 +272,15 @@ cycles its scripts make cannot stay under the limit.
 
 ## The route
 
-TeaVM's C backend, with coroutines on (decision 89). It is faster, its
+TeaVM's C backend, without coroutines (decision 89). It is faster, its
 memory has a ceiling and it collects cycles. Its cost is the work J2ObjC
 would have saved:
 
 - **One thread.** No other thread may touch TeaVM's objects, and iOS's main
-  thread must not block. So JEBOL runs on a thread of its own, with TeaVM's
-  green threads inside it, and touches, camera frames, location and
-  lifecycle events go to it through a queue, while draw lists come back.
-  Goal 3 says how.
+  thread must not block. So JEBOL runs on a thread of its own, one
+  interpreter at a time, and touches, camera frames, location and lifecycle
+  events go to it through a queue, while draw lists come back. Goal 3 says
+  how.
 - **A C bridge.** Swift calls a few exported C functions and passes bytes; it
   does not see JEBOL's classes.
 - **Adapters in C.** Files and digests were done in the spike. Sockets, TLS,
