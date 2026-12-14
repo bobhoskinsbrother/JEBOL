@@ -11,7 +11,6 @@ import org.jebol.domain.value.BitsetValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.Raised;
 
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -19,7 +18,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntPredicate;
 import java.util.zip.Adler32;
@@ -734,7 +732,7 @@ public final class Encodings {
     private static byte[] inflate(byte[] octets, boolean raw) {
         Inflater inflater = new Inflater(raw);
         try {
-            inflater.setInput(octets);
+            inflater.setInput(raw ? withDummyByteRawInflateAsksFor(octets) : octets);
             Octets into = new Octets();
             byte[] page = new byte[8192];
             while (!inflater.finished()) {
@@ -751,6 +749,10 @@ public final class Encodings {
         } finally {
             inflater.end();
         }
+    }
+
+    private static byte[] withDummyByteRawInflateAsksFor(byte[] octets) {
+        return Arrays.copyOf(octets, octets.length + 1);
     }
 
     public boolean cloak(boolean decode, byte[] octets, byte[] key) {
@@ -788,39 +790,12 @@ public final class Encodings {
         return digestOf(cycled, "sha1");
     }
 
-    public String textDecodedAs(byte[] octets, Charset charset) {
-        boolean bigEndian = "UTF-32BE".equalsIgnoreCase(charset.name());
-        if (!bigEndian && !"UTF-32LE".equalsIgnoreCase(charset.name())) {
-            return new String(octets, charset);
-        }
-        return decodeUtf32KeepingLeadingMark(octets, bigEndian);
-    }
-
-    private String decodeUtf32KeepingLeadingMark(
-            byte[] octets, boolean bigEndian) {
-        StringBuilder text = new StringBuilder();
-        for (int at = 0; at + 4 <= octets.length; at += 4) {
-            int point = 0;
-            for (int each = 0; each < 4; each++) {
-                int octet = octets[at + (bigEndian ? each : 3 - each)] & 0xFF;
-                point = (point << 8) | octet;
-            }
-            text.appendCodePoint(point);
-        }
-        return text.toString();
-    }
-
-    public Optional<Charset> findCharsetNamed(String asked) {
-        String canonical = codepages.getOrDefault(asked.toLowerCase(Locale.ROOT), asked);
-        try {
-            return Optional.of(Charset.forName(canonical));
-        } catch (IllegalArgumentException unknown) {
-            return Optional.empty();
-        }
+    public String canonicalCharacterSetName(String asked) {
+        return codepages.getOrDefault(asked.toLowerCase(Locale.ROOT), asked);
     }
 
     private static final String REBOL_CODEPAGES =
-            "UTF-8:65001,CP65001;"
+            "UTF-8:65001,UTF8,CP65001;"
             + "UTF-16LE:1200,UTF16LE,UCS-2LE,UCS2LE,UCS-2-INTERNAL,CP1200;"
             + "UTF-16BE:1201,UTF16BE,UCS-2BE,UCS2BE,unicodeFFFE,CP1201;"
             + "UTF-32LE:12000,UTF32LE,UCS-4LE,UCS4LE,CP12000;"
@@ -855,6 +830,7 @@ public final class Encodings {
         Map<String, String> found = new HashMap<>();
         for (String group : REBOL_CODEPAGES.split(";")) {
             String[] halves = group.split(":", 2);
+            found.put(halves[0].toLowerCase(Locale.ROOT), halves[0]);
             for (String spelling : halves[1].split(",")) {
                 found.put(spelling.toLowerCase(Locale.ROOT), halves[0]);
             }

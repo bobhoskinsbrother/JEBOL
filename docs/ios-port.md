@@ -93,8 +93,8 @@ same runs.
   | `-fwrapv` | The generated C assumes Java's wrapping integer arithmetic. Without it, `Double.toString(0.5)` throws `IndexOutOfBoundsException` at `-O2`, as do 0.1, 0.3, 0.05 and 5e10 |
   | `-fno-optimize-crc` (gcc 15 only) | gcc 15's new CRC pass miscompiles the table loop in the CRC32 class's static initialiser: it deletes the rest of the function, `ret` included, and execution falls into the next function. Clang has no such pass |
   | `-Dsetjmp=_setjmp -Dlongjmp=_longjmp` (Apple) | TeaVM runs a `setjmp` for every Java `try` block. Apple's `setjmp` also saves the signal mask, a system call each time; `_setjmp` does not. This made the additions 6.8 times faster (12.2 s to 1.8 s) and boot a third faster |
-  | `-Wno-error=int-conversion` | TeaVM's C for `Molder.renderImage` reuses one variable for an integer and a pointer, which gcc 14+ and clang reject |
   | `-Wno-error=incompatible-pointer-types` | TeaVM passes an `Address` as `int32_t*` to C functions that take other pointer types |
+  | `-Werror=int-conversion` | Kept an error on purpose. TeaVM's C for `Molder.renderImage` once reused one variable for an integer and a pointer, boxing the arguments of `"%02X".formatted(...)`; the core now writes its hex digits itself, and a reuse like it fails the build rather than running |
 
 - **The heap.** The default starting heap (1 MB, growing as needed) works once
   the clone defect below is worked around. A `maxHeapSize` of 2048 or more
@@ -107,11 +107,16 @@ same runs.
 | --- | --- | --- |
 | `Object.cloneLowLevel` sizes an array's elements with `RuntimeClass.isPrimitive(cls)`, which asks about the array class, not `cls.itemType` | Cloning a `byte[]` copies 8 bytes per element and writes past the new array, so the heap is corrupted. With a 1 GB starting heap the excess usually fell on free space, which hid it | A `ClassHolderTransformer` in the build's plugin replaces the method's body with a call to a corrected copy |
 | `SecureRandom.nextBytes` uses the browser's crypto | No randomness on C | The same plugin replaces it with a call to `arc4random_buf`, through `@Import`. That function exists in glibc and in the iOS SDK; `getentropy` is not in the iOS SDK |
-| `Path.relativize` mishandles a path that starts with the other, and the root | `IndexOutOfBoundsException` | The file port computes relative paths from the names itself |
+| `Path.relativize` mishandles a path that starts with the other, and the root | `IndexOutOfBoundsException` | The file port computes relative paths from the names itself, in `RelativePaths` |
+| `Path.resolve` onto an empty path joins with a separator, so `Path.of("").resolve("a")` is `/a`, where the JDK gives `a` | A relative path built up from an empty one becomes absolute: every file not yet written resolved to the filesystem's root and was refused as outside the script's root | `RelativePaths` builds its names first and makes the path with one `getPath("", names...)`, which skips the empty part on both |
+| `RandomAccessFile.close` drops its file without closing it | A positioned write is never flushed, so `write/seek` and a port's appends change nothing, and every such write leaks a C file handle, of which iOS allows 256 | The plugin rewrites `close` to close the file first |
+| `Files.move` refuses a directory | RENAME of a directory fails | The file port renames with `File.renameTo`, which is C's `rename`, and falls back to `Files.move`, which can also copy a file to another filesystem |
+| The UTF-8 encoder, when a high surrogate is the last character of its 512-character chunk, stops without stepping back over it | The high surrogate is lost and the low one encoded alone as `?`, so a string with a character above U+FFFF at such a place is corrupted by `getBytes`, and LOAD of a long script with an emoji fails with `bad-header`. TeaVM's master has the same code, and the web build shares it | The plugin makes `UTF8Charset.newEncoder` return JEBOL's own encoder, which keeps a pair whole, in TeaVM's classlib package so TeaVM resolves it as its own |
+| Only UTF-8, US-ASCII, ISO-8859-1 and the three UTF-16s, no UTF-32 and no other code page | `Charset.forName` refuses, so ICONV of nearly every code page fails | UTF-16 and UTF-32 behind a byte order mark are decoded by the core's own `WideUnicode`. ICONV asks the host's character sets: the JDK's on the JVM and the C `iconv(3)` natively, which is what R3 itself calls on every system but Windows |
+| A command-line argument holding a four-byte UTF-8 character | The program crashes with a segmentation fault; the same text read from a file runs | None needed on iOS, whose app takes no arguments; the suite runner passes only ASCII |
 | `teavm_file_homeDirectory` reads `getpwuid(getuid())->pw_dir` without checking for `NULL` | Every iOS program crashes the first time it reads any system property, because an iOS process's user is not in the password database | A `getpwuid` linked into the executable asks the real one first and otherwise returns `$HOME` |
-| `Inflater` in raw mode (`nowrap`) needs the extra dummy input byte that Java's `Inflater` documents; the JDK copes without it | `decompress ... 'deflate` and gzip fail on some streams | Not yet fixed: `Encodings.inflate` should pass the byte, which the documented contract asks for on every platform |
-| No UTF-16LE charset | `UnsupportedCharsetException` | Not yet handled |
-| No `MessageDigest`, `FileChannel`, `System.getenv()` or `ConcurrentHashMap.newKeySet()` | The JVM adapters do not compile | iOS needs its own adapters anyway; see below |
+| `Inflater` in raw mode (`nowrap`) needs the extra dummy input byte that Java's `Inflater` documents; the JDK copes without it | `decompress ... 'deflate` and gzip fail on some streams | `Encodings.inflate` passes the byte, which the documented contract asks for on every platform |
+| No `MessageDigest`, `FileChannel`, `System.getenv()` or `ConcurrentHashMap.newKeySet()` | The JVM adapters do not compile | The file port writes at a position with `RandomAccessFile` and holds its files in a synchronised set; digests, the environment and the machine are `ios/`'s own adapters, below |
 | TeaVM 0.16.0, the web build's version, throws `ArrayIndexOutOfBoundsException` in its coroutine transformation | The core does not compile | Use 0.17.1 |
 
 ### Blocking calls
@@ -128,6 +133,9 @@ build's plugin rewrites the calls:
   The wait becomes a sleep, and the timeout is the answer. On iOS, frames would
   come from the Swift side.
 - The pause port sleeps with `usleep`, where the JVM uses `Thread.sleep`.
+
+The plugin is `ios/`'s `NativeRuntimePlugin`, which also holds the four
+workarounds above that rewrite TeaVM's own classes.
 
 ### Coroutines miscompile a swap
 
@@ -161,33 +169,41 @@ coroutines, and its binary is 61 MB.
 
 ### Adapters iOS needs
 
-The probe used:
+`ios/` carries them, beside the plugin:
 
-- **Files:** a copy of `FileSystemPort`, with `writeAt` using
-  `RandomAccessFile` in place of `FileChannel`, a synchronised `HashSet` in
-  place of `newKeySet`, and its own `relativize`.
-- **Digests:** a small C header that calls CommonCrypto on Apple and OpenSSL
-  elsewhere. Every method `JvmDigests` offers matched the JVM, keyed digests
-  included. CommonCrypto has no SHA-3, which JEBOL could supply from its own
-  pure-Java `Sha3`, as `JvmDigests` does.
+- **Files:** the core's own `FileSystemPort`, which now compiles for TeaVM.
+- **Digests:** `NativeDigests`, over `jebol_native.h`, which calls
+  CommonCrypto on Apple and OpenSSL elsewhere. CommonCrypto has no SHA-3, so
+  SHA-3 is the core's pure-Java `Sha3` on both, as in `JvmDigests`.
+- **Character sets:** `NativeCharacterSets`, over C's `iconv(3)`, as R3's
+  ICONV is. A sequence the conversion cannot take becomes U+FFFD decoding and
+  `?` encoding, as the JDK's do, so the two builds give the same answers.
 - **Environment:** a fixed map, since `System.getenv()` is missing.
-- **Machine:** `PropertiesMachine` reports `os.name` as `TeaVM`, so Rebol's
-  `system/platform` is `TeaVM`, and tests guarded for Linux or macOS are
-  skipped. iOS needs a machine port of its own.
+- **Machine:** `PropertiesMachine`, given the system's name from `uname`, so
+  `system/platform` is `Linux` natively where the spike's said `TeaVM`.
 - **Crypto ciphers:** the web build's stand-ins, which refuse. That is the
   same gap the web build has; on iOS it would be CommonCrypto and Security.
 
 ### What differs from the JVM
 
-The 12 files that differ between native Linux and the JVM:
+`./gradlew -p ios nativeSuite` runs each of the 66 files of Rebol's suite
+that JEBOL runs, from `rebol3-source/`, through Rebol's own harness, natively
+and on the JVM, and requires the same output. It leaves out the two that
+reach the internet. Six differ, all for the crypto stand-ins, and
+`ios/differs-natively.txt` names each with its reason:
+`crypt-port-test`, `crypt-port-ccm-test`, `crypt-port-gcm-test`,
+`crypt-test`, `rsa-test` and `dh-test`. The run fails on any other file
+that differs, and on a listed file that stops differing.
 
-| Files | Cause |
-| --- | --- |
-| `crypt-port-test`, `crypt-port-ccm-test`, `crypt-port-gcm-test`, `crypt-test`, `rsa-test`, `dh-test` | The crypto stand-ins refuse |
-| `compress-test`, `port-test` | Raw inflate (above) |
-| `series-test`, `unicode-test` | No UTF-16LE charset |
-| `file-test` | `system/platform` is `TeaVM`, so its Linux-only tests are skipped |
-| `protect-test` | A JEBOL defect, on the JVM too, since fixed: binding a block to an object that had hidden one of its words threw `IllegalStateException` from `Context.contextHolding` ("no context holds "f"; ask knows() first") when nothing above the object held the word. R3 leaves such a word as it was. Rebol's harness reached it and JEBOL's own grading did not |
+Getting there found, besides the TeaVM defects above, one fault in JEBOL
+on the JVM too. Binding a block to an object that had hidden one of its
+words threw `IllegalStateException` from `Context.contextHolding` when
+nothing above the object held the word. R3 leaves such a word as it was.
+Rebol's harness reached it and JEBOL's own grading did not.
+
+A file runs as Rebol's own `run-tests.r3` runs it, `wrap load`, not `do`:
+DO moves into the script's folder, and the suite's paths are written from
+the folder above.
 
 ### Running it in the simulator
 
@@ -283,8 +299,8 @@ would have saved:
   how.
 - **A C bridge.** Swift calls a few exported C functions and passes bytes; it
   does not see JEBOL's classes.
-- **Adapters in C.** Files and digests were done in the spike. Sockets, TLS,
-  ciphers and UTF-16 remain, through Apple's C APIs and `@Import`.
+- **Adapters in C.** Files, digests and character sets are done. Sockets,
+  TLS and ciphers remain, through Apple's C APIs and `@Import`.
 
 ## The probes
 
@@ -293,5 +309,7 @@ from the IDE's index. It holds the main class, the plugin (clone, entropy and
 blocking calls), the file and digest adapters, `probe_digests.h` and
 `probe_home.c`. Beside it are `build-each-file.sh`, `run-suite.sh` (the JVM
 or native) and `run-suite-in-simulator.sh`. `spikes/j2objc` holds the J2ObjC
-source rewriter, the compatibility class and the `isEmpty` category. If this
-route is taken, the probe becomes `ios/`'s build rather than being rewritten.
+source rewriter, the compatibility class and the `isEmpty` category. The
+probe has since become `ios/`'s build: `compileNative` compiles TeaVM's C a
+file at a time with `ios/compile-c.sh`, and `nativeSuite` runs
+`ios/run-suite.sh`. CI runs it on Linux on every push.

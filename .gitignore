@@ -21,6 +21,9 @@
 /optional/*/build/
 /desktop/build/
 /web/build/
+/ios/build/
+/ios/.gradle/
+/ios/.kotlin/
 /devtools/build/
 /test-targets/build/
 /examples/*/build/

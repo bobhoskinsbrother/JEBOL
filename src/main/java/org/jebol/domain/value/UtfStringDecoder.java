@@ -1,9 +1,5 @@
 package org.jebol.domain.value;
 
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.Charset;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 
 public final class UtfStringDecoder {
@@ -24,6 +20,10 @@ public final class UtfStringDecoder {
 
     private static final int UTF8_MARK_LENGTH = 3;
 
+    private static final int UTF16_WIDTH = 2;
+
+    private static final int UTF32_WIDTH = 4;
+
     public static Decoded decode(byte[] bytes, int from) {
         int remaining = bytes.length - from;
         if (remaining <= 0) {
@@ -33,16 +33,16 @@ public final class UtfStringDecoder {
             return decodeUtf8(bytes, from + UTF8_MARK_LENGTH);
         }
         if (startsWith(bytes, from, 0xFE, 0xFF)) {
-            return decodeByMark(bytes, from, 2, StandardCharsets.UTF_16BE);
+            return decodeByMark(bytes, from, UTF16_WIDTH, true);
         }
         if (startsWith(bytes, from, 0xFF, 0xFE, 0x00, 0x00)) {
-            return decodeByMark(bytes, from, 4, Charset.forName("UTF-32LE"));
+            return decodeByMark(bytes, from, UTF32_WIDTH, false);
         }
         if (startsWith(bytes, from, 0xFF, 0xFE)) {
-            return decodeByMark(bytes, from, 2, StandardCharsets.UTF_16LE);
+            return decodeByMark(bytes, from, UTF16_WIDTH, false);
         }
         if (startsWith(bytes, from, 0x00, 0x00, 0xFE, 0xFF)) {
-            return decodeByMark(bytes, from, 4, Charset.forName("UTF-32BE"));
+            return decodeByMark(bytes, from, UTF32_WIDTH, true);
         }
         return decodeUtf8(bytes, from);
     }
@@ -116,16 +116,10 @@ public final class UtfStringDecoder {
         return at < bytes.length ? bytes[at] & 0xFF : 0;
     }
 
-    private static Decoded decodeByMark(byte[] bytes, int from, int markLength, Charset charset) {
-        try {
-            return new Text(charset.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(bytes, from + markLength, bytes.length - from - markLength))
-                    .toString());
-        } catch (CharacterCodingException notText) {
-            return new Refused(from);
-        }
+    private static Decoded decodeByMark(byte[] bytes, int from, int width, boolean bigEndian) {
+        return WideUnicode.decode(bytes, from + width, bytes.length, width, bigEndian)
+                .<Decoded>map(Text::new)
+                .orElseGet(() -> new Refused(from));
     }
 
     private static boolean startsWith(byte[] bytes, int from, int... mark) {

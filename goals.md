@@ -70,39 +70,30 @@ Android's doze.
 
 **Steps:**
 
-1. **The core builds for TeaVM C on every push, and runs on Linux.** `ios/`
-   (below) carries the spike's plugin (clone, entropy, the three blocking
-   calls rewritten), its build-each-file
-   script and the flags `docs/ios-port.md` lists. A native Linux binary runs
-   Rebol's suite through its own harness, beside the JVM, and the two must
-   match. This needs no Mac and catches a TeaVM regression on every push.
-   Fixed in the core first:
-   - `Encodings.inflate` passes the dummy byte raw inflate needs;
-   - `Molder.renderImage` no longer makes TeaVM reuse one variable for an
-     integer and a pointer;
-   - UTF-16LE does not depend on the JDK's charsets.
-2. **The same in the simulator, on the CI Mac.** `xcrun simctl spawn` runs
-   the binary and the suite inside a simulator this stage creates and
-   deletes. The binary lives on the internal disk: on an external volume,
-   macOS asks for permission before the simulator's loader may open it.
-3. **The bridge and a minimal app.** The JEBOL thread, the C queue, draw
+1. **Rebol's suite in the simulator, on the CI Mac.** As `./gradlew -p ios
+   nativeSuite` does on Linux on every push, `xcrun simctl spawn` runs the
+   binary and the suite inside a simulator this stage creates and deletes,
+   and the output must match the JVM's. The binary lives on the internal
+   disk: on an external volume, macOS asks for permission before the
+   simulator's loader may open it.
+2. **The bridge and a minimal app.** The JEBOL thread, the C queue, draw
    lists out, the stop flag, and a SwiftUI app whose one view shows
    `1 + 2`. Then the same on a phone, with signing.
-4. **The app.** The view replays the surface calls. Touches, the keyboard,
+3. **The app.** The view replays the surface calls. Touches, the keyboard,
    and pausing and resuming are handled as on Android, using the 2010 GUI's
    touch work (decisions 79 and 88). iOS has no system back gesture, so the
    app recognises a swipe from the left edge as back and from the right edge
    as forward, the way a browser on the phone does (`spec/nav.allium`).
-5. **iOS's ports**, the ones in the table below that need nothing from iOS's
+4. **iOS's ports**, the ones in the table below that need nothing from iOS's
    UI or devices: files, digests, ciphers, environment, machine, network,
    TLS, images, console and tasks.
-6. **The services** in the table above.
-7. **iOS's own features**, the rest of the table below: the screen's input
+5. **The services** in the table above.
+6. **iOS's own features**, the rest of the table below: the screen's input
    and dialogs, clipboard, notifications, location, camera and MIDI. Each
    has a Swift half that talks to JEBOL through the queue.
-8. **A gate on the simulator**, as on Android: the examples driven in the
+7. **A gate on the simulator**, as on Android: the examples driven in the
    app, a gate of its own.
-9. **The packager makes an iOS app from the same `app.reb`**
+8. **The packager makes an iOS app from the same `app.reb`**
    (`jebol-devtools`, decision 78). The packager is a Gradle plugin, as
    Android's own build is Gradle, and iOS is built by Xcode.
    The owner, 2026-11-21: how the one packager reaches Xcode is asked when
@@ -113,12 +104,13 @@ iOS will:
 
 | Port | Android | iOS |
 | --- | --- | --- |
-| `files` | The app's store folder (`FileSystemPort`) | The app's sandbox, through TeaVM's file classes: the spike's copy of `FileSystemPort`, without `FileChannel` and with its own `relativize` |
+| `files` | The app's store folder (`FileSystemPort`) | The app's sandbox, through TeaVM's file classes: the core's own `FileSystemPort`, which compiles for TeaVM |
 | `carriedFiles` | `ClasspathFiles` | `ClasspathFiles`: TeaVM compiles the resources into the binary |
-| `digests` | `JvmDigests` | CommonCrypto, with SHA-3 from the core's own `Sha3`. The spike's `probe_digests.h` does all but SHA-3 |
+| `digests` | `JvmDigests` | CommonCrypto, with SHA-3 from the core's own `Sha3`: `ios/`'s `NativeDigests`, which is OpenSSL on Linux |
+| `characterSets` | `JvmCharacterSets`, the JDK's | C's `iconv(3)`, as R3's ICONV: `ios/`'s `NativeCharacterSets` |
 | Ciphers (`javax.crypto`) | The JDK's | CommonCrypto and Security. Today the web's stand-ins refuse, which fails six of Rebol's suite files |
 | `environment` | `AndroidEnvironment` | A map. TeaVM has no `System.getenv()` |
-| `machine` | `AndroidMachine` | An iOS machine port: the system, its version and the home folder. `PropertiesMachine` reports `TeaVM` |
+| `machine` | `AndroidMachine` | An iOS machine port: the system, its version and the home folder. On Linux, `ios/` gives `PropertiesMachine` the system's name from `uname` |
 | `processes` | Refused | Refused: Apple does not allow an app to start another program |
 | `network` | `JavaSocket` | Sockets through `@Import`, or Network.framework. TeaVM has no sockets |
 | `secureTransport`, `certificateAuthority` | `JavaSecureTransport`, `JavaCertificateAuthority` | Network.framework's TLS, with `SecTrust` as the authority |
@@ -139,8 +131,9 @@ iOS will:
 **Where it lives** (2026-11-29). As Android does: an `ios/` build of its own
 that takes the core through `includeBuild("..")`, and that the root build
 includes only on a Mac with Xcode, as it includes `android/` only where it
-finds an SDK (decision 73). Step 1's Linux build is the exception: it needs
-only TeaVM and a C compiler. `ios/` holds the TeaVM plugin, iOS's adapters,
+finds an SDK (decision 73). Its Linux build is the exception: it needs only
+TeaVM and a C compiler, and `./gradlew -p ios nativeSuite` runs it on any
+machine with both. `ios/` holds the TeaVM plugin, iOS's adapters,
 the C queue and the Swift bridge, the Xcode project's template, and iOS's
 suites, outside `allTests`. `devtools/` gets only `PackageIos`, and carries
 what `ios/` builds, as it carries Android's runtime. Extensions are compiled
