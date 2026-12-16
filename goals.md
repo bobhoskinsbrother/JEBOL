@@ -30,9 +30,8 @@ thread in place of the browser's worker (decision 28):
   and without coroutines there are no other Java threads. A headless job
   still running when the user opens the app is stopped through the stop
   flag, as an escape halts a script, Swift tells iOS the task did not
-  finish, and the app's script starts. What a stopped job leaves behind,
-  a file half written or state it meant to save, is still to be settled
-  when step 2 is planned (owner, 2026-12-14).
+  finish, and the app's script starts. The interrupted job's state follows
+  decision 89: its interpreter is discarded, not its external effects.
 - **Swift never touches a Java object.** Everything from iOS (touches, keys,
   the lifecycle, location fixes, camera frames, a job firing, an answer to a
   question JEBOL asked) arrives as bytes. Swift appends them to a queue in C,
@@ -73,15 +72,36 @@ Android's doze.
 
 **Steps:**
 
-1. **Rebol's suite in the simulator, on the CI Mac.** As `./gradlew -p ios
-   nativeSuite` does on Linux on every push, `xcrun simctl spawn` runs the
-   binary and the suite inside a simulator this stage creates and deletes,
-   and the output must match the JVM's. The binary lives on the internal
-   disk: on an external volume, macOS asks for permission before the
-   simulator's loader may open it.
 2. **The bridge and a minimal app.** The JEBOL thread, the C queue, draw
    lists out, the stop flag, and a SwiftUI app whose one view shows
    `1 + 2`. Then the same on a phone, with signing.
+
+   **Plan:**
+   - Test the interrupted-job contract of decision 89: the app gets a fresh
+     interpreter, the job's resources close, external effects are not rolled
+     back, and the job is reported unfinished before the app starts.
+   - Define the byte-message contract and ownership first: C copies every
+     queued payload, Swift never holds a Java reference, and only the JEBOL
+     thread enters TeaVM. Draw-list delivery copies its bytes before
+     dispatching them to the main thread. Replies identify the request they
+     complete, so a stopped run cannot answer a later run's request.
+   - Write failing native tests for copying payloads, ordering concurrent
+     producers, waking a paused interpreter, and stopping a computing script
+     that never waits. Test that stopping and starting never runs two
+     interpreters together, and that stale messages cannot cross runs.
+   - Implement the queue, wakeable pause and external stop flag behind the
+     core's existing host and interruption contracts. Add an entry point
+     that chooses the heap maximum at startup rather than using TeaVM's
+     generated fixed maximum. Test the chosen limit and a memory warning's
+     full collection separately from the UI.
+   - Build the unsigned simulator app. Its displayed result must come from
+     evaluating `1 + 2` through the bridge, not from Swift; test that result,
+     main-thread delivery, stop/start and lifecycle changes. Full surface
+     rendering and input stay in the following step.
+   - Run the native bridge tests on Linux and in the simulator, the app's
+     simulator tests on the CI Mac, and the core's unit and functional
+     suites before committing. Then try the app on a phone with the owner's
+     signing identity; no signing secret goes into the repository.
 3. **The app.** The view replays the surface calls. Touches, the keyboard,
    and pausing and resuming are handled as on Android, using the 2010 GUI's
    touch work (decisions 79 and 88). iOS has no system back gesture, so the

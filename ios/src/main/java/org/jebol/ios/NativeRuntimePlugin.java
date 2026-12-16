@@ -1,6 +1,7 @@
 package org.jebol.ios;
 
 import org.jebol.adapter.web.Utf8EncoderKeepsSurrogatePairsWhole;
+import org.teavm.interop.Address;
 import org.teavm.model.ClassHolder;
 import org.teavm.model.ClassHolderTransformer;
 import org.teavm.model.ClassHolderTransformerContext;
@@ -21,6 +22,7 @@ import org.teavm.vm.spi.TeaVMPlugin;
 
 import java.lang.ref.Reference;
 import java.lang.ref.ReferenceQueue;
+import java.util.Map;
 
 public class NativeRuntimePlugin implements TeaVMPlugin {
 
@@ -30,7 +32,88 @@ public class NativeRuntimePlugin implements TeaVMPlugin {
         host.add(new CloneArraysByItemSize());
         host.add(new BlockingCallsOnOneThread());
         host.add(new RandomAccessFileClosesItsFile());
+        host.add(new FileAttributesFromStat());
+        host.add(new FileTimeKeepsItsInstant());
+        host.add(new CollectionKeepsNextObjectIntact());
         host.add(new Utf8EncoderKeepsSurrogatePairsWhole());
+    }
+
+    private static final class CollectionKeepsNextObjectIntact implements ClassHolderTransformer {
+
+        @Override
+        public void transformClass(ClassHolder holder, ClassHolderTransformerContext context) {
+            if (!holder.getName().equals("org.teavm.runtime.GC")) {
+                return;
+            }
+            MethodHolder fixHeap = holder.getMethod(new MethodDescriptor("fixHeap", void.class));
+            ProgramEmitter emitter = ProgramEmitter.create(fixHeap, context.getHierarchy());
+            ValueEmitter freeChunks = emitter.getField(holder.getName(), "freeChunks", ValueType.INTEGER);
+            emitter.when(freeChunks.isGreaterThan(emitter.constant(0))).thenDo(() -> {
+                ValueEmitter chunk = emitter.getField(holder.getName(), "currentChunk",
+                        ValueType.object("org.teavm.runtime.FreeChunk"));
+                ValueEmitter start = chunk.invokeVirtual("toAddress", Address.class);
+                ValueEmitter limit = emitter.getField(holder.getName(), "currentChunkLimit", ValueType.parse(Address.class));
+                emitter.when(start.invokeVirtual("isLessThan", boolean.class, limit).isTrue()).thenDo(() -> {
+                    chunk.setField("classReference", emitter.constant(0));
+                    chunk.setField("size", limit.invokeVirtual("toLong", long.class)
+                            .sub(start.invokeVirtual("toLong", long.class)).cast(int.class));
+                });
+            });
+            emitter.exit();
+        }
+    }
+
+    private static final class FileAttributesFromStat implements ClassHolderTransformer {
+
+        private static final ValueType VIRTUAL_FILE = ValueType.object("org.teavm.runtime.fs.VirtualFile");
+        private static final ValueType C_VIRTUAL_FILE = ValueType.object("org.teavm.backend.c.runtime.fs.CVirtualFile");
+        private static final ValueType FILE_TIME = ValueType.object("java.nio.file.attribute.FileTime");
+        private static final Map<String, String> READERS = Map.of(
+                "lastModifiedTime", "modified",
+                "lastAccessTime", "accessed",
+                "creationTime", "created",
+                "size", "size");
+
+        @Override
+        public void transformClass(ClassHolder holder, ClassHolderTransformerContext context) {
+            if (!holder.getName().equals("java.nio.file.impl.DefaultFileSystemProvider$2")) {
+                return;
+            }
+            READERS.forEach((method, reader) -> {
+                ValueType answer = method.equals("size") ? ValueType.LONG : FILE_TIME;
+                MethodHolder attribute = holder.getMethod(new MethodDescriptor(method, answer));
+                ProgramEmitter emitter = ProgramEmitter.create(attribute, context.getHierarchy());
+                ValueEmitter self = emitter.var(0, ValueType.object(holder.getName()));
+                ValueEmitter path = self.getField("val$vfile", VIRTUAL_FILE)
+                        .cast(C_VIRTUAL_FILE)
+                        .getField("path", ValueType.object("java.lang.String"));
+                emitter.invoke(FileStat.class.getName(), reader, answer, path).returnValue();
+            });
+        }
+    }
+
+    private static final class FileTimeKeepsItsInstant implements ClassHolderTransformer {
+
+        private static final int PARAMETERS_OF_VALUE_UNIT_AND_INSTANT = 3;
+
+        @Override
+        public void transformClass(ClassHolder holder, ClassHolderTransformerContext context) {
+            if (!holder.getName().equals("java.nio.file.attribute.FileTime")) {
+                return;
+            }
+            MethodHolder constructor = holder.getMethods().stream()
+                    .filter(method -> method.getName().equals("<init>")
+                            && method.parameterCount() == PARAMETERS_OF_VALUE_UNIT_AND_INSTANT)
+                    .findFirst()
+                    .orElseThrow();
+            ProgramEmitter emitter = ProgramEmitter.create(constructor, context.getHierarchy());
+            ValueEmitter self = emitter.var(0, ValueType.object(holder.getName()));
+            self.invokeSpecial("java.lang.Object", "<init>");
+            self.setField("value", emitter.var(1, holder.getField("value").getType()));
+            self.setField("unit", emitter.var(2, holder.getField("unit").getType()));
+            self.setField("instant", emitter.var(3, holder.getField("instant").getType()));
+            emitter.exit();
+        }
     }
 
     private static final class RandomAccessFileClosesItsFile implements ClassHolderTransformer {
@@ -118,8 +201,8 @@ public class NativeRuntimePlugin implements TeaVMPlugin {
             MethodHolder cloneLowLevel = holder.getMethod(
                     new MethodDescriptor("cloneLowLevel", RuntimeObject.class, RuntimeObject.class));
             ProgramEmitter emitter = ProgramEmitter.create(cloneLowLevel, context.getHierarchy());
-            emitter.invoke(CloneWithItemSize.class, "cloneLowLevel", RuntimeObject.class,
-                    emitter.var(1, RuntimeObject.class)).returnValue();
+            emitter.invoke(CloneWithItemSize.class, "cloneObject", Object.class,
+                    emitter.var(1, Object.class)).returnValue();
         }
     }
 

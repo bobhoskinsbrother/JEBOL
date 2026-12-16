@@ -241,3 +241,19 @@ The flags (`-Pemulators`, `-Pdevice`, `-PendToEndDevice`, `-Pclasses`) are in
 - **`android.experimental.self-instrumenting`:** the tests run in the test
   APK's own process, as Macrobenchmark's do, so force-stopping, killing and
   relaunching the app never ends them.
+
+## ios/build.gradle.kts
+
+- **Two C targets use the same generated code:** `compileNative` builds for
+  the current machine, and `compileSimulator` uses Xcode's iOS simulator SDK.
+  `nativeSuite` and `simulatorSuite` each compare Rebol's suite with the JVM.
+  Their inputs include the reference suite, the selected files and the list
+  of expected differences, so changing any of them invalidates the run.
+- **The runtime checks call the generated collector.** `compileNativeRuntimeChecks`
+  and `compileSimulatorRuntimeChecks` link the boundary checks with TeaVM's
+  generated `GC.c`, discarding unused functions so no interpreter is needed.
+  Each suite runs them before starting Rebol's files.
+- **A simulator is temporary.** The runner creates and boots its own device,
+  keeps both executables and every test's working folder on the internal
+  disk, and shuts down and deletes the device on exit. The details are in
+  `docs/ios-port.md`.

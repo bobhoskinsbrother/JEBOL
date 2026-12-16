@@ -78,46 +78,83 @@ val generatedC = layout.buildDirectory.dir("generated/teavm/c")
 val nativeBinary = layout.buildDirectory.file("native/jebol")
 val compileJobs = providers.gradleProperty("compileJobs").orElse("8")
 
-val compileNative = tasks.register<Exec>("compileNative") {
-    group = "build"
-    description = "Compile TeaVM's C one file at a time into a native program for this machine"
-    dependsOn("generateC")
-    inputs.dir(generatedC)
-    inputs.dir("src/main/c")
-    inputs.file("compile-c.sh")
-    outputs.file(nativeBinary)
-    commandLine(
-        "bash", file("compile-c.sh").absolutePath,
-        generatedC.get().asFile.absolutePath,
-        file("src/main/c").absolutePath,
-        nativeBinary.get().asFile.absolutePath,
-        compileJobs.get()
-    )
-}
+val simulatorBinary = layout.buildDirectory.file("simulator/jebol")
+
+fun compileTask(name: String, what: String, binary: Provider<RegularFile>, target: String) =
+    tasks.register<Exec>(name) {
+        group = "build"
+        description = "Compile TeaVM's C one file at a time into $what"
+        dependsOn("generateC")
+        inputs.dir(generatedC)
+        inputs.dir("src/main/c")
+        inputs.file("compile-c.sh")
+        outputs.file(binary)
+        commandLine(
+            "bash", file("compile-c.sh").absolutePath,
+            generatedC.get().asFile.absolutePath,
+            file("src/main/c").absolutePath,
+            binary.get().asFile.absolutePath,
+            compileJobs.get(),
+            target
+        )
+    }
+
+val compileNative = compileTask("compileNative", "a native program for this machine", nativeBinary, "this-machine")
+val compileSimulator = compileTask("compileSimulator", "a program for the iOS simulator", simulatorBinary, "simulator")
+
+val nativeRuntimeChecks = layout.buildDirectory.file("native/gc-bounds")
+val simulatorRuntimeChecks = layout.buildDirectory.file("simulator/gc-bounds")
+
+fun compileRuntimeChecksTask(name: String, binary: Provider<RegularFile>, target: String) =
+    tasks.register<Exec>(name) {
+        group = "verification"
+        description = "Compile checks of the generated native runtime"
+        dependsOn("generateC")
+        inputs.dir(generatedC)
+        inputs.dir("src/runtimeTest/c")
+        inputs.file("compile-runtime-checks.sh")
+        outputs.file(binary)
+        commandLine("bash", file("compile-runtime-checks.sh").absolutePath,
+                generatedC.get().asFile.absolutePath, binary.get().asFile.absolutePath, target)
+    }
+
+val compileNativeRuntimeChecks = compileRuntimeChecksTask("compileNativeRuntimeChecks", nativeRuntimeChecks, "this-machine")
+val compileSimulatorRuntimeChecks = compileRuntimeChecksTask("compileSimulatorRuntimeChecks", simulatorRuntimeChecks, "simulator")
 
 val rebolTests = layout.projectDirectory.dir("../rebol3-source/src/tests")
 
-tasks.register<Exec>("nativeSuite") {
-    group = "verification"
-    description = "Run Rebol's suite through its own harness natively and on the JVM, and require the same output"
-    dependsOn(compileNative, "jvmClasses")
-    val jvmClasspath = sourceSets["jvm"].runtimeClasspath
-    inputs.files(jvmClasspath)
-    inputs.file(nativeBinary)
-    inputs.file("differs-natively.txt")
-    inputs.file("run-suite.sh")
-    val results = layout.buildDirectory.dir("native-suite")
-    outputs.dir(results)
-    val javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
-    doFirst {
-        environment("JEBOL_JAVA", javaLauncher.get().executablePath.asFile.absolutePath)
-        environment("JEBOL_JVM_CLASSPATH", jvmClasspath.asPath)
+fun suiteTask(name: String, where: String, compile: TaskProvider<Exec>, binary: Provider<RegularFile>,
+              compileChecks: TaskProvider<Exec>, checks: Provider<RegularFile>, runner: String) =
+    tasks.register<Exec>(name) {
+        group = "verification"
+        description = "Run Rebol's suite through its own harness $where and on the JVM, and require the same output"
+        dependsOn(compile, compileChecks, "jvmClasses")
+        val jvmClasspath = sourceSets["jvm"].runtimeClasspath
+        inputs.files(jvmClasspath)
+        inputs.file(binary)
+        inputs.file(checks)
+        inputs.file("differs-natively.txt")
+        inputs.files("run-suite.sh", runner)
+        inputs.dir(rebolTests)
+        inputs.dir("../src/testFixtures/resources/rebol-suite")
+        val results = layout.buildDirectory.dir(name.replace(Regex("([A-Z])"), "-$1").lowercase())
+        outputs.dir(results)
+        val javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+        doFirst {
+            environment("JEBOL_JAVA", javaLauncher.get().executablePath.asFile.absolutePath)
+            environment("JEBOL_JVM_CLASSPATH", jvmClasspath.asPath)
+        }
+        commandLine(
+            "bash", file(runner).absolutePath,
+            binary.get().asFile.absolutePath,
+            rebolTests.asFile.absolutePath,
+            file("differs-natively.txt").absolutePath,
+            results.get().asFile.absolutePath,
+            checks.get().asFile.absolutePath
+        )
     }
-    commandLine(
-        "bash", file("run-suite.sh").absolutePath,
-        nativeBinary.get().asFile.absolutePath,
-        rebolTests.asFile.absolutePath,
-        file("differs-natively.txt").absolutePath,
-        results.get().asFile.absolutePath
-    )
-}
+
+suiteTask("nativeSuite", "natively", compileNative, nativeBinary,
+        compileNativeRuntimeChecks, nativeRuntimeChecks, "run-suite.sh")
+suiteTask("simulatorSuite", "in a new iOS simulator", compileSimulator, simulatorBinary,
+        compileSimulatorRuntimeChecks, simulatorRuntimeChecks, "run-suite-in-simulator.sh")

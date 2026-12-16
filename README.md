@@ -103,6 +103,7 @@ src/main/resources/org/jebol/mezz/
 desktop/         the command line, the desktop's window, and what ships
 web/             the browser's program, its page and its service worker
 android/         the Android runtime and app, a build of its own
+ios/             the TeaVM C build and iOS simulator suite, a build of its own
 devtools/        jebol-devtools, the Gradle plugin that packages an app
 extensions/      the extension jars: SQLite and R3's own
 optional/        R3's Bulk compressors, which the core leaves out
@@ -145,6 +146,8 @@ later.
 ./gradlew endToEndTests    # the command line, a real browser, local servers
 ./gradlew networkTests     # the suite assertions that need the network
 ./gradlew -p android androidTests   # Android's suites, on emulators
+./gradlew -p ios nativeSuite        # native C against the JVM, on Linux or macOS
+./gradlew -p ios simulatorSuite     # the same in a temporary iOS simulator, on a Mac
 ```
 
 `allTests` needs two more things, and each names itself when it is missing:
@@ -165,4 +168,5 @@ included. Every run archives its results in `test-history/`.
 - [`docs/porting-guide.md`](docs/porting-guide.md): how to port a function, and what the authorities are
 - [`docs/rebol-findings.md`](docs/rebol-findings.md): what reading Rebol's source turned up about Rebol
 - [`docs/web-port.md`](docs/web-port.md), [`docs/android-port.md`](docs/android-port.md): how those ports are put together
+- [`docs/ios-port.md`](docs/ios-port.md): the native build, simulator suite and TeaVM workarounds
 - [`docs/writing-an-extension.md`](docs/writing-an-extension.md): an extension jar of one's own
