@@ -4,10 +4,20 @@ native=$1
 tests=$2
 expected_differences=$3
 results=$4
+runtime_checks=$5
 here=$(cd "$(dirname "$0")" && pwd)
 selected=$here/../src/testFixtures/resources/rebol-suite
 network=$selected/needs-the-network.txt
-rm -rf "$results" && mkdir -p "$results/native" "$results/jvm" "$results/roots"
+roots=${JEBOL_SUITE_ROOTS:-$results/roots}
+seconds_for_one_file=600
+export JEBOL_NATIVE_SYSTEM_NAME=${JEBOL_NATIVE_SYSTEM_NAME:-$(uname -s)}
+rm -rf "$results" && mkdir -p "$results/native" "$results/jvm" "$roots"
+
+within_time() {
+    perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]: $!"' "$seconds_for_one_file" "$@"
+}
+
+within_time "$runtime_checks" || exit $?
 
 listed_in() {
     sed -n 's/^\([A-Za-z0-9_.-]*\.r3\).*/\1/p' "$1" | sed 's/\.r3$//'
@@ -18,17 +28,23 @@ reaches_the_network=$(listed_in "$network")
 
 run_one() {
     local runtime=$1 name=$2 root
-    root=$(mktemp -d -p "$results/roots" "$name-$runtime-XXXX")
-    cp -r "$tests/." "$root/"
+    root=$roots/$name-$runtime
+    rm -rf "$root" && mkdir -p "$root"
+    cp -R "$tests/." "$root/"
     local script="change-dir %/ import %quick-test-module.r3 ***start-run*** \"$name\" wrap load %units/$name.r3 ***end-run***"
     if [ "$runtime" = native ]; then
-        (cd "$root" && timeout 600 "$native" "$script" "$root") > "$results/native/$name.txt" 2>&1
+        (cd "$root" && within_time "$native" "$script" "$root") > "$results/native/$name.txt" 2>&1
     else
-        (cd "$root" && timeout 600 "$JEBOL_JAVA" -cp "$JEBOL_JVM_CLASSPATH" org.jebol.ios.RunScriptOnJvm \
+        (cd "$root" && within_time "$JEBOL_JAVA" -cp "$JEBOL_JVM_CLASSPATH" org.jebol.ios.RunScriptOnJvm \
             "$script" "$root") > "$results/jvm/$name.txt" 2>&1
     fi
     echo "exit $?" >> "$results/$runtime/$name.txt"
     rm -rf "$root"
+}
+
+without_clock_times() {
+    sed -E 's#[0-9]{1,2}-[A-Z][a-z]{2}-[0-9]{4}/[0-9]{1,2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?#<clock>#g' \
+        "$results/$1/$2.txt" > "$results/$1/$2.compared"
 }
 
 unexpected=()
@@ -42,7 +58,9 @@ for file in "$selected"/*.r3; do
     run_one native "$name"
     run_one jvm "$name"
     compared=$((compared + 1))
-    if cmp -s "$results/native/$name.txt" "$results/jvm/$name.txt"; then
+    without_clock_times native "$name"
+    without_clock_times jvm "$name"
+    if cmp -s "$results/native/$name.compared" "$results/jvm/$name.compared"; then
         if grep -qx "$name" <<<"$expected"; then
             stale+=("$name")
         fi
@@ -53,12 +71,12 @@ done
 
 echo "$compared of Rebol's suite files run natively and on the JVM, results in $results"
 status=0
-for name in "${unexpected[@]}"; do
+for name in ${unexpected[@]+"${unexpected[@]}"}; do
     echo "DIFFERS natively: $name"
-    diff "$results/jvm/$name.txt" "$results/native/$name.txt" | head -20
+    diff "$results/jvm/$name.compared" "$results/native/$name.compared" | head -20
     status=1
 done
-for name in "${stale[@]}"; do
+for name in ${stale[@]+"${stale[@]}"}; do
     echo "SAME natively, so it leaves $(basename "$expected_differences"): $name"
     status=1
 done

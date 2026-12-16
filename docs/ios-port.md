@@ -106,6 +106,7 @@ same runs.
 | Defect | Effect | Workaround |
 | --- | --- | --- |
 | `Object.cloneLowLevel` sizes an array's elements with `RuntimeClass.isPrimitive(cls)`, which asks about the array class, not `cls.itemType` | Cloning a `byte[]` copies 8 bytes per element and writes past the new array, so the heap is corrupted. With a 1 GB starting heap the excess usually fell on free space, which hid it | A `ClassHolderTransformer` in the build's plugin replaces the method's body with a call to a corrected copy |
+| `GC.fixHeap` writes a free header even when an allocation exactly consumed the current chunk | An explicit collection overwrites the next live object's header with a zero-length free chunk. The collector then loops forever or crashes; the root path's length changed which allocations reached this boundary | The plugin formats a remaining chunk only when its start is below its limit. A C regression calls the generated function with an exhausted chunk, the smallest remaining chunk, and no free chunks |
 | `SecureRandom.nextBytes` uses the browser's crypto | No randomness on C | The same plugin replaces it with a call to `arc4random_buf`, through `@Import`. That function exists in glibc and in the iOS SDK; `getentropy` is not in the iOS SDK |
 | `Path.relativize` mishandles a path that starts with the other, and the root | `IndexOutOfBoundsException` | The file port computes relative paths from the names itself, in `RelativePaths` |
 | `Path.resolve` onto an empty path joins with a separator, so `Path.of("").resolve("a")` is `/a`, where the JDK gives `a` | A relative path built up from an empty one becomes absolute: every file not yet written resolved to the filesystem's root and was refused as outside the script's root | `RelativePaths` builds its names first and makes the path with one `getPath("", names...)`, which skips the empty part on both |
@@ -113,6 +114,10 @@ same runs.
 | `Files.move` refuses a directory | RENAME of a directory fails | The file port renames with `File.renameTo`, which is C's `rename`, and falls back to `Files.move`, which can also copy a file to another filesystem |
 | The UTF-8 encoder, when a high surrogate is the last character of its 512-character chunk, stops without stepping back over it | The high surrogate is lost and the low one encoded alone as `?`, so a string with a character above U+FFFF at such a place is corrupted by `getBytes`, and LOAD of a long script with an emoji fails with `bad-header`. TeaVM's master has the same code, and so does the web build's 0.16.0, where the worker dies instead | The transformer `Utf8EncoderKeepsSurrogatePairsWhole` makes `UTF8Charset.newEncoder` return JEBOL's own encoder, which keeps a pair whole, in TeaVM's classlib package so TeaVM resolves it as its own. Both live in `web/src/teavm/java`: the web build installs the transformer through its `WebRuntimePlugin`, and `ios/` through its own plugin |
 | Only UTF-8, US-ASCII, ISO-8859-1 and the three UTF-16s, no UTF-32 and no other code page | `Charset.forName` refuses, so ICONV of nearly every code page fails | UTF-16 and UTF-32 behind a byte order mark are decoded by the core's own `WideUnicode`. ICONV asks the host's character sets: the JDK's on the JVM and the C `iconv(3)` natively, which is what R3 itself calls on every system but Windows |
+| The console writes each code point with `putwchar`, after `setlocale(LC_ALL, "")` | Anything above ASCII is mangled or lost when the process has no UTF-8 locale, which is how `simctl spawn` and an iOS app start: `´` came out as a lone byte and U+FEFF not at all | `ios/`'s `main` gives `System.out` and `System.err` streams that write their UTF-8 bytes to descriptors 1 and 2 with `write` |
+| The default time zone is UTC | `now` and every file date lose the machine's zone | `ios/`'s `main` sets Java's default zone to the one C names: `TZ`, else the zone database entry `/etc/localtime` links to, which is how Linux, macOS and iOS all name it |
+| The file attributes give every time as the last modified one, and read the size by opening the file and seeking to its end | QUERY's created and accessed dates are wrong, and the query itself, through glibc's `fseek`, reads the file and moves its access time | The plugin makes each attribute read `stat` (`statx` on Linux, for the birth time), as the JDK does |
+| `FileTime`'s constructor drops the `Instant` it is given | Every file time is cut to milliseconds | The plugin rewrites the constructor to keep it |
 | A command-line argument holding a four-byte UTF-8 character | The program crashes with a segmentation fault; the same text read from a file runs | None needed on iOS, whose app takes no arguments; the suite runner passes only ASCII |
 | `teavm_file_homeDirectory` reads `getpwuid(getuid())->pw_dir` without checking for `NULL` | Every iOS program crashes the first time it reads any system property, because an iOS process's user is not in the password database | A `getpwuid` linked into the executable asks the real one first and otherwise returns `$HOME` |
 | `Inflater` in raw mode (`nowrap`) needs the extra dummy input byte that Java's `Inflater` documents; the JDK copes without it | `decompress ... 'deflate` and gzip fail on some streams | `Encodings.inflate` passes the byte, which the documented contract asks for on every platform |
@@ -134,7 +139,7 @@ build's plugin rewrites the calls:
   come from the Swift side.
 - The pause port sleeps with `usleep`, where the JVM uses `Thread.sleep`.
 
-The plugin is `ios/`'s `NativeRuntimePlugin`, which also holds the four
+The plugin is `ios/`'s `NativeRuntimePlugin`, which also installs the
 workarounds above that rewrite TeaVM's own classes.
 
 ### Coroutines miscompile a swap
@@ -195,6 +200,13 @@ reach the internet. Six differ, all for the crypto stand-ins, and
 `crypt-test`, `rsa-test` and `dh-test`. The run fails on any other file
 that differs, and on a listed file that stops differing.
 
+Before comparing the suite, both runners execute the native runtime boundary
+checks in `ios/src/runtimeTest/c/gc-bounds.c`. These call TeaVM's generated
+`teavm_gc_fixHeap` directly, without mocking its implementation. The exhausted
+chunk case failed before the transformer was installed. With it installed,
+the Linux `series-test` run also completes at every root path length from 60
+through 80, including the lengths that previously hung.
+
 Getting there found, besides the TeaVM defects above, one fault in JEBOL
 on the JVM too. Binding a block to an object that had hidden one of its
 words threw `IllegalStateException` from `Context.contextHolding` when
@@ -216,6 +228,22 @@ executable in a booted simulator, without building an app. Two things to know:
   only someone at the Mac can answer.
 - A crash leaves a report in `~/Library/Logs/DiagnosticReports/`, with the
   crashing function named.
+
+`./gradlew -p ios simulatorSuite` does this on a Mac. `compileSimulator`
+builds the binary with Xcode's clang for `arm64-apple-ios17.0-simulator`,
+and `ios/run-suite-in-simulator.sh` creates a simulator of an iPhone the
+newest iOS runtime supports, boots it, and copies the binary into the
+device's own `data/tmp`. It then runs the same comparison as on Linux, each
+file's folder copied there too, through `simctl spawn`, and deletes the
+device when it is done or has failed. macOS has no GNU `timeout`, so both
+runners bound a file with Perl's `alarm`, which outlives the `exec`.
+
+Two things keep the comparison about the core. The JVM side is told the
+system name the simulated binary reports (`Darwin`), so both take the same
+branches of a test guarded by `system/platform`. And both outputs have the
+clock times they print masked before they are compared, since the JVM runs
+each file seconds after the native side; the zone is left in, so a zone
+that differs still shows.
 
 ## J2ObjC
 

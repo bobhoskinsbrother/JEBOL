@@ -5098,9 +5098,12 @@ is goal 3.
     One still running when the user opens the app is stopped through the
     stop flag, as an escape halts a script; Swift tells iOS the task did not
     finish, and the app's script starts at once rather than after up to
-    30 s of the job (owner, 2026-12-14). What a stopped job leaves behind is
-    not settled yet: the owner is unsure what stopping does to a script's
-    state, and that is decided when the bridge is planned.
+    30 s of the job (owner, 2026-12-14). The app starts a fresh interpreter:
+    the stopped job's variables are discarded and its resources closed.
+    External effects, including partial file writes, remain as they were
+    made; the bridge promises no rollback. A script that needs atomic
+    persistence must arrange it explicitly, for example by writing a
+    temporary file and renaming it (owner, 2026-12-16).
   - The core's three blocking calls (`Object.wait`, `ReferenceQueue.remove`
     with a timeout, and the pause's sleep) are rewritten by the build's
     TeaVM plugin, as the spike did, and the pause drains the queue from

@@ -13,6 +13,79 @@ static int32_t jebol_system_name(void *out, int32_t capacity) {
 }
 
 #include <errno.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+static int32_t jebol_copy_name(const char *name, void *out, int32_t capacity) {
+    size_t length = strlen(name);
+    if (length == 0 || length > (size_t) capacity) return -1;
+    memcpy(out, name, length);
+    return (int32_t) length;
+}
+
+static int32_t jebol_zone_name(void *out, int32_t capacity) {
+    const char *asked = getenv("TZ");
+    if (asked != NULL && asked[0] != '\0') {
+        return jebol_copy_name(asked[0] == ':' ? asked + 1 : asked, out, capacity);
+    }
+    char target[1024];
+    ssize_t length = readlink("/etc/localtime", target, sizeof target - 1);
+    if (length < 0) return -1;
+    target[length] = '\0';
+    const char *database = strstr(target, "zoneinfo/");
+    if (database == NULL) return -1;
+    return jebol_copy_name(database + strlen("zoneinfo/"), out, capacity);
+}
+
+#include <fcntl.h>
+#include <sys/stat.h>
+
+static int32_t jebol_file_stat(void *path, void *fields) {
+    int64_t *out = (int64_t *) fields;
+#if defined(__APPLE__)
+    struct stat found;
+    if (stat((const char *) path, &found) != 0) return -1;
+    out[0] = found.st_mtimespec.tv_sec;
+    out[1] = found.st_mtimespec.tv_nsec;
+    out[2] = found.st_atimespec.tv_sec;
+    out[3] = found.st_atimespec.tv_nsec;
+    out[4] = found.st_birthtimespec.tv_sec;
+    out[5] = found.st_birthtimespec.tv_nsec;
+    out[6] = found.st_size;
+#else
+    struct statx found;
+    if (statx(AT_FDCWD, (const char *) path, 0, STATX_BASIC_STATS | STATX_BTIME, &found) != 0) return -1;
+    out[0] = found.stx_mtime.tv_sec;
+    out[1] = found.stx_mtime.tv_nsec;
+    out[2] = found.stx_atime.tv_sec;
+    out[3] = found.stx_atime.tv_nsec;
+    if (found.stx_mask & STATX_BTIME) {
+        out[4] = found.stx_btime.tv_sec;
+        out[5] = found.stx_btime.tv_nsec;
+    } else {
+        out[4] = out[0];
+        out[5] = out[1];
+    }
+    out[6] = (int64_t) found.stx_size;
+#endif
+    return 0;
+}
+
+static int32_t jebol_write(int32_t descriptor, void *bytes, int32_t count) {
+    const char *next = (const char *) bytes;
+    int32_t left = count;
+    while (left > 0) {
+        ssize_t written = write(descriptor, next, (size_t) left);
+        if (written < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        next += written;
+        left -= (int32_t) written;
+    }
+    return count;
+}
+
 #include <iconv.h>
 
 static int32_t jebol_iconv_has(void *name) {

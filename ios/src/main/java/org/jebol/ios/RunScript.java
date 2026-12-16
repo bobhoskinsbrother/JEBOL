@@ -12,6 +12,8 @@ public final class RunScript {
     }
 
     public static void main(String[] arguments) {
+        DescriptorOutput.replaceConsoleStreams();
+        SystemZone.becomeDefault();
         Properties properties = new Properties();
         properties.putAll(System.getProperties());
         properties.setProperty("os.name", SystemName.read());

@@ -4,10 +4,20 @@ generated=$1
 own_c=$2
 output=$3
 jobs=$4
-case "$(uname -s)" in
-    Darwin)
-        compiler=(clang -O2 -fwrapv -Dsetjmp=_setjmp -Dlongjmp=_longjmp)
-        libraries=(-lm)
+target=${5:-this-machine}
+apple_flags=(-O2 -fwrapv -Dsetjmp=_setjmp -Dlongjmp=_longjmp)
+case "$target-$(uname -s)" in
+    simulator-Darwin)
+        compiler=(xcrun --sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator "${apple_flags[@]}")
+        libraries=(-lm -liconv)
+        ;;
+    simulator-*)
+        echo "compile-c.sh: the iOS simulator is built on a Mac" >&2
+        exit 2
+        ;;
+    *-Darwin)
+        compiler=(clang "${apple_flags[@]}")
+        libraries=(-lm -liconv)
         ;;
     *)
         compiler=(gcc -O2 -fwrapv -fno-optimize-crc)
