@@ -219,8 +219,9 @@ the folder above.
 
 ### Running it in the simulator
 
-`xcrun simctl spawn <device> <executable> <args>` runs a command-line
-executable in a booted simulator, without building an app. Two things to know:
+`xcrun simctl spawn --standalone <device> <executable> <args>` runs a
+command-line executable against a simulator that is not booted, without
+building an app. `simctl` calls the option deprecated. Two things to know:
 
 - The executable must be on the Mac's internal disk, for example in the
   device's own `data/tmp`. On an external volume, macOS asks for permission
@@ -232,11 +233,16 @@ executable in a booted simulator, without building an app. Two things to know:
 `./gradlew -p ios simulatorSuite` does this on a Mac. `compileSimulator`
 builds the binary with Xcode's clang for `arm64-apple-ios17.0-simulator`,
 and `ios/run-suite-in-simulator.sh` creates a simulator of an iPhone the
-newest iOS runtime supports, boots it, and copies the binary into the
-device's own `data/tmp`. It then runs the same comparison as on Linux, each
-file's folder copied there too, through `simctl spawn`, and deletes the
+newest iOS runtime supports and copies the binary into the device's own
+`data/tmp`. It then runs the same comparison as on Linux, each file's folder
+copied there too, through `simctl spawn --standalone`, and deletes the
 device when it is done or has failed. macOS has no GNU `timeout`, so both
 runners bound a file with Perl's `alarm`, which outlives the `exec`.
+
+The device is never booted. A new device's first boot starts iOS's own
+processes, and PosterBoard, the wallpaper app, can stop on an assertion of its
+own while setting up, which puts a "quit unexpectedly" dialog on the Mac's
+screen and stops CI until someone closes it.
 
 Two things keep the comparison about the core. The JVM side is told the
 system name the simulated binary reports (`Darwin`), so both take the same
