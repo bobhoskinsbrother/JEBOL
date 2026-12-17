@@ -1,5 +1,6 @@
 package org.jebol.ios;
 
+import org.jebol.domain.host.HostNames;
 import org.jebol.domain.host.NetworkPort;
 import org.teavm.interop.Address;
 import org.teavm.interop.Import;
@@ -110,7 +111,16 @@ final class NativeSockets implements NetworkPort {
 
     @Override
     public Optional<String> asciiHostName(String hostName) {
-        return hostName.chars().allMatch(each -> each < LAST_ASCII_PLUS_ONE) ? Optional.of(hostName) : Optional.empty();
+        if (hostName.chars().allMatch(each -> each < LAST_ASCII_PLUS_ONE)) {
+            return Optional.of(hostName);
+        }
+        byte[] name = hostName.getBytes(StandardCharsets.UTF_8);
+        byte[] ascii = new byte[LONGEST_NAME];
+        int length = jebol_bridge_ascii_host_name(Address.ofData(name), name.length, Address.ofData(ascii),
+                ascii.length);
+        return HostNames.keepUsableAsHostName(length <= 0
+                ? Optional.empty()
+                : Optional.of(new String(ascii, 0, length, StandardCharsets.US_ASCII)));
     }
 
     @Override
@@ -421,6 +431,10 @@ final class NativeSockets implements NetworkPort {
             }
         }
     }
+
+    @Import(name = "jebol_bridge_ascii_host_name")
+    @Include("jebol_engine.h")
+    private static native int jebol_bridge_ascii_host_name(Address name, int length, Address ascii, int capacity);
 
     @Import(name = "jebol_net_poll_flag")
     @Include("jebol_net.h")
