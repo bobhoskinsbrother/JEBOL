@@ -197,6 +197,67 @@ class RsaFromTheSourceTest {
     }
 
     @Nested
+    @DisplayName("/HASH chooses the digest as R3's C chooses it")
+    class TheHashChoice {
+
+        @Test
+        @DisplayName("each of R3's seven digests signs and verifies, and only with itself")
+        void everyKnownDigestSigns() {
+            for (String digest : new String[] {"md5", "sha1", "sha224", "sha256", "sha384", "sha512", "ripemd160"}) {
+                assertThat(answerTo("rsa/verify/hash pub msg (rsa/sign/hash priv msg '" + digest + ") '" + digest))
+                        .as(digest).isEqualTo(TRUE);
+            }
+            assertThat(answerTo("rsa/verify/hash pub msg (rsa/sign/hash priv msg 'sha1) 'md5"))
+                    .isEqualTo(FALSE);
+        }
+
+        @Test
+        @DisplayName("/HASH NONE signs the data itself, which is not the SHA256 signature")
+        void noneSignsTheDataItself() {
+            assertThat(answerTo("rsa/verify/hash pub msg (rsa/sign/hash priv msg none) none"))
+                    .isEqualTo(TRUE);
+            assertThat(answerTo("(rsa/sign/hash priv msg none) = rsa/sign priv msg"))
+                    .isEqualTo(FALSE);
+            assertThat(answerTo("rsa/verify pub msg (rsa/sign/hash priv msg none)"))
+                    .isEqualTo(FALSE);
+        }
+
+        @Test
+        @DisplayName("a word naming no digest R3 signs with answers none, to sign and to verify")
+        void anUnknownDigestAnswersNone() {
+            assertThat(answerTo("none? rsa/sign/hash priv msg 'sha3-256")).isEqualTo(TRUE);
+            assertThat(answerTo("none? rsa/sign/hash priv msg 'crc32")).isEqualTo(TRUE);
+            assertThat(answerTo("none? rsa/verify/hash pub msg (rsa/sign priv msg) 'tiger")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("OAEP takes its digest from /HASH, and a block made with one does not open with another")
+        void oaepTakesItsDigestFromHash() {
+            assertThat(answerTo("msg = rsa/decrypt/oaep/hash priv (rsa/encrypt/oaep/hash pub msg 'sha1) 'sha1"))
+                    .isEqualTo(TRUE);
+            assertThat(answerTo("none? rsa/decrypt/oaep priv (rsa/encrypt/oaep/hash pub msg 'sha1)"))
+                    .isEqualTo(TRUE);
+            assertThat(answerTo("msg = rsa/decrypt/oaep priv (rsa/encrypt/oaep/hash pub msg 'sha256)"))
+                    .isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("/HASH beside /ENCRYPT or /DECRYPT without padding is bad-refines")
+        void hashWithoutPaddingIsRefused() {
+            assertThat(answerTo("""
+                    e: try [rsa/encrypt/hash pub msg 'sha1] e/id""")).isEqualTo("bad-refines");
+            assertThat(answerTo("""
+                    e: try [rsa/decrypt/hash priv msg 'sha1] e/id""")).isEqualTo("bad-refines");
+        }
+
+        @Test
+        @DisplayName("PSS with no digest signs nothing")
+        void pssWithNoDigestSignsNothing() {
+            assertThat(answerTo("none? rsa/sign/pss/hash priv msg none")).isEqualTo(TRUE);
+        }
+    }
+
+    @Nested
     @DisplayName("what it refuses, and what it merely declines")
     class TheRefusals {
 

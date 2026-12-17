@@ -186,19 +186,24 @@ coroutines, and its binary is 61 MB.
 - **Environment:** a fixed map, since `System.getenv()` is missing.
 - **Machine:** `PropertiesMachine`, given the system's name from `uname`, so
   `system/platform` is `Linux` natively where the spike's said `TeaVM`.
-- **Crypto ciphers:** the web build's stand-ins, which refuse. That is the
-  same gap the web build has; on iOS it would be CommonCrypto and Security.
+- **Ciphers and keys:** the core's own, as R3 carries its own. AES, DES and
+  triple DES, RSA with PKCS #1 v1.5, OAEP and PSS, Diffie-Hellman, and ECDH
+  and ECDSA on all eleven of R3's two-coordinate curves are Java in the core,
+  each checked in unit tests against the JDK's answers. Nothing needs a stand-in
+  any more, and a dependency rule keeps `javax.crypto` and the JDK's key classes
+  out of the domain. CommonCrypto would not have done: it has no GCM, CCM,
+  ChaCha20 or Diffie-Hellman.
 
 ### What differs from the JVM
 
 `./gradlew -p ios nativeSuite` runs each of the 66 files of Rebol's suite
 that JEBOL runs, from `rebol3-source/`, through Rebol's own harness, natively
 and on the JVM, and requires the same output. It leaves out the two that
-reach the internet. Six differ, all for the crypto stand-ins, and
-`ios/differs-natively.txt` names each with its reason:
-`crypt-port-test`, `crypt-port-ccm-test`, `crypt-port-gcm-test`,
-`crypt-test`, `rsa-test` and `dh-test`. The run fails on any other file
-that differs, and on a listed file that stops differing.
+reach the internet. None differs. `ios/differs-natively.txt` is where one
+would be named with its reason; the run fails on any file that differs and is
+not listed there, and on a listed file that stops differing. The six crypt,
+RSA and Diffie-Hellman files were listed until the core carried its own
+ciphers.
 
 Before comparing the suite, both runners execute the native runtime boundary
 checks in `ios/src/runtimeTest/c/gc-bounds.c`. These call TeaVM's generated

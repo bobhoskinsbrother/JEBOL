@@ -1,9 +1,11 @@
 package org.jebol.domain.eval.ports;
 
+import org.jebol.domain.cipher.Aes;
 import org.jebol.domain.cipher.Aria;
 import org.jebol.domain.cipher.BlockModes;
 import org.jebol.domain.cipher.Camellia;
 import org.jebol.domain.cipher.ChaCha20;
+import org.jebol.domain.cipher.Des;
 import org.jebol.domain.cipher.JoinedOctets;
 import org.jebol.domain.cipher.CounterWithCbcMac;
 import org.jebol.domain.cipher.ChaChaWithPoly1305;
@@ -11,12 +13,10 @@ import org.jebol.domain.cipher.CounterWithGalois;
 import org.jebol.domain.cipher.OneBlock;
 import org.jebol.domain.value.*;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.IvParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
-import java.security.GeneralSecurityException;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -27,11 +27,10 @@ public final class CryptPort {
 
     static final String HANDLE_TYPE = "crypt";
 
-    private record Cipherworks(String transformation, String keyAlgorithm,
-            int keyOctets, int blockOctets, Mode mode, Family family) {
+    private record Cipherworks(int keyOctets, int blockOctets, Mode mode, Family family) {
     }
 
-    private enum Family { AES, CAMELLIA, ARIA, OTHER }
+    private enum Family { AES, CAMELLIA, ARIA, DES, TRIPLE_DES, CHACHA }
 
     private enum Mode {
         CODEBOOK, CHAINED, COUNTER_WITH_GALOIS, COUNTER_WITH_CBC_MAC,
@@ -44,133 +43,27 @@ public final class CryptPort {
                 || mode == Mode.CHACHA_WITH_POLY1305;
     }
 
-    private static final Map<String, Cipherworks> SERVED = Map.ofEntries(
-            Map.entry("aes-128-ecb", new Cipherworks(
-                    "AES/ECB/NoPadding", "AES", 16, 16,
-                    Mode.CODEBOOK, Family.AES)),
-            Map.entry("aes-192-ecb", new Cipherworks(
-                    "AES/ECB/NoPadding", "AES", 24, 16,
-                    Mode.CODEBOOK, Family.AES)),
-            Map.entry("aes-256-ecb", new Cipherworks(
-                    "AES/ECB/NoPadding", "AES", 32, 16,
-                    Mode.CODEBOOK, Family.AES)),
-            Map.entry("aes-128-cbc", new Cipherworks(
-                    "AES/CBC/NoPadding", "AES", 16, 16,
-                    Mode.CHAINED, Family.AES)),
-            Map.entry("aes-192-cbc", new Cipherworks(
-                    "AES/CBC/NoPadding", "AES", 24, 16,
-                    Mode.CHAINED, Family.AES)),
-            Map.entry("aes-256-cbc", new Cipherworks(
-                    "AES/CBC/NoPadding", "AES", 32, 16,
-                    Mode.CHAINED, Family.AES)),
-            Map.entry("aes-128-ccm", new Cipherworks(
-                    "AES/ECB/NoPadding", "AES", 16, 0,
-                    Mode.COUNTER_WITH_CBC_MAC, Family.AES)),
-            Map.entry("aes-192-ccm", new Cipherworks(
-                    "AES/ECB/NoPadding", "AES", 24, 0,
-                    Mode.COUNTER_WITH_CBC_MAC, Family.AES)),
-            Map.entry("aes-256-ccm", new Cipherworks(
-                    "AES/ECB/NoPadding", "AES", 32, 0,
-                    Mode.COUNTER_WITH_CBC_MAC, Family.AES)),
-            Map.entry("aes-128-gcm", new Cipherworks(
-                    "AES/GCM/NoPadding", "AES", 16, 0,
-                    Mode.COUNTER_WITH_GALOIS, Family.AES)),
-            Map.entry("aes-192-gcm", new Cipherworks(
-                    "AES/GCM/NoPadding", "AES", 24, 0,
-                    Mode.COUNTER_WITH_GALOIS, Family.AES)),
-            Map.entry("aes-256-gcm", new Cipherworks(
-                    "AES/GCM/NoPadding", "AES", 32, 0,
-                    Mode.COUNTER_WITH_GALOIS, Family.AES)),
-            Map.entry("camellia-128-ecb", new Cipherworks(
-                    "", "", 16, 16,
-                    Mode.CODEBOOK, Family.CAMELLIA)),
-            Map.entry("camellia-192-ecb", new Cipherworks(
-                    "", "", 24, 16,
-                    Mode.CODEBOOK, Family.CAMELLIA)),
-            Map.entry("camellia-256-ecb", new Cipherworks(
-                    "", "", 32, 16,
-                    Mode.CODEBOOK, Family.CAMELLIA)),
-            Map.entry("camellia-128-cbc", new Cipherworks(
-                    "", "", 16, 16,
-                    Mode.CHAINED, Family.CAMELLIA)),
-            Map.entry("camellia-192-cbc", new Cipherworks(
-                    "", "", 24, 16,
-                    Mode.CHAINED, Family.CAMELLIA)),
-            Map.entry("camellia-256-cbc", new Cipherworks(
-                    "", "", 32, 16,
-                    Mode.CHAINED, Family.CAMELLIA)),
-            Map.entry("camellia-128-ccm", new Cipherworks(
-                    "", "", 16, 0,
-                    Mode.COUNTER_WITH_CBC_MAC, Family.CAMELLIA)),
-            Map.entry("camellia-192-ccm", new Cipherworks(
-                    "", "", 24, 0,
-                    Mode.COUNTER_WITH_CBC_MAC, Family.CAMELLIA)),
-            Map.entry("camellia-256-ccm", new Cipherworks(
-                    "", "", 32, 0,
-                    Mode.COUNTER_WITH_CBC_MAC, Family.CAMELLIA)),
-            Map.entry("camellia-128-gcm", new Cipherworks(
-                    "", "", 16, 0,
-                    Mode.COUNTER_WITH_GALOIS, Family.CAMELLIA)),
-            Map.entry("camellia-192-gcm", new Cipherworks(
-                    "", "", 24, 0,
-                    Mode.COUNTER_WITH_GALOIS, Family.CAMELLIA)),
-            Map.entry("camellia-256-gcm", new Cipherworks(
-                    "", "", 32, 0,
-                    Mode.COUNTER_WITH_GALOIS, Family.CAMELLIA)),
-            Map.entry("aria-128-ecb", new Cipherworks(
-                    "", "", 16, 16,
-                    Mode.CODEBOOK, Family.ARIA)),
-            Map.entry("aria-192-ecb", new Cipherworks(
-                    "", "", 24, 16,
-                    Mode.CODEBOOK, Family.ARIA)),
-            Map.entry("aria-256-ecb", new Cipherworks(
-                    "", "", 32, 16,
-                    Mode.CODEBOOK, Family.ARIA)),
-            Map.entry("aria-128-cbc", new Cipherworks(
-                    "", "", 16, 16,
-                    Mode.CHAINED, Family.ARIA)),
-            Map.entry("aria-192-cbc", new Cipherworks(
-                    "", "", 24, 16,
-                    Mode.CHAINED, Family.ARIA)),
-            Map.entry("aria-256-cbc", new Cipherworks(
-                    "", "", 32, 16,
-                    Mode.CHAINED, Family.ARIA)),
-            Map.entry("aria-128-ccm", new Cipherworks(
-                    "", "", 16, 0,
-                    Mode.COUNTER_WITH_CBC_MAC, Family.ARIA)),
-            Map.entry("aria-192-ccm", new Cipherworks(
-                    "", "", 24, 0,
-                    Mode.COUNTER_WITH_CBC_MAC, Family.ARIA)),
-            Map.entry("aria-256-ccm", new Cipherworks(
-                    "", "", 32, 0,
-                    Mode.COUNTER_WITH_CBC_MAC, Family.ARIA)),
-            Map.entry("aria-128-gcm", new Cipherworks(
-                    "", "", 16, 0,
-                    Mode.COUNTER_WITH_GALOIS, Family.ARIA)),
-            Map.entry("aria-192-gcm", new Cipherworks(
-                    "", "", 24, 0,
-                    Mode.COUNTER_WITH_GALOIS, Family.ARIA)),
-            Map.entry("aria-256-gcm", new Cipherworks(
-                    "", "", 32, 0,
-                    Mode.COUNTER_WITH_GALOIS, Family.ARIA)),
-            Map.entry("chacha20", new Cipherworks(
-                    "ChaCha20", "ChaCha20", 32, 16,
-                    Mode.STREAM, Family.OTHER)),
-            Map.entry("chacha20-poly1305", new Cipherworks(
-                    "ChaCha20", "ChaCha20", 32, 0,
-                    Mode.CHACHA_WITH_POLY1305, Family.OTHER)),
-            Map.entry("des_ecb", new Cipherworks(
-                    "DES/ECB/NoPadding", "DES", 8, 8,
-                    Mode.CODEBOOK, Family.OTHER)),
-            Map.entry("des3_ecb", new Cipherworks(
-                    "DESede/ECB/NoPadding", "DESede", 24, 8,
-                    Mode.CODEBOOK, Family.OTHER)),
-            Map.entry("des_cbc", new Cipherworks(
-                    "DES/CBC/NoPadding", "DES", 8, 8,
-                    Mode.CHAINED, Family.OTHER)),
-            Map.entry("des3_cbc", new Cipherworks(
-                    "DESede/CBC/NoPadding", "DESede", 24, 8,
-                    Mode.CHAINED, Family.OTHER)));
+    private static final Map<String, Cipherworks> SERVED = listServedCiphers();
+
+    private static Map<String, Cipherworks> listServedCiphers() {
+        Map<String, Cipherworks> served = new HashMap<>();
+        for (Family family : List.of(Family.AES, Family.CAMELLIA, Family.ARIA)) {
+            for (int bits : List.of(128, 192, 256)) {
+                String named = family.name().toLowerCase(Locale.ROOT) + "-" + bits + "-";
+                served.put(named + "ecb", new Cipherworks(bits / 8, 16, Mode.CODEBOOK, family));
+                served.put(named + "cbc", new Cipherworks(bits / 8, 16, Mode.CHAINED, family));
+                served.put(named + "ccm", new Cipherworks(bits / 8, 0, Mode.COUNTER_WITH_CBC_MAC, family));
+                served.put(named + "gcm", new Cipherworks(bits / 8, 0, Mode.COUNTER_WITH_GALOIS, family));
+            }
+        }
+        served.put("chacha20", new Cipherworks(32, 16, Mode.STREAM, Family.CHACHA));
+        served.put("chacha20-poly1305", new Cipherworks(32, 0, Mode.CHACHA_WITH_POLY1305, Family.CHACHA));
+        served.put("des_ecb", new Cipherworks(8, 8, Mode.CODEBOOK, Family.DES));
+        served.put("des3_ecb", new Cipherworks(24, 8, Mode.CODEBOOK, Family.TRIPLE_DES));
+        served.put("des_cbc", new Cipherworks(8, 8, Mode.CHAINED, Family.DES));
+        served.put("des3_cbc", new Cipherworks(24, 8, Mode.CHAINED, Family.TRIPLE_DES));
+        return Map.copyOf(served);
+    }
 
     private static final List<String> IN_CATALOGUE_ORDER = List.of(
             "aes-128-ecb", "aes-192-ecb", "aes-256-ecb",
@@ -211,7 +104,6 @@ public final class CryptPort {
         private int tagOctets;
         private int toAuthenticateOctets;
 
-        private Cipher running;
         private ChaCha20 streaming;
         private byte[] heldBack = new byte[0];
         private byte[] ready = new byte[0];
@@ -491,17 +383,13 @@ public final class CryptPort {
         if (works.mode() == Mode.CHACHA_WITH_POLY1305) {
             return;
         }
-        if (works.family() == Family.CAMELLIA || works.family() == Family.ARIA) {
-            working.chaining = fitTo(working.vector, Camellia.BLOCK);
-            return;
-        }
         if (works.mode() == Mode.STREAM) {
             byte[] whole = fitTo(working.vector, WIDEST_VECTOR);
             working.streaming = new ChaCha20(fitTo(working.key, works.keyOctets()),
                     Arrays.copyOf(whole, CHACHA20_COUNTER_AT), readCounterMostSignificantFirstAfterNonce(whole));
             return;
         }
-        working.running = makeCipherFor(working, works.mode() == Mode.CHAINED);
+        working.chaining = fitTo(working.vector, works.blockOctets());
     }
 
     private OneBlock makeBlockCipherBehind(
@@ -509,40 +397,14 @@ public final class CryptPort {
 
         Cipherworks works = working.works();
         byte[] key = fitTo(working.key, works.keyOctets());
-        if (works.family() == Family.CAMELLIA) {
-            return Camellia.keyWith(key, undoing);
-        }
-        if (works.family() == Family.ARIA) {
-            return Aria.keyWith(key, undoing);
-        }
-        try {
-            return OneBlock.useJvmAes(key);
-        } catch (GeneralSecurityException | UnsupportedOperationException refused) {
-            throw Raised.of(EvaluationFailure.INVALID_SPEC,
-                    WordValue.of(working.algorithm));
-        }
-    }
-
-    private Cipher makeCipherFor(Working working, boolean needsVector) {
-        Cipherworks works = working.works();
-        try {
-            Cipher cipher = Cipher.getInstance(works.transformation());
-            int direction = working.decrypting
-                    ? Cipher.DECRYPT_MODE
-                    : Cipher.ENCRYPT_MODE;
-            SecretKeySpec key = new SecretKeySpec(
-                    fitTo(working.key, works.keyOctets()), works.keyAlgorithm());
-            if (needsVector) {
-                cipher.init(direction, key, new IvParameterSpec(
-                        fitTo(working.vector, works.blockOctets())));
-            } else {
-                cipher.init(direction, key);
-            }
-            return cipher;
-        } catch (GeneralSecurityException refused) {
-            throw Raised.of(EvaluationFailure.INVALID_SPEC,
-                    WordValue.of(working.algorithm));
-        }
+        return switch (works.family()) {
+            case CAMELLIA -> Camellia.keyWith(key, undoing);
+            case ARIA -> Aria.keyWith(key, undoing);
+            case DES -> Des.keyWith(key, undoing);
+            case TRIPLE_DES -> Des.tripleKeyWith(key, undoing);
+            case AES -> Aes.keyWith(key, undoing);
+            case CHACHA -> throw new IllegalStateException("ChaCha20 is a stream cipher and has no block");
+        };
     }
 
     private int readCounterMostSignificantFirstAfterNonce(byte[] vector) {
@@ -557,19 +419,9 @@ public final class CryptPort {
         if (working.streaming != null) {
             return working.streaming.mask(octets);
         }
-        if (working.works().family() == Family.CAMELLIA
-                || working.works().family() == Family.ARIA) {
-            return runThroughWrittenOutCipher(working, octets);
-        }
-        byte[] answered = working.running.update(octets);
-        return answered == null ? new byte[0] : answered;
-    }
-
-    private byte[] runThroughWrittenOutCipher(
-            Working working, byte[] octets) {
         OneBlock cipher = makeBlockCipherBehind(working, working.decrypting);
         if (working.works().mode() == Mode.CODEBOOK) {
-            return BlockModes.runCodebook(cipher, octets);
+            return BlockModes.runCodebook(cipher, working.works().blockOctets(), octets);
         }
         return working.decrypting
                 ? BlockModes.chainBackwards(cipher, working.chaining, octets)

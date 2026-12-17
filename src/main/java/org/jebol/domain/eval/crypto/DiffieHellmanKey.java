@@ -1,11 +1,7 @@
 package org.jebol.domain.eval.crypto;
 
-import javax.crypto.KeyAgreement;
-import javax.crypto.spec.DHParameterSpec;
-import javax.crypto.spec.DHPublicKeySpec;
 import java.math.BigInteger;
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
+import java.security.SecureRandom;
 import java.util.Optional;
 
 public final class DiffieHellmanKey implements ReleasableKey {
@@ -24,60 +20,61 @@ public final class DiffieHellmanKey implements ReleasableKey {
 
     private static final int NARROWEST_PRIME = 64;
     private static final int WIDEST_PRIME = 512;
+    private static final SecureRandom RANDOMLY = new SecureRandom();
 
-    private final KeyPair pair;
     private final BigInteger fieldPrime;
+    private final BigInteger privateExponent;
+    private final BigInteger publicValue;
     private final int widthInBytes;
 
-    private DiffieHellmanKey(KeyPair pair, BigInteger fieldPrime, int widthInBytes) {
-        this.pair = pair;
+    private DiffieHellmanKey(BigInteger fieldPrime, BigInteger privateExponent, BigInteger publicValue,
+            int widthInBytes) {
         this.fieldPrime = fieldPrime;
+        this.privateExponent = privateExponent;
+        this.publicValue = publicValue;
         this.widthInBytes = widthInBytes;
     }
 
     public static Optional<DiffieHellmanKey> generateFor(byte[] generator, byte[] prime) {
-        try {
-            BigInteger p = new BigInteger(1, prime);
-            BigInteger g = new BigInteger(1, generator);
-            int width = (p.bitLength() + 7) / 8;
-            if (width < NARROWEST_PRIME || width > WIDEST_PRIME
-                    || g.signum() <= 0 || g.compareTo(p) >= 0) {
-                return Optional.empty();
-            }
-            KeyPairGenerator generating = KeyPairGenerator.getInstance("DH");
-            generating.initialize(new DHParameterSpec(p, g));
-            return Optional.of(new DiffieHellmanKey(
-                    generating.generateKeyPair(), p, width));
-        } catch (java.security.GeneralSecurityException | RuntimeException unusable) {
+        BigInteger p = new BigInteger(1, prime);
+        BigInteger g = new BigInteger(1, generator);
+        int width = (p.bitLength() + 7) / 8;
+        if (width < NARROWEST_PRIME || width > WIDEST_PRIME || g.signum() <= 0 || g.compareTo(p) >= 0) {
             return Optional.empty();
         }
+        BigInteger exponent = drawExponentBelow(p.subtract(BigInteger.ONE));
+        BigInteger published = g.modPow(exponent, p);
+        if (!isInRange(published, p)) {
+            return Optional.empty();
+        }
+        return Optional.of(new DiffieHellmanKey(p, exponent, published, width));
+    }
+
+    private static BigInteger drawExponentBelow(BigInteger bound) {
+        BigInteger drawn;
+        do {
+            drawn = new BigInteger(bound.bitLength(), RANDOMLY);
+        } while (drawn.compareTo(BigInteger.ONE) <= 0 || drawn.compareTo(bound) >= 0);
+        return drawn;
+    }
+
+    private static boolean isInRange(BigInteger value, BigInteger prime) {
+        return value.compareTo(BigInteger.TWO) >= 0 && value.compareTo(prime.subtract(BigInteger.TWO)) <= 0;
     }
 
     public byte[] paddedPublicValue() {
-        return padToFixedWidth(((javax.crypto.interfaces.DHPublicKey) pair.getPublic())
-                .getY());
+        return padToFixedWidth(publicValue);
     }
 
     public Optional<byte[]> agreeWith(byte[] peersPublicValue) {
         if (handedBack) {
             return Optional.empty();
         }
-        try {
-            BigInteger theirs = new BigInteger(1, peersPublicValue);
-            if (theirs.signum() <= 0 || theirs.compareTo(fieldPrime) >= 0) {
-                return Optional.empty();
-            }
-            DHParameterSpec parameters = ((javax.crypto.interfaces.DHPublicKey)
-                    pair.getPublic()).getParams();
-            KeyAgreement agreeing = KeyAgreement.getInstance("DH");
-            agreeing.init(pair.getPrivate());
-            agreeing.doPhase(java.security.KeyFactory.getInstance("DH")
-                    .generatePublic(new DHPublicKeySpec(theirs,
-                            parameters.getP(), parameters.getG())), true);
-            return Optional.of(padToFixedWidth(new BigInteger(1, agreeing.generateSecret())));
-        } catch (java.security.GeneralSecurityException | RuntimeException cannotAgree) {
+        BigInteger theirs = new BigInteger(1, peersPublicValue);
+        if (!isInRange(theirs, fieldPrime)) {
             return Optional.empty();
         }
+        return Optional.of(padToFixedWidth(theirs.modPow(privateExponent, fieldPrime)));
     }
 
     private byte[] padToFixedWidth(BigInteger value) {

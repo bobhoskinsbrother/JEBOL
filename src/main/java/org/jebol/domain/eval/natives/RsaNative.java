@@ -1,9 +1,11 @@
 package org.jebol.domain.eval.natives;
 
+import org.jebol.domain.eval.Encodings;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.eval.crypto.RsaHash;
 import org.jebol.domain.eval.crypto.RsaKey;
+import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BinaryValue;
-import org.jebol.domain.value.WordValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.HandleValue;
 import org.jebol.domain.value.LogicValue;
@@ -12,9 +14,10 @@ import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.TypesetValue;
 import org.jebol.domain.value.Value;
-import org.jebol.domain.value.AnyWordValue;
+import org.jebol.domain.value.WordValue;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 public class RsaNative extends CipherNative {
@@ -23,6 +26,12 @@ public class RsaNative extends CipherNative {
             List.of("encrypt", "decrypt", "sign", "verify");
 
     private static final String DIGEST_WHEN_NONE_IS_NAMED = "sha256";
+
+    private final Encodings encodings;
+
+    public RsaNative(Encodings encodings) {
+        this.encodings = encodings;
+    }
 
     @Override
     public String nativeName() {
@@ -61,40 +70,59 @@ public class RsaNative extends CipherNative {
     }
 
     private void refuseAnythingButOneThing(List<String> asked, Set<String> refinements) {
-        boolean padded = refinements.contains("oaep") || refinements.contains("pss");
+        boolean padded = isPadded(refinements);
+        boolean ciphering = asked.contains("encrypt") || asked.contains("decrypt");
         if (asked.size() > 1
-                || ((padded || refinements.contains("hash")) && asked.isEmpty())) {
+                || ((padded || refinements.contains("hash")) && asked.isEmpty())
+                || (ciphering && refinements.contains("hash") && !padded)) {
             throw Raised.of(EvaluationFailure.BAD_REFINES);
         }
     }
 
-    private Value perform(String action, RsaKey key, List<Value> arguments,
-                          Set<String> refinements) {
-
-        byte[] data = arguments.get(1).asOctets();
-        try {
-            return switch (action) {
-                case "encrypt" -> BinaryValue.ofBytes(
-                        key.encipher(data, refinements.contains("oaep")));
-                case "decrypt" -> BinaryValue.ofBytes(
-                        key.decipher(data, refinements.contains("oaep")));
-                case "sign" -> BinaryValue.ofBytes(key.sign(data,
-                        digestNamedIn(arguments, refinements), refinements.contains("pss")));
-                default -> LogicValue.of(key.verifies(data,
-                        readSignatureGivenTo(arguments, refinements),
-                        digestNamedIn(arguments, refinements),
-                        refinements.contains("pss")));
-            };
-        } catch (Exception refused) {
-            return NoneValue.none();
-        }
+    private static boolean isPadded(Set<String> refinements) {
+        return refinements.contains("oaep") || refinements.contains("pss");
     }
 
-    private String digestNamedIn(List<Value> arguments, Set<String> refinements) {
+    private Value perform(String action, RsaKey key, List<Value> arguments, Set<String> refinements) {
+        byte[] data = arguments.get(1).asOctets();
+        boolean padded = isPadded(refinements);
+        Optional<RsaHash> hash = action.equals("encrypt") || action.equals("decrypt")
+                ? hashForPadding(arguments, refinements)
+                : hashForSigning(arguments, refinements);
+        if (hash.isEmpty()) {
+            return NoneValue.none();
+        }
+        RsaHash chosen = hash.get();
+        Optional<byte[]> made = switch (action) {
+            case "encrypt" -> padded ? key.encipherOptimally(data, chosen) : key.encipher(data);
+            case "decrypt" -> padded ? key.decipherOptimally(data, chosen) : key.decipher(data);
+            case "sign" -> padded ? key.signProbabilistically(data, chosen) : key.sign(data, chosen);
+            default -> Optional.empty();
+        };
+        if (action.equals("verify")) {
+            byte[] signature = readSignatureGivenTo(arguments, refinements);
+            return LogicValue.of(padded
+                    ? key.verifiesProbabilistically(data, signature, chosen)
+                    : key.verifies(data, signature, chosen));
+        }
+        return made.<Value>map(BinaryValue::ofBytes).orElseGet(NoneValue::none);
+    }
+
+    private Optional<RsaHash> hashForPadding(List<Value> arguments, Set<String> refinements) {
+        return RsaHash.named(digestNamedIn(arguments, refinements).orElse(DIGEST_WHEN_NONE_IS_NAMED), encodings);
+    }
+
+    private Optional<RsaHash> hashForSigning(List<Value> arguments, Set<String> refinements) {
+        if (refinements.contains("hash") && digestNamedIn(arguments, refinements).isEmpty()) {
+            return Optional.of(RsaHash.none());
+        }
+        return RsaHash.named(digestNamedIn(arguments, refinements).orElse(DIGEST_WHEN_NONE_IS_NAMED), encodings);
+    }
+
+    private Optional<String> digestNamedIn(List<Value> arguments, Set<String> refinements) {
         return refinementArgument("hash", 0, arguments, refinements)
                 .filter(AnyWordValue.class::isInstance)
-                .map(digest -> ((AnyWordValue) digest).canonical())
-                .orElse(DIGEST_WHEN_NONE_IS_NAMED);
+                .map(digest -> ((AnyWordValue) digest).canonical());
     }
 
     private byte[] readSignatureGivenTo(List<Value> arguments, Set<String> refinements) {
