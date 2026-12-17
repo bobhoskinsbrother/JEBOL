@@ -1,3 +1,4 @@
+import OSLog
 import XCTest
 @testable import JebolApp
 
@@ -179,5 +180,27 @@ final class RuntimeModelTests: XCTestCase {
         model.source = "6 * 7"
         model.activate()
         wait(for: [finished], timeout: 15)
+    }
+
+    @MainActor
+    func testWhatAScriptPrintsGoesToTheUnifiedLog() throws {
+        let runtime = NativeRuntime.shared
+        let model = RuntimeModel(runtime: runtime)
+        let marker = "logged-\(UUID().uuidString)"
+        let started = Date()
+        let finished = expectation(description: "the printing script finishes")
+        let token = runtime.observe { message in
+            if message.runID == model.runID && message.kind == JEBOL_BRIDGE_FINISHED { finished.fulfill() }
+        }
+        defer { runtime.removeObserver(token) }
+        model.source = "print {\(marker)}"
+        model.foreground()
+        wait(for: [finished], timeout: 15)
+
+        let store = try OSLogStore(scope: .currentProcessIdentifier)
+        let entries = try store.getEntries(at: store.position(date: started),
+                                           matching: NSPredicate(format: "category == %@", "script"))
+        let logged = entries.compactMap { $0 as? OSLogEntryLog }.map(\.composedMessage)
+        XCTAssertTrue(logged.contains { $0.contains(marker) }, "the unified log held \(logged)")
     }
 }

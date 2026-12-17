@@ -184,8 +184,15 @@ coroutines, and its binary is 61 MB.
   ICONV is. A sequence the conversion cannot take becomes U+FFFD decoding and
   `?` encoding, as the JDK's do, so the two builds give the same answers.
 - **Environment:** a fixed map, since `System.getenv()` is missing.
-- **Machine:** `PropertiesMachine`, given the system's name from `uname`, so
-  `system/platform` is `Linux` natively where the spike's said `TeaVM`.
+- **Machine:** `NativeMachine`, `PropertiesMachine` given the system's name,
+  with the process number from `getpid`. Built for iOS, the name is `iOS`;
+  elsewhere it is `uname`'s, so `system/platform` is `Linux` natively where the
+  spike's said `TeaVM`. R3 has no iOS build to follow: `uname` says `Darwin`
+  on iOS as on a Mac, which would tell a script nothing it could act on. The
+  home folder is the sandbox's, through `getpwuid`'s fallback to `$HOME`.
+- **Console:** what a script prints also goes to the unified log, under the
+  app's bundle identifier and the category `script`, as Android sends it to
+  logcat.
 - **Ciphers and keys:** the core's own, as R3 carries its own. AES, DES and
   triple DES, RSA with PKCS #1 v1.5, OAEP and PSS, Diffie-Hellman, and ECDH
   and ECDSA on all eleven of R3's two-coordinate curves are Java in the core,

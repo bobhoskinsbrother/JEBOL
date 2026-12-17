@@ -1,7 +1,6 @@
 package org.jebol.ios;
 
 import org.jebol.adapter.host.ClasspathFiles;
-import org.jebol.adapter.host.PropertiesMachine;
 import org.jebol.domain.host.HostPorts;
 
 import java.util.Properties;
@@ -19,7 +18,7 @@ public final class RunScript {
         properties.setProperty("os.name", SystemName.read());
         HostPorts host = HostPorts.none()
                 .withCarriedFiles(new ClasspathFiles())
-                .withMachine(new PropertiesMachine(properties))
+                .withMachine(new NativeMachine(properties))
                 .withDigests(new NativeDigests())
                 .withCharacterSets(new NativeCharacterSets())
                 .withPause(new SlicedPause());
