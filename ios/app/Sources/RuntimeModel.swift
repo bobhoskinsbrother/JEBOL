@@ -8,6 +8,8 @@ final class RuntimeModel: ObservableObject {
     @Published private(set) var status = "Ready"
     @Published private(set) var isRunning = false
     @Published private(set) var picture: NativeMessage?
+    @Published private(set) var drawing: Drawing?
+    @Published private(set) var wantsTyping = false
     private(set) var runID: UInt64?
 
     private struct Job {
@@ -20,6 +22,7 @@ final class RuntimeModel: ObservableObject {
     private var job: Job?
     private var pendingForeground: String?
     private var needsRestart = true
+    private var isSurfaceHidden = false
 
     init(runtime: NativeRuntime = .shared) {
         precondition(Thread.isMainThread)
@@ -35,6 +38,10 @@ final class RuntimeModel: ObservableObject {
     }
 
     func activate() {
+        if isSurfaceHidden {
+            isSurfaceHidden = false
+            if input("visible 1") { return }
+        }
         if needsRestart { foreground() }
     }
 
@@ -52,6 +59,10 @@ final class RuntimeModel: ObservableObject {
 
     func background() {
         precondition(Thread.isMainThread)
+        if job == nil, drawing != nil, input("visible 0") {
+            isSurfaceHidden = true
+            return
+        }
         needsRestart = true
         if job == nil { stop() }
     }
@@ -59,6 +70,13 @@ final class RuntimeModel: ObservableObject {
     func stop() {
         precondition(Thread.isMainThread)
         if let runID, isRunning, runtime.stop(runID) { status = "Stopping" }
+    }
+
+    @discardableResult
+    func input(_ line: String) -> Bool {
+        precondition(Thread.isMainThread)
+        guard let runID, isRunning else { return false }
+        return runtime.input(line, to: runID)
     }
 
     func beginJob(_ source: String, complete: @escaping (Bool) -> Void) throws {
@@ -74,6 +92,8 @@ final class RuntimeModel: ObservableObject {
             result = ""
             output = ""
             picture = nil
+            drawing = nil
+            wantsTyping = false
             status = "Running"
             isRunning = true
         } catch {
@@ -98,11 +118,20 @@ final class RuntimeModel: ObservableObject {
             let tail = (output + message.text).unicodeScalars.suffix(32_768)
             output = String(String.UnicodeScalarView(tail))
         case JEBOL_BRIDGE_RESULT: result = message.text
-        case JEBOL_BRIDGE_DRAW: picture = message
+        case JEBOL_BRIDGE_DRAW:
+            picture = message
+            do {
+                drawing = try Drawing.decode(message.bytes)
+            } catch {
+                drawing = nil
+                status = "The picture could not be read: \(error)"
+            }
+        case JEBOL_BRIDGE_TYPING: wantsTyping = message.text == "take"
         case JEBOL_BRIDGE_ERROR: status = message.text
         case JEBOL_BRIDGE_FINISHED:
             status = message.text
             isRunning = false
+            wantsTyping = false
         default: break
         }
     }

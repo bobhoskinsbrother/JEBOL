@@ -11,7 +11,8 @@ typedef enum {
     JEBOL_BRIDGE_ERROR = 5,
     JEBOL_BRIDGE_EVENT = 6,
     JEBOL_BRIDGE_STOPPED = 7,
-    JEBOL_BRIDGE_DRAW = 8
+    JEBOL_BRIDGE_DRAW = 8,
+    JEBOL_BRIDGE_TYPING = 9
 } jebol_bridge_kind;
 
 typedef enum {
@@ -30,6 +31,9 @@ typedef enum {
 typedef void (*jebol_bridge_receiver)(void *context, uint64_t run_id,
     jebol_bridge_kind kind, const uint8_t *bytes, size_t length);
 
+typedef int32_t (*jebol_offscreen_painter)(void *context, const uint8_t *drawing, size_t length,
+    int32_t wide, int32_t high, uint8_t *rgba);
+
 int64_t jebol_choose_heap_limit(int64_t available, int64_t requested);
 jebol_engine_status jebol_engine_start(const char *root, int64_t requested_heap,
     size_t mailbox_limit, jebol_bridge_receiver receiver, void *context);
@@ -38,6 +42,8 @@ int jebol_engine_stop(uint64_t run_id);
 int jebol_engine_post(uint64_t run_id, jebol_event_kind kind, const void *bytes, size_t length);
 int jebol_engine_memory_warning(void);
 int jebol_engine_viewport(int32_t wide, int32_t high);
+int jebol_engine_input(uint64_t run_id, const void *line, size_t length);
+void jebol_engine_paint_offscreen_with(jebol_offscreen_painter painter, void *context);
 void jebol_engine_shutdown(void);
 int jebol_engine_join(void);
 int64_t jebol_engine_heap_limit(void);
@@ -55,6 +61,9 @@ int32_t jebol_bridge_print(const void *bytes, int32_t length);
 int32_t jebol_bridge_result(const void *bytes, int32_t length);
 int32_t jebol_bridge_error(const void *bytes, int32_t length);
 int32_t jebol_bridge_draw(const void *bytes, int32_t length);
+int32_t jebol_bridge_typing(int32_t wanted);
 int32_t jebol_bridge_copy_viewport(void *size);
+int32_t jebol_bridge_take_input(void *out, int32_t capacity);
+int32_t jebol_bridge_paint_offscreen(const void *drawing, int32_t length, int32_t wide, int32_t high, void *rgba);
 void jebol_bridge_finish(const void *conclusion, int32_t length);
 void jebol_bridge_event_processed(int32_t kind);

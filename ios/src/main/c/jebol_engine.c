@@ -22,6 +22,7 @@ typedef struct {
     pthread_t thread;
     jebol_mailbox *scripts;
     jebol_mailbox *events;
+    jebol_mailbox *inputs;
     jebol_message *source;
     jebol_message *event;
     char *root;
@@ -36,6 +37,8 @@ typedef struct {
     int32_t viewport_reports;
     jebol_bridge_receiver receive;
     void *context;
+    jebol_offscreen_painter painter;
+    void *painter_context;
     int started;
     int stopping;
     int joined;
@@ -47,6 +50,7 @@ static atomic_int memory_warning;
 static _Thread_local int runtime_thread;
 static const int64_t MIB = INT64_C(1024) * 1024;
 static const int32_t VIEWPORT_LARGEST = 32767;
+static const size_t INPUT_LONGEST = 4096;
 
 extern int jebol_teavm_main(int argc, char **argv);
 
@@ -106,6 +110,7 @@ static void discard_events(void) {
     release_event();
     jebol_message *message;
     while ((message = jebol_mailbox_try_take(engine.events)) != NULL) jebol_message_release(message);
+    while ((message = jebol_mailbox_try_take(engine.inputs)) != NULL) jebol_message_release(message);
 }
 
 static void *run_runtime(void *unused) {
@@ -139,8 +144,10 @@ static void release_storage(void) {
     release_event();
     jebol_mailbox_destroy(engine.scripts);
     jebol_mailbox_destroy(engine.events);
+    jebol_mailbox_destroy(engine.inputs);
     engine.scripts = NULL;
     engine.events = NULL;
+    engine.inputs = NULL;
     free(engine.root);
     engine.root = NULL;
 }
@@ -166,7 +173,8 @@ jebol_engine_status jebol_engine_start(const char *root, int64_t requested_heap,
     engine.root = strdup(root);
     engine.scripts = jebol_mailbox_create(mailbox_limit);
     engine.events = jebol_mailbox_create(mailbox_limit);
-    if (engine.root == NULL || engine.scripts == NULL || engine.events == NULL) {
+    engine.inputs = jebol_mailbox_create(mailbox_limit);
+    if (engine.root == NULL || engine.scripts == NULL || engine.events == NULL || engine.inputs == NULL) {
         release_storage();
         pthread_mutex_unlock(&engine.mutex);
         return JEBOL_ENGINE_NO_MEMORY;
@@ -260,6 +268,24 @@ int jebol_engine_viewport(int32_t wide, int32_t high) {
     return accepted;
 }
 
+int jebol_engine_input(uint64_t run, const void *line, size_t length) {
+    pthread_mutex_lock(&engine.mutex);
+    int accepted = engine.started && !engine.stopping && run != 0 && run == engine.active_run
+        && !atomic_load_explicit(&stop_requested, memory_order_acquire)
+        && length != 0 && length <= INPUT_LONGEST && line != NULL
+        && jebol_mailbox_send(engine.inputs, run, 0, line, length) == JEBOL_MESSAGE_ACCEPTED;
+    if (accepted) pthread_cond_broadcast(&engine.paused);
+    pthread_mutex_unlock(&engine.mutex);
+    return accepted;
+}
+
+void jebol_engine_paint_offscreen_with(jebol_offscreen_painter painter, void *context) {
+    pthread_mutex_lock(&engine.mutex);
+    engine.painter = painter;
+    engine.painter_context = context;
+    pthread_mutex_unlock(&engine.mutex);
+}
+
 void jebol_engine_shutdown(void) {
     pthread_mutex_lock(&engine.mutex);
     if (engine.started && !engine.stopping) {
@@ -267,6 +293,7 @@ void jebol_engine_shutdown(void) {
         atomic_store_explicit(&stop_requested, 1, memory_order_release);
         jebol_mailbox_close(engine.scripts);
         jebol_mailbox_close(engine.events);
+        jebol_mailbox_close(engine.inputs);
         pthread_cond_broadcast(&engine.paused);
     }
     pthread_mutex_unlock(&engine.mutex);
@@ -432,6 +459,11 @@ int32_t jebol_bridge_draw(const void *bytes, int32_t length) {
     return publish_for_active_run(JEBOL_BRIDGE_DRAW, bytes, length);
 }
 
+int32_t jebol_bridge_typing(int32_t wanted) {
+    return wanted ? publish_for_active_run(JEBOL_BRIDGE_TYPING, "take", 4)
+                  : publish_for_active_run(JEBOL_BRIDGE_TYPING, "release", 7);
+}
+
 int32_t jebol_bridge_copy_viewport(void *size) {
     if (!on_runtime_thread() || size == NULL) return 0;
     pthread_mutex_lock(&engine.mutex);
@@ -440,6 +472,33 @@ int32_t jebol_bridge_copy_viewport(void *size) {
     pthread_mutex_unlock(&engine.mutex);
     memcpy(size, reported, sizeof reported);
     return reports;
+}
+
+int32_t jebol_bridge_take_input(void *out, int32_t capacity) {
+    if (!on_runtime_thread() || out == NULL || capacity < (int32_t) INPUT_LONGEST) return -1;
+    pthread_mutex_lock(&engine.mutex);
+    int32_t length = 0;
+    jebol_message *message;
+    while (length == 0 && (message = jebol_mailbox_try_take(engine.inputs)) != NULL) {
+        if (message->run_id == engine.active_run && !jebol_bridge_should_stop()) {
+            memcpy(out, message->bytes, message->length);
+            length = (int32_t) message->length;
+        }
+        jebol_message_release(message);
+    }
+    pthread_mutex_unlock(&engine.mutex);
+    return length;
+}
+
+int32_t jebol_bridge_paint_offscreen(const void *drawing, int32_t length, int32_t wide, int32_t high, void *rgba) {
+    if (!on_runtime_thread() || drawing == NULL || rgba == NULL || length <= 0
+            || wide <= 0 || high <= 0 || wide > VIEWPORT_LARGEST || high > VIEWPORT_LARGEST) return 0;
+    pthread_mutex_lock(&engine.mutex);
+    jebol_offscreen_painter painter = engine.painter;
+    void *context = engine.painter_context;
+    pthread_mutex_unlock(&engine.mutex);
+    if (painter == NULL) return 0;
+    return painter(context, drawing, (size_t) length, wide, high, rgba) != 0;
 }
 
 void jebol_bridge_finish(const void *conclusion, int32_t length) {

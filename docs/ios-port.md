@@ -301,8 +301,9 @@ changes nothing. A stop accepted before completion is published reports
 completed run are refused; stopping the old active run cannot undo a stop
 already accepted for the pending one. Events belong to the active run and
 stale IDs are refused.
-Currently escape and memory warning are the only event kinds; neither
-carries a payload. This is not yet a general input or request/reply protocol.
+Escape and memory warning are the only event kinds; neither carries a
+payload. Screen input has a mailbox of its own, described under input
+below. Replies to questions JEBOL asks are not yet part of the protocol.
 The view's size is not an event; see the drawing section below.
 
 `BridgeRun` creates a fresh interpreter for each accepted script, rooted in
@@ -387,8 +388,24 @@ that reason rather than claiming it painted.
 Text is measured with the carried font through `DefaultFont.measurement()`,
 the pure Java measurement the desktop's web screen also uses. The domain
 places every piece of text and every clip; the host is not asked to lay
-anything out. `paintOffscreen` keeps the viewer's default and refuses, so
-rendering a gob to an image does not yet work on iOS.
+anything out. The app carries the same `NotoSans-Regular.ttf` and writes
+with it through Core Text, so the ink lands where the measurement put it.
+
+Rendering a gob to an image (`to image! gob`) is the one question the
+interpreter asks the host and waits on, so it is not a message. The host
+registers a C painter with `jebol_engine_paint_offscreen_with`, and the
+viewer's `paintOffscreen` calls it through `jebol_bridge_paint_offscreen`
+on the interpreter thread with the gob's drawing message, its size and a
+buffer of four octets a pixel to fill. The run is waiting for the answer,
+so no reply has to name its run or request. The app's painter decodes the
+message and renders it on white with the same `PictureRenderer`, as Java2D
+and Android paint an image on white. With no painter, or for a picture
+over 64 MiB, the gob cannot become an image and the script is told so. An
+empty gob becomes an empty image, as on the other platforms. The engine
+check registers a painter that fills a known pattern and proves the image
+is that pattern, pixel by pixel in order, that the painter was handed the
+gob's size and drawing on the interpreter thread, and that before a painter
+is registered the script is refused.
 
 The view's size is state, not an event. The host calls
 `jebol_engine_viewport(wide, high)` in points whenever the view's size
@@ -415,6 +432,45 @@ size is refused, that a 600 by 600 picture, over its 1 MiB mailbox, fails
 its run with the reason and paints nothing, and that a later run receives no
 picture of an earlier one.
 
+## The native bridge: input
+
+The host posts screen input with `jebol_engine_input(run, line, length)`:
+one line of UTF-8, at most 4,096 bytes, tagged with the run it was meant
+for. It is accepted only for the active run that has not been asked to stop,
+so a touch on an old run's picture can never reach the next run. The input
+mailbox is emptied when a run starts and when it finishes, like the event
+mailbox. An accepted line wakes a paused interpreter.
+
+The viewer drains the mailbox through `jebol_bridge_take_input` whenever the
+screen drains its reports, which WAIT does while it waits on the screen.
+`BridgeInput` reads each line:
+
+| Line | What the screen is given |
+| --- | --- |
+| `pointer <down\|move\|up\|cancel> <id> <millis> <across> <down> <touch> <control> <shift>` | A `PointerReport`, in points, with the main button; the three flags are `1` or `0` |
+| `typed <text>` | A `key` event for each code point, a newline as return (13) |
+| `key <name>` | `backspace`, `tab` and `return` as `key` events typing 8, 9 and 13; `left`, `right`, `up`, `down`, `home`, `end`, `page-up`, `page-down`, `insert` and `delete` as `control` events naming the key, as Android sends them |
+| `keyboard <high>` | How many points of the view the keyboard covers, for the screen to raise what is being typed into |
+| `navigate <back\|forward>` | The operator moving the script's history, as Android's back does; the script hears `back` or `forward` |
+| `visible <0\|1>` | The surface hidden or shown again; the script's windows hear `minimize` and `restore` |
+
+A line the reader cannot read is ignored and the next one is still read.
+
+A script that wants typing, a focused field or `show-soft-keyboard`, makes
+the viewer send `JEBOL_BRIDGE_TYPING` with `take`, and `release` when it
+no longer does. Only the run's own messages count: the app ignores another
+run's, and drops the keyboard when its run finishes.
+
+The engine check runs a script that listens with `handle-events` and proves
+that a tap at 15x25 reaches it as an `up` at 15x25, that typed `é` and a
+newline arrive as 233 and 13, that named keys and backspace arrive, that a
+line the reader cannot read does not stop the lines after it, that input for
+a finished or stopped run and empty or overlong input are refused, that
+`show-soft-keyboard` sends `take`, that a swipe back and forward moves a
+script that went to a second place there and back, and that hiding and
+showing the surface reaches the script as `minimize` and `restore`. Runs
+are granted navigation for this, as Android's app is.
+
 ## The Swift host and minimal app
 
 `ios/app/Jebol.xcodeproj` links the same native archive into a SwiftUI app.
@@ -434,10 +490,10 @@ Swift contains no expression evaluator. Run IDs keep an old result from
 overwriting a newer one. A memory-warning notification calls only the C
 enqueue function on the main thread, never the collector.
 
-Backgrounding this minimal host requests cancellation of its foreground
-script without joining the interpreter thread. Returning starts the current
-source in a fresh interpreter. Full application suspension/resumption and
-graphical input belong to the full app, not this small host.
+Backgrounding requests cancellation of a foreground script that shows no
+picture, without joining the interpreter thread, and returning starts the
+current source in a fresh interpreter. A script that shows a picture is
+kept and told it was minimised instead; see the surface below.
 `RuntimeModel.beginJob` accepts a headless run and a completion closure for
 the future service adapters. If foregrounding interrupts it, the model
 waits for native completion, calls that closure with failure, and only then
@@ -474,15 +530,72 @@ on the Mac's external drive, and keep the result bundle under
 `build/test-results/iosApp`. The device, its app and its derived data are
 deleted on exit.
 
-The app reports the size of its content to the engine as the viewport.
 `RuntimeModel.picture` holds the newest picture of the current run, as the
-message's bytes. A new run clears it, and a picture of any other run is
-ignored, so an old run can never replace a newer run's picture. A run
-offers its picture when it ends, even when it is stopped, and when WAIT
-takes the screen's events, so a stopped run's picture can arrive after the
-next run has started; a hosted test proves it is ignored. Nothing
-draws the picture yet: replaying it with Core Graphics is the app's next
-step.
+message's bytes, and `RuntimeModel.drawing` the same picture decoded. A new
+run clears both, and a picture of any other run is ignored, so an old run
+can never replace a newer run's picture. A run offers its picture when it
+ends, even when it is stopped, and when WAIT takes the screen's events, so
+a stopped run's picture can arrive after the next run has started; a hosted
+test proves it is ignored.
+
+`Drawing.swift` decodes the drawing message into Swift values, and refuses
+a call or path step it does not know rather than skipping it.
+`PictureRenderer` replays them on a Core Graphics context, following the
+page's `jebol-paint.js` step for step: each call is clipped to its
+rectangle and clip shape, given its opacity and transform, then filled,
+stroked, pictured or written. The domain sends a picture already scaled to
+the size it is drawn at, so the replay draws it without smoothing, after
+premultiplying its straight RGBA octets into a format Core Graphics draws.
+Text is written with Core Text in the carried font; an
+italic piece is slanted by twelve degrees and a bold one stroked, as the
+font has only its regular face.
+
+`SurfaceView` is the surface: a `UIView` that replays the current drawing in
+`draw(_:)`, at the screen's own scale, and reports its own size in points as
+the viewport whenever its layout changes it. It turns touches into pointer
+lines, a hardware keyboard's named keys into key lines, and, while its run
+wants typing, becomes first responder through `UIKeyInput` so the software
+keyboard's text and backspace arrive as typed and key lines. It reports how
+much of it the keyboard covers; the app ignores the keyboard's safe area so
+the surface is not also shrunk, and the screen raises what is typed into
+itself, as it does on Android.
+
+iOS has no system back gesture, so the surface runs edge to edge and
+recognises a swipe of at least 60 points from the left edge as back and
+from the right edge as forward, as a browser on the phone does. The edge
+pan cancels the touches it takes, so the script hears `cancel` rather than
+a tap.
+
+Leaving the app while the current run shows a picture hides the surface
+rather than stopping the run, and returning shows it again, so a GUI script
+keeps its state across the home screen as it does on Android. A run with no
+picture is still stopped on leaving and started again on return, as the
+minimal host always did.
+
+The app carries `examples/r3-gui`. Launched with `--example r3-gui`, it
+copies the example into its files folder and runs its `main.reb`, which
+loads its two layouts from beside it. The UI tests drive it as the web's
+and Android's tests do: the example prints where its slider is and its
+value as it changes, and a drag across the slider must change the value.
+Further UI tests prove a red gob lands on the surface at its size, that a
+tap reaches the script at the point it landed, that typing reaches a script
+that asked for the keyboard, that the two edge swipes move a script's
+history, that leaving and returning minimises and restores a script with a
+screen, and that turning the device on its side widens the script's
+screen gob. A plain window hears no `resize` when the view turns: on every
+platform only a resizable or maximised window is refitted to a new view.
+
+`RenderingTests` holds the replay to the same bar as Android's renderer.
+`writeParityScenes` writes the parity scenes and Java2D's pictures of them
+from the core's test fixtures into `ios/build/generated/parity`, which the
+test bundle carries. Each scene runs through the native engine, the picture
+it sends is rendered on white at one pixel a point, and `PixelAgreement`'s
+rule, ported to Swift, must hold: nothing differs inside a shape, and at
+most 2.5% of the pixels differ on an edge. The label scenes check that text
+is centred, spaced, wrapped and shadowed where the measurement put it.
+Further tests pin what the scenes do not: a picture's octet order and the
+way up it is drawn, a picture's pixel and a colour each seen half through, both fill rules on a star, a
+point being two pixels on a screen of scale two, a transform and a clip.
 
 The first successful app run on the Mac passed eight hosted Swift/runtime
 tests and three XCUITest cases. The device SDK also built the unsigned

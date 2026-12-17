@@ -8,47 +8,18 @@ struct JebolApp: App {
 
     var body: some Scene {
         WindowGroup {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("JEBOL").font(.title)
-                HStack {
-                    TextField("REBOL source", text: $model.source)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier("source")
-                    Button { model.source = "" } label: { Image(systemName: "xmark.circle") }
-                        .accessibilityLabel("Clear source")
-                        .accessibilityIdentifier("clearSource")
-                }
-                HStack {
-                    Button("Run", action: model.foreground)
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("run")
-                    Button("Stop", action: model.stop)
-                        .buttonStyle(.bordered)
-                        .disabled(!model.isRunning)
-                        .accessibilityIdentifier("stop")
-                }
-                Text(model.result)
-                    .font(.largeTitle.monospaced())
-                    .accessibilityIdentifier("result")
-                Text(model.status)
-                    .font(.caption)
-                    .accessibilityIdentifier("status")
-                ScrollView {
-                    Text(model.output)
-                        .font(.body.monospaced())
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("output")
-                }
+            VStack(spacing: 0) {
+                controls.padding()
+                Surface(drawing: model.drawing, wantsTyping: model.wantsTyping, measured: reportViewport,
+                        report: { line in model.input(line) })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
             }
-            .padding()
-            .background(GeometryReader { view in
-                Color.clear
-                    .onAppear { reportViewport(view.size) }
-                    .onChange(of: view.size) { _, size in reportViewport(size) }
-            })
-            .onAppear { if startsAutomatically { model.activate() } }
+            .ignoresSafeArea(.keyboard)
+            .onAppear {
+                runRequestedExample()
+                if startsAutomatically { model.activate() }
+            }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .active: if startsAutomatically { model.activate() }
@@ -56,6 +27,53 @@ struct JebolApp: App {
                 default: break
                 }
             }
+        }
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("JEBOL").font(.title)
+            HStack {
+                TextField("REBOL source", text: $model.source)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("source")
+                Button { model.source = "" } label: { Image(systemName: "xmark.circle") }
+                    .accessibilityLabel("Clear source")
+                    .accessibilityIdentifier("clearSource")
+            }
+            HStack {
+                Button("Run", action: model.foreground)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("run")
+                Button("Stop", action: model.stop)
+                    .buttonStyle(.bordered)
+                    .disabled(!model.isRunning)
+                    .accessibilityIdentifier("stop")
+            }
+            Text(model.result)
+                .font(.largeTitle.monospaced())
+                .accessibilityIdentifier("result")
+            Text(model.status)
+                .font(.caption)
+                .accessibilityIdentifier("status")
+            ScrollView {
+                Text(model.output)
+                    .font(.body.monospaced())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("output")
+            }
+            .frame(maxHeight: 120)
+        }
+    }
+
+    private func runRequestedExample() {
+        guard let name = CarriedExamples.requested(by: ProcessInfo.processInfo.arguments) else { return }
+        do {
+            model.source = try CarriedExamples.unpack(name)
+        } catch {
+            model.source = "do make error! {\(error.localizedDescription)}"
         }
     }
 

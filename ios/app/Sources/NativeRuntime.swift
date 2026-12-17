@@ -51,6 +51,18 @@ final class NativeDelivery {
     }
 }
 
+private func paintOffscreen(context: UnsafeMutableRawPointer?, drawing: UnsafePointer<UInt8>?, length: Int,
+                            wide: Int32, high: Int32, rgba: UnsafeMutablePointer<UInt8>?) -> Int32 {
+    guard let drawing, let rgba,
+          let decoded = try? Drawing.decode(Data(bytes: drawing, count: length)),
+          decoded.wide == Int(wide), decoded.high == Int(high) else { return 0 }
+    let painted = PictureRenderer(font: CarriedFont.shared).renderOnWhite(decoded, scale: 1)
+    painted.rgba.withUnsafeBufferPointer { rendered in
+        rgba.update(from: rendered.baseAddress!, count: rendered.count)
+    }
+    return 1
+}
+
 private func receiveNativeMessage(context: UnsafeMutableRawPointer?, runID: UInt64,
                                   kind: jebol_bridge_kind, bytes: UnsafePointer<UInt8>?, count: Int) {
     let delivery = Unmanaged<NativeDelivery>.fromOpaque(context!).takeUnretainedValue()
@@ -72,6 +84,10 @@ enum NativeRuntimeFailure: Error, LocalizedError {
 final class NativeRuntime {
     static let shared = NativeRuntime()
 
+    static let filesRoot: URL? = try? FileManager.default
+        .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        .appendingPathComponent("JEBOL", isDirectory: true)
+
     private var nextRunID: UInt64 = 0
     private var observers: [UUID: (NativeMessage) -> Void] = [:]
     private var startupError: String?
@@ -81,10 +97,11 @@ final class NativeRuntime {
     private init() {
         precondition(Thread.isMainThread)
         do {
-            let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                                   appropriateFor: nil, create: true)
-                .appendingPathComponent("JEBOL", isDirectory: true)
+            guard let root = Self.filesRoot else {
+                throw NativeRuntimeFailure.unavailable("The app has no folder of its own for files.")
+            }
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            jebol_engine_paint_offscreen_with(paintOffscreen, nil)
             let status = root.path.withCString { path in
                 jebol_engine_start(path, 0, 4 * 1024 * 1024, receiveNativeMessage,
                                    Unmanaged.passUnretained(delivery).toOpaque())
@@ -119,6 +136,16 @@ final class NativeRuntime {
             return false
         }
         return jebol_engine_viewport(wide, high) != 0
+    }
+
+    @discardableResult
+    func input(_ line: String, to runID: UInt64) -> Bool {
+        precondition(Thread.isMainThread)
+        guard startupError == nil else { return false }
+        let bytes = Data(line.utf8)
+        return bytes.withUnsafeBytes { buffer in
+            jebol_engine_input(runID, buffer.baseAddress, buffer.count)
+        } != 0
     }
 
     @discardableResult
