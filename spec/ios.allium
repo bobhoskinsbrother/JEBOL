@@ -116,3 +116,45 @@ rule AMemoryWarningCollectsOnTheRuntimeThread {
     ensures: the_host_thread_does_not_enter_the_collector()
     ensures: an_idle_runtime_wakes_to_collect_without_booting_an_interpreter(runtime)
 }
+
+rule SwiftCopiesCallbackBytesBeforeDispatching {
+    when: the_native_runtime_calls_the_swift_receiver(message)
+    ensures: swift_owns_a_copy_before_the_native_callback_returns(message.bytes)
+    ensures: asynchronous_delivery_never_reads_the_native_callbacks_buffer(message)
+    ensures: the_swift_observers_receive_the_message_on_the_main_thread(message)
+}
+
+rule SwiftBoundsPendingNativeOutput {
+    when: the_interpreter_produces_messages_faster_than_swift_consumes_them(runtime)
+    ensures: pending_payloads_and_envelopes_have_a_fixed_byte_limit(runtime)
+    ensures: the_runtime_thread_waits_for_capacity_without_entering_java_from_the_main_thread(runtime)
+    ensures: the_view_retains_only_a_bounded_tail_of_printed_output(runtime)
+}
+
+rule TheMinimalAppsResultComesFromTheInterpreter {
+    when: the_operator_runs_source_in_the_ios_app(source)
+    ensures: the_source_is_submitted_through_the_native_engine(source)
+    ensures: the_view_displays_the_interpreters_result_for_that_run(source)
+    ensures: a_result_from_an_older_run_cannot_replace_the_current_result()
+}
+
+rule SwiftCompletesTheInterruptedJobBeforeSubmittingTheApp {
+    when: the_ios_app_enters_the_foreground_during_a_headless_job(job)
+    ensures: swift_asks_the_native_engine_to_stop(job)
+    ensures: swift_waits_for_the_jobs_native_completion(job)
+    ensures: swift_reports_the_interrupted_job_unsuccessful_before_submitting_the_apps_script(job)
+}
+
+rule TheMinimalAppStopsWhenBackgrounded {
+    when: the_minimal_ios_app_enters_the_background(app)
+    ensures: the_running_foreground_script_is_asked_to_stop(app)
+    ensures: the_main_thread_does_not_wait_for_the_interpreter_to_stop(app)
+    ensures: returning_to_the_foreground_starts_the_current_source_in_a_fresh_interpreter(app)
+}
+
+rule OnlyTheUITestsBootTheirTemporarySimulator {
+    when: the_ios_test_runner_creates_a_simulator(suite)
+    ensures: command_line_and_runtime_checks_use_an_unbooted_device(suite)
+    ensures: ui_tests_boot_their_own_device_only_when_they_need_the_ios_ui(suite)
+    ensures: each_suites_temporary_device_is_deleted_when_the_suite_ends(suite)
+}

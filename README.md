@@ -150,6 +150,7 @@ later.
 ./gradlew -p ios simulatorSuite     # the same in a temporary iOS simulator, on a Mac
 ./gradlew -p ios nativeRuntimeTests # collector, mailbox and real interpreter bridge checks
 ./gradlew -p ios simulatorRuntimeTests # those checks alone in an iOS simulator
+./gradlew -p ios simulatorAppTests  # the Swift bridge and installed app, on a Mac
 ```
 
 `allTests` needs two more things, and each names itself when it is missing:

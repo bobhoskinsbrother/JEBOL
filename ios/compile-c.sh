@@ -7,12 +7,16 @@ jobs=$4
 target=${5:-this-machine}
 apple_flags=(-O2 -fwrapv -pthread -Dsetjmp=_setjmp -Dlongjmp=_longjmp)
 case "$target-$(uname -s)" in
+    device-Darwin)
+        compiler=(xcrun --sdk iphoneos clang -target arm64-apple-ios17.0 "${apple_flags[@]}")
+        libraries=(-lm -liconv)
+        ;;
     simulator-Darwin)
         compiler=(xcrun --sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator "${apple_flags[@]}")
         libraries=(-lm -liconv)
         ;;
-    simulator-*)
-        echo "compile-c.sh: the iOS simulator is built on a Mac" >&2
+    simulator-*|device-*)
+        echo "compile-c.sh: iOS targets are built on a Mac" >&2
         exit 2
         ;;
     *-Darwin)

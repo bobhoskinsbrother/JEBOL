@@ -271,3 +271,12 @@ The flags (`-Pemulators`, `-Pdevice`, `-PendToEndDevice`, `-Pclasses`) are in
   keeps both executables and every test's working folder on the internal
   disk, and shuts down and deletes the device on exit. The details are in
   `docs/ios-port.md`.
+- **The simulator stage includes the Swift host.** `simulatorAppTests` builds
+  and runs the Xcode project's hosted tests and XCUITest target before
+  `simulatorSuite`. Both runners use `with-simulator.sh`; the app's derived
+  data lives on the internal disk inside its booted temporary device so the
+  simulator never prompts for access to the external drive. Results live in
+  `build/test-results/iosApp/Tests.xcresult`. `compileSimulatorApp` builds the
+  unsigned app without running it. Neither task uses a signing secret.
+  The command-line comparison keeps its own device unbooted and uses
+  `simctl spawn --standalone`; sharing the helper must not make it boot.

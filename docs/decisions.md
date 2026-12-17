@@ -5114,3 +5114,15 @@ is goal 3.
   pull requests written by Claude. Every defect so far yielded to its plugin
   interface, to C that JEBOL links in, or to a compiler flag, and none needed
   a fork. A fork, pinned and with tested patches, is the fallback.
+
+## 90. iOS validation is simulator-only
+
+The owner, 2026-12-17: no iPhone will ever be available. Use only the iOS
+simulator for execution and validation, and do not ask for a phone, pairing
+or a signing identity again.
+
+The simulator is the iOS test target for the app, its lifecycle, rendering,
+input and ports. An unsigned device-SDK build may check compilation, but it
+is not a physical-device test. Phone memory limits, jetsam behaviour and
+hardware-only features must be described as unverified, never as a deferred
+request for the owner to supply hardware.

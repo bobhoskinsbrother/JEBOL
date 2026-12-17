@@ -21,6 +21,8 @@ something a real 3.22.5 does not is a defect.
 The core reaches iOS through TeaVM's C backend, without coroutines, and Xcode
 compiles that C (decision 89). The spikes that chose this route, and every
 flag and workaround they needed, are in `docs/ios-port.md`.
+Validation is simulator-only (decision 90); no phone, pairing or signing
+identity will be available or asked for.
 
 **How JEBOL lives in an iOS app.** It is the web build's arrangement, with a
 thread in place of the browser's worker (decision 28):
@@ -72,30 +74,62 @@ Android's doze.
 
 **Steps:**
 
-2. **The bridge and a minimal app.** The JEBOL thread, the C queue, draw
-   lists out, the stop flag, and a SwiftUI app whose one view shows
-   `1 + 2`. Then the same on a phone, with signing.
+2. **Draw lists through the bridge.**
 
    **Plan:**
-   - Serialize draw lists through the native bridge and copy their bytes
-     before dispatching them to the main thread. The engine already copies
-     callbacks, but the receiver must retain its own copy for asynchronous
-     delivery. Replies identify the request they complete, so a stopped run
-     cannot answer a later run's request.
-   - Build the unsigned simulator app. Its displayed result must come from
-     evaluating `1 + 2` through the bridge, not from Swift; test that result,
-     main-thread delivery, stop/start and lifecycle changes. Test that Swift
-     reports an interrupted job unfinished before starting the app's run.
-     Full surface rendering and input stay in the following step.
+   - Reuse the web's drawing-message schema rather than inventing a second
+     one: `web/src/main/java/org/jebol/adapter/web/JsonConverter.java`
+     already writes every `DrawingCommand`. Extract a platform-neutral
+     serializer into the shared host adapters and keep the web's existing
+     tests and renderer output unchanged; do not copy the serializer into
+     an iOS fork.
+   - Add the Java publisher over `jebol_bridge_draw` and tests that carry
+     actual `PaintList`/`DrawingCommand` data through TeaVM, C and Swift's
+     main-thread receiver. The current Swift draw-payload test checks byte
+     ownership only, not serialization of surface calls. Cover fills,
+     strokes, transforms, clipping, gradients, pictures, placed text and
+     non-ASCII captions, and retain run IDs so old pictures cannot replace
+     a newer run's picture.
+   - Read `OneSurfaceScreen.Viewer`, `DefaultFont` and the web's viewer
+     before connecting SHOW in `BridgeRun`. Define the viewport and text
+     measurement boundary explicitly: use the real view's size and carried
+     font, not a hard-coded screen or invented font metrics. Until a part
+     is supported, refuse it rather than claim that it painted.
+   - Extend the inbound byte protocol when viewport reports or host replies
+     are needed. Today it accepts only escape and memory-warning events.
+     Replies must identify both their run and their request, so a stopped
+     run cannot answer a later run's request. Keep Java access on the
+     interpreter thread and preserve the bounded queues in both directions.
    - Run the native bridge tests on Linux and in the simulator, the app's
      simulator tests on the CI Mac, and the core's unit and functional
-     suites before committing. Then try the app on a phone with the owner's
-     signing identity; no signing secret goes into the repository.
+     suites before committing. `simulatorSuite` includes the Swift and UI
+     tests. Keep its command-line checks on an unbooted device with
+     `spawn --standalone`; only the UI tests boot their own device. Do not
+     undo the fix for PosterBoard's first-boot crash, or clear a crash
+     dialog without investigating and preserving its evidence.
 3. **The app.** The view replays the surface calls. Touches, the keyboard,
    and pausing and resuming are handled as on Android, using the 2010 GUI's
    touch work (decisions 79 and 88). iOS has no system back gesture, so the
    app recognises a swipe from the left edge as back and from the right edge
    as forward, the way a browser on the phone does (`spec/nav.allium`).
+
+   **Next after draw-list delivery:**
+   - Decode the drawing contract into Swift values and replay it on a
+     main-thread Core Graphics view, with Core Text and the carried font.
+     The domain owns layout and clipping; the view must not reinterpret
+     REBOL or lay out text a second time.
+   - Test the rendering against the existing paint-list/reference pictures
+     before adding input. Account explicitly for view points, backing
+     pixels, transforms, opacity, fill rules and image RGBA ordering; do
+     not hide renderer errors behind a broad pixel tolerance.
+   - Send resize, touch, gesture, key and keyboard-inset reports as run-tagged
+     bytes through the mailbox into the interpreter's existing postbox.
+     Keep stop responsive in a computing script; test input during WAIT,
+     cancellation during input, and queued input from an old run.
+   - Drive the GUI examples in simulator tests, including rotation, keyboard
+     appearance, background/foreground transitions and the two edge-swipe
+     history gestures. Keep the minimal host's calculator and stop/start
+     checks as regressions while replacing its view with the real surface.
 4. **iOS's ports**, the ones in the table below that need nothing from iOS's
    UI or devices: files, digests, ciphers, environment, machine, network,
    TLS, images, console and tasks.
@@ -152,19 +186,14 @@ what `ios/` builds, as it carries Android's runtime. Extensions are compiled
 into the app rather than loaded, so the packager chooses them from
 `app.reb`'s `requires`.
 
-**Memory.** iOS does not page an app's dirty memory out: it compresses it,
-and kills an app over its limit outright (jetsam), with no exception. So:
+**Memory, when the renderer is added:**
 
-- The heap's maximum sits below the limit `os_proc_available_memory()`
-  reports, so that running out reaches the script as `no-memory` and
-  `withMemoryCeiling` still holds, rather than iOS killing the app first.
-  TeaVM fixes the heap's sizes when it generates the C (`teavm_initHeap` in
-  the generated `main`), and a maximum of 2048 MB or more overflows. So the
-  maximum is chosen at start-up by an entry point of JEBOL's own.
-- A memory warning from iOS runs a full collection
-  (`teavm_gc_collectFull`, which TeaVM exports) and drops caches.
-- To find out: the footprint on a phone. On Linux it is about 75 MB for
-  `1 + 2` and 270 MB for 300,000 objects; the heap starts at 1 MB and grows.
+- Drop its native drawing, image and font caches on memory warnings, in
+  addition to the runtime's existing full collection. Test that caches are
+  rebuilt without holding stale Java or run references.
+- Measure the app's simulator footprint with the drawing workload. Real
+  device footprint and jetsam behaviour remain unverified; simulator
+  measurements must not be presented as phone measurements (decision 90).
 ### 4. A real MIDI device through `javax.sound.midi`
 
 The `midi` scheme is registered and its actor is `MidiSchemeActor`, behind
