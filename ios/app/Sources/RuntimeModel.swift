@@ -1,0 +1,106 @@
+import Combine
+import Foundation
+
+final class RuntimeModel: ObservableObject {
+    @Published var source = "1 + 2"
+    @Published private(set) var result = ""
+    @Published private(set) var output = ""
+    @Published private(set) var status = "Ready"
+    @Published private(set) var isRunning = false
+    private(set) var runID: UInt64?
+
+    private struct Job {
+        let runID: UInt64
+        let complete: (Bool) -> Void
+    }
+
+    private let runtime: NativeRuntime
+    private var observation: UUID?
+    private var job: Job?
+    private var pendingForeground: String?
+    private var needsRestart = true
+
+    init(runtime: NativeRuntime = .shared) {
+        precondition(Thread.isMainThread)
+        self.runtime = runtime
+        observation = runtime.observe { [weak self] message in self?.receive(message) }
+    }
+
+    deinit {
+        if let observation {
+            let runtime = runtime
+            DispatchQueue.main.async { runtime.removeObserver(observation) }
+        }
+    }
+
+    func activate() {
+        if needsRestart { foreground() }
+    }
+
+    func foreground() {
+        precondition(Thread.isMainThread)
+        needsRestart = false
+        if let job {
+            pendingForeground = source
+            runtime.stop(job.runID)
+            status = "Stopping background job"
+        } else {
+            startApp(source)
+        }
+    }
+
+    func background() {
+        precondition(Thread.isMainThread)
+        needsRestart = true
+        if job == nil { stop() }
+    }
+
+    func stop() {
+        precondition(Thread.isMainThread)
+        if let runID, isRunning, runtime.stop(runID) { status = "Stopping" }
+    }
+
+    func beginJob(_ source: String, complete: @escaping (Bool) -> Void) throws {
+        precondition(Thread.isMainThread)
+        guard job == nil else { throw NativeRuntimeFailure.refused }
+        let run = try runtime.submit(source)
+        job = Job(runID: run, complete: complete)
+    }
+
+    private func startApp(_ source: String) {
+        do {
+            runID = try runtime.submit(source)
+            result = ""
+            output = ""
+            status = "Running"
+            isRunning = true
+        } catch {
+            status = error.localizedDescription
+            isRunning = false
+        }
+    }
+
+    private func receive(_ message: NativeMessage) {
+        precondition(Thread.isMainThread)
+        if let job, message.runID == job.runID, message.kind == JEBOL_BRIDGE_FINISHED {
+            self.job = nil
+            job.complete(message.text == "PRODUCED_VALUE" || message.text == "QUIT_EARLY")
+            if let pendingForeground {
+                self.pendingForeground = nil
+                startApp(pendingForeground)
+            }
+        }
+        guard message.runID == runID else { return }
+        switch message.kind {
+        case JEBOL_BRIDGE_OUTPUT:
+            let tail = (output + message.text).unicodeScalars.suffix(32_768)
+            output = String(String.UnicodeScalarView(tail))
+        case JEBOL_BRIDGE_RESULT: result = message.text
+        case JEBOL_BRIDGE_ERROR: status = message.text
+        case JEBOL_BRIDGE_FINISHED:
+            status = message.text
+            isRunning = false
+        default: break
+        }
+    }
+}

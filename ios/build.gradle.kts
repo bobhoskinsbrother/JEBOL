@@ -79,6 +79,7 @@ val nativeBinary = layout.buildDirectory.file("native/jebol")
 val compileJobs = providers.gradleProperty("compileJobs").orElse("8")
 
 val simulatorBinary = layout.buildDirectory.file("simulator/jebol")
+val deviceBinary = layout.buildDirectory.file("device/jebol")
 
 fun compileTask(name: String, what: String, binary: Provider<RegularFile>, target: String) =
     tasks.register<Exec>(name) {
@@ -102,6 +103,48 @@ fun compileTask(name: String, what: String, binary: Provider<RegularFile>, targe
 
 val compileNative = compileTask("compileNative", "a native program for this machine", nativeBinary, "this-machine")
 val compileSimulator = compileTask("compileSimulator", "a program for the iOS simulator", simulatorBinary, "simulator")
+val compileDevice = compileTask("compileDevice", "a native archive for an iOS device", deviceBinary, "device")
+
+tasks.register<Exec>("compileSimulatorApp") {
+    group = "build"
+    description = "Build the unsigned SwiftUI app for the iOS simulator"
+    dependsOn(compileSimulator)
+    inputs.dir("app")
+    inputs.file(simulatorBinary.map { file(it.asFile.absolutePath + ".a") })
+    val derived = layout.buildDirectory.dir("app-simulator")
+    outputs.dir(derived.map { it.dir("Build/Products/Debug-iphonesimulator/Jebol.app") })
+    commandLine("xcodebuild", "-project", file("app/Jebol.xcodeproj").absolutePath,
+            "-scheme", "Jebol", "-configuration", "Debug", "-sdk", "iphonesimulator",
+            "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", derived.get().asFile.absolutePath,
+            "CODE_SIGNING_ALLOWED=NO", "JEBOL_NATIVE_LIBRARY=" + simulatorBinary.get().asFile.absolutePath + ".a", "build")
+}
+
+tasks.register<Exec>("compileDeviceApp") {
+    group = "build"
+    description = "Build an unsigned ARM64 iOS app without a signing identity"
+    dependsOn(compileDevice)
+    inputs.dir("app")
+    inputs.file(deviceBinary.map { file(it.asFile.absolutePath + ".a") })
+    val derived = layout.buildDirectory.dir("app-device")
+    outputs.dir(derived.map { it.dir("Build/Products/Release-iphoneos/Jebol.app") })
+    commandLine("xcodebuild", "-project", file("app/Jebol.xcodeproj").absolutePath,
+            "-scheme", "Jebol", "-configuration", "Release", "-sdk", "iphoneos",
+            "-destination", "generic/platform=iOS", "-derivedDataPath", derived.get().asFile.absolutePath,
+            "CODE_SIGNING_ALLOWED=NO", "JEBOL_NATIVE_LIBRARY=" + deviceBinary.get().asFile.absolutePath + ".a", "build")
+}
+
+val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
+    group = "verification"
+    description = "Test the Swift bridge and drive the unsigned app in a temporary iOS simulator"
+    dependsOn(compileSimulator)
+    inputs.dir("app")
+    inputs.files("with-simulator.sh", "run-app-in-simulator.sh")
+    val results = layout.projectDirectory.dir("../build/test-results/iosApp")
+    outputs.dir(results)
+    outputs.upToDateWhen { false }
+    commandLine("bash", file("run-app-in-simulator.sh").absolutePath,
+            simulatorBinary.get().asFile.absolutePath + ".a", results.asFile.absolutePath)
+}
 
 val nativeRuntimeChecks = layout.buildDirectory.file("native/gc-bounds")
 val simulatorRuntimeChecks = layout.buildDirectory.file("simulator/gc-bounds")
@@ -163,7 +206,7 @@ fun suiteTask(name: String, where: String, compile: TaskProvider<Exec>, binary: 
         inputs.file(checks)
         inputs.file(engineChecks)
         inputs.file("differs-natively.txt")
-        inputs.files("run-suite.sh", "run-runtime-checks.sh", runner)
+        inputs.files("run-suite.sh", "run-runtime-checks.sh", "with-simulator.sh", runner)
         inputs.dir(rebolTests)
         inputs.dir("../src/testFixtures/resources/rebol-suite")
         val results = layout.buildDirectory.dir(name.replace(Regex("([A-Z])"), "-$1").lowercase())
@@ -188,3 +231,4 @@ suiteTask("nativeSuite", "natively", compileNative, nativeBinary,
         compileNativeRuntimeChecks, nativeRuntimeChecks, nativeEngineChecks, "run-suite.sh")
 suiteTask("simulatorSuite", "in a new iOS simulator", compileSimulator, simulatorBinary,
         compileSimulatorRuntimeChecks, simulatorRuntimeChecks, simulatorEngineChecks, "run-suite-in-simulator.sh")
+    .configure { dependsOn(simulatorAppTests) }

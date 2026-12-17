@@ -331,8 +331,8 @@ engine's mutex. The engine copies each payload into C-owned storage before
 calling the receiver and releases it on return; a receiver that dispatches
 asynchronously must copy again before returning. Its context must remain
 alive until shutdown has been joined. Callback code must not enter Java or
-block waiting for the active run to finish. Swift's main-thread dispatch
-and draw-list serialization are still to be connected.
+block waiting for the active run to finish. Swift's bounded main-thread
+delivery is described below; draw-list serialization remains to be connected.
 
 `jebol_engine_shutdown` requests a stop, closes the mailboxes and wakes the
 pause. `jebol_engine_join`, called from outside the runtime thread, joins it
@@ -367,6 +367,71 @@ Redirecting the full-collection entry to the native wake function at link
 time (`--defsym=teavm_gc_collectFull=jebol_bridge_wake` on Linux) makes the
 idle warning fail its collection assertion, without changing production
 source or replacing the interpreter.
+
+## The Swift host and minimal app
+
+`ios/app/Jebol.xcodeproj` links the same native archive into a SwiftUI app.
+`NativeRuntime` owns its process-lifetime C callback context, copies each
+callback's bytes into `Data` before returning, and delivers messages to
+observers on the main queue. Java objects never cross that boundary.
+The pending Swift queue is bounded by bytes, envelopes and message count;
+a producer waits on a condition variable when the main thread falls behind.
+Delivery wakes it without holding the queue's lock while calling observers.
+The view keeps only the last 32,768 Unicode scalars of printed output;
+grapheme clusters are not a byte bound because combining characters can
+make one arbitrarily large.
+
+The app initially evaluates `1 + 2` through the engine and displays its
+result. Its source field and Run and Stop controls exercise the same path;
+Swift contains no expression evaluator. Run IDs keep an old result from
+overwriting a newer one. A memory-warning notification calls only the C
+enqueue function on the main thread, never the collector.
+
+Backgrounding this minimal host requests cancellation of its foreground
+script without joining the interpreter thread. Returning starts the current
+source in a fresh interpreter. Full application suspension/resumption and
+graphical input belong to the full app, not this small host.
+`RuntimeModel.beginJob` accepts a headless run and a completion closure for
+the future service adapters. If foregrounding interrupts it, the model
+waits for native completion, calls that closure with failure, and only then
+submits the foreground source. Enqueuing the app immediately would let Java
+start it before the main queue had told iOS the old job was unfinished.
+
+On a Mac, `./gradlew -p ios compileSimulatorApp` builds the unsigned bundle
+under `ios/build/app-simulator/Build/Products/Debug-iphonesimulator/Jebol.app`.
+`simulatorAppTests` runs the Swift boundary and lifecycle tests and drives
+the installed app through XCUITest. It is also a dependency of
+`simulatorSuite`, so the existing CI simulator stage runs the app checks.
+The hosted unit tests pass `--no-autorun` to avoid a launch-time script
+competing with their own submissions; the UI tests launch the normal app.
+No signing identity or development team is stored in the project.
+The app and tests target ARM64, like the native simulator archive, rather
+than Xcode's default of also building Intel simulator code. Opening the
+project in Xcode uses the archive under `ios/build/device` or
+`ios/build/simulator` for the selected SDK; build that archive with Gradle
+first, or override `JEBOL_NATIVE_LIBRARY` as the Gradle app tasks do.
+`compileDeviceApp` builds a separate ARM64 archive against the device SDK
+and an unsigned Release bundle under `ios/build/app-device`; a simulator
+archive is not a device archive even though both are ARM64. This is only a
+compilation check. Execution and validation are simulator-only: the owner
+will never have an iPhone available, and no phone, pairing or signing
+identity is to be requested (decision 90). Device memory limits, jetsam and
+hardware-only behaviour remain unverified, not future hardware requests.
+
+`with-simulator.sh` owns the temporary device for both runners. The command
+line and runtime checks keep theirs unbooted and use `spawn --standalone`,
+preserving the workaround for PosterBoard's first-boot crash. Only UI
+tests boot a device, because those need the actual iOS UI. The app tests
+put Xcode's derived data in that device's internal-disk folder, not
+on the Mac's external drive, and keep the result bundle under
+`build/test-results/iosApp`. The device, its app and its derived data are
+deleted on exit. Draw-list serialization and Core Graphics replay remain
+separate work; the Swift byte-delivery test already covers drawing payloads
+without interpreting them.
+
+The first successful app run on the Mac passed eight hosted Swift/runtime
+tests and three XCUITest cases. The device SDK also built the unsigned
+Release app; that is a build check, not a signed-phone run.
 
 ## J2ObjC
 

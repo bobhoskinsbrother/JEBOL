@@ -15,38 +15,11 @@ else
 fi
 here=$(cd "$(dirname "$0")" && pwd)
 
-runtimes=$(xcrun simctl list runtimes iOS --json)
-field() {
-    plutil -extract "$1" raw -o - - <<<"$runtimes"
-}
-runtime_count=$(field runtimes)
-if [ "$runtime_count" -eq 0 ]; then
-    echo "run-suite-in-simulator.sh: Xcode has no iOS simulator runtime" >&2
-    exit 2
+if [ -z "${JEBOL_SIMULATOR_DEVICE:-}" ]; then
+    exec bash "$here/with-simulator.sh" suite unbooted bash "$0" "$@"
 fi
-newest_runtime=runtimes.$((runtime_count - 1))
-runtime=$(field "$newest_runtime.identifier")
-iphone=
-type_count=$(field "$newest_runtime.supportedDeviceTypes")
-for ((type = 0; type < type_count; type++)); do
-    if [ "$(field "$newest_runtime.supportedDeviceTypes.$type.productFamily")" = iPhone ]; then
-        iphone=$(field "$newest_runtime.supportedDeviceTypes.$type.identifier")
-    fi
-done
-if [ -z "$iphone" ]; then
-    echo "run-suite-in-simulator.sh: $runtime simulates no iPhone" >&2
-    exit 2
-fi
-device=$(xcrun simctl create "jebol-suite-$$" "$iphone" "$runtime")
-delete_device() {
-    xcrun simctl delete "$device"
-}
-trap delete_device EXIT
-trap 'exit 143' TERM HUP
-trap 'exit 130' INT
-echo "Running JEBOL in a new simulator that stays unbooted, $iphone on $runtime, $device"
-
-inside=$HOME/Library/Developer/CoreSimulator/Devices/$device/data/tmp/jebol-suite
+device=$JEBOL_SIMULATOR_DEVICE
+inside=$JEBOL_SIMULATOR_ROOT
 mkdir -p "$inside/roots"
 cp "$runtime_checks" "$inside/gc-bounds"
 cp "$engine_checks" "$inside/engine-checks"
