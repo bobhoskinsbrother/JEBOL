@@ -85,10 +85,11 @@ Android's doze.
      thread enters TeaVM. Draw-list delivery copies its bytes before
      dispatching them to the main thread. Replies identify the request they
      complete, so a stopped run cannot answer a later run's request.
-   - Write failing native tests for copying payloads, ordering concurrent
-     producers, waking a paused interpreter, and stopping a computing script
-     that never waits. Test that stopping and starting never runs two
-     interpreters together, and that stale messages cannot cross runs.
+   - Connect the native mailbox to the interpreter thread. Write failing
+     integration tests for waking a paused interpreter and stopping a
+     computing script that never waits. Test that stopping and starting
+     never runs two interpreters together, and that stale messages cannot
+     cross runs.
    - Implement the queue, wakeable pause and external stop flag behind the
      core's existing host and interruption contracts. Add an entry point
      that chooses the heap maximum at startup rather than using TeaVM's

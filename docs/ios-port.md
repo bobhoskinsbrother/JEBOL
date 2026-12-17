@@ -245,6 +245,39 @@ clock times they print masked before they are compared, since the JVM runs
 each file seconds after the native side; the zone is left in, so a zone
 that differs still shows.
 
+## The native bridge: mailbox
+
+`ios/src/main/c/jebol_mailbox.h` is the first part of the bridge. It carries
+bytes, a run identifier and a message kind, never a Java object. The mailbox
+copies the bytes before accepting a message, so the sender may reuse its
+buffer as soon as the call returns. Producers share a mutex; messages are
+delivered in FIFO order.
+
+The host sets the mailbox's byte limit. Both payloads and envelopes count
+towards it, including empty messages. A full mailbox refuses a send rather
+than silently dropping an event. Taking a message releases its queued
+capacity and transfers ownership to the consumer, which must call
+`jebol_message_release`; consumer-owned messages no longer count against
+the queue's limit.
+
+Closing discards pending messages, wakes blocked readers and refuses later
+sends. A message a consumer has already taken remains valid until released.
+Destroy the mailbox only after its producers and consumers have stopped:
+closing wakes them, but destroying does not join their threads.
+
+The runtime checks cover byte ownership, FIFO delivery, four concurrent
+producers, empty messages, capacity, length overflow, close and a reader
+known to be blocked. The test observes the call into `pthread_cond_wait`
+and still calls the real function; no sleep orders the threads. Breaking
+the copy makes the ownership assertion fail; removing the close broadcast
+makes the blocked-reader check time out.
+
+`./gradlew -p ios nativeRuntimeTests` runs these and the collector checks
+without Rebol's suite. `simulatorRuntimeTests` does the same in a temporary
+iOS simulator. Both full comparison suites still run them first. Run-ID
+filtering, the interpreter thread, the stop flag and the Swift app are not
+connected yet; the mailbox transports identifiers without interpreting them.
+
 ## J2ObjC
 
 J2ObjC (Google, Apache 2.0) translates Java source to Objective-C, one class

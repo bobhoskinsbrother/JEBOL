@@ -1,0 +1,68 @@
+-- allium: 3
+
+entity BridgeMessage {
+    run_id: Integer
+    kind: Integer
+    bytes: List<Integer>
+}
+
+entity BridgeMailbox {
+    closed: Boolean
+    queued_bytes: Integer
+    byte_limit: Integer
+    messages: List<BridgeMessage>
+}
+
+invariant TheNativeMailboxHasABoundedFootprint {
+    for mailbox in BridgeMailbox:
+        mailbox.queued_bytes <= mailbox.byte_limit
+}
+
+rule EnqueuingCopiesTheBytesBeforeReturning {
+    when: the_host_enqueues(mailbox, message)
+    requires: not mailbox.closed
+    requires: the_message_and_its_envelope_fit(mailbox, message)
+    ensures: the_mailbox_owns_a_copy(message.bytes)
+    ensures: changing_the_callers_buffer_does_not_change_the_queued_message(message)
+}
+
+rule ConcurrentProducersDoNotReorderTheirOwnMessages {
+    when: producers_enqueue_messages_concurrently(mailbox)
+    ensures: messages_are_delivered_in_enqueue_order_for_each_producer(mailbox)
+    ensures: every_accepted_message_is_delivered_once(mailbox)
+}
+
+rule TakingTransfersOwnershipToTheConsumer {
+    when: the_consumer_takes(mailbox, message)
+    ensures: the_consumer_owns_the_message_until_it_releases_it(message)
+    ensures: the_message_no_longer_counts_towards_the_mailbox_limit(mailbox, message)
+}
+
+rule ClosingWakesTheConsumerAndDiscardsPendingMessages {
+    when: the_host_closes(mailbox)
+    ensures: mailbox.closed = true
+    ensures: pending_messages_are_released(mailbox)
+    ensures: a_blocked_consumer_returns_without_a_message(mailbox)
+    ensures: later_enqueues_are_refused(mailbox)
+}
+
+rule EveryMessageIdentifiesItsRun {
+    when: a_bridge_message_is_delivered(message, running_interpreter)
+    requires: message.run_id = running_interpreter.run_id
+    ensures: no_message_for_another_run_is_delivered_to_the_interpreter(message, running_interpreter)
+}
+
+rule AMessageForAnotherRunIsDiscarded {
+    when: a_bridge_message_arrives(message, running_interpreter)
+    requires: message.run_id != running_interpreter.run_id
+    ensures: the_message_is_discarded_without_entering_the_interpreter(message)
+}
+
+rule ForegroundLaunchStopsTheHeadlessRunBeforeStartingTheApp {
+    when: the_operator_opens_the_app_during_a_headless_job(job)
+    ensures: the_job_stops_at_an_interpreter_safepoint(job)
+    ensures: the_jobs_resources_are_closed(job)
+    ensures: the_job_is_reported_unfinished(job)
+    ensures: a_fresh_interpreter_starts_the_apps_script()
+    ensures: external_effects_already_made_are_not_rolled_back(job)
+}

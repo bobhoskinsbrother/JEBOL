@@ -112,6 +112,7 @@ fun compileRuntimeChecksTask(name: String, binary: Provider<RegularFile>, target
         dependsOn("generateC")
         inputs.dir(generatedC)
         inputs.dir("src/runtimeTest/c")
+        inputs.files("src/main/c/jebol_mailbox.c", "src/main/c/jebol_mailbox.h")
         inputs.file("compile-runtime-checks.sh")
         outputs.file(binary)
         commandLine("bash", file("compile-runtime-checks.sh").absolutePath,
@@ -120,6 +121,21 @@ fun compileRuntimeChecksTask(name: String, binary: Provider<RegularFile>, target
 
 val compileNativeRuntimeChecks = compileRuntimeChecksTask("compileNativeRuntimeChecks", nativeRuntimeChecks, "this-machine")
 val compileSimulatorRuntimeChecks = compileRuntimeChecksTask("compileSimulatorRuntimeChecks", simulatorRuntimeChecks, "simulator")
+
+tasks.register<Exec>("nativeRuntimeTests") {
+    group = "verification"
+    description = "Run the native runtime checks without Rebol's suite"
+    dependsOn(compileNativeRuntimeChecks)
+    commandLine("perl", "-e", "alarm 60; exec @ARGV or die", nativeRuntimeChecks.get().asFile.absolutePath)
+}
+
+tasks.register<Exec>("simulatorRuntimeTests") {
+    group = "verification"
+    description = "Run the native runtime checks in a temporary iOS simulator without Rebol's suite"
+    dependsOn(compileSimulatorRuntimeChecks)
+    commandLine("bash", file("run-suite-in-simulator.sh").absolutePath,
+            "--runtime-checks", simulatorRuntimeChecks.get().asFile.absolutePath)
+}
 
 val rebolTests = layout.projectDirectory.dir("../rebol3-source/src/tests")
 
