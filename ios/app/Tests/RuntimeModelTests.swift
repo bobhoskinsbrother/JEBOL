@@ -80,6 +80,69 @@ final class RuntimeModelTests: XCTestCase {
     }
 
     @MainActor
+    func testShownGobArrivesAsTheRunsPictureOnTheMainThread() {
+        let runtime = NativeRuntime.shared
+        let model = RuntimeModel(runtime: runtime)
+        let finished = expectation(description: "the shown gob arrives as the run's picture")
+        XCTAssertTrue(runtime.reportViewport(width: 320, height: 240))
+        let token = runtime.observe { message in
+            if message.runID == model.runID && message.kind == JEBOL_BRIDGE_FINISHED {
+                XCTAssertTrue(Thread.isMainThread)
+                let picture = model.picture
+                XCTAssertNotNil(picture)
+                XCTAssertEqual(picture?.runID, model.runID)
+                let drawing = picture.flatMap {
+                    try? JSONSerialization.jsonObject(with: $0.bytes) as? [String: Any]
+                }
+                XCTAssertEqual(drawing?["wide"] as? Int, 320)
+                XCTAssertEqual(drawing?["high"] as? Int, 240)
+                XCTAssertFalse((drawing?["paint"] as? [Any] ?? []).isEmpty)
+                XCTAssertTrue(picture?.text.contains("Grüße 🙂") ?? false)
+                finished.fulfill()
+            }
+        }
+        defer { runtime.removeObserver(token) }
+        model.source = "view/no-wait make gob! [size: 100x40 text: {Grüße 🙂}] 1"
+        model.foreground()
+        wait(for: [finished], timeout: 15)
+        model.source = "1"
+        model.foreground()
+        XCTAssertNil(model.picture)
+    }
+
+    @MainActor
+    func testOlderRunsLatePictureCannotReplaceTheNewRunsPicture() {
+        let runtime = NativeRuntime.shared
+        let model = RuntimeModel(runtime: runtime)
+        let oldPaintedLate = expectation(description: "the stopped run paints after the new run has started")
+        let newFinished = expectation(description: "the new run keeps no picture of the old one")
+        XCTAssertTrue(runtime.reportViewport(width: 320, height: 240))
+        var oldRun: UInt64?
+        var switched = false
+        let token = runtime.observe { message in
+            if message.runID == oldRun && message.kind == JEBOL_BRIDGE_OUTPUT && message.text.contains("computing") {
+                XCTAssertNil(model.picture)
+                model.source = "print {no-picture}"
+                model.foreground()
+                switched = true
+            }
+            if message.runID == oldRun && message.kind == JEBOL_BRIDGE_DRAW {
+                XCTAssertTrue(switched)
+                oldPaintedLate.fulfill()
+            }
+            if message.runID == model.runID && message.runID != oldRun && message.kind == JEBOL_BRIDGE_FINISHED {
+                XCTAssertNil(model.picture)
+                newFinished.fulfill()
+            }
+        }
+        defer { runtime.removeObserver(token) }
+        model.source = "view/no-wait make gob! [size: 50x50 color: 1.2.3] print {computing} forever []"
+        model.foreground()
+        oldRun = model.runID
+        wait(for: [oldPaintedLate, newFinished], timeout: 15, enforceOrder: true)
+    }
+
+    @MainActor
     func testBackgroundStopsComputingAndForegroundRunsCurrentSource() {
         let runtime = NativeRuntime.shared
         let model = RuntimeModel(runtime: runtime)

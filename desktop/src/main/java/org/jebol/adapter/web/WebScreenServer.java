@@ -2,6 +2,7 @@ package org.jebol.adapter.web;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import org.jebol.adapter.host.DrawingJson;
 import org.jebol.adapter.host.Java2DSurface;
 import org.jebol.application.OneSurfaceScreen;
 import org.jebol.application.DefaultFont;
@@ -107,7 +108,7 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
 
     @Override
     public void paint(List<DrawingCommand> painting) {
-        dispatchToRegisteredBrowsers("paint", JsonConverter.write(painting, width, height));
+        dispatchToRegisteredBrowsers("paint", DrawingJson.write(painting, width, height));
     }
 
     @Override

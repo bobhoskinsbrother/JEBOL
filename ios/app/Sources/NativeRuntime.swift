@@ -113,6 +113,15 @@ final class NativeRuntime {
     }
 
     @discardableResult
+    func reportViewport(width: Int, height: Int) -> Bool {
+        precondition(Thread.isMainThread)
+        guard startupError == nil, let wide = Int32(exactly: width), let high = Int32(exactly: height) else {
+            return false
+        }
+        return jebol_engine_viewport(wide, high) != 0
+    }
+
+    @discardableResult
     func stop(_ runID: UInt64) -> Bool {
         precondition(Thread.isMainThread)
         return jebol_engine_stop(runID) != 0

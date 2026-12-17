@@ -1,4 +1,5 @@
 #include "jebol_engine.h"
+#include "drawing-expected.h"
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -7,7 +8,7 @@
 #include <string.h>
 #include <sys/resource.h>
 
-enum { RUNS = 16, TEXT_CAPACITY = 4096 };
+enum { RUNS = 21, TEXT_CAPACITY = 4096 };
 
 typedef struct {
     pthread_mutex_t mutex;
@@ -24,6 +25,9 @@ typedef struct {
     int sequence;
     int finished_at[RUNS];
     int result_at[RUNS];
+    int drawings[RUNS];
+    uint8_t *drawing[RUNS];
+    size_t drawing_length[RUNS];
     char output[RUNS][TEXT_CAPACITY];
     char result[RUNS][TEXT_CAPACITY];
     char conclusion[RUNS][TEXT_CAPACITY];
@@ -86,6 +90,13 @@ static void receive(void *context, uint64_t run, jebol_bridge_kind kind,
         require(atomic_load_explicit(&full_collections, memory_order_acquire) > seen->observed_collections,
             "a memory warning really completes a full collection before acknowledging it");
         seen->memory_warning++;
+    } else if (kind == JEBOL_BRIDGE_DRAW) {
+        free(seen->drawing[run]);
+        seen->drawing[run] = malloc(length == 0 ? 1 : length);
+        require(seen->drawing[run] != NULL, "the test can keep the picture");
+        if (length != 0) memcpy(seen->drawing[run], bytes, length);
+        seen->drawing_length[run] = length;
+        seen->drawings[run]++;
     } else if (kind == JEBOL_BRIDGE_STOPPED) {
         seen->stopped = 1;
     }
@@ -138,6 +149,25 @@ static void release_callback(observations *seen) {
 
 static void submit(uint64_t run, const char *source) {
     require(jebol_engine_submit(run, source, strlen(source)), "the script is accepted");
+}
+
+static void show_around(const char *label, const uint8_t *bytes, size_t length, size_t at) {
+    size_t from = at > 120 ? at - 120 : 0;
+    size_t to = at + 120 < length ? at + 120 : length;
+    fprintf(stderr, "%s, bytes %zu to %zu of %zu:\n%.*s\n", label, from, to, length,
+        (int) (to - from), (const char *) bytes + from);
+}
+
+static void require_same_drawing(const uint8_t *actual, size_t length) {
+    size_t expected = sizeof jebol_drawing_expected;
+    size_t shorter = length < expected ? length : expected;
+    size_t at = 0;
+    while (at < shorter && actual[at] == jebol_drawing_expected[at]) at++;
+    if (at == shorter && length == expected) return;
+    fprintf(stderr, "The native picture first differs from the JVM's at byte %zu\n", at);
+    show_around("JVM", jebol_drawing_expected, expected, at);
+    show_around("Native", actual, length, at);
+    require(0, "the native picture is byte for byte the JVM's");
 }
 
 static int descriptors_open(void) {
@@ -249,12 +279,34 @@ int main(int argc, char **argv) {
     release_callback(&seen);
     await_finished(&seen, 14);
     require_text(seen.conclusion[14], "CANCELLED", "a stop accepted just before completion still reports cancellation");
-    submit(15, "print {shutdown} forever []");
-    await_printed(&seen, 15, "shutdown");
+    submit(15, "view/no-wait make gob! [size: 10x10 color: 1.2.3] 1");
+    await_finished(&seen, 15);
+    require(seen.drawings[15] == 0, "nothing is painted before the host has reported a view");
+    require(!jebol_engine_viewport(0, 240) && !jebol_engine_viewport(320, -1),
+        "an empty or negative view is refused");
+    require(jebol_engine_viewport(jebol_drawing_wide, jebol_drawing_high), "the view's size is accepted");
+    require(jebol_engine_submit(16, jebol_drawing_script, sizeof jebol_drawing_script),
+        "the drawing script is accepted");
+    await_finished(&seen, 16);
+    require(seen.drawings[16] > 0, "showing a gob in a reported view sends a picture");
+    require_same_drawing(seen.drawing[16], seen.drawing_length[16]);
+    submit(17, "big: make image! 600x600 g: make gob! [size: 600x600] g/draw: compose [image (big) 0x0] "
+        "view/no-wait g 1");
+    await_finished(&seen, 17);
+    require(seen.drawings[17] == 0 && strcmp(seen.conclusion[17], "PRODUCED_VALUE") != 0,
+        "a picture larger than the mailbox is refused rather than claimed painted");
+    require(strstr(seen.result[17], "more than the native bridge carries") != NULL,
+        "the refused picture says why");
+    submit(18, "print {after}");
+    await_finished(&seen, 18);
+    require(seen.drawings[18] == 0, "a picture belongs to the run that painted it");
+    submit(19, "print {shutdown} forever []");
+    await_printed(&seen, 19, "shutdown");
     jebol_engine_shutdown();
     require(jebol_engine_join() == 0 && seen.stopped, "shutdown joins the one runtime thread");
-    require(strcmp(seen.conclusion[15], "CANCELLED") == 0, "shutdown also stops a computing script");
-    require(!jebol_engine_submit(16, "99", 2), "a stopped runtime refuses new work");
+    require(strcmp(seen.conclusion[19], "CANCELLED") == 0, "shutdown also stops a computing script");
+    require(!jebol_engine_submit(20, "99", 2), "a stopped runtime refuses new work");
+    require(!jebol_engine_viewport(320, 240), "a stopped runtime refuses a view");
     puts("Native interpreter bridge checks passed");
     return 0;
 }

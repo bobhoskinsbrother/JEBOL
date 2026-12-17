@@ -1,6 +1,7 @@
 package org.jebol.adapter.web;
 
 import org.jebol.adapter.host.ClasspathFiles;
+import org.jebol.adapter.host.DrawingJson;
 import org.jebol.adapter.host.PropertiesMachine;
 import org.jebol.application.Bounds;
 import org.jebol.application.DefaultFont;
@@ -134,8 +135,8 @@ final class WorkerSession implements PageViewer {
     @Override
     public void paint(List<DrawingCommand> painting) {
         postToPage("{" + field("type", "paint") + ","
-                + JsonConverter.asString("picture") + ":"
-                + JsonConverter.write(painting,
+                + DrawingJson.asString("picture") + ":"
+                + DrawingJson.write(painting,
                         (int) Math.round(screen.viewport().x()),
                         (int) Math.round(screen.viewport().y()))
                 + "}");
@@ -243,7 +244,7 @@ final class WorkerSession implements PageViewer {
     }
 
     private String field(String name, String value) {
-        return JsonConverter.asString(name) + ":" + JsonConverter.asString(value);
+        return DrawingJson.asString(name) + ":" + DrawingJson.asString(value);
     }
 
     @JSBody(params = "message", script = "self.postMessage(message);")

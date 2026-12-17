@@ -3,6 +3,7 @@ package org.jebol.ios;
 import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
+import org.jebol.application.OneSurfaceScreen;
 import org.jebol.application.ScriptOutcome;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.HostService;
@@ -27,16 +28,21 @@ final class BridgeRun {
         }
     }
 
+    static Bounds bounds() {
+        return Bounds.standard().withTimeLimit(Duration.ofMinutes(10))
+                .grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY).grant(HostService.CLOCK)
+                .grant(HostService.WINDOWS);
+    }
+
     private static void runNext(HostPorts host, Path root, int length) {
         FileSystemPort files = FileSystemPort.rootFileSystem(root);
         String conclusion = "FAILED";
         try {
             String source = NativeBridge.source(length);
             NativePause pause = new NativePause();
-            Bounds bounds = Bounds.standard().withTimeLimit(Duration.ofMinutes(10))
-                    .grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY).grant(HostService.CLOCK);
-            Interpreter interpreter = Interpreter.createOn(host.withFiles(files).withPause(pause),
-                    NativeBridge::print, bounds);
+            OneSurfaceScreen screen = BridgeViewer.showOn(host.carriedFiles());
+            Interpreter interpreter = Interpreter.createOn(
+                    host.withFiles(files).withPause(pause).withScreen(screen), NativeBridge::print, bounds());
             pause.whenEscaping(interpreter::escape);
             ScriptOutcome outcome = interpreter.run(source);
             conclusion = outcome.conclusion().name();

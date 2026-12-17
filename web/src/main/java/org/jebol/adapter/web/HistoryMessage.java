@@ -1,5 +1,6 @@
 package org.jebol.adapter.web;
 
+import org.jebol.adapter.host.DrawingJson;
 import org.jebol.domain.host.HistoryEntry;
 
 final class HistoryMessage {
@@ -10,7 +11,7 @@ final class HistoryMessage {
     }
 
     String guard(boolean unsavedWork) {
-        return "{" + text("type", "guard") + "," + JsonConverter.asString("unsaved") + ":" + unsavedWork + "}";
+        return "{" + text("type", "guard") + "," + DrawingJson.asString("unsaved") + ":" + unsavedWork + "}";
     }
 
     String title(String shown) {
@@ -18,10 +19,10 @@ final class HistoryMessage {
     }
 
     private String text(String name, String value) {
-        return JsonConverter.asString(name) + ":" + JsonConverter.asString(value);
+        return DrawingJson.asString(name) + ":" + DrawingJson.asString(value);
     }
 
     private String index(int value) {
-        return JsonConverter.asString("index") + ":" + value;
+        return DrawingJson.asString("index") + ":" + value;
     }
 }

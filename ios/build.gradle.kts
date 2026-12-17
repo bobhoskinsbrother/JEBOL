@@ -146,6 +146,19 @@ val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
             simulatorBinary.get().asFile.absolutePath + ".a", results.asFile.absolutePath)
 }
 
+val drawingExpectation = layout.buildDirectory.file("generated/drawing/drawing-expected.h")
+
+val writeDrawingExpectation = tasks.register<JavaExec>("writeDrawingExpectation") {
+    group = "verification"
+    description = "Paint the engine check's drawing on the JVM, as the bytes the native bridge must send"
+    val script = layout.projectDirectory.file("src/runtimeTest/drawing.reb")
+    classpath = sourceSets["jvm"].runtimeClasspath
+    mainClass.set("org.jebol.ios.WriteDrawingExpectation")
+    inputs.file(script)
+    outputs.file(drawingExpectation)
+    args(script.asFile.absolutePath, drawingExpectation.get().asFile.absolutePath)
+}
+
 val nativeRuntimeChecks = layout.buildDirectory.file("native/gc-bounds")
 val simulatorRuntimeChecks = layout.buildDirectory.file("simulator/gc-bounds")
 val nativeEngineChecks = layout.buildDirectory.file("native/engine-checks")
@@ -156,9 +169,10 @@ fun compileRuntimeChecksTask(name: String, binary: Provider<RegularFile>, engine
     tasks.register<Exec>(name) {
         group = "verification"
         description = "Compile checks of the generated native runtime"
-        dependsOn(compiled)
+        dependsOn(compiled, writeDrawingExpectation)
         inputs.dir(generatedC)
         inputs.dir("src/runtimeTest/c")
+        inputs.file(drawingExpectation)
         inputs.files("src/main/c/jebol_mailbox.c", "src/main/c/jebol_mailbox.h")
         inputs.file("compile-runtime-checks.sh")
         inputs.file(program.map { file(it.asFile.absolutePath + ".a") })
@@ -166,7 +180,7 @@ fun compileRuntimeChecksTask(name: String, binary: Provider<RegularFile>, engine
         outputs.file(engineChecks)
         commandLine("bash", file("compile-runtime-checks.sh").absolutePath,
                 generatedC.get().asFile.absolutePath, binary.get().asFile.absolutePath, target,
-                program.get().asFile.absolutePath + ".a")
+                program.get().asFile.absolutePath + ".a", drawingExpectation.get().asFile.parentFile.absolutePath)
     }
 
 val compileNativeRuntimeChecks = compileRuntimeChecksTask("compileNativeRuntimeChecks", nativeRuntimeChecks,

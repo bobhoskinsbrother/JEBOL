@@ -4,6 +4,7 @@ generated=$1
 output=$2
 target=${3:-this-machine}
 library=$4
+expectations=$5
 here=$(cd "$(dirname "$0")" && pwd)
 case "$target-$(uname -s)" in
     simulator-Darwin)
@@ -40,5 +41,5 @@ cd "$generated"
 "${compiler[@]}" -O2 -fwrapv -w -iquote . -include c/o/t/r/Allocator.h \
     -Dteavm_gc_collectFull=jebol_test_collect_full -c c/o/t/r/GC.c -o "$objects/engine-gc.o"
 "${compiler[@]}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic -pthread -I "$here/src/main/c" \
-    "$here/src/runtimeTest/c/engine.c" "$objects/engine-gc.o" "$library" "${libraries[@]}" \
+    -I "$expectations" "$here/src/runtimeTest/c/engine.c" "$objects/engine-gc.o" "$library" "${libraries[@]}" \
     -o "$(dirname "$output")/engine-checks"

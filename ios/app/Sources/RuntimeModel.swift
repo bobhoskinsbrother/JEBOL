@@ -7,6 +7,7 @@ final class RuntimeModel: ObservableObject {
     @Published private(set) var output = ""
     @Published private(set) var status = "Ready"
     @Published private(set) var isRunning = false
+    @Published private(set) var picture: NativeMessage?
     private(set) var runID: UInt64?
 
     private struct Job {
@@ -72,6 +73,7 @@ final class RuntimeModel: ObservableObject {
             runID = try runtime.submit(source)
             result = ""
             output = ""
+            picture = nil
             status = "Running"
             isRunning = true
         } catch {
@@ -96,6 +98,7 @@ final class RuntimeModel: ObservableObject {
             let tail = (output + message.text).unicodeScalars.suffix(32_768)
             output = String(String.UnicodeScalarView(tail))
         case JEBOL_BRIDGE_RESULT: result = message.text
+        case JEBOL_BRIDGE_DRAW: picture = message
         case JEBOL_BRIDGE_ERROR: status = message.text
         case JEBOL_BRIDGE_FINISHED:
             status = message.text
