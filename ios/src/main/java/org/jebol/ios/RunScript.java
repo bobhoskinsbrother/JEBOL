@@ -17,11 +17,16 @@ public final class RunScript {
         Properties properties = new Properties();
         properties.putAll(System.getProperties());
         properties.setProperty("os.name", SystemName.read());
-        ScriptRun.run(HostPorts.none()
+        HostPorts host = HostPorts.none()
                 .withCarriedFiles(new ClasspathFiles())
                 .withMachine(new PropertiesMachine(properties))
                 .withDigests(new NativeDigests())
                 .withCharacterSets(new NativeCharacterSets())
-                .withPause(new SlicedPause()), arguments);
+                .withPause(new SlicedPause());
+        if (arguments.length == 1 && arguments[0].equals("--bridge")) {
+            BridgeRun.run(host);
+        } else {
+            ScriptRun.run(host, arguments);
+        }
     }
 }

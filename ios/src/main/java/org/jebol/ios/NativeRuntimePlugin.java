@@ -5,6 +5,7 @@ import org.teavm.interop.Address;
 import org.teavm.model.ClassHolder;
 import org.teavm.model.ClassHolderTransformer;
 import org.teavm.model.ClassHolderTransformerContext;
+import org.teavm.model.AccessLevel;
 import org.teavm.model.Instruction;
 import org.teavm.model.MethodDescriptor;
 import org.teavm.model.MethodHolder;
@@ -23,6 +24,7 @@ import org.teavm.vm.spi.TeaVMPlugin;
 import java.lang.ref.Reference;
 import java.lang.ref.ReferenceQueue;
 import java.util.Map;
+import java.util.Optional;
 
 public class NativeRuntimePlugin implements TeaVMPlugin {
 
@@ -36,6 +38,26 @@ public class NativeRuntimePlugin implements TeaVMPlugin {
         host.add(new FileTimeKeepsItsInstant());
         host.add(new CollectionKeepsNextObjectIntact());
         host.add(new Utf8EncoderKeepsSurrogatePairsWhole());
+        host.add(new NativeInterruptionChecks());
+    }
+
+    private static final class NativeInterruptionChecks implements ClassHolderTransformer {
+
+        @Override
+        public void transformClass(ClassHolder holder, ClassHolderTransformerContext context) {
+            if (!holder.getName().equals("org.jebol.application.Interpreter")) {
+                return;
+            }
+            MethodHolder reason = holder.getMethod(new MethodDescriptor("reasonToStop", Optional.class));
+            MethodHolder original = new MethodHolder(new MethodDescriptor("boundedReasonToStop", Optional.class));
+            original.setLevel(AccessLevel.PRIVATE);
+            original.setProgram(reason.getProgram());
+            holder.addMethod(original);
+            ProgramEmitter emitter = ProgramEmitter.create(reason, context.getHierarchy());
+            ValueEmitter self = emitter.var(0, ValueType.object(holder.getName()));
+            emitter.invoke(NativeInterruptions.class, "reasonToStop", Optional.class,
+                    self.invokeSpecial("boundedReasonToStop", Optional.class)).returnValue();
+        }
     }
 
     private static final class CollectionKeepsNextObjectIntact implements ClassHolderTransformer {

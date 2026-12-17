@@ -66,3 +66,53 @@ rule ForegroundLaunchStopsTheHeadlessRunBeforeStartingTheApp {
     ensures: a_fresh_interpreter_starts_the_apps_script()
     ensures: external_effects_already_made_are_not_rolled_back(job)
 }
+
+entity NativeRuntime {
+    active_interpreters: Integer
+    heap_limit: Integer
+    available_memory: Integer
+}
+
+invariant OnlyOneInterpreterRunsInTheNativeRuntime {
+    for runtime in NativeRuntime:
+        runtime.active_interpreters <= 1
+}
+
+invariant TheNativeHeapLeavesRoomForTheHost {
+    for runtime in NativeRuntime:
+        runtime.heap_limit < runtime.available_memory
+}
+
+rule OnlyTheRuntimeThreadEntersTeaVM {
+    when: the_host_submits_a_script(runtime, source)
+    ensures: the_source_is_copied_before_returning(source)
+    ensures: the_script_runs_on_the_runtimes_thread(runtime, source)
+    ensures: the_host_thread_never_accesses_a_java_object()
+}
+
+rule AComputingScriptCanBeStoppedWithoutWaiting {
+    when: the_host_stops_a_computing_script(runtime)
+    ensures: the_native_stop_flag_is_checked_at_interpreter_safepoints(runtime)
+    ensures: the_script_stops_even_if_it_never_pauses(runtime)
+}
+
+rule AnAcceptedStopIsReportedAsCancellation {
+    when: the_native_runtime_accepts_a_stop(runtime, run)
+    ensures: the_run_is_reported_cancelled_even_if_its_result_was_already_produced(run)
+    ensures: stopping_an_older_active_run_does_not_uncancel_a_pending_run(runtime)
+    ensures: stopping_an_already_finished_run_is_refused(runtime, run)
+}
+
+rule ANewSubmissionSupersedesOlderPendingRuns {
+    when: the_host_submits_a_newer_run(runtime, run)
+    ensures: the_active_run_is_asked_to_stop(runtime)
+    ensures: older_pending_runs_are_reported_cancelled_without_booting_an_interpreter(runtime, run)
+    ensures: the_new_run_starts_only_after_the_previous_runs_resources_are_closed(runtime, run)
+}
+
+rule AMemoryWarningCollectsOnTheRuntimeThread {
+    when: the_native_runtime_receives_a_memory_warning(runtime)
+    ensures: a_full_collection_runs_on_the_runtime_thread(runtime)
+    ensures: the_host_thread_does_not_enter_the_collector()
+    ensures: an_idle_runtime_wakes_to_collect_without_booting_an_interpreter(runtime)
+}

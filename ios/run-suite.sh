@@ -5,6 +5,7 @@ tests=$2
 expected_differences=$3
 results=$4
 runtime_checks=$5
+engine_checks=$6
 here=$(cd "$(dirname "$0")" && pwd)
 selected=$here/../src/testFixtures/resources/rebol-suite
 network=$selected/needs-the-network.txt
@@ -17,7 +18,7 @@ within_time() {
     perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]: $!"' "$seconds_for_one_file" "$@"
 }
 
-within_time "$runtime_checks" || exit $?
+bash "$here/run-runtime-checks.sh" "$runtime_checks" "$engine_checks" || exit $?
 
 listed_in() {
     sed -n 's/^\([A-Za-z0-9_.-]*\.r3\).*/\1/p' "$1" | sed 's/\.r3$//'

@@ -148,7 +148,7 @@ later.
 ./gradlew -p android androidTests   # Android's suites, on emulators
 ./gradlew -p ios nativeSuite        # native C against the JVM, on Linux or macOS
 ./gradlew -p ios simulatorSuite     # the same in a temporary iOS simulator, on a Mac
-./gradlew -p ios nativeRuntimeTests # native collector and mailbox checks alone
+./gradlew -p ios nativeRuntimeTests # collector, mailbox and real interpreter bridge checks
 ./gradlew -p ios simulatorRuntimeTests # those checks alone in an iOS simulator
 ```
 

@@ -249,14 +249,24 @@ The flags (`-Pemulators`, `-Pdevice`, `-PendToEndDevice`, `-Pclasses`) are in
   `nativeSuite` and `simulatorSuite` each compare Rebol's suite with the JVM.
   Their inputs include the reference suite, the selected files and the list
   of expected differences, so changing any of them invalidates the run.
+- **The command line and bridge share an archive.** Each C compile makes
+  `jebol.a` beside `jebol`, without the command-line entry. Only the generated
+  main is compiled with its name and heap-initialisation call redirected;
+  the owned heap wrapper forwards to TeaVM's real allocator. The archive is
+  also what the bridge integration test links, so it tests the host's runtime,
+  not a substitute evaluator.
 - **The runtime checks call the generated collector.** `compileNativeRuntimeChecks`
   and `compileSimulatorRuntimeChecks` link the boundary checks with TeaVM's
   generated `GC.c`, discarding unused functions so no interpreter is needed.
   They also link the native mailbox tests. Only the test build observes
   `pthread_cond_wait` to prove that closing wakes a reader already waiting;
   the observer still delegates to the real function. Each suite runs the
-  checks before starting Rebol's files. `nativeRuntimeTests` and
-  `simulatorRuntimeTests` run only those checks for fast feedback.
+  checks before starting Rebol's files. A separate engine executable runs real
+  interpreters on the native thread. Its collector object changes only the
+  exported full-collection entry's name, letting the test count completed
+  collections while still calling the real collector. An acknowledged idle
+  memory warning without a collection fails. `nativeRuntimeTests` and
+  `simulatorRuntimeTests` run these checks without the comparison suite.
 - **A simulator is temporary.** The runner creates and boots its own device,
   keeps both executables and every test's working folder on the internal
   disk, and shuts down and deletes the device on exit. The details are in
