@@ -20,6 +20,21 @@ within_time() {
 
 bash "$here/run-runtime-checks.sh" "$runtime_checks" "$engine_checks" || exit $?
 
+listening=$here/../src/testFixtures/resources/tls/listening
+echo_root=$roots/network-echo
+rm -rf "$echo_root" && mkdir -p "$echo_root"
+cp "$listening/echo.r3" "$echo_root/"
+(cd "$echo_root" && within_time "$native" "do %/echo.r3" "$echo_root") > "$results/network-echo.txt" 2>&1
+if ! grep -qxF "$(cat "$listening/echo.txt")" "$results/network-echo.txt"; then
+    echo "A tcp server and client in one script did not print what R3 prints:"
+    cat "$listening/echo.txt"
+    echo "It printed:"
+    head -20 "$results/network-echo.txt"
+    exit 1
+fi
+rm -rf "$echo_root"
+echo "Native network checks passed: a tcp server and client in one script print what R3 prints"
+
 listed_in() {
     sed -n 's/^\([A-Za-z0-9_.-]*\.r3\).*/\1/p' "$1" | sed 's/\.r3$//'
 }

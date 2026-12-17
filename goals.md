@@ -92,20 +92,14 @@ Android's doze.
    UI or devices: files, digests, ciphers, environment, machine, network,
    TLS, images, console and tasks.
 
-   Files, carried files, digests, character sets, environment, pause and
-   ciphers are in already. The rest, in this order, each with its failing
-   tests first:
+   Files, carried files, digests, character sets, environment, pause,
+   ciphers, machine, console, images and stream sockets are in already. The
+   rest, in this order, each with its failing tests first:
 
-   - **b. Machine and console.** `system/platform` and the version as iOS
-     gives them, the home folder as the sandbox's; a script's printing to the
-     unified log.
-   - **c. Images.** ImageIO through the bridge: the C side calls a codec the
-     app registers, as the offscreen painter is. Tested in the simulator; the
-     Linux build refuses, as now.
-   - **d. Network.** BSD sockets in C, non-blocking, one poll thread whose
-     events reach the runtime through the bridge's queue and run on the
-     interpreter's thread as the domain's postbox steps. Checked natively on
-     Linux against servers the checks start, and in the simulator.
+   - **d. Network, what is left.** A host name that is not ASCII, converted
+     by Foundation through the bridge as Android converts it with ICU's
+     UTS #46; and datagrams checked natively, as the stream sockets are by
+     R3's echo script.
    - **e. TLS.** Apple's, by decision 65. `SecureSession` is shaped like
      `SSLEngine` and Network.framework owns its socket, so how the two meet
      is worked out when this is reached.
@@ -137,7 +131,7 @@ iOS will:
 | `network` | `JavaSocket` | Sockets through `@Import`, or Network.framework. TeaVM has no sockets |
 | `secureTransport`, `certificateAuthority` | `JavaSecureTransport`, `JavaCertificateAuthority` | Network.framework's TLS, with `SecTrust` as the authority |
 | `http` | None: HTTP runs over the sockets | None |
-| `images` | `AndroidImage` | ImageIO (`CGImageSource`, `CGImageDestination`) |
+| `images` | `AndroidImage` | ImageIO (`CGImageSource`, `CGImageDestination`), through the bridge: `ios/`'s `NativeImages` |
 | `console` (a line read from the operator) | Not given | None. A script's printing is output, not this port: `LogcatOutput` on Android, the unified log (`os_log`) on iOS |
 | `pause` | `WakeablePause` | A pause of iOS's own: it sleeps in short slices with `usleep` and drains the C queue between them, waking early when an event arrives |
 | `tasks` | `ThreadTasks` | Refused: without coroutines there is no thread for a task to run on |

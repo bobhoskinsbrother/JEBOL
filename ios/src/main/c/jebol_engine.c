@@ -39,6 +39,11 @@ typedef struct {
     void *context;
     jebol_offscreen_painter painter;
     void *painter_context;
+    jebol_image_decoder decoder;
+    jebol_image_encoder encoder;
+    void *codec_context;
+    uint8_t *coded;
+    size_t coded_length;
     int started;
     int stopping;
     int joined;
@@ -286,6 +291,14 @@ void jebol_engine_paint_offscreen_with(jebol_offscreen_painter painter, void *co
     pthread_mutex_unlock(&engine.mutex);
 }
 
+void jebol_engine_code_images_with(jebol_image_decoder decoder, jebol_image_encoder encoder, void *context) {
+    pthread_mutex_lock(&engine.mutex);
+    engine.decoder = decoder;
+    engine.encoder = encoder;
+    engine.codec_context = context;
+    pthread_mutex_unlock(&engine.mutex);
+}
+
 void jebol_engine_shutdown(void) {
     pthread_mutex_lock(&engine.mutex);
     if (engine.started && !engine.stopping) {
@@ -499,6 +512,86 @@ int32_t jebol_bridge_paint_offscreen(const void *drawing, int32_t length, int32_
     pthread_mutex_unlock(&engine.mutex);
     if (painter == NULL) return 0;
     return painter(context, drawing, (size_t) length, wide, high, rgba) != 0;
+}
+
+static void discard_coded(void) {
+    free(engine.coded);
+    engine.coded = NULL;
+    engine.coded_length = 0;
+}
+
+static int32_t hold_coded(uint8_t *bytes, size_t length) {
+    discard_coded();
+    if (bytes == NULL || length == 0 || length > INT32_MAX) {
+        free(bytes);
+        return -1;
+    }
+    engine.coded = bytes;
+    engine.coded_length = length;
+    return (int32_t) length;
+}
+
+int32_t jebol_bridge_has_image_codec(void) {
+    pthread_mutex_lock(&engine.mutex);
+    int32_t has = engine.decoder != NULL && engine.encoder != NULL;
+    pthread_mutex_unlock(&engine.mutex);
+    return has;
+}
+
+int32_t jebol_bridge_decode_image(const void *encoded, int32_t length, int32_t frame, void *size) {
+    if (!on_runtime_thread() || encoded == NULL || size == NULL || length <= 0) return 0;
+    pthread_mutex_lock(&engine.mutex);
+    jebol_image_decoder decoder = engine.decoder;
+    void *context = engine.codec_context;
+    pthread_mutex_unlock(&engine.mutex);
+    if (decoder == NULL) return 0;
+    int32_t wide = 0;
+    int32_t high = 0;
+    uint8_t *rgba = NULL;
+    if (!decoder(context, encoded, (size_t) length, frame, &wide, &high, &rgba)) {
+        free(rgba);
+        return 0;
+    }
+    if (wide <= 0 || high <= 0 || (int64_t) wide * high > INT32_MAX / 4) {
+        free(rgba);
+        return 0;
+    }
+    if (hold_coded(rgba, (size_t) wide * (size_t) high * 4) < 0) return 0;
+    int32_t *dimensions = size;
+    dimensions[0] = wide;
+    dimensions[1] = high;
+    return 1;
+}
+
+int32_t jebol_bridge_encode_image(const void *rgba, int32_t wide, int32_t high, const void *type, int32_t type_length) {
+    if (!on_runtime_thread() || rgba == NULL || type == NULL || wide <= 0 || high <= 0
+            || type_length <= 0 || type_length > 15) return -1;
+    pthread_mutex_lock(&engine.mutex);
+    jebol_image_encoder encoder = engine.encoder;
+    void *context = engine.codec_context;
+    pthread_mutex_unlock(&engine.mutex);
+    if (encoder == NULL) return -1;
+    char named[16];
+    memcpy(named, type, (size_t) type_length);
+    named[type_length] = '\0';
+    uint8_t *encoded = NULL;
+    size_t length = 0;
+    if (!encoder(context, rgba, wide, high, named, &encoded, &length)) {
+        free(encoded);
+        return -1;
+    }
+    return hold_coded(encoded, length);
+}
+
+int32_t jebol_bridge_take_coded(void *out, int32_t capacity) {
+    if (!on_runtime_thread() || out == NULL || engine.coded == NULL
+            || capacity < 0 || (size_t) capacity != engine.coded_length) {
+        if (on_runtime_thread()) discard_coded();
+        return 0;
+    }
+    memcpy(out, engine.coded, engine.coded_length);
+    discard_coded();
+    return 1;
 }
 
 void jebol_bridge_finish(const void *conclusion, int32_t length) {

@@ -31,18 +31,20 @@ final class BridgeRun {
     static Bounds bounds() {
         return Bounds.standard().withTimeLimit(Duration.ofMinutes(10))
                 .grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY).grant(HostService.CLOCK)
-                .grant(HostService.WINDOWS).grant(HostService.NAVIGATION);
+                .grant(HostService.WINDOWS).grant(HostService.NAVIGATION).grant(HostService.NETWORK);
     }
 
     private static void runNext(HostPorts host, Path root, int length) {
         FileSystemPort files = FileSystemPort.rootFileSystem(root);
+        NativeSockets sockets = new NativeSockets();
         String conclusion = "FAILED";
         try {
             String source = NativeBridge.source(length);
-            NativePause pause = new NativePause();
+            NativePause pause = new NativePause(sockets);
             OneSurfaceScreen screen = BridgeViewer.showOn(host.carriedFiles());
             Interpreter interpreter = Interpreter.createOn(
-                    host.withFiles(files).withPause(pause).withScreen(screen), NativeBridge::print, bounds());
+                    host.withFiles(files).withNetwork(sockets).withPause(pause).withScreen(screen),
+                    NativeBridge::print, bounds());
             pause.whenEscaping(interpreter::escape);
             ScriptOutcome outcome = interpreter.run(source);
             conclusion = outcome.conclusion().name();
@@ -52,6 +54,7 @@ final class BridgeRun {
             NativeBridge.error(failure.getClass().getName() + ": " + failure.getMessage());
         } finally {
             files.letGoOfEveryHeldFile();
+            sockets.closeEverything();
             NativeBridge.finish(conclusion);
         }
     }
