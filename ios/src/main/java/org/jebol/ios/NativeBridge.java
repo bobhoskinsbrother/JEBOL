@@ -10,6 +10,7 @@ final class NativeBridge {
 
     static final int ESCAPE = 1;
     static final int MEMORY_WARNING = 2;
+    private static final byte[] INPUT = new byte[4096];
 
     private NativeBridge() {
     }
@@ -56,6 +57,16 @@ final class NativeBridge {
 
     static int viewport(int[] size) {
         return copyViewport(Address.ofData(size));
+    }
+
+    static boolean paintOffscreen(String drawing, int wide, int high, byte[] rgba) {
+        byte[] bytes = drawing.getBytes(StandardCharsets.UTF_8);
+        return paintOffscreen(Address.ofData(bytes), bytes.length, wide, high, Address.ofData(rgba)) != 0;
+    }
+
+    static String takeInput() {
+        int length = takeInput(Address.ofData(INPUT), INPUT.length);
+        return length <= 0 ? null : new String(INPUT, 0, length, StandardCharsets.UTF_8);
     }
 
     static void finish(String conclusion) {
@@ -124,6 +135,18 @@ final class NativeBridge {
     @Import(name = "jebol_bridge_copy_viewport")
     @Include("jebol_engine.h")
     private static native int copyViewport(Address size);
+
+    @Import(name = "jebol_bridge_typing")
+    @Include("jebol_engine.h")
+    static native int typing(int wanted);
+
+    @Import(name = "jebol_bridge_paint_offscreen")
+    @Include("jebol_engine.h")
+    private static native int paintOffscreen(Address drawing, int length, int wide, int high, Address rgba);
+
+    @Import(name = "jebol_bridge_take_input")
+    @Include("jebol_engine.h")
+    private static native int takeInput(Address target, int capacity);
 
     @Import(name = "jebol_bridge_finish")
     @Include("jebol_engine.h")

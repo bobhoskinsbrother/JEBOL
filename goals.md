@@ -80,34 +80,14 @@ Android's doze.
    app recognises a swipe from the left edge as back and from the right edge
    as forward, the way a browser on the phone does (`spec/nav.allium`).
 
-   **Where step 2 left it:** each run's pictures arrive in Swift as the
-   page's drawing message (`DrawingJson`), in `RuntimeModel.picture`, and
-   the app reports its content's size as the viewport
-   (`docs/ios-port.md`, "The native bridge: drawing"). Text is measured
-   with the carried font in Java.
-   - Decode the drawing message into Swift values and replay it on a
-     main-thread Core Graphics view, with Core Text and the carried font.
-     The domain owns layout and clipping; the view must not reinterpret
-     REBOL or lay out text a second time. Report that view's own size in
-     place of the minimal host's content.
-   - Rendering a gob to an image (`paintOffscreen`) is refused on iOS; give
-     it Core Graphics as the view gets it.
-   - Test the rendering against the existing paint-list/reference pictures
-     before adding input. Account explicitly for view points, backing
-     pixels, transforms, opacity, fill rules and image RGBA ordering; do
-     not hide renderer errors behind a broad pixel tolerance.
-   - Send touch, gesture, key and keyboard-inset reports as run-tagged
-     bytes through the mailbox into the interpreter's existing postbox; it
-     accepts only escape and memory-warning events today. Keep Java access
-     on the interpreter thread and the bounded queues in both directions.
-     Keep stop responsive in a computing script; test input during WAIT,
-     cancellation during input, and queued input from an old run. A reply
-     to a question JEBOL asks must name its run and its request, so a
-     stopped run cannot answer a later run's request.
-   - Drive the GUI examples in simulator tests, including rotation, keyboard
-     appearance, background/foreground transitions and the two edge-swipe
-     history gestures. Keep the minimal host's calculator and stop/start
-     checks as regressions while replacing its view with the real surface.
+   **Where it stands:** the app's surface replays each run's picture with
+   Core Graphics and the carried font, agreeing with Java2D's parity
+   pictures; touches, typing, named keys, the keyboard's height, rotation,
+   the two edge swipes and leaving and returning to the app reach the run
+   that is showing, through a run-tagged input mailbox, and a gob becomes
+   an image through the same renderer (`docs/ios-port.md`, "The native
+   bridge: input").
+   - Drive the GUI examples in simulator tests.
 4. **iOS's ports**, the ones in the table below that need nothing from iOS's
    UI or devices: files, digests, ciphers, environment, machine, network,
    TLS, images, console and tasks.

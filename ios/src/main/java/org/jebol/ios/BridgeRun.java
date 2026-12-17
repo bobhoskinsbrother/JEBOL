@@ -31,7 +31,7 @@ final class BridgeRun {
     static Bounds bounds() {
         return Bounds.standard().withTimeLimit(Duration.ofMinutes(10))
                 .grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY).grant(HostService.CLOCK)
-                .grant(HostService.WINDOWS);
+                .grant(HostService.WINDOWS).grant(HostService.NAVIGATION);
     }
 
     private static void runNext(HostPorts host, Path root, int length) {

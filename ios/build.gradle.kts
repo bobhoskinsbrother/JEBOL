@@ -38,6 +38,7 @@ dependencies {
     compileOnly("org.teavm:teavm-interop:0.17.1")
     compileOnly("org.jetbrains:annotations:24.1.0")
     "jvmImplementation"("org.jebol:jebol:3.22.5")
+    "jvmImplementation"(testFixtures("org.jebol:jebol:3.22.5"))
     "jvmCompileOnly"("org.teavm:teavm-interop:0.17.1")
 }
 
@@ -110,6 +111,7 @@ tasks.register<Exec>("compileSimulatorApp") {
     description = "Build the unsigned SwiftUI app for the iOS simulator"
     dependsOn(compileSimulator)
     inputs.dir("app")
+    inputs.dir("../examples/r3-gui")
     inputs.file(simulatorBinary.map { file(it.asFile.absolutePath + ".a") })
     val derived = layout.buildDirectory.dir("app-simulator")
     outputs.dir(derived.map { it.dir("Build/Products/Debug-iphonesimulator/Jebol.app") })
@@ -124,6 +126,7 @@ tasks.register<Exec>("compileDeviceApp") {
     description = "Build an unsigned ARM64 iOS app without a signing identity"
     dependsOn(compileDevice)
     inputs.dir("app")
+    inputs.dir("../examples/r3-gui")
     inputs.file(deviceBinary.map { file(it.asFile.absolutePath + ".a") })
     val derived = layout.buildDirectory.dir("app-device")
     outputs.dir(derived.map { it.dir("Build/Products/Release-iphoneos/Jebol.app") })
@@ -136,8 +139,9 @@ tasks.register<Exec>("compileDeviceApp") {
 val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
     group = "verification"
     description = "Test the Swift bridge and drive the unsigned app in a temporary iOS simulator"
-    dependsOn(compileSimulator)
+    dependsOn(compileSimulator, "writeParityScenes")
     inputs.dir("app")
+    inputs.dir("../examples/r3-gui")
     inputs.files("with-simulator.sh", "run-app-in-simulator.sh")
     val results = layout.projectDirectory.dir("../build/test-results/iosApp")
     outputs.dir(results)
@@ -157,6 +161,17 @@ val writeDrawingExpectation = tasks.register<JavaExec>("writeDrawingExpectation"
     inputs.file(script)
     outputs.file(drawingExpectation)
     args(script.asFile.absolutePath, drawingExpectation.get().asFile.absolutePath)
+}
+
+val parityScenes = layout.buildDirectory.dir("generated/parity")
+
+val writeParityScenes = tasks.register<JavaExec>("writeParityScenes") {
+    group = "verification"
+    description = "Write the parity scenes and Java2D's pictures of them for the app's rendering tests"
+    classpath = sourceSets["jvm"].runtimeClasspath
+    mainClass.set("org.jebol.ios.WriteParityScenes")
+    outputs.dir(parityScenes)
+    args(parityScenes.get().asFile.absolutePath)
 }
 
 val nativeRuntimeChecks = layout.buildDirectory.file("native/gc-bounds")

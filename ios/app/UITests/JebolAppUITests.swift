@@ -42,6 +42,179 @@ final class JebolAppUITests: XCTestCase {
         app.terminate()
     }
 
+    func testAShownGobIsPaintedOnTheSurfaceAtItsSize() throws {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        let surface = self.surface(in: app)
+        XCTAssertTrue(surface.waitForExistence(timeout: 15))
+        let before = try redShare(of: surface.screenshot().image)
+        replaceSource(in: app, with: "view/no-wait make gob! [offset: 0x0 size: 60x40 color: 255.0.0] 77")
+        app.buttons["run"].tap()
+        expect("77", in: app.staticTexts["result"])
+        let after = surface.screenshot().image
+        XCTAssertEqual(before, 0)
+        let expected = 60.0 * 40.0 / (Double(surface.frame.width) * Double(surface.frame.height))
+        XCTAssertEqual(try redShare(of: after), expected, accuracy: expected * 0.1)
+        app.terminate()
+    }
+
+    func testATapOnTheSurfaceReachesTheScriptWhereItLanded() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: """
+            window: view/no-wait make gob! [size: 300x200 color: 200.40.40] window/offset: 0x0 \
+            show system/view/screen-gob \
+            handle-events [name: 'heard priority: 100 handler: func [event] [\
+            if event/type = 'up [print rejoin [{up-at } event/offset]] none]] \
+            print {listening} do-events
+            """)
+        app.buttons["run"].tap()
+        expectContained("listening", in: app.staticTexts["output"])
+        surface(in: app).coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: 30, dy: 20)).tap()
+        expectContained("up-at 30x20", in: app.staticTexts["output"])
+        app.terminate()
+    }
+
+    func testTypingReachesAScriptThatAskedForTheKeyboard() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: """
+            view/no-wait make gob! [size: 300x200] \
+            handle-events [name: 'heard priority: 100 handler: func [event] [\
+            if event/type = 'key [print rejoin [{key } to integer! event/key]] none]] \
+            show-soft-keyboard print {typing} do-events
+            """)
+        app.buttons["run"].tap()
+        expectContained("typing", in: app.staticTexts["output"])
+        app.typeText("hé")
+        expectContained("key 104\nkey 233", in: app.staticTexts["output"])
+        app.terminate()
+    }
+
+    func testSwipesFromTheEdgesMoveTheScriptsHistoryBackAndForward() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: """
+            view/no-wait make gob! [size: 300x200] \
+            handle-events [name: 'moves priority: 100 handler: func [event] [\
+            if find [back forward] event/type [print rejoin [{arrived } event/type { } mold current-place]] none]] \
+            go 'second print {at-second} do-events
+            """)
+        app.buttons["run"].tap()
+        expectContained("at-second", in: app.staticTexts["output"])
+        swipe(in: app, from: 0, to: 0.7)
+        expectContained("arrived back []", in: app.staticTexts["output"])
+        swipe(in: app, from: 0.999, to: 0.3)
+        expectContained("arrived forward [second]", in: app.staticTexts["output"])
+        app.terminate()
+    }
+
+    func testLeavingAndReturningMinimisesAndRestoresAScriptWithAScreen() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: """
+            view/no-wait make gob! [size: 300x200 color: 40.160.40] \
+            handle-events [name: 'seen priority: 100 handler: func [event] [\
+            if find [minimize restore] event/type [print form event/type] none]] \
+            print {showing} do-events
+            """)
+        app.buttons["run"].tap()
+        expectContained("showing", in: app.staticTexts["output"])
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        expectContained("showing\nminimize\nrestore", in: app.staticTexts["output"])
+        app.terminate()
+    }
+
+    func testTurningTheDeviceWidensTheScriptsScreen() throws {
+        let app = XCUIApplication()
+        app.launch()
+        XCUIDevice.shared.orientation = .portrait
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: """
+            load-gui view/no-wait make gob! [size: 300x200] was: none \
+            forever [wait [gui-event-port 0:00:00.1] \
+            if system/view/screen-gob/size <> was [was: system/view/screen-gob/size print rejoin [{screen } was]]]
+            """)
+        app.buttons["run"].tap()
+        let output = app.staticTexts["output"]
+        expectContained("screen ", in: output)
+        let upright = try XCTUnwrap(lastPair(after: "screen ", in: output.label), output.label)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let widened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.lastPair(after: "screen ", in: output.label).map { $0.dx > upright.dx } ?? false
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [widened], timeout: 15), .completed, output.label)
+        XCUIDevice.shared.orientation = .portrait
+        app.terminate()
+    }
+
+    func testADragMovesTheGuiExamplesSlider() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--example", "r3-gui"]
+        app.launch()
+        let output = app.staticTexts["output"]
+        expectContained("\nopen", in: output, timeout: 60)
+        let slider = try XCTUnwrap(lastPair(after: "slider-at ", in: output.label), output.label)
+        let was = try XCTUnwrap(lastLine(startingWith: "slider ", in: output.label))
+        let surface = self.surface(in: app).coordinate(withNormalizedOffset: .zero)
+        surface.withOffset(slider).press(forDuration: 0.1,
+                                         thenDragTo: surface.withOffset(CGVector(dx: slider.dx + 60, dy: slider.dy)))
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.lastLine(startingWith: "slider ", in: output.label).map { $0 != was } ?? false
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 15), .completed, output.label)
+        app.terminate()
+    }
+
+    private func surface(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["surface"]
+    }
+
+    private func lastLine(startingWith start: String, in text: String) -> String? {
+        text.split(separator: "\n").last { $0.hasPrefix(start) }.map(String.init)
+    }
+
+    private func lastPair(after start: String, in text: String) -> CGVector? {
+        guard let line = lastLine(startingWith: start, in: text) else { return nil }
+        let numbers = line.dropFirst(start.count).split(separator: "x").compactMap { Double($0) }
+        return numbers.count == 2 ? CGVector(dx: numbers[0], dy: numbers[1]) : nil
+    }
+
+    private func swipe(in app: XCUIApplication, from start: CGFloat, to end: CGFloat) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.75)))
+    }
+
+    private func expectContained(_ text: String, in element: XCUIElement, timeout: TimeInterval = 15) {
+        let matches = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", text),
+                                                object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [matches], timeout: timeout), .completed,
+                       "expected \(text) in \(element.label)")
+    }
+
+    private func redShare(of image: UIImage) throws -> Double {
+        let picture = try XCTUnwrap(image.cgImage)
+        let wide = picture.width
+        let high = picture.height
+        var rgba = [UInt8](repeating: 0, count: wide * high * 4)
+        let context = try XCTUnwrap(CGContext(data: &rgba, width: wide, height: high, bitsPerComponent: 8,
+                                              bytesPerRow: wide * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: wide, height: high))
+        var red = 0
+        for at in stride(from: 0, to: rgba.count, by: 4) where rgba[at] > 200 && rgba[at + 1] < 60 && rgba[at + 2] < 60 {
+            red += 1
+        }
+        return Double(red) / Double(wide * high)
+    }
+
     private func replaceSource(in app: XCUIApplication, with source: String) {
         let field = app.textFields["source"]
         app.buttons["clearSource"].tap()

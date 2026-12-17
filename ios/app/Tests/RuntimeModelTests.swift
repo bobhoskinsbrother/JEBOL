@@ -98,6 +98,12 @@ final class RuntimeModelTests: XCTestCase {
                 XCTAssertEqual(drawing?["high"] as? Int, 240)
                 XCTAssertFalse((drawing?["paint"] as? [Any] ?? []).isEmpty)
                 XCTAssertTrue(picture?.text.contains("Grüße 🙂") ?? false)
+                XCTAssertEqual(model.drawing?.wide, 320)
+                let written = model.drawing?.paint.compactMap { call -> String? in
+                    if case .text(_, let text) = call { return text.lines.flatMap(\.pieces).map(\.text).joined() }
+                    return nil
+                }
+                XCTAssertEqual(written, ["Grüße 🙂"])
                 finished.fulfill()
             }
         }
@@ -108,6 +114,7 @@ final class RuntimeModelTests: XCTestCase {
         model.source = "1"
         model.foreground()
         XCTAssertNil(model.picture)
+        XCTAssertNil(model.drawing)
     }
 
     @MainActor

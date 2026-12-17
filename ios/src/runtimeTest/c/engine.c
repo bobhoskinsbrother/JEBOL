@@ -1,5 +1,6 @@
 #include "jebol_engine.h"
 #include "drawing-expected.h"
+#include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -7,8 +8,9 @@
 #include <stdatomic.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <time.h>
 
-enum { RUNS = 21, TEXT_CAPACITY = 4096 };
+enum { RUNS = 26, TEXT_CAPACITY = 4096 };
 
 typedef struct {
     pthread_mutex_t mutex;
@@ -31,6 +33,7 @@ typedef struct {
     char output[RUNS][TEXT_CAPACITY];
     char result[RUNS][TEXT_CAPACITY];
     char conclusion[RUNS][TEXT_CAPACITY];
+    char typing[RUNS][TEXT_CAPACITY];
 } observations;
 
 static atomic_uint full_collections;
@@ -97,6 +100,8 @@ static void receive(void *context, uint64_t run, jebol_bridge_kind kind,
         if (length != 0) memcpy(seen->drawing[run], bytes, length);
         seen->drawing_length[run] = length;
         seen->drawings[run]++;
+    } else if (kind == JEBOL_BRIDGE_TYPING) {
+        copy_text(seen->typing[run], bytes, length);
     } else if (kind == JEBOL_BRIDGE_STOPPED) {
         seen->stopped = 1;
     }
@@ -122,7 +127,16 @@ static void await_finished(observations *seen, uint64_t run) {
 
 static void await_printed(observations *seen, uint64_t run, const char *text) {
     pthread_mutex_lock(&seen->mutex);
-    while (strstr(seen->output[run], text) == NULL) pthread_cond_wait(&seen->changed, &seen->mutex);
+    struct timespec deadline;
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_sec += 30;
+    while (strstr(seen->output[run], text) == NULL) {
+        if (pthread_cond_timedwait(&seen->changed, &seen->mutex, &deadline) == ETIMEDOUT) {
+            fprintf(stderr, "Run %llu never printed: %s\nIt printed: %s\nIts result: %s\n",
+                (unsigned long long) run, text, seen->output[run], seen->result[run]);
+            require(0, "the run prints what it was expected to");
+        }
+    }
     pthread_mutex_unlock(&seen->mutex);
 }
 
@@ -149,6 +163,29 @@ static void release_callback(observations *seen) {
 
 static void submit(uint64_t run, const char *source) {
     require(jebol_engine_submit(run, source, strlen(source)), "the script is accepted");
+}
+
+static char offscreen_drawing[TEXT_CAPACITY];
+static int32_t offscreen_size[2];
+
+static int32_t paint_offscreen(void *context, const uint8_t *drawing, size_t length,
+        int32_t wide, int32_t high, uint8_t *rgba) {
+    observations *seen = context;
+    require(pthread_equal(pthread_self(), seen->runtime), "offscreen painting is asked on the runtime thread");
+    copy_text(offscreen_drawing, drawing, length);
+    offscreen_size[0] = wide;
+    offscreen_size[1] = high;
+    for (int32_t at = 0; at < wide * high; at++) {
+        rgba[at * 4] = 10;
+        rgba[at * 4 + 1] = (uint8_t) at;
+        rgba[at * 4 + 2] = 30;
+        rgba[at * 4 + 3] = 255;
+    }
+    return 1;
+}
+
+static int input(uint64_t run, const char *line) {
+    return jebol_engine_input(run, line, strlen(line));
 }
 
 static void show_around(const char *label, const uint8_t *bytes, size_t length, size_t at) {
@@ -300,13 +337,74 @@ int main(int argc, char **argv) {
     submit(18, "print {after}");
     await_finished(&seen, 18);
     require(seen.drawings[18] == 0, "a picture belongs to the run that painted it");
-    submit(19, "print {shutdown} forever []");
-    await_printed(&seen, 19, "shutdown");
+    require(!input(18, "pointer down 1 0 5 5 1 0 0"), "input for a finished run is refused");
+    submit(19, "window: view/no-wait make gob! [size: 200x100 color: 200.40.40] window/offset: 0x0 "
+        "show system/view/screen-gob "
+        "handle-events [name: 'heard priority: 100 handler: func [event] ["
+        "if event/type = 'up [print rejoin [{up-at } event/offset {;}]] "
+        "if event/type = 'key [print rejoin [{key } to integer! event/key {;}]] "
+        "if event/type = 'control [print rejoin [{control } event/key {;}]] "
+        "none]] print {listening} do-events");
+    await_printed(&seen, 19, "listening");
+    require(!input(19, ""), "empty input is refused");
+    char too_long[5000];
+    memset(too_long, 'a', sizeof too_long - 1);
+    too_long[sizeof too_long - 1] = '\0';
+    require(!input(19, too_long), "input longer than the bridge carries is refused");
+    require(input(19, "pointer down 1 1000 15 25 1 0 0") && input(19, "pointer up 1 1040 15 25 1 0 0"),
+        "a tap is accepted for the running script");
+    await_printed(&seen, 19, "up-at 15x25;");
+    require(input(19, "typed é\n"), "typed text is accepted");
+    await_printed(&seen, 19, "key 233;\nkey 13;");
+    require(input(19, "key left") && input(19, "key backspace"), "named keys are accepted");
+    await_printed(&seen, 19, "control left;\nkey 8;");
+    require(input(19, "nonsense 1 2 3"), "input the bridge cannot read is still carried to the runtime");
+    require(input(19, "key page-down"), "input after an unreadable line still arrives");
+    await_printed(&seen, 19, "control page-down;");
+    require(jebol_engine_stop(19), "the listening script can be stopped");
+    await_finished(&seen, 19);
+    require(!input(19, "key left"), "input for a stopped run is refused");
+    require(seen.typing[19][0] == '\0', "a script that never asks for typing does not take the keyboard");
+    submit(20, "view/no-wait make gob! [size: 100x100] show-soft-keyboard print {asked} 1");
+    await_finished(&seen, 20);
+    require_text(seen.typing[20], "take", "a script that asks for the keyboard tells the host to take typing");
+    submit(21, "view/no-wait make gob! [size: 100x100] "
+        "handle-events [name: 'moves priority: 100 handler: func [event] ["
+        "if find [back forward] event/type [print rejoin [{arrived } event/type { } mold current-place {;}]] "
+        "if find [minimize restore] event/type [print rejoin [form event/type {;}]] "
+        "none]] go 'second print {at-second} do-events");
+    await_printed(&seen, 21, "at-second");
+    require(input(21, "navigate back"), "a swipe back is accepted");
+    await_printed(&seen, 21, "arrived back [];");
+    require(input(21, "navigate forward"), "a swipe forward is accepted");
+    await_printed(&seen, 21, "arrived forward [second];");
+    require(input(21, "visible 0"), "leaving the app is accepted");
+    await_printed(&seen, 21, "minimize;");
+    require(input(21, "visible 1"), "returning to the app is accepted");
+    await_printed(&seen, 21, "minimize;\nrestore;");
+    require(jebol_engine_stop(21), "the script with places can be stopped");
+    await_finished(&seen, 21);
+    const char *pictured = "img: to image! make gob! [size: 3x2 color: 1.2.3] reduce [img/size img/1 img/2 img/6]";
+    submit(22, pictured);
+    await_finished(&seen, 22);
+    require(strstr(seen.result[22], "error") != NULL || strcmp(seen.conclusion[22], "PRODUCED_VALUE") != 0,
+        "a gob cannot become an image before the host can paint one");
+    jebol_engine_paint_offscreen_with(paint_offscreen, &seen);
+    submit(23, pictured);
+    await_finished(&seen, 23);
+    require_text(seen.result[23], "[3x2 10.0.30.255 10.1.30.255 10.5.30.255]",
+        "a gob becomes the image the host painted, pixel by pixel in order");
+    require(offscreen_size[0] == 3 && offscreen_size[1] == 2, "the host is asked for the gob's size");
+    require(strstr(offscreen_drawing, "\"type\":\"fill\"") != NULL && strstr(offscreen_drawing, "#010203") != NULL,
+        "the host is given the gob's drawing message");
+    submit(24, "print {shutdown} forever []");
+    await_printed(&seen, 24, "shutdown");
     jebol_engine_shutdown();
     require(jebol_engine_join() == 0 && seen.stopped, "shutdown joins the one runtime thread");
-    require(strcmp(seen.conclusion[19], "CANCELLED") == 0, "shutdown also stops a computing script");
-    require(!jebol_engine_submit(20, "99", 2), "a stopped runtime refuses new work");
+    require(strcmp(seen.conclusion[24], "CANCELLED") == 0, "shutdown also stops a computing script");
+    require(!jebol_engine_submit(25, "99", 2), "a stopped runtime refuses new work");
     require(!jebol_engine_viewport(320, 240), "a stopped runtime refuses a view");
+    require(!input(24, "key left"), "a stopped runtime refuses input");
     puts("Native interpreter bridge checks passed");
     return 0;
 }
