@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
-binary=$1
-tests=$2
-expected_differences=$3
-results=$4
-runtime_checks=$5
+runtime_only=false
+if [ "$1" = --runtime-checks ]; then
+    runtime_only=true
+    runtime_checks=$2
+else
+    binary=$1
+    tests=$2
+    expected_differences=$3
+    results=$4
+    runtime_checks=$5
+fi
 here=$(cd "$(dirname "$0")" && pwd)
 
 runtimes=$(xcrun simctl list runtimes iOS --json)
@@ -35,13 +41,20 @@ delete_device() {
     xcrun simctl delete "$device"
 }
 trap delete_device EXIT
+trap 'exit 143' TERM HUP
+trap 'exit 130' INT
 xcrun simctl bootstatus "$device" -b >/dev/null
-echo "Running Rebol's suite in a new simulator, $iphone on $runtime, $device"
+echo "Running JEBOL in a new simulator, $iphone on $runtime, $device"
 
 inside=$HOME/Library/Developer/CoreSimulator/Devices/$device/data/tmp/jebol-suite
 mkdir -p "$inside/roots"
-cp "$binary" "$inside/jebol"
 cp "$runtime_checks" "$inside/gc-bounds"
+if [ "$runtime_only" = true ]; then
+    perl -e 'alarm 60; exec @ARGV or die "cannot run $ARGV[0]: $!"' \
+        xcrun simctl spawn "$device" "$inside/gc-bounds"
+    exit $?
+fi
+cp "$binary" "$inside/jebol"
 launcher=$inside/spawn
 printf '#!/usr/bin/env bash\nexec xcrun simctl spawn %q %q "$@"\n' "$device" "$inside/jebol" > "$launcher"
 chmod +x "$launcher"

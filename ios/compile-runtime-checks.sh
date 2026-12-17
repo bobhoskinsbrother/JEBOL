@@ -23,7 +23,13 @@ case "$target-$(uname -s)" in
         ;;
 esac
 mkdir -p "$(dirname "$output")"
+objects=$output.objects
+mkdir -p "$objects"
 cd "$generated"
+"${compiler[@]}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic -pthread -I "$here/src/main/c" \
+    -Dpthread_cond_wait=jebol_test_cond_wait -c "$here/src/main/c/jebol_mailbox.c" -o "$objects/mailbox.o"
 "${compiler[@]}" -O2 -fwrapv -ffunction-sections -fdata-sections -iquote . \
+    -pthread -I "$here/src/main/c" \
     -include c/o/t/r/Allocator.h -D_XOPEN_SOURCE -D__USE_XOPEN -D_GNU_SOURCE -D_DARWIN_C_SOURCE \
-    c/o/t/r/GC.c "$here/src/runtimeTest/c/gc-bounds.c" "${discard[@]}" -o "$output"
+    c/o/t/r/GC.c "$here/src/runtimeTest/c/gc-bounds.c" "$here/src/runtimeTest/c/mailbox.c" \
+    "$objects/mailbox.o" "${discard[@]}" -o "$output"

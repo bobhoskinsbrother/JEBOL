@@ -4,6 +4,8 @@
 
 static int fails;
 
+void check_mailbox(void);
+
 static void require(int holds, const char *description) {
     if (!holds) {
         fprintf(stderr, "FAILED: %s\n", description);
@@ -35,6 +37,7 @@ int main(void) {
     teavm_gc_fixHeap();
     require(next_object[0] == 12345 && next_object[1] == 67890,
         "a heap with no free chunks is left alone");
+    check_mailbox();
     if (fails == 0) puts("Native GC boundary checks passed");
     return fails == 0 ? 0 : 1;
 }

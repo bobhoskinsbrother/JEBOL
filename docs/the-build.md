@@ -252,7 +252,11 @@ The flags (`-Pemulators`, `-Pdevice`, `-PendToEndDevice`, `-Pclasses`) are in
 - **The runtime checks call the generated collector.** `compileNativeRuntimeChecks`
   and `compileSimulatorRuntimeChecks` link the boundary checks with TeaVM's
   generated `GC.c`, discarding unused functions so no interpreter is needed.
-  Each suite runs them before starting Rebol's files.
+  They also link the native mailbox tests. Only the test build observes
+  `pthread_cond_wait` to prove that closing wakes a reader already waiting;
+  the observer still delegates to the real function. Each suite runs the
+  checks before starting Rebol's files. `nativeRuntimeTests` and
+  `simulatorRuntimeTests` run only those checks for fast feedback.
 - **A simulator is temporary.** The runner creates and boots its own device,
   keeps both executables and every test's working folder on the internal
   disk, and shuts down and deletes the device on exit. The details are in
