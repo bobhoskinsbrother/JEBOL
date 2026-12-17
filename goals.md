@@ -74,58 +74,36 @@ Android's doze.
 
 **Steps:**
 
-2. **Draw lists through the bridge.**
-
-   **Plan:**
-   - Reuse the web's drawing-message schema rather than inventing a second
-     one: `web/src/main/java/org/jebol/adapter/web/JsonConverter.java`
-     already writes every `DrawingCommand`. Extract a platform-neutral
-     serializer into the shared host adapters and keep the web's existing
-     tests and renderer output unchanged; do not copy the serializer into
-     an iOS fork.
-   - Add the Java publisher over `jebol_bridge_draw` and tests that carry
-     actual `PaintList`/`DrawingCommand` data through TeaVM, C and Swift's
-     main-thread receiver. The current Swift draw-payload test checks byte
-     ownership only, not serialization of surface calls. Cover fills,
-     strokes, transforms, clipping, gradients, pictures, placed text and
-     non-ASCII captions, and retain run IDs so old pictures cannot replace
-     a newer run's picture.
-   - Read `OneSurfaceScreen.Viewer`, `DefaultFont` and the web's viewer
-     before connecting SHOW in `BridgeRun`. Define the viewport and text
-     measurement boundary explicitly: use the real view's size and carried
-     font, not a hard-coded screen or invented font metrics. Until a part
-     is supported, refuse it rather than claim that it painted.
-   - Extend the inbound byte protocol when viewport reports or host replies
-     are needed. Today it accepts only escape and memory-warning events.
-     Replies must identify both their run and their request, so a stopped
-     run cannot answer a later run's request. Keep Java access on the
-     interpreter thread and preserve the bounded queues in both directions.
-   - Run the native bridge tests on Linux and in the simulator, the app's
-     simulator tests on the CI Mac, and the core's unit and functional
-     suites before committing. `simulatorSuite` includes the Swift and UI
-     tests. Keep its command-line checks on an unbooted device with
-     `spawn --standalone`; only the UI tests boot their own device. Do not
-     undo the fix for PosterBoard's first-boot crash, or clear a crash
-     dialog without investigating and preserving its evidence.
 3. **The app.** The view replays the surface calls. Touches, the keyboard,
    and pausing and resuming are handled as on Android, using the 2010 GUI's
    touch work (decisions 79 and 88). iOS has no system back gesture, so the
    app recognises a swipe from the left edge as back and from the right edge
    as forward, the way a browser on the phone does (`spec/nav.allium`).
 
-   **Next after draw-list delivery:**
-   - Decode the drawing contract into Swift values and replay it on a
+   **Where step 2 left it:** each run's pictures arrive in Swift as the
+   page's drawing message (`DrawingJson`), in `RuntimeModel.picture`, and
+   the app reports its content's size as the viewport
+   (`docs/ios-port.md`, "The native bridge: drawing"). Text is measured
+   with the carried font in Java.
+   - Decode the drawing message into Swift values and replay it on a
      main-thread Core Graphics view, with Core Text and the carried font.
      The domain owns layout and clipping; the view must not reinterpret
-     REBOL or lay out text a second time.
+     REBOL or lay out text a second time. Report that view's own size in
+     place of the minimal host's content.
+   - Rendering a gob to an image (`paintOffscreen`) is refused on iOS; give
+     it Core Graphics as the view gets it.
    - Test the rendering against the existing paint-list/reference pictures
      before adding input. Account explicitly for view points, backing
      pixels, transforms, opacity, fill rules and image RGBA ordering; do
      not hide renderer errors behind a broad pixel tolerance.
-   - Send resize, touch, gesture, key and keyboard-inset reports as run-tagged
-     bytes through the mailbox into the interpreter's existing postbox.
+   - Send touch, gesture, key and keyboard-inset reports as run-tagged
+     bytes through the mailbox into the interpreter's existing postbox; it
+     accepts only escape and memory-warning events today. Keep Java access
+     on the interpreter thread and the bounded queues in both directions.
      Keep stop responsive in a computing script; test input during WAIT,
-     cancellation during input, and queued input from an old run.
+     cancellation during input, and queued input from an old run. A reply
+     to a question JEBOL asks must name its run and its request, so a
+     stopped run cannot answer a later run's request.
    - Drive the GUI examples in simulator tests, including rotation, keyboard
      appearance, background/foreground transitions and the two edge-swipe
      history gestures. Keep the minimal host's calculator and stop/start

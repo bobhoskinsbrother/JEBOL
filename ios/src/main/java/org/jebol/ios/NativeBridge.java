@@ -46,6 +46,18 @@ final class NativeBridge {
         requireCopied(error(Address.ofData(bytes), bytes.length), bytes.length);
     }
 
+    static void draw(String picture) {
+        byte[] bytes = picture.getBytes(StandardCharsets.UTF_8);
+        if (draw(Address.ofData(bytes), bytes.length) != bytes.length) {
+            throw new IllegalStateException("the picture is " + bytes.length
+                    + " bytes, more than the native bridge carries");
+        }
+    }
+
+    static int viewport(int[] size) {
+        return copyViewport(Address.ofData(size));
+    }
+
     static void finish(String conclusion) {
         byte[] bytes = conclusion.getBytes(StandardCharsets.UTF_8);
         finish(Address.ofData(bytes), bytes.length);
@@ -104,6 +116,14 @@ final class NativeBridge {
     @Import(name = "jebol_bridge_error")
     @Include("jebol_engine.h")
     private static native int error(Address bytes, int length);
+
+    @Import(name = "jebol_bridge_draw")
+    @Include("jebol_engine.h")
+    private static native int draw(Address bytes, int length);
+
+    @Import(name = "jebol_bridge_copy_viewport")
+    @Include("jebol_engine.h")
+    private static native int copyViewport(Address size);
 
     @Import(name = "jebol_bridge_finish")
     @Include("jebol_engine.h")

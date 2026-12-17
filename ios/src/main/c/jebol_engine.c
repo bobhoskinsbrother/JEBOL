@@ -31,6 +31,9 @@ typedef struct {
     uint64_t pending_run;
     uint64_t active_run;
     uint64_t cancelled_run;
+    int32_t viewport_wide;
+    int32_t viewport_high;
+    int32_t viewport_reports;
     jebol_bridge_receiver receive;
     void *context;
     int started;
@@ -43,6 +46,7 @@ static atomic_int stop_requested;
 static atomic_int memory_warning;
 static _Thread_local int runtime_thread;
 static const int64_t MIB = INT64_C(1024) * 1024;
+static const int32_t VIEWPORT_LARGEST = 32767;
 
 extern int jebol_teavm_main(int argc, char **argv);
 
@@ -242,6 +246,20 @@ int jebol_engine_memory_warning(void) {
     return accepted;
 }
 
+int jebol_engine_viewport(int32_t wide, int32_t high) {
+    pthread_mutex_lock(&engine.mutex);
+    int accepted = engine.started && !engine.stopping && wide > 0 && high > 0
+        && wide <= VIEWPORT_LARGEST && high <= VIEWPORT_LARGEST;
+    if (accepted) {
+        engine.viewport_wide = wide;
+        engine.viewport_high = high;
+        engine.viewport_reports = engine.viewport_reports == INT32_MAX ? 1 : engine.viewport_reports + 1;
+        pthread_cond_broadcast(&engine.paused);
+    }
+    pthread_mutex_unlock(&engine.mutex);
+    return accepted;
+}
+
 void jebol_engine_shutdown(void) {
     pthread_mutex_lock(&engine.mutex);
     if (engine.started && !engine.stopping) {
@@ -412,6 +430,16 @@ int32_t jebol_bridge_error(const void *bytes, int32_t length) {
 
 int32_t jebol_bridge_draw(const void *bytes, int32_t length) {
     return publish_for_active_run(JEBOL_BRIDGE_DRAW, bytes, length);
+}
+
+int32_t jebol_bridge_copy_viewport(void *size) {
+    if (!on_runtime_thread() || size == NULL) return 0;
+    pthread_mutex_lock(&engine.mutex);
+    int32_t reported[2] = {engine.viewport_wide, engine.viewport_high};
+    int32_t reports = engine.viewport_reports;
+    pthread_mutex_unlock(&engine.mutex);
+    memcpy(size, reported, sizeof reported);
+    return reports;
 }
 
 void jebol_bridge_finish(const void *conclusion, int32_t length) {

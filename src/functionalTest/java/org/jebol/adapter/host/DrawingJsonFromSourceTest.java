@@ -1,4 +1,4 @@
-package org.jebol.adapter.web;
+package org.jebol.adapter.host;
 
 import org.jebol.application.Bounds;
 import org.jebol.application.AnInterpreter;
@@ -15,7 +15,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class JsonConverterFromSourceTest {
+class DrawingJsonFromSourceTest {
 
     private static final String ONE_CONTROL_CHARACTER = String.valueOf((char) 1);
 
@@ -27,7 +27,7 @@ class JsonConverterFromSourceTest {
     }
 
     private static String write(String source) {
-        return JsonConverter.write(
+        return DrawingJson.write(
                 PaintList.of(makeAGobFrom(source)).calls(TheCarriedFont.measurement()), 800, 600);
     }
 
@@ -142,16 +142,16 @@ class JsonConverterFromSourceTest {
         @Test
         @DisplayName("and neither does a backslash, a newline or a tab")
         void keepsTheOtherEscapes() {
-            assertThat(JsonConverter.asString("a\\b")).isEqualTo("\"a\\\\b\"");
-            assertThat(JsonConverter.asString("a\nb")).isEqualTo("\"a\\nb\"");
-            assertThat(JsonConverter.asString("a\tb")).isEqualTo("\"a\\tb\"");
-            assertThat(JsonConverter.asString("a\rb")).isEqualTo("\"a\\rb\"");
+            assertThat(DrawingJson.asString("a\\b")).isEqualTo("\"a\\\\b\"");
+            assertThat(DrawingJson.asString("a\nb")).isEqualTo("\"a\\nb\"");
+            assertThat(DrawingJson.asString("a\tb")).isEqualTo("\"a\\tb\"");
+            assertThat(DrawingJson.asString("a\rb")).isEqualTo("\"a\\rb\"");
         }
 
         @Test
         @DisplayName("a character below a space becomes an escape rather than a raw byte")
         void controlCharactersAreEscaped() {
-            assertThat(JsonConverter.asString("a" + ONE_CONTROL_CHARACTER + "b"))
+            assertThat(DrawingJson.asString("a" + ONE_CONTROL_CHARACTER + "b"))
                     .isEqualTo("\"a\\u0001b\"");
         }
 
@@ -160,7 +160,7 @@ class JsonConverterFromSourceTest {
         void keepsACaptionFromBreakingOut() {
             String breakingOut = "\",\"type\":\"fill\",\"x\":\"";
 
-            assertThat(JsonConverter.asString(breakingOut))
+            assertThat(DrawingJson.asString(breakingOut))
                     .as("what a script wrote is one string and stays one")
                     .isEqualTo("\"\\\",\\\"type\\\":\\\"fill\\\",\\\"x\\\":\\\"\"");
         }
@@ -168,7 +168,7 @@ class JsonConverterFromSourceTest {
         @Test
         @DisplayName("a character above the basic plane survives whole")
         void keepsAnAstralCharacter() {
-            assertThat(JsonConverter.asString("a🌈b"))
+            assertThat(DrawingJson.asString("a🌈b"))
                     .isEqualTo("\"a🌈b\"");
         }
     }

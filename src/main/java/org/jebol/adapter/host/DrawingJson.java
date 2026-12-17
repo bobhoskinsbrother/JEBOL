@@ -1,4 +1,4 @@
-package org.jebol.adapter.web;
+package org.jebol.adapter.host;
 
 import org.jebol.domain.render.ClipRectangle;
 import org.jebol.domain.render.Gradient;
@@ -21,13 +21,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-final class JsonConverter {
+public final class DrawingJson {
 
-    private JsonConverter() {
+    private DrawingJson() {
     }
 
-    static String write(List<DrawingCommand> calls, int width, int height) {
-        String written = calls.stream().map(JsonConverter::asObject)
+    public static String write(List<DrawingCommand> calls, int width, int height) {
+        String written = calls.stream().map(DrawingJson::asObject)
                 .collect(Collectors.joining(",", "[", "]"));
         return writeObject(
                 writeWholeNumberField("wide", width),
@@ -78,7 +78,7 @@ final class JsonConverter {
     private static String asLines(List<PlacedLine> lines) {
         return lines.stream().map(line -> writeObject(
                 writeNestedField("pieces", line.pieces().stream()
-                        .map(JsonConverter::asPiece)
+                        .map(DrawingJson::asPiece)
                         .collect(Collectors.joining(",", "[", "]")))))
                 .collect(Collectors.joining(",", "[", "]"));
     }
@@ -97,7 +97,7 @@ final class JsonConverter {
     }
 
     private static String asSelection(List<PlacedPatch> patches) {
-        return patches.stream().map(JsonConverter::asPatch)
+        return patches.stream().map(DrawingJson::asPatch)
                 .collect(Collectors.joining(",", "[", "]"));
     }
 
@@ -136,7 +136,7 @@ final class JsonConverter {
     }
 
     private static String asSteps(List<PathStep> path) {
-        return path.stream().map(JsonConverter::asStep)
+        return path.stream().map(DrawingJson::asStep)
                 .collect(Collectors.joining(",", "[", "]"));
     }
 
@@ -263,7 +263,7 @@ final class JsonConverter {
         return asString(name) + ":" + alreadyWritten;
     }
 
-    static String asString(String text) {
+    public static String asString(String text) {
         StringBuilder written = new StringBuilder("\"");
         for (int at = 0; at < text.length(); at++) {
             char here = text.charAt(at);

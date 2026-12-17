@@ -1,5 +1,6 @@
 package org.jebol.adapter.web;
 
+import org.jebol.adapter.host.DrawingJson;
 import org.jebol.domain.host.ScreenCursor;
 import org.jebol.domain.host.SystemCursor;
 
@@ -11,14 +12,14 @@ record CursorMessage(ScreenCursor cursor) {
         return "{" + field("type", "cursor") + "," + switch (cursor) {
             case ScreenCursor.Hidden ignored -> field("css", "none");
             case ScreenCursor.FromSystem(SystemCursor system) -> field("css", cssNameFor(system));
-            case ScreenCursor.Picture(var pixels) -> JsonConverter.asString("wide") + ":" + pixels.wide()
-                    + "," + JsonConverter.asString("high") + ":" + pixels.high()
+            case ScreenCursor.Picture(var pixels) -> DrawingJson.asString("wide") + ":" + pixels.wide()
+                    + "," + DrawingJson.asString("high") + ":" + pixels.high()
                     + "," + field("rgba", Base64.getEncoder().encodeToString(pixels.rgba()));
         } + "}";
     }
 
     private static String field(String name, String value) {
-        return JsonConverter.asString(name) + ":" + JsonConverter.asString(value);
+        return DrawingJson.asString(name) + ":" + DrawingJson.asString(value);
     }
 
     private static String cssNameFor(SystemCursor system) {

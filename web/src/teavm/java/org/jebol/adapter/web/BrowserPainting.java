@@ -1,5 +1,6 @@
 package org.jebol.adapter.web;
 
+import org.jebol.adapter.host.DrawingJson;
 import org.jebol.domain.host.ImagePort;
 import org.jebol.domain.render.DrawingCommand;
 import org.teavm.jso.JSBody;
@@ -20,7 +21,7 @@ final class BrowserPainting {
         if (wide == 0 || high == 0) {
             return Optional.of(new ImagePort.Pixels(wide, high, new byte[0]));
         }
-        Painted painted = paintInWorker(JsonConverter.write(painting, wide, high)).await();
+        Painted painted = paintInWorker(DrawingJson.write(painting, wide, high)).await();
         if (painted.getFailed() != null) {
             return Optional.empty();
         }

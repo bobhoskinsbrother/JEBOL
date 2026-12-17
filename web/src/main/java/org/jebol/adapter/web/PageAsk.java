@@ -1,5 +1,7 @@
 package org.jebol.adapter.web;
 
+import org.jebol.adapter.host.DrawingJson;
+
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -37,7 +39,7 @@ public final class PageAsk {
     }
 
     public PageAsk with(String field, String text) {
-        return withWritten(field, JsonConverter.asString(text));
+        return withWritten(field, DrawingJson.asString(text));
     }
 
     public PageAsk with(String field, boolean flag) {
@@ -61,10 +63,10 @@ public final class PageAsk {
             throw new IllegalArgumentException("an ask is numbered from one, and " + number + " is not");
         }
         StringBuilder written = new StringBuilder("{")
-                .append(JsonConverter.asString("type")).append(':').append(JsonConverter.asString("ask"))
-                .append(',').append(JsonConverter.asString("ask")).append(':').append(number)
-                .append(',').append(JsonConverter.asString("kind")).append(':').append(JsonConverter.asString(kind))
-                .append(',').append(JsonConverter.asString("gesture")).append(':').append(needsGesture);
+                .append(DrawingJson.asString("type")).append(':').append(DrawingJson.asString("ask"))
+                .append(',').append(DrawingJson.asString("ask")).append(':').append(number)
+                .append(',').append(DrawingJson.asString("kind")).append(':').append(DrawingJson.asString(kind))
+                .append(',').append(DrawingJson.asString("gesture")).append(':').append(needsGesture);
         for (String field : fields) {
             written.append(',').append(field);
         }
@@ -77,7 +79,7 @@ public final class PageAsk {
                     "an ask's field needs a name of its own, and " + field + " is not one");
         }
         List<String> grown = new ArrayList<>(fields);
-        grown.add(JsonConverter.asString(field) + ":" + value);
+        grown.add(DrawingJson.asString(field) + ":" + value);
         return new PageAsk(kind, needsGesture, grown);
     }
 }

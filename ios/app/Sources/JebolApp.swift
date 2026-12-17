@@ -43,6 +43,11 @@ struct JebolApp: App {
                 }
             }
             .padding()
+            .background(GeometryReader { view in
+                Color.clear
+                    .onAppear { reportViewport(view.size) }
+                    .onChange(of: view.size) { _, size in reportViewport(size) }
+            })
             .onAppear { if startsAutomatically { model.activate() } }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
@@ -52,5 +57,9 @@ struct JebolApp: App {
                 }
             }
         }
+    }
+
+    private func reportViewport(_ size: CGSize) {
+        NativeRuntime.shared.reportViewport(width: Int(size.width.rounded()), height: Int(size.height.rounded()))
     }
 }

@@ -303,6 +303,7 @@ already accepted for the pending one. Events belong to the active run and
 stale IDs are refused.
 Currently escape and memory warning are the only event kinds; neither
 carries a payload. This is not yet a general input or request/reply protocol.
+The view's size is not an event; see the drawing section below.
 
 `BridgeRun` creates a fresh interpreter for each accepted script, rooted in
 the host's folder. It grants files, working-directory changes and the clock,
@@ -332,7 +333,7 @@ calling the receiver and releases it on return; a receiver that dispatches
 asynchronously must copy again before returning. Its context must remain
 alive until shutdown has been joined. Callback code must not enter Java or
 block waiting for the active run to finish. Swift's bounded main-thread
-delivery is described below; draw-list serialization remains to be connected.
+delivery is described below.
 
 `jebol_engine_shutdown` requests a stop, closes the mailboxes and wakes the
 pause. `jebol_engine_join`, called from outside the runtime thread, joins it
@@ -367,6 +368,52 @@ Redirecting the full-collection entry to the native wake function at link
 time (`--defsym=teavm_gc_collectFull=jebol_bridge_wake` on Linux) makes the
 idle warning fail its collection assertion, without changing production
 source or replacing the interpreter.
+
+## The native bridge: drawing
+
+A script's screen on iOS is the core's `OneSurfaceScreen`, as on the page
+and Android. `BridgeViewer` is its viewer. Each run gets a fresh screen with
+the fresh interpreter, and `BridgeRun` grants windows besides files,
+working-directory changes and the clock.
+
+A picture crosses as the page's own drawing message: `DrawingJson`, moved
+from the web build into the core's host adapters so that the page, the
+desktop's web screen and iOS write one format. `jebol_bridge_draw` copies
+the UTF-8 bytes and publishes them as `JEBOL_BRIDGE_DRAW`, tagged with the
+active run's ID like every other callback. A picture larger than the
+host's mailbox limit (4 MiB in the app) is refused, and the run fails with
+that reason rather than claiming it painted.
+
+Text is measured with the carried font through `DefaultFont.measurement()`,
+the pure Java measurement the desktop's web screen also uses. The domain
+places every piece of text and every clip; the host is not asked to lay
+anything out. `paintOffscreen` keeps the viewer's default and refuses, so
+rendering a gob to an image does not yet work on iOS.
+
+The view's size is state, not an event. The host calls
+`jebol_engine_viewport(wide, high)` in points whenever the view's size
+changes, at any time and with no run ID: a size belongs to the view, not to
+a run, and a queued event would be thrown away with the run it was tagged
+for. The engine keeps the latest size and counts reports. The viewer
+reads them through `jebol_bridge_copy_viewport` when the screen asks
+whether anyone is looking and whenever it drains reports, and hands a new
+size to `OneSurfaceScreen.measure`. Until the host has reported a size,
+nobody is looking: the screen says it has no display and paints nothing.
+Sizes must be positive and at most 32,767 points on each side. Inbound input
+and replies to questions JEBOL asks are not yet part of the protocol.
+
+The engine check proves the whole path. `writeDrawingExpectation` runs
+`ios/src/runtimeTest/drawing.reb` on the JVM through the same bounds and
+screen, and writes the script and its picture as byte arrays into a header
+the check includes. The native run must send the same bytes. The drawing
+holds a gradient fill, plain and dashed strokes, a rotated transform, a
+clip, a two-by-two picture, and a caption holding ü and é, two bytes each
+in UTF-8, and 🙂, four. On Linux and in the iOS simulator TeaVM's C writes
+every double, the rotation's sines included, exactly as the JVM does. The
+check also proves that nothing is painted before a size is reported, that an empty or negative
+size is refused, that a 600 by 600 picture, over its 1 MiB mailbox, fails
+its run with the reason and paints nothing, and that a later run receives no
+picture of an earlier one.
 
 ## The Swift host and minimal app
 
@@ -425,9 +472,17 @@ tests boot a device, because those need the actual iOS UI. The app tests
 put Xcode's derived data in that device's internal-disk folder, not
 on the Mac's external drive, and keep the result bundle under
 `build/test-results/iosApp`. The device, its app and its derived data are
-deleted on exit. Draw-list serialization and Core Graphics replay remain
-separate work; the Swift byte-delivery test already covers drawing payloads
-without interpreting them.
+deleted on exit.
+
+The app reports the size of its content to the engine as the viewport.
+`RuntimeModel.picture` holds the newest picture of the current run, as the
+message's bytes. A new run clears it, and a picture of any other run is
+ignored, so an old run can never replace a newer run's picture. A run
+offers its picture when it ends, even when it is stopped, and when WAIT
+takes the screen's events, so a stopped run's picture can arrive after the
+next run has started; a hosted test proves it is ignored. Nothing
+draws the picture yet: replaying it with Core Graphics is the app's next
+step.
 
 The first successful app run on the Mac passed eight hosted Swift/runtime
 tests and three XCUITest cases. The device SDK also built the unsigned
