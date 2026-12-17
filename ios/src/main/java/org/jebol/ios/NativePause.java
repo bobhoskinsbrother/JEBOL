@@ -4,7 +4,12 @@ import org.jebol.domain.host.PausePort;
 
 final class NativePause implements PausePort {
 
+    private final NativeSockets sockets;
     private Runnable escape = () -> { };
+
+    NativePause(NativeSockets sockets) {
+        this.sockets = sockets;
+    }
 
     void whenEscaping(Runnable action) {
         escape = action;
@@ -22,7 +27,8 @@ final class NativePause implements PausePort {
                     escape.run();
                 }
             }
-            if (!elapsed || NativeBridge.shouldStop()) {
+            boolean socketsReported = sockets.pollFor(0);
+            if (!elapsed || socketsReported || NativeBridge.shouldStop()) {
                 break;
             }
             remaining = (deadline - System.nanoTime() + 999_999) / 1_000_000;

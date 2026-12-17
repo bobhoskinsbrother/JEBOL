@@ -34,6 +34,12 @@ typedef void (*jebol_bridge_receiver)(void *context, uint64_t run_id,
 typedef int32_t (*jebol_offscreen_painter)(void *context, const uint8_t *drawing, size_t length,
     int32_t wide, int32_t high, uint8_t *rgba);
 
+typedef int32_t (*jebol_image_decoder)(void *context, const uint8_t *encoded, size_t length, int32_t frame,
+    int32_t *wide, int32_t *high, uint8_t **rgba);
+
+typedef int32_t (*jebol_image_encoder)(void *context, const uint8_t *rgba, int32_t wide, int32_t high,
+    const char *type, uint8_t **encoded, size_t *length);
+
 int64_t jebol_choose_heap_limit(int64_t available, int64_t requested);
 jebol_engine_status jebol_engine_start(const char *root, int64_t requested_heap,
     size_t mailbox_limit, jebol_bridge_receiver receiver, void *context);
@@ -44,6 +50,7 @@ int jebol_engine_memory_warning(void);
 int jebol_engine_viewport(int32_t wide, int32_t high);
 int jebol_engine_input(uint64_t run_id, const void *line, size_t length);
 void jebol_engine_paint_offscreen_with(jebol_offscreen_painter painter, void *context);
+void jebol_engine_code_images_with(jebol_image_decoder decoder, jebol_image_encoder encoder, void *context);
 void jebol_engine_shutdown(void);
 int jebol_engine_join(void);
 int64_t jebol_engine_heap_limit(void);
@@ -65,5 +72,9 @@ int32_t jebol_bridge_typing(int32_t wanted);
 int32_t jebol_bridge_copy_viewport(void *size);
 int32_t jebol_bridge_take_input(void *out, int32_t capacity);
 int32_t jebol_bridge_paint_offscreen(const void *drawing, int32_t length, int32_t wide, int32_t high, void *rgba);
+int32_t jebol_bridge_has_image_codec(void);
+int32_t jebol_bridge_decode_image(const void *encoded, int32_t length, int32_t frame, void *size);
+int32_t jebol_bridge_encode_image(const void *rgba, int32_t wide, int32_t high, const void *type, int32_t type_length);
+int32_t jebol_bridge_take_coded(void *out, int32_t capacity);
 void jebol_bridge_finish(const void *conclusion, int32_t length);
 void jebol_bridge_event_processed(int32_t kind);

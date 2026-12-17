@@ -200,6 +200,24 @@ coroutines, and its binary is 61 MB.
   any more, and a dependency rule keeps `javax.crypto` and the JDK's key classes
   out of the domain. CommonCrypto would not have done: it has no GCM, CCM,
   ChaCha20 or Diffie-Hellman.
+- **Network:** `NativeSockets`, over `jebol_net.h`: BSD sockets, IPv4, every
+  one non-blocking, waited on as R3 waits. R3 has one thread and its WAIT
+  `select`s its sockets; here the pause `poll`s the open sockets for its
+  slice, so a connect finishing, bytes arriving, a write going out or a
+  client being accepted is reported to the domain on the interpreter's own
+  thread, and there is no thread to hand an event across. The plain native
+  build polls for the whole slice; the app's pause already waits in slices
+  of at most 10 ms for the bridge, and polls the sockets after each. Writes
+  queue and go out as the socket takes them, each reported when all of it
+  has gone, so a peer in the same script sees `wrote` before `read`, as R3
+  does. A name is looked up with `getaddrinfo`, as R3 does on POSIX, and
+  answered at the next pause rather than inside the call, as the JVM's
+  thread answers it. Each run in the app has its own sockets, closed when
+  the run ends. A host name that is not ASCII is not yet converted: Android
+  uses ICU's UTS #46 and the JVM `java.net.IDN`, and iOS will ask
+  Foundation through the bridge. The check runs R3's own
+  `tls/listening/echo.r3`, a server and a client in one script, natively and
+  in the simulator, and requires the line R3 3.22.5 printed for it.
 
 ### What differs from the JVM
 
@@ -418,6 +436,33 @@ check registers a painter that fills a known pattern and proves the image
 is that pattern, pixel by pixel in order, that the painter was handed the
 gob's size and drawing on the interpreter thread, and that before a painter
 is registered the script is refused.
+
+Decoding and encoding images is the second question asked and waited on.
+The host registers a decoder and an encoder with
+`jebol_engine_code_images_with`, and `NativeImages` calls them through
+`jebol_bridge_decode_image` and `jebol_bridge_encode_image` on the
+interpreter thread. Either hands back a buffer it allocated with `malloc`;
+the engine holds it until `jebol_bridge_take_coded` copies it into the Java
+array sized for it, and frees it. The app's codec is ImageIO, as R3's own
+macOS build (`sys-codecs.m`) is: it reads PNG, JPEG, GIF, BMP, TIFF and
+WebP, and writes PNG, JPEG at R3's quality of 0.6, and TIFF. GIF frames and
+written bitmaps and GIFs are the core's own codecs, as on Android, so the
+four platforms write the same octets. Reading a PNG is the core's own too,
+`PngDecoder`: ImageIO on iOS premultiplies a PNG as it reads it, before any
+conversion can ask otherwise, so a pixel of 10.20.30 at alpha 40 came back
+13.19.32. R3 on macOS keeps those premultiplied pixels as they are; R3
+elsewhere carries lodepng and reads them straight, and the image port
+promises straight colours, which the JVM and Android give. `PngDecoder`
+follows lodepng where a choice is made: a 16-bit sample keeps its high
+octet, a grey under 8 bits is scaled by 255 over its largest value, and a
+damaged checksum refuses the file. Other formats are converted from
+ImageIO's own layout to straight RGBA with vImage. A type ImageIO cannot
+write, such as WebP, is `no-codec`. With no codec registered, as in the
+Linux build, IMAGE is refused as a build without a codec refuses it. The
+engine check registers a stand-in codec and proves the refusal before it,
+a decode, a frame and a type the codec has not got, an encode, a bitmap
+written by the core, and an encode the codec refuses; the app's
+`ImageCodecTests` decode an independent PNG and round-trip each format.
 
 The view's size is state, not an event. The host calls
 `jebol_engine_viewport(wide, high)` in points whenever the view's size
@@ -701,8 +746,8 @@ would have saved:
   how.
 - **A C bridge.** Swift calls a few exported C functions and passes bytes; it
   does not see JEBOL's classes.
-- **Adapters in C.** Files, digests and character sets are done. Sockets,
-  TLS and ciphers remain, through Apple's C APIs and `@Import`.
+- **Adapters in C.** Files, digests, character sets, images and sockets are
+  done. TLS remains, through Apple's own.
 
 ## The probes
 

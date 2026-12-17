@@ -183,6 +183,56 @@ final class RuntimeModelTests: XCTestCase {
     }
 
     @MainActor
+    func testATcpServerAndClientInOneRunPrintWhatR3Prints() {
+        let runtime = NativeRuntime.shared
+        let model = RuntimeModel(runtime: runtime)
+        let finished = expectation(description: "the echo exchange finishes")
+        let token = runtime.observe { message in
+            if message.runID == model.runID && message.kind == JEBOL_BRIDGE_FINISHED { finished.fulfill() }
+        }
+        defer { runtime.removeObserver(token) }
+        model.source = """
+            server-saw: copy [] accepted-saw: copy [] client-saw: copy []
+            server: open tcp://:0
+            port-number: query server 'local-port
+            server/awake: func [event /local accepted] [
+                append server-saw event/type
+                if event/type = 'accept [
+                    accepted: first event/port
+                    accepted/awake: func [event] [
+                        append accepted-saw event/type
+                        switch event/type [
+                            read [write event/port join "echo: " to string! event/port/data]
+                            wrote [close event/port true]
+                        ]
+                        false
+                    ]
+                    read accepted
+                ]
+                false
+            ]
+            client: open join tcp://127.0.0.1: port-number
+            client/awake: func [event] [
+                append client-saw event/type
+                switch event/type [
+                    lookup [open event/port]
+                    connect [write event/port "hello"]
+                    wrote [read event/port]
+                    read [append client-saw to string! event/port/data close event/port return true]
+                ]
+                false
+            ]
+            wait [client 10]
+            close server
+            reduce ['server server-saw 'accepted accepted-saw 'client client-saw]
+            """
+        model.foreground()
+        wait(for: [finished], timeout: 30)
+        XCTAssertEqual(model.result,
+                       #"[server [accept] accepted [read wrote] client [lookup connect wrote read "echo: hello"]]"#)
+    }
+
+    @MainActor
     func testWhatAScriptPrintsGoesToTheUnifiedLog() throws {
         let runtime = NativeRuntime.shared
         let model = RuntimeModel(runtime: runtime)

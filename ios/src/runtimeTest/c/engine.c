@@ -15,7 +15,7 @@
 #include <TargetConditionals.h>
 #endif
 
-enum { RUNS = 27, TEXT_CAPACITY = 4096 };
+enum { RUNS = 30, TEXT_CAPACITY = 4096 };
 
 typedef struct {
     pthread_mutex_t mutex;
@@ -187,6 +187,33 @@ static const char *expected_platform(void) {
 
 static void submit(uint64_t run, const char *source) {
     require(jebol_engine_submit(run, source, strlen(source)), "the script is accepted");
+}
+
+static int32_t decode_stand_in(void *context, const uint8_t *encoded, size_t length, int32_t frame,
+        int32_t *wide, int32_t *high, uint8_t **rgba) {
+    observations *seen = context;
+    require(pthread_equal(pthread_self(), seen->runtime), "decoding is asked on the runtime thread");
+    if (length != 2 || encoded[0] != 1 || encoded[1] != 2 || frame != 1) return 0;
+    static const uint8_t pixels[] = {1, 2, 3, 4, 5, 6, 7, 8};
+    *rgba = malloc(sizeof pixels);
+    memcpy(*rgba, pixels, sizeof pixels);
+    *wide = 2;
+    *high = 1;
+    return 1;
+}
+
+static int32_t encode_stand_in(void *context, const uint8_t *rgba, int32_t wide, int32_t high,
+        const char *type, uint8_t **encoded, size_t *length) {
+    observations *seen = context;
+    require(pthread_equal(pthread_self(), seen->runtime), "encoding is asked on the runtime thread");
+    if (strcmp(type, "jpeg") != 0) return 0;
+    char described[64];
+    int written = snprintf(described, sizeof described, "%s %dx%d %d.%d.%d.%d",
+        type, wide, high, rgba[0], rgba[1], rgba[2], rgba[3]);
+    *encoded = malloc((size_t) written);
+    memcpy(*encoded, described, (size_t) written);
+    *length = (size_t) written;
+    return 1;
 }
 
 static char offscreen_drawing[TEXT_CAPACITY];
@@ -426,14 +453,28 @@ int main(int argc, char **argv) {
     char machine[TEXT_CAPACITY];
     snprintf(machine, sizeof machine, "[\"%s\" %d]", expected_platform(), (int) getpid());
     require_text(seen.result[24], machine, "the platform is iOS's own name, and the process number is the app's");
-    submit(25, "print {shutdown} forever []");
-    await_printed(&seen, 25, "shutdown");
+    submit(25, "e: try [image/load/as #{0102} 'png] e/id");
+    await_finished(&seen, 25);
+    require_text(seen.result[25], "feature-na", "images are refused before the host gives a codec");
+    jebol_engine_code_images_with(decode_stand_in, encode_stand_in, &seen);
+    submit(26, "i: image/load/as #{0102} 'png reduce [i/size i/1 i/2 "
+        "(e: try [image/load/frame/as #{0102} 2 'png] e/id) (e: try [image/load/as #{0102} 'ico] e/id)]");
+    await_finished(&seen, 26);
+    require_text(seen.result[26], "[2x1 1.2.3.4 5.6.7.8 no-codec bad-func-arg]",
+        "the host's codec decodes, a frame it has not got is no-codec, a type it has not got is bad-func-arg");
+    submit(27, "i: make image! [2x1 9.8.7] reduce [to string! image/save/as none i 'jpeg "
+        "copy/part image/save/as none i 'bmp 2 (e: try [image/save/as none i 'tiff] e/id)]");
+    await_finished(&seen, 27);
+    require_text(seen.result[27], "[\"jpeg 2x1 9.8.7.255\" #{424D} no-codec]",
+        "the host's codec encodes, bitmaps are the core's own, and a refused encoding is no-codec");
+    submit(28, "print {shutdown} forever []");
+    await_printed(&seen, 28, "shutdown");
     jebol_engine_shutdown();
     require(jebol_engine_join() == 0 && seen.stopped, "shutdown joins the one runtime thread");
-    require(strcmp(seen.conclusion[25], "CANCELLED") == 0, "shutdown also stops a computing script");
-    require(!jebol_engine_submit(26, "99", 2), "a stopped runtime refuses new work");
+    require(strcmp(seen.conclusion[28], "CANCELLED") == 0, "shutdown also stops a computing script");
+    require(!jebol_engine_submit(29, "99", 2), "a stopped runtime refuses new work");
     require(!jebol_engine_viewport(320, 240), "a stopped runtime refuses a view");
-    require(!input(25, "key left"), "a stopped runtime refuses input");
+    require(!input(28, "key left"), "a stopped runtime refuses input");
     puts("Native interpreter bridge checks passed");
     return 0;
 }

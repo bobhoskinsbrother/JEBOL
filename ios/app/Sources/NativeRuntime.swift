@@ -105,6 +105,7 @@ final class NativeRuntime {
             }
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             jebol_engine_paint_offscreen_with(paintOffscreen, nil)
+            jebol_engine_code_images_with(decodeImage, encodeImage, nil)
             let status = root.path.withCString { path in
                 jebol_engine_start(path, 0, 4 * 1024 * 1024, receiveNativeMessage,
                                    Unmanaged.passUnretained(delivery).toOpaque())
