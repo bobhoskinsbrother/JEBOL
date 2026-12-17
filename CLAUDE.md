@@ -265,6 +265,28 @@ binary.
 answer is checked in as a generator with the tables or transcripts it writes, or
 becomes a test, and that test is what stays.
 
+## Find the cause before clearing the symptom
+
+**Nothing that blocks or fails a run is dismissed, closed, killed, deleted,
+silenced or retried until its cause has been investigated.** That covers a
+dialog on a machine's screen, a crash report, a hung job, a held lock and a
+test that passes the second time. Clearing it destroys the evidence, and it
+comes back.
+
+Before touching it:
+
+- **Read what it says.** A dialog's text, not its size or its owner's name; a
+  crash report's stack, not its file name.
+- **Find what raised it,** from the logs, reports and times on that machine.
+- **Say what JEBOL did to provoke it,** even when the failing process is not
+  JEBOL's: what JEBOL starts, creates or deletes can set off another program's
+  fault.
+- **Look for earlier occurrences,** and check whether they share the cause.
+
+Report what was proven apart from what is inferred. If the cause cannot be
+found, say so and keep the evidence; turning off the message is not a fix, and
+is the owner's to choose.
+
 ## Running the suite
 
 **`./gradlew allTests` is the gate.** Four projects hold code and each keeps
