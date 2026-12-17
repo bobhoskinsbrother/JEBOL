@@ -93,13 +93,9 @@ Android's doze.
    TLS, images, console and tasks.
 
    Files, carried files, digests, character sets, environment, pause,
-   ciphers, machine, console, images and stream sockets are in already. The
-   rest, in this order, each with its failing tests first:
+   ciphers, machine, console, images and the network are in already. What
+   is left, with its failing tests first:
 
-   - **d. Network, what is left.** A host name that is not ASCII, converted
-     by Foundation through the bridge as Android converts it with ICU's
-     UTS #46; and datagrams checked natively, as the stream sockets are by
-     R3's echo script.
    - **e. TLS.** Apple's, by decision 65. `SecureSession` is shaped like
      `SSLEngine` and Network.framework owns its socket, so how the two meet
      is worked out when this is reached.

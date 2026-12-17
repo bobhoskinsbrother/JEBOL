@@ -64,6 +64,30 @@ private func paintOffscreen(context: UnsafeMutableRawPointer?, drawing: UnsafePo
     return 1
 }
 
+private let fullStops: Set<Character> = [".", "\u{3002}", "\u{FF0E}", "\u{FF61}"]
+
+private func asciiLabel(_ label: Substring) -> String? {
+    if label.allSatisfy(\.isASCII) { return label.lowercased() }
+    var components = URLComponents()
+    components.host = String(label)
+    guard let host = components.encodedHost, host.allSatisfy(\.isASCII), !host.contains("%"), !host.contains(".")
+    else { return nil }
+    return host
+}
+
+private func convertHostName(context: UnsafeMutableRawPointer?, name: UnsafePointer<UInt8>?, length: Int,
+                             ascii: UnsafeMutablePointer<UInt8>?, capacity: Int) -> Int32 {
+    guard let name, let ascii,
+          let written = String(bytes: UnsafeBufferPointer(start: name, count: length), encoding: .utf8)
+    else { return -1 }
+    let labels = written.split(omittingEmptySubsequences: false) { fullStops.contains($0) }.map(asciiLabel)
+    guard labels.allSatisfy({ $0 != nil }) else { return -1 }
+    let converted = Array(labels.map { $0! }.joined(separator: ".").utf8)
+    guard !converted.isEmpty, converted.count <= capacity else { return -1 }
+    ascii.update(from: converted, count: converted.count)
+    return Int32(converted.count)
+}
+
 private func receiveNativeMessage(context: UnsafeMutableRawPointer?, runID: UInt64,
                                   kind: jebol_bridge_kind, bytes: UnsafePointer<UInt8>?, count: Int) {
     let delivery = Unmanaged<NativeDelivery>.fromOpaque(context!).takeUnretainedValue()
@@ -106,6 +130,7 @@ final class NativeRuntime {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             jebol_engine_paint_offscreen_with(paintOffscreen, nil)
             jebol_engine_code_images_with(decodeImage, encodeImage, nil)
+            jebol_engine_convert_host_names_with(convertHostName, nil)
             let status = root.path.withCString { path in
                 jebol_engine_start(path, 0, 4 * 1024 * 1024, receiveNativeMessage,
                                    Unmanaged.passUnretained(delivery).toOpaque())

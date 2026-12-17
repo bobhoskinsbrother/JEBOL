@@ -233,6 +233,27 @@ final class RuntimeModelTests: XCTestCase {
     }
 
     @MainActor
+    func testHostNamesThatAreNotAsciiConvertAsABrowserConvertsThem() {
+        let runtime = NativeRuntime.shared
+        let model = RuntimeModel(runtime: runtime)
+        let finished = expectation(description: "the conversions finish")
+        let token = runtime.observe { message in
+            if message.runID == model.runID && message.kind == JEBOL_BRIDGE_FINISHED { finished.fulfill() }
+        }
+        defer { runtime.removeObserver(token) }
+        model.source = """
+            collect [foreach name [
+                {bücher.de} {BÜCHER.de} {münchen.de} {faß.de} {r3---sn.bücher.de} {bücher.de.} {bücher。de}
+                {bü cher.de}
+            ] [keep ascii-host name]]
+            """
+        model.foreground()
+        wait(for: [finished], timeout: 15)
+        XCTAssertEqual(model.result, #"["xn--bcher-kva.de" "xn--bcher-kva.de" "xn--mnchen-3ya.de" "xn--fa-hia.de" "#
+                       + #""r3---sn.xn--bcher-kva.de" "xn--bcher-kva.de." "xn--bcher-kva.de" "bü cher.de"]"#)
+    }
+
+    @MainActor
     func testWhatAScriptPrintsGoesToTheUnifiedLog() throws {
         let runtime = NativeRuntime.shared
         let model = RuntimeModel(runtime: runtime)

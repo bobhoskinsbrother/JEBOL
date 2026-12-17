@@ -213,11 +213,20 @@ coroutines, and its binary is 61 MB.
   does. A name is looked up with `getaddrinfo`, as R3 does on POSIX, and
   answered at the next pause rather than inside the call, as the JVM's
   thread answers it. Each run in the app has its own sockets, closed when
-  the run ends. A host name that is not ASCII is not yet converted: Android
-  uses ICU's UTS #46 and the JVM `java.net.IDN`, and iOS will ask
-  Foundation through the bridge. The check runs R3's own
-  `tls/listening/echo.r3`, a server and a client in one script, natively and
-  in the simulator, and requires the line R3 3.22.5 printed for it.
+  the run ends. A host name that is not ASCII is converted by the platform,
+  as Android's is by ICU: the app registers a converter with
+  `jebol_engine_convert_host_names_with`, which asks Foundation's
+  `URLComponents.encodedHost` one label at a time. A whole name is refused
+  by Foundation when an ASCII label has hyphens in its third and fourth
+  places (`r3---sn`), a check browsers and Android leave off, so ASCII
+  labels pass through lowercased and only the others are converted; the
+  full stops UTS #46 maps to `.` divide labels too. Without a converter, as
+  in the Linux build, such a name is left as written. The check runs R3's
+  own `tls/listening/echo.r3`, a server and a client in one script, and a
+  datagram round trip, natively and in the simulator, and requires the line
+  R3 3.22.5 printed for the script; the app's tests run the same exchange
+  through the app's pause and convert the host names every platform's
+  `HostNameCases` lists.
 
 ### What differs from the JVM
 

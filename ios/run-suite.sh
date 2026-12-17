@@ -32,8 +32,17 @@ if ! grep -qxF "$(cat "$listening/echo.txt")" "$results/network-echo.txt"; then
     head -20 "$results/network-echo.txt"
     exit 1
 fi
+datagram_port=$((40000 + $$ % 20000))
+(cd "$echo_root" && within_time "$native" "here: open udp://:$datagram_port there: open udp://127.0.0.1:$datagram_port
+    write there {hello udp} read here got: to string! here/data close here close there
+    print rejoin [{datagram } got]" "$echo_root") > "$results/network-datagram.txt" 2>&1
+if ! grep -qx "datagram hello udp" "$results/network-datagram.txt"; then
+    echo "A datagram written at one end did not arrive at the other. It printed:"
+    head -20 "$results/network-datagram.txt"
+    exit 1
+fi
 rm -rf "$echo_root"
-echo "Native network checks passed: a tcp server and client in one script print what R3 prints"
+echo "Native network checks passed: a tcp server and client in one script print what R3 prints, and a datagram arrives"
 
 listed_in() {
     sed -n 's/^\([A-Za-z0-9_.-]*\.r3\).*/\1/p' "$1" | sed 's/\.r3$//'

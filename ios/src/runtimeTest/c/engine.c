@@ -15,7 +15,7 @@
 #include <TargetConditionals.h>
 #endif
 
-enum { RUNS = 30, TEXT_CAPACITY = 4096 };
+enum { RUNS = 32, TEXT_CAPACITY = 4096 };
 
 typedef struct {
     pthread_mutex_t mutex;
@@ -214,6 +214,15 @@ static int32_t encode_stand_in(void *context, const uint8_t *rgba, int32_t wide,
     memcpy(*encoded, described, (size_t) written);
     *length = (size_t) written;
     return 1;
+}
+
+static int32_t convert_stand_in(void *context, const uint8_t *name, size_t length, uint8_t *ascii, size_t capacity) {
+    (void) context;
+    const char *known = "b\xc3\xbc" "cher.de";
+    const char *converted = "xn--bcher-kva.de";
+    if (length != strlen(known) || memcmp(name, known, length) != 0 || capacity < strlen(converted)) return -1;
+    memcpy(ascii, converted, strlen(converted));
+    return (int32_t) strlen(converted);
 }
 
 static char offscreen_drawing[TEXT_CAPACITY];
@@ -467,14 +476,24 @@ int main(int argc, char **argv) {
     await_finished(&seen, 27);
     require_text(seen.result[27], "[\"jpeg 2x1 9.8.7.255\" #{424D} no-codec]",
         "the host's codec encodes, bitmaps are the core's own, and a refused encoding is no-codec");
-    submit(28, "print {shutdown} forever []");
-    await_printed(&seen, 28, "shutdown");
+    const char *host_names = "reduce [ascii-host {b\xc3\xbc" "cher.de} ascii-host {plain.de} ascii-host {n\xc3\xb6pe.de}]";
+    submit(28, host_names);
+    await_finished(&seen, 28);
+    require_text(seen.result[28], "[\"b\xc3\xbc" "cher.de\" \"plain.de\" \"n\xc3\xb6pe.de\"]",
+        "with no converter a host name that is not ASCII is left as written");
+    jebol_engine_convert_host_names_with(convert_stand_in, NULL);
+    submit(29, host_names);
+    await_finished(&seen, 29);
+    require_text(seen.result[29], "[\"xn--bcher-kva.de\" \"plain.de\" \"n\xc3\xb6pe.de\"]",
+        "the host's converter turns a host name into ASCII, and one it refuses is left as written");
+    submit(30, "print {shutdown} forever []");
+    await_printed(&seen, 30, "shutdown");
     jebol_engine_shutdown();
     require(jebol_engine_join() == 0 && seen.stopped, "shutdown joins the one runtime thread");
-    require(strcmp(seen.conclusion[28], "CANCELLED") == 0, "shutdown also stops a computing script");
-    require(!jebol_engine_submit(29, "99", 2), "a stopped runtime refuses new work");
+    require(strcmp(seen.conclusion[30], "CANCELLED") == 0, "shutdown also stops a computing script");
+    require(!jebol_engine_submit(31, "99", 2), "a stopped runtime refuses new work");
     require(!jebol_engine_viewport(320, 240), "a stopped runtime refuses a view");
-    require(!input(28, "key left"), "a stopped runtime refuses input");
+    require(!input(30, "key left"), "a stopped runtime refuses input");
     puts("Native interpreter bridge checks passed");
     return 0;
 }

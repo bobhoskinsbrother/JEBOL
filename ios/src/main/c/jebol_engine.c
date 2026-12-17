@@ -44,6 +44,8 @@ typedef struct {
     void *codec_context;
     uint8_t *coded;
     size_t coded_length;
+    jebol_host_name_converter converter;
+    void *converter_context;
     int started;
     int stopping;
     int joined;
@@ -296,6 +298,13 @@ void jebol_engine_code_images_with(jebol_image_decoder decoder, jebol_image_enco
     engine.decoder = decoder;
     engine.encoder = encoder;
     engine.codec_context = context;
+    pthread_mutex_unlock(&engine.mutex);
+}
+
+void jebol_engine_convert_host_names_with(jebol_host_name_converter converter, void *context) {
+    pthread_mutex_lock(&engine.mutex);
+    engine.converter = converter;
+    engine.converter_context = context;
     pthread_mutex_unlock(&engine.mutex);
 }
 
@@ -592,6 +601,17 @@ int32_t jebol_bridge_take_coded(void *out, int32_t capacity) {
     memcpy(out, engine.coded, engine.coded_length);
     discard_coded();
     return 1;
+}
+
+int32_t jebol_bridge_ascii_host_name(const void *name, int32_t length, void *ascii, int32_t capacity) {
+    if (name == NULL || ascii == NULL || length <= 0 || capacity <= 0) return -1;
+    pthread_mutex_lock(&engine.mutex);
+    jebol_host_name_converter converter = engine.converter;
+    void *context = engine.converter_context;
+    pthread_mutex_unlock(&engine.mutex);
+    if (converter == NULL) return -1;
+    int32_t written = converter(context, name, (size_t) length, ascii, (size_t) capacity);
+    return written > 0 && written <= capacity ? written : -1;
 }
 
 void jebol_bridge_finish(const void *conclusion, int32_t length) {
