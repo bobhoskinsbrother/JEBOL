@@ -3,17 +3,5 @@
 # here, and on a file here that no longer differs.
 #
 # Each entry is a file name at the start of a line; the indented lines under
-# it are its reason. All six wait on one thing: the core's ciphers and keys
-# are the JDK's javax.crypto and java.security, which TeaVM's class library
-# has not got, and on iOS they become CommonCrypto and the Security framework.
-
-crypt-port-test.r3        Every AES mode of the crypt port is javax.crypto's
-                          Cipher, and the web build's stand-in refuses it.
-crypt-port-ccm-test.r3    AES-CCM is javax.crypto's Cipher.
-crypt-port-gcm-test.r3    AES-GCM is javax.crypto's Cipher.
-crypt-test.r3             Decoding an SSH public key makes an RSA key, which
-                          is java.security's KeyFactory.
-rsa-test.r3               RSA-INIT is java.security's KeyFactory, so it
-                          answers none.
-dh-test.r3                Diffie-Hellman's keys are javax.crypto's
-                          KeyAgreement.
+# it are its reason. There are none: every file the native build runs gives
+# the JVM's output.

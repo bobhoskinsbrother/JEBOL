@@ -1,22 +1,9 @@
 package org.jebol.domain.eval.crypto;
 
-import javax.crypto.KeyAgreement;
 import java.math.BigInteger;
-import java.security.AlgorithmParameters;
-import java.security.GeneralSecurityException;
-import java.security.KeyFactory;
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
 import java.security.SecureRandom;
-import java.security.Signature;
-import java.security.interfaces.ECPublicKey;
-import java.security.spec.ECGenParameterSpec;
-import java.security.spec.ECParameterSpec;
-import java.security.spec.ECPoint;
-import java.security.spec.ECPublicKeySpec;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 public final class EllipticCurveKey implements ReleasableKey {
@@ -33,25 +20,10 @@ public final class EllipticCurveKey implements ReleasableKey {
         return handedBack;
     }
 
-    private enum HowPointIsPublished {
-
-        BOTH_COORDINATES_AFTER_LEAD_BYTE,
-
-        ONE_COORDINATE_LITTLE_ENDIAN_ON_ITS_OWN
-    }
-
-    private static final Map<String, String> CURVES_THIS_BUILD_HAS = Map.of(
-            "secp256r1", "secp256r1",
-            "secp384r1", "secp384r1",
-            "secp521r1", "secp521r1",
-            "secp256k1", "secp256k1");
-
     private static final SecureRandom RANDOMLY = new SecureRandom();
 
-    private KeyPair pair;
     private String curveName;
     private int coordinateWidth;
-    private HowPointIsPublished published;
     private WeierstrassCurve computedHere;
     private BigInteger privateNumber;
     private WeierstrassCurve.Point publicPoint;
@@ -59,42 +31,24 @@ public final class EllipticCurveKey implements ReleasableKey {
     private byte[] scalar;
     private byte[] publicU;
 
-    private EllipticCurveKey(KeyPair pair, String curveName,
-            int coordinateWidth, HowPointIsPublished published) {
-        this.pair = pair;
-        this.curveName = curveName;
-        this.coordinateWidth = coordinateWidth;
-        this.published = published;
-        this.computedHere = null;
-        this.privateNumber = null;
-        this.publicPoint = null;
-    }
-
     private EllipticCurveKey(WeierstrassCurve curve, BigInteger privateNumber,
             WeierstrassCurve.Point publicPoint, String curveName) {
-        this.pair = null;
         this.curveName = curveName;
         this.coordinateWidth = curve.coordinateWidth();
-        this.published = HowPointIsPublished.BOTH_COORDINATES_AFTER_LEAD_BYTE;
         this.computedHere = curve;
         this.privateNumber = privateNumber;
         this.publicPoint = publicPoint;
     }
 
     private EllipticCurveKey(MontgomeryCurve curve, byte[] scalar, String curveName) {
-        this.pair = null;
         this.curveName = curveName;
         this.coordinateWidth = curve.width();
-        this.published = HowPointIsPublished.ONE_COORDINATE_LITTLE_ENDIAN_ON_ITS_OWN;
-        this.computedHere = null;
-        this.privateNumber = null;
-        this.publicPoint = null;
         this.exchangedHere = curve;
         this.scalar = scalar;
         this.publicU = curve.publicFor(scalar);
     }
 
-    private boolean doesArithmeticInThisBuild() {
+    private boolean hasTwoCoordinates() {
         return computedHere != null;
     }
 
@@ -104,10 +58,8 @@ public final class EllipticCurveKey implements ReleasableKey {
             return false;
         }
         EllipticCurveKey made = fresh.get();
-        this.pair = made.pair;
         this.curveName = made.curveName;
         this.coordinateWidth = made.coordinateWidth;
-        this.published = made.published;
         this.computedHere = made.computedHere;
         this.privateNumber = made.privateNumber;
         this.publicPoint = made.publicPoint;
@@ -125,60 +77,20 @@ public final class EllipticCurveKey implements ReleasableKey {
     public static Optional<EllipticCurveKey> onCurve(String curveName) {
         Optional<WeierstrassCurve> carriedHere = WeierstrassCurve.findCurveNamed(curveName);
         if (carriedHere.isPresent()) {
-            return Optional.of(makeOnCurveThisBuildComputes(curveName, carriedHere.get()));
+            WeierstrassCurve curve = carriedHere.get();
+            BigInteger privateNumber = curve.drawPrivateNumber(RANDOMLY);
+            return Optional.of(new EllipticCurveKey(curve, privateNumber,
+                    curve.multiplyGenerator(privateNumber), curveName));
         }
-        Optional<MontgomeryCurve> exchangeCurve = MontgomeryCurve.named(curveName);
-        if (exchangeCurve.isPresent()) {
-            return Optional.of(new EllipticCurveKey(exchangeCurve.get(),
-                    exchangeCurve.get().drawScalar(RANDOMLY), curveName));
-        }
-        String known = CURVES_THIS_BUILD_HAS.get(curveName);
-        if (known == null) {
-            return Optional.empty();
-        }
-        return makeOnCurveWithTwoCoordinates(curveName, known);
-    }
-
-    private static EllipticCurveKey makeOnCurveThisBuildComputes(
-            String curveName, WeierstrassCurve curve) {
-
-        BigInteger privateNumber = curve.drawPrivateNumber(RANDOMLY);
-        return new EllipticCurveKey(curve, privateNumber,
-                curve.multiplyGenerator(privateNumber), curveName);
-    }
-
-    private static Optional<EllipticCurveKey> makeOnCurveWithTwoCoordinates(
-            String curveName, String asJdkCallsIt) {
-
-        try {
-            KeyPairGenerator generating = KeyPairGenerator.getInstance("EC");
-            generating.initialize(new ECGenParameterSpec(asJdkCallsIt));
-            KeyPair pair = generating.generateKeyPair();
-            int width = (findCurveBehind(pair).getCurve().getField().getFieldSize() + 7) / 8;
-            return Optional.of(new EllipticCurveKey(pair, curveName, width,
-                    HowPointIsPublished.BOTH_COORDINATES_AFTER_LEAD_BYTE));
-        } catch (GeneralSecurityException | RuntimeException noSuchCurve) {
-            return Optional.empty();
-        }
-    }
-
-    private static ECParameterSpec findCurveBehind(KeyPair pair) {
-        return ((ECPublicKey) pair.getPublic()).getParams();
+        return MontgomeryCurve.named(curveName)
+                .map(curve -> new EllipticCurveKey(curve, curve.drawScalar(RANDOMLY), curveName));
     }
 
     public byte[] publishPoint() {
-        if (doesArithmeticInThisBuild()) {
+        if (hasTwoCoordinates()) {
             return writeCoordinates(publicPoint.x(), publicPoint.y());
         }
-        if (exchangedHere != null) {
-            return publicU.clone();
-        }
-        return writeBothCoordinatesAfterLeadByte();
-    }
-
-    private byte[] writeBothCoordinatesAfterLeadByte() {
-        ECPoint point = ((ECPublicKey) pair.getPublic()).getW();
-        return writeCoordinates(point.getAffineX(), point.getAffineY());
+        return publicU.clone();
     }
 
     private byte[] writeCoordinates(BigInteger x, BigInteger y) {
@@ -200,113 +112,39 @@ public final class EllipticCurveKey implements ReleasableKey {
         if (handedBack) {
             return Optional.empty();
         }
-        if (doesArithmeticInThisBuild()) {
+        if (hasTwoCoordinates()) {
             return computedHere.pointFromWire(peersPoint)
                     .map(theirs -> computedHere.writeCoordinateOnWire(
                             computedHere.multiply(theirs, privateNumber).x()));
         }
-        if (exchangedHere != null) {
-            return exchangedHere.agree(scalar, peersPoint);
-        }
-        try {
-            return agreeOnBothCoordinatesWith(peersPoint);
-        } catch (GeneralSecurityException | RuntimeException cannotAgree) {
-            return Optional.empty();
-        }
-    }
-
-    private Optional<byte[]> agreeOnBothCoordinatesWith(byte[] peersPoint)
-            throws GeneralSecurityException {
-
-        if (peersPoint.length != 1 + (2 * coordinateWidth) || peersPoint[0] != 0x04) {
-            return Optional.empty();
-        }
-        BigInteger x = new BigInteger(1,
-                Arrays.copyOfRange(peersPoint, 1, 1 + coordinateWidth));
-        BigInteger y = new BigInteger(1, Arrays.copyOfRange(
-                peersPoint, 1 + coordinateWidth, peersPoint.length));
-        KeyAgreement agreeing = KeyAgreement.getInstance("ECDH");
-        agreeing.init(pair.getPrivate());
-        agreeing.doPhase(KeyFactory.getInstance("EC").generatePublic(
-                new ECPublicKeySpec(new ECPoint(x, y), findCurveBehind(pair))), true);
-        return Optional.of(agreeing.generateSecret());
+        return exchangedHere.agree(scalar, peersPoint);
     }
 
     public Optional<byte[]> sign(byte[] hash) {
-        if (handedBack
-                || published == HowPointIsPublished.ONE_COORDINATE_LITTLE_ENDIAN_ON_ITS_OWN) {
+        if (handedBack || !hasTwoCoordinates()) {
             return Optional.empty();
         }
-        if (doesArithmeticInThisBuild()) {
-            BigInteger[] pair =
-                    computedHere.signOver(privateNumber, hash, RANDOMLY);
-            return Optional.of(writeDerSequenceOfTwoIntegers(pair[0], pair[1]));
-        }
-        try {
-            Signature signing = Signature.getInstance("NONEwithECDSA");
-            signing.initSign(pair.getPrivate());
-            signing.update(hash);
-            return Optional.of(signing.sign());
-        } catch (GeneralSecurityException | RuntimeException cannotSign) {
-            return Optional.empty();
-        }
+        BigInteger[] pair = computedHere.signOver(privateNumber, hash, RANDOMLY);
+        return Optional.of(writeDerSequenceOfTwoIntegers(pair[0], pair[1]));
     }
 
     public boolean verifies(byte[] hash, byte[] signature) {
-        if (handedBack
-                || published == HowPointIsPublished.ONE_COORDINATE_LITTLE_ENDIAN_ON_ITS_OWN) {
+        if (handedBack || !hasTwoCoordinates()) {
             return false;
         }
-        if (doesArithmeticInThisBuild()) {
-            return readTwoIntegersFrom(signature)
-                    .filter(pair -> computedHere.verifiesSignature(
-                            publicPoint, hash, pair[0], pair[1]))
-                    .isPresent();
-        }
-        try {
-            Signature checking = Signature.getInstance("NONEwithECDSA");
-            checking.initVerify(pair.getPublic());
-            checking.update(hash);
-            return checking.verify(signature);
-        } catch (GeneralSecurityException | RuntimeException doesNotHold) {
-            return false;
-        }
+        return readTwoIntegersFrom(signature)
+                .filter(pair -> computedHere.verifiesSignature(publicPoint, hash, pair[0], pair[1]))
+                .isPresent();
     }
 
     public static boolean verifiesWithPublishedPoint(
             byte[] point, String curveName, byte[] hash, byte[] signature) {
 
-        Optional<WeierstrassCurve> carriedHere = WeierstrassCurve.findCurveNamed(curveName);
-        if (carriedHere.isPresent()) {
-            return carriedHere.get().pointFromWire(point)
-                    .flatMap(theirs -> readTwoIntegersFrom(signature)
-                            .filter(pair -> carriedHere.get().verifiesSignature(
-                                    theirs, hash, pair[0], pair[1])))
-                    .isPresent();
-        }
-        String known = CURVES_THIS_BUILD_HAS.get(curveName);
-        if (known == null) {
-            return false;
-        }
-        try {
-            AlgorithmParameters describing = AlgorithmParameters.getInstance("EC");
-            describing.init(new ECGenParameterSpec(known));
-            ECParameterSpec curve = describing.getParameterSpec(ECParameterSpec.class);
-            int width = (curve.getCurve().getField().getFieldSize() + 7) / 8;
-            if (point.length != 1 + 2 * width || point[0] != 0x04) {
-                return false;
-            }
-            ECPoint theirs = new ECPoint(
-                    new BigInteger(1, Arrays.copyOfRange(point, 1, 1 + width)),
-                    new BigInteger(1, Arrays.copyOfRange(point, 1 + width, point.length)));
-            Signature checking = Signature.getInstance("NONEwithECDSA");
-            checking.initVerify(KeyFactory.getInstance("EC")
-                    .generatePublic(new ECPublicKeySpec(theirs, curve)));
-            checking.update(hash);
-            return checking.verify(signature);
-        } catch (GeneralSecurityException | RuntimeException doesNotHold) {
-            return false;
-        }
+        return WeierstrassCurve.findCurveNamed(curveName)
+                .flatMap(curve -> curve.pointFromWire(point)
+                        .flatMap(theirs -> readTwoIntegersFrom(signature)
+                                .filter(pair -> curve.verifiesSignature(theirs, hash, pair[0], pair[1]))))
+                .isPresent();
     }
 
     private static final int DER_SEQUENCE = 0x30;

@@ -357,7 +357,7 @@ public final class LibContext {
         registerNative(new DecompressNative(encodings));
         registerNative(new Rc4Native());
         registerNative(new RsaInitNative());
-        registerNative(new RsaNative());
+        registerNative(new RsaNative(encodings));
         registerNative(new DhInitNative());
         registerNative(new DhNative());
         registerNative(new EcdhNative());

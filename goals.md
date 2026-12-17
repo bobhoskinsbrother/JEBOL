@@ -91,6 +91,24 @@ Android's doze.
 4. **iOS's ports**, the ones in the table below that need nothing from iOS's
    UI or devices: files, digests, ciphers, environment, machine, network,
    TLS, images, console and tasks.
+
+   Files, carried files, digests, character sets, environment, pause and
+   ciphers are in already. The rest, in this order, each with its failing
+   tests first:
+
+   - **b. Machine and console.** `system/platform` and the version as iOS
+     gives them, the home folder as the sandbox's; a script's printing to the
+     unified log.
+   - **c. Images.** ImageIO through the bridge: the C side calls a codec the
+     app registers, as the offscreen painter is. Tested in the simulator; the
+     Linux build refuses, as now.
+   - **d. Network.** BSD sockets in C, non-blocking, one poll thread whose
+     events reach the runtime through the bridge's queue and run on the
+     interpreter's thread as the domain's postbox steps. Checked natively on
+     Linux against servers the checks start, and in the simulator.
+   - **e. TLS.** Apple's, by decision 65. `SecureSession` is shaped like
+     `SSLEngine` and Network.framework owns its socket, so how the two meet
+     is worked out when this is reached.
 5. **The services** in the table above.
 6. **iOS's own features**, the rest of the table below: the screen's input
    and dialogs, clipboard, notifications, location, camera and MIDI. Each
@@ -112,7 +130,7 @@ iOS will:
 | `carriedFiles` | `ClasspathFiles` | `ClasspathFiles`: TeaVM compiles the resources into the binary |
 | `digests` | `JvmDigests` | CommonCrypto, with SHA-3 from the core's own `Sha3`: `ios/`'s `NativeDigests`, which is OpenSSL on Linux |
 | `characterSets` | `JvmCharacterSets`, the JDK's | C's `iconv(3)`, as R3's ICONV: `ios/`'s `NativeCharacterSets` |
-| Ciphers (`javax.crypto`) | The JDK's | CommonCrypto and Security. Today the web's stand-ins refuse, which fails six of Rebol's suite files |
+| Ciphers and keys | The core's own, as R3 carries its own | The core's own |
 | `environment` | `AndroidEnvironment` | A map. TeaVM has no `System.getenv()` |
 | `machine` | `AndroidMachine` | An iOS machine port: the system, its version and the home folder. On Linux, `ios/` gives `PropertiesMachine` the system's name from `uname` |
 | `processes` | Refused | Refused: Apple does not allow an app to start another program |

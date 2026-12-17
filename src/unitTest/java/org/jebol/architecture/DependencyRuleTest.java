@@ -88,4 +88,19 @@ class DependencyRuleTest {
                 .because("the domain is pure; reading and writing belong to adapters")
                 .check(production);
     }
+
+    @Test
+    @DisplayName("the domain's ciphers and keys are its own, not the JDK's, so every platform has them")
+    void domainCarriesItsOwnCrypto() {
+        noClasses()
+                .that().resideInAPackage("org.jebol.domain..")
+                .and().haveNameNotMatching("org\\.jebol\\.domain\\.host\\.JvmDigests(\\$.*)?")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "javax.crypto..", "java.security.spec..", "java.security.interfaces..")
+                .orShould().dependOnClassesThat().haveNameMatching(
+                        "java\\.security\\.(Key|PublicKey|PrivateKey|KeyPair|KeyPairGenerator|KeyFactory"
+                                + "|Signature|AlgorithmParameters|MessageDigest)")
+                .because("TeaVM's class library has none of them, so the web and iOS would refuse")
+                .check(production);
+    }
 }

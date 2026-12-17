@@ -1,6 +1,8 @@
 package org.jebol.domain.eval.natives;
 
+import org.jebol.domain.eval.Encodings;
 import org.jebol.domain.eval.actions.DatatypePredicateAction;
+import org.jebol.domain.host.JvmDigests;
 import org.jebol.domain.eval.actions.IsEvenAction;
 import org.jebol.domain.eval.actions.IsOddAction;
 import org.jebol.domain.value.*;
@@ -169,7 +171,7 @@ class WhatEachReflectionNativeDeclaresTest {
                                 Parameter.belongTo("private", "p", A_BINARY),
                                 Parameter.belongTo("private", "q", A_BINARY)),
                         Set.of("private")),
-                Arguments.of(new RsaNative(), "rsa",
+                Arguments.of(new RsaNative(new Encodings(new JvmDigests())), "rsa",
                         List.of(Parameter.of("rsa-key", Set.of(HandleValue.TYPE)),
                                 Parameter.of("data", acceptAnyStringOrABinary()),
                                 Parameter.belongTo("verify", "signature", A_BINARY),
