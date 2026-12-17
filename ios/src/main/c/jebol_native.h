@@ -2,14 +2,27 @@
 #include <stdint.h>
 #include <string.h>
 #include <sys/utsname.h>
+#include <unistd.h>
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 
 static int32_t jebol_system_name(void *out, int32_t capacity) {
+#if TARGET_OS_IOS
+    const char *name = "iOS";
+#else
     struct utsname named;
     if (uname(&named) != 0) return -1;
-    size_t length = strlen(named.sysname);
+    const char *name = named.sysname;
+#endif
+    size_t length = strlen(name);
     if (length > (size_t) capacity) return -1;
-    memcpy(out, named.sysname, length);
+    memcpy(out, name, length);
     return (int32_t) length;
+}
+
+static int64_t jebol_process_number(void) {
+    return (int64_t) getpid();
 }
 
 #include <errno.h>

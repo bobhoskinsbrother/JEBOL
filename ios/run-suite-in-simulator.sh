@@ -43,5 +43,5 @@ printf '#!/usr/bin/env bash\nexec xcrun simctl spawn --standalone %q %q "$@"\n' 
     "$device" "$inside/engine-checks" > "$engine_launcher"
 chmod +x "$engine_launcher"
 
-JEBOL_NATIVE_SYSTEM_NAME=$(uname -s) JEBOL_SUITE_ROOTS=$inside/roots bash "$here/run-suite.sh" \
+JEBOL_NATIVE_SYSTEM_NAME=iOS JEBOL_SUITE_ROOTS=$inside/roots bash "$here/run-suite.sh" \
     "$launcher" "$tests" "$expected_differences" "$results" "$checks_launcher" "$engine_launcher"

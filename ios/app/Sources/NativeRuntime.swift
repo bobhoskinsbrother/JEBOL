@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import UIKit
 
 struct NativeMessage {
@@ -84,6 +85,8 @@ enum NativeRuntimeFailure: Error, LocalizedError {
 final class NativeRuntime {
     static let shared = NativeRuntime()
 
+    private static let scriptLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? "JEBOL", category: "script")
+
     static let filesRoot: URL? = try? FileManager.default
         .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         .appendingPathComponent("JEBOL", isDirectory: true)
@@ -168,6 +171,9 @@ final class NativeRuntime {
 
     private func receive(_ message: NativeMessage) {
         precondition(Thread.isMainThread)
+        if message.kind == JEBOL_BRIDGE_OUTPUT {
+            Self.scriptLog.notice("\(message.text, privacy: .public)")
+        }
         for observer in Array(observers.values) { observer(message) }
     }
 }

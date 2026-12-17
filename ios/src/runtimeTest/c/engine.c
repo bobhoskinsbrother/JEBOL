@@ -8,9 +8,14 @@
 #include <stdatomic.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <sys/utsname.h>
 #include <time.h>
+#include <unistd.h>
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 
-enum { RUNS = 26, TEXT_CAPACITY = 4096 };
+enum { RUNS = 27, TEXT_CAPACITY = 4096 };
 
 typedef struct {
     pthread_mutex_t mutex;
@@ -121,7 +126,16 @@ static void await_ready(observations *seen) {
 
 static void await_finished(observations *seen, uint64_t run) {
     pthread_mutex_lock(&seen->mutex);
-    while (seen->conclusion[run][0] == '\0') pthread_cond_wait(&seen->changed, &seen->mutex);
+    struct timespec deadline;
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_sec += 30;
+    while (seen->conclusion[run][0] == '\0') {
+        if (pthread_cond_timedwait(&seen->changed, &seen->mutex, &deadline) == ETIMEDOUT) {
+            fprintf(stderr, "Run %llu never finished\nIt printed: %s\nIts result: %s\n",
+                (unsigned long long) run, seen->output[run], seen->result[run]);
+            require(0, "the run finishes");
+        }
+    }
     pthread_mutex_unlock(&seen->mutex);
 }
 
@@ -159,6 +173,16 @@ static void release_callback(observations *seen) {
     seen->release_callback = 1;
     pthread_cond_broadcast(&seen->changed);
     pthread_mutex_unlock(&seen->mutex);
+}
+
+static const char *expected_platform(void) {
+#if TARGET_OS_IOS
+    return "iOS";
+#else
+    static struct utsname named;
+    uname(&named);
+    return named.sysname;
+#endif
 }
 
 static void submit(uint64_t run, const char *source) {
@@ -397,14 +421,19 @@ int main(int argc, char **argv) {
     require(offscreen_size[0] == 3 && offscreen_size[1] == 2, "the host is asked for the gob's size");
     require(strstr(offscreen_drawing, "\"type\":\"fill\"") != NULL && strstr(offscreen_drawing, "#010203") != NULL,
         "the host is given the gob's drawing message");
-    submit(24, "print {shutdown} forever []");
-    await_printed(&seen, 24, "shutdown");
+    submit(24, "reduce [form system/platform access-os 'pid]");
+    await_finished(&seen, 24);
+    char machine[TEXT_CAPACITY];
+    snprintf(machine, sizeof machine, "[\"%s\" %d]", expected_platform(), (int) getpid());
+    require_text(seen.result[24], machine, "the platform is iOS's own name, and the process number is the app's");
+    submit(25, "print {shutdown} forever []");
+    await_printed(&seen, 25, "shutdown");
     jebol_engine_shutdown();
     require(jebol_engine_join() == 0 && seen.stopped, "shutdown joins the one runtime thread");
-    require(strcmp(seen.conclusion[24], "CANCELLED") == 0, "shutdown also stops a computing script");
-    require(!jebol_engine_submit(25, "99", 2), "a stopped runtime refuses new work");
+    require(strcmp(seen.conclusion[25], "CANCELLED") == 0, "shutdown also stops a computing script");
+    require(!jebol_engine_submit(26, "99", 2), "a stopped runtime refuses new work");
     require(!jebol_engine_viewport(320, 240), "a stopped runtime refuses a view");
-    require(!input(24, "key left"), "a stopped runtime refuses input");
+    require(!input(25, "key left"), "a stopped runtime refuses input");
     puts("Native interpreter bridge checks passed");
     return 0;
 }
