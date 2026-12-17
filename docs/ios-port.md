@@ -272,11 +272,95 @@ and still calls the real function; no sleep orders the threads. Breaking
 the copy makes the ownership assertion fail; removing the close broadcast
 makes the blocked-reader check time out.
 
-`./gradlew -p ios nativeRuntimeTests` runs these and the collector checks
-without Rebol's suite. `simulatorRuntimeTests` does the same in a temporary
-iOS simulator. Both full comparison suites still run them first. Run-ID
-filtering, the interpreter thread, the stop flag and the Swift app are not
-connected yet; the mailbox transports identifiers without interpreting them.
+`./gradlew -p ios nativeRuntimeTests` runs these, the collector checks and
+the real-interpreter bridge checks without Rebol's suite.
+`simulatorRuntimeTests` does the same in a temporary iOS simulator. Both
+full comparison suites run them first.
+
+## The native bridge: interpreter thread
+
+`jebol_engine.h` is the host's C boundary. `jebol_engine_start` copies the
+filesystem root and starts one pthread, which enters TeaVM's generated
+main with `--bridge`. Only that thread enters Java. The engine is a
+process-wide singleton: a second start, including one after shutdown, is
+refused because TeaVM's global runtime cannot be initialised twice.
+
+The host submits UTF-8 bytes with positive, strictly increasing signed
+64-bit run IDs.
+The script mailbox copies them before returning. A successful new
+submission requests cancellation of the active run; older pending scripts
+finish as `CANCELLED` without booting an interpreter. A refused submission
+changes nothing. A stop accepted before completion is published reports
+`CANCELLED`, even if the script already produced its result. Stops of a
+completed run are refused; stopping the old active run cannot undo a stop
+already accepted for the pending one. Events belong to the active run and
+stale IDs are refused.
+Currently escape and memory warning are the only event kinds; neither
+carries a payload. This is not yet a general input or request/reply protocol.
+
+`BridgeRun` creates a fresh interpreter for each accepted script, rooted in
+the host's folder. It grants files, working-directory changes and the clock,
+not network or device access. Before reporting completion it closes every
+file held by that run. Variables and ports do not survive, but external
+effects, including writes through a still-open file port, do. Nothing is
+rolled back (decision 89).
+
+The TeaVM plugin wraps the interpreter's existing private stop check,
+preserving its original deadline and cancellation logic in a helper. The
+wrapper also checks an atomic C stop flag, so a computing script need not
+call WAIT to be stopped. The pause uses a condition variable in slices of
+at most ten milliseconds, drains the event mailbox and hands escape to the
+interpreter on its own thread. A queued event cannot miss the transition
+into a condition wait: checking and waiting share the producer's mutex.
+
+A memory warning sets a flag, never enters Java on the host's thread.
+Interpreter safepoints and pauses consume it with `System.gc()`, which
+TeaVM implements as a full collection. `jebol_engine_memory_warning` also
+queues a control message so an idle runtime wakes and collects without
+booting an interpreter. The flag is not tied to a run and is not cleared by
+run cleanup. There is no native drawing cache to drop yet.
+
+Callbacks run synchronously on the interpreter thread and outside the
+engine's mutex. The engine copies each payload into C-owned storage before
+calling the receiver and releases it on return; a receiver that dispatches
+asynchronously must copy again before returning. Its context must remain
+alive until shutdown has been joined. Callback code must not enter Java or
+block waiting for the active run to finish. Swift's main-thread dispatch
+and draw-list serialization are still to be connected.
+
+`jebol_engine_shutdown` requests a stop, closes the mailboxes and wakes the
+pause. `jebol_engine_join`, called from outside the runtime thread, joins it
+before freeing C storage. It does not reclaim TeaVM's process-wide heap;
+the app keeps one runtime for its process lifetime.
+
+The heap maximum is chosen before TeaVM initialises. The engine leaves at
+least 64 MiB and at least a quarter of reported available memory for its
+host, respects a smaller explicit maximum, and caps TeaVM at 1536 MiB,
+below its overflow boundary. Less than 128 MiB available refuses startup.
+On a phone the report comes from `os_proc_available_memory`; elsewhere it is
+the available physical pages, or total pages when the former is absent.
+The simulator has no jetsam budget and uses the physical-page report too.
+This is a startup budget, not protection against a later jetsam limit.
+
+`compile-c.sh` renames only the generated main and its call to heap
+initialisation. `jebol_entry.c` preserves the command-line executable and
+`jebol_heap.c` forwards the chosen maximum to the real allocator. The same
+objects form `jebol.a` beside the executable, without the command-line
+entry, for linking a native host or the bridge integration test.
+
+The engine test covers copied source, callback affinity, the actual heap
+maximum in TeaVM, cancellation without WAIT, escape during WAIT, resource
+closure before completion, persistent partial writes, fresh interpreter
+state, stale events, discarded pending runs, stops racing with completion,
+four-byte UTF-8, and shutdown of a computing script. It also counts full
+collections after idle, computing and paused memory warnings. Linux runs
+with the owned engine, mailbox and test code instrumented by ThreadSanitizer
+and by AddressSanitizer/UndefinedBehaviorSanitizer passed; TeaVM's generated
+runtime was not sanitizer-instrumented in those checks.
+Redirecting the full-collection entry to the native wake function at link
+time (`--defsym=teavm_gc_collectFull=jebol_bridge_wake` on Linux) makes the
+idle warning fail its collection assertion, without changing production
+source or replacing the interpreter.
 
 ## J2ObjC
 

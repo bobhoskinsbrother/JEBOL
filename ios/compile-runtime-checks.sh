@@ -3,11 +3,13 @@ set -euo pipefail
 generated=$1
 output=$2
 target=${3:-this-machine}
+library=$4
 here=$(cd "$(dirname "$0")" && pwd)
 case "$target-$(uname -s)" in
     simulator-Darwin)
         compiler=(xcrun --sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator)
         discard=("-Wl,-dead_strip")
+        libraries=(-lm -liconv)
         ;;
     simulator-*)
         echo "compile-runtime-checks.sh: the iOS simulator is built on a Mac" >&2
@@ -16,10 +18,12 @@ case "$target-$(uname -s)" in
     *-Darwin)
         compiler=(clang)
         discard=("-Wl,-dead_strip")
+        libraries=(-lm -liconv)
         ;;
     *)
         compiler=(gcc)
         discard=("-Wl,--gc-sections")
+        libraries=(-lm -lcrypto -ldl)
         ;;
 esac
 mkdir -p "$(dirname "$output")"
@@ -33,3 +37,8 @@ cd "$generated"
     -include c/o/t/r/Allocator.h -D_XOPEN_SOURCE -D__USE_XOPEN -D_GNU_SOURCE -D_DARWIN_C_SOURCE \
     c/o/t/r/GC.c "$here/src/runtimeTest/c/gc-bounds.c" "$here/src/runtimeTest/c/mailbox.c" \
     "$objects/mailbox.o" "${discard[@]}" -o "$output"
+"${compiler[@]}" -O2 -fwrapv -w -iquote . -include c/o/t/r/Allocator.h \
+    -Dteavm_gc_collectFull=jebol_test_collect_full -c c/o/t/r/GC.c -o "$objects/engine-gc.o"
+"${compiler[@]}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic -pthread -I "$here/src/main/c" \
+    "$here/src/runtimeTest/c/engine.c" "$objects/engine-gc.o" "$library" "${libraries[@]}" \
+    -o "$(dirname "$output")/engine-checks"

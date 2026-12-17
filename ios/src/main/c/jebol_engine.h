@@ -1,0 +1,58 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef enum {
+    JEBOL_BRIDGE_READY = 1,
+    JEBOL_BRIDGE_OUTPUT = 2,
+    JEBOL_BRIDGE_RESULT = 3,
+    JEBOL_BRIDGE_FINISHED = 4,
+    JEBOL_BRIDGE_ERROR = 5,
+    JEBOL_BRIDGE_EVENT = 6,
+    JEBOL_BRIDGE_STOPPED = 7,
+    JEBOL_BRIDGE_DRAW = 8
+} jebol_bridge_kind;
+
+typedef enum {
+    JEBOL_EVENT_ESCAPE = 1,
+    JEBOL_EVENT_MEMORY_WARNING = 2
+} jebol_event_kind;
+
+typedef enum {
+    JEBOL_ENGINE_STARTED,
+    JEBOL_ENGINE_ALREADY_STARTED,
+    JEBOL_ENGINE_INVALID_CONFIGURATION,
+    JEBOL_ENGINE_NO_MEMORY,
+    JEBOL_ENGINE_THREAD_FAILED
+} jebol_engine_status;
+
+typedef void (*jebol_bridge_receiver)(void *context, uint64_t run_id,
+    jebol_bridge_kind kind, const uint8_t *bytes, size_t length);
+
+int64_t jebol_choose_heap_limit(int64_t available, int64_t requested);
+jebol_engine_status jebol_engine_start(const char *root, int64_t requested_heap,
+    size_t mailbox_limit, jebol_bridge_receiver receiver, void *context);
+int jebol_engine_submit(uint64_t run_id, const void *source, size_t length);
+int jebol_engine_stop(uint64_t run_id);
+int jebol_engine_post(uint64_t run_id, jebol_event_kind kind, const void *bytes, size_t length);
+int jebol_engine_memory_warning(void);
+void jebol_engine_shutdown(void);
+int jebol_engine_join(void);
+int64_t jebol_engine_heap_limit(void);
+
+int32_t jebol_bridge_next_length(void);
+int32_t jebol_bridge_copy_source(void *out, int32_t capacity);
+int32_t jebol_bridge_copy_root(void *out, int32_t capacity);
+int32_t jebol_bridge_should_stop(void);
+int32_t jebol_bridge_take_memory_warning(void);
+int32_t jebol_bridge_pause(int32_t milliseconds);
+void jebol_bridge_wake(void);
+int32_t jebol_bridge_next_event(void);
+void jebol_bridge_ready(void);
+int32_t jebol_bridge_print(const void *bytes, int32_t length);
+int32_t jebol_bridge_result(const void *bytes, int32_t length);
+int32_t jebol_bridge_error(const void *bytes, int32_t length);
+int32_t jebol_bridge_draw(const void *bytes, int32_t length);
+void jebol_bridge_finish(const void *conclusion, int32_t length);
+void jebol_bridge_event_processed(int32_t kind);

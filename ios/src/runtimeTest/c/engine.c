@@ -1,0 +1,260 @@
+#include "jebol_engine.h"
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdatomic.h>
+#include <string.h>
+#include <sys/resource.h>
+
+enum { RUNS = 16, TEXT_CAPACITY = 4096 };
+
+typedef struct {
+    pthread_mutex_t mutex;
+    pthread_cond_t changed;
+    pthread_t caller;
+    pthread_t runtime;
+    int ready;
+    int stopped;
+    int memory_warning;
+    unsigned observed_collections;
+    uint64_t blocked_run;
+    jebol_bridge_kind blocked_kind;
+    int release_callback;
+    int sequence;
+    int finished_at[RUNS];
+    int result_at[RUNS];
+    char output[RUNS][TEXT_CAPACITY];
+    char result[RUNS][TEXT_CAPACITY];
+    char conclusion[RUNS][TEXT_CAPACITY];
+} observations;
+
+static atomic_uint full_collections;
+
+extern void jebol_test_collect_full(void);
+
+void teavm_gc_collectFull(void) {
+    jebol_test_collect_full();
+    atomic_fetch_add_explicit(&full_collections, 1, memory_order_release);
+}
+
+static void require(int holds, const char *description) {
+    if (!holds) {
+        fprintf(stderr, "FAILED: %s\n", description);
+        exit(1);
+    }
+}
+
+static void copy_text(char *target, const uint8_t *bytes, size_t length) {
+    require(length < TEXT_CAPACITY, "the test's output fits its buffer");
+    if (length != 0) memcpy(target, bytes, length);
+    target[length] = '\0';
+}
+
+static void require_text(const char *actual, const char *expected, const char *description) {
+    if (strcmp(actual, expected) != 0) {
+        fprintf(stderr, "Expected: %s\nActual:   %s\n", expected, actual);
+        require(0, description);
+    }
+}
+
+static void receive(void *context, uint64_t run, jebol_bridge_kind kind,
+        const uint8_t *bytes, size_t length) {
+    observations *seen = context;
+    pthread_mutex_lock(&seen->mutex);
+    require(!pthread_equal(pthread_self(), seen->caller), "the caller never enters TeaVM");
+    if (kind == JEBOL_BRIDGE_READY) {
+        seen->runtime = pthread_self();
+        seen->ready = 1;
+    } else {
+        require(seen->ready && pthread_equal(pthread_self(), seen->runtime),
+            "every native callback comes from the same runtime thread");
+    }
+    require(run < RUNS, "each callback keeps its run identifier");
+    if (kind == JEBOL_BRIDGE_OUTPUT) {
+        size_t used = strlen(seen->output[run]);
+        require(used + length < TEXT_CAPACITY, "the printed output fits");
+        copy_text(seen->output[run] + used, bytes, length);
+    } else if (kind == JEBOL_BRIDGE_RESULT || kind == JEBOL_BRIDGE_ERROR) {
+        copy_text(seen->result[run], bytes, length);
+        seen->result_at[run] = ++seen->sequence;
+    } else if (kind == JEBOL_BRIDGE_FINISHED) {
+        require(seen->conclusion[run][0] == '\0', "a run finishes exactly once");
+        copy_text(seen->conclusion[run], bytes, length);
+        seen->finished_at[run] = ++seen->sequence;
+    } else if (kind == JEBOL_BRIDGE_EVENT) {
+        require(atomic_load_explicit(&full_collections, memory_order_acquire) > seen->observed_collections,
+            "a memory warning really completes a full collection before acknowledging it");
+        seen->memory_warning++;
+    } else if (kind == JEBOL_BRIDGE_STOPPED) {
+        seen->stopped = 1;
+    }
+    seen->observed_collections = atomic_load_explicit(&full_collections, memory_order_acquire);
+    pthread_cond_broadcast(&seen->changed);
+    if (kind == seen->blocked_kind && run == seen->blocked_run) {
+        while (!seen->release_callback) pthread_cond_wait(&seen->changed, &seen->mutex);
+    }
+    pthread_mutex_unlock(&seen->mutex);
+}
+
+static void await_ready(observations *seen) {
+    pthread_mutex_lock(&seen->mutex);
+    while (!seen->ready) pthread_cond_wait(&seen->changed, &seen->mutex);
+    pthread_mutex_unlock(&seen->mutex);
+}
+
+static void await_finished(observations *seen, uint64_t run) {
+    pthread_mutex_lock(&seen->mutex);
+    while (seen->conclusion[run][0] == '\0') pthread_cond_wait(&seen->changed, &seen->mutex);
+    pthread_mutex_unlock(&seen->mutex);
+}
+
+static void await_printed(observations *seen, uint64_t run, const char *text) {
+    pthread_mutex_lock(&seen->mutex);
+    while (strstr(seen->output[run], text) == NULL) pthread_cond_wait(&seen->changed, &seen->mutex);
+    pthread_mutex_unlock(&seen->mutex);
+}
+
+static void await_memory_warning(observations *seen, int count) {
+    pthread_mutex_lock(&seen->mutex);
+    while (seen->memory_warning < count) pthread_cond_wait(&seen->changed, &seen->mutex);
+    pthread_mutex_unlock(&seen->mutex);
+}
+
+static void block_callback(observations *seen, uint64_t run, jebol_bridge_kind kind) {
+    pthread_mutex_lock(&seen->mutex);
+    seen->blocked_run = run;
+    seen->blocked_kind = kind;
+    seen->release_callback = 0;
+    pthread_mutex_unlock(&seen->mutex);
+}
+
+static void release_callback(observations *seen) {
+    pthread_mutex_lock(&seen->mutex);
+    seen->release_callback = 1;
+    pthread_cond_broadcast(&seen->changed);
+    pthread_mutex_unlock(&seen->mutex);
+}
+
+static void submit(uint64_t run, const char *source) {
+    require(jebol_engine_submit(run, source, strlen(source)), "the script is accepted");
+}
+
+static int descriptors_open(void) {
+    struct rlimit limit;
+    require(getrlimit(RLIMIT_NOFILE, &limit) == 0, "the file descriptor limit is available");
+    rlim_t maximum = limit.rlim_cur < 4096 ? limit.rlim_cur : 4096;
+    int count = 0;
+    for (int descriptor = 0; descriptor < (int) maximum; descriptor++) {
+        if (fcntl(descriptor, F_GETFD) != -1) count++;
+    }
+    return count;
+}
+
+int main(int argc, char **argv) {
+    require(argc == 2, "the test has a filesystem root");
+    const int64_t mib = INT64_C(1024) * 1024;
+    require(jebol_choose_heap_limit(64 * mib, 0) == 0, "startup refuses insufficient host memory");
+    require(jebol_choose_heap_limit(128 * mib, 0) == 64 * mib, "startup reserves memory for the host");
+    require(jebol_choose_heap_limit(INT64_MAX, 0) < 2048 * mib, "the native heap size cannot overflow TeaVM");
+    require(jebol_choose_heap_limit(512 * mib, 96 * mib) == 96 * mib, "an explicit smaller heap is respected");
+    require(!jebol_engine_submit(1, "1 + 2", 5), "a script cannot run before startup");
+    observations seen = {
+        .mutex = PTHREAD_MUTEX_INITIALIZER,
+        .changed = PTHREAD_COND_INITIALIZER,
+        .caller = pthread_self()
+    };
+    jebol_engine_status startup = jebol_engine_start(argv[1], 128 * mib, 1024 * 1024, receive, &seen);
+    if (startup != JEBOL_ENGINE_STARTED) fprintf(stderr, "Runtime startup returned %d\n", startup);
+    require(startup == JEBOL_ENGINE_STARTED, "the runtime starts on its own thread");
+    require(jebol_engine_start(argv[1], 128 * mib, 1024 * 1024, receive, &seen)
+        == JEBOL_ENGINE_ALREADY_STARTED, "a second thread cannot initialize TeaVM again");
+    await_ready(&seen);
+    extern int64_t teavm_gc_maxAvailableBytes;
+    require(teavm_gc_maxAvailableBytes == jebol_engine_heap_limit()
+        && teavm_gc_maxAvailableBytes <= 128 * mib, "the chosen heap limit reaches TeaVM's allocator");
+    require(jebol_bridge_print("wrong thread", 12) < 0, "the caller cannot publish as the interpreter thread");
+    require(jebol_engine_memory_warning(), "a memory warning wakes an idle runtime");
+    await_memory_warning(&seen, 1);
+    char source[] = "1 + 2";
+    require(jebol_engine_submit(1, source, strlen(source)), "a first script is accepted");
+    memset(source, '0', strlen(source));
+    await_finished(&seen, 1);
+    require(strcmp(seen.result[1], "3") == 0, "the runtime evaluates its own copy of the script");
+    int before = descriptors_open();
+    submit(2, "secret: 99 write %kept.txt {kept} p: open/write %held.txt write p {partial} print {busy} forever []");
+    await_printed(&seen, 2, "busy");
+    require(jebol_engine_memory_warning(), "a memory warning reaches a computing script");
+    await_memory_warning(&seen, 2);
+    require(jebol_engine_stop(2), "a computing script can be stopped from C");
+    await_finished(&seen, 2);
+    require(strcmp(seen.conclusion[2], "CANCELLED") == 0, "a computing run reports cancellation");
+    require(descriptors_open() == before, "a stopped run closes the files it held");
+    submit(3, "reduce [value? 'secret read/string %kept.txt read/string %held.txt]");
+    await_finished(&seen, 3);
+    require_text(seen.result[3], "[#(false) \"kept\" \"partial\"]",
+        "the new interpreter forgets variables but keeps completed and partial file writes");
+    submit(4, "print {waiting} wait 60 42");
+    await_printed(&seen, 4, "waiting");
+    require(jebol_engine_post(4, JEBOL_EVENT_MEMORY_WARNING, NULL, 0), "a memory warning is queued as bytes");
+    await_memory_warning(&seen, 3);
+    require(jebol_engine_post(4, JEBOL_EVENT_ESCAPE, NULL, 0), "an escape reaches a paused interpreter");
+    await_finished(&seen, 4);
+    require(strcmp(seen.conclusion[4], "HALTED") == 0, "an escape ends a wait without another Java thread");
+    submit(5, "print {second-wait} wait 60 42");
+    await_printed(&seen, 5, "second-wait");
+    require(!jebol_engine_post(4, JEBOL_EVENT_ESCAPE, NULL, 0), "a stale event cannot reach the next run");
+    require(jebol_engine_stop(5), "the next run is still running after the stale escape");
+    await_finished(&seen, 5);
+    require(strcmp(seen.conclusion[5], "CANCELLED") == 0, "the stale escape was not delivered");
+    submit(6, "length? {🙂}");
+    await_finished(&seen, 6);
+    require(strcmp(seen.result[6], "1") == 0, "four-byte UTF-8 arrives through the byte bridge, not arguments");
+    submit(7, "1 + 2");
+    await_finished(&seen, 7);
+    require(strcmp(seen.result[7], "3") == 0, "a fresh interpreter still runs after cancellation and escape");
+    require(!jebol_engine_submit(7, "99", 2), "a run identifier cannot be reused");
+    require(!jebol_engine_stop(7), "a finished run cannot be stopped again");
+    block_callback(&seen, 8, JEBOL_BRIDGE_OUTPUT);
+    submit(8, "secret: 100 p: open/write %superseded.txt print {superseded} forever []");
+    await_printed(&seen, 8, "superseded");
+    submit(9, "write %must-not-run.txt {wrong}");
+    submit(10, "value? 'secret");
+    release_callback(&seen);
+    await_finished(&seen, 10);
+    require(strcmp(seen.conclusion[8], "CANCELLED") == 0, "a new submission stops the active job");
+    require(strcmp(seen.conclusion[9], "CANCELLED") == 0 && seen.result[9][0] == '\0',
+        "a superseded pending job never enters an interpreter");
+    require(strcmp(seen.result[10], "#(false)") == 0 && seen.finished_at[8] < seen.finished_at[9]
+        && seen.finished_at[9] < seen.result_at[10], "the unfinished jobs are reported before the fresh run starts");
+    require(descriptors_open() == before, "a superseded job closes its held files");
+    submit(11, "exists? %must-not-run.txt");
+    await_finished(&seen, 11);
+    require_text(seen.result[11], "_", "the discarded pending script has no effects");
+    block_callback(&seen, 12, JEBOL_BRIDGE_OUTPUT);
+    submit(12, "print {pending-stop} forever []");
+    await_printed(&seen, 12, "pending-stop");
+    submit(13, "99");
+    require(jebol_engine_stop(13) && jebol_engine_stop(12), "both a pending and an active script can be stopped");
+    release_callback(&seen);
+    await_finished(&seen, 13);
+    require_text(seen.conclusion[13], "CANCELLED", "stopping the old run cannot undo cancellation of the pending run");
+    require(seen.result[13][0] == '\0', "a stopped pending script never evaluates");
+    block_callback(&seen, 14, JEBOL_BRIDGE_RESULT);
+    submit(14, "1 + 2");
+    pthread_mutex_lock(&seen.mutex);
+    while (seen.result[14][0] == '\0') pthread_cond_wait(&seen.changed, &seen.mutex);
+    pthread_mutex_unlock(&seen.mutex);
+    require(jebol_engine_stop(14), "the host can stop a run until its completion is published");
+    release_callback(&seen);
+    await_finished(&seen, 14);
+    require_text(seen.conclusion[14], "CANCELLED", "a stop accepted just before completion still reports cancellation");
+    submit(15, "print {shutdown} forever []");
+    await_printed(&seen, 15, "shutdown");
+    jebol_engine_shutdown();
+    require(jebol_engine_join() == 0 && seen.stopped, "shutdown joins the one runtime thread");
+    require(strcmp(seen.conclusion[15], "CANCELLED") == 0, "shutdown also stops a computing script");
+    require(!jebol_engine_submit(16, "99", 2), "a stopped runtime refuses new work");
+    puts("Native interpreter bridge checks passed");
+    return 0;
+}

@@ -77,28 +77,16 @@ Android's doze.
    `1 + 2`. Then the same on a phone, with signing.
 
    **Plan:**
-   - Test the interrupted-job contract of decision 89: the app gets a fresh
-     interpreter, the job's resources close, external effects are not rolled
-     back, and the job is reported unfinished before the app starts.
-   - Define the byte-message contract and ownership first: C copies every
-     queued payload, Swift never holds a Java reference, and only the JEBOL
-     thread enters TeaVM. Draw-list delivery copies its bytes before
-     dispatching them to the main thread. Replies identify the request they
-     complete, so a stopped run cannot answer a later run's request.
-   - Connect the native mailbox to the interpreter thread. Write failing
-     integration tests for waking a paused interpreter and stopping a
-     computing script that never waits. Test that stopping and starting
-     never runs two interpreters together, and that stale messages cannot
-     cross runs.
-   - Implement the queue, wakeable pause and external stop flag behind the
-     core's existing host and interruption contracts. Add an entry point
-     that chooses the heap maximum at startup rather than using TeaVM's
-     generated fixed maximum. Test the chosen limit and a memory warning's
-     full collection separately from the UI.
+   - Serialize draw lists through the native bridge and copy their bytes
+     before dispatching them to the main thread. The engine already copies
+     callbacks, but the receiver must retain its own copy for asynchronous
+     delivery. Replies identify the request they complete, so a stopped run
+     cannot answer a later run's request.
    - Build the unsigned simulator app. Its displayed result must come from
      evaluating `1 + 2` through the bridge, not from Swift; test that result,
-     main-thread delivery, stop/start and lifecycle changes. Full surface
-     rendering and input stay in the following step.
+     main-thread delivery, stop/start and lifecycle changes. Test that Swift
+     reports an interrupted job unfinished before starting the app's run.
+     Full surface rendering and input stay in the following step.
    - Run the native bridge tests on Linux and in the simulator, the app's
      simulator tests on the CI Mac, and the core's unit and functional
      suites before committing. Then try the app on a phone with the owner's
