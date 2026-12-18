@@ -43,6 +43,20 @@ final class NativeBridge {
         return new String(bytes, StandardCharsets.UTF_8);
     }
 
+    static String resumePlace() {
+        byte[] bytes = new byte[INPUT.length];
+        int length = copyPlace(Address.ofData(bytes), bytes.length);
+        if (length < 0) {
+            throw new IllegalStateException("cannot copy the place the script resumes at");
+        }
+        return new String(bytes, 0, length, StandardCharsets.UTF_8);
+    }
+
+    static void place(String address) {
+        byte[] bytes = address.getBytes(StandardCharsets.UTF_8);
+        requireCopied(place(Address.ofData(bytes), bytes.length), bytes.length);
+    }
+
     static void print(String text) {
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         requireCopied(print(Address.ofData(bytes), bytes.length), bytes.length);
@@ -98,6 +112,14 @@ final class NativeBridge {
     @Import(name = "jebol_bridge_copy_source")
     @Include("jebol_engine.h")
     private static native int copySource(Address target, int capacity);
+
+    @Import(name = "jebol_bridge_copy_place")
+    @Include("jebol_engine.h")
+    private static native int copyPlace(Address target, int capacity);
+
+    @Import(name = "jebol_bridge_place")
+    @Include("jebol_engine.h")
+    private static native int place(Address bytes, int length);
 
     @Import(name = "jebol_bridge_copy_root")
     @Include("jebol_engine.h")

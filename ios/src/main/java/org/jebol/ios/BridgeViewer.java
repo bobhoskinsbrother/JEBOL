@@ -5,7 +5,6 @@ import org.jebol.application.DefaultFont;
 import org.jebol.application.OneSurfaceScreen;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.ImagePort;
-import org.jebol.domain.host.WindowHistory;
 import org.jebol.domain.render.DrawingCommand;
 import org.jebol.domain.render.TextMeasurement;
 
@@ -26,9 +25,13 @@ final class BridgeViewer implements OneSurfaceScreen.Viewer {
     private BridgeViewer() {
     }
 
-    static OneSurfaceScreen showOn(FilePort carriedFiles) {
+    static OneSurfaceScreen showOn(FilePort carriedFiles, String resumePlace) {
         BridgeViewer viewer = new BridgeViewer();
-        viewer.screen = OneSurfaceScreen.showTo(viewer, new WindowHistory(), carriedFiles);
+        viewer.screen = OneSurfaceScreen.showTo(viewer, new BridgeHistory(), carriedFiles);
+        if (!resumePlace.isEmpty()) {
+            viewer.screen.navigation().reportStart(0, resumePlace);
+            NativeBridge.place(resumePlace);
+        }
         viewer.takePostedLines();
         return viewer.screen;
     }

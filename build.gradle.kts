@@ -230,6 +230,8 @@ abstract class ArchiveTestResults : DefaultTask() {
         "${milliseconds / 60_000}m${(milliseconds / 1000) % 60}s"
 
     private fun readCommit(): String {
+        val given = System.getenv("JEBOL_COMMIT")
+        if (!given.isNullOrBlank()) return given
         val head = ByteArrayOutputStream()
         processes.exec {
             commandLine("git", "rev-parse", "--short", "HEAD")

@@ -58,8 +58,9 @@ final class BridgeRun {
         firings.registerRunningApp();
         try (RunResources resources = new RunResources(host, root, firings)) {
             try {
+                String resumePlace = NativeBridge.resumePlace();
                 String source = NativeBridge.source(length);
-                OneSurfaceScreen screen = BridgeViewer.showOn(host.carriedFiles());
+                OneSurfaceScreen screen = BridgeViewer.showOn(host.carriedFiles(), resumePlace);
                 HostPorts ports = resources.attachTo(host, firings.background()).withScreen(screen);
                 Interpreter interpreter = Interpreter.createOn(ports, NativeBridge::print, bounds());
                 resources.pause().whenEscaping(interpreter::escape);

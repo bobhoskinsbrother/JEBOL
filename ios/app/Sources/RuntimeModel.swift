@@ -11,6 +11,9 @@ final class RuntimeModel: ObservableObject {
     @Published private(set) var drawing: Drawing?
     @Published private(set) var wantsTyping = false
     private(set) var runID: UInt64?
+    @Published private(set) var appSource = ""
+    @Published private(set) var place = ""
+    var resumePlace = ""
 
     private struct Job {
         let runID: UInt64
@@ -88,7 +91,10 @@ final class RuntimeModel: ObservableObject {
 
     private func startApp(_ source: String) {
         do {
-            runID = try runtime.submit(source)
+            runID = try runtime.submit(source, at: resumePlace)
+            appSource = source
+            place = resumePlace
+            resumePlace = ""
             result = ""
             output = ""
             picture = nil
@@ -127,6 +133,7 @@ final class RuntimeModel: ObservableObject {
                 status = "The picture could not be read: \(error)"
             }
         case JEBOL_BRIDGE_TYPING: wantsTyping = message.text == "take"
+        case JEBOL_BRIDGE_PLACE: place = message.text
         case JEBOL_BRIDGE_ERROR: status = message.text
         case JEBOL_BRIDGE_FINISHED:
             status = message.text

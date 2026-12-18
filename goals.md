@@ -99,34 +99,13 @@ Android's doze.
    3. **The location rows** are step 6's location, since they are watches of
       `location://`; this step leaves them.
 7. **A gate on the simulator**, as on Android: the examples driven in the
-   app, a gate of its own. In order, each with its failing tests first:
-   1. **`./gradlew -p ios iosTests`**, as `androidTests`: Rebol's suite and
-      the engine checks in a simulator (`simulatorSuite`), the TLS checks,
-      then the hosted and UI tests, each in a fresh simulator; the results
-      as JUnit XML with the console logs in `test-history/<timestamp>-ios/`
-      and a `summary.txt` of the commit, each stage's counts and wall time.
-      Passes on the Mac; left: CI's Mac job running it in place of
-      `simulatorSuite` (jebol-ci, once CI is green).
-   2. **What Android's end-to-end suite proves and iOS's does not yet**:
-      - a field's word selected by a double tap, a long press and Copy
-        putting it on the clipboard, a single tap placing the caret; two
-        fingers scrolling a tall window, and pinching a face that takes
-        on-zoom;
-      - QUIT, a finished script's window left showing, and a script's
-        printing in the unified log;
-      - a restart in place leaving no window, place, unsaved work or
-        keyboard behind, even while the last script is starting;
-      - the history at its first place, unsaved work asking first, and an
-        app iOS ended coming back at its place;
-      - a pick read again after the app is ended and launched, a folder
-        picked listed and walked, and a file the script makes in it
-        landing in the user's folder;
-      - what a script saves being there after iOS ends the app, and a
-        script reaching a server on the host over tcp://, http:// and
-        tls:// with a root the test supplies;
-      - the refusals: no camera listed, location and notifications
-        declined as cannot-open, a notification dismissed heard as close,
-        and a tap on the notification of an app that has quit starting it;
+   app, a gate of its own: `./gradlew -p ios iosTests`, which CI's Mac job
+   runs. Left, with its failing tests first:
+   1. **What Android's end-to-end suite proves and iOS's does not yet**,
+      the rows of `docs/ios-port.md`'s coverage map still marked "None yet":
+      - notifications declined as cannot-open, a notification dismissed
+        heard as close, and a tap on the notification of an app that has
+        quit starting it;
       - the shipped site in the simulator's Safari, its history moved by a
         swipe from the edge.
 

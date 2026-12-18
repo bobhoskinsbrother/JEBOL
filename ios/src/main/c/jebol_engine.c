@@ -242,9 +242,22 @@ jebol_engine_status jebol_engine_start(const char *root, int64_t requested_heap,
 }
 
 int jebol_engine_submit(uint64_t run, const void *source, size_t length) {
+    return jebol_engine_submit_at(run, source, length, NULL, 0);
+}
+
+int jebol_engine_submit_at(uint64_t run, const void *source, size_t length, const void *place, size_t place_length) {
+    if (place_length > INPUT_LONGEST || (place_length != 0 && place == NULL) || (length != 0 && source == NULL)
+            || length > SIZE_MAX - place_length) return 0;
+    size_t whole = place_length + length;
+    uint8_t *placed = malloc(whole == 0 ? 1 : whole);
+    if (placed == NULL) return 0;
+    if (place_length != 0) memcpy(placed, place, place_length);
+    if (length != 0) memcpy(placed + place_length, source, length);
     pthread_mutex_lock(&engine.mutex);
-    if (!engine.started || engine.stopping || run == 0 || run > INT64_MAX || run <= engine.latest_run
-            || jebol_mailbox_send(engine.scripts, run, 0, source, length) != JEBOL_MESSAGE_ACCEPTED) {
+    int refused = !engine.started || engine.stopping || run == 0 || run > INT64_MAX || run <= engine.latest_run
+        || jebol_mailbox_send(engine.scripts, run, (uint32_t) place_length, placed, whole) != JEBOL_MESSAGE_ACCEPTED;
+    free(placed);
+    if (refused) {
         pthread_mutex_unlock(&engine.mutex);
         return 0;
     }
@@ -469,22 +482,29 @@ int32_t jebol_bridge_next_length(void) {
             atomic_store_explicit(&stop_requested, 0, memory_order_release);
         }
         pthread_mutex_unlock(&engine.mutex);
-        if (accepted) return (int32_t) message->length;
+        if (accepted) return (int32_t) (message->length - message->kind);
         publish(message->run_id, JEBOL_BRIDGE_FINISHED, "CANCELLED", 9);
         jebol_message_release(message);
     }
     return -1;
 }
 
-int32_t jebol_bridge_copy_source(void *out, int32_t capacity) {
+int32_t jebol_bridge_copy_place(void *out, int32_t capacity) {
     if (!on_runtime_thread() || engine.source == NULL || capacity < 0
-            || engine.source->length > (size_t) capacity
-            || (engine.source->length != 0 && out == NULL)) return -1;
-    int32_t length = (int32_t) engine.source->length;
-    if (length != 0) memcpy(out, engine.source->bytes, (size_t) length);
+            || engine.source->kind > (uint32_t) capacity
+            || (engine.source->kind != 0 && out == NULL)) return -1;
+    if (engine.source->kind != 0) memcpy(out, engine.source->bytes, engine.source->kind);
+    return (int32_t) engine.source->kind;
+}
+
+int32_t jebol_bridge_copy_source(void *out, int32_t capacity) {
+    if (!on_runtime_thread() || engine.source == NULL || capacity < 0) return -1;
+    size_t length = engine.source->length - engine.source->kind;
+    if (length > (size_t) capacity || (length != 0 && out == NULL)) return -1;
+    if (length != 0) memcpy(out, engine.source->bytes + engine.source->kind, length);
     jebol_message_release(engine.source);
     engine.source = NULL;
-    return length;
+    return (int32_t) length;
 }
 
 int32_t jebol_bridge_copy_root(void *out, int32_t capacity) {
@@ -582,6 +602,10 @@ int32_t jebol_bridge_error(const void *bytes, int32_t length) {
 
 int32_t jebol_bridge_draw(const void *bytes, int32_t length) {
     return publish_for_active_run(JEBOL_BRIDGE_DRAW, bytes, length);
+}
+
+int32_t jebol_bridge_place(const void *bytes, int32_t length) {
+    return publish_for_active_run(JEBOL_BRIDGE_PLACE, bytes, length);
 }
 
 int32_t jebol_bridge_typing(int32_t wanted) {

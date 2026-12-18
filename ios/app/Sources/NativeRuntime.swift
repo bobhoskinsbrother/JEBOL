@@ -116,6 +116,7 @@ final class NativeRuntime {
         .appendingPathComponent("JEBOL", isDirectory: true)
 
     private var nextRunID: UInt64 = 0
+    private var unfinishedLine = ""
     private var observers: [UUID: (NativeMessage) -> Void] = [:]
     private var startupError: String?
     private var memoryWarningObserver: NSObjectProtocol?
@@ -128,6 +129,7 @@ final class NativeRuntime {
                 throw NativeRuntimeFailure.unavailable("The app has no folder of its own for files.")
             }
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try Self.placeTestsTrust(beside: root)
             jebol_engine_paint_offscreen_with(paintOffscreen, nil)
             jebol_engine_code_images_with(decodeImage, encodeImage, nil)
             jebol_engine_convert_host_names_with(convertHostName, nil)
@@ -147,13 +149,16 @@ final class NativeRuntime {
         ) { _ in _ = jebol_engine_memory_warning() }
     }
 
-    func submit(_ source: String) throws -> UInt64 {
+    func submit(_ source: String, at place: String = "") throws -> UInt64 {
         precondition(Thread.isMainThread)
         if let startupError { throw NativeRuntimeFailure.unavailable(startupError) }
         nextRunID += 1
         let bytes = Data(source.utf8)
+        let placeBytes = Data(place.utf8)
         let accepted = bytes.withUnsafeBytes { buffer in
-            jebol_engine_submit(nextRunID, buffer.baseAddress, buffer.count)
+            placeBytes.withUnsafeBytes { placed in
+                jebol_engine_submit_at(nextRunID, buffer.baseAddress, buffer.count, placed.baseAddress, placed.count)
+            }
         }
         guard accepted != 0 else { throw NativeRuntimeFailure.refused }
         return nextRunID
@@ -215,9 +220,30 @@ final class NativeRuntime {
 
     private func receive(_ message: NativeMessage) {
         precondition(Thread.isMainThread)
-        if message.kind == JEBOL_BRIDGE_OUTPUT {
-            Self.scriptLog.notice("\(message.text, privacy: .public)")
-        }
+        if message.kind == JEBOL_BRIDGE_OUTPUT { logWholeLines(in: message.text) }
+        if message.kind == JEBOL_BRIDGE_FINISHED { logUnfinishedLine() }
         for observer in Array(observers.values) { observer(message) }
+    }
+
+    private static func placeTestsTrust(beside root: URL) throws {
+        let trust = root.deletingLastPathComponent().appendingPathComponent(root.lastPathComponent + "-trust.pem")
+        try? FileManager.default.removeItem(at: trust)
+        #if DEBUG
+        if let pem = ProcessInfo.processInfo.environment["JEBOL_TRUST"] {
+            try Data(pem.utf8).write(to: trust)
+        }
+        #endif
+    }
+
+    private func logWholeLines(in text: String) {
+        let lines = (unfinishedLine + text).split(separator: "\n", omittingEmptySubsequences: false)
+        unfinishedLine = String(lines.last ?? "")
+        for line in lines.dropLast() { Self.scriptLog.notice("\(String(line), privacy: .public)") }
+    }
+
+    private func logUnfinishedLine() {
+        guard !unfinishedLine.isEmpty else { return }
+        Self.scriptLog.notice("\(self.unfinishedLine, privacy: .public)")
+        unfinishedLine = ""
     }
 }
