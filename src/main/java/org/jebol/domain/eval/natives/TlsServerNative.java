@@ -37,12 +37,8 @@ public class TlsServerNative extends CipherNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            List<byte[]> chain = ((AnyBlockValue) arguments.getFirst()).remaining().stream()
-                    .map(TlsServerNative::readCertificate)
-                    .toList();
-            RsaServerKey key = readKeyHeldBy(arguments.get(1), RSA_HANDLE_TYPE, RsaKey.class)
-                    .flatMap(RsaKey::servingParts)
-                    .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_ARG, arguments.get(1)));
+            List<byte[]> chain = readChain(arguments.getFirst());
+            RsaServerKey key = readServingKey(arguments.get(1));
             try {
                 SecureSession session = evaluator.ports().secureTransport().startServer(chain, key);
                 return TlsSessions.wrap(session, "a client", evaluator);
@@ -51,6 +47,18 @@ public class TlsServerNative extends CipherNative {
                         StringValue.of(refused.subject())));
             }
         };
+    }
+
+    protected static List<byte[]> readChain(Value certificates) {
+        return ((AnyBlockValue) certificates).remaining().stream()
+                .map(TlsServerNative::readCertificate)
+                .toList();
+    }
+
+    protected RsaServerKey readServingKey(Value key) {
+        return readKeyHeldBy(key, RSA_HANDLE_TYPE, RsaKey.class)
+                .flatMap(RsaKey::servingParts)
+                .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_ARG, key));
     }
 
     private static byte[] readCertificate(Value certificate) {

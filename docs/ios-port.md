@@ -755,8 +755,15 @@ would have saved:
   how.
 - **A C bridge.** Swift calls a few exported C functions and passes bytes; it
   does not see JEBOL's classes.
-- **Adapters in C.** Files, digests, character sets, images and sockets are
-  done. TLS remains, through Apple's own.
+- **Adapters in C.** Files, digests, character sets, images, sockets and TLS
+  are done. TLS is Network.framework's, in `ios/src/main/c/jebol_tls.c`:
+  each secure connection is opened whole and pumped through a socketpair
+  that `NativeSockets` polls like any socket. The core's own certificate
+  authority judges the chain the server sent, which
+  `sec_protocol_metadata_access_peer_certificate_chain` returns; the chain
+  `SecTrustCopyCertificateChain` returns is the one Apple's evaluation built,
+  and judged from that one, a chain the test root vouches for was refused in
+  the simulator. Decision 91 has the rest.
 
 ## The probes
 

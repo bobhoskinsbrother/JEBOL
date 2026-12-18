@@ -409,6 +409,7 @@ public final class LibContext {
         registerExtension(new SizeTextNative(grantedServices));
         registerExtension(new TlsClientNative(grantedServices));
         registerExtension(new TlsServerNative());
+        registerExtension(new TlsListenNative());
         registerExtension(new TlsExchangeNative());
         registerExtension(new AsciiHostNative(grantedServices));
         registerExtension(new GoNative(grantedServices));

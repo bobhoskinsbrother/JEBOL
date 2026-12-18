@@ -5143,3 +5143,34 @@ the host cannot run a `SecureSession`, the connection is the host's secure one
 rather than a tcp port with a session over it. Upgrading a connection already
 open, as SMTP's STARTTLS and POP3's STLS do, is refused on iOS with an error
 that says so.
+
+How it is built, 2026-12-18:
+
+- **The core's `WholeConnectionTls`** is the `SecureTransport` of a host that
+  opens TLS itself. `tls-client` registers its host, port and check; the next
+  `NetworkPort.connect` to that port claims the registration and opens the
+  secure connection instead of a socket. The session passes bytes through
+  untouched, opens at `begin`, and at `begin` reports a mistrust or a failed
+  handshake with the reasons the desktop gives. A session nobody claimed is an
+  upgrade and is refused. A listening server needs its identity before it
+  listens, so `prot-tls.reb` calls a fifth native, `tls-listen`, just before
+  it opens its tcp port; `SecureTransport.prepareServer` does nothing on a host
+  that runs TLS itself.
+- **The core carries a certificate authority**, `CoreCertificateAuthority`: a
+  DER and X.509 reader and a path builder, checking RSA (PKCS #1 and PSS) and
+  ECDSA on P-256, P-384 and P-521 with the core's own code. It judges every
+  case `JavaCertificateAuthority` judges and must agree with it: both run the
+  same tests. iOS cannot list its system's roots, so when no path reaches an
+  authority JEBOL was given, it asks `SecTrust` with the basic X.509 policy.
+- **A server's identity reaches Apple as a PKCS #12** the core writes: the key
+  shrouded with PBES2 (PBKDF2 over HMAC-SHA256, AES-256 in CBC), the
+  certificates in plain bags and a SHA-256 MAC. Apple imports nothing from a
+  PKCS #12 whose key bag is bare, and a process outside an app has no keychain
+  to add a key to.
+- **On iOS each secure connection is pumped through a socketpair**, so
+  `NativeSockets` polls it as it polls a socket. Network.framework's verify
+  block waits for the core's check to run on the script's thread, and its
+  ready, verify and failed events reach that thread through one pipe.
+  `ios/run-tls-checks.sh` runs `tls/whole-connection/checks.r3` in the
+  simulator; on the JVM a relay plays Network.framework's part and runs the
+  same script.

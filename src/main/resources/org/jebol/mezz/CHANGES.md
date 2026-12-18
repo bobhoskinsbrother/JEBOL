@@ -86,7 +86,7 @@ the prelude instead.
 ## What is changed from Rebol's copy
 
 - **`prot-tls.reb`** is JEBOL's own, not Rebol's: R3's tls scheme as a script
-  sees it, with the handshake done by the host's TLS through four natives. Do
+  sees it, with the handshake done by the host's TLS through five natives. Do
   not take Rebol's copy over it.
 - **`prot-http.reb`** writes the Host line from ASCII-HOST of the host, so a
   host written in Unicode is asked for by the name it is registered as. Keep the
