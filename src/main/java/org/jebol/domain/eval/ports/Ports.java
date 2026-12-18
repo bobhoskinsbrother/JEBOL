@@ -299,7 +299,9 @@ public final class Ports {
 
     private Optional<String> askClipboard(Evaluator evaluator) {
         try {
-            return evaluator.ports().clipboard().read();
+            Optional<String> copied = evaluator.ports().clipboard().read();
+            evaluator.haltIfEscaped();
+            return copied;
         } catch (ClipboardPort.Unreachable unreachable) {
             throw Raised.of(EvaluationFailure.READ_ERROR,
                     WordValue.of("clipboard"), StringValue.of(unreachable.getMessage()));
@@ -511,7 +513,9 @@ public final class Ports {
             default -> throw Raised.of(EvaluationFailure.INVALID_PORT_ARG, data);
         };
         try {
-            return evaluator.ports().clipboard().write(text) ? port : NoneValue.none();
+            boolean written = evaluator.ports().clipboard().write(text);
+            evaluator.haltIfEscaped();
+            return written ? port : NoneValue.none();
         } catch (ClipboardPort.Unreachable unreachable) {
             throw Raised.of(EvaluationFailure.WRITE_ERROR,
                     WordValue.of("clipboard"), StringValue.of(unreachable.getMessage()));

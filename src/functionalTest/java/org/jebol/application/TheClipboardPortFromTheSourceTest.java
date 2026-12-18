@@ -58,6 +58,44 @@ class TheClipboardPortFromTheSourceTest {
         return interpreter.display(interpreter.run(source));
     }
 
+    private static final class AClipboardEscapedWhileAsking implements ClipboardPort {
+
+        private Interpreter asking;
+
+        @Override
+        public Optional<String> read() {
+            asking.escape();
+            return Optional.empty();
+        }
+
+        @Override
+        public boolean write(String text) {
+            asking.escape();
+            return false;
+        }
+    }
+
+    private static ScriptOutcome escapedWhileAsking(String source) {
+        AClipboardEscapedWhileAsking clipboard = new AClipboardEscapedWhileAsking();
+        clipboard.asking = Interpreter.createOn(
+                AnInterpreter.standardPorts().withClipboard(clipboard),
+                OutputPort.discard(),
+                Bounds.standard().grant(HostService.CLIPBOARD));
+        return clipboard.asking.run(source);
+    }
+
+    @Nested
+    @DisplayName("an escape while the platform is still answering")
+    class EscapedWhileAsking {
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"read clipboard://", "write clipboard:// {copied}"})
+        @DisplayName("halts the script as soon as the platform returns, not some steps later")
+        void halts(String source) {
+            assertThat(escapedWhileAsking(source).conclusion()).isEqualTo(Conclusion.HALTED);
+        }
+    }
+
     @Nested
     @DisplayName("reading what the operator last copied")
     class Reading {

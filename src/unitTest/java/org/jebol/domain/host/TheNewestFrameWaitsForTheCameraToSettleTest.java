@@ -4,6 +4,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -68,6 +72,72 @@ class TheNewestFrameWaitsForTheCameraToSettleTest {
         atOnce.offer(grey(10));
         atOnce.offer(grey(20));
         assertThat(atOnce.awaitSettled(Duration.ofSeconds(30))).isEqualTo(grey(10));
+    }
+
+    private final class APauseFramesArriveIn implements PausePort {
+
+        private final List<Long> asked = new ArrayList<>();
+        private final Deque<CameraFrame> arriving = new ArrayDeque<>();
+        private final long stepMilliseconds;
+        private NewestFrame offeredTo;
+        private int woken;
+
+        private APauseFramesArriveIn(long stepMilliseconds, CameraFrame... frames) {
+            this.stepMilliseconds = stepMilliseconds;
+            arriving.addAll(List.of(frames));
+        }
+
+        @Override
+        public boolean pauseFor(long milliseconds) {
+            asked.add(milliseconds);
+            nanoseconds.addAndGet(Duration.ofMillis(Math.min(milliseconds, stepMilliseconds)).toNanos());
+            if (!arriving.isEmpty()) {
+                offeredTo.offer(arriving.poll());
+            }
+            return true;
+        }
+
+        @Override
+        public void wake() {
+            woken++;
+        }
+
+        private NewestFrame newestFrame(Duration settling) {
+            offeredTo = NewestFrame.throughPause(settling, nanoseconds::get, this);
+            return offeredTo;
+        }
+    }
+
+    @Test
+    @DisplayName("waiting through a pause, a frame that arrives while it pauses ends the wait")
+    void frameArrivesInPause() {
+        APauseFramesArriveIn pause = new APauseFramesArriveIn(40, grey(10));
+        assertThat(pause.newestFrame(Duration.ZERO).awaitAny(Duration.ofSeconds(30))).isEqualTo(grey(10));
+        assertThat(pause.asked).containsExactly(30_000L);
+    }
+
+    @Test
+    @DisplayName("waiting through a pause, no frame by the deadline is a timeout, pausing only for the time left")
+    void noFrameInPause() {
+        APauseFramesArriveIn pause = new APauseFramesArriveIn(100);
+        NewestFrame waiting = pause.newestFrame(Duration.ZERO);
+        assertThatThrownBy(() -> waiting.awaitAny(Duration.ofMillis(250))).isInstanceOf(NewestFrame.TimedOut.class);
+        assertThat(pause.asked).containsExactly(250L, 150L, 50L);
+    }
+
+    @Test
+    @DisplayName("waiting through a pause, a still settles on the first frame half a second after the first one")
+    void settlesInPause() {
+        APauseFramesArriveIn pause = new APauseFramesArriveIn(300, grey(10), grey(20), grey(30), grey(40));
+        assertThat(pause.newestFrame(HALF_A_SECOND).awaitSettled(Duration.ofSeconds(30))).isEqualTo(grey(30));
+    }
+
+    @Test
+    @DisplayName("a frame offered to a frame waiting through a pause wakes the pause")
+    void offerWakesPause() {
+        APauseFramesArriveIn pause = new APauseFramesArriveIn(100);
+        pause.newestFrame(Duration.ZERO).offer(grey(10));
+        assertThat(pause.woken).isEqualTo(1);
     }
 
     @Test

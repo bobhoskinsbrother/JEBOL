@@ -13,8 +13,16 @@ public interface CameraPort {
         return SETTLING;
     }
 
+    default NewestFrame newestFrame(PausePort pause) {
+        return new NewestFrame(settling(), System::nanoTime);
+    }
+
     default CameraFrame still(CameraRequest asked, Duration timeout) {
-        NewestFrame newest = new NewestFrame(settling(), System::nanoTime);
+        return still(asked, timeout, PausePort.none());
+    }
+
+    default CameraFrame still(CameraRequest asked, Duration timeout, PausePort pause) {
+        NewestFrame newest = newestFrame(pause);
         CameraStream stream = open(asked, new CameraFrames() {
 
             @Override
