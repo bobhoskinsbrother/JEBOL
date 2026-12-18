@@ -529,11 +529,16 @@ hardware-only behaviour remain unverified, not future hardware requests.
 `with-simulator.sh` owns the temporary device for both runners. The command
 line and runtime checks keep theirs unbooted and use `spawn --standalone`,
 preserving the workaround for PosterBoard's first-boot crash. Only UI
-tests boot a device, because those need the actual iOS UI. The app tests
+tests boot a device, because those need the actual iOS UI, and that device
+is made once and kept (`jebol-app-kept`): PosterBoard can stop on an assertion
+of its own while a new device sets it up, and the "quit unexpectedly" dialog
+that put on the CI Mac failed every Mac stage of runs 72 to 74, so a later
+boot of the same device does not meet it. The app tests
 put Xcode's derived data in that device's internal-disk folder, not
 on the Mac's external drive, and keep the result bundle under
-`build/test-results/iosApp`. The device, its app and its derived data are
-deleted on exit.
+`build/test-results/iosApp`. The device is shut down and its derived data
+deleted on exit; the device itself stays. The CI Mac also shows no crash
+dialog, so a crash of this kind there leaves a report and nothing on the screen.
 
 `RuntimeModel.picture` holds the newest picture of the current run, as the
 message's bytes, and `RuntimeModel.drawing` the same picture decoded. A new
