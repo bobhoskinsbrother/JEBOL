@@ -9,16 +9,17 @@ import org.jebol.adapter.android.AndroidCamera;
 import org.jebol.adapter.android.AndroidLocation;
 import org.jebol.adapter.android.AndroidNotifications;
 import org.jebol.adapter.android.NotificationHub;
-import org.jebol.adapter.android.FiringHub;
 import org.jebol.adapter.android.AndroidHistory;
 import org.jebol.adapter.android.AndroidHost;
 import org.jebol.adapter.android.BrowsedFiles;
+import org.jebol.adapter.android.LogcatOutput;
 import org.jebol.adapter.host.ExtensionDescriptors;
 import org.jebol.adapter.host.JavaCertificateAuthority;
 import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
 import org.jebol.application.OneSurfaceScreen;
 import org.jebol.domain.host.FilePort;
+import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.HistoryEntry;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.HostService;
@@ -69,13 +70,24 @@ public final class AppSession implements AutoCloseable {
                 .withLocation(new AndroidLocation(context, requests))
                 .withCamera(new AndroidCamera(context, requests)),
                 output, bounds);
-        FiringHub.appStarted();
+        AndroidBackground.FIRINGS.registerRunningApp();
         return new AppSession(history, screen, interpreter);
     }
 
     private static Intent reopening(Context context, Optional<ActivityRequests> requests) {
         return requests.map(asked -> asked.activity().getIntent())
                 .orElseGet(() -> context.getPackageManager().getLaunchIntentForPackage(context.getPackageName()));
+    }
+
+    static void dispatch(Context context, Fired fired) {
+        AndroidBackground background = AndroidBackground.of(context);
+        AndroidBackground.FIRINGS.dispatch(fired, background, () -> {
+            Bounds bounds = appBounds();
+            return Interpreter.createOn(
+                    AndroidHost.appPorts(context.getApplicationContext(), CarriedApp.read().asFiles(), () -> false, bounds)
+                            .withBackground(background),
+                    LogcatOutput.toLogcat(), bounds);
+        });
     }
 
     public static Bounds appBounds() {
@@ -130,7 +142,7 @@ public final class AppSession implements AutoCloseable {
 
     @Override
     public void close() {
-        FiringHub.appStopped();
+        AndroidBackground.FIRINGS.unregisterRunningApp();
         NotificationHub.stopHearing();
         interpreter.cancel();
     }

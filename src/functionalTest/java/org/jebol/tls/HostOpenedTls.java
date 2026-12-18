@@ -188,12 +188,12 @@ public final class HostOpenedTls implements NetworkPort {
 
         private void awaitHandshake() {
             try {
-                handshake.get(LONGEST_HANDSHAKE_SECONDS, TimeUnit.SECONDS).ifPresent(opening::failedToShakeHands);
+                handshake.get(LONGEST_HANDSHAKE_SECONDS, TimeUnit.SECONDS).ifPresent(opening::reportHandshakeFailure);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
-                opening.failedToShakeHands("interrupted during the handshake");
+                opening.reportHandshakeFailure("interrupted during the handshake");
             } catch (ExecutionException | TimeoutException unfinished) {
-                opening.failedToShakeHands("the handshake did not finish");
+                opening.reportHandshakeFailure("the handshake did not finish");
             }
         }
 

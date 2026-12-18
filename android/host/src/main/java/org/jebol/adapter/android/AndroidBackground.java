@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.PersistableBundle;
 
 import org.jebol.adapter.host.KeptFirings;
+import org.jebol.application.Firings;
 import org.jebol.domain.host.BackgroundPort;
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
@@ -29,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class AndroidBackground implements BackgroundPort {
 
     public static final String NAME = "org.jebol.firing";
+    public static final Firings FIRINGS = new Firings();
     private static final String JOB_SERVICE = "org.jebol.android.JebolJobService";
     private static final String ALARM_RECEIVER = "org.jebol.android.JebolAlarmReceiver";
     private static final String ALARM_ACTION = "org.jebol.ALARM";
@@ -100,7 +102,7 @@ public final class AndroidBackground implements BackgroundPort {
 
     @Override
     public Optional<Fired> takeFired() {
-        return FiringHub.take();
+        return FIRINGS.takeFired();
     }
 
     public Optional<Firing> find(String name) {

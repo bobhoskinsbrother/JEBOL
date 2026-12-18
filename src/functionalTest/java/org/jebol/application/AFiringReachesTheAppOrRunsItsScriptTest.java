@@ -1,0 +1,145 @@
+package org.jebol.application;
+
+import org.jebol.adapter.host.FileSystemPort;
+import org.jebol.domain.host.BackgroundPort;
+import org.jebol.domain.host.Fired;
+import org.jebol.domain.host.Firing;
+import org.jebol.domain.host.HostService;
+import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.host.Scheduled;
+import org.jebol.domain.host.Timing;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class AFiringReachesTheAppOrRunsItsScriptTest {
+
+    private final Firings firings = new Firings();
+    private final List<String> built = new ArrayList<>();
+
+    private final class AKeptSchedule implements BackgroundPort {
+
+        private final List<Scheduled> scheduled = new ArrayList<>();
+
+        @Override
+        public void keepRunning(String purpose) {
+        }
+
+        @Override
+        public void stopKeepingRunning() {
+        }
+
+        @Override
+        public Scheduled schedule(Firing firing) {
+            Scheduled set = new Scheduled(firing, false);
+            scheduled.add(set);
+            return set;
+        }
+
+        @Override
+        public boolean cancel(String name) {
+            return scheduled.removeIf(each -> each.firing().name().equals(name));
+        }
+
+        @Override
+        public List<Scheduled> listScheduled() {
+            return List.copyOf(scheduled);
+        }
+
+        @Override
+        public Optional<Fired> takeFired() {
+            return firings.takeFired();
+        }
+    }
+
+    private Supplier<Interpreter> headlessIn(Path folder, BackgroundPort background) {
+        return () -> {
+            built.add("headless");
+            return Interpreter.createOn(
+                    AnInterpreter.standardPorts().withBackground(background)
+                            .withFiles(FileSystemPort.rootFileSystem(folder)),
+                    OutputPort.discard(),
+                    Bounds.standard().grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY)
+                            .grant(HostService.SCHEDULED_JOB).grant(HostService.ALARM));
+        };
+    }
+
+    private static AKeptSchedule scheduling(AKeptSchedule background, String name, String script) {
+        background.schedule(new Firing(Firing.Kind.JOB, name, new Timing.Every(15, Timing.Unit.MINUTES), script));
+        return background;
+    }
+
+    @Test
+    @DisplayName("a firing while an app runs is handed to that app, and no interpreter is built for it")
+    void aRunningAppHearsIt(@TempDir Path folder) {
+        AKeptSchedule background = scheduling(new AKeptSchedule(), "sync", "sync.reb");
+        firings.registerRunningApp();
+
+        Optional<ScriptOutcome> ran = firings.dispatch(new Fired(Firing.Kind.JOB, "sync"), background,
+                headlessIn(folder, background));
+
+        assertThat(ran).isEmpty();
+        assertThat(built).isEmpty();
+        assertThat(firings.takeFired()).contains(new Fired(Firing.Kind.JOB, "sync", false));
+    }
+
+    @Test
+    @DisplayName("a firing with no app running runs its script in an interpreter of its own, which hears that the firing started it")
+    void withNoAppItsScriptRuns(@TempDir Path folder) throws Exception {
+        Files.writeString(folder.resolve("sync.reb"), """
+                heard: none
+                system/ports/event/awake: func [event] [heard: event true]
+                wait [system/ports/event 5]
+                write %ran.txt mold reduce [heard/type heard/data]
+                """, StandardCharsets.UTF_8);
+        AKeptSchedule background = scheduling(new AKeptSchedule(), "sync", "/sync.reb");
+
+        Optional<ScriptOutcome> ran = firings.dispatch(new Fired(Firing.Kind.JOB, "sync"), background,
+                headlessIn(folder, background));
+
+        assertThat(ran).isPresent();
+        assertThat(built).containsExactly("headless");
+        assertThat(Files.readString(folder.resolve("ran.txt"), StandardCharsets.UTF_8)).isEqualTo("[job sync]");
+        assertThat(firings.takeFired()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a firing whose script the schedule no longer names runs nothing")
+    void aFiringWithNoScriptRunsNothing(@TempDir Path folder) {
+        AKeptSchedule background = new AKeptSchedule();
+
+        Optional<ScriptOutcome> ran = firings.dispatch(new Fired(Firing.Kind.ALARM, "gone"), background,
+                headlessIn(folder, background));
+
+        assertThat(ran).isEmpty();
+        assertThat(built).isEmpty();
+        assertThat(firings.takeFired()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("once every app has stopped, a firing runs its script again rather than waiting for an app")
+    void afterTheAppStopsItRunsAgain(@TempDir Path folder) throws Exception {
+        Files.writeString(folder.resolve("sync.reb"), "write %ran.txt {once}", StandardCharsets.UTF_8);
+        AKeptSchedule background = scheduling(new AKeptSchedule(), "sync", "sync.reb");
+        firings.registerRunningApp();
+        firings.registerRunningApp();
+        firings.unregisterRunningApp();
+        firings.unregisterRunningApp();
+
+        Optional<ScriptOutcome> ran = firings.dispatch(new Fired(Firing.Kind.JOB, "sync"), background,
+                headlessIn(folder, background));
+
+        assertThat(ran).isPresent();
+        assertThat(Files.readString(folder.resolve("ran.txt"), StandardCharsets.UTF_8)).isEqualTo("once");
+    }
+}

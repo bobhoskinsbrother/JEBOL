@@ -55,7 +55,7 @@ public final class Pkcs12 {
                     ? bagWithKeyId(CERTIFICATE_BAG, certificate, localKeyId)
                     : sequence(objectIdentifier(CERTIFICATE_BAG), explicit(0, certificate));
         }
-        byte[] keyBag = bagWithKeyId(SHROUDED_KEY_BAG, shroud(writePrivateKeyInfo(key), password, digests),
+        byte[] keyBag = bagWithKeyId(SHROUDED_KEY_BAG, encryptKeyInfo(writePrivateKeyInfo(key), password, digests),
                 localKeyId);
         byte[] authenticatedSafe = sequence(
                 wrapAsData(sequence(certificateBags)),
@@ -84,9 +84,9 @@ public final class Pkcs12 {
         return sequence(integer(0), sequence(objectIdentifier(RSA_ENCRYPTION), nothing()), octetString(rsaPrivateKey));
     }
 
-    private static byte[] shroud(byte[] privateKeyInfo, String password, DigestPort digests) {
-        byte[] salt = drawOctets(SALT_OCTETS);
-        byte[] vector = drawOctets(Aes.BLOCK);
+    private static byte[] encryptKeyInfo(byte[] privateKeyInfo, String password, DigestPort digests) {
+        byte[] salt = generateOctets(SALT_OCTETS);
+        byte[] vector = generateOctets(Aes.BLOCK);
         byte[] key = deriveWithPbkdf2(password.getBytes(StandardCharsets.UTF_8), salt, digests);
         byte[] enciphered = BlockModes.chainForwards(Aes.keyWith(key, false), vector.clone(), padToBlocks(privateKeyInfo));
         byte[] algorithm = sequence(objectIdentifier(PBES2), sequence(
@@ -116,7 +116,7 @@ public final class Pkcs12 {
     }
 
     private static byte[] writeMac(byte[] authenticatedSafe, String password, DigestPort digests) {
-        byte[] salt = drawOctets(SALT_OCTETS);
+        byte[] salt = generateOctets(SALT_OCTETS);
         byte[] key = deriveForMac(writeBmpString(password), salt, digests);
         byte[] mac = digests.digestWithKey(DIGEST, authenticatedSafe, key);
         return sequence(
@@ -152,7 +152,7 @@ public final class Pkcs12 {
         return repeated;
     }
 
-    private static byte[] drawOctets(int count) {
+    private static byte[] generateOctets(int count) {
         byte[] drawn = new byte[count];
         RANDOMLY.nextBytes(drawn);
         return drawn;

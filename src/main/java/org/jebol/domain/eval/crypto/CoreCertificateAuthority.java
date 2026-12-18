@@ -81,7 +81,7 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
             return new ChainVerdict.Mistrusted(CertificateMistrust.BROKEN_CHAIN);
         }
         Instant moment = now.get();
-        Optional<CertificateMistrust> outOfDate = findWhyOutOfDate(leaf.get(), moment);
+        Optional<CertificateMistrust> outOfDate = checkDates(leaf.get(), moment);
         if (outOfDate.isPresent()) {
             return new ChainVerdict.Mistrusted(outOfDate.get());
         }
@@ -90,10 +90,10 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
                 || systemTrust.trusts(chain)) {
             return new ChainVerdict.Trusted(leaf.get().names());
         }
-        if (isSignatureByNamedIssuerBroken(leaf.get(), candidates)) {
+        if (hasBrokenIssuerSignature(leaf.get(), candidates)) {
             return new ChainVerdict.Mistrusted(CertificateMistrust.BROKEN_CHAIN);
         }
-        return new ChainVerdict.Mistrusted(findWhyNoPathIsTrustedNow(leaf.get(), candidates, moment));
+        return new ChainVerdict.Mistrusted(explainMistrust(leaf.get(), candidates, moment));
     }
 
     private static Set<ParsedCertificate> parseEveryReadable(List<byte[]> rest) {
@@ -102,7 +102,7 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
         return readable;
     }
 
-    private static Optional<CertificateMistrust> findWhyOutOfDate(ParsedCertificate certificate, Instant moment) {
+    private static Optional<CertificateMistrust> checkDates(ParsedCertificate certificate, Instant moment) {
         if (certificate.notAfter().isBefore(moment)) {
             return Optional.of(CertificateMistrust.EXPIRED);
         }
@@ -129,7 +129,7 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
     private boolean extendPath(Instant moment, List<ParsedCertificate> path, Set<ParsedCertificate> candidates) {
         ParsedCertificate last = path.getLast();
         for (ParsedCertificate anchor : anchors) {
-            if (anchor.isNamedIssuerOf(last) && isSignedBy(last, anchor)) {
+            if (anchor.isIssuerNamedBy(last) && isSignedBy(last, anchor)) {
                 return true;
             }
         }
@@ -153,7 +153,7 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
                                   int authoritiesBelow) {
         ParsedCertificate last = path.getLast();
         return candidate.isAuthority()
-                && candidate.isNamedIssuerOf(last)
+                && candidate.isIssuerNamedBy(last)
                 && path.stream().noneMatch(already -> already.isSameAs(candidate))
                 && candidate.isValidAt(moment)
                 && (candidate.mostAuthoritiesBelow() == ParsedCertificate.NO_LIMIT
@@ -161,20 +161,20 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
                 && isSignedBy(last, candidate);
     }
 
-    private boolean isSignatureByNamedIssuerBroken(ParsedCertificate leaf, Set<ParsedCertificate> candidates) {
+    private boolean hasBrokenIssuerSignature(ParsedCertificate leaf, Set<ParsedCertificate> candidates) {
         List<ParsedCertificate> namedIssuers = candidates.stream()
-                .filter(candidate -> candidate.isNamedIssuerOf(leaf))
+                .filter(candidate -> candidate.isIssuerNamedBy(leaf))
                 .toList();
         return !namedIssuers.isEmpty() && namedIssuers.stream().noneMatch(issuer -> isSignedBy(leaf, issuer));
     }
 
-    private CertificateMistrust findWhyNoPathIsTrustedNow(ParsedCertificate leaf, Set<ParsedCertificate> candidates,
-                                                          Instant moment) {
-        for (Instant inside : findMomentsInsideLeafsValidity(leaf, candidates)) {
+    private CertificateMistrust explainMistrust(ParsedCertificate leaf, Set<ParsedCertificate> candidates,
+                                                Instant moment) {
+        for (Instant inside : findOverlapMidpoints(leaf, candidates)) {
             Optional<List<ParsedCertificate>> path = buildPathAt(inside, leaf, candidates);
             if (path.isPresent()) {
                 return path.get().stream()
-                        .map(certificate -> findWhyOutOfDate(certificate, moment))
+                        .map(certificate -> checkDates(certificate, moment))
                         .flatMap(Optional::stream)
                         .findFirst()
                         .orElse(CertificateMistrust.UNKNOWN_AUTHORITY);
@@ -183,21 +183,21 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
         return CertificateMistrust.UNKNOWN_AUTHORITY;
     }
 
-    private static List<Instant> findMomentsInsideLeafsValidity(ParsedCertificate leaf,
-                                                                Set<ParsedCertificate> candidates) {
+    private static List<Instant> findOverlapMidpoints(ParsedCertificate leaf,
+                                                      Set<ParsedCertificate> candidates) {
         Set<Instant> moments = new LinkedHashSet<>();
-        moments.add(findMiddle(leaf.notBefore(), leaf.notAfter()));
+        moments.add(midpoint(leaf.notBefore(), leaf.notAfter()));
         for (ParsedCertificate candidate : candidates) {
             Instant from = later(leaf.notBefore(), candidate.notBefore());
             Instant until = earlier(leaf.notAfter(), candidate.notAfter());
             if (!from.isAfter(until)) {
-                moments.add(findMiddle(from, until));
+                moments.add(midpoint(from, until));
             }
         }
         return List.copyOf(moments);
     }
 
-    private static Instant findMiddle(Instant from, Instant until) {
+    private static Instant midpoint(Instant from, Instant until) {
         return from.plusMillis((until.toEpochMilli() - from.toEpochMilli()) / 2);
     }
 

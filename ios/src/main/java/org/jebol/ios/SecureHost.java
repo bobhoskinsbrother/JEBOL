@@ -21,7 +21,7 @@ final class SecureHost {
     private SecureHost() {
     }
 
-    static HostPorts secure(HostPorts host, WholeConnectionTls transport, List<byte[]> authorities) {
+    static HostPorts addTls(HostPorts host, WholeConnectionTls transport, List<byte[]> authorities) {
         if (!NativeTls.isAvailable()) {
             return host;
         }

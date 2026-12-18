@@ -1,0 +1,47 @@
+package org.jebol.application;
+
+import org.jebol.domain.host.BackgroundPort;
+import org.jebol.domain.host.Fired;
+
+import java.util.Optional;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+
+public final class Firings {
+
+    private final Queue<Fired> heard = new ConcurrentLinkedQueue<>();
+    private final AtomicInteger runningApps = new AtomicInteger();
+
+    public Optional<ScriptOutcome> dispatch(Fired fired, BackgroundPort background, Supplier<Interpreter> headless) {
+        if (hasRunningApp()) {
+            enqueue(fired);
+            return Optional.empty();
+        }
+        return background.scriptOf(fired).map(script -> {
+            enqueue(new Fired(fired.kind(), fired.name(), true));
+            return headless.get().run("do %/" + script.replaceFirst("^/+", ""));
+        });
+    }
+
+    public void enqueue(Fired fired) {
+        heard.add(fired);
+    }
+
+    public Optional<Fired> takeFired() {
+        return Optional.ofNullable(heard.poll());
+    }
+
+    public boolean hasRunningApp() {
+        return runningApps.get() > 0;
+    }
+
+    public void registerRunningApp() {
+        runningApps.incrementAndGet();
+    }
+
+    public void unregisterRunningApp() {
+        runningApps.decrementAndGet();
+    }
+}

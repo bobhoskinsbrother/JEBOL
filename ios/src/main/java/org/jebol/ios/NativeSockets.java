@@ -187,7 +187,7 @@ final class NativeSockets implements NetworkPort {
     }
 
     private Listener listenSecurely(int portNumber, WholeConnectionTls.ServerIdentity identity, Accepting accepting) {
-        String password = drawPassword();
+        String password = generatePassword();
         List<byte[]> chain = identity.certificateChain();
         int id = NativeTls.listen(portNumber, Pkcs12.write(chain, identity.key(), password, digests), password,
                 chain.subList(1, chain.size()));
@@ -203,7 +203,7 @@ final class NativeSockets implements NetworkPort {
         return listening;
     }
 
-    private static String drawPassword() {
+    private static String generatePassword() {
         byte[] secret = new byte[SECRET_OCTETS];
         SECRETS.nextBytes(secret);
         StringBuilder written = new StringBuilder();
@@ -225,10 +225,10 @@ final class NativeSockets implements NetworkPort {
             switch (event.kind()) {
                 case NativeTls.VERIFY -> judgeChain(event.id());
                 case NativeTls.READY -> Optional.ofNullable(secureStreams.get(event.id()))
-                        .ifPresent(Stream::finishSecureConnecting);
+                        .ifPresent(Stream::completeSecureConnect);
                 case NativeTls.FAILED -> Optional.ofNullable(secureStreams.get(event.id()))
-                        .ifPresent(stream -> stream.failSecurely(event));
-                case NativeTls.ACCEPTED -> acceptSecurely(event.id(), event.other(), event.code());
+                        .ifPresent(stream -> stream.reportSecureFailure(event));
+                case NativeTls.ACCEPTED -> acceptSecureConnection(event.id(), event.other(), event.code());
                 default -> NativeTls.close(event.id());
             }
         }
@@ -243,11 +243,11 @@ final class NativeSockets implements NetworkPort {
         boolean trusted = stream.opening.judge(NativeTls.readChain(id));
         NativeTls.answer(id, trusted);
         if (!trusted) {
-            stream.finishSecureConnecting();
+            stream.completeSecureConnect();
         }
     }
 
-    private void acceptSecurely(int listenerId, int connectionId, int descriptor) {
+    private void acceptSecureConnection(int listenerId, int connectionId, int descriptor) {
         SecureListening listening = secureListeners.get(listenerId);
         if (listening == null || listening.closed) {
             NativeTls.close(connectionId);
@@ -353,20 +353,20 @@ final class NativeSockets implements NetworkPort {
             return (reading ? READABLE : 0) | (writes.isEmpty() ? 0 : WRITABLE);
         }
 
-        private void finishSecureConnecting() {
+        private void completeSecureConnect() {
             if (connecting) {
                 connecting = false;
                 report(ConnectionEvents::connected);
             }
         }
 
-        private void failSecurely(NativeTls.Event failure) {
+        private void reportSecureFailure(NativeTls.Event failure) {
             if (!connecting) {
                 return;
             }
             if (failure.other() == NativeTls.FAILED_TO_SHAKE_HANDS) {
-                opening.failedToShakeHands(NativeTls.readFailure(secureId));
-                finishSecureConnecting();
+                opening.reportHandshakeFailure(NativeTls.readFailure(secureId));
+                completeSecureConnect();
                 return;
             }
             connecting = false;
