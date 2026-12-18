@@ -36,7 +36,6 @@ public class SwitchNative extends DefaultNative {
             boolean caseSensitive = refinements.contains("case");
             boolean runsThemAll = refinements.contains("all");
             boolean matchedSomething = false;
-            Value lastBranchTaken = NoneValue.none();
             for (int at = 0; at < choices.size(); at++) {
                 if (isExactlyBlock(choices.get(at))
                         || !matches(choices.get(at), wanted, caseSensitive)) {
@@ -47,17 +46,15 @@ public class SwitchNative extends DefaultNative {
                     break;
                 }
                 matchedSomething = true;
-                lastBranchTaken = evaluator.evaluateOrRaise(
+                Value branchResult = evaluator.evaluateOrRaise(
                         (AnyBlockValue) choices.get(branchAt), context);
                 if (!runsThemAll) {
-                    return lastBranchTaken;
+                    return branchResult;
                 }
                 at = branchAt;
             }
-            if (matchedSomething) {
-                return lastBranchTaken;
-            }
-            return readFallbackAskedFor(arguments, refinements) instanceof AnyBlockValue fallback
+            return !matchedSomething
+                    && readFallbackAskedFor(arguments, refinements) instanceof AnyBlockValue fallback
                     ? evaluator.evaluateOrRaise(fallback, context)
                     : NoneValue.none();
         };

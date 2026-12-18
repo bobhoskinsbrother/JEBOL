@@ -44,6 +44,22 @@ class SwitchDefaultAndIgnoreTest {
     }
 
     @Test
+    @DisplayName("/all runs every matching case and returns none, whatever they returned")
+    void allRunsEveryMatchAndReturnsNone() {
+        assertThat(answerTo("""
+                ran: copy []
+                reduce [switch/all 1 [1 [append ran 5] 2 [append ran 6] 1 [append ran 7]] ran]
+                """)).isEqualTo("[_ [5 7]]");
+    }
+
+    @Test
+    @DisplayName("/all with /default runs the default only when nothing matched")
+    void allFallsBackToDefaultOnAMiss() {
+        assertThat(answerTo("switch/all/default 9 [1 [5]] [7]")).isEqualTo("7");
+        assertThat(answerTo("switch/all/default 1 [1 [5]] [7]")).isEqualTo("_");
+    }
+
+    @Test
     @DisplayName("/ignore leaves out the words it is given")
     void ignoreLeavesWordsOut() {
         assertThat(answerTo("mold collect-words/ignore [a: 1 b: 2] [a]"))
