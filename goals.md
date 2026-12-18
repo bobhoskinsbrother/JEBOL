@@ -89,42 +89,15 @@ Android's doze.
    - Drive the GUI examples in simulator tests.
 5. **The services** in the table above. In order, each with its failing
    tests first:
-   2. **iOS's background**: the core's `WokenBackground` (done) keeps the
-      schedule and when each job last fired in the app's own folder, so
-      `scheduled` reads it back after a restart, and asks a `WakeScheduler`
-      for the rest. Left: iOS's `WakeScheduler`, in Java with a C half as
-      `NativeTls` is, and its Swift half, which asks iOS through the bridge:
-      - `scheduled-job`: one `BGAppRefreshTaskRequest` under the app's one
-        permitted identifier, its earliest start the soonest job's next
-        firing. When iOS runs it, every job that is due fires, and the next
-        request is made. `scheduled` says `inexact`, since iOS chooses the
-        time.
-      - `alarm`: a local notification with a calendar trigger, saying the
-        alarm's name. In the app, iOS's `willPresent` hands it to JEBOL at
-        once; outside it, tapping it starts or brings back the app, which
-        runs the alarm's script. A daily alarm repeats. `inexact`, since it
-        waits on a tap.
-      - `foreground-service`: a `BGContinuedProcessingTask` with the purpose
-        as its title, its progress iOS's own display, until stopped.
-      - The background modes (`fetch`, `processing`) and the task identifiers
-        go in `Info.plist`.
-   3. **A firing reaches JEBOL** as on Android: a new bridge event names it
-      to the running run, which hears a `job` or `alarm` event; with no run,
-      Swift submits a headless one that runs the firing's script and posts
-      "done", and Swift then completes the background task.
-   4. **The location rows** are step 6's location, since they are watches of
+   2. **iOS's background** is built and proved in the simulator
+      (`docs/ios-port.md`, "The native bridge: firings"): alarms are
+      notifications, a tapped banner runs the alarm's script, and the engine
+      checks cover the firings with a stand-in scheduler. Unverified, since
+      the simulator has no `BGTaskScheduler` (decision 90): iOS running a
+      `scheduled-job`'s `BGAppRefreshTask` and a `foreground-service`'s
+      `BGContinuedProcessingTask` (iOS 26).
+   3. **The location rows** are step 6's location, since they are watches of
       `location://`; this step leaves them.
-
-   Proved in the simulator: the Java and C halves by `simulatorSuite`'s
-   checks; the Swift halves by hosted tests that hand the scheduler's and
-   notification centre's requests to fakes; and in XCUITest an alarm set a
-   few seconds ahead whose banner is tapped, running its script. The
-   simulator has no `BGTaskScheduler` (a probe, 2026-12-18: a refresh
-   registers but its submission fails "not available on this platform", the
-   simulated launch runs nothing, and a continued-processing task does not
-   register), so a job and a foreground service reach iOS's scheduler only
-   on an iPhone, tried by hand. `BGContinuedProcessingTask` is iOS 26's; on
-   an older iOS `foreground-service` answers `no-service`.
 6. **iOS's own features**, the rest of the table below: the screen's input
    and dialogs, clipboard, notifications, location, camera and MIDI. Each
    has a Swift half that talks to JEBOL through the queue.

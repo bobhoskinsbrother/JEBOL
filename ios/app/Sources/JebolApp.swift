@@ -6,6 +6,10 @@ struct JebolApp: App {
     @Environment(\.scenePhase) private var scenePhase
     private let startsAutomatically = !ProcessInfo.processInfo.arguments.contains("--no-autorun")
 
+    init() {
+        BackgroundWakes.shared.install()
+    }
+
     var body: some Scene {
         WindowGroup {
             VStack(spacing: 0) {

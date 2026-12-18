@@ -18,12 +18,12 @@
             targets = (A00000000000000000000100, A00000000000000000000200, A00000000000000000000300);
         };
         A00000000000000000000002 = { isa = PBXGroup; children = (A00000000000000000000003, A00000000000000000000004, A00000000000000000000005, A00000000000000000000051, A00000000000000000000052, A00000000000000000000053, A00000000000000000000060, A00000000000000000000070, A00000000000000000000006); sourceTree = "<group>"; };
-        A00000000000000000000003 = { isa = PBXGroup; path = Sources; children = (A00000000000000000000021, A00000000000000000000022, A00000000000000000000023, A00000000000000000000027, A00000000000000000000028, A00000000000000000000029, A0000000000000000000002B, A00000000000000000000080); sourceTree = "<group>"; };
+        A00000000000000000000003 = { isa = PBXGroup; path = Sources; children = (A00000000000000000000021, A00000000000000000000022, A00000000000000000000023, A00000000000000000000027, A00000000000000000000028, A00000000000000000000029, A0000000000000000000002B, A00000000000000000000080, A00000000000000000000084); sourceTree = "<group>"; };
         A0000000000000000000002B = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarriedExamples.swift; sourceTree = "<group>"; };
         A0000000000000000000004B = { isa = PBXBuildFile; fileRef = A0000000000000000000002B; };
         A00000000000000000000065 = { isa = PBXFileReference; lastKnownFileType = folder; name = "r3-gui"; path = "../../examples/r3-gui"; sourceTree = SOURCE_ROOT; };
         A00000000000000000000066 = { isa = PBXBuildFile; fileRef = A00000000000000000000065; };
-        A00000000000000000000004 = { isa = PBXGroup; path = Tests; children = (A00000000000000000000024, A00000000000000000000025, A0000000000000000000002A, A00000000000000000000082); sourceTree = "<group>"; };
+        A00000000000000000000004 = { isa = PBXGroup; path = Tests; children = (A00000000000000000000024, A00000000000000000000025, A0000000000000000000002A, A00000000000000000000082, A00000000000000000000086); sourceTree = "<group>"; };
         A00000000000000000000027 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Drawing.swift; sourceTree = "<group>"; };
         A00000000000000000000028 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureRenderer.swift; sourceTree = "<group>"; };
         A00000000000000000000029 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurfaceView.swift; sourceTree = "<group>"; };
@@ -52,6 +52,10 @@
         A00000000000000000000081 = { isa = PBXBuildFile; fileRef = A00000000000000000000080; };
         A00000000000000000000082 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCodecTests.swift; sourceTree = "<group>"; };
         A00000000000000000000083 = { isa = PBXBuildFile; fileRef = A00000000000000000000082; };
+        A00000000000000000000084 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundWakes.swift; sourceTree = "<group>"; };
+        A00000000000000000000085 = { isa = PBXBuildFile; fileRef = A00000000000000000000084; };
+        A00000000000000000000086 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundWakesTests.swift; sourceTree = "<group>"; };
+        A00000000000000000000087 = { isa = PBXBuildFile; fileRef = A00000000000000000000086; };
         A00000000000000000000203 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000076, A00000000000000000000077, A00000000000000000000078, A00000000000000000000079, A0000000000000000000007A); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000005 = { isa = PBXGroup; path = UITests; children = (A00000000000000000000026); sourceTree = "<group>"; };
         A00000000000000000000006 = { isa = PBXGroup; name = Products; children = (A00000000000000000000031, A00000000000000000000032, A00000000000000000000033); sourceTree = "<group>"; };
@@ -74,7 +78,7 @@
         A00000000000000000000011 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; ENABLE_TESTABILITY = YES; DEBUG_INFORMATION_FORMAT = dwarf; }; };
         A00000000000000000000012 = { isa = XCBuildConfiguration; name = Release; buildSettings = { CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-O"; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; }; };
         A00000000000000000000100 = { isa = PBXNativeTarget; name = Jebol; productName = Jebol; productReference = A00000000000000000000031; productType = "com.apple.product-type.application"; buildConfigurationList = A00000000000000000000110; buildPhases = (A00000000000000000000101, A00000000000000000000102, A00000000000000000000103); buildRules = (); dependencies = (); };
-        A00000000000000000000101 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000041, A00000000000000000000042, A00000000000000000000043, A00000000000000000000047, A00000000000000000000048, A00000000000000000000049, A0000000000000000000004B, A00000000000000000000081); runOnlyForDeploymentPostprocessing = 0; };
+        A00000000000000000000101 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000041, A00000000000000000000042, A00000000000000000000043, A00000000000000000000047, A00000000000000000000048, A00000000000000000000049, A0000000000000000000004B, A00000000000000000000081, A00000000000000000000085); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000102 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000103 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000063, A00000000000000000000064, A00000000000000000000066); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000110 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000111, A00000000000000000000112); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
@@ -82,7 +86,7 @@
         A00000000000000000000112 = { isa = XCBuildConfiguration; name = Release; baseConfigurationReference = A00000000000000000000051; buildSettings = {}; };
         A00000000000000000000051 = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
         A00000000000000000000200 = { isa = PBXNativeTarget; name = JebolTests; productName = JebolTests; productReference = A00000000000000000000032; productType = "com.apple.product-type.bundle.unit-test"; buildConfigurationList = A00000000000000000000210; buildPhases = (A00000000000000000000201, A00000000000000000000202, A00000000000000000000203); buildRules = (); dependencies = (A00000000000000000000204); };
-        A00000000000000000000201 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000044, A00000000000000000000045, A0000000000000000000004A, A00000000000000000000083); runOnlyForDeploymentPostprocessing = 0; };
+        A00000000000000000000201 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000044, A00000000000000000000045, A0000000000000000000004A, A00000000000000000000083, A00000000000000000000087); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000202 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000204 = { isa = PBXTargetDependency; target = A00000000000000000000100; targetProxy = A00000000000000000000205; };
         A00000000000000000000205 = { isa = PBXContainerItemProxy; containerPortal = A00000000000000000000001; proxyType = 1; remoteGlobalIDString = A00000000000000000000100; remoteInfo = Jebol; };

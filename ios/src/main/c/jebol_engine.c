@@ -23,6 +23,7 @@ typedef struct {
     jebol_mailbox *scripts;
     jebol_mailbox *events;
     jebol_mailbox *inputs;
+    jebol_mailbox *firings;
     jebol_message *source;
     jebol_message *event;
     char *root;
@@ -46,6 +47,8 @@ typedef struct {
     size_t coded_length;
     jebol_host_name_converter converter;
     void *converter_context;
+    const jebol_wake_scheduler *scheduler;
+    void *scheduler_context;
     int started;
     int stopping;
     int joined;
@@ -58,6 +61,7 @@ static _Thread_local int runtime_thread;
 static const int64_t MIB = INT64_C(1024) * 1024;
 static const int32_t VIEWPORT_LARGEST = 32767;
 static const size_t INPUT_LONGEST = 4096;
+static const uint32_t FIRING_ARRIVED = 3;
 
 extern int jebol_teavm_main(int argc, char **argv);
 
@@ -152,9 +156,11 @@ static void release_storage(void) {
     jebol_mailbox_destroy(engine.scripts);
     jebol_mailbox_destroy(engine.events);
     jebol_mailbox_destroy(engine.inputs);
+    jebol_mailbox_destroy(engine.firings);
     engine.scripts = NULL;
     engine.events = NULL;
     engine.inputs = NULL;
+    engine.firings = NULL;
     free(engine.root);
     engine.root = NULL;
 }
@@ -181,7 +187,9 @@ jebol_engine_status jebol_engine_start(const char *root, int64_t requested_heap,
     engine.scripts = jebol_mailbox_create(mailbox_limit);
     engine.events = jebol_mailbox_create(mailbox_limit);
     engine.inputs = jebol_mailbox_create(mailbox_limit);
-    if (engine.root == NULL || engine.scripts == NULL || engine.events == NULL || engine.inputs == NULL) {
+    engine.firings = jebol_mailbox_create(mailbox_limit);
+    if (engine.root == NULL || engine.scripts == NULL || engine.events == NULL || engine.inputs == NULL
+            || engine.firings == NULL) {
         release_storage();
         pthread_mutex_unlock(&engine.mutex);
         return JEBOL_ENGINE_NO_MEMORY;
@@ -308,6 +316,28 @@ void jebol_engine_convert_host_names_with(jebol_host_name_converter converter, v
     pthread_mutex_unlock(&engine.mutex);
 }
 
+void jebol_engine_schedule_wakes_with(const jebol_wake_scheduler *scheduler, void *context) {
+    pthread_mutex_lock(&engine.mutex);
+    engine.scheduler = scheduler;
+    engine.scheduler_context = context;
+    pthread_mutex_unlock(&engine.mutex);
+}
+
+static int is_firing_well_formed(jebol_firing_kind kind, const void *name, size_t length) {
+    if (kind == JEBOL_FIRING_WAKE) return length == 0;
+    return kind == JEBOL_FIRING_ALARM && name != NULL && length != 0 && length <= INPUT_LONGEST;
+}
+
+int jebol_engine_fire(jebol_firing_kind kind, const void *name, size_t length) {
+    pthread_mutex_lock(&engine.mutex);
+    int accepted = engine.started && !engine.stopping && is_firing_well_formed(kind, name, length)
+        && jebol_mailbox_send(engine.firings, 0, (uint32_t) kind, name, length) == JEBOL_MESSAGE_ACCEPTED
+        && jebol_mailbox_send(engine.scripts, 0, FIRING_ARRIVED, NULL, 0) == JEBOL_MESSAGE_ACCEPTED;
+    if (accepted) pthread_cond_broadcast(&engine.paused);
+    pthread_mutex_unlock(&engine.mutex);
+    return accepted;
+}
+
 void jebol_engine_shutdown(void) {
     pthread_mutex_lock(&engine.mutex);
     if (engine.started && !engine.stopping) {
@@ -316,6 +346,7 @@ void jebol_engine_shutdown(void) {
         jebol_mailbox_close(engine.scripts);
         jebol_mailbox_close(engine.events);
         jebol_mailbox_close(engine.inputs);
+        jebol_mailbox_close(engine.firings);
         pthread_cond_broadcast(&engine.paused);
     }
     pthread_mutex_unlock(&engine.mutex);
@@ -354,6 +385,10 @@ int32_t jebol_bridge_next_length(void) {
         if (message->run_id == 0 && message->kind == JEBOL_EVENT_MEMORY_WARNING) {
             jebol_message_release(message);
             return -2;
+        }
+        if (message->run_id == 0 && message->kind == FIRING_ARRIVED) {
+            jebol_message_release(message);
+            return -3;
         }
         pthread_mutex_lock(&engine.mutex);
         if (message->run_id == engine.pending_run) engine.pending_run = 0;
@@ -612,6 +647,78 @@ int32_t jebol_bridge_ascii_host_name(const void *name, int32_t length, void *asc
     if (converter == NULL) return -1;
     int32_t written = converter(context, name, (size_t) length, ascii, (size_t) capacity);
     return written > 0 && written <= capacity ? written : -1;
+}
+
+int32_t jebol_bridge_next_firing(void *name, int32_t capacity, int32_t *kind) {
+    if (!on_runtime_thread() || capacity < 0 || kind == NULL) return -1;
+    jebol_message *message = jebol_mailbox_try_take(engine.firings);
+    if (message == NULL) return -1;
+    int32_t length = -1;
+    if (message->length <= (size_t) capacity && (message->length == 0 || name != NULL)) {
+        length = (int32_t) message->length;
+        if (length != 0) memcpy(name, message->bytes, message->length);
+        *kind = (int32_t) message->kind;
+    }
+    jebol_message_release(message);
+    return length;
+}
+
+void jebol_bridge_firings_handled(void) {
+    publish(0, JEBOL_BRIDGE_FIRINGS_HANDLED, NULL, 0);
+}
+
+static const jebol_wake_scheduler *wake_scheduler(void **context) {
+    pthread_mutex_lock(&engine.mutex);
+    const jebol_wake_scheduler *scheduler = engine.scheduler;
+    *context = engine.scheduler_context;
+    pthread_mutex_unlock(&engine.mutex);
+    return on_runtime_thread() ? scheduler : NULL;
+}
+
+int32_t jebol_bridge_can_wake(void) {
+    void *context;
+    return wake_scheduler(&context) != NULL;
+}
+
+void jebol_bridge_wake_at(const int32_t *moment) {
+    void *context;
+    const jebol_wake_scheduler *scheduler = wake_scheduler(&context);
+    if (scheduler != NULL && moment != NULL) scheduler->wake_at(context, moment);
+}
+
+void jebol_bridge_stop_waking(void) {
+    void *context;
+    const jebol_wake_scheduler *scheduler = wake_scheduler(&context);
+    if (scheduler != NULL) scheduler->stop_waking(context);
+}
+
+void jebol_bridge_schedule_notification(const void *name, int32_t length, const int32_t *moment, int32_t repeat) {
+    void *context;
+    const jebol_wake_scheduler *scheduler = wake_scheduler(&context);
+    if (scheduler != NULL && name != NULL && length > 0 && moment != NULL) {
+        scheduler->schedule_notification(context, name, (size_t) length, moment, repeat);
+    }
+}
+
+void jebol_bridge_cancel_notification(const void *name, int32_t length) {
+    void *context;
+    const jebol_wake_scheduler *scheduler = wake_scheduler(&context);
+    if (scheduler != NULL && name != NULL && length > 0) {
+        scheduler->cancel_notification(context, name, (size_t) length);
+    }
+}
+
+int32_t jebol_bridge_keep_running(const void *purpose, int32_t length) {
+    void *context;
+    const jebol_wake_scheduler *scheduler = wake_scheduler(&context);
+    if (scheduler == NULL || purpose == NULL || length < 0) return 0;
+    return scheduler->keep_running(context, purpose, (size_t) length) != 0;
+}
+
+void jebol_bridge_stop_keeping_running(void) {
+    void *context;
+    const jebol_wake_scheduler *scheduler = wake_scheduler(&context);
+    if (scheduler != NULL) scheduler->stop_keeping_running(context);
 }
 
 void jebol_bridge_finish(const void *conclusion, int32_t length) {

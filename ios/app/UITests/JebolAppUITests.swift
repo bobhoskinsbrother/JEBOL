@@ -132,6 +132,33 @@ final class JebolAppUITests: XCTestCase {
         app.terminate()
     }
 
+    func testTappingAnAlarmsBannerRunsTheAlarmsScript() {
+        let app = XCUIApplication()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let rung = "rung-\(UUID().uuidString.prefix(8)).txt"
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: """
+            either exists? %\(rung) [read/string %\(rung)] [\
+            write %ring.reb {write %\(rung) {rang}} \
+            alarm 'ring [in 10 seconds] %ring.reb \
+            system/ports/event/awake: func [event] [true] \
+            print {waiting} wait [system/ports/event 60] \
+            either exists? %\(rung) [read/string %\(rung)] [{unheard}]]
+            """)
+        app.buttons["run"].tap()
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        expectContained("waiting", in: app.staticTexts["output"])
+        XCUIDevice.shared.press(.home)
+        let banner = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'ring'")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 30))
+        banner.tap()
+        expectContained(#""rang""#, in: app.staticTexts["result"])
+        app.terminate()
+    }
+
     func testTurningTheDeviceWidensTheScriptsScreen() throws {
         let app = XCUIApplication()
         app.launch()

@@ -102,7 +102,7 @@ public final class WokenBackground implements BackgroundPort {
 
     public synchronized List<Fired> fireDueJobs() {
         LocalDateTime moment = now.get();
-        Map<String, LocalDateTime> fired = readFirings();
+        Map<String, LocalDateTime> fired = readLastFired();
         List<Fired> due = new ArrayList<>();
         for (Firing job : jobs()) {
             if (!nextDue(job, fired).isAfter(moment)) {
@@ -110,7 +110,7 @@ public final class WokenBackground implements BackgroundPort {
                 fired.put(job.name(), moment);
             }
         }
-        writeFirings(fired);
+        writeLastFired(fired);
         requestNextWake();
         return due;
     }
@@ -124,7 +124,7 @@ public final class WokenBackground implements BackgroundPort {
     }
 
     private void requestNextWake() {
-        Map<String, LocalDateTime> fired = readFirings();
+        Map<String, LocalDateTime> fired = readLastFired();
         jobs().stream()
                 .map(job -> nextDue(job, fired))
                 .min(LocalDateTime::compareTo)
@@ -148,18 +148,18 @@ public final class WokenBackground implements BackgroundPort {
     }
 
     private void recordFiring(String name, LocalDateTime moment) {
-        Map<String, LocalDateTime> fired = readFirings();
+        Map<String, LocalDateTime> fired = readLastFired();
         fired.put(name, moment);
-        writeFirings(fired);
+        writeLastFired(fired);
     }
 
     private void forgetFiring(String name) {
-        Map<String, LocalDateTime> fired = readFirings();
+        Map<String, LocalDateTime> fired = readLastFired();
         fired.remove(name);
-        writeFirings(fired);
+        writeLastFired(fired);
     }
 
-    private Map<String, LocalDateTime> readFirings() {
+    private Map<String, LocalDateTime> readLastFired() {
         Map<String, LocalDateTime> fired = new LinkedHashMap<>();
         if (!Files.exists(lastFired)) {
             return fired;
@@ -177,7 +177,7 @@ public final class WokenBackground implements BackgroundPort {
         return fired;
     }
 
-    private void writeFirings(Map<String, LocalDateTime> fired) {
+    private void writeLastFired(Map<String, LocalDateTime> fired) {
         List<String> lines = new ArrayList<>();
         fired.forEach((name, moment) -> lines.add(name + SEPARATOR + moment));
         try {
