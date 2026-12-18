@@ -7,7 +7,13 @@ struct JebolApp: App {
     private let startsAutomatically = !ProcessInfo.processInfo.arguments.contains("--no-autorun")
 
     init() {
+        PickedDocuments.shared.reopen()
         BackgroundWakes.shared.install()
+        ScriptNotifications.shared.install()
+        ScriptLocation.shared.install()
+        ScriptCamera.shared.install()
+        ScriptMidi.shared.install()
+        HostQuestions.shared.install()
     }
 
     var body: some Scene {

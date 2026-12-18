@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 
 final class JebolAppUITests: XCTestCase {
@@ -157,6 +158,138 @@ final class JebolAppUITests: XCTestCase {
         banner.tap()
         expectContained(#""rang""#, in: app.staticTexts["result"])
         app.terminate()
+    }
+
+    func testAPasswordIsTypedIntoTheHostsOwnHiddenField() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "reduce [request-password request-password]")
+        app.buttons["run"].tap()
+        let typed = app.alerts.secureTextFields["password"]
+        XCTAssertTrue(typed.waitForExistence(timeout: 15))
+        typed.typeText("s3cret")
+        app.alerts.buttons["OK"].tap()
+        XCTAssertTrue(app.alerts.secureTextFields["password"].waitForExistence(timeout: 15))
+        app.alerts.buttons["Cancel"].tap()
+        expect(#"["s3cret" _]"#, in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    func testAColourIsChosenInTheSystemsPickerStartingAtTheOneSuggested() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "request-color/default 10.20.30")
+        app.buttons["run"].tap()
+        let close = app.buttons["close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 15))
+        close.tap()
+        expect("10.20.30", in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    func testBrowsingAFileShowsItInAPreview() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "write %shown.txt {shown by quick look} browse %shown.txt")
+        app.buttons["run"].tap()
+        let shown = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'shown by quick look' OR value CONTAINS 'shown by quick look'"))
+            .firstMatch
+        XCTAssertTrue(shown.waitForExistence(timeout: 15))
+        app.terminate()
+    }
+
+    func testCancellingTheDocumentPickersAnswersNone() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "reduce [request-file request-dir]")
+        app.buttons["run"].tap()
+        for _ in 0..<2 {
+            let cancel = app.buttons["Cancel"]
+            XCTAssertTrue(cancel.waitForExistence(timeout: 15))
+            cancel.tap()
+        }
+        expect("[_ _]", in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    func testAFileSavedThroughThePickerIsWrittenWhereItWasPut() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        let name = "saved-\(UUID().uuidString.prefix(8)).txt"
+        replaceSource(in: app, with: "f: request-file/save/file %\(name) write f {kept} read/string f")
+        app.buttons["run"].tap()
+        let move = app.buttons.matching(NSPredicate(format: "label IN {'Move', 'Save', 'Done'}")).firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 15))
+        move.tap()
+        expect(#""kept""#, in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    func testTappingAScriptsNotificationIsHeardAsAClick() {
+        let app = XCUIApplication()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let title = "Tap me \(UUID().uuidString.prefix(8))"
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: """
+            heard: copy [] n: open notification:// \
+            n/awake: func [event] [append heard reduce [event/type event/data] true] \
+            write n [title: {\(title)} body: {from the script} tag: {inbox}] \
+            print {shown} wait [n 60] heard
+            """)
+        app.buttons["run"].tap()
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        let banner = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 30))
+        banner.tap()
+        expect(#"[active "inbox"]"#, in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    func testAScriptReadsWhereTheDeviceIs() {
+        let app = XCUIApplication()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 52.5163, longitude: 13.3777))
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "here: read location://fine reduce [here/latitude here/longitude]")
+        app.buttons["run"].tap()
+        allowLocation(in: springboard)
+        expect("[52.5163 13.3777]", in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    func testAScriptWatchingTheDeviceHearsItMove() {
+        let app = XCUIApplication()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 52.5163, longitude: 13.3777))
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: """
+            seen: copy [] p: open location://fine \
+            p/awake: func [event] [append seen p/data/latitude 48.8584 = p/data/latitude] \
+            print {watching} wait [p 60] close p last seen
+            """)
+        app.buttons["run"].tap()
+        allowLocation(in: springboard)
+        expectContained("watching", in: app.staticTexts["output"])
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 48.8584, longitude: 2.2945))
+        expect("48.8584", in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    private func allowLocation(in springboard: XCUIApplication) {
+        let allow = springboard.buttons.matching(
+            NSPredicate(format: "label IN {'Allow While Using App', 'Allow Once', 'Allow'}")).firstMatch
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
     }
 
     func testTurningTheDeviceWidensTheScriptsScreen() throws {

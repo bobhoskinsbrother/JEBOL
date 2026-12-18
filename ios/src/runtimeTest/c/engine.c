@@ -2,6 +2,7 @@
 #include "drawing-expected.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -9,6 +10,7 @@
 #include <stdatomic.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <sys/utsname.h>
 #include <time.h>
 #include <unistd.h>
@@ -16,7 +18,16 @@
 #include <TargetConditionals.h>
 #endif
 
-enum { RUNS = 40, TEXT_CAPACITY = 4096 };
+enum { RUNS = 64, TEXT_CAPACITY = 4096 };
+
+typedef struct {
+    uint64_t run;
+    uint32_t number;
+    uint32_t kind;
+    char text[TEXT_CAPACITY];
+} asked_question;
+
+#define answer(run, number, literal) jebol_engine_answer((run), (number), (literal), sizeof(literal) - 1)
 
 typedef struct {
     pthread_mutex_t mutex;
@@ -32,6 +43,8 @@ typedef struct {
     int release_callback;
     int firings_handled;
     char asked[TEXT_CAPACITY];
+    int questions;
+    asked_question question;
     int sequence;
     int finished_at[RUNS];
     int result_at[RUNS];
@@ -71,6 +84,21 @@ static void require_text(const char *actual, const char *expected, const char *d
         fprintf(stderr, "Expected: %s\nActual:   %s\n", expected, actual);
         require(0, description);
     }
+}
+
+static void write_text(const char *path, const char *text) {
+    FILE *file = fopen(path, "w");
+    require(file != NULL && fputs(text, file) >= 0 && fclose(file) == 0, "a file is written for the host");
+}
+
+static void require_file(const char *path, const char *expected, const char *description) {
+    char contents[TEXT_CAPACITY] = {0};
+    FILE *file = fopen(path, "r");
+    require(file != NULL, description);
+    size_t read = fread(contents, 1, sizeof contents - 1, file);
+    fclose(file);
+    contents[read] = '\0';
+    require_text(contents, expected, description);
 }
 
 static void receive(void *context, uint64_t run, jebol_bridge_kind kind,
@@ -114,6 +142,13 @@ static void receive(void *context, uint64_t run, jebol_bridge_kind kind,
         seen->stopped = 1;
     } else if (kind == JEBOL_BRIDGE_FIRINGS_HANDLED) {
         seen->firings_handled++;
+    } else if (kind == JEBOL_BRIDGE_QUESTION) {
+        require(length >= 8, "a question carries its number and kind");
+        seen->question.run = run;
+        memcpy(&seen->question.number, bytes, 4);
+        memcpy(&seen->question.kind, bytes + 4, 4);
+        copy_text(seen->question.text, bytes + 8, length - 8);
+        seen->questions++;
     }
     seen->observed_collections = atomic_load_explicit(&full_collections, memory_order_acquire);
     pthread_cond_broadcast(&seen->changed);
@@ -142,6 +177,29 @@ static void await_finished(observations *seen, uint64_t run) {
         }
     }
     pthread_mutex_unlock(&seen->mutex);
+}
+
+static asked_question film_until_finished(observations *seen, uint64_t run, int32_t stream, const uint8_t *pixels,
+        int asked_before) {
+    asked_question stopped = {0};
+    int answered = 0;
+    struct timespec frame_interval = {0, 40 * 1000000L};
+    for (int frames = 0; frames < 750; frames++) {
+        pthread_mutex_lock(&seen->mutex);
+        int finished = seen->conclusion[run][0] != '\0';
+        int asked = seen->questions > asked_before;
+        if (asked && !answered) stopped = seen->question;
+        pthread_mutex_unlock(&seen->mutex);
+        if (finished) return stopped;
+        if (asked && !answered) {
+            require(answer(run, stopped.number, "\x01"), "the camera is stopped");
+            answered = 1;
+        }
+        jebol_engine_frame(stream, 2, 1, pixels, 8);
+        nanosleep(&frame_interval, NULL);
+    }
+    require(0, "the run that films finishes");
+    return stopped;
 }
 
 static void await_printed(observations *seen, uint64_t run, const char *text) {
@@ -294,6 +352,7 @@ static void await_firings_handled(observations *seen, int count) {
     deadline.tv_sec += 30;
     while (seen->firings_handled < count) {
         if (pthread_cond_timedwait(&seen->changed, &seen->mutex, &deadline) == ETIMEDOUT) {
+            fprintf(stderr, "Firings handled: %d of %d\n", seen->firings_handled, count);
             require(0, "the firing is handled");
         }
     }
@@ -306,6 +365,26 @@ static void require_asked(observations *seen, uint64_t run, const char *expected
             seen->output[run], seen->result[run]);
     }
     require_text(seen->asked, expected, description);
+}
+
+static asked_question await_question(observations *seen, int count) {
+    pthread_mutex_lock(&seen->mutex);
+    struct timespec deadline;
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_sec += 30;
+    while (seen->questions < count) {
+        if (pthread_cond_timedwait(&seen->changed, &seen->mutex, &deadline) == ETIMEDOUT) {
+            fprintf(stderr, "Only %d questions came, not %d; the last, of run %llu, was kind %u: %s\n",
+                seen->questions, count, (unsigned long long) seen->question.run, seen->question.kind,
+                seen->question.text);
+            fprintf(stderr, "That run ended %s: %s\n", seen->conclusion[seen->question.run],
+                seen->result[seen->question.run]);
+            require(0, "the question is asked");
+        }
+    }
+    asked_question asked = seen->question;
+    pthread_mutex_unlock(&seen->mutex);
+    return asked;
 }
 
 static void clear_asked(observations *seen) {
@@ -607,15 +686,315 @@ int main(int argc, char **argv) {
     require(jebol_engine_fire(JEBOL_FIRING_WAKE, NULL, 0), "a wake is accepted");
     await_firings_handled(&seen, 3);
     require_asked(&seen, 33, "wake in 15; ", "a wake with no job due fires nothing and asks for the next wake");
-    submit(34, "print {shutdown} forever []");
-    await_printed(&seen, 34, "shutdown");
+    submit(34, "read clipboard://");
+    asked_question question = await_question(&seen, 1);
+    require(question.run == 34 && question.kind == JEBOL_QUESTION_CLIPBOARD_READ && question.text[0] == '\0',
+        "reading the clipboard asks the host, for the run that reads it");
+    require(!answer(34, question.number + 1, "\x01wrong"), "an answer to a question not asked is refused");
+    require(!answer(33, question.number, "\x01wrong"), "an answer for another run is refused");
+    require(answer(34, question.number, "\x01pasted"), "the host's answer is accepted");
+    require(!answer(34, question.number, "\x01" "again"), "a question is answered once");
+    await_finished(&seen, 34);
+    require_text(seen.result[34], "\"pasted\"", "the clipboard's text is what the host answered");
+    submit(35, "write clipboard:// {copied} reduce [read clipboard:// attempt [read clipboard://] "
+        "(e: try [read clipboard://] e/id)]");
+    question = await_question(&seen, 2);
+    require(question.kind == JEBOL_QUESTION_CLIPBOARD_WRITE && strcmp(question.text, "copied") == 0,
+        "writing the clipboard hands the host the text");
+    require(answer(35, question.number, "\x01"), "the write is answered");
+    question = await_question(&seen, 3);
+    require(answer(35, question.number, "\x00"), "a read the host cannot give is answered");
+    question = await_question(&seen, 4);
+    require(answer(35, question.number, "\x02the app is not in front"), "a refused read is answered");
+    question = await_question(&seen, 5);
+    require(answer(35, question.number, "\x02still not in front"), "a refused read is answered");
+    await_finished(&seen, 35);
+    require_text(seen.result[35], "[_ _ read-error]",
+        "a read the host cannot give is none, and a refused one is a read error");
+    submit(36, "print {asking} read clipboard://");
+    await_question(&seen, 6);
+    require(jebol_engine_stop(36), "a script waiting for an answer can be stopped");
+    await_finished(&seen, 36);
+    require_text(seen.conclusion[36], "CANCELLED", "a stopped question ends its run as cancelled");
+    submit(37, "read clipboard://");
+    question = await_question(&seen, 7);
+    require(jebol_engine_post(37, JEBOL_EVENT_ESCAPE, NULL, 0), "an escape reaches a script waiting for an answer");
+    await_finished(&seen, 37);
+    require_text(seen.conclusion[37], "HALTED", "an escape ends the wait for an answer");
+    submit(38, "1 + 1");
+    await_finished(&seen, 38);
+    require(!answer(37, question.number, "\x01late"), "an answer after its run has ended is refused");
+    require_text(seen.result[38], "2", "an unanswered question leaves nothing behind for the next run");
+    submit(40, "reduce [request-password request-password]");
+    question = await_question(&seen, 8);
+    require(question.kind == JEBOL_QUESTION_PASSWORD, "a password is asked of the host's own dialog");
+    require(answer(40, question.number, "\x01s3cret"), "a password is answered");
+    question = await_question(&seen, 9);
+    require(answer(40, question.number, "\x00"), "a declined password is answered");
+    await_finished(&seen, 40);
+    require_text(seen.result[40], "[\"s3cret\" _]", "the password typed is the answer, and a declined one is none");
+    submit(41, "reduce [request-color/default 10.20.30 request-color]");
+    question = await_question(&seen, 10);
+    require(question.kind == JEBOL_QUESTION_COLOUR && strcmp(question.text, "10 20 30") == 0,
+        "a colour is asked with the colour suggested");
+    require(answer(41, question.number, "\x01" "1 2 3"), "a colour is answered");
+    question = await_question(&seen, 11);
+    require(question.text[0] == '\0', "a colour asked with none suggested says none");
+    require(answer(41, question.number, "\x00"), "a declined colour is answered");
+    await_finished(&seen, 41);
+    require_text(seen.result[41], "[1.2.3 _]", "the colour chosen is a tuple, and a declined one is none");
+    submit(42, "write %shown.txt {shown} browse https://example.org/page browse %shown.txt "
+        "e: try [browse %missing.txt] e/id");
+    question = await_question(&seen, 12);
+    require(question.kind == JEBOL_QUESTION_BROWSE && strcmp(question.text, "https://example.org/page") == 0,
+        "a url is handed to the host to open");
+    require(answer(42, question.number, "\x01"), "the url is opened");
+    question = await_question(&seen, 13);
+    size_t shown = strlen(question.text);
+    require(question.text[0] == '/' && shown > 10 && strcmp(question.text + shown - 10, "/shown.txt") == 0,
+        "a file is handed to the host by its whole path");
+    require(answer(42, question.number, "\x01"), "the file is shown");
+    await_finished(&seen, 42);
+    require_text(seen.result[42], "cannot-open", "a file that is not there is refused before the host is asked");
+    require(seen.questions == 13, "nothing is asked for a missing file");
+    char elsewhere[PATH_MAX / 2], picked_file[PATH_MAX], picked_folder[PATH_MAX / 2 + 8], picks[PATH_MAX],
+        table[3 * PATH_MAX];
+    snprintf(elsewhere, sizeof elsewhere, "%s-elsewhere", argv[1]);
+    snprintf(picked_file, sizeof picked_file, "%s/notes.txt", elsewhere);
+    snprintf(picked_folder, sizeof picked_folder, "%s/box", elsewhere);
+    snprintf(picks, sizeof picks, "%s-picks", argv[1]);
+    require(mkdir(elsewhere, 0700) == 0 || errno == EEXIST, "a folder outside the root is made");
+    require(mkdir(picked_folder, 0700) == 0 || errno == EEXIST, "a folder to pick is made");
+    write_text(picked_file, "outside");
+    snprintf(table, sizeof table, "1\tnotes.txt\t%s\tfile\n2\tbox\t%s\tfolder\n", picked_file, picked_folder);
+    write_text(picks, table);
+    submit(44, "f: request-file reduce [f read/string f write f {changed} exists? %/picked/1/other.txt "
+        "read %/picked/ read %/picked/1/]");
+    question = await_question(&seen, 14);
+    require(question.kind == JEBOL_QUESTION_FILES && strncmp(question.text, "open\none\n", 9) == 0,
+        "a file is asked for, to open, one of it");
+    require(answer(44, question.number, "\x01/picked/1/notes.txt"), "a file is picked");
+    await_finished(&seen, 44);
+    require_text(seen.result[44], "[%/picked/1/notes.txt \"outside\" %/picked/1/notes.txt _ [%1/ %2/] [%notes.txt]]",
+        "a picked file is read where it is, beside nothing else, under a number of its own");
+    require_file(picked_file, "changed", "a write to a picked file reaches the file itself");
+    submit(45, "d: request-dir write join d %inner.txt {in} reduce [d sort read d request-file/save request-file]");
+    question = await_question(&seen, 15);
+    require(question.kind == JEBOL_QUESTION_FOLDER, "a folder is asked for");
+    require(answer(45, question.number, "\x01/picked/2/box/"), "a folder is picked");
+    question = await_question(&seen, 16);
+    require(question.kind == JEBOL_QUESTION_FILES && strncmp(question.text, "save\none\n", 9) == 0,
+        "a file is asked for, to save");
+    require(answer(45, question.number, "\x00"), "saving is declined");
+    question = await_question(&seen, 17);
+    require(answer(45, question.number, "\x00"), "opening is declined");
+    await_finished(&seen, 45);
+    require_text(seen.result[45], "[%/picked/2/box/ [%inner.txt] _ _]",
+        "a file written in a picked folder is listed there, and a declined pick is none");
+    char inner[PATH_MAX];
+    snprintf(inner, sizeof inner, "%s/inner.txt", picked_folder);
+    require_file(inner, "in", "a write in a picked folder reaches the folder itself");
+    submit(46, "heard: copy [] n: open notification:// "
+        "n/awake: func [event] [append heard reduce [event/type event/data] true] "
+        "write n [title: {New message} body: {From Sam} tag: {inbox}] print {shown} wait [n 30] close n heard");
+    question = await_question(&seen, 18);
+    require(question.kind == JEBOL_QUESTION_NOTIFY && strcmp(question.text, "tinbox\nNew message\nFrom Sam") == 0,
+        "a notification is handed to the host as its key, title and body");
+    require(answer(46, question.number, "\x01"), "the notification is shown");
+    await_printed(&seen, 46, "shown");
+    require(!jebol_engine_fire(JEBOL_FIRING_NOTIFICATION_CLICKED, "", 0), "a click names its notification");
+    require(jebol_engine_fire(JEBOL_FIRING_NOTIFICATION_CLICKED, "tinbox", 6), "a click is accepted");
+    await_finished(&seen, 46);
+    require_text(seen.result[46], "[active \"inbox\"]", "a click is an active event carrying the tag");
+    require(seen.questions == 18, "a notification the user clicked is not taken back when its port closes");
+    await_firings_handled(&seen, 4);
+    submit(47, "collect [loop 2 [e: try [write notification:// [title: {a}]] keep e/id]]");
+    question = await_question(&seen, 19);
+    require(answer(47, question.number, "\x00"), "the user's refusal is answered");
+    question = await_question(&seen, 20);
+    require(answer(47, question.number, "\x02notifications are switched off"), "a refusal of the host's is answered");
+    await_finished(&seen, 47);
+    require_text(seen.result[47], "[cannot-open no-service]",
+        "a notification the user refuses cannot be opened, and one the host cannot show is no service");
+    submit(48, "n: open notification:// write n [title: {taken} tag: {t}] close n");
+    question = await_question(&seen, 21);
+    require(answer(48, question.number, "\x01"), "the notification is shown");
+    question = await_question(&seen, 22);
+    require(question.kind == JEBOL_QUESTION_TAKE_BACK_NOTIFICATION && strcmp(question.text, "tt") == 0,
+        "closing the port takes back what it showed, by its key");
+    require(answer(48, question.number, "\x01"), "the notification is taken back");
+    await_finished(&seen, 48);
+    require(jebol_engine_fire(JEBOL_FIRING_NOTIFICATION_DISMISSED, "tgone", 5), "a dismissal is accepted while idle");
+    await_firings_handled(&seen, 5);
+    require(jebol_engine_fire(JEBOL_FIRING_NOTIFICATION_CLICKED, "tlater", 6), "a click is accepted while idle");
+    await_firings_handled(&seen, 6);
+    submit(49, "heard: copy [] n: open notification:// "
+        "n/awake: func [event] [append heard reduce [event/type event/data] false] wait [n 0.5] close n heard");
+    await_finished(&seen, 49);
+    require_text(seen.result[49], "[active \"later\"]",
+        "a click while no script listens is kept for the next port opened, and a dismissal is not");
+    submit(50, "here: read location://fine "
+        "reduce [here/latitude here/longitude here/accuracy here/altitude here/precision here/time/year]");
+    question = await_question(&seen, 23);
+    require(question.kind == JEBOL_QUESTION_LOCATION_READ && strcmp(question.text, "fine\nin-use\n30000") == 0,
+        "a position is asked for at its precision, in use, within the port's timeout");
+    require(answer(50, question.number, "\x01" "52.5163 13.3777 12.5 34.0 1796637015000 fine"),
+        "a position is answered");
+    await_finished(&seen, 50);
+    require_text(seen.result[50], "[52.5163 13.3777 12.5 34.0 fine 2026]",
+        "the position read is the host's, with its time and precision");
+    submit(51, "collect [e: try [read location://coarse] keep e/id e: try [read location://always] keep e/id "
+        "e: try [read location://] keep e/id here: read location:// keep here/altitude keep here/precision]");
+    question = await_question(&seen, 24);
+    require(strcmp(question.text, "coarse\nin-use\n30000") == 0, "a coarse position is asked for");
+    require(answer(51, question.number, "\x03"), "no position in time is answered");
+    question = await_question(&seen, 25);
+    require(strcmp(question.text, "coarse\nalways\n30000") == 0, "a position always is asked for");
+    require(answer(51, question.number, "\x00"), "the user's refusal is answered");
+    question = await_question(&seen, 26);
+    require(answer(51, question.number, "\x02location is off"), "a host that cannot locate answers why");
+    question = await_question(&seen, 27);
+    require(answer(51, question.number, "\x01" "1.5 2.5 3000 none 0 coarse"), "a coarse position is answered");
+    await_finished(&seen, 51);
+    require_text(seen.result[51], "[timeout cannot-open no-service _ coarse]",
+        "no position in time is a timeout, the user's refusal cannot-open, and a host's no-service");
+    submit(52, "heard: copy [] p: open location://fine/always "
+        "p/awake: func [event] [append heard reduce [event/type p/data/latitude] true] "
+        "print {watching} wait [p 30] close p heard");
+    question = await_question(&seen, 28);
+    require(question.kind == JEBOL_QUESTION_LOCATION_WATCH && strcmp(question.text, "1\nfine\nalways") == 0,
+        "a watch is asked for by its number, precision and whether always");
+    require(answer(52, question.number, "\x01"), "the watch is started");
+    await_printed(&seen, 52, "watching");
+    const char *moved = "1 48.8584 2.2945 5 none 1796637015000 fine";
+    require(jebol_engine_fire(JEBOL_FIRING_LOCATION_MOVED, moved, strlen(moved)), "a move is accepted");
+    question = await_question(&seen, 29);
+    require(question.kind == JEBOL_QUESTION_LOCATION_STOP && strcmp(question.text, "1") == 0,
+        "closing the port stops its watch");
+    require(answer(52, question.number, "\x01"), "the watch is stopped");
+    await_finished(&seen, 52);
+    require_text(seen.result[52], "[read 48.8584]", "a move is a read event with the newest position");
+    await_firings_handled(&seen, 7);
+    submit(53, "heard: copy [] p: open location:// p/awake: func [event] [append heard event/type true] "
+        "print {watching again} wait [p 30] reduce [heard open? p]");
+    question = await_question(&seen, 30);
+    require(strcmp(question.text, "2\ncoarse\nin-use") == 0, "each watch has a number of its own");
+    require(answer(53, question.number, "\x01"), "the watch is started");
+    await_printed(&seen, 53, "watching again");
+    const char *lost = "2 location was switched off";
+    require(jebol_engine_fire(JEBOL_FIRING_LOCATION_LOST, lost, strlen(lost)), "a loss is accepted");
+    await_finished(&seen, 53);
+    require_text(seen.result[53], "[[error] #(false)]", "losing location is an error event and closes the port");
+    require(seen.questions == 30, "a watch that lost location is not asked to stop");
+    const char *two_cameras = "\x01" "1\tBack Camera\tback\n2\tFront Camera\tfront";
+    submit(54, "cams: query camera:// 'devices reduce [length? cams cams/1/id cams/1/name cams/2/facing]");
+    question = await_question(&seen, 31);
+    require(question.kind == JEBOL_QUESTION_CAMERA_LIST, "the cameras are asked for");
+    require(jebol_engine_answer(54, question.number, two_cameras, strlen(two_cameras)), "the cameras are listed");
+    await_finished(&seen, 54);
+    require_text(seen.result[54], "[2 1 \"Back Camera\" front]", "each camera is listed with its id, name and facing");
+    submit(55, "collect [e: try [read camera://3] keep e/id e: try [read camera://] keep e/id]");
+    question = await_question(&seen, 32);
+    require(jebol_engine_answer(55, question.number, two_cameras, strlen(two_cameras)), "the cameras are listed");
+    question = await_question(&seen, 33);
+    require(question.kind == JEBOL_QUESTION_CAMERA_LIST, "a camera the device lacks is looked for before opening");
+    require(jebol_engine_answer(55, question.number, two_cameras, strlen(two_cameras)), "the cameras are listed");
+    question = await_question(&seen, 34);
+    require(question.kind == JEBOL_QUESTION_CAMERA_OPEN && strcmp(question.text, "1\n1\n0\n0\n0") == 0,
+        "a camera is opened by its stream, its id, and no size or rate asked for");
+    require(answer(55, question.number, "\x02the camera is off"), "a camera the host cannot open is answered");
+    await_finished(&seen, 55);
+    require_text(seen.result[55], "[cannot-open no-service]",
+        "a camera the device lacks cannot be opened, and one the host cannot open is no service");
+    const uint8_t red_then_blue[8] = {255, 0, 0, 255, 0, 0, 255, 255};
+    submit(56, "shot: read [scheme: 'camera size: 640x480 rate: 15] reduce [shot/size shot/1 shot/2]");
+    question = await_question(&seen, 35);
+    require(jebol_engine_answer(56, question.number, two_cameras, strlen(two_cameras)), "the cameras are listed");
+    question = await_question(&seen, 36);
+    require(strcmp(question.text, "2\n1\n640\n480\n15.0") == 0, "a still's stream asks for the size and rate given");
+    require(answer(56, question.number, "\x01" "640 480 15"), "the camera is opened");
+    question = film_until_finished(&seen, 56, 2, red_then_blue, 36);
+    require(question.kind == JEBOL_QUESTION_CAMERA_STOP && strcmp(question.text, "2") == 0,
+        "a still stops its camera once it has its frame");
+    require_text(seen.result[56], "[2x1 255.0.0.255 0.0.255.255]",
+        "a still is a frame the camera sent while the script paused");
+    submit(57, "cam: open camera://2 cam/awake: func [event] [true] print {streaming} wait [cam 30] "
+        "shot: copy cam opened: query cam [:name :size :rate] close cam reduce [shot/2 opened]");
+    question = await_question(&seen, 38);
+    require(jebol_engine_answer(57, question.number, two_cameras, strlen(two_cameras)), "the cameras are listed");
+    question = await_question(&seen, 39);
+    require(strcmp(question.text, "3\n2\n0\n0\n0") == 0, "an open port's stream has a number of its own");
+    require(answer(57, question.number, "\x01" "1280 720 30"), "the camera is opened");
+    await_printed(&seen, 57, "streaming");
+    question = film_until_finished(&seen, 57, 3, red_then_blue, 39);
+    require(question.kind == JEBOL_QUESTION_CAMERA_STOP && strcmp(question.text, "3") == 0,
+        "closing the port stops its camera");
+    require_text(seen.result[57], "[0.0.255.255 [\"Front Camera\" 1280x720 30.0]]",
+        "a frame is a read event, and the port says the camera and mode it opened");
+    submit(58, "heard: copy [] cam: open camera:// cam/awake: func [event] [append heard event/type true] "
+        "print {filming} wait [cam 30] reduce [heard open? cam]");
+    question = await_question(&seen, 41);
+    require(jebol_engine_answer(58, question.number, two_cameras, strlen(two_cameras)), "the cameras are listed");
+    question = await_question(&seen, 42);
+    require(answer(58, question.number, "\x01" "1280 720 30"), "the camera is opened");
+    await_printed(&seen, 58, "filming");
+    const char *taken = "4 another app took the camera";
+    require(jebol_engine_fire(JEBOL_FIRING_CAMERA_LOST, taken, strlen(taken)), "a camera's loss is accepted");
+    await_finished(&seen, 58);
+    require_text(seen.result[58], "[[error] #(false)]", "losing the camera is an error event and closes the port");
+    require(seen.questions == 42, "a camera that was lost is not asked to stop");
+    require(!jebol_engine_frame(4, 2, 1, red_then_blue, 8), "no frame is taken while no script runs");
+    require(!jebol_engine_frame(4, 2, 1, red_then_blue, 7), "a frame holds four bytes a pixel");
+    const char *ports = "\x01" "in\tPiano\nout\tSynth\nout\tDrums";
+    submit(59, "ins: query midi:// 'devices-in p: open midi://1/2 write p #{903C40} print {open} "
+        "got: #{} until [wait 0.05 append got read p 3 <= length? got] close p reduce [ins got]");
+    for (int listed = 43; listed <= 45; listed++) {
+        question = await_question(&seen, listed);
+        require(question.kind == JEBOL_QUESTION_MIDI_LIST, "the MIDI ports are asked for");
+        require(jebol_engine_answer(59, question.number, ports, strlen(ports)), "the MIDI ports are listed");
+    }
+    question = await_question(&seen, 46);
+    require(question.kind == JEBOL_QUESTION_MIDI_OPEN && strcmp(question.text, "1\n1\n2") == 0,
+        "a MIDI connection is opened by its number, its input and its output");
+    require(answer(59, question.number, "\x01"), "the MIDI connection is opened");
+    question = await_question(&seen, 47);
+    require(question.kind == JEBOL_QUESTION_MIDI_SEND && strcmp(question.text, "1\n903c40") == 0,
+        "a message is sent through its connection, in hexadecimal");
+    require(answer(59, question.number, "\x01"), "the message is sent");
+    await_printed(&seen, 59, "open");
+    require(jebol_engine_fire(JEBOL_FIRING_MIDI_ARRIVED, "1 80", 4), "a MIDI arrival is accepted");
+    require(jebol_engine_fire(JEBOL_FIRING_MIDI_ARRIVED, "1 3c00", 6), "a MIDI arrival is accepted");
+    require(jebol_engine_fire(JEBOL_FIRING_MIDI_ARRIVED, "9 ff", 4), "an arrival for no connection is accepted");
+    question = await_question(&seen, 48);
+    require(question.kind == JEBOL_QUESTION_MIDI_CLOSE && strcmp(question.text, "1") == 0,
+        "closing the port closes its connection");
+    require(answer(59, question.number, "\x01"), "the connection is closed");
+    await_finished(&seen, 59);
+    require_text(seen.result[59], "[[\"Piano\"] #{803C00}]",
+        "the inputs are listed by name, and what arrived is read in order");
+    submit(62, "collect [keep query midi:// 'devices-in e: try [open midi://3] keep reduce [e/id e/arg2] "
+        "e: try [open midi://1] keep reduce [e/id e/arg2]]");
+    question = await_question(&seen, 49);
+    require(answer(62, question.number, "\x00"), "the user declines MIDI");
+    for (int listed = 50; listed <= 52; listed++) {
+        question = await_question(&seen, listed);
+        require(jebol_engine_answer(62, question.number, ports, strlen(ports)), "the MIDI ports are listed");
+    }
+    question = await_question(&seen, 53);
+    require(question.kind == JEBOL_QUESTION_MIDI_OPEN, "a listed input is opened, an unlisted one refused once listed");
+    require(answer(62, question.number, "\x02the source went away"), "the host cannot open it");
+    await_finished(&seen, 62);
+    require_text(seen.result[62], "[_ cannot-open 3 cannot-open 3]",
+        "declined MIDI lists none, and an unlisted input or one the host cannot open is refused");
+    submit(63, "print {shutdown} forever []");
+    await_printed(&seen, 63, "shutdown");
     jebol_engine_shutdown();
     require(jebol_engine_join() == 0 && seen.stopped, "shutdown joins the one runtime thread");
-    require(strcmp(seen.conclusion[34], "CANCELLED") == 0, "shutdown also stops a computing script");
-    require(!jebol_engine_submit(35, "99", 2), "a stopped runtime refuses new work");
+    require(strcmp(seen.conclusion[63], "CANCELLED") == 0, "shutdown also stops a computing script");
+    require(!jebol_engine_submit(64, "99", 2), "a stopped runtime refuses new work");
     require(!jebol_engine_fire(JEBOL_FIRING_WAKE, NULL, 0), "a stopped runtime refuses a firing");
     require(!jebol_engine_viewport(320, 240), "a stopped runtime refuses a view");
-    require(!input(34, "key left"), "a stopped runtime refuses input");
+    require(!input(63, "key left"), "a stopped runtime refuses input");
     puts("Native interpreter bridge checks passed");
     return 0;
 }

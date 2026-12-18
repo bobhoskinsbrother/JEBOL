@@ -24,6 +24,10 @@ typedef struct {
     jebol_mailbox *events;
     jebol_mailbox *inputs;
     jebol_mailbox *firings;
+    jebol_mailbox *answers;
+    jebol_message *answer;
+    uint32_t last_question;
+    uint32_t asked_question;
     jebol_message *source;
     jebol_message *event;
     char *root;
@@ -49,6 +53,11 @@ typedef struct {
     void *converter_context;
     const jebol_wake_scheduler *scheduler;
     void *scheduler_context;
+    uint8_t *frame;
+    size_t frame_length;
+    int32_t frame_stream;
+    int32_t frame_wide;
+    int32_t frame_high;
     int started;
     int stopping;
     int joined;
@@ -117,11 +126,22 @@ static void release_event(void) {
     engine.event = NULL;
 }
 
+static void drop_frame(void) {
+    free(engine.frame);
+    engine.frame = NULL;
+    engine.frame_length = 0;
+}
+
 static void discard_events(void) {
     release_event();
+    drop_frame();
     jebol_message *message;
     while ((message = jebol_mailbox_try_take(engine.events)) != NULL) jebol_message_release(message);
     while ((message = jebol_mailbox_try_take(engine.inputs)) != NULL) jebol_message_release(message);
+    jebol_message_release(engine.answer);
+    engine.answer = NULL;
+    while ((message = jebol_mailbox_try_take(engine.answers)) != NULL) jebol_message_release(message);
+    engine.asked_question = 0;
 }
 
 static void *run_runtime(void *unused) {
@@ -157,6 +177,11 @@ static void release_storage(void) {
     jebol_mailbox_destroy(engine.events);
     jebol_mailbox_destroy(engine.inputs);
     jebol_mailbox_destroy(engine.firings);
+    jebol_message_release(engine.answer);
+    engine.answer = NULL;
+    jebol_mailbox_destroy(engine.answers);
+    engine.answers = NULL;
+    drop_frame();
     engine.scripts = NULL;
     engine.events = NULL;
     engine.inputs = NULL;
@@ -188,8 +213,9 @@ jebol_engine_status jebol_engine_start(const char *root, int64_t requested_heap,
     engine.events = jebol_mailbox_create(mailbox_limit);
     engine.inputs = jebol_mailbox_create(mailbox_limit);
     engine.firings = jebol_mailbox_create(mailbox_limit);
+    engine.answers = jebol_mailbox_create(mailbox_limit);
     if (engine.root == NULL || engine.scripts == NULL || engine.events == NULL || engine.inputs == NULL
-            || engine.firings == NULL) {
+            || engine.firings == NULL || engine.answers == NULL) {
         release_storage();
         pthread_mutex_unlock(&engine.mutex);
         return JEBOL_ENGINE_NO_MEMORY;
@@ -325,7 +351,11 @@ void jebol_engine_schedule_wakes_with(const jebol_wake_scheduler *scheduler, voi
 
 static int is_firing_well_formed(jebol_firing_kind kind, const void *name, size_t length) {
     if (kind == JEBOL_FIRING_WAKE) return length == 0;
-    return kind == JEBOL_FIRING_ALARM && name != NULL && length != 0 && length <= INPUT_LONGEST;
+    return (kind == JEBOL_FIRING_ALARM || kind == JEBOL_FIRING_NOTIFICATION_CLICKED
+            || kind == JEBOL_FIRING_NOTIFICATION_DISMISSED || kind == JEBOL_FIRING_LOCATION_MOVED
+            || kind == JEBOL_FIRING_LOCATION_LOST || kind == JEBOL_FIRING_CAMERA_LOST
+            || kind == JEBOL_FIRING_MIDI_ARRIVED)
+        && name != NULL && length != 0 && length <= INPUT_LONGEST;
 }
 
 int jebol_engine_fire(jebol_firing_kind kind, const void *name, size_t length) {
@@ -334,6 +364,43 @@ int jebol_engine_fire(jebol_firing_kind kind, const void *name, size_t length) {
         && jebol_mailbox_send(engine.firings, 0, (uint32_t) kind, name, length) == JEBOL_MESSAGE_ACCEPTED
         && jebol_mailbox_send(engine.scripts, 0, FIRING_ARRIVED, NULL, 0) == JEBOL_MESSAGE_ACCEPTED;
     if (accepted) pthread_cond_broadcast(&engine.paused);
+    pthread_mutex_unlock(&engine.mutex);
+    return accepted;
+}
+
+int jebol_engine_frame(int32_t stream, int32_t wide, int32_t high, const void *pixels, size_t length) {
+    if (stream <= 0 || wide <= 0 || high <= 0 || pixels == NULL
+        || (uint64_t) wide * (uint64_t) high > INT32_MAX / 4 || length != (size_t) wide * (size_t) high * 4) {
+        return 0;
+    }
+    uint8_t *copy = malloc(length);
+    if (copy == NULL) return 0;
+    memcpy(copy, pixels, length);
+    pthread_mutex_lock(&engine.mutex);
+    int accepted = engine.started && !engine.stopping && engine.active_run != 0;
+    if (accepted) {
+        drop_frame();
+        engine.frame = copy;
+        engine.frame_length = length;
+        engine.frame_stream = stream;
+        engine.frame_wide = wide;
+        engine.frame_high = high;
+        pthread_cond_broadcast(&engine.paused);
+    }
+    pthread_mutex_unlock(&engine.mutex);
+    if (!accepted) free(copy);
+    return accepted;
+}
+
+int jebol_engine_answer(uint64_t run, uint32_t question, const void *bytes, size_t length) {
+    pthread_mutex_lock(&engine.mutex);
+    int accepted = engine.started && !engine.stopping && run != 0 && run == engine.active_run
+        && question != 0 && question == engine.asked_question && (length == 0 || bytes != NULL)
+        && jebol_mailbox_send(engine.answers, run, question, bytes, length) == JEBOL_MESSAGE_ACCEPTED;
+    if (accepted) {
+        engine.asked_question = 0;
+        pthread_cond_broadcast(&engine.paused);
+    }
     pthread_mutex_unlock(&engine.mutex);
     return accepted;
 }
@@ -347,6 +414,7 @@ void jebol_engine_shutdown(void) {
         jebol_mailbox_close(engine.events);
         jebol_mailbox_close(engine.inputs);
         jebol_mailbox_close(engine.firings);
+        jebol_mailbox_close(engine.answers);
         pthread_cond_broadcast(&engine.paused);
     }
     pthread_mutex_unlock(&engine.mutex);
@@ -649,6 +717,76 @@ int32_t jebol_bridge_ascii_host_name(const void *name, int32_t length, void *asc
     return written > 0 && written <= capacity ? written : -1;
 }
 
+int32_t jebol_bridge_ask(int32_t kind, const void *bytes, int32_t length) {
+    if (!on_runtime_thread() || kind <= 0 || length < 0 || (length != 0 && bytes == NULL)) return -1;
+    size_t whole = (size_t) length + 8;
+    uint8_t *question = malloc(whole);
+    if (question == NULL) return -1;
+    pthread_mutex_lock(&engine.mutex);
+    uint64_t run = engine.active_run;
+    uint32_t number = 0;
+    if (run != 0 && !engine.stopping) {
+        jebol_message_release(engine.answer);
+        engine.answer = NULL;
+        jebol_message *stale;
+        while ((stale = jebol_mailbox_try_take(engine.answers)) != NULL) jebol_message_release(stale);
+        engine.last_question = engine.last_question == INT32_MAX ? 1 : engine.last_question + 1;
+        number = engine.last_question;
+        engine.asked_question = number;
+    }
+    pthread_mutex_unlock(&engine.mutex);
+    if (number == 0) {
+        free(question);
+        return -1;
+    }
+    uint32_t asked_kind = (uint32_t) kind;
+    memcpy(question, &number, 4);
+    memcpy(question + 4, &asked_kind, 4);
+    if (length != 0) memcpy(question + 8, bytes, (size_t) length);
+    int32_t published = publish(run, JEBOL_BRIDGE_QUESTION, question, whole);
+    free(question);
+    if (published < 0) {
+        jebol_bridge_withdraw_question();
+        return -1;
+    }
+    return (int32_t) number;
+}
+
+int32_t jebol_bridge_answer_length(int32_t question) {
+    if (!on_runtime_thread() || question <= 0) return -1;
+    pthread_mutex_lock(&engine.mutex);
+    while (engine.answer == NULL && (engine.answer = jebol_mailbox_try_take(engine.answers)) != NULL) {
+        if (engine.answer->kind != (uint32_t) question || engine.answer->run_id != engine.active_run) {
+            jebol_message_release(engine.answer);
+            engine.answer = NULL;
+        }
+    }
+    int32_t length = engine.answer == NULL || engine.answer->length > INT32_MAX ? -1 : (int32_t) engine.answer->length;
+    pthread_mutex_unlock(&engine.mutex);
+    return length;
+}
+
+int32_t jebol_bridge_take_answer(void *out, int32_t capacity) {
+    if (!on_runtime_thread() || capacity < 0) return -1;
+    pthread_mutex_lock(&engine.mutex);
+    int32_t length = -1;
+    if (engine.answer != NULL && engine.answer->length <= (size_t) capacity
+            && (engine.answer->length == 0 || out != NULL)) {
+        length = (int32_t) engine.answer->length;
+        if (length != 0) memcpy(out, engine.answer->bytes, engine.answer->length);
+        jebol_message_release(engine.answer);
+        engine.answer = NULL;
+    }
+    pthread_mutex_unlock(&engine.mutex);
+    return length;
+}
+
+void jebol_bridge_withdraw_question(void) {
+    pthread_mutex_lock(&engine.mutex);
+    engine.asked_question = 0;
+    pthread_mutex_unlock(&engine.mutex);
+}
+
 int32_t jebol_bridge_next_firing(void *name, int32_t capacity, int32_t *kind) {
     if (!on_runtime_thread() || capacity < 0 || kind == NULL) return -1;
     jebol_message *message = jebol_mailbox_try_take(engine.firings);
@@ -660,6 +798,35 @@ int32_t jebol_bridge_next_firing(void *name, int32_t capacity, int32_t *kind) {
         *kind = (int32_t) message->kind;
     }
     jebol_message_release(message);
+    return length;
+}
+
+int32_t jebol_bridge_frame_length(int32_t *shape) {
+    if (!on_runtime_thread() || shape == NULL) return -1;
+    pthread_mutex_lock(&engine.mutex);
+    int32_t length = engine.frame == NULL ? -1 : (int32_t) engine.frame_length;
+    if (length >= 0) {
+        shape[0] = engine.frame_stream;
+        shape[1] = engine.frame_wide;
+        shape[2] = engine.frame_high;
+    }
+    pthread_mutex_unlock(&engine.mutex);
+    return length;
+}
+
+int32_t jebol_bridge_take_frame(void *pixels, int32_t capacity, int32_t *shape) {
+    if (!on_runtime_thread() || pixels == NULL || capacity < 0 || shape == NULL) return -1;
+    pthread_mutex_lock(&engine.mutex);
+    int32_t length = -1;
+    if (engine.frame != NULL && engine.frame_length == (size_t) capacity) {
+        memcpy(pixels, engine.frame, engine.frame_length);
+        length = capacity;
+        shape[0] = engine.frame_stream;
+        shape[1] = engine.frame_wide;
+        shape[2] = engine.frame_high;
+        drop_frame();
+    }
+    pthread_mutex_unlock(&engine.mutex);
     return length;
 }
 

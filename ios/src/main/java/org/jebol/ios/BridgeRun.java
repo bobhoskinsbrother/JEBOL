@@ -39,7 +39,9 @@ final class BridgeRun {
                 .grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY).grant(HostService.CLOCK)
                 .grant(HostService.WINDOWS).grant(HostService.NAVIGATION).grant(HostService.NETWORK)
                 .grant(HostService.CERTIFICATES).grant(HostService.SCHEDULED_JOB).grant(HostService.ALARM)
-                .grant(HostService.FOREGROUND_SERVICE);
+                .grant(HostService.FOREGROUND_SERVICE).grant(HostService.CLIPBOARD)
+                .grant(HostService.NOTIFICATIONS).grant(HostService.LOCATION).grant(HostService.LOCATION_ALWAYS)
+                .grant(HostService.CAMERA).grant(HostService.MIDI);
     }
 
     private static HeadlessRun startHeadless(HostPorts host, Path root, BridgeFirings firings,
