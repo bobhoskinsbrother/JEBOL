@@ -530,10 +530,11 @@ hardware-only behaviour remain unverified, not future hardware requests.
 line and runtime checks keep theirs unbooted and use `spawn --standalone`,
 preserving the workaround for PosterBoard's first-boot crash. Only UI
 tests boot a device, because those need the actual iOS UI, and that device
-is made once and kept (`jebol-app-kept`): PosterBoard can stop on an assertion
-of its own while a new device sets it up, and the "quit unexpectedly" dialog
-that put on the CI Mac failed every Mac stage of runs 72 to 74, so a later
-boot of the same device does not meet it. The app tests
+is made once and kept (`jebol-app-kept`), which saves creating one each run.
+It does not stop PosterBoard crashing: the wallpaper app stopped on an
+assertion of its own on later boots of the kept device too, as on a new one,
+and the "quit unexpectedly" dialog that put on the CI Mac failed every Mac
+stage of runs 72 to 75. Those crashes often write no report file. The app tests
 put Xcode's derived data in that device's internal-disk folder, not
 on the Mac's external drive, and keep the result bundle under
 `build/test-results/iosApp`. The device is shut down and its derived data
