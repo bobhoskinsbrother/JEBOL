@@ -134,6 +134,14 @@ tasks.register<Exec>("compileDeviceApp") {
             "-scheme", "Jebol", "-configuration", "Release", "-sdk", "iphoneos",
             "-destination", "generic/platform=iOS", "-derivedDataPath", derived.get().asFile.absolutePath,
             "CODE_SIGNING_ALLOWED=NO", "JEBOL_NATIVE_LIBRARY=" + deviceBinary.get().asFile.absolutePath + ".a", "build")
+    val shippedInfo = derived.map { it.file("Build/Products/Release-iphoneos/Jebol.app/Info.plist").asFile }
+    doLast {
+        val reading = ProcessBuilder("plutil", "-extract", "UIBackgroundModes", "json", "-o", "-",
+                shippedInfo.get().absolutePath).redirectErrorStream(true).start()
+        val modes = reading.inputStream.bufferedReader().readText()
+        check(reading.waitFor() == 0 && modes.contains("fetch")) { "the shipped Info.plist's background modes: $modes" }
+        check(!modes.contains("audio")) { "the shipped app declares audio, which only the tests' build may: $modes" }
+    }
 }
 
 val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {

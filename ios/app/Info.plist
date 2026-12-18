@@ -17,7 +17,13 @@
     <key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>A script you run asks where you are, even while JEBOL is in the background.</string>
     <key>NSLocationWhenInUseUsageDescription</key><string>A script you run asks where you are.</string>
     <key>UIBackgroundModes</key>
-    <array><string>fetch</string><string>location</string></array>
+    <array>
+        <string>fetch</string>
+        <string>location</string>
+#ifdef TESTS_CREATE_MIDI_ENDPOINTS
+        <string>audio</string>
+#endif
+    </array>
     <key>UIApplicationSceneManifest</key>
     <dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
     <key>UILaunchScreen</key><dict/>
