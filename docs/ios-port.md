@@ -343,7 +343,8 @@ already accepted for the pending one. Events belong to the active run and
 stale IDs are refused.
 Escape and memory warning are the only event kinds; neither carries a
 payload. Screen input has a mailbox of its own, described under input
-below. Replies to questions JEBOL asks are not yet part of the protocol.
+below, and so have answers to the questions JEBOL asks, described under
+questions.
 The view's size is not an event; see the drawing section below.
 
 `BridgeRun` creates a fresh interpreter for each accepted script, rooted in
@@ -454,6 +455,111 @@ processing task cannot be submitted. The engine checks cover both firings
 with a stand-in scheduler, natively and in the simulator; the app's UI test
 sets an alarm, leaves the app, and taps the banner. iOS itself running a
 refresh task or a continued processing task is unverified (decision 90).
+
+## The native bridge: questions
+
+A port that needs iOS to answer, the clipboard first, asks a question.
+`jebol_bridge_ask` numbers it, remembers it as the one question waiting, and
+sends the host `JEBOL_BRIDGE_QUESTION` for the active run: four bytes of
+number, four of kind, then the question's text. The host answers with
+`jebol_engine_answer`, giving the run and the number. The engine accepts
+only an answer to the question waiting, for the run that asked, and only
+once; anything else is refused. An answer starts with a status byte:
+nothing, given with its text after it, refused with the reason after it,
+or timed out.
+
+While it waits, the interpreter thread pauses in the usual slices and
+still takes escape, collects on a memory warning, hears firings and polls
+the sockets. A stop or an escape ends the wait. The question is
+withdrawn, the port answers nothing, and the run ends as cancelled or
+halted: a clipboard read or write checks for an escape as soon as the
+platform returns, as WAIT does. When a run ends, its waiting question and
+any answer to it are discarded. A script running headless, after a firing,
+has no run to ask for, so its questions are refused.
+
+| Port | Kind | iOS answers with |
+| --- | --- | --- |
+| `clipboard` read | `JEBOL_QUESTION_CLIPBOARD_READ` | `UIPasteboard.general.string`, or nothing while the app is in the background, as Android answers nothing when its app is not in front |
+| `clipboard` write | `JEBOL_QUESTION_CLIPBOARD_WRITE` | setting `UIPasteboard.general.string` |
+| `browse` a url | `JEBOL_QUESTION_BROWSE` | `UIApplication.open`, given if the system opened it |
+| `browse` a file | `JEBOL_QUESTION_BROWSE`, the file's whole path | a Quick Look preview over the app. A file that is not there is refused with `cannot-open` before iOS is asked, as on Android |
+| `request-password` | `JEBOL_QUESTION_PASSWORD` | an alert with a secure field; Cancel answers nothing |
+| `request-color` | `JEBOL_QUESTION_COLOUR`, the suggested colour as three numbers or nothing | `UIColorPickerViewController`, opened at the suggested colour, or white as on Android. The picker has no Cancel: closing it chooses the colour it shows, which is iOS's own convention |
+| `request-file`, `request-file/save` | `JEBOL_QUESTION_FILES`: lines of open or save, one or many, the suggested name, the title, then the filter's pairs | `UIDocumentPickerViewController`, opening the filter's types, or exporting a blank file of the suggested name for a save; the answer is each pick's path under `/picked/` |
+| `request-dir` | `JEBOL_QUESTION_FOLDER`, the title | `UIDocumentPickerViewController` for a folder |
+| `write notification://` | `JEBOL_QUESTION_NOTIFY`: the key, the title, then the body, a line each | `UNUserNotificationCenter`, asking the user to allow notifications the first time; nothing if the user refuses, which the script sees as `cannot-open`, as on Android |
+| `close` on a notification port | `JEBOL_QUESTION_TAKE_BACK_NOTIFICATION`, the key | removing the notification, delivered or pending |
+| `read location://` | `JEBOL_QUESTION_LOCATION_READ`: fine or coarse, always or in-use, the timeout in milliseconds | Core Location's `requestLocation`, asking the user first; the position as latitude, longitude, accuracy, altitude or `none`, time in milliseconds and precision. Nothing if the user refuses, timed out (status 3) if no position comes in time |
+| `open location://` | `JEBOL_QUESTION_LOCATION_WATCH`: the watch's number, then the precision and use | a `CLLocationManager` of the watch's own, given once the user allows it. An always watch updates in the background, through the location background mode, and a coarse always watch uses significant-change monitoring |
+| `close` on a location port | `JEBOL_QUESTION_LOCATION_STOP`, the watch's number | stopping that watch's manager |
+| `query camera:// 'devices` | `JEBOL_QUESTION_CAMERA_LIST` | a line a camera: its id, counted from one in `AVCaptureDevice.DiscoverySession`'s order, its name and its facing |
+| `open camera://`, `read camera://` | `JEBOL_QUESTION_CAMERA_OPEN`: the stream's number, the camera's id, the width, height and rate asked for, or 0 | an `AVCaptureSession` at the nearest preset, asking the user first; the width, height and rate it gives. The core chooses the camera from the list, so a camera the device lacks is refused before iOS is asked |
+| `close` on a camera port, or a still taken | `JEBOL_QUESTION_CAMERA_STOP`, the stream's number | stopping that session |
+| `query midi:// 'devices-in`, `'devices-out`, and every `open` of a `midi://` port | `JEBOL_QUESTION_MIDI_LIST` | a line a port, `in` or `out`, a tab, then its display name: CoreMIDI's sources, then its destinations, each counted from one |
+| `open midi://` | `JEBOL_QUESTION_MIDI_OPEN`: the connection's number, the input's position and the output's, or 0 | an input port connected to the source and an output port, on one CoreMIDI client |
+| `write` on a MIDI port | `JEBOL_QUESTION_MIDI_SEND`: the connection's number, then the octets in hexadecimal | `MIDISend` to the destination |
+| `close` on a MIDI port | `JEBOL_QUESTION_MIDI_CLOSE`, the connection's number | disposing of its ports |
+
+A camera's frames are megabytes, far over a firing, so the engine keeps one
+slot for the newest: `jebol_engine_frame` copies a frame into it from the
+capture queue, replacing any frame not yet taken, and wakes the paused
+runtime thread, which takes it as it hears firings and hands it to the
+stream's `CameraFrames`. A frame is taken only while a run is active, and a
+run's end drops any frame left. Waiting for a frame, for a still or for a
+read of an open port, goes through the pause rather than a monitor:
+`IosCamera.newestFrame` gives a `NewestFrame` that waits by pausing, since
+the frame can arrive only while the runtime thread pauses. A camera lost,
+to an interruption, is `JEBOL_FIRING_CAMERA_LOST`, the stream and why, and
+closes the port without asking iOS to stop. The simulator has no camera,
+so the hosted tests prove it lists none and opens none; the engine checks
+play a camera of two, film a still and a stream, and lose one; capturing
+from a real camera is unverified (decision 90).
+
+What a MIDI source sends is `JEBOL_FIRING_MIDI_ARRIVED`: the connection's
+number, a space, and the octets in hexadecimal, split so no firing passes
+the engine's limit. `MidiHub` keeps each connection's octets until the
+script reads them; a read first hears the firings waiting, since R3's MIDI
+port is read rather than woken, as the page's is. The hosted tests make a
+virtual source and destination of their own: the script finds both by
+name, plays a note to the destination, and reads what the test's source
+sends back.
+
+A watch's moves are firings, as a notification's answers are:
+`JEBOL_FIRING_LOCATION_MOVED` names the watch and the position, and
+`JEBOL_FIRING_LOCATION_LOST` the watch and why. `LocationHub` hands each
+to the watch's port. A loss closes the port without asking iOS to stop,
+since iOS has already stopped it. A run that ends with watches still open
+cannot ask anything any more, so Swift stops every watch when it hears the
+run finish. The simulator's location is set from the UI tests through
+`XCUIDevice.location`; a background update on a real device is unverified
+(decision 90).
+
+A notification's answers come back as firings, not answers, because the
+user taps or dismisses it long after the question: a tap is
+`JEBOL_FIRING_NOTIFICATION_CLICKED` and a dismissal
+`JEBOL_FIRING_NOTIFICATION_DISMISSED`, each naming the key. iOS tells the
+app about a dismissal only for a notification whose category asks for it,
+so every notification a script shows is in a category with the custom
+dismiss action. `NotificationHub` hands them to the notification port the
+running script opened; a tap while no script listens is kept for the next
+port opened, as Android keeps it, and a dismissal then is dropped. A
+notification a script shows while the app is in front is still shown as a
+banner, as Android shows it.
+
+A picked file or folder stays where it is, as on Android: it is mounted at
+`/picked/N/name`, and a script reads and writes the document itself, not a
+copy. Swift keeps a security-scoped bookmark for each pick, starts access to
+it, and writes a table beside the files root, `<root>-picks`: one line per
+pick, its number, name, real path and whether it is a folder. At launch it
+resolves the bookmarks again, so a path that moved is written afresh.
+`IosPickedFiles` reads that table and serves each pick through a file system
+rooted at the pick, so nothing beside a picked file can be reached through
+it. A file picked is reached by its own name only; a folder picked, by
+everything inside it.
+
+A question waits until it is answered, so a dialog's answer arrives when the
+operator closes it. The core's text dialog is not used for a password: the
+host's own alert keeps what is typed off the script's screen.
 
 ## The native bridge: drawing
 

@@ -98,9 +98,10 @@ Android's doze.
       `BGContinuedProcessingTask` (iOS 26).
    3. **The location rows** are step 6's location, since they are watches of
       `location://`; this step leaves them.
-6. **iOS's own features**, the rest of the table below: the screen's input
-   and dialogs, clipboard, notifications, location, camera and MIDI. Each
-   has a Swift half that talks to JEBOL through the queue.
+6. **iOS's own features**: every one is written and passes the engine
+   checks (`docs/ios-port.md`, "The native bridge: questions"). Left: the
+   simulator's hosted and UI tests of notifications, location, camera and
+   MIDI, run on the Mac and made green.
 7. **A gate on the simulator**, as on Android: the examples driven in the
    app, a gate of its own.
 8. **The packager makes an iOS app from the same `app.reb`**
@@ -136,7 +137,7 @@ iOS will:
 | `notifications` | `AndroidNotifications` | `UNUserNotificationCenter` |
 | `location` | `AndroidLocation` | Core Location, as above |
 | `camera` | `AndroidCamera`, `Camera2Session` | AVFoundation (`AVCaptureSession`). Frames go through the queue into `NewestFrame` |
-| `midiDevices` | None | CoreMIDI |
+| `midiDevices` | None | CoreMIDI, through the bridge's questions |
 
 **Where it lives** (2026-11-29). As Android does: an `ios/` build of its own
 that takes the core through `includeBuild("..")`, and that the root build

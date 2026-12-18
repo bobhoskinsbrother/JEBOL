@@ -1,5 +1,7 @@
 package org.jebol.ios;
 
+import org.jebol.domain.host.CameraFrame;
+import org.jebol.domain.host.FrameSize;
 import org.teavm.interop.Address;
 import org.teavm.interop.Import;
 import org.teavm.interop.c.Include;
@@ -13,6 +15,12 @@ final class NativeBridge {
     static final int MEMORY_WARNING = 2;
     static final int FIRINGS_ARRIVED = -3;
     private static final int FIRING_ALARM = 2;
+    private static final int FIRING_NOTIFICATION_CLICKED = 3;
+    private static final int FIRING_NOTIFICATION_DISMISSED = 4;
+    private static final int FIRING_LOCATION_MOVED = 5;
+    private static final int FIRING_LOCATION_LOST = 6;
+    private static final int FIRING_CAMERA_LOST = 7;
+    private static final int FIRING_MIDI_ARRIVED = 8;
     private static final byte[] INPUT = new byte[4096];
 
     private NativeBridge() {
@@ -159,8 +167,64 @@ final class NativeBridge {
     @Include("jebol_engine.h")
     static native void eventProcessed(int kind);
 
-    record Arrival(boolean isAlarm, String name) {
+    record Arrival(int kind, String name) {
+
+        boolean isAlarm() {
+            return kind == FIRING_ALARM;
+        }
+
+        boolean isNotificationClicked() {
+            return kind == FIRING_NOTIFICATION_CLICKED;
+        }
+
+        boolean isNotificationDismissed() {
+            return kind == FIRING_NOTIFICATION_DISMISSED;
+        }
+
+        boolean isLocationMoved() {
+            return kind == FIRING_LOCATION_MOVED;
+        }
+
+        boolean isLocationLost() {
+            return kind == FIRING_LOCATION_LOST;
+        }
+
+        boolean isCameraLost() {
+            return kind == FIRING_CAMERA_LOST;
+        }
+
+        boolean isMidiArrived() {
+            return kind == FIRING_MIDI_ARRIVED;
+        }
     }
+
+    static int ask(int kind, byte[] question) {
+        return ask(kind, Address.ofData(question), question.length);
+    }
+
+    static byte[] takeAnswer(int length) {
+        byte[] answer = new byte[length];
+        if (takeAnswer(Address.ofData(answer), length) != length) {
+            throw new IllegalStateException("cannot copy the native answer");
+        }
+        return answer;
+    }
+
+    @Import(name = "jebol_bridge_ask")
+    @Include("jebol_engine.h")
+    private static native int ask(int kind, Address question, int length);
+
+    @Import(name = "jebol_bridge_answer_length")
+    @Include("jebol_engine.h")
+    static native int answerLength(int question);
+
+    @Import(name = "jebol_bridge_take_answer")
+    @Include("jebol_engine.h")
+    private static native int takeAnswer(Address answer, int capacity);
+
+    @Import(name = "jebol_bridge_withdraw_question")
+    @Include("jebol_engine.h")
+    static native void withdrawQuestion();
 
     static Optional<Arrival> nextFiring() {
         byte[] name = new byte[INPUT.length];
@@ -169,8 +233,30 @@ final class NativeBridge {
         if (length < 0) {
             return Optional.empty();
         }
-        return Optional.of(new Arrival(kind[0] == FIRING_ALARM, new String(name, 0, length, StandardCharsets.UTF_8)));
+        return Optional.of(new Arrival(kind[0], new String(name, 0, length, StandardCharsets.UTF_8)));
     }
+
+    record Filmed(int stream, CameraFrame frame) {
+    }
+
+    static Optional<Filmed> takeFrame() {
+        int[] shape = new int[3];
+        for (int length; (length = frameLength(Address.ofData(shape))) >= 0;) {
+            byte[] pixels = new byte[length];
+            if (takeFrame(Address.ofData(pixels), length, Address.ofData(shape)) == length) {
+                return Optional.of(new Filmed(shape[0], new CameraFrame(new FrameSize(shape[1], shape[2]), pixels)));
+            }
+        }
+        return Optional.empty();
+    }
+
+    @Import(name = "jebol_bridge_frame_length")
+    @Include("jebol_engine.h")
+    private static native int frameLength(Address shape);
+
+    @Import(name = "jebol_bridge_take_frame")
+    @Include("jebol_engine.h")
+    private static native int takeFrame(Address pixels, int capacity, Address shape);
 
     static void wakeAt(int[] moment) {
         wakeAt(Address.ofData(moment));

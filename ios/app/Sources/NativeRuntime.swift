@@ -179,6 +179,14 @@ final class NativeRuntime {
     }
 
     @discardableResult
+    func answer(_ question: HostQuestion, with answer: HostAnswer) -> Bool {
+        guard startupError == nil else { return false }
+        return answer.bytes.withUnsafeBytes { buffer in
+            jebol_engine_answer(question.runID, question.number, buffer.baseAddress, buffer.count)
+        } != 0
+    }
+
+    @discardableResult
     func fire(_ kind: jebol_firing_kind, name: String = "") -> Bool {
         guard startupError == nil else { return false }
         let bytes = Data(name.utf8)

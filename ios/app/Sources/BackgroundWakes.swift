@@ -123,13 +123,18 @@ final class BackgroundWakes: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        if ScriptNotifications.key(fromIdentifier: notification.request.identifier) != nil {
+            return completionHandler([.banner, .list, .sound])
+        }
         hearAlarm(notification.request.identifier)
         completionHandler([])
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        hearAlarm(response.notification.request.identifier)
+        if !ScriptNotifications.shared.hear(response) {
+            hearAlarm(response.notification.request.identifier)
+        }
         completionHandler()
     }
 

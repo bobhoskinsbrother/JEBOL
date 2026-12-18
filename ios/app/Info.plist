@@ -13,8 +13,11 @@
     <key>CFBundleShortVersionString</key><string>0.1</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>LSRequiresIPhoneOS</key><true/>
+    <key>NSCameraUsageDescription</key><string>A script you run films through the camera.</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>A script you run asks where you are, even while JEBOL is in the background.</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>A script you run asks where you are.</string>
     <key>UIBackgroundModes</key>
-    <array><string>fetch</string></array>
+    <array><string>fetch</string><string>location</string></array>
     <key>UIApplicationSceneManifest</key>
     <dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
     <key>UILaunchScreen</key><dict/>

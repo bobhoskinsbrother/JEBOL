@@ -17,6 +17,10 @@ import java.util.function.BiFunction;
 final class BridgeFirings {
 
     private final Firings firings = new Firings();
+    private final NotificationHub notifications = new NotificationHub();
+    private final LocationHub location = new LocationHub();
+    private final CameraHub camera = new CameraHub();
+    private final MidiHub midi = new MidiHub();
     private final Path folder;
     private final BiFunction<BridgeFirings, BackgroundPort, HeadlessRun> headless;
     private WokenBackground woken;
@@ -34,6 +38,22 @@ final class BridgeFirings {
         return woken == null ? BackgroundPort.none() : woken;
     }
 
+    NotificationHub notifications() {
+        return notifications;
+    }
+
+    LocationHub location() {
+        return location;
+    }
+
+    CameraHub camera() {
+        return camera;
+    }
+
+    MidiHub midi() {
+        return midi;
+    }
+
     void registerRunningApp() {
         firings.registerRunningApp();
     }
@@ -46,7 +66,19 @@ final class BridgeFirings {
         boolean heard = false;
         for (Optional<NativeBridge.Arrival> arrival; (arrival = NativeBridge.nextFiring()).isPresent();) {
             heard = true;
-            if (background() instanceof WokenBackground background) {
+            if (arrival.get().isNotificationClicked()) {
+                notifications.clicked(arrival.get().name());
+            } else if (arrival.get().isNotificationDismissed()) {
+                notifications.dismissed(arrival.get().name());
+            } else if (arrival.get().isLocationMoved()) {
+                location.moved(arrival.get().name());
+            } else if (arrival.get().isLocationLost()) {
+                location.lost(arrival.get().name());
+            } else if (arrival.get().isCameraLost()) {
+                camera.lost(arrival.get().name());
+            } else if (arrival.get().isMidiArrived()) {
+                midi.collect(arrival.get().name());
+            } else if (background() instanceof WokenBackground background) {
                 toFired(background, arrival.get()).forEach(fired -> dispatch(background, fired));
             }
         }
