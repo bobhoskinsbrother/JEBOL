@@ -7,6 +7,7 @@ import org.jebol.domain.host.JvmDigests;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.WholeConnectionTls;
 import org.jebol.tls.HostOpenedTls;
+import org.jebol.tls.Ipv4Loopback;
 import org.jebol.tls.LocalTlsServer;
 import org.jebol.tls.LocalTlsServer.Identity;
 import org.jebol.tls.TestCertificates;
@@ -20,7 +21,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -204,8 +204,8 @@ class AHostThatOpensTlsItselfFromTheSourceTest {
     @Test
     @DisplayName("a connection already open is not upgraded, as SMTP's STARTTLS asks, and the error says this host cannot")
     void refusesAnUpgrade() throws Exception {
-        try (ServerSocket plain = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            Thread.ofVirtual().start(() -> {
+        try (ServerSocket plain = new ServerSocket(0, 1, Ipv4Loopback.address())) {
+            TestThreads.start(() -> {
                 try (Socket accepted = plain.accept()) {
                     accepted.getInputStream().transferTo(accepted.getOutputStream());
                 } catch (Exception ended) {

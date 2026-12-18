@@ -1,5 +1,6 @@
 package org.jebol.tls;
 
+import org.jebol.application.TestThreads;
 import org.jebol.domain.host.NetworkPort;
 import org.jebol.domain.host.RsaServerKey;
 import org.jebol.domain.host.WholeConnectionTls;
@@ -19,7 +20,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.math.BigInteger;
-import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.security.GeneralSecurityException;
@@ -175,11 +175,11 @@ public final class HostOpenedTls implements NetworkPort {
         private Relay(String address, int portNumber, WholeConnectionTls.Opening opening) {
             this.opening = opening;
             try {
-                this.plain = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+                this.plain = new ServerSocket(0, 1, Ipv4Loopback.address());
             } catch (IOException cannotListen) {
                 throw new UncheckedIOException(cannotListen);
             }
-            Thread.ofVirtual().start(() -> relay(address, portNumber));
+            TestThreads.start(() -> relay(address, portNumber));
         }
 
         private int localPort() {
@@ -206,7 +206,7 @@ public final class HostOpenedTls implements NetworkPort {
                     return;
                 }
                 handshake.complete(Optional.empty());
-                Thread toServer = Thread.ofVirtual().start(() -> copy(script, server));
+                Thread toServer = TestThreads.start(() -> copy(script, server));
                 copy(server, script);
                 toServer.join();
             } catch (IOException | GeneralSecurityException | InterruptedException ended) {
@@ -265,11 +265,11 @@ public final class HostOpenedTls implements NetworkPort {
                 SSLContext context = SSLContext.getInstance("TLS");
                 context.init(makeKeyManagers(identity), null, null);
                 secure = (SSLServerSocket) context.getServerSocketFactory()
-                        .createServerSocket(portNumber, 8, InetAddress.getLoopbackAddress());
+                        .createServerSocket(portNumber, 8, Ipv4Loopback.address());
             } catch (IOException | GeneralSecurityException unusable) {
                 throw new IllegalStateException(unusable);
             }
-            Thread.ofVirtual().start(this::acceptEach);
+            TestThreads.start(this::acceptEach);
         }
 
         private int localPort() {
@@ -280,7 +280,7 @@ public final class HostOpenedTls implements NetworkPort {
             while (!secure.isClosed()) {
                 try {
                     Socket client = secure.accept();
-                    Thread.ofVirtual().start(() -> relay(client));
+                    TestThreads.start(() -> relay(client));
                 } catch (IOException closed) {
                     return;
                 }
@@ -288,8 +288,8 @@ public final class HostOpenedTls implements NetworkPort {
         }
 
         private void relay(Socket client) {
-            try (client; Socket script = new Socket(InetAddress.getLoopbackAddress(), plainPort)) {
-                Thread toScript = Thread.ofVirtual().start(() -> Relay.copy(client, script));
+            try (client; Socket script = new Socket(Ipv4Loopback.address(), plainPort)) {
+                Thread toScript = TestThreads.start(() -> Relay.copy(client, script));
                 Relay.copy(script, client);
                 toScript.join();
             } catch (IOException | InterruptedException ended) {
