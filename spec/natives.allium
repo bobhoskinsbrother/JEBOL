@@ -408,6 +408,17 @@ rule SwitchComparesItsCasesAsValues {
     ensures: BranchTaken(branch: the_body_after_the_first_case_equal_to(subject))
 }
 
+-- SWITCH/ALL is run for what its branches do. The C discards each branch's
+-- value and ends in R_NONE, so a match returns none and only a miss with
+-- /DEFAULT returns a value, the default's.
+rule SwitchAllRunsEveryMatchAndReturnsNone {
+    when: EvaluateSwitchAll(subject, cases)
+    requires: some_case_is_equal_to(subject)
+
+    ensures: BranchesTaken(branches: the_bodies_after_every_case_equal_to(subject))
+    ensures: ResultIs(value: none)
+}
+
 -- An untaken branch is never evaluated, so an error inside it cannot
 -- fire. This is what makes a conditional a conditional rather than a
 -- function of two already-computed values.
