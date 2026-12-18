@@ -32,20 +32,29 @@ if [ -z "$iphone" ]; then
     echo "with-simulator.sh: $runtime simulates no iPhone" >&2
     exit 2
 fi
-device=$(xcrun simctl create "jebol-$name-$$" "$iphone" "$runtime")
-delete_device() {
+if [ "$mode" = booted ]; then
+    device=$(xcrun simctl list devices | sed -n "s/^ *jebol-$name-kept (\([0-9A-F-]*\)).*/\1/p" | head -n 1)
+    if [ -z "$device" ]; then
+        device=$(xcrun simctl create "jebol-$name-kept" "$iphone" "$runtime")
+    fi
+else
+    device=$(xcrun simctl create "jebol-$name-$$" "$iphone" "$runtime")
+fi
+leave_device() {
     if [ "$mode" = booted ]; then
         xcrun simctl shutdown "$device" >/dev/null 2>&1 || true
+        rm -rf "${JEBOL_SIMULATOR_ROOT:-/nonexistent}"
+    else
+        xcrun simctl delete "$device"
     fi
-    xcrun simctl delete "$device"
 }
-trap delete_device EXIT
+trap leave_device EXIT
 trap 'exit 143' TERM HUP
 trap 'exit 130' INT
 if [ "$mode" = booted ]; then
     xcrun simctl bootstatus "$device" -b >/dev/null
 fi
-echo "Running JEBOL in a new $mode simulator, $iphone on $runtime, $device"
+echo "Running JEBOL in a $mode simulator, $iphone on $runtime, $device"
 export JEBOL_SIMULATOR_DEVICE=$device
 export JEBOL_SIMULATOR_ROOT=$HOME/Library/Developer/CoreSimulator/Devices/$device/data/tmp/jebol-$name
 mkdir -p "$JEBOL_SIMULATOR_ROOT"
