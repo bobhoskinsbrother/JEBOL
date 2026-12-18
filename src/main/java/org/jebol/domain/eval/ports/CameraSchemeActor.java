@@ -115,7 +115,7 @@ public final class CameraSchemeActor extends DefaultNative implements ServesPort
         CameraRequest asked = readRequest(port);
         CameraPort camera = evaluator.ports().camera();
         Duration timeout = readTimeout(port);
-        return awaitImage(port, () -> startStill(port, () -> camera.still(asked, timeout)));
+        return awaitImage(port, () -> startStill(port, () -> camera.still(asked, timeout, evaluator.ports().pause())));
     }
 
     private Value awaitImage(PortValue port, FrameAwaited awaited) {
@@ -154,7 +154,7 @@ public final class CameraSchemeActor extends DefaultNative implements ServesPort
         Postbox postbox = evaluator.postbox();
         PausePort pause = evaluator.ports().pause();
         CameraPort camera = evaluator.ports().camera();
-        NewestFrame newest = new NewestFrame(camera.settling(), System::nanoTime);
+        NewestFrame newest = camera.newestFrame(pause);
         AtomicBoolean readWaiting = new AtomicBoolean();
         CameraStream stream = startStream(port, () -> camera.open(asked, new CameraFrames() {
 

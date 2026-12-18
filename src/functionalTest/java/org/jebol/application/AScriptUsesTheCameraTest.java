@@ -10,7 +10,9 @@ import org.jebol.domain.host.CameraRequest;
 import org.jebol.domain.host.CameraStream;
 import org.jebol.domain.host.FrameSize;
 import org.jebol.domain.host.HostService;
+import org.jebol.domain.host.NewestFrame;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.host.PausePort;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -86,6 +88,63 @@ class AScriptUsesTheCameraTest {
 
         private void deliver(CameraFrame frame) {
             streaming.orElseThrow().arrived(frame);
+        }
+    }
+
+    private static final class ACameraHeardOnlyWhilePausing implements CameraPort {
+
+        private final APlatformWithCameras camera = new APlatformWithCameras();
+        private final List<PausePort> given = new ArrayList<>();
+
+        private ACameraHeardOnlyWhilePausing() {
+            camera.framesAsItStarts = List.of();
+        }
+
+        @Override
+        public List<CameraDevice> cameras() {
+            return camera.cameras();
+        }
+
+        @Override
+        public Duration settling() {
+            return Duration.ZERO;
+        }
+
+        @Override
+        public CameraStream open(CameraRequest asked, CameraFrames frames) {
+            return camera.open(asked, frames);
+        }
+
+        @Override
+        public NewestFrame newestFrame(PausePort pause) {
+            given.add(pause);
+            return NewestFrame.throughPause(settling(), System::nanoTime, milliseconds -> {
+                camera.deliver(GREEN_THEN_WHITE);
+                return true;
+            });
+        }
+    }
+
+    @Nested
+    @DisplayName("a camera whose frames come only while the script pauses, as on iOS")
+    class HeardOnlyWhilePausing {
+
+        @Test
+        @DisplayName("read takes a still through the camera's own way of waiting, given the interpreter's pause")
+        void still() {
+            ACameraHeardOnlyWhilePausing platform = new ACameraHeardOnlyWhilePausing();
+            assertThat(answer(grantedOn(platform), "shot: read camera:// shot/1")).isEqualTo("0.255.0.255");
+            assertThat(platform.given).hasSize(1).allSatisfy(pause -> assertThat(pause).isNotNull());
+            assertThat(platform.camera.stopped).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("reading an open port waits for its frame the same way")
+        void openPort() {
+            ACameraHeardOnlyWhilePausing platform = new ACameraHeardOnlyWhilePausing();
+            assertThat(answer(grantedOn(platform), "cam: open camera:// shot: read cam close cam shot/2"))
+                    .isEqualTo("255.255.255.255");
+            assertThat(platform.given).hasSize(1);
         }
     }
 

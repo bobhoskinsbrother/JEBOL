@@ -10,6 +10,7 @@ import org.jebol.domain.host.CameraRequest;
 import org.jebol.domain.host.CameraStream;
 import org.jebol.domain.host.FrameSize;
 import org.jebol.domain.host.NewestFrame;
+import org.jebol.domain.host.PausePort;
 
 import java.time.Duration;
 import java.util.Arrays;
@@ -48,7 +49,7 @@ public final class PageCamera implements CameraPort {
     }
 
     @Override
-    public CameraFrame still(CameraRequest asked, Duration timeout) {
+    public CameraFrame still(CameraRequest asked, Duration timeout, PausePort pause) {
         PageAnswer answer = page.ask(describe(new PageAsk("camera-still", false), asked)
                 .with("timeout", (int) Math.min(Integer.MAX_VALUE, timeout.toMillis()))
                 .with("settling", (int) settling().toMillis()));
