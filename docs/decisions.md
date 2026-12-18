@@ -5126,3 +5126,20 @@ input and ports. An unsigned device-SDK build may check compilation, but it
 is not a physical-device test. Phone memory limits, jetsam behaviour and
 hardware-only features must be described as unverified, never as a deferred
 request for the owner to supply hardware.
+
+## 91. iOS's TLS is Network.framework's, opened as a whole connection
+
+The owner, 2026-12-17. Decision 65 makes TLS the host's, shaped like
+`SSLEngine`: bytes from the network in, bytes to send out. Apple's current
+TLS, Network.framework, takes no such shape: it does TLS only on connections
+it opens itself and cannot upgrade one already open. The one Apple API with
+that shape, Security.framework's SecureTransport, is deprecated and stops at
+TLS 1.2. Carrying a TLS of JEBOL's own would undo decision 65.
+
+So on iOS a secure connection is opened by Network.framework as a whole, with
+TLS 1.3, the system's trust and App Transport Security, as the phone's other
+apps have them. The `tls` scheme keeps what a script sees; beneath it, where
+the host cannot run a `SecureSession`, the connection is the host's secure one
+rather than a tcp port with a session over it. Upgrading a connection already
+open, as SMTP's STARTTLS and POP3's STLS do, is refused on iOS with an error
+that says so.
