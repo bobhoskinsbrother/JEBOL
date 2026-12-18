@@ -7,9 +7,11 @@ import org.jebol.application.OneSurfaceScreen;
 import org.jebol.application.ScriptOutcome;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.HostService;
+import org.jebol.domain.host.WholeConnectionTls;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 
 final class BridgeRun {
 
@@ -31,19 +33,21 @@ final class BridgeRun {
     static Bounds bounds() {
         return Bounds.standard().withTimeLimit(Duration.ofMinutes(10))
                 .grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY).grant(HostService.CLOCK)
-                .grant(HostService.WINDOWS).grant(HostService.NAVIGATION).grant(HostService.NETWORK);
+                .grant(HostService.WINDOWS).grant(HostService.NAVIGATION).grant(HostService.NETWORK)
+                .grant(HostService.CERTIFICATES);
     }
 
     private static void runNext(HostPorts host, Path root, int length) {
         FileSystemPort files = FileSystemPort.rootFileSystem(root);
-        NativeSockets sockets = new NativeSockets();
+        WholeConnectionTls secure = new WholeConnectionTls();
+        NativeSockets sockets = new NativeSockets(secure, host.digests());
         String conclusion = "FAILED";
         try {
             String source = NativeBridge.source(length);
             NativePause pause = new NativePause(sockets);
             OneSurfaceScreen screen = BridgeViewer.showOn(host.carriedFiles());
-            Interpreter interpreter = Interpreter.createOn(
-                    host.withFiles(files).withNetwork(sockets).withPause(pause).withScreen(screen),
+            HostPorts ports = host.withFiles(files).withNetwork(sockets).withPause(pause).withScreen(screen);
+            Interpreter interpreter = Interpreter.createOn(SecureHost.secure(ports, secure, List.of()),
                     NativeBridge::print, bounds());
             pause.whenEscaping(interpreter::escape);
             ScriptOutcome outcome = interpreter.run(source);

@@ -9,5 +9,5 @@ SUPPORTED_PLATFORMS = iphoneos iphonesimulator
 ENABLE_DEBUG_DYLIB = NO
 JEBOL_NATIVE_LIBRARY = $(SRCROOT)/../build/device/jebol.a
 JEBOL_NATIVE_LIBRARY[sdk=iphonesimulator*] = $(SRCROOT)/../build/simulator/jebol.a
-OTHER_LDFLAGS = $(inherited) "$(JEBOL_NATIVE_LIBRARY)" -liconv -lm
+OTHER_LDFLAGS = $(inherited) "$(JEBOL_NATIVE_LIBRARY)" -liconv -lm -framework Network -framework Security
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks

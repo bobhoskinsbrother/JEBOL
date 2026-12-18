@@ -220,6 +220,20 @@ tasks.register<Exec>("simulatorRuntimeTests") {
             simulatorEngineChecks.get().asFile.absolutePath)
 }
 
+tasks.register<Exec>("simulatorTlsTests") {
+    group = "verification"
+    description = "Run the TLS checks in a temporary iOS simulator: a server and its client, two refusals and an upgrade"
+    dependsOn(compileSimulator)
+    val certificates = layout.projectDirectory.dir("../src/testFixtures/resources/org/jebol/tls")
+    val checks = layout.projectDirectory.dir("../src/testFixtures/resources/tls/whole-connection")
+    inputs.file(simulatorBinary)
+    inputs.dir(certificates)
+    inputs.dir(checks)
+    inputs.files("run-tls-checks.sh", "with-simulator.sh")
+    commandLine("bash", file("run-tls-checks.sh").absolutePath, simulatorBinary.get().asFile.absolutePath,
+            certificates.asFile.absolutePath, checks.asFile.absolutePath)
+}
+
 val rebolTests = layout.projectDirectory.dir("../rebol3-source/src/tests")
 
 fun suiteTask(name: String, where: String, compile: TaskProvider<Exec>, binary: Provider<RegularFile>,
@@ -260,4 +274,4 @@ suiteTask("nativeSuite", "natively", compileNative, nativeBinary,
         compileNativeRuntimeChecks, nativeRuntimeChecks, nativeEngineChecks, "run-suite.sh")
 suiteTask("simulatorSuite", "in a new iOS simulator", compileSimulator, simulatorBinary,
         compileSimulatorRuntimeChecks, simulatorRuntimeChecks, simulatorEngineChecks, "run-suite-in-simulator.sh")
-    .configure { dependsOn(simulatorAppTests) }
+    .configure { dependsOn(simulatorAppTests, "simulatorTlsTests") }

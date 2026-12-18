@@ -319,6 +319,9 @@ Hello from Rebol using TLS v1.3}
 				dispatch-event 'close port
 			]
 		]
+		if handle? port/state/private-key [
+			tls-listen port/state/certificates port/state/private-key conn/spec/port
+		]
 		conn/parent: port
 		conn/awake: :TLS-server-awake
 		open conn

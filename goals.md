@@ -88,17 +88,6 @@ Android's doze.
    an image through the same renderer (`docs/ios-port.md`, "The native
    bridge: input").
    - Drive the GUI examples in simulator tests.
-4. **iOS's ports**, the ones in the table below that need nothing from iOS's
-   UI or devices: files, digests, ciphers, environment, machine, network,
-   TLS, images, console and tasks.
-
-   Files, carried files, digests, character sets, environment, pause,
-   ciphers, machine, console, images and the network are in already. What
-   is left, with its failing tests first:
-
-   - **e. TLS.** Apple's, by decision 65. `SecureSession` is shaped like
-     `SSLEngine` and Network.framework owns its socket, so how the two meet
-     is worked out when this is reached.
 5. **The services** in the table above.
 6. **iOS's own features**, the rest of the table below: the screen's input
    and dialogs, clipboard, notifications, location, camera and MIDI. Each
@@ -125,7 +114,7 @@ iOS will:
 | `machine` | `AndroidMachine` | An iOS machine port: the system, its version and the home folder. On Linux, `ios/` gives `PropertiesMachine` the system's name from `uname` |
 | `processes` | Refused | Refused: Apple does not allow an app to start another program |
 | `network` | `JavaSocket` | Sockets through `@Import`, or Network.framework. TeaVM has no sockets |
-| `secureTransport`, `certificateAuthority` | `JavaSecureTransport`, `JavaCertificateAuthority` | Network.framework's TLS, with `SecTrust` as the authority |
+| `secureTransport`, `certificateAuthority` | `JavaSecureTransport`, `JavaCertificateAuthority` | `WholeConnectionTls` over Network.framework; `CoreCertificateAuthority`, asking `SecTrust` when no authority JEBOL was given vouches |
 | `http` | None: HTTP runs over the sockets | None |
 | `images` | `AndroidImage` | ImageIO (`CGImageSource`, `CGImageDestination`), through the bridge: `ios/`'s `NativeImages` |
 | `console` (a line read from the operator) | Not given | None. A script's printing is output, not this port: `LogcatOutput` on Android, the unified log (`os_log`) on iOS |

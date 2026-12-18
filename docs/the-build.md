@@ -280,3 +280,10 @@ The flags (`-Pemulators`, `-Pdevice`, `-PendToEndDevice`, `-Pclasses`) are in
   unsigned app without running it. Neither task uses a signing secret.
   The command-line comparison keeps its own device unbooted and uses
   `simctl spawn --standalone`; sharing the helper must not make it boot.
+- **The simulator stage includes TLS.** `simulatorTlsTests` runs
+  `tls/whole-connection/checks.r3` in an unbooted temporary device: a TLS
+  server and its own client through Network.framework, a certificate naming
+  another host, a self-signed one and a refused upgrade. It compares what the
+  script prints with `checks.txt`, which the JVM's
+  `AHostThatOpensTlsItselfFromTheSourceTest` checks too. It is a dependency of
+  `simulatorSuite`.

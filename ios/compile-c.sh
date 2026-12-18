@@ -6,14 +6,15 @@ output=$3
 jobs=$4
 target=${5:-this-machine}
 apple_flags=(-O2 -fwrapv -pthread -Dsetjmp=_setjmp -Dlongjmp=_longjmp)
+apple_frameworks=(-framework Network -framework Security -framework CoreFoundation)
 case "$target-$(uname -s)" in
     device-Darwin)
         compiler=(xcrun --sdk iphoneos clang -target arm64-apple-ios17.0 "${apple_flags[@]}")
-        libraries=(-lm -liconv)
+        libraries=(-lm -liconv "${apple_frameworks[@]}")
         ;;
     simulator-Darwin)
         compiler=(xcrun --sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator "${apple_flags[@]}")
-        libraries=(-lm -liconv)
+        libraries=(-lm -liconv "${apple_frameworks[@]}")
         ;;
     simulator-*|device-*)
         echo "compile-c.sh: iOS targets are built on a Mac" >&2
@@ -21,7 +22,7 @@ case "$target-$(uname -s)" in
         ;;
     *-Darwin)
         compiler=(clang "${apple_flags[@]}")
-        libraries=(-lm -liconv)
+        libraries=(-lm -liconv "${apple_frameworks[@]}")
         ;;
     *)
         compiler=(gcc -O2 -fwrapv -fno-optimize-crc -pthread)
@@ -54,6 +55,8 @@ for source in jebol_mailbox jebol_engine; do
     "${compiler[@]}" -std=c11 -D_GNU_SOURCE -D_DARWIN_C_SOURCE -Wall -Wextra -Werror -pedantic \
         -I "$own_c" -iquote "$generated" -c "$own_c/$source.c" -o "$objects/$source.o"
 done
+"${compiler[@]}" -std=gnu11 -D_GNU_SOURCE -D_DARWIN_C_SOURCE -Wall -Wextra -Werror \
+    -I "$own_c" -c "$own_c/jebol_tls.c" -o "$objects/jebol_tls.o"
 rm -f "$output.a"
 ar rcs "$output.a" "$objects"/*.o
 "${compiler[@]}" "$own_c/jebol_entry.c" "$output.a" -o "$output" "${libraries[@]}"

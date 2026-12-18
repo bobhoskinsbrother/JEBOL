@@ -8,6 +8,9 @@ public interface SecureTransport {
 
     SecureSession startServer(List<byte[]> certificateChain, RsaServerKey key);
 
+    default void prepareServer(int portNumber, List<byte[]> certificateChain, RsaServerKey key) {
+    }
+
     static SecureTransport none() {
         return new SecureTransport() {
 

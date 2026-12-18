@@ -10,7 +10,7 @@ case "$target-$(uname -s)" in
     simulator-Darwin)
         compiler=(xcrun --sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator)
         discard=("-Wl,-dead_strip")
-        libraries=(-lm -liconv)
+        libraries=(-lm -liconv -framework Network -framework Security -framework CoreFoundation)
         ;;
     simulator-*)
         echo "compile-runtime-checks.sh: the iOS simulator is built on a Mac" >&2
@@ -19,7 +19,7 @@ case "$target-$(uname -s)" in
     *-Darwin)
         compiler=(clang)
         discard=("-Wl,-dead_strip")
-        libraries=(-lm -liconv)
+        libraries=(-lm -liconv -framework Network -framework Security -framework CoreFoundation)
         ;;
     *)
         compiler=(gcc)

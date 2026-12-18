@@ -1,16 +1,22 @@
 package org.jebol.ios;
 
+import org.jebol.domain.eval.crypto.Pkcs12;
+import org.jebol.domain.host.DigestPort;
 import org.jebol.domain.host.HostNames;
 import org.jebol.domain.host.NetworkPort;
+import org.jebol.domain.host.WholeConnectionTls;
 import org.teavm.interop.Address;
 import org.teavm.interop.Import;
 import org.teavm.interop.c.Include;
 
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -21,6 +27,8 @@ final class NativeSockets implements NetworkPort {
     private static final int LONGEST_NAME = 1025;
     private static final int LONGEST_ERROR_TEXT = 256;
     private static final int LAST_ASCII_PLUS_ONE = 0x80;
+    private static final int SECRET_OCTETS = 16;
+    private static final SecureRandom SECRETS = new SecureRandom();
     private static final int READABLE = jebol_net_poll_flag(0);
     private static final int WRITABLE = jebol_net_poll_flag(1);
     private static final int BROKEN = jebol_net_poll_flag(2) | jebol_net_poll_flag(3) | jebol_net_poll_flag(4);
@@ -38,6 +46,16 @@ final class NativeSockets implements NetworkPort {
 
     private final List<Watched> watched = new ArrayList<>();
     private final ArrayDeque<Runnable> due = new ArrayDeque<>();
+    private final WholeConnectionTls secure;
+    private final DigestPort digests;
+    private final Map<Integer, Stream> secureStreams = new HashMap<>();
+    private final Map<Integer, SecureListening> secureListeners = new HashMap<>();
+    private final TlsEvents tlsEvents = new TlsEvents();
+
+    NativeSockets(WholeConnectionTls secure, DigestPort digests) {
+        this.secure = secure;
+        this.digests = digests;
+    }
 
     boolean pollFor(int milliseconds) {
         boolean delivered = deliverDue();
@@ -73,6 +91,9 @@ final class NativeSockets implements NetworkPort {
             } else if (each instanceof Listener listener) {
                 listener.close();
             }
+        }
+        for (SecureListening listening : List.copyOf(secureListeners.values())) {
+            listening.close();
         }
         watched.clear();
         due.clear();
@@ -131,7 +152,11 @@ final class NativeSockets implements NetworkPort {
 
     @Override
     public Connection connect(String address, int portNumber, ConnectionEvents events) {
+        Optional<WholeConnectionTls.Opening> opening = secure.claimClient(portNumber);
         Optional<byte[]> resolved = resolve(address);
+        if (opening.isPresent() && resolved.isPresent()) {
+            return connectSecurely(resolved.get(), portNumber, opening.get(), events);
+        }
         int descriptor = resolved.map(ipv4 -> jebol_net_connect(Address.ofData(ipv4), portNumber)).orElse(-1);
         Stream connection = new Stream(descriptor, events, true);
         if (resolved.isEmpty()) {
@@ -144,8 +169,104 @@ final class NativeSockets implements NetworkPort {
         return connection;
     }
 
+    private Connection connectSecurely(byte[] ipv4, int portNumber, WholeConnectionTls.Opening opening,
+                                       ConnectionEvents events) {
+        NativeTls.Opened opened = NativeTls.connect(ipv4, portNumber, opening.hostName());
+        if (opened.id() < 0) {
+            Stream failed = new Stream(-1, events, true);
+            failed.failLater(explain(opened.id()));
+            return failed;
+        }
+        Stream stream = new Stream(opened.descriptor(), events, true);
+        stream.secureId = opened.id();
+        stream.opening = opening;
+        secureStreams.put(opened.id(), stream);
+        watched.add(stream);
+        watchTlsEvents();
+        return stream;
+    }
+
+    private Listener listenSecurely(int portNumber, WholeConnectionTls.ServerIdentity identity, Accepting accepting) {
+        String password = drawPassword();
+        List<byte[]> chain = identity.certificateChain();
+        int id = NativeTls.listen(portNumber, Pkcs12.write(chain, identity.key(), password, digests), password,
+                chain.subList(1, chain.size()));
+        if (id == NativeTls.UNUSABLE_IDENTITY) {
+            throw new Refused("no-connect", "the certificates and key given cannot serve TLS", "a listening server");
+        }
+        if (id < 0) {
+            throw new Refused("no-connect", explain(id), String.valueOf(portNumber));
+        }
+        SecureListening listening = new SecureListening(id, accepting);
+        secureListeners.put(id, listening);
+        watchTlsEvents();
+        return listening;
+    }
+
+    private static String drawPassword() {
+        byte[] secret = new byte[SECRET_OCTETS];
+        SECRETS.nextBytes(secret);
+        StringBuilder written = new StringBuilder();
+        for (byte octet : secret) {
+            written.append(Character.forDigit((octet >> 4) & 0xF, 16)).append(Character.forDigit(octet & 0xF, 16));
+        }
+        return written.toString();
+    }
+
+    private void watchTlsEvents() {
+        if (!watched.contains(tlsEvents)) {
+            watched.add(tlsEvents);
+        }
+    }
+
+    private void drainTlsEvents() {
+        for (Optional<NativeTls.Event> next = NativeTls.nextEvent(); next.isPresent(); next = NativeTls.nextEvent()) {
+            NativeTls.Event event = next.get();
+            switch (event.kind()) {
+                case NativeTls.VERIFY -> judgeChain(event.id());
+                case NativeTls.READY -> Optional.ofNullable(secureStreams.get(event.id()))
+                        .ifPresent(Stream::finishSecureConnecting);
+                case NativeTls.FAILED -> Optional.ofNullable(secureStreams.get(event.id()))
+                        .ifPresent(stream -> stream.failSecurely(event));
+                case NativeTls.ACCEPTED -> acceptSecurely(event.id(), event.other(), event.code());
+                default -> NativeTls.close(event.id());
+            }
+        }
+    }
+
+    private void judgeChain(int id) {
+        Stream stream = secureStreams.get(id);
+        if (stream == null || stream.closed) {
+            NativeTls.answer(id, false);
+            return;
+        }
+        boolean trusted = stream.opening.judge(NativeTls.readChain(id));
+        NativeTls.answer(id, trusted);
+        if (!trusted) {
+            stream.finishSecureConnecting();
+        }
+    }
+
+    private void acceptSecurely(int listenerId, int connectionId, int descriptor) {
+        SecureListening listening = secureListeners.get(listenerId);
+        if (listening == null || listening.closed) {
+            NativeTls.close(connectionId);
+            jebol_net_close(descriptor);
+            return;
+        }
+        Stream accepted = new Stream(descriptor, null, false);
+        accepted.secureId = connectionId;
+        secureStreams.put(connectionId, accepted);
+        watched.add(accepted);
+        accepted.events = listening.accepting.accepted(accepted);
+    }
+
     @Override
     public Listener listen(int portNumber, Accepting accepting) {
+        Optional<WholeConnectionTls.ServerIdentity> identity = secure.claimServer(portNumber);
+        if (identity.isPresent()) {
+            return listenSecurely(portNumber, identity.get(), accepting);
+        }
         int descriptor = jebol_net_listen(portNumber);
         if (descriptor < 0) {
             throw new Refused("no-connect", explain(descriptor), String.valueOf(portNumber));
@@ -198,6 +319,8 @@ final class NativeSockets implements NetworkPort {
         private boolean closed;
         private final ArrayDeque<byte[]> writes = new ArrayDeque<>();
         private int sentOfFirst;
+        private int secureId;
+        private WholeConnectionTls.Opening opening;
 
         private Stream(int descriptor, ConnectionEvents events, boolean connecting) {
             this.descriptor = descriptor;
@@ -225,9 +348,30 @@ final class NativeSockets implements NetworkPort {
                 return 0;
             }
             if (connecting) {
-                return WRITABLE;
+                return secureId == 0 ? WRITABLE : 0;
             }
             return (reading ? READABLE : 0) | (writes.isEmpty() ? 0 : WRITABLE);
+        }
+
+        private void finishSecureConnecting() {
+            if (connecting) {
+                connecting = false;
+                report(ConnectionEvents::connected);
+            }
+        }
+
+        private void failSecurely(NativeTls.Event failure) {
+            if (!connecting) {
+                return;
+            }
+            if (failure.other() == NativeTls.FAILED_TO_SHAKE_HANDS) {
+                opening.failedToShakeHands(NativeTls.readFailure(secureId));
+                finishSecureConnecting();
+                return;
+            }
+            connecting = false;
+            String why = failure.code() > 0 ? explain(-failure.code()) : NativeTls.readFailure(secureId);
+            report(listening -> listening.failed(why));
         }
 
         @Override
@@ -317,6 +461,10 @@ final class NativeSockets implements NetworkPort {
         public void close() {
             if (!closed) {
                 closed = true;
+                if (secureId != 0) {
+                    NativeTls.close(secureId);
+                    secureStreams.remove(secureId);
+                }
                 if (descriptor >= 0) {
                     jebol_net_close(descriptor);
                 }
@@ -325,7 +473,7 @@ final class NativeSockets implements NetworkPort {
 
         @Override
         public Endpoints endpoints() {
-            int[] ends = endsOf(closed ? -1 : descriptor);
+            int[] ends = secureId != 0 && !closed ? NativeTls.readEnds(secureId) : endsOf(closed ? -1 : descriptor);
             return new Endpoints(formatAddress(ends[0]), ends[1], formatAddress(ends[2]), ends[3]);
         }
     }
@@ -377,6 +525,55 @@ final class NativeSockets implements NetworkPort {
             if (!closed) {
                 closed = true;
                 jebol_net_close(descriptor);
+            }
+        }
+    }
+
+    private final class TlsEvents implements Watched {
+
+        @Override
+        public int descriptor() {
+            return NativeTls.eventsDescriptor();
+        }
+
+        @Override
+        public int wanted() {
+            return secureStreams.isEmpty() && secureListeners.isEmpty() ? 0 : READABLE;
+        }
+
+        @Override
+        public void happened(int happened) {
+            drainTlsEvents();
+        }
+
+        @Override
+        public boolean isClosed() {
+            return false;
+        }
+    }
+
+    private final class SecureListening implements Listener {
+
+        private final int id;
+        private final Accepting accepting;
+        private boolean closed;
+
+        private SecureListening(int id, Accepting accepting) {
+            this.id = id;
+            this.accepting = accepting;
+        }
+
+        @Override
+        public int localPort() {
+            return NativeTls.listenerPort(id);
+        }
+
+        @Override
+        public void close() {
+            if (!closed) {
+                closed = true;
+                secureListeners.remove(id);
+                NativeTls.close(id);
             }
         }
     }
