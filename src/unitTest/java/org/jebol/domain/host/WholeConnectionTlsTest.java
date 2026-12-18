@@ -133,7 +133,7 @@ class WholeConnectionTlsTest {
         @DisplayName("ends the session at its beginning with the host's reason when the handshake fails otherwise")
         void handshakeFails() {
             SecureSession session = startTrusting("example.test", 443);
-            transport.claimClient(443).orElseThrow().failedToShakeHands("the server offered no common protocol");
+            transport.claimClient(443).orElseThrow().reportHandshakeFailure("the server offered no common protocol");
 
             assertThat(session.begin().failure())
                     .contains(new SecureSession.Failure.Refused("the server offered no common protocol"));

@@ -18,7 +18,7 @@ public final class WholeConnectionTls implements SecureTransport {
 
         boolean judge(List<byte[]> chain);
 
-        void failedToShakeHands(String why);
+        void reportHandshakeFailure(String why);
     }
 
     public record ServerIdentity(List<byte[]> certificateChain, RsaServerKey key) {
@@ -109,7 +109,7 @@ public final class WholeConnectionTls implements SecureTransport {
         }
 
         @Override
-        public void failedToShakeHands(String why) {
+        public void reportHandshakeFailure(String why) {
             if (failure.isEmpty()) {
                 failure = Optional.of(new Failure.Refused(why));
             }

@@ -47,7 +47,7 @@ final class BridgeRun {
             NativePause pause = new NativePause(sockets);
             OneSurfaceScreen screen = BridgeViewer.showOn(host.carriedFiles());
             HostPorts ports = host.withFiles(files).withNetwork(sockets).withPause(pause).withScreen(screen);
-            Interpreter interpreter = Interpreter.createOn(SecureHost.secure(ports, secure, List.of()),
+            Interpreter interpreter = Interpreter.createOn(SecureHost.addTls(ports, secure, List.of()),
                     NativeBridge::print, bounds());
             pause.whenEscaping(interpreter::escape);
             ScriptOutcome outcome = interpreter.run(source);

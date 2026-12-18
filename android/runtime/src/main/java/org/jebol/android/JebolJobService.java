@@ -13,7 +13,7 @@ public final class JebolJobService extends JobService {
     public boolean onStartJob(JobParameters params) {
         String name = params.getExtras().getString(AndroidBackground.NAME, "");
         InterpreterThreads.start("jebol-scheduled-job", () -> {
-            HeadlessFiring.deliver(this, new Fired(Firing.Kind.JOB, name));
+            AppSession.dispatch(this, new Fired(Firing.Kind.JOB, name));
             jobFinished(params, false);
         });
         return true;

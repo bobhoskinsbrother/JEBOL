@@ -197,7 +197,7 @@ record ParsedCertificate(
         return !moment.isBefore(notBefore) && !moment.isAfter(notAfter);
     }
 
-    boolean isNamedIssuerOf(ParsedCertificate certificate) {
+    boolean isIssuerNamedBy(ParsedCertificate certificate) {
         return Arrays.equals(subject, certificate.issuer);
     }
 

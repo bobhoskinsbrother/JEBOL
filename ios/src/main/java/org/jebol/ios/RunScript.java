@@ -36,11 +36,11 @@ public final class RunScript {
         if (arguments.length == 1 && arguments[0].equals("--bridge")) {
             BridgeRun.run(host);
         } else {
-            ScriptRun.run(SecureHost.secure(host, secure, readAuthoritiesNamedIn(arguments)), arguments);
+            ScriptRun.run(SecureHost.addTls(host, secure, readAuthoritiesArgument(arguments)), arguments);
         }
     }
 
-    private static List<byte[]> readAuthoritiesNamedIn(String[] arguments) {
+    private static List<byte[]> readAuthoritiesArgument(String[] arguments) {
         if (arguments.length < AUTHORITIES_ARGUMENT + 1) {
             return List.of();
         }
