@@ -131,6 +131,7 @@ final class NativeRuntime {
             jebol_engine_paint_offscreen_with(paintOffscreen, nil)
             jebol_engine_code_images_with(decodeImage, encodeImage, nil)
             jebol_engine_convert_host_names_with(convertHostName, nil)
+            jebol_engine_schedule_wakes_with(wakeScheduler, nil)
             let status = root.path.withCString { path in
                 jebol_engine_start(path, 0, 4 * 1024 * 1024, receiveNativeMessage,
                                    Unmanaged.passUnretained(delivery).toOpaque())
@@ -174,6 +175,15 @@ final class NativeRuntime {
         let bytes = Data(line.utf8)
         return bytes.withUnsafeBytes { buffer in
             jebol_engine_input(runID, buffer.baseAddress, buffer.count)
+        } != 0
+    }
+
+    @discardableResult
+    func fire(_ kind: jebol_firing_kind, name: String = "") -> Bool {
+        guard startupError == nil else { return false }
+        let bytes = Data(name.utf8)
+        return bytes.withUnsafeBytes { buffer in
+            jebol_engine_fire(kind, buffer.baseAddress, buffer.count)
         } != 0
     }
 

@@ -1,31 +1,35 @@
 package org.jebol.ios;
 
-import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
 import org.jebol.application.OneSurfaceScreen;
 import org.jebol.application.ScriptOutcome;
+import org.jebol.domain.host.BackgroundPort;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.HostService;
-import org.jebol.domain.host.WholeConnectionTls;
 
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
 
 final class BridgeRun {
+
+    private static final Duration HEADLESS_TIME_LIMIT = Duration.ofSeconds(25);
 
     private BridgeRun() {
     }
 
     static void run(HostPorts host) {
         Path root = Path.of(NativeBridge.root());
+        BridgeFirings firings = new BridgeFirings(root,
+                (heard, background) -> startHeadless(host, root, heard, background));
         NativeBridge.ready();
         for (int length; (length = NativeBridge.nextLength()) != -1;) {
             if (length == -2) {
                 NativeInterruptions.collectIfRequested();
+            } else if (length == NativeBridge.FIRINGS_ARRIVED) {
+                firings.hear();
             } else {
-                runNext(host, root, length);
+                runNext(host, root, firings, length);
             }
         }
     }
@@ -34,31 +38,38 @@ final class BridgeRun {
         return Bounds.standard().withTimeLimit(Duration.ofMinutes(10))
                 .grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY).grant(HostService.CLOCK)
                 .grant(HostService.WINDOWS).grant(HostService.NAVIGATION).grant(HostService.NETWORK)
-                .grant(HostService.CERTIFICATES);
+                .grant(HostService.CERTIFICATES).grant(HostService.SCHEDULED_JOB).grant(HostService.ALARM)
+                .grant(HostService.FOREGROUND_SERVICE);
     }
 
-    private static void runNext(HostPorts host, Path root, int length) {
-        FileSystemPort files = FileSystemPort.rootFileSystem(root);
-        WholeConnectionTls secure = new WholeConnectionTls();
-        NativeSockets sockets = new NativeSockets(secure, host.digests());
+    private static HeadlessRun startHeadless(HostPorts host, Path root, BridgeFirings firings,
+            BackgroundPort background) {
+        RunResources resources = new RunResources(host, root, firings);
+        Interpreter interpreter = Interpreter.createOn(resources.attachTo(host, background), System.out::print,
+                bounds().withTimeLimit(HEADLESS_TIME_LIMIT));
+        resources.pause().whenEscaping(interpreter::escape);
+        return new HeadlessRun(resources, interpreter);
+    }
+
+    private static void runNext(HostPorts host, Path root, BridgeFirings firings, int length) {
         String conclusion = "FAILED";
-        try {
-            String source = NativeBridge.source(length);
-            NativePause pause = new NativePause(sockets);
-            OneSurfaceScreen screen = BridgeViewer.showOn(host.carriedFiles());
-            HostPorts ports = host.withFiles(files).withNetwork(sockets).withPause(pause).withScreen(screen);
-            Interpreter interpreter = Interpreter.createOn(SecureHost.addTls(ports, secure, List.of()),
-                    NativeBridge::print, bounds());
-            pause.whenEscaping(interpreter::escape);
-            ScriptOutcome outcome = interpreter.run(source);
-            conclusion = outcome.conclusion().name();
-            NativeBridge.result(interpreter.display(outcome));
-        } catch (Throwable failure) {
-            conclusion = NativeBridge.shouldStop() ? "CANCELLED" : "FAILED";
-            NativeBridge.error(failure.getClass().getName() + ": " + failure.getMessage());
+        firings.registerRunningApp();
+        try (RunResources resources = new RunResources(host, root, firings)) {
+            try {
+                String source = NativeBridge.source(length);
+                OneSurfaceScreen screen = BridgeViewer.showOn(host.carriedFiles());
+                HostPorts ports = resources.attachTo(host, firings.background()).withScreen(screen);
+                Interpreter interpreter = Interpreter.createOn(ports, NativeBridge::print, bounds());
+                resources.pause().whenEscaping(interpreter::escape);
+                ScriptOutcome outcome = interpreter.run(source);
+                conclusion = outcome.conclusion().name();
+                NativeBridge.result(interpreter.display(outcome));
+            } catch (Throwable failure) {
+                conclusion = NativeBridge.shouldStop() ? "CANCELLED" : "FAILED";
+                NativeBridge.error(failure.getClass().getName() + ": " + failure.getMessage());
+            }
         } finally {
-            files.letGoOfEveryHeldFile();
-            sockets.closeEverything();
+            firings.unregisterRunningApp();
             NativeBridge.finish(conclusion);
         }
     }

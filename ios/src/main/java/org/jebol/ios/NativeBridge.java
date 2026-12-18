@@ -5,11 +5,14 @@ import org.teavm.interop.Import;
 import org.teavm.interop.c.Include;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 
 final class NativeBridge {
 
     static final int ESCAPE = 1;
     static final int MEMORY_WARNING = 2;
+    static final int FIRINGS_ARRIVED = -3;
+    private static final int FIRING_ALARM = 2;
     private static final byte[] INPUT = new byte[4096];
 
     private NativeBridge() {
@@ -155,4 +158,72 @@ final class NativeBridge {
     @Import(name = "jebol_bridge_event_processed")
     @Include("jebol_engine.h")
     static native void eventProcessed(int kind);
+
+    record Arrival(boolean isAlarm, String name) {
+    }
+
+    static Optional<Arrival> nextFiring() {
+        byte[] name = new byte[INPUT.length];
+        int[] kind = new int[1];
+        int length = nextFiring(Address.ofData(name), name.length, Address.ofData(kind));
+        if (length < 0) {
+            return Optional.empty();
+        }
+        return Optional.of(new Arrival(kind[0] == FIRING_ALARM, new String(name, 0, length, StandardCharsets.UTF_8)));
+    }
+
+    static void wakeAt(int[] moment) {
+        wakeAt(Address.ofData(moment));
+    }
+
+    static void scheduleNotification(String name, int[] moment, int repeat) {
+        byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
+        scheduleNotification(Address.ofData(bytes), bytes.length, Address.ofData(moment), repeat);
+    }
+
+    static void cancelNotification(String name) {
+        byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
+        cancelNotification(Address.ofData(bytes), bytes.length);
+    }
+
+    static boolean keepRunning(String purpose) {
+        byte[] bytes = purpose.getBytes(StandardCharsets.UTF_8);
+        return keepRunning(Address.ofData(bytes), bytes.length) != 0;
+    }
+
+    @Import(name = "jebol_bridge_next_firing")
+    @Include("jebol_engine.h")
+    private static native int nextFiring(Address name, int capacity, Address kind);
+
+    @Import(name = "jebol_bridge_firings_handled")
+    @Include("jebol_engine.h")
+    static native void reportFiringsHandled();
+
+    @Import(name = "jebol_bridge_can_wake")
+    @Include("jebol_engine.h")
+    static native boolean canWake();
+
+    @Import(name = "jebol_bridge_wake_at")
+    @Include("jebol_engine.h")
+    private static native void wakeAt(Address moment);
+
+    @Import(name = "jebol_bridge_stop_waking")
+    @Include("jebol_engine.h")
+    static native void stopWaking();
+
+    @Import(name = "jebol_bridge_schedule_notification")
+    @Include("jebol_engine.h")
+    private static native void scheduleNotification(Address name, int length, Address moment, int repeat);
+
+    @Import(name = "jebol_bridge_cancel_notification")
+    @Include("jebol_engine.h")
+    private static native void cancelNotification(Address name, int length);
+
+    @Import(name = "jebol_bridge_keep_running")
+    @Include("jebol_engine.h")
+    private static native int keepRunning(Address purpose, int length);
+
+    @Import(name = "jebol_bridge_stop_keeping_running")
+    @Include("jebol_engine.h")
+    static native void stopKeepingRunning();
 }

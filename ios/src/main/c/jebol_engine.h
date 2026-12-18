@@ -12,8 +12,24 @@ typedef enum {
     JEBOL_BRIDGE_EVENT = 6,
     JEBOL_BRIDGE_STOPPED = 7,
     JEBOL_BRIDGE_DRAW = 8,
-    JEBOL_BRIDGE_TYPING = 9
+    JEBOL_BRIDGE_TYPING = 9,
+    JEBOL_BRIDGE_FIRINGS_HANDLED = 10
 } jebol_bridge_kind;
+
+typedef enum {
+    JEBOL_FIRING_WAKE = 1,
+    JEBOL_FIRING_ALARM = 2
+} jebol_firing_kind;
+
+typedef struct {
+    void (*wake_at)(void *context, const int32_t *moment);
+    void (*stop_waking)(void *context);
+    void (*schedule_notification)(void *context, const uint8_t *name, size_t length, const int32_t *moment,
+        int32_t repeat);
+    void (*cancel_notification)(void *context, const uint8_t *name, size_t length);
+    int32_t (*keep_running)(void *context, const uint8_t *purpose, size_t length);
+    void (*stop_keeping_running)(void *context);
+} jebol_wake_scheduler;
 
 typedef enum {
     JEBOL_EVENT_ESCAPE = 1,
@@ -55,6 +71,8 @@ int jebol_engine_input(uint64_t run_id, const void *line, size_t length);
 void jebol_engine_paint_offscreen_with(jebol_offscreen_painter painter, void *context);
 void jebol_engine_code_images_with(jebol_image_decoder decoder, jebol_image_encoder encoder, void *context);
 void jebol_engine_convert_host_names_with(jebol_host_name_converter converter, void *context);
+void jebol_engine_schedule_wakes_with(const jebol_wake_scheduler *scheduler, void *context);
+int jebol_engine_fire(jebol_firing_kind kind, const void *name, size_t length);
 void jebol_engine_shutdown(void);
 int jebol_engine_join(void);
 int64_t jebol_engine_heap_limit(void);
@@ -81,5 +99,14 @@ int32_t jebol_bridge_decode_image(const void *encoded, int32_t length, int32_t f
 int32_t jebol_bridge_encode_image(const void *rgba, int32_t wide, int32_t high, const void *type, int32_t type_length);
 int32_t jebol_bridge_take_coded(void *out, int32_t capacity);
 int32_t jebol_bridge_ascii_host_name(const void *name, int32_t length, void *ascii, int32_t capacity);
+int32_t jebol_bridge_next_firing(void *name, int32_t capacity, int32_t *kind);
+void jebol_bridge_firings_handled(void);
+int32_t jebol_bridge_can_wake(void);
+void jebol_bridge_wake_at(const int32_t *moment);
+void jebol_bridge_stop_waking(void);
+void jebol_bridge_schedule_notification(const void *name, int32_t length, const int32_t *moment, int32_t repeat);
+void jebol_bridge_cancel_notification(const void *name, int32_t length);
+int32_t jebol_bridge_keep_running(const void *purpose, int32_t length);
+void jebol_bridge_stop_keeping_running(void);
 void jebol_bridge_finish(const void *conclusion, int32_t length);
 void jebol_bridge_event_processed(int32_t kind);

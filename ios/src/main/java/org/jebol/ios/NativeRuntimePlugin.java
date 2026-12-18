@@ -39,6 +39,24 @@ public class NativeRuntimePlugin implements TeaVMPlugin {
         host.add(new CollectionKeepsNextObjectIntact());
         host.add(new Utf8EncoderKeepsSurrogatePairsWhole());
         host.add(new NativeInterruptionChecks());
+        host.add(new FolderTreeFromTheRoot());
+    }
+
+    private static final class FolderTreeFromTheRoot implements ClassHolderTransformer {
+
+        private static final ValueType PATH = ValueType.object("java.nio.file.Path");
+        private static final ValueType ATTRIBUTES = ValueType.arrayOf(
+                ValueType.object("java.nio.file.attribute.FileAttribute"));
+
+        @Override
+        public void transformClass(ClassHolder holder, ClassHolderTransformerContext context) {
+            if (!holder.getName().equals("java.nio.file.Files")) {
+                return;
+            }
+            MethodHolder create = holder.getMethod(new MethodDescriptor("createDirectories", PATH, ATTRIBUTES, PATH));
+            ProgramEmitter emitter = ProgramEmitter.create(create, context.getHierarchy());
+            emitter.invoke(FolderTree.class.getName(), "createWithParents", PATH, emitter.var(1, PATH)).returnValue();
+        }
     }
 
     private static final class NativeInterruptionChecks implements ClassHolderTransformer {

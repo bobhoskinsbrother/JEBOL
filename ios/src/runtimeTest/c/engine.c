@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdatomic.h>
@@ -15,7 +16,7 @@
 #include <TargetConditionals.h>
 #endif
 
-enum { RUNS = 32, TEXT_CAPACITY = 4096 };
+enum { RUNS = 40, TEXT_CAPACITY = 4096 };
 
 typedef struct {
     pthread_mutex_t mutex;
@@ -29,6 +30,8 @@ typedef struct {
     uint64_t blocked_run;
     jebol_bridge_kind blocked_kind;
     int release_callback;
+    int firings_handled;
+    char asked[TEXT_CAPACITY];
     int sequence;
     int finished_at[RUNS];
     int result_at[RUNS];
@@ -109,6 +112,8 @@ static void receive(void *context, uint64_t run, jebol_bridge_kind kind,
         copy_text(seen->typing[run], bytes, length);
     } else if (kind == JEBOL_BRIDGE_STOPPED) {
         seen->stopped = 1;
+    } else if (kind == JEBOL_BRIDGE_FIRINGS_HANDLED) {
+        seen->firings_handled++;
     }
     seen->observed_collections = atomic_load_explicit(&full_collections, memory_order_acquire);
     pthread_cond_broadcast(&seen->changed);
@@ -223,6 +228,90 @@ static int32_t convert_stand_in(void *context, const uint8_t *name, size_t lengt
     if (length != strlen(known) || memcmp(name, known, length) != 0 || capacity < strlen(converted)) return -1;
     memcpy(ascii, converted, strlen(converted));
     return (int32_t) strlen(converted);
+}
+
+static void record_asked(observations *seen, const char *format, ...) {
+    require(pthread_equal(pthread_self(), seen->runtime), "the scheduler is asked on the runtime thread");
+    pthread_mutex_lock(&seen->mutex);
+    size_t used = strlen(seen->asked);
+    va_list arguments;
+    va_start(arguments, format);
+    int written = vsnprintf(seen->asked + used, TEXT_CAPACITY - used, format, arguments);
+    va_end(arguments);
+    require(written > 0 && used + (size_t) written < TEXT_CAPACITY, "what the scheduler was asked fits");
+    pthread_cond_broadcast(&seen->changed);
+    pthread_mutex_unlock(&seen->mutex);
+}
+
+static long minutes_ahead(const int32_t *moment) {
+    struct tm local = {
+        .tm_year = moment[0] - 1900, .tm_mon = moment[1] - 1, .tm_mday = moment[2],
+        .tm_hour = moment[3], .tm_min = moment[4], .tm_sec = moment[5], .tm_isdst = -1
+    };
+    return (long) ((difftime(mktime(&local), time(NULL)) + 30) / 60);
+}
+
+static void wake_at_stand_in(void *context, const int32_t *moment) {
+    record_asked(context, "wake in %ld; ", minutes_ahead(moment));
+}
+
+static void stop_waking_stand_in(void *context) {
+    record_asked(context, "stop waking; ");
+}
+
+static void notify_stand_in(void *context, const uint8_t *name, size_t length, const int32_t *moment,
+        int32_t repeat) {
+    record_asked(context, "notify %.*s in %ld repeat %d; ", (int) length, (const char *) name,
+        minutes_ahead(moment), repeat);
+}
+
+static void cancel_notification_stand_in(void *context, const uint8_t *name, size_t length) {
+    record_asked(context, "cancel %.*s; ", (int) length, (const char *) name);
+}
+
+static int32_t keep_running_stand_in(void *context, const uint8_t *purpose, size_t length) {
+    record_asked(context, "keep running %.*s; ", (int) length, (const char *) purpose);
+    return 1;
+}
+
+static void stop_keeping_running_stand_in(void *context) {
+    record_asked(context, "stop keeping running; ");
+}
+
+static const jebol_wake_scheduler scheduler_stand_in = {
+    .wake_at = wake_at_stand_in,
+    .stop_waking = stop_waking_stand_in,
+    .schedule_notification = notify_stand_in,
+    .cancel_notification = cancel_notification_stand_in,
+    .keep_running = keep_running_stand_in,
+    .stop_keeping_running = stop_keeping_running_stand_in
+};
+
+static void await_firings_handled(observations *seen, int count) {
+    pthread_mutex_lock(&seen->mutex);
+    struct timespec deadline;
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_sec += 30;
+    while (seen->firings_handled < count) {
+        if (pthread_cond_timedwait(&seen->changed, &seen->mutex, &deadline) == ETIMEDOUT) {
+            require(0, "the firing is handled");
+        }
+    }
+    pthread_mutex_unlock(&seen->mutex);
+}
+
+static void require_asked(observations *seen, uint64_t run, const char *expected, const char *description) {
+    if (strcmp(seen->asked, expected) != 0) {
+        fprintf(stderr, "Run %llu printed: %s\nIts result: %s\n", (unsigned long long) run,
+            seen->output[run], seen->result[run]);
+    }
+    require_text(seen->asked, expected, description);
+}
+
+static void clear_asked(observations *seen) {
+    pthread_mutex_lock(&seen->mutex);
+    seen->asked[0] = '\0';
+    pthread_mutex_unlock(&seen->mutex);
 }
 
 static char offscreen_drawing[TEXT_CAPACITY];
@@ -486,14 +575,47 @@ int main(int argc, char **argv) {
     await_finished(&seen, 29);
     require_text(seen.result[29], "[\"xn--bcher-kva.de\" \"plain.de\" \"n\xc3\xb6pe.de\"]",
         "the host's converter turns a host name into ASCII, and one it refuses is left as written");
-    submit(30, "print {shutdown} forever []");
-    await_printed(&seen, 30, "shutdown");
+    submit(30, "e: try [alarm 'wake [in 1 minutes] %wake.reb] reduce [e/id make-dir/deep %deep/er/ exists? %deep/er/]");
+    await_finished(&seen, 30);
+    require_text(seen.result[30], "[no-service %deep/er/ dir]",
+        "with no wake scheduler the background answers no-service, and a folder is made with its parents");
+    jebol_engine_schedule_wakes_with(&scheduler_stand_in, &seen);
+    submit(31, "write %wake.reb {write %woke.txt {woke}} "
+        "alarm 'wake [in 1 minutes] %wake.reb scheduled-job 'sync [every 15 minutes] %sync.reb "
+        "foreground-service {Syncing} foreground-service none");
+    await_finished(&seen, 31);
+    require_asked(&seen, 31, "cancel wake; notify wake in 1 repeat 0; wake in 15; "
+        "keep running Syncing; stop keeping running; ",
+        "an alarm is a notification, a job a wake, and a foreground service is asked for by its purpose");
+    require(!jebol_engine_fire(JEBOL_FIRING_ALARM, "", 0), "an alarm firing names its alarm");
+    require(jebol_engine_fire(JEBOL_FIRING_ALARM, "wake", 4), "an alarm firing is accepted while idle");
+    await_firings_handled(&seen, 1);
+    submit(32, "reduce [read/string %woke.txt length? scheduled]");
+    await_finished(&seen, 32);
+    require_text(seen.result[32], "[\"woke\" 1]",
+        "with no script running the alarm's script runs on its own, and a one-off alarm leaves the schedule");
+    submit(33, "write %ring.reb {write %rang.txt {rang}} alarm 'ring [in 1 minutes] %ring.reb "
+        "heard: none system/ports/event/awake: func [event] [heard: event true] "
+        "print {listening} wait [system/ports/event 30] reduce [heard/type heard/data attempt [read/string %rang.txt]]");
+    await_printed(&seen, 33, "listening");
+    require(jebol_engine_fire(JEBOL_FIRING_ALARM, "ring", 4), "an alarm firing is accepted while a script waits");
+    await_finished(&seen, 33);
+    require_text(seen.result[33], "[alarm ring \"rang\"]",
+        "a running script hears the alarm as an event and runs its script itself");
+    await_firings_handled(&seen, 2);
+    clear_asked(&seen);
+    require(jebol_engine_fire(JEBOL_FIRING_WAKE, NULL, 0), "a wake is accepted");
+    await_firings_handled(&seen, 3);
+    require_asked(&seen, 33, "wake in 15; ", "a wake with no job due fires nothing and asks for the next wake");
+    submit(34, "print {shutdown} forever []");
+    await_printed(&seen, 34, "shutdown");
     jebol_engine_shutdown();
     require(jebol_engine_join() == 0 && seen.stopped, "shutdown joins the one runtime thread");
-    require(strcmp(seen.conclusion[30], "CANCELLED") == 0, "shutdown also stops a computing script");
-    require(!jebol_engine_submit(31, "99", 2), "a stopped runtime refuses new work");
+    require(strcmp(seen.conclusion[34], "CANCELLED") == 0, "shutdown also stops a computing script");
+    require(!jebol_engine_submit(35, "99", 2), "a stopped runtime refuses new work");
+    require(!jebol_engine_fire(JEBOL_FIRING_WAKE, NULL, 0), "a stopped runtime refuses a firing");
     require(!jebol_engine_viewport(320, 240), "a stopped runtime refuses a view");
-    require(!input(30, "key left"), "a stopped runtime refuses input");
+    require(!input(34, "key left"), "a stopped runtime refuses input");
     puts("Native interpreter bridge checks passed");
     return 0;
 }

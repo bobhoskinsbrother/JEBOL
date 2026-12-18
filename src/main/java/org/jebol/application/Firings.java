@@ -19,10 +19,17 @@ public final class Firings {
             enqueue(fired);
             return Optional.empty();
         }
-        return background.scriptOf(fired).map(script -> {
-            enqueue(new Fired(fired.kind(), fired.name(), true));
+        return background.scriptOf(fired).map(script -> runHeadless(new Fired(fired.kind(), fired.name(), true),
+                script, headless));
+    }
+
+    private ScriptOutcome runHeadless(Fired started, String script, Supplier<Interpreter> headless) {
+        enqueue(started);
+        try {
             return headless.get().run("do %/" + script.replaceFirst("^/+", ""));
-        });
+        } finally {
+            heard.removeIf(each -> each == started);
+        }
     }
 
     public void enqueue(Fired fired) {

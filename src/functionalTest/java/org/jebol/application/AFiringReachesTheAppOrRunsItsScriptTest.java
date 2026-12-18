@@ -114,6 +114,18 @@ class AFiringReachesTheAppOrRunsItsScriptTest {
     }
 
     @Test
+    @DisplayName("a firing its own script never waited for is not left for the next app to hear")
+    void anUnheardFiringIsNotLeftBehind(@TempDir Path folder) throws Exception {
+        Files.writeString(folder.resolve("sync.reb"), "write %ran.txt {without waiting}", StandardCharsets.UTF_8);
+        AKeptSchedule background = scheduling(new AKeptSchedule(), "sync", "sync.reb");
+
+        firings.dispatch(new Fired(Firing.Kind.JOB, "sync"), background, headlessIn(folder, background));
+
+        assertThat(Files.readString(folder.resolve("ran.txt"), StandardCharsets.UTF_8)).isEqualTo("without waiting");
+        assertThat(firings.takeFired()).isEmpty();
+    }
+
+    @Test
     @DisplayName("a firing whose script the schedule no longer names runs nothing")
     void aFiringWithNoScriptRunsNothing(@TempDir Path folder) {
         AKeptSchedule background = new AKeptSchedule();

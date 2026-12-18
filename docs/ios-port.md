@@ -118,6 +118,7 @@ same runs.
 | The default time zone is UTC | `now` and every file date lose the machine's zone | `ios/`'s `main` sets Java's default zone to the one C names: `TZ`, else the zone database entry `/etc/localtime` links to, which is how Linux, macOS and iOS all name it |
 | The file attributes give every time as the last modified one, and read the size by opening the file and seeking to its end | QUERY's created and accessed dates are wrong, and the query itself, through glibc's `fseek`, reads the file and moves its access time | The plugin makes each attribute read `stat` (`statx` on Linux, for the birth time), as the JDK does |
 | `FileTime`'s constructor drops the `Instant` it is given | Every file time is cut to milliseconds | The plugin rewrites the constructor to keep it |
+| `Files.createDirectories` builds each step with `subpath(0, i)`, which never includes the root | Given an absolute path, every step is looked up and made relative to the working folder: the first call made `home/ben/...` inside `ios/`, and the second found that copy, asked whether the absolute path was a directory, and threw `FileSystemException` | The plugin's `FolderTreeFromTheRoot` makes the method call `FolderTree.createWithParents`, which walks up with `getParent` and makes each missing folder from the root down |
 | A command-line argument holding a four-byte UTF-8 character | The program crashes with a segmentation fault; the same text read from a file runs | None needed on iOS, whose app takes no arguments; the suite runner passes only ASCII |
 | `teavm_file_homeDirectory` reads `getpwuid(getuid())->pw_dir` without checking for `NULL` | Every iOS program crashes the first time it reads any system property, because an iOS process's user is not in the password database | A `getpwuid` linked into the executable asks the real one first and otherwise returns `$HOME` |
 | `Inflater` in raw mode (`nowrap`) needs the extra dummy input byte that Java's `Inflater` documents; the JDK copes without it | `decompress ... 'deflate` and gzip fail on some streams | `Encodings.inflate` passes the byte, which the documented contract asks for on every platform |
@@ -346,8 +347,9 @@ below. Replies to questions JEBOL asks are not yet part of the protocol.
 The view's size is not an event; see the drawing section below.
 
 `BridgeRun` creates a fresh interpreter for each accepted script, rooted in
-the host's folder. It grants files, working-directory changes and the clock,
-not network or device access. Before reporting completion it closes every
+the host's folder. It grants files, working-directory changes, the clock,
+windows, navigation, the network, certificates, scheduled jobs, alarms and
+foreground services, not the other devices. Before reporting completion it closes every
 file held by that run. Variables and ports do not survive, but external
 effects, including writes through a still-open file port, do. Nothing is
 rolled back (decision 89).
@@ -408,6 +410,50 @@ Redirecting the full-collection entry to the native wake function at link
 time (`--defsym=teavm_gc_collectFull=jebol_bridge_wake` on Linux) makes the
 idle warning fail its collection assertion, without changing production
 source or replacing the interpreter.
+
+## The native bridge: firings
+
+A scheduled job, an alarm and a foreground service are the core's
+`WokenBackground`, as on Android they are `AndroidBackground`.
+`WokenBackground` keeps the schedule, and when each job last fired, in a
+folder beside the files root (`JEBOL-background` beside `JEBOL`), out of a
+script's reach. It asks a `WakeScheduler` for the rest. iOS's is
+`IosWakeScheduler`, which calls the functions the host registers with
+`jebol_engine_schedule_wakes_with`:
+
+| The script asks for | `WokenBackground` asks | Swift's `BackgroundWakes` does |
+| --- | --- | --- |
+| `scheduled-job` | a wake at the soonest job's next firing | submits one `BGAppRefreshTaskRequest` with that earliest start, replacing the last |
+| `alarm` | a notification at its first firing, never, daily or weekly repeating | asks for permission to notify, then adds a notification with a calendar trigger. A one-off alarm matches its whole date; a daily one its time of day; a weekly one its weekday and time |
+| `foreground-service` | that the app keep running | on iOS 26 and later submits a `BGContinuedProcessingTaskRequest` titled with the purpose; earlier, refuses, and the script hears `no-service` |
+
+The moment is passed as six numbers, local year to second, and Swift reads
+them in the current calendar. With no scheduler registered, as in the Linux
+build until its checks register one, the background is the core's `none`.
+
+iOS reports back with `jebol_engine_fire`: a wake when it runs the refresh
+task, or an alarm's name when its notification is shown in the app or tapped
+outside it. The firing goes into a mailbox of its own, never discarded
+between runs, and a token into the script mailbox wakes an idle runtime. The
+interpreter thread hands each firing to the core's `Firings`:
+
+- **A script is running:** the pause takes the firing, and the script hears
+  it at its next WAIT, which runs the firing's script first, as on Android.
+- **Nothing is running:** the firing's script runs in an interpreter of its
+  own, with no screen, for at most 25 seconds, the time iOS gives a refresh
+  task. What it prints goes to the log.
+
+A wake fires every job that is due and asks for the next wake. A one-off
+alarm leaves the schedule when it is heard, and its script is still found.
+When every firing taken has been handled, the engine sends
+`JEBOL_BRIDGE_FIRINGS_HANDLED`, and Swift marks the refresh task complete.
+
+What the simulator can check: the notifications. It has no
+`BGTaskScheduler`, so a refresh task never runs there and a continued
+processing task cannot be submitted. The engine checks cover both firings
+with a stand-in scheduler, natively and in the simulator; the app's UI test
+sets an alarm, leaves the app, and taps the banner. iOS itself running a
+refresh task or a continued processing task is unverified (decision 90).
 
 ## The native bridge: drawing
 
