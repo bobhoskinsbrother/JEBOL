@@ -14,7 +14,8 @@ typedef enum {
     JEBOL_BRIDGE_DRAW = 8,
     JEBOL_BRIDGE_TYPING = 9,
     JEBOL_BRIDGE_FIRINGS_HANDLED = 10,
-    JEBOL_BRIDGE_QUESTION = 11
+    JEBOL_BRIDGE_QUESTION = 11,
+    JEBOL_BRIDGE_PLACE = 12
 } jebol_bridge_kind;
 
 typedef enum {
@@ -99,6 +100,7 @@ int64_t jebol_choose_heap_limit(int64_t available, int64_t requested);
 jebol_engine_status jebol_engine_start(const char *root, int64_t requested_heap,
     size_t mailbox_limit, jebol_bridge_receiver receiver, void *context);
 int jebol_engine_submit(uint64_t run_id, const void *source, size_t length);
+int jebol_engine_submit_at(uint64_t run_id, const void *source, size_t length, const void *place, size_t place_length);
 int jebol_engine_stop(uint64_t run_id);
 int jebol_engine_post(uint64_t run_id, jebol_event_kind kind, const void *bytes, size_t length);
 int jebol_engine_memory_warning(void);
@@ -117,6 +119,8 @@ int64_t jebol_engine_heap_limit(void);
 
 int32_t jebol_bridge_next_length(void);
 int32_t jebol_bridge_copy_source(void *out, int32_t capacity);
+int32_t jebol_bridge_copy_place(void *out, int32_t capacity);
+int32_t jebol_bridge_place(const void *bytes, int32_t length);
 int32_t jebol_bridge_copy_root(void *out, int32_t capacity);
 int32_t jebol_bridge_should_stop(void);
 int32_t jebol_bridge_take_memory_warning(void);

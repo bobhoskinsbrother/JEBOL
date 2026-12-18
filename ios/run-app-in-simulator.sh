@@ -6,13 +6,38 @@ if [ -z "${JEBOL_SIMULATOR_DEVICE:-}" ]; then
 fi
 library=$1
 results=$2
+certificates=$3
 rm -rf "$results"
 mkdir -p "$results"
+host_tls=$JEBOL_SIMULATOR_ROOT/host-tls
+rm -rf "$host_tls"
+mkdir -p "$host_tls"
+cp "$certificates/test-root.pem" "$host_tls/test-root.pem"
+openssl pkcs12 -export -in "$certificates/localhost-rsa.pem" -inkey "$certificates/localhost-rsa.key" \
+    -certfile "$certificates/test-intermediate.pem" -passout pass:jebol -out "$host_tls/localhost.p12"
+export TEST_RUNNER_JEBOL_HOST_TLS=$host_tls
+if xcrun simctl get_app_container "$JEBOL_SIMULATOR_DEVICE" org.jebol.ios.app >/dev/null 2>&1; then
+    xcrun simctl uninstall "$JEBOL_SIMULATOR_DEVICE" org.jebol.ios.app
+fi
+local_files=$(xcrun simctl get_app_container "$JEBOL_SIMULATOR_DEVICE" com.apple.DocumentsApp groups 2>/dev/null \
+    | awk '$1 == "group.com.apple.FileProvider.LocalStorage" { $1 = ""; sub(/^ /, ""); print }')
+if [ -n "$local_files" ] && [ -d "$local_files/File Provider Storage" ]; then
+    echo "emptying the simulator's On My iPhone files: $local_files/File Provider Storage"
+    find "$local_files/File Provider Storage" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+    mkdir "$local_files/File Provider Storage/jebol-tests"
+else
+    echo "no On My iPhone files found for the simulator (group path: '${local_files}')"
+fi
 bundle_on_the_simulators_drive=$JEBOL_SIMULATOR_ROOT/Tests.xcresult
 rm -rf "$bundle_on_the_simulators_drive"
+only_these=()
+if [ -n "${JEBOL_ONLY_TESTING:-}" ]; then
+    IFS=: read -r -a named <<<"$JEBOL_ONLY_TESTING"
+    for test in "${named[@]}"; do only_these+=("-only-testing:${test//.//}"); done
+fi
 status=0
 perl -e 'alarm 900; exec @ARGV or die "cannot run $ARGV[0]: $!"' \
-    xcodebuild -project "$here/app/Jebol.xcodeproj" -scheme Jebol -configuration Debug \
+    xcodebuild -project "$here/app/Jebol.xcodeproj" -scheme Jebol -configuration Debug ${only_these[@]+"${only_these[@]}"} \
     -sdk iphonesimulator -destination "id=$JEBOL_SIMULATOR_DEVICE" \
     -derivedDataPath "$JEBOL_SIMULATOR_ROOT/DerivedData" \
     -resultBundlePath "$bundle_on_the_simulators_drive" \

@@ -6,6 +6,8 @@ import org.jebol.domain.host.BackgroundPort;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.WholeConnectionTls;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -21,6 +23,7 @@ final class RunResources implements AutoCloseable {
     private final CameraHub camera;
     private final MidiHub midi;
     private final Runnable hearFirings;
+    private final List<byte[]> authorities;
 
     RunResources(HostPorts host, Path root, BridgeFirings firings) {
         midi = firings.midi();
@@ -28,6 +31,7 @@ final class RunResources implements AutoCloseable {
         notifications = firings.notifications();
         location = firings.location();
         camera = firings.camera();
+        authorities = authoritiesBeside(root);
         files = FileSystemPort.rootFileSystem(root);
         filesWithPicks = new MountedFiles(files, IosPickedFiles.MOUNT_FOLDER,
                 new IosPickedFiles(IosPickedFiles.tableBeside(root)));
@@ -52,7 +56,19 @@ final class RunResources implements AutoCloseable {
                 .withLocation(new IosLocation(questions, location))
                 .withCamera(new IosCamera(questions, camera))
                 .withMidiDevices(new IosMidiDevices(questions, midi, hearFirings));
-        return SecureHost.addTls(ports, secure, List.of());
+        return SecureHost.addTls(ports, secure, authorities);
+    }
+
+    private static List<byte[]> authoritiesBeside(Path root) {
+        Path trust = root.resolveSibling(root.getFileName() + "-trust.pem");
+        if (!Files.isRegularFile(trust)) {
+            return List.of();
+        }
+        try {
+            return SecureHost.readAuthorities(trust);
+        } catch (IOException unreadable) {
+            return List.of();
+        }
     }
 
     @Override

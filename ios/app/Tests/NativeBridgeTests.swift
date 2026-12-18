@@ -1,3 +1,4 @@
+import OSLog
 import XCTest
 import UIKit
 @testable import JebolApp
@@ -66,6 +67,25 @@ final class NativeBridgeTests: XCTestCase {
         defer { runtime.removeObserver(token) }
         run = try runtime.submit("reduce [6 * 7 length? {🙂}]")
         wait(for: [finished], timeout: 15)
+    }
+
+    func testWhatAScriptPrintsIsAWholeLineInTheUnifiedLogUnderTheScriptCategory() throws {
+        let runtime = NativeRuntime.shared
+        let finished = expectation(description: "the printing script ends")
+        var run: UInt64 = 0
+        let token = runtime.observe { message in
+            if message.runID == run && message.kind == JEBOL_BRIDGE_FINISHED { finished.fulfill() }
+        }
+        defer { runtime.removeObserver(token) }
+        let started = Date()
+        run = try runtime.submit("print {hello, log} prin {held } print {until it ends}")
+        wait(for: [finished], timeout: 15)
+        let store = try OSLogStore(scope: .currentProcessIdentifier)
+        let scriptLines = NSPredicate(format: "subsystem == %@ AND category == %@",
+                                      Bundle.main.bundleIdentifier ?? "JEBOL", "script")
+        let logged = try store.getEntries(at: store.position(date: started), matching: scriptLines)
+            .compactMap { ($0 as? OSLogEntryLog)?.composedMessage }
+        XCTAssertEqual(logged, ["hello, log", "held until it ends"])
     }
 
     @MainActor

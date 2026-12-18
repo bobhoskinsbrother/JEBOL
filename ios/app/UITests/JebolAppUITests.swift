@@ -1,9 +1,25 @@
 import CoreLocation
+import Network
 import XCTest
 
 final class JebolAppUITests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        if (testRun?.totalFailureCount ?? 0) > 0 {
+            let app = XCUIApplication()
+            let status = app.staticTexts["status"]
+            let result = app.staticTexts["result"]
+            print("after failing: status \(status.exists ? status.label : "none"), result \(result.exists ? result.label : "none")")
+            print("after failing: \(app.debugDescription)")
+        }
+        super.tearDown()
+    }
     func testDisplaysNativeOnePlusTwoAndEvaluatesEditedSource() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         let result = app.staticTexts["result"]
         XCTAssertTrue(result.waitForExistence(timeout: 15))
@@ -15,7 +31,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testStopAndRestartAComputingScript() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: "print {busy} forever []")
@@ -30,7 +46,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testHomeAndReturnStopOldRunAndEvaluateCurrentSource() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: "print {background-busy} forever []")
@@ -44,7 +60,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testAShownGobIsPaintedOnTheSurfaceAtItsSize() throws {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         let surface = self.surface(in: app)
@@ -61,7 +77,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testATapOnTheSurfaceReachesTheScriptWhereItLanded() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: """
@@ -80,7 +96,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testTypingReachesAScriptThatAskedForTheKeyboard() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: """
@@ -97,7 +113,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testSwipesFromTheEdgesMoveTheScriptsHistoryBackAndForward() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: """
@@ -116,7 +132,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testLeavingAndReturningMinimisesAndRestoresAScriptWithAScreen() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: """
@@ -134,7 +150,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testTappingAnAlarmsBannerRunsTheAlarmsScript() {
-        let app = XCUIApplication()
+        let app = freshApp()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let rung = "rung-\(UUID().uuidString.prefix(8)).txt"
         app.launch()
@@ -154,14 +170,17 @@ final class JebolAppUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
         let banner = springboard.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'ring'")).firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 30))
+        if !banner.waitForExistence(timeout: 30) {
+            print("after failing: springboard \(springboard.debugDescription)")
+            XCTFail("the alarm's banner was not shown")
+        }
         banner.tap()
         expectContained(#""rang""#, in: app.staticTexts["result"])
         app.terminate()
     }
 
     func testAPasswordIsTypedIntoTheHostsOwnHiddenField() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: "reduce [request-password request-password]")
@@ -177,7 +196,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testAColourIsChosenInTheSystemsPickerStartingAtTheOneSuggested() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: "request-color/default 10.20.30")
@@ -190,7 +209,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testTheColourPickerStartsAtWhiteWithoutASuggestion() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: "request-color")
@@ -203,7 +222,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testSwipingTheColourPickerAwayAnswersNone() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: "reduce [request-color/default 10.20.30]")
@@ -218,7 +237,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testCancelOnThePasswordDialogAnswersNone() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: "reduce [request-password]")
@@ -232,7 +251,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testBrowsingAFileThatIsNotThereIsRefusedAndShowsNothing() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: "e: try [browse %not-there.txt] e/id")
@@ -243,7 +262,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testBrowsingAFileShowsItInAPreview() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: "write %shown.txt {shown by quick look} browse %shown.txt")
@@ -256,14 +275,19 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testCancellingTheDocumentPickersAnswersNone() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: "reduce [request-file request-dir]")
         app.buttons["run"].tap()
         for _ in 0..<2 {
             let cancel = app.buttons["Cancel"]
-            XCTAssertTrue(cancel.waitForExistence(timeout: 15))
+            let back = app.buttons["DOC.navBarButton.backInHistory"]
+            XCTAssertTrue(cancel.waitForExistence(timeout: 15) || back.exists, "the picker has neither Cancel nor Back")
+            if !cancel.exists {
+                back.tap()
+                XCTAssertTrue(cancel.waitForExistence(timeout: 15), "the picker's top folder has no Cancel")
+            }
             cancel.tap()
         }
         expect("[_ _]", in: app.staticTexts["result"])
@@ -271,7 +295,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testAFileSavedThroughThePickerIsWrittenWhereItWasPut() {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         expect("3", in: app.staticTexts["result"])
         let name = "saved-\(UUID().uuidString.prefix(8)).txt"
@@ -284,8 +308,56 @@ final class JebolAppUITests: XCTestCase {
         app.terminate()
     }
 
+    func testAFilePickedIsReadAndWrittenAtItsPathAndStillReadsThereAfterTheAppIsEndedAndLaunchedAgain() throws {
+        let name = "picked-\(UUID().uuidString.prefix(8)).txt"
+        let app = runningScript("f: request-file/save/file %\(name) write f {first} print {saved}")
+        let move = app.buttons.matching(NSPredicate(format: "label IN {'Move', 'Save', 'Done'}")).firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 15))
+        move.tap()
+        let output = app.staticTexts["output"]
+        expectContained("saved", in: output)
+        replaceSource(in: app, with: """
+            f: request-file print rejoin [{picked } mold f { } read/string f] write f {changed} print {written}
+            """)
+        app.buttons["run"].tap()
+        let pick = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@",
+            String(name.dropLast(4)))).firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 15), "the file saved is not in the picker")
+        pick.tap()
+        expectContained("written", in: output)
+        let picked = try XCTUnwrap(output.label.components(separatedBy: "\n")
+            .first { $0.hasPrefix("picked ") }, output.label)
+        XCTAssertTrue(picked.hasSuffix(" first"), picked)
+        let path = String(picked.dropFirst("picked ".count).dropLast(" first".count))
+        XCTAssertTrue(path.hasPrefix("%/picked/"), path)
+        app.terminate()
+        let again = runningScript("print rejoin [{again } read/string \(path)]")
+        expectContained("again changed", in: again.staticTexts["output"])
+        again.terminate()
+    }
+
+    func testAFolderPickedIsListedAndAFileTheScriptMakesInItIsThereWhenItIsPickedAgain() {
+        let name = "made-\(UUID().uuidString.prefix(8)).txt"
+        let app = runningScript("""
+            d: request-dir write d/\(name) {made here} \
+            print rejoin [{listed } either find read d %\(name) [{yes}] [{no}]] \
+            print rejoin [{read } read/string d/\(name)]
+            """)
+        tapFolderPickersOpen(in: app)
+        let output = app.staticTexts["output"]
+        expectContained("listed yes", in: output)
+        expectContained("read made here", in: output)
+        replaceSource(in: app, with: """
+            d: request-dir print rejoin [{again } either find read d %\(name) [{yes}] [{no}]]
+            """)
+        app.buttons["run"].tap()
+        tapFolderPickersOpen(in: app)
+        expectContained("again yes", in: output)
+        app.terminate()
+    }
+
     func testTappingAScriptsNotificationIsHeardAsAClick() {
-        let app = XCUIApplication()
+        let app = freshApp()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let title = "Tap me \(UUID().uuidString.prefix(8))"
         app.launch()
@@ -308,7 +380,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testAScriptReadsWhereTheDeviceIs() {
-        let app = XCUIApplication()
+        let app = freshApp()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 52.5163, longitude: 13.3777))
         app.launch()
@@ -321,7 +393,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testAScriptWatchingTheDeviceHearsItMove() {
-        let app = XCUIApplication()
+        let app = freshApp()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 52.5163, longitude: 13.3777))
         app.launch()
@@ -346,7 +418,7 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testTurningTheDeviceWidensTheScriptsScreen() throws {
-        let app = XCUIApplication()
+        let app = freshApp()
         app.launch()
         XCUIDevice.shared.orientation = .portrait
         expect("3", in: app.staticTexts["result"])
@@ -417,9 +489,378 @@ final class JebolAppUITests: XCTestCase {
         app.terminate()
     }
 
-    private func openExamples() -> XCUIApplication {
+    private static let aFieldThatSaysWhatIsSelected = """
+        w: view/no-wait [words: field 300x24 {hello world}] \
+        walk: func [gob] [foreach sub any [gob/pane []] [\
+        if all [object? sub/data 'words = select sub/data 'name] [words: sub/data] walk sub]] \
+        walk w \
+        shown: first words/gob/pane \
+        world-at: second map-gob-offset/reverse shown \
+        1x8 + caret-to-offset shown back tail shown/text at words/facets/text-edit 9 \
+        selected: does [any [all [words/state/mark-head \
+        copy/part words/state/mark-head words/state/mark-tail] {nothing}]] \
+        caret: does [either words/state/cursor [index? words/state/cursor] [0]] \
+        loop 4 [wait [gui-event-port 0]] \
+        print rejoin [{world-at } world-at] \
+        was: none \
+        forever [wait [gui-event-port 0:00:00.1] \
+        now-selected: rejoin [selected { at } caret] \
+        if now-selected <> was [was: now-selected print rejoin [{selected } now-selected]]]
+        """
+
+    func testADoubleTapOnAFieldsWordSelectsTheWord() throws {
+        let app = runningScript(Self.aFieldThatSaysWhatIsSelected)
+        let output = app.staticTexts["output"]
+        expectContained("world-at ", in: output)
+        let world = try XCTUnwrap(lastPair(after: "world-at ", in: output.label), output.label)
+        surfaceOrigin(in: app).withOffset(world).doubleTap()
+        expectContained("\nselected world at ", in: output)
+        app.terminate()
+    }
+
+    func testASingleTapOnAFieldsWordPlacesTheCaretThereAndSelectsNothing() throws {
+        let app = runningScript(Self.aFieldThatSaysWhatIsSelected)
+        let output = app.staticTexts["output"]
+        expectContained("world-at ", in: output)
+        let world = try XCTUnwrap(lastPair(after: "world-at ", in: output.label), output.label)
+        surfaceOrigin(in: app).withOffset(world).tap()
+        expectContained("\nselected nothing at 9", in: output)
+        XCTAssertFalse(output.label.contains("selected world"), output.label)
+        app.terminate()
+    }
+
+    func testALongPressOnAFieldsWordSelectsItAndTheMenusCopyPutsItOnTheClipboard() throws {
+        let app = runningScript("""
+            write clipboard:// {} \
+            w: view/no-wait [words: field 300x24 {hello world} box 300x150] \
+            walk: func [gob] [foreach sub any [gob/pane []] [\
+            if all [object? sub/data 'words = select sub/data 'name] [words: sub/data] walk sub]] \
+            walk w \
+            shown: first words/gob/pane \
+            world-at: second map-gob-offset/reverse shown \
+            1x8 + caret-to-offset shown back tail shown/text at words/facets/text-edit 9 \
+            loop 4 [wait [gui-event-port 0]] \
+            print rejoin [{world-at } world-at] \
+            menu-shown: false copied: {} \
+            forever [wait [gui-event-port 0:00:00.1] \
+            if all [not menu-shown block? touch-selection/menu-places not empty? touch-selection/menu-places] [\
+            menu-shown: true print rejoin [{copy-at } touch-menu-place 'copy]] \
+            held: attempt [read clipboard://] \
+            if all [string? held held <> copied] [copied: held print rejoin [{clipboard } held]]]
+            """)
+        let output = app.staticTexts["output"]
+        expectContained("world-at ", in: output)
+        let world = try XCTUnwrap(lastPair(after: "world-at ", in: output.label), output.label)
+        surfaceOrigin(in: app).withOffset(world).press(forDuration: 1.0)
+        expectContained("\ncopy-at ", in: output)
+        let copy = try XCTUnwrap(lastPair(after: "copy-at ", in: output.label), output.label)
+        surfaceOrigin(in: app).withOffset(copy).tap()
+        expectContained("\nclipboard world", in: output)
+        app.terminate()
+    }
+
+    func testTwoFingersMovingUpTogetherScrollAWindowTallerThanTheScreen() throws {
+        let app = runningScript("""
+            w: view/no-wait [box 300x700 box 300x700 box 300x700] \
+            loop 4 [wait [gui-event-port 0]] \
+            was: w/1/offset/y \
+            print rejoin [{middle-at } w/offset + (w/size / 2)] \
+            until [wait [gui-event-port 0:00:00.1] w/1/offset/y <> was] \
+            print rejoin [{scrolled-by } was - w/1/offset/y]
+            """)
+        let output = app.staticTexts["output"]
+        expectContained("middle-at ", in: output)
+        let middle = try XCTUnwrap(lastPair(after: "middle-at ", in: output.label), output.label)
+        let high = surface(in: app).frame.height
+        let start = min(middle.dy + 100, high - 40)
+        try moveTwoFingers(in: app,
+                           from: [CGVector(dx: middle.dx - 50, dy: start), CGVector(dx: middle.dx + 50, dy: start)],
+                           to: [CGVector(dx: middle.dx - 50, dy: start - 200), CGVector(dx: middle.dx + 50, dy: start - 200)])
+        expectContained("\nscrolled-by ", in: output)
+        XCTAssertFalse(output.label.contains("scrolled-by -"), output.label)
+        app.terminate()
+    }
+
+    func testTwoFingersDrawnApartOnAFaceThatTakesOnZoomZoomItByTheChangeInTheirDistance() throws {
+        let app = runningScript("""
+            load-gui \
+            stylize [zoomer: box [actors: [on-zoom: [set 'zoomed zoomed * arg/data set 'how arg/flags]]]] \
+            zoomed: 1.0 how: none \
+            w: view/no-wait [z: zoomer 300x300] \
+            loop 4 [wait [gui-event-port 0]] \
+            print rejoin [{middle-at } w/offset + (w/size / 2)] \
+            until [wait [gui-event-port 0:00:00.1] zoomed >= 2.0] \
+            print rejoin [{zoomed-past-twice } mold how]
+            """)
+        let output = app.staticTexts["output"]
+        expectContained("middle-at ", in: output)
+        let middle = try XCTUnwrap(lastPair(after: "middle-at ", in: output.label), output.label)
+        try moveTwoFingers(in: app,
+                           from: [CGVector(dx: middle.dx - 40, dy: middle.dy), CGVector(dx: middle.dx + 40, dy: middle.dy)],
+                           to: [CGVector(dx: middle.dx - 140, dy: middle.dy), CGVector(dx: middle.dx + 140, dy: middle.dy)])
+        expectContained("\nzoomed-past-twice [touch]", in: output)
+        app.terminate()
+    }
+
+    func testATapOnAWindowReachesItsHandlerAtItsPlaceInTheWindow() {
+        let app = runningScript("""
+            window: view/no-wait make gob! [size: 300x200 color: 200.40.40] window/offset: 10x150 \
+            show system/view/screen-gob \
+            handle-events [name: 'taps priority: 100 handler: func [event] [\
+            if event/type = 'up [print rejoin [{up-at } event/offset]] none]] \
+            print {ready} do-events
+            """)
+        let output = app.staticTexts["output"]
+        expectContained("ready", in: output)
+        surfaceOrigin(in: app).withOffset(CGVector(dx: 110, dy: 200)).tap()
+        expectContained("up-at 100x50", in: output)
+        app.terminate()
+    }
+
+    func testAWindowPlacedPastTheScreensRightEdgeIsShownAgainstItAndATapCountsFromWhereItIsShown() throws {
+        let app = runningScript("""
+            window: view/no-wait make gob! [size: 300x200 color: 40.200.200] window/offset: 5000x150 \
+            show system/view/screen-gob \
+            handle-events [name: 'taps priority: 100 handler: func [event] [\
+            if event/type = 'up [print rejoin [{up-at } event/offset]] none]] \
+            print rejoin [{ready } to integer! system/view/screen-gob/size/x] do-events
+            """)
+        let output = app.staticTexts["output"]
+        expectContained("ready ", in: output)
+        let wide = try XCTUnwrap(lastLine(startingWith: "ready ", in: output.label).flatMap { Double($0.dropFirst(6)) },
+                                 output.label)
+        surfaceOrigin(in: app).withOffset(CGVector(dx: wide - 50, dy: 200)).tap()
+        expectContained("up-at 250x50", in: output)
+        app.terminate()
+    }
+
+    func testQuitEndsTheScriptTheAppStaysInFrontAndNothingIsAnError() {
+        let app = runningScript("""
+            window: view/no-wait make gob! [size: 300x200 color: 40.200.40] window/offset: 10x150 \
+            show system/view/screen-gob \
+            tapped: false \
+            handle-events [name: 'taps priority: 100 handler: func [event] [\
+            if event/type = 'up [tapped: true] none]] \
+            print {ready} \
+            until [wait [system/ports/event 0:00:00.1] tapped] \
+            quit
+            """)
+        expectContained("ready", in: app.staticTexts["output"])
+        surfaceOrigin(in: app).withOffset(CGVector(dx: 110, dy: 200)).tap()
+        expect("QUIT_EARLY", in: app.staticTexts["status"])
+        XCTAssertEqual(app.state, .runningForeground)
+        app.terminate()
+    }
+
+    func testAScriptThatRunsToItsEndLeavesItsWindowShowing() throws {
+        let app = runningScript("""
+            view/no-wait make gob! [size: 300x200 color: 40.40.200] \
+            print {ended}
+            """)
+        expectContained("ended", in: app.staticTexts["output"])
+        expect("PRODUCED_VALUE", in: app.staticTexts["status"])
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertGreaterThan(try blueShare(of: surface(in: app).screenshot().image), 0.05)
+        app.terminate()
+    }
+
+    func testARestartInPlaceLeavesNoWindowPlaceOrKeyboardBehind() throws {
+        let app = runningScript("""
+            view/no-wait make gob! [size: 300x200 color: 255.0.0] \
+            go 'second unsaved-work true \
+            show-soft-keyboard \
+            print rejoin [{at } mold current-place] do-events
+            """)
+        let output = app.staticTexts["output"]
+        expectContained("at [second]", in: output)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15), "the first script raised no keyboard")
+        expectRedShare(in: app, toBe: { $0 > 0.05 }, "the first script's window is on the surface")
+        replaceSource(in: app, with: """
+            print rejoin [{windows } length? any [system/view/screen-gob/pane []]] \
+            print rejoin [{place } mold current-place] print {ready} do-events
+            """)
+        app.buttons["run"].tap()
+        expectContained("windows 0", in: output)
+        expectContained("place []", in: output)
+        expectContained("ready", in: output)
+        let lowered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: app.keyboards)
+        XCTAssertEqual(XCTWaiter.wait(for: [lowered], timeout: 15), .completed, "the keyboard stayed up")
+        expectRedShare(in: app, toBe: { $0 < 0.01 }, "the last script's window is gone from the surface")
+        XCTAssertFalse(output.label.contains("at [second]"), output.label)
+        app.terminate()
+    }
+
+    func testARestartThatComesWhileTheLastScriptIsStillStartingEndsItAllTheSame() {
+        let app = freshApp()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "print {first} do-events")
+        app.buttons["run"].tap()
+        app.buttons["run"].tap()
+        replaceSource(in: app, with: "print {second} do-events")
+        app.buttons["run"].tap()
+        let output = app.staticTexts["output"]
+        expectContained("second", in: output)
+        XCTAssertFalse(output.label.contains("first"), output.label)
+        XCTAssertFalse(app.staticTexts["status"].label.lowercased().contains("error"), app.staticTexts["status"].label)
+        app.terminate()
+    }
+
+    func testWhatAScriptSavesIsThereAfterTheAppIsEndedAndLaunchedAgain() {
+        let kept = "kept \(UUID().uuidString.prefix(8))"
+        let app = runningScript("write %kept.txt {\(kept)} print {saved}")
+        expectContained("saved", in: app.staticTexts["output"])
+        app.terminate()
+        let again = runningScript("print rejoin [{read } read/string %kept.txt]")
+        expectContained("read \(kept)", in: again.staticTexts["output"])
+        again.terminate()
+    }
+
+    func testBrowseOfAUrlOpensItInSafari() {
+        let app = runningScript("browse http://127.0.0.1:9/jebol print {browsed}")
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "Safari did not come to the front")
+        safari.terminate()
+        app.terminate()
+    }
+
+    func testTheUserSayingNoToLocationIsCannotOpen() {
+        let app = freshApp()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        app.resetAuthorizationStatus(for: .location)
+        defer { app.resetAuthorizationStatus(for: .location) }
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "error: try [read location://fine] error/id")
+        app.buttons["run"].tap()
+        let refuse = springboard.buttons["Don’t Allow"]
+        XCTAssertTrue(refuse.waitForExistence(timeout: 15), "no location question was asked")
+        refuse.tap()
+        expect("cannot-open", in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    func testAnAppIOSEndedComesBackAtThePlaceItWasOn() {
+        let app = runningScript("""
+            view/no-wait make gob! [size: 300x200 color: 40.160.40] \
+            print rejoin [{started-at } mold current-place] \
+            if empty? current-place [go 'second] \
+            print {ready} do-events
+            """)
+        expectContained("ready", in: app.staticTexts["output"])
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15), "the app did not go to the background")
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        expectContained("started-at [second]", in: app.staticTexts["output"], timeout: 60)
+        app.terminate()
+    }
+
+    private func expectRedShare(in app: XCUIApplication, toBe wanted: @escaping (Double) -> Bool, _ meaning: String) {
+        var last = -1.0
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            last = (try? self.redShare(of: self.surface(in: app).screenshot().image)) ?? -1
+            return wanted(last)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 15), .completed, "\(meaning): red share \(last)")
+    }
+
+    func testAScriptReachesAServerOnTheHostOverTcpHttpAndTlsWithARootTheTestSupplies() throws {
+        let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["JEBOL_HOST_TLS"],
+                                   "the test runner was given no host TLS folder")
+        let plain = try HostServer(tls: nil)
+        let secure = try HostServer(tls: try HostServer.identity(
+            from: URL(fileURLWithPath: folder).appendingPathComponent("localhost.p12")))
+        defer {
+            plain.stop()
+            secure.stop()
+        }
+        let root = try String(contentsOf: URL(fileURLWithPath: folder).appendingPathComponent("test-root.pem"),
+                              encoding: .ascii)
+        let app = runningScript("""
+            said: func [text] [either find text {from the host} ["reached"] [text]] \
+            reply: copy #{} \
+            port: open tcp://127.0.0.1:\(plain.port) \
+            port/awake: func [event] [switch event/type [\
+            lookup [open event/port] \
+            connect [write event/port {GET / HTTP/1.0^M^J^M^J}] \
+            wrote [read event/port] \
+            read [append reply event/port/data clear event/port/data read event/port] \
+            close [return true]] false] \
+            wait [port 30] close port \
+            print rejoin ["tcp " said to string! reply] \
+            print rejoin ["http " said either error? e: try [read/string http://127.0.0.1:\(plain.port)/] [form e/id] [e]] \
+            print rejoin ["tls " said either error? e: try [read/string https://127.0.0.1:\(secure.port)/] [form e/id] [e]]
+            """, trusting: root)
+        let output = app.staticTexts["output"]
+        expectContained("tcp reached", in: output, timeout: 60)
+        expectContained("http reached", in: output, timeout: 60)
+        expectContained("tls reached", in: output, timeout: 60)
+        app.terminate()
+    }
+
+    private func freshApp() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--example", "r3-gui"]
+        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
+        return app
+    }
+
+    private func tapFolderPickersOpen(in app: XCUIApplication) {
+        let testsFolder = app.cells.matching(NSPredicate(format: "identifier BEGINSWITH 'jebol-tests'")).firstMatch
+        if testsFolder.waitForExistence(timeout: 5) {
+            testsFolder.tap()
+            let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: testsFolder)
+            XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 15), .completed, "the folder picker did not open jebol-tests")
+        }
+        let open = app.buttons["DOCPicker.actionButton"]
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"),
+                                                object: open)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 15), .completed, "the folder picker's Open is not there to tap")
+        open.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: open)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 15), .completed, "the folder picker stayed open after Open")
+    }
+
+    private func runningScript(_ source: String, trusting root: String? = nil) -> XCUIApplication {
+        let app = freshApp()
+        if let root { app.launchEnvironment["JEBOL_TRUST"] = root }
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: source)
+        app.buttons["run"].tap()
+        return app
+    }
+
+    private func moveTwoFingers(in app: XCUIApplication, from starts: [CGVector], to ends: [CGVector]) throws {
+        let frame = surface(in: app).frame
+        let onScreen = { (at: CGVector) in CGPoint(x: frame.minX + at.dx, y: frame.minY + at.dy) }
+        let record = try TwoFingerGesture(name: "two fingers")
+        for (start, end) in zip(starts, ends) {
+            try record.addFinger(from: onScreen(start), to: onScreen(end), seconds: 0.6)
+        }
+        try record.perform()
+    }
+
+    private func blueShare(of image: UIImage) throws -> Double {
+        let picture = try XCTUnwrap(image.cgImage)
+        let wide = picture.width
+        let high = picture.height
+        var rgba = [UInt8](repeating: 0, count: wide * high * 4)
+        let context = try XCTUnwrap(CGContext(data: &rgba, width: wide, height: high, bitsPerComponent: 8,
+                                              bytesPerRow: wide * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: wide, height: high))
+        var blue = 0
+        for at in stride(from: 0, to: rgba.count, by: 4) where rgba[at + 2] > 170 && rgba[at] < 80 && rgba[at + 1] < 80 {
+            blue += 1
+        }
+        return Double(blue) / Double(wide * high)
+    }
+
+    private func openExamples() -> XCUIApplication {
+        let app = freshApp()
+        app.launchArguments += ["--example", "r3-gui"]
         app.launch()
         expectContained("\nopen", in: app.staticTexts["output"], timeout: 60)
         return app
@@ -515,7 +956,7 @@ final class JebolAppUITests: XCTestCase {
         let matches = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", text),
                                                 object: element)
         XCTAssertEqual(XCTWaiter.wait(for: [matches], timeout: timeout), .completed,
-                       "expected \(text) in \(element.label)")
+                       "expected \(text) in \(element.exists ? element.label : "no element")")
     }
 
     private func redShare(of image: UIImage) throws -> Double {
@@ -543,6 +984,157 @@ final class JebolAppUITests: XCTestCase {
 
     private func expect(_ text: String, in element: XCUIElement) {
         let matches = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", text), object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [matches], timeout: 15), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [matches], timeout: 15), .completed,
+                       "expected \(text), found \(element.exists ? element.label : "no element")")
+    }
+}
+
+final class TwoFingerGesture {
+    enum Missing: Error, CustomStringConvertible {
+        case piece(String)
+        var description: String {
+            switch self {
+            case .piece(let name): "XCTest has no \(name) to synthesize a gesture of several fingers with"
+            }
+        }
+    }
+
+    private typealias MakeRecord = @convention(c) (AnyObject, Selector, NSString, Int) -> AnyObject
+    private typealias MakePath = @convention(c) (AnyObject, Selector, CGPoint, Double) -> AnyObject
+    private typealias MovePath = @convention(c) (AnyObject, Selector, CGPoint, Double) -> Void
+    private typealias LiftPath = @convention(c) (AnyObject, Selector, Double) -> Void
+    private typealias AddPath = @convention(c) (AnyObject, Selector, AnyObject) -> Void
+    private typealias Synthesize = @convention(c) (AnyObject, Selector, AnyObject, @escaping @convention(block) (Bool, NSError?) -> Void) -> Void
+
+    private let record: AnyObject
+
+    init(name: String) throws {
+        let recordClass: AnyClass = try Self.named("XCSynthesizedEventRecord")
+        let make = NSSelectorFromString("initWithName:interfaceOrientation:")
+        let allocated = try Self.allocate(recordClass)
+        record = try Self.implementation(make, of: recordClass, as: MakeRecord.self)(
+            allocated, make, name as NSString, UIInterfaceOrientation.portrait.rawValue)
+    }
+
+    func addFinger(from start: CGPoint, to end: CGPoint, seconds: Double) throws {
+        let pathClass: AnyClass = try Self.named("XCPointerEventPath")
+        let touch = NSSelectorFromString("initForTouchAtPoint:offset:")
+        let move = NSSelectorFromString("moveToPoint:atOffset:")
+        let lift = NSSelectorFromString("liftUpAtOffset:")
+        let add = NSSelectorFromString("addPointerEventPath:")
+        let path = try Self.implementation(touch, of: pathClass, as: MakePath.self)(
+            try Self.allocate(pathClass), touch, start, 0)
+        try Self.implementation(move, of: pathClass, as: MovePath.self)(path, move, end, seconds)
+        try Self.implementation(lift, of: pathClass, as: LiftPath.self)(path, lift, seconds + 0.05)
+        try Self.implementation(add, of: type(of: record), as: AddPath.self)(record, add, path)
+    }
+
+    func perform() throws {
+        let device = XCUIDevice.shared
+        let synthesizerName = NSSelectorFromString("eventSynthesizer")
+        guard device.responds(to: synthesizerName),
+              let synthesizer = device.perform(synthesizerName)?.takeUnretainedValue() else {
+            throw Missing.piece("eventSynthesizer")
+        }
+        let synthesize = NSSelectorFromString("synthesizeEvent:completion:")
+        let done = XCTestExpectation(description: "the fingers were synthesized")
+        var failure: NSError?
+        try Self.implementation(synthesize, of: type(of: synthesizer), as: Synthesize.self)(
+            synthesizer, synthesize, record) { succeeded, error in
+            if !succeeded { failure = error ?? NSError(domain: "TwoFingerGesture", code: 1) }
+            done.fulfill()
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 30), .completed)
+        if let failure { throw failure }
+    }
+
+    private static func named(_ name: String) throws -> AnyClass {
+        guard let found = NSClassFromString(name) else { throw Missing.piece(name) }
+        return found
+    }
+
+    private static func allocate(_ type: AnyClass) throws -> AnyObject {
+        guard let made = (type as AnyObject).perform(NSSelectorFromString("alloc"))?.takeUnretainedValue() else {
+            throw Missing.piece("alloc for \(type)")
+        }
+        return made
+    }
+
+    private static func implementation<Function>(_ selector: Selector, of type: AnyClass,
+                                                 as _: Function.Type) throws -> Function {
+        guard let method = class_getInstanceMethod(type, selector) else {
+            throw Missing.piece("\(NSStringFromSelector(selector)) on \(type)")
+        }
+        return unsafeBitCast(method_getImplementation(method), to: Function.self)
+    }
+}
+
+final class HostServer {
+    enum Failure: Error {
+        case notListening(String)
+        case noIdentity(OSStatus)
+    }
+
+    private static let reply = Data("HTTP/1.0 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 13\r\n\r\nfrom the host".utf8)
+
+    let port: UInt16
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "host-server")
+
+    init(tls identity: sec_identity_t?) throws {
+        let parameters: NWParameters
+        if let identity {
+            let tls = NWProtocolTLS.Options()
+            sec_protocol_options_set_local_identity(tls.securityProtocolOptions, identity)
+            parameters = NWParameters(tls: tls)
+        } else {
+            parameters = .tcp
+        }
+        parameters.requiredInterfaceType = .loopback
+        listener = try NWListener(using: parameters, on: .any)
+        listener.newConnectionHandler = { [queue] connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { _, _, _, _ in
+                connection.send(content: Self.reply, completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        let listening = DispatchSemaphore(value: 0)
+        var failure: NWError?
+        listener.stateUpdateHandler = { state in
+            switch state {
+            case .ready: listening.signal()
+            case .failed(let error):
+                failure = error
+                listening.signal()
+            default: break
+            }
+        }
+        listener.start(queue: queue)
+        guard listening.wait(timeout: .now() + 15) == .success, failure == nil, let bound = listener.port else {
+            listener.cancel()
+            throw Failure.notListening(failure.map { "\($0)" } ?? "no answer in 15 seconds")
+        }
+        port = bound.rawValue
+    }
+
+    func stop() {
+        listener.cancel()
+    }
+
+    static func identity(from p12: URL) throws -> sec_identity_t {
+        var imported: CFArray?
+        let status = SecPKCS12Import(try Data(contentsOf: p12) as CFData,
+                                     [kSecImportExportPassphrase as String: "jebol"] as CFDictionary, &imported)
+        guard status == errSecSuccess, let items = imported as? [[String: Any]], let first = items.first,
+              let found = first[kSecImportItemIdentity as String] else { throw Failure.noIdentity(status) }
+        let identity = found as! SecIdentity
+        var leaf: SecCertificate?
+        SecIdentityCopyCertificate(identity, &leaf)
+        let chain = (first[kSecImportItemCertChain as String] as? [SecCertificate] ?? [])
+            .filter { certificate in leaf.map { !CFEqual($0, certificate) } ?? true }
+        guard let made = sec_identity_create_with_certificates(identity, chain as CFArray) else {
+            throw Failure.noIdentity(errSecParam)
+        }
+        return made
     }
 }

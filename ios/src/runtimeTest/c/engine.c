@@ -55,6 +55,7 @@ typedef struct {
     char result[RUNS][TEXT_CAPACITY];
     char conclusion[RUNS][TEXT_CAPACITY];
     char typing[RUNS][TEXT_CAPACITY];
+    char place[RUNS][TEXT_CAPACITY];
 } observations;
 
 static atomic_uint full_collections;
@@ -138,6 +139,8 @@ static void receive(void *context, uint64_t run, jebol_bridge_kind kind,
         seen->drawings[run]++;
     } else if (kind == JEBOL_BRIDGE_TYPING) {
         copy_text(seen->typing[run], bytes, length);
+    } else if (kind == JEBOL_BRIDGE_PLACE) {
+        copy_text(seen->place[run], bytes, length);
     } else if (kind == JEBOL_BRIDGE_STOPPED) {
         seen->stopped = 1;
     } else if (kind == JEBOL_BRIDGE_FIRINGS_HANDLED) {
@@ -562,9 +565,12 @@ int main(int argc, char **argv) {
         "a picture larger than the mailbox is refused rather than claimed painted");
     require(strstr(seen.result[17], "more than the native bridge carries") != NULL,
         "the refused picture says why");
-    submit(18, "print {after}");
+    static const char resumed[] = "print rejoin [{after } mold current-place] go 'third";
+    require(jebol_engine_submit_at(18, resumed, strlen(resumed), "second", 6), "a script is accepted at a place");
     await_finished(&seen, 18);
     require(seen.drawings[18] == 0, "a picture belongs to the run that painted it");
+    require_text(seen.output[18], "after [second]\n", "a script submitted at a place starts there");
+    require_text(seen.place[18], "third", "the place a script goes to is reported");
     require(!input(18, "pointer down 1 0 5 5 1 0 0"), "input for a finished run is refused");
     submit(19, "window: view/no-wait make gob! [size: 200x100 color: 200.40.40] window/offset: 0x0 "
         "show system/view/screen-gob "

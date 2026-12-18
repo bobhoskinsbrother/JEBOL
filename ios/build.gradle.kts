@@ -156,11 +156,15 @@ val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
     inputs.dir("app")
     inputs.dir("../examples/r3-gui")
     inputs.files("with-simulator.sh", "run-app-in-simulator.sh")
+    val certificates = layout.projectDirectory.dir("../src/testFixtures/resources/org/jebol/tls")
+    inputs.dir(certificates)
+    environment("JEBOL_ONLY_TESTING", providers.gradleProperty("onlyTesting").getOrElse(""))
     val results = layout.projectDirectory.dir("../build/test-results/iosApp")
     outputs.dir(results)
     outputs.upToDateWhen { false }
     commandLine(timedStage("simulatorAppTests", "bash", file("run-app-in-simulator.sh").absolutePath,
-            simulatorBinary.get().asFile.absolutePath + ".a", results.asFile.absolutePath))
+            simulatorBinary.get().asFile.absolutePath + ".a", results.asFile.absolutePath,
+            certificates.asFile.absolutePath))
 }
 
 val drawingExpectation = layout.buildDirectory.file("generated/drawing/drawing-expected.h")

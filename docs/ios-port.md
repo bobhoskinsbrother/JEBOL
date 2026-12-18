@@ -748,6 +748,94 @@ stage's console into `test-history/<timestamp>-ios/`, with the app tests'
 out of it, Rebol's suite's outputs, and a `summary.txt`: the commit, and each
 stage's verdict, wall time and counts, or that it did not run. A stage run
 alone is not archived.
+
+### What the iOS tests cover of Android's end-to-end suite
+
+Every test in `android/endtoend`, by class, and the iOS test that checks the
+same thing (`JebolAppUITests` unless it says hosted), or why there is none.
+A row without a test is work left, not a choice.
+
+| Android | iOS |
+| --- | --- |
+| `TheAppOpens`: the app comes to the front | `testDisplaysNativeOnePlusTwoAndEvaluatesEditedSource` |
+| `AScriptInTheApp`: a double tap selects a field's word | `testADoubleTapOnAFieldsWordSelectsTheWord` |
+| a single tap places the caret, selecting nothing | `testASingleTapOnAFieldsWordPlacesTheCaretThereAndSelectsNothing` |
+| a long press selects, the menu's Copy puts it on the clipboard | `testALongPressOnAFieldsWordSelectsItAndTheMenusCopyPutsItOnTheClipboard` |
+| two fingers scroll a tall window | `testTwoFingersMovingUpTogetherScrollAWindowTallerThanTheScreen` |
+| two fingers drawn apart zoom a face with on-zoom | `testTwoFingersDrawnApartOnAFaceThatTakesOnZoomZoomItByTheChangeInTheirDistance` |
+| printing is a line in logcat | hosted `testWhatAScriptPrintsIsAWholeLineInTheUnifiedLogUnderTheScriptCategory` |
+| QUIT leaves the app, no error | `testQuitEndsTheScriptTheAppStaysInFrontAndNothingIsAnError`: an iOS app may not quit itself, so QUIT ends the script |
+| a script that ends leaves its window showing | `testAScriptThatRunsToItsEndLeavesItsWindowShowing` |
+| a tap reaches its handler at its place in the window | `testATapOnAWindowReachesItsHandlerAtItsPlaceInTheWindow` |
+| a window past the right edge is shown against it | `testAWindowPlacedPastTheScreensRightEdgeIsShownAgainstItAndATapCountsFromWhereItIsShown` |
+| keys typed are key events | `testTypingReachesAScriptThatAskedForTheKeyboard` |
+| turning the device is a resize | `testTurningTheDeviceWidensTheScriptsScreen` |
+| Home and back is minimize then restore | `testLeavingAndReturningMinimisesAndRestoresAScriptWithAScreen` |
+| `ARestartInPlaceLeavesNothingBehind`: nothing left behind | `testARestartInPlaceLeavesNoWindowPlaceOrKeyboardBehind` |
+| a restart while the last script starts | `testARestartThatComesWhileTheLastScriptIsStillStartingEndsItAllTheSame` |
+| `BackAndTheSavedPlace`: Back moves the history | `testSwipesFromTheEdgesMoveTheScriptsHistoryBackAndForward`; Back leaving the app at the first place has no iOS counterpart |
+| Back with unsaved work asks first | None: an iOS app is left by Home, which it cannot stop to ask |
+| an app the system ended comes back at its place | `testAnAppIOSEndedComesBackAtThePlaceItWasOn` |
+| `Browse`: a url opens another app | `testBrowseOfAUrlOpensItInSafari` |
+| a file in the store opens a viewer on a copy | `testBrowsingAFileShowsItInAPreview` |
+| a missing file is cannot-open | `testBrowsingAFileThatIsNotThereIsRefusedAndShowsNothing` |
+| `TheAppsPorts`: a save survives the app ending | `testWhatAScriptSavesIsThereAfterTheAppIsEndedAndLaunchedAgain` |
+| tcp://, http:// and tls:// to a server on the host | `testAScriptReachesAServerOnTheHostOverTcpHttpAndTlsWithARootTheTestSupplies`: the servers run in the test, with the test certificates' root handed to the Debug app |
+| `TheDialogs`: a password is masked, OK answers it | `testAPasswordIsTypedIntoTheHostsOwnHiddenField` |
+| Cancel on the password dialog | `testCancelOnThePasswordDialogAnswersNone` |
+| Back on the password dialog | None: iOS has no Back |
+| the colour from its hex field | `testAColourIsChosenInTheSystemsPickerStartingAtTheOneSuggested` |
+| starts at /default, white without | that test and `testTheColourPickerStartsAtWhiteWithoutASuggestion` |
+| the value slider to its end is black | None: iOS's picker is the system's, whose sliders are not JEBOL's |
+| Cancel on the colour dialog | `testSwipingTheColourPickerAwayAnswersNone` |
+| `TheExamplesInTheApp`, all five | the five `…GuiExamples…` and `…Examples…` tests |
+| `ThePicker`: a pick read, a write reaching the user's file | `testAFilePickedIsReadAndWrittenAtItsPathAndStillReadsThereAfterTheAppIsEndedAndLaunchedAgain` |
+| a pick read again after a relaunch | the same test |
+| a save naming a new file | `testAFileSavedThroughThePickerIsWrittenWhereItWasPut` |
+| a folder listed and walked | `testAFolderPickedIsListedAndAFileTheScriptMakesInItIsThereWhenItIsPickedAgain` |
+| a picker backed out of | `testCancellingTheDocumentPickersAnswersNone` |
+| `ALocationReachesTheExampleApp`: allowed | `testAScriptReadsWhereTheDeviceIs` |
+| the user saying no | `testTheUserSayingNoToLocationIsCannotOpen` |
+| location switched off | None: a test cannot switch the simulator's location services off |
+| `ANotificationIsShownAndClicked`: clicked and heard | `testTappingAScriptsNotificationIsHeardAsAClick` |
+| swiped away is close | None yet |
+| a click after the app quit starts it | None yet |
+| refused is cannot-open | None yet: a UI test cannot reset the notification permission |
+| `ACameraReachesTheExampleApp`: cameras listed | hosted `testTheSimulatorListsNoCameraAndOpensNone`, with none to list |
+| started, frames and a photo; refused | None: the simulator has no camera (decision 90) |
+| `AForegroundServiceKeepsTheScriptRunning` | None: the simulator has no `BGTaskScheduler` (decision 90) |
+| `AnAppOfOnesOwn`, all three | None until the packager makes an iOS app |
+| `TheSiteInChrome`: the site, a swipe moving its history | None yet |
+
+The app writes the running script and its place to `JEBOL-resume.json`,
+beside the files folder, each time either changes. An app iOS ended comes
+back with that script running at that place, through
+`jebol_engine_submit_at`, which carries the place in front of the source in
+the one mailbox message; the engine reports each place a script goes to as
+`JEBOL_BRIDGE_PLACE`. A user who swipes the app away comes back at the place
+too, where Android starts afresh: forgetting the file when iOS reported the
+scene discarded (`application(_:didDiscardSceneSessions:)`) forgot it in the
+tests as well, whose launches that ignore saved state leave sessions behind
+that a later launch hears of as discarded. A launch given `-ApplePersistenceIgnoreState YES` does not resume, and every
+app test passes it but the relaunch of the one test that checks resuming.
+
+The first version kept the two in SwiftUI's scene storage. In the tests'
+simulator it was not dependable: in a full run, iOS wrote no saved session
+for the scene when the app went to the background, only an empty list of
+known sessions, though it did in a short run of the same test, and five full
+runs did not find why.
+
+The Debug build alone reads `JEBOL_TRUST` from its environment and writes it
+beside the files folder as `JEBOL-trust.pem`, whose certificates every run
+then trusts beside the system's; the Release build removes the file and never
+writes it. `run-app-in-simulator.sh` builds the host server's identity from
+the project's test certificates on the Mac and hands its folder to the UI
+tests as `JEBOL_HOST_TLS`.
+
+`-PonlyTesting=Target.Class.method`, several separated by colons, runs only
+those app tests, for a try of one test in a couple of minutes:
+`ci try-mac --outside-session -p ios simulatorAppTests
+-PonlyTesting=JebolUITests.JebolAppUITests.testAnAppIOSEndedComesBackAtThePlaceItWasOn`.
 The hosted unit tests pass `--no-autorun` to avoid a launch-time script
 competing with their own submissions; the UI tests launch the normal app.
 No signing identity or development team is stored in the project.
@@ -769,6 +857,15 @@ line and runtime checks keep theirs unbooted and use `spawn --standalone`,
 preserving the workaround for PosterBoard's first-boot crash. Only UI
 tests boot a device, because those need the actual iOS UI, and that device
 is made once and kept (`jebol-app-kept`), which saves creating one each run.
+`run-app-in-simulator.sh` uninstalls the app from it before every run, so
+each run starts without the last one's files, saved scene state or answered
+permission questions: the kept app had built up saved scene sessions from
+every earlier try, and which of them a launch restored depended on the tries
+before it. It also empties the device's On My iPhone files, which no
+uninstall touches, and makes one folder there, `jebol-tests`: the pickers
+had filled the top folder with each run's files until the one a test looked
+for was off the screen, and iOS will not pick the top folder itself, so
+Open there did nothing.
 It does not stop PosterBoard crashing: the wallpaper app stopped on an
 assertion of its own on later boots of the kept device too, as on a new one,
 and the "quit unexpectedly" dialog that put on the CI Mac failed every Mac

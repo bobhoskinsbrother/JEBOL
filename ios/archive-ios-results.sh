@@ -8,7 +8,7 @@ history=$4
 archive=$history/$(date +%Y-%m-%d_%H-%M-%S)-ios
 mkdir -p "$archive"
 summary=$archive/summary.txt
-echo "commit: $(git -C "$here/.." rev-parse HEAD 2>/dev/null || echo unknown)" > "$summary"
+echo "commit: ${JEBOL_COMMIT:-$(git -C "$here/.." rev-parse HEAD 2>/dev/null || echo unknown)}" > "$summary"
 for stage in simulatorSuite simulatorTlsTests simulatorAppTests; do
     record=$stages/$stage
     if [ ! -f "$record" ]; then
