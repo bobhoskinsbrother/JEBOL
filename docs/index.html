@@ -24,6 +24,7 @@
 <nav class="pages">
   <ul>
     <li><a href="index.html">Using JEBOL</a></li>
+    <li><a href="language.html">REBOL 3 in practice</a></li>
   </ul>
   <div class="group">Extensions</div>
   <ul>
@@ -66,7 +67,7 @@ double: func [n] [n * 2]
 double 21                     ; 42
 parse "a,b,c" [some [skip opt ","]]   ; true</pre>
 
-<p>The language itself is Rebol 3's: see <a href="https://github.com/Oldes/Rebol3">Oldes/Rebol3</a>. At the console, <code>help word</code> prints a word's usage and <code>source word</code> its definition.</p>
+<p><a href="language.html">REBOL 3 in practice</a> is a guide to the language, and lists where JEBOL differs from <a href="https://github.com/Oldes/Rebol3">Oldes/Rebol3</a>. At the console, <code>help word</code> prints a word's usage and <code>source word</code> its definition.</p>
 
 <h2 id="running">Running scripts</h2>
 
@@ -120,6 +121,8 @@ jebol --help               # Rebol's own options</pre>
 <p>To build from source: <code>./gradlew installDist</code>, then <code>build/install/jebol/bin/jebol</code>.</p>
 
 <h2 id="modules">Modules and extensions</h2>
+
+<p><a href="language.html#modules">Modules</a> in the language guide shows how to write and import one.</p>
 
 <p>A module from outside the build is fetched only if its SHA-256 is recorded first. Bytes that do not match fail with <code>invalid checksum (tampered file)</code>.</p>
 
@@ -645,6 +648,8 @@ secure (compose [file throw (folder) allow])</pre>
 <h2 id="reference">Reference</h2>
 
 <table>
+<tr><td>The language</td><td><a href="language.html">REBOL 3 in practice</a></td></tr>
+<tr><td>Differences from Oldes' Rebol</td><td><a href="language.html#differences">Where JEBOL differs</a></td></tr>
 <tr><td>Embedding: bounds, services and ports</td><td><code>spec/embed.allium</code></td></tr>
 <tr><td>PARSE</td><td><code>spec/parse.allium</code></td></tr>
 <tr><td>Dialects and DELECT</td><td><code>spec/dialect.allium</code></td></tr>

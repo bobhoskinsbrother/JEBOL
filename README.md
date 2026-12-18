@@ -4,7 +4,8 @@ REBOL 3 on the JVM.
 
 **[Read the guide](https://bobhoskinsbrother.github.io/JEBOL/)**: the language, running scripts, apps on
 every platform, servers, embedding in Java, and the extensions. Its source is
-[`docs/index.html`](docs/index.html).
+[`docs/index.html`](docs/index.html). **[REBOL 3 in practice](https://bobhoskinsbrother.github.io/JEBOL/language.html)**
+teaches the language and lists where JEBOL differs from Oldes' Rebol.
 
 REBOL was created by Carl Sassenrath. JEBOL is a port of
 [Oldes' Rebol3](https://github.com/Oldes/Rebol3), version 3.22.5, to Java.
