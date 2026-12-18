@@ -106,7 +106,7 @@
         A00000000000000000000102 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000103 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000063, A00000000000000000000064, A00000000000000000000066); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000110 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000111, A00000000000000000000112); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-        A00000000000000000000111 = { isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = A00000000000000000000051; buildSettings = {}; };
+        A00000000000000000000111 = { isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = A00000000000000000000051; buildSettings = { INFOPLIST_PREPROCESSOR_DEFINITIONS = "TESTS_CREATE_MIDI_ENDPOINTS=1"; }; };
         A00000000000000000000112 = { isa = XCBuildConfiguration; name = Release; baseConfigurationReference = A00000000000000000000051; buildSettings = {}; };
         A00000000000000000000051 = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
         A00000000000000000000200 = { isa = PBXNativeTarget; name = JebolTests; productName = JebolTests; productReference = A00000000000000000000032; productType = "com.apple.product-type.bundle.unit-test"; buildConfigurationList = A00000000000000000000210; buildPhases = (A00000000000000000000201, A00000000000000000000202, A00000000000000000000203); buildRules = (); dependencies = (A00000000000000000000204); };
