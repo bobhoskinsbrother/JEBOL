@@ -42,6 +42,7 @@ final class HostQuestions: NSObject {
     static let shared = HostQuestions()
 
     private var colourReply: ((HostAnswer) -> Void)?
+    private var swipingColourAway = false
     private var pickReply: (([URL]) -> Void)?
     private var previewed: URL?
 
@@ -152,7 +153,9 @@ final class HostQuestions: NSObject {
         picker.selectedColor = HostQuestions.read(colour: suggested) ?? .white
         picker.delegate = self
         colourReply = reply
+        swipingColourAway = false
         presenter.present(picker, animated: true)
+        picker.presentationController?.delegate = self
     }
 
     private func chooseFiles(_ lines: [String], reply: @escaping (HostAnswer) -> Void) {
@@ -202,8 +205,28 @@ final class HostQuestions: NSObject {
 
 extension HostQuestions: UIColorPickerViewControllerDelegate {
     func colorPickerViewControllerDidFinish(_ picker: UIColorPickerViewController) {
-        colourReply?(.given(HostQuestions.spell(picker.selectedColor)))
+        answerColour(swipingColourAway ? .nothing : .given(HostQuestions.spell(picker.selectedColor)))
+    }
+
+    private func answerColour(_ answer: HostAnswer) {
+        swipingColourAway = false
+        colourReply?(answer)
         colourReply = nil
+    }
+}
+
+extension HostQuestions: UIAdaptivePresentationControllerDelegate {
+    func presentationControllerWillDismiss(_ presentationController: UIPresentationController) {
+        guard presentationController.presentedViewController is UIColorPickerViewController else { return }
+        swipingColourAway = true
+        presentationController.presentedViewController.transitionCoordinator?.notifyWhenInteractionChanges { context in
+            if context.isCancelled { self.swipingColourAway = false }
+        }
+    }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        guard presentationController.presentedViewController is UIColorPickerViewController else { return }
+        answerColour(.nothing)
     }
 }
 

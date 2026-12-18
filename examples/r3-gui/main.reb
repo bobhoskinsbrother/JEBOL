@@ -41,6 +41,7 @@ print-places: does [
     print rejoin ["scroller-at " middle-on-screen the-scroller]
     print rejoin ["slider-at " middle-on-screen the-slider]
     print rejoin ["field-at " middle-on-screen the-field]
+    print rejoin ["margin-at " second map-gob-offset/reverse first windows 4x4]
 ]
 places: does [reduce [middle-on-screen the-scroller middle-on-screen the-slider middle-on-screen the-field]]
 

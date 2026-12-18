@@ -522,7 +522,21 @@ script reads them; a read first hears the firings waiting, since R3's MIDI
 port is read rather than woken, as the page's is. The hosted tests make a
 virtual source and destination of their own: the script finds both by
 name, plays a note to the destination, and reads what the test's source
-sends back.
+sends back. CoreMIDI refuses to make a virtual source or destination, with
+`kMIDINotPermitted`, in an app that does not declare the `audio` background
+mode, and App Review refuses an app that declares it without playing audio.
+So only the Debug build declares it: `Info.plist` runs through the
+preprocessor, Debug defines `TESTS_CREATE_MIDI_ENDPOINTS`, and
+`compileDeviceApp` fails if the Release app it builds lists `audio`. JEBOL's
+own MIDI only opens ports that already exist and needs no background mode.
+
+The app tests write their result bundle in the simulator's folder and move
+it into `build/test-results/iosApp` once `xcodebuild` ends. After the tests
+`xcodebuild` runs `simctl diagnose`, whose `log collect` writes a log archive
+into the bundle; on the Mac the checkout a try sends sits on the external
+drive, macOS refuses the simulator's `log` access to removable volumes, and
+`diagnose` then falls back to `log show`, which outlived the stage's
+fifteen-minute limit.
 
 A watch's moves are firings, as a notification's answers are:
 `JEBOL_FIRING_LOCATION_MOVED` names the watch and the position, and
@@ -723,6 +737,17 @@ under `ios/build/app-simulator/Build/Products/Debug-iphonesimulator/Jebol.app`.
 `simulatorAppTests` runs the Swift boundary and lifecycle tests and drives
 the installed app through XCUITest. It is also a dependency of
 `simulatorSuite`, so the existing CI simulator stage runs the app checks.
+
+`./gradlew -p ios iosTests` is iOS's gate, as `androidTests` is Android's:
+the hosted and UI tests, the TLS checks, then Rebol's suite and the engine
+checks, each in a simulator of its own. Each stage runs through
+`timed-stage.sh`, which keeps its console and records its wall time and exit
+status even when it fails, and `archiveIosTestResults` then copies every
+stage's console into `test-history/<timestamp>-ios/`, with the app tests'
+`.xcresult`, one JUnit XML file a test class that `xcresult-junit.py` reads
+out of it, Rebol's suite's outputs, and a `summary.txt`: the commit, and each
+stage's verdict, wall time and counts, or that it did not run. A stage run
+alone is not archived.
 The hosted unit tests pass `--no-autorun` to avoid a launch-time script
 competing with their own submissions; the UI tests launch the normal app.
 No signing identity or development team is stored in the project.

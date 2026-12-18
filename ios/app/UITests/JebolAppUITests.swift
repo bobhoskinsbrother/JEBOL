@@ -189,6 +189,59 @@ final class JebolAppUITests: XCTestCase {
         app.terminate()
     }
 
+    func testTheColourPickerStartsAtWhiteWithoutASuggestion() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "request-color")
+        app.buttons["run"].tap()
+        let close = app.buttons["close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 15))
+        close.tap()
+        expect("255.255.255", in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    func testSwipingTheColourPickerAwayAnswersNone() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "reduce [request-color/default 10.20.30]")
+        app.buttons["run"].tap()
+        let close = app.buttons["close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 15))
+        let sheetsTop = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: app.frame.width / 2, dy: close.frame.midY))
+        sheetsTop.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        expect("[_]", in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    func testCancelOnThePasswordDialogAnswersNone() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "reduce [request-password]")
+        app.buttons["run"].tap()
+        let typed = app.alerts.secureTextFields["password"]
+        XCTAssertTrue(typed.waitForExistence(timeout: 15))
+        typed.typeText("never sent")
+        app.alerts.buttons["Cancel"].tap()
+        expect("[_]", in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    func testBrowsingAFileThatIsNotThereIsRefusedAndShowsNothing() {
+        let app = XCUIApplication()
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "e: try [browse %not-there.txt] e/id")
+        app.buttons["run"].tap()
+        expect("cannot-open", in: app.staticTexts["result"])
+        XCTAssertFalse(app.navigationBars.firstMatch.exists, "a preview opened for a file that is not there")
+        app.terminate()
+    }
+
     func testBrowsingAFileShowsItInAPreview() {
         let app = XCUIApplication()
         app.launch()
@@ -316,21 +369,127 @@ final class JebolAppUITests: XCTestCase {
     }
 
     func testADragMovesTheGuiExamplesSlider() throws {
+        let app = openExamples()
+        try dragAndExpectChange(of: "slider", by: CGVector(dx: 60, dy: 0), in: app)
+        app.terminate()
+    }
+
+    func testTappingTheExamplesSliderRaisesNoKeyboard() throws {
+        let app = openExamples()
+        let slider = try bringIntoView("slider-at ", in: app)
+        surfaceOrigin(in: app).withOffset(slider).tap()
+        let raised = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count > 0"), object: app.keyboards)
+        XCTAssertEqual(XCTWaiter.wait(for: [raised], timeout: 3), .timedOut, "a tap on a slider raised the keyboard")
+        app.terminate()
+    }
+
+    func testLettersTypedReachTheExamplesFieldWhichTheKeyboardDoesNotCover() throws {
+        let app = openExamples()
+        let output = app.staticTexts["output"]
+        let field = try bringIntoView("field-at ", in: app)
+        let surfaceFrame = surface(in: app).frame
+        let fieldOnScreen = CGPoint(x: surfaceFrame.minX + field.dx, y: surfaceFrame.minY + field.dy)
+        let fieldsOwnColour = colour(at: fieldOnScreen, in: XCUIScreen.main.screenshot())
+        surfaceOrigin(in: app).withOffset(field).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15), "focusing the field raised no keyboard")
+        app.typeText("Ada")
+        expectContained("\nfield Ada", in: output)
+        let keyboardTop = app.keyboards.firstMatch.frame.minY
+        let shot = XCUIScreen.main.screenshot()
+        let shown = stride(from: surfaceFrame.minY, to: keyboardTop, by: 1).contains { y in
+            isClose(colour(at: CGPoint(x: fieldOnScreen.x, y: y), in: shot), to: fieldsOwnColour)
+        }
+        XCTAssertTrue(shown, "the field's colour \(fieldsOwnColour) shows nowhere above the keyboard at \(keyboardTop)")
+        app.terminate()
+    }
+
+    func testADragMovesTheGuiExamplesScroller() throws {
+        let app = openExamples()
+        try dragAndExpectChange(of: "scroller", by: CGVector(dx: 40, dy: 40), in: app)
+        app.terminate()
+    }
+
+    func testOnItsSideTheExamplesLayThemselvesOutAgainAndTheSliderStillDrags() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = openExamples()
+        try dragAndExpectChange(of: "slider", by: CGVector(dx: 60, dy: 0), in: app)
+        app.terminate()
+    }
+
+    private func openExamples() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--example", "r3-gui"]
         app.launch()
+        expectContained("\nopen", in: app.staticTexts["output"], timeout: 60)
+        return app
+    }
+
+    private func dragAndExpectChange(of face: String, by distance: CGVector, in app: XCUIApplication) throws {
         let output = app.staticTexts["output"]
-        expectContained("\nopen", in: output, timeout: 60)
-        let slider = try XCTUnwrap(lastPair(after: "slider-at ", in: output.label), output.label)
-        let was = try XCTUnwrap(lastLine(startingWith: "slider ", in: output.label))
-        let surface = self.surface(in: app).coordinate(withNormalizedOffset: .zero)
-        surface.withOffset(slider).press(forDuration: 0.1,
-                                         thenDragTo: surface.withOffset(CGVector(dx: slider.dx + 60, dy: slider.dy)))
+        let place = try bringIntoView("\(face)-at ", in: app)
+        let was = try XCTUnwrap(lastLine(startingWith: "\(face) ", in: output.label), output.label)
+        let origin = surfaceOrigin(in: app)
+        origin.withOffset(place).press(forDuration: 0.1, thenDragTo: origin.withOffset(
+            CGVector(dx: place.dx + distance.dx, dy: place.dy + distance.dy)))
         let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.lastLine(startingWith: "slider ", in: output.label).map { $0 != was } ?? false
+            self.lastLine(startingWith: "\(face) ", in: output.label).map { $0 != was } ?? false
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 15), .completed, output.label)
-        app.terminate()
+    }
+
+    private func bringIntoView(_ place: String, in app: XCUIApplication) throws -> CGVector {
+        let output = app.staticTexts["output"]
+        let clearOfTheEdge: CGFloat = 48
+        for _ in 0...6 {
+            let at = try XCTUnwrap(lastPair(after: place, in: output.label), output.label)
+            let frame = surface(in: app).frame
+            let high = frame.height
+            if at.dy >= clearOfTheEdge && at.dy <= high - clearOfTheEdge { return at }
+            let from = high / 2
+            let by = max(-from + clearOfTheEdge, min(from - clearOfTheEdge, high / 2 - at.dy))
+            let lifts = output.label.components(separatedBy: "\nlifted").count
+            let origin = surfaceOrigin(in: app)
+            let margin = try XCTUnwrap(lastPair(after: "margin-at ", in: output.label), output.label)
+            origin.withOffset(CGVector(dx: margin.dx, dy: from)).press(
+                forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: margin.dx, dy: from + by)))
+            let lifted = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                output.label.components(separatedBy: "\nlifted").count > lifts
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [lifted], timeout: 15), .completed, output.label)
+        }
+        throw NeverCameIntoView(place: place, printed: output.label)
+    }
+
+    private struct NeverCameIntoView: Error, CustomStringConvertible {
+        let place: String
+        let printed: String
+        var description: String { "\(place)never came into view; printed: \(printed)" }
+    }
+
+    private func colour(at point: CGPoint, in shot: XCUIScreenshot) -> [Int] {
+        let image = shot.image
+        guard let cgImage = image.cgImage else { return [] }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let drawn = pixel.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                                          bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            let across = (point.x * image.scale).rounded(.down)
+            let down = (point.y * image.scale).rounded(.down)
+            context.draw(cgImage, in: CGRect(x: -across, y: down - CGFloat(cgImage.height) + 1,
+                                             width: CGFloat(cgImage.width), height: CGFloat(cgImage.height)))
+            return true
+        }
+        return drawn ? pixel.prefix(3).map(Int.init) : []
+    }
+
+    private func isClose(_ one: [Int], to other: [Int]) -> Bool {
+        one.count == 3 && other.count == 3 && zip(one, other).allSatisfy { abs($0 - $1) <= 12 }
+    }
+
+    private func surfaceOrigin(in app: XCUIApplication) -> XCUICoordinate {
+        surface(in: app).coordinate(withNormalizedOffset: .zero)
     }
 
     private func surface(in app: XCUIApplication) -> XCUIElement {

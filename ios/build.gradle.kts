@@ -144,6 +144,11 @@ tasks.register<Exec>("compileDeviceApp") {
     }
 }
 
+val stageRecords = layout.buildDirectory.dir("ios-stages")
+
+fun timedStage(name: String, vararg command: String): List<String> =
+    listOf("bash", file("timed-stage.sh").absolutePath, stageRecords.get().file(name).asFile.absolutePath) + command
+
 val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
     group = "verification"
     description = "Test the Swift bridge and drive the unsigned app in a temporary iOS simulator"
@@ -154,8 +159,8 @@ val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
     val results = layout.projectDirectory.dir("../build/test-results/iosApp")
     outputs.dir(results)
     outputs.upToDateWhen { false }
-    commandLine("bash", file("run-app-in-simulator.sh").absolutePath,
-            simulatorBinary.get().asFile.absolutePath + ".a", results.asFile.absolutePath)
+    commandLine(timedStage("simulatorAppTests", "bash", file("run-app-in-simulator.sh").absolutePath,
+            simulatorBinary.get().asFile.absolutePath + ".a", results.asFile.absolutePath))
 }
 
 val drawingExpectation = layout.buildDirectory.file("generated/drawing/drawing-expected.h")
@@ -238,8 +243,8 @@ tasks.register<Exec>("simulatorTlsTests") {
     inputs.dir(certificates)
     inputs.dir(checks)
     inputs.files("run-tls-checks.sh", "with-simulator.sh")
-    commandLine("bash", file("run-tls-checks.sh").absolutePath, simulatorBinary.get().asFile.absolutePath,
-            certificates.asFile.absolutePath, checks.asFile.absolutePath)
+    commandLine(timedStage("simulatorTlsTests", "bash", file("run-tls-checks.sh").absolutePath,
+            simulatorBinary.get().asFile.absolutePath, certificates.asFile.absolutePath, checks.asFile.absolutePath))
 }
 
 val rebolTests = layout.projectDirectory.dir("../rebol3-source/src/tests")
@@ -267,7 +272,8 @@ fun suiteTask(name: String, where: String, compile: TaskProvider<Exec>, binary: 
             environment("JEBOL_JAVA", javaLauncher.get().executablePath.asFile.absolutePath)
             environment("JEBOL_JVM_CLASSPATH", jvmClasspath.asPath)
         }
-        commandLine(
+        commandLine(timedStage(
+            name,
             "bash", file(runner).absolutePath,
             binary.get().asFile.absolutePath,
             rebolTests.asFile.absolutePath,
@@ -275,11 +281,43 @@ fun suiteTask(name: String, where: String, compile: TaskProvider<Exec>, binary: 
             results.get().asFile.absolutePath,
             checks.get().asFile.absolutePath,
             engineChecks.get().asFile.absolutePath
-        )
+        ))
     }
 
 suiteTask("nativeSuite", "natively", compileNative, nativeBinary,
         compileNativeRuntimeChecks, nativeRuntimeChecks, nativeEngineChecks, "run-suite.sh")
-suiteTask("simulatorSuite", "in a new iOS simulator", compileSimulator, simulatorBinary,
+val simulatorSuite = suiteTask("simulatorSuite", "in a new iOS simulator", compileSimulator, simulatorBinary,
         compileSimulatorRuntimeChecks, simulatorRuntimeChecks, simulatorEngineChecks, "run-suite-in-simulator.sh")
-    .configure { dependsOn(simulatorAppTests, "simulatorTlsTests") }
+simulatorSuite.configure { dependsOn(simulatorAppTests, "simulatorTlsTests") }
+
+val forgetIosStages = tasks.register<Delete>("forgetIosStages") {
+    description = "Forget the last run's stage records, so the archive reports only this run's"
+    delete(stageRecords)
+}
+
+val archiveIosTestResults = tasks.register<Exec>("archiveIosTestResults") {
+    group = "verification"
+    description = "Copy the simulator stages' results into test-history/<timestamp>-ios with a summary"
+    val iosTestsAsked = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "iosTests" }
+    onlyIf("iosTests is running") { iosTestsAsked }
+    mustRunAfter(simulatorSuite, simulatorAppTests, "simulatorTlsTests")
+    commandLine("bash", file("archive-ios-results.sh").absolutePath,
+            stageRecords.get().asFile.absolutePath,
+            layout.projectDirectory.dir("../build/test-results/iosApp").asFile.absolutePath,
+            layout.buildDirectory.dir("simulator-suite").get().asFile.absolutePath,
+            layout.projectDirectory.dir("../test-history").asFile.absolutePath)
+}
+
+listOf(simulatorAppTests, tasks.named("simulatorTlsTests"), simulatorSuite).forEach { stage ->
+    stage.configure {
+        mustRunAfter(forgetIosStages)
+        finalizedBy(archiveIosTestResults)
+    }
+}
+
+tasks.register("iosTests") {
+    group = "verification"
+    description = "In fresh simulators: the hosted and UI tests, the TLS checks, Rebol's suite and the engine " +
+        "checks, then the archive"
+    dependsOn(forgetIosStages, simulatorSuite)
+}
