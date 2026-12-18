@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+stages=$1
+app_results=$2
+suite_results=$3
+history=$4
+archive=$history/$(date +%Y-%m-%d_%H-%M-%S)-ios
+mkdir -p "$archive"
+summary=$archive/summary.txt
+echo "commit: $(git -C "$here/.." rev-parse HEAD 2>/dev/null || echo unknown)" > "$summary"
+for stage in simulatorSuite simulatorTlsTests simulatorAppTests; do
+    record=$stages/$stage
+    if [ ! -f "$record" ]; then
+        echo "$stage: did not run" >> "$summary"
+        continue
+    fi
+    read -r seconds status < "$record"
+    verdict=passed
+    [ "$status" = 0 ] || verdict="failed, exit $status"
+    mkdir -p "$archive/$stage"
+    cp "$record.log" "$archive/$stage/console.log"
+    counted=""
+    case $stage in
+        simulatorSuite)
+            counted=$(grep -E "of Rebol's suite files run natively|^DIFFERS natively" "$record.log" | tr '\n' ' ')
+            [ -d "$suite_results" ] && cp -R "$suite_results" "$archive/$stage/results" ;;
+        simulatorTlsTests)
+            counted=$(grep -c '^\[' "$record.log") ;;
+        simulatorAppTests)
+            if [ -d "$app_results/Tests.xcresult" ]; then
+                cp -R "$app_results/Tests.xcresult" "$archive/$stage/"
+                counted=$(python3 "$here/xcresult-junit.py" "$app_results/Tests.xcresult" "$archive/$stage" 2>&1)
+            fi ;;
+    esac
+    echo "$stage: $verdict in ${seconds}s; $counted" >> "$summary"
+done
+cat "$summary"
