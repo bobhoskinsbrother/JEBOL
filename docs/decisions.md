@@ -2689,7 +2689,7 @@ answers glibc's exact bits, and `log2` of a power of two is exact.
 
 ## 61. What R3 names and JEBOL leaves out
 
-**Four things R3 names are left out on purpose, and none is a goal.** Each
+**Five things R3 names are left out on purpose, and none is a goal.** Each
 answers as a build without it does: `system/modules` has no entry, or the scheme
 is registered and refuses to open, so `import` fails with a catchable error.
 
@@ -2710,6 +2710,11 @@ is refused as on a build with no such device.
 `request-color`, `request-dir` and `request-file` through its own port on every
 screen, which `docs/standing.md` already records, so the module has nothing
 left to do.
+
+**`miniaudio`.** Oldes/Rebol-MiniAudio 0.11.23.0 gives devices, playback, fades
+and effect nodes. It was a goal until the owner dropped it on 2026-12-19: it is
+a large port, and sound cannot be compared byte for byte as a codec's output
+can, so there was no settled way to test it.
 
 ## 62. bzip2 answers where its C never does, and nowhere else differs
 
@@ -3200,7 +3205,7 @@ between threads. So the receiver gets a copy that it owns:
 - **Timing.** The copy is made on the sender's thread when DO is called. After
   that, a change in either interpreter never reaches the other.
 
-The copier belongs to the domain, because goal 6's copied interpreter is its
+The copier belongs to the domain, because goal 25's copied interpreter is its
 second user.
 
 **How it was built.** `Crossing` (`org.jebol.domain.eval`) works in two steps,

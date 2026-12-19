@@ -15,240 +15,6 @@ Ordered by importance.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
 
-### 4. A real MIDI device through `javax.sound.midi`
-
-The `midi` scheme is registered and its actor is `MidiSchemeActor`, behind
-the `MidiDevices` host port; every interpreter starts with `NoMidiDevices`,
-which lists nothing. What is left is an adapter behind `MidiDevices` over
-`javax.sound.midi`, wired by the command line as the clipboard is. Input
-arrives on another thread and reaches the port's `awake` through the
-interpreter's postbox, as a `read` event; the C sends one for each message
-that arrives. Opening a port that is already open raises `already-open`
-rather than connecting twice (decision 71), and the adapter must keep that.
-
-### 5. The type-major refactor: what is left
-
-Each datatype's behaviour belongs in its own class, not in a switch elsewhere.
-What still switches on the datatype, by `scripts/complexity.py`:
-
-- **`Actions.of`** -- a switch over nine datatypes wrapping each value in a
-  separate `*Actions` class (`BitsetActions`, `MapActions`, `BinaryActions`,
-  `StringActions`, `BlockActions`, `ObjectActions`, `GobActions`,
-  `ImageActions`, `VectorActions`). The behaviour moves onto the value classes
-  and the switch goes.
-- **The rest of the path seam.** `Evaluator.writeThroughTheLastSegment`
-  (cc 46) and `Evaluator.selectWith` (cc 41) still chain through time, bitset,
-  error, string, gob, struct, image, vector and block, and `BlockPath`,
-  `GobPath`, `ImagePath`, `EventPath`, `StructPath` and `VectorPath` are statics
-  taking the value as argument one. Each value should answer through
-  `PathTarget`, as objects, maps, dates, pairs and tuples already do.
-- **`Molder.renderOne`** (cc 47) -- per-datatype writing, which should become
-  each value molding itself.
-
-**Tooling to fix on the way:** `PortingBacklogTest` reads R3's function list
-from source files and JEBOL's from what is a function at run time, so
-`init-schemes` -- which sets its own name to `'done` once run, in both
-interpreters -- reads as missing.
-
-### 6. Debugging and tracing
-
-**Before anything in JEBOL: a debugger on the reference.** The stack drift
-of decision 66 was found from about forty black-box probes on
-`./r3-head` and a reading of `Push_Func`. A watch on `DSP` across `Do_Next`'s
-operator case would have shown it in one run. Have `scripts/build-r3.sh`
-build a second `./r3-head-debug` with symbols and no optimisation, and check
-in a gdb command file under `scripts/` that runs a one-line script and prints
-`DSP`, `DSF` and the top cells at each `Do_Next`, `Push_Func` and `Do_Blk`
-exit. A probe is never thrown away, so each question it answers is checked in
-as a transcript beside the test that uses it.
-
-**Then make `trace` agree with R3.** For `x: 1 + 2` R3 prints the operator
-(`+ : op! [value1 value2]`), its call (`--> +`) and its result
-(`<-- + == 3`); JEBOL prints none of the three and numbers the lines
-differently. `trace/back`, `trace/function` and `stack` with its refinements are
-unchecked.
-
-**Then stepping and breakpoints**, which R3 does not have. Three things to
-decide first: what drives it (the Debug Adapter Protocol, text here since
-the jar takes no dependencies); what a paused script does to the deadline and
-grants it runs under; and whether a script may debug itself. The question
-moved here from `spec/eval.allium`: evaluation state lives on the heap, so a
-running evaluation could be paused, resumed, or moved to another thread --
-say which of those JEBOL promises, and at what step a script can be stopped.
-
-**Next, with tracing to see what a boot builds: copy a booted interpreter
-rather than boot one per test.** The gate builds about 16,300 interpreters,
-and nearly all of each boot is evaluating the borrowed library to define the
-same functions and objects every time. Caching the parsed library
-(decision 39) and reading each file once only touch the parsing, which is
-not where the time goes. Boot one interpreter per test process and hand each
-test a deep copy of it. Measure the copy first and stop if it is not clearly
-under about 15ms; if it is, every piece of interpreter state -- contexts,
-functions, objects, and ports holding host resources -- must copy, proven by
-isolation tests of the whole interpreter like `LibrarySourceIsolationTest`.
-Compare the gate's time before and after against `test-history/`.
-
-### 7. Dev tools
-
-Two homes: the flag and the example go in JEBOL; the server and its tools are a
-second Gradle build in this repo: one executable jar taking JEBOL's jar as its
-one dependency, with a gate of its own rather than `allTests`.
-
-1. **`--manual` prints the guide, `docs/index.html`, to standard output as text.** The file is
-   copied into the jar's resources at build time. The same pass gives `--help`
-   and `-V` their missing output: both are parsed today and neither is read.
-2. **One worked dialect with a test**, stating that DELECT matches by type in
-   any order where PARSE matches by position, and written so a rule that does
-   not match raises rather than answering false and being dropped. This is the
-   example an AI author copies.
-3. **Add to the dev-tools project.** JSON-RPC over stdio, one long-lived interpreter session, so an editor or an
-   AI tool starts it once and keeps talking to it.
-4. **`run`.** Evaluate a script under a scope the call declares - granted
-   services, file root, limits, nothing granted by default - and report every
-   service the script asked for, so the caller learns everything it wanted
-   rather than where it first failed.
-5. **Every dialect's schema, generated from a booted interpreter.**
-   `system/dialects` holds draw, effect and text, and each is written out with
-   a checked-in file of descriptions beside it. Written for the AI to read: the
-   types say what fits, the descriptions say what it does. The generator is a
-   test in this project in `SurfaceReportTest`'s shape.
-6. **`match`.** Where a block stopped against a dialect's grammar, built on the
-   schema.
-7. **`word`.** What a word takes and whether it is reliable here, meaning it
-   answers as the C does; the declaration parity and the runtime parity's three
-   deliberate differences are where reliable comes from.
-8. **Hot reload.** The dev server serves and watches a script's files, the
-   checksum is the change detector, and a changed file is re-parsed into the
-   live session. The same reload serves the session, the browser page and the
-   desktop app, since all three run one interpreter; nothing survives a reload
-   at first.
-
-
-### 8. What the command line does differently from r3
-
-1. **`--trace` does not trace the boot.** Do with goal 6, the debugger.
-2. **The version and build differ.** `Rebol/core 3.22.5` here against
-   `Rebol/Bulk 3.22.5 (...)` and its copyright lines, and `system/build` is none
-   in every field. The banner's title line is decided -- it says "(JEBOL
-   port)" -- and the rest of what JEBOL claims is still a decision.
-3. **A `quit/return 42` typed at the console leaves with nought.** R3 leaves
-   with 42, because its console carries what QUIT held out to the process. The
-   console loop here returns without it.
-4. **`input` in a script run by the command line refuses.** `Repl.portsFor`
-   grants CONSOLE and hands no `ConsolePort` over, so a script's read of a
-   line meets `ConsolePort.none()`'s "this script was given no console to
-   read", where a real r3 reads the terminal. One adapter over the command
-   line's own input stream is the fix.
-
-### 10. WebP as an image format
-
-A real 3.22.5 has no WebP codec, so this goal improves on the C rather than
-agreeing with it, and it comes after the agreement work for that reason. Every
-browser reads and writes WebP, phones take pictures in it, and a script that
-loads a picture from the web meets it often.
-
-What it needs:
-
-1. **The codec.** `codec-image.reb` is borrowed and stays as it is, so the
-   `webp` codec -- suffix `.webp`, identified by `RIFF`, four bytes of length
-   and `WEBP` -- is registered by a file of JEBOL's own, loaded after the
-   borrowed one, decoding and encoding through `lib/image/load/as` and
-   `lib/image/save/as` with `'WEBP` like the six beside it.
-2. **The page.** Nothing beyond the page's `BrowserImages` (decision 49): `createImageBitmap`
-   reads it and `OffscreenCanvas.convertToBlob` writes it.
-3. **The desktop.** Java's own image library has no WebP, and the shipped jar
-   takes no dependency, so the desktop needs a port: VP8L, the lossless form,
-   and VP8, the lossy one, decoding first. It is byte-exact work and the rules
-   in `CLAUDE.md` for a codec apply in full -- libwebp compiled into a probe
-   before the port, the boundaries read from its C, and libwebp's own test
-   images as the corpus. Whether the desktop also encodes, and in which form,
-   is to be settled before the spec: the browser's encoder is lossy, and a
-   lossless encoder alone is a much smaller port.
-4. **Android and iOS**, when they land, use the system's decoder. Android's
-   `BitmapFactory` reads it and `Bitmap.compress` writes it; iOS reads it from
-   14 and has no encoder.
-
-A host that cannot do one side refuses it the way a page refuses dds: a
-catchable error naming the format and the host. The spec first, as everywhere:
-the codec and each host's answer go in `spec/web.allium` and its desktop
-counterpart before any test.
-
-### 11. A url script's own files come from its url, and it cannot leave its root
-
-A script given by url runs today in the directory the command was given in, so
-`do %my-alt-vid.rb` inside `https://raw.github.com/myresources/main.rb` reads
-a local `./my-alt-vid.rb` or nothing, and never the file beside the script.
-That is the current contract and not an accident: `AScriptMayComeFromAUrl` in
-`spec/repl.allium` says relative paths count from the command's directory, and
-`do*`'s change-dir guard (`sys-base.reb:117`) fires only for a file.
-
-What it should do instead: a relative path inside the script resolves against
-the script's own url. `%my-alt-vid.rb` is
-`https://raw.github.com/myresources/my-alt-vid.rb`, and every way a script
-reaches another file takes it - `do`, `load`, `read`, `import` and a `needs:`
-header naming a file.
-
-**The root is fixed and may not be left.** The directory the first script was
-fetched from is the root, and every fetch resolves under it: a relative path
-may descend into the root, and one that climbs above it (`%../x.rb`) is
-refused with a catchable error naming the url, the way a link leaving a host's
-`--root` is refused (`ALinkLeavingTheRootIsRefused`, `spec/embed.allium`). A
-script fetched under the root resolves its own relative paths against its own
-url, still under the same root, so nothing a run fetches widens what it can
-reach. An explicit url - `read https://other/x.r3` - is the script choosing,
-as DO of a url is, and is left alone.
-
-The spec changes first: `AScriptMayComeFromAUrl` gains the new answer, with
-the root rule beside it.
-`AScriptGivenByUrlAtTheCommandLineEndToEndTest` grows two cases through the
-local TLS server it already builds: a relative include fetched from the
-served tree, and a `%../` refused with nothing requested. `CHANGES.md`'s note
-on `sys-start.reb` says a url has no directory to run in, and stops being true
-the day this lands.
-
-### 12. PDF as an optional extension
-
-**The borrowed `codec-pdf.reb` stays as it is.** It reads a file into its
-objects and writes them back, which is all a real 3.22.5 does, and `load` and
-`save` answer the same with or without this goal's jars. What the codec cannot
-do is say what a document contains: its text, or what a page looks like.
-
-**An extension jar as SQLite's is (decision 63, `docs/writing-an-extension.md` section 11)**, `jebol-pdf`, built here
-over Apache PDFBox, which no script sees by name. JEBOL's own jar never names
-PDFBox.
-
-**Without the jar the commands are still there and answer none,** unlike
-SQLite's (decision 63). `pdf` in `system/modules` is already the codec's module,
-so these commands join that module and the codec stays reachable through it
-either way.
-
-R3 has no such extension, so no C decides these answers and this goal does:
-
-| Command                       | What it does                                        |
-|-------------------------------|-----------------------------------------------------|
-| `version`                     | the implementation's version                        |
-| `open` `/password`            | a handle on a document, from a file or a binary     |
-| `close`                       | releases the handle                                 |
-| `page-count`                  | how many pages                                      |
-| `read-text` `/pages`          | the document's text, or that of a range of pages    |
-| `render-page` `/dpi`          | one page as an `image!`                             |
-| `merge`                       | several documents as one binary                     |
-| `extract-pages`               | a range of pages as one binary                      |
-
-Settle this table in `spec/` before building: it is a proposal until then.
-
-**What the tests compare against.** Rebol's own six fixtures, under
-`src/tests/units/files/`, each checked by length and digest before it is trusted.
-Text is compared with what each file is known to say, read independently of
-PDFBox. A rendered page is compared by size and by chosen pixels, not byte for
-byte, because PDFBox's output depends on the JVM's rasteriser and fonts. The
-boundaries include an empty document, a damaged and a truncated file, a wrong and
-a missing password, a page number either side of the range, and a closed handle.
-
-**Done when** every command in the settled table has a standalone test, the
-codec's answers are shown not to change, and an end-to-end test runs the command
-line with and without the jars on the classpath and gets each answer.
-
 ### 13. Postgres as an extension jar
 
 A real 3.22.5 has no Postgres, so like PDF this goal improves on the C rather
@@ -268,12 +34,156 @@ and how its sockets are checked.
 build that names it is refused, and an end-to-end test runs the command line
 with and without the jar against a real Postgres.
 
-### 14. The `miniaudio` module, as a port
+### 19. Android 13 and 14: lowering the floor from API 35 to API 33
 
-`import 'miniaudio` answering as Oldes/Rebol-MiniAudio 0.11.23.0 does: its
-devices, playback, fades and effect nodes, ported rather than bound to a native
-library. Last on purpose. Sound cannot be compared byte for byte the way a codec
-can, so working out what its tests compare against is the first step.
+The owner, 2026-11-25: a third phone joins CI, an older one whose last
+Android is 13, beside the two on Android 17. Decision 73 set API 35
+(Android 15) as the floor, knowing it left most phones out, because
+Android 15 is the first with `SequencedCollection`:
+the core calls `getFirst`, `getLast` and `reversed` about four hundred
+times. This goal takes the floor to API 33 (Android 13) and amends
+decision 73.
+
+1. *What D8 already does.* Android's compiler backports some newer
+   library methods to older API levels. Check, with the AGP the build
+   uses, which of `getFirst`, `getLast`, `removeFirst`, `removeLast`,
+   `addFirst`, `addLast` and `reversed` it backports on `List`, `Deque`
+   and the other sequenced types, by building with `minSdk = 33` and
+   reading what D8 reports, not by reading release notes.
+2. *What is left.* Every call D8 does not backport, and every other
+   API 34 or 35 call in the core, the Android adapters, the app and the
+   SQLite extension, listed from `lint`'s `NewApi` check at `minSdk = 33`.
+   Each is replaced by one the core already has, or by a small helper of
+   the core's own; the core stays at Java 21 for the desktop and TeaVM.
+3. *What Android 13 and 14 do differently.* Notifications need
+   `POST_NOTIFICATIONS` from 33 (decision 82 asks for it); predictive
+   back, edge-to-edge and the foreground service types decision 81 names change
+   at 34 and 35. Each difference gets a test, which the Android 13 phone
+   runs on 13 and the others on 17.
+4. *CI.* The Android 13 phone is plugged into the CI machine and left out of
+   its runs. It joins them through the phones
+   role and `jebol-phone`, with the same rules as the others (testing
+   settings only, never wiped), so every run covers Android 13 and 17.
+
+**Done when** the app, its test APKs and the SQLite extension build at
+`minSdk = 33` with no `NewApi` warning, the full `androidTests` passes in
+CI on the Android 13 phone beside the two on Android 17, and decision 73
+says Android 13.
+
+### 23. Optimisation of the interpreter via the hot path
+
+Decision 37 named what JFR could see and decision 38 took it out. What follows
+came from reading `Evaluator.walkFramesUntilDone` and everything it reaches,
+and **none of it is measured**: each item names work the code does on every
+call or every value walked, which is a reason to suspect it and not evidence
+that it costs anything. The instrument is `scripts/timing.py speed` on a branch
+against main, one change at a time, and an item that measures as noise is
+deleted from here with the figure that killed it.
+
+**Work done on every call that nothing reads.**
+
+1. **`readNameWrittenAt` runs eagerly** (`Evaluator.java:1108`, from
+   `startCall`, `startInfixCallIfOperatorFollows` and
+   `startInfixCallWithNoneOnLeft`). It reads the block, type-tests what it
+   finds, pulls a `spelling()`, and for a path calls `remaining()` -- a list
+   -- and indexes that. The string it builds is read only when an argument
+   error or NEAR is raised, so `i + 1` in a loop pays for it every iteration
+   and nothing ever looks. `PendingCall` should keep the position and read the
+   name when something asks for it.
+2. **`built.nativeName().equals("do")`** (`Evaluator.java:1163`) compares a
+   string on every native call in the system to find one native, and it is the
+   first conjunct so it always runs. A `reEvaluatesWhatItProduces` on
+   `NativeValue`, false by default and true on `DoNative`, takes it out.
+3. **Every `Frame` allocates an `ArrayDeque`** (`Evaluator.java:1873`), whose
+   no-argument constructor takes a sixteen-element array at once. That is one
+   per function call, per paren and per block pushed, and most frames hold no
+   pending call or one. Take it when the first call is pushed, or link the
+   calls through a field of their own.
+
+**The lookup done twice.** `deliver` calls `startInfixCallIfOperatorFollows`
+(`Evaluator.java:921`), which calls `findOperatorAt` (`:984`), which resolves
+the next word through the whole context chain to ask whether it is an `op!`.
+When it is not -- which is almost always -- the next `takeOneStep` resolves the
+same word again. The frame should keep the position it resolved and the slot
+it found, and `resolve` should take them when the position matches: nothing
+can change between the two.
+
+**Allocation on the path every value takes.** `deliver` wraps every value
+produced in `Optional.of` (`Evaluator.java:909`), `feedWaitingCall` (`:939`)
+returns another on each turn of that loop, `findOperatorAt` returns one per
+value delivered, `requireParameterAccepts` (`:969`) chains a `filter` and an
+`ifPresent` over two capturing lambdas, and `isSwitchedOnFor` (`:976`) builds
+an `Optional` and a bound method reference for every argument fed. It is the
+shape decision 38 removed when it took the stream pipelines out, one size
+down, and `invoke` is far too large to inline, so escape analysis does not
+reach the ones that cross it. Null and a boolean say the same thing here.
+
+**A bound word does not carry its slot, and the binding already knows it.**
+`Context.findSlotOrNone` (`Context.java:218`) searches by name on every
+lookup: it walks the parent chain, and at each level `SlotTable.findPosition`
+either scans up to eight names with `String.equals` or, above that, reads a
+`HashMap<String, Integer>` and unboxes the answer. The system context holds
+hundreds of slots, so every global word takes the map and the boxing, which is
+the `HashMap.getNode` and `String.equals` share decision 37 measured at 7 to 17
+per cent. The C puts the context and the index in the word's own cell, so a
+bound word's lookup is `slots[index]`, and `Context.sharedCanonicalName`
+(`:82`) already probes the context's own slots to hand the word its name and
+then throws the position away. Two sizes of fix:
+
+1. **The table.** `Map<String, Integer>` becomes an open-addressed `String[]`
+   and `int[]`, probed with `==` on the name the binding shared. No boxing, no
+   `equals`, and nothing outside `SlotTable` changes.
+2. **The word.** The bound word keeps the index. `SlotTable.add` only
+   appends, so an index stays good as a context grows; the care is
+   `supersededBy` and `giveWayTo`, where a lent frame is built from the same
+   list of names and the two sets of indices answer to each other, which is how
+   the C gets away with it.
+
+**The block's storage is a `List`.** `BlockStorage.items` is an `ArrayList`
+(`BlockStorage.java:15`), so `at` (`:74`) is an interface call, then
+ArrayList's own bounds check, then the array read, with a subtraction on each.
+It is on every value the interpreter reads, and the profile had it at 6 to 8
+per cent. A `Value[]` and a length of its own take out a dispatch and a layer
+of checking.
+
+**Two to measure before touching.**
+
+1. **The pattern switch in `takeOneStep`** (`Evaluator.java:888`) compiles to
+   `SwitchBootstraps.typeSwitch`, a cascade of type tests rather than a jump
+   table. `WordValue` is first, which is right, but a literal integer falls
+   through all ten cases into `default` and takes two more `instanceof` there,
+   and a literal is the commonest value in a loop body. An int tag feeding a
+   `tableswitch` would be one jump -- after reading what the bootstrap really
+   emits, which may already be better than it looks.
+2. **What a function call allocates**, counted from `startCall` and `push`: a
+   `PendingCall`, its argument list and that list's array, the declared-order
+   list, a `Frame`, the frame's deque and its array, an `OpenCall`, a locals
+   `Context`, its `SlotTable` and that table's two arrays. Eleven or so, where
+   the C writes into a stack it already has. Pooling frames and reusing one
+   argument buffer per depth is the direction, and the most invasive thing
+   here, so it waits for the rest.
+
+**The order.** 1 to 3 first, because they are small, local and cost nothing to
+undo. Then the table, which has the best ratio of work to effect of anything
+the profile has named. Then the double lookup and the allocation churn. The
+word's index and the block's storage are projects and come last.
+
+**Done when** each item above has either landed with the figure it moved
+`scripts/timing.py speed` by, or been deleted with the measurement that showed
+it was noise; the speed row in `docs/standing.md` says where the interpreter
+then stands against a real 3.22.5; and what the hot path turned out to cost is
+a decision rather than a goal.
+
+### 8. What the command line does differently from r3
+
+1. **`--trace` does not trace the boot.** Do with goal 6, the debugger.
+2. **The version and build differ.** `Rebol/core 3.22.5` here against
+   `Rebol/Bulk 3.22.5 (...)` and its copyright lines, and `system/build` is none
+   in every field. The banner's title line is decided -- it says "(JEBOL
+   port)" -- and the rest of what JEBOL claims is still a decision.
+3. **A `quit/return 42` typed at the console leaves with nought.** R3 leaves
+   with 42, because its console carries what QUIT held out to the process. The
+   console loop here returns without it.
 
 ### 15. Find where JEBOL's answers differ from R3's by mutating real code
 
@@ -282,9 +192,9 @@ The sweeps so far are a grid per feature, answered by `./r3-head`:
 native refusing every argument), and `sweep.py` (each suite assertion as a
 probe). They are boundary analysis feature by feature, and they work. But
 they cannot find a difference that only appears when two features combine.
-The proof: `print + 1` raises `cannot-use` in R3 and
-`missing-arg` in JEBOL, and no grid over `print` or over `+` would ever
-write it. A one-token mutation of `print 1 + 1` does.
+The proof: `print + 1` raised `cannot-use` in R3 and
+`missing-arg` in JEBOL until it was fixed, and no grid over `print` or over
+`+` would ever write it. A one-token mutation of `print 1 + 1` does.
 
 So this is differential testing: real Rebol code, mutated a token at a time,
 run through both interpreters, with every disagreement made into a test.
@@ -416,6 +326,325 @@ test or named in the allowlist with its reason, the transcript is checked
 in and read by a test in `allTests`, and the list of unreached C branches
 is in `docs/standing.md` beside the other measures.
 
+### 11. A url script's own files come from its url, and it cannot leave its root
+
+A script given by url runs today in the directory the command was given in, so
+`do %my-alt-vid.rb` inside `https://raw.github.com/myresources/main.rb` reads
+a local `./my-alt-vid.rb` or nothing, and never the file beside the script.
+That is the current contract and not an accident: `AScriptMayComeFromAUrl` in
+`spec/repl.allium` says relative paths count from the command's directory, and
+`do*`'s change-dir guard (`sys-base.reb:117`) fires only for a file.
+
+What it should do instead: a relative path inside the script resolves against
+the script's own url. `%my-alt-vid.rb` is
+`https://raw.github.com/myresources/my-alt-vid.rb`, and every way a script
+reaches another file takes it - `do`, `load`, `read`, `import` and a `needs:`
+header naming a file.
+
+**The root is fixed and may not be left.** The directory the first script was
+fetched from is the root, and every fetch resolves under it: a relative path
+may descend into the root, and one that climbs above it (`%../x.rb`) is
+refused with a catchable error naming the url, the way a link leaving a host's
+`--root` is refused (`ALinkLeavingTheRootIsRefused`, `spec/embed.allium`). A
+script fetched under the root resolves its own relative paths against its own
+url, still under the same root, so nothing a run fetches widens what it can
+reach. An explicit url - `read https://other/x.r3` - is the script choosing,
+as DO of a url is, and is left alone.
+
+The spec changes first: `AScriptMayComeFromAUrl` gains the new answer, with
+the root rule beside it.
+`AScriptGivenByUrlAtTheCommandLineEndToEndTest` grows two cases through the
+local TLS server it already builds: a relative include fetched from the
+served tree, and a `%../` refused with nothing requested. `CHANGES.md`'s note
+on `sys-start.reb` says a url has no directory to run in, and stops being true
+the day this lands.
+
+### 6. Make `trace` agree with R3
+
+**Before anything in JEBOL: a debugger on the reference.** The stack drift
+of decision 66 was found from about forty black-box probes on
+`./r3-head` and a reading of `Push_Func`. A watch on `DSP` across `Do_Next`'s
+operator case would have shown it in one run. Have `scripts/build-r3.sh`
+build a second `./r3-head-debug` with symbols and no optimisation, and check
+in a gdb command file under `scripts/` that runs a one-line script and prints
+`DSP`, `DSF` and the top cells at each `Do_Next`, `Push_Func` and `Do_Blk`
+exit. A probe is never thrown away, so each question it answers is checked in
+as a transcript beside the test that uses it.
+
+**Then `trace`.** For `x: 1 + 2` R3 prints the operator
+(`+ : op! [value1 value2]`), its call (`--> +`) and its result
+(`<-- + == 3`); JEBOL prints none of the three. The two also differ in how
+they space the line numbers and how they write a native. `trace/back`,
+`trace/function` and `stack` with its refinements are unchecked.
+
+### 5. Each value answers its own paths
+
+`Evaluator.writeThroughLastSegment` (cc 48) and `Evaluator.selectWith`
+(cc 38) still chain through time, bitset, error, string, gob, handle, event,
+struct, image, vector and block, and `BlockPath`, `GobPath`, `HandlePath`,
+`ImagePath`, `EventPath`, `StructPath` and `VectorPath` are statics taking the
+value as argument one. Each value should answer through `PathTarget`, as
+objects, maps, dates, pairs and tuples already do. An event's path reads the
+host's ports, which `PathTarget` does not pass, so how it gets them is settled
+first.
+
+**Tooling to fix on the way:** `PortingBacklogTest` reads R3's function list
+from source files and JEBOL's from what is a function at run time, so
+`init-schemes` -- which sets its own name to `'done` once run, in both
+interpreters -- reads as missing.
+
+### 4. A real MIDI device through `javax.sound.midi`
+
+The `midi` scheme is registered and its actor is `MidiSchemeActor`, behind
+the `MidiDevices` host port. The web and iOS have an adapter; the desktop
+starts with `NoMidiDevices`, which lists nothing. What is left is an adapter
+behind `MidiDevices` over
+`javax.sound.midi`, wired by the command line as the clipboard is. Input
+arrives on another thread and reaches the port's `awake` through the
+interpreter's postbox, as a `read` event; the C sends one for each message
+that arrives. Opening a port that is already open raises `already-open`
+rather than connecting twice (decision 71), and the adapter must keep that.
+
+### 10. WebP as an image format
+
+A real 3.22.5 has no WebP codec, so this goal improves on the C rather than
+agreeing with it, and it comes after the agreement work for that reason. Every
+browser reads and writes WebP, phones take pictures in it, and a script that
+loads a picture from the web meets it often.
+
+What it needs:
+
+1. **The codec.** `codec-image.reb` is borrowed and stays as it is, so the
+   `webp` codec -- suffix `.webp`, identified by `RIFF`, four bytes of length
+   and `WEBP` -- is registered by a file of JEBOL's own, loaded after the
+   borrowed one, decoding and encoding through `lib/image/load/as` and
+   `lib/image/save/as` with `'WEBP` like the six beside it.
+2. **The page.** Nothing beyond the page's `BrowserImages` (decision 49): `createImageBitmap`
+   reads it and `OffscreenCanvas.convertToBlob` writes it.
+3. **The desktop.** Java's own image library has no WebP, and the shipped jar
+   takes no dependency, so the desktop needs a port: VP8L, the lossless form,
+   and VP8, the lossy one, decoding first. It is byte-exact work and the rules
+   in `CLAUDE.md` for a codec apply in full -- libwebp compiled into a probe
+   before the port, the boundaries read from its C, and libwebp's own test
+   images as the corpus. Whether the desktop also encodes, and in which form,
+   is to be settled before the spec: the browser's encoder is lossy, and a
+   lossless encoder alone is a much smaller port.
+4. **Android and iOS** already do their side through the system. Android reads
+   and writes it and iOS reads it, through `image/load/as` and
+   `image/save/as`; iOS has no encoder. Only the codec of step 1 is missing
+   there.
+
+A host that cannot do one side refuses it the way a page refuses dds: a
+catchable error naming the format and the host. The spec first, as everywhere:
+the codec and each host's answer go in `spec/web.allium` and its desktop
+counterpart before any test.
+
+### 17. The system's own settings, on every platform
+
+The owner, 2026-11-17: what a user sets for the whole system is to be
+thought about for every platform at once, not for Android alone. Each
+applies to at least two of the three.
+
+- *Text size.* Android's font scale, the desktop's scaling, and a
+  browser's zoom and minimum font size.
+- *Dark mode.* Android's night mode, the desktop's dark theme, and
+  `prefers-color-scheme` in a browser.
+- *Right-to-left languages.* Android's layout direction, the desktop
+  locale's, and a page's `dir`.
+
+The 2010 GUI ignores all three today. This goal decides once what a
+script is told and what the GUI does with each:
+- how a script reads them, for which Rebol's suite and the C are searched
+  first;
+- whether the GUI follows them by itself;
+- how a change while running reaches a script, as a resize does.
+
+It belongs with the owner's later thought of one layout across every
+platform, as Flutter does layout. The layouts that scale to the screen
+(decision 79) are the first piece of that.
+
+**Done when** each setting is read on the desktop, on Android and in the
+page, a script can ask for it, and the GUI's examples follow text size and
+dark mode on all three.
+
+### 21. The camera's live preview
+
+`camera://` already works on every platform (decisions 78 and 85, the rules
+in `spec/camera.allium`). `read camera://` starts the camera and returns the
+first whole frame after it has settled, as an `image!`. An opened port keeps
+only its newest frame: each frame replaces the last, and a `read` event is
+queued only when none for the port is already waiting, so frames never pile
+up. `copy` takes the newest frame as an `image!` of its own. Recording, and
+anything beyond pictures (sound, focus, zoom, the torch), was left out.
+
+Run by hand on Linux on 2026-12-11, a 640x480 stream at 30 a second showed
+how little of the stream had been looked at:
+the window drew one frame, because a camera event is not a GUI event and
+nothing called `show-now`; every frame was turned into a picture one pixel at
+a time, about 600 MB a second of garbage; and stopping the camera ended the
+app, because the frame already queued reached a handler that read the closed
+port. Those three are fixed in the example, the guide and `Java2DSurface`.
+This goal is the rest of it: a live preview at the camera's rate, on every
+platform, without stutter, measured rather than watched. Recording is goal 26.
+
+1. *A measure first.* A test that drives a camera at a known rate -- the
+   emulated cameras CI already reads -- and counts the frames that reach the
+   screen, not the ones that reach the script. Frames drawn a second, and the
+   gap between frames, on Linux, Windows, macOS, the web and Android. Each
+   fix below is judged by it.
+2. *Each frame's cost from camera to screen.* Today a frame is copied from
+   the platform into the port, copied again by `copy`, converted again for
+   the toolkit, and the whole window repainted with every shape
+   antialiased. Find which copies can go, whether the preview can repaint
+   only its own gob, and what each platform's renderer costs for a full
+   frame (XRender's mask uploads were the hottest call on Linux).
+3. *How a script should show a stream.* Whether the image face should take
+   a camera port directly and redraw itself on each frame, so a script never
+   writes the `awake` handler, `open?` check and `show-now` the example
+   needed. The guide teaches whichever is settled.
+4. *Streaming out.* Whether "streaming" also means sending the frames
+   somewhere -- to a server, or between two apps -- is to be settled with
+   the owner before the spec.
+
+**Done when** the preview keeps the camera's rate on every platform by the
+measure in 1, and the guide shows how a script shows a stream.
+
+### 7. Dev tools
+
+JEBOL's side is 1 and 2. The rest is one executable jar taking JEBOL's jar as
+its one dependency, in a project of its own beside `devtools/`, which is the
+Gradle plugin that packages apps (decision 78).
+
+**The manual and an example**
+
+1. **`--manual` prints the guide, `docs/index.html`, to standard output as text.** The file is
+   copied into the jar's resources at build time. Today it prints the usage
+   that `--help` prints.
+2. **One worked dialect with a test**, stating that DELECT matches by type in
+   any order where PARSE matches by position, and written so a rule that does
+   not match raises rather than answering false and being dropped. This is the
+   example an AI author copies.
+
+**The server an editor or an AI tool talks to**
+
+3. **The session.** JSON-RPC over stdio, one long-lived interpreter session, so
+   an editor or an AI tool starts it once and keeps talking to it.
+4. **`run`.** Evaluate a script under a scope the call declares - granted
+   services, file root, limits, nothing granted by default - and report every
+   service the script asked for, so the caller learns everything it wanted
+   rather than where it first failed.
+5. **Every dialect's schema, generated from a booted interpreter.**
+   `system/dialects` holds draw, effect and text, and each is written out with
+   a checked-in file of descriptions beside it. Written for the AI to read: the
+   types say what fits, the descriptions say what it does. The generator is a
+   test in this project in `SurfaceReportTest`'s shape.
+6. **`match`.** Where a block stopped against a dialect's grammar, built on the
+   schema.
+7. **`word`.** What a word takes and whether it is reliable here, meaning it
+   answers as the C does; the declaration parity and the runtime parity's three
+   deliberate differences are where reliable comes from.
+
+**Hot reload**
+
+8. The dev server serves and watches a script's files, the
+   checksum is the change detector, and a changed file is re-parsed into the
+   live session. The same reload serves the session, the browser page and the
+   desktop app, since all three run one interpreter; nothing survives a reload
+   at first.
+
+### 24. Stepping and breakpoints
+
+R3 does not have them. Three things to
+decide first: what drives it (the Debug Adapter Protocol, text here since
+the jar takes no dependencies); what a paused script does to the deadline and
+grants it runs under; and whether a script may debug itself. The question
+moved here from `spec/eval.allium`: evaluation state lives on the heap, so a
+running evaluation could be paused, resumed, or moved to another thread --
+say which of those JEBOL promises, and at what step a script can be stopped.
+
+### 25. Copy a booted interpreter rather than boot one per test
+
+`allTests` builds about 16,300 interpreters,
+and nearly all of each boot is evaluating the borrowed library to define the
+same functions and objects every time. Caching the parsed library
+(decision 39) and reading each file once only touch the parsing, which is
+not where the time goes. Boot one interpreter per test process and hand each
+test a deep copy of it. Measure the copy first and stop if it is not clearly
+under about 15ms; if it is, every piece of interpreter state -- contexts,
+functions, objects, and ports holding host resources -- must copy, proven by
+isolation tests of the whole interpreter like `LibrarySourceIsolationTest`.
+Compare the time `allTests` takes before and after against `test-history/`.
+
+### 26. Recording from a camera
+
+Video from a camera into a file, R3 having nothing to follow:
+
+1. *What a script writes.* How a recording starts and stops -- a field in
+   `open`'s spec block, a `write` to the open port, or a scheme of its own --
+   what it records into (a file, or a binary), and whether sound comes with
+   it, which needs the microphone and its own permission on every platform.
+   Settled with the owner, then the spec.
+2. *The format.* One container and codec every platform can write: MP4 with
+   H.264 is what phones and browsers read, though which formats the
+   browser's `MediaRecorder` writes differs between browsers and is to be
+   checked in each. Whether a script may
+   choose, and what a platform that cannot write the choice answers.
+3. *Each platform's encoder.* Android's `MediaRecorder` or CameraX's
+   `VideoCapture`, macOS's `AVAssetWriter`, Windows' Media Foundation sink
+   writer, the browser's `MediaRecorder`. Linux has no encoder of its own;
+   GStreamer and FFmpeg are LGPL, so whether calling a system's copy through
+   FFM is allowed is a licensing question to settle before anything else
+   there, and the shipped jar takes no dependency.
+4. *Tests.* A recording read back: its length, size, rate and a frame's
+   pixels against what the emulated camera gave, on every platform.
+
+**Done when** a script can record a clip on every platform that has an
+encoder and gets a catchable error where none is, the guide shows it, and
+the decision that replaces 78's exclusion is written.
+
+### 12. PDF as an optional extension
+
+**The borrowed `codec-pdf.reb` stays as it is.** It reads a file into its
+objects and writes them back, which is all a real 3.22.5 does, and `load` and
+`save` answer the same with or without this goal's jars. What the codec cannot
+do is say what a document contains: its text, or what a page looks like.
+
+**An extension jar as SQLite's is (decision 63, `docs/writing-an-extension.md` section 11)**, `jebol-pdf`, built here
+over Apache PDFBox, which no script sees by name. JEBOL's own jar never names
+PDFBox.
+
+**Without the jar the commands are still there and answer none,** unlike
+SQLite's (decision 63). `pdf` in `system/modules` is already the codec's module,
+so these commands join that module and the codec stays reachable through it
+either way.
+
+R3 has no such extension, so no C decides these answers and this goal does:
+
+| Command                       | What it does                                        |
+|-------------------------------|-----------------------------------------------------|
+| `version`                     | the implementation's version                        |
+| `open` `/password`            | a handle on a document, from a file or a binary     |
+| `close`                       | releases the handle                                 |
+| `page-count`                  | how many pages                                      |
+| `read-text` `/pages`          | the document's text, or that of a range of pages    |
+| `render-page` `/dpi`          | one page as an `image!`                             |
+| `merge`                       | several documents as one binary                     |
+| `extract-pages`               | a range of pages as one binary                      |
+
+Settle this table in `spec/` before building: it is a proposal until then.
+
+**What the tests compare against.** Rebol's own six fixtures, under
+`src/tests/units/files/`, each checked by length and digest before it is trusted.
+Text is compared with what each file is known to say, read independently of
+PDFBox. A rendered page is compared by size and by chosen pixels, not byte for
+byte, because PDFBox's output depends on the JVM's rasteriser and fonts. The
+boundaries include an empty document, a damaged and a truncated file, a wrong and
+a missing password, a page number either side of the range, and a closed handle.
+
+**Done when** every command in the settled table has a standalone test, the
+codec's answers are shown not to change, and an end-to-end test runs the command
+line with and without the jars on the classpath and gets each answer.
+
 ### 16. The effect dialect, ported from REBOL 2
 
 No Rebol 3 paints an effect. 3.22 builds no DRAW at all, the 2010 builds
@@ -451,248 +680,10 @@ effect block. Until it lands, DRAW's `effect` refuses, as decision 72 says.
 step 1, DRAW's `effect` and an effect gob both paint, and the renderer
 comparison covers an effect.
 
-### 17. The system's own settings, on every platform
-
-The owner, 2026-11-17: what a user sets for the whole system is to be
-thought about for every platform at once, not for Android alone. Each
-applies to at least two of the three.
-
-- *Text size.* Android's font scale, the desktop's scaling, and a
-  browser's zoom and minimum font size.
-- *Dark mode.* Android's night mode, the desktop's dark theme, and
-  `prefers-color-scheme` in a browser.
-- *Right-to-left languages.* Android's layout direction, the desktop
-  locale's, and a page's `dir`.
-
-The 2010 GUI ignores all three today. This goal decides once what a
-script is told and what the GUI does with each:
-- how a script reads them, for which Rebol's suite and the C are searched
-  first;
-- whether the GUI follows them by itself;
-- how a change while running reaches a script, as a resize does.
-
-It belongs with the owner's later thought of one layout across every
-platform, as Flutter does layout. The layouts that scale to the screen
-(decision 79) are the first piece of that.
-
-**Done when** each setting is read on the desktop, on Android and in the
-page, a script can ask for it, and the GUI's examples follow text size and
-dark mode on all three.
-### 19. Android 13 and 14: lowering the floor from API 35 to API 33
-
-The owner, 2026-11-25: a third phone joins CI, an older one whose last
-Android is 13, beside the two on Android 17. Decision 73 set API 35
-(Android 15) as the floor, knowing it left most phones out, because
-Android 15 is the first with `SequencedCollection`:
-the core calls `getFirst`, `getLast` and `reversed` about four hundred
-times. This goal takes the floor to API 33 (Android 13) and amends
-decision 73.
-
-1. *What D8 already does.* Android's compiler backports some newer
-   library methods to older API levels. Check, with the AGP the build
-   uses, which of `getFirst`, `getLast`, `removeFirst`, `removeLast`,
-   `addFirst`, `addLast` and `reversed` it backports on `List`, `Deque`
-   and the other sequenced types, by building with `minSdk = 33` and
-   reading what D8 reports, not by reading release notes.
-2. *What is left.* Every call D8 does not backport, and every other
-   API 34 or 35 call in the core, the Android adapters, the app and the
-   SQLite extension, listed from `lint`'s `NewApi` check at `minSdk = 33`.
-   Each is replaced by one the core already has, or by a small helper of
-   the core's own; the core stays at Java 21 for the desktop and TeaVM.
-3. *What Android 13 and 14 do differently.* Notifications need
-   `POST_NOTIFICATIONS` from 33 (decision 82 asks for it); predictive
-   back, edge-to-edge and the foreground service types decision 81 names change
-   at 34 and 35. Each difference gets a test, which the Android 13 phone
-   runs on 13 and the others on 17.
-4. *CI.* The Android 13 phone joins the CI machine through the phones
-   role and `jebol-phone`, with the same rules as the others (testing
-   settings only, never wiped), so every run covers Android 13 and 17.
-   The device suites shard across the three phones by each test's
-   measured time rather than by count: the phones differ in speed, the
-   older one most, and a shard sized by count leaves the fastest waiting
-   on the slowest. The CI machine has two USB-A ports, so the third phone
-   needs a powered hub or another port, which the owner decides.
-
-**Done when** the app, its test APKs and the SQLite extension build at
-`minSdk = 33` with no `NewApi` warning, the full `androidTests` passes in
-CI on the Android 13 phone beside the two on Android 17, and decision 73
-says Android 13.
-
 ### 20. An architecture review in CI
 
-*An architecture review in CI* (owner, 2026-11-24) -- further
-   stages that review a change's design and can reject a build that every
-   test passed. The rules already exist, in CLAUDE.md and
-   `docs/decisions.md`; they move into a skill the stage runs over the
-   change, and a rejection is a failure like any other. 
+The owner, 2026-11-24: further stages that review a change's design and can
+reject a build that every test passed. The rules already exist, in CLAUDE.md
+and `docs/decisions.md`; they move into a skill the stage runs over the
+change, and a rejection is a failure like any other.
 
-### 21. The camera's stream and recording
-
-`camera://` already works on every platform (decisions 78 and 85, the rules
-in `spec/camera.allium`). `read camera://` starts the camera and returns the
-first whole frame after it has settled, as an `image!`. An opened port keeps
-only its newest frame: each frame replaces the last, and a `read` event is
-queued only when none for the port is already waiting, so frames never pile
-up. `copy` takes the newest frame as an `image!` of its own. Recording, and
-anything beyond pictures (sound, focus, zoom, the torch), was left out.
-
-Run by hand on Linux on 2026-12-11, a 640x480 stream at 30 a second showed
-how little of the stream had been looked at:
-the window drew one frame, because a camera event is not a GUI event and
-nothing called `show-now`; every frame was turned into a picture one pixel at
-a time, about 600 MB a second of garbage; and stopping the camera ended the
-app, because the frame already queued reached a handler that read the closed
-port. Those three are fixed in the example, the guide and `Java2DSurface`.
-This goal is the rest, in two parts, each with its own plan commit.
-
-**The stream.** A live preview at the camera's rate, on every platform,
-without stutter, measured rather than watched:
-
-1. *A measure first.* A test that drives a camera at a known rate -- the
-   emulated cameras CI already reads -- and counts the frames that reach the
-   screen, not the ones that reach the script. Frames drawn a second, and the
-   gap between frames, on Linux, Windows, macOS, the web and Android. Each
-   fix below is judged by it.
-2. *Each frame's cost from camera to screen.* Today a frame is copied from
-   the platform into the port, copied again by `copy`, converted again for
-   the toolkit, and the whole window repainted with every shape
-   antialiased. Find which copies can go, whether the preview can repaint
-   only its own gob, and what each platform's renderer costs for a full
-   frame (XRender's mask uploads were the hottest call on Linux).
-3. *How a script should show a stream.* Whether the image face should take
-   a camera port directly and redraw itself on each frame, so a script never
-   writes the `awake` handler, `open?` check and `show-now` the example
-   needed. The guide teaches whichever is settled.
-4. *Streaming out.* Whether "streaming" also means sending the frames
-   somewhere -- to a server, or between two apps -- is to be settled with
-   the owner before the spec.
-
-**Recording.** Video from a camera into a file, R3 having nothing to follow:
-
-1. *What a script writes.* How a recording starts and stops -- a field in
-   `open`'s spec block, a `write` to the open port, or a scheme of its own --
-   what it records into (a file, or a binary), and whether sound comes with
-   it, which needs the microphone and its own permission on every platform.
-   Settled with the owner, then the spec.
-2. *The format.* One container and codec every platform can write: MP4 with
-   H.264 is what phones and browsers read, though which formats the
-   browser's `MediaRecorder` writes differs between browsers and is to be
-   checked in each. Whether a script may
-   choose, and what a platform that cannot write the choice answers.
-3. *Each platform's encoder.* Android's `MediaRecorder` or CameraX's
-   `VideoCapture`, macOS's `AVAssetWriter`, Windows' Media Foundation sink
-   writer, the browser's `MediaRecorder`. Linux has no encoder of its own;
-   GStreamer and FFmpeg are LGPL, so whether calling a system's copy through
-   FFM is allowed is a licensing question to settle before anything else
-   there, and the shipped jar takes no dependency.
-4. *Tests.* A recording read back: its length, size, rate and a frame's
-   pixels against what the emulated camera gave, on every platform.
-
-**Done when** the preview keeps the camera's rate on every platform by the
-measure in 1, a script can record a clip on every platform that has an
-encoder and gets a catchable error where none is, the guide shows both, and
-the decision that replaces 78's exclusion is written.
-
-### 23. Optimisation of the interpreter via the hot path
-
-Decision 37 named what JFR could see and decision 38 took it out. What follows
-came from reading `Evaluator.walkFramesUntilDone` and everything it reaches,
-and **none of it is measured**: each item names work the code does on every
-call or every value walked, which is a reason to suspect it and not evidence
-that it costs anything. The instrument is `scripts/timing.py speed` on a branch
-against main, one change at a time, and an item that measures as noise is
-deleted from here with the figure that killed it.
-
-**Work done on every call that nothing reads.**
-
-1. **`readNameWrittenAt` runs eagerly** (`Evaluator.java:1108`, from
-   `startCall`, `startInfixCallIfOperatorFollows` and
-   `startInfixCallWithNoneOnLeft`). It reads the block, type-tests what it
-   finds, pulls a `spelling()`, and for a path calls `remaining()` -- a list
-   -- and indexes that. The string it builds is read only when an argument
-   error or NEAR is raised, so `i + 1` in a loop pays for it every iteration
-   and nothing ever looks. `PendingCall` should keep the position and read the
-   name when something asks for it.
-2. **`built.nativeName().equals("do")`** (`Evaluator.java:1163`) compares a
-   string on every native call in the system to find one native, and it is the
-   first conjunct so it always runs. A `reEvaluatesWhatItProduces` on
-   `NativeValue`, false by default and true on `DoNative`, takes it out.
-3. **Every `Frame` allocates an `ArrayDeque`** (`Evaluator.java:1873`), whose
-   no-argument constructor takes a sixteen-element array at once. That is one
-   per function call, per paren and per block pushed, and most frames hold no
-   pending call or one. Take it when the first call is pushed, or link the
-   calls through a field of their own.
-
-**The lookup done twice.** `deliver` calls `startInfixCallIfOperatorFollows`
-(`Evaluator.java:921`), which calls `findOperatorAt` (`:984`), which resolves
-the next word through the whole context chain to ask whether it is an `op!`.
-When it is not -- which is almost always -- the next `takeOneStep` resolves the
-same word again. The frame should keep the position it resolved and the slot
-it found, and `resolve` should take them when the position matches: nothing
-can change between the two.
-
-**Allocation on the path every value takes.** `deliver` wraps every value
-produced in `Optional.of` (`Evaluator.java:909`), `feedWaitingCall` (`:939`)
-returns another on each turn of that loop, `findOperatorAt` returns one per
-value delivered, `requireParameterAccepts` (`:969`) chains a `filter` and an
-`ifPresent` over two capturing lambdas, and `isSwitchedOnFor` (`:976`) builds
-an `Optional` and a bound method reference for every argument fed. It is the
-shape decision 38 removed when it took the stream pipelines out, one size
-down, and `invoke` is far too large to inline, so escape analysis does not
-reach the ones that cross it. Null and a boolean say the same thing here.
-
-**A bound word does not carry its slot, and the binding already knows it.**
-`Context.findSlotOrNone` (`Context.java:218`) searches by name on every
-lookup: it walks the parent chain, and at each level `SlotTable.findPosition`
-either scans up to eight names with `String.equals` or, above that, reads a
-`HashMap<String, Integer>` and unboxes the answer. The system context holds
-hundreds of slots, so every global word takes the map and the boxing, which is
-the `HashMap.getNode` and `String.equals` share decision 37 measured at 7 to 17
-per cent. The C puts the context and the index in the word's own cell, so a
-bound word's lookup is `slots[index]`, and `Context.sharedCanonicalName`
-(`:82`) already probes the context's own slots to hand the word its name and
-then throws the position away. Two sizes of fix:
-
-1. **The table.** `Map<String, Integer>` becomes an open-addressed `String[]`
-   and `int[]`, probed with `==` on the name the binding shared. No boxing, no
-   `equals`, and nothing outside `SlotTable` changes.
-2. **The word.** The bound word keeps the index. `SlotTable.add` only
-   appends, so an index stays good as a context grows; the care is
-   `supersededBy` and `giveWayTo`, where a lent frame is built from the same
-   list of names and the two sets of indices answer to each other, which is how
-   the C gets away with it.
-
-**The block's storage is a `List`.** `BlockStorage.items` is an `ArrayList`
-(`BlockStorage.java:15`), so `at` (`:74`) is an interface call, then
-ArrayList's own bounds check, then the array read, with a subtraction on each.
-It is on every value the interpreter reads, and the profile had it at 6 to 8
-per cent. A `Value[]` and a length of its own take out a dispatch and a layer
-of checking.
-
-**Two to measure before touching.**
-
-1. **The pattern switch in `takeOneStep`** (`Evaluator.java:888`) compiles to
-   `SwitchBootstraps.typeSwitch`, a cascade of type tests rather than a jump
-   table. `WordValue` is first, which is right, but a literal integer falls
-   through all ten cases into `default` and takes two more `instanceof` there,
-   and a literal is the commonest value in a loop body. An int tag feeding a
-   `tableswitch` would be one jump -- after reading what the bootstrap really
-   emits, which may already be better than it looks.
-2. **What a function call allocates**, counted from `startCall` and `push`: a
-   `PendingCall`, its argument list and that list's array, the declared-order
-   list, a `Frame`, the frame's deque and its array, an `OpenCall`, a locals
-   `Context`, its `SlotTable` and that table's two arrays. Eleven or so, where
-   the C writes into a stack it already has. Pooling frames and reusing one
-   argument buffer per depth is the direction, and the most invasive thing
-   here, so it waits for the rest.
-
-**The order.** 1 to 3 first, because they are small, local and cost nothing to
-undo. Then the table, which has the best ratio of work to effect of anything
-the profile has named. Then the double lookup and the allocation churn. The
-word's index and the block's storage are projects and come last.
-
-**Done when** each item above has either landed with the figure it moved
-`scripts/timing.py speed` by, or been deleted with the measurement that showed
-it was noise; the speed row in `docs/standing.md` says where the interpreter
-then stands against a real 3.22.5; and what the hot path turned out to cost is
-a decision rather than a goal.
