@@ -162,7 +162,7 @@ later.
 | --- | --- | --- |
 | `allium` | `checkSpec`, which validates `spec/` | `cargo install allium-cli --version 3.6.1 --locked`, the version `scripts/allium-version` pins |
 | Chrome and Firefox | `endToEndTests` | installed as applications; on Ubuntu, Firefox must be Mozilla's build, not the snap (`CLAUDE.md` says why) |
-| Docker | the Postgres extension's tests, on Linux | `docker.io` from apt, running without root |
+| Docker, answering `docker version` | the Postgres extension's tests, on Linux, Mac and Windows | on Ubuntu, `docker.io` from apt, running without root; elsewhere any Docker that runs Linux containers |
 
 `scripts/setup-machine.sh` sets up a machine for all of it, the Android SDK
 included. Every run archives its results in `test-history/`.

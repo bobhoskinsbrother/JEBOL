@@ -13,7 +13,7 @@ The jar and the libraries it names sit together in one folder. Put JEBOL's jar
 and this one on the class path; `java -jar` would ignore it.
 
 ```sh
-java -cp jebol-3.22.5.jar:jebol-sqlite/jebol-sqlite.jar org.jebol.adapter.cli.JebolLauncher script.r3
+java --enable-native-access=ALL-UNNAMED -cp jebol-3.22.5.jar:jebol-sqlite/jebol-sqlite.jar org.jebol.adapter.cli.JebolLauncher script.r3
 ```
 
 Without the jar, `import 'sqlite` fails as a module that cannot be found, as it

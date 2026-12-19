@@ -2829,14 +2829,19 @@ compile under TeaVM.
   SECURE before it connects.
 - The tests run Postgres in a Docker container, the owner's choice on
   2026-12-19, in place of one installed on each machine: nothing is installed
-  but Docker, and the database goes with the container. The owner wants them
-  on every platform: they run on Linux first, and on the Mac and Windows once
-  those test machines have Docker.
+  but Docker, and the database goes with the container. They run on Linux,
+  Mac and Windows; on the last two Docker runs in a small Linux virtual
+  machine, so the server's port is there a moment after the server is, and
+  the tests wait until it answers.
 
 **Postgres has two surfaces, settled 2026-12-19 in `spec/postgres.allium`.** No C
 decides its answers, but Oldes/Rebol-Postgres, found that day, does for the
 scheme: an MIT `postgres://` in REBOL that its own tests show working on
 `./r3-head`.
+- **The core has to be equivalent to R3; an extension does not,** the owner's
+  ruling on 2026-12-19. The scheme follows Rebol-Postgres where that is useful
+  and differs where it is better, and no transcript of it on `./r3-head` is
+  needed.
 - **The scheme is Rebol-Postgres's,** so a script written for it runs. It
   replaces this decision's first plan, a scheme like SQLite's.
 - **The commands are SQLite's,** so a script moves between the two. Parameters

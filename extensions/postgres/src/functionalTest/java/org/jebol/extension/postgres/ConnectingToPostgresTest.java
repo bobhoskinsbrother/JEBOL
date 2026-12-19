@@ -3,8 +3,6 @@ package org.jebol.extension.postgres;
 import org.jebol.application.Bounds;
 import org.jebol.application.TestThreads;
 import org.jebol.domain.host.HostService;
-import org.jebol.testing.RunsOn;
-import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -19,8 +17,6 @@ import java.net.Socket;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@RunsOn(value = TestTarget.DESKTOP_LINUX,
-        because = "the server is a Docker container, and only the Linux test machines have Docker")
 @ExtendWith(TheSuitesPostgres.class)
 class ConnectingToPostgresTest {
 

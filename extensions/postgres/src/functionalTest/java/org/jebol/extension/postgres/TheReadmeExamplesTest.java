@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@RunsOn(value = TestTarget.DESKTOP_LINUX, because = "the server is a Docker container, and only the Linux test machines have Docker")
+@RunsOn(value = TestTarget.DESKTOP_LINUX, because = "it reads extensions/postgres/README.md, which only the repository has")
 @ExtendWith(TheSuitesPostgres.class)
 class TheReadmeExamplesTest {
 
