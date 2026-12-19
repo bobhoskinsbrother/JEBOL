@@ -167,6 +167,14 @@ rule TheDriverReadsNoFileAndNoEnvironment {
     ensures: no_environment_variable_is_read()
 }
 
+-- The driver would set the session's time zone to this machine's. The server's
+-- own stays, as with the scheme, so a timestamp reads the same from either.
+rule TheSessionKeepsTheServersTimeZone {
+    when: postgres_open(address)
+
+    ensures: session_time_zone(address) = the_servers_own_time_zone(address)
+}
+
 -- auth lists what the script allows the server to ask for: scram, md5,
 -- cleartext. All three are allowed when the url has no auth.
 rule AServerAskingForAnotherSignInIsRefused {

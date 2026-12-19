@@ -117,7 +117,7 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
             into("runtime/ios")
         }
     }
-    val known = EVERY_EXTENSION.sorted()
+    val known = EXTENSIONS_AN_APP_CAN_REQUIRE.sorted()
     inputs.property("knownExtensions", known)
     doLast {
         val root = destinationDir

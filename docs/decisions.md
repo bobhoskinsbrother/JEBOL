@@ -2827,8 +2827,11 @@ compile under TeaVM.
 - A site build that names Postgres is refused.
 - pgjdbc's `SocketFactory` is JEBOL's own, and it checks the NETWORK grant and
   SECURE before it connects.
-- The tests run a Postgres installed from the system's packages, not a Docker
-  image.
+- The tests run Postgres in a Docker container, the owner's choice on
+  2026-12-19, in place of one installed on each machine: nothing is installed
+  but Docker, and the database goes with the container. The owner wants them
+  on every platform: they run on Linux first, and on the Mac and Windows once
+  those test machines have Docker.
 
 **Postgres has two surfaces, settled 2026-12-19 in `spec/postgres.allium`.** No C
 decides its answers, but Oldes/Rebol-Postgres, found that day, does for the

@@ -73,6 +73,18 @@ install_pinned_allium() {
     fi
 }
 
+install_docker() {
+    if docker version >/dev/null 2>&1; then
+        echo "Docker already answers $USER"
+        return
+    fi
+    sudo apt-get install -y docker.io rootlesskit slirp4netns uidmap dbus-user-session
+    if ! systemctl --user cat docker.service >/dev/null 2>&1; then
+        PATH="/usr/share/docker.io/contrib:$PATH" dockerd-rootless-setuptool.sh install
+    fi
+    systemctl --user enable --now docker.service
+}
+
 check_android_sdk() {
     local android_sdk=$1 image_dir=$2
     check "Android platform 35"         test -f "$android_sdk/platforms/android-35/android.jar"
@@ -206,6 +218,9 @@ fi
 step "A camera the tests write into"
 install_test_camera
 
+step "Docker, run without root, for the Postgres extension's tests"
+install_docker
+
 step "PATH"
 if ! grep -qs '.cargo/bin' "$HOME/.bashrc" "$HOME/.profile"; then
     echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> "$HOME/.bashrc"
@@ -225,6 +240,7 @@ check "firefox is an ELF, not a script" sh -c 'file -L "$(command -v firefox)" |
 check "Ubuntu's firefox placeholder is never installed" sh -c 'apt-cache policy firefox | grep -q "1snap1.* -1"'
 check_android_sdk "$android_sdk" x86_64
 check "/dev/kvm can be opened"      test -w /dev/kvm
+check "Docker answers $USER"        docker version
 check "gradle wrapper starts"       ./gradlew --version
 check "spec/ passes allium"         ./gradlew checkSpec
 
