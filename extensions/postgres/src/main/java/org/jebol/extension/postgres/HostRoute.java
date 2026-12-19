@@ -82,6 +82,14 @@ final class HostRoute {
         sockets.remove(socket);
     }
 
+    void whenReadable(Runnable wanted) {
+        sockets.forEach(socket -> socket.whenReadable(wanted));
+    }
+
+    void forgetWhenReadable() {
+        sockets.forEach(HostSocket::forgetWhenReadable);
+    }
+
     void abandon() {
         abandoned = true;
         sockets.forEach(HostSocket::close);

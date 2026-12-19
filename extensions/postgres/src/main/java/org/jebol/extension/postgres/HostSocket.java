@@ -52,6 +52,8 @@ final class HostSocket extends Socket {
 
     private String failure;
 
+    private Runnable whenReadable;
+
     private volatile int readLimit;
 
     HostSocket(HostRoute route) throws SocketException {
@@ -116,6 +118,38 @@ final class HostSocket extends Socket {
         synchronized (lock) {
             happened.run();
             lock.notifyAll();
+            tellWhenReadable();
+        }
+    }
+
+    void whenReadable(Runnable wanted) {
+        synchronized (lock) {
+            whenReadable = wanted;
+            tellWhenReadable();
+            if (whenReadable != null) {
+                startReading();
+            }
+        }
+    }
+
+    void forgetWhenReadable() {
+        synchronized (lock) {
+            whenReadable = null;
+        }
+    }
+
+    private void tellWhenReadable() {
+        if (whenReadable != null && (!arrived.isEmpty() || ended || failure != null || closed)) {
+            Runnable told = whenReadable;
+            whenReadable = null;
+            told.run();
+        }
+    }
+
+    private void startReading() {
+        if (arrived.isEmpty() && !ended && !reading && !closed && failure == null) {
+            reading = true;
+            connection.read();
         }
     }
 
@@ -303,10 +337,7 @@ final class HostSocket extends Socket {
                 return 0;
             }
             synchronized (lock) {
-                if (arrived.isEmpty() && !ended && !reading && !closed && failure == null) {
-                    reading = true;
-                    connection.read();
-                }
+                startReading();
                 await(() -> !arrived.isEmpty() || ended, readLimit);
                 if (arrived.isEmpty()) {
                     return -1;

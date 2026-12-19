@@ -74,4 +74,13 @@ class StoppingAPostgresQueryTest {
                 "[command-fail {[POSTGRES] 57014 no answer within 1 seconds, so the query was cancelled}]");
         assertThat(script.query("SELECT 1")).isEqualTo("[1]");
     }
+
+    @Test
+    @DisplayName("exec's timeout is the same as eval's")
+    void cancelsExecAtTimeout() {
+        script.open(server.url() + "?query-timeout=1");
+
+        assertThat(script.failureOf("p/exec db {SELECT 1; SELECT pg_sleep(600)}")).contains("no answer within 1 seconds");
+        assertThat(script.query("SELECT 1")).isEqualTo("[1]");
+    }
 }
