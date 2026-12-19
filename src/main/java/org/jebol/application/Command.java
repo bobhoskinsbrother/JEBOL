@@ -13,6 +13,7 @@ import org.jebol.domain.value.Value;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 public interface Command {
 
@@ -29,6 +30,21 @@ public interface Command {
     Optional<String> handleKind(Value value);
 
     CommandFiles files();
+
+    /**
+     * The host's network, once the script has been granted it and SECURE's net policy allows this
+     * address. Raises the refusal otherwise.
+     */
+    CommandNetwork network(Value address);
+
+    /**
+     * Waits on the script's thread for work on another thread, and ends early, by throwing, when
+     * the script is stopped. That thread calls {@link #wake()} when the answer may have changed.
+     */
+    void waitUntil(BooleanSupplier finished);
+
+    /** Ends the pause between two looks in {@link #waitUntil}. Any thread may call it. */
+    void wake();
 
     Raised failure(ErrorCategory category, String id, Value... arguments);
 

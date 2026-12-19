@@ -1215,6 +1215,28 @@ rule ACommandReachesFilesAsAScriptDoes {
     ensures: the_command_files_obey_the_grant_and_secure(the_calling_interpreter())
 }
 
+-- A command that opens connections says where it is going, and the network
+-- grant and SECURE's net policy are asked about that address, as they are
+-- when a script opens a tcp port. What it gets is the host's own network, so
+-- a host that refuses an address refuses it here too. The host's authorities
+-- judge a server's certificates for it, with the certificates grant, by the
+-- rule every TLS connection follows.
+rule ACommandReachesTheNetworkAsATcpPortDoes {
+    when: CallCommand(command, arguments)
+    ensures: the_command_network_obeys_the_grant_and_secure(the_calling_interpreter())
+    ensures: the_command_judges_certificates_as_tls_does(the_calling_interpreter())
+}
+
+-- A command may wait on the script's thread for work it gave another thread.
+-- The wait ends when the work is done, or when the script is stopped: at its
+-- time limit, by its host, or by Escape. Stopping it is not an error the
+-- script can catch.
+rule ACommandsWaitEndsWhenTheScriptIsStopped {
+    when: CommandWaits(command, interpreter)
+    requires: the_run_is_stopped(interpreter)
+    ensures: the_wait_ends_and_the_run_concludes(interpreter)
+}
+
 -- The host can ask what was installed and what was refused, and why.
 rule TheHostCanListItsExtensions {
     when: AskForExtensions(host, interpreter)
@@ -1334,6 +1356,7 @@ surface Embedding {
         AskForExtensions(host, interpreter)
         CallCommand(command, arguments)
         ExtensionPosts(extension, interpreter, event)
+        CommandWaits(command, interpreter)
 
     exposes:
         Conclusion

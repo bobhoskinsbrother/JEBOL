@@ -10,6 +10,7 @@ import org.jebol.domain.read.Transcoder;
 import org.jebol.domain.value.*;
 
 import java.util.*;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 public final class Evaluator {
@@ -25,6 +26,10 @@ public final class Evaluator {
 
     private Context runtimeContext;
     private final int maximumDepth;
+    private static final String ESCAPE_NOTICE = "[ESC]\n";
+
+    private static final long PAUSE_SLICE_MILLISECONDS = 50;
+
     private final Interruption interruption;
     private final int checkEvery;
 
@@ -619,6 +624,33 @@ public final class Evaluator {
         if (interruption.isPastMemoryCeiling()) {
             throw Raised.of(EvaluationFailure.NO_MEMORY);
         }
+    }
+
+    public void waitUntil(BooleanSupplier finished) {
+        while (!finished.getAsBoolean()) {
+            stopIfRunHasBeenStopped();
+            letTimePass(PAUSE_SLICE_MILLISECONDS);
+        }
+    }
+
+    private void letTimePass(long milliseconds) {
+        try {
+            if (!ports().pause().pauseFor(milliseconds)) {
+                throw new HaltRequested();
+            }
+        } catch (FilePort.Denied refused) {
+            throw refused.raise();
+        }
+    }
+
+    public void stopIfRunHasBeenStopped() {
+        if (takeEscape()) {
+            findOutput().writeError(ESCAPE_NOTICE);
+            throw new HaltRequested();
+        }
+        reasonToStop().ifPresent(reason -> {
+            throw new Stopped(reason);
+        });
     }
 
     public void haltIfEscaped() {
