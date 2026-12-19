@@ -28,22 +28,17 @@ The tests' Postgres is a Docker container, `PostgresServer` in the extension's
 test fixtures. The Mac and Windows test machines need Docker before
 its tests run there.
 
-1. **What a command may reach.** `Command` gains the network, asking the grant
-   and SECURE as a `tcp://` port does; the host's judgement of a certificate;
-   and a wait that ends when the script is stopped. Rules in
-   `spec/embed.allium`, a section in `docs/writing-an-extension.md`. The core
-   changes here, so the Android tests run too.
-2. **The connection.** pgjdbc over a socket made from the host's `NetworkPort`,
+1. **The connection.** pgjdbc over a socket made from the host's `NetworkPort`,
    TLS checked by the host's authorities, options from the url, no file or
    environment variable read, cancel and timeouts. All of the driver's work is
    on one thread for each connection.
-3. **The commands,** with values in and out.
-4. **The scheme.** Rebol-Postgres's script with its protocol half replaced by
+2. **The commands,** with values in and out.
+3. **The scheme.** Rebol-Postgres's script with its protocol half replaced by
    the commands. First a generator runs its forms, results and errors on
    `./r3-head` against the test server and checks in the transcripts, which
    the scheme's tests then assert.
-5. **ASYNC, ASYNC-STREAM, LISTEN and cancel,** delivered through the postbox.
-6. **The jar and its documents.** A README whose examples are tested, the
+4. **ASYNC, ASYNC-STREAM, LISTEN and cancel,** delivered through the postbox.
+5. **The jar and its documents.** A README whose examples are tested, the
    licences of pgjdbc and Rebol-Postgres, and the end-to-end tests.
 
 **Done when** every rule in `spec/postgres.allium` has a standalone test, a site

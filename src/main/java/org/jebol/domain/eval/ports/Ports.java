@@ -3,6 +3,7 @@ package org.jebol.domain.eval.ports;
 import org.jebol.domain.eval.*;
 import org.jebol.domain.host.ClipboardPort;
 import org.jebol.domain.host.DigestPort;
+import org.jebol.domain.host.CertificateAuthority;
 import org.jebol.domain.host.FileInformation;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.HostService;
@@ -433,6 +434,17 @@ public final class Ports {
         granted.require(HostService.FILES);
         requireFilePolicy(path, evaluator, Set.of(PolicyAccess.READ));
         return answerUnlessRefusedBySecurity(() -> evaluator.ports().files().describe(path), Optional.empty());
+    }
+
+    public NetworkPort networkForCommand(Value address, Evaluator evaluator) {
+        granted.require(HostService.NETWORK);
+        evaluator.policies().require(PolicyClass.NET, PolicyAccess.EXECUTE, Optional.of(address));
+        return evaluator.ports().network();
+    }
+
+    public CertificateAuthority certificateAuthorityForCommand(Evaluator evaluator) {
+        granted.require(HostService.CERTIFICATES);
+        return evaluator.ports().certificateAuthority();
     }
 
     private <T> T answerUnlessRefusedBySecurity(Supplier<T> operation, T unreachable) {

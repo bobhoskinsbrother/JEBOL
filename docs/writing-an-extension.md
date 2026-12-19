@@ -99,6 +99,9 @@ The `Command` holds:
 | `call.makeHandle(kind, object)`            | A handle carrying a Java object, to give to the script (section 5)  |
 | `call.unwrap(handle, Class)`               | The Java object a handle carries (section 5)                        |
 | `call.failure(category, id, arguments...)` | An error to throw (section 4)                                       |
+| `call.network(address)`                    | The host's network, if the script may use it (below)                |
+| `call.waitUntil(finished)`                 | A wait for work on another thread (below)                           |
+| `call.wake()`                              | The end of that wait's pause, from any thread                       |
 | `call.postbox()`                           | The interpreter's postbox, for work that finishes later (section 6) |
 | `call.registerCompression(name, method)`   | COMPRESS and DECOMPRESS use your method under that name, as `RL_REGISTER_COMPRESS_METHOD` makes them |
 | `call.restoreBuiltInCompression(name)`     | COMPRESS and DECOMPRESS go back to the built-in method of that name |
@@ -128,6 +131,42 @@ boolean loud = call.refinements().contains("loud");
 | none                  | `NoneValue.none()`                                                  |
 | Nothing at all        | `UnsetValue.unset()`                                                |
 | One of your arguments | `call.arguments().getFirst()`                                       |
+
+**Reaching the network.** Open connections through `call.network(address)`, not
+with Java's own sockets. `address` is the REBOL value the script gave you,
+usually a url. The call raises `no-service` if the host did not grant the
+network, and `security` if SECURE's `net` policy refuses that address. Take any
+password out of the address first, because the error and SECURE's question both
+show it.
+
+```java
+CommandNetwork network = call.network(call.arguments().getFirst());
+NetworkPort.Connection connection = network.port().connect("127.0.0.1", 5432, events);
+Optional<CertificateMistrust> mistrust = network.judge("db.example.com", chain);
+```
+
+`judge` checks a server's certificates as JEBOL does for https, and is empty when
+they are trusted and name that host. It needs the host's certificates grant.
+
+**Waiting for another thread.** Do slow work on a thread of your own and wait for
+it with `call.waitUntil`, which takes a question and returns when the answer is
+true. Call `call.wake()` from your thread when the work is done; without it the
+question is asked again every 50 milliseconds.
+
+```java
+AtomicReference<String> answer = new AtomicReference<>();
+Thread worker = new Thread(() -> {
+    answer.set(fetchSlowly());
+    call.wake();
+});
+worker.start();
+call.waitUntil(() -> answer.get() != null);
+return StringValue.of(answer.get());
+```
+
+If the script reaches its time limit, is cancelled or is halted with Escape,
+`waitUntil` throws. Let that exception go, and use `finally` to stop your own
+work.
 
 ---
 
@@ -725,6 +764,7 @@ And a session using it:
 | `Extension(name, version, commands)`      | An extension. `withScript`, `withHandleType` and `startWith` add the rest. |
 | `ExtensionCommand(name, spec, behaviour)` | One word: its name, its spec without brackets, and the Java behind it.     |
 | `Command`                             | What a command's Java receives (section 3).                                |
+| `CommandNetwork`                          | What `call.network(address)` returns: `port()` and `judge(host, chain)`.   |
 | `HandleType(name, class)`                 | A kind of handle and the class it carries.                                 |
 | `Postbox`                                 | Where to post events and callbacks from any thread (section 6).            |
 | `Bounds.add(extension)`                   | Adds it to every interpreter built with these bounds.                      |
@@ -746,6 +786,9 @@ checks, so a failure reads as a sentence. Run one class with, for example:
 ```
 ./gradlew functionalTests --tests 'org.jebol.application.ExtensionsFromTheSourceTest'
 ```
+
+**`CommandsThatReachTheNetworkFromTheSourceTest`**: `call.network`, `judge`,
+`call.waitUntil` and `call.wake` (section 3).
 
 **`ExtensionsFromTheSourceTest`**: the host's side, through `Bounds` and
 `Interpreter`. 62 tests in eleven groups.

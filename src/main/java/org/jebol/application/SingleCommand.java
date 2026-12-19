@@ -2,11 +2,15 @@ package org.jebol.application;
 
 import org.jebol.domain.eval.CompressionMethod;
 import org.jebol.domain.eval.Evaluator;
+import org.jebol.domain.eval.HaltRequested;
 import org.jebol.domain.eval.Postbox;
+import org.jebol.domain.eval.Stopped;
 import org.jebol.domain.eval.ports.Ports;
+import org.jebol.domain.host.CertificateMistrust;
 import org.jebol.domain.host.FileInformation;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.ImagePort;
+import org.jebol.domain.host.NetworkPort;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.Context;
@@ -23,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 final class SingleCommand implements Command {
 
@@ -129,6 +134,37 @@ final class SingleCommand implements Command {
                 return evaluator.ports().files().locationFor(path);
             }
         };
+    }
+
+    @Override
+    public CommandNetwork network(Value address) {
+        NetworkPort network = ports.networkForCommand(address, evaluator);
+        return new CommandNetwork() {
+            @Override
+            public NetworkPort port() {
+                return network;
+            }
+
+            @Override
+            public Optional<CertificateMistrust> judge(String hostName, List<byte[]> chain) {
+                return ports.certificateAuthorityForCommand(evaluator).findMistrust(hostName, chain);
+            }
+        };
+    }
+
+    @Override
+    public void waitUntil(BooleanSupplier finished) {
+        try {
+            evaluator.waitUntil(finished);
+        } catch (Stopped | HaltRequested stopping) {
+            escaped = Optional.of(stopping);
+            throw stopping;
+        }
+    }
+
+    @Override
+    public void wake() {
+        evaluator.ports().pause().wake();
     }
 
     private Optional<HandleType> findDeclaredType(String kind) {

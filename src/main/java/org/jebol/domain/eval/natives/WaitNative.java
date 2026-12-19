@@ -2,9 +2,7 @@ package org.jebol.domain.eval.natives;
 
 import org.jebol.domain.eval.Comparison;
 import org.jebol.domain.eval.Evaluator;
-import org.jebol.domain.eval.HaltRequested;
 import org.jebol.domain.eval.RefinedCallable;
-import org.jebol.domain.eval.Stopped;
 import org.jebol.domain.eval.EventPath;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.Fired;
@@ -43,8 +41,6 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 
 public class WaitNative extends PortWakingNative {
-
-    private static final String ESCAPE_NOTICE = "[ESC]\n";
 
     private static final long SCREEN_POLL_MILLISECONDS = 10;
 
@@ -327,13 +323,13 @@ public class WaitNative extends PortWakingNative {
     private boolean sleepWithoutBeingInterrupted(long milliseconds, Evaluator evaluator) {
         long remaining = milliseconds;
         while (remaining > 0) {
-            stopIfRunHasBeenStopped(evaluator);
+            evaluator.stopIfRunHasBeenStopped();
             if (!letHostPassTime(evaluator, Math.min(PAUSE_SLICE_MILLISECONDS, remaining))) {
                 return false;
             }
             remaining -= PAUSE_SLICE_MILLISECONDS;
         }
-        stopIfRunHasBeenStopped(evaluator);
+        evaluator.stopIfRunHasBeenStopped();
         return true;
     }
 
@@ -343,15 +339,5 @@ public class WaitNative extends PortWakingNative {
         } catch (FilePort.Denied refused) {
             throw refused.raise();
         }
-    }
-
-    private void stopIfRunHasBeenStopped(Evaluator evaluator) {
-        if (evaluator.takeEscape()) {
-            evaluator.findOutput().writeError(ESCAPE_NOTICE);
-            throw new HaltRequested();
-        }
-        evaluator.reasonToStop().ifPresent(reason -> {
-            throw new Stopped(reason);
-        });
     }
 }

@@ -4,8 +4,6 @@ import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.host.CertificateAuthority;
-import org.jebol.domain.host.CertificateMistrust;
-import org.jebol.domain.host.ChainVerdict;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.NetworkPort;
 import org.jebol.domain.host.SecureSession;
@@ -50,7 +48,8 @@ public class TlsClientNative extends HostNative {
             granted.require(HostService.CERTIFICATES);
             String host = readAsciiHost(arguments.getFirst(), evaluator);
             int port = (int) ((IntegerValue) arguments.get(1)).magnitude();
-            ServerCheck check = makeCheckFor(host, evaluator.ports().certificateAuthority());
+            CertificateAuthority authority = evaluator.ports().certificateAuthority();
+            ServerCheck check = chain -> authority.findMistrust(host, chain);
             try {
                 SecureSession session = evaluator.ports().secureTransport().startClient(host, port, check);
                 return TlsSessions.wrap(session, host, evaluator);
@@ -69,19 +68,5 @@ public class TlsClientNative extends HostNative {
         Optional<String> ascii = evaluator.ports().network().asciiHostName(written);
         return ascii.orElseThrow(() -> new Raised(ErrorValue.of(ErrorCategory.ACCESS, "no-connect",
                 "UTS #46 refuses the host name " + written, StringValue.of(written))));
-    }
-
-    private static ServerCheck makeCheckFor(String host, CertificateAuthority authority) {
-        return chain -> {
-            if (chain.isEmpty()) {
-                return Optional.of(CertificateMistrust.NO_CERTIFICATE);
-            }
-            return switch (authority.judge(chain)) {
-                case ChainVerdict.Mistrusted(CertificateMistrust mistrust) -> Optional.of(mistrust);
-                case ChainVerdict.Trusted trusted when !trusted.names().cover(host) ->
-                        Optional.of(CertificateMistrust.WRONG_HOST);
-                case ChainVerdict.Trusted ignored -> Optional.empty();
-            };
-        };
     }
 }

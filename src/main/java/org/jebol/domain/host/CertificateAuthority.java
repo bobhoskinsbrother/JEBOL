@@ -1,6 +1,7 @@
 package org.jebol.domain.host;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Who decides whether a server's certificates are to be trusted.
@@ -16,4 +17,16 @@ import java.util.List;
 public interface CertificateAuthority {
 
     ChainVerdict judge(List<byte[]> chain);
+
+    default Optional<CertificateMistrust> findMistrust(String hostName, List<byte[]> chain) {
+        if (chain.isEmpty()) {
+            return Optional.of(CertificateMistrust.NO_CERTIFICATE);
+        }
+        return switch (judge(chain)) {
+            case ChainVerdict.Mistrusted(CertificateMistrust mistrust) -> Optional.of(mistrust);
+            case ChainVerdict.Trusted trusted when !trusted.names().cover(hostName) ->
+                    Optional.of(CertificateMistrust.WRONG_HOST);
+            case ChainVerdict.Trusted ignored -> Optional.empty();
+        };
+    }
 }
