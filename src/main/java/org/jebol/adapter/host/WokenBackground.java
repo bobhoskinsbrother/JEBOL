@@ -57,14 +57,15 @@ public final class WokenBackground implements BackgroundPort {
 
     @Override
     public synchronized Scheduled schedule(Firing firing) {
-        kept.keep(firing);
         if (firing.kind() == Firing.Kind.JOB) {
+            kept.keep(firing);
             recordFiring(firing.name(), now.get());
             requestNextWake();
         } else {
             scheduler.cancelNotification(firing.name());
             scheduler.scheduleNotification(firing.name(), firing.timing().nextFiringAfter(now.get()),
                     toRepeat(firing.timing()));
+            kept.keep(firing);
         }
         return new Scheduled(firing, false);
     }

@@ -18,7 +18,7 @@
 #include <TargetConditionals.h>
 #endif
 
-enum { RUNS = 64, TEXT_CAPACITY = 4096 };
+enum { RUNS = 65, TEXT_CAPACITY = 4096 };
 
 typedef struct {
     uint64_t run;
@@ -320,10 +320,11 @@ static void stop_waking_stand_in(void *context) {
     record_asked(context, "stop waking; ");
 }
 
-static void notify_stand_in(void *context, const uint8_t *name, size_t length, const int32_t *moment,
+static int32_t notify_stand_in(void *context, const uint8_t *name, size_t length, const int32_t *moment,
         int32_t repeat) {
     record_asked(context, "notify %.*s in %ld repeat %d; ", (int) length, (const char *) name,
         minutes_ahead(moment), repeat);
+    return !(length >= 7 && memcmp(name, "refused", 7) == 0);
 }
 
 static void cancel_notification_stand_in(void *context, const uint8_t *name, size_t length) {
@@ -992,15 +993,21 @@ int main(int argc, char **argv) {
     await_finished(&seen, 62);
     require_text(seen.result[62], "[_ cannot-open 3 cannot-open 3]",
         "declined MIDI lists none, and an unlisted input or one the host cannot open is refused");
-    submit(63, "print {shutdown} forever []");
-    await_printed(&seen, 63, "shutdown");
+    submit(63, "e: try [alarm 'refused-ring [in 1 minutes] %ring.reb] "
+        "reduce [e/id e/arg1 none? find mold scheduled {refused-ring}]");
+    await_finished(&seen, 63);
+    require_text(seen.result[63],
+        "[no-service {iOS refused the alarm refused-ring, which is not present} #(true)]",
+        "an alarm iOS refuses is the desktop's no-service, and is left off the schedule");
+    submit(64, "print {shutdown} forever []");
+    await_printed(&seen, 64, "shutdown");
     jebol_engine_shutdown();
     require(jebol_engine_join() == 0 && seen.stopped, "shutdown joins the one runtime thread");
-    require(strcmp(seen.conclusion[63], "CANCELLED") == 0, "shutdown also stops a computing script");
-    require(!jebol_engine_submit(64, "99", 2), "a stopped runtime refuses new work");
+    require(strcmp(seen.conclusion[64], "CANCELLED") == 0, "shutdown also stops a computing script");
+    require(!jebol_engine_submit(65, "99", 2), "a stopped runtime refuses new work");
     require(!jebol_engine_fire(JEBOL_FIRING_WAKE, NULL, 0), "a stopped runtime refuses a firing");
     require(!jebol_engine_viewport(320, 240), "a stopped runtime refuses a view");
-    require(!input(63, "key left"), "a stopped runtime refuses input");
+    require(!input(64, "key left"), "a stopped runtime refuses input");
     puts("Native interpreter bridge checks passed");
     return 0;
 }

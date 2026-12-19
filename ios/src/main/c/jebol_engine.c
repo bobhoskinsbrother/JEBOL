@@ -883,12 +883,11 @@ void jebol_bridge_stop_waking(void) {
     if (scheduler != NULL) scheduler->stop_waking(context);
 }
 
-void jebol_bridge_schedule_notification(const void *name, int32_t length, const int32_t *moment, int32_t repeat) {
+int32_t jebol_bridge_schedule_notification(const void *name, int32_t length, const int32_t *moment, int32_t repeat) {
     void *context;
     const jebol_wake_scheduler *scheduler = wake_scheduler(&context);
-    if (scheduler != NULL && name != NULL && length > 0 && moment != NULL) {
-        scheduler->schedule_notification(context, name, (size_t) length, moment, repeat);
-    }
+    return scheduler != NULL && name != NULL && length > 0 && moment != NULL
+        && scheduler->schedule_notification(context, name, (size_t) length, moment, repeat) != 0;
 }
 
 void jebol_bridge_cancel_notification(const void *name, int32_t length) {

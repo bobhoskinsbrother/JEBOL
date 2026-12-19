@@ -284,9 +284,9 @@ final class NativeBridge {
         wakeAt(Address.ofData(moment));
     }
 
-    static void scheduleNotification(String name, int[] moment, int repeat) {
+    static boolean scheduleNotification(String name, int[] moment, int repeat) {
         byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
-        scheduleNotification(Address.ofData(bytes), bytes.length, Address.ofData(moment), repeat);
+        return scheduleNotification(Address.ofData(bytes), bytes.length, Address.ofData(moment), repeat) != 0;
     }
 
     static void cancelNotification(String name) {
@@ -321,7 +321,7 @@ final class NativeBridge {
 
     @Import(name = "jebol_bridge_schedule_notification")
     @Include("jebol_engine.h")
-    private static native void scheduleNotification(Address name, int length, Address moment, int repeat);
+    private static native int scheduleNotification(Address name, int length, Address moment, int repeat);
 
     @Import(name = "jebol_bridge_cancel_notification")
     @Include("jebol_engine.h")

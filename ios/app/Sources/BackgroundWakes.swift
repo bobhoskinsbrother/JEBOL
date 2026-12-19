@@ -73,7 +73,8 @@ final class BackgroundWakes: NSObject, UNUserNotificationCenterDelegate {
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshIdentifier)
     }
 
-    func notify(_ name: String, at date: Date, repeating: WakeRepeat) {
+    func notify(_ name: String, at date: Date, repeating: WakeRepeat) -> Bool {
+        precondition(!Thread.isMainThread)
         let content = UNMutableNotificationContent()
         content.title = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "JEBOL"
         content.body = name
@@ -81,19 +82,34 @@ final class BackgroundWakes: NSObject, UNUserNotificationCenterDelegate {
         let request = UNNotificationRequest(identifier: Self.identifier(forAlarm: name), content: content,
                                             trigger: Self.trigger(at: date, repeating: repeating, calendar: .current))
         let center = UNUserNotificationCenter.current()
+        let answered = DispatchSemaphore(value: 0)
+        var accepted = false
         center.requestAuthorization(options: [.alert, .sound]) { granted, error in
             guard granted else {
                 Self.log.error("notifications were not allowed: \(error?.localizedDescription ?? "refused", privacy: .public)")
+                answered.signal()
                 return
             }
             center.add(request) { error in
+                accepted = error == nil
+                answered.signal()
                 if let error {
                     Self.log.error("iOS refused the alarm \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                    center.getNotificationSettings { settings in
+                        Self.log.error("""
+                            the settings when iOS refused the alarm \(name, privacy: .public): \
+                            authorisation \(settings.authorizationStatus.rawValue, privacy: .public), \
+                            alerts \(settings.alertSetting.rawValue, privacy: .public), \
+                            notification centre \(settings.notificationCenterSetting.rawValue, privacy: .public)
+                            """)
+                    }
                 } else {
                     Self.log.notice("the alarm \(name, privacy: .public) is due at \(date, privacy: .public)")
                 }
             }
         }
+        answered.wait()
+        return accepted
     }
 
     func cancelNotification(_ name: String) {
@@ -191,9 +207,8 @@ let wakeScheduler: UnsafeMutablePointer<jebol_wake_scheduler> = {
         },
         stop_waking: { _ in BackgroundWakes.shared.stopWaking() },
         schedule_notification: { _, name, length, at, repeating in
-            if let date = moment(at), let repeating = WakeRepeat(rawValue: repeating) {
-                BackgroundWakes.shared.notify(text(name, length), at: date, repeating: repeating)
-            }
+            guard let date = moment(at), let repeating = WakeRepeat(rawValue: repeating) else { return 0 }
+            return BackgroundWakes.shared.notify(text(name, length), at: date, repeating: repeating) ? 1 : 0
         },
         cancel_notification: { _, name, length in BackgroundWakes.shared.cancelNotification(text(name, length)) },
         keep_running: { _, purpose, length in BackgroundWakes.shared.keepRunning(text(purpose, length)) ? 1 : 0 },

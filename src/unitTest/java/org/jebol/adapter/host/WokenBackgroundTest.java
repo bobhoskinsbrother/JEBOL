@@ -34,7 +34,7 @@ class WokenBackgroundTest {
     private final ARecordingScheduler scheduler = new ARecordingScheduler(true);
     private LocalDateTime now = NINE;
 
-    private static final class ARecordingScheduler implements WakeScheduler {
+    private static class ARecordingScheduler implements WakeScheduler {
 
         private final List<String> asked = new ArrayList<>();
         private final boolean canKeepRunning;
@@ -210,6 +210,23 @@ class WokenBackgroundTest {
             background.hearAlarm("daily");
 
             assertThat(background.listScheduled()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("one the system refuses is unreachable, and is left off the schedule as if never set")
+        void aRefusedOneIsUnreachableAndNotKept() {
+            WokenBackground background = background(new ARecordingScheduler(true) {
+                @Override
+                public void scheduleNotification(String name, LocalDateTime first, Repeat repeat) {
+                    throw new BackgroundPort.Unreachable("the system refused the alarm " + name);
+                }
+            });
+
+            assertThatThrownBy(() -> background.schedule(alarm("wake", new Timing.In(5, Timing.Unit.MINUTES))))
+                    .isInstanceOf(BackgroundPort.Unreachable.class)
+                    .hasMessage("the system refused the alarm wake");
+            assertThat(background.listScheduled()).isEmpty();
+            assertThat(background().listScheduled()).isEmpty();
         }
 
         @Test

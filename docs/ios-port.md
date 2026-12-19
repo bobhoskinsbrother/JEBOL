@@ -879,10 +879,24 @@ for was off the screen, and iOS will not pick the top folder itself, so
 Open there did nothing. After the tests it prints the app's own unified log
 for the run, all but what scripts printed, as `app log:` lines, and keeps it
 as `app.log` beside the results: the app reports what iOS refused it there and
-nowhere else. The alarm banner test failed twice in full runs with no banner
-shown and nothing kept to say why; the log now says when iOS took the alarm and
-for when, and the test opens Notification Centre and prints it if no banner
-comes.
+nowhere else. The alarm banner test failed in three full runs of nine, never in
+a short one, because iOS refused the alarm's notification: "Repository could
+not save notification. Source is not authorized", just after the same
+request for authorisation had answered granted. The cause is not found. The run
+also prints the notification service's errors and anything it logs about
+authorisation, and, when the app logs a refused alarm, everything the service
+logged in the thirty seconds before; the test opens Notification Centre and
+prints it if no banner comes.
+
+An alarm iOS refuses is now the script's error, as on the desktop: `notify`
+waits on the engine's thread for iOS's answer, through the authorisation prompt
+if there is one, and `IosWakeScheduler` throws `Unreachable`, which `alarm`
+raises as `no-service`, "iOS refused the alarm ring, which is not present".
+`WokenBackground` keeps an alarm only after the system has taken it, as the
+desktop's `KeptBackground` does, so a refused one is not on the schedule.
+Before, the refusal went to the log alone and the script's `alarm` answered as
+if it were set. Android cannot refuse one: `AlarmManager` falls back to an
+inexact alarm, which the script sees as `inexact`.
 It does not stop PosterBoard crashing: the wallpaper app stopped on an
 assertion of its own on later boots of the kept device too, as on a new one,
 and the "quit unexpectedly" dialog that put on the CI Mac failed every Mac

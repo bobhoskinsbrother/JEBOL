@@ -61,7 +61,7 @@ typedef enum {
 typedef struct {
     void (*wake_at)(void *context, const int32_t *moment);
     void (*stop_waking)(void *context);
-    void (*schedule_notification)(void *context, const uint8_t *name, size_t length, const int32_t *moment,
+    int32_t (*schedule_notification)(void *context, const uint8_t *name, size_t length, const int32_t *moment,
         int32_t repeat);
     void (*cancel_notification)(void *context, const uint8_t *name, size_t length);
     int32_t (*keep_running)(void *context, const uint8_t *purpose, size_t length);
@@ -152,7 +152,7 @@ void jebol_bridge_firings_handled(void);
 int32_t jebol_bridge_can_wake(void);
 void jebol_bridge_wake_at(const int32_t *moment);
 void jebol_bridge_stop_waking(void);
-void jebol_bridge_schedule_notification(const void *name, int32_t length, const int32_t *moment, int32_t repeat);
+int32_t jebol_bridge_schedule_notification(const void *name, int32_t length, const int32_t *moment, int32_t repeat);
 void jebol_bridge_cancel_notification(const void *name, int32_t length);
 int32_t jebol_bridge_keep_running(const void *purpose, int32_t length);
 void jebol_bridge_stop_keeping_running(void);
