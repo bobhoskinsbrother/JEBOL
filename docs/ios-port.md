@@ -991,12 +991,23 @@ as `app.log` beside the results: the app reports what iOS refused it there and
 nowhere else. The alarm banner test failed in three full runs of nine, never in
 a short one, because iOS refused the alarm's notification: "Repository could
 not save notification. Source is not authorized", just after the same
-request for authorisation had answered granted. The cause is not found. The run
-also prints the notification service's errors and anything it logs about
-authorisation, and, when the app logs a refused alarm, everything the service
-logged in the thirty seconds before; the test prints Notification Centre if
-the notification is not there. Run 92 failed the same way, the script having
-set the alarm, and printed none of this, which was added after it.
+request for authorisation had answered granted. The cause was the uninstall
+before the run. The notification service is in SpringBoard, which at each boot
+makes a data provider for every app it has settings for, logging "Create
+default data provider" and then "Did create default data provider". The script
+uninstalled the app about a second after the boot. When the uninstall came
+between those two lines, SpringBoard dropped the app's local notification
+client and did not make one when the app was installed again, so it refused
+every notification with a trigger until the next boot, logging "Dropping
+records because local client does not exist". Notifications shown at once do
+not need that client and still worked. The kept device's log of 18 and 19
+December 2026 shows this in all five boots that refused an alarm, and in none
+that took one. The script now restarts the device after uninstalling, so
+SpringBoard starts without the app. The run also prints the notification
+service's errors, its authorisations and any missing client, and, when the app
+logs a refused alarm, everything the service logged about the apps in the
+thirty seconds before; the test prints Notification Centre if the notification
+is not there.
 
 An alarm iOS refuses is now the script's error, as on the desktop: `notify`
 waits on the engine's thread for iOS's answer, through the authorisation prompt

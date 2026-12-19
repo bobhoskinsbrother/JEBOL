@@ -16,6 +16,19 @@ web_build=$4
 runner_page=$5
 site_app=$6
 example_app=$7
+uninstalled_any=false
+for installed in org.jebol.ios.app org.jebol.example.notes; do
+    if xcrun simctl get_app_container "$JEBOL_SIMULATOR_DEVICE" "$installed" >/dev/null 2>&1; then
+        xcrun simctl uninstall "$JEBOL_SIMULATOR_DEVICE" "$installed"
+        uninstalled_any=true
+    fi
+done
+if [ "$uninstalled_any" = true ]; then
+    echo "restarting the simulator, so its notification service starts without the apps just uninstalled"
+    xcrun simctl shutdown "$JEBOL_SIMULATOR_DEVICE"
+    xcrun simctl bootstatus "$JEBOL_SIMULATOR_DEVICE" -b >/dev/null
+    mkdir -p "$JEBOL_SIMULATOR_ROOT"
+fi
 rm -rf "$results"
 mkdir -p "$results"
 host_tls=$JEBOL_SIMULATOR_ROOT/host-tls
@@ -33,11 +46,6 @@ cp "$runner_page" "$host_site/index.html"
 cp "$site_app/main.reb" "$host_site/main.reb"
 printf '%s' '{"files":[],"entry":"main.reb"}' >"$host_site/app.json"
 export TEST_RUNNER_JEBOL_HOST_SITE=$host_site
-for installed in org.jebol.ios.app org.jebol.example.notes; do
-    if xcrun simctl get_app_container "$JEBOL_SIMULATOR_DEVICE" "$installed" >/dev/null 2>&1; then
-        xcrun simctl uninstall "$JEBOL_SIMULATOR_DEVICE" "$installed"
-    fi
-done
 xcrun simctl install "$JEBOL_SIMULATOR_DEVICE" "$example_app"
 script_log_ports=$JEBOL_SIMULATOR_ROOT/script-log-port
 rm -f "$script_log_ports"
@@ -83,16 +91,17 @@ xcrun simctl spawn "$JEBOL_SIMULATOR_DEVICE" log show --style compact --start "$
 echo "the packaged example app's log during the tests:"
 sed 's/^/example app log: /' "$results/example-app.log"
 xcrun simctl spawn "$JEBOL_SIMULATOR_DEVICE" log show --style compact --info --start "$started" \
-    --predicate 'process == "usernoted" AND (messageType == error OR messageType == fault OR composedMessage CONTAINS[c] "authoriz")' \
-    >"$results/usernoted.log" 2>&1 || true
-echo "iOS's notification service's errors and authorisations during the tests, $(wc -l <"$results/usernoted.log") lines:"
-sed 's/^/usernoted: /' "$results/usernoted.log"
+    --predicate 'process == "SpringBoard" AND subsystem == "com.apple.UserNotifications" AND composedMessage CONTAINS "org.jebol" AND (messageType == error OR messageType == fault OR composedMessage CONTAINS "Authorization granted" OR composedMessage CONTAINS "local client")' \
+    >"$results/notifications.log" 2>&1 || true
+echo "iOS's notification service's errors and authorisations during the tests, $(wc -l <"$results/notifications.log") lines:"
+sed 's/^/notifications: /' "$results/notifications.log"
 refused_at=$(grep -m1 'iOS refused the alarm' "$results/app.log" | awk '{ print $1 " " substr($2, 1, 8) }' || true)
 if [ -n "$refused_at" ]; then
     from=$(date -j -v-30S -f '%Y-%m-%d %H:%M:%S' "$refused_at" '+%Y-%m-%d %H:%M:%S')
     to=$(date -j -v+2S -f '%Y-%m-%d %H:%M:%S' "$refused_at" '+%Y-%m-%d %H:%M:%S')
     echo "iOS refused an alarm at $refused_at; everything its notification service logged from $from to $to:"
     xcrun simctl spawn "$JEBOL_SIMULATOR_DEVICE" log show --style compact --info --debug --start "$from" --end "$to" \
-        --predicate 'process == "usernoted"' 2>&1 | sed 's/^/usernoted around the refusal: /' || true
+        --predicate 'process == "SpringBoard" AND subsystem == "com.apple.UserNotifications" AND composedMessage CONTAINS "org.jebol"' \
+        2>&1 | sed 's/^/notifications around the refusal: /' || true
 fi
 exit "$status"

@@ -13,12 +13,14 @@ import org.jebol.domain.host.CameraFrames;
 import org.jebol.domain.host.CameraPort;
 import org.jebol.domain.host.CameraRequest;
 import org.jebol.domain.host.CameraStream;
+import org.jebol.domain.host.FramePixels;
 import org.jebol.domain.host.FrameSize;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -59,14 +61,15 @@ class AndroidCameraTest {
                 .grantRuntimePermission(context.getPackageName(), Manifest.permission.CAMERA);
     }
 
-    private static boolean isNotOneColour(CameraFrame frame) {
+    private static CameraFrame frameFromUnfilledBuffer(FrameSize size) {
+        int samples = size.width() * size.height();
+        return FramePixels.fromYuvPlanes(new byte[samples], size.width(), new byte[samples], new byte[samples],
+                size.width(), 1, size.width(), size.height());
+    }
+
+    private static boolean isOpaque(CameraFrame frame) {
         byte[] pixels = frame.redGreenBlueAlpha();
-        for (int at = 4; at < pixels.length; at += 4) {
-            if (pixels[at] != pixels[0] || pixels[at + 1] != pixels[1] || pixels[at + 2] != pixels[2]) {
-                return true;
-            }
-        }
-        return false;
+        return IntStream.range(0, pixels.length / 4).allMatch(pixel -> pixels[pixel * 4 + 3] == (byte) 255);
     }
 
     @Test
@@ -82,14 +85,15 @@ class AndroidCameraTest {
     }
 
     @Test
-    @DisplayName("a still is a picture at the mode nearest 640x480, opaque and not one colour")
+    @DisplayName("a still is a picture at the mode nearest 640x480, opaque and filled by the camera, however dark the room")
     void takesAStill() throws CameraAccessException {
         FrameSize asked = new FrameSize(640, 480);
         CameraFrame still = camera.still(CameraRequest.FIRST_CAMERA.withSize(asked), Duration.ofSeconds(20));
 
         assertThat(still.size()).isEqualTo(SystemsCameras.sizeNearest(context, Optional.empty(), asked));
-        assertThat(still.redGreenBlueAlpha()[3]).isEqualTo((byte) 255);
-        assertThat(isNotOneColour(still)).isTrue();
+        assertThat(isOpaque(still)).as("every pixel is opaque").isTrue();
+        assertThat(Arrays.equals(still.redGreenBlueAlpha(), frameFromUnfilledBuffer(still.size()).redGreenBlueAlpha()))
+                .as("the still is what a buffer the camera never filled converts to").isFalse();
     }
 
     @Test
