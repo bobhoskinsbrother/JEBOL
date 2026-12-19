@@ -1,0 +1,91 @@
+package org.jebol.architecture;
+
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
+import com.tngtech.archunit.core.domain.properties.HasAnnotations;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class NothingOnThePhonesCallsWhatAndroidLacksTest {
+
+    private static final Set<String> FILES_METHODS_ANDROID_LACKS = Set.of("readString", "writeString");
+
+    private static List<Path> folders;
+    private static JavaClasses onThePhones;
+
+    @BeforeAll
+    static void importWhatGoesOntoThePhones() {
+        folders = Arrays.stream(System.getProperty("jebol.classesOnThePhonesDirs", "").split(File.pathSeparator))
+                .filter(folder -> !folder.isBlank())
+                .map(Path::of)
+                .filter(Files::isDirectory)
+                .toList();
+        onThePhones = new ClassFileImporter().importPaths(folders);
+    }
+
+    @Test
+    @DisplayName("the core's and SQLite's main, fixture and functional classes are all handed over")
+    void handsOverWhatGoesOntoThePhones() {
+        assertThat(folders)
+                .as("jebol.classesOnThePhonesDirs=%s", System.getProperty("jebol.classesOnThePhonesDirs"))
+                .anyMatch(folder -> folder.endsWith(Path.of("build", "classes", "java", "main")))
+                .anyMatch(folder -> folder.endsWith(Path.of("build", "classes", "java", "testFixtures")))
+                .anyMatch(folder -> folder.endsWith(Path.of("build", "classes", "java", "functionalTest")))
+                .anyMatch(folder -> folder.toString().contains("sqlite"));
+        assertThat(onThePhones.contain("org.jebol.application.AFiringReachesTheAppOrRunsItsScriptTest")).isTrue();
+        assertThat(onThePhones.contain("org.jebol.extension.sqlite.TheReadmeExamplesFromTheSourceTest")).isTrue();
+    }
+
+    @Test
+    @DisplayName("no code that runs on a phone calls Files.readString or Files.writeString, which ART's library does not have")
+    void callsNoFilesMethodAndroidLacks() {
+        noClasses()
+                .should().callMethodWhere(callToFilesMethodAndroidLacksFromCodeThatRunsOnAndroid())
+                .because("Android's java.nio.file.Files stops at Java 8's methods, so the call dies there with NoSuchMethodError;"
+                        + " read and write bytes with Files.readAllBytes and Files.write")
+                .check(onThePhones);
+    }
+
+    private static DescribedPredicate<JavaMethodCall> callToFilesMethodAndroidLacksFromCodeThatRunsOnAndroid() {
+        return DescribedPredicate.describe(
+                "a call to Files." + FILES_METHODS_ANDROID_LACKS + " from code whose @RunsOn does not leave Android out",
+                call -> call.getTargetOwner().isEquivalentTo(Files.class)
+                        && FILES_METHODS_ANDROID_LACKS.contains(call.getName())
+                        && runsOnAndroid(call.getOrigin()));
+    }
+
+    private static boolean runsOnAndroid(JavaCodeUnit origin) {
+        return targetsOf(origin)
+                .or(() -> targetsOfClass(origin.getOwner()))
+                .map(targets -> Arrays.asList(targets).contains(TestTarget.ANDROID))
+                .orElse(true);
+    }
+
+    private static Optional<TestTarget[]> targetsOfClass(JavaClass type) {
+        return targetsOf(type)
+                .or(() -> type.getRawSuperclass().flatMap(NothingOnThePhonesCallsWhatAndroidLacksTest::targetsOfClass))
+                .or(() -> type.getEnclosingClass().flatMap(NothingOnThePhonesCallsWhatAndroidLacksTest::targetsOfClass));
+    }
+
+    private static Optional<TestTarget[]> targetsOf(HasAnnotations<?> annotated) {
+        return annotated.tryGetAnnotationOfType(RunsOn.class).map(RunsOn::value);
+    }
+}
