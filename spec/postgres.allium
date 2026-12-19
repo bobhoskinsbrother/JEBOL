@@ -1,0 +1,703 @@
+-- allium: 3
+--
+-- JEBOL: the postgres extension, a PostgreSQL server's database from a script.
+--
+-- Scope: the module's commands, the postgres:// scheme, how a url names a
+-- server and its options, values in and out, errors, what a script may reach,
+-- TLS, waiting and stopping, queries that finish later, and where the
+-- extension is refused.
+--
+-- Excludes:
+--   - COPY, replication, large objects and Kerberos or Windows sign-in.
+--   - Pools of connections, and a list of hosts to try in turn.
+--   - Client certificates.
+--   - The web, Android and iOS.
+--
+-- Dependencies: embed.allium for extensions, commands and handles; the host's
+-- NetworkPort and CertificateAuthority; SECURE's net policy.
+--
+-- Two sources decide these rules. The commands have the shape of SQLite's,
+-- so that a script moves between the two. The scheme is Rebol's own:
+-- https://github.com/Oldes/Rebol-Postgres at 1746867636 (13-Nov-2026, MIT),
+-- which speaks the protocol in REBOL and is read here as R3's answer. Where
+-- JEBOL differs from it the rule says so.
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+enum TlsMode {
+    disable                          -- never TLS; the scheme's default
+    | prefer                         -- TLS when the server offers it
+    | require                        -- TLS or no connection
+}
+
+enum RowShape {
+    flat                             -- every value of every row in one block
+    | block                          -- a block for each row
+    | map                            -- a map! for each row, keyed by column
+}
+
+enum Decoding {
+    off                              -- every value is the server's text
+    | basic                          -- numbers, logic and dates become REBOL's
+}
+
+enum Transaction {
+    idle
+    | active
+    | failed                         -- an error inside BEGIN; only ROLLBACK helps
+}
+
+-- What a url asks for: postgres://user:password@host:port/database?options
+entity Address {
+    user: String                     -- "postgres" when the url has none
+    password: String                 -- "postgres" when the url has none
+    host: String
+    port_number: Integer             -- 5432 when the url has none
+    database: String                 -- ?database=, then the path, then the user
+    tls: TlsMode
+    shape: RowShape                  -- read by the scheme alone
+    decoding: Decoding               -- read by the scheme alone
+    connect_seconds: Integer         -- 10 when the url has none
+    query_seconds: Integer?          -- none waits without a limit
+}
+
+entity Database {
+    address: Address
+    open: Boolean
+    transaction: Transaction
+    statements: Statement with database = this
+}
+
+entity Statement {
+    database: Database
+    parameter_count: Integer         -- the highest $n in its text
+    finalized: Boolean
+    unread_rows: Integer
+}
+
+-- One query given to the scheme with ASYNC or ASYNC-STREAM.
+entity Request {
+    database: Database
+    streams: Boolean
+    status: pending | done | failed  -- 'error in the request a script sees
+}
+
+------------------------------------------------------------
+-- The module and where it is
+------------------------------------------------------------
+
+-- import 'postgres gives the module and makes the postgres:// scheme. It
+-- exports nothing, so its open and close never hide the natives. Without the
+-- jar the import fails as any module that is not there does.
+rule ImportGivesTheModuleAndTheScheme {
+    when: import(postgres)
+    requires: the_jar_is_on_the_class_path()
+
+    ensures: module_is_returned(exports: empty)
+    ensures: scheme_is_made("postgres")
+}
+
+rule WithoutTheJarImportFails {
+    when: import(postgres)
+    requires: not the_jar_is_on_the_class_path()
+
+    ensures: raised(access, "cannot-open", "postgres")
+}
+
+-- A browser cannot open a TCP connection, so the jar has no web setup, and a
+-- site build that names the jar stops and says so.
+rule ASiteBuildRefusesTheJar {
+    when: assemble_site(the_postgres_jar)
+
+    ensures: the_build_fails_naming("has no web setup")
+}
+
+------------------------------------------------------------
+-- Connecting
+------------------------------------------------------------
+
+-- Options, all the scheme's own: database, auth, sslmode, row, decode,
+-- connect-timeout, query-timeout, application_name, search_path, log, trace.
+-- The spellings with - and _ are the same option. An option not listed is
+-- ignored, as the scheme ignores it.
+rule OpenConnects {
+    when: postgres_open(address)
+    requires: network_is_granted()
+    requires: secure_allows(net, the_url_without_its_password(address))
+
+    ensures: Database.created(address: address, open: true, transaction: idle)
+    ensures: returned(handle("postgres-db"))
+}
+
+rule WithoutTheGrantNothingConnects {
+    when: postgres_open(address)
+    requires: not network_is_granted()
+
+    ensures: raised(access, "no-service", "network")
+    ensures: nothing_is_sent()
+}
+
+-- Asked once for each open, before any name is looked up, and about the url
+-- without its password, so that no prompt and no error shows it.
+rule SecureIsAskedBeforeConnecting {
+    when: postgres_open(address)
+    requires: not secure_allows(net, the_url_without_its_password(address))
+
+    ensures: raised(access, "security", the_url_without_its_password(address))
+    ensures: nothing_is_sent()
+}
+
+-- Every byte goes through the host's NetworkPort: the name looked up, the
+-- connection, and the second connection a cancel needs. A host whose port
+-- refuses an address refuses it here.
+invariant NothingIsReachedPastTheHostsNetwork {
+    for database in Databases:
+        database.open implies connected_through_the_hosts_network(database)
+}
+
+-- The driver looks for passwords, services and certificates in files of the
+-- user's home and in PG environment variables. It is given no chance to: a
+-- script would otherwise use a file it was never granted.
+rule TheDriverReadsNoFileAndNoEnvironment {
+    when: postgres_open(address)
+
+    ensures: no_file_is_read()
+    ensures: no_environment_variable_is_read()
+}
+
+-- auth lists what the script allows the server to ask for: scram, md5,
+-- cleartext. All three are allowed when the url has no auth.
+rule AServerAskingForAnotherSignInIsRefused {
+    when: postgres_open(address)
+    requires: not the_servers_sign_in_is_allowed_by(address)
+
+    ensures: connection_fails(address)
+    ensures: no_password_is_sent()
+}
+
+rule AConnectionThatTakesTooLongFails {
+    when: postgres_open(address)
+    requires: not connected_within(address.connect_seconds)
+
+    ensures: connection_fails(address)
+}
+
+-- A command reports a failed connection as command-fail. The scheme raises
+-- access/protocol with the server's fields, as it does for a query.
+--
+-- Differs: the scheme reports a wrong password as "connection failed during
+-- handshake (check server logs for details)", because closing the port loses
+-- the error. JEBOL reports the server's own, 28P01 and its message.
+rule AFailedConnectionSaysWhy {
+    when: connection_fails(address)
+
+    ensures: raised_carrying(the_servers_reason_or_the_networks())
+    ensures: the_password_is_in_no_message()
+}
+
+------------------------------------------------------------
+-- TLS
+------------------------------------------------------------
+
+-- Differs: the scheme encrypts but checks no certificate. JEBOL has one rule
+-- for every TLS connection: the host's authorities judge the chain and the
+-- certificate has to name the host. --cafile adds an authority here as it
+-- does for https.
+rule TheServersCertificateIsChecked {
+    when: postgres_open(address)
+    requires: address.tls != disable
+    requires: the_server_offers_tls(address)
+    requires: not the_host_trusts_the_certificate_for(address.host)
+
+    ensures: connection_fails(address)
+    ensures: no_password_is_sent()
+}
+
+rule RequireNeedsTls {
+    when: postgres_open(address)
+    requires: address.tls = require
+    requires: not the_server_offers_tls(address)
+
+    ensures: connection_fails(address)
+    ensures: no_password_is_sent()
+}
+
+-- Differs: the scheme takes an sslmode it does not know, verify-full among
+-- them, as disable and sends the password in the clear.
+rule AnUnknownTlsModeIsRefused {
+    when: open_with_option("sslmode", mode)
+    requires: not mode in {"disable", "prefer", "require"}
+
+    ensures: raised_carrying("sslmode is disable, prefer or require")
+    ensures: nothing_is_sent()
+}
+
+------------------------------------------------------------
+-- The commands
+------------------------------------------------------------
+
+-- open      url [url!]
+-- exec      db [handle!] sql [string!]
+-- eval      db [handle!] query [string! block! handle!]
+-- prepare   db [handle!] sql [string!]
+-- step      stmt [handle!] /rows count [integer!] /with parameters [block!]
+-- reset     stmt [handle!]
+-- columns   stmt [handle!]
+-- finalize  stmt [handle!]
+-- close     db [handle!]
+-- info      /of handle [handle!]
+--
+-- SQLite's last-insert-id, trace, initialize and shutdown are SQLite's C and
+-- have nothing to stand for here: INSERT ... RETURNING gives the id.
+--
+-- The module also has the scheme's four functions, listen, unlisten, notify
+-- and cancel, which take its port.
+
+-- Any number of statements. Each row is printed as SQLite's exec prints it, a
+-- `name = value` line for each column, NULL for a null, then a blank line.
+rule ExecRunsEveryStatementAndPrintsRows {
+    when: postgres_exec(database, sql)
+    requires: database.open
+
+    ensures: every_statement_is_run(database, sql)
+    ensures: rows_are_printed()
+    ensures: returned(unset)
+}
+
+-- One statement. Its rows are flat in one block; a statement that returns no
+-- columns returns how many rows it changed, 0 for one that changes none. A
+-- query whose result is empty returns an empty block.
+--
+-- Differs from SQLite's, which cannot tell a SELECT without rows from a
+-- statement and returns a count for both.
+rule EvalReturnsRowsOrACount {
+    when: postgres_eval(database, query)
+    requires: database.open
+
+    ensures: returned(the_rows_flat_or_the_count_of_changed_rows(query))
+}
+
+-- Postgres itself refuses a second statement here, with 42601.
+rule EvalTakesOneStatement {
+    when: postgres_eval(database, query)
+    requires: has_more_than_one_statement(query)
+
+    ensures: command_fails("42601", the_servers_message())
+}
+
+-- Parameters are Postgres's own $1, $2, and may repeat. SQLite reads the same
+-- text, so a script keeps its SQL. A question mark is never a parameter:
+-- Postgres has operators spelled with one. A $1 inside a string, a quoted
+-- name, a dollar-quoted body or a comment is text.
+--
+-- Values follow the query in the block: one after another, or a block for
+-- each run. The statement runs again until the values are used up, and the
+-- counts are added together. A run that is short leaves the rest NULL, as
+-- SQLite's does.
+rule EvalRunsOnceForEachSetOfValues {
+    when: postgres_eval_with(database, query, values)
+    requires: database.open
+    requires: query.parameter_count > 0
+
+    ensures: run_for_each(query, the_sets_of(values, query.parameter_count))
+}
+
+rule PrepareAsksTheServerAtOnce {
+    when: postgres_prepare(database, sql)
+    requires: database.open
+
+    ensures: Statement.created(
+        database: database,
+        parameter_count: highest_parameter_in(sql),
+        finalized: false,
+        unread_rows: 0
+    )
+    ensures: returned(handle("postgres-stmt"))
+}
+
+-- The first step runs the statement and its whole result is read, because a
+-- server keeps a half-read result only inside a transaction. A result too big
+-- to hold is read with CURSOR, or with SQL's own DECLARE and FETCH.
+--
+-- One row, or /rows of them, or with a count below one all that are left;
+-- none when there are no more, and none again until reset. A statement that
+-- returns no columns returns none and runs at every step, so one INSERT is
+-- stepped with new values each time.
+rule StepReturnsTheNextRows {
+    when: postgres_step(statement, count)
+    requires: not statement.finalized
+    requires: statement.database.open
+
+    ensures: returned(the_next_rows_flat_or_none(statement, count))
+}
+
+-- step/with binds for the next run. Rows left from the run before stay until
+-- reset, as with SQLite's.
+rule StepWithBindsForTheNextRun {
+    when: postgres_step_with(statement, values)
+    requires: not statement.finalized
+
+    ensures: values_are_bound(statement, values)
+}
+
+rule ResetStartsTheStatementAgain {
+    when: postgres_reset(statement)
+    requires: not statement.finalized
+
+    ensures: statement.unread_rows = 0
+    ensures: returned(unset)
+}
+
+-- A block of strings, or none for a statement that returns no columns.
+rule ColumnsNamesWhatComesBack {
+    when: postgres_columns(statement)
+    requires: not statement.finalized
+
+    ensures: returned(the_column_names_or_none(statement))
+}
+
+rule FinalizeEndsTheStatement {
+    when: postgres_finalize(statement)
+    requires: not statement.finalized
+
+    ensures: statement.finalized = true
+    ensures: returned(unset)
+}
+
+-- Closing rolls back a transaction left open, which is the server's own
+-- answer to a connection that ends. Closing twice does nothing. A statement
+-- of a closed database may still be finalized.
+rule CloseEndsTheConnection {
+    when: postgres_close(database)
+
+    ensures: database.open = false
+    ensures: returned(unset)
+}
+
+-- A script that forgets to close holds a connection on the server. Once
+-- nothing holds the handle the connection is closed, and one left open never
+-- keeps the program from ending.
+rule AForgottenConnectionIsClosed {
+    when: handle_is_unreachable(database)
+    requires: database.open
+
+    ensures: database.open = false
+}
+
+-- info alone describes the driver. /of a database gives the server's version,
+-- host, port, database, user, whether TLS is on, its transaction and the
+-- server's process id; /of a statement its text and parameter count. The
+-- password is in neither.
+rule InfoNeverShowsThePassword {
+    when: postgres_info(handle)
+
+    ensures: returned(a_description_without_the_password(handle))
+}
+
+------------------------------------------------------------
+-- Errors from the commands
+------------------------------------------------------------
+
+-- command-fail, its argument "[POSTGRES] 23505 duplicate key value ...": the
+-- SQLSTATE always five characters and always first, so a script can read it.
+rule ACommandFailsWithTheServersState {
+    when: the_server_reports_an_error(database, state, message)
+
+    ensures: raised(command, "command-fail", "[POSTGRES] {state} {message}")
+}
+
+-- The connection stays usable after an error, outside a transaction. Inside
+-- one the server refuses everything but ROLLBACK, with 25P02. JEBOL adds no
+-- savepoints of its own.
+rule AnErrorInATransactionFailsIt {
+    when: the_server_reports_an_error(database, state, message)
+    requires: database.transaction = active
+
+    ensures: database.transaction = failed
+}
+
+-- BEGIN, COMMIT and ROLLBACK are SQL the script sends. Outside them each
+-- statement stands alone. The one exception is a stream read in parts, below.
+invariant JebolOpensNoTransactionOfItsOwn {
+    for database in Databases:
+        database.transaction != idle implies
+            (the_script_sent_begin(database) or a_stream_is_read_in_parts(database))
+}
+
+rule AnotherKindOfHandleIsRefused {
+    when: a_command_is_given(handle)
+    requires: not is_a_postgres_handle_of_the_kind_asked(handle)
+
+    ensures: raised(command, "command-fail", "Invalid Postgres handle!")
+}
+
+rule AFinalizedStatementIsRefused {
+    when: postgres_step(statement, count)
+    requires: statement.finalized
+
+    ensures: raised(command, "command-fail", "Invalid Postgres handle!")
+}
+
+rule AClosedDatabaseIsRefused {
+    when: a_query_is_given(database)
+    requires: not database.open
+
+    ensures: raised(command, "command-fail", "[POSTGRES] 08003 The connection is closed!")
+}
+
+-- A server that goes away in a query raises 08006 and closes the database.
+rule ALostConnectionClosesTheDatabase {
+    when: the_connection_is_lost(database)
+    requires: database.open
+
+    ensures: database.open = false
+}
+
+-- The driver has no way to pass COPY's data through a script.
+rule CopyThroughTheConnectionIsRefused {
+    when: a_query_is_given(database)
+    requires: copies_from_stdin_or_to_stdout(the_query())
+
+    ensures: command_fails(the_drivers_state(), the_drivers_message())
+    ensures: database.open = true
+}
+
+------------------------------------------------------------
+-- Values, for the commands
+------------------------------------------------------------
+
+-- What comes back, by the column's type:
+--
+--   smallint, integer, bigint, oid       integer!
+--   real, double precision, numeric      decimal!
+--   boolean                              logic!
+--   bytea                                binary!
+--   date                                 date!
+--   timestamp                            date! with its time and no zone
+--   timestamp with time zone             date! with its time and zone
+--   time                                 time!
+--   NULL                                 none
+--   anything else                        string!, the server's own text
+--
+-- numeric holds more digits than decimal!; SELECT price::text gives them all.
+rule AColumnsTypeDecidesTheDatatype {
+    when: a_value_is_read(column_type, text)
+
+    ensures: value_is(the_datatype_for(column_type), text)
+}
+
+-- infinity, a year BC, 1e400: the server's text, never a wrong value and
+-- never an error for the whole result.
+rule AValueRebolCannotHoldIsItsText {
+    when: a_value_is_read(column_type, text)
+    requires: not the_datatype_holds(the_datatype_for(column_type), text)
+
+    ensures: value_is(string, text)
+}
+
+-- What may go in: integer!, decimal!, percent!, money!, logic!, any-string!,
+-- binary!, date!, time! and none. A word or a path is looked up first. Each
+-- is sent without a type, so that the server reads it as the column's: a
+-- string! may go to a uuid or a json column. A date goes as ISO 8601.
+rule AValueIsSentUntyped {
+    when: a_value_is_bound(value)
+    requires: can_be_sent(value)
+
+    ensures: sent_as_text_without_a_type(value)
+}
+
+rule AnyOtherValueIsRefused {
+    when: a_value_is_bound(value)
+    requires: not can_be_sent(value)
+
+    ensures: raised(command, "command-fail", "[POSTGRES] Unsupported value type!")
+    ensures: nothing_is_sent()
+}
+
+-- Text is UTF-8 both ways. A string with a null character is the server's
+-- 22021.
+
+------------------------------------------------------------
+-- Waiting and stopping
+------------------------------------------------------------
+
+-- A query waits for the server as a read waits for a file: the script stands
+-- still. What stops a script stops the wait too: Escape, the host's time
+-- limit, the host asking it to stop.
+rule StoppingAScriptCancelsItsQuery {
+    when: the_script_is_stopped(database)
+    requires: a_query_is_running(database)
+
+    ensures: cancel_is_sent(database)
+    ensures: the_script_stops_for_its_own_reason()
+}
+
+-- Differs: the scheme leaves a query that timed out running, and its rows
+-- arrive as the next query's answer. JEBOL cancels it and reads its end, so
+-- the connection is ready for the next.
+rule AQueryThatTakesTooLongIsCancelled {
+    when: query_seconds_pass(database)
+    requires: a_query_is_running(database)
+
+    ensures: cancel_is_sent(database)
+    ensures: a_timeout_is_raised(database)
+    ensures: database.open = true
+}
+
+------------------------------------------------------------
+-- The scheme
+------------------------------------------------------------
+
+-- The port's actions are open, open?, close, write and read, and no others:
+-- insert, take and pick, which SQLite's scheme has, are no-port-action here
+-- as they are in Rebol's. open on an open port returns it. spec/ref is the
+-- url without its password. A closed port raises access/not-open.
+--
+-- A port waits port/spec/timeout for a query, 15 seconds, or query-timeout.
+--
+-- write takes a string, a word or a block and returns a map!:
+--
+--   rows         shaped by row= and decoded by decode=
+--   columns      a map! for each: name table-oid attr-number type-oid
+--                type-size type-mod format
+--   command-tag  "SELECT 1", "INSERT 0 2"
+--   row-count    the tag's last number, or none
+--   notices      a map! for each notice
+--   runtime      the server's settings, server_version among them
+--   row-mode decode
+--   more?        true when a cursor has rows left
+rule WriteRunsAQuery {
+    when: write(port, sql)
+    requires: port.open
+
+    ensures: returned(the_result_map(port, sql))
+}
+
+-- Several statements in one string are one result: the columns and rows of
+-- all of them in order, and the last one's tag.
+rule WriteJoinsTheResultsOfSeveralStatements {
+    when: write(port, sql)
+    requires: has_more_than_one_statement(sql)
+
+    ensures: returned(the_results_joined_in_order(port, sql))
+}
+
+-- The block forms:
+--
+--   [EXEC "sql" [values]]
+--   [PREPARE name "sql" [type-oids]]   [EXECUTE name [values]]   [DEALLOCATE name]
+--   [CURSOR name "sql" [values] rows]  [FETCH name]   [CLOSE-CURSOR name]
+--   [ASYNC query :on-done :on-error]
+--   [ASYNC-STREAM query :on-row :on-done :on-error]
+--   [ASYNC-STREAM query :on-row :on-done :on-error rows]
+--   [ASYNC-STREAM query :on-row :on-done :on-error :on-complete rows]
+--
+-- and the words SYNC, which returns none, and TERMINATE, which closes the port
+-- and returns it. Values go as FORM writes them, logic as t or f and none as
+-- NULL; a word is its own spelling and is not looked up.
+rule AnyOtherBlockIsRefused {
+    when: write(port, form)
+    requires: not is_a_block_form(form)
+
+    ensures: raised(access, "protocol", map(message: "Unsupported write block form: ..."))
+}
+
+-- access/protocol, its argument a map! of the server's fields: severity
+-- sql-state message detail hint position schema table column constraint file
+-- line routine, those the server sent. port/extra/last-error keeps it.
+rule AWriteThatFailsCarriesTheServersFields {
+    when: the_server_reports_an_error_to(port, fields)
+
+    ensures: raised(access, "protocol", fields)
+    ensures: last_error_is(port, fields)
+    ensures: port.open = true
+}
+
+-- With decode=basic: boolean, the three integers, real, double precision,
+-- numeric and date. Everything else stays text, as the scheme leaves it; the
+-- commands decode more.
+rule BasicDecodingIsTheSchemes {
+    when: a_row_is_shaped(port, row)
+    requires: port.address.decoding = basic
+
+    ensures: decoded(row, {16, 20, 21, 23, 700, 701, 1700, 1082})
+}
+
+-- A cursor lives inside the script's own BEGIN, as Postgres has it.
+rule ACursorReturnsItsRowsInParts {
+    when: write_cursor(port, name, sql, rows)
+    requires: port.database.transaction = active
+
+    ensures: returned(a_result_of_at_most(rows, more: rows_are_left()))
+}
+
+------------------------------------------------------------
+-- The scheme, later and unasked
+------------------------------------------------------------
+
+-- write returns the request at once. Requests run one at a time in the order
+-- they were written, and a plain write waits for those before it.
+rule AsyncReturnsTheRequest {
+    when: write_async(port, query, streams)
+    requires: port.open
+
+    ensures: Request.created(database: port.database, streams: streams, status: pending)
+    ensures: returned(the_request())
+}
+
+-- Callbacks run on the script's own thread while it WAITs on the port, never
+-- in the middle of its other work. A failure inside one is dropped, as the
+-- scheme drops it.
+rule ARequestThatFinishesCallsBack {
+    when: request_finishes(request)
+    requires: request.status = pending
+
+    ensures: request.status = done
+    ensures: called_back_in_a_wait(on_done, the_result_map_for(request))
+    ensures: called_back_in_a_wait(on_complete, the_result_map_for(request))
+}
+
+rule ARequestThatFailsCallsBack {
+    when: request_fails(request, fields)
+    requires: request.status = pending
+
+    ensures: request.status = failed
+    ensures: called_back_in_a_wait(on_error, fields)
+}
+
+-- With a count of rows they are read that many at a time, so a result of any
+-- size takes the memory of one part. Outside a transaction the server ends a
+-- cursor with its statement, so JEBOL reads such a stream in a transaction of
+-- its own and ends it.
+--
+-- Differs: the scheme reads the second part after its cursor has ended, so a
+-- stream in parts needs the script's own BEGIN there.
+rule AStreamCallsBackForEachRow {
+    when: a_row_arrives(request)
+    requires: request.streams
+
+    ensures: called_back_in_a_wait(on_row, the_shaped_row())
+}
+
+-- cancel stops what the port is running and returns true; with nothing
+-- running, or the port closed, it returns false. The query ends with 57014
+-- and the connection stays usable.
+rule CancelStopsTheRunningQuery {
+    when: postgres_cancel(port)
+    requires: a_query_is_running(port.database)
+
+    ensures: cancel_is_sent(port.database)
+    ensures: returned(true)
+}
+
+-- listen calls back with a map! of pid, channel and payload for each NOTIFY,
+-- while the script WAITs, whether or not it is running queries. unlisten
+-- forgets every handler of that channel.
+rule ANotificationCallsBack {
+    when: a_notification_arrives(port, channel, payload)
+    requires: is_listening(port, channel)
+
+    ensures: called_back_in_a_wait(handlers_for(port, channel), map(pid, channel, payload))
+}
