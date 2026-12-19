@@ -171,8 +171,10 @@ final class JebolAppUITests: XCTestCase {
         let banner = springboard.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'ring'")).firstMatch
         if !banner.waitForExistence(timeout: 30) {
-            print("after failing: springboard \(springboard.debugDescription)")
-            XCTFail("the alarm's banner was not shown")
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.0))
+                .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.75)))
+            _ = springboard.descendants(matching: .any).matching(identifier: "ListCell").firstMatch.waitForExistence(timeout: 5)
+            failShowing(springboard, "the alarm's banner was not shown")
         }
         banner.tap()
         expectContained(#""rang""#, in: app.staticTexts["result"])
@@ -377,6 +379,102 @@ final class JebolAppUITests: XCTestCase {
         banner.tap()
         expect(#"[active "inbox"]"#, in: app.staticTexts["result"])
         app.terminate()
+    }
+
+    func testANotificationClearedFromNotificationCentreIsHeardAsClose() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let title = "Clear me \(UUID().uuidString.prefix(8))"
+        let app = runningScript("""
+            heard: copy [] n: open notification:// \
+            n/awake: func [event] [append heard reduce [event/type event/data] true] \
+            write n [title: {\(title)} body: {from the script} tag: {inbox}] \
+            print {shown} wait [n 120] heard
+            """)
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        expectContained("shown", in: app.staticTexts["output"])
+        let entry = notificationInCentre(titled: title, pulledOver: app, in: springboard)
+        entry.swipeLeft()
+        let row = entry.frame
+        let clear = springboard.buttons.matching(NSPredicate { button, _ in
+            guard let button = button as? XCUIElementAttributes else { return false }
+            return ["Clear", "Clear All"].contains(button.label) && button.frame.midY > row.minY
+                && button.frame.midY < row.maxY
+        }).firstMatch
+        if !clear.waitForExistence(timeout: 10) {
+            failShowing(springboard, "no Clear beside the notification")
+        }
+        clear.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: entry)
+        if XCTWaiter.wait(for: [gone], timeout: 10) != .completed {
+            failShowing(springboard, "the notification stayed after Clear")
+        }
+        app.activate()
+        expect(#"[close "inbox"]"#, in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    func testATapOnTheNotificationOfAnAppThatHasEndedStartsItAndItsScriptHearsTheTap() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let title = "Later \(UUID().uuidString.prefix(8))"
+        let firstRun = "first-run-\(UUID().uuidString.prefix(8))"
+        let app = runningScript("""
+            n: open notification:// heard: none n/awake: func [event] [heard: event true] \
+            if not exists? %\(firstRun) [write %\(firstRun) {} write n [title: {\(title)} tag: {later}] \
+            print {shown, quitting} quit] \
+            wait [n 90] print rejoin [{heard } heard/type { } heard/data]
+            """)
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        expectContained("shown, quitting", in: app.staticTexts["output"])
+        XCUIDevice.shared.press(.home)
+        app.terminate()
+        let entry = notificationInCentre(titled: title, pulledOver: springboard, in: springboard)
+        entry.swipeLeft()
+        let view = springboard.buttons.matching(NSPredicate(format: "label == 'View'")).firstMatch
+        if !view.waitForExistence(timeout: 10) {
+            failShowing(springboard, "no View beside the notification")
+        }
+        view.tap()
+        let expanded = springboard.buttons.matching(identifier: "NotificationTitle")
+            .matching(NSPredicate(format: "label == %@", title)).firstMatch
+        if !expanded.waitForExistence(timeout: 10) {
+            failShowing(springboard, "View did not show the notification")
+        }
+        expanded.tap()
+        if !app.wait(for: .runningForeground, timeout: 30) {
+            failShowing(springboard, "the tap did not start the app")
+        }
+        expectContained("heard active later", in: app.staticTexts["output"], timeout: 60)
+        app.terminate()
+    }
+
+    private func notificationInCentre(titled title: String, pulledOver screen: XCUIApplication,
+                                      in springboard: XCUIApplication) -> XCUIElement {
+        let top = screen.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.0))
+        top.press(forDuration: 0.1, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.75)))
+        let banner = springboard.descendants(matching: .any).matching(identifier: "NotificationShortLookView")
+            .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        if banner.waitForExistence(timeout: 5) && banner.isHittable {
+            return banner
+        }
+        let group = springboard.descendants(matching: .any).matching(identifier: "ListCell")
+            .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        if !group.waitForExistence(timeout: 10) {
+            failShowing(springboard, "the notification is not in Notification Centre")
+        }
+        group.tap()
+        let opened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"),
+                                               object: banner)
+        if XCTWaiter.wait(for: [opened], timeout: 10) != .completed {
+            failShowing(springboard, "the notification's group did not open")
+        }
+        return banner
+    }
+
+    private func failShowing(_ springboard: XCUIApplication, _ why: String) {
+        print("after failing: springboard \(springboard.debugDescription)")
+        XCTFail(why)
     }
 
     func testAScriptReadsWhereTheDeviceIs() {

@@ -36,6 +36,7 @@ if [ -n "${JEBOL_ONLY_TESTING:-}" ]; then
     for test in "${named[@]}"; do only_these+=("-only-testing:${test//.//}"); done
 fi
 status=0
+started=$(date '+%Y-%m-%d %H:%M:%S')
 perl -e 'alarm 900; exec @ARGV or die "cannot run $ARGV[0]: $!"' \
     xcodebuild -project "$here/app/Jebol.xcodeproj" -scheme Jebol -configuration Debug ${only_these[@]+"${only_these[@]}"} \
     -sdk iphonesimulator -destination "id=$JEBOL_SIMULATOR_DEVICE" \
@@ -45,4 +46,8 @@ perl -e 'alarm 900; exec @ARGV or die "cannot run $ARGV[0]: $!"' \
 if [ -e "$bundle_on_the_simulators_drive" ]; then
     mv "$bundle_on_the_simulators_drive" "$results/Tests.xcresult"
 fi
+xcrun simctl spawn "$JEBOL_SIMULATOR_DEVICE" log show --style compact --start "$started" \
+    --predicate 'subsystem == "org.jebol.ios.app" AND category != "script"' >"$results/app.log" 2>&1 || true
+echo "the app's own log during the tests, but for what scripts printed:"
+sed 's/^/app log: /' "$results/app.log"
 exit "$status"

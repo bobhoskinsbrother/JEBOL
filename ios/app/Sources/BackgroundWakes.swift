@@ -89,6 +89,8 @@ final class BackgroundWakes: NSObject, UNUserNotificationCenterDelegate {
             center.add(request) { error in
                 if let error {
                     Self.log.error("iOS refused the alarm \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                } else {
+                    Self.log.notice("the alarm \(name, privacy: .public) is due at \(date, privacy: .public)")
                 }
             }
         }
