@@ -15,25 +15,6 @@ Ordered by importance.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
 
-### 13. Postgres as an extension jar
-
-R3 carries no Postgres, but its maintainer publishes a scheme for it in REBOL,
-[Rebol-Postgres](https://github.com/Oldes/Rebol-Postgres). `jebol-postgres.jar`
-is built on the pattern `jebol-sqlite.jar` set, with only a `jvm` setup, over
-pgjdbc. Its commands are SQLite's and its `postgres://` scheme is
-Rebol-Postgres's. What each answers is in `spec/postgres.allium`; decision 63
-says why it is built this way. The connection, the commands,
-the scheme and the jar are built, and a packaged desktop app can require it.
-Each stage starts with its failing tests.
-
-The tests' Postgres is a Docker container, `PostgresServer` in the extension's
-test fixtures. Its tests pass on Linux and Windows.
-
-1. **Mac.** Every Postgres test there.
-
-**Done when** the Postgres tests, the command line's among them, pass against a
-real server on Linux, Mac and Windows.
-
 ### 19. Android 13 and 14: lowering the floor from API 35 to API 33
 
 The owner, 2026-11-25: a third phone joins CI, an older one whose last

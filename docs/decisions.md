@@ -2742,8 +2742,8 @@ mode, verbosity, a work factor other than 30, and `AssertH`.
 
 ## 63. An extension is one jar with setups, named in a descriptor
 
-**Agreed on 2026-11-07, for SQLite first and Postgres next.** Goal 13 holds
-Postgres. Decision 0 already wanted this: REBOL against a Java Postgres driver,
+**Agreed on 2026-11-07, for SQLite first and Postgres next.** Both are
+built. Decision 0 already wanted this: REBOL against a Java Postgres driver,
 rather than reimplementing it.
 
 **One jar, with a setup per platform.** The jar carries a descriptor,
