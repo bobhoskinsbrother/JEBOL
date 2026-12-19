@@ -50,4 +50,17 @@ xcrun simctl spawn "$JEBOL_SIMULATOR_DEVICE" log show --style compact --start "$
     --predicate 'subsystem == "org.jebol.ios.app" AND category != "script"' >"$results/app.log" 2>&1 || true
 echo "the app's own log during the tests, but for what scripts printed:"
 sed 's/^/app log: /' "$results/app.log"
+xcrun simctl spawn "$JEBOL_SIMULATOR_DEVICE" log show --style compact --info --start "$started" \
+    --predicate 'process == "usernoted" AND (messageType == error OR messageType == fault OR composedMessage CONTAINS[c] "authoriz")' \
+    >"$results/usernoted.log" 2>&1 || true
+echo "iOS's notification service's errors and authorisations during the tests, $(wc -l <"$results/usernoted.log") lines:"
+sed 's/^/usernoted: /' "$results/usernoted.log"
+refused_at=$(grep -m1 'iOS refused the alarm' "$results/app.log" | awk '{ print $1 " " substr($2, 1, 8) }' || true)
+if [ -n "$refused_at" ]; then
+    from=$(date -j -v-30S -f '%Y-%m-%d %H:%M:%S' "$refused_at" '+%Y-%m-%d %H:%M:%S')
+    to=$(date -j -v+2S -f '%Y-%m-%d %H:%M:%S' "$refused_at" '+%Y-%m-%d %H:%M:%S')
+    echo "iOS refused an alarm at $refused_at; everything its notification service logged from $from to $to:"
+    xcrun simctl spawn "$JEBOL_SIMULATOR_DEVICE" log show --style compact --info --debug --start "$from" --end "$to" \
+        --predicate 'process == "usernoted"' 2>&1 | sed 's/^/usernoted around the refusal: /' || true
+fi
 exit "$status"

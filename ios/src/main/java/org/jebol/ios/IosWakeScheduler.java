@@ -1,6 +1,7 @@
 package org.jebol.ios;
 
 import org.jebol.adapter.host.WakeScheduler;
+import org.jebol.domain.host.BackgroundPort;
 
 import java.time.LocalDateTime;
 
@@ -18,7 +19,9 @@ final class IosWakeScheduler implements WakeScheduler {
 
     @Override
     public void scheduleNotification(String name, LocalDateTime first, Repeat repeat) {
-        NativeBridge.scheduleNotification(name, toFields(first), repeat.ordinal());
+        if (!NativeBridge.scheduleNotification(name, toFields(first), repeat.ordinal())) {
+            throw new BackgroundPort.Unreachable("iOS refused the alarm " + name);
+        }
     }
 
     @Override
