@@ -2827,9 +2827,28 @@ compile under TeaVM.
 - A site build that names Postgres is refused.
 - pgjdbc's `SocketFactory` is JEBOL's own, and it checks the NETWORK grant and
   SECURE before it connects.
-- No C decides Postgres's answers, so its commands are settled in `spec/`
-  first, shaped like SQLite's, with a `postgres://` scheme.
-- The tests run a Postgres installed from apt, not a Docker image.
+- The tests run a Postgres installed from the system's packages, not a Docker
+  image.
+
+**Postgres has two surfaces, settled 2026-12-19 in `spec/postgres.allium`.** No C
+decides its answers, but Oldes/Rebol-Postgres, found that day, does for the
+scheme: an MIT `postgres://` in REBOL that its own tests show working on
+`./r3-head`.
+- **The scheme is Rebol-Postgres's,** so a script written for it runs. It
+  replaces this decision's first plan, a scheme like SQLite's.
+- **The commands are SQLite's,** so a script moves between the two. Parameters
+  are `$1`, which SQLite reads too; `?` stays free for Postgres's operators.
+- **Rejected, carrying Rebol-Postgres as it is:** it checks no certificate,
+  leaves a timed-out query running, and gives the commands nothing to stand on.
+- **It differs where following would be unsafe or wrong:** certificates are
+  checked by the host's authorities (decision 65), an unknown `sslmode` is
+  refused rather than sent in the clear, and a timed-out query is cancelled.
+- **The engine sits below JDBC,** on pgjdbc's `QueryExecutor`, as SQLite's sits
+  below its driver. A trial of 42.7.15 against Postgres 18.7 showed it taking
+  `$1` as written and giving each column's type, the server's own text, notices,
+  portals, notifications and cancel. Those classes are not pgjdbc's promised
+  interface, so its version is pinned and raising it is a change to test.
+- pgjdbc is BSD-2-Clause, and so are the SCRAM classes inside its jar.
 
 ## 64. The command line's console is R3's, and a site prints to the browser's console
 
