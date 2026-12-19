@@ -140,35 +140,6 @@ one dependency, with a gate of its own rather than `allTests`.
    read", where a real r3 reads the terminal. One adapter over the command
    line's own input stream is the fix.
 
-### 9. A drag still lags, and the interpreter has a next tier
-
-The picture reaches the page 10 to 22ms after each pointer move, and a fast
-drag settles at about 35 frames a second, which still reads as laggy. The
-measurements are decision 36's. Three costs, in the order they bite: the
-wait polls every ten milliseconds and that sets the floor; each paint walks
-the whole surface and writes its JSON afresh -- 98KB for the two examples --
-where only what has changed is ever looked at; and the page clears and
-replays the whole canvas for each. The three actions for that, unchanged:
-patch the paint list rather than rebuilding it, paint at most once a frame,
-and drop a pointer move a later one has superseded.
-
-If the drag still reads slow after the paint work, the interpreter's next
-tier, from the profile:
-
-1. **`BlockStorage.at(int)`**, 6 to 8 per cent of some workloads: every value
-   read from a block pays bounds arithmetic and an indirection.
-2. **The wasm worker's cold start**, about 460ms, which is the JVM's first
-   create by another route. Not the parse: decision 39's pre-parsed library
-   image left it unchanged, because building the values costs what scanning
-   them did. What is left is constructing and evaluating the library on every
-   boot, which only a boot image in the strong sense would skip.
-3. **Rebol's own pre-make**, 2.98s on the jar against 0.16s on `./r3-head`
-   (`scripts/compare-pre-make.py`, 2026-11-14). Three quadratic paths took it
-   from 267s to there; no single cause is left. The largest share,
-   about 12 per cent of samples, is whole-string copies through
-   `AnyStringValue.text()` from PARSE and FIND over long strings, which a
-   view onto the code points would avoid.
-
 ### 10. WebP as an image format
 
 A real 3.22.5 has no WebP codec, so this goal improves on the C rather than
