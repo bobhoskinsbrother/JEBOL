@@ -15,7 +15,7 @@ public final class AppFiles {
 
     private static final Set<String> NOT_THE_APP = Set.of(AppReb.FILE, "build", ".gradle", "gradle", "gradlew",
             "gradlew.bat", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
-            "gradle.properties", "local.properties", "android-signing.properties", ".git", ".gitignore", ".idea",
+            "gradle.properties", "local.properties", "android-signing.properties", IosSigning.FILE, ".git", ".gitignore", ".idea",
             ".kotlin");
 
     private AppFiles() {

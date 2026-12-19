@@ -5,6 +5,7 @@ import java.util.Locale;
 public enum Platform {
     WEB(Machine.ANY),
     ANDROID(Machine.ANY),
+    IOS(Machine.MAC),
     LINUX(Machine.LINUX),
     MACOS(Machine.MAC),
     WINDOWS(Machine.WINDOWS);

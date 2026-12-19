@@ -1,6 +1,7 @@
 import CoreLocation
 import Foundation
 import OSLog
+@_implementationOnly import JebolEngine
 
 struct LocationAsked: Equatable {
     let fine: Bool
@@ -102,8 +103,11 @@ final class LocationSession: NSObject, CLLocationManagerDelegate {
     private var authorised: () -> Void = { }
     private var running = false
 
-    init(asked: LocationAsked) {
+    private let declared: [String: Any]
+
+    init(asked: LocationAsked, declared: [String: Any] = Bundle.main.infoDictionary ?? [:]) {
         self.asked = asked
+        self.declared = declared
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = asked.fine ? kCLLocationAccuracyBest : kCLLocationAccuracyReduced
@@ -111,12 +115,27 @@ final class LocationSession: NSObject, CLLocationManagerDelegate {
 
     var isFine: Bool { asked.fine && manager.accuracyAuthorization == .fullAccuracy }
 
+    static func undeclaredUse(_ asked: LocationAsked, in declared: [String: Any]) -> String? {
+        guard declared["NSLocationWhenInUseUsageDescription"] is String else {
+            return "the app does not declare location, so iOS would not ask for it"
+        }
+        let modes = declared["UIBackgroundModes"] as? [String] ?? []
+        if asked.always && (!(declared["NSLocationAlwaysAndWhenInUseUsageDescription"] is String)
+                            || !modes.contains("location")) {
+            return "the app does not declare location always, so iOS gives it no location in the background"
+        }
+        return nil
+    }
+
     func start(once: Bool, moved: @escaping (CLLocation) -> Void, lost: @escaping (HostAnswer) -> Void,
                authorised: @escaping () -> Void = { }) {
         self.once = once
         self.moved = moved
         self.lost = lost
         self.authorised = authorised
+        if let undeclared = Self.undeclaredUse(asked, in: declared) {
+            return lost(.refused(undeclared))
+        }
         guard CLLocationManager.locationServicesEnabled() else { return lost(.refused("location is off")) }
         switch manager.authorizationStatus {
         case .notDetermined:

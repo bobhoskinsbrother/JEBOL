@@ -29,6 +29,12 @@ if (androidSdk != null) {
     includeBuild("android")
 }
 
+val onAMacWithXcode = System.getProperty("os.name").lowercase().startsWith("mac")
+        && File("/Applications/Xcode.app").isDirectory
+if (onAMacWithXcode) {
+    includeBuild("ios")
+}
+
 include("desktop", "web", "devtools", "test-targets")
 
 include("extensions:sqlite")

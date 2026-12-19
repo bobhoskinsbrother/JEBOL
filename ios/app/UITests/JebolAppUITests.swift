@@ -1057,6 +1057,74 @@ final class JebolAppUITests: XCTestCase {
                        "expected \(text) in \(element.exists ? element.label : "no element")")
     }
 
+    private static let examplesIdentity = "org.jebol.example.notes"
+    private static let homeScreenPages = 4
+
+    func testTheExampleAppJebolDevtoolsPackagedIsInstalledUnderItsOwnIdentityVersionAndName() throws {
+        let log = try ScriptLog()
+        let described = try log.appInfo(Self.examplesIdentity)
+
+        XCTAssertTrue(described.contains("CFBundleShortVersionString = \"1.0.0\""), described)
+        XCTAssertTrue(described.contains("CFBundleVersion = 1"), described)
+        XCTAssertTrue(described.contains("CFBundleDisplayName = Notes"), described)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(springboard.icons["Notes"].waitForExistence(timeout: 10), springboard.debugDescription)
+    }
+
+    func testTheExampleAppOpensFromItsIconRunsItsOwnScriptAndHearsATapOnItsButton() throws {
+        let log = try ScriptLog()
+        let app = XCUIApplication(bundleIdentifier: Self.examplesIdentity)
+        app.terminate()
+        let from = try log.count()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.press(.home)
+        let icon = springboard.icons["Notes"]
+        XCTAssertTrue(icon.waitForExistence(timeout: 10), springboard.debugDescription)
+        for _ in 0..<Self.homeScreenPages where !icon.isHittable {
+            springboard.swipeLeft()
+        }
+        if !icon.isHittable {
+            failShowing(springboard, "the example app's icon is on none of the first \(Self.homeScreenPages) home screen pages")
+        }
+        icon.tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        let button = try log.pair(of: Self.examplesIdentity, after: "button-at ", from: from)
+        _ = try log.line(of: Self.examplesIdentity, starting: "open", from: from)
+
+        surfaceOrigin(in: app).withOffset(button).tap()
+
+        XCTAssertEqual(try log.line(of: Self.examplesIdentity, starting: "notes ", from: from).text, "notes 1")
+        app.terminate()
+    }
+
+    func testTheExampleAppsReminderIsShownUnderThePermissionItsAppRebUsesAndATapOnItIsHeard() throws {
+        let log = try ScriptLog()
+        let app = XCUIApplication(bundleIdentifier: Self.examplesIdentity)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        app.terminate()
+        let from = try log.count()
+        app.activate()
+        let reminder = try log.pair(of: Self.examplesIdentity, after: "reminder-at ", from: from)
+        _ = try log.line(of: Self.examplesIdentity, starting: "open", from: from)
+
+        surfaceOrigin(in: app).withOffset(reminder).tap()
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        let reminded = try log.line(of: Self.examplesIdentity, starting: "reminded", from: from)
+        XCTAssertEqual(reminded.text, "reminded")
+        let banner = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "You have 0 notes")).firstMatch
+        if !banner.waitForExistence(timeout: 30) {
+            failShowing(springboard, "the example app's reminder was not shown")
+        }
+        banner.tap()
+
+        XCTAssertEqual(try log.line(of: Self.examplesIdentity, starting: "heard ", from: reminded.index).text,
+                       "heard active notes")
+        app.terminate()
+    }
+
     func testSafariOpensTheShippedSiteAndASwipeFromTheScreensEdgeMovesTheSitesHistory() throws {
         let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["JEBOL_HOST_SITE"],
                                    "the run gives no site to serve")
@@ -1330,5 +1398,77 @@ final class HostServer {
             throw Failure.noIdentity(errSecParam)
         }
         return made
+    }
+}
+
+struct ScriptLog {
+    struct Line {
+        let index: Int
+        let text: String
+    }
+
+    enum Failure: Error, CustomStringConvertible {
+        case notGiven
+        case refused(String)
+
+        var description: String {
+            switch self {
+            case .notGiven: return "the test runner was given no script log server"
+            case .refused(let said): return said
+            }
+        }
+    }
+
+    private let address: URL
+
+    init() throws {
+        guard let given = ProcessInfo.processInfo.environment["JEBOL_HOST_LOG"], let address = URL(string: given) else {
+            throw Failure.notGiven
+        }
+        self.address = address
+    }
+
+    func count() throws -> Int {
+        Int(try ask("count", [])) ?? 0
+    }
+
+    func appInfo(_ app: String) throws -> String {
+        try ask("appinfo", [URLQueryItem(name: "app", value: app)])
+    }
+
+    func line(of app: String, starting: String, from index: Int) throws -> Line {
+        let answer = try ask("line", [URLQueryItem(name: "app", value: app), URLQueryItem(name: "starting", value: starting),
+                                      URLQueryItem(name: "from", value: String(index))])
+        let parts = answer.split(separator: "\t", maxSplits: 1).map(String.init)
+        return Line(index: Int(parts[0]) ?? index, text: parts.count > 1 ? parts[1] : "")
+    }
+
+    func pair(of app: String, after start: String, from index: Int) throws -> CGVector {
+        let printed = try line(of: app, starting: start, from: index).text
+        let numbers = printed.dropFirst(start.count).split(separator: "x").compactMap { Double($0) }
+        guard numbers.count == 2 else { throw Failure.refused("no pair in \(printed)") }
+        return CGVector(dx: numbers[0], dy: numbers[1])
+    }
+
+    private func ask(_ path: String, _ query: [URLQueryItem]) throws -> String {
+        var asked = URLComponents(url: address.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        asked.queryItems = query
+        var request = URLRequest(url: asked.url!)
+        request.timeoutInterval = 90
+        let answered = DispatchSemaphore(value: 0)
+        var result: Result<(Int, String), Error> = .failure(Failure.refused("no answer from \(asked.url!)"))
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            if let error {
+                result = .failure(error)
+            } else {
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                result = .success((status, String(decoding: data ?? Data(), as: UTF8.self)))
+            }
+            answered.signal()
+        }.resume()
+        answered.wait()
+        let (status, text) = try result.get()
+        guard status == 200 else { throw Failure.refused(text) }
+        return text
     }
 }

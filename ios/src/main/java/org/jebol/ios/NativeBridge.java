@@ -35,6 +35,15 @@ final class NativeBridge {
         return new String(bytes, 0, length, StandardCharsets.UTF_8);
     }
 
+    static Optional<String> carried() {
+        byte[] bytes = new byte[3 * 4096 + 2];
+        int length = copyCarried(Address.ofData(bytes), bytes.length);
+        if (length < 0) {
+            throw new IllegalStateException("cannot copy the carried app's description");
+        }
+        return length == 0 ? Optional.empty() : Optional.of(new String(bytes, 0, length, StandardCharsets.UTF_8));
+    }
+
     static String source(int length) {
         byte[] bytes = new byte[length];
         if (copySource(Address.ofData(bytes), length) != length) {
@@ -124,6 +133,10 @@ final class NativeBridge {
     @Import(name = "jebol_bridge_copy_root")
     @Include("jebol_engine.h")
     private static native int copyRoot(Address target, int capacity);
+
+    @Import(name = "jebol_bridge_copy_carried")
+    @Include("jebol_engine.h")
+    private static native int copyCarried(Address target, int capacity);
 
     @Import(name = "jebol_bridge_should_stop")
     @Include("jebol_engine.h")

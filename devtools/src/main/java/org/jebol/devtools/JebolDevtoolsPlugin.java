@@ -63,6 +63,12 @@ public final class JebolDevtoolsPlugin implements Plugin<Project> {
             task.getRelease().set(extension.getRelease());
             task.getGradleHome().set(project.getGradle().getGradleHomeDir());
         });
+        TaskProvider<PackageIos> ios = project.getTasks().register("packageIos", PackageIos.class, task -> {
+            describe(task, "Make the app's simulator .app, or with jebol.release its signed .ipa, from its ios/ project with Xcode");
+            task.getAppDirectory().set(extension.getAppDirectory());
+            task.getWorkDirectory().set(work.map(directory -> directory.dir("ios")));
+            task.getRelease().set(extension.getRelease());
+        });
 
         Set<String> skipped = Arrays.stream(project.getProviders().gradleProperty("jebol.skip").getOrElse("").split(","))
                 .map(String::trim).map(name -> name.toLowerCase(Locale.ROOT)).filter(name -> !name.isEmpty())
@@ -79,7 +85,12 @@ public final class JebolDevtoolsPlugin implements Plugin<Project> {
             }
             switch (here) {
                 case LINUX -> dependUnlessSkipped(task, deb, Platform.LINUX, skipped);
-                case MAC -> dependUnlessSkipped(task, mac, Platform.MACOS, skipped);
+                case MAC -> {
+                    dependUnlessSkipped(task, mac, Platform.MACOS, skipped);
+                    if (Carried.has(PackageIos.RUNTIME)) {
+                        dependUnlessSkipped(task, ios, Platform.IOS, skipped);
+                    }
+                }
                 case WINDOWS -> dependUnlessSkipped(task, windows, Platform.WINDOWS, skipped);
                 case ANY -> {
                 }

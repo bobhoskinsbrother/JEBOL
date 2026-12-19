@@ -10,6 +10,7 @@ certificates=$3
 web_build=$4
 runner_page=$5
 site_app=$6
+example_app=$7
 rm -rf "$results"
 mkdir -p "$results"
 host_tls=$JEBOL_SIMULATOR_ROOT/host-tls
@@ -27,9 +28,20 @@ cp "$runner_page" "$host_site/index.html"
 cp "$site_app/main.reb" "$host_site/main.reb"
 printf '%s' '{"files":[],"entry":"main.reb"}' >"$host_site/app.json"
 export TEST_RUNNER_JEBOL_HOST_SITE=$host_site
-if xcrun simctl get_app_container "$JEBOL_SIMULATOR_DEVICE" org.jebol.ios.app >/dev/null 2>&1; then
-    xcrun simctl uninstall "$JEBOL_SIMULATOR_DEVICE" org.jebol.ios.app
-fi
+for installed in org.jebol.ios.app org.jebol.example.notes; do
+    if xcrun simctl get_app_container "$JEBOL_SIMULATOR_DEVICE" "$installed" >/dev/null 2>&1; then
+        xcrun simctl uninstall "$JEBOL_SIMULATOR_DEVICE" "$installed"
+    fi
+done
+xcrun simctl install "$JEBOL_SIMULATOR_DEVICE" "$example_app"
+script_log_ports=$JEBOL_SIMULATOR_ROOT/script-log-port
+rm -f "$script_log_ports"
+mkfifo "$script_log_ports"
+python3 -I "$here/script-log-server.py" "$JEBOL_SIMULATOR_DEVICE" >"$script_log_ports" &
+script_log_server=$!
+trap 'kill "$script_log_server" 2>/dev/null || true' EXIT
+read -r script_log_port <"$script_log_ports"
+export TEST_RUNNER_JEBOL_HOST_LOG="http://127.0.0.1:$script_log_port"
 local_files=$(xcrun simctl get_app_container "$JEBOL_SIMULATOR_DEVICE" com.apple.DocumentsApp groups 2>/dev/null \
     | awk '$1 == "group.com.apple.FileProvider.LocalStorage" { $1 = ""; sub(/^ /, ""); print }')
 if [ -n "$local_files" ] && [ -d "$local_files/File Provider Storage" ]; then
@@ -61,6 +73,10 @@ xcrun simctl spawn "$JEBOL_SIMULATOR_DEVICE" log show --style compact --start "$
     --predicate 'subsystem == "org.jebol.ios.app" AND category != "script"' >"$results/app.log" 2>&1 || true
 echo "the app's own log during the tests, but for what scripts printed:"
 sed 's/^/app log: /' "$results/app.log"
+xcrun simctl spawn "$JEBOL_SIMULATOR_DEVICE" log show --style compact --start "$started" \
+    --predicate 'subsystem == "org.jebol.example.notes"' >"$results/example-app.log" 2>&1 || true
+echo "the packaged example app's log during the tests:"
+sed 's/^/example app log: /' "$results/example-app.log"
 xcrun simctl spawn "$JEBOL_SIMULATOR_DEVICE" log show --style compact --info --start "$started" \
     --predicate 'process == "usernoted" AND (messageType == error OR messageType == fault OR composedMessage CONTAINS[c] "authoriz")' \
     >"$results/usernoted.log" 2>&1 || true

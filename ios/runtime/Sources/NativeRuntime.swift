@@ -1,6 +1,7 @@
 import Foundation
 import OSLog
 import UIKit
+@_implementationOnly import JebolEngine
 
 struct NativeMessage {
     let runID: UInt64
@@ -130,6 +131,9 @@ final class NativeRuntime {
             }
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             try Self.placeTestsTrust(beside: root)
+            if let app = CarriedApp.inBundle {
+                Self.carry(app)
+            }
             jebol_engine_paint_offscreen_with(paintOffscreen, nil)
             jebol_engine_code_images_with(decodeImage, encodeImage, nil)
             jebol_engine_convert_host_names_with(convertHostName, nil)
@@ -146,7 +150,10 @@ final class NativeRuntime {
         }
         memoryWarningObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
-        ) { _ in _ = jebol_engine_memory_warning() }
+        ) { _ in
+            CarriedFont.shared.dropFaces()
+            _ = jebol_engine_memory_warning()
+        }
     }
 
     func submit(_ source: String, at place: String = "") throws -> UInt64 {
@@ -223,6 +230,16 @@ final class NativeRuntime {
         if message.kind == JEBOL_BRIDGE_OUTPUT { logWholeLines(in: message.text) }
         if message.kind == JEBOL_BRIDGE_FINISHED { logUnfinishedLine() }
         for observer in Array(observers.values) { observer(message) }
+    }
+
+    private static func carry(_ app: CarriedApp) {
+        app.folder.path.withCString { folder in
+            (app.colour ?? "").withCString { colour in
+                (app.look ?? "").withCString { look in
+                    _ = jebol_engine_carry(folder, colour, look)
+                }
+            }
+        }
     }
 
     private static func placeTestsTrust(beside root: URL) throws {

@@ -1,7 +1,8 @@
 import OSLog
 import XCTest
 import UIKit
-@testable import JebolApp
+import JebolEngine
+@testable import JebolRuntime
 
 final class NativeBridgeTests: XCTestCase {
     func testCopiesBytesBeforeReturningAndDeliversOnMainThread() {

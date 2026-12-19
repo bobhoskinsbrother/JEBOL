@@ -1,6 +1,7 @@
 import Foundation
 import OSLog
 import UserNotifications
+@_implementationOnly import JebolEngine
 
 final class ScriptNotifications {
     static let shared = ScriptNotifications()

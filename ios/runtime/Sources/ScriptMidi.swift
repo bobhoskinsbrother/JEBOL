@@ -1,6 +1,7 @@
 import CoreMIDI
 import Foundation
 import OSLog
+@_implementationOnly import JebolEngine
 
 final class ScriptMidi {
     static let shared = ScriptMidi()

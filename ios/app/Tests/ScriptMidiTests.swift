@@ -1,6 +1,7 @@
 import CoreMIDI
 import XCTest
-@testable import JebolApp
+import JebolEngine
+@testable import JebolRuntime
 
 final class ScriptMidiTests: XCTestCase {
     func testThePortsAreListedInThenOutWithTheirNamesKeptOnOneLine() {

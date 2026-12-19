@@ -1,5 +1,5 @@
 import XCTest
-@testable import JebolApp
+@testable import JebolRuntime
 
 final class ScriptNotificationsTests: XCTestCase {
     func testAKeyIsCarriedInTheIdentifierAndReadBack() {

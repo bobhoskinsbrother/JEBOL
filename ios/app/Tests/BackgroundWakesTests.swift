@@ -1,6 +1,7 @@
 import XCTest
 import UserNotifications
-@testable import JebolApp
+import JebolEngine
+@testable import JebolRuntime
 
 final class BackgroundWakesTests: XCTestCase {
     private var calendar: Calendar = {

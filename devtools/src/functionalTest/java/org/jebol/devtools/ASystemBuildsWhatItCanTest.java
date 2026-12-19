@@ -37,8 +37,17 @@ class ASystemBuildsWhatItCanTest {
     }
 
     @Test
+    @RunsOn(value = DESKTOP_LINUX, because = "Xcode runs only on macOS, so this is what Linux refuses")
+    @DisplayName("on Linux, packageIos refuses and names the system that builds it")
+    void packageIosRefusesOnLinux() {
+        BuildResult failed = AnAppBuild.of(ATestApp.smallestIn(directory)).fail("packageIos");
+
+        assertThat(failed.getOutput()).contains("packageIos builds only on macOS, and this is Linux");
+    }
+
+    @Test
     @RunsOn(value = DESKTOP_LINUX, because = "jpackage builds for the system it runs on, so this is what Linux builds and refuses")
-    @DisplayName("on Linux, packageAll builds the web and the .deb, and neither macOS's nor Windows' package; jebol.skip leaves Android out")
+    @DisplayName("on Linux, packageAll builds the web and the .deb, and neither macOS's, Windows' nor iOS's package; jebol.skip leaves Android out")
     void packageAllBuildsWhatThisMachineCan() {
         BuildResult made = AnAppBuild.of(ATestApp.smallestIn(directory)).run("packageAll", "-Pjebol.skip=android");
 
@@ -47,6 +56,7 @@ class ASystemBuildsWhatItCanTest {
         assertThat(made.task(":packageMac")).isNull();
         assertThat(made.task(":packageWindows")).isNull();
         assertThat(made.task(":packageAndroid")).isNull();
+        assertThat(made.task(":packageIos")).isNull();
         assertThat(directory.resolve("build/jebol/web/site/index.html")).isRegularFile();
     }
 
@@ -70,15 +80,16 @@ class ASystemBuildsWhatItCanTest {
 
     @Test
     @RunsOn(value = DESKTOP_MAC, because = "jpackage builds for the system it runs on, so this is what macOS builds and refuses")
-    @DisplayName("on macOS, packageAll builds the web and the .app, and neither Linux's nor Windows' package; jebol.skip leaves Android out")
+    @DisplayName("on macOS, packageAll builds the web and the .app, and neither Linux's nor Windows' package; jebol.skip leaves Android and iOS out")
     void packageAllBuildsWhatAMacCan() {
-        BuildResult made = AnAppBuild.of(ATestApp.smallestIn(directory)).run("packageAll", "-Pjebol.skip=android");
+        BuildResult made = AnAppBuild.of(ATestApp.smallestIn(directory)).run("packageAll", "-Pjebol.skip=android,ios");
 
         assertThat(made.task(":packageWeb").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
         assertThat(made.task(":packageMac").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
         assertThat(made.task(":packageDeb")).isNull();
         assertThat(made.task(":packageWindows")).isNull();
         assertThat(made.task(":packageAndroid")).isNull();
+        assertThat(made.task(":packageIos")).isNull();
         assertThat(directory.resolve("build/jebol/web/site/index.html")).isRegularFile();
     }
 }

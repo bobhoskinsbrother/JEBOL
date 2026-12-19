@@ -3,6 +3,7 @@ package org.jebol.ios;
 import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.application.MountedFiles;
 import org.jebol.domain.host.BackgroundPort;
+import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.WholeConnectionTls;
 
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 final class RunResources implements AutoCloseable {
 
@@ -25,7 +27,7 @@ final class RunResources implements AutoCloseable {
     private final Runnable hearFirings;
     private final List<byte[]> authorities;
 
-    RunResources(HostPorts host, Path root, BridgeFirings firings) {
+    RunResources(HostPorts host, Path root, Optional<CarriedFolder> carried, BridgeFirings firings) {
         midi = firings.midi();
         hearFirings = firings::hear;
         notifications = firings.notifications();
@@ -33,7 +35,8 @@ final class RunResources implements AutoCloseable {
         camera = firings.camera();
         authorities = authoritiesBeside(root);
         files = FileSystemPort.rootFileSystem(root);
-        filesWithPicks = new MountedFiles(files, IosPickedFiles.MOUNT_FOLDER,
+        FilePort filesOfTheApp = carried.map(folder -> folder.under(files)).orElse(files);
+        filesWithPicks = new MountedFiles(filesOfTheApp, IosPickedFiles.MOUNT_FOLDER,
                 new IosPickedFiles(IosPickedFiles.tableBeside(root)));
         sockets = new NativeSockets(secure, host.digests());
         pause = new NativePause(sockets, () -> {

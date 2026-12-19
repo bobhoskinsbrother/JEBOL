@@ -2,6 +2,7 @@ import BackgroundTasks
 import Foundation
 import OSLog
 import UserNotifications
+@_implementationOnly import JebolEngine
 
 enum WakeRepeat: Int32 {
     case never = 0
@@ -11,8 +12,8 @@ enum WakeRepeat: Int32 {
 
 final class BackgroundWakes: NSObject, UNUserNotificationCenterDelegate {
     static let shared = BackgroundWakes()
-    static let refreshIdentifier = "org.jebol.ios.app.refresh"
-    static let continuedIdentifier = "org.jebol.ios.app.continued.script"
+    static let refreshIdentifier = (Bundle.main.bundleIdentifier ?? "org.jebol.ios.app") + ".refresh"
+    static let continuedIdentifier = (Bundle.main.bundleIdentifier ?? "org.jebol.ios.app") + ".continued.script"
     private static let alarmPrefix = "jebol.alarm."
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "JEBOL", category: "background")
 

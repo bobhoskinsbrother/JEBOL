@@ -1,6 +1,7 @@
 import OSLog
 import XCTest
-@testable import JebolApp
+import JebolEngine
+@testable import JebolRuntime
 
 final class RuntimeModelTests: XCTestCase {
     @MainActor

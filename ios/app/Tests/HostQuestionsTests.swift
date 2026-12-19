@@ -1,6 +1,7 @@
 import XCTest
 import UIKit
-@testable import JebolApp
+import JebolEngine
+@testable import JebolRuntime
 
 final class HostQuestionsTests: XCTestCase {
     func testAQuestionIsReadFromItsNumberKindAndText() {
