@@ -5,6 +5,11 @@ load-gui
 stylize [
     camera-view: image [
         about: "An image drawn as large as fits, centred, its shape kept."
+        facets: [
+            size: 640x480
+            min-size: 160x120
+            max-size: 640x480
+        ]
         faced: [
             img: make image! 50x50
             fit-from: 0x0

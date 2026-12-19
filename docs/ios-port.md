@@ -4,6 +4,20 @@ iOS forbids JIT compilation, so JEBOL has to arrive on iOS as machine code built
 ahead of time. This page records what each route was found to cost. The first
 spike, on 2026-12-13, took TeaVM's C backend all the way to the iOS simulator.
 
+iOS is the most experimental of JEBOL's platforms (decision 93): it has run
+only in the simulator, and it is done for now.
+
+`./gradlew -p ios showInSimulator` installs JEBOL and the packaged example in
+a simulator it leaves open, `jebol-look-kept`, and opens DeviceHub, Xcode
+27's place for simulators, which no longer has a Simulator app. With
+DeviceHub open, both password dialog tests failed on 2026-12-19 every time:
+the dialog was answered and the script never heard it. They passed once it
+was quit, and passed on the same commit in CI before it was ever opened. So
+the app tests refuse to start while DeviceHub is open, saying to quit it:
+quitting it from the tests, once a simulator was booted, cut CoreSimulator's
+connection and the next `simctl` failed. Why DeviceHub stops the answer is
+not known.
+
 ## How JEBOL lives in an iOS app
 
 It is the web build's arrangement, with a thread in place of the browser's

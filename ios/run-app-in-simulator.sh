@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
+if pgrep -x DeviceHub >/dev/null; then
+    echo "DeviceHub is open on this Mac, and with it open the password dialog's answer never reaches the script:" >&2
+    echo "quit DeviceHub, then run the app tests again" >&2
+    exit 1
+fi
 if [ -z "${JEBOL_SIMULATOR_DEVICE:-}" ]; then
     exec bash "$here/with-simulator.sh" app booted bash "$0" "$@"
 fi

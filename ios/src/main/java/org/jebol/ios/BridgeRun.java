@@ -37,7 +37,7 @@ final class BridgeRun {
     }
 
     static Bounds bounds() {
-        return Bounds.standard().withTimeLimit(Duration.ofMinutes(10))
+        return Bounds.forApp()
                 .grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY).grant(HostService.CLOCK)
                 .grant(HostService.WINDOWS).grant(HostService.NAVIGATION).grant(HostService.NETWORK)
                 .grant(HostService.CERTIFICATES).grant(HostService.SCHEDULED_JOB).grant(HostService.ALARM)

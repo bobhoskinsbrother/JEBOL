@@ -49,6 +49,11 @@ class AnAppOfOnesOwnEndToEndTest {
         app.waitForLineStarting("open", PATIENCE);
         String line = app.waitForLineStarting("button-at ", PATIENCE);
         int[] button = app.readPairAfter(line, "button-at ");
+        assertThat(button[0] * 2).as("the example's button, from its left margin to its right, is on the screen")
+                .isLessThanOrEqualTo(app.viewWidthInDp() + 2);
+        int[] preview = app.readPairAfter(app.waitForLineStarting("preview-corner-at ", PATIENCE), "preview-corner-at ");
+        assertThat(preview[0]).as("the example's camera preview ends on the screen")
+                .isLessThanOrEqualTo(app.viewWidthInDp());
 
         app.tapAt(button);
 

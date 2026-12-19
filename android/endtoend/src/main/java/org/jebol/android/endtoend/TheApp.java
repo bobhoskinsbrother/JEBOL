@@ -300,6 +300,10 @@ final class TheApp {
         return new int[] {(int) Double.parseDouble(parts[0]), (int) Double.parseDouble(parts[1])};
     }
 
+    int viewWidthInDp() {
+        return Math.round(theViewsBounds().width() / density);
+    }
+
     void tapAt(int[] dp) {
         Rect view = theViewsBounds();
         device.click(view.left + toPixels(dp[0]), view.top + toPixels(dp[1]));

@@ -5233,3 +5233,17 @@ example app in `examples/an-app-of-ones-own`, installs it in the simulator,
 and runs Android's three `AnAppOfOnesOwn` tests against it. The example's
 printing is read from the unified log by `ios/script-log-server.py` on the
 Mac, which the UI tests ask over http, as Android's read logcat.
+
+## 93. iOS is the most experimental of JEBOL's platforms, and done for now
+
+The owner, 2026-12-19, after using the packaged example in the simulator:
+"let's just chalk this one up as 'more experimental' than any of the other
+approaches, and consider it done, for now". The core reaches iOS as Java
+compiled to C by TeaVM, a route no other platform takes and that nothing
+outside JEBOL is known to have taken, and it has run only in the simulator
+(decision 90). So iOS is labelled experimental wherever a platform is
+listed, and no further iOS work is planned until the owner asks: running on
+a phone (a free Apple ID's signing, renewed by each build, is enough for an
+unattended device; the owner will not pay for a developer account),
+carrying extensions, and lowering the floor below iOS 17 are each its own
+goal if it comes.
