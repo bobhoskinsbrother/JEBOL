@@ -98,15 +98,6 @@ Android's doze.
       `BGContinuedProcessingTask` (iOS 26).
    3. **The location rows** are step 6's location, since they are watches of
       `location://`; this step leaves them.
-7. **A gate on the simulator**, as on Android: the examples driven in the
-   app, a gate of its own: `./gradlew -p ios iosTests`, which CI's Mac job
-   runs. Left, with its failing tests first:
-   1. **What Android's end-to-end suite proves and iOS's does not yet**,
-      the rows of `docs/ios-port.md`'s coverage map still marked "None yet":
-      - the shipped site in the simulator's Safari, its history moved by a
-        swipe from the edge.
-
-      A foreground service and a real camera stay unverified (decision 90).
 8. **The packager makes an iOS app from the same `app.reb`**
    (`jebol-devtools`, decision 78). The packager is a Gradle plugin, as
    Android's own build is Gradle, and iOS is built by Xcode.

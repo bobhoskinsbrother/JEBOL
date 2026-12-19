@@ -1057,6 +1057,67 @@ final class JebolAppUITests: XCTestCase {
                        "expected \(text) in \(element.exists ? element.label : "no element")")
     }
 
+    func testSafariOpensTheShippedSiteAndASwipeFromTheScreensEdgeMovesTheSitesHistory() throws {
+        let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["JEBOL_HOST_SITE"],
+                                   "the run gives no site to serve")
+        let site = try HostServer(site: URL(fileURLWithPath: folder))
+        defer { site.stop() }
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.open(try XCTUnwrap(URL(string: "http://localhost:\(site.port)/")))
+        expectScreen(showing: (40, 160, 60), "the site opened at its first place", in: safari)
+        let middle = safari.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        middle.tap()
+        expectScreen(showing: (40, 60, 200), "the tap took the site to its second place", in: safari)
+        safari.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: safari.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)),
+                   withVelocity: XCUIGestureVelocity(3000), thenHoldForDuration: 0)
+        if !screenShows((40, 160, 60), within: 30) {
+            let back = safari.buttons["BackButton"]
+            let backWasEnabled = back.exists && back.isEnabled
+            back.tap()
+            let backButtonWorked = screenShows((40, 160, 60), within: 30)
+            XCTFail("the swipe took the site back to its first place: it did not; Safari's Back button was "
+                    + (backWasEnabled ? "enabled" : "not enabled") + ", and tapping it "
+                    + (backButtonWorked ? "did" : "did not") + " take the site back")
+        }
+        safari.terminate()
+    }
+
+    private func screenShows(_ colour: (UInt8, UInt8, UInt8), within seconds: TimeInterval) -> Bool {
+        let showing = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (try? self.share(of: colour, in: XCUIScreen.main.screenshot().image)) ?? 0 > 0.3
+        }, object: nil)
+        return XCTWaiter.wait(for: [showing], timeout: seconds) == .completed
+    }
+
+    private func expectScreen(showing colour: (UInt8, UInt8, UInt8), _ meaning: String, in app: XCUIApplication) {
+        if !screenShows(colour, within: 90) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.lifetime = .keepAlways
+            add(shot)
+            print("after failing: \(app.debugDescription)")
+            XCTFail("\(meaning): the screen does not show \(colour)")
+        }
+    }
+
+    private func share(of colour: (UInt8, UInt8, UInt8), in image: UIImage) throws -> Double {
+        let picture = try XCTUnwrap(image.cgImage)
+        let wide = picture.width
+        let high = picture.height
+        var rgba = [UInt8](repeating: 0, count: wide * high * 4)
+        let context = try XCTUnwrap(CGContext(data: &rgba, width: wide, height: high, bitsPerComponent: 8,
+                                              bytesPerRow: wide * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: wide, height: high))
+        func near(_ found: UInt8, _ wanted: UInt8) -> Bool { abs(Int(found) - Int(wanted)) <= 3 }
+        var matching = 0
+        for at in stride(from: 0, to: rgba.count, by: 4)
+        where near(rgba[at], colour.0) && near(rgba[at + 1], colour.1) && near(rgba[at + 2], colour.2) {
+            matching += 1
+        }
+        return Double(matching) / Double(wide * high)
+    }
+
     private func redShare(of image: UIImage) throws -> Double {
         let picture = try XCTUnwrap(image.cgImage)
         let wide = picture.width
@@ -1179,7 +1240,41 @@ final class HostServer {
     private let listener: NWListener
     private let queue = DispatchQueue(label: "host-server")
 
-    init(tls identity: sec_identity_t?) throws {
+    convenience init(tls identity: sec_identity_t?) throws {
+        try self.init(tls: identity) { _ in Self.reply }
+    }
+
+    convenience init(site: URL) throws {
+        try self.init(tls: nil) { asked in Self.file(asked, in: site) }
+    }
+
+    private static func file(_ asked: String, in site: URL) -> Data {
+        let path = asked == "/" ? "/index.html" : asked
+        let file = site.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
+        guard file.path.hasPrefix(site.standardizedFileURL.path + "/"), let body = try? Data(contentsOf: file) else {
+            return Data("HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n".utf8)
+        }
+        let type = switch file.pathExtension {
+        case "html": "text/html; charset=utf-8"
+        case "json": "application/json"
+        case "reb": "text/plain; charset=utf-8"
+        case "wasm": "application/wasm"
+        case "ttf": "font/ttf"
+        default: "text/javascript"
+        }
+        let head = "HTTP/1.0 200 OK\r\nContent-Type: \(type)\r\nCache-Control: no-store\r\nContent-Length: \(body.count)\r\n\r\n"
+        return Data(head.utf8) + body
+    }
+
+    private static func askedPath(in request: Data?) -> String {
+        guard let request, let line = String(decoding: request, as: UTF8.self).split(separator: "\r\n").first else {
+            return "/"
+        }
+        let parts = line.split(separator: " ")
+        return parts.count >= 2 ? String(parts[1].split(separator: "?").first ?? "/") : "/"
+    }
+
+    private init(tls identity: sec_identity_t?, answer: @escaping (String) -> Data) throws {
         let parameters: NWParameters
         if let identity {
             let tls = NWProtocolTLS.Options()
@@ -1192,8 +1287,9 @@ final class HostServer {
         listener = try NWListener(using: parameters, on: .any)
         listener.newConnectionHandler = { [queue] connection in
             connection.start(queue: queue)
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { _, _, _, _ in
-                connection.send(content: Self.reply, completion: .contentProcessed { _ in connection.cancel() })
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { request, _, _, _ in
+                connection.send(content: answer(Self.askedPath(in: request)),
+                                completion: .contentProcessed { _ in connection.cancel() })
             }
         }
         let listening = DispatchSemaphore(value: 0)

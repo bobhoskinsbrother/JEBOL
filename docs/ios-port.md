@@ -805,7 +805,15 @@ A row without a test is work left, not a choice.
 | started, frames and a photo; refused | None: the simulator has no camera (decision 90) |
 | `AForegroundServiceKeepsTheScriptRunning` | None: the simulator has no `BGTaskScheduler` (decision 90) |
 | `AnAppOfOnesOwn`, all three | None until the packager makes an iOS app |
-| `TheSiteInChrome`: the site, a swipe moving its history | None yet |
+| `TheSiteInChrome`: the site, a swipe moving its history | `testSafariOpensTheShippedSiteAndASwipeFromTheScreensEdgeMovesTheSitesHistory`, the site served by the test and opened in the simulator's Safari |
+
+Safari takes a drag from the left edge as back only when it is quick. A probe
+dragged five ways from the second place: from the edge at 3000 and at 1500
+pixels a second Safari went back; at 300, and with XCTest's `swipeRight` on
+the page or on Safari, and at XCTest's own `.fast` (750), it stayed. The
+site was not at fault: Safari's Back button, tapped instead, took it back
+each time. The test drags at 3000, and if the site does not go back it says
+whether the Back button was enabled and whether tapping it worked.
 
 The app writes the running script and its place to `JEBOL-resume.json`,
 beside the files folder, each time either changes. An app iOS ended comes

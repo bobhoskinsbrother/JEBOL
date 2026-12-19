@@ -7,6 +7,9 @@ fi
 library=$1
 results=$2
 certificates=$3
+web_build=$4
+runner_page=$5
+site_app=$6
 rm -rf "$results"
 mkdir -p "$results"
 host_tls=$JEBOL_SIMULATOR_ROOT/host-tls
@@ -16,6 +19,14 @@ cp "$certificates/test-root.pem" "$host_tls/test-root.pem"
 openssl pkcs12 -export -in "$certificates/localhost-rsa.pem" -inkey "$certificates/localhost-rsa.key" \
     -certfile "$certificates/test-intermediate.pem" -passout pass:jebol -out "$host_tls/localhost.p12"
 export TEST_RUNNER_JEBOL_HOST_TLS=$host_tls
+host_site=$JEBOL_SIMULATOR_ROOT/host-site
+rm -rf "$host_site"
+mkdir -p "$host_site"
+cp -R "$web_build/." "$host_site/"
+cp "$runner_page" "$host_site/index.html"
+cp "$site_app/main.reb" "$host_site/main.reb"
+printf '%s' '{"files":[],"entry":"main.reb"}' >"$host_site/app.json"
+export TEST_RUNNER_JEBOL_HOST_SITE=$host_site
 if xcrun simctl get_app_container "$JEBOL_SIMULATOR_DEVICE" org.jebol.ios.app >/dev/null 2>&1; then
     xcrun simctl uninstall "$JEBOL_SIMULATOR_DEVICE" org.jebol.ios.app
 fi
