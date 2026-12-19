@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+@_implementationOnly import JebolEngine
 
 final class RuntimeModel: ObservableObject {
     @Published var source = "1 + 2"

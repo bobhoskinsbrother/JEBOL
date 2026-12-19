@@ -215,7 +215,7 @@ struct RenderedPixels {
 
 final class CarriedFont {
     static let shared: CarriedFont = {
-        guard let carried = CarriedFont(bundle: .main) else {
+        guard let carried = CarriedFont(bundle: Bundle(for: CarriedFont.self)) else {
             preconditionFailure("the app carries no NotoSans-Regular.ttf, so it cannot write text as JEBOL measured it")
         }
         return carried
@@ -233,6 +233,18 @@ final class CarriedFont {
     }
 
     var postScriptName: String { graphicsFont.postScriptName as String? ?? "" }
+
+    var facesHeld: Int {
+        facesLock.lock()
+        defer { facesLock.unlock() }
+        return faces.count
+    }
+
+    func dropFaces() {
+        facesLock.lock()
+        defer { facesLock.unlock() }
+        faces.removeAll()
+    }
 
     func face(size: Double, italic: Bool) -> CTFont {
         let key = "\(size) \(italic)"

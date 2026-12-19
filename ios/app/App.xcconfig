@@ -4,11 +4,7 @@ PRODUCT_MODULE_NAME = JebolApp
 ARCHS = arm64
 INFOPLIST_FILE = Info.plist
 INFOPLIST_PREPROCESS = YES
-SWIFT_OBJC_BRIDGING_HEADER = NativeBridge.h
 TARGETED_DEVICE_FAMILY = 1,2
 SUPPORTED_PLATFORMS = iphoneos iphonesimulator
 ENABLE_DEBUG_DYLIB = NO
-JEBOL_NATIVE_LIBRARY = $(SRCROOT)/../build/device/jebol.a
-JEBOL_NATIVE_LIBRARY[sdk=iphonesimulator*] = $(SRCROOT)/../build/simulator/jebol.a
-OTHER_LDFLAGS = $(inherited) "$(JEBOL_NATIVE_LIBRARY)" -liconv -lm -framework Network -framework Security
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks

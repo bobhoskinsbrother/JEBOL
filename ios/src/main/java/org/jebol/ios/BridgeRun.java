@@ -10,6 +10,7 @@ import org.jebol.domain.host.HostService;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Optional;
 
 final class BridgeRun {
 
@@ -20,8 +21,9 @@ final class BridgeRun {
 
     static void run(HostPorts host) {
         Path root = Path.of(NativeBridge.root());
+        Optional<CarriedFolder> carried = CarriedFolder.given();
         BridgeFirings firings = new BridgeFirings(root,
-                (heard, background) -> startHeadless(host, root, heard, background));
+                (heard, background) -> startHeadless(host, root, carried, heard, background));
         NativeBridge.ready();
         for (int length; (length = NativeBridge.nextLength()) != -1;) {
             if (length == -2) {
@@ -29,7 +31,7 @@ final class BridgeRun {
             } else if (length == NativeBridge.FIRINGS_ARRIVED) {
                 firings.hear();
             } else {
-                runNext(host, root, firings, length);
+                runNext(host, root, carried, firings, length);
             }
         }
     }
@@ -44,25 +46,28 @@ final class BridgeRun {
                 .grant(HostService.CAMERA).grant(HostService.MIDI);
     }
 
-    private static HeadlessRun startHeadless(HostPorts host, Path root, BridgeFirings firings,
-            BackgroundPort background) {
-        RunResources resources = new RunResources(host, root, firings);
+    private static HeadlessRun startHeadless(HostPorts host, Path root, Optional<CarriedFolder> carried,
+            BridgeFirings firings, BackgroundPort background) {
+        RunResources resources = new RunResources(host, root, carried, firings);
         Interpreter interpreter = Interpreter.createOn(resources.attachTo(host, background), System.out::print,
                 bounds().withTimeLimit(HEADLESS_TIME_LIMIT));
+        carried.ifPresent(app -> interpreter.declareApp(app.declared()));
         resources.pause().whenEscaping(interpreter::escape);
         return new HeadlessRun(resources, interpreter);
     }
 
-    private static void runNext(HostPorts host, Path root, BridgeFirings firings, int length) {
+    private static void runNext(HostPorts host, Path root, Optional<CarriedFolder> carried, BridgeFirings firings,
+            int length) {
         String conclusion = "FAILED";
         firings.registerRunningApp();
-        try (RunResources resources = new RunResources(host, root, firings)) {
+        try (RunResources resources = new RunResources(host, root, carried, firings)) {
             try {
                 String resumePlace = NativeBridge.resumePlace();
                 String source = NativeBridge.source(length);
                 OneSurfaceScreen screen = BridgeViewer.showOn(host.carriedFiles(), resumePlace);
                 HostPorts ports = resources.attachTo(host, firings.background()).withScreen(screen);
                 Interpreter interpreter = Interpreter.createOn(ports, NativeBridge::print, bounds());
+                carried.ifPresent(app -> interpreter.declareApp(app.declared()));
                 resources.pause().whenEscaping(interpreter::escape);
                 ScriptOutcome outcome = interpreter.run(source);
                 conclusion = outcome.conclusion().name();

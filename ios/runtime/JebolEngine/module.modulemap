@@ -1,0 +1,4 @@
+module JebolEngine {
+    header "../../src/main/c/jebol_engine.h"
+    export *
+}

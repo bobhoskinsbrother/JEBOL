@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import OSLog
+@_implementationOnly import JebolEngine
 
 final class ScriptCamera {
     static let shared = ScriptCamera()
@@ -60,11 +61,15 @@ final class ScriptCamera {
         reply(.given(Self.list(Self.devices())))
     }
 
-    func open(_ question: String, reply: @escaping (HostAnswer) -> Void) {
+    func open(_ question: String, declared: [String: Any] = Bundle.main.infoDictionary ?? [:],
+              reply: @escaping (HostAnswer) -> Void) {
         let fields = question.components(separatedBy: "\n")
         guard fields.count == 5, let stream = Int32(fields[0]), let id = Int(fields[1]),
               let wide = Int(fields[2]), let high = Int(fields[3]), let rate = Double(fields[4]) else {
             return reply(.refused("a camera is opened by its stream, id, size and rate"))
+        }
+        guard declared["NSCameraUsageDescription"] is String else {
+            return reply(.refused("the app does not declare camera, so iOS would end it for filming"))
         }
         let devices = Self.devices()
         guard id >= 1, id <= devices.count else { return reply(.refused("there is no camera \(id)")) }

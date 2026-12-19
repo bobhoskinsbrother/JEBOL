@@ -4,6 +4,7 @@
 #include <limits.h>
 #include <pthread.h>
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -58,6 +59,7 @@ typedef struct {
     int32_t frame_stream;
     int32_t frame_wide;
     int32_t frame_high;
+    char *carried;
     int started;
     int stopping;
     int joined;
@@ -188,6 +190,29 @@ static void release_storage(void) {
     engine.firings = NULL;
     free(engine.root);
     engine.root = NULL;
+}
+
+static int is_carried_part_well_formed(const char *part) {
+    return part == NULL || (strlen(part) <= 4096 && strchr(part, '\n') == NULL);
+}
+
+int jebol_engine_carry(const char *folder, const char *colour, const char *look) {
+    pthread_mutex_lock(&engine.mutex);
+    int accepted = !engine.started && folder != NULL && folder[0] != '\0'
+        && is_carried_part_well_formed(folder) && is_carried_part_well_formed(colour)
+        && is_carried_part_well_formed(look);
+    if (accepted) {
+        size_t length = strlen(folder) + strlen(colour ? colour : "") + strlen(look ? look : "") + 3;
+        char *described = malloc(length);
+        accepted = described != NULL;
+        if (accepted) {
+            snprintf(described, length, "%s\n%s\n%s", folder, colour ? colour : "", look ? look : "");
+            free(engine.carried);
+            engine.carried = described;
+        }
+    }
+    pthread_mutex_unlock(&engine.mutex);
+    return accepted;
 }
 
 jebol_engine_status jebol_engine_start(const char *root, int64_t requested_heap,
@@ -512,6 +537,15 @@ int32_t jebol_bridge_copy_root(void *out, int32_t capacity) {
     size_t length = strlen(engine.root);
     if (length > (size_t) capacity) return -1;
     memcpy(out, engine.root, length);
+    return (int32_t) length;
+}
+
+int32_t jebol_bridge_copy_carried(void *out, int32_t capacity) {
+    if (!on_runtime_thread() || capacity < 0 || out == NULL) return -1;
+    if (engine.carried == NULL) return 0;
+    size_t length = strlen(engine.carried);
+    if (length > (size_t) capacity) return -1;
+    memcpy(out, engine.carried, length);
     return (int32_t) length;
 }
 

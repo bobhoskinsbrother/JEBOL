@@ -97,6 +97,7 @@ typedef int32_t (*jebol_host_name_converter)(void *context, const uint8_t *name,
     uint8_t *ascii, size_t capacity);
 
 int64_t jebol_choose_heap_limit(int64_t available, int64_t requested);
+int jebol_engine_carry(const char *folder, const char *colour, const char *look);
 jebol_engine_status jebol_engine_start(const char *root, int64_t requested_heap,
     size_t mailbox_limit, jebol_bridge_receiver receiver, void *context);
 int jebol_engine_submit(uint64_t run_id, const void *source, size_t length);
@@ -122,6 +123,7 @@ int32_t jebol_bridge_copy_source(void *out, int32_t capacity);
 int32_t jebol_bridge_copy_place(void *out, int32_t capacity);
 int32_t jebol_bridge_place(const void *bytes, int32_t length);
 int32_t jebol_bridge_copy_root(void *out, int32_t capacity);
+int32_t jebol_bridge_copy_carried(void *out, int32_t capacity);
 int32_t jebol_bridge_should_stop(void);
 int32_t jebol_bridge_take_memory_warning(void);
 int32_t jebol_bridge_pause(int32_t milliseconds);

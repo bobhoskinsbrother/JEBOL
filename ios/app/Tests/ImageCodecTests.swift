@@ -1,5 +1,6 @@
 import XCTest
-@testable import JebolApp
+import JebolEngine
+@testable import JebolRuntime
 
 final class ImageCodecTests: XCTestCase {
     private let onePixelPng = "#{89504E470D0A1A0A0000000D49484452000000010000000108060000001F15C4890000000D"

@@ -22,7 +22,7 @@ class EachPlatformsProjectIsGeneratedOnceTest {
 
         build.run("generateProjects");
 
-        for (String platform : new String[]{"web", "android", "linux", "macos", "windows"}) {
+        for (String platform : new String[]{"web", "android", "ios", "linux", "macos", "windows"}) {
             assertThat(directory.resolve(platform)).isDirectory();
             assertThat(directory.resolve(platform).resolve("files")).isDirectory();
         }
@@ -31,6 +31,45 @@ class EachPlatformsProjectIsGeneratedOnceTest {
         assertThat(directory.resolve("linux/app.desktop")).isRegularFile();
         assertThat(directory.resolve("macos/Info.plist")).isRegularFile();
         assertThat(directory.resolve("windows/os-condition.wxf")).isRegularFile();
+        assertThat(directory.resolve("ios/App.xcodeproj/project.pbxproj")).isRegularFile();
+        assertThat(directory.resolve("ios/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme")).isRegularFile();
+        assertThat(directory.resolve("ios/Sources/App.swift")).isRegularFile();
+        assertThat(directory.resolve("ios/carry-jebol.sh")).isRegularFile();
+    }
+
+    @Test
+    @DisplayName("the iOS project builds JebolRuntime's scene, and reads its Info.plist, runtime and app from the folder packageIos gives it")
+    void theIosProjectReadsItsWorkFolder() {
+        AnAppBuild build = AnAppBuild.of(ATestApp.smallestIn(directory));
+
+        build.run("generateProjects");
+
+        assertThat(build.read("ios/Sources/App.swift")).contains("JebolRuntime.install()").contains("JebolScene()");
+        assertThat(build.read("ios/App.xcodeproj/project.pbxproj"))
+                .contains("$(JEBOL_WORK)/Info.plist")
+                .contains("$(JEBOL_WORK)/runtime/$(PLATFORM_NAME)")
+                .contains("carry-jebol.sh");
+        assertThat(build.read("ios/Info.plist"))
+                .contains("${jebol.identity}.refresh")
+                .contains("${jebol.iosUsageStrings}")
+                .doesNotContain("com.example.notes");
+    }
+
+    @Test
+    @DisplayName("the iOS project's carry script is valid bash, and outside packageIos it stops saying what builds it")
+    void theCarryScriptIsValidAndNeedsItsWorkFolder() throws Exception {
+        AnAppBuild.of(ATestApp.smallestIn(directory)).run("generateProjects");
+        Path script = directory.resolve("ios/carry-jebol.sh");
+
+        Process checked = new ProcessBuilder("bash", "-n", script.toString()).redirectErrorStream(true).start();
+        String checking = new String(checked.getInputStream().readAllBytes());
+        assertThat(checked.waitFor()).as(checking).isZero();
+        ProcessBuilder outside = new ProcessBuilder("bash", script.toString()).redirectErrorStream(true);
+        outside.environment().remove("JEBOL_WORK");
+        Process ran = outside.start();
+        String said = new String(ran.getInputStream().readAllBytes());
+        assertThat(ran.waitFor()).isEqualTo(1);
+        assertThat(said).contains("built by the packageIos task");
     }
 
     @Test

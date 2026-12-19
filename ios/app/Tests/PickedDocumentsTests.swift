@@ -1,6 +1,7 @@
 import XCTest
 import UniformTypeIdentifiers
-@testable import JebolApp
+import JebolEngine
+@testable import JebolRuntime
 
 final class PickedDocumentsTests: XCTestCase {
     private var folder: URL!

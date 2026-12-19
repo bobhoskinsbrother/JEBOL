@@ -4031,7 +4031,7 @@ the Android SDK on the machine that builds for Android. The other platforms
 are kept as simple: jpackage for the desktops and `assembleSite`'s work for
 the web, each run from a Gradle task over the same `app.reb`. Dependencies
 are kept to the least: Gradle and the platforms' own tools, nothing more.
-How iOS joins, since Xcode builds it, is asked when goal 3 is planned.
+How iOS joins, since Xcode builds it, is decision 92.
 
 **The packager is `jebol-devtools.jar`, a Gradle plugin a developer applies
 to their own app's build, as Flutter's tool is** (owner, 2026-11-21). It is
@@ -5174,3 +5174,62 @@ How it is built, 2026-12-18:
   `ios/run-tls-checks.sh` runs `tls/whole-connection/checks.r3` in the
   simulator; on the JVM a relay plays Network.framework's part and runs the
   same script.
+
+## 92. iOS apps are packaged as Android's are, over a runtime framework
+
+The owner, 2026-12-19: "android generates right? we should follow the same
+approach as there". `packageIos` makes an app of one's own from the same
+`app.reb`, the way `packageAndroid` does (decision 78):
+
+- **The runtime is a library.** JEBOL's Swift and `jebol.a` are
+  `JebolRuntime`, a framework target in `ios/app/Jebol.xcodeproj`, built
+  with library evolution so another project's Xcode can link it, as an app
+  links Android's AAR. `ios/runtime/` holds its sources and xcconfig;
+  JEBOL's own app is a thin `@main` over it, with every hosted and UI test.
+  The engine's C header reaches Swift as a module, `JebolEngine`, imported
+  implementation-only, so a framework's interface names nothing of it.
+  `./gradlew -p ios assembleRuntime` archives it for the simulator and a
+  device and makes `JebolRuntime.xcframework`. The root build takes `ios/`
+  in on a Mac with Xcode, as it takes `android/` in where there is an SDK,
+  and `jebol-devtools` then carries the XCFramework, and only then.
+- **A packaged app runs its own `app.reb`.** `JebolScene` finds
+  `jebol-app/app.json` in the bundle; with it, the scene runs the entry full
+  screen with none of JEBOL's controls, and without it, it is JEBOL's own
+  screen. The engine is given the folder, the colour and the look before it
+  starts (`jebol_engine_carry`), lays the app's store over the carried files
+  (`LayeredFiles`) and declares the colour and look, as the desktop's
+  packaged app does.
+- **`generateProjects` writes `ios/` once**, the developer's from then on:
+  `App.xcodeproj`, `Sources/App.swift`, `Info.plist` with placeholders, and
+  `carry-jebol.sh`. The project names nothing of the app: `packageIos`
+  fills the `Info.plist` into `build/jebol/ios/` and passes that folder to
+  `xcodebuild` as `JEBOL_WORK`, as `packageAndroid` passes `jebol.work`.
+  The script copies the framework slice for the platform, the app's files
+  and its icons into the bundle.
+- **Each use becomes its usage string and background mode**: Apple's keys,
+  the same ones macOS reads, and the `location` mode for `location always`.
+  The background refresh and continued-processing identifiers are permitted
+  under the app's own identity. The runtime refuses a use the app does not
+  declare with `no-service`, before iOS is asked, as Android refuses an
+  undeclared permission: without its string iOS ends an app that films and
+  never shows a location prompt, and without its mode it ends one that keeps
+  location in the background.
+- **The icons are loose PNGs named in `CFBundleIcons`**, drawn opaque on
+  the app's colour, rather than an asset catalogue, which would need a file
+  reference in the generated project to a folder the packager writes.
+- **A dev build is a simulator `.app`; a release build is a device `.ipa`**,
+  archived and exported with the developer's team from
+  `ios-signing.properties` or `JEBOL_IOS_TEAM`. Without a team it refuses,
+  naming both, as a release Android build with no key does. No release
+  build is made here (decision 90): the refusal is tested, a signed
+  archive is not.
+- **Extensions are not carried yet.** The runtime is compiled once, so an
+  app's `requires` adds nothing on iOS, as on Android for an extension with
+  no Android build: a script that imports one fails as it would anywhere the
+  extension is absent.
+
+`iosTests` runs `iosPackagingTests` over a test app, then packages the
+example app in `examples/an-app-of-ones-own`, installs it in the simulator,
+and runs Android's three `AnAppOfOnesOwn` tests against it. The example's
+printing is read from the unified log by `ios/script-log-server.py` on the
+Mac, which the UI tests ask over http, as Android's read logcat.

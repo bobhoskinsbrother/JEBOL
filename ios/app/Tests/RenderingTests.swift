@@ -1,5 +1,6 @@
 import XCTest
-@testable import JebolApp
+import JebolEngine
+@testable import JebolRuntime
 
 struct ParityScene: Decodable {
     let name: String
@@ -173,6 +174,54 @@ final class RenderingTests: XCTestCase {
         let ink = try XCTUnwrap(shown.inkBounds, "some ink was written")
         XCTAssertEqual(Double(ink.left + ink.right) / 2, 170, accuracy: 2, "across, the gob's middle being 20 + 150")
         XCTAssertEqual(Double(ink.top + ink.bottom) / 2, 110, accuracy: 4, "down, the gob's middle being 10 + 100")
+    }
+
+    @MainActor
+    func testTheAppsFootprintInTheSimulatorWhileDrawingEachSceneTwentyTimesIsRecorded() throws {
+        let before = try footprint()
+        var highest = before
+        for _ in 0..<20 {
+            for name in ["gob-panels", "draw-block", "stroked-curves", "see-through-colours", "a-centred-label"] {
+                _ = renderer.renderOnWhite(try paintNatively(ParityScenes.carried.scene(name).rebol), scale: 2)
+                highest = max(highest, try footprint())
+            }
+        }
+        NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+        let afterWarning = try footprint()
+        let megabytes = { (bytes: UInt64) in String(format: "%.1f MB", Double(bytes) / 1_048_576) }
+        print("simulator footprint: \(megabytes(before)) before drawing, \(megabytes(highest)) at most while drawing, "
+              + "\(megabytes(afterWarning)) after a memory warning")
+        XCTAssertLessThan(highest, 1_073_741_824, "the simulator's footprint while drawing stays under a gigabyte")
+    }
+
+    private func footprint() throws -> UInt64 {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let status = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        guard status == KERN_SUCCESS else { throw NSError(domain: "task_info", code: Int(status)) }
+        return info.phys_footprint
+    }
+
+    @MainActor
+    func testAMemoryWarningDropsTheFontsFacesAndTheLabelIsWrittenTheSameFromFacesMadeAgain() throws {
+        let label = try paintNatively(ParityScenes.carried.scene("a-centred-label").rebol)
+        let before = renderer.renderOnWhite(label, scale: 1)
+        XCTAssertGreaterThan(CarriedFont.shared.facesHeld, 0, "writing the label made a face")
+
+        NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+
+        XCTAssertEqual(CarriedFont.shared.facesHeld, 0, "the warning dropped every face")
+        let after = renderer.renderOnWhite(label, scale: 1)
+        XCTAssertGreaterThan(CarriedFont.shared.facesHeld, 0, "writing it again made a face again")
+        XCTAssertNotNil(after.inkBounds)
+        XCTAssertEqual(after.rgba, before.rgba, "the faces made again write the label pixel for pixel as before")
+        let paintedAgain = try paintNatively(ParityScenes.carried.scene("a-centred-label").rebol)
+        XCTAssertEqual(renderer.renderOnWhite(paintedAgain, scale: 1).rgba, before.rgba,
+                       "the engine, collected by the warning, paints the label as before")
     }
 
     @MainActor

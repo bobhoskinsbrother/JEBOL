@@ -18,7 +18,7 @@
 #include <TargetConditionals.h>
 #endif
 
-enum { RUNS = 65, TEXT_CAPACITY = 4096 };
+enum { RUNS = 67, TEXT_CAPACITY = 4096 };
 
 typedef struct {
     uint64_t run;
@@ -100,6 +100,15 @@ static void require_file(const char *path, const char *expected, const char *des
     fclose(file);
     contents[read] = '\0';
     require_text(contents, expected, description);
+}
+
+static void write_file_in(const char *folder, const char *name, const char *contents) {
+    char path[PATH_MAX + 64];
+    snprintf(path, sizeof path, "%s/%s", folder, name);
+    FILE *file = fopen(path, "w");
+    require(file != NULL, "a carried file is written");
+    fputs(contents, file);
+    fclose(file);
 }
 
 static void receive(void *context, uint64_t run, jebol_bridge_kind kind,
@@ -463,7 +472,15 @@ int main(int argc, char **argv) {
         .changed = PTHREAD_COND_INITIALIZER,
         .caller = pthread_self()
     };
+    char carried[PATH_MAX];
+    require(strlen(argv[1]) + 9 < sizeof carried, "the root's path leaves room for the carried folder's");
+    snprintf(carried, sizeof carried, "%s-carried", argv[1]);
+    require(mkdir(carried, 0700) == 0, "the carried app's folder is made");
+    write_file_in(carried, "carried.txt", "from the bundle");
+    write_file_in(carried, "shared.txt", "carried");
+    require(jebol_engine_carry(carried, "200.40.40", "r3-2010"), "a carried app is given before startup");
     jebol_engine_status startup = jebol_engine_start(argv[1], 128 * mib, 1024 * 1024, receive, &seen);
+    require(!jebol_engine_carry(carried, NULL, NULL), "a carried app cannot be given once the runtime runs");
     if (startup != JEBOL_ENGINE_STARTED) fprintf(stderr, "Runtime startup returned %d\n", startup);
     require(startup == JEBOL_ENGINE_STARTED, "the runtime starts on its own thread");
     require(jebol_engine_start(argv[1], 128 * mib, 1024 * 1024, receive, &seen)
@@ -999,12 +1016,20 @@ int main(int argc, char **argv) {
     require_text(seen.result[63],
         "[no-service {iOS refused the alarm refused-ring, which is not present} #(true)]",
         "an alarm iOS refuses is the desktop's no-service, and is left off the schedule");
-    submit(64, "print {shutdown} forever []");
-    await_printed(&seen, 64, "shutdown");
+    submit(64, "reduce [read/string %carried.txt (write %shared.txt {mine} read/string %shared.txt) "
+        "system/options/app-colour system/options/app-look]");
+    await_finished(&seen, 64);
+    require_text(seen.result[64], "[\"from the bundle\" \"mine\" 200.40.40 r3-2010]",
+        "a carried app's files are read under the store, a write lands in the store, and its colour and look are declared");
+    char carried_shared[PATH_MAX + 16];
+    snprintf(carried_shared, sizeof carried_shared, "%s/shared.txt", carried);
+    require_file(carried_shared, "carried", "a write leaves the carried app's own file as it was");
+    submit(65, "print {shutdown} forever []");
+    await_printed(&seen, 65, "shutdown");
     jebol_engine_shutdown();
     require(jebol_engine_join() == 0 && seen.stopped, "shutdown joins the one runtime thread");
-    require(strcmp(seen.conclusion[64], "CANCELLED") == 0, "shutdown also stops a computing script");
-    require(!jebol_engine_submit(65, "99", 2), "a stopped runtime refuses new work");
+    require(strcmp(seen.conclusion[65], "CANCELLED") == 0, "shutdown also stops a computing script");
+    require(!jebol_engine_submit(66, "99", 2), "a stopped runtime refuses new work");
     require(!jebol_engine_fire(JEBOL_FIRING_WAKE, NULL, 0), "a stopped runtime refuses a firing");
     require(!jebol_engine_viewport(320, 240), "a stopped runtime refuses a view");
     require(!input(64, "key left"), "a stopped runtime refuses input");

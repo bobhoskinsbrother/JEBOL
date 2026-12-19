@@ -29,7 +29,7 @@ func decodeImage(context: UnsafeMutableRawPointer?, encoded: UnsafePointer<UInt8
 
 private func straightPixels(of image: CGImage) -> UnsafeMutablePointer<UInt8>? {
     guard var stored = vImage_CGImageFormat(cgImage: image),
-          var wanted = vImage_CGImageFormat(bitsPerComponent: 8, bitsPerPixel: 32,
+          let wanted = vImage_CGImageFormat(bitsPerComponent: 8, bitsPerPixel: 32,
                                             colorSpace: rgbSpace(of: image), bitmapInfo: straightRgba),
           let converter = try? vImageConverter.make(sourceFormat: stored, destinationFormat: wanted)
     else { return nil }

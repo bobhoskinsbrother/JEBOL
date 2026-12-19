@@ -2,6 +2,7 @@ import Foundation
 import QuickLook
 import UIKit
 import UniformTypeIdentifiers
+@_implementationOnly import JebolEngine
 
 struct HostQuestion {
     let runID: UInt64

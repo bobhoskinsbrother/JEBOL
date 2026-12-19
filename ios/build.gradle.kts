@@ -1,3 +1,6 @@
+import java.io.ByteArrayOutputStream
+import javax.inject.Inject
+
 plugins {
     java
     id("org.teavm") version "0.17.1"
@@ -111,6 +114,7 @@ tasks.register<Exec>("compileSimulatorApp") {
     description = "Build the unsigned SwiftUI app for the iOS simulator"
     dependsOn(compileSimulator)
     inputs.dir("app")
+    inputs.dir("runtime")
     inputs.dir("../examples/r3-gui")
     inputs.file(simulatorBinary.map { file(it.asFile.absolutePath + ".a") })
     val derived = layout.buildDirectory.dir("app-simulator")
@@ -126,6 +130,7 @@ tasks.register<Exec>("compileDeviceApp") {
     description = "Build an unsigned ARM64 iOS app without a signing identity"
     dependsOn(compileDevice)
     inputs.dir("app")
+    inputs.dir("runtime")
     inputs.dir("../examples/r3-gui")
     inputs.file(deviceBinary.map { file(it.asFile.absolutePath + ".a") })
     val derived = layout.buildDirectory.dir("app-device")
@@ -144,16 +149,86 @@ tasks.register<Exec>("compileDeviceApp") {
     }
 }
 
+val runtimeFramework = layout.buildDirectory.dir("runtime/JebolRuntime.xcframework")
+
+tasks.register<Exec>("assembleRuntime") {
+    group = "build"
+    description = "Assemble JebolRuntime.xcframework, the simulator's and a device's, which an app of one's own links"
+    dependsOn(compileSimulator, compileDevice)
+    inputs.dir("app")
+    inputs.dir("runtime")
+    inputs.file("assemble-runtime.sh")
+    inputs.file(simulatorBinary.map { file(it.asFile.absolutePath + ".a") })
+    inputs.file(deviceBinary.map { file(it.asFile.absolutePath + ".a") })
+    outputs.dir(runtimeFramework)
+    commandLine("bash", file("assemble-runtime.sh").absolutePath, file("app/Jebol.xcodeproj").absolutePath,
+            simulatorBinary.get().asFile.absolutePath + ".a", deviceBinary.get().asFile.absolutePath + ".a",
+            runtimeFramework.get().asFile.absolutePath)
+}
+
 val stageRecords = layout.buildDirectory.dir("ios-stages")
 
 fun timedStage(name: String, vararg command: String): List<String> =
     listOf("bash", file("timed-stage.sh").absolutePath, stageRecords.get().file(name).asFile.absolutePath) + command
 
+abstract class PackageTheExampleApp @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:Internal
+    abstract val gradleExecutable: Property<String>
+
+    @get:Internal
+    abstract val coreBuild: DirectoryProperty
+
+    @get:Internal
+    abstract val exampleApp: DirectoryProperty
+
+    @TaskAction
+    fun packageIt() {
+        listOf(coreBuild.get().asFile to ":devtools:publishDevtools", exampleApp.get().asFile to "packageIos")
+                .forEach { (where, task) ->
+            val output = ByteArrayOutputStream()
+            val result = exec.exec {
+                executable = gradleExecutable.get()
+                workingDir = where
+                args(task, "--console=plain")
+                standardOutput = output
+                errorOutput = output
+                isIgnoreExitValue = true
+            }
+            if (result.exitValue != 0) {
+                throw GradleException("$task in $where failed:\n$output")
+            }
+        }
+    }
+}
+
+val examplesFolder = layout.projectDirectory.dir("../examples/an-app-of-ones-own")
+val examplesApp = examplesFolder.dir("build/jebol/ios/package/org.jebol.example.notes-1.0.0-debug.app")
+
+val packageTheExampleApp = tasks.register<PackageTheExampleApp>("packageTheExampleApp") {
+    group = "build"
+    description = "Package examples/an-app-of-ones-own for the simulator with jebol-devtools, as its own build would"
+    gradleExecutable = gradle.gradleHomeDir!!.resolve("bin/gradle").path
+    coreBuild = layout.projectDirectory.dir("..")
+    exampleApp = examplesFolder
+    outputs.dir(examplesApp)
+    outputs.upToDateWhen { false }
+}
+
+val iosPackagingTests = tasks.register<Exec>("iosPackagingTests") {
+    group = "verification"
+    description = "jebol-devtools' packageIos over a test app, run by the core build, which carries the iOS runtime"
+    outputs.upToDateWhen { false }
+    commandLine(timedStage("iosPackagingTests", gradle.gradleHomeDir!!.resolve("bin/gradle").path,
+            "-p", layout.projectDirectory.dir("..").asFile.absolutePath, ":devtools:iosPackagingTests", "--console=plain"))
+}
+
 val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
     group = "verification"
     description = "Test the Swift bridge and drive the unsigned app in a temporary iOS simulator"
-    dependsOn(compileSimulator, "writeParityScenes", gradle.includedBuilds.single().task(":web:buildWasmGC"))
+    dependsOn(compileSimulator, "writeParityScenes", gradle.includedBuilds.single().task(":web:buildWasmGC"),
+            packageTheExampleApp)
     inputs.dir("app")
+    inputs.dir("runtime")
     inputs.dir("../examples/r3-gui")
     inputs.files("with-simulator.sh", "run-app-in-simulator.sh")
     val certificates = layout.projectDirectory.dir("../src/testFixtures/resources/org/jebol/tls")
@@ -170,7 +245,7 @@ val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
     commandLine(timedStage("simulatorAppTests", "bash", file("run-app-in-simulator.sh").absolutePath,
             simulatorBinary.get().asFile.absolutePath + ".a", results.asFile.absolutePath,
             certificates.asFile.absolutePath, webBuild.asFile.absolutePath, runnerPage.asFile.absolutePath,
-            siteApp.asFile.absolutePath))
+            siteApp.asFile.absolutePath, examplesApp.asFile.absolutePath))
 }
 
 val drawingExpectation = layout.buildDirectory.file("generated/drawing/drawing-expected.h")
@@ -310,15 +385,18 @@ val archiveIosTestResults = tasks.register<Exec>("archiveIosTestResults") {
     description = "Copy the simulator stages' results into test-history/<timestamp>-ios with a summary"
     val iosTestsAsked = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "iosTests" }
     onlyIf("iosTests is running") { iosTestsAsked }
-    mustRunAfter(simulatorSuite, simulatorAppTests, "simulatorTlsTests")
+    mustRunAfter(simulatorSuite, simulatorAppTests, "simulatorTlsTests", iosPackagingTests)
     commandLine("bash", file("archive-ios-results.sh").absolutePath,
             stageRecords.get().asFile.absolutePath,
             layout.projectDirectory.dir("../build/test-results/iosApp").asFile.absolutePath,
             layout.buildDirectory.dir("simulator-suite").get().asFile.absolutePath,
-            layout.projectDirectory.dir("../test-history").asFile.absolutePath)
+            layout.projectDirectory.dir("../test-history").asFile.absolutePath,
+            layout.projectDirectory.dir("../build/test-results/devtoolsIosPackagingTests").asFile.absolutePath)
 }
 
-listOf(simulatorAppTests, tasks.named("simulatorTlsTests"), simulatorSuite).forEach { stage ->
+simulatorAppTests.configure { mustRunAfter(iosPackagingTests) }
+
+listOf(simulatorAppTests, tasks.named("simulatorTlsTests"), simulatorSuite, iosPackagingTests).forEach { stage ->
     stage.configure {
         mustRunAfter(forgetIosStages)
         finalizedBy(archiveIosTestResults)
@@ -327,7 +405,7 @@ listOf(simulatorAppTests, tasks.named("simulatorTlsTests"), simulatorSuite).forE
 
 tasks.register("iosTests") {
     group = "verification"
-    description = "In fresh simulators: the hosted and UI tests, the TLS checks, Rebol's suite and the engine " +
-        "checks, then the archive"
-    dependsOn(forgetIosStages, simulatorSuite)
+    description = "packageIos over a test app, then in fresh simulators: the hosted and UI tests with the packaged " +
+        "example app, the TLS checks, Rebol's suite and the engine checks, then the archive"
+    dependsOn(forgetIosStages, iosPackagingTests, simulatorSuite)
 }

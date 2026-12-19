@@ -1,6 +1,7 @@
 import AVFoundation
 import XCTest
-@testable import JebolApp
+import JebolEngine
+@testable import JebolRuntime
 
 final class ScriptCameraTests: XCTestCase {
     func testAFrameIsTurnedFromBlueGreenRedIntoRedGreenBlueSkippingTheRowsPadding() {
@@ -29,6 +30,17 @@ final class ScriptCameraTests: XCTestCase {
     func testTheSimulatorListsNoCameraAndOpensNone() throws {
         XCTAssertEqual(try result(of: "query camera:// 'devices"), "[]")
         XCTAssertEqual(try result(of: "e: try [read camera://] e/id"), "cannot-open")
+    }
+
+    func testAnAppThatDeclaresNoCameraIsRefusedBeforeIOSIsAskedWhichWouldEndIt() {
+        var answered: HostAnswer?
+
+        ScriptCamera.shared.open("1\n1\n640\n480\n30", declared: [:]) { answered = $0 }
+
+        guard case .refused(let reason) = answered else { return XCTFail("answered \(String(describing: answered))") }
+        XCTAssertTrue(reason.contains("does not declare camera"), reason)
+        XCTAssertNotNil(Bundle.main.infoDictionary?["NSCameraUsageDescription"] as? String,
+                        "JEBOL's own app declares the camera, so its scripts are asked about it")
     }
 
     @MainActor

@@ -4,6 +4,87 @@ iOS forbids JIT compilation, so JEBOL has to arrive on iOS as machine code built
 ahead of time. This page records what each route was found to cost. The first
 spike, on 2026-12-13, took TeaVM's C backend all the way to the iOS simulator.
 
+## How JEBOL lives in an iOS app
+
+It is the web build's arrangement, with a thread in place of the browser's
+worker (decision 28), and it is validated in the simulator alone (decision
+90):
+
+- **One thread for JEBOL, one interpreter at a time.** Swift starts a
+  thread that runs `main`. TeaVM's runtime lets only that thread run Java,
+  and without coroutines there are no other Java threads. A headless job
+  still running when the user opens the app is stopped through the stop
+  flag, as an escape halts a script; Swift tells iOS the task did not
+  finish, and the app's script starts. The interrupted job's interpreter is
+  discarded, not its external effects (decision 89).
+- **Swift never touches a Java object.** Everything from iOS (touches, keys,
+  the lifecycle, location fixes, camera frames, a job firing, an answer to a
+  question JEBOL asked) arrives as bytes in a queue in C, behind a mutex.
+  The interpreter's pause sleeps in short slices and drains the queue
+  between them, handing each event to the interpreter's postbox, as
+  `PageListeningPause` does with the page's messages.
+- **Draw lists go the other way**, copied by an exported C function and
+  handed to the main thread, where the view replays them with Core Graphics.
+- **A question to iOS** (`read location://`, the clipboard, a dialog) is a
+  request in the queue's other direction; the interpreter pauses until the
+  answer comes back, as `WorkerRoundTrip` does on the web.
+- **Stopping a script from outside** sets a C flag that the interpreter
+  reads at the checks it already makes for its own deadline.
+
+The services, through the core's `Firings`, which hands a firing to the
+running app or runs its script headless, as Android does (decision 81). A
+firing goes to the running app's interpreter as an event when there is one;
+when there is none, a headless interpreter runs the job's script and posts
+"done", and Swift completes the task. A wait that spans a suspension ends
+late, as on Android's doze. Unverified, since the simulator has no
+`BGTaskScheduler` (decision 90): iOS running a `scheduled-job`'s
+`BGAppRefreshTask` and a `foreground-service`'s `BGContinuedProcessingTask`.
+
+| A script asks for | Android | iOS |
+| --- | --- | --- |
+| `scheduled-job` | `JobScheduler` runs `JebolJobService` | `BGTaskScheduler`: an app refresh, about 30 s, when iOS chooses |
+| `alarm` | `AlarmManager` sends `JebolAlarmReceiver` | A local notification. Its script runs when it is tapped |
+| `foreground-service` | `JebolForegroundService` keeps the process with an ongoing notification | `BGContinuedProcessingTask` for a task the user started, with iOS's own progress display |
+| A location watch in the background | A foreground service | Background location updates (the "location" background mode and "Always" permission) |
+
+The ports, as `RunScript` and `RunResources` give them:
+
+| Port | Android | iOS |
+| --- | --- | --- |
+| `files` | The app's store folder (`FileSystemPort`) | The app's folder in Application Support (`FileSystemPort`), under the picks (`MountedFiles`); a packaged app's carried files beneath its store (`LayeredFiles`) |
+| `carriedFiles` | `ClasspathFiles` | `ClasspathFiles`: TeaVM compiles the resources into the binary |
+| `digests` | `JvmDigests` | `NativeDigests`: CommonCrypto, with SHA-3 from the core's own `Sha3` |
+| `characterSets` | `JvmCharacterSets` | `NativeCharacterSets`, over `iconv(3)` |
+| `environment` | `AndroidEnvironment` | None |
+| `machine` | `AndroidMachine` | `NativeMachine` |
+| `processes` | Refused | None: Apple does not allow an app to start another program |
+| `network` | `JavaSocket` | `NativeSockets`, BSD sockets through `@Import` |
+| `secureTransport`, `certificateAuthority` | `JavaSecureTransport`, `JavaCertificateAuthority` | `WholeConnectionTls` over Network.framework; `CoreCertificateAuthority` (decision 91) |
+| `images` | `AndroidImage` | `NativeImages`: ImageIO through the bridge |
+| `pause` | `WakeablePause` | `NativePause`, which drains the C queue between slices; `SlicedPause` for a script run without the app |
+| `screen` | `OneSurfaceScreen` over Android's views | `OneSurfaceScreen` over the bridge: Core Graphics replays the surface calls, touches, the soft keyboard and the edge swipes for history |
+| `windows` | `AndroidWindows` | `IosWindows`: `UIAlertController`, `UIColorPickerViewController`, `UIDocumentPickerViewController`, and Safari or a preview for `browse` |
+| `clipboard` | `AndroidClipboard` | `IosClipboard`: `UIPasteboard` |
+| `notifications` | `AndroidNotifications` | `IosNotifications`: `UNUserNotificationCenter` |
+| `location` | `AndroidLocation` | `IosLocation`: Core Location |
+| `camera` | `AndroidCamera` | `IosCamera`: `AVCaptureSession` |
+| `midiDevices` | None | `IosMidiDevices`: CoreMIDI |
+
+A script's printing goes to the unified log, under the app's identity and
+the category `script`.
+
+## Memory
+
+On a memory warning the app drops the carried font's faces, the renderer's
+only native cache, and asks the engine for a full collection; pictures are
+decoded at each draw and held nowhere. `RenderingTests` checks that the
+faces made again write a label pixel for pixel as before, and records the
+footprint while each parity scene is drawn twenty times at scale 2. On
+2026-12-19, in the simulator on the CI Mac, that footprint was 111.8 MB
+before drawing, 112.2 MB at most while drawing, and 112.2 MB after a memory
+warning. It is the simulator's figure, not a phone's: a device's footprint
+and when iOS would end the app for memory are unmeasured (decision 90).
+
 ## Routes ruled out
 
 - **GraalVM Native Image.** It reaches iOS only through Gluon's builds of
@@ -804,7 +885,9 @@ A row without a test is work left, not a choice.
 | `ACameraReachesTheExampleApp`: cameras listed | hosted `testTheSimulatorListsNoCameraAndOpensNone`, with none to list |
 | started, frames and a photo; refused | None: the simulator has no camera (decision 90) |
 | `AForegroundServiceKeepsTheScriptRunning` | None: the simulator has no `BGTaskScheduler` (decision 90) |
-| `AnAppOfOnesOwn`, all three | None until the packager makes an iOS app |
+| `AnAppOfOnesOwn`: installed under its own identity, version and label | `testTheExampleAppJebolDevtoolsPackagedIsInstalledUnderItsOwnIdentityVersionAndName`, the example packaged by `packageIos` and installed before the tests |
+| it runs its own script and hears a tap on its button | `testTheExampleAppOpensFromItsIconRunsItsOwnScriptAndHearsATapOnItsButton`, its printing read from the unified log by `ios/script-log-server.py` |
+| its reminder shown and a tap on it heard | `testTheExampleAppsReminderIsShownUnderThePermissionItsAppRebUsesAndATapOnItIsHeard` |
 | `TheSiteInChrome`: the site, a swipe moving its history | `testSafariOpensTheShippedSiteAndASwipeFromTheScreensEdgeMovesTheSitesHistory`, the site served by the test and opened in the simulator's Safari |
 
 Safari takes a drag from the left edge as back only when it is quick. A probe
@@ -1064,8 +1147,8 @@ would have saved:
 - **One thread.** No other thread may touch TeaVM's objects, and iOS's main
   thread must not block. So JEBOL runs on a thread of its own, one
   interpreter at a time, and touches, camera frames, location and lifecycle
-  events go to it through a queue, while draw lists come back. Goal 3 says
-  how.
+  events go to it through a queue, while draw lists come back. "How JEBOL
+  lives in an iOS app", above, says how.
 - **A C bridge.** Swift calls a few exported C functions and passes bytes; it
   does not see JEBOL's classes.
 - **Adapters in C.** Files, digests, character sets, images, sockets and TLS

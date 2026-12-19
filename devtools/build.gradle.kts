@@ -26,6 +26,17 @@ configurations.named("androidPackagingTestRuntimeOnly") {
     extendsFrom(configurations["functionalTestRuntimeOnly"])
 }
 resolvesForDesktopJava(androidPackagingTest)
+val iosPackagingTest = sourceSets.create("iosPackagingTest") {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations.named("iosPackagingTestImplementation") {
+    extendsFrom(configurations["functionalTestImplementation"])
+}
+configurations.named("iosPackagingTestRuntimeOnly") {
+    extendsFrom(configurations["functionalTestRuntimeOnly"])
+}
+resolvesForDesktopJava(iosPackagingTest)
 compilesForDesktopJava(sourceSets["endToEndTest"])
 
 gradlePlugin {
@@ -35,7 +46,7 @@ gradlePlugin {
             implementationClass = "org.jebol.devtools.JebolDevtoolsPlugin"
         }
     }
-    testSourceSets(sourceSets["functionalTest"], sourceSets["endToEndTest"], androidPackagingTest)
+    testSourceSets(sourceSets["functionalTest"], sourceSets["endToEndTest"], androidPackagingTest, iosPackagingTest)
 }
 
 val sqliteWebAssets = listOf("jebol-sqlite.js", "sqlite3.js", "sqlite3.wasm")
@@ -99,6 +110,13 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
             rename { "jebol-core.jar" }
         }
     }
+    gradle.includedBuilds.firstOrNull { it.name == "ios" }?.let { ios ->
+        dependsOn(ios.task(":assembleRuntime"))
+        from(ios.projectDir.resolve("build/runtime")) {
+            include("JebolRuntime.xcframework/**")
+            into("runtime/ios")
+        }
+    }
     val known = EVERY_EXTENSION.sorted()
     inputs.property("knownExtensions", known)
     doLast {
@@ -157,6 +175,13 @@ tasks.named<Test>("endToEndTests") {
 tasks.register<Test>("androidPackagingTests") {
     description = "packageAndroid over a test app, with the Android SDK; run by android/'s androidTests, not allTests"
     runsTheTestsIn(androidPackagingTest, "devtoolsAndroidPackagingTests")
+    maxParallelForks = 1
+    outputs.upToDateWhen { false }
+}
+
+tasks.register<Test>("iosPackagingTests") {
+    description = "packageIos over a test app, with Xcode, on a Mac; run by ios/'s iosTests, not allTests"
+    runsTheTestsIn(iosPackagingTest, "devtoolsIosPackagingTests")
     maxParallelForks = 1
     outputs.upToDateWhen { false }
 }

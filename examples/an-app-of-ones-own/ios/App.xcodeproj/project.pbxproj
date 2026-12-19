@@ -1,0 +1,63 @@
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+        B00000000000000000000001 = {
+            isa = PBXProject;
+            attributes = { BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 2700; };
+            buildConfigurationList = B00000000000000000000010;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = en;
+            hasScannedForEncodings = 0;
+            knownRegions = (en, Base);
+            mainGroup = B00000000000000000000002;
+            productRefGroup = B00000000000000000000006;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (B00000000000000000000100);
+        };
+        B00000000000000000000002 = { isa = PBXGroup; children = (B00000000000000000000003, B00000000000000000000024, B00000000000000000000025, B00000000000000000000006); sourceTree = "<group>"; };
+        B00000000000000000000003 = { isa = PBXGroup; path = Sources; children = (B00000000000000000000021); sourceTree = "<group>"; };
+        B00000000000000000000006 = { isa = PBXGroup; name = Products; children = (B00000000000000000000031); sourceTree = "<group>"; };
+        B00000000000000000000021 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+        B00000000000000000000024 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+        B00000000000000000000025 = { isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "carry-jebol.sh"; sourceTree = "<group>"; };
+        B00000000000000000000031 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        B00000000000000000000041 = { isa = PBXBuildFile; fileRef = B00000000000000000000021; };
+        B00000000000000000000010 = { isa = XCConfigurationList; buildConfigurations = (B00000000000000000000011, B00000000000000000000012); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        B00000000000000000000011 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; DEBUG_INFORMATION_FORMAT = dwarf; }; };
+        B00000000000000000000012 = { isa = XCBuildConfiguration; name = Release; buildSettings = { CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-O"; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; }; };
+        B00000000000000000000100 = { isa = PBXNativeTarget; name = App; productName = App; productReference = B00000000000000000000031; productType = "com.apple.product-type.application"; buildConfigurationList = B00000000000000000000110; buildPhases = (B00000000000000000000101, B00000000000000000000102, B00000000000000000000103); buildRules = (); dependencies = (); };
+        B00000000000000000000101 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B00000000000000000000041); runOnlyForDeploymentPostprocessing = 0; };
+        B00000000000000000000102 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        B00000000000000000000103 = { isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647; name = "Carry JEBOL"; alwaysOutOfDate = 1; files = (); inputPaths = (); outputPaths = (); runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/bash; shellScript = "exec bash \"$SRCROOT/carry-jebol.sh\"\n"; showEnvVarsInLog = 0; };
+        B00000000000000000000110 = { isa = XCConfigurationList; buildConfigurations = (B00000000000000000000111, B00000000000000000000112); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        B00000000000000000000111 = { isa = XCBuildConfiguration; name = Debug; buildSettings = {
+            PRODUCT_NAME = App;
+            ARCHS = arm64;
+            INFOPLIST_FILE = "$(JEBOL_WORK)/Info.plist";
+            TARGETED_DEVICE_FAMILY = "1,2";
+            SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+            FRAMEWORK_SEARCH_PATHS = "$(JEBOL_WORK)/runtime/$(PLATFORM_NAME)";
+            OTHER_LDFLAGS = "-framework JebolRuntime";
+            LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+            ENABLE_USER_SCRIPT_SANDBOXING = NO;
+            ENABLE_DEBUG_DYLIB = NO;
+            CODE_SIGN_STYLE = Automatic;
+        }; };
+        B00000000000000000000112 = { isa = XCBuildConfiguration; name = Release; buildSettings = {
+            PRODUCT_NAME = App;
+            ARCHS = arm64;
+            INFOPLIST_FILE = "$(JEBOL_WORK)/Info.plist";
+            TARGETED_DEVICE_FAMILY = "1,2";
+            SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+            FRAMEWORK_SEARCH_PATHS = "$(JEBOL_WORK)/runtime/$(PLATFORM_NAME)";
+            OTHER_LDFLAGS = "-framework JebolRuntime";
+            LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+            ENABLE_USER_SCRIPT_SANDBOXING = NO;
+            CODE_SIGN_STYLE = Automatic;
+        }; };
+    };
+    rootObject = B00000000000000000000001;
+}
