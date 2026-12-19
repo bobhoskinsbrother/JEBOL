@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -74,6 +75,14 @@ class AFiringReachesTheAppOrRunsItsScriptTest {
         };
     }
 
+    private static void write(Path file, String text) throws IOException {
+        Files.write(file, text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String read(Path file) throws IOException {
+        return new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+    }
+
     private static AKeptSchedule scheduling(AKeptSchedule background, String name, String script) {
         background.schedule(new Firing(Firing.Kind.JOB, name, new Timing.Every(15, Timing.Unit.MINUTES), script));
         return background;
@@ -96,12 +105,12 @@ class AFiringReachesTheAppOrRunsItsScriptTest {
     @Test
     @DisplayName("a firing with no app running runs its script in an interpreter of its own, which hears that the firing started it")
     void withNoAppItsScriptRuns(@TempDir Path folder) throws Exception {
-        Files.writeString(folder.resolve("sync.reb"), """
+        write(folder.resolve("sync.reb"), """
                 heard: none
                 system/ports/event/awake: func [event] [heard: event true]
                 wait [system/ports/event 5]
                 write %ran.txt mold reduce [heard/type heard/data]
-                """, StandardCharsets.UTF_8);
+                """);
         AKeptSchedule background = scheduling(new AKeptSchedule(), "sync", "/sync.reb");
 
         Optional<ScriptOutcome> ran = firings.dispatch(new Fired(Firing.Kind.JOB, "sync"), background,
@@ -109,19 +118,19 @@ class AFiringReachesTheAppOrRunsItsScriptTest {
 
         assertThat(ran).isPresent();
         assertThat(built).containsExactly("headless");
-        assertThat(Files.readString(folder.resolve("ran.txt"), StandardCharsets.UTF_8)).isEqualTo("[job sync]");
+        assertThat(read(folder.resolve("ran.txt"))).isEqualTo("[job sync]");
         assertThat(firings.takeFired()).isEmpty();
     }
 
     @Test
     @DisplayName("a firing its own script never waited for is not left for the next app to hear")
     void anUnheardFiringIsNotLeftBehind(@TempDir Path folder) throws Exception {
-        Files.writeString(folder.resolve("sync.reb"), "write %ran.txt {without waiting}", StandardCharsets.UTF_8);
+        write(folder.resolve("sync.reb"), "write %ran.txt {without waiting}");
         AKeptSchedule background = scheduling(new AKeptSchedule(), "sync", "sync.reb");
 
         firings.dispatch(new Fired(Firing.Kind.JOB, "sync"), background, headlessIn(folder, background));
 
-        assertThat(Files.readString(folder.resolve("ran.txt"), StandardCharsets.UTF_8)).isEqualTo("without waiting");
+        assertThat(read(folder.resolve("ran.txt"))).isEqualTo("without waiting");
         assertThat(firings.takeFired()).isEmpty();
     }
 
@@ -141,7 +150,7 @@ class AFiringReachesTheAppOrRunsItsScriptTest {
     @Test
     @DisplayName("once every app has stopped, a firing runs its script again rather than waiting for an app")
     void afterTheAppStopsItRunsAgain(@TempDir Path folder) throws Exception {
-        Files.writeString(folder.resolve("sync.reb"), "write %ran.txt {once}", StandardCharsets.UTF_8);
+        write(folder.resolve("sync.reb"), "write %ran.txt {once}");
         AKeptSchedule background = scheduling(new AKeptSchedule(), "sync", "sync.reb");
         firings.registerRunningApp();
         firings.registerRunningApp();
@@ -152,6 +161,6 @@ class AFiringReachesTheAppOrRunsItsScriptTest {
                 headlessIn(folder, background));
 
         assertThat(ran).isPresent();
-        assertThat(Files.readString(folder.resolve("ran.txt"), StandardCharsets.UTF_8)).isEqualTo("once");
+        assertThat(read(folder.resolve("ran.txt"))).isEqualTo("once");
     }
 }
