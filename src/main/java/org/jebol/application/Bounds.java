@@ -70,6 +70,10 @@ public record Bounds(
                 Set.of(), Set.of(), DEFAULT_HOST_NAME, List.of(), List.of(), NO_MEMORY_CEILING);
     }
 
+    public static Bounds forApp() {
+        return standard().withoutTimeLimit();
+    }
+
     public Bounds withTimeLimit(Duration limit) {
         return new Bounds(limit, maximumNesting, checkEvery, grantedServices,
                 unavailableServices, hostName, extensions, refusedExtensions, memoryCeiling);

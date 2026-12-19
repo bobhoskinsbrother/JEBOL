@@ -4,9 +4,9 @@ name=$1
 mode=$2
 shift 2
 case "$mode" in
-    booted|unbooted) ;;
+    booted|unbooted|shown) ;;
     *)
-        echo "with-simulator.sh: expected booted or unbooted, got $mode" >&2
+        echo "with-simulator.sh: expected booted, unbooted or shown, got $mode" >&2
         exit 2
         ;;
 esac
@@ -32,7 +32,7 @@ if [ -z "$iphone" ]; then
     echo "with-simulator.sh: $runtime simulates no iPhone" >&2
     exit 2
 fi
-if [ "$mode" = booted ]; then
+if [ "$mode" != unbooted ]; then
     device=$(xcrun simctl list devices | sed -n "s/^ *jebol-$name-kept (\([0-9A-F-]*\)).*/\1/p" | head -n 1)
     if [ -z "$device" ]; then
         device=$(xcrun simctl create "jebol-$name-kept" "$iphone" "$runtime")
@@ -41,7 +41,9 @@ else
     device=$(xcrun simctl create "jebol-$name-$$" "$iphone" "$runtime")
 fi
 leave_device() {
-    if [ "$mode" = booted ]; then
+    if [ "$mode" = shown ]; then
+        return
+    elif [ "$mode" = booted ]; then
         xcrun simctl shutdown "$device" >/dev/null 2>&1 || true
         rm -rf "${JEBOL_SIMULATOR_ROOT:-/nonexistent}"
     else
@@ -51,8 +53,11 @@ leave_device() {
 trap leave_device EXIT
 trap 'exit 143' TERM HUP
 trap 'exit 130' INT
-if [ "$mode" = booted ]; then
+if [ "$mode" != unbooted ]; then
     xcrun simctl bootstatus "$device" -b >/dev/null
+fi
+if [ "$mode" = shown ]; then
+    open -b com.apple.dt.Devices
 fi
 echo "Running JEBOL in a $mode simulator, $iphone on $runtime, $device"
 export JEBOL_SIMULATOR_DEVICE=$device

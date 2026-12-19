@@ -92,9 +92,8 @@ public final class AppSession implements AutoCloseable {
 
     public static Bounds appBounds() {
         Bounds withExtensions = new ExtensionDescriptors(AppSession.class.getClassLoader(), ExtensionDescriptors.ANDROID_SETUP)
-                .addSetupsTo(Bounds.standard());
+                .addSetupsTo(Bounds.forApp());
         return withExtensions
-                .withoutTimeLimit()
                 .withMemoryCeiling(AndroidHost.memoryCeiling())
                 .grant(HostService.FILES)
                 .grant(HostService.WORKING_DIRECTORY)

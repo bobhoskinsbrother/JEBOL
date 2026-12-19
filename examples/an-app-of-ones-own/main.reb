@@ -6,10 +6,19 @@ notes: 0
 camera: none
 frames: 0
 
+show-text: func [face said] [
+    face/facets/text-body: said
+    draw-face face
+]
+
+say: func [said] [
+    print said
+    show-text status said
+]
+
 say-camera: func [said] [
     print rejoin ["camera " said]
-    camera-status/facets/text-body: said
-    draw-face camera-status
+    show-text status said
 ]
 
 tell-camera: func [refused] [
@@ -18,7 +27,7 @@ tell-camera: func [refused] [
 
 reminders: open notification://
 reminders/awake: func [event] [
-    print rejoin ["heard " event/type " " event/data]
+    say rejoin ["heard " event/type " " event/data]
     false
 ]
 
@@ -27,21 +36,23 @@ window: view/no-wait/options [
     button "Add a note" do [
         notes: notes + 1
         print rejoin ["notes " notes]
+        show-text counted rejoin [notes either notes = 1 [" note"] [" notes"]]
     ]
     button "Remind me" do [
         either error? reminded: try [
             write reminders [title: "Notes" body: rejoin ["You have " notes " notes"] tag: "notes"]
         ][
-            print rejoin ["not reminded " reminded/id]
+            say rejoin ["not reminded " reminded/id]
         ][
-            print "reminded"
+            say "reminded"
         ]
     ]
     button "Where am I" do [
+        say "Finding where you are..."
         either error? here: try [read location://] [
-            print rejoin ["not located " here/id " " here/arg1]
+            say rejoin ["not located " here/id " " here/arg1]
         ][
-            print rejoin ["located " here/latitude " " here/longitude " " here/precision]
+            say rejoin ["located " here/latitude " " here/longitude " " here/precision]
         ]
     ]
     button "Cameras" do [
@@ -90,8 +101,8 @@ window: view/no-wait/options [
             say-camera rejoin ["Photo " photo/size " saved as " to-local-file clean-path %photo.png]
         ]
     ]
-    text "Camera off" 640x20
-    camera-view 640x480
+    text "Camera off"
+    camera-view
 ] [title: "Notes"]
 
 find-styles: func [gob style /local found] [
@@ -104,10 +115,11 @@ find-styles: func [gob style /local found] [
 ]
 
 centre-of: func [face] [second map-gob-offset/reverse face/gob face/gob/size / 2]
+far-corner-of: func [face] [second map-gob-offset/reverse face/gob face/gob/size]
 
 loop 4 [wait [gui-event-port 0]]
 set [adder reminder locator lister switcher snapper] find-styles window 'button
-camera-status: second find-styles window 'text
+set [counted status] find-styles window 'text
 preview: first find-styles window 'camera-view
 button-at: centre-of adder
 print rejoin ["button-at " button-at]
@@ -122,5 +134,6 @@ print rejoin ["camera-at " centre-of switcher]
 print rejoin ["camera-in-window " (centre-of switcher) - window/offset]
 print rejoin ["photo-at " centre-of snapper]
 print rejoin ["photo-in-window " (centre-of snapper) - window/offset]
+print rejoin ["preview-corner-at " far-corner-of preview]
 print "open"
 wait [gui-event-port reminders]

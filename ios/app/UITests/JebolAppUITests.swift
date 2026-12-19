@@ -1088,6 +1088,11 @@ final class JebolAppUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
         let button = try log.pair(of: Self.examplesIdentity, after: "button-at ", from: from)
         _ = try log.line(of: Self.examplesIdentity, starting: "open", from: from)
+        let preview = try log.pair(of: Self.examplesIdentity, after: "preview-corner-at ", from: from)
+        XCTAssertLessThanOrEqual(button.dx * 2, surface(in: app).frame.width + 2,
+                                 "the example's button, from its left margin to its right, is on the screen")
+        XCTAssertLessThanOrEqual(preview.dx, surface(in: app).frame.width,
+                                 "the example's camera preview ends on the screen")
 
         surfaceOrigin(in: app).withOffset(button).tap()
 

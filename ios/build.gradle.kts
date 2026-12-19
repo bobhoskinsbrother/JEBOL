@@ -214,6 +214,16 @@ val packageTheExampleApp = tasks.register<PackageTheExampleApp>("packageTheExamp
     outputs.upToDateWhen { false }
 }
 
+tasks.register<Exec>("showInSimulator") {
+    group = "application"
+    description = "Install JEBOL and the packaged example app in a simulator left open on the Mac's screen, the example in front"
+    dependsOn("compileSimulatorApp", packageTheExampleApp)
+    outputs.upToDateWhen { false }
+    commandLine("bash", file("show-in-simulator.sh").absolutePath,
+            layout.buildDirectory.dir("app-simulator/Build/Products/Debug-iphonesimulator/Jebol.app").get().asFile.absolutePath,
+            examplesApp.asFile.absolutePath)
+}
+
 val iosPackagingTests = tasks.register<Exec>("iosPackagingTests") {
     group = "verification"
     description = "jebol-devtools' packageIos over a test app, run by the core build, which carries the iOS runtime"
