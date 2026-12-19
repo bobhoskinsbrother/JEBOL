@@ -24,10 +24,17 @@ final class PostgresDatabase {
 
     private final PostgresAddress address;
 
+    private final SchemeRequests requests;
+
     PostgresDatabase(PostgresSession session, PostgresAddress address) {
         this.session = session;
         this.address = address;
+        this.requests = new SchemeRequests(session);
         FORGOTTEN.register(this, session::closeWithoutWaiting);
+    }
+
+    SchemeRequests requests() {
+        return requests;
     }
 
     PostgresAddress address() {

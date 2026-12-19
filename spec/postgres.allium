@@ -625,8 +625,9 @@ rule AnyOtherBlockIsRefused {
 }
 
 -- access/protocol, its argument a map! of the server's fields: severity
--- sql-state message detail hint position schema table column constraint file
--- line routine, those the server sent. port/extra/last-error keeps it.
+-- sql-state message detail hint position schema-name table-name column-name
+-- constraint-name file line routine, those the server sent, each a string.
+-- port/extra/last-error keeps it.
 rule AWriteThatFailsCarriesTheServersFields {
     when: the_server_reports_an_error_to(port, fields)
 
@@ -645,7 +646,11 @@ rule BasicDecodingIsTheSchemes {
     ensures: decoded(row, {16, 20, 21, 23, 700, 701, 1700, 1082})
 }
 
--- A cursor lives inside the script's own BEGIN, as Postgres has it.
+-- A cursor lives inside the script's own BEGIN, as Postgres has it. FETCH
+-- after the last row gives no rows and more? false.
+--
+-- Differs: the scheme forgets the columns after the first part, so row=map
+-- gives empty maps from FETCH. JEBOL keeps them.
 rule ACursorReturnsItsRowsInParts {
     when: write_cursor(port, name, sql, rows)
     requires: port.database.transaction = active
@@ -712,6 +717,9 @@ rule CancelStopsTheRunningQuery {
     ensures: returned(true)
 }
 
+-- Differs: the scheme's notify sends " out " whatever the payload, and its
+-- listen calls the handler it is given with the wrong argument at once.
+--
 -- listen calls back with a map! of pid, channel and payload for each NOTIFY,
 -- while the script WAITs, whether or not it is running queries. unlisten
 -- forgets every handler of that channel.

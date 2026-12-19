@@ -32,7 +32,8 @@ final class PostgresCommands {
 
     private static final String INVALID_HANDLE = "Invalid Postgres handle!";
 
-    private static final String PROTOCOL_VIOLATION = "08P01";
+    private PostgresCommands() {
+    }
 
     static List<HandleType> handleTypes() {
         return List.of(
@@ -40,33 +41,33 @@ final class PostgresCommands {
                 new HandleType(STATEMENT_HANDLE, PostgresStatement.class));
     }
 
-    List<ExtensionCommand> commands() {
+    static List<ExtensionCommand> commands() {
         return List.of(
                 new ExtensionCommand("info", "{Returns info about the Postgres extension and its driver}"
-                        + " /of handle [handle!] {postgres-db or postgres-stmt}", this::info),
+                        + " /of handle [handle!] {postgres-db or postgres-stmt}", PostgresCommands::info),
                 new ExtensionCommand("open", "{Opens a new database connection} url [url!]"
-                        + " {postgres://user:password@host:port/database}", this::open),
+                        + " {postgres://user:password@host:port/database}", PostgresCommands::open),
                 new ExtensionCommand("exec", "{Runs any number of SQL statements and prints their rows}"
-                        + " db [handle!] {postgres-db} sql [string!] {statements}", this::exec),
+                        + " db [handle!] {postgres-db} sql [string!] {statements}", PostgresCommands::exec),
                 new ExtensionCommand("eval", "{Evaluates one SQL statement with optional parameters}"
                         + " db [handle!] {postgres-db} query [string! block! handle!]"
-                        + " {a statement, a statement and its parameters, or a prepared statement}", this::eval),
+                        + " {a statement, a statement and its parameters, or a prepared statement}", PostgresCommands::eval),
                 new ExtensionCommand("prepare", "{Prepares an SQL statement} db [handle!] {postgres-db}"
-                        + " sql [string!] {statement}", this::prepare),
+                        + " sql [string!] {statement}", PostgresCommands::prepare),
                 new ExtensionCommand("step", "{Executes a prepared statement} stmt [handle!] {postgres-stmt}"
                         + " /rows {Returns this many rows, or all that are left when below one} count [integer!]"
-                        + " /with parameters [block!]", this::step),
+                        + " /with parameters [block!]", PostgresCommands::step),
                 new ExtensionCommand("reset", "{Resets a prepared statement} stmt [handle!] {postgres-stmt}",
-                        this::reset),
+                        PostgresCommands::reset),
                 new ExtensionCommand("columns", "{Returns the names of the columns a statement returns}"
-                        + " stmt [handle!] {postgres-stmt}", this::columns),
+                        + " stmt [handle!] {postgres-stmt}", PostgresCommands::columns),
                 new ExtensionCommand("finalize", "{Deletes a prepared statement} stmt [handle!] {postgres-stmt}",
-                        this::finalizeStatement),
+                        PostgresCommands::finalizeStatement),
                 new ExtensionCommand("close", "{Closes a database connection} db [handle!] {postgres-db}",
-                        this::close));
+                        PostgresCommands::close));
     }
 
-    private static PostgresDatabase resolveDatabase(Command call, Value handle) {
+    static PostgresDatabase resolveDatabase(Command call, Value handle) {
         if (!isHandle(call, handle, DATABASE_HANDLE)) {
             throw PostgresFailure.withoutState(INVALID_HANDLE);
         }
@@ -87,15 +88,18 @@ final class PostgresCommands {
         return call.handleKind(value).filter(kind::equals).isPresent();
     }
 
-    private Value open(Command call) {
+    private static Value open(Command call) {
         String url = ((AnyStringValue) call.arguments().getFirst()).text();
         PostgresAddress address = PostgresAddress.parse(url);
-        PostgresSession session = PostgresSession.open(call, address,
-                call.network(UrlValue.of(PostgresAddress.withoutPassword(url))));
-        return call.makeHandle(DATABASE_HANDLE, new PostgresDatabase(session, address));
+        return connect(call, address, UrlValue.of(PostgresAddress.withoutPassword(url)));
     }
 
-    private Value exec(Command call) {
+    static Value connect(Command call, PostgresAddress address, UrlValue shown) {
+        return call.makeHandle(DATABASE_HANDLE,
+                new PostgresDatabase(PostgresSession.open(call, address, call.network(shown)), address));
+    }
+
+    private static Value exec(Command call) {
         PostgresDatabase database = resolveDatabase(call, call.arguments().getFirst());
         QueryAnswer answer = database.runScript(call, readText(call.arguments().get(1)));
         answer.results().forEach(result -> printRows(call, result));
@@ -117,7 +121,7 @@ final class PostgresCommands {
         }
     }
 
-    private Value eval(Command call) {
+    private static Value eval(Command call) {
         PostgresDatabase database = resolveDatabase(call, call.arguments().getFirst());
         Value given = call.arguments().get(1);
         if (!(given instanceof AnyBlockValue block)) {
@@ -186,16 +190,16 @@ final class PostgresCommands {
     }
 
     private static PostgresFailure refuseExtraValues(int parameterCount) {
-        return PostgresFailure.of(PROTOCOL_VIOLATION, "more values than the statement's parameters, which are "
+        return PostgresFailure.of(PostgresFailure.PROTOCOL_VIOLATION, "more values than the statement's parameters, which are "
                 + parameterCount);
     }
 
-    private Value prepare(Command call) {
+    private static Value prepare(Command call) {
         PostgresDatabase database = resolveDatabase(call, call.arguments().getFirst());
         return call.makeHandle(STATEMENT_HANDLE, database.prepare(call, readText(call.arguments().get(1))));
     }
 
-    private Value step(Command call) {
+    private static Value step(Command call) {
         PostgresStatement statement = resolveStatement(call, call.arguments().getFirst());
         boolean countsRows = call.refinements().contains("rows");
         if (call.refinements().contains("with")) {
@@ -206,28 +210,28 @@ final class PostgresCommands {
         return statement.step(call, count).<Value>map(BlockValue::of).orElseGet(NoneValue::none);
     }
 
-    private Value reset(Command call) {
+    private static Value reset(Command call) {
         resolveStatement(call, call.arguments().getFirst()).reset();
         return UnsetValue.unset();
     }
 
-    private Value columns(Command call) {
+    private static Value columns(Command call) {
         return resolveStatement(call, call.arguments().getFirst()).columns()
                 .<Value>map(names -> BlockValue.of(names.stream().<Value>map(StringValue::of).toList()))
                 .orElseGet(NoneValue::none);
     }
 
-    private Value finalizeStatement(Command call) {
+    private static Value finalizeStatement(Command call) {
         resolveStatement(call, call.arguments().getFirst()).finish();
         return UnsetValue.unset();
     }
 
-    private Value close(Command call) {
+    private static Value close(Command call) {
         resolveDatabase(call, call.arguments().getFirst()).close(call);
         return UnsetValue.unset();
     }
 
-    private Value info(Command call) {
+    private static Value info(Command call) {
         if (!call.refinements().contains("of")) {
             return StringValue.of("driver: " + DriverInfo.DRIVER_FULL_NAME + "\n");
         }

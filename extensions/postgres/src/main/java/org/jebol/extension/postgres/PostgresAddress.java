@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -23,12 +24,21 @@ record PostgresAddress(String user, String password, String host, int port, Stri
     private static final int LARGEST_PORT = 65_535;
     private static final Duration DEFAULT_CONNECT_LIMIT = Duration.ofSeconds(10);
     private static final String SERVER_WANTS_NO_SIGN_IN = "none";
+    private static final Pattern NEEDS_NO_QUOTES = Pattern.compile("[A-Za-z0-9_$]+");
     private static final Map<String, String> DRIVERS_NAMES_FOR_SIGN_INS = Map.of(
             "scram", "scram-sha-256", "md5", "md5", "cleartext", "password");
     private static final List<String> EVERY_SIGN_IN = List.of("scram", "md5", "cleartext");
 
     static PostgresAddress parse(String url) {
-        Parts parts = Parts.split(url);
+        return from(Parts.split(url));
+    }
+
+    static PostgresAddress fromSpec(Optional<String> user, Optional<String> password, String host, int port,
+                                    String path, String query) {
+        return from(new Parts(user, password, host, port, path.startsWith("/") ? path.substring(1) : path, query));
+    }
+
+    private static PostgresAddress from(Parts parts) {
         Map<String, String> options = readOptions(parts.query());
         String user = parts.user().filter(given -> !given.isEmpty()).orElse(DEFAULT_USER);
         String database = Optional.ofNullable(options.get("database"))
@@ -40,7 +50,7 @@ record PostgresAddress(String user, String password, String host, int port, Stri
                 readSeconds(options.get("connect-timeout")).orElse(DEFAULT_CONNECT_LIMIT),
                 readSeconds(options.get("query-timeout")),
                 Optional.ofNullable(options.get("application-name")),
-                Optional.ofNullable(options.get("search-path")));
+                Optional.ofNullable(options.get("search-path")).flatMap(PostgresAddress::quoteSchemas));
     }
 
     static String withoutPassword(String url) {
@@ -87,6 +97,15 @@ record PostgresAddress(String user, String password, String host, int port, Stri
                 .map(Integer::parseInt)
                 .filter(seconds -> seconds > 0)
                 .map(Duration::ofSeconds);
+    }
+
+    private static Optional<String> quoteSchemas(String listed) {
+        String quoted = Arrays.stream(listed.split(",")).map(String::strip).filter(name -> !name.isEmpty())
+                .map(name -> NEEDS_NO_QUOTES.matcher(name).matches()
+                        ? name
+                        : '"' + name.replace("\"", "\"\"") + '"')
+                .collect(Collectors.joining(", "));
+        return Optional.of(quoted).filter(path -> !path.isEmpty());
     }
 
     private static String nameSignIns(String listed) {

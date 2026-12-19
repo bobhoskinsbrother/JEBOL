@@ -22,19 +22,18 @@ R3 carries no Postgres, but its maintainer publishes a scheme for it in REBOL,
 is built on the pattern `jebol-sqlite.jar` set, with only a `jvm` setup, over
 pgjdbc. Its commands are SQLite's and its `postgres://` scheme is
 Rebol-Postgres's. What each answers is in `spec/postgres.allium`; decision 63
-says why it is built this way. The connection and the commands work. Each
-stage starts with its failing tests.
+says why it is built this way. The connection, the commands and
+the scheme work. Each stage starts with its failing tests.
 
 The tests' Postgres is a Docker container, `PostgresServer` in the extension's
 test fixtures. The Mac and Windows test machines need Docker before
 its tests run there.
 
-1. **The scheme.** Rebol-Postgres's script with its protocol half replaced by
-   the commands. First a generator runs its forms, results and errors on
-   `./r3-head` against the test server and checks in the transcripts, which
-   the scheme's tests then assert.
-2. **ASYNC, ASYNC-STREAM, LISTEN and cancel,** delivered through the postbox.
-3. **The jar and its documents.** A README whose examples are tested, the
+1. **The scheme beside its model.** The scheme works, ported from
+   Rebol-Postgres's source. Still to do: run its forms, results and errors on
+   `./r3-head` against the test server, check in the transcripts, and settle
+   each difference from them.
+2. **The jar and its documents.** A README whose examples are tested, the
    licences of pgjdbc and Rebol-Postgres, and the end-to-end tests.
 
 **Done when** every rule in `spec/postgres.allium` has a standalone test, a site

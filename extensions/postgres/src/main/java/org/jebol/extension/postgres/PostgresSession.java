@@ -2,19 +2,23 @@ package org.jebol.extension.postgres;
 
 import org.jebol.application.Command;
 import org.jebol.application.CommandNetwork;
+import org.postgresql.PGNotification;
 import org.postgresql.PGProperty;
 import org.postgresql.core.ConnectionFactory;
 import org.postgresql.core.QueryExecutor;
+import org.postgresql.core.TransactionState;
 import org.postgresql.util.HostSpec;
 
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 final class PostgresSession {
 
@@ -23,6 +27,8 @@ final class PostgresSession {
     private static final String SERVER_HAS_NO_TLS = "08004";
 
     private static final String NO_LIMIT = "0";
+
+    private static final int MILLISECONDS_TO_READ_WHAT_ARRIVED = 1;
 
     private static final Duration PATIENCE_WITH_CANCELLING = Duration.ofSeconds(10);
 
@@ -33,9 +39,13 @@ final class PostgresSession {
     private final ExecutorService worker = Executors.newSingleThreadExecutor(
             work -> makeDaemon(work, "jebol-postgres"));
 
+    private final ScriptsTurn scriptsTurn = new ScriptsTurn();
+
     private volatile QueryExecutor engine;
 
     private volatile CompletableFuture<Void> cancelling = CompletableFuture.completedFuture(null);
+
+    private volatile Optional<Consumer<List<PGNotification>>> watcher = Optional.empty();
 
     @FunctionalInterface
     interface Work<T> {
@@ -49,18 +59,17 @@ final class PostgresSession {
     static PostgresSession open(Command call, PostgresAddress address, CommandNetwork network) {
         HostRoute route = new HostRoute(network, address.host(), address.port());
         PostgresSession session = new PostgresSession(route);
-        CompletableFuture<Void> signedIn = session.submit(call, () -> {
+        WorkerJob<Void> signingIn = new WorkerJob<>(() -> {
             session.signIn(address);
             return null;
-        });
-        boolean finished = false;
+        }, call::wake);
+        session.submit(signingIn);
         try {
-            finished = awaitWithin(call, signedIn, Optional.of(address.connectLimit()));
-            if (!finished) {
+            if (!awaitWithin(call, signingIn, Optional.of(address.connectLimit()))) {
                 throw PostgresFailure.cannotConnect("no connection to " + address.host() + ":" + address.port()
                         + " within " + address.connectLimit().toSeconds() + " seconds");
             }
-            takeAnswer(signedIn);
+            takeAnswer(signingIn);
             route.forgetAuthorities();
             return session;
         } catch (RuntimeException failed) {
@@ -112,42 +121,61 @@ final class PostgresSession {
     }
 
     <T> T ask(Command call, Optional<Duration> limit, Work<T> work) {
+        WorkerJob<T> job = new WorkerJob<>(() -> work.perform(engine), call::wake);
+        scriptsTurn.startWaiting();
+        try {
+            enqueue(job);
+            if (!awaitOrCancel(call, job, limit)) {
+                cancel(job);
+                if (!awaitOrCancel(call, job, Optional.of(PATIENCE_WITH_CANCELLING))) {
+                    abandon();
+                }
+                if (isEndedByCancelling(job)) {
+                    throw PostgresFailure.timedOut(limit.orElseThrow());
+                }
+            }
+            return takeAnswer(job);
+        } finally {
+            scriptsTurn.stopWaiting();
+        }
+    }
+
+    private static boolean isEndedByCancelling(WorkerJob<?> job) {
+        return !job.answer().isDone() || job.answer().isCompletedExceptionally()
+                || job.answer().join() instanceof QueryAnswer answer
+                        && answer.failure().filter(PostgresFailure::isCancelled).isPresent();
+    }
+
+    void enqueue(WorkerJob<?> job) {
         if (isClosed()) {
             throw PostgresFailure.of(PostgresFailure.CONNECTION_CLOSED, "The connection is closed!");
         }
-        CompletableFuture<T> answer = submit(call, () -> work.perform(engine));
-        if (!awaitOrCancel(call, answer, limit)) {
-            cancelQuery();
-            if (!awaitOrCancel(call, answer, Optional.of(PATIENCE_WITH_CANCELLING))) {
-                abandon();
-            }
-            if (!answer.isDone() || answer.isCompletedExceptionally()) {
-                throw PostgresFailure.of(PostgresFailure.QUERY_CANCELLED, "no answer within "
-                        + limit.orElseThrow().toSeconds() + " seconds, so the query was cancelled");
-            }
-        }
-        return takeAnswer(answer);
+        submit(job);
     }
 
-    private boolean awaitOrCancel(Command call, CompletableFuture<?> answer, Optional<Duration> limit) {
+    ScriptsTurn scriptsTurn() {
+        return scriptsTurn;
+    }
+
+    private boolean awaitOrCancel(Command call, WorkerJob<?> job, Optional<Duration> limit) {
         try {
-            return awaitWithin(call, answer, limit);
+            return awaitWithin(call, job, limit);
         } catch (RuntimeException stopping) {
-            cancelQuery();
+            cancel(job);
             throw stopping;
         }
     }
 
-    private static boolean awaitWithin(Command call, CompletableFuture<?> answer, Optional<Duration> limit) {
+    private static boolean awaitWithin(Command call, WorkerJob<?> job, Optional<Duration> limit) {
         long started = System.nanoTime();
-        call.waitUntil(() -> answer.isDone()
+        call.waitUntil(() -> job.answer().isDone()
                 || limit.filter(allowed -> System.nanoTime() - started >= allowed.toNanos()).isPresent());
-        return answer.isDone();
+        return job.answer().isDone();
     }
 
-    private static <T> T takeAnswer(CompletableFuture<T> answer) {
+    private static <T> T takeAnswer(WorkerJob<T> job) {
         try {
-            return answer.join();
+            return job.answer().join();
         } catch (CompletionException failed) {
             if (failed.getCause() instanceof RuntimeException reason) {
                 throw reason;
@@ -156,37 +184,33 @@ final class PostgresSession {
         }
     }
 
-    @FunctionalInterface
-    private interface Step<T> {
-        T take() throws SQLException;
-    }
-
-    private <T> CompletableFuture<T> submit(Command call, Step<T> step) {
-        CompletableFuture<T> answer = new CompletableFuture<>();
+    private void submit(WorkerJob<?> job) {
         worker.execute(() -> {
             cancelling.join();
-            try {
-                answer.complete(step.take());
-            } catch (SQLException failed) {
-                answer.completeExceptionally(PostgresFailure.from(failed));
-            } catch (RuntimeException | Error failed) {
-                answer.completeExceptionally(failed);
-            }
-            call.wake();
+            route.forgetWhenReadable();
+            job.run();
+            watchWhileIdle();
         });
-        return answer;
     }
 
-    private void cancelQuery() {
-        CompletableFuture<Void> sent = new CompletableFuture<>();
-        cancelling = sent;
+    void cancel(WorkerJob<?> job) {
+        if (job.isDroppedUnstarted()) {
+            return;
+        }
+        CompletableFuture<Void> finished = new CompletableFuture<>();
+        cancelling = finished;
         makeDaemon(() -> {
             try {
-                engine.sendQueryCancel();
+                while (!job.answer().isDone()) {
+                    engine.sendQueryCancel();
+                    job.awaitBriefly();
+                }
             } catch (SQLException unsent) {
                 route.abandon();
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
             } finally {
-                sent.complete(null);
+                finished.complete(null);
             }
         }, "jebol-postgres-cancel").start();
     }
@@ -195,6 +219,43 @@ final class PostgresSession {
         Thread thread = new Thread(work, name);
         thread.setDaemon(true);
         return thread;
+    }
+
+    void watch(Consumer<List<PGNotification>> wanted) {
+        watcher = Optional.of(wanted);
+    }
+
+    private void watchWhileIdle() {
+        if (watcher.isEmpty() || isClosed()) {
+            return;
+        }
+        try {
+            PGNotification[] arrived = engine.getNotifications();
+            if (arrived.length > 0) {
+                watcher.get().accept(List.of(arrived));
+            }
+        } catch (SQLException unread) {
+            abandon();
+            return;
+        }
+        if (engine.getTransactionState() == TransactionState.IDLE) {
+            route.whenReadable(this::readNotificationsOnWorker);
+        }
+    }
+
+    private void readNotificationsOnWorker() {
+        if (worker.isShutdown()) {
+            return;
+        }
+        worker.execute(() -> {
+            try {
+                engine.processNotifies(MILLISECONDS_TO_READ_WHAT_ARRIVED);
+            } catch (SQLException lost) {
+                abandon();
+                watcher.ifPresent(told -> told.accept(List.of()));
+            }
+            watchWhileIdle();
+        });
     }
 
     boolean isClosed() {
@@ -210,21 +271,24 @@ final class PostgresSession {
     }
 
     void close(Command call) {
+        scriptsTurn.giveUp();
         if (isClosed()) {
             worker.shutdown();
             return;
         }
-        CompletableFuture<Void> ended = submit(call, () -> {
+        WorkerJob<Void> closing = new WorkerJob<>(() -> {
             engine.close();
             return null;
-        });
+        }, call::wake);
+        submit(closing);
         worker.shutdown();
-        if (!awaitWithin(call, ended, Optional.of(PATIENCE_WITH_CLOSING))) {
+        if (!awaitWithin(call, closing, Optional.of(PATIENCE_WITH_CLOSING))) {
             abandon();
         }
     }
 
     void closeWithoutWaiting() {
+        scriptsTurn.giveUp();
         if (!worker.isShutdown()) {
             worker.execute(engine::close);
             worker.shutdown();
@@ -233,17 +297,13 @@ final class PostgresSession {
 
     void tidy(Work<Void> work) {
         if (!isClosed()) {
-            worker.execute(() -> {
-                try {
-                    work.perform(engine);
-                } catch (SQLException untidied) {
-                    route.abandon();
-                }
-            });
+            submit(new WorkerJob<>(() -> work.perform(engine), () -> {
+            }));
         }
     }
 
     private void abandon() {
+        scriptsTurn.giveUp();
         if (engine != null) {
             engine.abort();
         }
