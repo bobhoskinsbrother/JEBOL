@@ -147,4 +147,14 @@ class PostgresAddressTest {
         assertThatThrownBy(() -> PostgresAddress.parse(url))
                 .isInstanceOf(PostgresFailure.class).hasMessageStartingWith("[POSTGRES] 08001 ");
     }
+
+    @Test
+    @DisplayName("a schema in search_path is quoted only when its name needs it")
+    void quotesSchemas() {
+        assertThat(PostgresAddress.parse("postgres://h?search_path=sales,%20public").searchPath())
+                .contains("sales, public");
+        assertThat(PostgresAddress.parse("postgres://h?search_path=my%20shop,a%22b").searchPath())
+                .map(path -> path.replace('"', '|')).contains("|my shop|, |a||b|");
+        assertThat(PostgresAddress.parse("postgres://h?search_path=,").searchPath()).isEmpty();
+    }
 }

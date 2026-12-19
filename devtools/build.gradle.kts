@@ -54,14 +54,16 @@ val carriedRoot = layout.buildDirectory.dir("generated/devtools-carried")
 
 val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
     group = "build"
-    description = "Gather what jebol-devtools carries: the shipped jar, the web runtime, SQLite and the page's template"
+    description = "Gather what jebol-devtools carries: the shipped jar, the web runtime, SQLite, Postgres and the page's template"
     into(carriedRoot.map { it.dir("org/jebol/devtools") })
     from(project(":desktop").tasks.named("shippedJar")) {
         into("runtime/desktop")
         rename { "jebol.jar" }
     }
-    from(project(":extensions:sqlite").tasks.named("assembleExtension")) {
-        into("runtime/extensions/sqlite/jvm")
+    EXTENSIONS_BESIDE_THE_JAR.forEach { extension ->
+        from(project(":extensions:$extension").tasks.named("assembleExtension")) {
+            into("runtime/extensions/$extension/jvm")
+        }
     }
     from(project(":web").tasks.named("assembleWebBuildWithExtensions")) {
         into("runtime/web")

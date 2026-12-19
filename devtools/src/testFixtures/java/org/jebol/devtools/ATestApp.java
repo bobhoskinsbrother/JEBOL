@@ -28,7 +28,7 @@ public final class ATestApp {
                 notifications "Notes reminds you of a note at the time you set"
                 camera        "Notes attaches a photo to a note"
             ]
-            requires: [sqlite]
+            requires: [sqlite postgres]
             """;
 
     public static final String SMALLEST_APP_REB = """

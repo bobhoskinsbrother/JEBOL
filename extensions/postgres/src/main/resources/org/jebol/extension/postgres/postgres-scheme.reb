@@ -1,9 +1,11 @@
 ;; Rebol-Postgres 0.1.1, https://github.com/Oldes/Rebol-Postgres
 ;; Copyright (C) 2025 Oldes. MIT licensed: see Rebol-Postgres-LICENSE.txt
 ;; Edited for JEBOL: the extension's commands speak the protocol, so what
-;; built and read its messages is gone. Three faults are mended: NOTIFY sent
+;; built and read its messages is gone. These faults are mended: NOTIFY sent
 ;; " out " for every payload, a callback given as a function was called where
-;; it was only looked at, and the url's path was not taken as the database.
+;; it was only looked at, the url's path was not taken as the database, and
+;; decode=basic read false as none and trimmed every text. A column whose name
+;; is no word failed the whole query with row=map; its key is now a string.
 
 system/options/log/postgres: 2
 
@@ -192,15 +194,9 @@ decode-basic-value: func [
 ][
 	if none? val [return none]
 	if not string? val [val: form val]
-	val: trim val
 	switch/default oid [
 		16 [ ; bool
-			val: lowercase val
-			any [
-				val = "t"
-				val = "true"
-				val = "1"
-			]
+			not none? find ["t" "true" "1"] val
 		]
 		20 21 23 [ ; int8/int2/int4
 			any [attempt [to integer! val] val]
@@ -252,7 +248,7 @@ shape-rows: func [
 				i: 0
 				foreach n names [
 					++ i
-					put row-map to word! n pick out-row i
+					put row-map any [attempt [to word! n] n] pick out-row i
 				]
 				append/only rows-out row-map
 			]
@@ -299,7 +295,7 @@ shape-row: func [
 			i: 0
 			foreach n names [
 				++ i
-				put row-map to word! n pick out-row i
+				put row-map any [attempt [to word! n] n] pick out-row i
 			]
 			row-map
 		]

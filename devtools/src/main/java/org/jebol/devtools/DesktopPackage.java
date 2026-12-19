@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -30,6 +31,8 @@ public abstract class DesktopPackage extends AppTask {
     public static final String MAIN_CLASS = "org.jebol.adapter.cli.JebolLauncher";
     public static final List<String> RUNTIME_MODULES = List.of("java.base", "java.desktop", "java.datatransfer",
             "jdk.httpserver", "jdk.charsets", "jdk.crypto.ec");
+
+    private static final List<String> EXTENSIONS_USING_JDBC = List.of("sqlite", "postgres");
 
     protected abstract Platform platform();
 
@@ -163,7 +166,7 @@ public abstract class DesktopPackage extends AppTask {
 
     private Path linkRuntime(AppDeclaration declaration, Path runtime) {
         Set<String> modules = new LinkedHashSet<>(RUNTIME_MODULES);
-        if (declaration.requires().contains("sqlite")) {
+        if (!Collections.disjoint(declaration.requires(), EXTENSIONS_USING_JDBC)) {
             modules.add("java.sql");
         }
         run(tool("jlink"), List.of("--add-modules", String.join(",", modules), "--strip-debug", "--no-header-files",

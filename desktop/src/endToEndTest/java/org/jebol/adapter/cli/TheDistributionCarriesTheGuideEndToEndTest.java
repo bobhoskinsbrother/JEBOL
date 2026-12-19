@@ -26,6 +26,7 @@ class TheDistributionCarriesTheGuideEndToEndTest {
         assertThat(installed.resolve("docs/guide.css")).isRegularFile();
         assertThat(installed.resolve("docs/guide.js")).isRegularFile();
         assertThat(installed.resolve("docs/extensions/sqlite.html")).isRegularFile();
+        assertThat(installed.resolve("docs/extensions/postgres.html")).isRegularFile();
     }
 
     @Test
