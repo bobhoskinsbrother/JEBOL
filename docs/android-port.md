@@ -84,6 +84,14 @@ suite in 63 minutes on 2026-11-15, and four do not fit beside the IDE: each
 holds about 3.6 GB beyond what Android is given. On a machine running
 IntelliJ, two leave room; `-Pemulators=N` sets how many.
 
+A phone under test may lie on its back camera in the dark. In CI runs 92 and
+97 `AndroidCameraTest` failed on one because its still was all one colour. Its
+frames, measured for four seconds on 19 December 2026, were black with a pixel
+of blue at 1 to 3 in some of them, which is sensor noise: the camera worked
+and saw nothing. The test no longer judges the scene. It checks that every
+pixel is opaque and that the still is not what a buffer of zeros converts to,
+which is green, as black in YUV has its chroma at 128.
+
 ## The gaps, and how each closed
 
 Measured from the class files, since `javac` will not compile against
