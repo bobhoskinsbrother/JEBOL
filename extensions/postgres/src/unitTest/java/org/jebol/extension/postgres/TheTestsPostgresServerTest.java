@@ -10,6 +10,8 @@ import org.postgresql.util.PSQLException;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,6 +20,8 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Iterator;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -82,5 +86,18 @@ class TheTestsPostgresServerTest {
         another.close();
 
         assertThat(containersNamed(another.container())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a port another program holds is passed over for the next")
+    void passesOverTakenPort() throws IOException {
+        try (ServerSocket holding = new ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
+            int free = PostgresServer.findFreePort();
+            Iterator<Integer> ports = List.of(holding.getLocalPort(), free).iterator();
+            PostgresServer another = new PostgresServer(ports::next);
+
+            assertThat(another.port()).isEqualTo(free);
+            another.close();
+        }
     }
 }

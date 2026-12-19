@@ -312,6 +312,17 @@ rule EvalRunsOnceForEachSetOfValues {
     ensures: run_for_each(query, the_sets_of(values, query.parameter_count))
 }
 
+-- The rows that the runs return are joined in order, so an INSERT with
+-- RETURNING gives every id. A set that is too long is refused, in step/with
+-- as well, and so is any value for a statement without parameters.
+rule MoreValuesThanParametersAreRefused {
+    when: values_are_given(query, values)
+    requires: values.count > query.parameter_count
+
+    ensures: command_fails("08P01", "more values than the statement's parameters")
+    ensures: nothing_is_sent()
+}
+
 rule PrepareAsksTheServerAtOnce {
     when: postgres_prepare(database, sql)
     requires: database.open
@@ -544,7 +555,8 @@ rule StoppingAScriptCancelsItsQuery {
 
 -- Differs: the scheme leaves a query that timed out running, and its rows
 -- arrive as the next query's answer. JEBOL cancels it and reads its end, so
--- the connection is ready for the next.
+-- the connection is ready for the next. A command's timeout is command-fail
+-- with 57014, the server's own state for a cancelled query.
 rule AQueryThatTakesTooLongIsCancelled {
     when: query_seconds_pass(database)
     requires: a_query_is_running(database)
