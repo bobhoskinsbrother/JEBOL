@@ -152,19 +152,25 @@ fun timedStage(name: String, vararg command: String): List<String> =
 val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
     group = "verification"
     description = "Test the Swift bridge and drive the unsigned app in a temporary iOS simulator"
-    dependsOn(compileSimulator, "writeParityScenes")
+    dependsOn(compileSimulator, "writeParityScenes", gradle.includedBuilds.single().task(":web:buildWasmGC"))
     inputs.dir("app")
     inputs.dir("../examples/r3-gui")
     inputs.files("with-simulator.sh", "run-app-in-simulator.sh")
     val certificates = layout.projectDirectory.dir("../src/testFixtures/resources/org/jebol/tls")
     inputs.dir(certificates)
+    val webBuild = layout.projectDirectory.dir("../build/generated/teavm/wasm-gc")
+    val runnerPage = layout.projectDirectory.file("../web/site/runner.html")
+    val siteApp = layout.projectDirectory.dir("../android/endtoend/host-site")
+    inputs.files(runnerPage)
+    inputs.dir(siteApp)
     environment("JEBOL_ONLY_TESTING", providers.gradleProperty("onlyTesting").getOrElse(""))
     val results = layout.projectDirectory.dir("../build/test-results/iosApp")
     outputs.dir(results)
     outputs.upToDateWhen { false }
     commandLine(timedStage("simulatorAppTests", "bash", file("run-app-in-simulator.sh").absolutePath,
             simulatorBinary.get().asFile.absolutePath + ".a", results.asFile.absolutePath,
-            certificates.asFile.absolutePath))
+            certificates.asFile.absolutePath, webBuild.asFile.absolutePath, runnerPage.asFile.absolutePath,
+            siteApp.asFile.absolutePath))
 }
 
 val drawingExpectation = layout.buildDirectory.file("generated/drawing/drawing-expected.h")
