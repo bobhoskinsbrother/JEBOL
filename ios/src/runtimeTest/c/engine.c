@@ -837,8 +837,8 @@ int main(int argc, char **argv) {
     submit(49, "heard: copy [] n: open notification:// "
         "n/awake: func [event] [append heard reduce [event/type event/data] false] wait [n 0.5] close n heard");
     await_finished(&seen, 49);
-    require_text(seen.result[49], "[active \"later\"]",
-        "a click while no script listens is kept for the next port opened, and a dismissal is not");
+    require_text(seen.result[49], "[close \"gone\" active \"later\"]",
+        "a dismissal and a click while no script listens are kept, in order, for the next port opened");
     submit(50, "here: read location://fine "
         "reduce [here/latitude here/longitude here/accuracy here/altitude here/precision here/time/year]");
     question = await_question(&seen, 23);

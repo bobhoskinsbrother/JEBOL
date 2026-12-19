@@ -103,9 +103,6 @@ Android's doze.
    runs. Left, with its failing tests first:
    1. **What Android's end-to-end suite proves and iOS's does not yet**,
       the rows of `docs/ios-port.md`'s coverage map still marked "None yet":
-      - notifications declined as cannot-open, a notification dismissed
-        heard as close, and a tap on the notification of an app that has
-        quit starting it;
       - the shipped site in the simulator's Safari, its history moved by a
         swipe from the edge.
 

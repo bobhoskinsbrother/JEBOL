@@ -798,9 +798,9 @@ A row without a test is work left, not a choice.
 | the user saying no | `testTheUserSayingNoToLocationIsCannotOpen` |
 | location switched off | None: a test cannot switch the simulator's location services off |
 | `ANotificationIsShownAndClicked`: clicked and heard | `testTappingAScriptsNotificationIsHeardAsAClick` |
-| swiped away is close | None yet |
-| a click after the app quit starts it | None yet |
-| refused is cannot-open | None yet: a UI test cannot reset the notification permission |
+| swiped away is close | `testANotificationClearedFromNotificationCentreIsHeardAsClose` |
+| a click after the app quit starts it | `testATapOnTheNotificationOfAnAppThatHasEndedStartsItAndItsScriptHearsTheTap` |
+| refused is cannot-open | None: `resetAuthorizationStatus(for:)` has no resource for notifications, and only the first test in a run is asked |
 | `ACameraReachesTheExampleApp`: cameras listed | hosted `testTheSimulatorListsNoCameraAndOpensNone`, with none to list |
 | started, frames and a photo; refused | None: the simulator has no camera (decision 90) |
 | `AForegroundServiceKeepsTheScriptRunning` | None: the simulator has no `BGTaskScheduler` (decision 90) |
@@ -824,6 +824,17 @@ simulator it was not dependable: in a full run, iOS wrote no saved session
 for the scene when the app went to the background, only an empty list of
 known sessions, though it did in a short run of the same test, and five full
 runs did not find why.
+
+A dismissal, like a click, that comes while no script is listening for
+notifications is held for the next script that opens `notification://`;
+Android holds only clicks and drops such a dismissal. Android's swipe comes
+while its script still runs, under the shade pulled over the app. On iOS,
+Notification Centre pulled over the app sends it to the background, which
+stops the script, so a dismissal never finds one running: the script started
+when the app comes back hears it. In the tests' simulator a tap on a
+notification in Notification Centre neither opens the app nor clears the
+notification; View, from a swipe to the left, shows it larger, and a tap on
+that opens the app, so the test of a tap after the app ended goes that way.
 
 The Debug build alone reads `JEBOL_TRUST` from its environment and writes it
 beside the files folder as `JEBOL-trust.pem`, whose certificates every run
@@ -865,7 +876,13 @@ before it. It also empties the device's On My iPhone files, which no
 uninstall touches, and makes one folder there, `jebol-tests`: the pickers
 had filled the top folder with each run's files until the one a test looked
 for was off the screen, and iOS will not pick the top folder itself, so
-Open there did nothing.
+Open there did nothing. After the tests it prints the app's own unified log
+for the run, all but what scripts printed, as `app log:` lines, and keeps it
+as `app.log` beside the results: the app reports what iOS refused it there and
+nowhere else. The alarm banner test failed twice in full runs with no banner
+shown and nothing kept to say why; the log now says when iOS took the alarm and
+for when, and the test opens Notification Centre and prints it if no banner
+comes.
 It does not stop PosterBoard crashing: the wallpaper app stopped on an
 assertion of its own on later boots of the kept device too, as on a new one,
 and the "quit unexpectedly" dialog that put on the CI Mac failed every Mac
