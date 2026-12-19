@@ -1,7 +1,5 @@
 package org.jebol.extension.postgres;
 
-import org.jebol.testing.RunsOn;
-import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -9,8 +7,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@RunsOn(value = TestTarget.DESKTOP_LINUX,
-        because = "the server is a Docker container, and only the Linux test machines have Docker")
 @ExtendWith(TheSuitesPostgres.class)
 class ThePostgresCommandsTest {
 

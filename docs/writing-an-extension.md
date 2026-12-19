@@ -600,7 +600,7 @@ build the commands once.
 ignores `-cp`:
 
 ```sh
-java -cp jebol-3.22.5.jar:jebol-sqlite/jebol-sqlite.jar org.jebol.adapter.cli.JebolLauncher script.r3
+java --enable-native-access=ALL-UNNAMED -cp jebol-3.22.5.jar:jebol-sqlite/jebol-sqlite.jar org.jebol.adapter.cli.JebolLauncher script.r3
 ```
 
 A jar whose descriptor does not read, that has no jvm setup, or whose provider

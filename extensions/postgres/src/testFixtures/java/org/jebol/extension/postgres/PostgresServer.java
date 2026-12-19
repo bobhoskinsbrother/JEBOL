@@ -10,6 +10,8 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +34,14 @@ public final class PostgresServer implements ExtensionContext.Store.CloseableRes
     private static final int PATIENCE_SECONDS = 180;
 
     private static final int DOWNLOAD_PATIENCE_SECONDS = 900;
+
+    private static final int ASKS_FOR_TLS = 80_877_103;
+
+    private static final int OFFERS_TLS = 'S';
+
+    private static final int MILLISECONDS_FOR_AN_ANSWER = 5_000;
+
+    private static final int MILLISECONDS_BETWEEN_KNOCKS = 100;
 
     private static final String DATABASE_MADE = "PostgreSQL init process complete";
 
@@ -64,8 +74,24 @@ public final class PostgresServer implements ExtensionContext.Store.CloseableRes
     PostgresServer(IntSupplier ports) {
         fetchMissingImage();
         do {
-            start(ports.getAsInt());
+            start(nextFreePort(ports));
         } while (!awaitReadiness());
+    }
+
+    private static int nextFreePort(IntSupplier ports) {
+        int offered = ports.getAsInt();
+        while (!isFree(offered)) {
+            offered = ports.getAsInt();
+        }
+        return offered;
+    }
+
+    private static boolean isFree(int port) {
+        try (ServerSocket trying = new ServerSocket(port, 0, InetAddress.getLoopbackAddress())) {
+            return trying.isBound();
+        } catch (IOException taken) {
+            return false;
+        }
     }
 
     static int findFreePort() {
@@ -102,7 +128,7 @@ public final class PostgresServer implements ExtensionContext.Store.CloseableRes
         }
         Outcome pulled = runDocker("pull", "-q", IMAGE);
         if (pulled.exitCode() != 0) {
-            throw new IllegalStateException("the Postgres tests need a running Docker. On Linux"
+            throw new IllegalStateException("the Postgres tests need a running Docker that `docker version` reaches. On Ubuntu"
                     + " scripts/setup-machine.sh installs one and `systemctl --user start docker` starts it: "
                     + pulled.output());
         }
@@ -171,6 +197,7 @@ public final class PostgresServer implements ExtensionContext.Store.CloseableRes
         TestThreads.start(() -> followLog(ready));
         try {
             if (ready.get(PATIENCE_SECONDS, TimeUnit.SECONDS)) {
+                awaitForwardedPort();
                 return true;
             }
             String ended = takeLog();
@@ -186,6 +213,30 @@ public final class PostgresServer implements ExtensionContext.Store.CloseableRes
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(stopped);
+        }
+    }
+
+    private void awaitForwardedPort() throws InterruptedException {
+        long patienceEnds = System.nanoTime() + TimeUnit.SECONDS.toNanos(PATIENCE_SECONDS);
+        while (!answers(port)) {
+            if (serving.waitFor(MILLISECONDS_BETWEEN_KNOCKS, TimeUnit.MILLISECONDS)) {
+                throw new IllegalStateException("Postgres ended before its port answered: " + takeLog());
+            }
+            if (System.nanoTime() > patienceEnds) {
+                serving.destroy();
+                throw new IllegalStateException("Postgres is ready, but port " + port + " never answered");
+            }
+        }
+    }
+
+    static boolean answers(int port) {
+        try (Socket knocking = new Socket(InetAddress.getLoopbackAddress(), port)) {
+            knocking.setSoTimeout(MILLISECONDS_FOR_AN_ANSWER);
+            knocking.getOutputStream().write(
+                    ByteBuffer.allocate(Integer.BYTES * 2).putInt(Integer.BYTES * 2).putInt(ASKS_FOR_TLS).array());
+            return knocking.getInputStream().read() == OFFERS_TLS;
+        } catch (IOException notYet) {
+            return false;
         }
     }
 

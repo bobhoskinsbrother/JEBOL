@@ -1,23 +1,19 @@
 package org.jebol.extension.postgres;
 
-import org.jebol.testing.RunsOn;
-import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@RunsOn(value = TestTarget.DESKTOP_LINUX,
-        because = "the server is a Docker container, and only the Linux test machines have Docker")
 @ExtendWith(TheSuitesPostgres.class)
 class ThePostgresExtensionOnTheCommandLineEndToEndTest {
 
@@ -77,8 +73,8 @@ class ThePostgresExtensionOnTheCommandLineEndToEndTest {
     void readsNoFileAndNoEnvironment() throws Exception {
         Path home = Files.createDirectories(directory.resolve("home"));
         Path passwords = Files.writeString(home.resolve(".pgpass"), "*:*:*:*:" + PostgresServer.PASSWORD + "\n");
-        Files.setPosixFilePermissions(passwords,
-                PosixFilePermissions.fromString("rw-------"));
+        File file = passwords.toFile();
+        assertThat(file.setReadable(false, false) | file.setReadable(true, true)).isTrue();
         Path services = Files.writeString(home.resolve(".pg_service.conf"),
                 "[shop]\nhost=localhost\nport=" + server.port() + "\npassword=" + PostgresServer.PASSWORD + "\n");
 

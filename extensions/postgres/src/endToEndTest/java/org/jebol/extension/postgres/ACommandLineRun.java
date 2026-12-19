@@ -44,7 +44,8 @@ record ACommandLineRun(int exit, List<String> out, String errors) {
             Files.writeString(directory.resolve("script.r3"), source);
             Path out = directory.resolve("out.txt");
             Path errors = directory.resolve("errors.txt");
-            List<String> command = new ArrayList<>(List.of(JAVA, "-Djava.awt.headless=true"));
+            List<String> command = new ArrayList<>(List.of(JAVA, "--enable-native-access=ALL-UNNAMED",
+                    "-Djava.awt.headless=true"));
             command.addAll(javaOptions);
             command.addAll(List.of("-cp", classPath, "org.jebol.adapter.cli.JebolLauncher", "-qs", "script.r3"));
             ProcessBuilder launching = new ProcessBuilder(command)

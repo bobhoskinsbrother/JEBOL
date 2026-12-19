@@ -17,10 +17,11 @@ this one on the class path; `java -jar` ignores it.
 
 ```sh
 ./gradlew jar :extensions:postgres:assembleExtension
-java -cp build/libs/jebol-3.22.5.jar:extensions/postgres/build/jebol-extension/jebol-postgres.jar org.jebol.adapter.cli.JebolLauncher script.r3
+java --enable-native-access=ALL-UNNAMED -cp build/libs/jebol-3.22.5.jar:extensions/postgres/build/jebol-extension/jebol-postgres.jar org.jebol.adapter.cli.JebolLauncher script.r3
 ```
 
-On Windows, put `;` between the jars instead of `:`.
+On Windows, put `;` between the jars instead of `:`. The first option stops Java
+warning that JEBOL calls the system's own libraries.
 
 Without the jar, `import 'postgres` fails with `module not found`. A packaged
 desktop app includes it when `app.reb` lists `postgres` in `requires`.

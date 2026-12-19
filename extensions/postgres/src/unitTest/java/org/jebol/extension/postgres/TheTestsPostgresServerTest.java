@@ -1,7 +1,6 @@
 package org.jebol.extension.postgres;
 
-import org.jebol.testing.RunsOn;
-import org.jebol.testing.TestTarget;
+import org.jebol.application.TestThreads;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -10,6 +9,7 @@ import org.postgresql.util.PSQLException;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
@@ -26,7 +26,6 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@RunsOn(value = TestTarget.DESKTOP_LINUX, because = "the server is a Docker container, and only the Linux test machines have Docker")
 @ExtendWith(TheSuitesPostgres.class)
 class TheTestsPostgresServerTest {
 
@@ -75,6 +74,25 @@ class TheTestsPostgresServerTest {
 
         assertThat(ask("?sslmode=verify-full&sslrootcert=" + root, server.port(),
                 PostgresServer.PASSWORD, "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()")).isEqualTo("t");
+    }
+
+    @Test
+    @DisplayName("a port answers only when Postgres is behind it, not when something merely accepts and hangs up")
+    void knowsWhenItsPortAnswers() throws IOException {
+        assertThat(PostgresServer.answers(server.port())).isTrue();
+        assertThat(PostgresServer.answers(PostgresServer.findFreePort())).isFalse();
+        try (ServerSocket forwarder = new ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
+            TestThreads.start(() -> hangUpOnFirstCaller(forwarder));
+            assertThat(PostgresServer.answers(forwarder.getLocalPort())).isFalse();
+        }
+    }
+
+    private static void hangUpOnFirstCaller(ServerSocket forwarder) {
+        try {
+            forwarder.accept().close();
+        } catch (IOException closed) {
+            throw new UncheckedIOException(closed);
+        }
     }
 
     @Test

@@ -27,19 +27,12 @@ the scheme and the jar are built, and a packaged desktop app can require it.
 Each stage starts with its failing tests.
 
 The tests' Postgres is a Docker container, `PostgresServer` in the extension's
-test fixtures. The Mac and Windows test machines need Docker before
-its tests run there.
+test fixtures. Its tests pass on Linux and Windows.
 
-1. **The scheme beside its model.** The scheme works, ported from
-   Rebol-Postgres's source. Still to do: run its forms, results and errors on
-   `./r3-head` against the test server, check in the transcripts, and settle
-   each difference from them.
-2. **Mac and Windows.** Docker on those test machines, then every Postgres test
-   on all three systems.
+1. **Mac.** Every Postgres test there.
 
 **Done when** the Postgres tests, the command line's among them, pass against a
-real server on Linux, Mac and Windows, and the scheme's transcripts are checked
-in.
+real server on Linux, Mac and Windows.
 
 ### 19. Android 13 and 14: lowering the floor from API 35 to API 33
 
