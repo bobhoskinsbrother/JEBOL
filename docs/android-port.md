@@ -211,8 +211,8 @@ same `AndroidTimingsTest`, through `scripts/android-on-my-phone.sh`):
 
 The owner used it by hand and called it "pretty quick": snappy enough, so
 the phone's part closed without a profile. A tap answers inside the
-100 ms that reads as instant; a drag runs at about twenty frames a second,
-which is goal 9's to raise. On that phone the sliders' window fits upright
+100 ms that reads as instant; a drag runs at about twenty frames a second.
+On that phone the sliders' window fits upright
 and the survey's opened off the screen's right edge until the touch work
 below.
 
