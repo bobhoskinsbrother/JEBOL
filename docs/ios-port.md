@@ -534,7 +534,11 @@ What the simulator can check: the notifications. It has no
 `BGTaskScheduler`, so a refresh task never runs there and a continued
 processing task cannot be submitted. The engine checks cover both firings
 with a stand-in scheduler, natively and in the simulator; the app's UI test
-sets an alarm, leaves the app, and taps the banner. iOS itself running a
+sets an alarm, leaves the app, and opens the alarm's notification from
+Notification Centre, through View, as a tap there does nothing in the
+simulator. It does not tap the banner: in run 92 of CI none was shown, and a
+probe found the notification in Notification Centre when a banner had come and
+gone. iOS itself running a
 refresh task or a continued processing task is unverified (decision 90).
 
 ## The native bridge: questions
@@ -976,8 +980,9 @@ not save notification. Source is not authorized", just after the same
 request for authorisation had answered granted. The cause is not found. The run
 also prints the notification service's errors and anything it logs about
 authorisation, and, when the app logs a refused alarm, everything the service
-logged in the thirty seconds before; the test opens Notification Centre and
-prints it if no banner comes.
+logged in the thirty seconds before; the test prints Notification Centre if
+the notification is not there. Run 92 failed the same way, the script having
+set the alarm, and printed none of this, which was added after it.
 
 An alarm iOS refuses is now the script's error, as on the desktop: `notify`
 waits on the engine's thread for iOS's answer, through the authorisation prompt

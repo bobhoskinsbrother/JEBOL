@@ -149,7 +149,7 @@ final class JebolAppUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTappingAnAlarmsBannerRunsTheAlarmsScript() {
+    func testOpeningAnAlarmsNotificationFromNotificationCentreRunsTheAlarmsScript() {
         let app = freshApp()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let rung = "rung-\(UUID().uuidString.prefix(8)).txt"
@@ -168,15 +168,8 @@ final class JebolAppUITests: XCTestCase {
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         expectContained("waiting", in: app.staticTexts["output"])
         XCUIDevice.shared.press(.home)
-        let banner = springboard.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS 'ring'")).firstMatch
-        if !banner.waitForExistence(timeout: 30) {
-            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.0))
-                .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.75)))
-            _ = springboard.descendants(matching: .any).matching(identifier: "ListCell").firstMatch.waitForExistence(timeout: 5)
-            failShowing(springboard, "the alarm's banner was not shown")
-        }
-        banner.tap()
+        openThroughView(notificationInCentre(titled: "ring", pulledOver: springboard, in: springboard),
+                        titled: "JEBOL", in: springboard)
         expectContained(#""rang""#, in: app.staticTexts["result"])
         app.terminate()
     }
@@ -429,19 +422,8 @@ final class JebolAppUITests: XCTestCase {
         expectContained("shown, quitting", in: app.staticTexts["output"])
         XCUIDevice.shared.press(.home)
         app.terminate()
-        let entry = notificationInCentre(titled: title, pulledOver: springboard, in: springboard)
-        entry.swipeLeft()
-        let view = springboard.buttons.matching(NSPredicate(format: "label == 'View'")).firstMatch
-        if !view.waitForExistence(timeout: 10) {
-            failShowing(springboard, "no View beside the notification")
-        }
-        view.tap()
-        let expanded = springboard.buttons.matching(identifier: "NotificationTitle")
-            .matching(NSPredicate(format: "label == %@", title)).firstMatch
-        if !expanded.waitForExistence(timeout: 10) {
-            failShowing(springboard, "View did not show the notification")
-        }
-        expanded.tap()
+        openThroughView(notificationInCentre(titled: title, pulledOver: springboard, in: springboard),
+                        titled: title, in: springboard)
         if !app.wait(for: .runningForeground, timeout: 30) {
             failShowing(springboard, "the tap did not start the app")
         }
@@ -460,7 +442,7 @@ final class JebolAppUITests: XCTestCase {
         }
         let group = springboard.descendants(matching: .any).matching(identifier: "ListCell")
             .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        if !group.waitForExistence(timeout: 10) {
+        if !group.waitForExistence(timeout: 30) {
             failShowing(springboard, "the notification is not in Notification Centre")
         }
         group.tap()
@@ -470,6 +452,21 @@ final class JebolAppUITests: XCTestCase {
             failShowing(springboard, "the notification's group did not open")
         }
         return banner
+    }
+
+    private func openThroughView(_ entry: XCUIElement, titled title: String, in springboard: XCUIApplication) {
+        entry.swipeLeft()
+        let view = springboard.buttons.matching(NSPredicate(format: "label == 'View'")).firstMatch
+        if !view.waitForExistence(timeout: 10) {
+            failShowing(springboard, "no View beside the notification")
+        }
+        view.tap()
+        let expanded = springboard.buttons.matching(identifier: "NotificationTitle")
+            .matching(NSPredicate(format: "label == %@", title)).firstMatch
+        if !expanded.waitForExistence(timeout: 10) {
+            failShowing(springboard, "View did not show the notification")
+        }
+        expanded.tap()
     }
 
     private func failShowing(_ springboard: XCUIApplication, _ why: String) {
