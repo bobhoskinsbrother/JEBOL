@@ -639,6 +639,10 @@ rule AWriteThatFailsCarriesTheServersFields {
 -- With decode=basic: boolean, the three integers, real, double precision,
 -- numeric and date. Everything else stays text, as the scheme leaves it; the
 -- commands decode more.
+--
+-- Differs: the scheme gives none for false, and takes the spaces from both
+-- ends of every text. With row=map it fails the query when a column's name is
+-- no word; JEBOL's key is then a string!.
 rule BasicDecodingIsTheSchemes {
     when: a_row_is_shaped(port, row)
     requires: port.address.decoding = basic

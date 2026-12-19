@@ -65,7 +65,7 @@ class TheLinuxPackageTest {
     }
 
     @Test
-    @DisplayName("it carries the app's scripts, JEBOL, SQLite as the app requires, a Java runtime and a desktop entry named for the identity")
+    @DisplayName("it carries the app's scripts, JEBOL, SQLite and Postgres as the app requires, a Java runtime and a desktop entry named for the identity")
     void itCarriesTheApp() throws Exception {
         List<String> contents = run("dpkg-deb", "-c", deb.toString()).lines()
                 .map(line -> line.substring(line.indexOf("./"))).toList();
@@ -75,6 +75,8 @@ class TheLinuxPackageTest {
                 "./opt/com.example.notes/lib/app/jebol.jar",
                 "./opt/com.example.notes/lib/app/sqlite4j-3.54.1.0.jar",
                 "./opt/com.example.notes/lib/app/jebol-sqlite.jar",
+                "./opt/com.example.notes/lib/app/postgresql-42.7.15.jar",
+                "./opt/com.example.notes/lib/app/jebol-postgres.jar",
                 "./opt/com.example.notes/lib/app/jebol-app/main.reb",
                 "./opt/com.example.notes/lib/app/jebol-app-icon.png",
                 "./opt/com.example.notes/lib/app/com.example.notes.desktop",

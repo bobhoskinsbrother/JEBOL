@@ -97,9 +97,7 @@ abstract class CheckSiteExtensions : DefaultTask() {
         jars.files.forEach { jar ->
             val descriptor = archives.zipTree(jar).matching { include("META-INF/jebol/extension.reb") }.files
             val text = descriptor.firstOrNull()?.readText() ?: ""
-            if (!Regex("""(?m)^\s*web\s*\[""").containsMatchIn(text)) {
-                throw GradleException("$jar has no web setup in META-INF/jebol/extension.reb, so a site cannot carry it")
-            }
+            whyNoSiteCanCarry(jar.path, text)?.let { throw GradleException(it) }
         }
     }
 }

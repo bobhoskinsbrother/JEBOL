@@ -35,6 +35,7 @@
     <li><a href="extensions/deflate.html">deflate</a></li>
     <li><a href="extensions/easing.html">easing</a></li>
     <li><a href="extensions/mathpresso.html">mathpresso</a></li>
+    <li><a href="extensions/postgres.html">postgres</a></li>
     <li><a href="extensions/sqlite.html">sqlite</a></li>
     <li><a href="extensions/zlib-ng.html">zlib-ng</a></li>
     <li><a href="extensions/zstd.html">zstd</a></li>
@@ -140,14 +141,15 @@ import 'greeting</pre>
 <tr><td><a href="extensions/deflate.html">deflate</a></td><td>Deflate, zlib and gzip compression</td></tr>
 <tr><td><a href="extensions/easing.html">easing</a></td><td>easing functions for animation</td></tr>
 <tr><td><a href="extensions/mathpresso.html">mathpresso</a></td><td>compiled math expressions</td></tr>
+<tr><td><a href="extensions/postgres.html">postgres</a></td><td>PostgreSQL databases</td></tr>
 <tr><td><a href="extensions/sqlite.html">sqlite</a></td><td>SQLite databases</td></tr>
 <tr><td><a href="extensions/zlib-ng.html">zlib-ng</a></td><td>zlib-ng compression, with streaming</td></tr>
 <tr><td><a href="extensions/zstd.html">zstd</a></td><td>Zstandard compression</td></tr>
 </table>
 
-<p>All but sqlite are in JEBOL's jar on Linux, Mac, Windows and the web. On Android only sqlite is available. A packaged app lists the extensions it uses in <code>requires</code>.</p>
+<p>All but postgres and sqlite are in JEBOL's jar on Linux, Mac, Windows and the web. On Android only sqlite is available. A packaged app lists the extensions it uses in <code>requires</code>.</p>
 
-<p>On the desktop, sqlite is a separate jar; see <a href="extensions/sqlite.html">its page</a>. Without it, <code>import 'sqlite</code> fails with <code>module not found</code>. <code>docs/writing-an-extension.md</code> shows how to write an extension.</p>
+<p>On the desktop, <a href="extensions/postgres.html">postgres</a> and <a href="extensions/sqlite.html">sqlite</a> are each a separate jar. Without it, <code>import 'sqlite</code> fails with <code>module not found</code>. <code>docs/writing-an-extension.md</code> shows how to write an extension.</p>
 
 <h2 id="ui">User interfaces</h2>
 

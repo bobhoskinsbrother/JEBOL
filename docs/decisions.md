@@ -4168,8 +4168,8 @@ the proof that it works.
   must be the identity.
 - **The trimmed runtime** is `java.base`, `java.desktop`,
   `java.datatransfer`, `jdk.httpserver`, `jdk.charsets` and `jdk.crypto.ec`,
-  with `java.sql` when SQLite is required: `jdeps` on the shipped jar and on
-  sqlite4j, and the example's `.deb` running on it.
+  with `java.sql` when SQLite or Postgres is required: `jdeps` on the shipped
+  jar and on sqlite4j, the Postgres extension's tests run on those modules, and the example's `.deb` running on it.
 - **SQLite on Android runs over `android.database.sqlite`** (step 3a),
   emulating SQLite's statement interface: typed parameters bound on the
   `SQLiteQuery` through a cursor factory; a statement with no columns run as

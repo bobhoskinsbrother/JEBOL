@@ -55,7 +55,7 @@ publishing {
     }
 }
 
-val extensionProjects = EVERY_EXTENSION
+val extensionProjects = EXTENSIONS_AN_APP_CAN_REQUIRE
 
 fun extensionsWithSuite(sourceSet: String) =
     extensionProjects.filter { file("extensions/$it/src/$sourceSet").isDirectory }

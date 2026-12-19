@@ -62,7 +62,7 @@ class AppRebIsReadTest {
         assertThat(declaration.uses()).containsExactly(
                 Map.entry(Service.NOTIFICATIONS, "Notes reminds you of a note at the time you set"),
                 Map.entry(Service.CAMERA, "Notes attaches a photo to a note"));
-        assertThat(declaration.requires()).containsExactly("sqlite");
+        assertThat(declaration.requires()).containsExactly("sqlite", "postgres");
         assertThat(declaration.entry()).isEqualTo("main.reb");
         assertThat(declaration.iconForeground()).isEmpty();
     }
@@ -277,7 +277,7 @@ class AppRebIsReadTest {
     @Test
     @DisplayName("an extension that is not JEBOL's own is an unknown word")
     void anUnknownExtensionIsRefused() {
-        assertThat(refused(smallestWith("requires: [sqlite postgres]\n")))
+        assertThat(refused(smallestWith("requires: [sqlite oracle]\n")))
                 .extracting(FieldFault::field, FieldFault::fault)
                 .containsExactly(tuple("requires", Fault.UNKNOWN_WORD));
     }

@@ -74,6 +74,36 @@ class ThePostgresSchemeTest {
         }
 
         @Test
+        @DisplayName("open on an open port returns it, and its connection stays")
+        void opensOnce() {
+            assertThat(script.answerTo("""
+                    db: pg/extra/db
+                    reduce [same? pg open pg same? db pg/extra/db]""")).isEqualTo("[#(true) #(true)]");
+        }
+
+        @Test
+        @DisplayName("insert, take and pick are no actions of this port")
+        void hasNoOtherActions() {
+            assertThat(script.answerTo("""
+                    collect [
+                        foreach action [[insert pg "SELECT 1"] [take pg] [pick pg 1]] [
+                            e: try action
+                            keep e/id
+                        ]
+                    ]""")).isEqualTo("[no-port-action no-port-action no-port-action]");
+        }
+
+        @Test
+        @DisplayName("SECURE is asked about the url without its password")
+        void asksSecure() {
+            assertThat(script.answerTo("""
+                    secure [net throw]
+                    e: try [open postgres://ann:hidden@localhost:1/shop]
+                    reduce [e/type e/id not none? find mold e "ann" find mold e "hidden"]"""))
+                    .isEqualTo("[Access security #(true) _]");
+        }
+
+        @Test
         @DisplayName("TERMINATE closes the port and returns it, and SYNC returns none")
         void terminates() {
             assertThat(script.answerTo("reduce [write pg 'SYNC same? pg write pg 'TERMINATE open? pg]"))
@@ -170,6 +200,26 @@ class ThePostgresSchemeTest {
             openPort("?row=map&decode=basic");
             assertThat(write(TYPED, "m: r/rows/1 reduce [m/i m/t m/f m/d m/c]")).isEqualTo("""
                     [1 #(true) 1.5 26-Oct-2023 "10:00:00"]""");
+        }
+
+        @Test
+        @DisplayName("decode=basic decodes numbers, logic and dates, and leaves the rest as text")
+        void decodesBasicTypes() {
+            openPort("?decode=basic");
+            assertThat(write("""
+                    {SELECT 1::int2, 2::int8, 1.5::real, 2.25::numeric, false, NULL::int,
+                        ' a '::text, '2023-10-26 10:00:00'::timestamp}""", "r/rows")).isEqualTo("""
+                    [1 2 1.5 2.25 #(false) _ " a " "2023-10-26 10:00:00"]""");
+        }
+
+        @Test
+        @DisplayName("a column whose name is no word is a string key in a map")
+        void keysByAwkwardNames() {
+            openPort("?row=map");
+            assertThat(write("""
+                    {SELECT 1 AS "my shop", 2 AS b, 3 AS "4"}""",
+                    "m: r/rows/1 reduce [select m {my shop} m/b select m {4}]")).isEqualTo("""
+                    ["1" "2" "3"]""");
         }
 
         @Test
@@ -369,6 +419,38 @@ class ThePostgresSchemeTest {
 
             assertThat(seenAfter(2)).isEqualTo("""
                     ["1" [] ["2"]]""");
+        }
+
+        @Test
+        @DisplayName("a callback that fails is dropped, and the next one runs")
+        void dropsACallbacksFailure() {
+            defineCallbacks();
+            script.answerTo("""
+                    failing: func [r] [1 / 0]
+                    write pg [ASYNC "SELECT 1" :failing :on-error]
+                    write pg [ASYNC "SELECT 2" :on-done :on-error]""");
+
+            assertThat(seenAfter(1)).isEqualTo("""
+                    [["2"]]""");
+        }
+
+        @Test
+        @DisplayName("a block form can be given with ASYNC")
+        void runsFormsLater() {
+            defineCallbacks();
+            script.answerTo("""
+                    write pg [ASYNC [PREPARE st "SELECT $1::int + 1"] :on-complete :on-error]
+                    write pg [ASYNC [EXECUTE st [41]] :on-done :on-error]
+                    write pg [ASYNC [EXEC "SELECT $1::text" ["later"]] :on-done :on-error]""");
+
+            assertThat(script.answerTo("while [ended < 2] [wait pg] skip tail seen -2")).isEqualTo("""
+                    [["42"] ["later"]]""");
+        }
+
+        @Test
+        @DisplayName("cancel on a closed port is false")
+        void cancelsNothingWhenClosed() {
+            assertThat(script.answerTo("close pg p/cancel pg")).isEqualTo("#(false)");
         }
 
         @Test

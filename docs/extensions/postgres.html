@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>postgres · JEBOL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="../index.html">JEBOL</a>
+  <a href="../index.html">Guide</a>
+  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
+</header>
+
+<div class="layout">
+
+<nav class="pages">
+  <ul>
+    <li><a href="../index.html">Using JEBOL</a></li>
+    <li><a href="../language.html">REBOL 3 in practice</a></li>
+  </ul>
+  <div class="group">Extensions</div>
+  <ul>
+    <li><a href="blend2d.html">blend2d</a></li>
+    <li><a href="blurhash.html">blurhash</a></li>
+    <li><a href="brotli.html">brotli</a></li>
+    <li><a href="bzip2.html">bzip2</a></li>
+    <li><a href="deflate.html">deflate</a></li>
+    <li><a href="easing.html">easing</a></li>
+    <li><a href="mathpresso.html">mathpresso</a></li>
+    <li><a href="postgres.html">postgres</a></li>
+    <li><a href="sqlite.html">sqlite</a></li>
+    <li><a href="zlib-ng.html">zlib-ng</a></li>
+    <li><a href="zstd.html">zstd</a></li>
+  </ul>
+</nav>
+
+<main>
+
+<h1>postgres</h1>
+
+<p>PostgreSQL databases: the <code>postgres</code> module, with the same commands as <a href="sqlite.html">sqlite</a>, and the <code>postgres://</code> scheme of Rebol-Postgres. Available on Linux, Mac and Windows.</p>
+
+<div class="tabs">
+<div data-tab="Linux">
+<p>It is a separate jar. Put it on the class path beside JEBOL's, with the library built beside it:</p>
+<pre class="language-bash">./gradlew jar :extensions:postgres:assembleExtension
+java -cp build/libs/jebol-3.22.5.jar:extensions/postgres/build/jebol-extension/jebol-postgres.jar org.jebol.adapter.cli.JebolLauncher script.r3</pre>
+</div>
+<div data-tab="Mac">
+<p>It is a separate jar. Put it on the class path beside JEBOL's, with the library built beside it:</p>
+<pre class="language-bash">./gradlew jar :extensions:postgres:assembleExtension
+java -cp build/libs/jebol-3.22.5.jar:extensions/postgres/build/jebol-extension/jebol-postgres.jar org.jebol.adapter.cli.JebolLauncher script.r3</pre>
+</div>
+<div data-tab="Windows">
+<p>It is a separate jar. Put it on the class path beside JEBOL's, with the library built beside it:</p>
+<pre class="language-dos">gradlew jar :extensions:postgres:assembleExtension
+java -cp build\libs\jebol-3.22.5.jar;extensions\postgres\build\jebol-extension\jebol-postgres.jar org.jebol.adapter.cli.JebolLauncher script.r3</pre>
+</div>
+<div data-tab="Web">
+<p>Not available: a browser cannot open a connection to a database server.</p>
+</div>
+<div data-tab="Android">
+<p>Not available.</p>
+</div>
+<div data-tab="iOS">
+<p>Not available.</p>
+</div>
+</div>
+
+<p>A packaged desktop app includes it when <code>app.reb</code> lists it in <code>requires</code>.</p>
+
+<pre class="language-rebol">postgres: import 'postgres
+db: postgres/open postgres://user:password@db.example.com/shop?sslmode=require
+postgres/exec db "CREATE TEMP TABLE notes (id serial, text text)"
+postgres/eval db ["INSERT INTO notes (text) VALUES ($1) RETURNING id" "first note"]  ; [1]
+postgres/eval db "SELECT id, text FROM notes"     ; [1 "first note"]
+
+stmt: postgres/prepare db "SELECT text FROM notes WHERE id = $1"
+postgres/step/with stmt [1]                       ; ["first note"]
+postgres/finalize stmt
+postgres/close db</pre>
+
+<table>
+<tr><td><code>open url</code></td><td>opens a connection and returns its handle</td></tr>
+<tr><td><code>close db</code></td><td>closes a connection</td></tr>
+<tr><td><code>exec db sql</code></td><td>runs one or more statements separated by semicolons, and prints their rows</td></tr>
+<tr><td><code>eval db query</code></td><td>runs a statement and returns its rows, or the number of rows it changed. The query is a string, a block of a string and its parameters, or a prepared statement.</td></tr>
+<tr><td><code>prepare db sql</code></td><td>returns a prepared statement</td></tr>
+<tr><td><code>step stmt</code></td><td>runs a prepared statement and returns a row. <code>/with</code> gives the parameters; <code>/rows</code> returns up to that many rows.</td></tr>
+<tr><td><code>columns stmt</code></td><td>returns a statement's column names</td></tr>
+<tr><td><code>reset stmt</code>, <code>finalize stmt</code></td><td>resets a statement to run again, or deletes it</td></tr>
+<tr><td><code>info</code></td><td>returns the driver's version; <code>/of</code> describes a connection or a statement</td></tr>
+</table>
+
+<p>Without <code>sslmode=require</code> the password and the data can be sent unencrypted. The server's certificate is checked; <code>--cafile</code> adds an authority.</p>
+
+<p>The scheme:</p>
+
+<pre class="language-rebol">pg: open postgres://user:password@localhost/shop?row=map&amp;decode=basic
+result: write pg "SELECT 1 AS id, 'kettle' AS name"
+result/rows/1/name                                ; "kettle"
+
+on-price: func [note] [print note/payload]
+postgres/listen pg "prices" :on-price
+postgres/notify pg "prices" "kettle 22.50"
+wait pg                                           ; kettle 22.50
+close pg</pre>
+
+<p><code>write</code> returns a map of the rows, the columns and what the server did. It also takes blocks for parameters, named statements, cursors and queries that finish while the script waits. <code>extensions/postgres/README.md</code> lists them all, with the address's options.</p>
+
+</main>
+
+<aside class="toc"></aside>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../guide.js"></script>
+</body>
+</html>
