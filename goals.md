@@ -24,27 +24,26 @@ pgjdbc. Its commands are SQLite's and its `postgres://` scheme is
 Rebol-Postgres's. What each answers is in `spec/postgres.allium`; decision 63
 says why it is built this way. Each stage starts with its failing tests.
 
-1. **A Postgres for the tests.** `scripts/setup-machine.sh` installs it, from
-   apt on Ubuntu and Homebrew on a Mac, and the CI configuration installs it
-   on Windows. A test fixture makes a fresh database under `build/` and starts
-   the server on a free port of 127.0.0.1 once for each test process, with a
-   certificate from the tests' own authority.
-2. **What a command may reach.** `Command` gains the network, asking the grant
+The tests' Postgres is a Docker container, `PostgresServer` in the extension's
+test fixtures. The Mac and Windows test machines need Docker before
+its tests run there.
+
+1. **What a command may reach.** `Command` gains the network, asking the grant
    and SECURE as a `tcp://` port does; the host's judgement of a certificate;
    and a wait that ends when the script is stopped. Rules in
    `spec/embed.allium`, a section in `docs/writing-an-extension.md`. The core
    changes here, so the Android tests run too.
-3. **The connection.** pgjdbc over a socket made from the host's `NetworkPort`,
+2. **The connection.** pgjdbc over a socket made from the host's `NetworkPort`,
    TLS checked by the host's authorities, options from the url, no file or
    environment variable read, cancel and timeouts. All of the driver's work is
    on one thread for each connection.
-4. **The commands,** with values in and out.
-5. **The scheme.** Rebol-Postgres's script with its protocol half replaced by
+3. **The commands,** with values in and out.
+4. **The scheme.** Rebol-Postgres's script with its protocol half replaced by
    the commands. First a generator runs its forms, results and errors on
    `./r3-head` against the test server and checks in the transcripts, which
    the scheme's tests then assert.
-6. **ASYNC, ASYNC-STREAM, LISTEN and cancel,** delivered through the postbox.
-7. **The jar and its documents.** A README whose examples are tested, the
+5. **ASYNC, ASYNC-STREAM, LISTEN and cancel,** delivered through the postbox.
+6. **The jar and its documents.** A README whose examples are tested, the
    licences of pgjdbc and Rebol-Postgres, and the end-to-end tests.
 
 **Done when** every rule in `spec/postgres.allium` has a standalone test, a site

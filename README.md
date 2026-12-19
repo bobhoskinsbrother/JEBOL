@@ -156,12 +156,13 @@ later.
 ./gradlew -p ios showInSimulator    # JEBOL and the example app, in a simulator left open
 ```
 
-`allTests` needs two more things, and each names itself when it is missing:
+`allTests` needs three more things, and each names itself when it is missing:
 
 | What | Wanted by | Where it comes from |
 | --- | --- | --- |
 | `allium` | `checkSpec`, which validates `spec/` | `cargo install allium-cli --version 3.6.1 --locked`, the version `scripts/allium-version` pins |
 | Chrome and Firefox | `endToEndTests` | installed as applications; on Ubuntu, Firefox must be Mozilla's build, not the snap (`CLAUDE.md` says why) |
+| Docker | the Postgres extension's tests, on Linux | `docker.io` from apt, running without root |
 
 `scripts/setup-machine.sh` sets up a machine for all of it, the Android SDK
 included. Every run archives its results in `test-history/`.
