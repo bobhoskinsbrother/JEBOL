@@ -1,0 +1,104 @@
+package org.jebol.extension.postgres;
+
+import org.jebol.domain.value.Value;
+import org.postgresql.core.Field;
+import org.postgresql.core.ParameterList;
+import org.postgresql.core.Query;
+import org.postgresql.core.QueryExecutor;
+import org.postgresql.core.ResultCursor;
+import org.postgresql.core.ResultHandlerBase;
+import org.postgresql.core.Tuple;
+
+import java.sql.SQLException;
+import java.sql.SQLWarning;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+final class QueryAnswer extends ResultHandlerBase {
+
+    record Result(Optional<List<Field>> columns, List<Tuple> rows, String tag, long changed) {
+
+        List<Value> flatten() {
+            List<Value> values = new ArrayList<>();
+            rows.forEach(row -> values.addAll(readRow(row)));
+            return values;
+        }
+
+        List<Value> readRow(Tuple row) {
+            List<Field> read = columns.orElseThrow();
+            List<Value> values = new ArrayList<>(read.size());
+            for (int column = 0; column < read.size(); column++) {
+                values.add(PostgresValues.read(read.get(column).getOID(), row.get(column)));
+            }
+            return values;
+        }
+
+        List<String> columnNames() {
+            return columns.orElse(List.of()).stream().map(Field::getColumnLabel).toList();
+        }
+    }
+
+    private static final int EVERY_QUERY = QueryExecutor.QUERY_SUPPRESS_BEGIN
+            | QueryExecutor.QUERY_NO_BINARY_TRANSFER | QueryExecutor.QUERY_BOTH_ROWS_AND_STATUS;
+
+    private static final int NO_MAXIMUM = 0;
+
+    private final List<Result> results = new ArrayList<>();
+
+    private Optional<PostgresFailure> failure = Optional.empty();
+
+    private List<Field> columns;
+
+    private List<Tuple> rows = List.of();
+
+    static QueryAnswer run(QueryExecutor engine, Query query, ParameterList parameters, int flags) {
+        QueryAnswer answer = new QueryAnswer();
+        try {
+            engine.execute(query, parameters, answer, NO_MAXIMUM, NO_MAXIMUM, EVERY_QUERY | flags);
+        } catch (SQLException failed) {
+            answer.failure = Optional.of(PostgresFailure.from(failed));
+        }
+        answer.keepRowsWithoutStatus();
+        return answer;
+    }
+
+    List<Result> results() {
+        return results;
+    }
+
+    Optional<PostgresFailure> failure() {
+        return failure;
+    }
+
+    Result onlyResult() {
+        failure.ifPresent(failed -> {
+            throw failed;
+        });
+        return results.isEmpty() ? new Result(Optional.empty(), List.of(), "", 0) : results.getLast();
+    }
+
+    @Override
+    public void handleResultRows(Query from, Field[] fields, List<Tuple> tuples, ResultCursor cursor) {
+        keepRowsWithoutStatus();
+        columns = List.of(fields);
+        rows = tuples;
+    }
+
+    @Override
+    public void handleCommandStatus(String status, long updateCount, long insertOid) {
+        results.add(new Result(Optional.ofNullable(columns), rows, status, Math.max(updateCount, 0)));
+        columns = null;
+        rows = List.of();
+    }
+
+    @Override
+    public void handleWarning(SQLWarning notice) {
+    }
+
+    private void keepRowsWithoutStatus() {
+        if (columns != null) {
+            handleCommandStatus("", 0, 0);
+        }
+    }
+}

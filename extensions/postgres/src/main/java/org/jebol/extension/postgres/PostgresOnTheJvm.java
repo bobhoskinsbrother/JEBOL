@@ -2,6 +2,7 @@ package org.jebol.extension.postgres;
 
 import org.jebol.application.Extension;
 import org.jebol.application.ExtensionProvider;
+import org.jebol.application.HandleType;
 
 public final class PostgresOnTheJvm implements ExtensionProvider {
 
@@ -14,6 +15,10 @@ public final class PostgresOnTheJvm implements ExtensionProvider {
 
     @Override
     public Extension provide() {
-        return new Extension(NAME, VERSION, new PostgresCommands().commands()).withHeader(HEADER);
+        Extension extension = new Extension(NAME, VERSION, new PostgresCommands().commands()).withHeader(HEADER);
+        for (HandleType type : PostgresCommands.handleTypes()) {
+            extension = extension.withHandleType(type);
+        }
+        return extension;
     }
 }

@@ -8,6 +8,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.IntSupplier;
 
 public final class PostgresServer implements ExtensionContext.Store.CloseableResource {
 
@@ -44,19 +47,41 @@ public final class PostgresServer implements ExtensionContext.Store.CloseableRes
             cat > /dev/null
             """;
 
-    private final String container = "jebol-postgres-" + UUID.randomUUID();
+    private static final List<String> PORT_IS_TAKEN = List.of("address already in use", "port is already allocated");
 
     private final List<String> log = new ArrayList<>();
 
-    private final Process serving;
+    private String container;
 
-    private final int port;
+    private Process serving;
+
+    private int port;
 
     public PostgresServer() {
+        this(PostgresServer::findFreePort);
+    }
+
+    PostgresServer(IntSupplier ports) {
         fetchMissingImage();
+        do {
+            start(ports.getAsInt());
+        } while (!awaitReadiness());
+    }
+
+    static int findFreePort() {
+        try (ServerSocket free = new ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
+            return free.getLocalPort();
+        } catch (IOException none) {
+            throw new UncheckedIOException(none);
+        }
+    }
+
+    private void start(int wantedPort) {
+        port = wantedPort;
+        container = "jebol-postgres-" + UUID.randomUUID();
         try {
             ProcessBuilder docker = new ProcessBuilder("docker", "run", "--rm", "-i", "--name", container,
-                    "--tmpfs", "/var/lib/postgresql", "-p", "127.0.0.1::5432",
+                    "--tmpfs", "/var/lib/postgresql", "-p", "127.0.0.1:" + port + ":5432",
                     "-e", "POSTGRES_PASSWORD", "-e", "SERVER_CERTIFICATE", "-e", "SERVER_KEY",
                     IMAGE, "sh", "-s").redirectErrorStream(true);
             docker.environment().put("POSTGRES_PASSWORD", PASSWORD);
@@ -69,8 +94,6 @@ public final class PostgresServer implements ExtensionContext.Store.CloseableRes
         } catch (IOException unstarted) {
             throw new UncheckedIOException(unstarted);
         }
-        waitUntilReady();
-        port = readPublishedPort();
     }
 
     private static void fetchMissingImage() {
@@ -143,16 +166,21 @@ public final class PostgresServer implements ExtensionContext.Store.CloseableRes
         }
     }
 
-    private void waitUntilReady() {
+    private boolean awaitReadiness() {
         CompletableFuture<Boolean> ready = new CompletableFuture<>();
         TestThreads.start(() -> followLog(ready));
         try {
-            if (!ready.get(PATIENCE_SECONDS, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("Postgres ended before it was ready: " + readLog());
+            if (ready.get(PATIENCE_SECONDS, TimeUnit.SECONDS)) {
+                return true;
             }
+            String ended = takeLog();
+            if (PORT_IS_TAKEN.stream().anyMatch(ended::contains)) {
+                return false;
+            }
+            throw new IllegalStateException("Postgres ended before it was ready: " + ended);
         } catch (TimeoutException slow) {
             serving.destroy();
-            throw new IllegalStateException("Postgres was not ready in time: " + readLog(), slow);
+            throw new IllegalStateException("Postgres was not ready in time: " + takeLog(), slow);
         } catch (ExecutionException failed) {
             throw new IllegalStateException(failed);
         } catch (InterruptedException stopped) {
@@ -183,13 +211,10 @@ public final class PostgresServer implements ExtensionContext.Store.CloseableRes
         log.add(line);
     }
 
-    private synchronized String readLog() {
-        return String.join("\n", log);
-    }
-
-    private int readPublishedPort() {
-        String published = runDocker("port", container, "5432/tcp").output().strip();
-        return Integer.parseInt(published.substring(published.lastIndexOf(':') + 1));
+    private synchronized String takeLog() {
+        String taken = String.join("\n", log);
+        log.clear();
+        return taken;
     }
 
     private static String readCertificate(String name) {

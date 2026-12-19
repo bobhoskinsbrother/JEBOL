@@ -22,23 +22,19 @@ R3 carries no Postgres, but its maintainer publishes a scheme for it in REBOL,
 is built on the pattern `jebol-sqlite.jar` set, with only a `jvm` setup, over
 pgjdbc. Its commands are SQLite's and its `postgres://` scheme is
 Rebol-Postgres's. What each answers is in `spec/postgres.allium`; decision 63
-says why it is built this way. Each stage starts with its failing tests.
+says why it is built this way. The connection and the commands work. Each
+stage starts with its failing tests.
 
 The tests' Postgres is a Docker container, `PostgresServer` in the extension's
 test fixtures. The Mac and Windows test machines need Docker before
 its tests run there.
 
-1. **The connection.** pgjdbc over a socket made from the host's `NetworkPort`,
-   TLS checked by the host's authorities, options from the url, no file or
-   environment variable read, cancel and timeouts. All of the driver's work is
-   on one thread for each connection.
-2. **The commands,** with values in and out.
-3. **The scheme.** Rebol-Postgres's script with its protocol half replaced by
+1. **The scheme.** Rebol-Postgres's script with its protocol half replaced by
    the commands. First a generator runs its forms, results and errors on
    `./r3-head` against the test server and checks in the transcripts, which
    the scheme's tests then assert.
-4. **ASYNC, ASYNC-STREAM, LISTEN and cancel,** delivered through the postbox.
-5. **The jar and its documents.** A README whose examples are tested, the
+2. **ASYNC, ASYNC-STREAM, LISTEN and cancel,** delivered through the postbox.
+3. **The jar and its documents.** A README whose examples are tested, the
    licences of pgjdbc and Rebol-Postgres, and the end-to-end tests.
 
 **Done when** every rule in `spec/postgres.allium` has a standalone test, a site
