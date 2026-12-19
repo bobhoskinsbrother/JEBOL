@@ -81,7 +81,15 @@ dependencies {
     }
 }
 
+val classesOnThePhones = files(provider {
+    listOf(project, project(":extensions:sqlite")).flatMap { owner ->
+        val declared = owner.extensions.getByType<SourceSetContainer>()
+        listOf("main", "testFixtures", "functionalTest").mapNotNull { declared.findByName(it)?.output?.classesDirs }
+    }
+})
+
 val unitTests = tasks.named<Test>("unitTests") {
+    jvmArgumentProviders.add(ClassesTheTestsRead(classesOnThePhones, "jebol.classesOnThePhonesDirs"))
     PROJECTS_WITH_SUITES.forEach { path ->
         val inProject = if (path == ":") "" else "$path:"
         dependsOn("${inProject}classes")
