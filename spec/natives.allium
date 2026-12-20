@@ -6505,6 +6505,21 @@ rule UniqueTakesFiveKindsOfSet {
     ensures: CallFails(error: expect_arg, about: subject)
 }
 
+rule UniqueKeepsTheFirstSpellingAtTheCurrentPosition {
+    when: EvaluateCall(unique, subject)
+    requires: is_block(subject)
+    requires: every_item_is_a_string(subject)
+    requires: no_refinements_requested()
+
+    ensures:
+        CallResult(value: first_occurrences_ignoring_case_of_remaining_text(subject))
+
+    @guidance
+        -- Compare from each string's own position to its current tail.
+        -- Keep the first cell of each group, in order. With /case,
+        -- distinct spellings remain distinct.
+}
+
 
 -- A character in decimal arithmetic is its code point, so `1.0 * #"a"` is
 -- 97.0. The character does not survive: the answer is a decimal.
@@ -13190,6 +13205,20 @@ rule ALastRoundWithNothingLeftStillRuns {
     requires: count_of(names) > 1
     requires: not divides_evenly(count_of(names), length_of(subject))
     ensures: EachRound(sets: the_names_with_nothing_left, to: none)
+}
+
+rule ForeachReadsTheBlockAgainAfterEachRound {
+    when: EvaluateCall(foreach, names, subject, body)
+    requires: is_any_block(subject)
+    ensures:
+        EachRound(reads: current_cells_from_the_next_position(subject))
+        EachRound(advances_by: max(1, count_of_cells_actually_taken))
+
+    @guidance
+        -- Begin at the supplied position. Test the live tail again after
+        -- the body, even on CONTINUE. A missing value fills a name with
+        -- none without moving past the tail. If the body appends a row,
+        -- the first new cell is still there for the next round.
 }
 
 -- MAKE MAP! given a number makes room rather than pairs.

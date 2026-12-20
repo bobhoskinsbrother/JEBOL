@@ -439,7 +439,22 @@ public abstract sealed class AnyStringValue implements RebolSeries, CopiesItsCel
     }
 
     public boolean equalsIgnoringCase(AnyStringValue other) {
-        return other.text().equalsIgnoreCase(text());
+        int length = lengthFromHere();
+        if (length != other.lengthFromHere()) {
+            return false;
+        }
+        for (int offset = 0; offset < length; offset++) {
+            int left = storage.at(index + offset);
+            int right = other.storage.at(other.index + offset);
+            if (left != right && foldCase(left) != foldCase(right)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int foldCase(int codepoint) {
+        return Character.toLowerCase(Character.toUpperCase(codepoint));
     }
 
     @Override

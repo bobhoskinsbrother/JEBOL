@@ -74,9 +74,8 @@ public abstract class LoopingNative extends DefaultNative {
                 locals.register(name.spelling(), markPositionWithin(walked, reached));
                 continue;
             }
-            locals.register(name.spelling(),
-                    reached < items.size() ? items.get(reached) : NoneValue.none());
-            reached++;
+            Value value = reached < items.size() ? items.get(reached++) : NoneValue.none();
+            locals.register(name.spelling(), value);
         }
         return reached == at ? at + 1 : reached;
     }

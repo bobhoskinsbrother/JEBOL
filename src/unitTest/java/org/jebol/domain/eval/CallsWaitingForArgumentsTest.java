@@ -6,6 +6,7 @@ import org.jebol.domain.value.Context;
 import org.jebol.domain.value.FunctionValue;
 import org.jebol.domain.value.GetWordValue;
 import org.jebol.domain.value.PathValue;
+import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.StringValue;
 import org.jebol.domain.value.Value;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -22,6 +24,33 @@ class CallsWaitingForArgumentsTest {
 
     private final Context context = Context.root();
     private final Evaluator evaluator = new Evaluator(context, line -> { });
+
+    @Test
+    @DisplayName("applying DO/NEXT directly checks the variable even without a pending call")
+    void checksTheGrantedParameterOnApply() {
+        assertThatThrownBy(() -> evaluator.applyFunction(new DoNative().askFor(Set.of("next")),
+                List.of(BlockValue.of(), StringValue.of("position"))))
+                .isInstanceOfSatisfying(Raised.class, failure -> {
+                    assertThat(failure.error().errorId()).isEqualTo("expect-arg");
+                    assertThat(failure.error().secondArgument()).contains(WordValue.of("var"));
+                });
+    }
+
+    @Test
+    @DisplayName("DO/NEXT/ARGS takes the variable first and passes it last")
+    void readsRefinementsInPathOrder() {
+        List<String> path = List.of("next", "args");
+        PendingCall call = PendingCall.prefix(new DoNative(), path, path);
+        BlockValue work = BlockValue.of();
+        WordValue variable = WordValue.of("position");
+        StringValue options = StringValue.of("verbose");
+        call.accept(work);
+        assertThat(call.findParameterBeingFilled().name()).isEqualTo("var");
+        call.accept(variable);
+        assertThat(call.findParameterBeingFilled().name()).isEqualTo("arg");
+        call.accept(options);
+        assertThat(call.listArgumentsInDeclaredOrder()).containsExactly(work, options, variable);
+    }
 
     private FunctionValue identity() {
         return Binder.bindFunctionsBody(BlockValue.of(WordValue.of("item")),

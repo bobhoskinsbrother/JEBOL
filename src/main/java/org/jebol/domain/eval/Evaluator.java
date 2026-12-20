@@ -1008,14 +1008,9 @@ public final class Evaluator {
 
     private void requireParameterAccepts(PendingCall waiting, Value arriving) {
         Parameter parameter = waiting.findParameterBeingFilled();
-        if (parameter != null && isSwitchedOnFor(waiting, parameter)) {
+        if (parameter != null && isGranted(parameter, waiting.refinements())) {
             refuseUnlessAccepted(parameter, arriving, waiting);
         }
-    }
-
-    private boolean isSwitchedOnFor(PendingCall waiting, Parameter parameter) {
-        Optional<String> owner = parameter.owningRefinement();
-        return owner.isEmpty() || waiting.refinements().contains(owner.orElseThrow());
     }
 
     private OperatorValue findOperatorAt(WordValue word) {
@@ -1210,7 +1205,7 @@ public final class Evaluator {
 
     private Value runNative(NativeValue built, List<Value> arguments, Context context,
             int checkedFrom, CallSite site) {
-        checkArgumentTypes(built, arguments, site, checkedFrom);
+        checkArgumentTypes(built.parameters(), built.askedRefinements(), arguments, site, checkedFrom);
         RefinedCallable behaviour = built.behaviour();
         site.enter();
         nativesCalled++;
@@ -1241,8 +1236,7 @@ public final class Evaluator {
             Deque<Frame> frames, DefinedFunctionValue function, PendingCall call,
             List<Value> arguments) {
         List<String> refinements = call.refinements();
-        checkArgumentTypes(function.parameters(),
-                refinements::contains, arguments, call);
+        checkArgumentTypes(function.parameters(), refinements, arguments, call, EVERY_ARGUMENT_IS_CHECKED);
         call.enter();
         Context locals = function.makeFreshCallFrame();
         fillFrameFromCall(locals, function, refinements, arguments);
@@ -1274,45 +1268,24 @@ public final class Evaluator {
         }
     }
 
-    private boolean isGranted(Parameter parameter, List<String> refinements) {
-        return parameter.owningRefinement().map(refinements::contains).orElse(true);
+    private boolean isGranted(Parameter parameter, Collection<String> refinements) {
+        Optional<String> owner = parameter.owningRefinement();
+        return owner.isEmpty() || refinements.contains(owner.orElseThrow());
     }
-
-    private void checkArgumentTypes(
-            NativeValue built, List<Value> arguments, CallSite site, int checkedFrom) {
-        checkArgumentTypes(built.parameters(), built.askedRefinements()::contains,
-                arguments, site, checkedFrom);
-    }
-
-    private static final Predicate<String> NOTHING_WAS_ASKED_FOR = asked -> false;
 
     private void checkArgumentTypes(
             List<Parameter> parameters, List<Value> arguments, CallSite site) {
-        checkArgumentTypes(parameters, NOTHING_WAS_ASKED_FOR, arguments, site,
-                EVERY_ARGUMENT_IS_CHECKED);
+        checkArgumentTypes(parameters, List.of(), arguments, site, EVERY_ARGUMENT_IS_CHECKED);
     }
 
     private void checkArgumentTypes(
-            List<Parameter> parameters, Predicate<String> asked,
-            List<Value> arguments, CallSite site) {
-        checkArgumentTypes(parameters, asked, arguments, site, EVERY_ARGUMENT_IS_CHECKED);
-    }
-
-    private void checkArgumentTypes(
-            List<Parameter> parameters, Predicate<String> asked,
+            List<Parameter> parameters, Collection<String> refinements,
             List<Value> arguments, CallSite site, int checkedFrom) {
         int at = 0;
-        for (Parameter parameter : parameters) {
-            if (!parameter.consumesArgument()) {
+        for (int index = 0; index < parameters.size() && at < arguments.size(); index++) {
+            Parameter parameter = parameters.get(index);
+            if (!parameter.consumesArgument() || !isGranted(parameter, refinements)) {
                 continue;
-            }
-            boolean takesArgumentThisCall = parameter.owningRefinement()
-                    .map(asked::test).orElse(true);
-            if (!takesArgumentThisCall) {
-                continue;
-            }
-            if (at >= arguments.size()) {
-                return;
             }
             if (at >= checkedFrom) {
                 refuseUnlessAccepted(parameter, arguments.get(at), site);

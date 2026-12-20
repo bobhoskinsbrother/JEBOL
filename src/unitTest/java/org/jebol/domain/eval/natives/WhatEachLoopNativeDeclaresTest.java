@@ -25,6 +25,21 @@ class WhatEachLoopNativeDeclaresTest {
 
     private static final Set<Datatype> A_BLOCK = Set.of(BlockValue.TYPE);
 
+    @Test
+    @DisplayName("a missing quantity gives none and leaves the next read at the tail")
+    void stopsAtTheLastAvailableCell() {
+        BlockValue rows = BlockValue.of(WordValue.of("pens"), IntegerValue.of(4), WordValue.of("paper"));
+        Context locals = Context.root();
+        int next = new ForEachNative().setLoopNamesFillingWithNonePastEnd(locals,
+                List.of(WordValue.of("item"), WordValue.of("quantity"), SetWordValue.of("after")),
+                rows.remaining(), 2, rows);
+
+        assertThat(locals.findSlotFor("item").value()).isSameAs(rows.storage().at(3));
+        assertThat(locals.findSlotFor("quantity").value()).isSameAs(NoneValue.none());
+        assertThat(((AnyBlockValue) locals.findSlotFor("after").value()).index()).isEqualTo(4);
+        assertThat(next).isEqualTo(3);
+    }
+
     private void call(DefaultNative definition, Set<String> refinements,
                       Value... arguments) {
         definition.behaviour().call(List.of(arguments), null, null, refinements);

@@ -49,6 +49,51 @@ class TheCommandLineAsRebolsHostReadsItEndToEndTest {
     class TheScriptsOwnContext {
 
         @Test
+        @DisplayName("a delivery report includes the first row appended after a missing count")
+        void printsTheAppendedDelivery() throws IOException {
+            String script = writeAScript("deliveries.r3", """
+                    Rebol []
+                    orders: [header pens 4 paper]
+                    foreach [here: item count] next orders [
+                        if item = 'paper [append orders [tape 8]]
+                        print [index? here item any [count "missing"]]
+                    ]
+                    """);
+
+            Ran result = run(script);
+            assertThat(result.exitStatus()).isZero();
+            assertThat(result.reported()).isEmpty();
+            assertThat(result.printed()).isEqualTo("""
+                    2 pens 4
+                    4 paper missing
+                    5 tape 8
+                    """);
+        }
+
+        @Test
+        @DisplayName("a dispatch report deduplicates labels and applies each matching rate once")
+        void printsEachMatchingRate() throws IOException {
+            String script = writeAScript("rates.r3", """
+                    Rebol []
+                    labels: unique ["SHIP" "ship" "collect"]
+                    rate: func [name [string!] /priority charge [integer!] /zone code [string!]] [
+                        print [name code charge]
+                    ]
+                    foreach label labels [
+                        if parse label ["shipping" | "ship" | "collect"] [rate/zone/priority label "NW" 3]
+                    ]
+                    """);
+
+            Ran result = run(script);
+            assertThat(result.exitStatus()).isZero();
+            assertThat(result.reported()).isEmpty();
+            assertThat(result.printed()).isEqualTo("""
+                    SHIP NW 3
+                    collect NW 3
+                    """);
+        }
+
+        @Test
         @DisplayName("a stock report inserts a duplicate row and resumes after a cancelled order")
         void printsTheStockReport() throws IOException {
             String script = writeAScript("stock.r3", """

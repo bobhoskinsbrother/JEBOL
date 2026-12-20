@@ -14,7 +14,9 @@ import org.jebol.domain.value.Value;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.WordValue;
 
+import java.util.AbstractList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 public class ForEachNative extends LoopingNative {
@@ -45,7 +47,7 @@ public class ForEachNative extends LoopingNative {
         List<AnyWordValue> names = loopNamesIn(target);
         List<AnyWordValue> taking = keepNamesThatTakeValue(names);
         MapActions.refuseMoreNamesThanPairHas(series, taking);
-        Supplier<List<Value>> itemsAsTheyStandNow = () -> takeKeysOnly(series, taking.size());
+        Supplier<List<Value>> itemsAsTheyStandNow = itemsForEachRound(series, taking.size());
 
         Context locals = Context.loopFrameOf(within);
         names.forEach(name -> locals.register(name.spelling()));
@@ -62,6 +64,24 @@ public class ForEachNative extends LoopingNative {
             }
             return last;
         });
+    }
+
+    private Supplier<List<Value>> itemsForEachRound(Value series, int howManyNames) {
+        if (!(series instanceof AnyBlockValue block)) {
+            return () -> takeKeysOnly(series, howManyNames);
+        }
+        List<Value> live = new AbstractList<>() {
+            @Override
+            public int size() {
+                return block.lengthFromHere();
+            }
+
+            @Override
+            public Value get(int index) {
+                return block.readItemAt(block.index() + Objects.checkIndex(index, size()));
+            }
+        };
+        return () -> live;
     }
 
     private List<Value> takeKeysOnly(Value series, int howManyNames) {

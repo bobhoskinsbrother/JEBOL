@@ -63,19 +63,19 @@ public final class Parser implements ParseWalk {
     }
 
     boolean matchSequence(List<Value> rules) {
-        List<List<Value>> alternatives = splitOnAlternatives(rules);
         int startedAt = position;
-
-        int at = 0;
-        while (at < alternatives.size()) {
+        int from = 0;
+        while (from <= rules.size()) {
+            int end = findAlternativeEnd(rules, from);
+            List<Value> branch = from == 0 && end == rules.size() ? rules : rules.subList(from, end);
+            from = end + 1;
             position = startedAt;
             try {
-                if (matchAllOf(alternatives.get(at))) {
+                if (matchAllOf(branch)) {
                     return true;
                 }
-                at++;
             } catch (AlternativeSkipped committed) {
-                at += 2;
+                from = findAlternativeEnd(rules, from) + 1;
             } catch (BlockEnded ended) {
                 if (ended.endedAsMatch()) {
                     blockEndedInMatch = true;
@@ -101,20 +101,13 @@ public final class Parser implements ParseWalk {
         return true;
     }
 
-    static List<List<Value>> splitOnAlternatives(List<Value> rules) {
-        List<List<Value>> alternatives = new ArrayList<>();
-        List<Value> current = new ArrayList<>();
-
-        for (Value rule : rules) {
-            if (rule instanceof AnyWordValue word && word.spelling().equals("|")) {
-                alternatives.add(List.copyOf(current));
-                current.clear();
-                continue;
+    private static int findAlternativeEnd(List<Value> rules, int from) {
+        for (int at = from; at < rules.size(); at++) {
+            if (rules.get(at) instanceof AnyWordValue word && word.spelling().equals("|")) {
+                return at;
             }
-            current.add(rule);
         }
-        alternatives.add(List.copyOf(current));
-        return alternatives;
+        return rules.size();
     }
 
     int applyKeyword(ParseKeyword keyword, List<Value> rules, int at) {
