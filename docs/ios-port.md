@@ -202,6 +202,7 @@ same runs.
 | --- | --- | --- |
 | `Object.cloneLowLevel` sizes an array's elements with `RuntimeClass.isPrimitive(cls)`, which asks about the array class, not `cls.itemType` | Cloning a `byte[]` copies 8 bytes per element and writes past the new array, so the heap is corrupted. With a 1 GB starting heap the excess usually fell on free space, which hid it | A `ClassHolderTransformer` in the build's plugin replaces the method's body with a call to a corrected copy |
 | `GC.fixHeap` writes a free header even when an allocation exactly consumed the current chunk | An explicit collection overwrites the next live object's header with a zero-length free chunk. The collector then loops forever or crashes; the root path's length changed which allocations reached this boundary | The plugin formats a remaining chunk only when its start is below its limit. A C regression calls the generated function with an exhausted chunk, the smallest remaining chunk, and no free chunks |
+| `GC.storeGapsInCardTable` reads the size at every address recorded by the last collection | An allocation can put an object there. Reading its identity as a length can write beyond the card table during a young collection | The plugin calls `jebol_mark_gaps`. It reads sizes only from free headers. For a reused chunk it marks through the next recorded start or the heap limit, covering any free suffix |
 | `SecureRandom.nextBytes` uses the browser's crypto | No randomness on C | The same plugin replaces it with a call to `arc4random_buf`, through `@Import`. That function exists in glibc and in the iOS SDK; `getentropy` is not in the iOS SDK |
 | `Path.relativize` mishandles a path that starts with the other, and the root | `IndexOutOfBoundsException` | The file port computes relative paths from the names itself, in `RelativePaths` |
 | `Path.resolve` onto an empty path joins with a separator, so `Path.of("").resolve("a")` is `/a`, where the JDK gives `a` | A relative path built up from an empty one becomes absolute: every file not yet written resolved to the filesystem's root and was refused as outside the script's root | `RelativePaths` builds its names first and makes the path with one `getPath("", names...)`, which skips the empty part on both |
@@ -341,6 +342,12 @@ checks in `ios/src/runtimeTest/c/gc-bounds.c`. These call TeaVM's generated
 chunk case failed before the transformer was installed. With it installed,
 the Linux `series-test` run also completes at every root path length from 60
 through 80, including the lengths that previously hung.
+
+The same checks call the generated `storeGapsInCardTable` with a live
+object at a formerly free address. Its identity would span six regions
+in a heap of four. The test checks the existing card flags, a free chunk
+ending exactly at the heap limit and the untouched bytes beyond the last
+card. The original collector changed both of those bytes.
 
 Getting there found, besides the TeaVM defects above, one fault in JEBOL
 on the JVM too. Binding a block to an object that had hidden one of its

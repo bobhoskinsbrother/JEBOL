@@ -85,6 +85,12 @@ public class NativeRuntimePlugin implements TeaVMPlugin {
             if (!holder.getName().equals("org.teavm.runtime.GC")) {
                 return;
             }
+            MethodHolder gaps = holder.getMethod(new MethodDescriptor("storeGapsInCardTable", void.class));
+            ProgramEmitter marking = ProgramEmitter.create(gaps, context.getHierarchy());
+            marking.invoke(NativeHeap.class, "markGaps", void.class,
+                    marking.getField(holder.getName(), "totalChunks", ValueType.INTEGER));
+            marking.exit();
+
             MethodHolder fixHeap = holder.getMethod(new MethodDescriptor("fixHeap", void.class));
             ProgramEmitter emitter = ProgramEmitter.create(fixHeap, context.getHierarchy());
             ValueEmitter freeChunks = emitter.getField(holder.getName(), "freeChunks", ValueType.INTEGER);

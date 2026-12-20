@@ -83,6 +83,17 @@ invariant TheNativeHeapLeavesRoomForTheHost {
         runtime.heap_limit < runtime.available_memory
 }
 
+rule CollectionRespectsTheCurrentHeap {
+    when: the_native_runtime_collects(runtime)
+    ensures: only_cards_for_the_current_heap_are_written(runtime)
+    ensures: no_live_object_header_is_read_as_a_free_chunk_size(runtime)
+
+    @guidance
+        -- An address that began a free chunk at the last collection can
+        -- now hold an object. Include the region that could still have a
+        -- free suffix without using that object's identity as a length.
+}
+
 rule OnlyTheRuntimeThreadEntersTeaVM {
     when: the_host_submits_a_script(runtime, source)
     ensures: the_source_is_copied_before_returning(source)

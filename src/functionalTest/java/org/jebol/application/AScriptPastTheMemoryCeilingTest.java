@@ -1,6 +1,7 @@
 package org.jebol.application;
 
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.SeriesMemory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -16,6 +17,7 @@ class AScriptPastTheMemoryCeilingTest {
 
     private static final long ROOM_ABOVE_WHAT_IS_HELD = 48L * 1024 * 1024;
     private static final int GARBAGE_PIECE = 64 * 1024;
+    private static final int CHECK_WITHIN_EACH_ARRAY = 32;
     private static final int SMALLEST_BYTES_AN_ARRAY_TAKES = 131072 * 4;
     private static final int MOST_ARRAYS_THE_ROOM_HOLDS =
             (int) (ROOM_ABOVE_WHAT_IS_HELD / SMALLEST_BYTES_AN_ARRAY_TAKES);
@@ -29,12 +31,13 @@ class AScriptPastTheMemoryCeilingTest {
         return Interpreter.createOn(PlatformUnderTest.current().ports(), OutputPort.discard(),
                 AnInterpreter.stretchForThePlatform(Bounds.standard()
                         .withTimeLimit(Duration.ofSeconds(60))
+                        .withCheckEvery(CHECK_WITHIN_EACH_ARRAY)
                         .withMemoryCeiling(ceiling)));
     }
 
     private static long heldAfterCollecting() {
         Runtime runtime = Runtime.getRuntime();
-        runtime.gc();
+        SeriesMemory.collectNow();
         return runtime.totalMemory() - runtime.freeMemory();
     }
 
@@ -57,10 +60,14 @@ class AScriptPastTheMemoryCeilingTest {
                 e: try [forever [append/only held array/initial 131072 0]]
                 all [error? e e/type = 'internal e/id = 'no-memory]
                 """)).isEqualTo("#(true)");
-        assertThat(run(interpreter, "(length? held) > 8")).isEqualTo("#(true)");
-        assertThat(run(interpreter, "length? held")).satisfies(count ->
-                assertThat(Integer.parseInt(count)).isLessThan(MOST_ARRAYS_THE_ROOM_HOLDS));
-        assertThat(run(interpreter, "held: none 1 + 2")).isEqualTo("3");
+        int retained = Integer.parseInt(run(interpreter, """
+                length? held
+                """));
+        assertThat(retained).isGreaterThan(8).isLessThan(MOST_ARRAYS_THE_ROOM_HOLDS);
+        assertThat(run(interpreter, """
+                held: none
+                length? copy [recovered]
+                """)).isEqualTo("1");
     }
 
     @Test
