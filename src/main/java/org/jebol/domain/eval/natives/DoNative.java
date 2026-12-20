@@ -25,6 +25,11 @@ public class DoNative extends DefaultNative {
     }
 
     @Override
+    public boolean canReevaluateResult() {
+        return true;
+    }
+
+    @Override
     public List<Parameter> parametersAsWritten() {
         return List.of(Parameter.of("value", TypesetValue.ANY_TYPE.members()),
                 Parameter.belongTo("args", "arg", Set.of()),

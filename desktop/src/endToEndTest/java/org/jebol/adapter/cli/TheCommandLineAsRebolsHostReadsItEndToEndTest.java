@@ -49,6 +49,33 @@ class TheCommandLineAsRebolsHostReadsItEndToEndTest {
     class TheScriptsOwnContext {
 
         @Test
+        @DisplayName("an invoice script dispatches a formatter and reports a rejected amount by name")
+        void formatsAnInvoiceAndReportsTheFailedCall() throws IOException {
+            String script = writeAScript("invoice.r3", """
+                    Rebol []
+                    catalogue: object [quote-row: func [label amount [integer!]] [
+                        rejoin [uppercase copy label ": " amount]
+                    ]]
+                    dispatch: :do
+                    invoice: object [line: none]
+                    invoice/line: saved: dispatch 'catalogue/quote-row "paper" (length? [A B C]) * 15
+                    print invoice/line
+                    print saved
+                    problem: try [catalogue/quote-row "ink" "missing"]
+                    print [problem/id problem/arg1 problem/arg2]
+                    """);
+
+            Ran result = run(script);
+            assertThat(result.reported()).isEmpty();
+            assertThat(result.exitStatus()).isZero();
+            assertThat(result.printed()).isEqualTo("""
+                    PAPER: 45
+                    PAPER: 45
+                    expect-arg quote-row amount
+                    """);
+        }
+
+        @Test
         @DisplayName("a recursive directory report resumes with the path of each parent")
         void reportsPathsFromNestedFolders() throws IOException {
             String script = writeAScript("report.r3", """

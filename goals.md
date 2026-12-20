@@ -58,25 +58,11 @@ one change at a time with `python3 scripts/timing.py examples before.jar after.j
 (decision 94). Build both jars on the same machine and keep the baseline in
 `spikes/`. Record the figures even when the change is discarded.
 
-**Work done on every call that nothing reads.**
-
-1. **`readNameWrittenAt` runs eagerly** (`Evaluator.java:1108`, from
-   `startCall`, `startInfixCallIfOperatorFollows` and
-   `startInfixCallWithNoneOnLeft`). It reads the block, type-tests what it
-   finds, pulls a `spelling()`, and for a path calls `remaining()` -- a list
-   -- and indexes that. The string it builds is read only when an argument
-   error or NEAR is raised, so `i + 1` in a loop pays for it every iteration
-   and nothing ever looks. `PendingCall` should keep the position and read the
-   name when something asks for it.
-2. **`built.nativeName().equals("do")`** (`Evaluator.java:1163`) compares a
-   string on every native call in the system to find one native, and it is the
-   first conjunct so it always runs. A `reEvaluatesWhatItProduces` on
-   `NativeValue`, false by default and true on `DoNative`, takes it out.
-3. **Every `Frame` allocates an `ArrayDeque`** (`Evaluator.java:1873`), whose
-   no-argument constructor takes a sixteen-element array at once. That is one
-   per function call, per paren and per block pushed, and most frames hold no
-   pending call or one. Take it when the first call is pushed, or link the
-   calls through a field of their own.
+**The remaining lookups by name.** Measure `SlotTable.findPosition` during
+binding and fallback lookup. It scans up to eight names, then uses a
+`HashMap<String, Integer>`. Try open addressing with a string array and
+an integer array if the cost still warrants it. Equal names can be distinct
+strings, especially on the first lookup.
 
 **The lookup done twice.** `findOperatorAt` resolves the next word. If it
 isn't an operator, `takeOneStep` can resolve it again. Measure how much
@@ -85,20 +71,14 @@ slot, check whether a pending call can run, change the block or switch
 the active frame between those two reads.
 
 **Allocation on the path every value takes.** `deliver` wraps every value
-produced in `Optional.of` (`Evaluator.java:909`), `feedWaitingCall` (`:939`)
-returns another on each turn of that loop, `findOperatorAt` returns one per
-value delivered, `requireParameterAccepts` (`:969`) chains a `filter` and an
-`ifPresent` over two capturing lambdas, and `isSwitchedOnFor` (`:976`) builds
+produced in `Optional.of`, `feedWaitingCall` returns another on each turn
+of that loop, `findOperatorAt` returns one per word checked,
+`requireParameterAccepts` chains a `filter` and an
+`ifPresent` over two capturing lambdas, and `isSwitchedOnFor` builds
 an `Optional` and a bound method reference for every argument fed. It is the
 shape decision 38 removed when it took the stream pipelines out, one size
 down, and `invoke` is far too large to inline, so escape analysis does not
 reach the ones that cross it. Null and a boolean say the same thing here.
-
-**The remaining lookups by name.** Measure `SlotTable.findPosition` during
-binding and fallback lookup. It scans up to eight names, then uses a
-`HashMap<String, Integer>`. Try open addressing with a string array and
-an integer array if the cost still warrants it. Equal names can be distinct
-strings, especially on the first lookup.
 
 **The block's storage is a `List`.** `BlockStorage.items` is an `ArrayList`
 (`BlockStorage.java:15`), so `at` (`:74`) is an interface call, then
@@ -109,22 +89,21 @@ of checking.
 
 **Two to measure before touching.**
 
-1. **The pattern switch in `takeOneStep`** (`Evaluator.java:888`) compiles to
+1. **The pattern switch in `takeOneStep`** compiles to
    `SwitchBootstraps.typeSwitch`, a cascade of type tests rather than a jump
    table. `WordValue` is first, which is right, but a literal integer falls
    through all ten cases into `default` and takes two more `instanceof` there,
    and a literal is the commonest value in a loop body. An int tag feeding a
    `tableswitch` would be one jump -- after reading what the bootstrap really
    emits, which may already be better than it looks.
-2. **What a function call allocates**, counted from `startCall` and `push`: a
-   `PendingCall`, its argument list and that list's array, the declared-order
-   list, a `Frame`, the frame's deque and its array, an `OpenCall`, a locals
-   `Context`, its `SlotTable` and that table's two arrays. Eleven or so, where
-   the C writes into a stack it already has. Pooling frames and reusing one
+2. **What a function call allocates.** Measure the `PendingCall`, its argument
+   list and that list's array, the declared-order list, a `Frame`, a
+   `RunningFunction`, a locals `Context`, its `SlotTable` and that table's
+   arrays. The C writes into a stack it already has. Pooling frames and reusing one
    argument buffer per depth is the direction, and the most invasive thing
    here, so it waits for the rest.
 
-**The order.** Start with 1 to 3, then the table, the
+**The order.** Start with the table, then the
 double lookup, allocation and block storage. Profile the remaining work
 before changing dispatch or pooling frames.
 

@@ -1447,6 +1447,54 @@ rule ApplicationResolvesGathering {
         -- leaves the caller counting values.
 }
 
+-- Push_Func in c-do.c saves the word before Do_Args starts. An argument
+-- can replace the call in the block or change a path in place. The error
+-- still names the word that selected the function, before its refinements.
+rule ArgumentErrorsNameTheCallAsEntered {
+    when: application: Application.status transitions_to raised
+    requires: application.failure in {no_arg, expect_arg}
+
+    ensures:
+        application.error.arg1 = call_word_at_entry(application)
+
+    @guidance
+        -- Keep the source position for NEAR. WHERE includes the call
+        -- only once it has accepted its arguments. A function invoked
+        -- again by DO is named by its datatype, as in Get_Type_Word.
+}
+
+-- REBNATIVE(do) in n-control.c marks a function for one more evaluation
+-- when given the function itself or a word, get-word or path reaching it.
+-- A block can return a function as data. It carries no such instruction.
+rule DoCanInvokeAFunctionWithTheFollowingArguments {
+    when: application: Application.status transitions_to ready
+    requires: underlying_native(application.applied) = the_do_native()
+    requires: first_argument_type(application) in {word, get_word, path}
+        or is_any_function(first_argument(application))
+    requires: is_any_function(answer_of_do(application))
+
+    ensures:
+        if is_operator(answer_of_do(application)):
+            raises_invalid_type(application)
+        else:
+            invokes_at_next_position(application, answer_of_do(application))
+}
+
+-- Each evaluation gathers arguments and assignments in its own order.
+-- A nested call finishes before its result goes to the enclosing one.
+rule ResultsResumeTheInnermostWaitingCall {
+    when: step: EvaluationStep.status transitions_to produced
+    requires: step.supplies_application != null
+    requires: not step.infix_follows
+
+    ensures:
+        step.supplies_application = innermost_waiting_application(step.evaluation)
+
+    @guidance
+        -- A paren or function body has its own pending calls. Returning
+        -- from it resumes precisely the caller that was waiting for it.
+}
+
 rule ApplicationInvokes {
     when: application: Application.status transitions_to ready
     ensures:

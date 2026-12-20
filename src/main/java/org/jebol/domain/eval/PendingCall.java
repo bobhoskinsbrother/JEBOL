@@ -5,8 +5,9 @@ import org.jebol.domain.value.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
-final class PendingCall {
+final class PendingCall implements CallSite {
 
     private final Value callee;
     private final ContextSlot slot;
@@ -18,6 +19,15 @@ final class PendingCall {
     private final List<String> mentioned;
 
     private final List<Parameter> parameters;
+    private PendingCall previous;
+
+    void stackOn(PendingCall previous) {
+        this.previous = previous;
+    }
+
+    PendingCall previous() {
+        return previous;
+    }
 
     private PendingCall(
             Value callee,
@@ -38,11 +48,11 @@ final class PendingCall {
     }
 
     private int startedAt = -1;
-    private String calledThrough;
+    private Value calledThrough;
 
-    void startAt(int position, String name) {
+    void startAt(int position, Value calledThrough) {
         this.startedAt = position;
-        this.calledThrough = name;
+        this.calledThrough = calledThrough;
     }
 
     int startedAt() {
@@ -51,7 +61,8 @@ final class PendingCall {
 
     private boolean entered;
 
-    void enter() {
+    @Override
+    public void enter() {
         entered = true;
     }
 
@@ -63,11 +74,8 @@ final class PendingCall {
         if (!entered) {
             return Optional.empty();
         }
-        if (calledThrough != null) {
-            return Optional.of(calledThrough);
-        }
         return callee instanceof AnyFunctionValue
-                ? Optional.of(UNNAMED_CALL)
+                ? Optional.of(nameInArgumentError())
                 : Optional.empty();
     }
 
@@ -80,8 +88,13 @@ final class PendingCall {
         return wanted != null ? wanted.asWrittenInSpec() : NoneValue.none();
     }
 
-    String nameInArgumentError() {
-        return calledThrough != null ? calledThrough : UNNAMED_CALL;
+    @Override
+    public String nameInArgumentError() {
+        return switch (calledThrough) {
+            case AnyWordValue word -> word.spelling();
+            case Datatype type -> type.literalSpelling();
+            case null, default -> UNNAMED_CALL;
+        };
     }
 
     private static final String UNNAMED_CALL = "-unnamed-";
@@ -138,16 +151,16 @@ final class PendingCall {
         return new PendingCall(null, slot, 1, List.of(), false, List.of(), List.of());
     }
 
-    private java.util.function.Consumer<Value> destination;
+    private Consumer<Value> destination;
 
-    static PendingCall makeAssignmentInto(java.util.function.Consumer<Value> destination) {
+    static PendingCall makeAssignmentInto(Consumer<Value> destination) {
         PendingCall call = new PendingCall(
                 null, null, 1, List.of(), false, List.of(), List.of());
         call.destination = destination;
         return call;
     }
 
-    java.util.function.Consumer<Value> destination() {
+    Consumer<Value> destination() {
         return destination;
     }
 

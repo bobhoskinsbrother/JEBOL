@@ -5337,3 +5337,62 @@ gave median savings of −0.28%, −0.42% and −0.36%, with individual pairs
 up to 5.59% apart. We kept every pair in the comparison above, including
 one in which all three jobs took 12% to 23% longer. The repeated wins
 support keeping the change. The size of the gain is less certain.
+
+## 95. What the evaluator keeps for a call
+
+R3's `Push_Func` in `c-do.c` saves the word that selected the function
+before it gathers arguments. An argument can replace the call in the
+running block or change a path in place. Looking up the word by position
+when reporting an error would then name the replacement. Keep the word
+already selected, including the segment before any refinements. Keep the
+position for NEAR and read the spelling only for an error, a trace or a
+stack inspection. Argument checking takes the call itself, which also
+lets it mark the call as entered without allocating a callback.
+
+In `n-control.c`, DO marks certain function results for evaluation.
+`c-do.c` gives the new call its datatype as a name. For example, an
+argument error in `do :copy` names `action!`. JEBOL used to name `copy`.
+The evaluator now checks whether the result is a function before asking
+the native whether it can do this. DO retains that behaviour under a
+different name, spec or refinement, including when APPLY dispatches it.
+An ordinary block returning a function still delivers it as data.
+
+Each frame holds its innermost waiting call. Each such call links to
+the one it interrupted, so completing a call restores its caller before
+invocation. Empty frames need no deque or backing array. When an operator
+has no left operand, the evaluator still distinguishes a chain of
+assignments from a waiting function argument.
+
+On 2026-12-20 we compared each change with the preceding build on Linux
+x86-64, JDK 25. Each cell gives the median time saved and the number of
+faster pairs out of twelve, using the jobs and checks in decision 94.
+
+| Change | Demo sources | Palette JSON | Soundex |
+| --- | ---: | ---: | ---: |
+| Defer reading the call name | 2.20% (8) | 0.84% (9) | 3.42% (9) |
+| Check DO's behaviour only for function results | 0.37% (8) | 1.14% (9) | 2.74% (10) |
+| Link waiting calls | 1.80% (10) | 1.11% (9) | 2.75% (8) |
+
+The smallest change, 0.37% on the demo sources, is within the variation
+seen comparing a jar with itself. We kept the DO change for its behaviour
+through wrappers and the gains on the other two jobs.
+
+We also ran sixteen pairs comparing the build from decision 94 directly
+with all three changes together. The same workloads ran at different
+speeds at different times of day, so only times from the same comparison
+belong together. All outputs matched R3 3.22.5.
+
+| Job | R3 ms | Before ms | After ms | Median time saved | Faster pairs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Index the demo sources | 7.83 | 63.62 | 60.36 | 4.75% | 15/16 |
+| Export the palettes | 13.73 | 116.58 | 111.29 | 4.70% | 14/16 |
+| Index the chapter by sound | 8.99 | 69.84 | 65.85 | 6.19% | 15/16 |
+
+In a separate measurement, four fresh JVMs per build ran
+`scripts/examples.r3` through `Repl.runCommandLine`. The median increase
+in `ThreadMXBean.getCurrentThreadAllocatedBytes()` over the entire run,
+including startup and warmup, was 6,877 MB before these changes, 6,799 MB
+after deferring names, 6,838 MB after changing DO and 6,551 MB after
+linking the calls. Linking alone reduced allocation by 4.2% against its
+immediate predecessor. This counts bytes allocated on the calling thread
+over time. It does not measure peak heap use.

@@ -82,15 +82,17 @@ public final class Evaluator {
         }
     }
 
-    private final Deque<OpenCall> functionsBeingRun = new ArrayDeque<>();
+    private record RunningFunction(PendingCall site, DefinedFunctionValue function, Context locals) {
+        OpenCall describe() {
+            return new OpenCall(site == null ? "" : site.nameInArgumentError(), function, locals);
+        }
+    }
+
+    private final Deque<RunningFunction> functionsBeingRun = new ArrayDeque<>();
 
     private final SymbolTable symbols = new SymbolTable();
 
     private final Deque<Deque<Frame>> walksInProgress = new ArrayDeque<>();
-
-    private String nameOfCallBeingMade = "";
-
-    private String lastWordCalledThrough = "";
 
     public Optional<String> reasonToStop() {
         return interruption.reasonToStop();
@@ -116,7 +118,7 @@ public final class Evaluator {
     }
 
     public List<OpenCall> callsInProgress() {
-        return List.copyOf(functionsBeingRun);
+        return functionsBeingRun.stream().map(RunningFunction::describe).toList();
     }
 
     public List<String> nameEveryCallOpenInnermostFirst() {
@@ -153,7 +155,7 @@ public final class Evaluator {
     }
 
     private Optional<Value> findFunctionRunningIn(Context locals) {
-        for (OpenCall open : functionsBeingRun) {
+        for (RunningFunction open : functionsBeingRun) {
             if (open.locals() == locals) {
                 return Optional.of(open.function());
             }
@@ -162,6 +164,8 @@ public final class Evaluator {
     }
 
     private static final String APPLIED_FUNCTION = "-apply-";
+    private static final CallSite APPLY = () -> APPLIED_FUNCTION;
+    private static final CallSite CATCH = () -> "catch";
 
     private List<String> nameEveryCallOpen(Deque<Frame> innermostWalk) {
         List<String> named = new ArrayList<>();
@@ -372,12 +376,12 @@ public final class Evaluator {
         return switch (callee) {
             case DefinedFunctionValue function -> {
                 List<Parameter> parameters = function.parameters();
-                checkArgumentTypes(parameters, arguments, APPLIED_FUNCTION);
+                checkArgumentTypes(parameters, arguments, APPLY);
                 Context locals = function.makeFreshCallFrame();
                 bindArgumentsPositionally(locals, function, arguments);
                 AnyBlockValue running = findBodyThisCallRuns(function, locals);
                 lendFrameToFunction(function, locals);
-                functionsBeingRun.push(new OpenCall("", function, locals));
+                functionsBeingRun.push(new RunningFunction(null, function, locals));
                 try {
                     yield walk(running, locals, 1, null, APPLIED_FUNCTION_BODY);
                 } catch (ReturnSignal returned) {
@@ -397,7 +401,7 @@ public final class Evaluator {
             return applyFunction(handler, List.of(caught, carriedName));
         }
         List<Value> valueAndName = List.of(caught, carriedName);
-        checkArgumentTypes(function.parameters(), valueAndName, "catch");
+        checkArgumentTypes(function.parameters(), valueAndName, CATCH);
         long positionalArity = function.parameters().stream()
                 .filter(Parameter::consumesArgument)
                 .filter(parameter -> parameter.owningRefinement().isEmpty())
@@ -756,8 +760,8 @@ public final class Evaluator {
                 }
 
                 if (frame.stopped || frame.atEnd()) {
-                    if (!frame.stopped && !frame.pendingCalls.isEmpty()) {
-                        PendingCall gathering = frame.pendingCalls.peek();
+                    if (!frame.stopped && frame.pending != null) {
+                        PendingCall gathering = frame.pending;
                         if (gathering.takesNextValueAsWritten()) {
                             deliver(frame, UnsetValue.unset(), frames);
                             continue;
@@ -785,7 +789,7 @@ public final class Evaluator {
                     continue;
                 }
 
-                PendingCall gathering = frame.pendingCalls.peek();
+                PendingCall gathering = frame.pending;
                 if (gathering != null && gathering.wantsUnevaluated(frame.current())) {
                     Value unevaluated = frame.current();
                     frame.advance();
@@ -871,14 +875,12 @@ public final class Evaluator {
         if (being != null) {
             functionsCalled++;
             lendFrameToFunction(being, context);
-            functionsBeingRun.push(new OpenCall(nameOfCallBeingMade, being, context));
-            nameOfCallBeingMade = "";
-            lastWordCalledThrough = "";
+            functionsBeingRun.push(new RunningFunction(parent.callBeingMade, being, context));
         }
     }
 
     private Context findFrameThisCallTakesOverFrom(DefinedFunctionValue function) {
-        for (OpenCall open : functionsBeingRun) {
+        for (RunningFunction open : functionsBeingRun) {
             if (open.function() == function) {
                 return open.locals();
             }
@@ -892,7 +894,7 @@ public final class Evaluator {
         }
     }
 
-    private void handBackFrameTakenOverBy(OpenCall ending) {
+    private void handBackFrameTakenOverBy(RunningFunction ending) {
         if (ending.function() instanceof ClosureValue) {
             return;
         }
@@ -935,7 +937,7 @@ public final class Evaluator {
             case ErrorValue raised -> throw new Raised(raised);
             default -> input instanceof AnyFunctionValue
                             && !(input instanceof OperatorValue)
-                    ? callWithoutName(frame, frames, input)
+                    ? startCall(frame, frames, input, null)
                     : StepOutcome.of(input);
         };
     }
@@ -953,25 +955,27 @@ public final class Evaluator {
     }
 
     private boolean startInfixCallIfOperatorFollows(Frame frame, Value left) {
-        PendingCall waiting = frame.pendingCalls.peek();
+        PendingCall waiting = frame.pending;
         if (waiting != null && waiting.isInfix()) {
             return false;
         }
-        Optional<OperatorValue> operator = findOperatorAt(frame);
+        if (frame.atEnd() || !(frame.current() instanceof WordValue word)) {
+            return false;
+        }
+        Optional<OperatorValue> operator = findOperatorAt(word);
         if (operator.isEmpty()) {
             return false;
         }
         int wroteOperatorAt = frame.position;
         frame.advance();
         PendingCall infix = PendingCall.makeInfix(operator.orElseThrow(), left);
-        infix.startAt(wroteOperatorAt,
-                readNameWrittenAt(frame, wroteOperatorAt, OPERATOR_TAKES_NO_REFINEMENT));
-        frame.pendingCalls.push(infix);
+        infix.startAt(wroteOperatorAt, word);
+        frame.pushCall(infix);
         return true;
     }
 
     private Optional<Value> feedWaitingCall(Frame frame, Value arriving, Deque<Frame> frames) {
-        PendingCall waiting = frame.pendingCalls.peek();
+        PendingCall waiting = frame.pending;
         if (waiting == null) {
             finishExpression(frame, arriving);
             return Optional.empty();
@@ -981,7 +985,7 @@ public final class Evaluator {
         if (!waiting.isSatisfied()) {
             return Optional.empty();
         }
-        frame.pendingCalls.pop();
+        frame.pending = waiting.previous();
         frame.callBeingMade = waiting;
         StepOutcome outcome = invoke(frame, waiting, frames);
         if (isStillRunningHavingPushedBody(outcome)) {
@@ -1004,7 +1008,7 @@ public final class Evaluator {
         waiting.findParameterBeingFilled()
                 .filter(parameter -> isSwitchedOnFor(waiting, parameter))
                 .ifPresent(parameter -> refuseUnlessAccepted(
-                        parameter, arriving, waiting.nameInArgumentError()));
+                        parameter, arriving, waiting));
     }
 
     private boolean isSwitchedOnFor(PendingCall waiting, Parameter parameter) {
@@ -1015,13 +1019,7 @@ public final class Evaluator {
         return !(outcome instanceof StepOutcome.Produced);
     }
 
-    private Optional<OperatorValue> findOperatorAt(Frame frame) {
-        if (frame.atEnd()) {
-            return Optional.empty();
-        }
-        if (!(frame.current() instanceof WordValue word)) {
-            return Optional.empty();
-        }
+    private Optional<OperatorValue> findOperatorAt(WordValue word) {
         ContextSlot slot = word.findBoundSlotOrNone();
         if (slot == null) {
             return Optional.empty();
@@ -1029,12 +1027,6 @@ public final class Evaluator {
         return slot.value() instanceof OperatorValue operator
                 ? Optional.of(operator)
                 : Optional.empty();
-    }
-
-    private StepOutcome callWithoutName(
-            Frame frame, Deque<Frame> frames, Value callee) {
-        lastWordCalledThrough = "";
-        return startCall(frame, frames, callee, List.of());
     }
 
     private StepOutcome evaluateWord(
@@ -1048,24 +1040,22 @@ public final class Evaluator {
             if (frame.startedThisValueAt <= 1) {
                 throw Raised.of(EvaluationFailure.NO_OP_ARG, word);
             }
-            startInfixCallWithNoneOnLeft(frame, operator);
+            startInfixCallWithNoneOnLeft(frame, operator, word);
             return StepOutcome.waiting();
         }
         if (!(bound instanceof AnyFunctionValue)) {
             return StepOutcome.of(bound);
         }
-        lastWordCalledThrough = word.spelling();
-        return startCall(frame, frames, bound, List.of());
+        return startCall(frame, frames, bound, word);
     }
 
-    private void startInfixCallWithNoneOnLeft(Frame frame, OperatorValue operator) {
-        if (frame.pendingCalls.stream().allMatch(PendingCall::isAssignment)) {
+    private void startInfixCallWithNoneOnLeft(Frame frame, OperatorValue operator, AnyWordValue word) {
+        if (frame.hasOnlyAssignmentsPending()) {
             frame.ranStrandedOperator = true;
         }
         PendingCall infix = PendingCall.makeInfix(operator, NoneValue.none());
-        infix.startAt(frame.startedThisValueAt, readNameWrittenAt(
-                frame, frame.startedThisValueAt, OPERATOR_TAKES_NO_REFINEMENT));
-        frame.pendingCalls.push(infix);
+        infix.startAt(frame.startedThisValueAt, word);
+        frame.pushCall(infix);
     }
 
     private Value evaluateGetWord(AnyWordValue word) {
@@ -1080,7 +1070,7 @@ public final class Evaluator {
         if (slot.isItsContextsOwnSelf()) {
             throw Raised.of(EvaluationFailure.SELF_PROTECTED);
         }
-        frame.pendingCalls.push(PendingCall.makeAssignment(slot));
+        frame.pushCall(PendingCall.makeAssignment(slot));
         return StepOutcome.waiting();
     }
 
@@ -1105,16 +1095,15 @@ public final class Evaluator {
     }
 
     private StepOutcome startCall(
-            Frame frame, Deque<Frame> frames, Value callee, List<String> refinements) {
-        return startCall(frame, frames, callee, refinements, refinements);
+            Frame frame, Deque<Frame> frames, Value callee, Value calledBy) {
+        return startCall(frame, frames, callee, calledBy, List.of(), List.of());
     }
 
     private StepOutcome startCall(
-            Frame frame, Deque<Frame> frames, Value callee,
+            Frame frame, Deque<Frame> frames, Value callee, Value calledBy,
             List<String> refinements, List<String> mentioned) {
         PendingCall call = PendingCall.prefix(callee, refinements, mentioned);
-        call.startAt(frame.startedThisValueAt,
-                readNameWrittenAt(frame, frame.startedThisValueAt, mentioned.size()));
+        call.startAt(frame.startedThisValueAt, calledBy);
         if (needsNoArguments(call)) {
             frame.callBeingMade = call;
             StepOutcome outcome = invoke(frame, call, frames);
@@ -1123,33 +1112,13 @@ public final class Evaluator {
             }
             return outcome;
         }
-        frame.pendingCalls.push(call);
+        frame.pushCall(call);
         return StepOutcome.waiting();
     }
 
     private static boolean needsNoArguments(
             PendingCall call) {
         return call.isSatisfied();
-    }
-
-    private static final int OPERATOR_TAKES_NO_REFINEMENT = 0;
-
-    private String readNameWrittenAt(Frame frame, int position, int refinementsWritten) {
-        if (position < frame.code.index() || position > frame.code.storageLength()) {
-            return null;
-        }
-        Value written = frame.code.storage().at(position);
-        if (written instanceof AnyWordValue word) {
-            return word.spelling();
-        }
-        if (written instanceof PathValue path) {
-            int reachingFunction = path.remaining().size() - refinementsWritten - 1;
-            if (reachingFunction >= 0
-                    && path.remaining().get(reachingFunction) instanceof AnyWordValue reached) {
-                return reached.spelling();
-            }
-        }
-        return null;
     }
 
     private static boolean isUnsetOrEnd(Value given) {
@@ -1188,25 +1157,22 @@ public final class Evaluator {
                     trace.call(built.nativeName(), built, ordered);
                 }
                 Value produced = runNative(built, ordered, frame.context,
-                        EVERY_ARGUMENT_IS_CHECKED, call.nameInArgumentError(), call::enter);
+                        EVERY_ARGUMENT_IS_CHECKED, call);
                 if (trace.isOn()) {
                     trace.traceAnswer(built.nativeName(), produced);
                 }
-                yield built.nativeName().equals("do")
-                        && produced instanceof AnyFunctionValue
+                yield produced instanceof AnyFunctionValue
+                        && built.canReevaluateResult()
                         && !ordered.isEmpty()
-                        && asksForReEvaluation(ordered.get(0))
+                        && asksForReEvaluation(ordered.getFirst())
                         ? reEvaluate(frame, frames, produced)
                         : StepOutcome.of(produced);
             }
             case OperatorValue operator -> StepOutcome.of(invokeUnderlying(
-                    operator, ordered, frame.context,
-                    call.nameInArgumentError(), call::enter));
+                    operator, ordered, frame.context, call));
             case DefinedFunctionValue function -> {
-                nameOfCallBeingMade = lastWordCalledThrough;
                 if (trace.isOn()) {
-                    trace.call(nameOfCallBeingMade == null
-                            ? "?" : nameOfCallBeingMade, function, ordered);
+                    trace.call(call.nameInArgumentError(), function, ordered);
                 }
                 yield runFunction(frames, function, call, ordered);
             }
@@ -1218,23 +1184,21 @@ public final class Evaluator {
         if (function instanceof OperatorValue) {
             throw Raised.of(EvaluationFailure.INVALID_TYPE, function.datatype());
         }
-        return startCall(frame, frames, function, List.of());
+        return startCall(frame, frames, function, function.datatype());
     }
 
     private Value invokeUnderlying(
             OperatorValue operator, List<Value> arguments, Context context) {
-        return invokeUnderlying(operator, arguments, context, APPLIED_FUNCTION, NOBODY_IS_WAITING_TO_HEAR);
+        return invokeUnderlying(operator, arguments, context, APPLY);
     }
 
-    private static final Runnable NOBODY_IS_WAITING_TO_HEAR = () -> { };
-
     private Value invokeUnderlying(OperatorValue operator, List<Value> arguments,
-            Context context, String calledAs, Runnable onceArgumentsPass) {
+            Context context, CallSite site) {
         return switch (operator.underlying()) {
             case NativeValue built -> runNative(built, arguments, context,
-                    LEFT_OPERAND_IS_NOT_CHECKED, calledAs, onceArgumentsPass);
+                    LEFT_OPERAND_IS_NOT_CHECKED, site);
             case DefinedFunctionValue function -> {
-                onceArgumentsPass.run();
+                site.enter();
                 yield applyFunction(function, arguments);
             }
             default -> throw Raised.of(EvaluationFailure.INVALID_ARG, operator);
@@ -1247,15 +1211,14 @@ public final class Evaluator {
 
     private Value runNative(
             NativeValue built, List<Value> arguments, Context context) {
-        return runNative(built, arguments, context, EVERY_ARGUMENT_IS_CHECKED,
-                APPLIED_FUNCTION, NOBODY_IS_WAITING_TO_HEAR);
+        return runNative(built, arguments, context, EVERY_ARGUMENT_IS_CHECKED, APPLY);
     }
 
     private Value runNative(NativeValue built, List<Value> arguments, Context context,
-            int checkedFrom, String calledAs, Runnable onceArgumentsPass) {
-        checkArgumentTypes(built, arguments, calledAs, checkedFrom);
+            int checkedFrom, CallSite site) {
+        checkArgumentTypes(built, arguments, site, checkedFrom);
         RefinedCallable behaviour = built.behaviour();
-        onceArgumentsPass.run();
+        site.enter();
         nativesCalled++;
         Value produced;
         try {
@@ -1285,7 +1248,7 @@ public final class Evaluator {
             List<Value> arguments) {
         List<String> refinements = call.refinements();
         checkArgumentTypes(function.parameters(),
-                refinements::contains, arguments, call.nameInArgumentError());
+                refinements::contains, arguments, call);
         call.enter();
         Context locals = function.makeFreshCallFrame();
         fillFrameFromCall(locals, function, refinements, arguments);
@@ -1322,28 +1285,28 @@ public final class Evaluator {
     }
 
     private void checkArgumentTypes(
-            NativeValue built, List<Value> arguments, String calleeName, int checkedFrom) {
+            NativeValue built, List<Value> arguments, CallSite site, int checkedFrom) {
         checkArgumentTypes(built.parameters(), built.askedRefinements()::contains,
-                arguments, calleeName, checkedFrom);
+                arguments, site, checkedFrom);
     }
 
     private static final Predicate<String> NOTHING_WAS_ASKED_FOR = asked -> false;
 
     private void checkArgumentTypes(
-            List<Parameter> parameters, List<Value> arguments, String calleeName) {
-        checkArgumentTypes(parameters, NOTHING_WAS_ASKED_FOR, arguments, calleeName,
+            List<Parameter> parameters, List<Value> arguments, CallSite site) {
+        checkArgumentTypes(parameters, NOTHING_WAS_ASKED_FOR, arguments, site,
                 EVERY_ARGUMENT_IS_CHECKED);
     }
 
     private void checkArgumentTypes(
             List<Parameter> parameters, Predicate<String> asked,
-            List<Value> arguments, String calleeName) {
-        checkArgumentTypes(parameters, asked, arguments, calleeName, EVERY_ARGUMENT_IS_CHECKED);
+            List<Value> arguments, CallSite site) {
+        checkArgumentTypes(parameters, asked, arguments, site, EVERY_ARGUMENT_IS_CHECKED);
     }
 
     private void checkArgumentTypes(
             List<Parameter> parameters, Predicate<String> asked,
-            List<Value> arguments, String calleeName, int checkedFrom) {
+            List<Value> arguments, CallSite site, int checkedFrom) {
         int at = 0;
         for (Parameter parameter : parameters) {
             if (!parameter.consumesArgument()) {
@@ -1358,14 +1321,15 @@ public final class Evaluator {
                 return;
             }
             if (at >= checkedFrom) {
-                refuseUnlessAccepted(parameter, arguments.get(at), calleeName);
+                refuseUnlessAccepted(parameter, arguments.get(at), site);
             }
             at++;
         }
     }
 
-    private void refuseUnlessAccepted(Parameter parameter, Value argument, String calleeName) {
+    private void refuseUnlessAccepted(Parameter parameter, Value argument, CallSite site) {
         if (!parameter.accepts(argument.datatype())) {
+            String calleeName = site.nameInArgumentError();
             throw new Raised(ErrorValue.of(
                     EvaluationFailure.EXPECT_ARG.category(),
                     EvaluationFailure.EXPECT_ARG.errorId(),
@@ -1386,7 +1350,7 @@ public final class Evaluator {
         }
         return startCall(
                 frame, frames,
-                refine(selection),
+                refine(selection), selection.calledBy(),
                 selection.refinements(), selection.mentioned());
     }
 
@@ -1437,7 +1401,7 @@ public final class Evaluator {
         if (frame.atEnd()) {
             throw Raised.of(EvaluationFailure.NEED_VALUE, path);
         }
-        frame.pendingCalls.push(PendingCall.makeAssignmentInto(
+        frame.pushCall(PendingCall.makeAssignmentInto(
                 written -> writeThroughPath(frame, path, written)));
         return StepOutcome.waiting();
     }
@@ -1902,7 +1866,7 @@ public final class Evaluator {
         private final AnyBlockValue code;
         private final Context context;
         private final int depth;
-        private final Deque<PendingCall> pendingCalls = new ArrayDeque<>();
+        private PendingCall pending;
 
         private int position;
         private Value lastResult = UnsetValue.unset();
@@ -1920,6 +1884,20 @@ public final class Evaluator {
             this.context = context;
             this.depth = depth;
             this.position = code.index();
+        }
+
+        void pushCall(PendingCall call) {
+            call.stackOn(pending);
+            pending = call;
+        }
+
+        boolean hasOnlyAssignmentsPending() {
+            for (PendingCall call = pending; call != null; call = call.previous()) {
+                if (!call.isAssignment()) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         boolean atEnd() {

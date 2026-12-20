@@ -34,6 +34,11 @@ public record AskedNative(NativeValue asked, Set<String> askedRefinements) imple
     }
 
     @Override
+    public boolean canReevaluateResult() {
+        return asked.canReevaluateResult();
+    }
+
+    @Override
     public NativeValue withoutAskedRefinements() {
         return asked.withoutAskedRefinements();
     }
