@@ -12,12 +12,14 @@ import java.util.*;
  */
 public final class BlockStorage extends ProtectableStorage {
 
-    private final List<Value> items;
+    private static final Value[] EMPTY = new Value[0];
+    private Value[] items;
+    private int size;
 
     private final Set<Integer> lineBreaks = new HashSet<>();
 
     public BlockStorage() {
-        this.items = new ArrayList<>();
+        items = EMPTY;
     }
 
     /**
@@ -32,30 +34,27 @@ public final class BlockStorage extends ProtectableStorage {
      * whatever put it there.
      */
     public BlockStorage(Collection<? extends Value> initialItems) {
-        int at = 0;
-        for (Value item : initialItems) {
-            if (item == null) {
+        items = initialItems.toArray(Value[]::new);
+        size = items.length;
+        for (int at = 0; at < size; at++) {
+            if (items[at] == null) {
                 throw new IllegalArgumentException(
                         "a block cannot hold null: position " + (at + 1) + " of "
                                 + initialItems.size() + " is absent rather than a value, "
                                 + "and unset! is how REBOL says that");
             }
-            at++;
-        }
-        this.items = new ArrayList<>(initialItems);
-        for (int position = 1; position <= items.size(); position++) {
-            markIfCellIsMarked(position);
+            markIfCellIsMarked(at + 1);
         }
     }
 
     private void markIfCellIsMarked(int oneBasedIndex) {
-        if (LineMarks.isMarked(items.get(oneBasedIndex - 1))) {
+        if (LineMarks.isMarked(items[oneBasedIndex - 1])) {
             lineBreaks.add(oneBasedIndex);
         }
     }
 
     private void takeMarkOfCell(int oneBasedIndex) {
-        if (LineMarks.isMarked(items.get(oneBasedIndex - 1))) {
+        if (LineMarks.isMarked(items[oneBasedIndex - 1])) {
             lineBreaks.add(oneBasedIndex);
         } else {
             lineBreaks.remove(oneBasedIndex);
@@ -67,23 +66,23 @@ public final class BlockStorage extends ProtectableStorage {
     }
 
     public int length() {
-        return items.size();
+        return size;
     }
 
     /** The value at a 1-based position. */
     public Value at(int oneBasedIndex) {
-        return items.get(oneBasedIndex - 1);
+        return items[Objects.checkIndex(oneBasedIndex - 1, size)];
     }
 
     public void set(int oneBasedIndex, Value value) {
         admitChange();
-        items.set(oneBasedIndex - 1, value);
+        items[Objects.checkIndex(oneBasedIndex - 1, size)] = value;
         takeMarkOfCell(oneBasedIndex);
     }
 
     public void replaceKeepingMark(int oneBasedIndex, Value value) {
         admitChange();
-        items.set(oneBasedIndex - 1, LineMarks.withMark(value, breaksLineAt(oneBasedIndex)));
+        items[Objects.checkIndex(oneBasedIndex - 1, size)] = LineMarks.withMark(value, breaksLineAt(oneBasedIndex));
     }
 
     /**
@@ -96,31 +95,48 @@ public final class BlockStorage extends ProtectableStorage {
      * block unbinds as any other does.
      */
     public void rebindAt(int oneBasedIndex, AnyWordValue word) {
-        items.set(oneBasedIndex - 1, LineMarks.withMark(word, breaksLineAt(oneBasedIndex)));
+        items[Objects.checkIndex(oneBasedIndex - 1, size)] = LineMarks.withMark(word, breaksLineAt(oneBasedIndex));
     }
 
     public void append(Value value) {
         admitChange();
-        items.add(value);
-        markIfCellIsMarked(items.size());
+        appendBeneathAnyProtection(value);
     }
 
     /** Appends as the runtime's own C does, which never asks whether a script protected the block. */
     public void appendBeneathAnyProtection(Value value) {
-        items.add(value);
-        markIfCellIsMarked(items.size());
+        ensureCapacity(size + 1);
+        items[size++] = value;
+        markIfCellIsMarked(size);
+    }
+
+    private void ensureCapacity(int required) {
+        if (required > items.length) {
+            int capacity = Math.max(4, items.length + items.length / 2);
+            items = Arrays.copyOf(items, Math.max(required, capacity));
+        }
+    }
+
+    private void makeRoom(int oneBasedIndex, int count) {
+        int at = Objects.checkIndex(oneBasedIndex - 1, size + 1);
+        ensureCapacity(size + count);
+        System.arraycopy(items, at, items, at + count, size - at);
+        size += count;
+        moveLineBreaksFrom(oneBasedIndex, count);
     }
 
     public void insertAt(int oneBasedIndex, Value value) {
         admitChange();
-        items.add(oneBasedIndex - 1, value);
-        moveLineBreaksFrom(oneBasedIndex, 1);
+        makeRoom(oneBasedIndex, 1);
+        items[oneBasedIndex - 1] = value;
         markIfCellIsMarked(oneBasedIndex);
     }
 
     public Value removeAt(int oneBasedIndex) {
         admitChange();
-        Value removed = items.remove(oneBasedIndex - 1);
+        Value removed = at(oneBasedIndex);
+        System.arraycopy(items, oneBasedIndex, items, oneBasedIndex - 1, size - oneBasedIndex);
+        items[--size] = null;
         lineBreaks.remove(oneBasedIndex);
         moveLineBreaksFrom(oneBasedIndex + 1, -1);
         return removed;
@@ -172,10 +188,14 @@ public final class BlockStorage extends ProtectableStorage {
             BlockStorage marksFrom, int marksFromIndex) {
 
         admitChange();
-        moveLineBreaksFrom(oneBasedIndex, incoming.size());
+        makeRoom(oneBasedIndex, incoming.size());
         for (int offset = 0; offset < incoming.size(); offset++) {
-            items.add(oneBasedIndex - 1 + offset, incoming.get(offset));
-            if (marksFrom != null && marksFrom.breaksLineAt(marksFromIndex + offset)) {
+            items[oneBasedIndex - 1 + offset] = incoming.get(offset);
+            int source = marksFromIndex + offset;
+            if (marksFrom == this && source >= oneBasedIndex) {
+                source += incoming.size();
+            }
+            if (marksFrom != null && marksFrom.breaksLineAt(source)) {
                 lineBreaks.add(oneBasedIndex + offset);
             } else {
                 markIfCellIsMarked(oneBasedIndex + offset);
@@ -185,8 +205,8 @@ public final class BlockStorage extends ProtectableStorage {
 
     /** The marks, read out so a caller that reorders the items can put them back. */
     public List<Boolean> lineBreaksFromHead() {
-        List<Boolean> marks = new ArrayList<>(items.size());
-        for (int at = 1; at <= items.size(); at++) {
+        List<Boolean> marks = new ArrayList<>(size);
+        for (int at = 1; at <= size; at++) {
             marks.add(breaksLineAt(at));
         }
         return marks;
@@ -200,8 +220,8 @@ public final class BlockStorage extends ProtectableStorage {
     }
 
     public void markFreshlyReadAt(int oneBasedIndex) {
-        if (oneBasedIndex >= 1 && oneBasedIndex <= items.size()
-                && items.get(oneBasedIndex - 1) instanceof CopiesItsCell fresh) {
+        if (oneBasedIndex >= 1 && oneBasedIndex <= size
+                && items[oneBasedIndex - 1] instanceof CopiesItsCell fresh) {
             fresh.markInPlace();
             lineBreaks.add(oneBasedIndex);
             return;
@@ -215,18 +235,18 @@ public final class BlockStorage extends ProtectableStorage {
         } else {
             lineBreaks.remove(oneBasedIndex);
         }
-        if (oneBasedIndex >= 1 && oneBasedIndex <= items.size()) {
-            items.set(oneBasedIndex - 1, LineMarks.withMark(items.get(oneBasedIndex - 1), breaks));
+        if (oneBasedIndex >= 1 && oneBasedIndex <= size) {
+            items[oneBasedIndex - 1] = LineMarks.withMark(items[oneBasedIndex - 1], breaks);
         }
     }
 
     /** A snapshot. Mutating the result does not touch this storage. */
     public List<Value> snapshot() {
-        return List.copyOf(items);
+        return List.of(size == items.length ? items : Arrays.copyOf(items, size));
     }
 
     @Override
     public String toString() {
-        return "BlockStorage(" + items.size() + " items)";
+        return "BlockStorage(" + size + " items)";
     }
 }

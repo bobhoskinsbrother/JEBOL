@@ -426,6 +426,22 @@ rule InfixOperatorContinuesTheWalk {
         -- 2 rather than 6.
 }
 
+-- Looking ahead to decide whether to continue an expression does not
+-- commit the evaluator to the next word. Finishing the current call can
+-- change the code, the binding or the contents of the slot.
+rule AStepReadsTheCodeAndBindingWhenItRuns {
+    when: step: EvaluationStep.created
+    requires: step.status = pending
+    ensures:
+        step.input = value_at(step.evaluation.code, step.input_position)
+
+    @guidance
+        -- Look up a newly selected word in the active frame. Two names
+        -- that compare equal after case folding share a slot even after
+        -- the context grows. A shared hash alone cannot identify a word.
+        -- Literal values retain their datatype and their line marks.
+}
+
 -- An operator reached with nothing on its left -- not as the infix
 -- continuation of a value just produced, but as a step of its own -- does
 -- one of two things, and which depends only on where it stands in its
@@ -1493,6 +1509,21 @@ rule ResultsResumeTheInnermostWaitingCall {
     @guidance
         -- A paren or function body has its own pending calls. Returning
         -- from it resumes precisely the caller that was waiting for it.
+}
+
+-- Arguments belong to the call gathering them. A nested evaluation can
+-- return, raise or throw while its caller still has arguments to gather.
+rule GatheredArgumentsSurviveNestedCalls {
+    when: application: Application.status transitions_to ready
+    ensures:
+        for argument in application.arguments:
+            argument.value = value_gathered_for_this_call(application, argument)
+
+    @guidance
+        -- Each call starts empty apart from a supplied left operand.
+        -- A quoted argument consumes the written cell. A disabled
+        -- refinement consumes its argument without passing it on.
+        -- A returned closure keeps its locals across subsequent calls.
 }
 
 rule ApplicationInvokes {

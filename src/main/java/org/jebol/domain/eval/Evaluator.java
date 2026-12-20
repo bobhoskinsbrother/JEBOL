@@ -943,15 +943,17 @@ public final class Evaluator {
     }
 
     private void deliver(Frame frame, Value produced, Deque<Frame> frames) {
-        Optional<Value> carrying = Optional.of(produced);
-        while (carrying.isPresent() && !startInfixCallIfOperatorFollows(frame, carrying.get())) {
-            carrying = feedWaitingCall(frame, carrying.get(), frames);
+        Value carrying = produced;
+        while (carrying != null && !startInfixCallIfOperatorFollows(frame, carrying)) {
+            carrying = feedWaitingCall(frame, carrying, frames);
         }
     }
 
     private void deliverAsWritten(Frame frame, Value written, Deque<Frame> frames) {
-        feedWaitingCall(frame, written, frames)
-                .ifPresent(result -> deliver(frame, result, frames));
+        Value result = feedWaitingCall(frame, written, frames);
+        if (result != null) {
+            deliver(frame, result, frames);
+        }
     }
 
     private boolean startInfixCallIfOperatorFollows(Frame frame, Value left) {
@@ -962,37 +964,37 @@ public final class Evaluator {
         if (frame.atEnd() || !(frame.current() instanceof WordValue word)) {
             return false;
         }
-        Optional<OperatorValue> operator = findOperatorAt(word);
-        if (operator.isEmpty()) {
+        OperatorValue operator = findOperatorAt(word);
+        if (operator == null) {
             return false;
         }
         int wroteOperatorAt = frame.position;
         frame.advance();
-        PendingCall infix = PendingCall.makeInfix(operator.orElseThrow(), left);
+        PendingCall infix = PendingCall.makeInfix(operator, left);
         infix.startAt(wroteOperatorAt, word);
         frame.pushCall(infix);
         return true;
     }
 
-    private Optional<Value> feedWaitingCall(Frame frame, Value arriving, Deque<Frame> frames) {
+    private Value feedWaitingCall(Frame frame, Value arriving, Deque<Frame> frames) {
         PendingCall waiting = frame.pending;
         if (waiting == null) {
             finishExpression(frame, arriving);
-            return Optional.empty();
+            return null;
         }
         requireParameterAccepts(waiting, arriving);
         waiting.accept(arriving);
         if (!waiting.isSatisfied()) {
-            return Optional.empty();
+            return null;
         }
         frame.pending = waiting.previous();
         frame.callBeingMade = waiting;
         StepOutcome outcome = invoke(frame, waiting, frames);
-        if (isStillRunningHavingPushedBody(outcome)) {
-            return Optional.empty();
+        if (outcome instanceof StepOutcome.Produced(Value result)) {
+            frame.callBeingMade = null;
+            return result;
         }
-        frame.callBeingMade = null;
-        return Optional.of(((StepOutcome.Produced) outcome).value());
+        return null;
     }
 
     private static void finishExpression(Frame frame, Value result) {
@@ -1005,28 +1007,20 @@ public final class Evaluator {
     }
 
     private void requireParameterAccepts(PendingCall waiting, Value arriving) {
-        waiting.findParameterBeingFilled()
-                .filter(parameter -> isSwitchedOnFor(waiting, parameter))
-                .ifPresent(parameter -> refuseUnlessAccepted(
-                        parameter, arriving, waiting));
+        Parameter parameter = waiting.findParameterBeingFilled();
+        if (parameter != null && isSwitchedOnFor(waiting, parameter)) {
+            refuseUnlessAccepted(parameter, arriving, waiting);
+        }
     }
 
     private boolean isSwitchedOnFor(PendingCall waiting, Parameter parameter) {
-        return parameter.owningRefinement().map(waiting.refinements()::contains).orElse(true);
+        Optional<String> owner = parameter.owningRefinement();
+        return owner.isEmpty() || waiting.refinements().contains(owner.orElseThrow());
     }
 
-    private static boolean isStillRunningHavingPushedBody(StepOutcome outcome) {
-        return !(outcome instanceof StepOutcome.Produced);
-    }
-
-    private Optional<OperatorValue> findOperatorAt(WordValue word) {
+    private OperatorValue findOperatorAt(WordValue word) {
         ContextSlot slot = word.findBoundSlotOrNone();
-        if (slot == null) {
-            return Optional.empty();
-        }
-        return slot.value() instanceof OperatorValue operator
-                ? Optional.of(operator)
-                : Optional.empty();
+        return slot != null && slot.value() instanceof OperatorValue operator ? operator : null;
     }
 
     private StepOutcome evaluateWord(

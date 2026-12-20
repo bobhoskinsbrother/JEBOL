@@ -49,6 +49,36 @@ class TheCommandLineAsRebolsHostReadsItEndToEndTest {
     class TheScriptsOwnContext {
 
         @Test
+        @DisplayName("a stock report inserts a duplicate row and resumes after a cancelled order")
+        void printsTheStockReport() throws IOException {
+            String script = writeAScript("stock.r3", """
+                    Rebol []
+                    rate: 3
+                    invoice: func [name quantity /local amount] [
+                        if negative? quantity [return rejoin [name ": cancelled"]]
+                        amount: quantity * rate
+                        rejoin [name ": " amount]
+                    ]
+                    lines: copy []
+                    foreach [name count] ["Pens" 4 "Paper" -1 "Tape" 2] [
+                        append lines invoice name count
+                    ]
+                    insert next lines copy/part lines 1
+                    foreach line lines [print line]
+                    """);
+
+            Ran result = run(script);
+            assertThat(result.exitStatus()).isZero();
+            assertThat(result.reported()).isEmpty();
+            assertThat(result.printed()).isEqualTo("""
+                    Pens: 12
+                    Pens: 12
+                    Paper: cancelled
+                    Tape: 6
+                    """);
+        }
+
+        @Test
         @DisplayName("an invoice script dispatches a formatter and reports a rejected amount by name")
         void formatsAnInvoiceAndReportsTheFailedCall() throws IOException {
             String script = writeAScript("invoice.r3", """

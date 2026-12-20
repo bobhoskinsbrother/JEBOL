@@ -8,6 +8,7 @@ import org.jebol.domain.value.GetWordValue;
 import org.jebol.domain.value.PathValue;
 import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.StringValue;
+import org.jebol.domain.value.Value;
 import org.jebol.domain.value.WordValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CallsWaitingForArgumentsTest {
 
@@ -59,6 +61,23 @@ class CallsWaitingForArgumentsTest {
         assertThat(evaluator.evaluateOrRaise(code, context)).isSameAs(label);
         assertThat(context.findSlotFor("original").value()).isSameAs(label);
         assertThat(context.findSlotFor("copy").value()).isSameAs(label);
+    }
+
+    @Test
+    @DisplayName("a completed call's arguments remain immutable when another call uses the same function")
+    void keepsDeliveredArgumentsIndependent() {
+        FunctionValue function = identity();
+        PendingCall first = PendingCall.prefix(function, List.of(), List.of());
+        StringValue saved = StringValue.of("first");
+        first.accept(saved);
+        List<Value> delivered = first.listArgumentsInDeclaredOrder();
+
+        PendingCall next = PendingCall.prefix(function, List.of(), List.of());
+        StringValue replacement = StringValue.of("second");
+        next.accept(replacement);
+        assertThat(next.listArgumentsInDeclaredOrder()).containsExactly(replacement);
+        assertThat(delivered).containsExactly(saved);
+        assertThatThrownBy(delivered::removeFirst).isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

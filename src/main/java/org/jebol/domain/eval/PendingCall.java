@@ -11,7 +11,10 @@ final class PendingCall implements CallSite {
 
     private final Value callee;
     private final ContextSlot slot;
-    private final List<Value> arguments = new ArrayList<>();
+    private Value first;
+    private Value second;
+    private final Value[] arguments;
+    private int supplied;
     private final int needed;
     private final boolean infix;
     private final List<String> refinements;
@@ -32,19 +35,22 @@ final class PendingCall implements CallSite {
     private PendingCall(
             Value callee,
             ContextSlot slot,
-            int needed,
-            List<Value> supplied,
             boolean infix,
             List<String> refinements,
             List<String> mentioned) {
         this.callee = callee;
         this.slot = slot;
-        this.needed = needed;
         this.infix = infix;
         this.refinements = List.copyOf(refinements);
         this.mentioned = List.copyOf(mentioned);
         this.parameters = readParametersFor(callee);
-        this.arguments.addAll(supplied);
+        this.needed = switch (callee) {
+            case null -> 1;
+            case OperatorValue operator -> operator.arity();
+            case DeclaresParameters ignored -> countArgumentsWritten(parameters, mentioned);
+            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, callee);
+        };
+        this.arguments = needed > 2 ? new Value[needed] : null;
     }
 
     private int startedAt = -1;
@@ -79,12 +85,12 @@ final class PendingCall implements CallSite {
                 : Optional.empty();
     }
 
-    Optional<Parameter> findParameterBeingFilled() {
-        return Optional.ofNullable(consumeAt(arguments.size()));
+    Parameter findParameterBeingFilled() {
+        return consumeAt(supplied);
     }
 
     Value describeArgumentStillWanted() {
-        Parameter wanted = consumeAt(arguments.size());
+        Parameter wanted = consumeAt(supplied);
         return wanted != null ? wanted.asWrittenInSpec() : NoneValue.none();
     }
 
@@ -102,12 +108,18 @@ final class PendingCall implements CallSite {
     private List<Parameter> consuming;
 
     private Parameter consumeAt(int index) {
+        if (callee == null) {
+            return null;
+        }
+        if (mentioned.isEmpty() && needed == parameters.size() && !(callee instanceof OperatorValue)) {
+            return parameters.get(index);
+        }
         List<Parameter> sequence = listConsumingSequence();
         return index < sequence.size() ? sequence.get(index) : null;
     }
 
     boolean wantsUnevaluated(Value upcoming) {
-        Parameter taking = consumeAt(arguments.size());
+        Parameter taking = consumeAt(supplied);
         if (taking == null) {
             return false;
         }
@@ -119,7 +131,7 @@ final class PendingCall implements CallSite {
     }
 
     boolean takesNextValueAsWritten() {
-        Parameter taking = consumeAt(arguments.size());
+        Parameter taking = consumeAt(supplied);
         return taking != null
                 && switch (taking.kind()) {
                     case HARD_QUOTED, SOFT_QUOTED -> true;
@@ -134,8 +146,7 @@ final class PendingCall implements CallSite {
     }
 
     static PendingCall prefix(Value callee, List<String> refinements, List<String> mentioned) {
-        return new PendingCall(callee, null, countArgumentsCallTakes(callee, mentioned),
-                List.of(), false, refinements, mentioned);
+        return new PendingCall(callee, null, false, refinements, mentioned);
     }
 
     List<String> refinements() {
@@ -143,19 +154,19 @@ final class PendingCall implements CallSite {
     }
 
     static PendingCall makeInfix(OperatorValue operator, Value leftOperand) {
-        return new PendingCall(
-                operator, null, 2, List.of(leftOperand), true, List.of(), List.of());
+        PendingCall call = new PendingCall(operator, null, true, List.of(), List.of());
+        call.accept(leftOperand);
+        return call;
     }
 
     static PendingCall makeAssignment(ContextSlot slot) {
-        return new PendingCall(null, slot, 1, List.of(), false, List.of(), List.of());
+        return new PendingCall(null, slot, false, List.of(), List.of());
     }
 
     private Consumer<Value> destination;
 
     static PendingCall makeAssignmentInto(Consumer<Value> destination) {
-        PendingCall call = new PendingCall(
-                null, null, 1, List.of(), false, List.of(), List.of());
+        PendingCall call = new PendingCall(null, null, false, List.of(), List.of());
         call.destination = destination;
         return call;
     }
@@ -168,21 +179,9 @@ final class PendingCall implements CallSite {
         return infix;
     }
 
-    private static int countArgumentsCallTakes(Value callee, List<String> mentioned) {
-        return switch (callee) {
-            case DefinedFunctionValue function ->
-                    countArgumentsWritten(function.parameters(), mentioned);
-            case NativeValue built ->
-                    countArgumentsWritten(built.parameters(), mentioned);
-            case OperatorValue operator -> operator.arity();
-            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, callee);
-        };
-    }
-
     private static List<Parameter> readParametersFor(Value callee) {
         return switch (callee) {
-            case DefinedFunctionValue function -> function.parameters();
-            case NativeValue built -> built.parameters();
+            case DeclaresParameters function -> function.parameters();
             case OperatorValue operator -> readParametersFor(operator.underlying());
             case null, default -> List.of();
         };
@@ -191,9 +190,10 @@ final class PendingCall implements CallSite {
     private static int countArgumentsWritten(
             List<Parameter> parameters, List<String> mentioned) {
         int counted = 0;
-        for (Parameter parameter : parameters) {
-            if (parameter.consumesArgument()
-                    && parameter.owningRefinement().map(mentioned::contains).orElse(true)) {
+        for (int index = 0; index < parameters.size(); index++) {
+            Parameter parameter = parameters.get(index);
+            Optional<String> owner = parameter.owningRefinement();
+            if (parameter.consumesArgument() && (owner.isEmpty() || mentioned.contains(owner.orElseThrow()))) {
                 counted++;
             }
         }
@@ -201,11 +201,18 @@ final class PendingCall implements CallSite {
     }
 
     void accept(Value argument) {
-        arguments.add(argument);
+        if (arguments != null) {
+            arguments[supplied] = argument;
+        } else if (supplied == 0) {
+            first = argument;
+        } else {
+            second = argument;
+        }
+        supplied++;
     }
 
     boolean isSatisfied() {
-        return arguments.size() >= needed;
+        return supplied >= needed;
     }
 
     boolean isAssignment() {
@@ -224,26 +231,37 @@ final class PendingCall implements CallSite {
     }
 
     Value takeOnlyArgument() {
-        return arguments.get(0);
+        return first;
     }
 
     List<Value> listArgumentsInDeclaredOrder() {
-        if (arguments.size() != consumingCount()
-                || (mentioned.size() < 2
-                        && mentioned.size() == refinements.size())) {
-            return List.copyOf(arguments);
+        if ((mentioned.size() < 2 && mentioned.size() == refinements.size())
+                || supplied != consumingCount()) {
+            return switch (supplied) {
+                case 0 -> List.of();
+                case 1 -> List.of(first);
+                case 2 -> List.of(first, second);
+                default -> List.of(arguments);
+            };
         }
-        List<Value> lined = new ArrayList<>(arguments.size());
+        List<Value> lined = new ArrayList<>(supplied);
         List<Parameter> sequence = listConsumingSequence();
         for (Parameter wanted : listWhatIsConsumedInDeclaredOrder()) {
             boolean granted = wanted.owningRefinement()
                     .map(refinements::contains).orElse(true);
             int at = sequence.indexOf(wanted);
             if (granted && at >= 0) {
-                lined.add(arguments.get(at));
+                lined.add(argumentAt(at));
             }
         }
         return List.copyOf(lined);
+    }
+
+    private Value argumentAt(int index) {
+        if (arguments != null) {
+            return arguments[index];
+        }
+        return index == 0 ? first : second;
     }
 
     private int consumingCount() {

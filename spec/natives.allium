@@ -10128,6 +10128,25 @@ rule ALineBreakTravelsWithTheValueItPrecedes {
                 carries_a_line_break(source, position)
 }
 
+-- A series position aliases its block even if an insertion grows the
+-- buffer. COPY and the run supplied to INSERT have independent contents.
+rule InsertionPreservesAliasesAndCopiesTheOriginalRun {
+    when: EvaluateCall(insert, target, source)
+    requires: is_block(target) and is_block(source)
+    requires: no_refinements_requested()
+
+    ensures:
+        items_at_head(target) = splice_at_original_position(
+            original_items_at_head(target), original_position(target),
+            original_remaining_items(source))
+        same_series_as(result, target)
+
+    @guidance
+        -- Read the run before shifting the suffix, including when both
+        -- positions refer to the same storage. Keep the line marks with
+        -- the copied values and the shifted suffix.
+}
+
 -- And a value that was worked out rather than copied arrives without one,
 -- which is the same rule read the other way round. REDUCE pushes a literal as
 -- it stands and keeps its flag; where the expression was a word, or a call,

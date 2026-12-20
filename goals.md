@@ -51,68 +51,6 @@ decision 73.
 CI on the Android 13 phone beside the two on Android 17, and decision 73
 says Android 13.
 
-### 23. Optimisation of the interpreter via the hot path
-
-These candidates came from reading `Evaluator.walkFramesUntilDone`. Measure
-one change at a time with `python3 scripts/timing.py examples before.jar after.jar`
-(decision 94). Build both jars on the same machine and keep the baseline in
-`spikes/`. Record the figures even when the change is discarded.
-
-**The remaining lookups by name.** Measure `SlotTable.findPosition` during
-binding and fallback lookup. It scans up to eight names, then uses a
-`HashMap<String, Integer>`. Try open addressing with a string array and
-an integer array if the cost still warrants it. Equal names can be distinct
-strings, especially on the first lookup.
-
-**The lookup done twice.** `findOperatorAt` resolves the next word. If it
-isn't an operator, `takeOneStep` can resolve it again. Measure how much
-that still costs with the position stored on the word. Before reusing a
-slot, check whether a pending call can run, change the block or switch
-the active frame between those two reads.
-
-**Allocation on the path every value takes.** `deliver` wraps every value
-produced in `Optional.of`, `feedWaitingCall` returns another on each turn
-of that loop, `findOperatorAt` returns one per word checked,
-`requireParameterAccepts` chains a `filter` and an
-`ifPresent` over two capturing lambdas, and `isSwitchedOnFor` builds
-an `Optional` and a bound method reference for every argument fed. It is the
-shape decision 38 removed when it took the stream pipelines out, one size
-down, and `invoke` is far too large to inline, so escape analysis does not
-reach the ones that cross it. Null and a boolean say the same thing here.
-
-**The block's storage is a `List`.** `BlockStorage.items` is an `ArrayList`
-(`BlockStorage.java:15`), so `at` (`:74`) is an interface call, then
-ArrayList's own bounds check, then the array read, with a subtraction on each.
-It is on every value the interpreter reads, and the profile had it at 6 to 8
-per cent. A `Value[]` and a length of its own take out a dispatch and a layer
-of checking.
-
-**Two to measure before touching.**
-
-1. **The pattern switch in `takeOneStep`** compiles to
-   `SwitchBootstraps.typeSwitch`, a cascade of type tests rather than a jump
-   table. `WordValue` is first, which is right, but a literal integer falls
-   through all ten cases into `default` and takes two more `instanceof` there,
-   and a literal is the commonest value in a loop body. An int tag feeding a
-   `tableswitch` would be one jump -- after reading what the bootstrap really
-   emits, which may already be better than it looks.
-2. **What a function call allocates.** Measure the `PendingCall`, its argument
-   list and that list's array, the declared-order list, a `Frame`, a
-   `RunningFunction`, a locals `Context`, its `SlotTable` and that table's
-   arrays. The C writes into a stack it already has. Pooling frames and reusing one
-   argument buffer per depth is the direction, and the most invasive thing
-   here, so it waits for the rest.
-
-**The order.** Start with the table, then the
-double lookup, allocation and block storage. Profile the remaining work
-before changing dispatch or pooling frames.
-
-**Done when** each item above has either landed with the figure it moved
-the examples by, or been deleted with the measurement that showed
-it was noise; the speed row in `docs/standing.md` says where the interpreter
-then stands against a real 3.22.5; and what the hot path turned out to cost is
-a decision rather than a goal.
-
 ### 8. What the command line does differently from r3
 
 1. **`--trace` does not trace the boot.** Do with goal 6, the debugger.
