@@ -9,9 +9,11 @@ import org.jebol.domain.read.TranscodeResult;
 import org.jebol.domain.read.Transcoder;
 import org.jebol.domain.value.*;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 public final class Evaluator {
 
@@ -90,7 +92,7 @@ public final class Evaluator {
 
     private String lastWordCalledThrough = "";
 
-    public java.util.Optional<String> reasonToStop() {
+    public Optional<String> reasonToStop() {
         return interruption.reasonToStop();
     }
 
@@ -103,10 +105,10 @@ public final class Evaluator {
     }
 
     private final Map<UsageLimit, Long> limitsRecorded =
-            new java.util.EnumMap<>(UsageLimit.class);
+            new EnumMap<>(UsageLimit.class);
 
-    java.util.Optional<Long> limitRecorded(UsageLimit limit) {
-        return java.util.Optional.ofNullable(limitsRecorded.get(limit));
+    Optional<Long> limitRecorded(UsageLimit limit) {
+        return Optional.ofNullable(limitsRecorded.get(limit));
     }
 
     public void recordLimitAskedFor(UsageLimit limit, long value) {
@@ -483,7 +485,7 @@ public final class Evaluator {
         }
     }
 
-    private static Value runUnsignalled(java.util.function.Supplier<Value> walking) {
+    private static Value runUnsignalled(Supplier<Value> walking) {
         try {
             return walking.get();
         } catch (ThrownSignal thrown) {
@@ -1020,7 +1022,7 @@ public final class Evaluator {
         if (!(frame.current() instanceof WordValue word)) {
             return Optional.empty();
         }
-        ContextSlot slot = word.binding().findSlotOrNone(word.canonical());
+        ContextSlot slot = word.findBoundSlotOrNone();
         if (slot == null) {
             return Optional.empty();
         }
@@ -1071,14 +1073,13 @@ public final class Evaluator {
     }
 
     private StepOutcome evaluateSetWord(Frame frame, AnyWordValue word) {
-        ContextSlot slot = word.binding().findSlotOrNone(word.canonical());
-        if (slot == null) {
-            throw Raised.wordNotBound(word);
-        }
+        ContextSlot slot = word.findBoundSlot();
         if (frame.atEnd()) {
             throw Raised.of(EvaluationFailure.NEED_VALUE, word);
         }
-        word.refuseToBeWrittenWhenItReachesItsContextsOwnSelf();
+        if (slot.isItsContextsOwnSelf()) {
+            throw Raised.of(EvaluationFailure.SELF_PROTECTED);
+        }
         frame.pendingCalls.push(PendingCall.makeAssignment(slot));
         return StepOutcome.waiting();
     }
@@ -1100,11 +1101,7 @@ public final class Evaluator {
     }
 
     private ContextSlot resolve(AnyWordValue word) {
-        ContextSlot slot = word.binding().findSlotOrNone(word.canonical());
-        if (slot == null) {
-            throw Raised.wordNotBound(word);
-        }
-        return slot;
+        return word.findBoundSlot();
     }
 
     private StepOutcome startCall(
@@ -1159,27 +1156,30 @@ public final class Evaluator {
         return given instanceof UnsetValue || given instanceof EndValue;
     }
 
+    private static StepOutcome assign(PendingCall call) {
+        Value given = call.takeOnlyArgument();
+        ContextSlot slot = call.slot();
+        if (slot != null) {
+            if (isUnsetOrEnd(given)) {
+                throw Raised.of(EvaluationFailure.NEED_VALUE, SetWordValue.of(slot.spelling()));
+            }
+            if (slot.isProtected()) {
+                throw Raised.of(EvaluationFailure.LOCKED_WORD, SetWordValue.of(slot.spelling()));
+            }
+            slot.setValue(given);
+        } else {
+            try {
+                call.destination().accept(given);
+            } catch (ProtectedFromChange refused) {
+                throw Raised.of(EvaluationFailure.PROTECTED);
+            }
+        }
+        return StepOutcome.of(given);
+    }
+
     private StepOutcome invoke(Frame frame, PendingCall call, Deque<Frame> frames) {
         if (call.isAssignment()) {
-            Value given = call.takeOnlyArgument();
-            if (call.slot() != null && isUnsetOrEnd(given)) {
-                throw Raised.of(EvaluationFailure.NEED_VALUE,
-                        SetWordValue.of(call.slot().spelling()));
-            }
-            if (call.slot() != null && call.slot().isProtected()) {
-                throw Raised.of(EvaluationFailure.LOCKED_WORD,
-                        (Value) SetWordValue.of(call.slot().spelling()));
-            }
-            if (call.destination() != null) {
-                try {
-                    call.destination().accept(given);
-                } catch (ProtectedFromChange refused) {
-                    throw Raised.of(EvaluationFailure.PROTECTED);
-                }
-                return StepOutcome.of(given);
-            }
-            call.slot().setValue(given);
-            return StepOutcome.of(given);
+            return assign(call);
         }
         List<Value> ordered = call.listArgumentsInDeclaredOrder();
         return switch (call.callee()) {
@@ -1778,7 +1778,7 @@ public final class Evaluator {
             return switch (field.canonical()) {
                 case "length" -> IntegerValue.of(text.lengthFromHere());
                 case "size" -> IntegerValue.of(
-                        text.text().getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
+                        text.text().getBytes(StandardCharsets.UTF_8).length);
                 case "width" -> IntegerValue.of(terminalWidth(text.text()));
                 case "user" -> findEmailNamedBy(text, field).user();
                 case "host" -> findEmailNamedBy(text, field).host();

@@ -74,7 +74,7 @@ final class SlotTable {
         }
     }
 
-    private int findPosition(String canonicalName) {
+    int findPosition(String canonicalName) {
         if (isIndexed()) {
             Integer position = positionByCanonicalName.get(canonicalName);
             return position == null ? -1 : position;

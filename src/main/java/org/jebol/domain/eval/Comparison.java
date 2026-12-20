@@ -252,18 +252,22 @@ public final class Comparison {
         if (left instanceof AnyWordValue first && right instanceof AnyWordValue second) {
             return first.isSameAs(second);
         }
+        if (left instanceof ObjectValue(Context context1) && right instanceof ObjectValue(Context context)) {
+            return context1 == context;
+        }
+        if (left instanceof MapValue || left instanceof BitsetValue) {
+            return left == right;
+        }
+        return hasSameRepresentation(left, right);
+    }
+
+    private static boolean hasSameRepresentation(Value left, Value right) {
         if (left instanceof AnyDecimalValue first && right instanceof AnyDecimalValue second) {
             return Double.doubleToRawLongBits(first.quantity())
                     == Double.doubleToRawLongBits(second.quantity());
         }
         if (left instanceof MoneyValue first && right instanceof MoneyValue second) {
             return first.asDeci().isSameAs(second.asDeci());
-        }
-        if (left instanceof ObjectValue(Context context1) && right instanceof ObjectValue(Context context)) {
-            return context1 == context;
-        }
-        if (left instanceof MapValue || left instanceof BitsetValue) {
-            return left == right;
         }
         if (left instanceof TupleValue first && right instanceof TupleValue second) {
             return first.equals(second) && first.segmentCount() == second.segmentCount();
@@ -415,19 +419,18 @@ public final class Comparison {
             return MONEY.compareSortingOrder(left, right);
         }
         if (isNumeric(left) && isNumeric(right)) {
-            boolean leftIsNaN = Double.isNaN(asDouble(left));
-            boolean rightIsNaN = Double.isNaN(asDouble(right));
-            if (leftIsNaN || rightIsNaN) {
-                return leftIsNaN == rightIsNaN ? 0 : (leftIsNaN ? 1 : -1);
-            }
-            if (left instanceof IntegerValue(long magnitude1) && right instanceof IntegerValue(long magnitude)) {
-                return Long.compare(magnitude1, magnitude);
-            }
-            return Double.compare(asDouble(left), asDouble(right));
+            return compareNumbersForSorting(left, right);
         }
         return mindingCase
                 ? Molder.form(left).compareTo(Molder.form(right))
                 : Molder.form(left).compareToIgnoreCase(Molder.form(right));
+    }
+
+    private static int compareNumbersForSorting(Value left, Value right) {
+        if (left instanceof IntegerValue(long first) && right instanceof IntegerValue(long second)) {
+            return Long.compare(first, second);
+        }
+        return Double.compare(asDouble(left), asDouble(right));
     }
 
     private static boolean areNearlySameNumber(double first, double second, long stepsAllowed) {

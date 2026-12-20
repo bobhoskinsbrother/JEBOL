@@ -27,6 +27,16 @@ class PngFilterFromTheSourceTest {
     class ThePredictions {
 
         @Test
+        @DisplayName("PAETH starts each RGB row with the pixel above and reconstructs every channel")
+        void predictsRgbRows() {
+            assertThat(answerTo("""
+                    pixels: #{00112233445566778899AABB}
+                    filtered: filter/skip pixels 6 'paeth 3
+                    reduce [filtered unfilter/as/skip filtered 6 'paeth 3]"""))
+                    .isEqualTo("[#{001122333333666666333333} #{00112233445566778899AABB}]");
+        }
+
+        @Test
         @DisplayName("SUB takes the byte one pixel to the left")
         void subTakesTheLeft() {
             assertThat(answerTo("filter #{0A141E28} 4 'sub")).isEqualTo("#{0A0A0A0A}");

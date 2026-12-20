@@ -53,13 +53,10 @@ says Android 13.
 
 ### 23. Optimisation of the interpreter via the hot path
 
-Decision 37 named what JFR could see and decision 38 took it out. What follows
-came from reading `Evaluator.walkFramesUntilDone` and everything it reaches,
-and **none of it is measured**: each item names work the code does on every
-call or every value walked, which is a reason to suspect it and not evidence
-that it costs anything. The instrument is `scripts/timing.py speed` on a branch
-against main, one change at a time, and an item that measures as noise is
-deleted from here with the figure that killed it.
+These candidates came from reading `Evaluator.walkFramesUntilDone`. Measure
+one change at a time with `python3 scripts/timing.py examples before.jar after.jar`
+(decision 94). Build both jars on the same machine and keep the baseline in
+`spikes/`. Record the figures even when the change is discarded.
 
 **Work done on every call that nothing reads.**
 
@@ -81,13 +78,11 @@ deleted from here with the figure that killed it.
    pending call or one. Take it when the first call is pushed, or link the
    calls through a field of their own.
 
-**The lookup done twice.** `deliver` calls `startInfixCallIfOperatorFollows`
-(`Evaluator.java:921`), which calls `findOperatorAt` (`:984`), which resolves
-the next word through the whole context chain to ask whether it is an `op!`.
-When it is not -- which is almost always -- the next `takeOneStep` resolves the
-same word again. The frame should keep the position it resolved and the slot
-it found, and `resolve` should take them when the position matches: nothing
-can change between the two.
+**The lookup done twice.** `findOperatorAt` resolves the next word. If it
+isn't an operator, `takeOneStep` can resolve it again. Measure how much
+that still costs with the position stored on the word. Before reusing a
+slot, check whether a pending call can run, change the block or switch
+the active frame between those two reads.
 
 **Allocation on the path every value takes.** `deliver` wraps every value
 produced in `Optional.of` (`Evaluator.java:909`), `feedWaitingCall` (`:939`)
@@ -99,26 +94,11 @@ shape decision 38 removed when it took the stream pipelines out, one size
 down, and `invoke` is far too large to inline, so escape analysis does not
 reach the ones that cross it. Null and a boolean say the same thing here.
 
-**A bound word does not carry its slot, and the binding already knows it.**
-`Context.findSlotOrNone` (`Context.java:218`) searches by name on every
-lookup: it walks the parent chain, and at each level `SlotTable.findPosition`
-either scans up to eight names with `String.equals` or, above that, reads a
-`HashMap<String, Integer>` and unboxes the answer. The system context holds
-hundreds of slots, so every global word takes the map and the boxing, which is
-the `HashMap.getNode` and `String.equals` share decision 37 measured at 7 to 17
-per cent. The C puts the context and the index in the word's own cell, so a
-bound word's lookup is `slots[index]`, and `Context.sharedCanonicalName`
-(`:82`) already probes the context's own slots to hand the word its name and
-then throws the position away. Two sizes of fix:
-
-1. **The table.** `Map<String, Integer>` becomes an open-addressed `String[]`
-   and `int[]`, probed with `==` on the name the binding shared. No boxing, no
-   `equals`, and nothing outside `SlotTable` changes.
-2. **The word.** The bound word keeps the index. `SlotTable.add` only
-   appends, so an index stays good as a context grows; the care is
-   `supersededBy` and `giveWayTo`, where a lent frame is built from the same
-   list of names and the two sets of indices answer to each other, which is how
-   the C gets away with it.
+**The remaining lookups by name.** Measure `SlotTable.findPosition` during
+binding and fallback lookup. It scans up to eight names, then uses a
+`HashMap<String, Integer>`. Try open addressing with a string array and
+an integer array if the cost still warrants it. Equal names can be distinct
+strings, especially on the first lookup.
 
 **The block's storage is a `List`.** `BlockStorage.items` is an `ArrayList`
 (`BlockStorage.java:15`), so `at` (`:74`) is an interface call, then
@@ -144,13 +124,12 @@ of checking.
    argument buffer per depth is the direction, and the most invasive thing
    here, so it waits for the rest.
 
-**The order.** 1 to 3 first, because they are small, local and cost nothing to
-undo. Then the table, which has the best ratio of work to effect of anything
-the profile has named. Then the double lookup and the allocation churn. The
-word's index and the block's storage are projects and come last.
+**The order.** Start with 1 to 3, then the table, the
+double lookup, allocation and block storage. Profile the remaining work
+before changing dispatch or pooling frames.
 
 **Done when** each item above has either landed with the figure it moved
-`scripts/timing.py speed` by, or been deleted with the measurement that showed
+the examples by, or been deleted with the measurement that showed
 it was noise; the speed row in `docs/standing.md` says where the interpreter
 then stands against a real 3.22.5; and what the hot path turned out to cost is
 a decision rather than a goal.

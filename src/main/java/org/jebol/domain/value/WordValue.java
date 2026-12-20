@@ -29,7 +29,7 @@ public final class WordValue extends AnyWordValue {
 
     @Override
     public WordValue bindTo(Context context) {
-        return new WordValue(spelling(), canonicalNameIn(context), context);
+        return new WordValue(spelling(), canonical(), context);
     }
 
     @Override

@@ -913,13 +913,10 @@ public final class Encodings {
                     ? previous[at - bytesPerPixel] & 0xFF
                     : 0;
             int prediction = switch (filter) {
-                case 1 -> at >= bytesPerPixel ? left : 0;
+                case 1 -> left;
                 case 2 -> above;
-                case 3 -> at >= bytesPerPixel ? (left + above) >> 1 : above >> 1;
-                case 4 -> at >= bytesPerPixel
-                        ? predictWithPaeth(
-                                left, above, aboveLeft)
-                        : above;
+                case 3 -> (left + above) >> 1;
+                case 4 -> predictWithPaeth(left, above, aboveLeft);
                 default -> 0;
             };
             out[into + at] = (byte) (filtering ? here - prediction : here + prediction);

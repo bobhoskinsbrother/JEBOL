@@ -29,7 +29,7 @@ public final class RefinementValue extends AnyWordValue {
 
     @Override
     public RefinementValue bindTo(Context context) {
-        return new RefinementValue(spelling(), canonicalNameIn(context), context);
+        return new RefinementValue(spelling(), canonical(), context);
     }
 
     @Override

@@ -284,13 +284,17 @@ public final class Parser implements ParseWalk {
                 blockEndedInMatch = false;
                 return 1 + ruleSpan(rules, at + 1);
             }
-            if (position == before && inputLength() == wasLong) {
+            if (inputUnchanged(before, wasLong)) {
                 break;
             }
         }
         return matched >= leastNeeded ? 1 + ruleSpan(rules, at + 1) : NO_MATCH;
     }
 
+
+    private boolean inputUnchanged(int startingPosition, int startingLength) {
+        return position == startingPosition && inputLength() == startingLength;
+    }
 
     private final boolean walkingBlock;
 
@@ -430,15 +434,15 @@ public final class Parser implements ParseWalk {
     }
 
     @Override
-    public java.util.Optional<Value> readWhatMatchedBetween(int from, int to) {
+    public Optional<Value> readWhatMatchedBetween(int from, int to) {
         if (!walkingBlock) {
-            return to > from ? java.util.Optional.of(takeOneOrSliceFrom(from)) : java.util.Optional.empty();
+            return to > from ? Optional.of(takeOneOrSliceFrom(from)) : Optional.empty();
         }
         List<Value> matched = input.subList(from, to);
         if (matched.isEmpty()) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
-        return java.util.Optional.of(matched.size() == 1 ? matched.getFirst() : BlockValue.of(matched));
+        return Optional.of(matched.size() == 1 ? matched.getFirst() : BlockValue.of(matched));
     }
 
     @Override

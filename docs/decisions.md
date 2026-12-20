@@ -5279,3 +5279,61 @@ a phone (a free Apple ID's signing, renewed by each build, is enough for an
 unattended device; the owner will not pay for a developer account),
 carrying extensions, and lowering the floor below iOS 17 are each its own
 goal if it comes.
+
+## 94. Bound words remember their slot position
+
+Binding already searched the context to share the canonical spelling. Keep
+the position from that search too. Adding fields only appends slots. Reads,
+assignments and operator lookahead can go straight to the slot and still
+see a replacement value or a change in protection. Rebinding computes a
+fresh position. Implicit `self`, a name inherited from a parent and a name
+declared later still use lookup by name.
+
+R3's `Get_Var` in `c-frame.c` uses the index in the current call. JEBOL's
+binder used to register names in hash order. A function taking `z a` could
+declare `a` at position zero and pass `z` there. The function now registers
+its declarations in the same order used to build the frame. An annotation
+that takes no slot comes last. A recursive call uses the innermost active
+frame and checks that the name at the position matches. On a mismatch it
+looks up the name. A function with no active call still raises `not-defined`.
+Closures keep their separate frames.
+
+### Measuring an interpreter change
+
+Build the shipped jar with `./gradlew :desktop:shippedJar`, save a copy
+under `spikes/`, make one change and rebuild. Run
+`python3 scripts/timing.py examples spikes/before.jar build/libs/jebol-3.22.5.jar`.
+The optional last argument is an even number of pairs, eight by default.
+
+Each process loads the data before starting its timers. A batch builds four
+indexes of set-words in the fourteen demo sources, exports the 1,568 Material
+colour rows to JSON once or builds four Soundex indexes of the vocabulary
+in the first chapter of *Alice's Adventures in Wonderland*. The script
+checks each batch's final output length and SHA-256 against R3 outside
+the timed interval.
+
+Each pair starts two fresh JVMs, alternating which jar runs first. The
+script discards five warmup rounds and takes the median of the next five
+for each job. The saving is the median of the percentage changes within
+pairs, so it can differ from the percentage change between column medians.
+The tests check behaviour. They impose no wall clock limit on a speedup.
+
+On 2026-12-20, two runs of eight pairs and one of sixteen compared the
+previous jar with the slot change and the accompanying simplifications.
+The last run also included a Windows drive fix outside the measured path.
+Times are milliseconds per batch on Linux x86-64, JDK 25. Each output
+matched R3 3.22.5. The R3 column gives the range of the three reference
+medians.
+
+| Job | R3 | Before | After | Median time saved | Faster pairs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Index the demo sources | 7.89–8.05 | 69.22 | 67.35 | 2.14% | 27/32 |
+| Export the palettes | 14.12–14.60 | 124.90 | 121.72 | 2.44% | 30/32 |
+| Index the chapter by sound | 9.63–9.67 | 76.38 | 72.74 | 4.12% | 30/32 |
+
+An earlier build with just the slot work saved 3.18%, 2.93% and 2.95%
+over eight pairs. Comparing the old jar with itself over sixteen pairs
+gave median savings of −0.28%, −0.42% and −0.36%, with individual pairs
+up to 5.59% apart. We kept every pair in the comparison above, including
+one in which all three jobs took 12% to 23% longer. The repeated wins
+support keeping the change. The size of the gain is less certain.

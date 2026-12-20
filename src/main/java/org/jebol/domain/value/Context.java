@@ -84,6 +84,10 @@ public final class Context {
         return slot == null ? canonicalName : slot.canonical();
     }
 
+    int ownPosition(String canonicalName) {
+        return slotsByCanonicalName.findPosition(canonicalName);
+    }
+
     public boolean isALoopFrame() {
         return loopFrameWhichContextQuestionCannotReach;
     }
@@ -230,6 +234,23 @@ public final class Context {
             return parent.findSlotFor(canonicalName);
         }
         throw new IllegalStateException("no slot for \"" + canonicalName + "\"; ask knows() first");
+    }
+
+    ContextSlot findSlotOrNone(String canonicalName, int position) {
+        if (position < 0) {
+            return findSlotOrNone(canonicalName);
+        }
+        if (supersededBy == null) {
+            return onlyThroughCallThatIsRunning ? null : ownSlotAt(position);
+        }
+        Context frame = findResolvingFrame();
+        if (!frame.lacksLentFrame() && position < frame.slotCount()) {
+            ContextSlot slot = frame.ownSlotAt(position);
+            if (slot.canonical().equals(canonicalName)) {
+                return slot;
+            }
+        }
+        return frame.findSlotOrNone(canonicalName);
     }
 
     public ContextSlot findSlotOrNone(String canonicalName) {

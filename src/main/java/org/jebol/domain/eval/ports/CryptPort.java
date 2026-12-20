@@ -13,6 +13,7 @@ import org.jebol.domain.cipher.CounterWithGalois;
 import org.jebol.domain.cipher.OneBlock;
 import org.jebol.domain.value.*;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +21,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 public final class CryptPort {
 
@@ -128,6 +131,15 @@ public final class CryptPort {
         private Cipherworks works() {
             return SERVED.get(algorithm);
         }
+
+        private boolean usesChaChaWithPoly1305() {
+            Cipherworks cipher = works();
+            return cipher != null && cipher.mode() == Mode.CHACHA_WITH_POLY1305;
+        }
+
+        private boolean canRead() {
+            return somethingIsReady && !wouldNotRun && !lastWriteFailed;
+        }
     }
 
     public void start(PortValue port, String algorithm, boolean decrypting,
@@ -224,7 +236,7 @@ public final class CryptPort {
     }
 
     private boolean setRunOfOctetsOrText(
-            Value given, java.util.function.Consumer<byte[]> into) {
+            Value given, Consumer<byte[]> into) {
 
         if (given instanceof NoneValue) {
             into.accept(new byte[0]);
@@ -235,7 +247,7 @@ public final class CryptPort {
             return true;
         }
         if (given instanceof AnyStringValue text) {
-            into.accept(text.text().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            into.accept(text.text().getBytes(StandardCharsets.UTF_8));
             return true;
         }
         return false;
@@ -254,7 +266,7 @@ public final class CryptPort {
     }
 
     private boolean setCount(
-            Value given, java.util.function.IntConsumer into) {
+            Value given, IntConsumer into) {
 
         if (!(given instanceof IntegerValue(long magnitude))) {
             return false;
@@ -279,13 +291,15 @@ public final class CryptPort {
             return;
         }
         if (gathersEverythingAndAnswersTagBesideIt(working.works().mode())) {
-            if (octets.length == 0
-                    && working.works().mode() == Mode.CHACHA_WITH_POLY1305) {
-                return;
+            if (octets.length != 0 || !working.usesChaChaWithPoly1305()) {
+                gatherToAuthenticate(working, octets);
             }
-            gatherToAuthenticate(working, octets);
             return;
         }
+        transformAvailableBlocks(working, octets);
+    }
+
+    private void transformAvailableBlocks(Working working, byte[] octets) {
         byte[] waiting = joined.of(working.heldBack, octets);
         int wholePart = measureHowMuchCanBeTransformed(working.works(), waiting.length);
         if (wholePart > 0) {
@@ -314,15 +328,7 @@ public final class CryptPort {
         }
         if (working.works() != null
                 && gathersEverythingAndAnswersTagBesideIt(working.works().mode())) {
-            if (working.works().mode() == Mode.COUNTER_WITH_CBC_MAC) {
-                working.lastWriteFailed = false;
-            }
-            if (working.works().mode() == Mode.COUNTER_WITH_GALOIS) {
-                finishGalois(working);
-            }
-            if (working.works().mode() == Mode.CHACHA_WITH_POLY1305) {
-                addToWhatIsReady(working, sealWithChaCha(working).tag());
-            }
+            finishAuthentication(working);
             return;
         }
         if (working.heldBack.length == 0) {
@@ -333,21 +339,28 @@ public final class CryptPort {
         working.heldBack = new byte[0];
     }
 
+    private void finishAuthentication(Working working) {
+        switch (working.works().mode()) {
+            case COUNTER_WITH_CBC_MAC -> working.lastWriteFailed = false;
+            case COUNTER_WITH_GALOIS -> finishGalois(working);
+            case CHACHA_WITH_POLY1305 -> addToWhatIsReady(working, sealWithChaCha(working).tag());
+            default -> throw new IllegalStateException(working.algorithm);
+        }
+    }
+
     private byte[] padWithNoughtsToWholeBlock(Working working) {
         return Arrays.copyOf(working.heldBack, working.works().blockOctets());
     }
 
     public Value read(PortValue port) {
         Working working = findWorkInProgress(port);
-        if (working == null || working.wouldNotRun || working.lastWriteFailed
-                || !working.somethingIsReady) {
+        if (working == null || !working.canRead()) {
             return NoneValue.none();
         }
         Value answered = wrapInBinary(working.ready);
         working.ready = new byte[0];
         working.somethingIsReady = false;
-        if (working.works() != null
-                && working.works().mode() == Mode.CHACHA_WITH_POLY1305) {
+        if (working.usesChaChaWithPoly1305()) {
             working.nextWriteIsHeader = true;
         }
         return answered;

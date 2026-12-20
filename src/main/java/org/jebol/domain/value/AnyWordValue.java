@@ -7,6 +7,9 @@ public abstract sealed class AnyWordValue implements Value, CopiesItsCell, Clone
         permits WordValue, SetWordValue, GetWordValue, LitWordValue, RefinementValue, IssueValue {
 
     private final String spelling;
+    private final String canonical;
+    private final Context binding;
+    private final int position;
 
     private boolean lineMarked;
 
@@ -30,8 +33,6 @@ public abstract sealed class AnyWordValue implements Value, CopiesItsCell, Clone
     public void markInPlace() {
         lineMarked = true;
     }
-    private final String canonical;
-    private final Context binding;
 
     AnyWordValue(String spelling, Context binding) {
         this(spelling, spelling == null ? null : Context.canonicalise(spelling), binding);
@@ -46,12 +47,9 @@ public abstract sealed class AnyWordValue implements Value, CopiesItsCell, Clone
                     "an unbound word carries Context.unbound(), never null");
         }
         this.spelling = spelling;
-        this.canonical = canonical;
         this.binding = binding;
-    }
-
-    String canonicalNameIn(Context context) {
-        return context == null ? canonical : context.sharedCanonicalName(canonical);
+        this.position = binding.isUnbound() ? -1 : binding.ownPosition(canonical);
+        this.canonical = position < 0 ? canonical : binding.ownSlotAt(position).canonical();
     }
 
     @Override
@@ -179,7 +177,7 @@ public abstract sealed class AnyWordValue implements Value, CopiesItsCell, Clone
 
     @Override
     public void refuseToBeWrittenWhenItReachesItsContextsOwnSelf() {
-        ContextSlot reached = binding.findSlotOrNone(canonical);
+        ContextSlot reached = findBoundSlotOrNone();
         if (reached != null && reached.isItsContextsOwnSelf()) {
             throw Raised.of(EvaluationFailure.SELF_PROTECTED);
         }
@@ -189,8 +187,12 @@ public abstract sealed class AnyWordValue implements Value, CopiesItsCell, Clone
         return !binding.isUnbound();
     }
 
+    public ContextSlot findBoundSlotOrNone() {
+        return binding.findSlotOrNone(canonical, position);
+    }
+
     public ContextSlot findBoundSlot() {
-        ContextSlot slot = binding.findSlotOrNone(canonical);
+        ContextSlot slot = findBoundSlotOrNone();
         if (slot == null) {
             throw Raised.wordNotBound(this);
         }
