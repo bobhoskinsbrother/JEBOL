@@ -5396,3 +5396,80 @@ after deferring names, 6,838 MB after changing DO and 6,551 MB after
 linking the calls. Linking alone reduced allocation by 4.2% against its
 immediate predecessor. This counts bytes allocated on the calling thread
 over time. It does not measure peak heap use.
+
+## 96. Where the interpreter spends time after binding words to slots
+
+We used the three jobs and paired measurements from decision 94 on
+2026-12-20, Linux x86-64, JDK 25. Each trial compares two builds differing
+in the named change. The figures follow the order of the jobs in the
+table below. These medians describe these scripts on this JVM. Small
+differences can change sign between runs.
+
+In the last two seconds of a Java Flight Recorder run of the examples,
+the top frame in 148 of 1,594 execution samples was `BlockStorage.at`.
+Only five ended in `SlotTable.findPosition`. Samples can attribute inlined
+work to a caller, so we measured each candidate on the examples too.
+
+**Name lookup.** We tried a table of integer positions with linear probing
+and full string equality. It saved 2.29%, 1.38% and 2.12% in eight pairs.
+Repeating those eight gave 0.10%, 0.10% and −0.78%. Across all sixteen,
+the table won 10, 10 and 8 pairs. Keep the existing map. The repeat gave
+too little evidence to justify maintaining a second hash table.
+
+**Operator lookahead.** A pending call can rewrite the next word or
+turn it into an operator. We tried carrying the slot only when no call,
+result sink, trace or interruption check could intervene. Over eight
+pairs the jobs took 0.02%, 0.94% and 2.62% longer. We dropped the cache.
+
+**Argument delivery.** The evaluator passes a value directly. A null
+internal result stops delivery. REBOL's `none` and `unset!` are still
+values. Checking a parameter or an operator needs no new Optional or
+capturing lambda. The trial saved 3.50%, 2.07% and 5.77% over eight
+pairs. The slot table experiment was present on both sides of this
+comparison and the block storage comparison.
+
+**Block storage.** A `Value[]` holds the cells and a separate length
+limits access to the live part. A splice shifts the suffix once, removal
+clears the last reference, and snapshots stay immutable even when the
+block grows. In ten pairs this saved 2.51%, 1.39% and 2.82%. Each job
+was faster in eight pairs.
+
+**Dispatch.** After those changes and restoring the original slot map,
+only 10 of 1,649 execution samples ended in `takeOneStep`. The JDK 25
+pattern switch uses type tests. We tried a tag supplied by each value
+and verified with `javap` that the resulting bytecode used a
+`tableswitch`. Over eight pairs the jobs took 1.29%, 0.01% and 1.90% longer.
+Keep the pattern switch.
+
+**Call arguments.** In that same profile about 473 MB of the 4,423 MB
+of sampled allocations came from building consuming parameter lists,
+compared with 117 MB for evaluator frames. The common call now keeps
+one or two arguments in the call itself. A larger call takes an array
+sized for its arguments. The evaluator reads the parameters once and
+uses them directly when every parameter consumes a positional argument.
+Refined calls still gather in path order and supply in declaration order.
+The immutable list handed to a native can outlive the call. Over ten
+pairs this saved 7.75%, 5.33% and 15.34%, winning 9, 10 and 10 pairs.
+
+**Frame reuse.** We separately tried recycling the evaluator's private
+frames, clearing their references and flags before reuse. A function's
+locals still had to be fresh because a closure can keep them alive.
+Over ten pairs the jobs took 2.97%, 3.34% and 2.04% longer. We kept
+allocating frames and letting the JVM reclaim them.
+
+**Together.** We compared the build from decision 95 (`958ca0ea`) with
+the build keeping direct delivery, array storage for blocks and smaller
+calls. Every batch matched R3 3.22.5 in length and SHA-256 digest. The
+times are medians in milliseconds per batch. We computed the percentage
+saved within each pair, then took the median of those percentages.
+
+| Job | R3 | Before | After | Saved | Faster pairs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Index the demo sources | 7.40 | 60.02 | 53.07 | 12.39% | 16/16 |
+| Export the palettes | 13.46 | 111.70 | 99.59 | 10.04% | 16/16 |
+| Index the chapter by sound | 9.01 | 65.53 | 52.96 | 18.82% | 16/16 |
+
+We repeated the allocation measurement from decision 95 in four fresh
+JVMs per build. Over the whole script, including startup and warmup,
+the calling thread allocated a median of 6,555 MB before and 4,989 MB
+after, down 23.9%.
