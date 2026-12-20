@@ -1,3 +1,63 @@
+const guideRoot = new URL('.', document.currentScript.src).href;
+const guidePages = [
+  ['Start', [
+    ['index.html', 'Overview'],
+    ['running.html', 'Running scripts']
+  ]],
+  ['The language', [
+    ['language.html', 'The REBOL language'],
+    ['language.html#differences', 'Differences from Oldes’ Rebol']
+  ]],
+  ['Writing apps', [
+    ['interfaces.html', 'User interfaces'],
+    ['device.html', 'Device services'],
+    ['access.html', 'What a script can access'],
+    ['apps.html', 'Packaging an app']
+  ]],
+  ['In Java', [
+    ['java.html', 'Embedding JEBOL']
+  ]],
+  ['Builds and parts', [
+    ['builds.html', 'Jars and builds'],
+    ['compressors.html', 'Optional compressors'],
+    ['extensions/index.html', 'Extensions', [
+      ['extensions/blend2d.html', 'blend2d'],
+      ['extensions/blurhash.html', 'blurhash'],
+      ['extensions/brotli.html', 'brotli'],
+      ['extensions/bzip2.html', 'bzip2'],
+      ['extensions/deflate.html', 'deflate'],
+      ['extensions/easing.html', 'easing'],
+      ['extensions/mathpresso.html', 'mathpresso'],
+      ['extensions/postgres.html', 'postgres'],
+      ['extensions/sqlite.html', 'sqlite'],
+      ['extensions/zlib-ng.html', 'zlib-ng'],
+      ['extensions/zstd.html', 'zstd']
+    ]]
+  ]]
+];
+const currentPage = location.href.split('#')[0].replace(/\/$/, '/index.html');
+const listPages = pages => {
+  const list = document.createElement('ul');
+  pages.forEach(([path, title, children = []]) => {
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = guideRoot + path;
+    link.textContent = title;
+    if (link.href === currentPage) link.setAttribute('aria-current', 'page');
+    item.append(link);
+    const isOpen = [path, ...children.map(([child]) => child)].some(shown => guideRoot + shown === currentPage);
+    if (children.length > 0 && isOpen) item.append(listPages(children));
+    list.append(item);
+  });
+  return list;
+};
+const sideNavigation = document.querySelector('.pages');
+guidePages.forEach(([title, pages]) => {
+  const group = document.createElement('div');
+  group.className = 'group';
+  group.textContent = title;
+  sideNavigation.append(group, listPages(pages));
+});
 hljs.registerLanguage('rebol', () => {
   const word = "[A-Za-z?!*+\\-=<>~&|][A-Za-z0-9?!*+\\-=<>~&|'.]*";
   return {
@@ -22,9 +82,6 @@ hljs.registerLanguage('rebol', () => {
   };
 });
 document.querySelectorAll('pre[class^=language-]').forEach(pre => hljs.highlightElement(pre));
-document.querySelectorAll('.pages a').forEach(link => {
-  if (link.href.split('#')[0] === location.href.split('#')[0]) link.setAttribute('aria-current', 'page');
-});
 const sections = document.querySelectorAll('main h2[id]');
 const toc = document.querySelector('.toc');
 if (toc && sections.length > 0) {

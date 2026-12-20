@@ -129,7 +129,7 @@ distributions {
             from(core.files("LICENSE", "NOTICE"))
             from(core.file("docs")) {
                 into("docs")
-                include("index.html", "language.html", "guide.css", "guide.js", "extensions/*.html")
+                include("*.html", "guide.css", "guide.js", "extensions/*.html")
             }
         }
     }

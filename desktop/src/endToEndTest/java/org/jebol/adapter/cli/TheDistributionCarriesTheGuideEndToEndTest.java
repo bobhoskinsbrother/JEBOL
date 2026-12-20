@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -16,6 +18,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TheDistributionCarriesTheGuideEndToEndTest {
 
     private static final Pattern LOCAL_REFERENCE = Pattern.compile("(?:href|src)=\"(?!https?:|#)([^\"#]+)");
+
+    private static final Pattern LINK_TO_HEADING = Pattern.compile("href=\"(?!https?:)([^\"#]*)#([^\"]+)");
+    private static final Pattern PAGE_IN_SIDE_NAVIGATION = Pattern.compile("'([a-z][a-z0-9/-]*\\.html)(?:#([a-z-]+))?'");
 
     private final Path installed = Path.of(System.getProperty("jebol.installedLauncher")).getParent().getParent();
 
@@ -32,10 +37,7 @@ class TheDistributionCarriesTheGuideEndToEndTest {
     @Test
     @DisplayName("every page's links, stylesheet and script that are not on the web are files the distribution carries")
     void everyLocalReferenceIsThere() throws IOException {
-        List<Path> pages;
-        try (Stream<Path> walked = Files.walk(installed.resolve("docs"))) {
-            pages = walked.filter(path -> path.toString().endsWith(".html")).toList();
-        }
+        List<Path> pages = pages();
 
         assertThat(pages).hasSizeGreaterThan(10);
         for (Path page : pages) {
@@ -45,6 +47,42 @@ class TheDistributionCarriesTheGuideEndToEndTest {
                         .as(page + " refers to " + references.group(1))
                         .isRegularFile();
             }
+        }
+    }
+
+    @Test
+    @DisplayName("every link to a heading, on its own page or another, names a heading that page has")
+    void everyHeadingLinkedToIsThere() throws IOException {
+        for (Path page : pages()) {
+            Matcher links = LINK_TO_HEADING.matcher(Files.readString(page));
+            while (links.find()) {
+                Path target = links.group(1).isEmpty() ? page : page.getParent().resolve(links.group(1)).normalize();
+                assertThat(Files.readString(target)).as(page + " links to " + links.group())
+                        .contains("id=\"%s\"".formatted(links.group(2)));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("the side navigation lists every page, and nothing that is not there")
+    void sideNavigationListsEveryPage() throws IOException {
+        Path docs = installed.resolve("docs");
+        Matcher entries = PAGE_IN_SIDE_NAVIGATION.matcher(Files.readString(docs.resolve("guide.js")));
+        Set<Path> listed = new TreeSet<>();
+        while (entries.find()) {
+            Path page = docs.resolve(entries.group(1));
+            listed.add(page);
+            if (entries.group(2) != null) {
+                assertThat(Files.readString(page)).contains("id=\"%s\"".formatted(entries.group(2)));
+            }
+        }
+
+        assertThat(listed).containsExactlyInAnyOrderElementsOf(pages());
+    }
+
+    private List<Path> pages() throws IOException {
+        try (Stream<Path> walked = Files.walk(installed.resolve("docs"))) {
+            return walked.filter(path -> path.toString().endsWith(".html")).toList();
         }
     }
 }

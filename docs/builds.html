@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jars and builds</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">JEBOL</a>
+  <a href="index.html">Guide</a>
+  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
+</header>
+
+<div class="layout">
+
+<nav class="pages"></nav>
+
+<main>
+
+<h1>Jars and builds</h1>
+
+<p>Building needs only a JDK to run Gradle, which downloads the two it compiles with. Running the result needs Java 25 or later.</p>
+
+<h2 id="everything">One jar with everything (the uber build)</h2>
+
+<pre class="language-bash">./gradlew jar
+java --enable-native-access=ALL-UNNAMED -jar build/libs/jebol-3.22.5.jar script.reb</pre>
+
+<p><code>build/libs/jebol-3.22.5.jar</code>, about 5 MB, has no dependencies. It is the jar to ship, and the one to <a href="java.html">embed</a>. It contains:</p>
+
+<ul>
+<li>the core: the interpreter and Rebol's own library</li>
+<li>the command line, and windows on Linux, Mac and Windows</li>
+<li>the page that <code>--screen=web</code> serves</li>
+<li>the six <a href="compressors.html">optional compressors</a></li>
+<li>nine <a href="extensions/index.html">extensions</a>: blend2d, blurhash, brotli, bzip2, deflate, easing, mathpresso, zlib-ng and zstd</li>
+</ul>
+
+<p>It does not contain <a href="extensions/sqlite.html">sqlite</a> or <a href="extensions/postgres.html">postgres</a>, which need libraries from outside JEBOL, and there is no task that merges them in. Put their jars beside it on the class path:</p>
+
+<div class="tabs">
+<div data-tab="Linux">
+<pre class="language-bash">./gradlew jar :extensions:sqlite:assembleExtension :extensions:postgres:assembleExtension
+java --enable-native-access=ALL-UNNAMED -cp build/libs/jebol-3.22.5.jar:extensions/sqlite/build/jebol-extension/jebol-sqlite.jar:extensions/postgres/build/jebol-extension/jebol-postgres.jar org.jebol.adapter.cli.JebolLauncher script.reb</pre>
+</div>
+<div data-tab="Mac">
+<pre class="language-bash">./gradlew jar :extensions:sqlite:assembleExtension :extensions:postgres:assembleExtension
+java --enable-native-access=ALL-UNNAMED -cp build/libs/jebol-3.22.5.jar:extensions/sqlite/build/jebol-extension/jebol-sqlite.jar:extensions/postgres/build/jebol-extension/jebol-postgres.jar org.jebol.adapter.cli.JebolLauncher script.reb</pre>
+</div>
+<div data-tab="Windows">
+<pre class="language-dos">gradlew jar :extensions:sqlite:assembleExtension :extensions:postgres:assembleExtension
+java --enable-native-access=ALL-UNNAMED -cp build\libs\jebol-3.22.5.jar;extensions\sqlite\build\jebol-extension\jebol-sqlite.jar;extensions\postgres\build\jebol-extension\jebol-postgres.jar org.jebol.adapter.cli.JebolLauncher script.reb</pre>
+</div>
+</div>
+
+<p>Keep each extension's folder together: its jar finds its libraries beside it. An app made with <a href="apps.html">jebol-devtools</a> needs none of this: it names them in <code>requires</code>.</p>
+
+<h2 id="distribution">A folder or a zip with a launcher</h2>
+
+<pre class="language-bash">./gradlew installDist      # build/install/jebol/, with bin/jebol and bin/jebol.bat
+./gradlew distZip          # build/distributions/jebol-3.22.5.zip, the same folder zipped</pre>
+
+<p>Both hold the jar above, this guide and the licence.</p>
+
+<h2 id="parts">Only the parts you want</h2>
+
+<p><code>./gradlew jar</code> also leaves each part as a jar of its own. To embed JEBOL without the compressors and extensions, use the first three and add what you need to the class path:</p>
+
+<table>
+<tr><th>Jar</th><th>Contains</th></tr>
+<tr><td><code>build/libs/jebol-core-3.22.5.jar</code></td><td>the interpreter and Rebol's library, 3.3 MB. It runs on Java 21, and alone it is for a host that supplies its own files, clock and screen.</td></tr>
+<tr><td><code>desktop/build/libs/jebol-desktop-3.22.5.jar</code></td><td>windows, the machine's services, and <code>JavaHost</code></td></tr>
+<tr><td><code>web/build/libs/jebol-web-3.22.5.jar</code></td><td>the browser page</td></tr>
+<tr><td><code>optional/brotli/build/libs/jebol-optional-brotli.jar</code>, and the other five</td><td>one <a href="compressors.html">compressor</a> each</td></tr>
+</table>
+
+<h2 id="platforms">What each platform carries</h2>
+
+<table>
+<tr><th></th><th>Optional compressors</th><th>Extensions</th></tr>
+<tr><td>Linux, Mac and Windows</td><td>all six</td><td>the nine in the jar; sqlite and postgres when added</td></tr>
+<tr><td>Web</td><td>all six</td><td>the nine; sqlite when an app requires it</td></tr>
+<tr><td>Android</td><td>none</td><td>sqlite, when an app requires it</td></tr>
+<tr><td>iOS</td><td>none</td><td>none</td></tr>
+</table>
+
+</main>
+
+<aside class="toc"></aside>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>

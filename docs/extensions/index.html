@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extensions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="../index.html">JEBOL</a>
+  <a href="../index.html">Guide</a>
+  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
+</header>
+
+<div class="layout">
+
+<nav class="pages"></nav>
+
+<main>
+
+<h1>Extensions</h1>
+
+<p>An extension adds functions written in Java. A script imports it by name:</p>
+
+<pre class="language-rebol">zstd: import 'zstd
+packed: zstd/compress "some text"</pre>
+
+<h2 id="list">The extensions</h2>
+
+<table>
+<tr><td><a href="blend2d.html">blend2d</a></td><td>vector drawing</td></tr>
+<tr><td><a href="blurhash.html">blurhash</a></td><td>BlurHash image placeholders</td></tr>
+<tr><td><a href="brotli.html">brotli</a></td><td>Brotli compression</td></tr>
+<tr><td><a href="bzip2.html">bzip2</a></td><td>bzip2 compression</td></tr>
+<tr><td><a href="deflate.html">deflate</a></td><td>Deflate, zlib and gzip compression</td></tr>
+<tr><td><a href="easing.html">easing</a></td><td>easing functions for animation</td></tr>
+<tr><td><a href="mathpresso.html">mathpresso</a></td><td>compiled math expressions</td></tr>
+<tr><td><a href="postgres.html">postgres</a></td><td>PostgreSQL databases</td></tr>
+<tr><td><a href="sqlite.html">sqlite</a></td><td>SQLite databases</td></tr>
+<tr><td><a href="zlib-ng.html">zlib-ng</a></td><td>zlib-ng compression, with streaming</td></tr>
+<tr><td><a href="zstd.html">zstd</a></td><td>Zstandard compression</td></tr>
+</table>
+
+<h2 id="where">Where they are available</h2>
+
+<p>All but postgres and sqlite are in <a href="../builds.html#everything">JEBOL's jar</a> on Linux, Mac and Windows, and on the web. <a href="postgres.html">postgres</a> and <a href="sqlite.html">sqlite</a> are each a separate jar, <a href="../builds.html#everything">put beside JEBOL's</a> on the desktop. On Android only sqlite is available, and on iOS none.</p>
+
+<p>A <a href="../apps.html#declaration">packaged app</a> lists the extensions it uses in <code>requires</code>. Where an extension is missing, <code>import</code> fails with <code>module not found</code>.</p>
+
+<h2 id="checksums">Modules from the web</h2>
+
+<p>Extensions come with JEBOL. A <a href="../language.html#modules">module written in REBOL</a> can be imported from a web address too. A module from outside the build is fetched only if its SHA-256 is recorded first. Bytes that do not match fail with <code>invalid checksum (tampered file)</code>.</p>
+
+<pre class="language-rebol">extend system/modules 'greeting https://example.com/modules/greeting.reb
+put system/options/module-digests https://example.com/modules/greeting.reb #{CAF0557DBCFBF943E17F4B7840B5E1E43CC7A05D0BE45BDBABF9189C25D13E6B}
+import 'greeting</pre>
+
+<h2 id="write">Writing one</h2>
+
+<p><a href="https://github.com/bobhoskinsbrother/JEBOL/blob/main/docs/writing-an-extension.md">docs/writing-an-extension.md</a> shows how to write an extension. <a href="../java.html#commands">Embedding JEBOL</a> shows the short form, for a Java program's own commands.</p>
+
+</main>
+
+<aside class="toc"></aside>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../guide.js"></script>
+</body>
+</html>

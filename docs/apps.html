@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packaging an app</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">JEBOL</a>
+  <a href="index.html">Guide</a>
+  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
+</header>
+
+<div class="layout">
+
+<nav class="pages"></nav>
+
+<main>
+
+<h1>Packaging an app</h1>
+
+<h2 id="declaration">Describing the app</h2>
+
+<p>The <code>jebol-devtools</code> Gradle plugin packages a folder of REBOL scripts as an app. Describe the app in <code>app.reb</code>:</p>
+
+<pre class="language-rebol">title:     "Notes"
+id:        com.example.notes
+version:   1.2.3
+build:     7
+icon:      %icon.png
+summary:   "Quick notes that sync nowhere"
+publisher: "Example Ltd"
+contact:   dev@example.com
+website:   https://example.com/notes
+category:  productivity
+colour:    0.120.215
+look:      material
+uses: [
+    notifications "Notes reminds you of a note at the time you set"
+    camera        "Notes attaches a photo to a note"
+]
+requires: [sqlite]
+entry:     %main.reb</pre>
+
+<p>The first eight are required. <code>id</code>: two or more dotted parts, at most 129 characters. <code>build</code>: 1 to 2,100,000,000, only ever going up. <code>icon</code>: a square PNG of at least 1024 pixels. <code>category</code>: utility, productivity, game, education, graphics, audio, video, developer or network. <code>colour</code>: the colour the GUI's scheme is made from, and the background of the Android icon. <code>look</code>: material, the default, or r3-2010. <code>uses</code>: notifications, location, camera, foreground-service or alarm. <code>entry</code>: the script the app runs, <code>main.reb</code> if it is left out; <code>jebol my-app/</code> runs the same one. Every fault is reported at once.</p>
+
+<p><code>requires</code> lists the <a href="extensions/index.html">extensions</a> the app imports.</p>
+
+<h2 id="plugin">Adding the plugin</h2>
+
+<pre class="language-kotlin">// settings.gradle.kts
+pluginManagement {
+    repositories {
+        maven(url = uri("path/to/JEBOL/build/devtools-repo"))
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+// build.gradle.kts
+plugins {
+    id("org.jebol.devtools") version "3.22.5"
+}</pre>
+
+<p><code>./gradlew :devtools:publishDevtools</code> in JEBOL puts the plugin in <code>build/devtools-repo</code>.</p>
+
+<h2 id="packages">Making the packages</h2>
+
+<p><code>generateProjects</code> writes each platform's project into the app's folder once; they are yours to edit. A platform's own copy of a script goes in its <code>files/</code> folder. <code>packageAll</code> builds every package this machine can; <code>-Pjebol.skip=android</code> skips one. Packages are written to <code>build/jebol/</code>.</p>
+
+<div class="tabs">
+<div data-tab="Linux">
+<p><code>packageDeb</code>: a <code>.deb</code> that includes its own Java. The app writes its files to <code>~/.local/share/&lt;id&gt;</code>, or <code>$XDG_DATA_HOME/&lt;id&gt;</code>.</p>
+</div>
+<div data-tab="Mac">
+<p><code>packageMac</code>, on a Mac: a <code>.app</code>, signed ad hoc. The app writes its files to <code>~/Library/Application Support/&lt;id&gt;</code>.</p>
+</div>
+<div data-tab="Windows">
+<p><code>packageWindows</code>, on Windows: an installer, and a portable folder. The app writes its files to <code>%APPDATA%\&lt;id&gt;</code>. Each time it starts, the app registers its name and icon with Windows for notifications. The uninstaller removes the registration; for the portable folder, run the app with <code>--uninstall</code>.</p>
+</div>
+<div data-tab="Web">
+<p><code>packageWeb</code>: a site for any static host, with a web app manifest and icons.</p>
+</div>
+<div data-tab="Android">
+<p><code>packageAndroid</code>, with the Android SDK: an APK and an <code>.aab</code>. A release build, <code>-Pjebol.release=true</code>, needs your own key:</p>
+<pre class="language-bash">keytool -genkeypair -v -keystore upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload</pre>
+<p>Name it in <code>android-signing.properties</code> beside <code>app.reb</code> (<code>storeFile</code>, <code>storePassword</code>, <code>keyAlias</code>, <code>keyPassword</code>), or in <code>JEBOL_ANDROID_STORE_FILE</code>, <code>JEBOL_ANDROID_STORE_PASSWORD</code>, <code>JEBOL_ANDROID_KEY_ALIAS</code> and <code>JEBOL_ANDROID_KEY_PASSWORD</code>. Keep it out of git and backed up: an app signed with a lost key cannot be updated.</p>
+</div>
+<div data-tab="iOS">
+<p><code>packageIos</code>, on a Mac with Xcode: an <code>.app</code> for the iOS simulator. A release build, <code>-Pjebol.release=true</code>, archives the app for a device and exports a signed <code>.ipa</code>. It needs your Apple developer team: <code>team</code> in <code>ios-signing.properties</code> beside <code>app.reb</code>, or <code>JEBOL_IOS_TEAM</code>. The export method defaults to <code>release-testing</code>; to change it, set <code>exportMethod</code> or <code>JEBOL_IOS_EXPORT_METHOD</code>. The <code>ios/</code> project is an Xcode project; open <code>ios/App.xcodeproj</code> to edit it. Its <code>carry-jebol.sh</code> copies in the runtime, the app's files and its icons. The app writes its files to its own Application Support folder.</p>
+</div>
+</div>
+
+<p>A desktop app's bundled files are read-only. Files it writes are stored separately and take precedence over a bundled file of the same name. Both appear under <code>%/</code>.</p>
+
+<h2 id="service">Services</h2>
+
+<p><code>./gradlew packageService</code> makes a package that installs the app as a service, started with the machine:</p>
+
+<div class="tabs">
+<div data-tab="Linux">
+<p>A <code>.deb</code> that installs a systemd service.</p>
+</div>
+<div data-tab="Mac">
+<p>A <code>.pkg</code> that installs a launchd daemon.</p>
+</div>
+<div data-tab="Windows">
+<p>An installer that registers a Windows service.</p>
+</div>
+</div>
+
+<p>A service's script has no window, and <code>wait system/ports/event</code> waits for its <a href="device.html#background">scheduled-jobs and alarms</a>.</p>
+
+</main>
+
+<aside class="toc"></aside>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>

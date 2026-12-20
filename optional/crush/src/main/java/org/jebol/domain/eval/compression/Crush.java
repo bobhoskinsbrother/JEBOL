@@ -39,6 +39,8 @@ public final class Crush {
     private static final int[] CHAIN_DEPTH_PER_LEVEL =
             {4, 256, 1 << 12};
 
+    private static final int HARDEST_LEVEL = CHAIN_DEPTH_PER_LEVEL.length - 1;
+
     private static final int HEADER_BYTES = 4;
 
     private static final class Bits {
@@ -101,8 +103,12 @@ public final class Crush {
         return at < source.length && at >= 0 ? source[at] & 0xFF : 0;
     }
 
+    private static int clampUnsignedLevel(int level) {
+        return Integer.compareUnsigned(level, HARDEST_LEVEL) > 0 ? HARDEST_LEVEL : level;
+    }
+
     public static byte[] compress(byte[] source, int level) {
-        int wanted = Math.max(0, Math.min(2, level));
+        int wanted = clampUnsignedLevel(level);
         Bits bits = new Bits();
         bits.data = new byte[Math.max(16, source.length + HEADER_BYTES)];
         writeLittleEndian(bits.data, source.length);
