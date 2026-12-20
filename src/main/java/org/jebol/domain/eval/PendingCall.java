@@ -4,6 +4,7 @@ import org.jebol.domain.value.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -114,8 +115,26 @@ final class PendingCall implements CallSite {
         if (mentioned.isEmpty() && needed == parameters.size() && !(callee instanceof OperatorValue)) {
             return parameters.get(index);
         }
+        if (needed <= 2) {
+            return findParameterForSmallCall(index);
+        }
         List<Parameter> sequence = listConsumingSequence();
         return index < sequence.size() ? sequence.get(index) : null;
+    }
+
+    private Parameter findParameterForSmallCall(int index) {
+        for (int group = -1; group < mentioned.size(); group++) {
+            String owner = group < 0 ? null : mentioned.get(group);
+            for (int at = 0; at < parameters.size(); at++) {
+                Parameter parameter = parameters.get(at);
+                if (parameter.consumesArgument()
+                        && Objects.equals(owner, parameter.owningRefinement().orElse(null))
+                        && index-- == 0) {
+                    return parameter;
+                }
+            }
+        }
+        return null;
     }
 
     boolean wantsUnevaluated(Value upcoming) {

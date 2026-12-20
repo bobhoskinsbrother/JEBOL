@@ -43,7 +43,7 @@ enum ParseKeyword {
     | break         -- end the current block as a match, at once
     | accept        -- BREAK under its other name, and the same keyword
     | return        -- end the parse at once and answer a value
-    | then          -- commit: see ThenGivesUpTheRemainingAlternatives
+    | then          -- see ThenSkipsTheNextAlternative
     | if            -- run the paren after it, and fail when it is false
     | remove        -- take what the next rule matched out of the input
     | change        -- replace what the next rule matched with a value
@@ -814,10 +814,8 @@ rule RejectEndsTheBlockAsAFailure {
         attempt.status = unmatched
 }
 
--- THEN is a commit, and the description that reads best is the one the C
--- supports: it does nothing at all unless the rule after it fails, and on
--- that failure it gives up the alternatives remaining in the current block
--- rather than trying them.
+-- When the rule after THEN fails, the C skips one extra bar. A third
+-- alternative can still match from the original position.
 --
 -- `parse [a] ['a then 'x | 'a]` is false where `parse [a] ['a 'x | 'a]` is
 -- true. The `'x` fails in both; without THEN the walk falls back to the
@@ -831,12 +829,19 @@ rule RejectEndsTheBlockAsAFailure {
 -- answers true for the first parse above. That is what JEBOL's string walk
 -- did, and nothing caught it because the block walk had no THEN at all to
 -- disagree with.
-rule ThenGivesUpTheRemainingAlternatives {
+rule ThenSkipsTheNextAlternative {
     when: attempt: ParseAttempt.then_read
     requires: attempt.status = null
 
     ensures:
         attempt.status = null
+
+    @guidance
+        -- At this level only, try alternatives in order from the same
+        -- input position. A leading, trailing or adjacent bar can delimit
+        -- an empty alternative. A nested block has its own alternatives.
+        -- With three alternatives, failure after THEN in the first
+        -- skips the second and still tries the third.
 }
 
 -- === One dialect, whichever series is being walked ========
@@ -1061,7 +1066,7 @@ rule CollectingIntoABinaryDeliversBytes {
 -- after it runs straight on. `parse "ab" ["a" then "b"]` is true -- "a"
 -- matches, THEN matches nothing and consumes nothing, and "b" matches from
 -- where "a" left off. It sits inside a longer sequence without breaking it.
--- And on a failure after it, it commits: ThenGivesUpTheRemainingAlternatives.
+-- On failure see ThenSkipsTheNextAlternative.
 
 -- REBOL 2 let the rule be a string, a character or NONE, meaning "split
 -- the input on these delimiters" rather than "match this grammar", and

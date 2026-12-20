@@ -1359,6 +1359,15 @@ rule EachGatheredArgumentIsCheckedAgainstItsOwnParameter {
         parameter_accepts(
             parameter_named(argument.application.applied, argument.parameter_name),
             argument.value)
+
+    @guidance
+        -- A type error names the parameter that received the value.
+        -- The same checks apply to arguments supplied directly by APPLY.
+        -- A disabled refinement still takes its written arguments, but
+        -- none reaches the function or undergoes its type check.
+        -- Within one refinement take arguments in declaration order.
+        -- Gather different refinements in path order, then supply the
+        -- enabled arguments in declaration order.
 }
 
 -- A parameter written with no datatypes beside it accepts every value

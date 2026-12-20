@@ -9,6 +9,35 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ForEachWalksWhatGrowsFromTheSourceTest {
 
+    @Test
+    @DisplayName("a row appended after an incomplete row starts at the old tail")
+    void startsAtTheFirstNewCell() {
+        assertThat(answerTo("""
+                orders: [header pens 4 paper]
+                seen: copy []
+                foreach [start: item amount after-row:] next orders [
+                    repend seen [index? start item amount index? after-row]
+                    if item = 'paper [append orders [tape 8]]
+                ]
+                seen
+                """)).isEqualTo("[2 pens 4 4 4 paper _ 5 5 tape 8 7]");
+    }
+
+    @Test
+    @DisplayName("continue sees a replacement and clearing the suffix ends the walk")
+    void seesReplacementsAndRemoval() {
+        assertThat(answerTo("""
+                rows: [header pens paper tape]
+                seen: copy []
+                foreach [here: item] next rows [
+                    append seen item
+                    if item = 'pens [poke rows 3 'card continue]
+                    if item = 'card [clear next here]
+                ]
+                seen
+                """)).isEqualTo("[pens card]");
+    }
+
     private static String answerTo(String source) {
         Interpreter interpreter = AnInterpreter.create();
         interpreter.defineNewWordsIn(source);

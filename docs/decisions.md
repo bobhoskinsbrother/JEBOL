@@ -5473,3 +5473,87 @@ We repeated the allocation measurement from decision 95 in four fresh
 JVMs per build. Over the whole script, including startup and warmup,
 the calling thread allocated a median of 6,555 MB before and 4,989 MB
 after, down 23.9%.
+
+## 97. Avoiding repeated copies in FOREACH, string comparisons, calls and PARSE
+
+The profile after decision 96 pointed to repeated work inside loops.
+We used the same three jobs on Linux x86-64 with JDK 25 on 2026-12-20.
+Each trial below compares one change with the preceding build we kept.
+The figures are median percentages of time saved within pairs, in the
+order of the jobs in the table. The allocation estimates for individual
+methods come from the last two seconds of Java Flight Recorder samples
+on the main thread. They show where memory went during that interval.
+The whole-script totals below come from the thread's allocation counter.
+
+**FOREACH.** The body can replace a cell, truncate the block or append
+to it. We used to take another snapshot of the whole block after every
+round. Copying a block of n cells n times made the walk quadratic even
+when the body did constant work. A private view now reads the current
+length and the cells it needs from the supplied position.
+
+We also found a difference from R3's `Loop_Each`. If a row lacks its last
+field, that name gets none and the read position stays at the tail. Moving
+on once for the missing field skipped the first cell the body appended.
+The loop now advances once per cell taken, with one step for a round of
+set-words alone. Over eight pairs the live walk saved 2.25%, 0.09% and
+2.46%. Palette export was faster in only four pairs. In the last two
+seconds of the earlier profile, about 212 MB of sampled allocations
+came from block snapshots in FOREACH. That path is gone.
+
+**String comparisons.** Comparing two labels in a set operation built
+two Java strings from their code points. We now compare the remaining
+lengths and read each pair of code points directly. When they differ
+we compare their upper-case forms converted back to lower case, as
+in Java's case-insensitive comparison. The strings can still change
+through aliases between comparisons.
+
+In the first eight pairs source indexing saved 23.80%, while palette
+export and Soundex took 3.25% and 4.33% longer. We repeated the trial.
+Across all sixteen pairs source indexing saved 25.85%, while palette
+export and Soundex took 2.96% and 2.04% longer. Adding one batch of
+each job within a pair gave a median saving of 4.52% and 15 faster
+pairs. We kept the change for the consistent gain on source indexing.
+
+**Argument types.** The evaluator now passes the collection of enabled
+refinements to the type check. It looks up each argument by index and
+stops when it has checked the last one. The same test for an enabled
+parameter serves gathering, checking and filling the frame. Calls made
+through APPLY still check arguments supplied directly. Over eight pairs
+this saved 5.20%, 1.78% and 3.66%. The sampled allocations attributed to
+`checkArgumentTypes` fell from about 180 MB to zero.
+
+**Finding the next parameter.** For a call with up to two arguments we
+can look for the parameter directly, first among the positional parameters
+and then under each refinement as written. A longer call still records
+the order once, as does a call that needs to rearrange arguments for
+delivery. The direct lookup saved 2.10%, 1.82% and 0.20% in eight pairs.
+Soundex was faster in four pairs. Sampled allocations for building
+parameter lists fell from about 195 MB to 26 MB.
+
+**PARSE.** The parser used to copy every alternative into a separate
+list before trying the first. It now finds the next bar and tries that
+part of the existing rule list. With no bar it uses the list directly.
+On failure each alternative starts at the same input position. When
+the rule following THEN fails, R3 skips one further alternative. A third
+can still match. We corrected the spec to say so.
+
+Over eight pairs this saved 0.04%, 4.24% and 2.87%. Source indexing was
+faster in four pairs and palette export in all eight. Splitting the
+alternatives accounted for about 167 MB in the earlier sample. Taking
+views in `matchSequence` accounted for about 30 MB afterwards.
+
+**Together.** We compared all five changes with `386c1d20` using
+`scripts/timing.py examples` as in decision 94. Every batch matched
+R3 3.22.5 in length and SHA-256 digest. The times below are medians
+in milliseconds per batch. The percentages are medians of the savings
+within each pair.
+
+| Job | R3 | Before | After | Saved | Faster pairs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Index the demo sources | 8.46 | 54.63 | 36.30 | 33.31% | 16/16 |
+| Export the palettes | 13.93 | 104.08 | 92.96 | 10.03% | 16/16 |
+| Index the chapter by sound | 8.98 | 54.84 | 49.75 | 9.38% | 16/16 |
+
+Using four fresh JVMs per build as in decision 95, the calling thread
+allocated a median of 4,986 MB before and 3,387 MB after, down 32.1%
+over the entire script including startup and warmup.
