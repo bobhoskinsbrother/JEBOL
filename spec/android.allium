@@ -559,6 +559,11 @@ rule AScriptPastTheCeilingGetsNoMemory {
 
     ensures: raised(internal, "no-memory")
     ensures: the_app_is_still_running()
+
+    @guidance
+        -- The evaluator checks the process heap at the interval set by
+        -- the host. A single step can allocate a whole series. Garbage
+        -- reclaimed by collection does not count towards the ceiling.
 }
 
 ------------------------------------------------------------

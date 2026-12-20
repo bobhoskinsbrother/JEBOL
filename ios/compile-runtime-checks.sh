@@ -38,7 +38,7 @@ cd "$generated"
     -include c/o/t/r/Allocator.h -D_XOPEN_SOURCE -D__USE_XOPEN -D_GNU_SOURCE -D_DARWIN_C_SOURCE \
     c/o/t/r/GC.c "$here/src/runtimeTest/c/gc-bounds.c" "$here/src/runtimeTest/c/mailbox.c" \
     "$objects/mailbox.o" "${discard[@]}" -o "$output"
-"${compiler[@]}" -O2 -fwrapv -w -iquote . -include c/o/t/r/Allocator.h \
+"${compiler[@]}" -O2 -fwrapv -w -iquote . -I "$here/src/main/c" -include c/o/t/r/Allocator.h \
     -Dteavm_gc_collectFull=jebol_test_collect_full -c c/o/t/r/GC.c -o "$objects/engine-gc.o"
 "${compiler[@]}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic -pthread -I "$here/src/main/c" \
     -I "$expectations" "$here/src/runtimeTest/c/engine.c" "$objects/engine-gc.o" "$library" "${libraries[@]}" \
