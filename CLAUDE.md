@@ -515,7 +515,7 @@ Do not `rm -rf build/test-results` to force a re-run -- it makes Gradle fail wit
 cleanFunctionalTests` (or `cleanUnitTests`, `cleanEndToEndTests`) instead.
 
 Selenium is a test dependency and nothing else. **The shipped jar
-has no dependencies and this does not change that** -- about 4,190 KB, of which
+has no dependencies and this does not change that** -- about 4,810 KB, of which
 556 KB is the carried font, 228 KB the borrowed REBOL library, and about 190 KB
 Brotli's static dictionary and the three tables that index it, all carried in
 the source because the domain may not read a file. The dictionary is

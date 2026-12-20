@@ -4,8 +4,10 @@ REBOL 3 on the JVM.
 
 **[Read the guide](https://bobhoskinsbrother.github.io/JEBOL/)**: the language, running scripts, apps on
 every platform, servers, embedding in Java, and the extensions. Its source is
-[`docs/index.html`](docs/index.html). **[REBOL 3 in practice](https://bobhoskinsbrother.github.io/JEBOL/language.html)**
-teaches the language and lists where JEBOL differs from Oldes' Rebol.
+[`docs/index.html`](docs/index.html). **[The REBOL language](https://bobhoskinsbrother.github.io/JEBOL/language.html)**
+teaches the language and lists where JEBOL differs from Oldes' Rebol, and
+**[Jars and builds](https://bobhoskinsbrother.github.io/JEBOL/builds.html)** says what each
+build contains, from one jar with everything to the core alone.
 
 REBOL was created by Carl Sassenrath. JEBOL is a port of
 [Oldes' Rebol3](https://github.com/Oldes/Rebol3), version 3.22.5, to Java.
@@ -139,7 +141,7 @@ Javas it uses, 21 and 25 (decisions 76 and 78). Running JEBOL needs Java 25 or
 later.
 
 ```
-./gradlew jar              # build/libs/jebol-3.22.5.jar
+./gradlew jar              # build/libs/jebol-3.22.5.jar, everything in one jar
 ./gradlew run              # the console, from source
 ./gradlew allTests         # the spec check, then every suite of every project
 ./gradlew unitTests        # tests that never build an interpreter

@@ -18,7 +18,7 @@ public abstract class CompressionLevelsOfOneMethod {
     private String answerTo(String source) {
         String withData = "method: '" + method() + "\n"
                 + "top: " + top() + "\n"
-                + "data: {Lorem ipsum dolor sit amet, consectetur adipisici elit, sed eiusmod tempor incidunt ut labore.}\n"
+                + "data: {the quick brown fox jumps over the lazy dog, the quick brown fox again and again and again.}\n"
                 + source;
         Interpreter interpreter = AnInterpreter.create();
         interpreter.defineNewWordsIn(withData);

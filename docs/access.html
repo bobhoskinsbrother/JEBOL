@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What a script can access</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">JEBOL</a>
+  <a href="index.html">Guide</a>
+  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
+</header>
+
+<div class="layout">
+
+<nav class="pages"></nav>
+
+<main>
+
+<h1>What a script can access</h1>
+
+<h2 id="platforms">On each platform</h2>
+
+<div class="tabs">
+<div data-tab="Linux">
+<p>The command line grants every service. Rebol's default SECURE policy then allows reads and writes in the script's folder and <code>~/.rebol/</code>, and asks before any other file access. <code>--root folder</code> restricts file access to that folder.</p>
+</div>
+<div data-tab="Mac">
+<p>The command line grants every service. Rebol's default SECURE policy then allows reads and writes in the script's folder and <code>~/.rebol/</code>, and asks before any other file access. <code>--root folder</code> restricts file access to that folder.</p>
+</div>
+<div data-tab="Windows">
+<p>The command line grants every service. Rebol's default SECURE policy then allows reads and writes in the script's folder and Rebol's data folder, <code>system/options/data</code>, and asks before any other file access. <code>--root folder</code> restricts file access to that folder.</p>
+</div>
+<div data-tab="Web">
+<p>Available: files, stored in the browser when it provides storage and in memory otherwise; the clipboard; MIDI; http and https, through the browser. Not available: tcp, CALL, the environment, certificates.</p>
+</div>
+<div data-tab="Android">
+<p>Available: the app's private storage as the file system, with the app's bundled files readable, and <code>/tmp</code> cleared at each start; the environment variables <code>HOME</code>, <code>PWD</code>, <code>TMPDIR</code>, <code>LANG</code>, <code>USER</code> and <code>LOGNAME</code>; <code>tcp://</code>, <code>tls://</code> and <code>https://</code>, and plain <code>http://</code> where Android allows it; the clipboard while the app is in the foreground. Not available: CALL. Printed output goes to logcat with the tag <code>jebol</code>.</p>
+</div>
+<div data-tab="iOS">
+<p>Available: a folder of the app's own as the file system, with the app's bundled files readable; files and folders the user picks, under <code>/picked/</code>; <code>tcp://</code>, and <code>tls://</code> and <code>https://</code> through Network.framework. Not available: CALL, the environment, and upgrading a connection already open to TLS, as STARTTLS does. Printed output goes to the unified log under the app's identity, category <code>script</code>.</p>
+</div>
+</div>
+
+<h2 id="secure">SECURE</h2>
+
+<p>SECURE can only restrict access further, never extend it:</p>
+
+<pre class="language-rebol">secure [file [allow read throw write]]
+secure [envr throw call throw net throw debug throw]
+secure (compose [file throw (folder) allow])</pre>
+
+<table>
+<tr><td><code>allow</code></td><td>permits it</td></tr>
+<tr><td><code>ask</code></td><td>asks at the console; denied if there is no console</td></tr>
+<tr><td><code>throw</code></td><td>raises a security error the script can catch</td></tr>
+<tr><td><code>quit</code></td><td>ends the process with status 101</td></tr>
+</table>
+
+<table>
+<tr><td><code>jebol -s</code>, <code>--secure allow</code></td><td>everything allowed</td></tr>
+<tr><td><code>jebol +s</code>, <code>--secure throw</code></td><td>the script does not run; exit status 1</td></tr>
+<tr><td><code>jebol --secure quit</code></td><td>exit status 101</td></tr>
+</table>
+
+<p>SECURE checks reading, writing and opening files and folders, opening tcp and udp ports, CALL, BROWSE, GET-ENV, SET-ENV, PROTECT, TRACE and LOAD-EXTENSION. It does not check DELETE, RENAME or QUERY of a file, SIZE?, EXISTS?, a port already open, or LIST-ENV. A symbolic link is checked against its target. An uncaught violation ends the command line with status 1.</p>
+
+<h2 id="root">Keeping to one folder</h2>
+
+<p>With <code>--root</code> or an embedded file port, <code>..</code> cannot go above the root, and a link pointing outside it raises a security violation.</p>
+
+<h2 id="certificates">Certificates</h2>
+
+<p>The command line trusts the machine's certificate authorities (the macOS keychain, the Windows root store or the Linux bundle) and the JVM's. <code>--cafile</code> adds more. Expired, self-signed, wrongly named and untrusted certificates are refused.</p>
+
+</main>
+
+<aside class="toc"></aside>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>

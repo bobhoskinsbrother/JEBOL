@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embedding JEBOL in Java</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">JEBOL</a>
+  <a href="index.html">Guide</a>
+  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
+</header>
+
+<div class="layout">
+
+<nav class="pages"></nav>
+
+<main>
+
+<h1>Embedding JEBOL in Java</h1>
+
+<h2 id="run">Running a script</h2>
+
+<pre class="language-java">Interpreter interpreter = new JavaHost().create();
+ScriptOutcome outcome = interpreter.run("1 + 2");
+outcome.asHostValue();   // 3</pre>
+
+<p>An embedded interpreter has a 5-second time limit and cannot access files, the network, the clock or other programs until the host grants them.</p>
+
+<p>An interpreter is not thread-safe: use it from one thread at a time. <code>cancel()</code> is safe to call from another thread. The first interpreter takes about 430 ms to create; later ones about 50 ms.</p>
+
+<p><code>JavaHost</code> is in <a href="builds.html">JEBOL's jar</a>, which has no dependencies.</p>
+
+<h2 id="outcomes">What a run returns</h2>
+
+<p><code>run</code> does not throw when a script fails. It returns a <code>ScriptOutcome</code> whose conclusion is one of:</p>
+
+<table>
+<tr><td><code>PRODUCED_VALUE</code></td><td>finished; <code>asHostValue()</code></td></tr>
+<tr><td><code>RAISED</code></td><td>an error; <code>errorId()</code>, <code>display()</code></td></tr>
+<tr><td><code>TIMED_OUT</code></td><td>the time limit passed</td></tr>
+<tr><td><code>CANCELLED</code></td><td>the host called <code>cancel()</code></td></tr>
+<tr><td><code>QUIT_EARLY</code></td><td>the script called QUIT; <code>asHostValue()</code></td></tr>
+<tr><td><code>HALTED</code></td><td>the script called HALT</td></tr>
+</table>
+
+<p>The interpreter can be reused after any of them.</p>
+
+<h2 id="limits">Limits</h2>
+
+<p><code>Bounds</code>: <code>withTimeLimit</code>, <code>withoutTimeLimit</code>, <code>withMaximumNesting</code> (10,000 by default), <code>withCheckEvery</code> (1,000 steps), and <code>withMemoryCeiling(bytes)</code>, above which the script gets a <code>no-memory</code> error it can catch.</p>
+
+<h2 id="values">Passing values</h2>
+
+<table>
+<tr><th>Java, through <code>define</code></th><th>REBOL</th></tr>
+<tr><td>Boolean</td><td>logic!</td></tr>
+<tr><td>Long, Integer, Short, Byte</td><td>integer!</td></tr>
+<tr><td>Double, Float</td><td>decimal!</td></tr>
+<tr><td>BigDecimal</td><td>money!</td></tr>
+<tr><td>String, Character</td><td>string!</td></tr>
+<tr><td>List</td><td>block!</td></tr>
+<tr><td>null, anything else</td><td>java-object!</td></tr>
+</table>
+
+<table>
+<tr><th>REBOL, through <code>asHostValue()</code></th><th>Java</th></tr>
+<tr><td>integer!</td><td>Long</td></tr>
+<tr><td>decimal!, percent!</td><td>Double</td></tr>
+<tr><td>money!</td><td>BigDecimal</td></tr>
+<tr><td>logic!</td><td>Boolean</td></tr>
+<tr><td>any string</td><td>String</td></tr>
+<tr><td>any block</td><td>List</td></tr>
+<tr><td>java-object!</td><td>the object</td></tr>
+<tr><td>none!, unset!</td><td>null</td></tr>
+<tr><td>anything else</td><td>its molded text</td></tr>
+</table>
+
+<h2 id="services">Giving a script access</h2>
+
+<p>To give a script access to a service, grant it in the bounds and supply its port:</p>
+
+<pre class="language-java">HostPorts ports = new JavaHost().ports()
+        .withFiles(FileSystemPort.rootFileSystem(Path.of("/srv/scripts")).readOnlyFileSystem());
+Interpreter interpreter = Interpreter.createOn(ports, OutputPort.discard(),
+        Bounds.standard().grant(HostService.FILES));</pre>
+
+<table>
+<tr><th>Service</th><th>Port</th></tr>
+<tr><td>FILES, WORKING_DIRECTORY</td><td><code>withFiles</code></td></tr>
+<tr><td>ENVIRONMENT</td><td><code>withEnvironment</code></td></tr>
+<tr><td>PROCESSES</td><td><code>withProcesses</code></td></tr>
+<tr><td>CONSOLE</td><td><code>withConsole</code></td></tr>
+<tr><td>CLOCK</td><td>none</td></tr>
+<tr><td>NETWORK</td><td><code>withNetwork</code></td></tr>
+<tr><td>WEB</td><td><code>withHttp</code></td></tr>
+<tr><td>CERTIFICATES</td><td><code>withCertificateAuthority</code></td></tr>
+<tr><td>WINDOWS</td><td><code>withWindows</code>, <code>withScreen</code></td></tr>
+<tr><td>NAVIGATION</td><td><code>withScreen</code></td></tr>
+<tr><td>CLIPBOARD</td><td><code>withClipboard</code></td></tr>
+<tr><td>MIDI</td><td><code>withMidiDevices</code></td></tr>
+</table>
+
+<p>Using a service the script does not have raises <code>no-service</code>: "files is not granted", or "this host does not allow files" after <code>markUnavailable</code>, or "this interpreter was given no filesystem to reach" when no port was supplied. SECURE cannot enable a service the bounds do not grant.</p>
+
+<h2 id="commands">Adding commands in Java</h2>
+
+<pre class="language-java">Extension shop = new Extension("shop", "1.0.0", List.of(new ExtensionCommand(
+        "lookup-price", "{The price of one item.} item [string!]",
+        call -> DecimalValue.of(priceOf(((StringValue) call.arguments().getFirst()).text())))));
+
+Interpreter interpreter = new JavaHost().withBounds(Bounds.standard().withTimeLimit(Duration.ofMillis(200)).add(shop));
+interpreter.define("vatRate", 0.2);
+ScriptOutcome outcome = interpreter.run("multiply lookup-price {widget} add 1 vatRate");</pre>
+
+<p>A command can also take refinements and return a handle to a Java object:</p>
+
+<pre class="language-java">Extension camera = new Extension("camera", "1.0.0", List.of(
+        new ExtensionCommand("snap", "{Takes a photo.} quality [integer!] /flash", call -> {
+            boolean flash = call.refinements().contains("flash");
+            return call.makeHandle("photo", takePhoto(call.arguments().getFirst(), flash));
+        }),
+        new ExtensionCommand("photo-size", "photo [handle!]",
+                call -> IntegerValue.of(call.unwrap(call.arguments().getFirst(), Photo.class).bytes()))))
+        .withHandleType(new HandleType("photo", Photo.class))
+        .startWith(postbox -> requireCamera());</pre>
+
+<p>Arguments are checked against the spec first; a wrong type is <code>expect-arg</code>. A Java exception becomes <code>command-fail</code>. <code>withScript</code> adds REBOL run once the commands exist, such as a scheme. <code>postbox.post</code> queues a port event from any thread. <code>interpreter.extensions()</code> reports why an extension was refused: <code>already-used</code>, <code>bad-extension</code>, <code>handle-exists</code> or <code>extension-init</code>. See <code>docs/writing-an-extension.md</code>.</p>
+
+</main>
+
+<aside class="toc"></aside>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>
