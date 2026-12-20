@@ -2,6 +2,7 @@ package org.jebol.application;
 
 import org.jebol.domain.host.FileInformation;
 import org.jebol.domain.host.FilePort;
+import org.jebol.domain.value.NoneValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -42,6 +43,15 @@ class WindowsDrivesAsTheFirstSegmentTest {
         files.write("/c/notes.txt", bytes("lower"));
 
         assertThat(text(files, "/C/notes.txt")).isEqualTo("lower");
+    }
+
+    @Test
+    @DisplayName("an empty file name resolves to none both above the drives and on a drive")
+    void resolvesAnEmptyNameToNone() {
+        assertThat(files.resolvedFile("")).isEqualTo(NoneValue.none());
+
+        files.changeDirectory("/C/");
+        assertThat(files.resolvedFile("")).isEqualTo(NoneValue.none());
     }
 
     @Test
