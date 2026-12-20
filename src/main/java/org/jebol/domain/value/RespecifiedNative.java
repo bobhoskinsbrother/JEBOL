@@ -30,6 +30,11 @@ public record RespecifiedNative(NativeValue original, AnyBlockValue spec, List<P
     }
 
     @Override
+    public boolean canReevaluateResult() {
+        return original.canReevaluateResult();
+    }
+
+    @Override
     public boolean reachesPortActor() {
         return original.reachesPortActor();
     }

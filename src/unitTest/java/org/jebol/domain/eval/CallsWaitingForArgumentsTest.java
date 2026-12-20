@@ -1,0 +1,73 @@
+package org.jebol.domain.eval;
+
+import org.jebol.domain.eval.natives.DoNative;
+import org.jebol.domain.value.BlockValue;
+import org.jebol.domain.value.Context;
+import org.jebol.domain.value.FunctionValue;
+import org.jebol.domain.value.GetWordValue;
+import org.jebol.domain.value.PathValue;
+import org.jebol.domain.value.SetWordValue;
+import org.jebol.domain.value.StringValue;
+import org.jebol.domain.value.WordValue;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class CallsWaitingForArgumentsTest {
+
+    private final Context context = Context.root();
+    private final Evaluator evaluator = new Evaluator(context, line -> { });
+
+    private FunctionValue identity() {
+        return Binder.bindFunctionsBody(BlockValue.of(WordValue.of("item")),
+                BlockValue.of(WordValue.of("item")), context);
+    }
+
+    @Test
+    @DisplayName("a renamed DO still calls its result through a changed spec and a refinement")
+    void dispatchesByBehaviour() {
+        DoNative dispatch = new DoNative() {
+            @Override
+            public String nativeName() {
+                return "dispatch";
+            }
+        };
+        context.register("dispatch").setValue(dispatch.deriveWith(BlockValue.of(), dispatch.parameters()));
+        context.register("save").setValue(identity());
+        StringValue label = StringValue.of("ledger");
+        PathValue path = PathValue.of(List.of(WordValue.of("dispatch").bindTo(context), WordValue.of("args")));
+        BlockValue code = BlockValue.of(path,
+                GetWordValue.of("save").bindTo(context), StringValue.of("options"), label);
+
+        assertThat(evaluator.evaluateNextOrRaise(code, context).value()).isSameAs(label);
+    }
+
+    @Test
+    @DisplayName("nested calls pass their result through both waiting assignments")
+    void resumesEveryWaitingCall() {
+        context.register("keep").setValue(identity());
+        context.register("copy");
+        context.register("original");
+        StringValue label = StringValue.of("ledger");
+        WordValue keep = WordValue.of("keep").bindTo(context);
+        BlockValue code = BlockValue.of(SetWordValue.of("original").bindTo(context),
+                SetWordValue.of("copy").bindTo(context), keep, keep, keep, label);
+
+        assertThat(evaluator.evaluateOrRaise(code, context)).isSameAs(label);
+        assertThat(context.findSlotFor("original").value()).isSameAs(label);
+        assertThat(context.findSlotFor("copy").value()).isSameAs(label);
+    }
+
+    @Test
+    @DisplayName("a call enters the backtrace only once it has accepted its argument")
+    void keepsAnUnenteredCallOutOfTheBacktrace() {
+        PendingCall call = PendingCall.prefix(identity(), List.of(), List.of());
+        assertThat(call.findNameInBacktrace()).isEmpty();
+        call.accept(StringValue.of("invoice"));
+        call.enter();
+        assertThat(call.findNameInBacktrace()).contains("-unnamed-");
+    }
+}

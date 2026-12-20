@@ -53,7 +53,7 @@ public class ApplyNative extends DefaultNative {
     }
 
     private boolean isDo(Value callee) {
-        return callee instanceof NativeValue builtIn && builtIn.nativeName().equals("do");
+        return callee instanceof NativeValue builtIn && builtIn.canReevaluateResult();
     }
 
     private List<Value> takeExactlyAsManyAsItTakes(Value callee, List<Value> supplied) {

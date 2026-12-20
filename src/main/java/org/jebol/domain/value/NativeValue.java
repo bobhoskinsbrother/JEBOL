@@ -13,6 +13,10 @@ public sealed interface NativeValue extends DeclaresParameters
 
     RefinedCallable behaviour();
 
+    default boolean canReevaluateResult() {
+        return false;
+    }
+
     default Set<String> askedRefinements() {
         return Set.of();
     }
