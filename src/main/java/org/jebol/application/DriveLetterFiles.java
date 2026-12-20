@@ -4,6 +4,7 @@ import org.jebol.domain.eval.LocalFileConvention;
 import org.jebol.domain.host.FileInformation;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.value.FileValue;
+import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Value;
 
 import java.util.List;
@@ -171,6 +172,9 @@ public final class DriveLetterFiles implements FilePort {
 
     @Override
     public Value resolvedFile(String path) {
+        if (path.isEmpty()) {
+            return NoneValue.none();
+        }
         if (isRoot(path)) {
             return FileValue.of(ROOT);
         }
