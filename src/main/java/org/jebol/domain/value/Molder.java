@@ -232,9 +232,7 @@ public final class Molder {
             case UnsetValue ignored -> forReading ? "#(unset)" : "";
             case EndValue ignored -> forReading ? "#(end)" : "";
             case NoneValue ignored -> forReading ? "_" : "none";
-            case LogicValue logic -> forReading
-                    ? (logic.truth() ? "#(true)" : "#(false)")
-                    : (Boolean.toString(logic.truth()));
+            case LogicValue logic -> renderLogic(logic.truth(), forReading);
             case IntegerValue integer -> Long.toString(integer.magnitude());
             case AnyDecimalValue decimal -> renderDecimal(decimal);
             case MoneyValue money -> renderMoney(money);
@@ -260,11 +258,7 @@ public final class Molder {
             case Datatype datatype -> forReading
                     ? "#(" + datatype.literalSpelling() + ")"
                     : datatype.literalSpelling();
-            case TypesetValue typeset -> !forReading
-                    ? listNamesInTypeset(typeset)
-                    : WRITING_EVERYTHING_OUT.get()
-                            ? "#(typeset! [" + listNamesInTypeset(typeset) + "])"
-                            : "make typeset! [" + listNamesInTypeset(typeset) + "]";
+            case TypesetValue typeset -> renderTypeset(typeset, forReading);
             case NativeValue built -> renderNative(built);
             case DefinedFunctionValue function -> renderFunction(function, forReading);
             case OperatorValue operator -> renderOperator(operator);
@@ -281,11 +275,33 @@ public final class Molder {
                     new ObjectValue(task.context()), TaskValue.TYPE, ALWAYS_MOLDED);
             case ErrorValue error -> renderError(error, forReading);
             case StructValue struct -> renderStruct(struct, forReading);
-            case UtypeValue ignored -> forReading
-                    ? (WRITING_EVERYTHING_OUT.get() ? "#(utype!)" : "utype!")
-                    : "?utype!?";
+            case UtypeValue ignored -> renderUtype(forReading);
             case JavaObjectValue host -> "#[java-object! " + host.className() + "]";
         };
+    }
+
+    private static String renderLogic(boolean truth, boolean forReading) {
+        if (!forReading) {
+            return Boolean.toString(truth);
+        }
+        return truth ? "#(true)" : "#(false)";
+    }
+
+    private static String renderTypeset(TypesetValue typeset, boolean forReading) {
+        String names = listNamesInTypeset(typeset);
+        if (!forReading) {
+            return names;
+        }
+        return WRITING_EVERYTHING_OUT.get()
+                ? "#(typeset! [" + names + "])"
+                : "make typeset! [" + names + "]";
+    }
+
+    private static String renderUtype(boolean forReading) {
+        if (!forReading) {
+            return "?utype!?";
+        }
+        return WRITING_EVERYTHING_OUT.get() ? "#(utype!)" : "utype!";
     }
 
     private static String renderStruct(StructValue struct, boolean forReading) {

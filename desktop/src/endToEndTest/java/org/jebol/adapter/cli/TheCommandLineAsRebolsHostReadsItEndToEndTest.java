@@ -49,6 +49,33 @@ class TheCommandLineAsRebolsHostReadsItEndToEndTest {
     class TheScriptsOwnContext {
 
         @Test
+        @DisplayName("a recursive directory report resumes with the path of each parent")
+        void reportsPathsFromNestedFolders() throws IOException {
+            String script = writeAScript("report.r3", """
+                    Rebol []
+                    report: func [tree prefix /local path] [
+                        foreach [label children] tree [
+                            path: rejoin [prefix label]
+                            either block? children [
+                                report children join path {/}
+                            ] [print [path children]]
+                        ]
+                    ]
+                    report [docs [guide 12 api 9] src [main 31] readme 5] {}
+                    """);
+
+            Ran result = run(script);
+            assertThat(result.reported()).isEmpty();
+            assertThat(result.exitStatus()).isZero();
+            assertThat(result.printed()).isEqualTo("""
+                    docs/guide 12
+                    docs/api 9
+                    src/main 31
+                    readme 5
+                    """);
+        }
+
+        @Test
         @DisplayName("a word DO of a string sets is set for the script")
         void holdsAWordThatDoOfAStringSets() throws IOException {
             String script = writeAScript("d.r3", """

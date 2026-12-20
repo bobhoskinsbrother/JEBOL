@@ -39,7 +39,7 @@ public final class IssueValue extends AnyWordValue {
 
     @Override
     public IssueValue bindTo(Context context) {
-        return new IssueValue(spelling(), canonicalNameIn(context), context);
+        return new IssueValue(spelling(), canonical(), context);
     }
 
     @Override

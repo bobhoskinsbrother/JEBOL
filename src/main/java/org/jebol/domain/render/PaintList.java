@@ -166,18 +166,7 @@ public record PaintList(List<PaintInstruction> instructions) {
         }
         int opacity = multiplyOpacity(inheritedOpacity, gob.alpha());
         Placement where = new Placement(across, down, wide, high, own, opacity);
-
-        if (gob.contentKind() == GobStorage.Content.DRAW) {
-            gathered.addAll(
-                    paintItsDrawBlock(gob, where, wide, high, drawDialect));
-        } else if (gob.contentKind() == GobStorage.Content.TEXT
-                && gob.readContentIfKind(GobStorage.Content.TEXT) instanceof AnyBlockValue richText) {
-            if (titledDepths <= 0) {
-                gathered.addAll(writeAsRichText(richText, where));
-            }
-        } else if (titledDepths <= 0 || !hasTitleForItsText(gob)) {
-            makeInstructionFor(gob, where).ifPresent(gathered::add);
-        }
+        paintContent(gathered, gob, where, titledDepths, drawDialect);
 
         for (Value child : children) {
             if (child instanceof GobValue held) {
@@ -186,6 +175,21 @@ public record PaintList(List<PaintInstruction> instructions) {
                         down + roundToWhole(held.storage().offset().y()),
                         own, opacity, titledDepths - 1, drawDialect);
             }
+        }
+    }
+
+    private static void paintContent(List<PaintInstruction> gathered, GobStorage gob,
+                                     Placement where, int titledDepths, ObjectValue drawDialect) {
+        if (titledDepths > 0 && hasTitleForItsText(gob)) {
+            return;
+        }
+        if (gob.contentKind() == GobStorage.Content.DRAW) {
+            gathered.addAll(paintItsDrawBlock(gob, where, where.wide(), where.high(), drawDialect));
+        } else if (gob.contentKind() == GobStorage.Content.TEXT
+                && gob.readContentIfKind(GobStorage.Content.TEXT) instanceof AnyBlockValue richText) {
+            gathered.addAll(writeAsRichText(richText, where));
+        } else {
+            makeInstructionFor(gob, where).ifPresent(gathered::add);
         }
     }
 

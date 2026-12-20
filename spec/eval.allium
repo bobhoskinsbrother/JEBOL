@@ -575,6 +575,33 @@ rule AFunctionBodyIsBoundWhenTheFunctionIsMade {
                 else: word.binding
 }
 
+-- c-frame.c Get_Var and Get_Var_No_Trap use the word's index in the
+-- current frame. The position survives growth. Rebinding computes a new
+-- position, even when both objects have the same fields in another order.
+-- Implicit self and a name supplied by a parent need no position here.
+rule AWordNamesTheLiveSlotInItsBinding {
+    when: step: EvaluationStep.created
+    requires: step.status = pending
+    requires: step.is_bound
+    requires: step.input.datatype in {word, get_word, set_word}
+    requires: has_resolving_frame(step.input.binding)
+
+    ensures:
+        let frame = resolving_frame(step.input.binding)
+        let name = step.input.canonical
+        let position = bound_position(step.input)
+        if position != null and names_field(frame, position, name):
+            slot_for(step.input) = frame.slot_at(position)
+        else:
+            slot_for(step.input) = frame.slot_named(name)
+        step.bound_value = slot_for(step.input).value
+
+    @guidance
+        -- Reads and operator lookahead see the current value. Assignment
+        -- uses the same slot and honours its current protection. Neither a
+        -- value nor the frame of a particular call survives in the word.
+}
+
 -- A word bound to a function names a slot only while one of its calls is
 -- running, and the innermost call is the one it names.
 rule AWordBoundToAFunctionReadsTheCallThatIsRunning {
@@ -588,7 +615,7 @@ rule AWordBoundToAFunctionReadsTheCallThatIsRunning {
             step.failure = not_defined
         else:
             step.bound_value = the_innermost_call_of(step.input.binding)
-                .slot_named(step.input.canonical)
+                .slot_named(step.input.canonical).value
 }
 
 -- A closure is bound the same way and then copied, because its frame outlives

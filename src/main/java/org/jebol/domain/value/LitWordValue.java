@@ -29,7 +29,7 @@ public final class LitWordValue extends AnyWordValue {
 
     @Override
     public LitWordValue bindTo(Context context) {
-        return new LitWordValue(spelling(), canonicalNameIn(context), context);
+        return new LitWordValue(spelling(), canonical(), context);
     }
 
     @Override

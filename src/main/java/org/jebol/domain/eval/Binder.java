@@ -3,7 +3,8 @@ package org.jebol.domain.eval;
 import org.jebol.domain.value.*;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 
@@ -15,8 +16,7 @@ public final class Binder {
 
     public static <Kind extends DefinedFunctionValue> Kind withItsBodyBound(Kind made) {
         made.declaredWords().markAsCallFrameOf(made);
-        Set<String> declared = listNamesDeclaredBy(made);
-        declared.forEach(made.declaredWords()::register);
+        Set<String> declared = made.declareFrameSlots();
         bindEachInPlace(made.body(), made.declaredWords(), declared);
         return made;
     }
@@ -57,15 +57,6 @@ public final class Binder {
                     (AnyBlockValue) cloneAndRebind(function.body(), from, into), into));
             default -> value;
         };
-    }
-
-    private static Set<String> listNamesDeclaredBy(DefinedFunctionValue function) {
-        Set<String> declared = new HashSet<>();
-        function.parameters().forEach(
-                parameter -> declared.add(function.frameNameFor(parameter.name())));
-        function.localNames().forEach(
-                name -> declared.add(function.frameNameFor(name)));
-        return declared;
     }
 
     public static AnyBlockValue bind(AnyBlockValue block, Context context) {
@@ -171,7 +162,7 @@ public final class Binder {
             AnyBlockValue block, Context context, Set<String> names) {
 
         bindEachInPlace(block, context, names,
-                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+                Collections.newSetFromMap(new IdentityHashMap<>()));
     }
 
     private static void bindEachInPlace(AnyBlockValue block, Context context,
@@ -209,20 +200,24 @@ public final class Binder {
 
     private static Value rebindOneThatNamedIt(Value value, Context from, Context to) {
         return switch (value) {
-            case AnyWordValue word when word.isBound() && word.binding() == from ->
-                    word.bindTo(to);
-            case AnyWordValue word -> word;
+            case AnyWordValue word -> rebindWord(word, from, to);
             case AnyBlockValue nested -> rebindWhatNamedFunction(nested, from, to);
             case AnyStringValue text -> text.wrap(text.text());
             case BinaryValue bytes -> bytes.copyFirst(bytes.lengthFromHere());
-            case MapValue map -> {
-                for (Value key : map.keys()) {
-                    map.put(key, rebindOneThatNamedIt(map.select(key), from, to));
-                }
-                yield map;
-            }
+            case MapValue map -> rebindMapValues(map, from, to);
             default -> value;
         };
+    }
+
+    private static AnyWordValue rebindWord(AnyWordValue word, Context from, Context to) {
+        return word.isBound() && word.binding() == from ? word.bindTo(to) : word;
+    }
+
+    private static MapValue rebindMapValues(MapValue map, Context from, Context to) {
+        for (Value key : map.keys()) {
+            map.put(key, rebindOneThatNamedIt(map.select(key), from, to));
+        }
+        return map;
     }
 
     private static Value bindIfDeclared(Value held, Context context,

@@ -2,6 +2,12 @@
 
     python3 scripts/timing.py boot [runs]
     python3 scripts/timing.py speed [workload...]
+    python3 scripts/timing.py examples before.jar after.jar [pairs]
+
+`examples` compares two shipped jars built with ./gradlew jar. It checks the
+result of every job against R3, discards five warmup rounds and takes the
+median of the next five in each fresh process. Times are per batch in ms.
+Positive savings mean the second jar took less time.
 
 `boot` builds interpreters on the JVM and prints the first call, then the
 median, p95, min and max of `runs` (default 20) warm `AnInterpreter.create()`.
@@ -12,7 +18,7 @@ the milliseconds each took as each interpreter measures itself (`stats/timer`
 around the timed expression), the values each walked (`stats/evals`), and the
 ratio.
 
-Both verbs need the test fixtures compiled first: `./gradlew testFixturesClasses`.
+Boot and speed need the test fixtures compiled first: `./gradlew testFixturesClasses`.
 
 What the workload files isolate, one each:
 
@@ -41,6 +47,7 @@ import glob
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 
@@ -120,7 +127,52 @@ def speed(asked_for):
     return 0
 
 
+JOBS = ("source-index", "palette-json", "phonetic-index")
+
+
+def measure_examples(command, expected):
+    run = subprocess.run([*command, "scripts/examples.r3"], cwd=REPO, text=True,
+                         stdout=subprocess.PIPE, timeout=180, check=True)
+    samples = {job: [] for job in JOBS}
+    for line in run.stdout.splitlines():
+        job, micros, size, digest = line.split()
+        if int(size) <= 0 or int(micros) <= 0 or not re.fullmatch("[0-9A-F]{64}", digest):
+            raise ValueError(f"Invalid measurement: {line}")
+        if expected.setdefault(job, (size, digest)) != (size, digest):
+            raise ValueError(f"{command} disagrees with R3: {line}")
+        samples[job].append(int(micros) / 1000)
+    if any(len(values) != 10 for values in samples.values()):
+        raise ValueError(f"Expected ten rounds from {command}: {run.stdout}")
+    return {job: statistics.median(values[5:]) for job, values in samples.items()}
+
+
+def examples(before, after, pairs="8"):
+    pairs = int(pairs)
+    if pairs < 2 or pairs % 2:
+        raise ValueError("Use an even number of pairs to balance the order")
+    expected = {}
+    reference = measure_examples(["./r3-head", "-qs"], expected)
+    results = [[], []]
+    for pair in range(pairs):
+        for side in (0, 1) if pair % 2 == 0 else (1, 0):
+            jar = os.path.abspath((before, after)[side])
+            times = measure_examples([java(), "-Xmx1g", "-jar", jar], expected)
+            results[side].append(times)
+            print(pair + 1, jar, times, flush=True)
+    print("job             R3 ms   before    after    saved    pair range       faster")
+    for job in JOBS:
+        base, changed = [[run[job] for run in runs] for runs in results]
+        savings = [100 * (1 - b / a) for a, b in zip(base, changed)]
+        print(f"{job:14} {reference[job]:6.2f} {statistics.median(base):8.2f} "
+              f"{statistics.median(changed):8.2f} {statistics.median(savings):7.2f}% "
+              f"{min(savings):6.2f}..{max(savings):6.2f}%   "
+              f"{sum(x > 0 for x in savings)}/{pairs}")
+    return 0
+
+
 def main():
+    if len(sys.argv) in (4, 5) and sys.argv[1] == "examples":
+        return examples(*sys.argv[2:])
     if len(sys.argv) < 2 or sys.argv[1] not in ("boot", "speed"):
         print(__doc__)
         return 2

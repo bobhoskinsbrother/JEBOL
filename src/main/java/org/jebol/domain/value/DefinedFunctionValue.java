@@ -1,6 +1,7 @@
 package org.jebol.domain.value;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -55,6 +56,17 @@ public abstract sealed class DefinedFunctionValue implements DeclaresParameters
     }
 
     private static final int NO_SLOT = -1;
+
+    public Set<String> declareFrameSlots() {
+        Set<String> names = new LinkedHashSet<>(frameCanonicalNames);
+        for (int index = 0; index < parameters.size(); index++) {
+            if (!holdsFrameSlotForParameter(index)) {
+                names.add(frameNameFor(parameters.get(index).name()));
+            }
+        }
+        names.forEach(declaredWords::register);
+        return names;
+    }
 
     public String frameNameFor(String spelling) {
         String canonical = Context.canonicalise(spelling);
