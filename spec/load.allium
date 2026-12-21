@@ -473,6 +473,7 @@ enum LoadTarget {
     library             -- system/contexts/lib, where the standard functions live
     | system_internals  -- system/contexts/sys, the library's own private helpers
     | its_own_module    -- a fresh context, from which only exports escape
+    | stored_until_imported -- a block in system/modules, evaluated by IMPORT
 }
 
 -- One file of Rebol's own library, being loaded.
@@ -495,6 +496,10 @@ entity LibraryFileLoad {
     -- The header's Exports field. Only meaningful for a module, and empty
     -- when the header does not set it.
     declared_exports: List<String>
+
+    -- The header's Options field. `delay` in it asks for the module to wait
+    -- until something imports it.
+    declared_options: List<String>
 
     -- Where the load order says this file's words go, before the header gets
     -- a say. Rebol keeps three lists of files and this is which one the file
@@ -1319,8 +1324,23 @@ rule ModuleHeaderAsksForItsOwnContext {
     when: load: LibraryFileLoad.begins
 
     requires: load.declared_type = "module"
+    requires: not ("delay" in load.declared_options)
 
     ensures: load.target = its_own_module
+}
+
+-- A module whose header asks for delay is not evaluated at boot. R3's
+-- make-boot.reb turns it into `sys/load-module/delay` of its source, with
+-- the header rebuilt from Version, Title, Name, Date, Author, Exports and
+-- Needs, so the stored spec has no Type. Its exports and its codec appear
+-- only when something imports it.
+rule DelayedModuleWaitsForImport {
+    when: load: LibraryFileLoad.begins
+
+    requires: load.declared_type = "module"
+    requires: "delay" in load.declared_options
+
+    ensures: load.target = stored_until_imported
 }
 
 -- A file the catalogue marks as a sys file defines its new words in the

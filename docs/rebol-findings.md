@@ -570,11 +570,14 @@ and the catalogue has no entry. Importing it evaluates the body and the entry
 appears. bbcode, braille, csv, html-entities, ico, mime-field, mime-types, pdb,
 pdf, plist, quoted-printable, srt, swf, wav and xml are the fifteen.
 
-JEBOL evaluates them at boot instead, so its catalogue holds forty-one entries
-from the start and `find codecs 'wav` answers true where a real Rebol answers
-false. That is a divergence in one word's value rather than in any behaviour
-underneath it: import the module in Rebol and the two agree on everything the
-codec then does.
+JEBOL used to evaluate them at boot, so its catalogue held forty-one entries
+from the start, and `find codecs 'wav` was true where a real Rebol says
+false. It now stores them as R3's boot does: `sys/load-module/delay`, with
+the header rebuilt from Version, Title, Name, Date, Author, Exports and
+Needs, so the stored spec's `type` is none. A delayed module's exports
+(`to-csv`, `mime-type?`, `send`) and its codec appear only once something
+imports it, and `decode 'csv` before that raises `no-codec`.
+`DelayedModulesWaitForImportFromTheSourceTest`.
 
 It is also why one of Rebol's own tests has been wrong for years without
 anybody noticing. `codecs-test.r3` guards its WAV block on `if find codecs

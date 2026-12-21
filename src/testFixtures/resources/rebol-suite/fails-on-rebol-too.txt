@@ -416,8 +416,42 @@ codecs-test.r3 / PLIST codec / Load mobileprovision file #218
 #   >> checksum to-binary snd/data 'crc24   ; the file asks for 4283614
 #   == 5445824                              ; r3-head 3.22.5, and JEBOL
 #
+#
+# JEBOL now delays the module as R3 does, so the whole block is skipped here
+# too, and none of its assertions runs in either.
+#
+#   >> find codecs 'wav
+#   == none                                  ; r3-head 3.22.5, and JEBOL
+#
+codecs-test.r3 / WAV codec / Load WAV file #46
+codecs-test.r3 / WAV codec / Load WAV file #47
+codecs-test.r3 / WAV codec / Load WAV file #48
+codecs-test.r3 / WAV codec / Load WAV file #49
+codecs-test.r3 / WAV codec / Load WAV file #50
 codecs-test.r3 / WAV codec / Load WAV file #51
+codecs-test.r3 / WAV codec / Decode WAV data #52
+codecs-test.r3 / WAV codec / Decode WAV data #53
 codecs-test.r3 / WAV codec / Decode WAV data #54
+codecs-test.r3 / WAV codec / Encode WAV #55
+codecs-test.r3 / WAV codec / Encode WAV #56
+codecs-test.r3 / WAV codec / Encode WAV #57
+codecs-test.r3 / WAV codec / Encode WAV #58
+codecs-test.r3 / WAV codec / Encode WAV #59
+codecs-test.r3 / WAV codec / Encode WAV #60
+codecs-test.r3 / WAV codec / Encode WAV #61
+
+# The ICO group calls `codecs/ico/encode` and `codecs/ico/decode` without
+# importing the module, and the ICO codec is a delayed module, so the path
+# does not resolve in a real 3.22.5 and the assertions fail. Nothing earlier in
+# the file imports it.
+#
+#   >> try [codecs/ico/encode sort wildcard %units/files/ico/ %*.png]
+#   == make error! [... id: 'invalid-path arg1: codecs/ico/encode ...]
+#                                            ; r3-head 3.22.5, and JEBOL
+#
+codecs-test.r3 / ICO codec / ICO encode #124
+codecs-test.r3 / ICO codec / ICO decode #125
+codecs-test.r3 / ICO codec / ICO decode #126
 
 # Two of the four BLUR checksums are stale in the same way the WAV ones are,
 # and for a plainer reason: CHECKSUM stopped answering a signed number and the

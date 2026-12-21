@@ -21,6 +21,7 @@ class MezzanineLoadTest {
     private static final Path SOURCE = Paths.get("rebol3-source", "src", "mezz");
 
     private static final Map<String, String> STOPS_ON = Map.ofEntries(
+            Map.entry("codec-xml.reb", "invalid-path"),
             Map.entry("mezz-banner.reb", "locked-word"),
             Map.entry("mezz-secure.reb", "invalid-path"),
             Map.entry("mezz-tail.reb", "no-value"),

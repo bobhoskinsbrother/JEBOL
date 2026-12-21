@@ -1,7 +1,9 @@
 package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
+import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
+import org.jebol.domain.host.HostService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -21,9 +23,13 @@ class ErrorCatalogueTest {
         assertThat(answerTo("mold words-of system/catalog/errors"))
                 .startsWith("{[Throw Note Syntax Script Math Access Command "
                         + "resv700 User Internal");
-        assertThat(answerTo("mold find words-of system/catalog/errors 'MySQL"))
+        assertThat(answerTo("none? find words-of system/catalog/errors 'MySQL"))
+                .as("the MySQL protocol is a delayed module, so its category waits for its import")
+                .isEqualTo("#(true)");
+        Interpreter clocked = AnInterpreter.withBounds(Bounds.standard().grant(HostService.CLOCK));
+        assertThat(clocked.display(clocked.run("import 'mysql find words-of system/catalog/errors 'MySQL")))
                 .as("the module's own category keeps the case it was written in")
-                .isEqualTo("\"[MySQL]\"");
+                .isEqualTo("[MySQL]");
     }
 
     @Test

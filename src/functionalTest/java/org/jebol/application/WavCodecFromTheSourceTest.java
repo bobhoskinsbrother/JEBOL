@@ -20,10 +20,12 @@ class WavCodecFromTheSourceTest {
             CarriedFixtures.directory("rebol-suite/units/files");
 
     private static Interpreter makeAnInterpreterReaching(Path directory) {
-        return Interpreter.createOn(
+        Interpreter interpreter = Interpreter.createOn(
                 AnInterpreter.standardPorts().withFiles(FileSystemPort.rootFileSystem(directory)),
                 OutputPort.discard(),
                 Bounds.standard().grant(HostService.FILES));
+        interpreter.run("import 'wav");
+        return interpreter;
     }
 
     private static String answerTo(Interpreter interpreter, String source) {
