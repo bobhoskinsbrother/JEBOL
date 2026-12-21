@@ -1908,6 +1908,44 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
             assertThat(answerTo(interpreter, "reduce [to integer! c/gob/size/y to integer! c/facets/area-size/y]")).isEqualTo("[48 38]");
         }
 
+        private double textBaseline() {
+            return viewer.readTheLastPainted().stream()
+                    .filter(DrawingCommand.Text.class::isInstance)
+                    .map(DrawingCommand.Text.class::cast)
+                    .flatMap(text -> text.text().lines().stream())
+                    .flatMap(line -> line.pieces().stream())
+                    .filter(piece -> piece.text().startsWith("hello"))
+                    .findFirst().orElseThrow().baseline();
+        }
+
+        @ParameterizedTest(name = "a short {0} field keeps its text inside the outline while editing")
+        @CsvSource({"material", "r3-2010"})
+        void theTextMovesWithTheField(String look) {
+            Interpreter interpreter = withAField(onAPhoneApp(), "{hello world}", "look " + look);
+            deliver(interpreter);
+            int middle = readPlace(interpreter, "on-screen w words")[1];
+            double baseline = textBaseline();
+            assertThat(baseline).isBetween((double) middle, middle + 12.0);
+
+            tap(interpreter, readPlace(interpreter, "place-of 9"));
+            screen.report(ScreenEventType.KEY, new ScreenEventDetail.Typed('x'));
+            deliver(interpreter);
+
+            assertThat(answerTo(interpreter, "to tag! words/facets/text-edit")).isEqualTo("<hello woxrld>");
+            assertThat(textBaseline()).isCloseTo(baseline, within(0.5));
+            assertThat(answerTo(interpreter, """
+                    set-face words {new text}
+                    reduce [shown/offset words/gob/size words/facets/area-size]"""))
+                    .isEqualTo("[0x12 300x48 298x22]");
+        }
+
+        @Test
+        @DisplayName("the same short field on a desktop keeps its text at the field's own origin")
+        void theTextStaysPutUnderReach() {
+            Interpreter interpreter = withAField(onAScreenOf(800, 600));
+            assertThat(answerTo(interpreter, "shown/offset")).isEqualTo("0x0");
+        }
+
         @Test
         @DisplayName("under layout a button's row is 48 high, and a tap 3 from its top edge presses it")
         void aButtonTakesRoom() {
