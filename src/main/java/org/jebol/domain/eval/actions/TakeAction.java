@@ -56,9 +56,11 @@ public class TakeAction extends DefaultNative implements ActionValue {
             return deepenIfAsked(takeOne(series, refinements.contains("last")), refinements);
         }
         Optional<Value> howMuch = refinementArgument("part", 0, arguments, refinements);
-        if (howMuch.isPresent() && howMuch.get() instanceof RebolSeries upTo) {
-            return deepenIfAsked(takeSeveral(series.earlierSeries(upTo),
-                    Math.abs(upTo.index() - series.index())), refinements);
+        if (howMuch.isPresent() && howMuch.get() instanceof RebolSeries upTo && series.sharesStorageWith(upTo)) {
+            int between = Math.abs(upTo.index() - series.index());
+            return deepenIfAsked(refinements.contains("last")
+                    ? takeCount(series, between, refinements)
+                    : takeSeveral(series.earlierSeries(upTo), between), refinements);
         }
         long wanted = howMuch.map(series::countUpTo).orElse(1L);
         return deepenIfAsked(takeCount(series, wanted, refinements), refinements);

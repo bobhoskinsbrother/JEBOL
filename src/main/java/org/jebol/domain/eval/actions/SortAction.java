@@ -33,21 +33,23 @@ public class SortAction extends DefaultNative implements ActionValue {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            if (!(arguments.get(0) instanceof RebolSeries series)
+            if (!(arguments.get(0) instanceof RebolSeries given)
                     || arguments.get(0) instanceof ImageValue) {
                 return refuseDatatype(arguments.get(0));
             }
             Optional<Value> comparator = refinementArgument("compare", 0, arguments, refinements);
             Optional<Value> partCount = refinementArgument("part", 0, arguments, refinements);
+            RebolSeries series = startOfPart(given, partCount);
+            Optional<Value> measuredFromGiven = partCount.map(part -> IntegerValue.of(given.countUpTo(part)));
             SeriesSorting sorting = new SeriesSorting(evaluator, comparator,
                     refinements.contains("case"), refinements.contains("reverse"),
                     refinements.contains("all"),
                     refinements.contains("unstable") || series instanceof BinaryValue);
             if (series instanceof VectorValue vector) {
                 refuseRecordsInVector(refinements);
-                return sorting.sortFront(vector, countHowManyOf(vector, partCount));
+                return sorting.sortFront(vector, countHowManyOf(vector, measuredFromGiven));
             }
-            int howMany = Math.max(0, countHowManyOf(series, partCount));
+            int howMany = Math.max(0, countHowManyOf(series, measuredFromGiven));
             if (howMany <= 1) {
                 return series;
             }
@@ -59,10 +61,16 @@ public class SortAction extends DefaultNative implements ActionValue {
         };
     }
 
+    private static RebolSeries startOfPart(RebolSeries given, Optional<Value> partCount) {
+        return partCount.filter(part -> part instanceof RebolSeries upTo
+                        && given.sharesStorageWith(upTo) && upTo.index() < given.index())
+                .map(RebolSeries.class::cast)
+                .orElse(given);
+    }
+
     private int countHowManyOf(RebolSeries series, Optional<Value> partCount) {
-        return partCount.filter(IntegerValue.class::isInstance)
-                .map(count -> (int) Math.min(((IntegerValue) count).magnitude(),
-                        series.lengthFromHere()))
+        return partCount.map(series::countUpTo)
+                .map(count -> (int) Math.min(count, series.lengthFromHere()))
                 .orElse(series.lengthFromHere());
     }
 
