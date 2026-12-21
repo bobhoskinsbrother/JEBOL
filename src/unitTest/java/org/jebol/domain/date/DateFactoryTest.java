@@ -458,10 +458,15 @@ class DateFactoryTest {
         }
 
         @Test
-        @DisplayName("refuses a part after it that is neither a clock nor its three numbers")
-        void refusesAnythingElseAfterIt() {
-            assertThat(refusalOf(given, StringValue.of("x"))).isEqualTo("bad-make-arg");
-            assertThat(refusalOf(given, DateValue.of(2001, 2, 3))).isEqualTo("bad-make-arg");
+        @DisplayName("is itself when what follows is neither a clock nor a number, the rest ignored")
+        void isItselfWhenAnythingElseFollows() {
+            assertThat(madeFrom(given, StringValue.of("x"))).isEqualTo(given);
+            assertThat(madeFrom(given, DateValue.of(2001, 2, 3), IntegerValue.of(5))).isEqualTo(given);
+        }
+
+        @Test
+        @DisplayName("refuses an hour with no minute after it")
+        void refusesHourAlone() {
             assertThat(refusalOf(given, IntegerValue.of(11))).isEqualTo("bad-make-arg");
         }
     }

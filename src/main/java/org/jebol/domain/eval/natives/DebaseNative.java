@@ -39,12 +39,14 @@ public class DebaseNative extends BinaryBaseNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            int base = readKnownBase(arguments);
             Value value = arguments.get(0);
+            String text = textWithinAnyPart(value, arguments, refinements);
+            if (refinements.contains("part") && text.isEmpty()) {
+                return BinaryValue.ofBytes(new byte[0]);
+            }
+            int base = readKnownBase(arguments);
             try {
-                return BinaryValue.ofBytes(encodings.debase(
-                        textWithinAnyPart(value, arguments, refinements),
-                        base, refinements.contains("url")));
+                return BinaryValue.ofBytes(encodings.debase(text, base, refinements.contains("url")));
             } catch (IllegalArgumentException malformed) {
                 throw Raised.of(EvaluationFailure.INVALID_DATA, value);
             }

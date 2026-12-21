@@ -70,11 +70,9 @@ public final class DateFactory {
         DateValue calendar;
         if (Lists.first(parts) instanceof DateValue already) {
             calendar = already;
-            if (parts.size() == 1) {
+            if (parts.size() == 1
+                    || !(parts.get(1) instanceof TimeValue || parts.get(1) instanceof IntegerValue)) {
                 return calendar;
-            }
-            if (!(parts.get(1) instanceof TimeValue || parts.get(1) instanceof IntegerValue)) {
-                throw refuse(parts);
             }
             after = parts.subList(1, parts.size());
         } else {
