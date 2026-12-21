@@ -112,6 +112,10 @@ public class QueryAction extends PortAction {
     }
 
     private Value askNativelyServedPort(PortValue port, Value field, Evaluator evaluator) {
+        if (port.schemeName().equals("udp") && field instanceof AnyWordValue word
+                && word.canonical().equals("local-port")) {
+            return ports.datagramLocalPort(port);
+        }
         if (!port.isAFile()) {
             throw ports.refuseWithNoActionFor(nativeName());
         }

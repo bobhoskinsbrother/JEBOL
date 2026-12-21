@@ -69,6 +69,8 @@ public interface NetworkPort {
 
     interface Datagrams {
 
+        int localPort();
+
         void sendTo(String hostName, int portNumber, byte[] bytes);
 
         byte[] receive();

@@ -588,6 +588,11 @@ final class NativeSockets implements NetworkPort {
         }
 
         @Override
+        public int localPort() {
+            return endsOf(descriptor)[1];
+        }
+
+        @Override
         public void sendTo(String hostName, int portNumber, byte[] bytes) {
             byte[] ipv4 = resolve(hostName)
                     .orElseThrow(() -> new Refused("no-connect", "no host of that name", hostName));

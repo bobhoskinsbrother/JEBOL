@@ -32,8 +32,7 @@ if ! grep -qxF "$(cat "$listening/echo.txt")" "$results/network-echo.txt"; then
     head -20 "$results/network-echo.txt"
     exit 1
 fi
-datagram_port=$((40000 + $$ % 20000))
-(cd "$echo_root" && within_time "$native" "here: open udp://:$datagram_port there: open udp://127.0.0.1:$datagram_port
+(cd "$echo_root" && within_time "$native" "here: open udp://:0 there: open join udp://127.0.0.1: query here 'local-port
     write there {hello udp} read here got: to string! here/data close here close there
     print rejoin [{datagram } got]" "$echo_root") > "$results/network-datagram.txt" 2>&1
 if ! grep -qx "datagram hello udp" "$results/network-datagram.txt"; then

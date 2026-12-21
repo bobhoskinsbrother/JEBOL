@@ -785,6 +785,9 @@ public final class Ports {
         if (port.schemeName().equals("tcp")) {
             return tcpPort.close(port);
         }
+        if (port.schemeName().equals("udp") && port.isOpen()) {
+            findDatagramsBehind(port).close();
+        }
         boolean wasWrittenThrough = isFileOpenToWrite(port);
         port.markOpen(false);
         letGoOfHeldFile(port);
@@ -815,6 +818,10 @@ public final class Ports {
             return host.text();
         }
         return "";
+    }
+
+    public IntegerValue datagramLocalPort(PortValue port) {
+        return IntegerValue.of(findDatagramsBehind(port).localPort());
     }
 
     private NetworkPort.Datagrams findDatagramsBehind(PortValue port) {

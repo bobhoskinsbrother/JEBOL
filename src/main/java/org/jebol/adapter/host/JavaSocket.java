@@ -177,6 +177,11 @@ public final class JavaSocket implements NetworkPort {
     private record BoundDatagrams(DatagramSocket socket) implements Datagrams {
 
         @Override
+        public int localPort() {
+            return socket.getLocalPort();
+        }
+
+        @Override
         public void sendTo(String hostName, int portNumber, byte[] bytes) {
             try {
                 socket.send(new DatagramPacket(bytes, bytes.length,
