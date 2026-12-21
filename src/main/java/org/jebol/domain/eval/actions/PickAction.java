@@ -4,7 +4,10 @@ import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.eval.natives.PickingNative;
 import org.jebol.domain.value.ActionValue;
 import org.jebol.domain.value.BitsetValue;
+import org.jebol.domain.value.DateValue;
 import org.jebol.domain.value.LogicValue;
+import org.jebol.domain.value.MapValue;
+import org.jebol.domain.value.TimeValue;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.eval.ports.TcpPort;
 import org.jebol.domain.value.PortValue;
@@ -41,9 +44,16 @@ public class PickAction extends PickingNative implements ActionValue {
         if (subject instanceof PortValue port && port.findEventQueue().isPresent()) {
             return pickBy(port.findEventQueue().orElseThrow(), selector);
         }
-        if (selector instanceof LogicValue(boolean truth) && !(subject instanceof BitsetValue)) {
+        if (selector instanceof LogicValue(boolean truth) && !takesLogicAsSelector(subject)) {
             return subject.pick(truth ? WHAT_TRUE_PICKS : WHAT_FALSE_PICKS);
         }
         return pickBy(subject, selector);
+    }
+
+    private static boolean takesLogicAsSelector(Value subject) {
+        return subject instanceof BitsetValue
+                || subject instanceof DateValue
+                || subject instanceof TimeValue
+                || subject instanceof MapValue;
     }
 }
