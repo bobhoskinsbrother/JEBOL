@@ -654,9 +654,12 @@ takes-a-press? face
 give-room-for-touch: func [
 "Gives a face its room, its drawing centred in it."
 face [object!] room [pair!]
-/local inset
+/local inset text-gob
 ] [
 inset: max 0x0 room - face/gob/size / 2
+if all [in face/facets 'text-edit text-gob: first face/gob] [
+text-gob/offset: text-gob/offset - (inset-for-touch face) + inset
+]
 if inset <> 0x0 [face/gob/size: max face/gob/size room]
 either in face/facets 'touch-inset [
 face/facets/touch-inset: inset
@@ -1635,8 +1638,14 @@ face/state/xpos: none
 all [
 tgob: first face/gob
 size: size-text tgob
-tgob/size/y: size/y
+tgob/size/y: max size/y face/facets/area-size/y
 ]
+]
+fit-text-gob: funct [face size] [
+gob: sub-gob? face
+unless get-facet face 'lines [size/x: 10000]
+gob/size: size
+gob/size: max size size-text gob
 ]
 --- "R3 GUI - Text: caret handling"
 init-text-caret: func [face] [
@@ -1695,18 +1704,21 @@ face
 ] [
 vgob: face/gob
 tgob: first vgob
+inset: inset-for-touch face
+offset: tgob/offset - inset
+size: vgob/size - (inset * 2)
 rowh: second face-char-size? face
 pos: caret-xy? tgob
 pos: pos - 0x2
-top: rowh - tgob/offset/y + (rowh / 2)
-bot: vgob/size/y - tgob/offset/y - (rowh / 2)
+top: rowh - offset/y + (rowh / 2)
+bot: size/y - offset/y - (rowh / 2)
 case [
 lesser? pos/y top [
-tgob/offset: min 0x0 (pos - rowh * 0x-1)
+tgob/offset: inset + min 0x0 (pos - rowh * 0x-1)
 true
 ]
 greater? pos/y bot [
-tgob/offset: min 0x0 (pos - vgob/size + rowh * 0x-1)
+tgob/offset: inset + min 0x0 (pos - size + rowh * 0x-1)
 true
 ]
 ]
@@ -3951,11 +3963,7 @@ change back tail gob/text face/facets/text-edit
 on-resize: [
 face/gob/size: arg
 face/facets/area-size: arg - 2
-gob: sub-gob? face
-size: arg - 2
-unless get-facet face 'lines [size/x: 10000]
-gob/size: size
-gob/size: max size size-text gob
+fit-text-gob face arg - 2
 ]
 on-set: [
 switch arg/1 [
@@ -3963,7 +3971,7 @@ value [
 face/facets/text-edit: reform any [face/state/value: arg/2 ""]
 clear-text-caret face
 do-style face 'on-update none
-do-style face 'on-resize face/gob/size
+fit-text-gob face face/gob/size - (2 * inset-for-touch face) - 2
 ]
 locate [
 goto-caret face arg/2
@@ -3984,8 +3992,9 @@ show-later face
 ]
 on-scroll: [
 gob: sub-gob? face
-size: negate max 0x0 gob/size - face/gob/size
-offset: size * arg/state/value
+inset: inset-for-touch face
+size: negate max 0x0 gob/size - (face/gob/size - (inset * 2))
+offset: size * arg/state/value + inset
 axis: face-axis? arg
 xy: gob/offset
 xy/:axis: offset/:axis
