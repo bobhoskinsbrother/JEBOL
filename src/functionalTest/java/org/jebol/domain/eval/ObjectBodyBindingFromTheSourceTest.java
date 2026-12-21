@@ -88,6 +88,7 @@ class ObjectBodyBindingFromTheSourceTest {
     @DisplayName("and the codec that found this reads a WAV back as an object")
     void theCodecReadsAnObject() {
         assertThat(answerTo("""
+                import 'wav
                 b: binary #{}
                 binary/write b [
                     #{52494646} UI32LE 36 #{57415645}

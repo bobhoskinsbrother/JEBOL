@@ -6,6 +6,7 @@ import org.jebol.domain.eval.Outcome;
 import org.jebol.domain.read.LibraryFile;
 import org.jebol.domain.read.LibraryFileHeader;
 import org.jebol.domain.read.TranscodeResult;
+import org.jebol.domain.read.Transcoder;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BlockValue;
@@ -30,6 +31,21 @@ final class RebolLibraryLoader {
     private static final String DECLARATION = "the-declaration";
     private static final String BOOT_MEZZ = "boot-mezz";
     private static final String INTO_SYS = "-> sys";
+    private static final String STORE_DELAYED_MODULE = """
+            sys/load-module/delay do func [header code] [
+                append mold/only compose/deep/only [
+                    Rebol [
+                        Version: (any [select header 'version 0.0.0])
+                        Title:   (select header 'title)
+                        Name:    (select header 'name)
+                        Date:    (select header 'date)
+                        Author:  (select header 'author)
+                        Exports: (select header 'exports)
+                        Needs:   (select header 'needs)
+                    ]
+                ] mold/only code
+            ]
+            """;
 
     private final RebolFiles rebolFiles;
     private final Context systemContext;
@@ -116,7 +132,9 @@ final class RebolLibraryLoader {
         LibraryFile file = LibraryFile.readFrom(read.values().orElseThrow());
         LibraryFileHeader header = file.header();
         AnyBlockValue body = file.body();
-        Outcome outcome = header.declaresModule() || isProtocolAndSoModuleWhateverItsHeaderSays(name)
+        Outcome outcome = header.asksForDelay()
+                ? storeDelayed(evaluator, readHeaderBlockIn(read.values().orElseThrow()), body)
+                : header.declaresModule() || isProtocolAndSoModuleWhateverItsHeaderSays(name)
                 ? loadAsModule(evaluator, body, header)
                 : entry.endsWith(INTO_SYS)
                         ? loadAsSystemFile(evaluator, body)
@@ -204,6 +222,17 @@ final class RebolLibraryLoader {
     private Outcome loadInto(Evaluator evaluator, AnyBlockValue body, Context target) {
         declareSetWordsOf(body, target, AssignmentMayLand.HERE_OR_IN_WHATEVER_IS_ABOVE);
         return evaluator.evaluate(Binder.bind(body, target), target);
+    }
+
+    private static AnyBlockValue readHeaderBlockIn(AnyBlockValue transcoded) {
+        return (AnyBlockValue) transcoded.remaining().get(1);
+    }
+
+    private Outcome storeDelayed(Evaluator evaluator, AnyBlockValue headerBlock, AnyBlockValue body) {
+        List<Value> call = new ArrayList<>(Transcoder.transcode(STORE_DELAYED_MODULE).values().orElseThrow().remaining());
+        call.add(headerBlock);
+        call.add(body);
+        return evaluator.evaluate(Binder.bind(BlockValue.of(call), systemContext), systemContext);
     }
 
     private Outcome loadAsModule(Evaluator evaluator, AnyBlockValue body, LibraryFileHeader header) {

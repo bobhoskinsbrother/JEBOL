@@ -15,17 +15,19 @@ import java.util.Locale;
  * <p>Specified in {@code spec/load.allium} as LibraryFileLoad.
  */
 public record LibraryFileHeader(
-        String declaredType, String moduleName, List<String> exportedNames) {
+        String declaredType, String moduleName, List<String> exportedNames, List<String> options) {
 
     private static final String MODULE = "module";
+    private static final String DELAY = "delay";
 
     public LibraryFileHeader {
         exportedNames = List.copyOf(exportedNames);
+        options = List.copyOf(options);
     }
 
     /** The header of a file that has not got one. */
     public static LibraryFileHeader none() {
-        return new LibraryFileHeader("", "", List.of());
+        return new LibraryFileHeader("", "", List.of(), List.of());
     }
 
     /**
@@ -41,6 +43,7 @@ public record LibraryFileHeader(
         String declaredType = "";
         String moduleName = "";
         List<String> exported = List.of();
+        List<String> options = List.of();
         List<Value> items = fields.remaining();
         for (int at = 0; at + 1 < items.size(); at++) {
             if (!(items.get(at) instanceof SetWordValue field)) {
@@ -51,15 +54,21 @@ public record LibraryFileHeader(
                 case "type" -> declaredType = readPlainText(given);
                 case "name" -> moduleName = readPlainText(given);
                 case "exports" -> exported = listWordsIn(given);
+                case "options" -> options = listWordsIn(given);
                 default -> { }
             }
         }
-        return new LibraryFileHeader(declaredType, moduleName, exported);
+        return new LibraryFileHeader(declaredType, moduleName, exported, options);
     }
 
     /** Whether this file asks for a context of its own. */
     public boolean declaresModule() {
         return MODULE.equals(declaredType);
+    }
+
+    /** Whether this module waits in {@code system/modules} until something imports it. */
+    public boolean asksForDelay() {
+        return declaresModule() && options.contains(DELAY);
     }
 
     private static String readPlainText(Value given) {
