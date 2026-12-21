@@ -751,7 +751,7 @@ rule ShortVersionSwitchPrintsAndExits {
     requires: vers in line.flags
 
     ensures:
-        version_title_printed()
+        printed_text() = jebol_identification_with_rebol_credits_and_source()
         process_leaves_with(0)
 }
 
@@ -844,15 +844,13 @@ rule TheDataSwitchIsRebolHome {
     ensures: environment_variable("REBOL_HOME") = the_data_directory_named()
 }
 
--- The banner names this as the JEBOL port, where Rebol's own says "Oldes
--- branch". The line is `mezz-banner.reb`'s, borrowed with that one edit:
--- everything else in the box is Rebol's, and the version stays 3.22.5
--- because that is the Rebol this ports.
+-- The banner keeps Rebol's copyright lines and names JEBOL's source.
 rule TheBannerNamesTheJebolPort {
     when: line: CommandLine.created
     requires: the_banner_is_printed()
 
     ensures: the_banners_title_line() = "REBOL/core 3.22.5 (JEBOL port)"
+    ensures: banner_source() = "https://github.com/bobhoskinsbrother/JEBOL"
 }
 
 -- `-s`, `+s` and `--secure` reach start as flags, and start turns them into

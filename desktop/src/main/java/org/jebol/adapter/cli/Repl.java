@@ -174,7 +174,7 @@ public final class Repl {
         RebolArguments asked = new RebolArguments(List.of(
                 argumentsWithoutJebolOnlySwitches(screen.withoutSwitch())));
         if (asked.has(RebolArguments.Flag.VERS)) {
-            out.println("REBOL/" + RebolVersion.PRODUCT + " " + RebolVersion.TEXT + " (JEBOL port)");
+            output.write(RebolVersion.identification() + "\n");
             return 0;
         }
         screen.chooseHeadlessMode();

@@ -15,13 +15,6 @@ Ordered by importance.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
 
-### 8. What the command line does differently from r3
-
-**Version and build information.** The title identifies this implementation
-as `(JEBOL port)`. Decide which JEBOL build details belong in `version` and
-`-v`, and which fields of `system/build` to fill. Every field is currently
-`none`.
-
 ### 15. Find where JEBOL's answers differ from R3's by mutating real code
 
 The sweeps so far are a grid per feature, answered by `./r3-head`:

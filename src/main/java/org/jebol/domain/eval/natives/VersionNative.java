@@ -5,22 +5,13 @@ import org.jebol.domain.eval.RebolVersion;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.*;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
 public class VersionNative extends DefaultNative {
 
-    private static final String LANGUAGE = "Rebol";
-
-    private static final String BETWEEN_LANGUAGE_AND_PRODUCT = "/";
-
-    private static final String BETWEEN_FIELDS = " ";
-
-    private static final String UNKNOWN_FIELD = "none";
-
-    private static final int BUILD_FIELDS_ONLY_C_BUILD_KNOWS = 11;
+    private static final List<String> BUILD_FIELDS = List.of(
+            "os", "arch", "vendor", "sys", "abi", "compiler", "target", "date", "git", "libc", "os-version");
 
     @Override
     public String nativeName() {
@@ -41,8 +32,7 @@ public class VersionNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> StringValue.of(refinements.contains("data")
                 ? describeLoadably(evaluator)
-                : LANGUAGE + BETWEEN_LANGUAGE_AND_PRODUCT + systemValueText(evaluator, "product")
-                        + BETWEEN_FIELDS + RebolVersion.TEXT);
+                : RebolVersion.identification());
     }
 
     public Value numbered() {
@@ -50,16 +40,14 @@ public class VersionNative extends DefaultNative {
     }
 
     private String describeLoadably(Evaluator evaluator) {
-        List<String> fields = new ArrayList<>(List.of(
-                LANGUAGE,
-                systemValueText(evaluator, "product"),
-                RebolVersion.TEXT,
-                systemValueText(evaluator, "platform")));
-        fields.addAll(Collections.nCopies(BUILD_FIELDS_ONLY_C_BUILD_KNOWS, UNKNOWN_FIELD));
-        return String.join(BETWEEN_FIELDS, fields);
-    }
-
-    private String systemValueText(Evaluator evaluator, String field) {
-        return Molder.form(evaluator.systemContext().readValueAt("system", field));
+        Context context = evaluator.systemContext();
+        StringBuilder fields = new StringBuilder("Rebol");
+        for (String field : List.of("product", "version", "platform")) {
+            fields.append(' ').append(Molder.mold(context.readValueAt("system", field)));
+        }
+        for (String field : BUILD_FIELDS) {
+            fields.append(' ').append(Molder.mold(context.readValueAt("system", "build", field)));
+        }
+        return fields.toString();
     }
 }

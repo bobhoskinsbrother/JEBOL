@@ -24,7 +24,7 @@ version = "3.22.5"
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(CORE_JAVA)
     }
 }
 
@@ -34,6 +34,43 @@ repositories {
 
 tasks.jar {
     archiveBaseName = "jebol-core"
+}
+
+val writeCoreBuild = tasks.register("writeCoreBuild") {
+    val generated = layout.buildDirectory.dir("generated/core-build")
+    val revision = if (file(".git").exists()) {
+        providers.exec {
+            commandLine("git", "rev-parse", "--verify", "HEAD")
+            isIgnoreExitValue = true
+        }.standardOutput.asText.map { it.trim() }
+    } else providers.provider { "" }
+    val epoch = providers.environmentVariable("SOURCE_DATE_EPOCH").orElse("")
+    val level = java.toolchain.languageVersion.map { it.asInt() }
+    inputs.dir("src/main")
+    inputs.property("revision", revision)
+    inputs.property("epoch", epoch)
+    inputs.property("javaLevel", level)
+    outputs.dir(generated)
+    doLast {
+        val source = generated.get().file("org/jebol/domain/eval/CoreBuild.java").asFile
+        val seconds = epoch.get().ifEmpty { Instant.now().epochSecond.toString() }.toLong()
+        val commit = revision.get().takeIf { it.matches(Regex("[0-9a-f]{40,64}")) }.orEmpty()
+        source.parentFile.mkdirs()
+        source.writeText("""
+            package org.jebol.domain.eval;
+
+            final class CoreBuild {
+                static final String COMPILER = "javac-${level.get()}";
+                static final String TARGET = "java-${level.get()}";
+                static final long EPOCH_SECONDS = ${seconds}L;
+                static final String REVISION = "$commit";
+            }
+        """.trimIndent() + "\n")
+    }
+}
+
+sourceSets.main {
+    java.srcDir(writeCoreBuild)
 }
 
 (components["java"] as AdhocComponentWithVariants).apply {
