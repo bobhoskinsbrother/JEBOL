@@ -1,0 +1,10 @@
+# Differences between JEBOL and a real 3.22.5 that are on purpose.
+# A line is: what it matches, a tab, the pattern, a tab, the docs/standing.md entry that says why.
+# "source" is a regular expression searched for in the mutant;
+# "error" is an error id either side raised.
+# A matching difference is counted, not reported; a line nothing matches is reported.
+source	\bmake\s+image!\s*\[	make image! reads a block of tuples
+source	\bimage-diff/part\b	image-diff/part clips at the edge
+source	\b(detab|entab)\b	DETAB and ENTAB work from the position to the tail
+error	already-open	a second OPEN raises already-open
+source	\bcodecs/(png|jpeg|gif|bmp)/entry\b	The image codecs are script codecs with no native entry

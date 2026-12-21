@@ -159,4 +159,5 @@ def main():
         print("  jb : %s" % str(right.get(k))[:300])
 
 
-main()
+if __name__ == "__main__":
+    main()
