@@ -34,9 +34,8 @@ public record VectorValue(VectorStorage storage, int index) implements RebolSeri
         if (storage == null) {
             throw new IllegalArgumentException("a vector value needs storage");
         }
-        if (index < 1 || index > storage.length() + 1) {
-            throw new IllegalArgumentException(
-                    "index " + index + " is outside 1.." + (storage.length() + 1));
+        if (index < 1) {
+            throw new IllegalArgumentException("index " + index + " is under 1");
         }
     }
 

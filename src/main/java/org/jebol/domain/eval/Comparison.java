@@ -191,6 +191,9 @@ public final class Comparison {
         if (left instanceof DateValue first && right instanceof DateValue second) {
             return DateOrder.same(first, second);
         }
+        if (left instanceof VectorValue first && right instanceof VectorValue second) {
+            return first.isEqualTo(second, Sameness.bringTogetherExactly());
+        }
         if (left instanceof ObjectValue first && right instanceof ObjectValue second) {
             return haveStrictlyEqualFields(first, second);
         }
