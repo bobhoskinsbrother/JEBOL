@@ -122,7 +122,7 @@ public abstract class ProtectingNative extends DefaultNative {
                 if (deeply) {
                     block.remaining().stream()
                             .filter(this::isReachedByDeepProtection)
-                            .forEach(item -> setProtection(item, protectedNow, true, false, reached));
+                            .forEach(item -> setProtection(item, protectedNow, true, onlyWords, reached));
                 }
             }
             case AnyStringValue text -> text.storage().protectFromChange(protectedNow);
@@ -162,7 +162,7 @@ public abstract class ProtectingNative extends DefaultNative {
                 slot.allowAssignment();
             }
             if (deeply && isReachedByDeepProtection(slot.value())) {
-                setProtection(slot.value(), protectedNow, true, false, reached);
+                setProtection(slot.value(), protectedNow, true, onlyWords, reached);
             }
         });
     }
