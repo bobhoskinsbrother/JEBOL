@@ -235,8 +235,7 @@ val iosPackagingTests = tasks.register<Exec>("iosPackagingTests") {
 val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
     group = "verification"
     description = "Test the Swift bridge and drive the unsigned app in a temporary iOS simulator"
-    dependsOn(compileSimulator, "writeParityScenes", gradle.includedBuilds.single().task(":web:buildWasmGC"),
-            packageTheExampleApp)
+    dependsOn(compileSimulator, "writeParityScenes", packageTheExampleApp)
     inputs.dir("app")
     inputs.dir("runtime")
     inputs.dir("../examples/r3-gui")
@@ -244,6 +243,7 @@ val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
     val certificates = layout.projectDirectory.dir("../src/testFixtures/resources/org/jebol/tls")
     inputs.dir(certificates)
     val webBuild = layout.projectDirectory.dir("../build/generated/teavm/wasm-gc")
+    inputs.dir(webBuild)
     val runnerPage = layout.projectDirectory.file("../web/site/runner.html")
     val siteApp = layout.projectDirectory.dir("../android/endtoend/host-site")
     inputs.files(runnerPage)
