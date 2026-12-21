@@ -8,9 +8,9 @@ import org.jebol.domain.value.BitsetValue;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyDecimalValue;
 import org.jebol.domain.value.IntegerValue;
-import org.jebol.domain.value.LogicValue;
-import org.jebol.domain.value.NoneValue;
-import org.jebol.domain.value.UnsetValue;
+import org.jebol.domain.value.AnyStringValue;
+import org.jebol.domain.value.BinaryValue;
+import org.jebol.domain.value.CharacterValue;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.GetWordValue;
@@ -63,18 +63,23 @@ final class Seek extends DeclaredKeyword {
         }
         requirePlaceOrSearchTerm(wanted, rules.get(at));
         Value looked = walk.resolveWord(wanted);
-        if (namesNothingToFindInText(looked)) {
-            throw Raised.of(EvaluationFailure.PARSE_RULE, looked);
+        if (looked instanceof IntegerValue where) {
+            return moveToPlaceItNames(walk, where);
+        }
+        if (!canBeFoundInText(looked)) {
+            throw Raised.of(EvaluationFailure.PARSE_RULE, wanted instanceof WordValue ? looked : rules.get(at));
         }
         return looked instanceof AnyBlockValue || looked instanceof BitsetValue
                 ? findFirstPlaceRuleMatches(walk, looked)
                 : findFirstPlaceTextAppears(walk, looked);
     }
 
-    private static boolean namesNothingToFindInText(Value looked) {
-        return looked instanceof NoneValue
-                || looked instanceof UnsetValue
-                || looked instanceof LogicValue;
+    private static boolean canBeFoundInText(Value looked) {
+        return looked instanceof AnyBlockValue
+                || looked instanceof BitsetValue
+                || looked instanceof AnyStringValue
+                || looked instanceof BinaryValue
+                || looked instanceof CharacterValue;
     }
 
     private static boolean namesTail(Value wanted) {

@@ -165,6 +165,13 @@ public final class Parser implements ParseWalk {
         return keyword.ownsRuleAfterIt() ? fixed + ruleSpan(rules, at + fixed) : fixed;
     }
 
+    private static Integer refuseNegativeCount(Integer count) {
+        if (count != null && count < 0) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(count));
+        }
+        return count;
+    }
+
     Integer countIn(List<Value> rules, int at) {
         if (at >= rules.size()) {
             return null;
@@ -545,6 +552,7 @@ public final class Parser implements ParseWalk {
 
     int matchOneOverBlock(List<Value> rules, int at) {
         Value rule = rules.get(at);
+        refuseMarkSpelledAsCommand(rule);
 
         if (rule instanceof IntegerValue) {
             return matchCountedRule(rules, at);
@@ -581,11 +589,11 @@ public final class Parser implements ParseWalk {
     }
 
     private int matchCountedRule(List<Value> rules, int at) {
-        long least = countIn(rules, at);
+        long least = refuseNegativeCount(countIn(rules, at));
         int countItems = 1;
         long most = least;
 
-        Integer upper = countIn(rules, at + 1);
+        Integer upper = refuseNegativeCount(countIn(rules, at + 1));
         if (upper != null) {
             most = upper;
             countItems = 2;
@@ -830,8 +838,16 @@ public final class Parser implements ParseWalk {
     }
 
 
+    private static void refuseMarkSpelledAsCommand(Value rule) {
+        if ((rule instanceof SetWordValue || rule instanceof GetWordValue)
+                && ParseTargets.WORDS_DIALECT_RESERVES.contains(((AnyWordValue) rule).canonical())) {
+            throw Raised.of(EvaluationFailure.PARSE_COMMAND, rule);
+        }
+    }
+
     int matchOneOverString(List<Value> rules, int at) {
         Value rule = rules.get(at);
+        refuseMarkSpelledAsCommand(rule);
         if (rule instanceof SetWordValue mark) {
             assignOverString(mark, source.atIndex(source.index() + position));
             return 1;
@@ -999,8 +1015,8 @@ public final class Parser implements ParseWalk {
     }
 
     private int matchRepeat(List<Value> rules, int at) {
-        int least = countIn(rules, at);
-        Integer second = countIn(rules, at + 1);
+        int least = refuseNegativeCount(countIn(rules, at));
+        Integer second = refuseNegativeCount(countIn(rules, at + 1));
         int ruleAt = second == null ? at + 1 : at + 2;
         return repeatCount(rules, ruleAt, least, second == null ? least : second, ruleAt - at);
     }
@@ -1045,6 +1061,12 @@ public final class Parser implements ParseWalk {
             }
             position++;
             return true;
+        }
+        if (!(rule instanceof AnyStringValue || rule instanceof BinaryValue || rule instanceof CharacterValue)) {
+            if (position >= codePoints.length) {
+                return false;
+            }
+            throw Raised.of(EvaluationFailure.PARSE_RULE, rule);
         }
         int[] wanted = textOf(rule).codePoints().toArray();
         if (wanted.length == 0 || !matchesAt(wanted, position)) {
