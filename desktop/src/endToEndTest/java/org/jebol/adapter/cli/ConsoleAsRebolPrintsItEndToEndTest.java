@@ -276,7 +276,7 @@ class ConsoleAsRebolPrintsItEndToEndTest {
                     .startsWith("1\n")
                     .endsWith(">> ");
             assertThat(ran.reported()).isEmpty();
-            assertThat(ran.exitStatus()).isEqualTo(Repl.KEEP_PROCESS);
+            assertThat(ran.exitStatus()).isZero();
         }
     }
 }

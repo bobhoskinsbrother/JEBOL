@@ -3,6 +3,8 @@ package org.jebol.adapter.cli;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -51,7 +53,44 @@ class TheBareConsoleEndToEndTest {
                 .as("and the console's own banner is gone")
                 .doesNotContain("JEBOL -- REBOL 3 on the JVM");
         assertThat(session.reported()).isEmpty();
-        assertThat(session.exitStatus()).isEqualTo(Repl.KEEP_PROCESS);
+        assertThat(session.exitStatus()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {42, -1})
+    @DisplayName("quit/return at the prompt sets the process exit status")
+    void leavesWithWhatQuitCarried(int status, @TempDir Path directory) {
+        Session session = openASessionIn(directory, """
+                quit/return %d
+                print "still running"
+                """.formatted(status), "-q");
+
+        assertThat(session.exitStatus()).isEqualTo(status);
+        assertThat(session.printed()).isEqualTo(">> ");
+        assertThat(session.reported()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-v", "-V", "-qv"})
+    @DisplayName("the version switch prints the JEBOL title and exits without opening the prompt")
+    void printsVersionAndExits(String option, @TempDir Path directory) {
+        Session session = openASessionIn(directory, """
+                quit/return 42
+                """, option);
+
+        assertThat(session.exitStatus()).isZero();
+        assertThat(session.printed()).isEqualTo("REBOL/core 3.22.5 (JEBOL port)" + System.lineSeparator());
+        assertThat(session.reported()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("-v exits before --do runs or an app folder needs an entry point")
+    void showsVersionBeforeLookingForScript(@TempDir Path directory) {
+        Session session = openASessionIn(directory, "", "-v", "--do", "quit/return 73", directory.toString());
+
+        assertThat(session.exitStatus()).isZero();
+        assertThat(session.printed()).isEqualTo("REBOL/core 3.22.5 (JEBOL port)" + System.lineSeparator());
+        assertThat(session.reported()).isEmpty();
     }
 
     @Test

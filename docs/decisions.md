@@ -1737,16 +1737,13 @@ sandbox was not a boundary; it was an inconsistency that made `read
 %README.md` answer `no-service` at the prompt. That resolves the loose end
 goal 9 carried.
 
-**What start prints is R3's banner, not JEBOL's.** The old line, "JEBOL --
-REBOL 3 on the JVM. Type quit to leave.", is gone from the command line. What
-JEBOL calls itself in the banner (`Rebol/core` against `Rebol/Bulk`) and the
-empty build fields are goal 13's next part, not this one.
+**The title identifies the implementation.** The banner built by start says
+`REBOL/core 3.22.5 (JEBOL port)`. The short switches `-v` and `-V` print that
+title and exit before start. Goal 8 covers the remaining build information.
 
-**One difference this leaves open.** A `quit/return 42` typed at the prompt
-leaves the process with nought here and with 42 in R3, because the console
-loop returns without carrying what QUIT held. It is text down in goal 13
-rather than fixed here, since nothing asked for it and the fix is a behaviour
-of its own.
+**The console carries QUIT through to the process.** A `quit/return 42`
+typed at the prompt leaves with 42, as it does in a script or with `--do`.
+Plain `quit` and the end of input both leave with zero.
 
 ## 43. JEBOL checks TLS certificates, and differs from R3 on purpose to do it
 

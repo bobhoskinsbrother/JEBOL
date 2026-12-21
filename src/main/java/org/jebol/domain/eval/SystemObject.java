@@ -52,7 +52,7 @@ public final class SystemObject {
         system.register("state", makeState());
         system.register("version", lib.version().numbered());
         system.register("platform", WordValue.of(machine.operatingSystem()));
-        system.register("product", WordValue.of("core"));
+        system.register("product", WordValue.of(RebolVersion.PRODUCT));
         system.register("license", NoneValue.none());
         system.register("modules", makeModules());
         system.register("codecs", makeCodecs());

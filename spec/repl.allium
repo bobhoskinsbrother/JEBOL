@@ -184,6 +184,16 @@ rule SubmissionResolves {
         if is_incomplete_source(submission.source_text):
             submission.status = incomplete
             submission.outcome = still_reading
+        else if quit_was_asked_for(submission):
+            submission.status = evaluated
+            submission.outcome = shown_nothing
+            submission.result = unset_value()
+            submission.displayed = ""
+            submission.session.is_open = false
+            if quit_carried_a_whole_number(submission):
+                process_leaves_with(the_whole_number_quit_carried(submission))
+            else:
+                process_leaves_with(0)
         else if evaluation_halted(submission.source_text):
             submission.status = evaluated
             submission.outcome = shown_nothing
@@ -735,6 +745,16 @@ rule TheCommandLineIsReadAsRebolsHostReadsIt {
     )
 }
 
+-- Both -v and -V set vers. The separate --version option takes an argument.
+rule ShortVersionSwitchPrintsAndExits {
+    when: line: CommandLine.created
+    requires: vers in line.flags
+
+    ensures:
+        version_title_printed()
+        process_leaves_with(0)
+}
+
 -- What was asked is handed to the system object as Init_Main_Args in b-init.c
 -- hands it: system/options/flags is a block of the flags given, in boot-flags
 -- order, ending in a true so that `flags/verbose` reads as a logic; quiet and
@@ -743,6 +763,7 @@ rule TheCommandLineIsReadAsRebolsHostReadsIt {
 -- are words; and path is the directory the command was given in.
 rule TheSystemIsToldWhatWasAsked {
     when: line: CommandLine.created
+    requires: not (vers in line.flags)
     requires: anything_was_asked(line)
 
     ensures:
@@ -768,6 +789,7 @@ rule TheSystemIsToldWhatWasAsked {
 -- Init_Mezz does.
 rule RebolsOwnStartRunsTheRest {
     when: line: CommandLine.created
+    requires: not (vers in line.flags)
     requires: not boot_level_below_mods(line)
 
     ensures: sys_start_applied_as_the_host_applies_it()
