@@ -62,6 +62,19 @@ class AScriptInTheAppEndToEndTest {
             """;
 
     @Test
+    @DisplayName("the app's RECYCLE gives back the space for a binary the script has finished with")
+    void recycleReleasesDiscardedBinary() {
+        TheApp app = TheApp.launchedAfresh("""
+                recycle
+                held: make binary! 5000000
+                held: none
+                print ["released" recycle >= 5000000]
+                """);
+
+        assertThat(app.waitForLineStarting("released", PATIENCE)).isEqualTo("released true");
+    }
+
+    @Test
     @DisplayName("a double tap on a field's word selects the word, as Android's own text fields do")
     void aDoubleTapSelectsAWord() {
         TheApp app = TheApp.runningScript(A_FIELD_THAT_SAYS_WHAT_IS_SELECTED);

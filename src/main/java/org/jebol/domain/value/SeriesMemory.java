@@ -151,7 +151,7 @@ public final class SeriesMemory {
         ReferenceQueue<Object> proof = new ReferenceQueue<>();
         PhantomReference<Object> unreachable =
                 new PhantomReference<>(new Object(), proof);
-        System.gc();
+        Runtime.getRuntime().gc();
         try {
             return proof.remove(MILLISECONDS_TO_WAIT_FOR_PROOF) != null;
         } catch (InterruptedException stopped) {
