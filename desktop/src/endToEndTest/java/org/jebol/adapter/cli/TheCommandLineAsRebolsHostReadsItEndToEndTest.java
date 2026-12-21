@@ -362,7 +362,7 @@ class TheCommandLineAsRebolsHostReadsItEndToEndTest {
 
             assertThat(ran.printed()).isEqualTo(
                     ">> == 5\n\n>> == 6\n\n>> == 6\n\n>> == 3\n\n>> ");
-            assertThat(ran.exitStatus()).isEqualTo(Repl.KEEP_PROCESS);
+            assertThat(ran.exitStatus()).isZero();
         }
 
         @Test
@@ -371,7 +371,7 @@ class TheCommandLineAsRebolsHostReadsItEndToEndTest {
             Ran ran = run("--boot", "base", "--do", "print 1");
 
             assertThat(ran.printed()).isEqualTo(">> ");
-            assertThat(ran.exitStatus()).isEqualTo(Repl.KEEP_PROCESS);
+            assertThat(ran.exitStatus()).isZero();
         }
 
         @Test
@@ -406,7 +406,7 @@ class TheCommandLineAsRebolsHostReadsItEndToEndTest {
 
                     """);
             assertThat(ran.printed()).isEqualTo(">> 2\n>> ");
-            assertThat(ran.exitStatus()).isEqualTo(Repl.KEEP_PROCESS);
+            assertThat(ran.exitStatus()).isZero();
         }
 
         @Test

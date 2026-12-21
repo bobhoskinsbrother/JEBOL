@@ -15,23 +15,12 @@ Ordered by importance.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
 
-### 19. Support Android 13 and 14
-
-Verify that CI passes `allTests` and the full `androidTests` with the
-Pixel 4a on Android 13 taking batches alongside both Android 17 phones.
-Check `phoneUnchanged` for all three devices. Fix any failures on the
-affected platform before closing this goal.
-
 ### 8. What the command line does differently from r3
 
-1. **`--trace` does not trace the boot.** Do with goal 6, the debugger.
-2. **The version and build differ.** `Rebol/core 3.22.5` here against
-   `Rebol/Bulk 3.22.5 (...)` and its copyright lines, and `system/build` is none
-   in every field. The banner's title line is decided -- it says "(JEBOL
-   port)" -- and the rest of what JEBOL claims is still a decision.
-3. **A `quit/return 42` typed at the console leaves with nought.** R3 leaves
-   with 42, because its console carries what QUIT held out to the process. The
-   console loop here returns without it.
+**Version and build information.** The title identifies this implementation
+as `(JEBOL port)`. Decide which JEBOL build details belong in `version` and
+`-v`, and which fields of `system/build` to fill. Every field is currently
+`none`.
 
 ### 15. Find where JEBOL's answers differ from R3's by mutating real code
 
@@ -224,6 +213,10 @@ as a transcript beside the test that uses it.
 (`<-- + == 3`); JEBOL prints none of the three. The two also differ in how
 they space the line numbers and how they write a native. `trace/back`,
 `trace/function` and `stack` with its refinements are unchecked.
+
+**Trace startup with `--trace`.** R3 starts tracing before it runs the boot
+code. Compare `./r3-head -q --trace --do 'print 1'` with JEBOL, which
+currently prints just `1`. Include the boot calls in JEBOL's trace.
 
 ### 5. Each value answers its own paths
 

@@ -1,6 +1,7 @@
 package org.jebol.domain.eval.natives;
 
 import org.jebol.domain.eval.Evaluator;
+import org.jebol.domain.eval.RebolVersion;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.*;
 
@@ -10,10 +11,6 @@ import java.util.List;
 import java.util.Set;
 
 public class VersionNative extends DefaultNative {
-
-    private static final String VERSION_TEXT = "3.22.5";
-
-    private static final int[] VERSION_PARTS = {3, 22, 5};
 
     private static final String LANGUAGE = "Rebol";
 
@@ -45,18 +42,18 @@ public class VersionNative extends DefaultNative {
         return (arguments, evaluator, context, refinements) -> StringValue.of(refinements.contains("data")
                 ? describeLoadably(evaluator)
                 : LANGUAGE + BETWEEN_LANGUAGE_AND_PRODUCT + systemValueText(evaluator, "product")
-                        + BETWEEN_FIELDS + VERSION_TEXT);
+                        + BETWEEN_FIELDS + RebolVersion.TEXT);
     }
 
     public Value numbered() {
-        return TupleValue.of(VERSION_PARTS);
+        return RebolVersion.number();
     }
 
     private String describeLoadably(Evaluator evaluator) {
         List<String> fields = new ArrayList<>(List.of(
                 LANGUAGE,
                 systemValueText(evaluator, "product"),
-                VERSION_TEXT,
+                RebolVersion.TEXT,
                 systemValueText(evaluator, "platform")));
         fields.addAll(Collections.nCopies(BUILD_FIELDS_ONLY_C_BUILD_KNOWS, UNKNOWN_FIELD));
         return String.join(BETWEEN_FIELDS, fields);

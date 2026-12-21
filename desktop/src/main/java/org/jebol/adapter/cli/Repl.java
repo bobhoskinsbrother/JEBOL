@@ -21,6 +21,7 @@ import org.jebol.application.Bounds;
 import org.jebol.application.Conclusion;
 import org.jebol.application.DriveLetterFiles;
 import org.jebol.domain.eval.LocalFileConvention;
+import org.jebol.domain.eval.RebolVersion;
 import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.application.Interpreter;
 import org.jebol.application.LayeredFiles;
@@ -77,8 +78,6 @@ public final class Repl {
 
     private static final Path WHOLE_MACHINE = Path.of("/");
     private static final char WINDOWS_SEPARATOR = '\\';
-
-    static final int KEEP_PROCESS = -1;
 
     private static final int REPORT_HALTED = -15;
 
@@ -141,7 +140,7 @@ public final class Repl {
             running.run();
         }
         console.close();
-        System.exit(status[0] == KEEP_PROCESS ? REPORT_PRODUCED_VALUE : status[0]);
+        System.exit(status[0]);
     }
 
     private static int runOrReportMisuse(String[] arguments, CommandLineConsole console, StreamOutput output) {
@@ -171,7 +170,14 @@ public final class Repl {
     private static int runCommandLine(String[] arguments, CommandLineConsole console, StreamOutput output,
                                       PrintStream out, PrintStream errors, String startedIn, boolean trapsCtrlC) {
 
-        new ChosenScreen(arguments).chooseHeadlessMode();
+        ChosenScreen screen = new ChosenScreen(arguments);
+        RebolArguments asked = new RebolArguments(List.of(
+                argumentsWithoutJebolOnlySwitches(screen.withoutSwitch())));
+        if (asked.has(RebolArguments.Flag.VERS)) {
+            out.println("REBOL/" + RebolVersion.PRODUCT + " " + RebolVersion.TEXT + " (JEBOL port)");
+            return 0;
+        }
+        screen.chooseHeadlessMode();
 
         Optional<PackagedApp> packaged = PackagedApp.readFrom(arguments);
         if (packaged.filter(PackagedApp::isUninstalling).isPresent()) {
@@ -198,8 +204,6 @@ public final class Repl {
         Runtime.getRuntime().addShutdownHook(new Thread(background::close));
         packaged.flatMap(PackagedApp::windowsRegistration).ifPresent(WindowsAppRegistration::register);
         Path root = packaged.map(PackagedApp::store).orElseGet(() -> readRoot(arguments));
-        RebolArguments asked = new RebolArguments(List.of(
-                argumentsWithoutJebolOnlySwitches(new ChosenScreen(arguments).withoutSwitch())));
         DeclaredApp declared = packaged.isPresent()
                 ? PackagedApp.declaredAppFrom(arguments)
                 : asked.script().filter(Repl::isAnAppFolder).map(folder -> AppEntry.declaredApp(Path.of(folder)))
@@ -439,8 +443,7 @@ public final class Repl {
                 interpreter.run(REBOL_CLOSE_PRINT_COMMAND);
                 return -reported;
             }
-            new Repl(interpreter, console::nextPromptLine, out).run();
-            return KEEP_PROCESS;
+            return new Repl(interpreter, console::nextPromptLine, out).runUntilExit();
         }
 
         private boolean bootStopsShortOfStart() {
@@ -555,6 +558,10 @@ public final class Repl {
 
     /** Runs until the input ends or the user asks to stop. */
     public void run() {
+        runUntilExit();
+    }
+
+    private int runUntilExit() {
         StringBuilder pending = new StringBuilder();
         ConsoleContinuation continuation = new ConsoleContinuation();
 
@@ -568,7 +575,7 @@ public final class Repl {
             String line = readLine();
             if (line == null) {
                 if (!continuation.isWaitingForMore()) {
-                    return;
+                    return 0;
                 }
                 continuation.takeInput();
                 pending.setLength(0);
@@ -585,7 +592,7 @@ public final class Repl {
             continuation.takeInput();
             ScriptOutcome outcome = evaluate(source);
             if (outcome.conclusion() == Conclusion.QUIT_EARLY) {
-                return;
+                return readWhatQuitCarries(outcome);
             }
             output.print(interpreter.responseBasedOnOutcome(outcome));
         }
