@@ -16,6 +16,28 @@ class TakeInsertRemovePartFromTheSourceTest {
     }
 
     @Test
+    @DisplayName("TAKE/part refuses a series that is not the one taken from, with invalid-part")
+    void partFromAnotherSeriesIsInvalid() {
+        assertThat(answerTo("""
+                e: try [take/last/part #{} [1 2 3]] reduce [e/id e/arg1]""")).isEqualTo("[invalid-part [1 2 3]]");
+        assertThat(answerTo("""
+                e: try [take/part [1 2 3] [4 5]] e/id""")).isEqualTo("invalid-part");
+        assertThat(answerTo("""
+                e: try [take/part {abc} {de}] e/id""")).isEqualTo("invalid-part");
+    }
+
+    @Test
+    @DisplayName("TAKE/part up to a position in the same series still takes up to it")
+    void partWithinSameSeriesTakes() {
+        assertThat(answerTo("""
+                b: [1 2 3 4] take/part b at b 3""")).isEqualTo("[1 2]");
+        assertThat(answerTo("""
+                b: [1 2 3 4] take/last/part b at b 3""")).isEqualTo("[3 4]");
+        assertThat(answerTo("""
+                s: {abcd} {ab} = take/part s skip s 2""")).isEqualTo("#(true)");
+    }
+
+    @Test
     @DisplayName("TAKE/deep/part clones the nested series it took")
     void deepPartClonesTheNested() {
         assertThat(answerTo("""
