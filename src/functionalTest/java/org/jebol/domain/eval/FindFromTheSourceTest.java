@@ -16,6 +16,61 @@ class FindFromTheSourceTest {
     }
 
     @Test
+    @DisplayName("searching a binary for a value no binary holds raises not-same-type")
+    void refusesNeedleBinaryCannotHold() {
+        for (String needle : new String[] {"none", "false", "1x1", "[1]", "'a", "1.0"}) {
+            assertThat(answerTo("e: try [find #{000102} " + needle + "] e/id")).isEqualTo("not-same-type");
+        }
+    }
+
+    @Test
+    @DisplayName("SELECT on a binary refuses the same values FIND does")
+    void selectRefusesNeedleBinaryCannotHold() {
+        assertThat(answerTo("""
+                e: try [select #{000102} false] e/id""")).isEqualTo("not-same-type");
+    }
+
+    @Test
+    @DisplayName("a binary is still searched for bytes, characters, text, bitsets and binaries")
+    void searchesBinaryForWhatItCanHold() {
+        assertThat(answerTo("""
+                #{0102} = find #{000102} 1""")).isEqualTo("#(true)");
+        assertThat(answerTo("""
+                #{6100} = find #{006100} to char! 97""")).isEqualTo("#(true)");
+        assertThat(answerTo("""
+                #{6100} = find #{006100} {a}""")).isEqualTo("#(true)");
+        assertThat(answerTo("""
+                #{6100} = find #{006100} charset {a}""")).isEqualTo("#(true)");
+        assertThat(answerTo("""
+                #{0102} = find #{000102} #{01}""")).isEqualTo("#(true)");
+    }
+
+    @Test
+    @DisplayName("a tag searched in a binary is its text with its angle brackets")
+    void searchesBinaryForTagWithBrackets() {
+        assertThat(answerTo("""
+                #{3C613E} = find #{78613C613E} <a>""")).isEqualTo("#(true)");
+        assertThat(answerTo("""
+                none? find #{786100} <a>""")).isEqualTo("#(true)");
+    }
+
+    @Test
+    @DisplayName("a bitset searched in a binary is matched against each byte")
+    void searchesBinaryForBitsetByByte() {
+        assertThat(answerTo("""
+                #{0102} = find #{000102} make bitset! #{40}""")).isEqualTo("#(true)");
+        assertThat(answerTo("""
+                none? find #{0003} make bitset! #{40}""")).isEqualTo("#(true)");
+    }
+
+    @Test
+    @DisplayName("a byte out of range is still out-of-range, not the wrong type")
+    void keepsRangeCheckForIntegers() {
+        assertThat(answerTo("""
+                e: try [find #{00} 256] e/id""")).isEqualTo("out-of-range");
+    }
+
+    @Test
     @DisplayName("a forward search starts where the series is")
     void startsAtThePosition() {
         assertThat(answerTo("(find skip [1 2 1] 1 1) = [1]")).isEqualTo("#(true)");
