@@ -1041,6 +1041,9 @@ public final class Evaluator {
         if (frame.hasOnlyAssignmentsPending()) {
             frame.ranStrandedOperator = true;
         }
+        if (frame.pending != null && frame.pending.isPrefixCall()) {
+            frame.pending.loseLastFrameWord();
+        }
         PendingCall infix = PendingCall.makeInfix(operator, NoneValue.none());
         infix.startAt(frame.startedThisValueAt, word);
         frame.pushCall(infix);
@@ -1239,8 +1242,24 @@ public final class Evaluator {
         call.enter();
         Context locals = function.makeFreshCallFrame();
         fillFrameFromCall(locals, function, refinements, arguments);
+        if (function instanceof FunctionValue) {
+            call.findParameterOperatorFilled()
+                    .ifPresent(filled -> loseLastFrameWordUnlessFilled(locals, function, filled));
+        }
         push(frames, findBodyThisCallRuns(function, locals), locals, function);
         return StepOutcome.waiting();
+    }
+
+    private static void loseLastFrameWordUnlessFilled(
+            Context locals, DefinedFunctionValue function, Parameter filled) {
+        if (locals.slotCount() == 0) {
+            return;
+        }
+        ContextSlot last = locals.ownSlotAt(locals.slotCount() - 1);
+        int filledAt = function.parameters().indexOf(filled);
+        if (filledAt < 0 || function.frameSlotForParameter(locals, filledAt) != last) {
+            last.setValue(UnsetValue.unset());
+        }
     }
 
     private void fillFrameFromCall(
