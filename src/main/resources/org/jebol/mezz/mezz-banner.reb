@@ -60,7 +60,7 @@ sys/boot-banner: make-banner [
 	= Copyright: "2012 REBOL Technologies"
 	= "" "2012-2026 Rebol Open Source Contributors"
 	= "" "Apache 2.0 License, see LICENSE."
-	= Website:  "https://github.com/Oldes/Rebol3"
+	= Source:   "https://github.com/bobhoskinsbrother/JEBOL"
 	-
 	= Platform: [
 		ajoin [

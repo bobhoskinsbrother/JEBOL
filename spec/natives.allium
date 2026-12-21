@@ -11002,20 +11002,21 @@ invariant CompressedBytesAreTheOnesARealRebolWrites {
 -- onto something the host owns, so each needs the host's answer rather than
 -- a rule from the C.
 
--- VERSION answers text, or a tuple when /DATA asks for one it can compare.
---
--- Two forms because two callers want different things. A banner prints the
--- text; a module header compares the tuple against its Needs field, and a
--- string will not compare.
-rule VersionAnswersTextOrATuple {
+-- VERSION and VERSION/DATA both return strings. The version tuple is the
+-- third value in the text that sys/start loads from VERSION/DATA.
+rule VersionIdentifiesTheJebolBuild {
     when: EvaluateCall(version)
-    ensures: CallResult(value: the_version_as_text())
+    requires: not refinement_asked(data)
+    ensures: CallResult(value: jebol_identification_with_rebol_credits_and_source())
 }
 
-rule TheDataFormIsATuple {
+rule VersionDataDescribesTheBuild {
     when: EvaluateCall(version)
     requires: refinement_asked(data)
-    ensures: CallResult(value: the_version_as_a_tuple())
+    ensures: CallResult(value: loadable_text_in_start_order([
+        "Rebol", product, version, platform, os, arch, vendor, sys, abi,
+        compiler, target, date, git, libc, os_version
+    ]))
 }
 
 -- POKEZ counts from zero, and is POKE underneath.

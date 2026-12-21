@@ -68,6 +68,19 @@ class InterpreterStateFromTheSourceTest {
             assertThat(answerTo("find version form third load/as version/data 'unbound"))
                     .isNotEqualTo("_");
         }
+
+        @Test
+        @DisplayName("an embedded interpreter knows the build even without command-line startup")
+        void knowsTheBuildWithoutStart() {
+            assertThat(answerTo("""
+                    all [
+                        system/build/compiler = 'javac-21
+                        system/build/target = 'java-21
+                        date? system/build/date
+                        system/build/date = pick load/as version/data 'unbound 12
+                    ]
+                    """)).isEqualTo(TRUE);
+        }
     }
 
     @Nested

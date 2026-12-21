@@ -72,14 +72,22 @@ class TheBareConsoleEndToEndTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"-v", "-V", "-qv"})
-    @DisplayName("the version switch prints the JEBOL title and exits without opening the prompt")
+    @DisplayName("the version switch prints the same identification as VERSION and exits without opening the prompt")
     void printsVersionAndExits(String option, @TempDir Path directory) {
         Session session = openASessionIn(directory, """
                 quit/return 42
                 """, option);
 
         assertThat(session.exitStatus()).isZero();
-        assertThat(session.printed()).isEqualTo("REBOL/core 3.22.5 (JEBOL port)" + System.lineSeparator());
+        assertThat(session.printed())
+                .isEqualTo(openASessionIn(directory, "", "--do", "print version").printed())
+                .startsWith("REBOL/core 3.22.5 (JEBOL port)\nBuild:        java-21 (javac-21, ")
+                .endsWith("""
+                         UTC)
+                        Copyright (c) 2012 REBOL Technologies
+                        Copyright (c) 2012-2026 Rebol Open Source Contributors
+                        Source:       https://github.com/bobhoskinsbrother/JEBOL
+                        """);
         assertThat(session.reported()).isEmpty();
     }
 
@@ -89,8 +97,28 @@ class TheBareConsoleEndToEndTest {
         Session session = openASessionIn(directory, "", "-v", "--do", "quit/return 73", directory.toString());
 
         assertThat(session.exitStatus()).isZero();
-        assertThat(session.printed()).isEqualTo("REBOL/core 3.22.5 (JEBOL port)" + System.lineSeparator());
+        assertThat(session.printed()).isEqualTo(openASessionIn(directory, "", "-v").printed());
         assertThat(session.reported()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("start reads the fifteen VERSION/DATA fields back in their original order and types")
+    void startKeepsTheBuildFields(@TempDir Path directory) {
+        Session session = openASessionIn(directory, "", "--do", """
+                b: system/build
+                print (load/as version/data 'unbound) = reduce [
+                    'Rebol system/product system/version system/platform b/os b/arch b/vendor b/sys b/abi
+                    b/compiler b/target b/date b/git b/libc b/os-version
+                ]
+                print [b/compiler b/target date? b/date any [string? b/git b/git = 'none]]
+                """);
+
+        assertThat(session.exitStatus()).isZero();
+        assertThat(session.reported()).isEmpty();
+        assertThat(session.printed()).isEqualTo("""
+                true
+                javac-21 java-21 true true
+                """);
     }
 
     @Test
@@ -102,6 +130,9 @@ class TheBareConsoleEndToEndTest {
 
         assertThat(session.printed())
                 .contains("REBOL/core 3.22.5 (JEBOL port)")
+                .contains("2012 REBOL Technologies", "2012-2026 Rebol Open Source Contributors")
+                .contains("https://github.com/bobhoskinsbrother/JEBOL")
+                .doesNotContain("https://github.com/Oldes/Rebol3")
                 .doesNotContain("Oldes branch");
     }
 

@@ -5,6 +5,7 @@ system: make object! the-declaration
 system/product:  reported/product
 system/platform: reported/platform
 system/version:  reported/version
+system/build:    reported/build
 system/license:  reported/license
 system/codecs:   reported/codecs
 

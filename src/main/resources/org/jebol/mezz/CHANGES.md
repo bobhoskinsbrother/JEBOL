@@ -91,8 +91,9 @@ the prelude instead.
 - **`prot-http.reb`** writes the Host line from ASCII-HOST of the host, so a
   host written in Unicode is asked for by the name it is registered as. Keep the
   edit when taking a newer copy.
-- **`mezz-banner.reb`:** the banner's title line says "(JEBOL port)" where
-  Rebol's says "(Oldes branch)". Keep the edit when taking a newer copy.
+- **`mezz-banner.reb`** identifies the JEBOL port and links to JEBOL's
+  source. Keep these edits and the upstream copyright and licence notices
+  when taking a newer copy.
 - **`sys-start.reb`** runs a script given as an https url through the same path
   as a file: header, `system/script`, NEEDS, module or script, QUIT. A url has
   no directory to run in and no local file to check, so those two steps are the

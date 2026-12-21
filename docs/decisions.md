@@ -1738,8 +1738,17 @@ sandbox was not a boundary; it was an inconsistency that made `read
 goal 9 carried.
 
 **The title identifies the implementation.** The banner built by start says
-`REBOL/core 3.22.5 (JEBOL port)`. The short switches `-v` and `-V` print that
-title and exit before start. Goal 8 covers the remaining build information.
+`REBOL/core 3.22.5 (JEBOL port)`. The short switches `-v` and `-V` print the
+same text as `print version` and exit before start. Both the banner and
+`version` keep the REBOL Technologies and Rebol Open Source Contributors
+copyright lines. The source link points to JEBOL's repository.
+
+**Build information describes the portable core.** Gradle records the Java
+compiler and target, the UTC build date and the Git revision when available.
+`SOURCE_DATE_EPOCH` can set that date for reproducible builds. The core has
+no fixed native OS, CPU or C library. Those fields stay `none`.
+`system/platform` names the running host. Embedded interpreters and the
+command line read the same fields through `system/build` and `version/data`.
 
 **The console carries QUIT through to the process.** A `quit/return 42`
 typed at the prompt leaves with 42, as it does in a script or with `--do`.

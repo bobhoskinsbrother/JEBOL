@@ -6316,8 +6316,9 @@ own type check, so `pokez 1.2.3 0 9` raises `cannot-use` from
 **VERSION answers text in both forms.** The plain form is the build's name
 and date. `/data` is a loadable line of fifteen words that `sys-start.reb`
 loads into `system/product`, `system/version`, `system/platform` and the
-eleven `system/build` fields. JEBOL fills the product, version and platform
-from its own system object and leaves the eleven build fields `none`.
+eleven `system/build` fields. JEBOL reports the portable core's compiler,
+target, UTC build date and Git revision when available. The native platform
+fields stay `none`.
 
 **The STACK figures that measure the C are not reproduced.** `stack/limit`
 is 16032 and `stack/size` counts slots on the C data stack. JEBOL answers its
