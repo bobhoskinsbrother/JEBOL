@@ -85,6 +85,13 @@ rule TheViewScalesThePaintListByTheDensity {
     ensures: each_command_is_executed_scaled_by(painting, view.density)
 }
 
+rule LetterSpacingFollowsEachLetter {
+    when: the_view_draws_text(view, run, origin)
+
+    ensures: the_first_letter_starts_at(origin)
+    ensures: each_letter_advances_by_its_width_plus(run.spacing)
+}
+
 ------------------------------------------------------------
 -- Touch
 ------------------------------------------------------------
@@ -589,6 +596,14 @@ rule TheTrustIsTheSystems {
     when: the_script_opens(tls, host, port)
 
     ensures: the_chain_is_checked_against(the_roots_this_build_trusts())
+}
+
+rule RecycleCountsTheBuffersTheScriptDropped {
+    when: the_script_recycles_after_dropping(buffer)
+    requires: no_reference_to(buffer)
+    requires: stats_still_counts(buffer)
+
+    ensures: bytes_released_by_collecting() >= bytes_reserved_by(buffer)
 }
 
 -- An app's heap is far smaller than a desktop's, and a process that runs out

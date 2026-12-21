@@ -4911,9 +4911,10 @@ Settled with the owner, 2026-11-30 and 2026-12-10. The rules are
   its x: the core adds it after each letter when it measures, so wrapping
   and the caret agree on every platform, and each renderer draws with its
   platform's own spacing (Java2D tracking, the canvas's `letterSpacing`,
-  Android's letter spacing, each adding it after a letter, as
-  `ParityWithJava2DTest` measured on the emulator). Its y, the space
-  between lines, is not read.
+  Android's letter spacing). On Android 13 and 14 we subtract the half
+  space Canvas adds before the first letter. `ParityWithJava2DTest`
+  checks both the width and the centre of the ink. JEBOL leaves the y
+  component of `font/space`, the space between lines, unused.
 - **Weight 500 is drawn bold.** JEBOL carries Noto Sans Regular only, and
   synthesises bold; Material's labels at 500 are drawn bold rather than
   carrying Noto Sans Medium, about half a megabyte more in the jar.

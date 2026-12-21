@@ -15,6 +15,7 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.fonts.Font;
 import android.graphics.fonts.FontFamily;
+import android.os.Build;
 
 import org.jebol.domain.render.ClipRectangle;
 import org.jebol.domain.render.Colour;
@@ -207,8 +208,14 @@ public final class AndroidSurface implements Surface {
                 TextRun font = piece.font();
                 Paint paint = convertToTextPaint(face, font);
                 paint.setColor(isEveryRunOneColour ? everyRunIn : convertToColour(font.colour()));
-                paint.setLetterSpacing(font.size() > 0 ? (float) (font.spacing() / font.size()) : 0);
-                onto.drawText(piece.text(), (float) piece.across() + movedAcross,
+                float across = (float) piece.across() + movedAcross;
+                if (font.spacing() != 0 && font.size() > 0) {
+                    paint.setLetterSpacing((float) (font.spacing() / font.size()));
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                        across -= (float) (font.spacing() / 2);
+                    }
+                }
+                onto.drawText(piece.text(), across,
                         (float) piece.baseline() + movedDown, paint);
             }
         }

@@ -109,6 +109,31 @@ class AndroidSurfaceTest {
     }
 
     @Test
+    @DisplayName("letter spacing leaves the first letter where the paint list placed it")
+    void spacingStartsAfterTheFirstLetter() {
+        int plain = firstInkAtSpacing(0);
+
+        assertThat(firstInkAtSpacing(10)).isEqualTo(plain);
+        assertThat(firstInkAtSpacing(6)).isEqualTo(plain);
+    }
+
+    private static int firstInkAtSpacing(double spacing) {
+        TextRun run = new TextRun("HH", Colour.BLACK, 16, false, false, spacing);
+        PlacedText.PlacedPiece piece = new PlacedText.PlacedPiece(10, 40, run, run.text());
+        PlacedText placed = new PlacedText(List.of(new PlacedText.PlacedLine(List.of(piece))),
+                List.of(), Optional.empty(), Optional.empty());
+        ImagePort.Pixels painted = paint(new DrawingCommand.Text(everywhere(), placed, Transform.NONE));
+        for (int across = 0; across < WIDE; across++) {
+            for (int down = 0; down < HIGH; down++) {
+                if (isInk(rgbaAt(painted, across, down))) {
+                    return across;
+                }
+            }
+        }
+        throw new AssertionError("no ink at spacing " + spacing);
+    }
+
+    @Test
     @DisplayName("a text run's ink falls inside the box its size and baseline give it")
     void writesInsideItsBox() {
         PlacedText.PlacedPiece piece = new PlacedText.PlacedPiece(

@@ -131,6 +131,16 @@ range and commits the replacement. From API 34 the input connection can
 call Android's `replaceText` directly. The foreground service uses the
 two-argument `startForeground` on 13 and names `specialUse` from 14.
 
+On Android 13 and 14, Canvas puts half the letter spacing before the first
+letter. The renderer moves the start of the run back by that much, so the
+first letter stays in place and the spacing follows each letter. Android 15
+already draws the first letter at the requested position.
+
+On the Pixel 4a, `System.gc()` left a discarded 20 MB string in `STATS`.
+The same call left garbage in the heap reading used to set a script's
+memory ceiling. `RECYCLE` now calls `Runtime.getRuntime().gc()` as the
+heap guard does, then waits for the reference queue to confirm collection.
+
 ## What the device found
 
 Running on ART found faults the JVM had hidden, each fixed on the JVM side
