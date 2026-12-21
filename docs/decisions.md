@@ -5567,3 +5567,36 @@ within each pair.
 Using four fresh JVMs per build as in decision 95, the calling thread
 allocated a median of 4,986 MB before and 3,387 MB after, down 32.1%
 over the entire script including startup and warmup.
+
+## 98. A booted interpreter is not copied
+
+Goal 25 proposed booting one interpreter per test process and handing each
+test a deep copy, provided the copy came in clearly under about 15ms. It does
+not, so nothing was built.
+
+Measured on the development machine with the shipped jar, by a walk and a
+copy of the object graph from `Interpreter`:
+
+| | Time |
+| --- | ---: |
+| A warm boot | 35 to 50 ms |
+| A deep copy by reflection of everything a booted interpreter reaches | 36 ms median, 32 ms fastest |
+| The identity map and allocations alone, for the same number of objects, copying no field | 12 ms |
+
+A booted interpreter reaches about 228,000 objects of 551 classes and holds
+about 8 MB. Any copy that keeps aliasing needs an identity map over all of
+them, and that alone is most of the 15ms. Only 19 of the objects are lambdas,
+so a copy is possible in principle. The copy that was timed was not correct,
+though: a script on it raised `+ does not allow integer!` and then failed with
+a `ClassCastException`, which suggests a shared marker object was duplicated.
+Making it correct would mean checking every class for objects that must stay
+shared.
+
+A first attempt wrote fields through `jdk.internal.misc.Unsafe` and crashed
+the JVM in G1's remembered-set scan with an address outside the heap. That was
+the spike's own raw writes, not JEBOL.
+
+The largest avoidable kind of object found was a `HashSet<Integer>` of line
+breaks in each of the 17,889 blocks. Shrinking the boot was judged not worth
+pursuing: most of a boot is evaluating the library rather than allocating,
+so it would save a few milliseconds a boot. Goal 25 was deleted.

@@ -396,19 +396,6 @@ moved here from `spec/eval.allium`: evaluation state lives on the heap, so a
 running evaluation could be paused, resumed, or moved to another thread --
 say which of those JEBOL promises, and at what step a script can be stopped.
 
-### 25. Copy a booted interpreter rather than boot one per test
-
-`allTests` builds about 16,300 interpreters,
-and nearly all of each boot is evaluating the borrowed library to define the
-same functions and objects every time. Caching the parsed library
-(decision 39) and reading each file once only touch the parsing, which is
-not where the time goes. Boot one interpreter per test process and hand each
-test a deep copy of it. Measure the copy first and stop if it is not clearly
-under about 15ms; if it is, every piece of interpreter state -- contexts,
-functions, objects, and ports holding host resources -- must copy, proven by
-isolation tests of the whole interpreter like `LibrarySourceIsolationTest`.
-Compare the time `allTests` takes before and after against `test-history/`.
-
 ### 26. Recording from a camera
 
 Video from a camera into a file, R3 having nothing to follow:
@@ -520,4 +507,25 @@ The owner, 2026-11-24: further stages that review a change's design and can
 reject a build that every test passed. The rules already exist, in CLAUDE.md
 and `docs/decisions.md`; they move into a skill the stage runs over the
 change, and a rejection is a failure like any other.
+
+### 27. Postgres sign-ins from a secret store
+
+A script can already read a login from HashiCorp Vault with `https`,
+`decode 'json` and an `Authorization: Bearer` header, and open Postgres with
+it; that was tried against a stand-in Vault and a real Postgres 18.7. Two things
+make that awkward, and they are small:
+
+1. *The login apart from the address.* `postgres/open` and the scheme take
+   the user and password only inside the url, so a script has to
+   percent-escape every byte of a password and the password sits in a url.
+   A refinement such as `postgres/open/with address [user password]`, and the
+   same for the scheme's spec, takes them as strings and overrides the url's.
+   It works with any secret store, and `secure` still sees no password.
+2. *A `vault` module in REBOL*, carried like `github.reb`: sign in by token
+   or AppRole, read a KV v2 secret and a database engine's short-lived login,
+   and renew or replace the lease before it ends. Its tests run against a
+   stand-in Vault the test starts itself, never a live one.
+
+**Done when** both are in the guide and the Postgres README, each with tests,
+and a script holds a Postgres connection open past its first login's lease.
 
