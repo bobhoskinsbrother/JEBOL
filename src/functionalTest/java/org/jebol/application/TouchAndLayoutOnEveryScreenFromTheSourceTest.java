@@ -15,6 +15,7 @@ import org.jebol.domain.render.DrawingCommand;
 import org.jebol.domain.render.PlacedText;
 import org.jebol.domain.render.TextMeasurement;
 import org.jebol.domain.render.Transform;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.PairValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -122,7 +123,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
         }
 
         List<DrawingCommand> readTheLastPainted() {
-            return painted.getLast();
+            return Lists.last(painted);
         }
 
         private TouchTarget touchTarget = TouchTarget.REACH;
@@ -235,7 +236,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
     }
 
     private static Interpreter withAField(Interpreter interpreter, String text, String above) {
-        answerTo(interpreter, """
+        answerTo(interpreter, String.format("""
                 w: view/no-wait [%s words: field 300x24 %s box 300x150]
                 words: face-named w 'words
                 shown: sub-gob? words
@@ -245,7 +246,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                 ]
                 selected: does [
                     all [words/state/mark-head copy/part words/state/mark-head words/state/mark-tail]
-                ]""".formatted(above, text));
+                ]""", above, text));
         return interpreter;
     }
 
@@ -1399,8 +1400,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                     .map(DrawingCommand.Text.class::cast)
                     .flatMap(text -> text.text().lines().stream())
                     .map(line -> line.pieces().stream().map(PlacedText.PlacedPiece::text)
-                            .collect(Collectors.joining()))
-                    .toList();
+                            .collect(Collectors.joining())).collect(Lists.snapshot());
         }
 
         private Transform readPictureTransform() {

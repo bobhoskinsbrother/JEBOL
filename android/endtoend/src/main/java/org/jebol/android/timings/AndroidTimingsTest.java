@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -104,7 +105,7 @@ class AndroidTimingsTest {
         SystemClock.sleep(500);
 
         List<Long> drawn = timedLines("drawn");
-        long pressed = timedLines("touched down").getFirst();
+        long pressed = timedLines("touched down").get(0);
         List<Long> frames = new ArrayList<>();
         long previous = pressed;
         for (long at : drawn) {
@@ -130,7 +131,7 @@ class AndroidTimingsTest {
     }
 
     private void record(String what, List<Long> milliseconds) {
-        List<Long> sorted = milliseconds.stream().sorted().toList();
+        List<Long> sorted = milliseconds.stream().sorted().collect(Collectors.toUnmodifiableList());
         long median = sorted.get(sorted.size() / 2);
         long ninetyFifth = sorted.get(Math.min(sorted.size() - 1, (int) Math.ceil(sorted.size() * 0.95) - 1));
         String measured = what + ": median " + median + " ms, 95th percentile " + ninetyFifth + " ms, "
@@ -165,8 +166,7 @@ class AndroidTimingsTest {
     private List<Long> timedLines(String what) {
         return shell("logcat -d -v raw -s " + TIMING_TAG + ":*").lines()
                 .filter(line -> line.startsWith(what + " "))
-                .map(line -> Long.parseLong(line.substring(line.lastIndexOf(' ') + 1).trim()))
-                .toList();
+                .map(line -> Long.parseLong(line.substring(line.lastIndexOf(' ') + 1).trim())).collect(Collectors.toUnmodifiableList());
     }
 
     private String waitForLine(String tag, String start) {

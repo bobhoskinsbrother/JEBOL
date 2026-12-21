@@ -29,7 +29,7 @@ public class TintNative extends ColourNative {
         return (arguments, evaluator, context, refinements) -> {
             int[] mixture = readThreeParts((TupleValue) arguments.get(1));
             double amount = Comparison.asDouble(arguments.get(2));
-            return recolourEveryColour(arguments.getFirst(),
+            return recolourEveryColour(arguments.get(0),
                     colour -> recolourTuple(colour, parts -> tint(parts, mixture, amount)),
                     parts -> tint(parts, mixture, amount));
         };

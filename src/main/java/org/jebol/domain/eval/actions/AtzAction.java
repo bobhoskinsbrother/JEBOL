@@ -39,7 +39,7 @@ public class AtzAction extends SeriesOrFileAction {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             Value position = arguments.get(1);
-            return switch (arguments.getFirst()) {
+            return switch (arguments.get(0)) {
                 case PortValue port when port.isAFile() -> findFileBehind(port, evaluator)
                         .moveTo((long) Arithmetic.asMagnitude(position));
                 case RebolSeries series -> series.atClamped(findWhereItStands(series, position));

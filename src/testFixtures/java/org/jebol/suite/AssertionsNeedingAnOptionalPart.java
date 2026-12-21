@@ -1,6 +1,7 @@
 package org.jebol.suite;
 
 import org.jebol.application.AnInterpreter;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
@@ -24,7 +25,7 @@ public abstract class AssertionsNeedingAnOptionalPart {
     @DisplayName("this build carries the part, and the suite has assertions that need it")
     void carriesThePartItGrades() {
         assertThat(SuiteGrading.optionalPartsThisBuildCarries()).contains(method());
-        assertThat(SuiteGrading.listTheAssertionsNeedingExpectedToPass(method()).toList()).isNotEmpty();
+        assertThat(SuiteGrading.listTheAssertionsNeedingExpectedToPass(method()).collect(Lists.snapshot())).isNotEmpty();
     }
 
     @TestFactory
@@ -45,8 +46,7 @@ public abstract class AssertionsNeedingAnOptionalPart {
         assertThat(SuiteGrading.listTheAssertionsNeeding(method())
                 .filter(assertion -> SuiteGrading.failingOnRebolToo().contains(assertion.toString()))
                 .filter(SuiteGrading::holds)
-                .map(SuiteFile.Assertion::toString)
-                .toList())
+                .map(SuiteFile.Assertion::toString).collect(Lists.snapshot()))
                 .as("these pass now, so the recorded finding that a real Rebol fails them too needs re-checking")
                 .isEmpty();
     }

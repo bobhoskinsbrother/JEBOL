@@ -25,7 +25,7 @@ public final class BitsetValue implements Value {
         @Override
         public Value construct(List<Value> contents, Construction construction) {
             if (contents.size() == 2
-                    && contents.getFirst() instanceof AnyWordValue complementing
+                    && Lists.first(contents) instanceof AnyWordValue complementing
                     && complementing.canonical().equals("not")
                     && contents.get(1) instanceof BinaryValue octets) {
                 return BitsetValue.of(octets.octetsFromHere()).complement();
@@ -33,7 +33,7 @@ public final class BitsetValue implements Value {
             if (contents.size() != 1) {
                 throw refuseConstruction(contents);
             }
-            return switch (contents.getFirst()) {
+            return switch (Lists.first(contents)) {
                 case BinaryValue octets -> BitsetValue.of(octets.octetsFromHere());
                 case BitsetValue already -> already;
                 default -> throw refuseConstruction(contents);

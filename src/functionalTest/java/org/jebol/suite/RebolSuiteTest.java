@@ -1,5 +1,6 @@
 package org.jebol.suite;
 
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +17,7 @@ class RebolSuiteTest {
     @Test
     @DisplayName("the suite was found and read, so this test is doing something")
     void findsAssertions() {
-        assertThat(SuiteGrading.listEveryAssertion().toList()).hasSizeGreaterThan(500);
+        assertThat(SuiteGrading.listEveryAssertion().collect(Lists.snapshot())).hasSizeGreaterThan(500);
     }
 
     @Test
@@ -24,18 +25,17 @@ class RebolSuiteTest {
     void splitsTheSuiteIntoParts() {
         List<String> inTheParts = IntStream.rangeClosed(1, RebolSuitePart.PARTS).boxed()
                 .flatMap(part -> SuiteGrading.listTheAssertionsExpectedToPassInPart(part, RebolSuitePart.PARTS))
-                .map(SuiteFile.Assertion::toString)
-                .toList();
+                .map(SuiteFile.Assertion::toString).collect(Lists.snapshot());
 
         assertThat(inTheParts).containsExactlyInAnyOrderElementsOf(
-                SuiteGrading.listTheAssertionsExpectedToPass().map(SuiteFile.Assertion::toString).toList());
+                SuiteGrading.listTheAssertionsExpectedToPass().map(SuiteFile.Assertion::toString).collect(Lists.snapshot()));
     }
 
     @Test
     @DisplayName("each file of the suite is in one part whole, since its assertions share one interpreter in order")
     void keepsEachFileWhole() {
         assertThat(SuiteGrading.partOfEachFile(RebolSuitePart.PARTS))
-                .containsOnlyKeys(SuiteGrading.filesInSuite().stream().map(SuiteFile::name).toList())
+                .containsOnlyKeys(SuiteGrading.filesInSuite().stream().map(SuiteFile::name).collect(Lists.snapshot()))
                 .allSatisfy((file, part) -> assertThat(part).isBetween(1, RebolSuitePart.PARTS));
     }
 
@@ -45,13 +45,12 @@ class RebolSuiteTest {
         assertThat(IntStream.rangeClosed(1, RebolSuitePart.PARTS + 1).mapToObj(RebolSuiteTest::partClass))
                 .map(Optional::isPresent)
                 .containsExactlyElementsOf(IntStream.rangeClosed(1, RebolSuitePart.PARTS + 1)
-                        .mapToObj(part -> part <= RebolSuitePart.PARTS)
-                        .toList());
+                        .mapToObj(part -> part <= RebolSuitePart.PARTS).collect(Lists.snapshot()));
     }
 
     private static Optional<Class<?>> partClass(int part) {
         try {
-            return Optional.of(Class.forName(PART_CLASS.formatted(part)));
+            return Optional.of(Class.forName(String.format(PART_CLASS, part)));
         } catch (ClassNotFoundException absent) {
             return Optional.empty();
         }
@@ -64,8 +63,7 @@ class RebolSuiteTest {
         List<String> nowPassing = SuiteGrading.listEveryAssertion()
                 .filter(assertion -> findings.contains(assertion.toString()))
                 .filter(SuiteGrading::holds)
-                .map(SuiteFile.Assertion::toString)
-                .toList();
+                .map(SuiteFile.Assertion::toString).collect(Lists.snapshot());
 
         assertThat(nowPassing)
                 .as("these pass now, so the recorded finding that a real Rebol "

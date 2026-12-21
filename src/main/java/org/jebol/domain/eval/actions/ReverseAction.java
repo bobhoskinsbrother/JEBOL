@@ -31,7 +31,7 @@ public class ReverseAction extends DefaultNative implements ActionValue {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             Optional<Value> limit = refinementArgument("part", 0, arguments, refinements);
-            return switch (arguments.getFirst()) {
+            return switch (arguments.get(0)) {
                 case RebolSeries series when refinements.contains("part") ->
                         series.reverseFront(frontLength(series, limit));
                 case TupleValue tuple -> tuple.reverseFront((int) Arithmetic.asMagnitude(

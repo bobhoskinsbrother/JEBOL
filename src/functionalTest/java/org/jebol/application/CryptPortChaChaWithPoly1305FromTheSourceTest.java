@@ -25,14 +25,13 @@ class CryptPortChaChaWithPoly1305FromTheSourceTest {
     private static String seal(String direction, String vector,
                                String header, String message) {
 
-        return answerTo("""
+        return answerTo(String.format("""
                 p: open crypt:chacha20-poly1305%s
                 modify p 'key %s
                 modify p 'iv %s
                 write p %s
                 write p %s
-                reduce [enbase/flat read p 16 enbase/flat take p 16]"""
-                .formatted(direction, CLIENT_KEY, vector, header, message));
+                reduce [enbase/flat read p 16 enbase/flat take p 16]""", direction, CLIENT_KEY, vector, header, message));
     }
 
     @Test
@@ -96,13 +95,12 @@ class CryptPortChaChaWithPoly1305FromTheSourceTest {
     @Test
     @DisplayName("and no starting vector at all is a vector of noughts")
     void takesNoStartingVectorAsAVectorOfNoughts() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 p: open crypt:chacha20-poly1305
                 modify p 'key %s
                 write p #{0000000000000000}
                 write p %s
-                reduce [enbase/flat read p 16 enbase/flat take p 16]"""
-                .formatted(CLIENT_KEY, MESSAGE))).isEqualTo("""
+                reduce [enbase/flat read p 16 enbase/flat take p 16]""", CLIENT_KEY, MESSAGE))).isEqualTo("""
                 ["72503FABADC107839C17B07770C46301" \
                 "47D6CB2D8B5249F734B02DB89B2BEDAF"]""");
     }
@@ -110,26 +108,25 @@ class CryptPortChaChaWithPoly1305FromTheSourceTest {
     @Test
     @DisplayName("a header with no message has a tag and nothing to read")
     void tagsAHeaderWithNoMessageAndLeavesNothingToRead() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 p: open crypt:chacha20-poly1305
                 modify p 'key %s
                 modify p 'iv %s
                 write p %s
-                reduce [read p enbase/flat take p 16]"""
-                .formatted(CLIENT_KEY, CLIENT_VECTOR, HEADER))).isEqualTo("""
+                reduce [read p enbase/flat take p 16]""", CLIENT_KEY, CLIENT_VECTOR, HEADER))).isEqualTo("""
                 [_ "18D837E8A06F1C9B8BE1EFC280E17232"]""");
     }
 
     @Test
     @DisplayName("a header of no bytes is not a header, and swallows the message")
     void ignoresAHeaderOfNoBytes() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 p: open crypt:chacha20-poly1305
                 modify p 'key %s
                 modify p 'iv %s
                 write p #{}
                 write p %s
-                read p""".formatted(CLIENT_KEY, CLIENT_VECTOR, MESSAGE)))
+                read p""", CLIENT_KEY, CLIENT_VECTOR, MESSAGE)))
                 .isEqualTo("_");
     }
 

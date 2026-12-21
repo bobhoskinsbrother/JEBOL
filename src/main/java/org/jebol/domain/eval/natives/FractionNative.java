@@ -24,7 +24,7 @@ public class FractionNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            double whole = Comparison.asDouble(arguments.getFirst());
+            double whole = Comparison.asDouble(arguments.get(0));
             return DecimalValue.of(whole - (long) whole);
         };
     }

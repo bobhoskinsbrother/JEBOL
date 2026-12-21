@@ -41,13 +41,13 @@ class EveryNativeTakesItsArgumentsAsRebolDeclaresTest {
     }
 
     private String theArgumentsRebolDeclares(String spelling) {
-        return moldedAnswerTo("""
+        return moldedAnswerTo(String.format("""
                 arguments: copy []
                 foreach word words-of :%s [
                     if word = /local [break]
                     unless refinement? word [append arguments to word! word]
                 ]
-                sort arguments""".formatted(spelling));
+                sort arguments""", spelling));
     }
 
     private List<String> everyNativeWhoseParametersDisagree() {

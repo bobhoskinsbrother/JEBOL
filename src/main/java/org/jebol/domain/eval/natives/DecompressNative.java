@@ -53,7 +53,7 @@ public class DecompressNative extends CompressionNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             String method = readKnownCompression(arguments.get(1), evaluator);
-            Value data = arguments.getFirst();
+            Value data = arguments.get(0);
             int wanted = refinementArgument("size", 0, arguments, refinements)
                     .map(this::readSizeAboveNothing)
                     .orElse(AS_MUCH_AS_IT_HOLDS);

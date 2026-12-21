@@ -35,7 +35,7 @@ public class TakeAction extends DefaultNative implements ActionValue {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case NoneValue nothing -> nothing;
             case PortValue port when port.schemeName().equals("crypt") -> {
                 cryptPort.refuseWhenClosed(port);

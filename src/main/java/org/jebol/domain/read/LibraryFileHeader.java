@@ -77,7 +77,6 @@ public record LibraryFileHeader(
         return listed.remaining().stream()
                 .filter(WordValue.class::isInstance)
                 .map(WordValue.class::cast)
-                .map(AnyWordValue::canonical)
-                .toList();
+                .map(AnyWordValue::canonical).collect(Lists.snapshot());
     }
 }

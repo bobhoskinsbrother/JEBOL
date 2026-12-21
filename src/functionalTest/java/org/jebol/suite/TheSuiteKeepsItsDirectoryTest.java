@@ -1,6 +1,7 @@
 package org.jebol.suite;
 
 import org.jebol.application.Interpreter;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -78,8 +79,7 @@ class TheSuiteKeepsItsDirectoryTest {
         List<String> withheld = fileTest.steps().stream()
                 .filter(step -> SuiteGrading.isWithheldBy(named, fileTest.name(), step))
                 .map(SuiteFile.Step::sourceToRun)
-                .filter(source -> source != null && !source.isBlank())
-                .toList();
+                .filter(source -> source != null && !source.isBlank()).collect(Lists.snapshot());
 
         assertThat(withheld).anyMatch(source -> source.contains("cd (mkdir %issue-2538)"));
         assertThat(withheld).allMatch(source -> source.contains("issue-2538"));
@@ -100,8 +100,7 @@ class TheSuiteKeepsItsDirectoryTest {
                         ? java.util.stream.Stream.concat(java.util.stream.Stream.of(step.assertion()), step.nested().stream())
                         : step.nested().stream())
                 .map(SuiteFile.Assertion::group)
-                .distinct()
-                .toList())
+                .distinct().collect(Lists.snapshot()))
                 .containsExactly("PNG codec");
     }
 
@@ -116,8 +115,7 @@ class TheSuiteKeepsItsDirectoryTest {
 
         assertThat(imageTest.steps().stream()
                 .filter(step -> SuiteGrading.isWithheldBy(named, imageTest.name(), step))
-                .map(SuiteFile.Step::sourceToRun)
-                .toList())
+                .map(SuiteFile.Step::sourceToRun).collect(Lists.snapshot()))
                 .anyMatch(source -> source.contains("save %units/files/test.png img1"));
     }
 

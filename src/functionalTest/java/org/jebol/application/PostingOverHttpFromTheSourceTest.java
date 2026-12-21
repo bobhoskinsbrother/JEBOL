@@ -3,6 +3,7 @@ package org.jebol.application;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.HttpPort;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Molder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -154,7 +155,7 @@ class PostingOverHttpFromTheSourceTest {
         private boolean away;
 
         Request lastRequest() {
-            return requests.getLast();
+            return Lists.last(requests);
         }
 
         int requestsSeen() {

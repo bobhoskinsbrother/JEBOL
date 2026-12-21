@@ -24,13 +24,12 @@ class CryptPortAlgorithmsFromTheSourceTest {
     private static String runThrough(String algorithm, String key,
                                      String vector, String data) {
 
-        return answerTo("""
+        return answerTo(String.format("""
                 p: open make port! [scheme: 'crypt algorithm: '%s]
                 modify p 'key %s
                 modify p 'init-vector %s
                 write p %s
-                either binary? r: read p [enbase/flat r 16] [mold r]"""
-                .formatted(algorithm, key, vector, data));
+                either binary? r: read p [enbase/flat r 16] [mold r]""", algorithm, key, vector, data));
     }
 
     @Test
@@ -93,7 +92,7 @@ class CryptPortAlgorithmsFromTheSourceTest {
     @Test
     @DisplayName("every cipher in the catalogue decrypts what it encrypted")
     void decryptsWhatEveryCipherEncrypted() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 key: #{000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F}
                 vec: #{0F0E0D0C0B0A09080706050403020100}
                 plain: %s
@@ -111,13 +110,13 @@ class CryptPortAlgorithmsFromTheSourceTest {
                         unless equal? plain read d [every-one: false]
                     ]
                 ]
-                every-one""".formatted(NIST_BLOCK))).isEqualTo("#(true)");
+                every-one""", NIST_BLOCK))).isEqualTo("#(true)");
     }
 
     @Test
     @DisplayName("and the cipher text between is what a real 3.22.5 writes")
     void writesTheCipherTextARealRebolWrites() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 key: #{000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F}
                 vec: #{0F0E0D0C0B0A09080706050403020100}
                 collect [
@@ -129,7 +128,7 @@ class CryptPortAlgorithmsFromTheSourceTest {
                             keep enbase/flat read c 16
                         ]
                     ]
-                ]""".formatted(NIST_BLOCK))).isEqualTo("""
+                ]""", NIST_BLOCK))).isEqualTo("""
                 ["47C58D5E21CAAF840D015B7D9B910981" "1B58BC54CD0CB07A1C91B8D25339DA3B" \
                 "E0A8F50EC76A04D5A96A175AA870EF63" "AA061FD394A67EAA4A88F12851E5C324" \
                 "72B543B75FF6D542B05B6E61C809BA2D" "3225DA78CABFF85445AD4030B03EC0F3" \
@@ -156,13 +155,13 @@ class CryptPortAlgorithmsFromTheSourceTest {
     @Test
     @DisplayName("and decrypting gives the plain text back")
     void givesThePlainTextBackOnDecrypting() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 p: open make port! [
                     scheme: 'crypt algorithm: 'AES-128-ECB direction: 'decrypt
                 ]
                 modify p 'key %s
                 write p #{3AD77BB40D7A3660A89ECAF32466EF97}
-                read p""".formatted(AES_128_KEY))).isEqualTo(NIST_BLOCK);
+                read p""", AES_128_KEY))).isEqualTo(NIST_BLOCK);
     }
 
     @Test
@@ -341,11 +340,11 @@ class CryptPortAlgorithmsFromTheSourceTest {
     @Test
     @DisplayName("an authenticated cipher with no vector answers nothing at all")
     void answersNothingForAnAuthenticatedCipherWithNoVector() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 p: open make port! [scheme: 'crypt algorithm: 'AES-128-GCM]
                 modify p 'key #{000102030405060708090A0B0C0D0E0F}
                 write p %s
-                read p""".formatted(COUNTING_BLOCK))).isEqualTo("_");
+                read p""", COUNTING_BLOCK))).isEqualTo("_");
         assertThat(runThrough("AES-128-ECB",
                 "#{000102030405060708090A0B0C0D0E0F}", "none", COUNTING_BLOCK))
                 .isEqualTo("\"69C4E0D86A7B0430D8CDB78070B4C55A\"");
@@ -367,14 +366,14 @@ class CryptPortAlgorithmsFromTheSourceTest {
     }
 
     private static String gcmTagOf(int tagLength) {
-        return answerTo("""
+        return answerTo(String.format("""
                 p: open make port! [scheme: 'crypt algorithm: 'AES-128-GCM]
                 modify p 'key #{000102030405060708090A0B0C0D0E0F}
                 modify p 'iv  #{0F0E0D0C0B0A090807060504}
                 modify p 'tag-length %d
                 write p #{0011}
                 read p
-                take p""".formatted(tagLength));
+                take p""", tagLength));
     }
 
     @Test
@@ -386,7 +385,7 @@ class CryptPortAlgorithmsFromTheSourceTest {
     }
 
     private static String gcmAcross(String between) {
-        return answerTo("""
+        return answerTo(String.format("""
                 p: open make port! [scheme: 'crypt algorithm: 'AES-128-GCM]
                 modify p 'key #{000102030405060708090A0B0C0D0E0F}
                 modify p 'iv  #{0F0E0D0C0B0A090807060504}
@@ -394,7 +393,7 @@ class CryptPortAlgorithmsFromTheSourceTest {
                 write p %s
                 %s
                 write p %s
-                length? read p""".formatted(COUNTING_BLOCK, between, COUNTING_BLOCK));
+                length? read p""", COUNTING_BLOCK, between, COUNTING_BLOCK));
     }
 
     @Test
@@ -428,29 +427,29 @@ class CryptPortAlgorithmsFromTheSourceTest {
     @DisplayName("a cipher that would not start answers nothing to update and take too")
     void answersNothingToUpdateAndTakeForACipherThatWouldNotStart() {
         for (String asked : new String[] {"read p", "read update p", "take p"}) {
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     p: open make port! [scheme: 'crypt algorithm: 'AES-128-GCM]
                     modify p 'key #{000102030405060708090A0B0C0D0E0F}
                     write p %s
-                    %s""".formatted(COUNTING_BLOCK, asked)))
+                    %s""", COUNTING_BLOCK, asked)))
                     .as(asked).isEqualTo("_");
         }
     }
 
     private static String gcmWritten(int tagLength, String data, String asked) {
-        return answerTo("""
+        return answerTo(String.format("""
                 p: open make port! [scheme: 'crypt algorithm: 'AES-128-GCM]
                 modify p 'key #{000102030405060708090A0B0C0D0E0F}
                 modify p 'iv  #{0F0E0D0C0B0A090807060504}
                 modify p 'tag-length %d
                 write p %s
-                enbase/flat %s 16""".formatted(tagLength, data, asked));
+                enbase/flat %s 16""", tagLength, data, asked));
     }
 
     private static String gcmRun(String direction, String key, String vector,
             int tagLength, String toAuthenticate, String data) {
 
-        return answerTo("""
+        return answerTo(String.format("""
                 p: open make port! [scheme: 'crypt algorithm: 'AES-128-GCM]
                 modify p 'direction '%s
                 modify p 'key %s
@@ -459,8 +458,6 @@ class CryptPortAlgorithmsFromTheSourceTest {
                 modify p 'aad-length length? %s
                 write p %s
                 write p %s
-                reduce [enbase/flat read p 16 enbase/flat take p 16]"""
-                .formatted(direction, key, vector, tagLength,
-                        toAuthenticate, toAuthenticate, data));
+                reduce [enbase/flat read p 16 enbase/flat take p 16]""", direction, key, vector, tagLength, toAuthenticate, toAuthenticate, data));
     }
 }

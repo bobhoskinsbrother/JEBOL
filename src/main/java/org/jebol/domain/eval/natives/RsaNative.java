@@ -8,6 +8,7 @@ import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.HandleValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Parameter;
@@ -54,14 +55,14 @@ public class RsaNative extends CipherNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            List<String> asked = WHAT_RSA_DOES.stream().filter(refinements::contains).toList();
+            List<String> asked = WHAT_RSA_DOES.stream().filter(refinements::contains).collect(Lists.snapshot());
             refuseAnythingButOneThing(asked, refinements);
-            RsaKey key = readKeyHeldBy(arguments.getFirst(), RSA_HANDLE_TYPE, RsaKey.class)
+            RsaKey key = readKeyHeldBy(arguments.get(0), RSA_HANDLE_TYPE, RsaKey.class)
                     .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_HANDLE));
             if (asked.isEmpty()) {
                 return NoneValue.none();
             }
-            String action = asked.getFirst();
+            String action = Lists.first(asked);
             if (!key.canDecryptAndSign() && (action.equals("decrypt") || action.equals("sign"))) {
                 return NoneValue.none();
             }

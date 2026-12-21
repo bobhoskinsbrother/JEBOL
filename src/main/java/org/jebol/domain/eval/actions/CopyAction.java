@@ -38,9 +38,9 @@ public class CopyAction extends PortAction {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                arguments.getFirst() instanceof PortValue port && port.isAFile()
+                arguments.get(0) instanceof PortValue port && port.isAFile()
                         ? ports.readFromFileBehind(port, evaluator, copyRequest(arguments, refinements))
-                        : LineMarks.withMark(copy(arguments, refinements), LineMarks.isMarked(arguments.getFirst()));
+                        : LineMarks.withMark(copy(arguments, refinements), LineMarks.isMarked(arguments.get(0)));
     }
 
     private PortRequest copyRequest(List<Value> arguments, Set<String> refinements) {
@@ -60,7 +60,7 @@ public class CopyAction extends PortAction {
     }
 
     private Value copy(List<Value> arguments, Set<String> refinements) {
-        Value original = arguments.getFirst();
+        Value original = arguments.get(0);
         boolean deeply = refinements.contains("deep");
         Set<Datatype> kinds = chooseWhichDatatypesToCopy(arguments, refinements);
         if (original instanceof StructValue struct) {

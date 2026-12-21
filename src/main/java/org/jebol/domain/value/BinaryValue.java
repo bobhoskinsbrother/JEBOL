@@ -179,11 +179,11 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
         if (trimming.everywhere()) {
             kept.removeIf(octet -> octet == 0);
         } else {
-            while (trimming.fromHead() && !kept.isEmpty() && kept.getFirst() == 0) {
-                kept.removeFirst();
+            while (trimming.fromHead() && !kept.isEmpty() && Lists.first(kept) == 0) {
+                kept.remove(0);
             }
-            while (trimming.fromTail() && !kept.isEmpty() && kept.getLast() == 0) {
-                kept.removeLast();
+            while (trimming.fromTail() && !kept.isEmpty() && Lists.last(kept) == 0) {
+                kept.remove(kept.size() - 1);
             }
         }
         for (int at = storageLength(); at >= index; at--) {

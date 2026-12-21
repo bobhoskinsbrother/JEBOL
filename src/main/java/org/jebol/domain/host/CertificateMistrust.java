@@ -21,6 +21,6 @@ public enum CertificateMistrust {
     }
 
     public String explainTo(String hostName) {
-        return template.formatted(hostName);
+        return String.format(template, hostName);
     }
 }

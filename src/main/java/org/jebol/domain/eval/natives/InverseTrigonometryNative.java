@@ -26,7 +26,7 @@ public abstract class InverseTrigonometryNative extends ArithmeticNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            double angle = measureRadiansFor(Comparison.asDouble(arguments.getFirst()));
+            double angle = measureRadiansFor(Comparison.asDouble(arguments.get(0)));
             return DecimalValue.of(refinements.contains("radians")
                     ? angle
                     : Math.toDegrees(angle));

@@ -212,7 +212,10 @@ val androidPackagingTests = tasks.register<RunInTheCoreBuild>("androidPackagingT
 
 tasks.register("androidTests") {
     group = "verification"
-    description = "The core's check against Android 35, then the unit, functional and end-to-end device suites, " +
+    description = "The core's check against Android 13, then the unit, functional and end-to-end device suites, " +
         "then jebol-devtools' Android packaging, then the archive"
     dependsOn(coreForAndroid, androidUnitTests, androidFunctionalTests, androidEndToEndTests, androidPackagingTests)
+    if (!namedClasses.isPresent) {
+        dependsOn(":app:lintDebug", ":sqlite:lintDebug")
+    }
 }

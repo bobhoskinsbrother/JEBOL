@@ -47,9 +47,9 @@ public class EvokeNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             evaluator.policies().require(PolicyClass.DEBUG, PolicyAccess.READ, Optional.empty());
-            List<Value> chants = arguments.getFirst() instanceof AnyBlockValue several
+            List<Value> chants = arguments.get(0) instanceof AnyBlockValue several
                     ? several.remaining()
-                    : List.of(arguments.getFirst());
+                    : List.of(arguments.get(0));
             for (int at = 0; at < chants.size(); at++) {
                 at += obeyAnsweringHowManyValuesItTook(chants.get(at), evaluator);
             }

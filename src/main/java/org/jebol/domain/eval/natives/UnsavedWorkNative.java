@@ -27,7 +27,7 @@ public class UnsavedWorkNative extends NavigationNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            LogicValue flag = (LogicValue) arguments.getFirst();
+            LogicValue flag = (LogicValue) arguments.get(0);
             requireNavigation(evaluator).guardLeaving(flag.truth());
             return flag;
         };

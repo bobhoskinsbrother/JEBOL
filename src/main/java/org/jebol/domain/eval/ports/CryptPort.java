@@ -85,7 +85,7 @@ public final class CryptPort {
             "des_ecb", "des3_ecb", "des_cbc", "des3_cbc");
 
     public List<Value> catalogue() {
-        return IN_CATALOGUE_ORDER.stream().<Value>map(WordValue::of).toList();
+        return IN_CATALOGUE_ORDER.stream().<Value>map(WordValue::of).collect(Lists.snapshot());
     }
 
     public boolean serves(String algorithm) {

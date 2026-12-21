@@ -36,7 +36,7 @@ public class SelectAction extends SeriesSearchAction {
     }
 
     private Value select(List<Value> arguments, Set<String> refinements) {
-        Value subject = arguments.getFirst();
+        Value subject = arguments.get(0);
         Value wanted = arguments.get(1);
         return switch (subject) {
             case MapValue map -> map.select(wanted, refinements.contains("case"));

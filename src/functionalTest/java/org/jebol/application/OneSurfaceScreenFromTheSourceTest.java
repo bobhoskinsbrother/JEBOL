@@ -15,6 +15,7 @@ import org.jebol.domain.render.TestFont;
 import org.jebol.domain.render.TextMeasurement;
 import org.jebol.domain.render.TextRun;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.PairValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -69,7 +70,7 @@ class OneSurfaceScreenFromTheSourceTest {
         }
 
         List<DrawingCommand> readTheLastPainted() {
-            return painted.getLast();
+            return Lists.last(painted);
         }
 
         int timesPainted() {

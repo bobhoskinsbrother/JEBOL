@@ -18,6 +18,7 @@ import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyStringValue;
 import org.jebol.domain.value.GobStorage;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Molder;
 import org.jebol.domain.value.PairValue;
 import org.jebol.domain.value.Value;
@@ -344,7 +345,7 @@ class TheScreenFormFromTheSourceTest {
                 return queuedAlready;
             }
             OperatorAction next = toDo.poll();
-            return Optional.of(new ScreenEvent(next.type(), showing.getLast(), next.detail()));
+            return Optional.of(new ScreenEvent(next.type(), Lists.last(showing), next.detail()));
         }
 
         @Override

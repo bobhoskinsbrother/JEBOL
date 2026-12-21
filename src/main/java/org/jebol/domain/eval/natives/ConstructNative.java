@@ -36,7 +36,7 @@ public class ConstructNative extends DefaultNative {
             Context built = Context.makeChildOf(evaluator.systemContext());
             ObjectValue constructed = new ObjectValue(built);
             built.pointItsOwnSelfAt(constructed);
-            List<Value> items = listItemsFrom(arguments.getFirst());
+            List<Value> items = listItemsFrom(arguments.get(0));
             refuseAnyFieldSpeltLikeItsOwnSelf(built, items);
             if (refinements.contains("with")
                     && arguments.size() > WHERE_PROTOTYPE_ARRIVES

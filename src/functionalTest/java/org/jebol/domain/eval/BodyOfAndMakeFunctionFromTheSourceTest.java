@@ -60,9 +60,9 @@ class BodyOfAndMakeFunctionFromTheSourceTest {
     @ValueSource(strings = {"[* [value1 > value2]]", "[[a b] [a]]", "[[a b] [a] extra]", "1", "none"})
     @DisplayName("MAKE from an operator prototype refuses a body and anything but a block")
     void makeFromAnOperatorWithABodyIsRefused(String offered) {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 e: try [make := %s]
-                reduce [e/id e/arg1 = %s e/arg2]""".formatted(offered, offered)))
+                reduce [e/id e/arg1 = %s e/arg2]""", offered, offered)))
                 .isEqualTo("[cannot-use #(true) #(op!)]");
     }
 
@@ -70,9 +70,9 @@ class BodyOfAndMakeFunctionFromTheSourceTest {
     @ValueSource(strings = {"1", "none", "[x]", "[[a] [b]]"})
     @DisplayName("MAKE from an action prototype refuses a body and anything but a block")
     void makeFromAnActionWithABodyIsRefused(String offered) {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 e: try [make :add %s]
-                reduce [e/id e/arg1 = %s e/arg2]""".formatted(offered, offered)))
+                reduce [e/id e/arg1 = %s e/arg2]""", offered, offered)))
                 .isEqualTo("[cannot-use #(true) #(action!)]");
     }
 
@@ -80,8 +80,8 @@ class BodyOfAndMakeFunctionFromTheSourceTest {
     @ValueSource(strings = {"[]", "[*]", "[[a b]]"})
     @DisplayName("MAKE from an operator prototype without a body answers an operator")
     void makeFromAnOperatorWithoutABodyAnswersAnOperator(String offered) {
-        assertThat(answerTo("""
-                type? make := %s""".formatted(offered))).isEqualTo("#(op!)");
+        assertThat(answerTo(String.format("""
+                type? make := %s""", offered))).isEqualTo("#(op!)");
     }
 
     @Test

@@ -92,7 +92,7 @@ class TheThruCacheFunctionsFromTheSourceTest {
     void cachesWhatTheServerSends(@TempDir Path root) throws Exception {
         try (LocalTlsServer server = new LocalTlsServer(
                 anIdentityWith("localhost-rsa", "test-intermediate"), TLS_1_3)) {
-            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), """
+            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), String.format("""
                     url: %s
                     data: read-thru url
                     reduce [
@@ -100,7 +100,7 @@ class TheThruCacheFunctionsFromTheSourceTest {
                         not none? exists? path-thru url
                         data = read/binary path-thru url
                         (to string! data) = {served over a checked connection}
-                    ]""".formatted(urlFor(server, "/data.txt"))))
+                    ]""", urlFor(server, "/data.txt"))))
                     .isEqualTo("[#(true) #(true) #(true) #(true)]");
         }
     }
@@ -110,10 +110,9 @@ class TheThruCacheFunctionsFromTheSourceTest {
     void answersTheTextWhenAsked(@TempDir Path root) throws Exception {
         try (LocalTlsServer server = new LocalTlsServer(
                 anIdentityWith("localhost-rsa", "test-intermediate"), TLS_1_3)) {
-            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), """
+            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), String.format("""
                     s: read-thru/string %s
-                    reduce [string? s s = {served over a checked connection}]"""
-                    .formatted(urlFor(server, "/data.txt"))))
+                    reduce [string? s s = {served over a checked connection}]""", urlFor(server, "/data.txt"))))
                     .isEqualTo("[#(true) #(true)]");
         }
     }
@@ -124,8 +123,8 @@ class TheThruCacheFunctionsFromTheSourceTest {
         try (LocalTlsServer server = new LocalTlsServer(
                 anIdentityWith("localhost-rsa", "test-intermediate"), TLS_1_3,
                 path -> "Rebol []\n42\n43\n")) {
-            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), """
-                    block? load-thru %s""".formatted(urlFor(server, "/script.r3"))))
+            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), String.format("""
+                    block? load-thru %s""", urlFor(server, "/script.r3"))))
                     .isEqualTo("#(true)");
         }
     }
@@ -136,8 +135,8 @@ class TheThruCacheFunctionsFromTheSourceTest {
         try (LocalTlsServer server = new LocalTlsServer(
                 anIdentityWith("localhost-rsa", "test-intermediate"), TLS_1_3,
                 path -> "Rebol []\n42\n43\n")) {
-            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), """
-                    43 = do-thru %s""".formatted(urlFor(server, "/script.r3"))))
+            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), String.format("""
+                    43 = do-thru %s""", urlFor(server, "/script.r3"))))
                     .isEqualTo("#(true)");
         }
     }
@@ -147,12 +146,11 @@ class TheThruCacheFunctionsFromTheSourceTest {
     void deletesWhatWasCached(@TempDir Path root) throws Exception {
         try (LocalTlsServer server = new LocalTlsServer(
                 anIdentityWith("localhost-rsa", "test-intermediate"), TLS_1_3)) {
-            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), """
+            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), String.format("""
                     url: %s
                     read-thru url
                     delete-thru url
-                    reduce [not exists-thru? url not exists? path-thru url]"""
-                    .formatted(urlFor(server, "/data.txt"))))
+                    reduce [not exists-thru? url not exists? path-thru url]""", urlFor(server, "/data.txt"))))
                     .isEqualTo("[#(true) #(true)]");
         }
     }
@@ -162,11 +160,10 @@ class TheThruCacheFunctionsFromTheSourceTest {
     void refusesAnUntrustedServerAndCachesNothing(@TempDir Path root) throws Exception {
         try (LocalTlsServer server = new LocalTlsServer(
                 anIdentityWith("from-a-stranger", "stranger-root"), TLS_1_3)) {
-            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), """
+            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), String.format("""
                     url: %s
                     failure: try [read-thru url]
-                    reduce [failure/id not exists-thru? url]"""
-                    .formatted(urlFor(server, "/data.txt"))))
+                    reduce [failure/id not exists-thru? url]""", urlFor(server, "/data.txt"))))
                     .isEqualTo("[no-connect #(true)]");
         }
     }
@@ -186,12 +183,12 @@ class TheThruCacheFunctionsFromTheSourceTest {
         try {
             String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/missing";
 
-            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), """
+            assertThat(answerWithTheCache(makeAnInterpreterTrustingTheTestRoot(root), String.format("""
                     url: %s
                     reduce [
                         to logic! try [binary? read-thru url]
                         not exists-thru? url
-                    ]""".formatted(url)))
+                    ]""", url)))
                     .isEqualTo("[#(true) #(true)]");
         } finally {
             server.stop(0);

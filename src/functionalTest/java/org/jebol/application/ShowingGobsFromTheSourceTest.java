@@ -2,6 +2,7 @@ package org.jebol.application;
 
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -151,7 +152,7 @@ class ShowingGobsFromTheSourceTest {
             run(A_WINDOW_WITH_A_KNOB_TWO_DEEP + "show track");
 
             assertThat(screen.listWhatWasRefreshed()).hasSize(1);
-            assertThat(screen.listWhatWasRefreshed().getFirst().sharesStorageWith(screen.listWhatOpened().getFirst()))
+            assertThat(Lists.first(screen.listWhatWasRefreshed()).sharesStorageWith(Lists.first(screen.listWhatOpened())))
                     .isTrue();
         }
 
@@ -161,7 +162,7 @@ class ShowingGobsFromTheSourceTest {
             run(A_WINDOW_WITH_A_KNOB_TWO_DEEP + "show knob");
 
             assertThat(screen.listWhatWasRefreshed()).hasSize(1);
-            assertThat(screen.listWhatWasRefreshed().getFirst().sharesStorageWith(screen.listWhatOpened().getFirst()))
+            assertThat(Lists.first(screen.listWhatWasRefreshed()).sharesStorageWith(Lists.first(screen.listWhatOpened())))
                     .isTrue();
         }
 
@@ -185,7 +186,7 @@ class ShowingGobsFromTheSourceTest {
                     """);
 
             assertThat(screen.listWhatWasRefreshed()).hasSize(1);
-            assertThat(screen.listWhatWasRefreshed().getFirst().sharesStorageWith(screen.listWhatOpened().getFirst()))
+            assertThat(Lists.first(screen.listWhatWasRefreshed()).sharesStorageWith(Lists.first(screen.listWhatOpened())))
                     .isTrue();
         }
 

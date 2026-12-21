@@ -29,6 +29,7 @@ import org.jebol.domain.value.ImageStorage;
 import org.jebol.domain.value.ImageValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.JavaObjectValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.ObjectValue;
@@ -86,7 +87,7 @@ public final class CameraSchemeActor extends DefaultNative implements ServesPort
 
     @Override
     public Optional<Value> answers(String action, List<Value> arguments, Set<String> refinements, Evaluator evaluator) {
-        if (!(arguments.getFirst() instanceof PortValue port)) {
+        if (!(arguments.get(0) instanceof PortValue port)) {
             return Optional.empty();
         }
         return Optional.of(switch (action) {
@@ -227,8 +228,7 @@ public final class CameraSchemeActor extends DefaultNative implements ServesPort
         protected Optional<Value> findFieldNamed(String asked) {
             if (asked.equals(DEVICES)) {
                 return Optional.of(BlockValue.of(camera.cameras().stream()
-                        .<Value>map(device -> new ObjectValue(describe(device)))
-                        .toList()));
+                        .<Value>map(device -> new ObjectValue(describe(device))).collect(Lists.snapshot())));
             }
             return open.flatMap(stream -> readOpenField(stream, asked));
         }

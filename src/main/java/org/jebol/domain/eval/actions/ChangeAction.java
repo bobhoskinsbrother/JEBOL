@@ -36,6 +36,6 @@ public class ChangeAction extends DefaultNative implements ActionValue {
                 arguments.get(1), refinements,
                 refinementArgument("part", 0, arguments, refinements),
                 refinementArgument("dup", 0, arguments, refinements))
-                .change(arguments.getFirst());
+                .change(arguments.get(0));
     }
 }

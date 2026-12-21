@@ -10,7 +10,7 @@ android {
     experimentalProperties["android.experimental.self-instrumenting"] = true
 
     defaultConfig {
-        minSdk = 35
+        minSdk = 33
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -18,7 +18,7 @@ class CopyDeepKeepsANestedPositionFromTheSourceTest {
     private static String answerTo(String source) {
         StringBuilder printed = new StringBuilder();
         OutputPort output = printed::append;
-        AnInterpreter.createWithOutput(output).run(ASKING.formatted(source));
+        AnInterpreter.createWithOutput(output).run(String.format(ASKING, source));
         return printed.toString().strip();
     }
 

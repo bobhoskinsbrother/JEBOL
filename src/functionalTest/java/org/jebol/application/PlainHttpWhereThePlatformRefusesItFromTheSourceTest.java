@@ -116,7 +116,7 @@ class PlainHttpWhereThePlatformRefusesItFromTheSourceTest {
     void rawTcpIsNotAsked() {
         Interpreter interpreter = interpreterRefusingCleartextTo(REFUSED_HOST);
 
-        String answer = run(interpreter, """
+        String answer = run(interpreter, String.format("""
                 port: open tcp://127.0.0.1:%d
                 port/awake: func [event] [
                     switch event/type [lookup [open event/port false] connect [true]]
@@ -124,7 +124,7 @@ class PlainHttpWhereThePlatformRefusesItFromTheSourceTest {
                 wait [port 10]
                 close port
                 port? port
-                """.formatted(server.getLocalPort()));
+                """, server.getLocalPort()));
         long giveUpAt = System.nanoTime() + Duration.ofSeconds(20).toNanos();
         while (connectionsTaken.get() == 0 && System.nanoTime() < giveUpAt) {
             Thread.onSpinWait();

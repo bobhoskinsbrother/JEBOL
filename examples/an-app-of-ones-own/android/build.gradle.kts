@@ -15,7 +15,7 @@ android {
 
     defaultConfig {
         applicationId = jebol.getProperty("identity")
-        minSdk = 35
+        minSdk = 33
         targetSdk = 35
         versionCode = jebol.getProperty("build").toInt()
         versionName = jebol.getProperty("version")

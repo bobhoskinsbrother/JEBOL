@@ -30,7 +30,7 @@ public class BreakNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             throw refinements.contains("return") && !arguments.isEmpty()
-                    ? LoopSignal.breakWith(arguments.getFirst())
+                    ? LoopSignal.breakWith(arguments.get(0))
                     : LoopSignal.breaking();
         };
     }

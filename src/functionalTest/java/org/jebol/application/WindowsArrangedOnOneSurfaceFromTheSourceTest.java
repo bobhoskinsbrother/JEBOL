@@ -9,6 +9,7 @@ import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.render.Colour;
 import org.jebol.domain.render.DrawingCommand;
 import org.jebol.domain.render.TextMeasurement;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -66,14 +67,13 @@ class WindowsArrangedOnOneSurfaceFromTheSourceTest {
         }
 
         List<Colour> coloursFilledLast() {
-            return painted.getLast().stream()
+            return Lists.last(painted).stream()
                     .filter(DrawingCommand.Fill.class::isInstance)
-                    .map(each -> ((DrawingCommand.Fill) each).colour())
-                    .toList();
+                    .map(each -> ((DrawingCommand.Fill) each).colour()).collect(Lists.snapshot());
         }
 
         Optional<DrawingCommand.Fill> lastFillIn(Colour colour) {
-            return painted.getLast().stream()
+            return Lists.last(painted).stream()
                     .filter(DrawingCommand.Fill.class::isInstance)
                     .map(DrawingCommand.Fill.class::cast)
                     .filter(each -> each.colour().equals(colour))

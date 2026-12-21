@@ -42,7 +42,7 @@ public class EnbaseNative extends BinaryBaseNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             int base = readKnownBase(arguments);
-            Value value = arguments.getFirst();
+            Value value = arguments.get(0);
             byte[] octets = readOctetsToEncode(value, arguments, refinements);
             String encoded = encodeOrRefuse(value, octets, base, refinements.contains("url"));
             return StringValue.of(refinements.contains("flat")

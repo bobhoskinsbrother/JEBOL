@@ -24,7 +24,7 @@ public class HsvToRgbNative extends ColourNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                recolourTuple((TupleValue) arguments.getFirst(), this::convertHsvToRgb);
+                recolourTuple((TupleValue) arguments.get(0), this::convertHsvToRgb);
     }
 
     private int[] convertHsvToRgb(int[] hsv) {

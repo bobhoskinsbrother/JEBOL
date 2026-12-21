@@ -32,11 +32,11 @@ public class BindNative extends DefaultNative {
             Context target = findContextFor(targetGiven).orElseThrow(() ->
                     Raised.of(EvaluationFailure.INVALID_ARG, targetGiven));
             boolean addsWhatIsMissing = refinements.contains("new") || refinements.contains("set");
-            return switch (arguments.getFirst()) {
+            return switch (arguments.get(0)) {
                 case AnyWordValue word -> bindWordInto(word, target, addsWhatIsMissing);
                 case AnyBlockValue block -> bindBlockInto(
                         block, target, refinements, addsWhatIsMissing);
-                default -> refuseArgument(arguments.getFirst(), "word");
+                default -> refuseArgument(arguments.get(0), "word");
             };
         };
     }

@@ -31,7 +31,7 @@ public class SetNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value target = arguments.getFirst();
+            Value target = arguments.get(0);
             Value supplied = arguments.get(1);
             if (isUnassignable(target)) {
                 refuseArgument(target, "word");
@@ -109,8 +109,7 @@ public class SetNative extends DefaultNative {
 
     private List<Value> listWordsIn(ObjectValue object) {
         return object.context().slots().stream()
-                .<Value>map(slot -> WordValue.of(slot.spelling()).bindTo(object.context()))
-                .toList();
+                .<Value>map(slot -> WordValue.of(slot.spelling()).bindTo(object.context())).collect(Lists.snapshot());
     }
 
     private void refuseEachUnassignable(List<Value> words) {
@@ -128,7 +127,7 @@ public class SetNative extends DefaultNative {
 
     private Value writeThroughPath(AnyBlockValue path, Value supplied) {
         List<Value> segments = path.remaining();
-        if (segments.size() < 2 || !(segments.getFirst() instanceof AnyWordValue head)) {
+        if (segments.size() < 2 || !(Lists.first(segments) instanceof AnyWordValue head)) {
             return refuseDatatype(path);
         }
         Value holder = head.findBoundSlot().value();
@@ -143,7 +142,7 @@ public class SetNative extends DefaultNative {
             }
             holder = fields.findSlotFor(field.canonical()).value();
         }
-        if (!(segments.getLast() instanceof AnyWordValue field)
+        if (!(Lists.last(segments) instanceof AnyWordValue field)
                 || !(holder instanceof ObjectValue(Context fields))) {
             return refuseDatatype(path);
         }
@@ -176,8 +175,7 @@ public class SetNative extends DefaultNative {
 
     private List<ContextSlot> listFieldsBothDeclare(ObjectValue into, ObjectValue from) {
         return into.context().slots().stream()
-                .filter(slot -> from.context().holds(slot.canonical()))
-                .toList();
+                .filter(slot -> from.context().holds(slot.canonical())).collect(Lists.snapshot());
     }
 
     private boolean holdsSomething(Value held) {

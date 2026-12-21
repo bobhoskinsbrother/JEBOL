@@ -46,7 +46,7 @@ public class UniqueNative extends DefaultNative {
                     .filter(IntegerValue.class::isInstance)
                     .map(size -> recordWidthAtLeastOne((IntegerValue) size))
                     .orElse(EVERY_MEMBER_ON_ITS_OWN);
-            return Combining.sets(arguments.getFirst(), arguments.getFirst(),
+            return Combining.sets(arguments.get(0), arguments.get(0),
                     SetOperation.findOperationNamed("union").orElseThrow(),
                     refinements.contains("case"), stride);
         };

@@ -7,6 +7,7 @@ import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -297,7 +298,7 @@ class TheGuiTheBuildCarriesFromTheSourceTest {
             ScreenEventDetail.At at = new ScreenEventDetail.At(
                     (int) Math.round(Double.parseDouble(axes[0])),
                     (int) Math.round(Double.parseDouble(axes[1])));
-            GobValue window = screen.listWhatOpened().getFirst();
+            GobValue window = Lists.first(screen.listWhatOpened());
 
             for (ScreenEventType kind : new ScreenEventType[] {
                     ScreenEventType.MOVE, ScreenEventType.DOWN, ScreenEventType.UP}) {
@@ -437,7 +438,7 @@ class TheGuiTheBuildCarriesFromTheSourceTest {
                     entry: face-named window 'entry
                     focus entry
                     same? entry guie/focal-face""")).isEqualTo(TRUE);
-            GobValue window = screen.listWhatOpened().getFirst();
+            GobValue window = Lists.first(screen.listWhatOpened());
 
             for (String named : new String[] {"end", "left"}) {
                 screen.actAsTheOperator(ScreenEventType.CONTROL, window, new ScreenEventDetail.NamedKey(named));
@@ -468,7 +469,7 @@ class TheGuiTheBuildCarriesFromTheSourceTest {
                     entry: face-named window 'entry
                     focus entry
                     select-all entry""");
-            GobValue window = screen.listWhatOpened().getFirst();
+            GobValue window = Lists.first(screen.listWhatOpened());
 
             screen.actAsTheOperator(ScreenEventType.KEY, window, new ScreenEventDetail.Typed('\u0003'));
             assertThat(waitForEvents(interpreter)).isEqualTo("fine");

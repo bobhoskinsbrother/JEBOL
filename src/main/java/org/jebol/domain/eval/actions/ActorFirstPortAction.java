@@ -27,6 +27,6 @@ public abstract class ActorFirstPortAction extends PortAction {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                answerHere((PortValue) arguments.getFirst(), evaluator);
+                answerHere((PortValue) arguments.get(0), evaluator);
     }
 }

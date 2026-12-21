@@ -1,5 +1,7 @@
 package org.jebol.adapter.android;
 
+import org.jebol.domain.value.Lists;
+
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Context;
@@ -46,7 +48,7 @@ public final class BrowsedFiles extends ContentProvider {
     public static void forgetAll(Context context) {
         Path folder = folder(context);
         try (Stream<Path> held = Files.walk(folder)) {
-            for (Path each : held.sorted(Comparator.reverseOrder()).toList()) {
+            for (Path each : held.sorted(Comparator.reverseOrder()).collect(Lists.snapshot())) {
                 if (!each.equals(folder)) {
                     Files.delete(each);
                 }
@@ -125,7 +127,7 @@ public final class BrowsedFiles extends ContentProvider {
 
     private Optional<File> fileAt(Uri uri) {
         List<String> segments = uri.getPathSegments();
-        if (segments.size() != 2 || !segments.getFirst().chars().allMatch(Character::isDigit)) {
+        if (segments.size() != 2 || !Lists.first(segments).chars().allMatch(Character::isDigit)) {
             return Optional.empty();
         }
         Path folder = folder(getContext()).normalize();

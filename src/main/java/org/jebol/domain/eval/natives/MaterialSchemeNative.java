@@ -28,7 +28,7 @@ public class MaterialSchemeNative extends ColourNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> schemeAsObject(MaterialScheme.tonalSpotLight(
-                arguments.getFirst() instanceof TupleValue seed ? rgbOf(seed) : MaterialScheme.BASELINE_SEED));
+                arguments.get(0) instanceof TupleValue seed ? rgbOf(seed) : MaterialScheme.BASELINE_SEED));
     }
 
     private int rgbOf(TupleValue seed) {

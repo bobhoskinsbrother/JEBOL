@@ -25,7 +25,7 @@ public final class AndroidHostNames implements HostNames {
     public Optional<String> toAscii(String domain) {
         IDNA.Info info = new IDNA.Info();
         StringBuilder ascii = new StringBuilder();
-        NONTRANSITIONAL.nameToASCII(domain, ascii, info);
+        NONTRANSITIONAL.nameToASCII(domain.replace('ẞ', 'ß'), ascii, info);
         Set<IDNA.Error> errors = EnumSet.noneOf(IDNA.Error.class);
         errors.addAll(info.getErrors());
         errors.removeAll(CHECKS_A_BROWSER_LEAVES_OFF);

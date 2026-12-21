@@ -58,9 +58,9 @@ class AnObjectThatRefersToItselfComparesFromTheSourceTest {
     })
     @DisplayName("a comparison with no end raises stack-overflow, an error a script can catch")
     void raisesStackOverflowWithNoEnd(String compared) {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 e: try [%s]
-                reduce [e/type e/id]""".formatted(compared))).isEqualTo("[Internal stack-overflow]");
+                reduce [e/type e/id]""", compared))).isEqualTo("[Internal stack-overflow]");
     }
 
     @Test

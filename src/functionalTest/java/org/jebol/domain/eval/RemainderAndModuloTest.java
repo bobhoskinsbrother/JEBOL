@@ -92,8 +92,8 @@ class RemainderAndModuloTest {
     @DisplayName("dividing by zero raises through either name")
     void dividingByZeroRaises() {
         String probe = "e: try [%s] either error? e [e/id] ['no-error]";
-        assertThat(answerTo(probe.formatted("5 % 0"))).isEqualTo("zero-divide");
-        assertThat(answerTo(probe.formatted("remainder 5 0"))).isEqualTo("zero-divide");
-        assertThat(answerTo(probe.formatted("modulo 5 0"))).isEqualTo("zero-divide");
+        assertThat(answerTo(String.format(probe, "5 % 0"))).isEqualTo("zero-divide");
+        assertThat(answerTo(String.format(probe, "remainder 5 0"))).isEqualTo("zero-divide");
+        assertThat(answerTo(String.format(probe, "modulo 5 0"))).isEqualTo("zero-divide");
     }
 }

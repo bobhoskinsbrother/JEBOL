@@ -22,7 +22,7 @@ public class GenerateNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            AnyWordValue curveNamed = (AnyWordValue) arguments.getFirst();
+            AnyWordValue curveNamed = (AnyWordValue) arguments.get(0);
             if (!EllipticCurveKey.curveNamesInCataloguesOrder()
                     .contains(curveNamed.canonical())) {
                 throw Raised.of(EvaluationFailure.INVALID_ARG, curveNamed);

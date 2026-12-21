@@ -45,7 +45,7 @@ public class Rc4Native extends CipherNative {
             if (refinements.contains("key")) {
                 return wrapInHandle(RC4_HANDLE_TYPE,
                         StreamCipher.keyWith(
-                                ((BinaryValue) arguments.getFirst()).octetsFromHere()),
+                                ((BinaryValue) arguments.get(0)).octetsFromHere()),
                         evaluator);
             }
             return UnsetValue.unset();

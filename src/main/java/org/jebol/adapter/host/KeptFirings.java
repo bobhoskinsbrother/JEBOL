@@ -2,6 +2,7 @@ package org.jebol.adapter.host;
 
 import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.Timing;
+import org.jebol.domain.value.Lists;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -31,8 +32,7 @@ public final class KeptFirings {
             return Files.readAllLines(kept, StandardCharsets.UTF_8).stream()
                     .filter(line -> !line.isBlank())
                     .map(line -> line.split(SEPARATOR, FIELDS))
-                    .map(parts -> new Firing(Firing.Kind.valueOf(parts[0]), parts[1], Timing.read(parts[2]), parts[3]))
-                    .toList();
+                    .map(parts -> new Firing(Firing.Kind.valueOf(parts[0]), parts[1], Timing.read(parts[2]), parts[3])).collect(Lists.snapshot());
         } catch (IOException unread) {
             throw new UncheckedIOException(unread);
         }
@@ -43,14 +43,14 @@ public final class KeptFirings {
     }
 
     public synchronized void keep(Firing firing) {
-        List<Firing> all = new ArrayList<>(read().stream().filter(each -> !each.name().equals(firing.name())).toList());
+        List<Firing> all = new ArrayList<>(read().stream().filter(each -> !each.name().equals(firing.name())).collect(Lists.snapshot()));
         all.add(firing);
         write(all);
     }
 
     public synchronized boolean forget(String name) {
         List<Firing> all = read();
-        List<Firing> left = all.stream().filter(each -> !each.name().equals(name)).toList();
+        List<Firing> left = all.stream().filter(each -> !each.name().equals(name)).collect(Lists.snapshot());
         if (left.size() == all.size()) {
             return false;
         }
@@ -60,7 +60,7 @@ public final class KeptFirings {
 
     private void write(List<Firing> firings) {
         List<String> lines = firings.stream().map(firing -> String.join(SEPARATOR, firing.kind().name(),
-                firing.name(), Timing.write(firing.timing()), firing.script())).toList();
+                firing.name(), Timing.write(firing.timing()), firing.script())).collect(Lists.snapshot());
         try {
             Files.createDirectories(kept.toAbsolutePath().getParent());
             Files.write(kept, lines, StandardCharsets.UTF_8);

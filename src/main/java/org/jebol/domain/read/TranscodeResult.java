@@ -78,7 +78,7 @@ public sealed interface TranscodeResult {
             ErrorValue built = switch (arguments.size()) {
                 case 0 -> ErrorValue.of(failure.category(), failure.errorId(), failure.description());
                 case 1 -> ErrorValue.of(failure.category(), failure.errorId(), failure.description(),
-                        arguments.getFirst());
+                        Lists.first(arguments));
                 default -> ErrorValue.of(failure.category(), failure.errorId(), failure.description(),
                         arguments.get(0), arguments.get(1));
             };

@@ -40,7 +40,7 @@ install_android_sdk() {
     echo "Accepting Google's Android SDK licence on your behalf, as Android Studio asks you to: https://developer.android.com/studio/terms"
     { yes || true; } | "$sdkmanager" --sdk_root="$android_sdk" --licenses >/dev/null
     { yes || true; } | "$sdkmanager" --sdk_root="$android_sdk" \
-        "platforms;android-35" "build-tools;37.0.0" "build-tools;36.0.0" "platform-tools" "emulator" \
+        "platforms;android-33" "platforms;android-35" "build-tools;37.0.0" "build-tools;36.0.0" "platform-tools" "emulator" \
         "$image" "${image/android-35/android-37.0}"
 }
 
@@ -87,6 +87,7 @@ install_docker() {
 
 check_android_sdk() {
     local android_sdk=$1 image_dir=$2
+    check "Android platform 33"         test -f "$android_sdk/platforms/android-33/android.jar"
     check "Android platform 35"         test -f "$android_sdk/platforms/android-35/android.jar"
     check "Android build tools 37"      test -x "$android_sdk/build-tools/37.0.0/d8"
     check "the Android emulator"        "$android_sdk/emulator/emulator" -version

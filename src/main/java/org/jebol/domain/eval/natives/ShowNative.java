@@ -7,6 +7,7 @@ import org.jebol.domain.host.HostService;
 import org.jebol.domain.render.EffectRefusal;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.BlockValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.GobValue;
@@ -35,12 +36,12 @@ public class ShowNative extends ScreenNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.WINDOWS);
-            EffectRefusal.refuseAnyUnder(listGobsToBeShown(arguments.getFirst(), evaluator),
+            EffectRefusal.refuseAnyUnder(listGobsToBeShown(arguments.get(0), evaluator),
                     evaluator.systemContext().readValueAt("system", "dialects", "draw"));
-            if (arguments.getFirst() instanceof GobValue gob) {
+            if (arguments.get(0) instanceof GobValue gob) {
                 runThroughScreen(() -> evaluator.ports().screen().show(gob));
             }
-            return arguments.getFirst();
+            return arguments.get(0);
         };
     }
 
@@ -49,8 +50,7 @@ public class ShowNative extends ScreenNative {
             case GobValue gob -> List.of(gob);
             case AnyBlockValue gobs -> gobs.remaining().stream()
                     .filter(GobValue.class::isInstance)
-                    .map(GobValue.class::cast)
-                    .toList();
+                    .map(GobValue.class::cast).collect(Lists.snapshot());
             default -> evaluator.systemContext().readValueAt("system", "view", "screen-gob")
                     instanceof GobValue root
                     ? List.of(root)

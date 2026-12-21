@@ -5,8 +5,7 @@ import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.OutputPort;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.file.Paths;
 
 public final class SpeedRunner {
 
@@ -25,7 +24,7 @@ public final class SpeedRunner {
                 System.out.println(text);
             }
         }, Bounds.standard());
-        String source = org.jebol.application.TextFiles.read(Path.of(argued[0]));
+        String source = org.jebol.application.TextFiles.read(Paths.get(argued[0]));
         interpreter.defineNewWordsIn(source);
         interpreter.run(source);
     }

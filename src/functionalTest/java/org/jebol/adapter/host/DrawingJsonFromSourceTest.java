@@ -102,10 +102,10 @@ class DrawingJsonFromSourceTest {
         @CsvSource({"true", "false"})
         @DisplayName("a long line wraps into more lines when the para wraps, and the pieces are placed per line")
         void leavesWrappingToTheDomain(String wraps) {
-            String json = write("""
+            String json = write(String.format("""
                     labelled: make gob! [size: 100x20]
                     labelled/text: compose [para (make object! [wrap?: %s]) "one two three four five six"]
-                    labelled""".formatted(wraps));
+                    labelled""", wraps));
 
             int baselines = json.split("\"baseline\"", -1).length - 1;
             if (wraps.equals("true")) {

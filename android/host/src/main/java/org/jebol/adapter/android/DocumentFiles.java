@@ -11,6 +11,7 @@ import org.jebol.adapter.android.PickedDocuments.Pick;
 import org.jebol.domain.host.FileInformation;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.value.FileValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Value;
 
@@ -238,7 +239,7 @@ public final class DocumentFiles implements FilePort {
     public List<String> listFileNames(String path) {
         Place place = locate(path);
         return switch (place.kind) {
-            case MOUNT -> picks.all().stream().map(pick -> pick.number() + "/").sorted().toList();
+            case MOUNT -> picks.all().stream().map(pick -> pick.number() + "/").sorted().collect(Lists.snapshot());
             case PICK -> {
                 Pick pick = place.pick.orElseThrow();
                 yield List.of(pick.name() + (pick.isFolder() ? "/" : ""));
@@ -295,7 +296,7 @@ public final class DocumentFiles implements FilePort {
             return new Place(Kind.MOUNT, path, Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty(), 0);
         }
-        Optional<Pick> pick = findPick(names.getFirst());
+        Optional<Pick> pick = findPick(Lists.first(names));
         if (pick.isEmpty()) {
             return Place.missing(path);
         }

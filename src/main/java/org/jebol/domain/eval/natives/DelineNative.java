@@ -26,7 +26,7 @@ public class DelineNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            AnyStringValue text = (AnyStringValue) arguments.getFirst();
+            AnyStringValue text = (AnyStringValue) arguments.get(0);
             return refinements.contains("lines")
                     ? BlockValue.ofLines(text.linesDroppingOneTrailingEmptyLine())
                     : text.withOneLineFeedPerEnding();

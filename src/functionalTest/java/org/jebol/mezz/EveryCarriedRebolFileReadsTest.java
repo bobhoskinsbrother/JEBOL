@@ -1,6 +1,7 @@
 package org.jebol.mezz;
 
 import org.jebol.application.AnInterpreter;
+import org.jebol.domain.value.Lists;
 import org.jebol.testing.RunsOn;
 import org.jebol.testing.TestTarget;
 import org.jebol.application.Interpreter;
@@ -12,6 +13,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,13 +28,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class EveryCarriedRebolFileReadsTest {
 
     private static final List<Path> ROOTS = List.of(
-            Path.of("src", "main", "resources", "org", "jebol"),
-            Path.of("src", "testFixtures", "resources"),
-            Path.of("rebol3-source", "src", "mezz"),
-            Path.of("rebol3-source", "src", "modules"),
-            Path.of("rebol3-source", "src", "boot"),
-            Path.of("examples"),
-            Path.of("scripts"));
+            Paths.get("src", "main", "resources", "org", "jebol"),
+            Paths.get("src", "testFixtures", "resources"),
+            Paths.get("rebol3-source", "src", "mezz"),
+            Paths.get("rebol3-source", "src", "modules"),
+            Paths.get("rebol3-source", "src", "boot"),
+            Paths.get("examples"),
+            Paths.get("scripts"));
 
     private static final Map<String, String> KNOWN_NOT_TO_READ = Map.of(
             "rebol3-source/src/modules/unicode-utils.reb",
@@ -62,16 +64,14 @@ class EveryCarriedRebolFileReadsTest {
         }
 
         List<String> unexpected = failures.keySet().stream()
-                .filter(file -> !KNOWN_NOT_TO_READ.containsKey(file))
-                .toList();
+                .filter(file -> !KNOWN_NOT_TO_READ.containsKey(file)).collect(Lists.snapshot());
         assertThat(unexpected)
                 .as("these do not read and are not written down:%n  %s",
                         String.join("\n  ", unexpected))
                 .isEmpty();
 
         List<String> expectedButRead = KNOWN_NOT_TO_READ.keySet().stream()
-                .filter(known -> !failures.containsKey(known))
-                .toList();
+                .filter(known -> !failures.containsKey(known)).collect(Lists.snapshot());
         assertThat(expectedButRead)
                 .as("these now read, so the recorded finding is stale and the "
                         + "entry should come off the list:%n  %s",
@@ -105,8 +105,7 @@ class EveryCarriedRebolFileReadsTest {
             try (Stream<Path> files = Files.walk(root)) {
                 found.addAll(files.filter(Files::isRegularFile)
                         .filter(EveryCarriedRebolFileReadsTest::isARebolFile)
-                        .sorted()
-                        .toList());
+                        .sorted().collect(Lists.snapshot()));
             } catch (IOException unreadable) {
                 throw new UncheckedIOException(unreadable);
             }

@@ -21,7 +21,7 @@ public final class DecimalValue extends AnyDecimalValue {
             if (contents.size() != 1) {
                 return super.construct(contents, construction);
             }
-            return switch (contents.getFirst()) {
+            return switch (Lists.first(contents)) {
                 case IntegerValue(long magnitude) -> DecimalValue.of(magnitude);
                 case DecimalValue already -> already;
                 default -> throw refuseConstruction(contents);

@@ -10,6 +10,7 @@ import org.jebol.domain.host.PausePort;
 import org.jebol.domain.host.VouchedNames;
 import org.jebol.domain.value.ErrorCategory;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.StringValue;
 import org.jebol.domain.value.UrlValue;
@@ -61,7 +62,7 @@ class CommandsThatReachTheNetworkFromTheSourceTest {
                 either error? e [reduce [e/type e/id e/arg1]] [e]""";
 
         private final ExtensionCommand lookUp = new ExtensionCommand("look-up", "address [url!]", call ->
-                StringValue.of(call.network(call.arguments().getFirst()).port()
+                StringValue.of(call.network(Lists.first(call.arguments())).port()
                         .resolveFirstIpv4Address("localhost").orElseThrow()));
 
         @Test
@@ -70,7 +71,7 @@ class CommandsThatReachTheNetworkFromTheSourceTest {
             Interpreter interpreter = makeInterpreter(Bounds.standard().grant(HostService.NETWORK), lookUp);
 
             assertThat(answerTo(interpreter, "look-up db://localhost"))
-                    .isEqualTo("\"%s\"".formatted(ACannedPeer.ITS_ADDRESS));
+                    .isEqualTo(String.format("\"%s\"", ACannedPeer.ITS_ADDRESS));
         }
 
         @Test

@@ -212,7 +212,7 @@ public final class MapValue implements Value, PathTarget {
 
     public List<Value> keys() {
         return entries.keySet().stream()
-                .map(MapValue::handBackKeyAsWord).toList();
+                .map(MapValue::handBackKeyAsWord).collect(Lists.snapshot());
     }
 
     public List<Value> values() {

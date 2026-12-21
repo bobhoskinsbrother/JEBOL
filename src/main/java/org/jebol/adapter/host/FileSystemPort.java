@@ -4,6 +4,7 @@ import org.jebol.domain.eval.LocalFileConvention;
 import org.jebol.domain.host.FileInformation;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.value.FileValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Value;
 
@@ -13,6 +14,7 @@ import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
@@ -98,7 +100,7 @@ public final class FileSystemPort implements FilePort {
 
     private Optional<Path> readAbsoluteHostPath(String hostPath) {
         try {
-            Path asked = Path.of(hostPath);
+            Path asked = Paths.get(hostPath);
             return asked.isAbsolute() ? Optional.of(asked.normalize()) : Optional.empty();
         } catch (InvalidPathException malformed) {
             return Optional.empty();
@@ -196,8 +198,7 @@ public final class FileSystemPort implements FilePort {
             return names.map(filePath -> Files.isDirectory(filePath)
                             ? filePath.getFileName() + "/"
                             : filePath.getFileName().toString())
-                    .sorted()
-                    .toList();
+                    .sorted().collect(Lists.snapshot());
         } catch (IOException unreadable) {
             throw new Denied("cannot-open", "cannot read the directory at " + path, path);
         }
@@ -438,7 +439,7 @@ public final class FileSystemPort implements FilePort {
 
         @Override
         public Path beforeLinks() {
-            return Path.of(LocalFileConvention.forSeparator(File.separatorChar).writeLocalPath(writtenPath));
+            return Paths.get(LocalFileConvention.forSeparator(File.separatorChar).writeLocalPath(writtenPath));
         }
 
         @Override

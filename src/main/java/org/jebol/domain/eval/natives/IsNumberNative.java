@@ -21,7 +21,7 @@ public class IsNumberNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                LogicValue.of(isANumber(arguments.getFirst()));
+                LogicValue.of(isANumber(arguments.get(0)));
     }
 
     private boolean isANumber(Value value) {

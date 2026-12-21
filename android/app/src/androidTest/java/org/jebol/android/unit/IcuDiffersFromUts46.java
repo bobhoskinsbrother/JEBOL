@@ -1,6 +1,7 @@
 package org.jebol.android.unit;
 
 import android.icu.util.VersionInfo;
+import org.jebol.domain.value.Lists;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,7 +11,10 @@ import java.util.List;
 
 final class IcuDiffersFromUts46 {
 
-    static final String LISTED = "/icu-differs-from-uts46-icu" + VersionInfo.ICU_VERSION.getMajor() + ".txt";
+    private static final String LISTED = switch (VersionInfo.ICU_VERSION.getMajor()) {
+        case 70, 72 -> "/icu-differs-from-uts46-icu75.txt";
+        default -> "/icu-differs-from-uts46-icu" + VersionInfo.ICU_VERSION.getMajor() + ".txt";
+    };
 
     static final List<String> CASES = readListed();
 
@@ -24,8 +28,7 @@ final class IcuDiffersFromUts46 {
                         + VersionInfo.ICU_VERSION + ", and its differences from Uts46 have not been recorded");
             }
             return new String(listed.readAllBytes(), StandardCharsets.UTF_8).lines()
-                    .filter(line -> !line.isEmpty() && !line.startsWith("#"))
-                    .toList();
+                    .filter(line -> !line.isEmpty() && !line.startsWith("#")).collect(Lists.snapshot());
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
         }

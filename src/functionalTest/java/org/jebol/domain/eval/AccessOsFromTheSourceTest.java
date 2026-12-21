@@ -127,8 +127,8 @@ class AccessOsFromTheSourceTest {
         void deniesSignallingWhatCannotBeSignalled() {
             String systemsOwn = expected(on(TestTarget.DESKTOP_WINDOWS, "4"), elsewhere("1"));
 
-            assertThat(answerAllowingProcesses("""
-                    either error? e: try [access-os/set 'pid %s] [e/id] ['accepted]""".formatted(systemsOwn)))
+            assertThat(answerAllowingProcesses(String.format("""
+                    either error? e: try [access-os/set 'pid %s] [e/id] ['accepted]""", systemsOwn)))
                     .isEqualTo("permission-denied");
         }
     }

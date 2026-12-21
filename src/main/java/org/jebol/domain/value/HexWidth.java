@@ -17,7 +17,7 @@ public record HexWidth(OptionalLong asked) {
     }
 
     String keepSixteenDigitsToRight(long number, int whenNoWidthIsAsked) {
-        String hex = "%016X".formatted(number);
+        String hex = String.format("%016X", number);
         int kept = asked.isPresent()
                 ? (int) Math.min(asked.getAsLong(), WIDEST_NUMBER_IS_WRITTEN)
                 : whenNoWidthIsAsked;

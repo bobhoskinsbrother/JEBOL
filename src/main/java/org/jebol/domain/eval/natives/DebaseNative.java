@@ -40,7 +40,7 @@ public class DebaseNative extends BinaryBaseNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             int base = readKnownBase(arguments);
-            Value value = arguments.getFirst();
+            Value value = arguments.get(0);
             try {
                 return BinaryValue.ofBytes(encodings.debase(
                         textWithinAnyPart(value, arguments, refinements),
@@ -53,6 +53,6 @@ public class DebaseNative extends BinaryBaseNative {
 
     @Override
     Raised refuseUnknownBase(List<Value> arguments) {
-        return Raised.of(EvaluationFailure.INVALID_DATA, arguments.getFirst());
+        return Raised.of(EvaluationFailure.INVALID_DATA, arguments.get(0));
     }
 }

@@ -35,11 +35,11 @@ public final class VectorSpec {
      */
     public static Optional<VectorValue> readConstruction(List<Value> parts) {
         List<Value> rest = parts;
-        if (!rest.isEmpty() && rest.getFirst() instanceof AnyWordValue leading
+        if (!rest.isEmpty() && Lists.first(rest) instanceof AnyWordValue leading
                 && "vector!".equals(leading.canonical())) {
             rest = rest.subList(1, rest.size());
         }
-        if (rest.isEmpty() || !(rest.getFirst() instanceof AnyWordValue word)) {
+        if (rest.isEmpty() || !(Lists.first(rest) instanceof AnyWordValue word)) {
             return Optional.empty();
         }
         Optional<VectorKind> kind = VectorKind.findKindNamed(word.spelling());
@@ -62,7 +62,7 @@ public final class VectorSpec {
         if (parts.isEmpty()) {
             return Optional.of(makeEmpty(WHEN_NOTHING_SAYS_OTHERWISE));
         }
-        Value leading = parts.getFirst();
+        Value leading = Lists.first(parts);
         if (leading instanceof IntegerValue || leading instanceof AnyDecimalValue) {
             return fillLeavingZeros(
                     leading instanceof IntegerValue

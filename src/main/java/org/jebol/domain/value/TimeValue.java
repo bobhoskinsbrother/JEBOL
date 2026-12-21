@@ -186,7 +186,7 @@ public record TimeValue(long nanoseconds) implements Value {
 
         @Override
         public Value construct(List<Value> contents, Construction construction) {
-            return construction.make(this, contents.getFirst());
+            return construction.make(this, Lists.first(contents));
         }
 
         @Override
@@ -242,7 +242,7 @@ public record TimeValue(long nanoseconds) implements Value {
         private Value timeFromParts(AnyBlockValue parts) {
             List<Value> given = parts.remaining();
             if (given.isEmpty() || given.size() > 3
-                    || !(given.getFirst() instanceof IntegerValue(long hours))) {
+                    || !(Lists.first(given) instanceof IntegerValue(long hours))) {
                 throw refuse(parts);
             }
             boolean negated = hours < 0;

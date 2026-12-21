@@ -5,6 +5,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ObjectValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -33,7 +34,7 @@ class DashesArrowheadsAndGradientsFromTheSourceTest {
     private static PaintInstruction.Drawn onlyDrawing(String drawBlock) {
         List<PaintInstruction> painted = drawTheDrawingOf(drawBlock);
         assertThat(painted).hasSize(1);
-        return (PaintInstruction.Drawn) painted.getFirst();
+        return (PaintInstruction.Drawn) Lists.first(painted);
     }
 
     @Nested
@@ -42,7 +43,7 @@ class DashesArrowheadsAndGradientsFromTheSourceTest {
 
         private static PaintState readTheDashedStrokeIn(String drawBlock) {
             List<PaintInstruction> painted = drawTheDrawingOf(drawBlock);
-            return ((PaintInstruction.Drawn) painted.getLast()).painted();
+            return ((PaintInstruction.Drawn) Lists.last(painted)).painted();
         }
 
         @Test
@@ -89,7 +90,7 @@ class DashesArrowheadsAndGradientsFromTheSourceTest {
 
             assertThat(((PaintInstruction.Drawn) painted.get(1)).painted().dashes())
                     .containsExactly(8.0);
-            assertThat(((PaintInstruction.Drawn) painted.getLast()).painted().dashes())
+            assertThat(((PaintInstruction.Drawn) Lists.last(painted)).painted().dashes())
                     .as("outside the push the dashes are gone")
                     .isEmpty();
         }
@@ -108,7 +109,7 @@ class DashesArrowheadsAndGradientsFromTheSourceTest {
             assertThat(painted).hasSize(2);
             PaintInstruction.Drawn head = (PaintInstruction.Drawn) painted.get(1);
             assertThat(head.path()).hasSize(4);
-            assertThat(head.path().getLast().kind()).isEqualTo(PathStepKind.CLOSE);
+            assertThat(Lists.last(head.path()).kind()).isEqualTo(PathStepKind.CLOSE);
         }
 
         @Test
@@ -156,7 +157,7 @@ class DashesArrowheadsAndGradientsFromTheSourceTest {
                     "pen 0.0.255 line-pattern 255.0.0 10 6 line 10x50 90x50");
 
             assertThat(painted).hasSize(2);
-            PaintInstruction.Drawn gaps = (PaintInstruction.Drawn) painted.getFirst();
+            PaintInstruction.Drawn gaps = (PaintInstruction.Drawn) Lists.first(painted);
             assertThat(gaps.painted().strokeColour()).contains(new Colour(255, 0, 0));
             assertThat(gaps.painted().dashes())
                     .as("the gaps are a plain path, not a dashed one")
@@ -239,7 +240,7 @@ class DashesArrowheadsAndGradientsFromTheSourceTest {
             List<PaintInstruction> painted = drawTheDrawingOf(
                     "grad-pen 1x1 0 4 90 [40.40.40 160.160.160] box 1x1 200x10 3 "
                             + "fill-pen 255.0.0 triangle -6x16 0x2 6x16");
-            PaintState theKnob = ((PaintInstruction.Drawn) painted.getLast()).painted();
+            PaintState theKnob = ((PaintInstruction.Drawn) Lists.last(painted)).painted();
 
             assertThat(theKnob.fillGradient()).isEmpty();
             assertThat(theKnob.fillColour()).contains(new Colour(255, 0, 0));
@@ -318,7 +319,7 @@ class DashesArrowheadsAndGradientsFromTheSourceTest {
                             + "[255.0.0 0.0.255] box 0x0 100x100");
 
             assertThat(painted).hasSizeGreaterThan(50);
-            PaintInstruction.Drawn first = (PaintInstruction.Drawn) painted.getFirst();
+            PaintInstruction.Drawn first = (PaintInstruction.Drawn) Lists.first(painted);
             assertThat(first.path()).hasSize(5);
         }
 

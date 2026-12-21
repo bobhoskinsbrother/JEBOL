@@ -44,7 +44,7 @@ class ANotificationIsShownAndClickedEndToEndTest {
     @DisplayName("a script's notification is in the shade, and a click on it brings the app back and is heard with the tag")
     void aClickIsHeardByTheRunningApp() {
         TheApp.notLaunched().shell("pm grant " + TheApp.PACKAGE + " " + PERMISSION);
-        app = TheApp.launchedAfresh("""
+        app = TheApp.launchedAfresh(String.format("""
                 n: open notification://
                 write n [title: "%s" body: "From Ada" tag: "inbox"]
                 heard: none
@@ -52,7 +52,7 @@ class ANotificationIsShownAndClickedEndToEndTest {
                 print "shown"
                 wait [n 60]
                 print ["heard" heard/type heard/data]
-                """.formatted(title));
+                """, title));
         app.waitForLineStarting("shown", PATIENCE);
         app.pressHome();
 
@@ -66,7 +66,7 @@ class ANotificationIsShownAndClickedEndToEndTest {
     @DisplayName("a notification swiped away is heard as close, with the tag")
     void aSwipeIsHeardAsClose() {
         TheApp.notLaunched().shell("pm grant " + TheApp.PACKAGE + " " + PERMISSION);
-        app = TheApp.launchedAfresh("""
+        app = TheApp.launchedAfresh(String.format("""
                 n: open notification://
                 write n [title: "%s" tag: "inbox"]
                 heard: none
@@ -74,7 +74,7 @@ class ANotificationIsShownAndClickedEndToEndTest {
                 print "shown"
                 wait [n 60]
                 print ["heard" heard/type heard/data]
-                """.formatted(title));
+                """, title));
         app.waitForLineStarting("shown", PATIENCE);
         app.device().openNotification();
         UiObject2 shown = app.device().wait(Until.findObject(By.text(title)), PATIENCE.toMillis());
@@ -90,7 +90,7 @@ class ANotificationIsShownAndClickedEndToEndTest {
     void aClickStartsAnAppThatQuit() {
         TheApp.notLaunched().shell("pm grant " + TheApp.PACKAGE + " " + PERMISSION);
         String firstRun = "first-run-" + UUID.randomUUID();
-        app = TheApp.launchedAfresh("""
+        app = TheApp.launchedAfresh(String.format("""
                 n: open notification://
                 heard: none
                 n/awake: func [event] [heard: event true]
@@ -102,7 +102,7 @@ class ANotificationIsShownAndClickedEndToEndTest {
                 ]
                 wait [n 60]
                 print ["heard" heard/type heard/data]
-                """.formatted(firstRun, title));
+                """, firstRun, title));
         app.waitForLineStarting("shown, quitting", PATIENCE);
         app.device().wait(Until.gone(By.pkg(TheApp.PACKAGE).depth(0)), PATIENCE.toMillis());
         app.endTheProcess();

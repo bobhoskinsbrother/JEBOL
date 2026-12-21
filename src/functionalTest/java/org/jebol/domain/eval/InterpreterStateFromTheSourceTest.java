@@ -392,8 +392,8 @@ class InterpreterStateFromTheSourceTest {
             assertThat(answerTo("system/platform = 'Windows"))
                     .isEqualTo(expected(on(DESKTOP_WINDOWS, TRUE), elsewhere("#(false)")));
             String pathSeparator = expected(on(DESKTOP_WINDOWS, ";"), elsewhere(":"));
-            assertThat(answerTo("""
-                    #"%s" = pick {;:} system/platform = 'Windows""".formatted(pathSeparator)))
+            assertThat(answerTo(String.format("""
+                    #"%s" = pick {;:} system/platform = 'Windows""", pathSeparator)))
                     .as("sys-start.reb splits PATH on this")
                     .isEqualTo(TRUE);
         }

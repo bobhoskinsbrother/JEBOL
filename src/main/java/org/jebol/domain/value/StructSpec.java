@@ -101,7 +101,7 @@ public record StructSpec(AnyBlockValue declaration, List<StructField> fields, in
     private static StructField layOutFieldNamed(String name, AnyBlockValue declared,
                                                 int offset, LayoutRegistry registry) {
         List<Value> written = declared.remaining();
-        if (written.isEmpty() || !(written.getFirst() instanceof AnyWordValue typeWord)) {
+        if (written.isEmpty() || !(Lists.first(written) instanceof AnyWordValue typeWord)) {
             throw StructLayoutRefused.refuseField(declared,
                     "the field " + name + " names no type");
         }
@@ -118,7 +118,7 @@ public record StructSpec(AnyBlockValue declaration, List<StructField> fields, in
         boolean declaredAsArray = false;
         if (at < written.size() && written.get(at) instanceof AnyBlockValue howMany) {
             List<Value> counted = howMany.remaining();
-            if (counted.size() != 1 || !(counted.getFirst() instanceof IntegerValue(long magnitude))) {
+            if (counted.size() != 1 || !(Lists.first(counted) instanceof IntegerValue(long magnitude))) {
                 throw StructLayoutRefused.refuseField(declared,
                         "the field " + name + " says how many of itself there are "
                                 + "with something that is not a whole number");

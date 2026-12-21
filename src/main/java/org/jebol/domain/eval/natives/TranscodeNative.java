@@ -46,7 +46,7 @@ public class TranscodeNative extends DefaultNative {
     }
 
     private Reading readReadingAskedFor(List<Value> arguments, Set<String> refinements) {
-        Value source = arguments.getFirst();
+        Value source = arguments.get(0);
         String whole = textOf(source);
         String readable = refinementArgument("part", 0, arguments, refinements)
                 .map(asked -> boundTo(whole, countCharactersPermittedBy(asked)))
@@ -71,13 +71,12 @@ public class TranscodeNative extends DefaultNative {
             throw new Raised(failure.error().orElseThrow());
         });
         List<Value> values = reading.valuesReadBeforeStopping().stream()
-                .map(value -> bindCallLocations(value, evaluator))
-                .toList();
+                .map(value -> bindCallLocations(value, evaluator)).collect(Lists.snapshot());
         if (stopsShortOfEnd(asked) && values.isEmpty()) {
             return handBackOrRaise(asked, pastEnd());
         }
         if (asked.answeringValueAlone()) {
-            return values.getFirst();
+            return Lists.first(values);
         }
         return reading.markWhereLinesStart(BlockValue.of(stopsShortOfEnd(asked)
                 ? withWhatWasLeftUnread(asked, values, reading)

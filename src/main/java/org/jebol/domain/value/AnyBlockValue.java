@@ -110,7 +110,7 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
         @Override
         protected Value constructFromMore(List<Value> contents, Construction construction) {
             return standWhereItWasTold(
-                    constructFromOne(contents.getFirst(), construction), contents.get(1));
+                    constructFromOne(Lists.first(contents), construction), contents.get(1));
         }
 
         @Override
@@ -140,7 +140,7 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
             } else if (wrapsWhatItConverts()) {
                 return from instanceof TypesetValue kinds && listsTypesetsMembers()
                         ? BlockValue.of(Catalogue.DATATYPES.selectWhere(kinds::holds).stream()
-                                .<Value>map(datatype -> datatype).toList())
+                                .<Value>map(datatype -> datatype).collect(Lists.snapshot()))
                         : wrap(List.of(from));
             }
             if (from instanceof StringValue text) {
@@ -298,8 +298,7 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
 
     public BlockValue declaredParameters() {
         return BlockValue.of(remaining().stream()
-                .filter(AnyBlockValue::declaresParameter)
-                .toList());
+                .filter(AnyBlockValue::declaresParameter).collect(Lists.snapshot()));
     }
 
     private static boolean declaresParameter(Value item) {
@@ -408,8 +407,7 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
     public List<AnyWordValue> setWordsFromHere() {
         return remaining().stream()
                 .filter(SetWordValue.class::isInstance)
-                .map(AnyWordValue.class::cast)
-                .toList();
+                .map(AnyWordValue.class::cast).collect(Lists.snapshot());
     }
 
     public List<Value> listWordsWritten(boolean deeply, boolean settersOnly) {

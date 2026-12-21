@@ -35,7 +35,7 @@ class MakeAndToAnswerAsR3DoesTest {
         try (BufferedReader lines = new BufferedReader(new InputStreamReader(
                 Objects.requireNonNull(getClass().getResourceAsStream(R3_ANSWERS)),
                 StandardCharsets.UTF_8))) {
-            return lines.lines().map(line -> line.split("\t", 2)).toList();
+            return lines.lines().map(line -> line.split("\t", 2)).collect(Lists.snapshot());
         }
     }
 

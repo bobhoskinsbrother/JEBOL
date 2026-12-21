@@ -24,8 +24,8 @@ public class IsNegativeNative extends ArithmeticNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> LogicValue.of(
-                arguments.getFirst() instanceof PairValue pair
+                arguments.get(0) instanceof PairValue pair
                         ? pair.holdsForBothHalves(half -> half < 0)
-                        : Comparison.asDouble(arguments.getFirst()) < 0);
+                        : Comparison.asDouble(arguments.get(0)) < 0);
     }
 }

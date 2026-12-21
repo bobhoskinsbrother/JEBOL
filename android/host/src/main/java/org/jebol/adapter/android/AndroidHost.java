@@ -18,6 +18,7 @@ import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.JvmDigests;
 import org.jebol.domain.host.WindowPort;
+import org.jebol.domain.value.Lists;
 
 import java.io.File;
 import java.io.IOException;
@@ -114,7 +115,7 @@ public final class AndroidHost {
         try {
             if (Files.exists(temporary)) {
                 try (Stream<Path> held = Files.walk(temporary)) {
-                    for (Path each : held.sorted(Comparator.reverseOrder()).toList()) {
+                    for (Path each : held.sorted(Comparator.reverseOrder()).collect(Lists.snapshot())) {
                         Files.delete(each);
                     }
                 }

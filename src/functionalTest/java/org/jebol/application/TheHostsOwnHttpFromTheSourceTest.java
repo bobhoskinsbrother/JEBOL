@@ -3,6 +3,7 @@ package org.jebol.application;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.HttpPort;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -60,7 +61,7 @@ class TheHostsOwnHttpFromTheSourceTest {
         }
 
         Request readTheOnlyRequest() {
-            return requests.getFirst();
+            return Lists.first(requests);
         }
 
         @Override

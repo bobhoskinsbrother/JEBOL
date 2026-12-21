@@ -20,6 +20,7 @@ import org.jebol.domain.value.EventValue;
 import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.GobValue;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LitWordValue;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.NoneValue;
@@ -69,7 +70,7 @@ public class WaitNative extends PortWakingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value asked = arguments.getFirst();
+            Value asked = arguments.get(0);
             if (isAnEventPort(asked)) {
                 return waitOnScreen((PortValue) asked, List.of(), evaluator);
             }
@@ -79,8 +80,7 @@ public class WaitNative extends PortWakingNative {
             Optional<PortValue> eventPort = findEventPortAmong(waitedOn);
             if (eventPort.isPresent()) {
                 List<Value> otherPorts = waitedOn.stream()
-                        .filter(each -> each instanceof PortValue && !isAnEventPort(each))
-                        .toList();
+                        .filter(each -> each instanceof PortValue && !isAnEventPort(each)).collect(Lists.snapshot());
                 return findHowLongToWaitAmong(waitedOn)
                         .map(milliseconds -> waitOnScreenFor(eventPort.get(), otherPorts, milliseconds, evaluator))
                         .orElseGet(() -> waitOnScreen(eventPort.get(), otherPorts, evaluator));

@@ -37,10 +37,10 @@ public class RemoveAction extends DefaultNative implements ActionValue {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            if (arguments.getFirst() instanceof NoneValue nothing) {
+            if (arguments.get(0) instanceof NoneValue nothing) {
                 return nothing;
             }
-            return removeFrom(arguments.getFirst(), arguments, refinements);
+            return removeFrom(arguments.get(0), arguments, refinements);
         };
     }
 

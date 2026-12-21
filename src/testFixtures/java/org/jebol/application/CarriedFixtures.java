@@ -1,5 +1,7 @@
 package org.jebol.application;
 
+import org.jebol.domain.value.Lists;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -78,8 +80,7 @@ public final class CarriedFixtures {
     private static List<String> readLines(URL index) throws IOException {
         try (InputStream in = index.openStream()) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines()
-                    .filter(line -> !line.isBlank())
-                    .toList();
+                    .filter(line -> !line.isBlank()).collect(Lists.snapshot());
         }
     }
 

@@ -5,6 +5,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ObjectValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -46,7 +47,7 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
                     drawTheDrawingOf(A_SMALL_ORANGE_SQUARE, "image (held) 30x40");
 
             assertThat(painted).hasSize(1);
-            PaintInstruction.Picture shown = (PaintInstruction.Picture) painted.getFirst();
+            PaintInstruction.Picture shown = (PaintInstruction.Picture) Lists.first(painted);
             assertThat(shown.where().across()).isEqualTo(30);
             assertThat(shown.where().down()).isEqualTo(40);
             assertThat(shown.wide()).isEqualTo(20);
@@ -56,8 +57,8 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
         @Test
         @DisplayName("two corners stretch it into the box between them")
         void stretchIntoTheBoxBetweenTwoCorners() {
-            PaintInstruction.Picture shown = (PaintInstruction.Picture) drawTheDrawingOf(
-                    A_SMALL_ORANGE_SQUARE, "image (held) 10x10 110x60").getFirst();
+            PaintInstruction.Picture shown = (PaintInstruction.Picture) Lists.first(drawTheDrawingOf(
+                    A_SMALL_ORANGE_SQUARE, "image (held) 10x10 110x60"));
 
             assertThat(shown.where().across()).isEqualTo(10);
             assertThat(shown.wide()).isEqualTo(100);
@@ -68,7 +69,7 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
         @DisplayName("with no corner at all it goes at the top left")
         void goAtTheTopLeftWithNoCorner() {
             PaintInstruction.Picture shown = (PaintInstruction.Picture)
-                    drawTheDrawingOf(A_SMALL_ORANGE_SQUARE, "image (held)").getFirst();
+                    Lists.first(drawTheDrawingOf(A_SMALL_ORANGE_SQUARE, "image (held)"));
 
             assertThat(shown.where().across()).isZero();
             assertThat(shown.where().down()).isZero();
@@ -77,8 +78,8 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
         @Test
         @DisplayName("it carries the transform standing when it was reached")
         void carryTheTransform() {
-            PaintInstruction.Picture turned = (PaintInstruction.Picture) drawTheDrawingOf(
-                    A_SMALL_ORANGE_SQUARE, "rotate 90 image (held) 10x10").getFirst();
+            PaintInstruction.Picture turned = (PaintInstruction.Picture) Lists.first(drawTheDrawingOf(
+                    A_SMALL_ORANGE_SQUARE, "rotate 90 image (held) 10x10"));
 
             assertThat(turned.transform().isNone()).isFalse();
         }
@@ -86,9 +87,9 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
         @Test
         @DisplayName("and the clip standing when it was reached")
         void carryTheClip() {
-            PaintInstruction.Picture clipped = (PaintInstruction.Picture) drawTheDrawingOf(
+            PaintInstruction.Picture clipped = (PaintInstruction.Picture) Lists.first(drawTheDrawingOf(
                     A_SMALL_ORANGE_SQUARE,
-                    "clip 5x5 40x40 image (held) 10x10").getFirst();
+                    "clip 5x5 40x40 image (held) 10x10"));
 
             assertThat(clipped.where().clip().wide()).isEqualTo(35);
         }
@@ -96,8 +97,8 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
         @Test
         @DisplayName("a scaled image is resized here, so both renderers blit the same pixels")
         void resizeHereWhenScaled() {
-            PaintInstruction.Picture shown = (PaintInstruction.Picture) drawTheDrawingOf(
-                    A_SMALL_ORANGE_SQUARE, "image (held) 10x10 110x60").getFirst();
+            PaintInstruction.Picture shown = (PaintInstruction.Picture) Lists.first(drawTheDrawingOf(
+                    A_SMALL_ORANGE_SQUARE, "image (held) 10x10 110x60"));
 
             assertThat(shown.pixels().size().x())
                     .as("the pixels handed over are already the size they are drawn at")
@@ -109,12 +110,12 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
         @DisplayName("IMAGE-FILTER says how, and NEAREST keeps the hard edges")
         void followTheImageFilter() {
             String twoColours = "held: make image! [2x2 255.0.0] held/2: 0.0.255";
-            PaintInstruction.Picture blocky = (PaintInstruction.Picture) drawTheDrawingOf(
+            PaintInstruction.Picture blocky = (PaintInstruction.Picture) Lists.first(drawTheDrawingOf(
                     twoColours,
-                    "image-filter nearest resample 1 image (held) 0x0 40x40").getFirst();
-            PaintInstruction.Picture smooth = (PaintInstruction.Picture) drawTheDrawingOf(
+                    "image-filter nearest resample 1 image (held) 0x0 40x40"));
+            PaintInstruction.Picture smooth = (PaintInstruction.Picture) Lists.first(drawTheDrawingOf(
                     twoColours,
-                    "image-filter bilinear resample 1 image (held) 0x0 40x40").getFirst();
+                    "image-filter bilinear resample 1 image (held) 0x0 40x40"));
 
             assertThat(collectEveryColourIn(blocky))
                     .as("nearest only ever repeats the colours it was given")
@@ -156,7 +157,7 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
 
             assertThat(painted).hasSize(1);
             PaintInstruction.Writing written =
-                    (PaintInstruction.Writing) painted.getFirst();
+                    (PaintInstruction.Writing) Lists.first(painted);
             assertThat(written.text()).isEqualTo("hello");
             assertThat(written.where().across()).isEqualTo(20);
             assertThat(written.where().down()).isEqualTo(30);
@@ -169,16 +170,15 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
                     drawTheDrawingOf("", "text vectorial 0x0 200x40 [{one} {two}]");
 
             assertThat(painted).hasSize(1);
-            assertThat(((PaintInstruction.Writing) painted.getFirst()).runs())
+            assertThat(((PaintInstruction.Writing) Lists.first(painted)).runs())
                     .extracting(TextRun::text).containsExactly("one", "two");
         }
 
         @Test
         @DisplayName("BOLD and ITALIC before a string style it, and the slash turns it off")
         void boldAndItalicStyleWhatFollows() {
-            List<TextRun> runs = ((PaintInstruction.Writing) drawTheDrawingOf("",
-                    "text vectorial 0x0 200x40 [bold {loud} /bold {quiet} italic {leaning}]")
-                    .getFirst()).runs();
+            List<TextRun> runs = ((PaintInstruction.Writing) Lists.first(drawTheDrawingOf("",
+                    "text vectorial 0x0 200x40 [bold {loud} /bold {quiet} italic {leaning}]"))).runs();
 
             assertThat(runs).hasSize(3);
             assertThat(runs.get(0).bold()).isTrue();
@@ -192,7 +192,7 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
             List<PaintInstruction> painted = drawTheDrawingOf("",
                     "text vectorial 0x0 200x40 [24 255.0.0 {big and red}]");
 
-            TextRun written = ((PaintInstruction.Writing) painted.getFirst()).runs().getFirst();
+            TextRun written = Lists.first(((PaintInstruction.Writing) painted.get(0)).runs());
             assertThat(written.size()).isEqualTo(24);
             assertThat(written.colour()).isEqualTo(new Colour(255, 0, 0));
         }
@@ -200,8 +200,8 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
         @Test
         @DisplayName("it takes its colour from the pen")
         void ittakesItsColourFromThePen() {
-            TextRun written = ((PaintInstruction.Writing) drawTheDrawingOf(
-                    "", "pen 255.0.0 text vectorial 0x0 200x40 [{red}]").getFirst()).runs().getFirst();
+            TextRun written = Lists.first(((PaintInstruction.Writing) drawTheDrawingOf(
+                    "", "pen 255.0.0 text vectorial 0x0 200x40 [{red}]").get(0)).runs());
 
             assertThat(written.colour()).isEqualTo(new Colour(255, 0, 0));
         }
@@ -209,8 +209,8 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
         @Test
         @DisplayName("with the pen off it still writes, in black, as the 2010 GUI writes a text list's rows after pen false")
         void writesInBlackWithThePenOff() {
-            TextRun written = ((PaintInstruction.Writing) drawTheDrawingOf(
-                    "", "pen off text vectorial 0x0 200x40 [{rows}]").getFirst()).runs().getFirst();
+            TextRun written = Lists.first(((PaintInstruction.Writing) drawTheDrawingOf(
+                    "", "pen off text vectorial 0x0 200x40 [{rows}]").get(0)).runs());
 
             assertThat(written.text()).isEqualTo("rows");
             assertThat(written.colour()).isEqualTo(Colour.BLACK);
@@ -219,10 +219,9 @@ class ImagesAndTextInADrawBlockFromTheSourceTest {
         @Test
         @DisplayName("and with the pen off a font's colour is the text's colour")
         void writesInTheFontsColourWithThePenOff() {
-            TextRun written = ((PaintInstruction.Writing) drawTheDrawingOf("""
+            TextRun written = Lists.first(((PaintInstruction.Writing) drawTheDrawingOf("""
                     written: reduce ['font make object! [color: 0.0.255] {blue}]""", """
-                    pen off text vectorial 0x0 200x40 (reduce [written])""")
-                    .getFirst()).runs().getFirst();
+                    pen off text vectorial 0x0 200x40 (reduce [written])""").get(0)).runs());
 
             assertThat(written.colour()).isEqualTo(new Colour(0, 0, 255));
         }

@@ -41,7 +41,7 @@ public class RenameAction extends PortAction {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value asked = arguments.getFirst();
+            Value asked = arguments.get(0);
             PortValue from = ports.makePortFor(asked, evaluator, context);
             return ActionSentToPort
                     .answerOnPort(from, this, arguments, refinements, evaluator)

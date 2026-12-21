@@ -1,5 +1,6 @@
 package org.jebol.extension.sqlite;
 
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -23,7 +24,7 @@ class TheSqliteModuleFromTheSourceTest {
     }
 
     private static List<String> withoutTimings(List<String> lines) {
-        return lines.stream().map(line -> line.replaceAll("PROFILE: [0-9]+ns", "PROFILE: <n>ns")).toList();
+        return lines.stream().map(line -> line.replaceAll("PROFILE: [0-9]+ns", "PROFILE: <n>ns")).collect(Lists.snapshot());
     }
 
     @Test

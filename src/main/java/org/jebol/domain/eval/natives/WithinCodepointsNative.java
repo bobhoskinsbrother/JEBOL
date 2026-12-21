@@ -16,12 +16,12 @@ public abstract class WithinCodepointsNative extends DefaultNative {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case CharacterValue character -> LogicValue.of(character.codepoint() <= highest());
             case IntegerValue codepoint -> LogicValue.of(codepoint.magnitude() <= highest());
             case AnyStringValue text -> LogicValue.of(text.text().codePoints()
                     .allMatch(codepoint -> codepoint <= highest()));
-            default -> refuseArgument(arguments.getFirst(), "value");
+            default -> refuseArgument(arguments.get(0), "value");
         };
     }
 }

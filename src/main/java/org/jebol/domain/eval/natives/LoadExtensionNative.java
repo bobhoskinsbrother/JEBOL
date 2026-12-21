@@ -49,7 +49,7 @@ public class LoadExtensionNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value name = arguments.getFirst();
+            Value name = arguments.get(0);
             Optional<Value> dispatcher = refinementArgument("dispatch", 0, arguments, refinements);
             if (dispatcher.isEmpty()) {
                 throw refuseNativeCode(name, evaluator);

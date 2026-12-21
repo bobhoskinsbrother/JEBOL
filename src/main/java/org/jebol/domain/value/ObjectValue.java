@@ -90,11 +90,9 @@ public record ObjectValue(Context context) implements Value, PathTargetWithField
         return switch (field.canonical()) {
             case "body" -> context.setWordsAndValuesOnLines();
             case "words" -> BlockValue.of(fieldsOtherThanSelf()
-                    .<Value>map(slot -> WordValue.of(slot.spelling()).bindTo(context))
-                    .toList());
+                    .<Value>map(slot -> WordValue.of(slot.spelling()).bindTo(context)).collect(Lists.snapshot()));
             case "values" -> BlockValue.of(fieldsOtherThanSelf()
-                    .map(ContextSlot::value)
-                    .toList());
+                    .map(ContextSlot::value).collect(Lists.snapshot()));
             default -> NoneValue.none();
         };
     }
@@ -187,7 +185,7 @@ public record ObjectValue(Context context) implements Value, PathTargetWithField
 
         @Override
         public Value construct(List<Value> contents, Construction construction) {
-            if (contents.size() != 1 || !(contents.getFirst() instanceof AnyBlockValue fields)) {
+            if (contents.size() != 1 || !(Lists.first(contents) instanceof AnyBlockValue fields)) {
                 throw refuseConstruction(contents);
             }
             Context built = Context.root();

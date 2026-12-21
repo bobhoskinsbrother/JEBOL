@@ -20,7 +20,7 @@ public class GrayscaleNative extends ColourNative {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> recolourEveryColour(arguments.getFirst(),
+        return (arguments, evaluator, context, refinements) -> recolourEveryColour(arguments.get(0),
                 colour -> IntegerValue.of(measureGrey(readThreeParts(colour))),
                 parts -> setAllThreeTo(measureGrey(parts)));
     }

@@ -31,7 +31,7 @@ public class ProtectNative extends ProtectingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value target = arguments.getFirst();
+            Value target = arguments.get(0);
             evaluator.policies().require(PolicyClass.PROTECT, PolicyAccess.WRITE, Optional.of(target));
             if (refinements.contains("hide") && target instanceof AnyWordValue word) {
                 word.findBoundSlot().hide(true);

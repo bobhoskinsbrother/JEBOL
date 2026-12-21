@@ -25,8 +25,8 @@ else
     default_sdk="$HOME/Android/Sdk"
 fi
 sdk="${ANDROID_HOME:-$default_sdk}"
-if [ ! -d "$sdk/platforms/android-35" ]; then
-    say "No Android SDK with platform 35 in $sdk; running scripts/setup-machine.sh"
+if [ ! -f "$sdk/platforms/android-33/android.jar" ] || [ ! -f "$sdk/platforms/android-35/android.jar" ]; then
+    say "The Android SDK needs platforms 33 and 35 in $sdk; running scripts/setup-machine.sh"
     scripts/setup-machine.sh 2>&1 | tee -a "$report"
 fi
 export ANDROID_HOME="$sdk"

@@ -1,6 +1,6 @@
 package org.jebol.domain.date.part;
 
-import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.DateValue;
 import org.jebol.domain.value.IntegerValue;
@@ -69,7 +69,7 @@ public enum DatePart implements DateField {
     }
 
     public static List<String> partNames() {
-        return Arrays.stream(values()).map(DatePart::spelling).toList();
+        return Arrays.stream(values()).map(DatePart::spelling).collect(Lists.snapshot());
     }
 
     private static Optional<DatePart> findPartNamed(Value selector) {

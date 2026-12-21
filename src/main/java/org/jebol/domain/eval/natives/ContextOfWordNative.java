@@ -20,7 +20,7 @@ public class ContextOfWordNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            AnyWordValue word = (AnyWordValue) arguments.getFirst();
+            AnyWordValue word = (AnyWordValue) arguments.get(0);
             Context binding = word.binding();
             if (!word.isBound() || binding.isALoopFrame()) {
                 return NoneValue.none();

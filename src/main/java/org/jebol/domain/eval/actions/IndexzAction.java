@@ -39,7 +39,7 @@ public class IndexzAction extends SeriesOrFileAction {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case ImageValue picture when refinements.contains("xy") ->
                     picture.findWhereItStands(COUNTING_FROM_NOUGHT);
             case PortValue port when port.isAFile() ->

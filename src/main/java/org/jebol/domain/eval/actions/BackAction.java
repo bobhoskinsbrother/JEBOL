@@ -21,7 +21,7 @@ public class BackAction extends SeriesOrFileAction {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case PortValue port when port.isAFile() ->
                     findFileBehind(port, evaluator).moveBy(-ONE_STEP);
             case RebolSeries series -> series.atIndex(Math.max(1, series.index() - ONE_STEP));

@@ -12,6 +12,7 @@ import org.jebol.adapter.android.AndroidNotifications;
 import org.jebol.android.ShownNotifications;
 import org.jebol.domain.host.Notification;
 import org.jebol.domain.host.NotificationAnswers;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -69,8 +70,7 @@ class AndroidNotificationsTest {
 
     private static List<StatusBarNotification> ofThisTest(List<StatusBarNotification> active) {
         return active.stream()
-                .filter(each -> each.getTag() != null && each.getTag().startsWith("t"))
-                .toList();
+                .filter(each -> each.getTag() != null && each.getTag().startsWith("t")).collect(Lists.snapshot());
     }
 
     private NotificationAnswers recording() {

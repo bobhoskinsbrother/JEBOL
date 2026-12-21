@@ -32,7 +32,7 @@ public class ReduceNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value source = arguments.getFirst();
+            Value source = arguments.get(0);
             Optional<Value> target = refinementArgument("into", 0, arguments, refinements);
             Optional<AnyBlockValue> reduced = reduceFrom(source, evaluator,
                     refinementArgument("only", 0, arguments, refinements), refinements);

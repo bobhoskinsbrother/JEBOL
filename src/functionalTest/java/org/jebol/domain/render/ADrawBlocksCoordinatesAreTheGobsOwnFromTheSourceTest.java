@@ -5,6 +5,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ObjectValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,10 +31,9 @@ class ADrawBlocksCoordinatesAreTheGobsOwnFromTheSourceTest {
     private PaintInstruction.Drawn findTheOnlyShapeIn(List<PaintInstruction> painted) {
         List<PaintInstruction.Drawn> shapes = painted.stream()
                 .filter(PaintInstruction.Drawn.class::isInstance)
-                .map(PaintInstruction.Drawn.class::cast)
-                .toList();
+                .map(PaintInstruction.Drawn.class::cast).collect(Lists.snapshot());
         assertThat(shapes).hasSize(1);
-        return shapes.getFirst();
+        return Lists.first(shapes);
     }
 
     private double[] findWhereOnTheSurface(PaintInstruction.Drawn shape, double across, double down) {
@@ -54,10 +54,10 @@ class ADrawBlocksCoordinatesAreTheGobsOwnFromTheSourceTest {
     })
     @DisplayName("a draw block on a child gob is painted where the child sits")
     void placeAChildsDrawBlockWhereTheChildSits(int across, int down, int expectedAcross, int expectedDown) {
-        PaintInstruction.Drawn box = findTheOnlyShapeIn(paintFrom("""
+        PaintInstruction.Drawn box = findTheOnlyShapeIn(paintFrom(String.format("""
                 parent: make gob! [size: 200x200]
                 append parent make gob! [offset: %dx%d size: 50x50 draw: [box 1x1 10x10]]
-                parent""".formatted(across, down)));
+                parent""", across, down)));
 
         assertThat(findWhereOnTheSurface(box, 1, 1)).containsExactly(expectedAcross, expectedDown);
     }

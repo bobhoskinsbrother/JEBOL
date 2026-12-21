@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -30,7 +31,7 @@ class TheReadmeExamplesFromTheSourceTest {
     Path directory;
 
     private static List<Example> readExamples() throws IOException {
-        String readme = Files.readString(Path.of("README.md")).replace("\r\n", "\n");
+        String readme = Files.readString(Paths.get("README.md")).replace("\r\n", "\n");
         List<Example> examples = new ArrayList<>();
         Matcher blocks = REBOL_BLOCK.matcher(readme);
         while (blocks.find()) {
@@ -58,9 +59,9 @@ class TheReadmeExamplesFromTheSourceTest {
 
         assertThat(examples).hasSizeGreaterThan(15);
         for (Example example : examples) {
-            String printed = sqlite.printedBy("""
+            String printed = sqlite.printedBy(String.format("""
                     set/any 'answer do [%s]
-                    print [{^/answer:} either unset? :answer [{unset}] [mold :answer]]""".formatted(example.code()));
+                    print [{^/answer:} either unset? :answer [{unset}] [mold :answer]]""", example.code()));
             String answer = printed.substring(printed.lastIndexOf("answer: ") + "answer: ".length()).strip();
             if (!example.answer().isEmpty()) {
                 assertThat(answer).as(example.code()).isEqualTo(example.answer());

@@ -1,6 +1,7 @@
 package org.jebol.domain.eval.crypto;
 
 import org.jebol.domain.host.VouchedNames;
+import org.jebol.domain.value.Lists;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -61,7 +62,7 @@ record ParsedCertificate(
         byte[] signature = parts.get(2).bitStringOctets();
 
         List<DerElement> fields = signed.children();
-        int at = fields.getFirst().isContextTag(EXPLICIT_VERSION) ? 1 : 0;
+        int at = Lists.first(fields).isContextTag(EXPLICIT_VERSION) ? 1 : 0;
         fields.get(at).expect(DerElement.INTEGER);
         fields.get(at + 1).expect(DerElement.SEQUENCE);
         byte[] issuer = fields.get(at + 2).expect(DerElement.SEQUENCE).whole();
@@ -78,7 +79,7 @@ record ParsedCertificate(
         VouchedNames names = extensions.map(ParsedCertificate::readNames)
                 .orElse(new VouchedNames(Set.of(), Set.of()));
 
-        return new ParsedCertificate(encoded, signed.whole(), algorithmParts.getFirst().objectIdentifier(),
+        return new ParsedCertificate(encoded, signed.whole(), Lists.first(algorithmParts).objectIdentifier(),
                 parameters, signature, issuer, subject,
                 readTime(validity.child(0)), readTime(validity.child(1)),
                 constraints.isAuthority, constraints.mostBelow, key, names);
@@ -105,8 +106,8 @@ record ParsedCertificate(
     private static Optional<byte[]> findExtension(DerElement wrapper, String identifier) {
         for (DerElement extension : readExtensionList(wrapper)) {
             List<DerElement> parts = extension.expect(DerElement.SEQUENCE).children();
-            if (parts.getFirst().objectIdentifier().equals(identifier)) {
-                return Optional.of(parts.getLast().expect(DerElement.OCTET_STRING).contents());
+            if (Lists.first(parts).objectIdentifier().equals(identifier)) {
+                return Optional.of(Lists.last(parts).expect(DerElement.OCTET_STRING).contents());
             }
         }
         return Optional.empty();
@@ -115,8 +116,8 @@ record ParsedCertificate(
     private static Constraints readConstraints(DerElement wrapper) {
         return findExtension(wrapper, BASIC_CONSTRAINTS).map(octets -> {
             List<DerElement> parts = DerElement.readWhole(octets).expect(DerElement.SEQUENCE).children();
-            boolean isAuthority = !parts.isEmpty() && parts.getFirst().tag() == DerElement.BOOLEAN
-                    && parts.getFirst().contents().length == 1 && parts.getFirst().contents()[0] != 0;
+            boolean isAuthority = !parts.isEmpty() && Lists.first(parts).tag() == DerElement.BOOLEAN
+                    && Lists.first(parts).contents().length == 1 && Lists.first(parts).contents()[0] != 0;
             int mostBelow = parts.stream()
                     .filter(part -> part.tag() == DerElement.INTEGER)
                     .findFirst()

@@ -21,6 +21,6 @@ public class IsComplementedNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> LogicValue.of(
-                ((BitsetValue) arguments.getFirst()).isComplemented());
+                ((BitsetValue) arguments.get(0)).isComplemented());
     }
 }

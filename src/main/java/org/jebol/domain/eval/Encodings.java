@@ -9,6 +9,7 @@ import org.jebol.domain.eval.hashing.XxHash3;
 import org.jebol.domain.host.DigestPort;
 import org.jebol.domain.value.BitsetValue;
 import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Raised;
 
 import java.nio.charset.StandardCharsets;
@@ -73,7 +74,7 @@ public final class Encodings {
     }
 
     private void escapeInto(Octets encoded, char escape, int octet) {
-        String digits = "%02X".formatted(octet);
+        String digits = String.format("%02X", octet);
         encoded.write(escape);
         encoded.write(digits.charAt(0));
         encoded.write(digits.charAt(1));
@@ -142,7 +143,7 @@ public final class Encodings {
     private String hexText(byte[] octets) {
         StringBuilder text = new StringBuilder(octets.length * 2);
         for (byte each : octets) {
-            text.append("%02X".formatted(each & 0xFF));
+            text.append(String.format("%02X", each & 0xFF));
         }
         return text.toString();
     }
@@ -493,9 +494,9 @@ public final class Encodings {
 
     List<String> listChecksumMethods() {
         List<String> served = new ArrayList<>(
-                DIGESTS.keySet().stream().filter(this::canDigest).toList());
+                DIGESTS.keySet().stream().filter(this::canDigest).collect(Lists.snapshot()));
         served.addAll(CYCLIC);
-        return CATALOGUE_ORDER.stream().filter(served::contains).toList();
+        return CATALOGUE_ORDER.stream().filter(served::contains).collect(Lists.snapshot());
     }
 
     private static final int MURMUR_MIXING_MULTIPLIER = 0xcc9e2d51;

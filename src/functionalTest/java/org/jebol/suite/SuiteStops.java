@@ -64,8 +64,7 @@ public final class SuiteStops {
                 went = broke.toString();
             }
             if (went != null) {
-                stops.add("      %s%n        %s".formatted(went,
-                        source.lines().findFirst().orElse("").strip()));
+                stops.add(String.format("      %s%n        %s", went, source.lines().findFirst().orElse("").strip()));
             }
         }
         return stops;

@@ -37,7 +37,7 @@ public class ReflectAction extends DefaultNative implements ActionValue {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             AnyWordValue field = (AnyWordValue) arguments.get(1);
-            Value reflected = reflect(arguments.getFirst(), field);
+            Value reflected = reflect(arguments.get(0), field);
             return field.canonical().equals("words") && reflected instanceof AnyBlockValue words
                     ? withFreshWords(words)
                     : reflected;
@@ -45,7 +45,7 @@ public class ReflectAction extends DefaultNative implements ActionValue {
     }
 
     private static Value withFreshWords(AnyBlockValue words) {
-        return BlockValue.of(words.remaining().stream().map(LineMarks::unmarked).toList());
+        return BlockValue.of(words.remaining().stream().map(LineMarks::unmarked).collect(Lists.snapshot()));
     }
 
     private Value reflect(Value subject, AnyWordValue field) {

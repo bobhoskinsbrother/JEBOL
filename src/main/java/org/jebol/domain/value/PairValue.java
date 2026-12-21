@@ -178,7 +178,7 @@ public record PairValue(double x, double y) implements Value, PathTarget {
             String token = new WrittenText(text.text())
                     .findOneToken(text.text().length());
             List<Value> read = maker.readValuesFrom(token).orElse(List.of());
-            if (read.size() != 1 || !(read.getFirst() instanceof PairValue pair)) {
+            if (read.size() != 1 || !(Lists.first(read) instanceof PairValue pair)) {
                 throw refuse(StringValue.of(text.text()));
             }
             return pair;

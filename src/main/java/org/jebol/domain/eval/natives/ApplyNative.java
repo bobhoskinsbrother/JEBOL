@@ -39,10 +39,10 @@ public class ApplyNative extends DefaultNative {
             List<Value> supplied = refinements.contains("only")
                     ? new ArrayList<>(given.remaining())
                     : new ArrayList<>(evaluator.evaluateEachOrRaise(given, context));
-            Value callee = arguments.getFirst();
+            Value callee = arguments.get(0);
             while (isDo(callee) && !supplied.isEmpty()
-                    && supplied.getFirst() instanceof AnyFunctionValue) {
-                callee = supplied.removeFirst();
+                    && Lists.first(supplied) instanceof AnyFunctionValue) {
+                callee = supplied.remove(0);
             }
             if (callee instanceof NativeValue builtIn
                     && !builtIn.refinementsDeclaredApart().isEmpty()) {

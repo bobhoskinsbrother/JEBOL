@@ -41,7 +41,7 @@ public class UnfilterNative extends PngFilterNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            byte[] data = ((BinaryValue) arguments.getFirst()).octetsFromHere();
+            byte[] data = ((BinaryValue) arguments.get(0)).octetsFromHere();
             int width = readWidthIn(arguments.get(1));
             boolean filterGiven = refinements.contains("as");
             requireLinesFit(filterGiven ? width : width + BYTE_NAMING_FILTER,

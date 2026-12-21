@@ -20,6 +20,6 @@ public abstract class OneNumberNative extends ArithmeticNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> DecimalValue.of(
-                answerFor(Comparison.asDouble(arguments.getFirst())));
+                answerFor(Comparison.asDouble(arguments.get(0))));
     }
 }

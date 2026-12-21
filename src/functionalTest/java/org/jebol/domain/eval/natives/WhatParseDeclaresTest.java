@@ -1,10 +1,9 @@
 package org.jebol.domain.eval.natives;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.domain.value.BlockValue;
-import org.jebol.domain.value.Datatype;
 import org.jebol.domain.value.IssueValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Molder;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.ParenValue;
@@ -49,9 +48,9 @@ class WhatParseDeclaresTest {
         void inputTakesSeriesAndRulesTakesABlock() {
             assertThat(parse.parametersAsWritten()).extracting(Parameter::name)
                     .containsExactly("input", "rules");
-            assertThat(parse.parametersAsWritten().getFirst().accepts(StringValue.TYPE)).isTrue();
-            assertThat(parse.parametersAsWritten().getFirst().accepts(BlockValue.TYPE)).isTrue();
-            assertThat(parse.parametersAsWritten().getFirst().accepts(IssueValue.TYPE)).isFalse();
+            assertThat(Lists.first(parse.parametersAsWritten()).accepts(StringValue.TYPE)).isTrue();
+            assertThat(Lists.first(parse.parametersAsWritten()).accepts(BlockValue.TYPE)).isTrue();
+            assertThat(Lists.first(parse.parametersAsWritten()).accepts(IssueValue.TYPE)).isFalse();
             assertThat(parse.parametersAsWritten().get(1).accepts(BlockValue.TYPE)).isTrue();
             assertThat(parse.parametersAsWritten().get(1).accepts(ParenValue.TYPE)).isFalse();
             assertThat(parse.parametersAsWritten().get(1).accepts(StringValue.TYPE)).isFalse();

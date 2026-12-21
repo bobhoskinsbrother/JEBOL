@@ -39,7 +39,7 @@ public class EchoNative extends HostNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             evaluator.stopEchoing();
-            Value target = arguments.getFirst();
+            Value target = arguments.get(0);
             if (target instanceof NoneValue || !target.isTruthy()) {
                 return UnsetValue.unset();
             }

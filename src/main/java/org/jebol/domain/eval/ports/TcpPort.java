@@ -16,6 +16,7 @@ import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.GetWordValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.JavaObjectValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.PortValue;
@@ -248,7 +249,7 @@ public final class TcpPort {
     }
 
     private static String writeDotted(TupleValue address) {
-        return String.join(".", Arrays.stream(address.segments()).mapToObj(String::valueOf).toList());
+        return String.join(".", Arrays.stream(address.segments()).mapToObj(String::valueOf).collect(Lists.snapshot()));
     }
 
     private static Value readDotted(String address) {

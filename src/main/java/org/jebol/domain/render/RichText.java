@@ -5,6 +5,7 @@ import org.jebol.domain.value.AnyDecimalValue;
 import org.jebol.domain.value.AnyStringValue;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.PairValue;
@@ -130,7 +131,7 @@ final class RichText {
         return switch (shadow) {
             case PairValue offset -> Optional.of(offset);
             case AnyBlockValue several when !several.remaining().isEmpty()
-                    && several.remaining().getFirst() instanceof PairValue offset -> Optional.of(offset);
+                    && Lists.first(several.remaining()) instanceof PairValue offset -> Optional.of(offset);
             default -> Optional.empty();
         };
     }

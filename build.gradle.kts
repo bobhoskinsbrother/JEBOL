@@ -335,14 +335,16 @@ tasks.jacocoTestReport {
     }
 }
 
-tasks.register<Exec>("checkCoreForAndroid") {
+val checkCoreForAndroid = tasks.register<Exec>("checkCoreForAndroid") {
     group = "verification"
-    description = "Fails if the core reaches anything Android 35 lacks or any class it does not carry"
+    description = "Fails if the core reaches anything Android 13 lacks or any class it does not carry"
     val script = layout.projectDirectory.file("scripts/AndroidApiGaps.java").asFile
     val report = layout.projectDirectory.file("scripts/android-api-gaps.txt").asFile
     val coreJar = tasks.jar.flatMap { it.archiveFile }
     val androidSdk = providers.environmentVariable("ANDROID_HOME")
         .orElse(providers.systemProperty("user.home").map { "$it/Android/Sdk" })
+    val platform = androidSdk.map { file("$it/platforms/android-33/android.jar") }
+    inputs.file(platform)
     inputs.file(coreJar)
     inputs.file(script)
     outputs.file(report)
@@ -352,6 +354,12 @@ tasks.register<Exec>("checkCoreForAndroid") {
     )
     args(
         script.path, "--fail-on-gaps", "--report", report.path,
-        coreJar.get().asFile.path, androidSdk.get() + "/platforms/android-35/android.jar",
+        coreJar.get().asFile.path, platform.get().path,
     )
+}
+
+allprojects {
+    tasks.withType<Test>().configureEach {
+        mustRunAfter(checkCoreForAndroid)
+    }
 }

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,9 +68,9 @@ class SecurityPoliciesFromTheSourceTest {
     }
 
     private String readTheRefusalOf(String source) {
-        return answerTo("""
+        return answerTo(String.format("""
                 e: try [%s]
-                either error? e [reduce [e/id e/arg1]] ['no-error]""".formatted(source));
+                either error? e [reduce [e/id e/arg1]] ['no-error]""", source));
     }
 
     private void allowOnlyTheApp() {
@@ -156,9 +157,9 @@ class SecurityPoliciesFromTheSourceTest {
         }
 
         private String readTheRefusalThrough(Interpreter asking, String source) {
-            return answerTo(asking, """
+            return answerTo(asking, String.format("""
                     e: try [%s]
-                    either error? e [reduce [e/id e/arg1]] ['no-error]""".formatted(source));
+                    either error? e [reduce [e/id e/arg1]] ['no-error]""", source));
         }
 
         @Test
@@ -239,7 +240,7 @@ class SecurityPoliciesFromTheSourceTest {
 
         @Override
         public Optional<ConsoleKey> readKey() {
-            if (waiting.isEmpty()) {
+            if (waiting.length() == 0) {
                 return Optional.empty();
             }
             char next = waiting.charAt(0);
@@ -455,7 +456,7 @@ class SecurityPoliciesFromTheSourceTest {
         void followsALinkInside() throws IOException {
             Files.createDirectories(root.resolve("app").resolve("sub"));
             Files.createSymbolicLink(root.resolve("app").resolve("sub").resolve("link.txt"),
-                    Path.of("..").resolve("in.txt"));
+                    Paths.get("..").resolve("in.txt"));
 
             assertThat(answerTo("to string! read %sub/link.txt")).isEqualTo("\"inside\"");
         }

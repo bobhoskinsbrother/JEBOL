@@ -15,6 +15,7 @@ import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.GetWordValue;
 import org.jebol.domain.value.HandleValue;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.StringValue;
@@ -129,7 +130,7 @@ final class SqliteCommands {
 
     private synchronized Value info(Command call) {
         if (call.refinements().contains("of")) {
-            return describeHandle(call, call.arguments().getFirst());
+            return describeHandle(call, Lists.first(call.arguments()));
         }
         SqliteEngine engine = library();
         return StringValue.of("\n"
@@ -178,7 +179,7 @@ final class SqliteCommands {
     }
 
     private Value open(Command call) {
-        String path = ((FileValue) call.arguments().getFirst()).text();
+        String path = ((FileValue) Lists.first(call.arguments())).text();
         SqliteEngine engine = engines.get();
         Optional<DatabaseFile> file = path.equals(IN_MEMORY) || path.isEmpty()
                 ? Optional.empty()
@@ -205,7 +206,7 @@ final class SqliteCommands {
     }
 
     private Value exec(Command call) {
-        SqliteDatabase database = resolveDatabase(call, call.arguments().getFirst());
+        SqliteDatabase database = resolveDatabase(call, Lists.first(call.arguments()));
         byte[] sql = readSql((AnyStringValue) call.arguments().get(1));
         if (database.isClosed()) {
             throw new SqliteFailure(PREFIX + database.engine().errorString(SqliteEngine.MISUSE) + " "
@@ -281,12 +282,12 @@ final class SqliteCommands {
     }
 
     private Value lastInsertId(Command call) {
-        SqliteDatabase database = resolveDatabase(call, call.arguments().getFirst());
+        SqliteDatabase database = resolveDatabase(call, Lists.first(call.arguments()));
         return IntegerValue.of(database.isClosed() ? 0 : database.engine().lastInsertRowid(database.connection()));
     }
 
     private Value trace(Command call) {
-        SqliteDatabase database = resolveDatabase(call, call.arguments().getFirst());
+        SqliteDatabase database = resolveDatabase(call, Lists.first(call.arguments()));
         if (!database.isClosed()) {
             database.traceWith((int) (((IntegerValue) call.arguments().get(1)).magnitude() & TRACE_EVERYTHING));
         }
@@ -294,7 +295,7 @@ final class SqliteCommands {
     }
 
     private Value prepare(Command call) {
-        SqliteDatabase database = resolveDatabase(call, call.arguments().getFirst());
+        SqliteDatabase database = resolveDatabase(call, Lists.first(call.arguments()));
         byte[] sql = readSql((AnyStringValue) call.arguments().get(1));
         if (database.isClosed()) {
             throw new SqliteFailure(PREFIX + database.engine().errorString(SqliteEngine.MISUSE) + " "
@@ -312,7 +313,7 @@ final class SqliteCommands {
     }
 
     private Value reset(Command call) {
-        SqliteStatement statement = resolveStatement(call, call.arguments().getFirst());
+        SqliteStatement statement = resolveStatement(call, Lists.first(call.arguments()));
         SqliteEngine engine = statement.database().engine();
         finishRunAndThen(call, statement, () -> engine.reset(statement.pointer()));
         statement.rememberResultCode(SqliteEngine.ROW);
@@ -320,7 +321,7 @@ final class SqliteCommands {
     }
 
     private Value finalizeStatement(Command call) {
-        SqliteStatement statement = resolveStatement(call, call.arguments().getFirst());
+        SqliteStatement statement = resolveStatement(call, Lists.first(call.arguments()));
         SqliteDatabase database = statement.database();
         finishRunAndThen(call, statement, () -> database.engine().finalizeStatement(statement.pointer()));
         statement.forgetPointer();
@@ -330,7 +331,7 @@ final class SqliteCommands {
     }
 
     private Value close(Command call) {
-        SqliteDatabase database = resolveDatabase(call, call.arguments().getFirst());
+        SqliteDatabase database = resolveDatabase(call, Lists.first(call.arguments()));
         if (!database.isClosed()) {
             database.saveIfChanged(call.files());
             if ((database.traceMask() & TRACE_CLOSE) != 0) {
@@ -343,7 +344,7 @@ final class SqliteCommands {
     }
 
     private Value columns(Command call) {
-        SqliteStatement statement = resolveStatement(call, call.arguments().getFirst());
+        SqliteStatement statement = resolveStatement(call, Lists.first(call.arguments()));
         SqliteEngine engine = statement.database().engine();
         int count = engine.columnCount(statement.pointer());
         if (count == 0) {
@@ -373,7 +374,7 @@ final class SqliteCommands {
     }
 
     private Value step(Command call) {
-        SqliteStatement statement = resolveStatement(call, call.arguments().getFirst());
+        SqliteStatement statement = resolveStatement(call, Lists.first(call.arguments()));
         SqliteDatabase database = statement.database();
         SqliteEngine engine = database.engine();
         boolean countsRows = call.refinements().contains("rows");
@@ -462,7 +463,7 @@ final class SqliteCommands {
     }
 
     private Value eval(Command call) {
-        SqliteDatabase database = resolveDatabase(call, call.arguments().getFirst());
+        SqliteDatabase database = resolveDatabase(call, Lists.first(call.arguments()));
         Value query = call.arguments().get(1);
         database.startCountingChanges();
         if (!database.isClosed()) {

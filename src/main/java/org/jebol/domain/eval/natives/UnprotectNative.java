@@ -24,9 +24,9 @@ public class UnprotectNative extends ProtectingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            evaluator.policies().require(PolicyClass.PROTECT, PolicyAccess.READ, Optional.of(arguments.getFirst()));
-            changeProtection(arguments.getFirst(), UNPROTECTED, refinements);
-            return arguments.getFirst();
+            evaluator.policies().require(PolicyClass.PROTECT, PolicyAccess.READ, Optional.of(arguments.get(0)));
+            changeProtection(arguments.get(0), UNPROTECTED, refinements);
+            return arguments.get(0);
         };
     }
 }

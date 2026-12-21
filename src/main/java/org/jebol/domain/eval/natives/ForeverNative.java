@@ -21,7 +21,7 @@ public class ForeverNative extends LoopingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            AnyBlockValue body = (AnyBlockValue) arguments.getFirst();
+            AnyBlockValue body = (AnyBlockValue) arguments.get(0);
             return runLoop(() -> {
                 while (true) {
                     runOneRoundCatchingContinue(evaluator, body, context);

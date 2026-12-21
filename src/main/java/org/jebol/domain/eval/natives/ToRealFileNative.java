@@ -32,7 +32,7 @@ public class ToRealFileNative extends HostNative {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.FILES);
             return runThroughFileSystem(() -> evaluator.ports().files()
-                    .resolvedFile(((AnyStringValue) arguments.getFirst()).text()));
+                    .resolvedFile(((AnyStringValue) arguments.get(0)).text()));
         };
     }
 }

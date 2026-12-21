@@ -25,11 +25,11 @@ public class InNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            if (arguments.getFirst() instanceof AnyBlockValue searched
+            if (arguments.get(0) instanceof AnyBlockValue searched
                     && !(searched instanceof PathValue)) {
                 return findFirstHolderIn(searched, arguments.get(1), evaluator, context);
             }
-            Context frame = contextFrom(arguments.getFirst());
+            Context frame = contextFrom(arguments.get(0));
             if (arguments.get(1) instanceof AnyBlockValue body) {
                 return Binder.bindInPlace(body, frame);
             }

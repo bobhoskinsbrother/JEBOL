@@ -4,6 +4,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.CarriedFixtures;
 import org.jebol.application.Interpreter;
 import org.jebol.application.TextFiles;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -12,7 +13,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -73,13 +73,13 @@ class SuiteFileTest {
 
         @Test
         void tellsAnAssertionItsGroup() {
-            assertThat(makeAFileHolding("\t--assert true").assertions().getFirst().group())
+            assertThat(Lists.first(makeAFileHolding("\t--assert true").assertions()).group())
                     .isEqualTo("a group");
         }
 
         @Test
         void tellsAnAssertionItsTest() {
-            assertThat(makeAFileHolding("\t--assert true").assertions().getFirst().test())
+            assertThat(Lists.first(makeAFileHolding("\t--assert true").assertions()).test())
                     .isEqualTo("a test");
         }
 
@@ -116,12 +116,12 @@ class SuiteFileTest {
         @Test
         @DisplayName("takes the group and test the block opens, not the ones outside it")
         void takesTheNamesTheBlockOpens() {
-            SuiteFile.Assertion inside = makeAFileHolding("""
+            SuiteFile.Assertion inside = Lists.first(makeAFileHolding("""
                     if true [
                         ===start-group=== "inner group"
                         --test-- "inner test"
                         --assert true
-                    ]""").assertions().getFirst();
+                    ]""").assertions());
 
             assertThat(List.of(inside.group(), inside.test()))
                     .containsExactly("inner group", "inner test");
@@ -130,11 +130,11 @@ class SuiteFileTest {
         @Test
         @DisplayName("keeps the outer group when the block opens only a test")
         void keepsTheOuterGroupForATestAlone() {
-            SuiteFile.Assertion inside = makeAFileHolding("""
+            SuiteFile.Assertion inside = Lists.first(makeAFileHolding("""
                     if true [
                         --test-- "inner test"
                         --assert true
-                    ]""").assertions().getFirst();
+                    ]""").assertions());
 
             assertThat(List.of(inside.group(), inside.test()))
                     .containsExactly("a group", "inner test");
@@ -157,13 +157,13 @@ class SuiteFileTest {
         @Test
         @DisplayName("reaches a test opened two blocks deep")
         void reachesTwoBlocksDeep() {
-            SuiteFile.Assertion inside = makeAFileHolding("""
+            SuiteFile.Assertion inside = Lists.first(makeAFileHolding("""
                     if true [
                         either true [
                             --test-- "deep test"
                             --assert true
                         ][]
-                    ]""").assertions().getFirst();
+                    ]""").assertions());
 
             assertThat(inside.test()).isEqualTo("deep test");
         }
@@ -236,7 +236,7 @@ class SuiteFileTest {
         void keepsEveryDigitOfADecimal() {
             SuiteFile read = makeAFileHolding("\t--assert even? 1.7976931348623157e308");
 
-            assertThat(read.assertions().getFirst().source())
+            assertThat(Lists.first(read.assertions()).source())
                     .contains("1.7976931348623157e308");
         }
 
@@ -244,7 +244,7 @@ class SuiteFileTest {
         void keepsTheDigitsOfASmallDecimal() {
             SuiteFile read = makeAFileHolding("\t--assert 0.1234567890123456 > 0");
 
-            assertThat(read.assertions().getFirst().source())
+            assertThat(Lists.first(read.assertions()).source())
                     .contains("0.1234567890123456");
         }
 
@@ -252,28 +252,28 @@ class SuiteFileTest {
         void leavesAnIntegerUnchanged() {
             SuiteFile read = makeAFileHolding("\t--assert 42 = 42");
 
-            assertThat(read.assertions().getFirst().source()).contains("42");
+            assertThat(Lists.first(read.assertions()).source()).contains("42");
         }
 
         @Test
         void keepsAStringsQuotes() {
             SuiteFile read = makeAFileHolding("\t--assert \"ab\" = \"ab\"");
 
-            assertThat(read.assertions().getFirst().source()).contains("\"ab\"");
+            assertThat(Lists.first(read.assertions()).source()).contains("\"ab\"");
         }
 
         @Test
         void keepsATimeATime() {
             SuiteFile read = makeAFileHolding("\t--assert 0:00:01 = 0:00:01");
 
-            assertThat(read.assertions().getFirst().source()).contains("0:00:01");
+            assertThat(Lists.first(read.assertions()).source()).contains("0:00:01");
         }
 
         @Test
         void keepsALitWordsTick() {
             SuiteFile read = makeAFileHolding("\t--assert 'invalid-compare = 'invalid-compare");
 
-            assertThat(read.assertions().getFirst().source()).contains("'invalid-compare");
+            assertThat(Lists.first(read.assertions()).source()).contains("'invalid-compare");
         }
     }
 
@@ -375,8 +375,7 @@ class SuiteFileTest {
         void appearsInRebolsOwnFiles() {
             List<SuiteFile.Assertion> marked = SuiteGrading.filesInSuite().stream()
                     .flatMap(file -> file.assertions().stream())
-                    .filter(SuiteFile.Assertion::redOnly)
-                    .toList();
+                    .filter(SuiteFile.Assertion::redOnly).collect(Lists.snapshot());
 
             assertThat(marked)
                     .as("every --red-- assertion the vendored suite writes")

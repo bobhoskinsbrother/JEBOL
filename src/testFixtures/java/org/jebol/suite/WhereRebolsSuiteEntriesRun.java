@@ -1,5 +1,6 @@
 package org.jebol.suite;
 
+import org.jebol.domain.value.Lists;
 import org.jebol.testing.TestTarget;
 
 import java.util.EnumSet;
@@ -47,8 +48,7 @@ public final class WhereRebolsSuiteEntriesRun {
     public static List<String> entriesNotRunOn(TestTarget target) {
         return ENTRIES.stream()
                 .filter(entry -> !entry.runsOn().contains(target))
-                .map(Entry::named)
-                .toList();
+                .map(Entry::named).collect(Lists.snapshot());
     }
 
     public static Map<String, String> reasonsByEntry() {

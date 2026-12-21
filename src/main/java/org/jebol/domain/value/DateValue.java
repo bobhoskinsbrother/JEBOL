@@ -139,8 +139,8 @@ public record DateValue(
             String token = new WrittenText(written.text())
                     .findOneToken(MOST_DATE_CHARACTERS);
             return maker.readValuesFrom(token)
-                    .filter(read -> read.size() == 1 && read.getFirst() instanceof DateValue)
-                    .map(List::getFirst)
+                    .filter(read -> read.size() == 1 && Lists.first(read) instanceof DateValue)
+                    .map(Lists::first)
                     .orElseThrow(() -> refuse(written));
         }
     }
@@ -377,7 +377,7 @@ public record DateValue(
     }
 
     private String writtenYearPaddedToFourSoItReadsBack() {
-        return year < 0 || year >= 1000 ? String.valueOf(year) : "%04d".formatted(year);
+        return year < 0 || year >= 1000 ? String.valueOf(year) : String.format("%04d", year);
     }
 
     @Override
@@ -396,7 +396,7 @@ public record DateValue(
             return "";
         }
         int size = Math.abs(minutes);
-        return "%s%d:%02d".formatted(minutes < 0 ? "-" : "+", size / 60, size % 60);
+        return String.format("%s%d:%02d", minutes < 0 ? "-" : "+", size / 60, size % 60);
     }
 
     /**
@@ -413,7 +413,7 @@ public record DateValue(
      * '0')} after the nine digits it pads to.
      */
     public String writeInIsoForm() {
-        String calendar = "%04d-%02d-%02d".formatted(year, month, day);
+        String calendar = String.format("%04d-%02d-%02d", year, month, day);
         if (timeOfDay.isEmpty()) {
             return calendar;
         }
@@ -423,13 +423,12 @@ public record DateValue(
     private String writeIsoClock() {
         long nanoseconds = timeOfDay.orElseThrow().nanoseconds();
         long seconds = nanoseconds / SECOND;
-        String written = "%02d:%02d:%02d".formatted(
-                seconds / 3600, seconds / 60 % 60, seconds % 60);
+        String written = String.format("%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
         long fraction = nanoseconds % SECOND;
         if (fraction == 0) {
             return written;
         }
-        String digits = "%09d".formatted(fraction).replaceAll("0+$", "");
+        String digits = String.format("%09d", fraction).replaceAll("0+$", "");
         return written + "." + digits;
     }
 
@@ -439,7 +438,7 @@ public record DateValue(
             return "";
         }
         int size = Math.abs(minutes);
-        return "%s%02d:%02d".formatted(minutes < 0 ? "-" : "+", size / 60, size % 60);
+        return String.format("%s%02d:%02d", minutes < 0 ? "-" : "+", size / 60, size % 60);
     }
 
     private static final long SECOND = 1_000_000_000L;

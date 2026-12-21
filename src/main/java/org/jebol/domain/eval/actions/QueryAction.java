@@ -18,6 +18,7 @@ import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.Context;
 import org.jebol.domain.value.Datatype;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.UrlValue;
 import org.jebol.domain.value.DateValue;
 import org.jebol.domain.value.EvaluationFailure;
@@ -79,7 +80,7 @@ public class QueryAction extends PortAction {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value target = arguments.getFirst();
+            Value target = arguments.get(0);
             Value field = arguments.get(1);
             return switch (target) {
                 case VectorValue vector -> new VectorFields(vector).answer(field, evaluator);
@@ -151,8 +152,7 @@ public class QueryAction extends PortAction {
             return BlockValue.of(List.of());
         }
         return BlockValue.of(info.slots().stream()
-                .<Value>map(slot -> WordValue.of(slot.spelling()))
-                .toList());
+                .<Value>map(slot -> WordValue.of(slot.spelling())).collect(Lists.snapshot()));
     }
 
     private abstract static class ObjectFieldsWithoutSelf extends QueriedFields {

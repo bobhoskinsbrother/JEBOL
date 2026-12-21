@@ -20,10 +20,10 @@ public class FirstPlusNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            ContextSlot slot = findSlotNamedBy(arguments.getFirst());
+            ContextSlot slot = findSlotNamedBy(arguments.get(0));
             if (!(slot.value() instanceof RebolSeries series)) {
                 throw Raised.of(EvaluationFailure.INVALID_ARG,
-                        WordValue.of(((AnyWordValue) arguments.getFirst()).spelling()));
+                        WordValue.of(((AnyWordValue) arguments.get(0)).spelling()));
             }
             Value first = series.pick(1);
             if (!series.atTail()) {

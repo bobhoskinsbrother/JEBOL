@@ -1,5 +1,7 @@
 package org.jebol.tls;
 
+import org.jebol.domain.value.Lists;
+
 import javax.net.ssl.ExtendedSSLSession;
 import javax.net.ssl.KeyManager;
 import javax.net.ssl.SNIHostName;
@@ -213,8 +215,7 @@ public final class LocalTlsServer implements AutoCloseable {
         if (connection.getSession() instanceof ExtendedSSLSession session) {
             List<String> named = session.getRequestedServerNames().stream()
                     .filter(SNIHostName.class::isInstance)
-                    .map(name -> ((SNIHostName) name).getAsciiName())
-                    .toList();
+                    .map(name -> ((SNIHostName) name).getAsciiName()).collect(Lists.snapshot());
             synchronized (this) {
                 serverNamesSent.addAll(named);
             }
@@ -230,7 +231,7 @@ public final class LocalTlsServer implements AutoCloseable {
                 break;
             }
         }
-        if (head.isEmpty()) {
+        if (head.length() == 0) {
             return null;
         }
         recordHostAskedFor(head.toString());

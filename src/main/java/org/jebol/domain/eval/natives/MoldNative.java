@@ -33,11 +33,11 @@ public class MoldNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             Function<Value, String> how = flattenWhenAsked(refinements,
-                    writeInSystemBase(evaluator, moldAsAsked(arguments.getFirst(), refinements)));
+                    writeInSystemBase(evaluator, moldAsAsked(arguments.get(0), refinements)));
             return refinementArgument("part", 0, arguments, refinements)
-                    .map(limit -> StringValue.of(Molder.moldWithin(arguments.getFirst(),
+                    .map(limit -> StringValue.of(Molder.moldWithin(arguments.get(0),
                             countCharactersWithin(((IntegerValue) limit).magnitude()), how)))
-                    .orElseGet(() -> StringValue.of(how.apply(arguments.getFirst())));
+                    .orElseGet(() -> StringValue.of(how.apply(arguments.get(0))));
         };
     }
 

@@ -118,9 +118,9 @@ class AnObjectsOwnSelfIsNoFieldFromTheSourceTest {
         })
         @DisplayName("and read by path, IN and GET as itself, not as the object")
         void isReadAsItself(String asked, String answer) {
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     o: make object! make map! [self 2]
-                    %s""".formatted(asked))).isEqualTo(answer);
+                    %s""", asked))).isEqualTo(answer);
         }
 
         @Test

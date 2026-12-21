@@ -1,5 +1,6 @@
 package org.jebol.domain.eval.compression.deflate;
 
+import org.jebol.application.HexBytes;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.junit.jupiter.api.DisplayName;
@@ -11,7 +12,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.zip.CRC32;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,11 +30,11 @@ class DeflateCompressorFromTheSourceTest {
     }
 
     private String hexOf(byte[] bytes) {
-        return HexFormat.of().withUpperCase().formatHex(bytes);
+        return HexBytes.upper(bytes);
     }
 
     private String sha256Of(byte[] bytes) throws NoSuchAlgorithmException {
-        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        return HexBytes.lower(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
 
     private String crc32Of(byte[] bytes) {

@@ -51,9 +51,9 @@ fi
 on_phone() { "$adb" -s "$serial" "$@"; }
 
 level=$(on_phone shell getprop ro.build.version.sdk | tr -d '\r')
-if [ "$level" -lt 35 ]; then
+if [ "$level" -lt 33 ]; then
     echo "This phone runs API $level (Android $(on_phone shell getprop ro.build.version.release | tr -d '\r'));" >&2
-    echo "the app needs API 35, Android 15, at the least. It cannot be installed here." >&2
+    echo "the app needs API 33, Android 13, at the least. It cannot be installed here." >&2
     exit 1
 fi
 

@@ -5,6 +5,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,7 @@ class DrawDialectFromTheSourceTest {
     private static PaintInstruction.Drawn onlyDrawing(String drawBlock) {
         List<PaintInstruction> painted = drawTheDrawingOf(drawBlock);
         assertThat(painted).hasSize(1);
-        return (PaintInstruction.Drawn) painted.getFirst();
+        return (PaintInstruction.Drawn) Lists.first(painted);
     }
 
     @Nested
@@ -165,11 +166,11 @@ class DrawDialectFromTheSourceTest {
         void aboxIsARectangle() {
             List<PathStep> path = onlyDrawing("box 10x20 60x50").path();
 
-            assertThat(path.getFirst()).isEqualTo(new PathStep.MoveTo(10, 20));
+            assertThat(Lists.first(path)).isEqualTo(new PathStep.MoveTo(10, 20));
             assertThat(path).contains(new PathStep.LineTo(60, 20));
             assertThat(path).contains(new PathStep.LineTo(60, 50));
             assertThat(path).contains(new PathStep.LineTo(10, 50));
-            assertThat(path.getLast()).isEqualTo(new PathStep.Close());
+            assertThat(Lists.last(path)).isEqualTo(new PathStep.Close());
         }
 
         @Test
@@ -177,7 +178,7 @@ class DrawDialectFromTheSourceTest {
         void aboxWithNoArgumentsFillsTheGob() {
             List<PathStep> path = onlyDrawing("box").path();
 
-            assertThat(path.getFirst()).isEqualTo(new PathStep.MoveTo(0, 0));
+            assertThat(Lists.first(path)).isEqualTo(new PathStep.MoveTo(0, 0));
             assertThat(path).contains(new PathStep.LineTo(100, 100));
         }
 
@@ -259,8 +260,8 @@ class DrawDialectFromTheSourceTest {
         @Test
         @DisplayName("ARC with no length turns a quarter, not nothing")
         void anarcDefaultsToAQuarterTurn() {
-            PathStep.ArcTo arc = (PathStep.ArcTo) onlyDrawing("arc 50x50 20x20 0")
-                    .path().getFirst();
+            PathStep.ArcTo arc = (PathStep.ArcTo) Lists.first(onlyDrawing("arc 50x50 20x20 0")
+                    .path());
 
             assertThat(arc.turnsThrough()).isEqualTo(90);
         }
@@ -269,7 +270,7 @@ class DrawDialectFromTheSourceTest {
         @DisplayName("and CLOSED makes it a pie rather than an open sweep")
         void anarcCanBeClosed() {
             PathStep.ArcTo arc = (PathStep.ArcTo)
-                    onlyDrawing("arc 50x50 20x20 0 120 closed").path().getFirst();
+                    Lists.first(onlyDrawing("arc 50x50 20x20 0 120 closed").path());
 
             assertThat(arc.turnsThrough()).isEqualTo(120);
             assertThat(arc.closes()).isTrue();
@@ -372,7 +373,7 @@ class DrawDialectFromTheSourceTest {
             List<PaintInstruction> painted =
                     drawTheDrawingOf("box 0x0 10x10 translate 30x30 box 0x0 10x10");
 
-            assertThat(((PaintInstruction.Drawn) painted.getFirst())
+            assertThat(((PaintInstruction.Drawn) Lists.first(painted))
                     .transform().isNone()).isTrue();
             assertThat(((PaintInstruction.Drawn) painted.get(1)).transform())
                     .isEqualTo(Transform.moveBy(30, 30));
@@ -385,7 +386,7 @@ class DrawDialectFromTheSourceTest {
                     push [pen 255.0.0 translate 50x50 box 0x0 10x10]
                     box 20x20 30x30""");
 
-            PaintInstruction.Drawn inside = (PaintInstruction.Drawn) painted.getFirst();
+            PaintInstruction.Drawn inside = (PaintInstruction.Drawn) Lists.first(painted);
             PaintInstruction.Drawn after = (PaintInstruction.Drawn) painted.get(1);
 
             assertThat(inside.painted().strokeColour()).contains(new Colour(255, 0, 0));

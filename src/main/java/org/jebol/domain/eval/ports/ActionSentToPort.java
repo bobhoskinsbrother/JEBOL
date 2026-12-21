@@ -38,7 +38,7 @@ public record ActionSentToPort(
     public static Optional<Value> answer(NativeValue action, List<Value> arguments,
             Set<String> refinements, Evaluator evaluator) {
 
-        if (arguments.isEmpty() || !(arguments.getFirst() instanceof PortValue port)
+        if (arguments.isEmpty() || !(arguments.get(0) instanceof PortValue port)
                 || !action.reachesPortActor()) {
             return Optional.empty();
         }

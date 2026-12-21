@@ -22,19 +22,19 @@ class ThePickerEndToEndTest {
     void startWithNothingPicked() {
         removeTheFixtures();
         app.shell("pm clear " + TheApp.PACKAGE);
-        app.runInShell("""
+        app.runInShell(String.format("""
                 mkdir -p %1$s
                 cd %1$s
                 mkdir -p %2$s/inner
                 printf from-downloads > %3$s
                 printf a > %2$s/a.txt
                 printf b > %2$s/inner/b.txt
-                """.formatted(ThePicker.FIXTURE_FOLDER, FOLDER, PICKED));
+                """, ThePicker.FIXTURE_FOLDER, FOLDER, PICKED));
     }
 
     @AfterEach
     void removeTheFixtures() {
-        app.runInShell("rm -rf %s%n".formatted(ThePicker.FIXTURE_FOLDER));
+        app.runInShell(String.format("rm -rf %s%n", ThePicker.FIXTURE_FOLDER));
     }
 
     @Test
@@ -76,12 +76,12 @@ class ThePickerEndToEndTest {
     @Test
     @DisplayName("a save names a new file in Downloads, and what the script writes is there")
     void aSaveWritesANewFile() {
-        TheApp running = TheApp.launchedAfresh("""
+        TheApp running = TheApp.launchedAfresh(String.format("""
                 f: request-file/save/file %%%s
                 print ["saved" mold f]
                 write f {written through the save picker}
                 print "written"
-                """.formatted(SAVED));
+                """, SAVED));
         ThePicker picker = new ThePicker(running);
 
         picker.goToFixtureFolder();

@@ -4,6 +4,7 @@ import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.UnsetValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -24,7 +25,7 @@ class CommandsFromTheSourceTest {
     private Interpreter makeAnInterpreterWithADemo() {
         Extension demo = new Extension("demo", "1.0.0", List.of(
                 new ExtensionCommand("twice", "value [integer!]",
-                        call -> IntegerValue.of(((IntegerValue) call.arguments().getFirst()).magnitude() * 2)),
+                        call -> IntegerValue.of(((IntegerValue) Lists.first(call.arguments())).magnitude() * 2)),
                 new ExtensionCommand("fall-over", "", call -> {
                     throw new IllegalStateException("fell over");
                 }),
@@ -38,9 +39,9 @@ class CommandsFromTheSourceTest {
     }
 
     private String readTheRefusalIn(Interpreter interpreter, String source) {
-        return answerTo(interpreter, """
+        return answerTo(interpreter, String.format("""
                 e: try [%s]
-                either error? e [reduce [e/id e/arg1 e/arg2]] ['no-error]""".formatted(source));
+                either error? e [reduce [e/id e/arg1 e/arg2]] ['no-error]""", source));
     }
 
     @Nested

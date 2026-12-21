@@ -27,6 +27,7 @@ import org.jebol.domain.render.DrawingCommand;
 import org.jebol.domain.render.Transform;
 import org.jebol.domain.value.GobStorage;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.PairValue;
 
 import java.util.ArrayList;
@@ -359,11 +360,10 @@ public final class OneSurfaceScreen extends GobScreen {
 
     private List<DrawingCommand> paintPage() {
         List<GobValue> windows = listWindowsFromBottomToTop();
-        List<GobValue> shownElsewhere = windows.stream().filter(this::isShownElsewhere).toList();
+        List<GobValue> shownElsewhere = windows.stream().filter(this::isShownElsewhere).collect(Lists.snapshot());
         List<GobValue> painted = new ArrayList<>(rootPaneChildren().stream()
-                .filter(child -> !hasWindow(child))
-                .toList());
-        painted.addAll(windows.stream().filter(window -> !isShownElsewhere(window)).toList());
+                .filter(child -> !hasWindow(child)).collect(Lists.snapshot()));
+        painted.addAll(windows.stream().filter(window -> !isShownElsewhere(window)).collect(Lists.snapshot()));
         List<DrawingCommand> page = new ArrayList<>(PaintList.ofScreen(root, painted,
                 (int) Math.round(viewport.x()), (int) Math.round(viewport.y()),
                 drawDialect).calls(textMeasurement()));
@@ -538,8 +538,7 @@ public final class OneSurfaceScreen extends GobScreen {
         }
         return gobValues.stream()
                 .filter(this::isInRootsPane)
-                .filter(window -> !minimised.contains(window.storage()))
-                .toList();
+                .filter(window -> !minimised.contains(window.storage())).collect(Lists.snapshot());
     }
 
     private record PlaceBeforeMaximising(PairValue size, PairValue offset) {

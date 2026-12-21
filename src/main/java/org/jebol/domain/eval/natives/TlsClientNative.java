@@ -46,7 +46,7 @@ public class TlsClientNative extends HostNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.CERTIFICATES);
-            String host = readAsciiHost(arguments.getFirst(), evaluator);
+            String host = readAsciiHost(arguments.get(0), evaluator);
             int port = (int) ((IntegerValue) arguments.get(1)).magnitude();
             CertificateAuthority authority = evaluator.ports().certificateAuthority();
             ServerCheck check = chain -> authority.findMistrust(host, chain);

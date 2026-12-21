@@ -16,10 +16,9 @@ class AFunctionSpecFromTheSourceTest {
     }
 
     private static String readTheErrorFrom(String source) {
-        return answerTo("""
+        return answerTo(String.format("""
                 e: try [%s]
-                either error? e [reduce [e/id e/arg1]] ['no-error]"""
-                .formatted(source));
+                either error? e [reduce [e/id e/arg1]] ['no-error]""", source));
     }
 
     @Test

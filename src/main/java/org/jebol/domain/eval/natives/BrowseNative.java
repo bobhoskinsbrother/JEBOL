@@ -36,9 +36,9 @@ public class BrowseNative extends WindowNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.WINDOWS);
-            evaluator.policies().require(PolicyClass.BROWSE, PolicyAccess.EXECUTE, Optional.of(arguments.getFirst()));
+            evaluator.policies().require(PolicyClass.BROWSE, PolicyAccess.EXECUTE, Optional.of(arguments.get(0)));
             return runThroughWindows(() -> {
-                if (arguments.getFirst() instanceof AnyStringValue target
+                if (arguments.get(0) instanceof AnyStringValue target
                         && !evaluator.ports().windows().browse(target.text())) {
                     return NoneValue.none();
                 }

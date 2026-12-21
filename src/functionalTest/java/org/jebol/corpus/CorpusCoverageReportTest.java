@@ -1,5 +1,6 @@
 package org.jebol.corpus;
 
+import org.jebol.domain.value.Lists;
 import org.jebol.testing.RunsOn;
 import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
@@ -21,8 +22,7 @@ class CorpusCoverageReportTest {
     void reportCoverage() {
         List<CorpusEntry> assertable = CorpusReader.readAllEntries().stream()
                 .filter(CorpusEntry::assertsSomething)
-                .filter(entry -> entry.expectedTypes().isEmpty())
-                .toList();
+                .filter(entry -> entry.expectedTypes().isEmpty()).collect(Lists.snapshot());
 
         List<String> passing = new ArrayList<>();
         Map<String, String> failing = new LinkedHashMap<>();

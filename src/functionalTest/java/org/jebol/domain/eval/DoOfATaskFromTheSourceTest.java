@@ -92,10 +92,10 @@ class DoOfATaskFromTheSourceTest {
         StringBuffer written = new StringBuffer();
         Interpreter interpreter = makeAnInterpreterWritingTo(written);
 
-        String answer = interpreter.display(interpreter.run("""
+        String answer = interpreter.display(interpreter.run(String.format("""
                 inherited: "%s"
                 task? do make task! [print "reached" print inherited]
-                """.formatted(THE_BODY_SEES_NOTHING)));
+                """, THE_BODY_SEES_NOTHING)));
 
         assertThat(answer).isEqualTo("#(true)");
         waitUntilOutputSays(written, "reached");

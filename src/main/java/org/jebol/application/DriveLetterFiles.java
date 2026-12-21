@@ -4,6 +4,7 @@ import org.jebol.domain.eval.LocalFileConvention;
 import org.jebol.domain.host.FileInformation;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.value.FileValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Value;
 
@@ -151,7 +152,7 @@ public final class DriveLetterFiles implements FilePort {
     @Override
     public List<String> listFileNames(String path) {
         if (isRoot(path)) {
-            return drives.keySet().stream().map(letter -> letter + ROOT).toList();
+            return drives.keySet().stream().map(letter -> letter + ROOT).collect(Lists.snapshot());
         }
         OnADrive on = requireDrive(path);
         return on.drive().listFileNames(on.path());

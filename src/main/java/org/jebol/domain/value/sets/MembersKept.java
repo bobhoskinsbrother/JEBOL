@@ -1,5 +1,6 @@
 package org.jebol.domain.value.sets;
 
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Value;
 
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ public record MembersKept(SetOperation how, int stride, BiPredicate<Value, Value
                 }
             }
         }
-        return kept.stream().flatMap(List::stream).toList();
+        return kept.stream().flatMap(List::stream).collect(Lists.snapshot());
     }
 
     private List<List<Value>> groupIntoRecords(List<Value> items) {
@@ -48,6 +49,6 @@ public record MembersKept(SetOperation how, int stride, BiPredicate<Value, Value
         if (ours.isEmpty() || theirs.isEmpty()) {
             return ours.isEmpty() && theirs.isEmpty();
         }
-        return same.test(ours.getFirst(), theirs.getFirst());
+        return same.test(Lists.first(ours), Lists.first(theirs));
     }
 }

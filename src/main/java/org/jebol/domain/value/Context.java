@@ -361,7 +361,7 @@ public final class Context {
     }
 
     public List<Value> setWordsAndValues() {
-        return slots().stream().flatMap(slot -> Stream.of(SetWordValue.of(slot.spelling()), slot.value())).toList();
+        return slots().stream().flatMap(slot -> Stream.of(SetWordValue.of(slot.spelling()), slot.value())).collect(Lists.snapshot());
     }
 
     public AnyBlockValue setWordsAndValuesOnLines() {
@@ -372,7 +372,7 @@ public final class Context {
 
     public AnyBlockValue wordsExcludingSelf() {
         return BlockValue.of(listFieldsExceptSelf().keySet().stream()
-                .<Value>map(spelling -> WordValue.of(spelling).bindTo(this)).toList());
+                .<Value>map(spelling -> WordValue.of(spelling).bindTo(this)).collect(Lists.snapshot()));
     }
 
     public AnyBlockValue valuesExcludingSelf() {
@@ -399,11 +399,7 @@ public final class Context {
 
     public List<Value> listBoundWordsAndValues() {
         return slots().stream()
-                .<Value>mapMulti((slot, accept) -> {
-                    accept.accept(WordValue.of(slot.spelling()).bindTo(this));
-                    accept.accept(slot.value());
-                })
-                .toList();
+                .flatMap(slot -> Stream.of(WordValue.of(slot.spelling()).bindTo(this), slot.value())).collect(Lists.snapshot());
     }
 
     @Override

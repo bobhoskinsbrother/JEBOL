@@ -35,6 +35,6 @@ public class DatatypePredicateAction extends DefaultNative implements ActionValu
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                LogicValue.of(arguments.getFirst().datatype() == asked);
+                LogicValue.of(arguments.get(0).datatype() == asked);
     }
 }

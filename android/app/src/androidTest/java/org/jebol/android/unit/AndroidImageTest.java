@@ -1,6 +1,7 @@
 package org.jebol.android.unit;
 
 import org.jebol.adapter.android.AndroidImage;
+import org.jebol.application.HexBytes;
 import org.jebol.domain.host.ImagePort.Pixels;
 import org.jebol.domain.image.QuantisedGif;
 import org.junit.jupiter.api.DisplayName;
@@ -13,7 +14,6 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -59,7 +59,7 @@ class AndroidImageTest {
     }
 
     private static String md5(byte[] bytes) throws NoSuchAlgorithmException {
-        return HexFormat.of().withUpperCase().formatHex(MessageDigest.getInstance("MD5").digest(bytes));
+        return HexBytes.upper(MessageDigest.getInstance("MD5").digest(bytes));
     }
 
     @Test

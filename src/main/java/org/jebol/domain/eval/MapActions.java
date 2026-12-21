@@ -5,6 +5,7 @@ import org.jebol.domain.value.sets.SetOperation;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 public final class MapActions implements Actions {
 
@@ -117,11 +118,7 @@ public final class MapActions implements Actions {
         return switch (given) {
             case MapValue already -> already.flatten();
             case ObjectValue object -> object.context().slots().stream()
-                    .<Value>mapMulti((slot, accept) -> {
-                        accept.accept(WordValue.of(slot.spelling()));
-                        accept.accept(slot.value());
-                    })
-                    .toList();
+                    .flatMap(slot -> Stream.of(WordValue.of(slot.spelling()), slot.value())).collect(Lists.snapshot());
             case BlockValue block -> block.remaining();
             case ParenValue paren -> paren.remaining();
             default -> null;

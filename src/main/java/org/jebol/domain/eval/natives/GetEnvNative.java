@@ -32,9 +32,9 @@ public class GetEnvNative extends EnvironmentNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.ENVIRONMENT);
-            evaluator.policies().require(PolicyClass.ENVR, PolicyAccess.READ, Optional.of(arguments.getFirst()));
+            evaluator.policies().require(PolicyClass.ENVR, PolicyAccess.READ, Optional.of(arguments.get(0)));
             return runThroughFileSystem(() -> {
-                String held = evaluator.ports().environment().valueOf(readVariableNamedBy(arguments.getFirst()));
+                String held = evaluator.ports().environment().valueOf(readVariableNamedBy(arguments.get(0)));
                 return held == null ? NoneValue.none() : StringValue.of(held);
             });
         };

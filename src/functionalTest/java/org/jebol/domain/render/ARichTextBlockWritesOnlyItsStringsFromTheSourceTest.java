@@ -5,6 +5,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ObjectValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,15 +27,14 @@ class ARichTextBlockWritesOnlyItsStringsFromTheSourceTest {
         ObjectValue dialect = (ObjectValue) interpreter.run("system/dialects/draw").value();
         return PaintList.of(gob, dialect).instructions().stream()
                 .filter(PaintInstruction.Writing.class::isInstance)
-                .map(PaintInstruction.Writing.class::cast)
-                .toList();
+                .map(PaintInstruction.Writing.class::cast).collect(Lists.snapshot());
     }
 
     private List<PaintInstruction.Writing> writeForTheText(String richText) {
-        return writeFor("""
+        return writeFor(String.format("""
                 labelled: make gob! [size: 200x40]
                 labelled/text: compose [%s]
-                labelled""".formatted(richText));
+                labelled""", richText));
     }
 
     @Test
@@ -50,7 +50,7 @@ class ARichTextBlockWritesOnlyItsStringsFromTheSourceTest {
 
         assertThat(written).extracting(PaintInstruction.Writing::text)
                 .containsExactly("These will change:");
-        TextRun run = written.getFirst().runs().getFirst();
+        TextRun run = Lists.first(written.get(0).runs());
         assertThat(run.size()).isEqualTo(16);
         assertThat(run.bold()).isTrue();
         assertThat(run.colour()).isEqualTo(new Colour(10, 20, 30));
@@ -65,8 +65,8 @@ class ARichTextBlockWritesOnlyItsStringsFromTheSourceTest {
     })
     @DisplayName("a font's style decides the weight and the slant")
     void takesWeightAndSlantFromAFontsStyle(String style, boolean bold, boolean italic) {
-        TextRun written = writeForTheText(
-                "font (make object! [style: %s]) {x}".formatted(style)).getFirst().runs().getFirst();
+        TextRun written = Lists.first(writeForTheText(
+                String.format("font (make object! [style: %s]) {x}", style)).get(0).runs());
 
         assertThat(written.bold()).isEqualTo(bold);
         assertThat(written.italic()).isEqualTo(italic);
@@ -75,8 +75,8 @@ class ARichTextBlockWritesOnlyItsStringsFromTheSourceTest {
     @Test
     @DisplayName("a font that says no size or colour leaves the ordinary size and black")
     void keepsTheDefaultsForAFontThatSaysLittle() {
-        TextRun written = writeForTheText(
-                "font (make object! [name: {Arial} size: _ color: _]) {x}").getFirst().runs().getFirst();
+        TextRun written = Lists.first(writeForTheText(
+                "font (make object! [name: {Arial} size: _ color: _]) {x}").get(0).runs());
 
         assertThat(written.size()).isEqualTo(PaintInstruction.Writing.ORDINARY_SIZE);
         assertThat(written.colour()).isEqualTo(Colour.BLACK);
@@ -88,7 +88,7 @@ class ARichTextBlockWritesOnlyItsStringsFromTheSourceTest {
         List<PaintInstruction.Writing> written = writeForTheText("{one} {two}");
 
         assertThat(written).hasSize(1);
-        assertThat(written.getFirst().runs()).extracting(TextRun::text).containsExactly("one", "two");
+        assertThat(Lists.first(written).runs()).extracting(TextRun::text).containsExactly("one", "two");
     }
 
     @Test
@@ -122,7 +122,7 @@ class ARichTextBlockWritesOnlyItsStringsFromTheSourceTest {
                 """);
 
         assertThat(written).extracting(PaintInstruction.Writing::text).containsExactly("y");
-        assertThat(written.getFirst().runs().getFirst().size()).isEqualTo(20);
-        assertThat(written.getFirst().runs().getFirst().italic()).isTrue();
+        assertThat(Lists.first(written.get(0).runs()).size()).isEqualTo(20);
+        assertThat(Lists.first(written.get(0).runs()).italic()).isTrue();
     }
 }

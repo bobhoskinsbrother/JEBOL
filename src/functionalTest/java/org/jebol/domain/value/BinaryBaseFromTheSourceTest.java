@@ -60,13 +60,13 @@ class BinaryBaseFromTheSourceTest {
     class TheLineBreaks {
 
         private String moldAtBase(int base, int bytes) {
-            return answerTo("""
+            return answerTo(String.format("""
                     system/options/binary-base: %d
                     bin: copy #{}
                     repeat i %d [append bin 255]
                     answer: mold bin
                     system/options/binary-base: 16
-                    answer""".formatted(base, bytes));
+                    answer""", base, bytes));
         }
 
         @Test

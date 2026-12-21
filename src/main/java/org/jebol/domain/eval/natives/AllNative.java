@@ -22,13 +22,13 @@ public class AllNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            AnyBlockValue at = (AnyBlockValue) arguments.getFirst();
+            AnyBlockValue at = (AnyBlockValue) arguments.get(0);
             Value last = UnsetValue.unset();
             while (!at.atTail()) {
                 Evaluator.Step step = evaluator.evaluateNextOrRaise(at, context);
                 at = at.atIndex(step.nextIndex());
                 if (step.metEndMarker()) {
-                    return arguments.getFirst();
+                    return arguments.get(0);
                 }
                 if (step.value() instanceof UnsetValue) {
                     continue;

@@ -7,6 +7,7 @@ import org.jebol.domain.host.ImagePort;
 import org.jebol.domain.host.MachinePort;
 import org.jebol.domain.host.ProcessPort;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.ServiceLoader;
 
@@ -42,15 +43,14 @@ public interface PlatformUnderTest {
         }
 
         private static PlatformUnderTest findExactlyOne() {
-            List<PlatformUnderTest> found = ServiceLoader.load(PlatformUnderTest.class).stream()
-                    .map(ServiceLoader.Provider::get)
-                    .toList();
+            List<PlatformUnderTest> found = new ArrayList<>();
+            ServiceLoader.load(PlatformUnderTest.class).forEach(found::add);
             if (found.size() != 1) {
                 throw new IllegalStateException("a test run needs exactly one platform to build its interpreters on, "
                         + "named in META-INF/services/" + PlatformUnderTest.class.getName() + ", and found "
                         + found.size() + ": " + found);
             }
-            return found.getFirst();
+            return found.get(0);
         }
     }
 }

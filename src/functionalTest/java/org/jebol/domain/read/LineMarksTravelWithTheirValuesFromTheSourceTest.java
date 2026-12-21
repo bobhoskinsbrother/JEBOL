@@ -6,6 +6,7 @@ import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Nested;
@@ -266,14 +267,14 @@ class LineMarksTravelWithTheirValuesFromTheSourceTest {
 
         @TestFactory
         Stream<DynamicTest> answerAsRebolDid() throws IOException {
-            List<String> recorded = readResource("/line-marks/probes.txt").lines().toList();
+            List<String> recorded = readResource("/line-marks/probes.txt").lines().collect(Lists.snapshot());
             StringBuilder printed = new StringBuilder();
             Interpreter interpreter = Interpreter.createOn(
                     AnInterpreter.standardPorts(), printed::append, Bounds.standard());
             String probes = readResource("/line-marks/probes.r3");
             interpreter.defineNewWordsIn(probes);
             interpreter.run(probes);
-            List<String> answered = printed.toString().lines().toList();
+            List<String> answered = printed.toString().lines().collect(Lists.snapshot());
             return recorded.stream().map(line -> DynamicTest.dynamicTest(line.substring(0, line.indexOf(" |")), () ->
                     assertThat(answered).contains(line)));
         }

@@ -29,7 +29,7 @@ public class FactorialNative extends WholeNumberNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                multiplyEveryWholeNumberUpTo(wholeNumberFrom(arguments.getFirst()));
+                multiplyEveryWholeNumberUpTo(wholeNumberFrom(arguments.get(0)));
     }
 
     private Value multiplyEveryWholeNumberUpTo(long value) {

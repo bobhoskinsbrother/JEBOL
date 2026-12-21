@@ -12,6 +12,7 @@ import org.jebol.android.AppSession;
 import org.jebol.android.TestDocuments;
 import org.jebol.application.Interpreter;
 import org.jebol.application.ListedFiles;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -22,6 +23,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
@@ -55,7 +57,7 @@ class PickedDocumentsThroughRebolTest {
     private void emptyTheDocuments() throws IOException {
         if (Files.exists(documents)) {
             try (Stream<Path> held = Files.walk(documents)) {
-                for (Path each : held.sorted(Comparator.reverseOrder()).toList()) {
+                for (Path each : held.sorted(Comparator.reverseOrder()).collect(Lists.snapshot())) {
                     if (!each.equals(documents)) {
                         Files.delete(each);
                     }
@@ -78,13 +80,13 @@ class PickedDocumentsThroughRebolTest {
     private void pickFile(String relative) {
         Uri reference = DocumentsContract.buildDocumentUri(TestDocuments.AUTHORITY, TestDocuments.idFor(relative));
         PickedDocuments.keptIn(AndroidHost.pickTable(context))
-                .keep(reference.toString(), Path.of(relative).getFileName().toString(), false);
+                .keep(reference.toString(), Paths.get(relative).getFileName().toString(), false);
     }
 
     private void pickFolder(String relative) {
         Uri reference = DocumentsContract.buildTreeDocumentUri(TestDocuments.AUTHORITY, TestDocuments.idFor(relative));
         PickedDocuments.keptIn(AndroidHost.pickTable(context))
-                .keep(reference.toString(), Path.of(relative).getFileName().toString(), true);
+                .keep(reference.toString(), Paths.get(relative).getFileName().toString(), true);
     }
 
     private Interpreter app() {

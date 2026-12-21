@@ -26,7 +26,7 @@ public class EnlineNative extends DefaultNative {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case AnyStringValue text -> convention == LocalFileConvention.WINDOWS
                     ? text.withCarriageReturnBeforeEachLineFeed()
                     : text.withOneLineFeedPerEnding();

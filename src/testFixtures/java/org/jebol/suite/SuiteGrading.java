@@ -6,6 +6,7 @@ import org.jebol.application.PlatformUnderTest;
 import org.jebol.application.ScriptOutcome;
 import org.jebol.domain.eval.OptionalCompression;
 import org.jebol.domain.eval.OptionalCompressions;
+import org.jebol.domain.value.Lists;
 import org.jebol.testing.TestTarget;
 
 import java.io.IOException;
@@ -68,8 +69,7 @@ final class SuiteGrading {
 
     static Stream<SuiteFile.Assertion> listEveryAssertion() {
         return filesInSuite().stream()
-                .flatMap(file -> file.assertions().stream())
-                .toList()
+                .flatMap(file -> file.assertions().stream()).collect(Lists.snapshot())
                 .stream();
     }
 
@@ -185,8 +185,7 @@ final class SuiteGrading {
         return lines.stream()
                 .map(line -> line.split("\\s+", 2))
                 .filter(halves -> halves.length == 2)
-                .map(halves -> new OptionalPartEntry(halves[0], halves[1].strip()))
-                .toList();
+                .map(halves -> new OptionalPartEntry(halves[0], halves[1].strip())).collect(Lists.snapshot());
     }
 
     static Stream<SuiteFile.Assertion> listTheAssertionsNeedingTheNetwork() {
@@ -294,8 +293,7 @@ final class SuiteGrading {
             return Files.exists(list)
                     ? Files.readAllLines(list).stream()
                             .map(String::strip)
-                            .filter(line -> !line.isEmpty() && !line.startsWith("#"))
-                            .toList()
+                            .filter(line -> !line.isEmpty() && !line.startsWith("#")).collect(Lists.snapshot())
                     : List.of();
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
@@ -564,9 +562,8 @@ final class SuiteGrading {
     private static List<SuiteFile> readEveryFileInTheSuite() {
         try (Stream<Path> files = Files.list(SUITE)) {
             return files.filter(path -> path.toString().endsWith(".r3"))
-                    .sorted(java.util.Comparator.comparing(Path::toString))
-                    .map(SuiteFile::read)
-                    .toList();
+                    .sorted(Comparator.comparing(Path::toString))
+                    .map(SuiteFile::read).collect(Lists.snapshot());
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
         }

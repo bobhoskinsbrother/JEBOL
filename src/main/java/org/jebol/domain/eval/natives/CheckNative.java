@@ -20,10 +20,10 @@ public class CheckNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            if (carriesZeroAnywhere(arguments.getFirst())) {
+            if (carriesZeroAnywhere(arguments.get(0))) {
                 throw Raised.of(EvaluationFailure.BAD_SERIES);
             }
-            return arguments.getFirst();
+            return arguments.get(0);
         };
     }
 

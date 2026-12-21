@@ -27,7 +27,7 @@ public final class UrlValue extends AnyStringValue {
                 throw Raised.of(EvaluationFailure.BAD_MAKE_ARG,
                         EmailValue.TYPE, parts);
             }
-            String scheme = Molder.form(written.getFirst());
+            String scheme = Molder.form(Lists.first(written));
             String rest = written.subList(1, written.size()).stream()
                     .map(Molder::form)
                     .collect(Collectors.joining("/"));

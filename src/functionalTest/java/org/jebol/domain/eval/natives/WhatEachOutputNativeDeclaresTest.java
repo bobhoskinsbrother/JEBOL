@@ -1,7 +1,6 @@
 package org.jebol.domain.eval.natives;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.value.*;
 import org.junit.jupiter.api.DisplayName;
@@ -67,7 +66,7 @@ class WhatEachOutputNativeDeclaresTest {
     @DisplayName("mold, form, print and prin each take one value of any type")
     void takesOneValueOfAnyType(DefaultNative definition) {
         assertThat(definition.parametersAsWritten()).hasSize(definition instanceof MoldNative ? 2 : 1);
-        Parameter value = definition.parametersAsWritten().getFirst();
+        Parameter value = Lists.first(definition.parametersAsWritten());
         assertThat(value.name()).isEqualTo("value");
         assertThat(value.owningRefinement()).isEmpty();
         for (Datatype datatype : TypesetValue.ANY_TYPE.members()) {
@@ -98,7 +97,7 @@ class WhatEachOutputNativeDeclaresTest {
         void quitsValueBelongsToReturn() {
             List<Parameter> declared = new QuitNative().parametersAsWritten();
             assertThat(declared).extracting(Parameter::name).containsExactly("value");
-            assertThat(declared.getFirst().owningRefinement()).contains("return");
+            assertThat(Lists.first(declared).owningRefinement()).contains("return");
         }
 
         @ParameterizedTest(name = "spec-of :{0} is r3's")

@@ -55,7 +55,7 @@ public abstract sealed class AnyPathValue extends AnyBlockValue
     public Optional<ContextSlot> fieldPathNames() {
         List<Value> segments = remaining();
         if (segments.size() < 2
-                || !(segments.getFirst() instanceof AnyWordValue start)
+                || !(Lists.first(segments) instanceof AnyWordValue start)
                 || !start.isBound() || !start.binding().contains(start.canonical())) {
             return Optional.empty();
         }
@@ -67,7 +67,7 @@ public abstract sealed class AnyPathValue extends AnyBlockValue
             }
             reached = field.get().value();
         }
-        return findField(reached, segments.getLast());
+        return findField(reached, Lists.last(segments));
     }
 
     private static Optional<ContextSlot> findField(Value holder, Value name) {

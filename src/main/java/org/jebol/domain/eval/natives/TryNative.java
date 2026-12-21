@@ -37,7 +37,7 @@ public class TryNative extends DefaultNative {
             Value failure;
             try {
                 return evaluator.evaluateForgivingStrandedOperator(
-                        (AnyBlockValue) arguments.getFirst(), context);
+                        (AnyBlockValue) arguments.get(0), context);
             } catch (Raised raised) {
                 failure = raised.error();
             } catch (ThrownSignal | LoopSignal | ContinueSignal | ReturnSignal escaping) {
@@ -48,7 +48,7 @@ public class TryNative extends DefaultNative {
             }
             evaluator.setSystemState("last-error", failure);
             return refinements.contains("with")
-                    ? handle(failure, arguments.getLast(), evaluator, context)
+                    ? handle(failure, Lists.last(arguments), evaluator, context)
                     : failure;
         };
     }

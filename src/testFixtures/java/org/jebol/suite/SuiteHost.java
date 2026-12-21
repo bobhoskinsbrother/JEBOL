@@ -31,6 +31,7 @@ import org.jebol.application.PlatformUnderTest;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 
 final class SuiteHost {
 
@@ -53,7 +54,7 @@ final class SuiteHost {
 
     private static boolean removeTree(Path root) {
         try (Stream<Path> everything = Files.walk(root)) {
-            for (Path one : everything.sorted(Comparator.reverseOrder()).toList()) {
+            for (Path one : everything.sorted(Comparator.reverseOrder()).collect(Lists.snapshot())) {
                 Files.deleteIfExists(one);
             }
             return true;
@@ -135,10 +136,10 @@ final class SuiteHost {
     }
 
     private static void putTheApplicationDataDirectoryThereToo(Interpreter interpreter, String dataDirectory) {
-        String sayingSo = """
+        String sayingSo = String.format("""
                 system/options/data: %%%s
                 make-dir/deep system/options/data
-                set '~ system/options/data""".formatted(dataDirectory);
+                set '~ system/options/data""", dataDirectory);
         interpreter.defineNewWordsIn(sayingSo);
         interpreter.run(sayingSo);
         interpreter.followApplicationDataDirectory();
@@ -153,7 +154,7 @@ final class SuiteHost {
             return;
         }
         try (Stream<Path> modules = Files.list(from)) {
-            for (Path one : modules.toList()) {
+            for (Path one : modules.collect(Lists.snapshot())) {
                 Files.copy(one, into.resolve(one.getFileName().toString()),
                         StandardCopyOption.REPLACE_EXISTING);
             }
@@ -168,7 +169,7 @@ final class SuiteHost {
             return;
         }
         try (Stream<Path> suiteFiles = Files.list(from)) {
-            for (Path one : suiteFiles.toList()) {
+            for (Path one : suiteFiles.collect(Lists.snapshot())) {
                 if (Files.isRegularFile(one) && one.getFileName().toString().endsWith(".r3")) {
                     Files.copy(one, root.resolve(one.getFileName().toString()),
                             StandardCopyOption.REPLACE_EXISTING);
@@ -191,7 +192,7 @@ final class SuiteHost {
             return;
         }
         try (Stream<Path> everything = Files.walk(from)) {
-            for (Path one : everything.toList()) {
+            for (Path one : everything.collect(Lists.snapshot())) {
                 Path landing = into.resolve(from.relativize(one).toString());
                 if (Files.isDirectory(one)) {
                     Files.createDirectories(landing);

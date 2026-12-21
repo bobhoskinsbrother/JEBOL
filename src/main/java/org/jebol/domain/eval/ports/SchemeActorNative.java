@@ -90,7 +90,7 @@ public final class SchemeActorNative extends DefaultNative implements ServesPort
     public Optional<Value> answers(String action, List<Value> arguments,
             Set<String> refinements, Evaluator evaluator) {
 
-        if (!(arguments.getFirst() instanceof PortValue port)) {
+        if (!(arguments.get(0) instanceof PortValue port)) {
             return Optional.empty();
         }
         refuseWhenClosed(action, port);

@@ -7,9 +7,14 @@ android {
     namespace = "org.jebol.android"
     compileSdk = 35
 
+    lint {
+        checkDependencies = true
+        checkTestSources = true
+    }
+
     defaultConfig {
         applicationId = "org.jebol.android"
-        minSdk = 35
+        minSdk = 33
         targetSdk = 35
         versionCode = 1
         versionName = "3.22.5"

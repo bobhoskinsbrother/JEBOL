@@ -1,6 +1,7 @@
 package org.jebol.domain.host;
 
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.PairValue;
 
 import java.util.ArrayList;
@@ -63,7 +64,7 @@ public final class WindowsOnOneSurface {
             pressedIn = hit;
             keyboardWith = hit;
         }
-        return hit.stream().toList();
+        return hit.stream().collect(Lists.snapshot());
     }
 
     private List<GobValue> findWhoHearsPointer(ScreenEventType kind, ScreenEventDetail detail,
@@ -72,15 +73,15 @@ public final class WindowsOnOneSurface {
         if (kind == ScreenEventType.UP || kind == ScreenEventType.ALT_UP || kind == ScreenEventType.AUX_UP) {
             pressedIn = Optional.empty();
         }
-        return heardBy.stream().toList();
+        return heardBy.stream().collect(Lists.snapshot());
     }
 
     private List<GobValue> findWhoHearsKey(List<GobValue> showing) {
-        return keyboardWith.or(() -> findTopmostWindow(showing)).stream().toList();
+        return keyboardWith.or(() -> findTopmostWindow(showing)).stream().collect(Lists.snapshot());
     }
 
     private Optional<GobValue> findTopmostWindow(List<GobValue> showing) {
-        return showing.isEmpty() ? Optional.empty() : Optional.of(showing.getLast());
+        return showing.isEmpty() ? Optional.empty() : Optional.of(Lists.last(showing));
     }
 
     private Optional<GobValue> findTopmostWindowUnder(ScreenEventDetail detail, List<GobValue> showing) {
@@ -107,7 +108,8 @@ public final class WindowsOnOneSurface {
                 return Optional.empty();
             }
         }
-        for (GobValue window : showing.reversed()) {
+        for (int at = showing.size() - 1; at >= 0; at--) {
+            GobValue window = showing.get(at);
             if (covers(window, across, down)) {
                 return Optional.of(window);
             }

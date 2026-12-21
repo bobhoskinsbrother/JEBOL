@@ -5,6 +5,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ObjectValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,7 @@ class AColoursFourthNumberIsHowOpaqueItIsFromTheSourceTest {
         ObjectValue dialect = (ObjectValue) interpreter.run("system/dialects/draw").value();
         List<PaintInstruction> painted = PaintList.of(gob, dialect).instructions();
         assertThat(painted).hasSize(1);
-        return (PaintInstruction.Drawn) painted.getFirst();
+        return (PaintInstruction.Drawn) Lists.first(painted);
     }
 
     @ParameterizedTest(name = "fill-pen {0} is {1} opaque")

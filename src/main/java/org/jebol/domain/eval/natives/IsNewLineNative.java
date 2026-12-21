@@ -21,7 +21,7 @@ public class IsNewLineNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            AnyBlockValue block = (AnyBlockValue) arguments.getFirst();
+            AnyBlockValue block = (AnyBlockValue) arguments.get(0);
             return LogicValue.of(block.storage().breaksLineAt(block.index()));
         };
     }

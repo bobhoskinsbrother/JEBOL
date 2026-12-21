@@ -128,10 +128,10 @@ class MapKeysAlikeApartFromCaseTest {
     @Test
     @DisplayName("filling a map by writes that ignore case takes time in proportion to its size, not its square")
     void fillAMapInLinearTime() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 m: make map! []
                 count: 0
                 loop %d [count: count + 1 m/:count: count]
-                length? m""".formatted(MANY_KEYS))).isEqualTo(String.valueOf(MANY_KEYS));
+                length? m""", MANY_KEYS))).isEqualTo(String.valueOf(MANY_KEYS));
     }
 }

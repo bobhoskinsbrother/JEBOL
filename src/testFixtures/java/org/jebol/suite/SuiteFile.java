@@ -8,7 +8,6 @@ import org.jebol.domain.value.*;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -295,7 +294,7 @@ record SuiteFile(String name, List<Assertion> assertions, List<Step> steps) {
     }
 
     private static String findTheLongestReadablePrefix(Interpreter reader, String source) {
-        List<String> lines = source.lines().toList();
+        List<String> lines = source.lines().collect(Lists.snapshot());
         int readable = 0;
         for (int upTo = 1; upTo <= lines.size(); upTo++) {
             if (reader.read(String.join("\n", lines.subList(0, upTo))).succeeded()) {

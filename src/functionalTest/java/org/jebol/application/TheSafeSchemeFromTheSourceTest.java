@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.nio.file.Paths;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -55,7 +56,7 @@ class TheSafeSchemeFromTheSourceTest {
         @Test
         @DisplayName("and the bytes it writes start with the name of the format")
         void startsItsBytesWithTheNameOfTheFormat() {
-            assertThat(answerTo(Path.of("."), """
+            assertThat(answerTo(Paths.get("."), """
                     text: system/codecs/safe/encode #{DEADBEEF}
                     to string! copy/part text 8"""))
                     .isEqualTo("\"SAFE 1.0\"");

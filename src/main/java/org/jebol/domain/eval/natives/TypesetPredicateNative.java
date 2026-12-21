@@ -25,6 +25,6 @@ public abstract class TypesetPredicateNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                LogicValue.of(asked().holds(arguments.getFirst().datatype()));
+                LogicValue.of(asked().holds(arguments.get(0).datatype()));
     }
 }

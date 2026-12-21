@@ -37,9 +37,9 @@ public class SetEnvNative extends EnvironmentNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.ENVIRONMENT);
-            evaluator.policies().require(PolicyClass.ENVR, PolicyAccess.WRITE, Optional.of(arguments.getFirst()));
+            evaluator.policies().require(PolicyClass.ENVR, PolicyAccess.WRITE, Optional.of(arguments.get(0)));
             Value given = arguments.get(1);
-            String variable = readVariableNamedBy(arguments.getFirst());
+            String variable = readVariableNamedBy(arguments.get(0));
             return runThroughFileSystem(() -> {
                 if (given instanceof AnyStringValue held) {
                     evaluator.ports().environment().assign(variable, held.text());

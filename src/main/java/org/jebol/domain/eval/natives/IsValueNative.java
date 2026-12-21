@@ -21,7 +21,7 @@ public class IsValueNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                LogicValue.of(holdsValue((AnyWordValue) arguments.getFirst()));
+                LogicValue.of(holdsValue((AnyWordValue) arguments.get(0)));
     }
 
     private boolean holdsValue(AnyWordValue word) {

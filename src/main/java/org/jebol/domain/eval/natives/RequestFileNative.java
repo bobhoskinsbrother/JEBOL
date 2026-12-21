@@ -5,6 +5,7 @@ import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.BlockValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.StringValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.Molder;
@@ -58,10 +59,9 @@ public class RequestFileNative extends WindowNative {
                 }
                 if (refinements.contains("multi")) {
                     return BlockValue.of(chosen.stream()
-                            .<Value>map(FileValue::of)
-                            .toList());
+                            .<Value>map(FileValue::of).collect(Lists.snapshot()));
                 }
-                return FileValue.of(chosen.getFirst());
+                return FileValue.of(Lists.first(chosen));
             });
         };
     }
@@ -77,6 +77,6 @@ public class RequestFileNative extends WindowNative {
         if (items.size() % 2 != 0) {
             throw Raised.of(EvaluationFailure.INVALID_ARG, BlockValue.of(items));
         }
-        return items.stream().map(Molder::form).toList();
+        return items.stream().map(Molder::form).collect(Lists.snapshot());
     }
 }

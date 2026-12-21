@@ -37,7 +37,7 @@ public abstract class TabbingNative extends DefaultNative {
             int stop = refinementArgument("size", 0, arguments, refinements)
                     .map(this::countSpacesTabStandsFor)
                     .orElse(SPACES_TAB_STANDS_FOR);
-            return switch (arguments.getFirst()) {
+            return switch (arguments.get(0)) {
                 case BinaryValue octets -> BinaryValue.ofBytes(tab(octets.octetsFromHere(), stop));
                 case AnyStringValue text -> text.wrap(new String(
                         tab(text.text().getBytes(StandardCharsets.UTF_8), stop), StandardCharsets.UTF_8));

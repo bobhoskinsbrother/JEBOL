@@ -48,7 +48,7 @@ public class WriteAction extends PortAction {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             PortRequest asked = readRequest(arguments, refinements);
-            Value destination = arguments.getFirst();
+            Value destination = arguments.get(0);
             Value data = arguments.get(1);
             if (destination instanceof PortValue port) {
                 return ports.writeTo(port, data, evaluator, asked);

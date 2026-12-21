@@ -39,7 +39,7 @@ public final class FileValue extends AnyStringValue {
         StringBuilder written = new StringBuilder("%");
         text.codePoints().forEach(codepoint -> {
             if (isWrittenAsHex(codepoint)) {
-                written.append("%").append("%02X".formatted(codepoint));
+                written.append("%").append(String.format("%02X", codepoint));
             } else {
                 written.appendCodePoint(codepoint);
             }

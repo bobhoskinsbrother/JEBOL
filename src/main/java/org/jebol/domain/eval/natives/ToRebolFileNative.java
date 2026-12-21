@@ -35,7 +35,7 @@ public class ToRebolFileNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value path = arguments.getFirst();
+            Value path = arguments.get(0);
             return FileValue.of(convention.readLocalPath(((AnyStringValue) path).text())
                     .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_ARG, path)));
         };

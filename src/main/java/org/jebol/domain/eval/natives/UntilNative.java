@@ -22,7 +22,7 @@ public class UntilNative extends LoopingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            AnyBlockValue body = (AnyBlockValue) arguments.getFirst();
+            AnyBlockValue body = (AnyBlockValue) arguments.get(0);
             return runLoop(() -> {
                 Value last;
                 do {

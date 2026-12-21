@@ -26,7 +26,7 @@ public class UnbindNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                unbind(arguments.getFirst(), refinements.contains("deep"));
+                unbind(arguments.get(0), refinements.contains("deep"));
     }
 
     private Value unbind(Value value, boolean deeply) {

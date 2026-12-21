@@ -66,6 +66,6 @@ class TextMeasuredAsDrawnTest {
             "a😀b",
             "😀😃😄"})
     void theCaretAfterTheTextIsWhereItsInkEnds(String shown) {
-        assertThat(answer(CARET_AFTER_THE_TEXT_AND_WHERE_ITS_INK_ENDS.formatted(shown))).isBetween(-1, 2);
+        assertThat(answer(String.format(CARET_AFTER_THE_TEXT_AND_WHERE_ITS_INK_ENDS, shown))).isBetween(-1, 2);
     }
 }

@@ -17,7 +17,7 @@ public class IsPastAction extends SeriesOrFileAction {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case PortValue port when port.isAFile() ->
                     LogicValue.of(findFileBehind(port, evaluator).pastItsEnd());
             case RebolSeries series -> LogicValue.of(series.isPastEnd());

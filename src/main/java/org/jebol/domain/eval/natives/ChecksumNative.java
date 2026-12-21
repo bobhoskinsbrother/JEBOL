@@ -51,7 +51,7 @@ public class ChecksumNative extends EncodingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value data = arguments.getFirst();
+            Value data = arguments.get(0);
             AnyWordValue method = (AnyWordValue) arguments.get(1);
             if (data instanceof FileValue) {
                 return fileChecksum(data, method, evaluator, refinements);

@@ -28,7 +28,7 @@ public class TypeOfNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> refinements.contains("word")
-                ? WordValue.of(arguments.getFirst().datatype().literalSpelling())
-                : arguments.getFirst().datatype();
+                ? WordValue.of(arguments.get(0).datatype().literalSpelling())
+                : arguments.get(0).datatype();
     }
 }

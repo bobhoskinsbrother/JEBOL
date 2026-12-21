@@ -29,7 +29,7 @@ public class AjoinNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             List<Value> all = evaluator.evaluateEachOrRaise(
-                    (AnyBlockValue) arguments.getFirst(), context);
+                    (AnyBlockValue) arguments.get(0), context);
             String separator = refinementArgument("with", 0, arguments, refinements)
                     .map(Molder::form)
                     .orElse("");
@@ -48,7 +48,7 @@ public class AjoinNative extends DefaultNative {
         if (pieces.isEmpty()) {
             return StringValue.TYPE;
         }
-        return switch (pieces.getFirst()) {
+        return switch (Lists.first(pieces)) {
             case FileValue file -> FileValue.TYPE;
             case UrlValue url -> UrlValue.TYPE;
             case EmailValue email -> EmailValue.TYPE;

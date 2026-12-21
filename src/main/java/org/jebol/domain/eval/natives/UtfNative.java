@@ -21,6 +21,6 @@ public class UtfNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                IntegerValue.of(((BinaryValue) arguments.getFirst()).findByteOrderMark());
+                IntegerValue.of(((BinaryValue) arguments.get(0)).findByteOrderMark());
     }
 }

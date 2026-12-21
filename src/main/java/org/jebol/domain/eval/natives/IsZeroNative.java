@@ -23,7 +23,7 @@ public class IsZeroNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                LogicValue.of(isZeroForType(arguments.getFirst()));
+                LogicValue.of(isZeroForType(arguments.get(0)));
     }
 
     private boolean isZeroForType(Value value) {

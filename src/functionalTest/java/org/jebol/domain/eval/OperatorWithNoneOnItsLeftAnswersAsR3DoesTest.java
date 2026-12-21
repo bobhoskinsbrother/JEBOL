@@ -2,6 +2,7 @@ package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -40,7 +41,7 @@ class OperatorWithNoneOnItsLeftAnswersAsR3DoesTest {
     private List<String> answerTo(String caseSource) {
         StringBuilder printed = new StringBuilder();
         OutputPort output = printed::append;
-        AnInterpreter.createWithOutput(output).run(PROBE.formatted(caseSource));
+        AnInterpreter.createWithOutput(output).run(String.format(PROBE, caseSource));
         return Arrays.asList(printed.toString().split("\n", -1)).subList(0, 4);
     }
 
@@ -48,7 +49,7 @@ class OperatorWithNoneOnItsLeftAnswersAsR3DoesTest {
         try (BufferedReader lines = new BufferedReader(new InputStreamReader(
                 Objects.requireNonNull(getClass().getResourceAsStream(R3_ANSWERS)),
                 StandardCharsets.UTF_8))) {
-            return lines.lines().map(line -> line.split("\t", -1)).toList();
+            return lines.lines().map(line -> line.split("\t", -1)).collect(Lists.snapshot());
         }
     }
 

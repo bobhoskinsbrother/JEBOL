@@ -35,7 +35,7 @@ public class TlsExchangeNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            TlsSessions.Held held = TlsSessions.unwrap(arguments.getFirst());
+            TlsSessions.Held held = TlsSessions.unwrap(arguments.get(0));
             SecureSession session = held.session();
             Value data = arguments.get(2);
             SecureSession.Exchange exchange = switch (((AnyWordValue) arguments.get(1)).canonical()) {

@@ -36,7 +36,7 @@ public class GoNative extends NavigationNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             Navigation navigation = requireNavigation(evaluator);
-            Place place = Place.of(arguments.getFirst());
+            Place place = Place.of(arguments.get(0));
             Place arrived = refinements.contains(REPLACING)
                     ? navigation.replace(place)
                     : navigation.goTo(place);

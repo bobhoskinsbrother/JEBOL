@@ -30,7 +30,7 @@ public class TlsListenNative extends TlsServerNative {
         return (arguments, evaluator, context, refinements) -> {
             int port = (int) ((IntegerValue) arguments.get(2)).magnitude();
             evaluator.ports().secureTransport()
-                    .prepareServer(port, readChain(arguments.getFirst()), readServingKey(arguments.get(1)));
+                    .prepareServer(port, readChain(arguments.get(0)), readServingKey(arguments.get(1)));
             return NoneValue.none();
         };
     }

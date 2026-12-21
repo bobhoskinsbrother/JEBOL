@@ -32,7 +32,7 @@ public class AttemptNative extends DefaultNative {
         return (arguments, evaluator, context, refinements) -> {
             try {
                 return evaluator.evaluateForgivingStrandedOperator(
-                        (AnyBlockValue) arguments.getFirst(), context);
+                        (AnyBlockValue) arguments.get(0), context);
             } catch (Raised raised) {
                 return NoneValue.none();
             } catch (ThrownSignal | LoopSignal | ContinueSignal | ReturnSignal escaping) {

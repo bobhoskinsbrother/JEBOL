@@ -98,9 +98,9 @@ class ReadingHttpFromALocalServerFromTheSourceTest {
     @Test
     @DisplayName("/lines answers the body's lines, each marked to start a line as a real 3.22.5 marks them")
     void linesAnswersTheBodysLines() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 l: read/lines %s
-                reduce [length? l l/1 l/2]""".formatted(urlFor("/lines"))))
+                reduce [length? l l/1 l/2]""", urlFor("/lines"))))
                 .isEqualTo("""
                         [2
                         "one"
@@ -116,9 +116,9 @@ class ReadingHttpFromALocalServerFromTheSourceTest {
     @Test
     @DisplayName("/all answers the status and the body of a page that is not there")
     void allAnswersTheStatusAndBodyOfAPageThatIsNotThere() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 res: read/all %s
-                reduce [res/1 to string! res/3]""".formatted(urlFor("/missing"))))
+                reduce [res/1 to string! res/3]""", urlFor("/missing"))))
                 .isEqualTo("[404 \"gone\"]");
     }
 
@@ -132,11 +132,11 @@ class ReadingHttpFromALocalServerFromTheSourceTest {
     @Test
     @DisplayName("with net refused, the read is refused naming the address, and nothing is requested")
     void withNetRefusedTheReadIsRefused() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 secure [net throw]
                 failure: try [read %s]
-                reduce [failure/id failure/arg1]""".formatted(urlFor("/"))))
-                .isEqualTo("[security tcp://127.0.0.1:%d]".formatted(port));
+                reduce [failure/id failure/arg1]""", urlFor("/"))))
+                .isEqualTo(String.format("[security tcp://127.0.0.1:%d]", port));
         assertThat(requestsServed.get()).isZero();
     }
 }
