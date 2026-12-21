@@ -67,6 +67,19 @@ final class PendingCall implements CallSite {
     }
 
     private boolean entered;
+    private Parameter filledByOperatorWithNothingOnLeft;
+
+    void loseLastFrameWord() {
+        filledByOperatorWithNothingOnLeft = findParameterBeingFilled();
+    }
+
+    Optional<Parameter> findParameterOperatorFilled() {
+        return Optional.ofNullable(filledByOperatorWithNothingOnLeft);
+    }
+
+    boolean isPrefixCall() {
+        return !infix && callee instanceof AnyFunctionValue;
+    }
 
     @Override
     public void enter() {

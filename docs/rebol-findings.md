@@ -7523,3 +7523,29 @@ operator word: `parse s: "abc" [some ["a" insert < "a" | skip]]`. Two are FOR
 with a step of `0.0`: `none? for self 1 1 0.0 [context? 'self]`. A loop that
 never steps may be meant to run forever. The PARSE ones are more likely a
 fault.
+
+## 257. An operator as a function's first argument takes the stack's top for its left
+
+`c-do.c`'s operator case checks only that the data stack is not empty
+(`DSP <= 0`) and then takes its top as the left operand. Inside a call that
+is still reading its arguments, the top is the callee's last frame slot, set
+to none. So with `f: func [a b] [...]`, the call `f = 1 2` has `a` as
+`none = 1`, which is false, and `f + 1 2` raises `cannot-use add: #(none!)`.
+Every argument after that is still read, so `f = 1 2 3` is 3.
+
+The operator's frame overlaps that slot and leaves the stack pointer one
+lower than the call expects. The callee's last frame word then lies above
+the top of the stack, and whatever the body pushes first overwrites it. It
+is lost whatever its kind: `b`, a `/local`, a refinement (`f/r = 1 2` with
+`/r` last raises `no-value r`) or a refinement's argument. `f = 1 2` with
+`[reduce [:a :b]]` as the body gives `[#(false) #(unset)]`. A closure keeps
+all its arguments.
+
+What the body reads in that word depends on what the body pushed before
+reading it, so no rule matches every case. `f: func [a] [a] f <> 0` is true,
+because the body reads `a` before pushing anything. `f: func [a]
+[reduce [:a]] f = 1` gives `[#(unset)]` at top level and `[#(false)]` inside
+a `reduce`. JEBOL loses the last frame word of a `func` called this way,
+unless it is the argument the operator filled. That argument keeps the
+operator's result. `OperatorWithNothingOnLeftLosesLastFrameWordFromTheSourceTest`,
+`AnOperatorWithNothingOnItsLeftFromTheSourceTest`.
