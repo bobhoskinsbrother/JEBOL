@@ -12,9 +12,12 @@ import java.util.function.UnaryOperator;
  * one MAKE takes, which still accepts the spelling Rebol used before the type
  * names existed: {@code [unsigned integer! 32 4 [1 2]]}.
  *
- * <p>Both answer nothing rather than raising when the spec will not do,
- * because what the caller says about it differs: the reader calls it a
- * malformed construct and MAKE calls it a bad argument.
+ * <p>Both answer nothing rather than raising when the shape of the spec will
+ * not do, because what the caller says about it differs: the reader calls it
+ * a malformed construct and MAKE calls it a bad argument. Two faults raise in
+ * both forms instead, as in R3: data that is not a number is
+ * {@code invalid-arg} naming it, and a position under one is
+ * {@code out-of-range}. A position past the tail is kept.
  */
 public final class VectorSpec {
 
@@ -144,16 +147,32 @@ public final class VectorSpec {
             looking = lookUp(parts, ++at, resolveGetWord);
         }
         if (looking instanceof IntegerValue(long magnitude)) {
-            position = (int) Math.max(1, magnitude);
+            position = refusePositionUnderOne(looking, magnitude);
             looking = lookUp(parts, ++at, resolveGetWord);
         } else if (looking instanceof AnyDecimalValue where) {
-            position = (int) Math.max(1, (long) where.quantity());
+            position = refusePositionUnderOne(looking, (long) where.quantity());
             looking = lookUp(parts, ++at, resolveGetWord);
         }
         if (looking != null) {
             return Optional.empty();
         }
         return fillLeavingZeros(kind, howMany, data, position);
+    }
+
+    private static int refusePositionUnderOne(Value written, long position) {
+        if (position < 1 || position > Integer.MAX_VALUE) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, written);
+        }
+        return (int) position;
+    }
+
+    private static void refuseWhatIsNotNumber(List<Value> numbers) {
+        for (Value number : numbers) {
+            if (!(number instanceof IntegerValue || number instanceof AnyDecimalValue
+                    || number instanceof CharacterValue)) {
+                throw Raised.of(EvaluationFailure.INVALID_ARG, number);
+            }
+        }
     }
 
     private static Value lookUp(List<Value> parts, int at,
@@ -182,6 +201,7 @@ public final class VectorSpec {
         VectorStorage storage = new VectorStorage(kind, howMany);
         if (data instanceof AnyBlockValue block) {
             List<Value> numbers = block.remaining();
+            refuseWhatIsNotNumber(numbers);
             for (int at = 0; at < Math.min(numbers.size(), howMany); at++) {
                 try {
                     storage.set(at + 1, kind.encodeForStorage(numbers.get(at)));
@@ -195,9 +215,6 @@ public final class VectorSpec {
             for (int at = 0; at < fitting; at++) {
                 storage.set(at + 1, kind.fromOctets(octets, at * kind.bytes()));
             }
-        }
-        if (position > storage.length() + 1) {
-            return Optional.empty();
         }
         return Optional.of(new VectorValue(storage, position));
     }
