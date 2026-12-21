@@ -1,6 +1,7 @@
 package org.jebol.domain.eval;
 
 import org.jebol.domain.value.BinaryValue;
+import org.jebol.domain.value.TagValue;
 import org.jebol.domain.value.BitsetValue;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.CharacterValue;
@@ -192,10 +193,17 @@ public final class SeriesSearch {
         return matches(items.get(at), wanted, refinements.contains("case"));
     }
 
+    private static boolean holdsItem(BitsetValue members, Value item) {
+        return switch (item) {
+            case CharacterValue(int codepoint) -> members.holds(codepoint);
+            case IntegerValue(long octet) -> members.holds((int) octet);
+            default -> false;
+        };
+    }
+
     private boolean textRunMatchesAt(List<Value> items, int at) {
         if (wanted instanceof BitsetValue members) {
-            return items.get(at) instanceof CharacterValue(int codepoint)
-                    && members.holds(codepoint);
+            return holdsItem(members, items.get(at));
         }
         List<Value> run = needleItems();
         if (at + run.size() > items.size()) {
@@ -214,9 +222,11 @@ public final class SeriesSearch {
         if (wanted instanceof CharacterValue(int codepoint) && codepoint <= 0xFF) {
             return List.of(IntegerValue.of(codepoint));
         }
-        String text = wanted instanceof CharacterValue(int codepoint)
-                ? new String(Character.toChars(codepoint))
-                : ((AnyStringValue) wanted).text();
+        String text = switch (wanted) {
+            case CharacterValue(int codepoint) -> new String(Character.toChars(codepoint));
+            case TagValue tag -> "<" + tag.text() + ">";
+            default -> ((AnyStringValue) wanted).text();
+        };
         List<Value> octets = new ArrayList<>();
         for (byte octet : text.getBytes(StandardCharsets.UTF_8)) {
             octets.add(IntegerValue.of(octet & 0xFF));
@@ -286,6 +296,9 @@ public final class SeriesSearch {
         if (series instanceof AnyStringValue text && refinements.contains("any")) {
             return wildcards.findPatternEnd(text.head().text(), at, end, Molder.form(wanted),
                     refinements.contains("case")) >= 0;
+        }
+        if (wanted instanceof BitsetValue members && series instanceof BinaryValue) {
+            return holdsItem(members, items.get(at));
         }
         if (wanted instanceof BitsetValue members) {
             return items.get(at) instanceof CharacterValue(int codepoint)
