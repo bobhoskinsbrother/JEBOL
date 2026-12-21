@@ -1,0 +1,37 @@
+# A mutant that holds any of these words, anywhere, is not run.
+# One word a line, a tab, and why. A url! of any scheme is refused as well:
+# a mutant never reaches the network.
+quit	ends the process the batch runs in
+q	ends the process the batch runs in
+halt	stops the batch
+wait	sleeps or waits on a port, so a case outlasts its time
+call	starts another program
+browse	opens a browser
+launch	starts another program
+write	changes files
+save	changes files
+delete	changes files
+delete-dir	changes files
+rename	changes files
+make-dir	changes files
+create	changes files
+change-dir	moves the batch, so later cases read other files
+cd	moves the batch, so later cases read other files
+secure	changes what the batch may do for the rest of the run
+open	reaches ports, the network among them
+read	reaches ports, the network among them
+input	waits on standard input
+ask	waits on standard input
+set	reaches words outside the case
+unset	reaches words outside the case
+protect	reaches words outside the case
+unprotect	reaches words outside the case
+system	changes the system object for the rest of the run
+lib	changes the library for the rest of the run
+set-env	changes the environment for the rest of the run
+trace	floods the output and stays on for the rest of the run
+echo	copies the output to a file for the rest of the run
+recycle	how much is collected differs by design
+stats	reports memory, which differs by design
+now	answers the time, which differs from run to run
+random	answers differ from run to run

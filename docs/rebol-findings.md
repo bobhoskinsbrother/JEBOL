@@ -7492,3 +7492,34 @@ and the arithmetic there makes `round/to 1e-320 1e-321` 0.0; JEBOL keeps
 that, as it is what R3 answers. JEBOL had rounded a pair half away from
 zero whatever was asked and ignored the mode once a scale was given.
 `DecimalRounding` is the port; `RoundingModesTest`.
+
+## 256. Fifty-six one-line expressions crash `./r3-head`, and six hang it
+
+Found by the mutation sweep (`scripts/mutation-sweep.py`), which changes one
+value at a time in the assertions of Rebol's own suite. Each line below was
+run again by itself, in a fresh `./r3-head` in a folder holding the suite's
+files. It ended with signal 11 every time, before it printed anything. JEBOL
+answers all fifty-six with a value or an error: 36 `not-related`, 3
+`bad-field-set`, 1 `stack-overflow` and 16 values.
+
+These are proven: each line crashes alone. The groups below are drawn from
+the shape of the lines; nobody has read the C to find each cause.
+
+- **AND, OR or XOR with a pair, a time, a char or a zone on the left and a
+  comparison operator straight after it.** That makes 36 of them:
+  `1x1 and = 1x1`, `0:00 or = subtract 1:00 1:00`,
+  `256x256 or = codecs/jpeg/size? %units/files/flower.jpg`,
+  `d/zone or = 5:45`, and `0:00:01 and = 100%`.
+- **A char compared with a negative integer.** `#"a" <> -1`,
+  `not equal? #"e" -1`, `equal? (first "abcdeè") -1 "abcdeè"`.
+- **MAKE or TO event! from a block that is not an event spec.**
+  `make event! [1x1 #"B"]`, `make event! [#{} 'lookup]`,
+  `to event! quote [10:00]`, `make event! quote ["1 2"]`; fifteen in all.
+- **One each:** `transcode/one "0#FFFFFFFFFFFFFFFF"`, and a closure that
+  calls itself 306 deep with `(-)` where the suite had `-`.
+
+The six hangs were cut off after ten seconds. Four are PARSE inserting an
+operator word: `parse s: "abc" [some ["a" insert < "a" | skip]]`. Two are FOR
+with a step of `0.0`: `none? for self 1 1 0.0 [context? 'self]`. A loop that
+never steps may be meant to run forever. The PARSE ones are more likely a
+fault.

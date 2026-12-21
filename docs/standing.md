@@ -211,3 +211,8 @@ and 187ms p95. Compare each change against a baseline from the same machine.
 - **ENTAB keeps leading spaces pending at the end, where R3 drops them, on
   purpose.** `entab "  "` is "  " here and "" in a real 3.22.5. Decision 71;
   `EntabKeepsSpacesPendingAtTheEnd`.
+- **The image codecs are script codecs with no native `entry`.** `codecs/png`,
+  `jpeg`, `gif` and `bmp` have `decode`, `encode` and `identify` here, where a
+  real 3.22.5 has one `entry` handle for `do-codec`, so `codecs/png/entry` is
+  `invalid-path`. Rebol's own suite allows for both forms: it checks
+  `select codecs/png 'entry` before it calls `do-codec` on one.
