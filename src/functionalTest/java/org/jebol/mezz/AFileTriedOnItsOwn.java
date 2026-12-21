@@ -3,6 +3,7 @@ package org.jebol.mezz;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.application.ScriptOutcome;
+import org.jebol.domain.value.Lists;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -32,7 +33,7 @@ final class AFileTriedOnItsOwn {
             for (Path file : files.filter(path -> path.toString().endsWith(".reb"))
                     .filter(path -> !path.getFileName().toString()
                             .equals(WRITTEN_BY_THE_REBOL_BUILD_AND_NOT_IN_THE_CHECKOUT))
-                    .sorted().toList()) {
+                    .sorted().collect(Lists.snapshot())) {
                 attempts.add(attempt(file));
             }
         } catch (IOException unreadable) {

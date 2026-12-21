@@ -16,17 +16,17 @@ class BincodeMsDosMomentsFromTheSourceTest {
     }
 
     private static String writeTheBytesFor(String dialect) {
-        return answerTo("""
+        return answerTo(String.format("""
                 b: binary 32
                 binary/write b [%s]
-                enbase/flat b/buffer 16""".formatted(dialect));
+                enbase/flat b/buffer 16""", dialect));
     }
 
     private static String readTheErrorIdFrom(String dialect) {
-        return answerTo("""
+        return answerTo(String.format("""
                 b: binary 32
                 e: try [binary/write b [%s]]
-                either error? e [e/id] ['no-error]""".formatted(dialect));
+                either error? e [e/id] ['no-error]""", dialect));
     }
 
     @Test

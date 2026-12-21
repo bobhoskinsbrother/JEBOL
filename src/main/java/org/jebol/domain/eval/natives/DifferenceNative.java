@@ -37,7 +37,7 @@ public class DifferenceNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value first = arguments.getFirst();
+            Value first = arguments.get(0);
             Value second = arguments.get(1);
             if (first instanceof DateValue from && second instanceof DateValue to) {
                 return from.measureSpanTo(to);

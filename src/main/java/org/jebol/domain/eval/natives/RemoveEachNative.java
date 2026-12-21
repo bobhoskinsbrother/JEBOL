@@ -12,7 +12,6 @@ import org.jebol.domain.value.CharacterValue;
 import org.jebol.domain.value.Context;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.StringValue;
-import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.MapValue;
 import org.jebol.domain.value.Parameter;
@@ -129,7 +128,7 @@ public class RemoveEachNative extends LoopingNative {
 
         series.refuseChangeIfProtected();
         Context locals = Context.loopFrameOf(within);
-        AnyWordValue word = (AnyWordValue) arguments.getFirst();
+        AnyWordValue word = (AnyWordValue) arguments.get(0);
         locals.register(word.spelling());
         AnyBlockValue body = Binder.bindCopyOfWhatTargetHoldsItself((AnyBlockValue) arguments.get(2), locals);
         List<Value> kept = new ArrayList<>();
@@ -176,7 +175,7 @@ public class RemoveEachNative extends LoopingNative {
                                      Set<String> refinements, Evaluator evaluator, Context within) {
 
         map.requireChangeable();
-        List<AnyWordValue> names = loopNamesIn(arguments.getFirst());
+        List<AnyWordValue> names = loopNamesIn(arguments.get(0));
         MapActions.refuseMoreNamesThanPairHas(map, keepNamesThatTakeValue(names));
         Context locals = Context.loopFrameOf(within);
         names.forEach(name -> locals.register(name.spelling()));

@@ -485,12 +485,12 @@ https://developer.android.com/studio/terms before running this.
 | Chrome | `endToEndTests`, from Google's apt repository |
 | Firefox | `endToEndTests`, from Mozilla's apt repository, never the snap. A Firefox snap is removed, and its profile in `~/snap/firefox` with it |
 | zsh, openssl | `scripts/build-r3.sh` and `scripts/make-test-certificates.sh` |
-| Android SDK | `android/` and `checkCoreForAndroid`, in `~/Android/Sdk`: the command-line tools, platform 35, build tools 37 (d8) and 36 (the Android Gradle Plugin's own), the emulator, and the x86_64 API 35 and 37 images |
+| Android SDK | `android/` and `checkCoreForAndroid`, in `~/Android/Sdk`: the command-line tools, platforms 33 and 35, build tools 37 (d8) and 36 (the Android Gradle Plugin's own), the emulator, and the x86_64 API 35 and 37 images |
 | v4l2loopback | `camera://`'s tests on Linux write a known picture into `/dev/video42`, named "JEBOL test camera", which shows its capture side only while a test writes, as a real camera's is there only while plugged in. Ubuntu signs the module for its own kernels, so Secure Boot needs no key of ours. The video group lets a run that is not at the seat, as CI's is, open it |
 
 On macOS the Android SDK goes into `~/Library/Android/sdk`, where Android
 Studio puts it: the command-line tools for the Mac's processor, the same
-platform, build tools and emulator, and the API 35 and 37 images the processor
+platforms, build tools and emulator, and the API 35 and 37 images the processor
 runs (arm64-v8a on Apple Silicon, x86_64 on Intel), then `ANDROID_HOME` in
 `~/.zprofile`. Everything else `allTests` needs on a Mac is the README's
 Building section.

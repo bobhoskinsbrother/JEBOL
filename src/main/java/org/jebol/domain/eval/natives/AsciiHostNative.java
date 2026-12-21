@@ -30,7 +30,7 @@ public class AsciiHostNative extends HostNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.NETWORK);
-            String written = ((AnyStringValue) arguments.getFirst()).text();
+            String written = ((AnyStringValue) arguments.get(0)).text();
             return StringValue.of(evaluator.ports().network().asciiHostName(written).orElse(written));
         };
     }

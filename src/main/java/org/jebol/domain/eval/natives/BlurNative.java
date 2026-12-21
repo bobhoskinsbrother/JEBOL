@@ -24,9 +24,9 @@ public class BlurNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            ImageOperations.blur((ImageValue) arguments.getFirst(),
+            ImageOperations.blur((ImageValue) arguments.get(0),
                     (int) Math.round(Arithmetic.asMagnitude(arguments.get(1))));
-            return arguments.getFirst();
+            return arguments.get(0);
         };
     }
 }

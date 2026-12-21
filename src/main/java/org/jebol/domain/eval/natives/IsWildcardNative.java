@@ -21,7 +21,7 @@ public class IsWildcardNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> LogicValue.of(
-                ((AnyStringValue) arguments.getFirst()).text().chars()
+                ((AnyStringValue) arguments.get(0)).text().chars()
                         .anyMatch(letter -> letter == '*' || letter == '?'));
     }
 }

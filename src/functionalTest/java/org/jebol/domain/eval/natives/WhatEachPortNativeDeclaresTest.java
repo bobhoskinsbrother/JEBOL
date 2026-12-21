@@ -4,7 +4,6 @@ import org.jebol.testing.RunsOn;
 import org.jebol.testing.TestTarget;
 import org.jebol.application.PlatformUnderTest;
 import org.jebol.application.Bounds;
-import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.LetsGoOfHeldFiles;
 import org.jebol.application.Interpreter;
@@ -171,8 +170,8 @@ class WhatEachPortNativeDeclaresTest {
             """)
     void refusesAsRebolDoes(String source, String id, String firstArgument, String secondArgument,
             @TempDir Path directory) throws IOException {
-        assertThat(answerBesideAFileAndADirectory(directory, """
-                e: try [%s] reduce [e/id e/arg1 e/arg2]""".formatted(source)))
+        assertThat(answerBesideAFileAndADirectory(directory, String.format("""
+                e: try [%s] reduce [e/id e/arg1 e/arg2]""", source)))
                 .isEqualTo("[" + id + " " + firstArgument + " " + secondArgument + "]");
     }
 
@@ -187,8 +186,8 @@ class WhatEachPortNativeDeclaresTest {
 
         assertThat(answerBesideAFileAndADirectory(directory, """
                 e: try [call/wait {surely-no-such-program-here}] reduce [e/id e/arg1 e/arg2]"""))
-                .isEqualTo("""
-                        [call-fail "%s" _]""".formatted(systemsReason));
+                .isEqualTo(String.format("""
+                        [call-fail "%s" _]""", systemsReason));
     }
 
     @ParameterizedTest(name = "change-dir {0} is cannot-open with {1}")
@@ -199,8 +198,8 @@ class WhatEachPortNativeDeclaresTest {
             """)
     void aDirectoryThatCannotBeEnteredCarriesTheErrno(String target, String negatedErrno,
             @TempDir Path directory) throws IOException {
-        assertThat(answerBesideAFileAndADirectory(directory, """
-                e: try [change-dir %s] reduce [e/id e/arg2]""".formatted(target)))
+        assertThat(answerBesideAFileAndADirectory(directory, String.format("""
+                e: try [change-dir %s] reduce [e/id e/arg2]""", target)))
                 .isEqualTo("[cannot-open " + negatedErrno + "]");
     }
 

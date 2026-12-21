@@ -49,10 +49,10 @@ public class DoNative extends DefaultNative {
                         evaluator, arguments.get(WHERE_SCRIPT_ARGUMENTS_ARRIVE));
             }
             if (refinements.contains("next") && arguments.size() > 1
-                    && arguments.getLast() instanceof AnyWordValue var) {
-                return stepOnceThrough(arguments.getFirst(), var, evaluator, context);
+                    && Lists.last(arguments) instanceof AnyWordValue var) {
+                return stepOnceThrough(arguments.get(0), var, evaluator, context);
             }
-            return evaluate(arguments.getFirst(), evaluator, context);
+            return evaluate(arguments.get(0), evaluator, context);
         };
     }
 
@@ -132,7 +132,7 @@ public class DoNative extends DefaultNative {
             throw Raised.of(EvaluationFailure.INVALID_ARG, why);
         }
         List<Value> parts = ((AnyBlockValue) read).remaining();
-        requireInterpreterNewEnough(parts.getFirst(), evaluator);
+        requireInterpreterNewEnough(Lists.first(parts), evaluator);
         return evaluateSource(scriptBody(parts), evaluator);
     }
 

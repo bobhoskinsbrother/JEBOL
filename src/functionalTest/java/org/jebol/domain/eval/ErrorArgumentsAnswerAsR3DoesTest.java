@@ -3,6 +3,7 @@ package org.jebol.domain.eval;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -57,7 +58,7 @@ class ErrorArgumentsAnswerAsR3DoesTest {
             }
         };
         Interpreter interpreter = AnInterpreter.createWithOutput(output);
-        interpreter.run(PROBE.formatted(caseSource));
+        interpreter.run(String.format(PROBE, caseSource));
         return lines;
     }
 
@@ -65,7 +66,7 @@ class ErrorArgumentsAnswerAsR3DoesTest {
         try (BufferedReader lines = new BufferedReader(new InputStreamReader(
                 Objects.requireNonNull(getClass().getResourceAsStream(R3_ANSWERS)),
                 StandardCharsets.UTF_8))) {
-            return lines.lines().map(line -> line.split("\t", -1)).toList();
+            return lines.lines().map(line -> line.split("\t", -1)).collect(Lists.snapshot());
         }
     }
 

@@ -27,11 +27,11 @@ class MoldPartOfABinaryInEachBaseFromTheSourceTest {
             64 | to-binary make image! 2 * 1920x1080      | 64#{////
             """)
     void answersTheFirstCharacters(int base, String made, String wanted) {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 bin: %s
                 system/options/binary-base: %d
                 molded: mold/part bin 8
-                either molded == "%s" ['same] [molded]""".formatted(made, base, wanted)))
+                either molded == "%s" ['same] [molded]""", made, base, wanted)))
                 .isEqualTo("same");
     }
 }

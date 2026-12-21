@@ -32,7 +32,7 @@ public class IsTailAction extends SeriesOrFileAction {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case PortValue port when port.isAFile() ->
                     LogicValue.of(findFileBehind(port, evaluator).atItsEnd());
             case Value anythingElse -> LogicValue.of(anythingElse.atTail());

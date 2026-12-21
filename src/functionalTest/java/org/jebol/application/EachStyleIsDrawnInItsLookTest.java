@@ -8,6 +8,7 @@ import org.jebol.domain.render.PaintList;
 import org.jebol.domain.render.PlacedText;
 import org.jebol.domain.render.TextRun;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ObjectValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -337,8 +338,7 @@ class EachStyleIsDrawnInItsLookTest {
                 .filter(PaintInstruction.Writing.class::isInstance)
                 .map(PaintInstruction.Writing.class::cast)
                 .flatMap(writing -> writing.runs().stream())
-                .map(TextRun::text)
-                .toList();
+                .map(TextRun::text).collect(Lists.snapshot());
     }
 
     @ParameterizedTest(name = "in {0}")
@@ -374,10 +374,9 @@ class EachStyleIsDrawnInItsLookTest {
         List<Double> baselines = PaintList.ofWindow(window, dialect).instructions().stream()
                 .filter(PaintInstruction.Writing.class::isInstance)
                 .map(PaintInstruction.Writing.class::cast)
-                .filter(writing -> writing.runs().getFirst().text().matches("Alpha|Beta|Gamma"))
-                .map(writing -> PlacedText.of(writing, TheCarriedFont.measurement()).lines().getFirst()
-                        .pieces().getFirst().baseline() - writing.where().down())
-                .toList();
+                .filter(writing -> Lists.first(writing.runs()).text().matches("Alpha|Beta|Gamma"))
+                .map(writing -> Lists.first(PlacedText.of(writing, TheCarriedFont.measurement()).lines().get(0)
+                        .pieces()).baseline() - writing.where().down()).collect(Lists.snapshot());
 
         assertThat(baselines).hasSize(3).allSatisfy(baseline ->
                 assertThat(baseline).isBetween(rowHigh / 2, rowHigh));

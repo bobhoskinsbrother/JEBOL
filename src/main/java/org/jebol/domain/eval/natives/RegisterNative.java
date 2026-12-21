@@ -23,8 +23,8 @@ public class RegisterNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            if (!(arguments.getFirst() instanceof AnyWordValue name)) {
-                return refuseArgument(arguments.getFirst(), "name");
+            if (!(arguments.get(0) instanceof AnyWordValue name)) {
+                return refuseArgument(arguments.get(0), "name");
             }
             StructValue given = (StructValue) arguments.get(1);
             if (name instanceof SetWordValue) {

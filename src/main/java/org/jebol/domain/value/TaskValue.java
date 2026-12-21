@@ -62,7 +62,7 @@ public record TaskValue(Context context, AnyBlockValue body) implements Value, P
                 throw refuse(from);
             }
             List<Value> written = given.remaining();
-            if (written.isEmpty() || !(written.getFirst() instanceof BlockValue spec)) {
+            if (written.isEmpty() || !(Lists.first(written) instanceof BlockValue spec)) {
                 return run(given);
             }
             if (written.size() < 2 || !(written.get(1) instanceof BlockValue body)) {

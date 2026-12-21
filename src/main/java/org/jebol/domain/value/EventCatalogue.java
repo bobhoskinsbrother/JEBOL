@@ -105,6 +105,6 @@ public final class EventCatalogue {
     }
 
     private static AnyBlockValue wordsAsBlock(List<String> words) {
-        return BlockValue.of(words.stream().<Value>map(WordValue::of).toList());
+        return BlockValue.of(words.stream().<Value>map(WordValue::of).collect(Lists.snapshot()));
     }
 }

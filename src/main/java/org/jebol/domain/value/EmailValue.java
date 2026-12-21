@@ -26,7 +26,7 @@ public final class EmailValue extends AnyStringValue {
             if (written.isEmpty()) {
                 throw refuse(parts);
             }
-            String user = Molder.form(written.getFirst());
+            String user = Molder.form(Lists.first(written));
             if (written.size() == 1) {
                 return EmailValue.of(user);
             }

@@ -355,8 +355,7 @@ public abstract sealed class AnyStringValue implements RebolSeries, CopiesItsCel
     @Override
     public List<Value> listItems() {
         return text().codePoints()
-                .<Value>mapToObj(CharacterValue::of)
-                .toList();
+                .<Value>mapToObj(CharacterValue::of).collect(Lists.snapshot());
     }
 
     @Override
@@ -387,7 +386,7 @@ public abstract sealed class AnyStringValue implements RebolSeries, CopiesItsCel
         if (!(value instanceof AnyStringValue text)) {
             return value instanceof AnyBlockValue block ? block.remaining() : List.of(value);
         }
-        return text.text().codePoints().<Value>mapToObj(CharacterValue::of).toList();
+        return text.text().codePoints().<Value>mapToObj(CharacterValue::of).collect(Lists.snapshot());
     }
 
     @Override

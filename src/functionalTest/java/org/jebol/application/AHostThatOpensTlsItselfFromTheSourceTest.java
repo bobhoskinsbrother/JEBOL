@@ -6,6 +6,7 @@ import org.jebol.domain.host.CertificateAuthority;
 import org.jebol.domain.host.JvmDigests;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.WholeConnectionTls;
+import org.jebol.domain.value.Lists;
 import org.jebol.tls.HostOpenedTls;
 import org.jebol.tls.Ipv4Loopback;
 import org.jebol.tls.LocalTlsServer;
@@ -74,7 +75,7 @@ class AHostThatOpensTlsItselfFromTheSourceTest {
     }
 
     private String openAndSayWhatHappened(String host, int port) {
-        return run("""
+        return run(String.format("""
                 happened: copy []
                 reason: none
                 body: copy {}
@@ -96,7 +97,7 @@ class AHostThatOpensTlsItselfFromTheSourceTest {
                 ]
                 either error? outcome [rejoin [outcome/type { } outcome/id { | } form outcome/arg1]] [
                     rejoin [form happened { | } any [reason find/tail body {^M^/^M^/} body]]
-                ]""".formatted(host, port));
+                ]""", host, port));
     }
 
     @Test
@@ -187,7 +188,7 @@ class AHostThatOpensTlsItselfFromTheSourceTest {
 
         assertThat(printed.toString().lines().filter(line -> line.startsWith("[")))
                 .as(outcome)
-                .containsExactlyElementsOf(expected.lines().toList());
+                .containsExactlyElementsOf(expected.lines().collect(Lists.snapshot()));
     }
 
     private CertificateAuthority phonesAuthority() {
@@ -212,7 +213,7 @@ class AHostThatOpensTlsItselfFromTheSourceTest {
                     return;
                 }
             });
-            assertThat(run("""
+            assertThat(run(String.format("""
                     conn: open tcp://127.0.0.1:%d
                     conn/awake: func [event] [
                         if event/type = 'lookup [open event/port]
@@ -228,7 +229,7 @@ class AHostThatOpensTlsItselfFromTheSourceTest {
                     ]
                     wait [upgraded 30]
                     close conn
-                    reason""".formatted(plain.getLocalPort())))
+                    reason""", plain.getLocalPort())))
                     .isEqualTo("this host opens TLS only on a new connection, so it cannot upgrade one already open");
         }
     }

@@ -22,7 +22,7 @@ public class ReleaseNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            HandleValue handle = (HandleValue) arguments.getFirst();
+            HandleValue handle = (HandleValue) arguments.get(0);
             if (handle.payload() instanceof JavaObjectValue carried) {
                 carried.held()
                         .filter(ReleasableKey.class::isInstance)

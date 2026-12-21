@@ -5,6 +5,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ObjectValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,7 +20,7 @@ class ARichTextCaretIsDrawnFromTheSourceTest {
             Bounds.standard().grant(HostService.WINDOWS));
 
     private PaintInstruction.Writing writeTheLineFor(String caretFields) {
-        String source = """
+        String source = String.format("""
                 text: copy {abcd}
                 labelled: make gob! [size: 200x40]
                 labelled/text: reduce [
@@ -29,16 +30,15 @@ class ARichTextCaretIsDrawnFromTheSourceTest {
                 ]
                 the-caret: select labelled/text 'caret
                 do bind [%s] the-caret
-                labelled""".formatted(caretFields);
+                labelled""", caretFields);
         interpreter.defineNewWordsIn(source);
         GobValue gob = (GobValue) interpreter.run(source).value();
         ObjectValue dialect = (ObjectValue) interpreter.run("system/dialects/draw").value();
         List<PaintInstruction.Writing> text = PaintList.of(gob, dialect).instructions().stream()
                 .filter(PaintInstruction.Writing.class::isInstance)
-                .map(PaintInstruction.Writing.class::cast)
-                .toList();
+                .map(PaintInstruction.Writing.class::cast).collect(Lists.snapshot());
         assertThat(text).hasSize(1);
-        return text.getFirst();
+        return Lists.first(text);
     }
 
     @Test
@@ -95,7 +95,7 @@ class ARichTextCaretIsDrawnFromTheSourceTest {
                 make gob! [size: 100x20 text: {plain}]""";
         interpreter.defineNewWordsIn(source);
         GobValue gob = (GobValue) interpreter.run(source).value();
-        PaintInstruction.Writing text = (PaintInstruction.Writing) PaintList.of(gob).instructions().getFirst();
+        PaintInstruction.Writing text = (PaintInstruction.Writing) Lists.first(PaintList.of(gob).instructions());
 
         assertThat(text.caret().isShown()).isFalse();
     }

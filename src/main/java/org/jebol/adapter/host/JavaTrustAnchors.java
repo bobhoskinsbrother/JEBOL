@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.cert.Certificate;
@@ -22,9 +23,9 @@ import java.util.Set;
 final class JavaTrustAnchors {
 
     private static final List<Path> SYSTEM_BUNDLES = List.of(
-            Path.of("/etc/ssl/certs/ca-certificates.crt"),
-            Path.of("/etc/pki/tls/certs/ca-bundle.crt"),
-            Path.of("/etc/ssl/cert.pem"));
+            Paths.get("/etc/ssl/certs/ca-certificates.crt"),
+            Paths.get("/etc/pki/tls/certs/ca-bundle.crt"),
+            Paths.get("/etc/ssl/cert.pem"));
 
     private JavaTrustAnchors() {
     }

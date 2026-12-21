@@ -35,7 +35,7 @@ public class CursorNative extends ScreenNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.WINDOWS);
-            ScreenCursor chosen = cursorNamedBy(arguments.getFirst());
+            ScreenCursor chosen = cursorNamedBy(arguments.get(0));
             runThroughScreen(() -> evaluator.ports().screen().useCursor(chosen));
             return UnsetValue.unset();
         };

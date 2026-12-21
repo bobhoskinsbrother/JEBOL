@@ -25,7 +25,7 @@ public abstract class CaseChangeNative extends DefaultNative {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case CharacterValue letter -> CharacterValue.of(change(letter.codepoint()));
             case AnyStringValue text when refinements.contains("part") -> partChanged(text,
                     refinementArgument("part", 0, arguments, refinements).orElseThrow());

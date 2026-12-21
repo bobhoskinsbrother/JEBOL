@@ -38,7 +38,7 @@ public class RoundAction extends DefaultNative implements ActionValue {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value subject = arguments.getFirst();
+            Value subject = arguments.get(0);
             Optional<Value> scale = refinementArgument("to", 0, arguments, refinements);
             if (subject instanceof TimeValue time) {
                 return roundTime(time, scale);

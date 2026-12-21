@@ -79,10 +79,10 @@ class ImportingAModuleOverHttpsFromTheSourceTest {
         try (LocalTlsServer server = new LocalTlsServer(
                 anIdentityWith("localhost-rsa", "test-intermediate"), TLS_1_3,
                 path -> switch (path) {
-                    case "/test-needs-url.reb" -> """
+                    case "/test-needs-url.reb" -> String.format("""
                             Rebol [type: module name: test-needs-url needs: https://localhost:%d/test-needs-url-value.reb]
                             export test-needs-url-result: (42 = test-needs-url-value)
-                            """.formatted(port.get());
+                            """, port.get());
                     case "/test-needs-url-value.reb" -> """
                             Rebol [type: module name: test-needs-url-value]
                             export test-needs-url-value: 42
@@ -91,9 +91,9 @@ class ImportingAModuleOverHttpsFromTheSourceTest {
                 })) {
             port.set(server.port());
 
-            assertThat(answerTo(makeAnInterpreterTrustingTheTestRoot(root), """
+            assertThat(answerTo(makeAnInterpreterTrustingTheTestRoot(root), String.format("""
                     m: import https://localhost:%d/test-needs-url.reb
-                    reduce [module? m true? test-needs-url-result]""".formatted(port.get())))
+                    reduce [module? m true? test-needs-url-result]""", port.get())))
                     .isEqualTo("[#(true) #(true)]");
         }
     }
@@ -104,9 +104,8 @@ class ImportingAModuleOverHttpsFromTheSourceTest {
         try (LocalTlsServer server = new LocalTlsServer(
                 anIdentityWith("from-a-stranger", "stranger-root"), TLS_1_3,
                 path -> "Rebol [type: module name: refused]")) {
-            assertThat(answerTo(makeAnInterpreterTrustingTheTestRoot(root), """
-                    error? try [import https://localhost:%d/refused.reb]"""
-                    .formatted(server.port())))
+            assertThat(answerTo(makeAnInterpreterTrustingTheTestRoot(root), String.format("""
+                    error? try [import https://localhost:%d/refused.reb]""", server.port())))
                     .isEqualTo("#(true)");
             assertThat(server.connectionsAccepted()).isPositive();
             assertThat(server.requestsReceived()).isZero();

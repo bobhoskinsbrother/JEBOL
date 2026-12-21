@@ -79,7 +79,7 @@ class SecureConnectionsFromTheSourceTest {
     }
 
     private String openAndSayWhatHappened(Interpreter interpreter, String host, int port) {
-        String shown = run(interpreter, """
+        String shown = run(interpreter, String.format("""
                 happened: copy []
                 reason: none
                 body: copy {}
@@ -101,7 +101,7 @@ class SecureConnectionsFromTheSourceTest {
                 ]
                 either error? outcome [rejoin [outcome/type { } outcome/id { | } form outcome/arg1]] [
                     rejoin [form happened { | } any [reason find/tail body {^M^/^M^/} body]]
-                ]""".formatted(host, port));
+                ]""", host, port));
         return shown.substring(1, shown.length() - 1);
     }
 
@@ -187,14 +187,14 @@ class SecureConnectionsFromTheSourceTest {
         @DisplayName("keeps the fields R3's protocols read: the connection under it and the port over it")
         void keepsRsFields() throws Exception {
             try (LocalTlsServer server = new LocalTlsServer(identityWithTheRsaKey("localhost-rsa", "test-intermediate"), TLS_1_3)) {
-                assertThat(run(makeAnInterpreterTrustingTheTestRoot(), """
+                assertThat(run(makeAnInterpreterTrustingTheTestRoot(), String.format("""
                         secure: open tls://localhost:%d
                         wait [secure 30]
                         also reduce [
                             secure/extra/tcp-port/scheme/name
                             same? secure secure/extra/tls-port
                             same? secure secure/extra/tcp-port/extra/tls-port
-                        ] close secure""".formatted(server.port())))
+                        ] close secure""", server.port())))
                         .isEqualTo("[tcp #(true) #(true)]");
             }
         }
@@ -244,9 +244,9 @@ class SecureConnectionsFromTheSourceTest {
         @DisplayName("read over HTTP fails as R3 reports every failed handshake, could not connect")
         void failsOverHttpAsNoConnect() throws Exception {
             try (LocalTlsServer server = new LocalTlsServer(identityWithTheRsaKey("self-signed"), TLS_1_3)) {
-                assertThat(run(makeAnInterpreterTrustingTheTestRoot(), """
+                assertThat(run(makeAnInterpreterTrustingTheTestRoot(), String.format("""
                         failure: try [read https://localhost:%d/]
-                        reduce [failure/type failure/id]""".formatted(server.port())))
+                        reduce [failure/type failure/id]""", server.port())))
                         .isEqualTo("[Access no-connect]");
                 assertThat(server.requestsReceived()).isZero();
             }

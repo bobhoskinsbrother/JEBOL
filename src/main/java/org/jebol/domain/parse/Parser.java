@@ -435,7 +435,7 @@ public final class Parser implements ParseWalk {
         if (matched.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(matched.size() == 1 ? matched.getFirst() : BlockValue.of(matched));
+        return Optional.of(matched.size() == 1 ? Lists.first(matched) : BlockValue.of(matched));
     }
 
     @Override
@@ -654,7 +654,7 @@ public final class Parser implements ParseWalk {
     }
 
     Value firstItem(List<Value> taken) {
-        return taken.isEmpty() ? NoneValue.none() : taken.getFirst();
+        return taken.isEmpty() ? NoneValue.none() : Lists.first(taken);
     }
 
     private Value valueOf(AnyWordValue word) {

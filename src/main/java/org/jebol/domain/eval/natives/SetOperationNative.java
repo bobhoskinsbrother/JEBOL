@@ -31,7 +31,7 @@ public abstract class SetOperationNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> Combining.sets(
-                arguments.getFirst(), arguments.get(1),
+                arguments.get(0), arguments.get(1),
                 SetOperation.findOperationNamed(nativeName()).orElseThrow(),
                 refinements.contains("case"),
                 recordWidthOf(refinementArgument("skip", 0, arguments, refinements)));

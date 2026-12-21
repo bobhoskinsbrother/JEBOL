@@ -40,7 +40,7 @@ public class EnhexNative extends PercentEncodingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value value = arguments.getFirst();
+            Value value = arguments.get(0);
             return asSameKindAs(value, encodings.percentEncode(
                     value.asOctets(),
                     chooseWhatIsLeftUnescaped(value, arguments, refinements),

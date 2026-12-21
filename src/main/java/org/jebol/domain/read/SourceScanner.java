@@ -1455,8 +1455,8 @@ final class SourceScanner {
         AnyPathValue.AnyPathDatatype kind;
         if (token == TOKEN_LIT) {
             kind = LitPathValue.TYPE;
-            parts.set(0, asPlainWord(parts.getFirst()));
-        } else if (parts.getFirst() instanceof GetWordValue first) {
+            parts.set(0, asPlainWord(Lists.first(parts)));
+        } else if (Lists.first(parts) instanceof GetWordValue first) {
             if (at(end) == ':') {
                 throw refuseAsInvalid(TOKEN_PATH, bp, end);
             }
@@ -1532,7 +1532,7 @@ final class SourceScanner {
                 segmentEnd = end;
                 if (errors > 0) {
                     exitingAfterThisValue = true;
-                    return inner.values().getLast();
+                    return Lists.last(inner.values());
                 }
                 AnyBlockValue block = token == TOKEN_BLOCK
                         ? BlockValue.of(inner.values())
@@ -1697,7 +1697,7 @@ final class SourceScanner {
         } finally {
             only = wasOnly;
         }
-        if (relaxed && !spec.values().isEmpty() && spec.values().getFirst() instanceof ErrorValue error) {
+        if (relaxed && !spec.values().isEmpty() && Lists.first(spec.values()) instanceof ErrorValue error) {
             return error;
         }
         Optional<Value> built = constructions.build(spec.values());

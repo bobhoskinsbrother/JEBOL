@@ -5,6 +5,7 @@ import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.Catalogue;
 import org.jebol.domain.value.Construction;
 import org.jebol.domain.value.Datatype;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.UnsetValue;
@@ -45,7 +46,7 @@ final class ConstructedValues {
         if (!startsWithWord(contents)) {
             throw new CannotConstruct();
         }
-        WordValue leading = (WordValue) contents.getFirst();
+        WordValue leading = (WordValue) Lists.first(contents);
         Optional<Value> named = switch (leading.canonical()) {
             case "true" -> Optional.of(LogicValue.yes());
             case "false" -> Optional.of(LogicValue.answerNo());
@@ -72,11 +73,11 @@ final class ConstructedValues {
     Value describeRefusal(List<Value> contents) {
         return startsWithWord(contents) || contents.isEmpty()
                 ? BlockValue.of(contents)
-                : contents.getFirst();
+                : Lists.first(contents);
     }
 
     private boolean startsWithWord(List<Value> contents) {
-        return !contents.isEmpty() && contents.getFirst() instanceof WordValue;
+        return !contents.isEmpty() && Lists.first(contents) instanceof WordValue;
     }
 
     private Value buildWith(Datatype datatype, List<Value> contents) {

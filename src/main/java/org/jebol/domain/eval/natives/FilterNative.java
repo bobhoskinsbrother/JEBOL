@@ -37,7 +37,7 @@ public class FilterNative extends PngFilterNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            byte[] data = ((BinaryValue) arguments.getFirst()).octetsFromHere();
+            byte[] data = ((BinaryValue) arguments.get(0)).octetsFromHere();
             int width = readWidthIn(arguments.get(1));
             int filter = readFilterNamedBy(arguments.get(2));
             requireLinesFit(width, data.length, arguments, refinements);

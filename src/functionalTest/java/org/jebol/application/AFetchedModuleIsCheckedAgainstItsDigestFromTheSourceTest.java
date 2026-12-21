@@ -24,7 +24,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.HexFormat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.jebol.testing.TestTarget.ANDROID;
@@ -126,7 +125,7 @@ class AFetchedModuleIsCheckedAgainstItsDigestFromTheSourceTest {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(body.getBytes(StandardCharsets.UTF_8));
-            return "#{" + HexFormat.of().withUpperCase().formatHex(digest) + "}";
+            return "#{" + HexBytes.upper(digest) + "}";
         } catch (NoSuchAlgorithmException absent) {
             throw new IllegalStateException(absent);
         }
@@ -141,11 +140,10 @@ class AFetchedModuleIsCheckedAgainstItsDigestFromTheSourceTest {
     }
 
     private String importFailure(Interpreter interpreter, String module) {
-        return answerTo(interpreter, """
+        return answerTo(interpreter, String.format("""
                 failure: try [import '%s]
                 reason: either string? failure/arg2 [load failure/arg2] [failure/arg2]
-                either error? failure [reduce [failure/type failure/id failure/arg1 reason]] [{imported}]"""
-                .formatted(module));
+                either error? failure [reduce [failure/type failure/id failure/arg1 reason]] [{imported}]""", module));
     }
 
     private String greetingIsKept(Interpreter interpreter) {
@@ -412,9 +410,8 @@ class AFetchedModuleIsCheckedAgainstItsDigestFromTheSourceTest {
         }
 
         private String readAddress(Interpreter interpreter, LocalTlsServer server) {
-            return answerTo(interpreter, """
-                    as url! ajoin [%s 'fake-ext #"-" system/platform #"-" system/build/arch %%.rebx]"""
-                    .formatted(extensionAddress(server)));
+            return answerTo(interpreter, String.format("""
+                    as url! ajoin [%s 'fake-ext #"-" system/platform #"-" system/build/arch %%.rebx]""", extensionAddress(server)));
         }
 
         private Interpreter listedIn(Path root, LocalTlsServer server) {
@@ -462,9 +459,8 @@ class AFetchedModuleIsCheckedAgainstItsDigestFromTheSourceTest {
         }
 
         private String readAddress(Interpreter interpreter, LocalTlsServer server) {
-            return answerTo(interpreter, """
-                    as url! ajoin [%s 'fake-ext #"-" system/platform #"-" system/build/arch %%.rebx %%.gz]"""
-                    .formatted(extensionAddress(server)));
+            return answerTo(interpreter, String.format("""
+                    as url! ajoin [%s 'fake-ext #"-" system/platform #"-" system/build/arch %%.rebx %%.gz]""", extensionAddress(server)));
         }
 
         private Interpreter listedIn(Path root, LocalTlsServer server) {

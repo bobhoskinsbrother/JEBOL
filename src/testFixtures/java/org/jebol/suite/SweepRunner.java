@@ -1,7 +1,6 @@
 package org.jebol.suite;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.file.Paths;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.OutputPort;
 
@@ -23,7 +22,7 @@ public final class SweepRunner {
                         System.out.println(text);
                     }
                 });
-        String source = org.jebol.application.TextFiles.read(Path.of(argued[0]));
+        String source = org.jebol.application.TextFiles.read(Paths.get(argued[0]));
         interpreter.defineNewWordsIn(source);
         interpreter.run("do [\n" + source + "\n]");
     }

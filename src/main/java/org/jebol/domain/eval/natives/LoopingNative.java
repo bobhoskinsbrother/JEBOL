@@ -60,8 +60,7 @@ public abstract class LoopingNative extends DefaultNative {
 
     protected List<AnyWordValue> keepNamesThatTakeValue(List<AnyWordValue> names) {
         return names.stream()
-                .filter(name -> !(name instanceof SetWordValue))
-                .toList();
+                .filter(name -> !(name instanceof SetWordValue)).collect(Lists.snapshot());
     }
 
     protected int setLoopNamesFillingWithNonePastEnd(

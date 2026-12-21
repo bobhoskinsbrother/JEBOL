@@ -43,7 +43,7 @@ public class SwapEndianNative extends EncodingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            BinaryValue bytes = (BinaryValue) arguments.getFirst();
+            BinaryValue bytes = (BinaryValue) arguments.get(0);
             int width = readWidthItSwaps(refinementArgument("width", 0, arguments, refinements)
                     .orElse(TWO_BYTES_UNLESS_ASKED));
             byte[] octets = bytes.octetsFromHere();

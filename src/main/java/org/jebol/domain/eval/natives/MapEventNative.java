@@ -4,6 +4,7 @@ import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.EventValue;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.PairValue;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.Value;
@@ -26,7 +27,7 @@ public class MapEventNative extends GobMappingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                mapEvent((EventValue) arguments.getFirst());
+                mapEvent((EventValue) arguments.get(0));
     }
 
     private Value mapEvent(EventValue event) {
@@ -37,7 +38,7 @@ public class MapEventNative extends GobMappingNative {
                 PairValue.of(event.offsetX(), event.offsetY()))).remaining();
         PairValue inside = (PairValue) gobAndPoint.get(1);
         return event
-                .withGobKeepingCarried(gobAndPoint.getFirst())
+                .withGobKeepingCarried(Lists.first(gobAndPoint))
                 .withData(EventValue.packedOffset(
                                 (int) Math.round(inside.x()), (int) Math.round(inside.y())),
                         EventValue.Flag.HAS_XY);

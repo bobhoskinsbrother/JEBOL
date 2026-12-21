@@ -26,13 +26,12 @@ class CryptPortAriaFromTheSourceTest {
     }
 
     private static String runThrough(String algorithm, String key, String vector) {
-        return answerTo("""
+        return answerTo(String.format("""
                 p: open make port! [scheme: 'crypt algorithm: '%s]
                 modify p 'key %s
                 modify p 'init-vector %s
                 write p %s
-                either binary? r: read p [enbase/flat r 16] [r]"""
-                .formatted(algorithm, key, vector, COUNTING_BLOCK));
+                either binary? r: read p [enbase/flat r 16] [r]""", algorithm, key, vector, COUNTING_BLOCK));
     }
 
     @Test
@@ -77,12 +76,12 @@ class CryptPortAriaFromTheSourceTest {
     @Test
     @DisplayName("and deciphering gives the plain text back")
     void givesThePlainTextBackOnDeciphering() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 p: open make port! [scheme: 'crypt algorithm: 'ARIA-128-ECB]
                 modify p 'direction 'decrypt
                 modify p 'key %s
                 write p #{D718FBD6AB644C739DA95F3BE6451778}
-                enbase/flat read p 16""".formatted(KEY_128)))
+                enbase/flat read p 16""", KEY_128)))
                 .isEqualTo("\"00112233445566778899AABBCCDDEEFF\"");
     }
 

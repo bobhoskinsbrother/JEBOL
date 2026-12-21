@@ -101,10 +101,10 @@ public final class ColourBars {
     }
 
     public String sampleBarCentresInRebol(String image) {
-        return """
+        return String.format("""
                 collect [repeat bar %d [keep pick %s (to integer! %s/size/y / 2) * %s/size/x
                     + (to integer! (bar - 0.5) * %s/size/x / %d) + 1]]
-                """.formatted(BARS.length, image, image, image, image, BARS.length);
+                """, BARS.length, image, image, image, image, BARS.length);
     }
 
     public static void assertBars(String sampledTuples) {

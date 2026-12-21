@@ -11,7 +11,6 @@ import org.jebol.domain.value.PortValue;
 import org.jebol.domain.value.Value;
 
 import java.util.List;
-import java.util.Set;
 
 public class PickAction extends PickingNative implements ActionValue {
 
@@ -32,7 +31,7 @@ public class PickAction extends PickingNative implements ActionValue {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                pick(arguments.getFirst(), arguments.get(1));
+                pick(arguments.get(0), arguments.get(1));
     }
 
     private Value pick(Value subject, Value selector) {

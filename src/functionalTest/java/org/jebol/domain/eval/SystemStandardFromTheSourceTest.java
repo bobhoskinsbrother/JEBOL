@@ -2,6 +2,7 @@ package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,7 @@ class SystemStandardFromTheSourceTest {
     private static Template portSpec(String name, String... ownWords) {
         return new Template(name, Stream.concat(
                 PORT_SPEC_HEAD.stream(),
-                Stream.of(ownWords).filter(word -> !PORT_SPEC_HEAD.contains(word))).toList());
+                Stream.of(ownWords).filter(word -> !PORT_SPEC_HEAD.contains(word))).collect(Lists.snapshot()));
     }
 
     private static final List<Template> DECLARED = List.of(
@@ -139,8 +140,7 @@ class SystemStandardFromTheSourceTest {
 
             assertThat(DECLARED.stream()
                     .map(Template::name)
-                    .filter(name -> !present.contains(name))
-                    .toList())
+                    .filter(name -> !present.contains(name)).collect(Lists.snapshot()))
                     .as("the templates system/standard is missing")
                     .isEmpty();
         }
@@ -197,8 +197,7 @@ class SystemStandardFromTheSourceTest {
             assertThat(DECLARED.stream()
                     .filter(Template::isNone)
                     .map(Template::name)
-                    .filter(name -> !TRUE.equals(answerTo("none? system/standard/" + name)))
-                    .toList())
+                    .filter(name -> !TRUE.equals(answerTo("none? system/standard/" + name))).collect(Lists.snapshot()))
                     .as("the templates declared none that are not none")
                     .isEmpty();
         }
@@ -222,8 +221,7 @@ class SystemStandardFromTheSourceTest {
 
             assertThat(PORT_SPEC_HEAD.stream()
                     .filter(inherited -> !TRUE.equals(answerTo(
-                            "true? find words-of system/standard/" + name + " '" + inherited)))
-                    .toList())
+                            "true? find words-of system/standard/" + name + " '" + inherited))).collect(Lists.snapshot()))
                     .as("the head's words %s does not carry", name)
                     .isEmpty();
         }
@@ -247,8 +245,7 @@ class SystemStandardFromTheSourceTest {
         void eachIsFilled() {
             assertThat(FILLED_BY_A_BORROWED_FILE.entrySet().stream()
                     .filter(filled -> !TRUE.equals(answerTo("object? system/standard/" + filled.getKey())))
-                    .map(unfilled -> unfilled.getKey() + ", which " + unfilled.getValue() + " fills")
-                    .toList())
+                    .map(unfilled -> unfilled.getKey() + ", which " + unfilled.getValue() + " fills").collect(Lists.snapshot()))
                     .as("the templates a borrowed file should have filled")
                     .isEmpty();
         }

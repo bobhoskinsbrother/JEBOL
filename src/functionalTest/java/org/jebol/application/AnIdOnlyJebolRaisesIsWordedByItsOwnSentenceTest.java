@@ -3,6 +3,7 @@ package org.jebol.application;
 import org.jebol.domain.value.ErrorCategory;
 import org.jebol.domain.value.ErrorValue;
 import org.jebol.domain.value.ErrorWording;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Molder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -75,9 +76,9 @@ class AnIdOnlyJebolRaisesIsWordedByItsOwnSentenceTest {
                 List.of("ACCESS", "no-service"),
                 List.of("SCRIPT", "no-such-action"))) {
             String formed = Molder.form(ErrorValue.of(
-                    ErrorCategory.valueOf(raised.getFirst()), raised.getLast(), "the sentence it was raised with"));
+                    ErrorCategory.valueOf(Lists.first(raised)), Lists.last(raised), "the sentence it was raised with"));
 
-            assertThat(formed).as(raised.getLast())
+            assertThat(formed).as(Lists.last(raised))
                     .contains("the sentence it was raised with")
                     .doesNotContain(ErrorWording.NOTHING_IN_CATALOGUE);
         }

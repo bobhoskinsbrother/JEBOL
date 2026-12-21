@@ -20,7 +20,7 @@ public class IsProtectedNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                LogicValue.of(isProtected(arguments.getFirst()));
+                LogicValue.of(isProtected(arguments.get(0)));
     }
 
     private boolean isProtected(Value value) {

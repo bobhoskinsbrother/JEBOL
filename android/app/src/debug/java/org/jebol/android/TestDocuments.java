@@ -1,5 +1,7 @@
 package org.jebol.android;
 
+import org.jebol.domain.value.Lists;
+
 import android.content.Context;
 import android.database.Cursor;
 import android.database.MatrixCursor;
@@ -69,7 +71,7 @@ public final class TestDocuments extends DocumentsProvider {
         MatrixCursor answer = new MatrixCursor(projection == null ? DOCUMENT_COLUMNS : projection);
         Path parent = fileFor(parentDocumentId);
         try (Stream<Path> children = Files.list(parent)) {
-            for (Path child : children.sorted().toList()) {
+            for (Path child : children.sorted().collect(Lists.snapshot())) {
                 addRow(answer, parentDocumentId + "/" + child.getFileName());
             }
         } catch (IOException unreadable) {
@@ -113,7 +115,7 @@ public final class TestDocuments extends DocumentsProvider {
             throw new UnsupportedOperationException(documentId + " cannot be deleted");
         }
         try (Stream<Path> held = Files.walk(fileFor(documentId))) {
-            for (Path each : held.sorted(Comparator.reverseOrder()).toList()) {
+            for (Path each : held.sorted(Comparator.reverseOrder()).collect(Lists.snapshot())) {
                 Files.delete(each);
             }
         } catch (IOException undeleted) {

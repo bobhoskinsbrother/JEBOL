@@ -30,7 +30,7 @@ public class ParseNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> switch (arguments.get(1)) {
             case AnyBlockValue rules -> Parser.parseOver(
-                            evaluator, context, arguments.getFirst(), refinements.contains("case"))
+                            evaluator, context, arguments.get(0), refinements.contains("case"))
                     .answerFor(rules);
             case Value other -> refuseArgument(other, "rules");
         };

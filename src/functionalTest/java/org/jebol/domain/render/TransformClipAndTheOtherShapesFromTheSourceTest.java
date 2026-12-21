@@ -5,6 +5,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ObjectValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -33,7 +34,7 @@ class TransformClipAndTheOtherShapesFromTheSourceTest {
     private static PaintInstruction.Drawn onlyDrawing(String drawBlock) {
         List<PaintInstruction> painted = drawTheDrawingOf(drawBlock);
         assertThat(painted).hasSize(1);
-        return (PaintInstruction.Drawn) painted.getFirst();
+        return (PaintInstruction.Drawn) Lists.first(painted);
     }
 
     @Nested
@@ -250,8 +251,7 @@ class TransformClipAndTheOtherShapesFromTheSourceTest {
 
             List<Colour> filled = painted.stream()
                     .map(PaintInstruction.Drawn.class::cast)
-                    .map(piece -> piece.painted().fillColour().orElseThrow())
-                    .toList();
+                    .map(piece -> piece.painted().fillColour().orElseThrow()).collect(Lists.snapshot());
             assertThat(filled).anySatisfy(colour ->
                     assertThat(colour.red()).isGreaterThan(200));
             assertThat(filled).anySatisfy(colour ->
@@ -281,7 +281,7 @@ class TransformClipAndTheOtherShapesFromTheSourceTest {
             List<PathStep> path =
                     onlyDrawing("spline 20 10x10 50x80 90x10").path();
 
-            assertThat(path.getFirst()).isEqualTo(new PathStep.MoveTo(10, 10));
+            assertThat(Lists.first(path)).isEqualTo(new PathStep.MoveTo(10, 10));
             assertThat(path).hasSize(3);
             assertThat(path.get(1)).isInstanceOf(PathStep.CubicTo.class);
             PathStep.CubicTo first = (PathStep.CubicTo) path.get(1);
@@ -298,7 +298,7 @@ class TransformClipAndTheOtherShapesFromTheSourceTest {
             List<PathStep> path =
                     onlyDrawing("spline 20 closed 10x10 50x80 90x10").path();
 
-            assertThat(path.getLast().kind()).isEqualTo(PathStepKind.CLOSE);
+            assertThat(Lists.last(path).kind()).isEqualTo(PathStepKind.CLOSE);
             assertThat(path).hasSize(5);
         }
 

@@ -17,6 +17,7 @@ import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.Scheduled;
 import org.jebol.domain.host.Timing;
+import org.jebol.domain.value.Lists;
 
 import java.io.File;
 import java.time.Duration;
@@ -97,7 +98,7 @@ public final class AndroidBackground implements BackgroundPort {
     @Override
     public List<Scheduled> listScheduled() {
         return kept.read().stream().map(firing -> new Scheduled(firing,
-                firing.kind() == Firing.Kind.JOB || alarms().canScheduleExactAlarms())).toList();
+                firing.kind() == Firing.Kind.JOB || alarms().canScheduleExactAlarms())).collect(Lists.snapshot());
     }
 
     @Override

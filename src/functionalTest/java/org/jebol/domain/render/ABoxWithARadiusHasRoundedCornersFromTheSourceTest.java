@@ -5,6 +5,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ObjectValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,7 @@ class ABoxWithARadiusHasRoundedCornersFromTheSourceTest {
         ObjectValue dialect = (ObjectValue) interpreter.run("system/dialects/draw").value();
         List<PaintInstruction> painted = PaintList.of(gob, dialect).instructions();
         assertThat(painted).hasSize(1);
-        return ((PaintInstruction.Drawn) painted.getFirst()).path();
+        return ((PaintInstruction.Drawn) Lists.first(painted)).path();
     }
 
     private long curvesIn(List<PathStep> path) {
@@ -58,8 +59,8 @@ class ABoxWithARadiusHasRoundedCornersFromTheSourceTest {
         List<PathStep> path = traceThePathOf("box 10x10 50x30 5");
 
         assertThat(curvesIn(path)).isEqualTo(4);
-        assertThat(path.getFirst()).isEqualTo(new PathStep.MoveTo(15, 10));
-        assertThat(path.getLast()).isEqualTo(new PathStep.Close());
+        assertThat(Lists.first(path)).isEqualTo(new PathStep.MoveTo(15, 10));
+        assertThat(Lists.last(path)).isEqualTo(new PathStep.Close());
     }
 
     @Test
@@ -89,20 +90,20 @@ class ABoxWithARadiusHasRoundedCornersFromTheSourceTest {
     void holdsABigRadiusToHalf() {
         List<PathStep> path = traceThePathOf("box 10x10 50x30 50");
 
-        assertThat(path.getFirst()).isEqualTo(new PathStep.MoveTo(20, 10));
+        assertThat(Lists.first(path)).isEqualTo(new PathStep.MoveTo(20, 10));
         assertThat(curvesIn(path)).isEqualTo(4);
     }
 
     @Test
     @DisplayName("a radius of exactly half the shorter side makes round ends")
     void makesRoundEndsAtHalfTheShorterSide() {
-        assertThat(traceThePathOf("box 10x10 50x30 10").getFirst()).isEqualTo(new PathStep.MoveTo(20, 10));
+        assertThat(Lists.first(traceThePathOf("box 10x10 50x30 10"))).isEqualTo(new PathStep.MoveTo(20, 10));
     }
 
     @Test
     @DisplayName("the scroller's track, box 0x0 21x21 3, has corners of 3")
     void includesTheScrollerTrack() {
-        assertThat(traceThePathOf("box 0x0 21x21 3").getFirst()).isEqualTo(new PathStep.MoveTo(3, 0));
+        assertThat(Lists.first(traceThePathOf("box 0x0 21x21 3"))).isEqualTo(new PathStep.MoveTo(3, 0));
     }
 
     @Test

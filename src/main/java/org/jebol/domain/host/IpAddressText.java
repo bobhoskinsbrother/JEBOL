@@ -34,7 +34,7 @@ record IpAddressText(String written) {
         }
         StringBuilder hex = new StringBuilder();
         for (String octet : octets) {
-            hex.append("%02x".formatted(Integer.parseInt(octet)));
+            hex.append(String.format("%02x", Integer.parseInt(octet)));
         }
         return Optional.of(hex.toString());
     }
@@ -80,7 +80,7 @@ record IpAddressText(String written) {
     private String joinAsHex(List<String> hextets) {
         StringBuilder hex = new StringBuilder();
         for (String hextet : hextets) {
-            hex.append("%04x".formatted(Integer.parseInt(hextet, 16)));
+            hex.append(String.format("%04x", Integer.parseInt(hextet, 16)));
         }
         return hex.toString();
     }

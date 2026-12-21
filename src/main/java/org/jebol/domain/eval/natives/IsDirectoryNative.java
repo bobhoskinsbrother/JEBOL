@@ -39,7 +39,7 @@ public class IsDirectoryNative extends HostNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value target = arguments.getFirst();
+            Value target = arguments.get(0);
             if (!(target instanceof AnyStringValue address) || address.text().isEmpty()) {
                 return LogicValue.of(false);
             }

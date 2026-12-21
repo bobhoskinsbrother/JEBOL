@@ -1,5 +1,7 @@
 package org.jebol.domain.render;
 
+import org.jebol.domain.value.Lists;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -271,7 +273,7 @@ public final class TextLines {
     }
 
     private Piece pieceFromLetters(List<Letter> letters) {
-        Letter first = letters.getFirst();
+        Letter first = Lists.first(letters);
         int[] characters = letters.stream()
                 .mapToInt(Letter::codePoint)
                 .filter(codePoint -> codePoint != Letter.STANDS_FOR_EMPTY_PIECE)

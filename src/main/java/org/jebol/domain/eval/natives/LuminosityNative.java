@@ -28,7 +28,7 @@ public class LuminosityNative extends ColourNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             boolean luma = refinements.contains("luma");
-            return recolourEveryColour(arguments.getFirst(),
+            return recolourEveryColour(arguments.get(0),
                     colour -> IntegerValue.of(measureLuminosityTruncated(readThreeParts(colour), luma)),
                     parts -> setAllThreeTo(measureLuminosityTruncated(parts, luma)));
         };

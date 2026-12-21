@@ -23,6 +23,6 @@ public class FormNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                StringValue.of(Molder.form(arguments.getFirst()));
+                StringValue.of(Molder.form(arguments.get(0)));
     }
 }

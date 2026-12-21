@@ -17,7 +17,7 @@ public class IsHeadAction extends SeriesOrFileAction {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case PortValue port when port.isAFile() ->
                     LogicValue.of(findFileBehind(port, evaluator).atItsHead());
             case RebolSeries series -> LogicValue.of(series.atHead());

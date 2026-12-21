@@ -24,8 +24,8 @@ public class PremultiplyNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            ImageOperations.premultiply((ImageValue) arguments.getFirst());
-            return arguments.getFirst();
+            ImageOperations.premultiply((ImageValue) arguments.get(0));
+            return arguments.get(0);
         };
     }
 }

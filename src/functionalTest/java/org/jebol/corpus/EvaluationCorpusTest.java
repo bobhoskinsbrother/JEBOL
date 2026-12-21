@@ -1,5 +1,6 @@
 package org.jebol.corpus;
 
+import org.jebol.domain.value.Lists;
 import org.jebol.testing.RunsOn;
 import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
@@ -35,6 +36,6 @@ class EvaluationCorpusTest {
     @Test
     @DisplayName("the runnable set is not empty, so this test is doing something")
     void findsRunnableEntries() {
-        assertThat(runnableEntries().toList()).isNotEmpty();
+        assertThat(runnableEntries().collect(Lists.snapshot())).isNotEmpty();
     }
 }

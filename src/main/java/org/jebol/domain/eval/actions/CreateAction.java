@@ -35,7 +35,7 @@ public class CreateAction extends PortAction {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            PortValue port = ports.makePortFor(arguments.getFirst(), evaluator, context);
+            PortValue port = ports.makePortFor(arguments.get(0), evaluator, context);
             return ActionSentToPort
                     .answerOnPort(port, this, arguments, refinements, evaluator)
                     .orElseGet(() -> create(port, evaluator));

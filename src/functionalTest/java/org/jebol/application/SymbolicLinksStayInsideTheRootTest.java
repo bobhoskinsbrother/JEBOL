@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.Map;
 
@@ -71,9 +72,9 @@ class SymbolicLinksStayInsideTheRootTest {
     }
 
     private String readTheRefusalOf(String source) {
-        return answerTo("""
+        return answerTo(String.format("""
                 e: try [%s]
-                either error? e [reduce [e/id e/arg1]] ['no-error]""".formatted(source));
+                either error? e [reduce [e/id e/arg1]] ['no-error]""", source));
     }
 
     private void link(String name, Path target) throws IOException {
@@ -87,7 +88,7 @@ class SymbolicLinksStayInsideTheRootTest {
         @Test
         @DisplayName("a relative link to a file beside it reads that file")
         void followsARelativeLink() throws IOException {
-            link("again.txt", Path.of("inside.txt"));
+            link("again.txt", Paths.get("inside.txt"));
 
             assertThat(answerTo("to string! read %again.txt")).isEqualTo("\"inside\"");
         }
@@ -115,7 +116,7 @@ class SymbolicLinksStayInsideTheRootTest {
         @Test
         @DisplayName("a dangling link inside makes its target inside when written through")
         void makesTheTargetOfADanglingLinkInside() throws IOException {
-            link("later.txt", Path.of("target.txt"));
+            link("later.txt", Paths.get("target.txt"));
 
             answerTo("write %later.txt {now}");
 
@@ -125,9 +126,9 @@ class SymbolicLinksStayInsideTheRootTest {
         @Test
         @DisplayName("a chain of forty links is followed to its end")
         void fortyLinks() throws IOException {
-            link("chain-" + THE_MOST_LINKS_FOLLOWED, Path.of("inside.txt"));
+            link("chain-" + THE_MOST_LINKS_FOLLOWED, Paths.get("inside.txt"));
             for (int at = THE_MOST_LINKS_FOLLOWED - 1; at >= 1; at--) {
-                link("chain-" + at, Path.of("chain-" + (at + 1)));
+                link("chain-" + at, Paths.get("chain-" + (at + 1)));
             }
 
             assertThat(answerTo("to string! read %chain-1")).isEqualTo("\"inside\"");
@@ -158,7 +159,7 @@ class SymbolicLinksStayInsideTheRootTest {
         @Test
         @DisplayName("a relative link climbing out with dots")
         void refusesClimbingWithDots() throws IOException {
-            link("door.txt", Path.of("..", "outside", "secret.txt"));
+            link("door.txt", Paths.get("..", "outside", "secret.txt"));
 
             assertThat(readTheRefusalOf("read %door.txt")).isEqualTo("[security %door.txt]");
         }
@@ -217,9 +218,9 @@ class SymbolicLinksStayInsideTheRootTest {
         @Test
         @DisplayName("forty-one links are one more than are followed")
         void fortyOneLinks() throws IOException {
-            link("chain-" + (THE_MOST_LINKS_FOLLOWED + 1), Path.of("inside.txt"));
+            link("chain-" + (THE_MOST_LINKS_FOLLOWED + 1), Paths.get("inside.txt"));
             for (int at = THE_MOST_LINKS_FOLLOWED; at >= 1; at--) {
-                link("chain-" + at, Path.of("chain-" + (at + 1)));
+                link("chain-" + at, Paths.get("chain-" + (at + 1)));
             }
 
             assertThat(readTheRefusalOf("read %chain-1")).isEqualTo("[security %chain-1]");
@@ -228,8 +229,8 @@ class SymbolicLinksStayInsideTheRootTest {
         @Test
         @DisplayName("two links pointing at each other are refused rather than followed for ever")
         void refusesALoop() throws IOException {
-            link("ping", Path.of("pong"));
-            link("pong", Path.of("ping"));
+            link("ping", Paths.get("pong"));
+            link("pong", Paths.get("ping"));
 
             assertThat(readTheRefusalOf("read %ping")).isEqualTo("[security %ping]");
         }

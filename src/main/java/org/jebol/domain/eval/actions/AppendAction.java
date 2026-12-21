@@ -25,7 +25,7 @@ public class AppendAction extends AddingAction {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             Value added = arguments.get(1);
-            return switch (arguments.getFirst()) {
+            return switch (arguments.get(0)) {
                 case PortValue queue when queue.findEventQueue().isPresent() ->
                         queue.queue(added, AT_END);
                 case PortValue file when file.isAFile() -> {

@@ -23,8 +23,8 @@ public class ToValueNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                arguments.getFirst() instanceof UnsetValue
+                arguments.get(0) instanceof UnsetValue
                         ? NoneValue.none()
-                        : arguments.getFirst();
+                        : arguments.get(0);
     }
 }

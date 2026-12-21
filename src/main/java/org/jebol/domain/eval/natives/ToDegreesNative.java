@@ -23,6 +23,6 @@ public class ToDegreesNative extends ArithmeticNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> DecimalValue.of(
-                Math.toDegrees(Comparison.asDouble(arguments.getFirst())));
+                Math.toDegrees(Comparison.asDouble(arguments.get(0))));
     }
 }

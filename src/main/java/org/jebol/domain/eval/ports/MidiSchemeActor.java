@@ -18,6 +18,7 @@ import org.jebol.domain.value.EventCatalogue;
 import org.jebol.domain.value.EventValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.JavaObjectValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.ObjectValue;
@@ -79,7 +80,7 @@ public final class MidiSchemeActor extends DefaultNative implements ServesPortAc
     public Optional<Value> answers(String action, List<Value> arguments,
             Set<String> refinements, Evaluator evaluator) {
 
-        if (!(arguments.getFirst() instanceof PortValue port)) {
+        if (!(arguments.get(0) instanceof PortValue port)) {
             return Optional.empty();
         }
         return Optional.of(switch (action) {
@@ -271,7 +272,7 @@ public final class MidiSchemeActor extends DefaultNative implements ServesPortAc
         }
 
         private Value namesAsBlock(List<String> listed) {
-            return BlockValue.of(listed.stream().<Value>map(StringValue::of).toList());
+            return BlockValue.of(listed.stream().<Value>map(StringValue::of).collect(Lists.snapshot()));
         }
     }
 }

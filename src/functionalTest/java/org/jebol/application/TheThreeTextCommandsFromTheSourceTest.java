@@ -79,10 +79,10 @@ class TheThreeTextCommandsFromTheSourceTest {
         })
         @DisplayName("a para that wraps breaks a line too wide for the gob, and the answer is the wrapped text's room")
         void breaksALineWithAWrappingPara(int wide, boolean wraps, String expected) {
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     narrow: make gob! [size: %dx100]
                     narrow/text: reduce ['para make object! [origin: 0x0 margin: 0x0 wrap?: %s] {abc de}]
-                    size-text narrow""".formatted(wide, wraps))).isEqualTo(expected);
+                    size-text narrow""", wide, wraps))).isEqualTo(expected);
         }
 
         @ParameterizedTest(name = "size-text {0} is refused")
@@ -108,7 +108,7 @@ class TheThreeTextCommandsFromTheSourceTest {
         })
         @DisplayName("answers where the caret is drawn, named by integers, from the gob's own top left")
         void answersWhereTheCaretIsDrawnByIntegers(int element, int position, String drawnAt) {
-            assertThat(answerTo(A_RICH_TEXT_GOB + "caret-to-offset rich %d %d".formatted(element, position)))
+            assertThat(answerTo(A_RICH_TEXT_GOB + String.format("caret-to-offset rich %d %d", element, position)))
                     .isEqualTo(drawnAt);
         }
 
@@ -149,10 +149,10 @@ class TheThreeTextCommandsFromTheSourceTest {
         })
         @DisplayName("answers the rich-text block at the string, the string at the nearest caret")
         void answersTheNearestCaret(String point, int character) {
-            assertThat(answerTo(A_RICH_TEXT_GOB + """
+            assertThat(answerTo(A_RICH_TEXT_GOB + String.format("""
                     found: offset-to-caret rich %s
-                    reduce [index? found  index? first found  same? head first found text]""".formatted(point)))
-                    .isEqualTo("[3 %d #(true)]".formatted(character));
+                    reduce [index? found  index? first found  same? head first found text]""", point)))
+                    .isEqualTo(String.format("[3 %d #(true)]", character));
         }
 
         @Test

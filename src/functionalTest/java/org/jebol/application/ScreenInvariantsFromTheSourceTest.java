@@ -4,6 +4,7 @@ import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -72,7 +73,7 @@ class ScreenInvariantsFromTheSourceTest {
             interpreter.run(A_WINDOW_AND_A_WATCHER);
 
             screen.reportFromAnotherThread(
-                    ScreenEventType.KEY, screen.listWhatOpened().getFirst());
+                    ScreenEventType.KEY, Lists.first(screen.listWhatOpened()));
 
             assertThat(interpreter.display(interpreter.run("empty? seen")))
                     .as("the toolkit's thread queued it and did nothing else")
@@ -89,9 +90,9 @@ class ScreenInvariantsFromTheSourceTest {
             interpreter.run(A_WINDOW_AND_A_WATCHER);
 
             screen.reportFromAnotherThread(
-                    ScreenEventType.KEY, screen.listWhatOpened().getFirst());
+                    ScreenEventType.KEY, Lists.first(screen.listWhatOpened()));
             screen.actAsTheOperator(
-                    ScreenEventType.CLOSE, screen.listWhatOpened().getFirst());
+                    ScreenEventType.CLOSE, Lists.first(screen.listWhatOpened()));
             interpreter.run("do-events");
 
             assertThat(interpreter.display(interpreter.run("mold seen")))
@@ -108,7 +109,7 @@ class ScreenInvariantsFromTheSourceTest {
             interpreter.defineNewWordsIn(A_WINDOW_AND_A_WATCHER);
             interpreter.run(A_WINDOW_AND_A_WATCHER);
 
-            GobValue window = screen.listWhatOpened().getFirst();
+            GobValue window = Lists.first(screen.listWhatOpened());
             List<Thread> toolkits = new java.util.ArrayList<>();
             for (int each = 0; each < 8; each++) {
                 Thread reporting = new Thread(
@@ -135,7 +136,7 @@ class ScreenInvariantsFromTheSourceTest {
             Interpreter interpreter = makeAnInterpreterWithAScreen(screen);
             interpreter.defineNewWordsIn(A_WINDOW_AND_A_WATCHER);
             interpreter.run(A_WINDOW_AND_A_WATCHER);
-            GobValue window = screen.listWhatOpened().getFirst();
+            GobValue window = Lists.first(screen.listWhatOpened());
 
             Thread toolkit = new Thread(() -> {
                 try {

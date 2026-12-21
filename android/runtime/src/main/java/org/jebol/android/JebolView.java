@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.os.SystemClock;
 import android.text.InputType;
 import android.text.Selection;
@@ -13,7 +14,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.TextAttribute;
 
@@ -218,7 +218,7 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
     }
 
     @Override
-    public InputConnection onCreateInputConnection(EditorInfo info) {
+    public KeysFromTheKeyboard onCreateInputConnection(EditorInfo info) {
         info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
         info.imeOptions = EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_FULLSCREEN;
         return new KeysFromTheKeyboard(this);
@@ -258,7 +258,7 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
         AndroidKeys.reportFor(keyCode).forEach(each -> report(each.type(), each.detail()));
     }
 
-    private static final class KeysFromTheKeyboard extends BaseInputConnection {
+    public static final class KeysFromTheKeyboard extends BaseInputConnection {
 
         private final JebolView view;
         private String reported = "";
@@ -299,7 +299,10 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
         @Override
         public boolean replaceText(int start, int end, CharSequence text, int newCursorPosition,
                 TextAttribute attribute) {
-            return reportChanges(super.replaceText(start, end, text, newCursorPosition, attribute));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                return reportChanges(super.replaceText(start, end, text, newCursorPosition, attribute));
+            }
+            return finishComposingText() && setSelection(start, end) && commitText(text, newCursorPosition);
         }
 
         @Override

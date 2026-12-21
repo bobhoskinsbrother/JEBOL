@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 final class TheApp {
@@ -214,8 +215,7 @@ final class TheApp {
     private List<String> textsShowing() {
         return device.findObjects(By.text(Pattern.compile(".+"))).stream()
                 .map(UiObject2::getText)
-                .limit(TEXTS_TO_NAME)
-                .toList();
+                .limit(TEXTS_TO_NAME).collect(Collectors.toUnmodifiableList());
     }
 
     boolean isInFront() {
@@ -223,15 +223,15 @@ final class TheApp {
     }
 
     List<String> printed() {
-        return loggedSinceRestart().stream().map(LogLine::text).toList();
+        return loggedSinceRestart().stream().map(LogLine::text).collect(Collectors.toUnmodifiableList());
     }
 
     List<String> printedAsErrors() {
-        return loggedSinceRestart().stream().filter(LogLine::isError).map(LogLine::text).toList();
+        return loggedSinceRestart().stream().filter(LogLine::isError).map(LogLine::text).collect(Collectors.toUnmodifiableList());
     }
 
     private List<String> printedSinceLaunch() {
-        return loggedSinceLaunch().stream().map(LogLine::text).toList();
+        return loggedSinceLaunch().stream().map(LogLine::text).collect(Collectors.toUnmodifiableList());
     }
 
     private List<LogLine> loggedSinceRestart() {
@@ -247,8 +247,7 @@ final class TheApp {
     private List<LogLine> loggedSinceLaunch() {
         return shell("logcat -d -v tag -s " + LOG_TAG + ":*").lines()
                 .filter(line -> !line.startsWith("---------"))
-                .map(LogLine::parse)
-                .toList();
+                .map(LogLine::parse).collect(Collectors.toUnmodifiableList());
     }
 
     private record LogLine(char priority, String text) {

@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -26,7 +27,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class NothingOnThePhonesCallsWhatAndroidLacksTest {
 
-    private static final Set<String> FILES_METHODS_ANDROID_LACKS = Set.of("readString", "writeString");
+    private static final Set<String> FILES_METHODS_ANDROID_LACKS = Set.of("readString", "writeString", "mismatch");
+
+    private static final Map<String, Set<String>> SINCE_ANDROID_13 = Map.of(
+            "java.util.List", Set.of("getFirst", "getLast", "removeFirst", "removeLast", "addFirst", "addLast", "reversed"),
+            "java.util.stream.Stream", Set.of("toList", "mapMulti"),
+            "java.lang.String", Set.of("formatted"),
+            "java.lang.StringBuilder", Set.of("isEmpty"),
+            "java.nio.file.Path", Set.of("of"),
+            "java.util.ServiceLoader", Set.of("stream"),
+            "java.util.regex.Matcher", Set.of("results"));
 
     private static List<Path> folders;
     private static JavaClasses onThePhones;
@@ -55,7 +65,22 @@ class NothingOnThePhonesCallsWhatAndroidLacksTest {
     }
 
     @Test
-    @DisplayName("no code that runs on a phone calls Files.readString or Files.writeString, which ART's library does not have")
+    @DisplayName("the code and shared tests that run on Android 13 use the library methods available there")
+    void callsOnlyMethodsAvailableOnAndroid13() {
+        noClasses().should().callMethodWhere(DescribedPredicate.describe(
+                "a method added after Android 13 on a path that runs there",
+                call -> unavailableOnAndroid13(call) && runsOnAndroid(call.getOrigin())))
+                .check(onThePhones);
+    }
+
+    private static boolean unavailableOnAndroid13(JavaMethodCall call) {
+        String owner = call.getTargetOwner().getName();
+        return owner.equals("java.util.HexFormat")
+                || SINCE_ANDROID_13.getOrDefault(owner, Set.of()).contains(call.getName());
+    }
+
+    @Test
+    @DisplayName("no code that runs on a phone calls Files.readString, writeString or mismatch, which ART lacks")
     void callsNoFilesMethodAndroidLacks() {
         noClasses()
                 .should().callMethodWhere(callToFilesMethodAndroidLacksFromCodeThatRunsOnAndroid())

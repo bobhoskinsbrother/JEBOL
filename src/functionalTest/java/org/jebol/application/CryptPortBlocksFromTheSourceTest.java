@@ -23,10 +23,10 @@ class CryptPortBlocksFromTheSourceTest {
     }
 
     private static String codebook() {
-        return """
+        return String.format("""
                 whole: %s
                 p: open make port! [scheme: 'crypt algorithm: 'AES-128-ECB key: %s]
-                """.formatted(FORTY_EIGHT_BYTES, KEY);
+                """, FORTY_EIGHT_BYTES, KEY);
     }
 
     private static String writeTheHexOf(String expression) {
@@ -136,7 +136,7 @@ class CryptPortBlocksFromTheSourceTest {
     @Test
     @DisplayName("the padding is noughts and comes back as noughts")
     void padsWithNoughtsAndGivesNoughtsBack() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 c: open make port! [
                     scheme: 'crypt algorithm: 'AES-128-CBC key: %s init-vector: %s
                 ]
@@ -147,29 +147,29 @@ class CryptPortBlocksFromTheSourceTest {
                     key: %s init-vector: %s
                 ]
                 write d :crypted
-                read d""".formatted(KEY, VECTOR, KEY, VECTOR)))
+                read d""", KEY, VECTOR, KEY, VECTOR)))
                 .isEqualTo("#{6BC1BEE22E409F960000000000000000}");
     }
 
     @Test
     @DisplayName("chaining carries between writes until the vector is set again")
     void carriesTheChainBetweenWritesUntilTheVectorIsSetAgain() {
-        String chaining = """
+        String chaining = String.format("""
                 p: open make port! [
                     scheme: 'crypt algorithm: 'AES-128-CBC key: %s init-vector: %s
                 ]
                 write p #{6BC1BEE22E409F96E93D7E117393172A}
                 first-block: enbase/flat read p 16
-                """.formatted(KEY, VECTOR);
+                """, KEY, VECTOR);
         assertThat(answerTo(chaining + """
                 write p #{AE2D8A571E03AC9C9EB76FAC45AF8E51}
                 reduce [first-block enbase/flat read p 16]"""))
                 .isEqualTo("""
                         ["7649ABAC8119B246CEE98E9B12E9197D" "5086CB9B507219EE95DB113A917678B2"]""");
-        assertThat(answerTo(chaining + """
+        assertThat(answerTo(chaining + String.format("""
                 modify p 'init-vector %s
                 write p #{AE2D8A571E03AC9C9EB76FAC45AF8E51}
-                enbase/flat read p 16""".formatted(VECTOR)))
+                enbase/flat read p 16""", VECTOR)))
                 .isEqualTo("\"BB4428E13712722750D4DBEC8294BBA0\"");
     }
 }

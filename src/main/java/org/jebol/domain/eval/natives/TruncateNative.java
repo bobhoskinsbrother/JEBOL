@@ -28,7 +28,7 @@ public class TruncateNative extends DefaultNative {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case RebolSeries series -> truncate(series,
                     refinementArgument("part", 0, arguments, refinements)
                             .map(count -> ((IntegerValue) count).magnitude()));

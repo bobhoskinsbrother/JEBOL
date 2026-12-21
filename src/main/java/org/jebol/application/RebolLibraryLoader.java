@@ -11,6 +11,7 @@ import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.Context;
 import org.jebol.domain.value.ErrorValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ModuleValue;
 import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.TextLines;
@@ -234,7 +235,7 @@ final class RebolLibraryLoader {
         Context spec = Context.root();
         spec.register("name", WordValue.of(name));
         spec.register("type", WordValue.of("module"));
-        spec.register("exports", BlockValue.of(header.exportedNames().stream().<Value>map(WordValue::of).toList()));
+        spec.register("exports", BlockValue.of(header.exportedNames().stream().<Value>map(WordValue::of).collect(Lists.snapshot())));
         context.register(name, new ModuleValue(own, new ObjectValue(spec)));
     }
 
@@ -245,8 +246,7 @@ final class RebolLibraryLoader {
     private List<String> borrowedFileNames() {
         return TextLines.of(rebolFiles.orderTxt().textSource()).stream()
                 .map(String::strip)
-                .filter(line -> !line.isEmpty() && !line.startsWith("#"))
-                .toList();
+                .filter(line -> !line.isEmpty() && !line.startsWith("#")).collect(Lists.snapshot());
     }
 
     private String readFileNameIn(String entry) {

@@ -32,10 +32,10 @@ class MakeFromAnObjectPrototypeFromTheSourceTest {
     @ValueSource(strings = {"5", "{b: 2}", "quote (b: 2)", "#{00}", "'x", "1.5", "#(true)", "2x3"})
     @DisplayName("make with an object prototype refuses anything but a block, none or an object")
     void anythingElseIsRefused(String offered) {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 o: object [a: 1]
                 e: try [make o %s]
-                reduce [e/id e/arg1 same? e/arg2 o]""".formatted(offered)))
+                reduce [e/id e/arg1 same? e/arg2 o]""", offered)))
                 .isEqualTo("[bad-make-arg #(object!) #(true)]");
     }
 
@@ -51,8 +51,8 @@ class MakeFromAnObjectPrototypeFromTheSourceTest {
     })
     @DisplayName("make object! of a map takes the word keys, as a real 3.22.5 does")
     void makeObjectOfAMapTakesItsWordKeys(String map, String molded) {
-        assertThat(answerTo("""
-                {%s} = mold make object! %s""".formatted(molded, map)))
+        assertThat(answerTo(String.format("""
+                {%s} = mold make object! %s""", molded, map)))
                 .isEqualTo("#(true)");
     }
 

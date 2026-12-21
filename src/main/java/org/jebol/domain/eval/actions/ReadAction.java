@@ -48,7 +48,7 @@ public class ReadAction extends PortAction {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             PortRequest asked = readRequest(arguments, refinements);
-            Value source = arguments.getFirst();
+            Value source = arguments.get(0);
             if (source instanceof PortValue port) {
                 return port.isAFile()
                         ? ports.readFromFileBehind(port, evaluator, asked)

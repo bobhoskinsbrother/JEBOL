@@ -11,6 +11,7 @@ import android.provider.OpenableColumns;
 
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.WindowPort;
+import org.jebol.domain.value.Lists;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -136,14 +137,14 @@ public final class AndroidWindows implements WindowPort {
 
     private static String singleType(List<String> filterPairs) {
         List<String> types = PickerFilter.mimeTypes(filterPairs);
-        return types.size() == 1 && !types.getFirst().equals(PickerFilter.EVERYTHING) ? types.getFirst() : UNKNOWN_TYPE;
+        return types.size() == 1 && !Lists.first(types).equals(PickerFilter.EVERYTHING) ? Lists.first(types) : UNKNOWN_TYPE;
     }
 
     private static Intent openRequest(boolean allowingMany, List<String> filterPairs) {
         List<String> types = PickerFilter.mimeTypes(filterPairs);
         Intent request = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType(types.size() == 1 ? types.getFirst() : PickerFilter.EVERYTHING)
+                .setType(types.size() == 1 ? Lists.first(types) : PickerFilter.EVERYTHING)
                 .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowingMany)
                 .addFlags(GRANTS);
         if (types.size() > 1) {

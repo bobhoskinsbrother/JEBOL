@@ -69,26 +69,25 @@ class CryptPortLifecycleFromTheSourceTest {
     @Test
     @DisplayName("the key and the vector do not stay in the specification")
     void keepsTheKeyAndTheVectorOutOfTheSpecification() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 p: open make port! [
                     scheme: 'crypt algorithm: 'AES-128-CBC
                     key: %s init-vector: %s
                 ]
-                reduce [p/spec/key p/spec/init-vector p/spec/ref]"""
-                .formatted(KEY, VECTOR)))
+                reduce [p/spec/key p/spec/init-vector p/spec/ref]""", KEY, VECTOR)))
                 .isEqualTo("[_ _ crypt://AES-128-CBC#encrypt]");
     }
 
     @Test
     @DisplayName("and the port still has them, so the key went somewhere")
     void keepsTheKeySomewhere() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 p: open make port! [
                     scheme: 'crypt algorithm: 'AES-128-CBC
                     key: %s init-vector: %s
                 ]
                 write p %s
-                enbase/flat read p 16""".formatted(KEY, VECTOR, BLOCK)))
+                enbase/flat read p 16""", KEY, VECTOR, BLOCK)))
                 .isEqualTo("\"7649ABAC8119B246CEE98E9B12E9197D\"");
     }
 
@@ -174,35 +173,35 @@ class CryptPortLifecycleFromTheSourceTest {
     @Test
     @DisplayName("a key may be text where a vector may not")
     void takesTextForAKeyButNotForAVector() {
-        assertThat(answerTo(openOn("AES-128-ECB") + """
+        assertThat(answerTo(openOn("AES-128-ECB") + String.format("""
                 modify p 'key {abcdefghijklmnop}
                 write p %s
-                enbase/flat read p 16""".formatted(BLOCK)))
+                enbase/flat read p 16""", BLOCK)))
                 .isEqualTo("\"69E36F18733C673656624D6D8F18389B\"");
     }
 
     @Test
     @DisplayName("IV is the other spelling of INIT-VECTOR")
     void ivIsTheOtherSpellingOfInitVector() {
-        assertThat(answerTo(openOn("AES-128-CBC") + """
+        assertThat(answerTo(openOn("AES-128-CBC") + String.format("""
                 modify p 'key %s
                 modify p 'iv %s
                 write p %s
-                enbase/flat read p 16""".formatted(KEY, VECTOR, BLOCK)))
+                enbase/flat read p 16""", KEY, VECTOR, BLOCK)))
                 .isEqualTo("\"7649ABAC8119B246CEE98E9B12E9197D\"");
     }
 
     @Test
     @DisplayName("the algorithm can be changed on an open port")
     void changesTheAlgorithmOnAnOpenPort() {
-        assertThat(answerTo(openOn("AES-128-ECB") + """
+        assertThat(answerTo(openOn("AES-128-ECB") + String.format("""
                 modify p 'key %s
                 write p %s
                 first-answer: enbase/flat read p 16
                 modify p 'algorithm 'AES-256-ECB
                 modify p 'key #{000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F}
                 write p #{00112233445566778899AABBCCDDEEFF}
-                reduce [first-answer enbase/flat read p 16]""".formatted(KEY, BLOCK)))
+                reduce [first-answer enbase/flat read p 16]""", KEY, BLOCK)))
                 .isEqualTo("""
                         ["3AD77BB40D7A3660A89ECAF32466EF97" "8EA2B7CA516745BFEAFC49904B496089"]""");
     }

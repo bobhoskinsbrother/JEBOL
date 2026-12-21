@@ -32,7 +32,7 @@ public class CollectWordsNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            List<Value> found = ((AnyBlockValue) arguments.getFirst()).listWordsWritten(
+            List<Value> found = ((AnyBlockValue) arguments.get(0)).listWordsWritten(
                     refinements.contains("deep"), refinements.contains("set"));
             Value ignoring = readIgnoredWords(arguments, refinements);
             Set<String> known = collectNamesIn(ignoring);

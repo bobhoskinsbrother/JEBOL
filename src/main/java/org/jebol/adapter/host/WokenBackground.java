@@ -7,6 +7,7 @@ import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.Scheduled;
 import org.jebol.domain.host.Timing;
+import org.jebol.domain.value.Lists;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -87,7 +88,7 @@ public final class WokenBackground implements BackgroundPort {
 
     @Override
     public List<Scheduled> listScheduled() {
-        return kept.read().stream().map(firing -> new Scheduled(firing, false)).toList();
+        return kept.read().stream().map(firing -> new Scheduled(firing, false)).collect(Lists.snapshot());
     }
 
     @Override
@@ -133,7 +134,7 @@ public final class WokenBackground implements BackgroundPort {
     }
 
     private List<Firing> jobs() {
-        return kept.read().stream().filter(firing -> firing.kind() == Firing.Kind.JOB).toList();
+        return kept.read().stream().filter(firing -> firing.kind() == Firing.Kind.JOB).collect(Lists.snapshot());
     }
 
     private LocalDateTime nextDue(Firing job, Map<String, LocalDateTime> fired) {

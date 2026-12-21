@@ -36,7 +36,7 @@ public class DehexNative extends PercentEncodingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value value = arguments.getFirst();
+            Value value = arguments.get(0);
             return asSameKindAs(value, encodings.percentDecode(
                     textOf(value),
                     escapeCharacterIn(arguments, refinements),

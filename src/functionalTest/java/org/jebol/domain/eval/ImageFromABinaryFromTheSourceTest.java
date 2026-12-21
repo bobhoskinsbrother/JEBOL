@@ -62,13 +62,13 @@ class ImageFromABinaryFromTheSourceTest {
     class TheWidth {
 
         private String sizesFor(String counts) {
-            return answerTo("""
+            return answerTo(String.format("""
                     sizes: copy []
                     foreach many [%s][
                         picture: to image! head insert/dup copy #{} #{01020304} many
                         append sizes picture/size
                     ]
-                    sizes""".formatted(counts));
+                    sizes""", counts));
         }
 
         @Test

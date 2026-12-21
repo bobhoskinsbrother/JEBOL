@@ -17,6 +17,7 @@ import org.jebol.application.Interpreter;
 import org.jebol.application.ListedFiles;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.ImagePort;
+import org.jebol.domain.value.Lists;
 import org.jebol.tls.LocalTlsServer;
 import org.jebol.tls.LocalTlsServer.Identity;
 import org.jebol.tls.TestCertificates;
@@ -42,6 +43,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -79,7 +81,7 @@ class AndroidPortsThroughRebolTest {
 
     private static void deleteBeneath(Path folder) throws IOException {
         try (var held = Files.walk(folder)) {
-            for (Path each : held.sorted(java.util.Comparator.reverseOrder()).toList()) {
+            for (Path each : held.sorted(java.util.Comparator.reverseOrder()).collect(Lists.snapshot())) {
                 if (!each.equals(folder)) {
                     Files.delete(each);
                 }
@@ -248,7 +250,7 @@ class AndroidPortsThroughRebolTest {
             serving.setDaemon(true);
             serving.start();
 
-            String answer = run(app(), """
+            String answer = run(app(), String.format(Locale.ROOT, """
                     got: copy #{}
                     port: open tcp://127.0.0.1:%d
                     port/awake: func [event] [
@@ -262,7 +264,7 @@ class AndroidPortsThroughRebolTest {
                     ]
                     wait [port 30]
                     close port
-                    {from the device} = to string! got""".formatted(server.getLocalPort()));
+                    {from the device} = to string! got""", server.getLocalPort()));
 
             assertThat(answer).isEqualTo("#(true)");
             assertThat(taken).hasValue(1);
@@ -299,12 +301,12 @@ class AndroidPortsThroughRebolTest {
                 close secure
                 either reason [reason] [to logic! find body {checked connection}]""";
         try (LocalTlsServer server = new LocalTlsServer(identity, "TLSv1.3")) {
-            assertThat(run(app(), open.formatted(server.port()))).isNotEqualTo("#(true)");
+            assertThat(run(app(), String.format(Locale.ROOT, open, server.port()))).isNotEqualTo("#(true)");
 
             Interpreter trusting = Interpreter.createOn(appPorts().withCertificateAuthority(new JavaCertificateAuthority(
                     fixtures.trustOnly("test-root"), Clock.fixed(FIXTURE_TIME, ZoneOffset.UTC))),
                     printed, AppSession.appBounds());
-            assertThat(run(trusting, open.formatted(server.port()))).isEqualTo("#(true)");
+            assertThat(run(trusting, String.format(Locale.ROOT, open, server.port()))).isEqualTo("#(true)");
         }
     }
 

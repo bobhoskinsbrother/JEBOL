@@ -39,7 +39,7 @@ public class DhNative extends CipherNative {
                 throw Raised.of(EvaluationFailure.BAD_REFINES);
             }
             Optional<DiffieHellmanKey> key = readKeyHeldBy(
-                    arguments.getFirst(), DHM_HANDLE_TYPE, DiffieHellmanKey.class)
+                    arguments.get(0), DHM_HANDLE_TYPE, DiffieHellmanKey.class)
                     .filter(held -> !held.released());
             if (key.isEmpty()) {
                 return NoneValue.none();

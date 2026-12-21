@@ -22,6 +22,6 @@ public class NotNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                LogicValue.of(!arguments.getFirst().isTruthy());
+                LogicValue.of(!arguments.get(0).isTruthy());
     }
 }

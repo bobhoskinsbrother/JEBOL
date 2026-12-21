@@ -19,6 +19,7 @@ import org.jebol.domain.value.EventCatalogue;
 import org.jebol.domain.value.EventValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.JavaObjectValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.Molder;
 import org.jebol.domain.value.NoneValue;
@@ -48,7 +49,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.SequencedSet;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -88,7 +88,7 @@ public final class Ports {
 
     private String modeTableSource = "";
 
-    private SequencedSet<String> consoleModes = new LinkedHashSet<>();
+    private Set<String> consoleModes = new LinkedHashSet<>();
 
     public Ports(GrantedServices granted, DigestPort digests) {
         this.granted = granted;
@@ -104,11 +104,11 @@ public final class Ports {
         this.consoleModes = listConsoleModesInModeTable();
     }
 
-    public SequencedSet<String> consoleModes() {
+    public Set<String> consoleModes() {
         return consoleModes;
     }
 
-    private SequencedSet<String> listConsoleModesInModeTable() {
+    private Set<String> listConsoleModesInModeTable() {
         List<Value> rows = declarations.rowsBelowHeader(modeTableSource);
         for (int at = 0; at + 1 < rows.size(); at++) {
             if (rows.get(at) instanceof AnyWordValue heading
@@ -120,8 +120,8 @@ public final class Ports {
         return new LinkedHashSet<>();
     }
 
-    private SequencedSet<String> listWordsIn(AnyBlockValue listed) {
-        SequencedSet<String> named = new LinkedHashSet<>();
+    private Set<String> listWordsIn(AnyBlockValue listed) {
+        Set<String> named = new LinkedHashSet<>();
         for (Value each : listed.remaining()) {
             if (each instanceof AnyWordValue word) {
                 named.add(word.canonical());
@@ -271,7 +271,7 @@ public final class Ports {
 
     private Value shapeConsoleLine(String line, PortRequest asked) {
         if (asked.refinements().contains("lines")) {
-            return BlockValue.ofLines(TextLines.of(line).stream().<Value>map(StringValue::of).toList());
+            return BlockValue.ofLines(TextLines.of(line).stream().<Value>map(StringValue::of).collect(Lists.snapshot()));
         }
         if (asked.refinements().contains("string")) {
             return StringValue.of(line);
@@ -293,7 +293,7 @@ public final class Ports {
                 .orElse(whole);
         port.setField("data", StringValue.of(copied));
         if (asked.refinements().contains("lines")) {
-            return BlockValue.ofLines(TextLines.of(copied).stream().<Value>map(StringValue::of).toList());
+            return BlockValue.ofLines(TextLines.of(copied).stream().<Value>map(StringValue::of).collect(Lists.snapshot()));
         }
         return StringValue.of(copied);
     }
@@ -395,8 +395,7 @@ public final class Ports {
 
     private Value listNamesIn(FilePort files, String path) {
         return BlockValue.of(files.listFileNames(path).stream()
-                .<Value>map(FileValue::of)
-                .toList());
+                .<Value>map(FileValue::of).collect(Lists.snapshot()));
     }
 
     private Value asTextWhereAskedFor(Value read, Set<String> refinements) {

@@ -44,11 +44,11 @@ public class EcdhNative extends CipherNative {
         return (arguments, evaluator, context, refinements) -> {
             refuseMoreThanOneThingAtOnce(refinements);
             if (refinements.contains("init")) {
-                return makeCurveKeyOn(arguments.getFirst(),
+                return makeCurveKeyOn(arguments.get(0),
                         ((AnyWordValue) arguments.get(1)).canonical(), evaluator);
             }
             Optional<EllipticCurveKey> key = readKeyHeldBy(
-                    arguments.getFirst(), ECDH_HANDLE_TYPE, EllipticCurveKey.class)
+                    arguments.get(0), ECDH_HANDLE_TYPE, EllipticCurveKey.class)
                     .filter(held -> !held.released());
             if (key.isEmpty()) {
                 return NoneValue.none();

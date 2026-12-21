@@ -43,7 +43,7 @@ public record TupleValue(int[] segments) implements Value, PathTarget {
     public String writeInHex(HexWidth width) {
         StringBuilder hex = new StringBuilder();
         for (int segment : segments) {
-            hex.append("%02X".formatted(segment));
+            hex.append(String.format("%02X", segment));
         }
         for (int padded = segments.length; padded < MINIMUM_SHOWN_SEGMENTS; padded++) {
             hex.append("00");

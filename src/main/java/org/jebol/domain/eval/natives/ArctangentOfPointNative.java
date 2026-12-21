@@ -28,7 +28,7 @@ public class ArctangentOfPointNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                ((PairValue) arguments.getFirst())
+                ((PairValue) arguments.get(0))
                         .measureAngleFromOrigin(refinements.contains("radians"));
     }
 }

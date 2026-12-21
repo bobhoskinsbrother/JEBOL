@@ -8,6 +8,7 @@ import org.jebol.domain.value.Context;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.GobStorage;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.Raised;
@@ -69,7 +70,7 @@ public final class EffectRefusal {
             if (read.isEmpty()) {
                 return;
             }
-            if (read.getFirst() instanceof AnyWordValue command) {
+            if (Lists.first(read) instanceof AnyWordValue command) {
                 obey(command.canonical(), read.subList(1, read.size()));
             }
             if (standing.index() <= left.index()) {
@@ -93,7 +94,7 @@ public final class EffectRefusal {
             throw Raised.of(EvaluationFailure.FEATURE_NA);
         }
         if (PUSH.equals(command) && !arguments.isEmpty()
-                && arguments.getFirst() instanceof AnyBlockValue inside) {
+                && Lists.first(arguments) instanceof AnyBlockValue inside) {
             readCommands(inside);
         }
     }

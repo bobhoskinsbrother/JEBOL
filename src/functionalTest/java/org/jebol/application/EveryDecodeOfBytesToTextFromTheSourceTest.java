@@ -3,7 +3,6 @@ package org.jebol.application;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.List;
 
@@ -78,11 +77,11 @@ class EveryDecodeOfBytesToTextFromTheSourceTest {
     }
 
     private static void writeFile(Path directory, String name, String digits) throws Exception {
-        Files.write(directory.resolve(name), HexFormat.of().parseHex(digits));
+        Files.write(directory.resolve(name), HexBytes.parse(digits));
     }
 
     private static byte[] hex(String digits) {
-        return HexFormat.of().parseHex(digits);
+        return HexBytes.parse(digits);
     }
 
     @Nested

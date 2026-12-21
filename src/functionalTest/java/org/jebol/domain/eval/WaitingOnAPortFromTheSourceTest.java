@@ -4,6 +4,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
+import org.jebol.domain.value.Lists;
 import org.jebol.tcp.ACannedPeer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -78,10 +79,10 @@ class WaitingOnAPortFromTheSourceTest {
     @Test
     @DisplayName("the probe's transcript holds every scenario the probe runs")
     void theTranscriptIsWhole() throws IOException {
-        List<String> answered = whatARealRebolAnswered().map(arguments -> (String) arguments.get()[0]).toList();
+        List<String> answered = whatARealRebolAnswered().map(arguments -> (String) arguments.get()[0]).collect(Lists.snapshot());
 
         assertThat(answered).hasSize(13);
-        assertThat(readResource("/tcp/waiting.r3")).contains(answered.stream().map(name -> name + " [").toList());
+        assertThat(readResource("/tcp/waiting.r3")).contains(answered.stream().map(name -> name + " [").collect(Lists.snapshot()));
     }
 
     @Test
@@ -102,7 +103,7 @@ class WaitingOnAPortFromTheSourceTest {
         assertThat(answerFrom(peer, "read http://example.com")).isEqualTo("\"hello\"");
         assertThat(peer.namesLookedUp()).containsExactly("example.com");
         assertThat(peer.addressesReached()).containsExactly(ACannedPeer.ITS_ADDRESS + ":80");
-        assertThat(peer.whatItWasSent().getFirst()).startsWith("GET / HTTP/1.1");
+        assertThat(Lists.first(peer.whatItWasSent())).startsWith("GET / HTTP/1.1");
     }
 
     @Test
@@ -114,7 +115,7 @@ class WaitingOnAPortFromTheSourceTest {
                 \r
                 hi""");
         answerFrom(peer, "read http://example.com/some/path");
-        assertThat(peer.whatItWasSent().getFirst())
+        assertThat(Lists.first(peer.whatItWasSent()))
                 .contains("GET /some/path HTTP/1.1")
                 .contains("Host: example.com");
     }

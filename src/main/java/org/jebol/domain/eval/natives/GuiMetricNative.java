@@ -53,11 +53,11 @@ public class GuiMetricNative extends ScreenNative {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.WINDOWS);
             Optional<Value> setTo = refinementArgument("set", 0, arguments, refinements);
-            Optional<WindowArrangement> arrangement = findArrangementNamedBy(arguments.getFirst());
+            Optional<WindowArrangement> arrangement = findArrangementNamedBy(arguments.get(0));
             if (setTo.isPresent() && arrangement.isPresent()) {
                 return arrange(evaluator.ports().screen(), setTo.get(), arrangement.get());
             }
-            ScreenMetric metric = readMetricNamedBy(arguments.getFirst());
+            ScreenMetric metric = readMetricNamedBy(arguments.get(0));
             int display = displayAskedFor(arguments, refinements);
             return measure(evaluator.ports().screen(), metric, display);
         };

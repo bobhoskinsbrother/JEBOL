@@ -45,7 +45,7 @@ public class CompressNative extends CompressionNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             String method = readKnownCompression(arguments.get(1), evaluator);
-            Value data = arguments.getFirst();
+            Value data = arguments.get(0);
             Optional<Value> levelAsked = refinementArgument("level", 0, arguments, refinements);
             byte[] octets = readOctetsWithinAnyPart(data, arguments, refinements);
             Optional<CompressionMethod> registered = evaluator.compressionMethods().find(method);

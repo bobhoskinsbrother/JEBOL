@@ -2,6 +2,7 @@ package org.jebol.domain.date;
 
 import org.jebol.domain.eval.Comparison;
 import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.DateValue;
@@ -67,7 +68,7 @@ public final class DateFactory {
         }
         List<Value> after;
         DateValue calendar;
-        if (parts.getFirst() instanceof DateValue already) {
+        if (Lists.first(parts) instanceof DateValue already) {
             calendar = already;
             if (parts.size() == 1) {
                 return calendar;
@@ -145,14 +146,14 @@ public final class DateFactory {
         if (after.isEmpty()) {
             return 0;
         }
-        if (after.getFirst() instanceof TimeValue) {
+        if (Lists.first(after) instanceof TimeValue) {
             return 1;
         }
-        return after.getFirst() instanceof IntegerValue ? 3 : 0;
+        return Lists.first(after) instanceof IntegerValue ? 3 : 0;
     }
 
     private static TimeValue readClock(List<Value> written, List<Value> whole) {
-        if (written.size() == 1 && written.getFirst() instanceof TimeValue already) {
+        if (written.size() == 1 && Lists.first(written) instanceof TimeValue already) {
             return already;
         }
         if (!(written.get(0) instanceof IntegerValue(long magnitude1))
@@ -180,13 +181,13 @@ public final class DateFactory {
         if (left.isEmpty()) {
             return Optional.empty();
         }
-        if (left.size() > 1 || !(left.getFirst() instanceof TimeValue(long nanoseconds))) {
+        if (left.size() > 1 || !(Lists.first(left) instanceof TimeValue(long nanoseconds))) {
             throw refuse(whole);
         }
         long minutes = nanoseconds
                 / (SECONDS_IN_MINUTE * TimeValue.NANOSECONDS_PER_SECOND);
         if (Math.abs(minutes) > FURTHEST_ZONE_MINUTES) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, left.getFirst());
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, Lists.first(left));
         }
         return Optional.of((int) minutes);
     }

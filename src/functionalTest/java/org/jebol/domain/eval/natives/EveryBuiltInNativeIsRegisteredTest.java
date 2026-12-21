@@ -1,6 +1,7 @@
 package org.jebol.domain.eval.natives;
 
 import com.tngtech.archunit.core.domain.JavaClass;
+import org.jebol.domain.value.Lists;
 import org.jebol.testing.RunsOn;
 import org.jebol.testing.TestTarget;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -39,8 +40,7 @@ class EveryBuiltInNativeIsRegisteredTest {
         String classesDirs = System.getProperty("jebol.mainClassesDirs");
         List<Path> paths = Arrays.stream(classesDirs.split(File.pathSeparator))
                 .map(Path::of)
-                .filter(Files::isDirectory)
-                .toList();
+                .filter(Files::isDirectory).collect(Lists.snapshot());
         List<DefaultNative> found = new ArrayList<>();
         for (JavaClass each : new ClassFileImporter()
                 .withImportOption(new ImportOption.DoNotIncludeTests())
@@ -131,7 +131,7 @@ class EveryBuiltInNativeIsRegisteredTest {
                         + "asserting nothing; check jebol.mainClassesDirs")
                 .isNotEmpty();
 
-        List<String> names = defined.stream().map(DefaultNative::nativeName).toList();
+        List<String> names = defined.stream().map(DefaultNative::nativeName).collect(Lists.snapshot());
 
         assertThat(whatTheInterpreterKnows(names))
                 .as("these are written as a DefaultNative but no call to "
@@ -144,8 +144,7 @@ class EveryBuiltInNativeIsRegisteredTest {
     @DisplayName("each one declares the name it registers under exactly once")
     void noTwoDefinitionsClaimTheSameName() {
         List<String> names = everyDefinitionOnTheClasspath().stream()
-                .map(DefaultNative::nativeName)
-                .toList();
+                .map(DefaultNative::nativeName).collect(Lists.snapshot());
 
         assertThat(names)
                 .as("two definitions under one name means whichever registers "

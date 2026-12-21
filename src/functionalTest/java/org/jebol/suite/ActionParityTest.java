@@ -2,6 +2,7 @@ package org.jebol.suite;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -177,7 +178,7 @@ class ActionParityTest {
         Map<String, Set<String>> armsOf = new LinkedHashMap<>();
         Map<String, Set<String>> declaredFor = new LinkedHashMap<>();
         Map<String, Set<String>> typesets = new LinkedHashMap<>();
-        for (String line : factFile().lines().toList()) {
+        for (String line : factFile().lines().collect(Lists.snapshot())) {
             if (line.startsWith("TYPESET ")) {
                 String[] parts = line.substring("TYPESET ".length()).split("\\|");
                 typesets.put(parts[0].trim(),

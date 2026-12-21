@@ -15,41 +15,12 @@ Ordered by importance.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
 
-### 19. Android 13 and 14: lowering the floor from API 35 to API 33
+### 19. Support Android 13 and 14
 
-The owner, 2026-11-25: a third phone joins CI, an older one whose last
-Android is 13, beside the two on Android 17. Decision 73 set API 35
-(Android 15) as the floor, knowing it left most phones out, because
-Android 15 is the first with `SequencedCollection`:
-the core calls `getFirst`, `getLast` and `reversed` about four hundred
-times. This goal takes the floor to API 33 (Android 13) and amends
-decision 73.
-
-1. *What D8 already does.* Android's compiler backports some newer
-   library methods to older API levels. Check, with the AGP the build
-   uses, which of `getFirst`, `getLast`, `removeFirst`, `removeLast`,
-   `addFirst`, `addLast` and `reversed` it backports on `List`, `Deque`
-   and the other sequenced types, by building with `minSdk = 33` and
-   reading what D8 reports, not by reading release notes.
-2. *What is left.* Every call D8 does not backport, and every other
-   API 34 or 35 call in the core, the Android adapters, the app and the
-   SQLite extension, listed from `lint`'s `NewApi` check at `minSdk = 33`.
-   Each is replaced by one the core already has, or by a small helper of
-   the core's own; the core stays at Java 21 for the desktop and TeaVM.
-3. *What Android 13 and 14 do differently.* Notifications need
-   `POST_NOTIFICATIONS` from 33 (decision 82 asks for it); predictive
-   back, edge-to-edge and the foreground service types decision 81 names change
-   at 34 and 35. Each difference gets a test, which the Android 13 phone
-   runs on 13 and the others on 17.
-4. *CI.* The Android 13 phone is plugged into the CI machine and left out of
-   its runs. It joins them through the phones
-   role and `jebol-phone`, with the same rules as the others (testing
-   settings only, never wiped), so every run covers Android 13 and 17.
-
-**Done when** the app, its test APKs and the SQLite extension build at
-`minSdk = 33` with no `NewApi` warning, the full `androidTests` passes in
-CI on the Android 13 phone beside the two on Android 17, and decision 73
-says Android 13.
+Verify that CI passes `allTests` and the full `androidTests` with the
+Pixel 4a on Android 13 taking batches alongside both Android 17 phones.
+Check `phoneUnchanged` for all three devices. Fix any failures on the
+affected platform before closing this goal.
 
 ### 8. What the command line does differently from r3
 

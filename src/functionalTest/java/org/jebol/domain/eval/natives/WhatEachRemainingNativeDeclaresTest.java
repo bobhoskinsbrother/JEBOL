@@ -133,7 +133,7 @@ class WhatEachRemainingNativeDeclaresTest {
             assertThat(also).extracting(Parameter::name).containsExactly("value1", "value2");
             List<Parameter> toValue = new ToValueNative().parametersAsWritten();
             assertThat(toValue).extracting(Parameter::name).containsExactly("value");
-            for (Parameter each : List.of(also.get(0), also.get(1), toValue.getFirst())) {
+            for (Parameter each : List.of(also.get(0), also.get(1), Lists.first(toValue))) {
                 for (Datatype datatype : TypesetValue.ANY_TYPE.members()) {
                     assertThat(each.accepts(datatype)).as(datatype.literalSpelling()).isTrue();
                 }
@@ -153,7 +153,7 @@ class WhatEachRemainingNativeDeclaresTest {
         @Test
         @DisplayName("trace's mode is an integer or a logic and nothing else")
         void traceTakesAnIntegerOrALogic() {
-            Parameter mode = new TraceNative().parametersAsWritten().getFirst();
+            Parameter mode = Lists.first(new TraceNative().parametersAsWritten());
             assertThat(mode.name()).isEqualTo("mode");
             assertThat(mode.accepts(IntegerValue.TYPE)).isTrue();
             assertThat(mode.accepts(LogicValue.TYPE)).isTrue();
@@ -180,11 +180,11 @@ class WhatEachRemainingNativeDeclaresTest {
         @Test
         @DisplayName("do-callback takes an event and do-commands a block")
         void doCallbackTakesAnEventAndDoCommandsABlock() {
-            Parameter event = new DoCallbackNative().parametersAsWritten().getFirst();
+            Parameter event = Lists.first(new DoCallbackNative().parametersAsWritten());
             assertThat(event.name()).isEqualTo("event");
             assertThat(event.accepts(EventValue.TYPE)).isTrue();
             assertThat(event.accepts(IntegerValue.TYPE)).isFalse();
-            Parameter commands = new DoCommandsNative().parametersAsWritten().getFirst();
+            Parameter commands = Lists.first(new DoCommandsNative().parametersAsWritten());
             assertThat(commands.name()).isEqualTo("commands");
             assertThat(commands.accepts(BlockValue.TYPE)).isTrue();
             assertThat(commands.accepts(ParenValue.TYPE)).isFalse();

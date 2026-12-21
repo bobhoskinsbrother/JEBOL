@@ -19,7 +19,7 @@ final class KeysAlikeApartFromCase {
 
     Value findFirstStoredLike(Value wanted) {
         List<Value> alike = storedByFolding.getOrDefault(fold(wanted), List.of());
-        return alike.isEmpty() ? NoneValue.none() : alike.getFirst();
+        return alike.isEmpty() ? NoneValue.none() : Lists.first(alike);
     }
 
     void add(Value stored) {
@@ -29,8 +29,7 @@ final class KeysAlikeApartFromCase {
     void remove(Value stored) {
         Object folding = fold(stored);
         List<Value> remaining = storedByFolding.getOrDefault(folding, List.of()).stream()
-                .filter(alike -> !alike.equals(stored))
-                .toList();
+                .filter(alike -> !alike.equals(stored)).collect(Lists.snapshot());
         if (remaining.isEmpty()) {
             storedByFolding.remove(folding);
         } else {
@@ -43,7 +42,7 @@ final class KeysAlikeApartFromCase {
     }
 
     private List<Value> join(List<Value> earlier, List<Value> later) {
-        return Stream.concat(earlier.stream(), later.stream()).toList();
+        return Stream.concat(earlier.stream(), later.stream()).collect(Lists.snapshot());
     }
 
     private Object fold(Value key) {

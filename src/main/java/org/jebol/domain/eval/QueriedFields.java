@@ -7,6 +7,7 @@ import org.jebol.domain.value.Context;
 import org.jebol.domain.value.Datatype;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.GetWordValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.Raised;
@@ -51,7 +52,7 @@ public abstract class QueriedFields {
     }
 
     private Value listNames() {
-        return BlockValue.of(names().stream().<Value>map(WordValue::of).toList());
+        return BlockValue.of(names().stream().<Value>map(WordValue::of).collect(Lists.snapshot()));
     }
 
     private Value answerEachOf(AnyBlockValue several) {

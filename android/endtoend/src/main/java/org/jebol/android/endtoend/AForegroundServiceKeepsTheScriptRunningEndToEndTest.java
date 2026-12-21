@@ -29,7 +29,7 @@ class AForegroundServiceKeepsTheScriptRunningEndToEndTest {
     @Test
     @DisplayName("with a foreground-service, the script's timer and network go on off screen in forced Doze")
     void theTimerAndNetworkGoOnInDoze() {
-        app = TheApp.launchedAfresh("""
+        app = TheApp.launchedAfresh(String.format("""
                 foreground-service "Counting"
                 n: 0
                 forever [
@@ -37,7 +37,7 @@ class AForegroundServiceKeepsTheScriptRunningEndToEndTest {
                     print rejoin ["tick " n " " either error? e: try [read/string http://%s:%s/] [form e/id] ["reached"]]
                     wait 2
                 ]
-                """.formatted(TheHost.address(), TheHost.port("hostPlainPort")));
+                """, TheHost.address(), TheHost.port("hostPlainPort")));
         int before = tickIn(app.waitForLineStarting("tick ", PATIENCE));
 
         app.pressHome();

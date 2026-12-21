@@ -39,7 +39,7 @@ public class IndexAction extends SeriesOrFileAction {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case NoneValue nothing -> nothing;
             case ImageValue picture when refinements.contains("xy") ->
                     picture.findWhereItStands(COUNTING_FROM_ONE);

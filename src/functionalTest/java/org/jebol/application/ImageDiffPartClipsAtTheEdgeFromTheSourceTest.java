@@ -17,9 +17,9 @@ class ImageDiffPartClipsAtTheEdgeFromTheSourceTest {
             """;
 
     private static String compare(String corner, String size) {
-        String source = WHITE_OVER_BLACK_AND_WHITE + """
+        String source = WHITE_OVER_BLACK_AND_WHITE + String.format("""
                 r: try [image-diff/part i1 i2 %s %s]
-                either error? r [reduce [r/id r/arg1]] [r]""".formatted(corner, size);
+                either error? r [reduce [r/id r/arg1]] [r]""", corner, size);
         Interpreter interpreter = AnInterpreter.create();
         interpreter.defineNewWordsIn(source);
         return interpreter.display(interpreter.run(source));

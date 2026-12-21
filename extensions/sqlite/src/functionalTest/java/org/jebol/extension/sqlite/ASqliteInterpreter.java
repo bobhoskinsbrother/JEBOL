@@ -6,6 +6,7 @@ import org.jebol.application.Bounds;
 import org.jebol.application.ExtensionProvider;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
+import org.jebol.domain.value.Lists;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -89,6 +90,6 @@ final class ASqliteInterpreter {
     }
 
     static List<String> linesOf(String text) {
-        return text.replace("\r\n", "\n").lines().toList();
+        return text.replace("\r\n", "\n").lines().collect(Lists.snapshot());
     }
 }

@@ -17,8 +17,8 @@ class TimeArithmeticFromTheSourceTest {
     }
 
     private static String errorFrom(String source) {
-        return answerTo("""
-                e: try [%s] either error? e [e/id] ['no-error]""".formatted(source));
+        return answerTo(String.format("""
+                e: try [%s] either error? e [e/id] ['no-error]""", source));
     }
 
     @Nested

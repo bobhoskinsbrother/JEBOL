@@ -48,10 +48,10 @@ class CompressionCatalogueFromTheSourceTest {
     @ValueSource(strings = {"lzw", "crush", "lzav", "lz4", "lzma", "br"})
     @DisplayName("a method of R3's Bulk product that the core leaves out is an invalid argument naming it, to both, as R3's Core product answers")
     void raisesInvalidArgForAMethodTheCoreLeavesOut(String method) {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 first-raised: try [compress "test" '%1$s]
                 second-raised: try [decompress #{00010203} '%1$s]
-                reduce [first-raised/id first-raised/arg1 second-raised/id second-raised/arg1]""".formatted(method)))
-                .isEqualTo("[invalid-arg %1$s invalid-arg %1$s]".formatted(method));
+                reduce [first-raised/id first-raised/arg1 second-raised/id second-raised/arg1]""", method)))
+                .isEqualTo(String.format("[invalid-arg %1$s invalid-arg %1$s]", method));
     }
 }

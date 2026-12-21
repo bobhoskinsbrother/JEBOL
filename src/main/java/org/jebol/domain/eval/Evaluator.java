@@ -118,7 +118,7 @@ public final class Evaluator {
     }
 
     public List<OpenCall> callsInProgress() {
-        return functionsBeingRun.stream().map(RunningFunction::describe).toList();
+        return functionsBeingRun.stream().map(RunningFunction::describe).collect(Lists.snapshot());
     }
 
     public List<String> nameEveryCallOpenInnermostFirst() {
@@ -824,8 +824,7 @@ public final class Evaluator {
             return raised;
         }
         List<Value> chain = nameEveryCallOpen(frames).stream()
-                .<Value>map(WordValue::of)
-                .toList();
+                .<Value>map(WordValue::of).collect(Lists.snapshot());
         Value nearest = null;
         for (Frame open : listEveryCallOpenInnermostFirst(frames)) {
             PendingCall running = open.callBeingMade;
@@ -1153,7 +1152,7 @@ public final class Evaluator {
                 yield produced instanceof AnyFunctionValue
                         && built.canReevaluateResult()
                         && !ordered.isEmpty()
-                        && asksForReEvaluation(ordered.getFirst())
+                        && asksForReEvaluation(Lists.first(ordered))
                         ? reEvaluate(frame, frames, produced)
                         : StepOutcome.of(produced);
             }
@@ -1398,7 +1397,7 @@ public final class Evaluator {
         try {
             writeThroughLastSegment(frame, path, place, written);
         } catch (Raised refused) {
-            throw refuseAt(refused, path, segments.getLast());
+            throw refuseAt(refused, path, Lists.last(segments));
         }
     }
 
@@ -1890,7 +1889,7 @@ public final class Evaluator {
 
     private static Value joinOntoPath(AnyStringValue path, Value segment) {
         StringBuilder built = new StringBuilder(path.text());
-        if (built.isEmpty() || built.charAt(built.length() - 1) != '/') {
+        if (built.length() == 0 || built.charAt(built.length() - 1) != '/') {
             built.append('/');
         }
         String added = segment instanceof AnyStringValue text

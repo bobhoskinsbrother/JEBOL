@@ -33,9 +33,9 @@ public class SortAction extends DefaultNative implements ActionValue {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            if (!(arguments.getFirst() instanceof RebolSeries series)
-                    || arguments.getFirst() instanceof ImageValue) {
-                return refuseDatatype(arguments.getFirst());
+            if (!(arguments.get(0) instanceof RebolSeries series)
+                    || arguments.get(0) instanceof ImageValue) {
+                return refuseDatatype(arguments.get(0));
             }
             Optional<Value> comparator = refinementArgument("compare", 0, arguments, refinements);
             Optional<Value> partCount = refinementArgument("part", 0, arguments, refinements);

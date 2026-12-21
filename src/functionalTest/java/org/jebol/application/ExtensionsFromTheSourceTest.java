@@ -11,6 +11,7 @@ import org.jebol.domain.value.ErrorCategory;
 import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.HandleFields;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.MoldedInsideHandle;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.NoneValue;
@@ -48,18 +49,18 @@ class ExtensionsFromTheSourceTest {
     private final List<String> typesSeen = new ArrayList<>();
 
     private Value doubleTheValue(Command call) {
-        return IntegerValue.of(((IntegerValue) call.arguments().getFirst()).magnitude() * 2);
+        return IntegerValue.of(((IntegerValue) Lists.first(call.arguments())).magnitude() * 2);
     }
 
     private Extension demo() {
         return new Extension("demo", "1.2.3", List.of(
                 new ExtensionCommand("twice", "{Doubles a whole number.} value [integer!]", this::doubleTheValue),
                 new ExtensionCommand("shout", "text [string!] /twice {Says it again.}", call -> {
-                    String loud = ((StringValue) call.arguments().getFirst()).text().toUpperCase(Locale.ROOT);
+                    String loud = ((StringValue) Lists.first(call.arguments())).text().toUpperCase(Locale.ROOT);
                     return StringValue.of(call.refinements().contains("twice") ? loud + " " + loud : loud);
                 }),
                 new ExtensionCommand("kind-of", "value", call -> {
-                    typesSeen.add(call.arguments().getFirst().datatype().literalSpelling());
+                    typesSeen.add(Lists.first(call.arguments()).datatype().literalSpelling());
                     return UnsetValue.unset();
                 }),
                 new ExtensionCommand("a-file", "", call -> FileValue.of("made.txt")),
@@ -71,7 +72,7 @@ class ExtensionsFromTheSourceTest {
                     throw new IllegalStateException("the camera fell over");
                 }),
                 new ExtensionCommand("run-it", "code [block!]",
-                        call -> call.evaluate((AnyBlockValue) call.arguments().getFirst()))));
+                        call -> call.evaluate((AnyBlockValue) Lists.first(call.arguments())))));
     }
 
     private Interpreter makeAnInterpreterWith(Extension... extensions) {
@@ -88,9 +89,9 @@ class ExtensionsFromTheSourceTest {
     }
 
     private String readTheRefusalIn(Interpreter interpreter, String source) {
-        return answerTo(interpreter, """
+        return answerTo(interpreter, String.format("""
                 e: try [%s]
-                either error? e [reduce [e/id e/arg1 e/arg2 e/arg3]] ['no-error]""".formatted(source));
+                either error? e [reduce [e/id e/arg1 e/arg2 e/arg3]] ['no-error]""", source));
     }
 
     @Nested
@@ -271,7 +272,7 @@ class ExtensionsFromTheSourceTest {
             Extension clashing = new Extension("clash", "1.0.0", List.of(
                     new ExtensionCommand("secure", "policy", call -> UnsetValue.unset())));
 
-            assertThat(makeAnInterpreterWith(clashing).extensions().getFirst().refusal()).contains("already-used");
+            assertThat(Lists.first(makeAnInterpreterWith(clashing).extensions()).refusal()).contains("already-used");
         }
 
         @Test
@@ -322,7 +323,7 @@ class ExtensionsFromTheSourceTest {
             Extension broken = new Extension("broken", "1.0.0", List.of(
                     new ExtensionCommand("oops", "value [integer!", call -> UnsetValue.unset())));
 
-            assertThat(makeAnInterpreterWith(broken).extensions().getFirst().refusal()).contains("bad-extension");
+            assertThat(Lists.first(makeAnInterpreterWith(broken).extensions()).refusal()).contains("bad-extension");
         }
 
         @Test
@@ -331,7 +332,7 @@ class ExtensionsFromTheSourceTest {
             Extension broken = new Extension("broken", "one", List.of(
                     new ExtensionCommand("fine-word", "", call -> UnsetValue.unset())));
 
-            assertThat(makeAnInterpreterWith(broken).extensions().getFirst().refusal()).contains("bad-extension");
+            assertThat(Lists.first(makeAnInterpreterWith(broken).extensions()).refusal()).contains("bad-extension");
         }
 
         @Test
@@ -339,7 +340,7 @@ class ExtensionsFromTheSourceTest {
         void refuseABlankName() {
             Extension nameless = new Extension(" ", "1.0.0", List.of());
 
-            assertThat(makeAnInterpreterWith(nameless).extensions().getFirst().refusal()).contains("bad-extension");
+            assertThat(Lists.first(makeAnInterpreterWith(nameless).extensions()).refusal()).contains("bad-extension");
         }
 
         @Test
@@ -349,7 +350,7 @@ class ExtensionsFromTheSourceTest {
                     new ExtensionCommand("same", "", call -> UnsetValue.unset()),
                     new ExtensionCommand("SAME", "", call -> UnsetValue.unset())));
 
-            assertThat(makeAnInterpreterWith(doubled).extensions().getFirst().refusal()).contains("bad-extension");
+            assertThat(Lists.first(makeAnInterpreterWith(doubled).extensions()).refusal()).contains("bad-extension");
         }
 
         @Test
@@ -376,7 +377,7 @@ class ExtensionsFromTheSourceTest {
 
             Interpreter interpreter = makeAnInterpreterWith(noCamera);
 
-            assertThat(interpreter.extensions().getFirst().refusal()).contains("extension-init");
+            assertThat(Lists.first(interpreter.extensions()).refusal()).contains("extension-init");
             assertThat(readTheRefusalIn(interpreter, "snap")).startsWith("[no-value snap");
         }
 
@@ -388,7 +389,7 @@ class ExtensionsFromTheSourceTest {
             Extension second = new Extension("second", "1.0.0", List.of())
                     .withHandleType(new HandleType("session", Integer.class));
 
-            assertThat(makeAnInterpreterWith(first, second).extensions().getLast().refusal()).contains("handle-exists");
+            assertThat(Lists.last(makeAnInterpreterWith(first, second).extensions()).refusal()).contains("handle-exists");
         }
 
         @Test
@@ -399,7 +400,7 @@ class ExtensionsFromTheSourceTest {
             Extension second = new Extension("second", "1.0.0", List.of())
                     .withHandleType(new HandleType("session", String.class));
 
-            assertThat(makeAnInterpreterWith(first, second).extensions().getLast().refusal()).isEmpty();
+            assertThat(Lists.last(makeAnInterpreterWith(first, second).extensions()).refusal()).isEmpty();
         }
     }
 
@@ -412,7 +413,7 @@ class ExtensionsFromTheSourceTest {
         void buildsAScheme() {
             Extension greeter = new Extension("greeter", "1.0.0", List.of(
                     new ExtensionCommand("greeting-for", "who [string!]",
-                            call -> StringValue.of("hello " + ((StringValue) call.arguments().getFirst()).text()))))
+                            call -> StringValue.of("hello " + ((StringValue) Lists.first(call.arguments())).text()))))
                     .withScript("""
                             sys/make-scheme [
                                 name: 'greet
@@ -430,7 +431,7 @@ class ExtensionsFromTheSourceTest {
         void buildsACodec() {
             Extension shouting = new Extension("shouting", "1.0.0", List.of(
                     new ExtensionCommand("louder", "text [string!]",
-                            call -> StringValue.of(((StringValue) call.arguments().getFirst()).text()
+                            call -> StringValue.of(((StringValue) Lists.first(call.arguments())).text()
                                     .toUpperCase(Locale.ROOT)))))
                     .withScript("""
                             register-codec [
@@ -452,9 +453,9 @@ class ExtensionsFromTheSourceTest {
         private Extension sessions() {
             return new Extension("sessions", "1.0.0", List.of(
                     new ExtensionCommand("open-session", "label [string!]",
-                            call -> call.makeHandle("session", ((StringValue) call.arguments().getFirst()).text())),
+                            call -> call.makeHandle("session", ((StringValue) Lists.first(call.arguments())).text())),
                     new ExtensionCommand("session-label", "session [handle!]",
-                            call -> StringValue.of(call.unwrap(call.arguments().getFirst(), String.class)))))
+                            call -> StringValue.of(call.unwrap(Lists.first(call.arguments()), String.class)))))
                     .withHandleType(new HandleType("session", String.class));
         }
 
@@ -574,9 +575,9 @@ class ExtensionsFromTheSourceTest {
         private Extension store() {
             return new Extension("store", "2.0.0", List.of(
                     new ExtensionCommand("open", "name [string!]", call -> call.makeHandle("shelf",
-                            ((StringValue) call.arguments().getFirst()).text())),
+                            ((StringValue) Lists.first(call.arguments())).text())),
                     new ExtensionCommand("close", "shelf [handle!]",
-                            call -> StringValue.of("closed " + call.unwrap(call.arguments().getFirst(), String.class)))))
+                            call -> StringValue.of("closed " + call.unwrap(Lists.first(call.arguments()), String.class)))))
                     .withHandleType(new HandleType("shelf", String.class))
                     .withHeader(HEADER);
         }
@@ -648,7 +649,7 @@ class ExtensionsFromTheSourceTest {
         void refusesABrokenHeader() {
             Extension broken = store().withHeader("REBOL [Name: store");
 
-            assertThat(makeAnInterpreterWith(broken).extensions().getFirst().refusal()).contains("bad-extension");
+            assertThat(Lists.first(makeAnInterpreterWith(broken).extensions()).refusal()).contains("bad-extension");
         }
 
         @Test
@@ -661,8 +662,8 @@ class ExtensionsFromTheSourceTest {
             }));
 
             assertThat(started.get()).isNotNull();
-            assertThat(running.extensions().getFirst().installed()).isTrue();
-            assertThat(failing.extensions().getFirst().refusal()).contains("extension-init");
+            assertThat(Lists.first(running.extensions()).installed()).isTrue();
+            assertThat(Lists.first(failing.extensions()).refusal()).contains("extension-init");
             assertThat(answerTo(failing, "none? select system/modules 'store")).isEqualTo("#(true)");
         }
 
@@ -672,7 +673,7 @@ class ExtensionsFromTheSourceTest {
             Extension other = new Extension("other", "1.0.0", List.of())
                     .withHandleType(new HandleType("shelf", Integer.class));
 
-            assertThat(makeAnInterpreterWith(other, store()).extensions().getLast().refusal())
+            assertThat(Lists.last(makeAnInterpreterWith(other, store()).extensions()).refusal())
                     .contains("handle-exists");
         }
     }
@@ -718,9 +719,9 @@ class ExtensionsFromTheSourceTest {
         }
 
         private String readTheFailure(Interpreter interpreter, String source) {
-            return answerTo(interpreter, """
+            return answerTo(interpreter, String.format("""
                     e: try [%s]
-                    either error? e [reduce [e/id e/arg1 e/arg2]] ['no-error]""".formatted(source));
+                    either error? e [reduce [e/id e/arg1 e/arg2]] ['no-error]""", source));
         }
 
         @Test
@@ -782,7 +783,7 @@ class ExtensionsFromTheSourceTest {
         private Extension asking() {
             return new Extension("asking", "1.0.0", List.of(
                     new ExtensionCommand("kind-of-handle", "value",
-                            call -> call.handleKind(call.arguments().getFirst())
+                            call -> call.handleKind(Lists.first(call.arguments()))
                                     .<Value>map(WordValue::of)
                                     .orElse(NoneValue.none()))));
         }
@@ -811,14 +812,14 @@ class ExtensionsFromTheSourceTest {
         private Extension filing() {
             return new Extension("filing", "1.0.0", List.of(
                     new ExtensionCommand("slurp", "name [file!]", call -> call.files()
-                            .read(((FileValue) call.arguments().getFirst()).text())
+                            .read(((FileValue) Lists.first(call.arguments())).text())
                             .<Value>map(BinaryValue::ofBytes)
                             .orElse(StringValue.of("unreadable"))),
                     new ExtensionCommand("spit", "name [file!] data [binary!]", call -> LogicValue.of(call.files()
-                            .write(((FileValue) call.arguments().getFirst()).text(),
+                            .write(((FileValue) Lists.first(call.arguments())).text(),
                                     ((BinaryValue) call.arguments().get(1)).octetsFromHere()))),
                     new ExtensionCommand("size-of", "name [file!]", call -> call.files()
-                            .describe(((FileValue) call.arguments().getFirst()).text())
+                            .describe(((FileValue) Lists.first(call.arguments())).text())
                             .flatMap(FileInformation::size)
                             .<Value>map(IntegerValue::of)
                             .orElse(StringValue.of("nothing there")))));

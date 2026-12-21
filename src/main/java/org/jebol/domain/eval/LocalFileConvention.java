@@ -64,7 +64,7 @@ public enum LocalFileConvention {
                 char letter = path.charAt(at);
                 at++;
                 if (letter == REBOLS_SEPARATOR) {
-                    if (built.isEmpty() || built.charAt(built.length() - 1) != separator) {
+                    if (built.length() == 0 || built.charAt(built.length() - 1) != separator) {
                         built.append(separator);
                     }
                     break;

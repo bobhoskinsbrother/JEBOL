@@ -20,6 +20,6 @@ public class AlsoNative extends DefaultNative {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> arguments.getFirst();
+        return (arguments, evaluator, context, refinements) -> arguments.get(0);
     }
 }

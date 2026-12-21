@@ -41,7 +41,7 @@ class UpgradingAConnectionToTlsFromTheSourceTest {
     }
 
     private String sendMailThrough(LocalSmtpServer server) {
-        String source = """
+        String source = String.format("""
                 outcome: try [
                     write [scheme: 'smtp host: "localhost" port: %d ehlo: "jebol.test" user: "me" pass: "secret"] [
                         from: me@jebol.test
@@ -49,7 +49,7 @@ class UpgradingAConnectionToTlsFromTheSourceTest {
                         message: {Subject: upgraded^/^/sent inside TLS}
                     ]
                 ]
-                either error? outcome [reduce [outcome/type outcome/id outcome/arg1 outcome/arg2 outcome/arg3]] [{sent}]""".formatted(server.port());
+                either error? outcome [reduce [outcome/type outcome/id outcome/arg1 outcome/arg2 outcome/arg3]] [{sent}]""", server.port());
         Interpreter interpreter = makeAnInterpreterTrustingTheTestRoot();
         interpreter.defineNewWordsIn(source);
         return interpreter.display(interpreter.run(source));

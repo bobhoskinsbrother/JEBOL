@@ -25,7 +25,7 @@ public class FlushAction extends DefaultNative implements ActionValue {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             evaluator.findOutput().flush();
-            return arguments.getFirst();
+            return arguments.get(0);
         };
     }
 }

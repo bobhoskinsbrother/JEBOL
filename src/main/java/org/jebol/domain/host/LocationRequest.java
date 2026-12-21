@@ -1,5 +1,7 @@
 package org.jebol.domain.host;
 
+import org.jebol.domain.value.Lists;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -10,9 +12,9 @@ public record LocationRequest(LocationPrecision precision, boolean always) {
 
     public static Optional<LocationRequest> fromWords(List<String> words) {
         List<String> left = new ArrayList<>(words);
-        boolean always = !left.isEmpty() && left.getLast().equals(ALWAYS);
+        boolean always = !left.isEmpty() && Lists.last(left).equals(ALWAYS);
         if (always) {
-            left.removeLast();
+            left.remove(left.size() - 1);
         }
         if (left.isEmpty()) {
             return Optional.of(new LocationRequest(LocationPrecision.COARSE, always));
@@ -21,7 +23,7 @@ public record LocationRequest(LocationPrecision precision, boolean always) {
             return Optional.empty();
         }
         for (LocationPrecision precision : LocationPrecision.values()) {
-            if (precision.word().equals(left.getFirst())) {
+            if (precision.word().equals(Lists.first(left))) {
                 return Optional.of(new LocationRequest(precision, always));
             }
         }

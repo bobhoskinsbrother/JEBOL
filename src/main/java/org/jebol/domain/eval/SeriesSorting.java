@@ -7,6 +7,7 @@ import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.CharacterValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
@@ -80,7 +81,7 @@ public final class SeriesSorting {
             putRecordsBackWithTheirMarks(block, records, whereEachRecordBegan, step);
             return series;
         }
-        List<Value> ordered = records.stream().flatMap(List::stream).toList();
+        List<Value> ordered = records.stream().flatMap(List::stream).collect(Lists.snapshot());
         for (int at = 0; at < ordered.size(); at++) {
             if (series instanceof AnyStringValue text
                     && ordered.get(at) instanceof CharacterValue(int codepoint)) {
@@ -113,7 +114,7 @@ public final class SeriesSorting {
 
     private int compareRecords(List<Value> left, List<Value> right, RebolSeries series) {
         if (comparator.isEmpty()) {
-            return Comparison.compareForSorting(left.getFirst(), right.getFirst(), mindingCase);
+            return Comparison.compareForSorting(Lists.first(left), Lists.first(right), mindingCase);
         }
         Value asked = comparator.get();
         if (asked instanceof IntegerValue column) {
@@ -126,8 +127,8 @@ public final class SeriesSorting {
                 ? askComparatorOtherWayRound(asked,
                         convertRecordToSeriesValue(series, left), convertRecordToSeriesValue(series, right))
                 : askComparatorOtherWayRound(asked,
-                        convertToCharacterValueOrReturnInput(series, left.getFirst()),
-                        convertToCharacterValueOrReturnInput(series, right.getFirst()));
+                        convertToCharacterValueOrReturnInput(series, Lists.first(left)),
+                        convertToCharacterValueOrReturnInput(series, Lists.first(right)));
     }
 
     private Value convertRecordToSeriesValue(RebolSeries series, List<Value> record) {

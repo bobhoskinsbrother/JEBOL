@@ -5,6 +5,7 @@ import org.jebol.domain.host.Notification;
 import org.jebol.domain.host.NotificationAnswers;
 import org.jebol.domain.host.NotificationPort;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -90,7 +91,7 @@ class AScriptShowsANotificationAndHearsItTest {
             ARecordingPlatform platform = new ARecordingPlatform();
             answer(grantedOn(platform), """
                     write notification:// [title: "Backup"]""");
-            assertThat(platform.shown.getFirst().body()).isEmpty();
+            assertThat(Lists.first(platform.shown).body()).isEmpty();
         }
 
         @Test

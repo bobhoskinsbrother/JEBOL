@@ -32,7 +32,7 @@ public class NewLineNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            AnyBlockValue block = (AnyBlockValue) arguments.getFirst();
+            AnyBlockValue block = (AnyBlockValue) arguments.get(0);
             boolean wanted = arguments.get(1).isTruthy();
             OptionalInt stride = readStride(arguments, refinements);
             if (stride.isEmpty()) {

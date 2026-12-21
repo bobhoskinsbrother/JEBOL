@@ -54,7 +54,7 @@ public class IconvNative extends EncodingNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             CharacterSetPort characterSets = evaluator.ports().characterSets();
-            byte[] octets = ((BinaryValue) arguments.getFirst()).octetsFromHere();
+            byte[] octets = ((BinaryValue) arguments.get(0)).octetsFromHere();
             String text = characterSets.decode(octets, findCharacterSetFor(arguments.get(1), characterSets));
             return refinementArgument("to", 0, arguments, refinements)
                     .<Value>map(asked -> {

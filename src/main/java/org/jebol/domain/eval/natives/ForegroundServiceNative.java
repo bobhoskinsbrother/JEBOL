@@ -30,12 +30,12 @@ public class ForegroundServiceNative extends BackgroundNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> askBackground(evaluator,
                 HostService.FOREGROUND_SERVICE, background -> {
-                    if (arguments.getFirst() instanceof StringValue purpose) {
+                    if (arguments.get(0) instanceof StringValue purpose) {
                         background.keepRunning(purpose.text());
                     } else {
                         background.stopKeepingRunning();
                     }
-                    return arguments.getFirst();
+                    return arguments.get(0);
                 });
     }
 }

@@ -21,6 +21,8 @@ public final class HostNameCases {
             "BÜCHER.de", "xn--bcher-kva.de",
             "münchen.de", "xn--mnchen-3ya.de",
             "faß.de", "xn--fa-hia.de",
+            "FAẞ.de", "xn--fa-hia.de",
+            "fass.de", "fass.de",
             "bücher.test", "xn--bcher-kva.test",
             "r3---sn.bücher.de", "r3---sn.xn--bcher-kva.de",
             "bücher.de.", "xn--bcher-kva.de.",
@@ -125,10 +127,11 @@ public final class HostNameCases {
             return "";
         }
         Matcher escape = ESCAPE.matcher(column);
-        StringBuilder plain = new StringBuilder();
+        StringBuffer plain = new StringBuffer();
         while (escape.find()) {
             String hex = escape.group(1) != null ? escape.group(1) : escape.group(2);
-            escape.appendReplacement(plain, Matcher.quoteReplacement(Character.toString(Integer.parseInt(hex, 16))));
+            String decoded = new String(Character.toChars(Integer.parseInt(hex, 16)));
+            escape.appendReplacement(plain, Matcher.quoteReplacement(decoded));
         }
         escape.appendTail(plain);
         return plain.toString();

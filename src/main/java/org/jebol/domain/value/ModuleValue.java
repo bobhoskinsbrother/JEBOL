@@ -49,8 +49,7 @@ public record ModuleValue(Context context, ObjectValue header) implements Value,
         return exports.remaining().stream()
                 .filter(AnyWordValue.class::isInstance)
                 .map(AnyWordValue.class::cast)
-                .map(AnyWordValue::canonical)
-                .toList();
+                .map(AnyWordValue::canonical).collect(Lists.snapshot());
     }
 
     public Value readHeaderField(String name) {
@@ -100,12 +99,12 @@ public record ModuleValue(Context context, ObjectValue header) implements Value,
                 throw refuse(value);
             }
             List<Value> given = parts.remaining();
-            if (!(given.getFirst() instanceof ObjectValue header)) {
-                throw Raised.of(EvaluationFailure.INVALID_ARG, given.getFirst());
+            if (!(Lists.first(given) instanceof ObjectValue header)) {
+                throw Raised.of(EvaluationFailure.INVALID_ARG, Lists.first(given));
             }
             if (given.size() < 2 || !(given.get(1) instanceof ObjectValue(Context fields))) {
                 throw Raised.of(EvaluationFailure.INVALID_ARG,
-                        given.size() < 2 ? given.getFirst() : given.get(1));
+                        given.size() < 2 ? Lists.first(given) : given.get(1));
             }
             return new ModuleValue(fields, header);
         }

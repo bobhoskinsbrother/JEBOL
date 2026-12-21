@@ -1,5 +1,7 @@
 package org.jebol.domain.eval;
 
+import java.nio.file.Paths;
+
 import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.application.Bounds;
 import org.jebol.application.AnInterpreter;
@@ -76,7 +78,7 @@ class CleanPathTest {
         Interpreter interpreter = Interpreter.createOn(
                 org.jebol.application.AnInterpreter.standardPorts().withFiles(
                         FileSystemPort.rootFileSystem(
-                                java.nio.file.Path.of("."))),
+                                Paths.get("."))),
                 org.jebol.domain.host.OutputPort.discard(),
                 Bounds.standard().grant(HostService.WORKING_DIRECTORY));
         interpreter.defineNewWordsIn(source);

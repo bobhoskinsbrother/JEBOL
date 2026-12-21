@@ -42,7 +42,7 @@ class TheSoftKeyboardsEditsTest {
     private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
     private final AtomicReference<JebolView> made = new AtomicReference<>();
     private AppSession session;
-    private InputConnection connection;
+    private JebolView.KeysFromTheKeyboard connection;
 
     @BeforeEach
     void openAFieldWithTheKeyboardUp() {
@@ -66,7 +66,7 @@ class TheSoftKeyboardsEditsTest {
         return interpreter.display(interpreter.run(source));
     }
 
-    private void keyboard(Consumer<InputConnection> calls) {
+    private void keyboard(Consumer<JebolView.KeysFromTheKeyboard> calls) {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> calls.accept(connection));
     }
 
@@ -104,13 +104,26 @@ class TheSoftKeyboardsEditsTest {
     }
 
     @Test
+    @DisplayName("a keyboard can correct the selected word by committing a suggestion over it")
+    void commitsOverTheSelectedWord() {
+        keyboard(it -> {
+            it.commitText("freed", 1);
+            it.setSelection(0, 5);
+            it.commitText("Fred ", 1);
+            it.commitText("Fred", 1);
+        });
+
+        assertThat(whatTheFieldHolds()).isEqualTo(molded("Fred Fred"));
+    }
+
+    @Test
     @DisplayName("Gboard, as logged on a phone: a swiped word committed, a suggestion tapped "
             + "that replaces it with a space after, then a second swiped word")
     void gboardsSwipeThenSuggestionThenSwipe() {
         keyboard(it -> {
-            it.getSurroundingText(600, 600, 1);
+            it.getSurroundingText(600, 600, InputConnection.GET_TEXT_WITH_STYLES);
             it.finishComposingText();
-            it.requestCursorUpdates(2, 0);
+            it.requestCursorUpdates(InputConnection.CURSOR_UPDATE_MONITOR, 0);
             it.commitText("freed", 1);
             it.beginBatchEdit();
             it.replaceText(0, 5, "Fred ", 1, null);

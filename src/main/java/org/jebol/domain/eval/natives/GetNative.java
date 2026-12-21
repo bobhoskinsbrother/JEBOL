@@ -25,7 +25,7 @@ public class GetNative extends DefaultNative {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case PathValue path -> readThrough(path,
                     evaluator.evaluateOrRaise(BlockValue.of(List.of(path)), context),
                     refinements.contains("any"));

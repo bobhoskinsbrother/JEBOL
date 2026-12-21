@@ -1,16 +1,19 @@
 package org.jebol.corpus;
 
+import org.jebol.domain.value.Lists;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.*;
 import java.util.stream.Stream;
 
 public final class CorpusReader {
 
-    private static final Path CORPUS_DIRECTORY = Path.of("corpus");
+    private static final Path CORPUS_DIRECTORY = Paths.get("corpus");
     private static final String FIELD_PREFIX = "--- ";
 
     private CorpusReader() {
@@ -32,8 +35,7 @@ public final class CorpusReader {
         Path sources = CORPUS_DIRECTORY.resolve("sources");
         try (Stream<Path> files = Files.list(sources)) {
             return files.filter(path -> path.getFileName().toString().endsWith(".r"))
-                    .sorted()
-                    .toList();
+                    .sorted().collect(Lists.snapshot());
         } catch (IOException problem) {
             throw new UncheckedIOException("cannot list " + sources, problem);
         }
@@ -55,7 +57,7 @@ public final class CorpusReader {
         List<CorpusEntry> entries = new ArrayList<>();
         EntryBuilder building = null;
 
-        for (String line : read(file).lines().toList()) {
+        for (String line : read(file).lines().collect(Lists.snapshot())) {
             if (isComment(line) || (line.isBlank() && building == null)) {
                 continue;
             }

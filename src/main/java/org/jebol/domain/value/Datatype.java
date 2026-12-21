@@ -80,7 +80,7 @@ public abstract non-sealed class Datatype implements Value, Comparable<Datatype>
     }
 
     protected Value readSpecificationIn(List<Value> contents) {
-        return contents.size() == 1 ? contents.getFirst() : BlockValue.of(contents);
+        return contents.size() == 1 ? Lists.first(contents) : BlockValue.of(contents);
     }
 
     protected void refuseMoreRoomThanFits(double asked, int bytesItemTakes) {

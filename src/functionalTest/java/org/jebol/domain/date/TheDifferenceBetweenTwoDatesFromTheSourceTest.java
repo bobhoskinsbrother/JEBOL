@@ -28,6 +28,6 @@ class TheDifferenceBetweenTwoDatesFromTheSourceTest {
     })
     @DisplayName("difference counts the time of day and its fraction, as a real 3.22.5 does")
     void countsTheTimeOfDay(String later, String earlier, String answer) {
-        assertThat(answerTo("difference %s %s".formatted(later, earlier))).isEqualTo(answer);
+        assertThat(answerTo(String.format("difference %s %s", later, earlier))).isEqualTo(answer);
     }
 }

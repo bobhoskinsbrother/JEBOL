@@ -120,7 +120,7 @@ public abstract sealed class DefinedFunctionValue implements DeclaresParameters
         @Override
         public Value construct(List<Value> contents, Construction construction) {
             if (contents.size() != 1
-                    || !(contents.getFirst() instanceof AnyBlockValue definition)
+                    || !(Lists.first(contents) instanceof AnyBlockValue definition)
                     || definition.remaining().size() != 2
                     || !(definition.remaining().get(0) instanceof BlockValue functionSpec)
                     || !(definition.remaining().get(1) instanceof BlockValue body)) {

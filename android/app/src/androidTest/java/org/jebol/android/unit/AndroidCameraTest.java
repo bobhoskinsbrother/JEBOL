@@ -15,6 +15,7 @@ import org.jebol.domain.host.CameraRequest;
 import org.jebol.domain.host.CameraStream;
 import org.jebol.domain.host.FramePixels;
 import org.jebol.domain.host.FrameSize;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -79,7 +80,7 @@ class AndroidCameraTest {
         List<CameraDevice> cameras = camera.cameras();
 
         assertThat(cameras).extracting(CameraDevice::id)
-                .containsExactlyElementsOf(IntStream.rangeClosed(1, systemsFacings.size()).boxed().toList());
+                .containsExactlyElementsOf(IntStream.rangeClosed(1, systemsFacings.size()).boxed().collect(Lists.snapshot()));
         assertThat(cameras).extracting(CameraDevice::facing).containsExactlyElementsOf(systemsFacings);
         assertThat(systemsFacings).contains(CameraFacing.BACK, CameraFacing.FRONT);
     }

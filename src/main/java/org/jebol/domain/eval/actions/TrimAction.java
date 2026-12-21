@@ -32,7 +32,7 @@ public class TrimAction extends DefaultNative implements ActionValue {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> arguments.getFirst().trim(
+        return (arguments, evaluator, context, refinements) -> arguments.get(0).trim(
                 new Trimming(refinements, refinementArgument("with", 0, arguments, refinements)
                         .map(this::collectUnwantedCodePoints)
                         .orElseGet(Set::of)));

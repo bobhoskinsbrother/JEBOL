@@ -9,8 +9,8 @@ choices.
 
 ## Where it stands
 
-The core every platform carries runs on Android 35 (API 35, Java 21 as the
-language level). `./gradlew -p android androidTests` builds the app and test
+The core every platform carries runs on Android 13 and up (minimum API 33,
+compile and target API 35, Java 21). `./gradlew -p android androidTests` builds the app and test
 APKs, boots emulators, runs the core's functional tests and Rebol's own suite
 on ART in shards, and archives the results into
 `test-history/<timestamp>-android/`.
@@ -96,11 +96,16 @@ which is green, as black in YUV has its chroma at 128.
 
 Measured from the class files, since `javac` will not compile against
 `android.jar` past level 8: `AndroidApiGaps` lists every platform class and
-member the core references that Android 35 lacks, through supertypes, and
+member the core references that Android 13 lacks, through supertypes, and
 names apart the Java 21 bootstraps D8 rewrites away (none survives in the
 dex). Each gap was closed on the JVM side, so every platform runs the same
 code:
 
+- The Pixel 4a caught `SequencedSet` when the interpreter booted and
+  `Stream.toList` when the demo discarded its old file copies. `Lists.first`
+  and `Lists.last` preserve the empty-list exception, and `Lists.snapshot`
+  collects into an unmodifiable list that can contain nulls. The older
+  `Deque` operations work as they stand.
 - `ByteBuffer` and `CharBuffer`'s covariant `flip` (Java 9): `Buffers.flip`
   takes a `Buffer`.
 - Virtual threads and `Thread.Builder`: `DaemonThreads` makes named daemon
@@ -115,8 +120,16 @@ code:
   line's own code, which the APK does not carry: the desktop and the web
   became projects of their own (decision 73), and the core names neither.
 
-The probe now reports nothing for the core's jar, and the check fails the
-build if that changes.
+The probe reports no gaps for the core's jar. Its report lists the D8
+rewrites separately, including the precise `Math` overloads checked in
+the APK. The architecture tests guard shared code, including SQLite and
+test fixtures, against the incompatible calls we found. The full Android
+build runs lint with test sources included.
+
+On Android 13 the keyboard finishes any composition, selects the requested
+range and commits the replacement. From API 34 the input connection can
+call Android's `replaceText` directly. The foreground service uses the
+two-argument `startForeground` on 13 and names `specialUse` from 14.
 
 ## What the device found
 
@@ -248,7 +261,7 @@ picture up just enough to show the attached gob above it, moving every
 pointer down by as much. A touch outside the gob lowers the keyboard.
 
 **Two emulators, a tablet and a phone.** `android/emulator.sh` boots the
-Pixel Tablet on API 35, the app's least, as the first, and a Pixel 7 (412 by
+Pixel Tablet on API 35 as the first, and a Pixel 7 (412 by
 915 dp) on API 37 as the second. The phone is on 37 for its Chrome: API 35's
 image carries Chrome 124, which refuses the web build's WebAssembly
 (`exnref`, which Chrome has had since 137), and API 37's carries 145. On the
@@ -491,10 +504,16 @@ the desktop no longer meets it, since it no longer decodes GIF with ImageIO.
 
 `AndroidHostNames` runs ICU's UTS #46 without transitional processing,
 checking Bidi and ContextJ and leaving off the checks a browser leaves off
-(hyphens, DNS lengths, empty labels), as `Uts46` does. Every host-name case
-`HostNameCases` holds answers alike on both. On Unicode's conformance file
-for version 16.0.0, 86 of its 6,389 cases differ on Android 35's ICU 75:
-`android/app/src/androidTest/resources/icu-differs-from-uts46-icu75.txt` lists
+(hyphens, DNS lengths, empty labels), as `Uts46` does. On Android 13 and 14,
+ICU mapped the capital sharp S in `FAẞ.de` to `ss`, reaching `fass.de`.
+The adapter folds `ẞ` to `ß` before conversion so the name reaches
+`xn--fa-hia.de`, as it does on the desktop.
+
+Every host-name case `HostNameCases` holds answers alike on both. On
+Unicode's conformance file for version 16.0.0, the Pixel 4a (Android 13,
+ICU 70), the Android 14 emulator (ICU 72) and Android 15 (ICU 75) now
+differ from the file in the same 86 of its 6,389 cases.
+The file `android/app/src/androidTest/resources/icu-differs-from-uts46-icu75.txt` lists
 each with both answers, and `AndroidHostNamesTest` asserts exactly the list
 for the device's own ICU major version, failing if none has been recorded for
 it. Android 37's ICU 78 differs in three cases alone

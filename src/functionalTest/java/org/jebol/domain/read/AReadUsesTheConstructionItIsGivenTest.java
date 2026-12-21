@@ -1,7 +1,6 @@
 package org.jebol.domain.read;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.domain.value.*;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -128,7 +127,7 @@ class AReadUsesTheConstructionItIsGivenTest {
             List<Value> read = readTheValuesOf(Transcoder.transcode(
                     "[" + A_STRUCT_LITERAL + "]", construction));
 
-            assertThat(((AnyBlockValue) read.getFirst()).remaining())
+            assertThat(((AnyBlockValue) Lists.first(read)).remaining())
                     .containsExactly(WHAT_THE_CONSTRUCTION_MADE);
             assertThat(construction.asked).containsExactly(StructValue.TYPE);
         }

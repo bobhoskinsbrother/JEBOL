@@ -20,7 +20,7 @@ public class SwapAction extends DefaultNative implements ActionValue {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value here = arguments.getFirst();
+            Value here = arguments.get(0);
             Value there = arguments.get(1);
             return switch (here) {
                 case GobValue gob -> refuseDatatype(gob);

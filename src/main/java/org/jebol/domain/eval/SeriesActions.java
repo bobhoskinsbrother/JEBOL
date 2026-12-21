@@ -1,6 +1,7 @@
 package org.jebol.domain.eval;
 
 import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
@@ -64,7 +65,7 @@ abstract class SeriesActions implements Actions {
         if (held().lengthFromHere() == 0) {
             return NoneValue.none();
         }
-        Value taken = held().listItems().getFirst();
+        Value taken = Lists.first(held().listItems());
         takeOutFrom(held().index(), 1);
         return taken;
     }

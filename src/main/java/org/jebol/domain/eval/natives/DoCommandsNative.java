@@ -41,7 +41,7 @@ public class DoCommandsNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                new CommandsInTurn(((AnyBlockValue) arguments.getFirst()).remaining(), evaluator, context)
+                new CommandsInTurn(((AnyBlockValue) arguments.get(0)).remaining(), evaluator, context)
                         .runToLastAnswer();
     }
 

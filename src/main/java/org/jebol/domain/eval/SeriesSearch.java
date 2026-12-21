@@ -7,6 +7,7 @@ import org.jebol.domain.value.CharacterValue;
 import org.jebol.domain.value.Datatype;
 import org.jebol.domain.value.HandleValue;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Molder;
 import org.jebol.domain.value.RebolSeries;
 import org.jebol.domain.value.AnyStringValue;
@@ -240,8 +241,7 @@ public final class SeriesSearch {
         return Molder.form(wanted).codePoints()
                 .<Value>mapToObj(series instanceof BinaryValue
                         ? IntegerValue::of
-                        : CharacterValue::of)
-                .toList();
+                        : CharacterValue::of).collect(Lists.snapshot());
     }
 
     private boolean runMatchesAt(

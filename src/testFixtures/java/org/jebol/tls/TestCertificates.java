@@ -1,5 +1,7 @@
 package org.jebol.tls;
 
+import org.jebol.domain.value.Lists;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -38,11 +40,11 @@ public final class TestCertificates {
     }
 
     public List<byte[]> readTheDers(String... names) {
-        return Arrays.stream(names).map(this::readTheDer).toList();
+        return Arrays.stream(names).map(this::readTheDer).collect(Lists.snapshot());
     }
 
     public List<X509Certificate> chain(String... names) {
-        return Arrays.stream(names).map(this::readTheCertificate).toList();
+        return Arrays.stream(names).map(this::readTheCertificate).collect(Lists.snapshot());
     }
 
     public PrivateKey readTheKey(String name, String algorithm) {

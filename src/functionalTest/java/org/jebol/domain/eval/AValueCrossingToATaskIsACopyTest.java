@@ -325,10 +325,10 @@ class AValueCrossingToATaskIsACopyTest {
             StringBuffer written = new StringBuffer();
             Interpreter parent = makeParentWritingTo(written);
 
-            String answer = parentAnswer(parent, """
+            String answer = parentAnswer(parent, String.format("""
                     v: %s
                     e: try [do make task! compose/deep/only [print {started} x: [nested [(:v)]]]]
-                    reduce [e/id e/arg1]""".formatted(made));
+                    reduce [e/id e/arg1]""", made));
 
             assertThat(answer).isEqualTo("[invalid-type #(" + named + ")]");
             assertThat(written.toString()).doesNotContain("started");

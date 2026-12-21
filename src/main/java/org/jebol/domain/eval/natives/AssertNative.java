@@ -27,7 +27,7 @@ public class AssertNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            AnyBlockValue conditions = (AnyBlockValue) arguments.getFirst();
+            AnyBlockValue conditions = (AnyBlockValue) arguments.get(0);
             return refinements.contains("type")
                     ? assertEveryType(conditions, evaluator, context)
                     : assertEveryCondition(conditions, evaluator, context);

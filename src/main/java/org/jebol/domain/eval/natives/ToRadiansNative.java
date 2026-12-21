@@ -23,6 +23,6 @@ public class ToRadiansNative extends ArithmeticNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> DecimalValue.of(
-                Math.toRadians(Comparison.asDouble(arguments.getFirst())));
+                Math.toRadians(Comparison.asDouble(arguments.get(0))));
     }
 }

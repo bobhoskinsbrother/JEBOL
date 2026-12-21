@@ -83,7 +83,7 @@ public final class DrawDialect {
                 if (read.isEmpty()) {
                     return;
                 }
-                if (read.getFirst() instanceof AnyWordValue command) {
+                if (Lists.first(read) instanceof AnyWordValue command) {
                     obey(command.canonical(), read.subList(1, read.size()));
                 }
                 if (standing.index() <= left.index()) {
@@ -108,7 +108,7 @@ public final class DrawDialect {
                 case "fill-rule" -> read.readWordAt(arguments, 0).flatMap(FillRule::findRuleNamed)
                         .ifPresent(rule -> state = state.withFillRule(rule));
                 case "anti-alias" -> state = state.withAntiAliasing(
-                        arguments.getFirst() instanceof LogicValue(boolean truth) && truth);
+                        Lists.first(arguments) instanceof LogicValue(boolean truth) && truth);
                 case "line-pattern" -> {
                     state = state.withDashes(read.collectEveryNumberIn(arguments));
                     gapColour = read.readColourAt(arguments, DASH_COLOUR);
@@ -193,7 +193,7 @@ public final class DrawDialect {
                     gradient.acrossOffset(), gradient.downOffset(),
                     gradient.from(), gradient.to(), gradient.angle(),
                     gradient.colours().stream()
-                            .map(colour -> colour.correctForGamma(gamma)).toList(),
+                            .map(colour -> colour.correctForGamma(gamma)).collect(Lists.snapshot()),
                     gradient.stops());
         }
 
@@ -371,8 +371,7 @@ public final class DrawDialect {
             return given.remaining().stream()
                     .filter(TupleValue.class::isInstance)
                     .map(TupleValue.class::cast)
-                    .map(Colour::ofTuple)
-                    .toList();
+                    .map(Colour::ofTuple).collect(Lists.snapshot());
         }
 
         private List<Double> stopsFor(int howMany, GradientShape shape) {
@@ -397,7 +396,7 @@ public final class DrawDialect {
 
         private void showImage(List<Value> arguments) {
             if (arguments.isEmpty()
-                    || !(arguments.getFirst() instanceof ImageValue given)) {
+                    || !(Lists.first(arguments) instanceof ImageValue given)) {
                 return;
             }
             ImageValue pixels = read.readColourAt(arguments, IMAGE_KEY_COLOUR)
@@ -408,7 +407,7 @@ public final class DrawDialect {
                 showImagePulledOntoItsCorners(pixels, corners);
                 return;
             }
-            PairValue at = corners.isEmpty() ? PairValue.of(0, 0) : corners.getFirst();
+            PairValue at = corners.isEmpty() ? PairValue.of(0, 0) : Lists.first(corners);
             PairValue size = corners.size() >= 2
                     ? PairValue.of(corners.get(1).x() - at.x(),
                             corners.get(1).y() - at.y())
@@ -489,7 +488,7 @@ public final class DrawDialect {
         }
 
         private static boolean isVectorial(List<Value> arguments) {
-            return arguments.getFirst() instanceof AnyWordValue mode && mode.spelling().equalsIgnoreCase("vectorial");
+            return Lists.first(arguments) instanceof AnyWordValue mode && mode.spelling().equalsIgnoreCase("vectorial");
         }
 
         private Transform transformAboutGobCorner() {
@@ -552,7 +551,7 @@ public final class DrawDialect {
 
         private void applyMatrixFrom(List<Value> arguments) {
             if (arguments.isEmpty()
-                    || !(arguments.getFirst() instanceof AnyBlockValue six)) {
+                    || !(Lists.first(arguments) instanceof AnyBlockValue six)) {
                 return;
             }
             List<Value> numbers = six.remaining();
@@ -567,7 +566,7 @@ public final class DrawDialect {
 
         private void drawAndPutEverythingBack(List<Value> arguments) {
             if (arguments.isEmpty()
-                    || !(arguments.getFirst() instanceof AnyBlockValue inside)) {
+                    || !(Lists.first(arguments) instanceof AnyBlockValue inside)) {
                 return;
             }
             PaintState stateBefore = state;
@@ -649,7 +648,7 @@ public final class DrawDialect {
                 return List.of();
             }
             List<PathStep> path = new ArrayList<>();
-            path.add(new PathStep.MoveTo(points.getFirst().x(), points.getFirst().y()));
+            path.add(new PathStep.MoveTo(Lists.first(points).x(), Lists.first(points).y()));
             points.subList(1, points.size()).forEach(point ->
                     path.add(new PathStep.LineTo(point.x(), point.y())));
             if (closes) {
@@ -754,14 +753,14 @@ public final class DrawDialect {
         }
 
         private List<PathStep> drawHandWrittenPath(List<Value> arguments) {
-            return arguments.isEmpty() || !(arguments.getFirst() instanceof AnyBlockValue steps)
+            return arguments.isEmpty() || !(Lists.first(arguments) instanceof AnyBlockValue steps)
                     ? List.of()
                     : shapes.readPathFrom(steps);
         }
 
         private List<PathStep> fitOneCubicPerSpanThrough(List<PairValue> knots, boolean closes) {
             List<PathStep> path = new ArrayList<>();
-            path.add(new PathStep.MoveTo(knots.getFirst().x(), knots.getFirst().y()));
+            path.add(new PathStep.MoveTo(Lists.first(knots).x(), Lists.first(knots).y()));
             int spans = closes ? knots.size() : knots.size() - 1;
             for (int span = 0; span < spans; span++) {
                 PairValue before = readKnotAt(knots, span - 1, closes);

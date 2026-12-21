@@ -40,7 +40,7 @@ public class EcdsaNative extends CipherNative {
         return (arguments, evaluator, context, refinements) -> {
             byte[] hash = ((BinaryValue) arguments.get(1)).octetsFromHere();
             if (refinements.contains("curve")
-                    && arguments.getFirst() instanceof BinaryValue published) {
+                    && arguments.get(0) instanceof BinaryValue published) {
                 return trueOrNone(EllipticCurveKey.verifiesWithPublishedPoint(
                         published.octetsFromHere(),
                         ((AnyWordValue) refinementArgument("curve", 0, arguments, refinements)
@@ -49,7 +49,7 @@ public class EcdsaNative extends CipherNative {
                         ((BinaryValue) arguments.get(2)).octetsFromHere()));
             }
             Optional<EllipticCurveKey> key = readKeyHeldBy(
-                    arguments.getFirst(), ECDH_HANDLE_TYPE, EllipticCurveKey.class)
+                    arguments.get(0), ECDH_HANDLE_TYPE, EllipticCurveKey.class)
                     .filter(held -> !held.released());
             if (key.isEmpty()) {
                 return NoneValue.none();

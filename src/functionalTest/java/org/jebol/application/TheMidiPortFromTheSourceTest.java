@@ -15,7 +15,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,7 +44,7 @@ class TheMidiPortFromTheSourceTest {
 
         private AnAttachedRig addArriving(String... hexMessages) {
             for (String hex : hexMessages) {
-                arriving.add(HexFormat.of().parseHex(hex));
+                arriving.add(HexBytes.parse(hex));
             }
             return this;
         }
@@ -87,7 +86,7 @@ class TheMidiPortFromTheSourceTest {
                 @Override
                 public void send(byte[] message) {
                     failIfAsked();
-                    sent.add(HexFormat.of().formatHex(message));
+                    sent.add(HexBytes.lower(message));
                 }
 
                 @Override

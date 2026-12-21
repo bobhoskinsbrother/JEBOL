@@ -1,6 +1,7 @@
 package org.jebol.application;
 
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 
 public final class CompressionArguments {
 
@@ -19,7 +20,7 @@ public final class CompressionArguments {
     }
 
     public static long readLengthWithinAnyPart(Command call) {
-        long length = StoredOctets.countUnitsFromIndex(call.arguments().getFirst());
+        long length = StoredOctets.countUnitsFromIndex(Lists.first(call.arguments()));
         if (call.refinements().contains("part")) {
             length = Math.max(0, Math.min(length, magnitudeAt(call, 1)));
         }

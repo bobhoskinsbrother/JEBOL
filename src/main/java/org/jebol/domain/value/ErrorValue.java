@@ -206,10 +206,9 @@ public record ErrorValue(
         return switch (field.canonical()) {
             case "body" -> fieldsAsContext().orElseThrow().setWordsAndValuesOnLines();
             case "words" -> BlockValue.of(FIELDS.stream()
-                    .<Value>map(WordValue::of).toList());
+                    .<Value>map(WordValue::of).collect(Lists.snapshot()));
             case "values" -> BlockValue.of(FIELDS.stream()
-                    .map(name -> readField(name).orElseGet(NoneValue::none))
-                    .toList());
+                    .map(name -> readField(name).orElseGet(NoneValue::none)).collect(Lists.snapshot()));
             default -> NoneValue.none();
         };
     }
@@ -417,7 +416,7 @@ public record ErrorValue(
         }
         StringBuilder built = new StringBuilder();
         for (Value item : words.remaining()) {
-            if (!built.isEmpty() && built.charAt(built.length() - 1) != '\n') {
+            if (built.length() != 0 && built.charAt(built.length() - 1) != '\n') {
                 built.append(' ');
             }
             built.append(nameFieldOrItem(item));
@@ -447,7 +446,7 @@ public record ErrorValue(
             if (built.length() > SHOWN_LOCATION_LIMIT) {
                 break;
             }
-            if (!built.isEmpty()) {
+            if (built.length() != 0) {
                 built.append(' ');
             }
             built.append(Molder.mold(item));

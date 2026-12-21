@@ -1,5 +1,7 @@
 package org.jebol.domain.host;
 
+import org.jebol.domain.value.Lists;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -26,7 +28,7 @@ public record CameraRequest(Choice choice, int number, Optional<FrameSize> size,
         if (words.size() > 1) {
             return Optional.empty();
         }
-        String word = words.getFirst();
+        String word = Lists.first(words);
         return switch (word) {
             case FRONT -> Optional.of(requestFor(Choice.FACING_FRONT, 1));
             case BACK -> Optional.of(requestFor(Choice.FACING_BACK, 1));

@@ -1,5 +1,6 @@
 package org.jebol.suite;
 
+import org.jebol.domain.value.Lists;
 import org.jebol.testing.RunsOn;
 import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
@@ -10,11 +11,13 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,14 +26,14 @@ import static org.assertj.core.api.Assertions.assertThat;
         because = "it compares the vendored suite with rebol3-source/, which only the repository has")
 class SuiteSelectionTest {
 
-    private static final Path VENDORED = Path.of("src", "testFixtures", "resources", "rebol-suite");
-    private static final Path REBOL_TESTS = Path.of("rebol3-source", "src", "tests");
+    private static final Path VENDORED = Paths.get("src", "testFixtures", "resources", "rebol-suite");
+    private static final Path REBOL_TESTS = Paths.get("rebol3-source", "src", "tests");
 
     private static Set<String> listWhatRebolRuns() {
         try {
             String runner = org.jebol.application.TextFiles.read(REBOL_TESTS.resolve("run-tests.r3"), StandardCharsets.UTF_8);
             Set<String> found = new TreeSet<>();
-            for (String line : runner.lines().toList()) {
+            for (String line : runner.lines().collect(Lists.snapshot())) {
                 String beforeAnyComment = line.split(";", 2)[0];
                 Matcher named = Pattern
                         .compile("%units/([A-Za-z0-9_-]+\\.r3)")
@@ -49,7 +52,7 @@ class SuiteSelectionTest {
         try (Stream<Path> files = Files.list(VENDORED)) {
             return files.map(path -> path.getFileName().toString())
                     .filter(name -> name.endsWith(".r3"))
-                    .collect(java.util.stream.Collectors.toCollection(TreeSet::new));
+                    .collect(Collectors.toCollection(TreeSet::new));
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
         }
@@ -180,8 +183,7 @@ class SuiteSelectionTest {
     void gradesNothingThatNeedsTheNetworkOnEveryBuild() {
         List<String> graded = SuiteGrading.listTheAssertionsNeedingTheNetwork()
                 .filter(SuiteGrading::holds)
-                .map(SuiteFile.Assertion::toString)
-                .toList();
+                .map(SuiteFile.Assertion::toString).collect(Lists.snapshot());
 
         assertThat(graded)
                 .as("these run on a build that promises to need nothing but a JDK, "
@@ -199,8 +201,7 @@ class SuiteSelectionTest {
         List<String> stale = SuiteGrading.optionalPartEntries().stream()
                 .filter(entry -> !REBOLS_OPTIONAL_COMPRESSORS.contains(entry.method())
                         || SuiteGrading.filesInSuite().stream().noneMatch(entry::namesAnyOf))
-                .map(entry -> entry.method() + "  " + entry.place())
-                .toList();
+                .map(entry -> entry.method() + "  " + entry.place()).collect(Lists.snapshot());
 
         assertThat(SuiteGrading.optionalPartEntries())
                 .as("with no entries the checks below hold vacuously")
@@ -219,8 +220,7 @@ class SuiteSelectionTest {
         List<String> passing = SuiteGrading.listTheAssertionsNeedingAnOptionalPartThisBuildLacks()
                 .filter(assertion -> !findings.contains(assertion.toString()))
                 .filter(SuiteGrading::holds)
-                .map(SuiteFile.Assertion::toString)
-                .toList();
+                .map(SuiteFile.Assertion::toString).collect(Lists.snapshot());
 
         assertThat(passing)
                 .as("these pass without the part they are listed under, so they do "
@@ -235,8 +235,7 @@ class SuiteSelectionTest {
         List<String> altered = listWhatIsVendoredHere().stream()
                 .filter(name -> Files.exists(upstreamOf(name)))
                 .filter(name -> !editedHere().contains(name))
-                .filter(name -> !haveTheSameBytes(VENDORED.resolve(name), upstreamOf(name)))
-                .toList();
+                .filter(name -> !haveTheSameBytes(VENDORED.resolve(name), upstreamOf(name))).collect(Lists.snapshot());
 
         assertThat(altered)
                 .as("these differ from Rebol's own copy. A vendored file is a copy: "
@@ -253,8 +252,7 @@ class SuiteSelectionTest {
         List<String> stale = editedHere().stream()
                 .filter(name -> !Files.exists(VENDORED.resolve(name))
                         || !Files.exists(upstreamOf(name))
-                        || haveTheSameBytes(VENDORED.resolve(name), upstreamOf(name)))
-                .toList();
+                        || haveTheSameBytes(VENDORED.resolve(name), upstreamOf(name))).collect(Lists.snapshot());
 
         assertThat(editedHere())
                 .as("with no entries the check below holds vacuously")
@@ -270,8 +268,7 @@ class SuiteSelectionTest {
     void editsKeepEveryAssertionInPlace() {
         List<String> drifted = editedHere().stream()
                 .filter(name -> !listAssertionsOf(VENDORED.resolve(name))
-                        .equals(listAssertionsOf(upstreamOf(name))))
-                .toList();
+                        .equals(listAssertionsOf(upstreamOf(name)))).collect(Lists.snapshot());
 
         assertThat(drifted)
                 .as("an edit here may only move where a block begins and ends; these "
@@ -287,13 +284,11 @@ class SuiteSelectionTest {
 
     private static List<String> listAssertionsOf(Path file) {
         List<String> placed = SuiteFile.read(file).assertions().stream()
-                .map(SuiteFile.Assertion::toString)
-                .toList();
+                .map(SuiteFile.Assertion::toString).collect(Lists.snapshot());
         List<String> written = readAll(file).lines()
                 .map(line -> line.split(";", 2)[0].strip())
-                .filter(line -> line.contains("--assert"))
-                .toList();
-        return java.util.stream.Stream.concat(placed.stream(), written.stream()).toList();
+                .filter(line -> line.contains("--assert")).collect(Lists.snapshot());
+        return Stream.concat(placed.stream(), written.stream()).collect(Lists.snapshot());
     }
 
     private static Set<String> editedHere() {
@@ -321,8 +316,7 @@ class SuiteSelectionTest {
                 .filter(file -> file.name().equals("codecs-test.r3"))
                 .flatMap(file -> file.assertions().stream())
                 .filter(entry::names)
-                .map(SuiteFile.Assertion::toString)
-                .toList();
+                .map(SuiteFile.Assertion::toString).collect(Lists.snapshot());
 
         assertThat(named).containsExactly("codecs-test.r3 / SWF codec / Load SWF file #80");
     }
@@ -330,7 +324,7 @@ class SuiteSelectionTest {
     @Test
     @DisplayName("and every bundled module is Rebol's own module")
     void keepsEveryBundledModuleUnchanged() {
-        Path upstream = Path.of("rebol3-source", "src", "modules");
+        Path upstream = Paths.get("rebol3-source", "src", "modules");
         List<String> altered;
         try (Stream<Path> here = Files.list(VENDORED_MODULES)) {
             altered = here
@@ -338,8 +332,7 @@ class SuiteSelectionTest {
                     .filter(one -> !REPAIRED_BECAUSE_UPSTREAM_CANNOT_LOAD_IT
                             .contains(one.getFileName().toString()))
                     .filter(one -> !haveTheSameBytes(one, upstream.resolve(one.getFileName())))
-                    .map(one -> one.getFileName().toString())
-                    .toList();
+                    .map(one -> one.getFileName().toString()).collect(Lists.snapshot());
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
         }
@@ -352,7 +345,7 @@ class SuiteSelectionTest {
     }
 
     private static final Path VENDORED_MODULES =
-            Path.of("src", "main", "resources", "org", "jebol", "modules");
+            Paths.get("src", "main", "resources", "org", "jebol", "modules");
 
     private static final Set<String> REPAIRED_BECAUSE_UPSTREAM_CANNOT_LOAD_IT =
             Set.of("unicode-utils.reb");
@@ -378,8 +371,7 @@ class SuiteSelectionTest {
     void losesNoTestsAssertions() {
         List<String> hollow = SuiteGrading.filesInSuite().stream()
                 .flatMap(file -> testsAssertingNothingIn(file).stream())
-                .filter(named -> !EMPTY_UPSTREAM_TOO.contains(named))
-                .toList();
+                .filter(named -> !EMPTY_UPSTREAM_TOO.contains(named)).collect(Lists.snapshot());
 
         assertThat(hollow)
                 .as("a --test-- with nothing asserted under it is what an assertion "
@@ -390,7 +382,7 @@ class SuiteSelectionTest {
 
     private static Set<String> testsAssertingNothingIn(SuiteFile file) {
         Set<String> hollow = new TreeSet<>();
-        List<String> lines = readAll(VENDORED.resolve(file.name())).lines().toList();
+        List<String> lines = readAll(VENDORED.resolve(file.name())).lines().collect(Lists.snapshot());
         String open = null;
         for (String line : lines) {
             String withoutComment = line.split(";", 2)[0];

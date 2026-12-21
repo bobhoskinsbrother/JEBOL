@@ -28,7 +28,7 @@ public class DoCallbackNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            EventValue event = (EventValue) arguments.getFirst();
+            EventValue event = (EventValue) arguments.get(0);
             if (event.model() == EventValue.Model.CALLBACK
                     && event.attached() instanceof JavaObjectValue carried
                     && carried.held().orElse(null) instanceof Postbox.Callback callback) {

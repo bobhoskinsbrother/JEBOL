@@ -36,11 +36,11 @@ abstract class PositionedSeriesDatatype extends SeriesDatatype {
     @Override
     public Value construct(List<Value> contents, Construction construction) {
         if (contents.size() == 1) {
-            return constructFromOne(contents.getFirst(), construction);
+            return constructFromOne(Lists.first(contents), construction);
         }
         if (contents.size() == 2 && contents.get(1) instanceof IntegerValue) {
             return standWhereItWasTold(
-                    constructFromOne(contents.getFirst(), construction), contents.get(1));
+                    constructFromOne(Lists.first(contents), construction), contents.get(1));
         }
         return constructFromMore(contents, construction);
     }

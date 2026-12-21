@@ -53,13 +53,15 @@ public final class AndroidLocation implements LocationPort {
         LocationPrecision allowed = requireAllowed(asked);
         CompletableFuture<Location> fix = new CompletableFuture<>();
         CancellationSignal cancelled = new CancellationSignal();
-        manager.getCurrentLocation(providerFor(manager, allowed), cancelled, deliveries, fix::complete);
         try {
+            manager.getCurrentLocation(providerFor(manager, allowed), cancelled, deliveries, fix::complete);
             Location found = fix.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
             if (found == null) {
                 throw new TimedOut();
             }
             return positionOf(found, allowed);
+        } catch (SecurityException revoked) {
+            throw new RefusedByUser();
         } catch (TimeoutException late) {
             cancelled.cancel();
             throw new TimedOut();
@@ -88,8 +90,12 @@ public final class AndroidLocation implements LocationPort {
                 moves.lost(LOCATION_IS_OFF);
             }
         };
-        manager.requestLocationUpdates(providerFor(manager, allowed),
-                LocationUpdates.every(MOVES_EVERY), deliveries, listener);
+        try {
+            manager.requestLocationUpdates(providerFor(manager, allowed),
+                    LocationUpdates.every(MOVES_EVERY), deliveries, listener);
+        } catch (SecurityException revoked) {
+            throw new RefusedByUser();
+        }
         return () -> manager.removeUpdates(listener);
     }
 

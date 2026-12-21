@@ -21,7 +21,7 @@ public class PrimeNative extends WholeNumberNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> LogicValue.of(
-                hasNoDivisorBelowItsSquareRoot(wholeNumberFrom(arguments.getFirst())));
+                hasNoDivisorBelowItsSquareRoot(wholeNumberFrom(arguments.get(0))));
     }
 
     private boolean hasNoDivisorBelowItsSquareRoot(long candidate) {

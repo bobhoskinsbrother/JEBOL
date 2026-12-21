@@ -27,7 +27,14 @@ public class AndroidApiGaps {
             "java/lang/invoke/ConstantBootstraps",
             "java/lang/runtime/SwitchBootstraps",
             "java/lang/runtime/ObjectMethods",
+            "java/lang/Record",
             "java/lang/MatchException");
+
+    private static final Set<String> MATH_METHODS_REWRITTEN_BY_D8 = Set.of(
+            "java/lang/Math.ceilDiv(JJ)J",
+            "java/lang/Math.clamp(DDD)D",
+            "java/lang/Math.clamp(JII)I",
+            "java/lang/Math.clamp(JJJ)J");
 
     private static final Set<String> SIGNATURE_POLYMORPHIC_OWNERS = Set.of(
             "java/lang/invoke/MethodHandle",
@@ -274,7 +281,8 @@ public class AndroidApiGaps {
                 if (!platform.hasMember(owner, member.name(), member.descriptor(), member.isField())) {
                     String described = (member.isField() ? "field " : "") + owner + "." + member.name()
                             + member.descriptor();
-                    members.computeIfAbsent(described, key -> new TreeSet<>()).add(userName);
+                    var report = MATH_METHODS_REWRITTEN_BY_D8.contains(described) ? rewritten : members;
+                    report.computeIfAbsent(described, key -> new TreeSet<>()).add(userName);
                 }
             }
         }

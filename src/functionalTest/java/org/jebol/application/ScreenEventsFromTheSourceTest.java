@@ -3,6 +3,7 @@ package org.jebol.application;
 import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -86,7 +87,7 @@ class ScreenEventsFromTheSourceTest {
             interpreter.defineNewWordsIn(A_WINDOW_AND_A_WATCHER);
             interpreter.run(A_WINDOW_AND_A_WATCHER);
 
-            screen.actAsTheOperator(ScreenEventType.KEY, screen.listWhatOpened().getFirst());
+            screen.actAsTheOperator(ScreenEventType.KEY, Lists.first(screen.listWhatOpened()));
 
             assertThat(interpreter.display(interpreter.run("empty? seen")))
                     .as("queueing runs no handler; only the interpreter's own thread does")
@@ -102,8 +103,8 @@ class ScreenEventsFromTheSourceTest {
             interpreter.defineNewWordsIn(A_WINDOW_AND_A_WATCHER);
             interpreter.run(A_WINDOW_AND_A_WATCHER);
 
-            screen.actAsTheOperator(ScreenEventType.KEY, screen.listWhatOpened().getFirst());
-            screen.actAsTheOperator(ScreenEventType.CLOSE, screen.listWhatOpened().getFirst());
+            screen.actAsTheOperator(ScreenEventType.KEY, Lists.first(screen.listWhatOpened()));
+            screen.actAsTheOperator(ScreenEventType.CLOSE, Lists.first(screen.listWhatOpened()));
             interpreter.run("do-events");
 
             assertThat(interpreter.display(interpreter.run("mold seen")))
@@ -120,7 +121,7 @@ class ScreenEventsFromTheSourceTest {
             interpreter.defineNewWordsIn(A_WINDOW_AND_A_WATCHER);
             interpreter.run(A_WINDOW_AND_A_WATCHER);
 
-            var window = screen.listWhatOpened().getFirst();
+            var window = Lists.first(screen.listWhatOpened());
             screen.actAsTheOperator(ScreenEventType.DOWN, window);
             screen.actAsTheOperator(ScreenEventType.MOVE, window);
             screen.actAsTheOperator(ScreenEventType.UP, window);
@@ -146,7 +147,7 @@ class ScreenEventsFromTheSourceTest {
         }
 
         private void deliversADownAMoveAndALetGo() {
-            var window = screen.listWhatOpened().getFirst();
+            var window = Lists.first(screen.listWhatOpened());
             screen.actAsTheOperator(ScreenEventType.DOWN, window);
             screen.actAsTheOperator(ScreenEventType.MOVE, window);
             screen.actAsTheOperator(ScreenEventType.UP, window);
@@ -309,7 +310,7 @@ class ScreenEventsFromTheSourceTest {
                 interpreter.defineNewWordsIn(A_WINDOW_AND_A_WATCHER);
                 interpreter.run(A_WINDOW_AND_A_WATCHER);
 
-                var window = screen.listWhatOpened().getFirst();
+                var window = Lists.first(screen.listWhatOpened());
                 screen.actAsTheOperator(kind, window);
                 screen.actAsTheOperator(ScreenEventType.CLOSE, window);
                 interpreter.run("do-events");

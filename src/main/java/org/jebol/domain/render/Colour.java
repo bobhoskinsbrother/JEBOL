@@ -84,6 +84,6 @@ public record Colour(int red, int green, int blue, int opacity) {
         }
         double share = Math.round(opacity * CSS_OPACITY_PLACES / (double) WIDEST_OCTET)
                 / (double) CSS_OPACITY_PLACES;
-        return "rgba(%d,%d,%d,%s)".formatted(red, green, blue, BigDecimal.valueOf(share).stripTrailingZeros().toPlainString());
+        return String.format("rgba(%d,%d,%d,%s)", red, green, blue, BigDecimal.valueOf(share).stripTrailingZeros().toPlainString());
     }
 }

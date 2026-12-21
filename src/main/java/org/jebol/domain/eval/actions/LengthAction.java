@@ -17,7 +17,6 @@ import org.jebol.domain.value.Value;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.SetWordValue;
 
-import java.util.Set;
 
 public class LengthAction extends SeriesOrFileAction {
 
@@ -33,7 +32,7 @@ public class LengthAction extends SeriesOrFileAction {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                lengthFor(arguments.getFirst(), evaluator);
+                lengthFor(arguments.get(0), evaluator);
     }
 
     private Value lengthFor(Value subject, Evaluator evaluator) {

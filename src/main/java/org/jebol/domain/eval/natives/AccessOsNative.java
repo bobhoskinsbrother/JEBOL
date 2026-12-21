@@ -54,7 +54,7 @@ public class AccessOsNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            AnyWordValue field = (AnyWordValue) arguments.getFirst();
+            AnyWordValue field = (AnyWordValue) arguments.get(0);
             Optional<Value> setTo = refinementArgument("set", 0, arguments, refinements);
             if (PROCESS_NUMBER.equals(field.canonical())) {
                 return setTo.map(asked -> signal(asked, evaluator.ports().processes()))

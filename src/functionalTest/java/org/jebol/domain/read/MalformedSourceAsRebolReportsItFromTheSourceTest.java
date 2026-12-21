@@ -1,5 +1,6 @@
 package org.jebol.domain.read;
 
+import org.jebol.application.HexBytes;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.value.AnyStringValue;
@@ -7,18 +8,17 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.nio.charset.StandardCharsets;
-import java.util.HexFormat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class MalformedSourceAsRebolReportsItFromTheSourceTest {
 
     private String describeWhatLoadingAnswers(String source) {
-        String written = HexFormat.of().formatHex(source.getBytes(StandardCharsets.UTF_8));
-        String asked = """
+        String written = HexBytes.lower(source.getBytes(StandardCharsets.UTF_8));
+        String asked = String.format("""
                 e: try [load to string! #{%s}]
                 either error? :e [mold/flat reduce [e/id e/arg1 e/arg2]][mold/flat/all reduce [type? :e :e]]
-                """.formatted(written);
+                """, written);
         Interpreter interpreter = AnInterpreter.create();
         interpreter.defineNewWordsIn(asked);
         return ((AnyStringValue) interpreter.run(asked).value()).text();

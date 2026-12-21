@@ -27,7 +27,7 @@ public final class HostValues {
             case String text -> StringValue.of(text);
             case Character character -> StringValue.of(character.toString());
             case List<?> items -> BlockValue.of(
-                    items.stream().map(HostValues::fromHost).toList());
+                    items.stream().map(HostValues::fromHost).collect(Lists.snapshot()));
             default -> JavaObjectValue.of(supplied);
         };
     }

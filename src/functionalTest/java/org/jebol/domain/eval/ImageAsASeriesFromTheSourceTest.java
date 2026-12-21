@@ -101,11 +101,10 @@ class ImageAsASeriesFromTheSourceTest {
                 case 3 -> "[3x1 3 9]";
                 default -> "[3x1 4 12]";
             };
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     img: make image! 3x0
                     repeat n %d [append img 1.1.1]
-                    reduce [img/size length? img length? img/rgb]"""
-                    .formatted(howMany))).as(howMany + " pixels").isEqualTo(expected);
+                    reduce [img/size length? img length? img/rgb]""", howMany))).as(howMany + " pixels").isEqualTo(expected);
         }
     }
 

@@ -26,16 +26,14 @@ class CryptPortCounterWithCbcMacFromTheSourceTest {
     private static String seal(String algorithm, String key, String nonce,
                                int tagLength, String header, String message) {
 
-        return answerTo("""
+        return answerTo(String.format("""
                 p: open make port! [scheme: 'crypt algorithm: '%s]
                 modify p 'key %s
                 modify p 'iv %s
                 modify p 'tag-length %d
                 modify p 'aad-length length? %s
                 write p join %s %s
-                either binary? r: take p [enbase/flat r 16] [r]"""
-                .formatted(algorithm, key, nonce, tagLength,
-                        header, header, message));
+                either binary? r: take p [enbase/flat r 16] [r]""", algorithm, key, nonce, tagLength, header, header, message));
     }
 
     private static String seal(int tagLength) {
@@ -52,7 +50,7 @@ class CryptPortCounterWithCbcMacFromTheSourceTest {
     @Test
     @DisplayName("and it deciphers what it enciphered")
     void deciphersWhatItEnciphered() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 p: open make port! [scheme: 'crypt algorithm: 'AES-128-CCM]
                 modify p 'direction 'decrypt
                 modify p 'key %s
@@ -61,7 +59,7 @@ class CryptPortCounterWithCbcMacFromTheSourceTest {
                 modify p 'aad-length length? %s
                 write p join %s \
                 #{588C979A61C663D2F066D0C2C0F989806D5F6B61DAC38417E8D12CFDF926E0}
-                enbase/flat read p 16""".formatted(KEY, NONCE, HEADER, HEADER)))
+                enbase/flat read p 16""", KEY, NONCE, HEADER, HEADER)))
                 .isEqualTo("\"08090A0B0C0D0E0F101112131415161718191A1B1C1D1E\"");
     }
 
@@ -113,12 +111,12 @@ class CryptPortCounterWithCbcMacFromTheSourceTest {
     @Test
     @DisplayName("asking for no tag gives the cipher text alone")
     void givesTheCipherTextAloneWhenAskedForNoTag() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 p: open make port! [scheme: 'crypt algorithm: 'AES-128-CCM]
                 modify p 'key %s
                 modify p 'iv %s
                 write p %s
-                enbase/flat take p 16""".formatted(KEY, NONCE, MESSAGE)))
+                enbase/flat take p 16""", KEY, NONCE, MESSAGE)))
                 .isEqualTo("\"588C979A61C663D2F066D0C2C0F989806D5F6B61DAC384\"");
     }
 
@@ -181,7 +179,7 @@ class CryptPortCounterWithCbcMacFromTheSourceTest {
     }
 
     private static String decipher(String sealedBytes) {
-        return answerTo("""
+        return answerTo(String.format("""
                 p: open make port! [scheme: 'crypt algorithm: 'AES-128-CCM]
                 modify p 'direction 'decrypt
                 modify p 'key %s
@@ -189,6 +187,6 @@ class CryptPortCounterWithCbcMacFromTheSourceTest {
                 modify p 'tag-length 8
                 modify p 'aad-length length? %s
                 write p join %s %s
-                read p""".formatted(KEY, NONCE, HEADER, HEADER, sealedBytes));
+                read p""", KEY, NONCE, HEADER, HEADER, sealedBytes));
     }
 }

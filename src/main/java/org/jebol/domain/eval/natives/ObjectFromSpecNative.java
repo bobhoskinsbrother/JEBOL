@@ -24,7 +24,7 @@ public abstract class ObjectFromSpecNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                makeObjectFrom((AnyBlockValue) arguments.getFirst(), evaluator, context);
+                makeObjectFrom((AnyBlockValue) arguments.get(0), evaluator, context);
     }
 
     protected ObjectValue makeObjectFrom(

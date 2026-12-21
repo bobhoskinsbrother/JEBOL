@@ -30,6 +30,6 @@ public class CancelNative extends BackgroundNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> askBackground(evaluator,
                 grantedSchedulingService(),
-                background -> LogicValue.of(background.cancel(((AnyWordValue) arguments.getFirst()).spelling())));
+                background -> LogicValue.of(background.cancel(((AnyWordValue) arguments.get(0)).spelling())));
     }
 }

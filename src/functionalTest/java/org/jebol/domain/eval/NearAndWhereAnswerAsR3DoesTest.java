@@ -3,6 +3,7 @@ package org.jebol.domain.eval;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -43,7 +44,7 @@ class NearAndWhereAnswerAsR3DoesTest {
             }
         };
         Interpreter interpreter = AnInterpreter.createWithOutput(output);
-        interpreter.run(PROBE.formatted(caseSource));
+        interpreter.run(String.format(PROBE, caseSource));
         return lines;
     }
 
@@ -51,7 +52,7 @@ class NearAndWhereAnswerAsR3DoesTest {
         try (BufferedReader lines = new BufferedReader(new InputStreamReader(
                 Objects.requireNonNull(getClass().getResourceAsStream(R3_ANSWERS)),
                 StandardCharsets.UTF_8))) {
-            return lines.lines().map(line -> line.split("\t")).toList();
+            return lines.lines().map(line -> line.split("\t")).collect(Lists.snapshot());
         }
     }
 

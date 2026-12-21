@@ -42,14 +42,14 @@ public class BinaryNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             UnaryOperator<Value> lookedUp = item -> fetchIfItAsksToBe(item, evaluator, context);
-            ObjectValue held = dialectContextFor(arguments.getFirst());
+            ObjectValue held = dialectContextFor(arguments.get(0));
             refinementArgument("init", 0, arguments, refinements)
                     .ifPresent(replacement -> restartWith(held, replacement));
             if (refinements.contains("write")) {
-                arguments.getFirst().requireChangeable();
+                arguments.get(0).requireChangeable();
                 writeThroughDialect(held, readCodesWrittenIn(
                         refinementArgument("write", 0, arguments, refinements).orElseThrow()), lookedUp);
-                if (arguments.getFirst() instanceof BinaryValue given) {
+                if (arguments.get(0) instanceof BinaryValue given) {
                     layBackInto(given, findCursorNamed(held, "buffer").head());
                 }
             }
@@ -186,7 +186,7 @@ public class BinaryNative extends DefaultNative {
                         UnaryOperator.identity()),
                 this::nameValueRead);
         held.context().register("buffer", reading.atIndex(cursor.at() + 1));
-        return read.getFirst();
+        return Lists.first(read);
     }
 
     private void shortenFromFront(ObjectValue held, Bincode.Cursor cursor) {
@@ -232,7 +232,7 @@ public class BinaryNative extends DefaultNative {
         if (asked instanceof AnyBlockValue) {
             return BlockValue.of(values);
         }
-        return values.isEmpty() ? NoneValue.none() : values.getFirst();
+        return values.isEmpty() ? NoneValue.none() : Lists.first(values);
     }
 
     private Value layInto(Value target, List<Value> read) {

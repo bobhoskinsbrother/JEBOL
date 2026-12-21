@@ -2,6 +2,7 @@ package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -38,7 +39,7 @@ class ConversionFamilyTest {
     @Test
     @DisplayName("every datatype a value can be made of has a TO-X function")
     void isComplete() {
-        String missing = answerTo("""
+        String missing = answerTo(String.format("""
                 lacking: copy []
                 foreach name %s [
                     word: to word! rejoin ["to-" name]
@@ -48,14 +49,14 @@ class ConversionFamilyTest {
                     ] [append lacking name]
                 ]
                 mold lacking
-                """.formatted(quote(CONVERTIBLE)));
+                """, quote(CONVERTIBLE)));
         assertThat(missing).isEqualTo("\"[]\"");
     }
 
     @Test
     @DisplayName("the datatypes with nothing to convert to have no TO-X")
     void leavesTheInternalDatatypesOut() {
-        String present = answerTo("""
+        String present = answerTo(String.format("""
                 showing: copy []
                 foreach name %s [
                     if find words-of system/contexts/lib to word! rejoin ["to-" name] [
@@ -63,7 +64,7 @@ class ConversionFamilyTest {
                     ]
                 ]
                 mold showing
-                """.formatted(quote(NOT_CONVERTIBLE)));
+                """, quote(NOT_CONVERTIBLE)));
         assertThat(present).isEqualTo("\"[]\"");
     }
 
@@ -153,7 +154,7 @@ class ConversionFamilyTest {
     }
 
     private static String quote(List<String> names) {
-        return "[" + String.join(" ", names.stream().map(name -> "\"" + name + "\"").toList())
+        return "[" + String.join(" ", names.stream().map(name -> "\"" + name + "\"").collect(Lists.snapshot()))
                 + "]";
     }
 }

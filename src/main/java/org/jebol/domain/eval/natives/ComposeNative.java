@@ -32,7 +32,7 @@ public class ComposeNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value template = arguments.getFirst();
+            Value template = arguments.get(0);
             boolean keepingBlocksWhole = refinements.contains("only");
             boolean goingDeep = refinements.contains("deep");
             if (template instanceof MapValue map) {

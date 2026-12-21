@@ -4,6 +4,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.CarriedFixtures;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.read.TranscodeResult;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,7 +42,7 @@ class SuiteCoverageTest {
         List<Coverage> found = new ArrayList<>();
         try (Stream<Path> files = Files.list(SUITE)) {
             for (Path path : files.filter(p -> p.toString().endsWith(".r3"))
-                    .sorted(Comparator.comparing(Path::toString)).toList()) {
+                    .sorted(Comparator.comparing(Path::toString)).collect(Lists.snapshot())) {
                 String source = org.jebol.application.TextFiles.read(path, StandardCharsets.UTF_8);
                 long written = countTheAssertionsWrittenIn(source);
                 found.add(coverageOf(path, (int) written, source));
@@ -53,10 +54,13 @@ class SuiteCoverageTest {
     }
 
     private static long countTheAssertionsWrittenIn(String source) {
-        return Pattern.compile("--assert(?![A-Za-z0-9?!*+<>=~-])")
-                .matcher(stripCommentsAndStrings(source))
-                .results()
-                .count();
+        var assertions = Pattern.compile("--assert(?![A-Za-z0-9?!*+<>=~-])")
+                .matcher(stripCommentsAndStrings(source));
+        long count = 0;
+        while (assertions.find()) {
+            count++;
+        }
+        return count;
     }
 
     private static String stripCommentsAndStrings(String source) {
@@ -111,7 +115,7 @@ class SuiteCoverageTest {
     }
 
     private static String findTheFirstLineThatWillNotRead(Interpreter reader, String source) {
-        List<String> lines = source.lines().toList();
+        List<String> lines = source.lines().collect(Lists.snapshot());
         int lastGood = 0;
         for (int upTo = 1; upTo <= lines.size(); upTo++) {
             String prefix = String.join("\n", lines.subList(0, upTo));
@@ -132,10 +136,7 @@ class SuiteCoverageTest {
     void readsEveryFileToTheEnd() {
         List<String> short_ = coverage().stream()
                 .filter(entry -> !entry.note().startsWith("read"))
-                .map(entry -> "  %-26s reaches %4d of %4d   %s".formatted(
-                        entry.file(), entry.assertionsRead(),
-                        entry.assertionsInSource(), entry.note()))
-                .toList();
+                .map(entry -> String.format("  %-26s reaches %4d of %4d   %s", entry.file(), entry.assertionsRead(), entry.assertionsInSource(), entry.note())).collect(Lists.snapshot());
 
         assertThat(short_)
                 .as("a suite file that is not read to the end. There is no list to "
@@ -154,9 +155,7 @@ class SuiteCoverageTest {
     void runsEveryAssertionWritten() {
         List<String> lost = coverage().stream()
                 .filter(entry -> entry.missed() > 0)
-                .map(entry -> "  %-26s reaches %4d of %4d".formatted(
-                        entry.file(), entry.assertionsRead(), entry.assertionsInSource()))
-                .toList();
+                .map(entry -> String.format("  %-26s reaches %4d of %4d", entry.file(), entry.assertionsRead(), entry.assertionsInSource())).collect(Lists.snapshot());
 
         assertThat(lost)
                 .as("an assertion written in a suite file that the harness does not "
@@ -173,8 +172,7 @@ class SuiteCoverageTest {
         int written = coverage().stream().mapToInt(Coverage::assertionsInSource).sum();
         int read = coverage().stream().mapToInt(Coverage::assertionsRead).sum();
         List<Coverage> incomplete = coverage().stream()
-                .filter(entry -> entry.missed() > 0)
-                .toList();
+                .filter(entry -> entry.missed() > 0).collect(Lists.snapshot());
 
         System.out.printf("%nreader reaches %d of %d assertions (%d%%)%n",
                 read, written, written == 0 ? 100 : read * 100 / written);

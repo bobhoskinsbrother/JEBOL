@@ -5,6 +5,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ObjectValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -27,24 +28,23 @@ class AGobsTextIsLaidOutByItsParaFromTheSourceTest {
         ObjectValue dialect = (ObjectValue) interpreter.run("system/dialects/draw").value();
         return PaintList.of(gob, dialect).instructions().stream()
                 .filter(PaintInstruction.Writing.class::isInstance)
-                .map(PaintInstruction.Writing.class::cast)
-                .toList();
+                .map(PaintInstruction.Writing.class::cast).collect(Lists.snapshot());
     }
 
     private PaintInstruction.Writing findTheOnlyLineOf(String richText) {
-        List<PaintInstruction.Writing> written = writeFor("""
+        List<PaintInstruction.Writing> written = writeFor(String.format("""
                 labelled: make gob! [size: 200x40]
                 labelled/text: compose [%s]
-                labelled""".formatted(richText));
+                labelled""", richText));
         assertThat(written).hasSize(1);
-        return written.getFirst();
+        return Lists.first(written);
     }
 
     private TextLayout readTheLayoutUnder(String para) {
-        return findTheOnlyLineOf("""
+        return findTheOnlyLineOf(String.format("""
                 para (make object! [%s])
                 "Set 0%%"
-                """.formatted(para)).layout();
+                """, para)).layout();
     }
 
     @Nested
@@ -58,7 +58,7 @@ class AGobsTextIsLaidOutByItsParaFromTheSourceTest {
                     make gob! [size: 100x30 text: "plain"]""");
 
             assertThat(written).hasSize(1);
-            assertThat(written.getFirst().layout()).isEqualTo(TextLayout.STANDARD);
+            assertThat(Lists.first(written).layout()).isEqualTo(TextLayout.STANDARD);
             assertThat(TextLayout.STANDARD).isEqualTo(new TextLayout(
                     2, 2, 2, 2, TextAlignment.LEFT, TextVerticalAlignment.TOP, 0, 0));
         }
@@ -66,8 +66,8 @@ class AGobsTextIsLaidOutByItsParaFromTheSourceTest {
         @Test
         @DisplayName("and is written in the gob's whole box, the layout doing the insetting")
         void isWrittenInTheWholeBox() {
-            PaintInstruction.Writing written = writeFor("""
-                    make gob! [offset: 5x7 size: 100x30 text: "plain"]""").getFirst();
+            PaintInstruction.Writing written = Lists.first(writeFor("""
+                    make gob! [offset: 5x7 size: 100x30 text: "plain"]"""));
 
             assertThat(written.where().wide()).isEqualTo(100);
             assertThat(written.where().high()).isEqualTo(30);
@@ -197,7 +197,7 @@ class AGobsTextIsLaidOutByItsParaFromTheSourceTest {
                     """);
 
             assertThat(written.layout()).isEqualTo(TextLayout.STANDARD);
-            assertThat(written.runs().getFirst().size()).isEqualTo(14);
+            assertThat(Lists.first(written.runs()).size()).isEqualTo(14);
         }
 
         @Test
@@ -208,8 +208,8 @@ class AGobsTextIsLaidOutByItsParaFromTheSourceTest {
                     "label"
                     """);
 
-            assertThat(written.runs().getFirst().size()).isEqualTo(12);
-            assertThat(written.runs().getFirst().colour()).isEqualTo(Colour.BLACK);
+            assertThat(Lists.first(written.runs()).size()).isEqualTo(12);
+            assertThat(Lists.first(written.runs()).colour()).isEqualTo(Colour.BLACK);
             assertThat(written.layout().align()).isEqualTo(TextAlignment.CENTRE);
         }
     }
@@ -242,10 +242,10 @@ class AGobsTextIsLaidOutByItsParaFromTheSourceTest {
         })
         @DisplayName("a shadow is a pair, or a block whose first value is one, and anything else casts none")
         void isAPairOrABlockStartingWithOne(String said, int across, int down) {
-            TextLayout laidOut = findTheOnlyLineOf("""
+            TextLayout laidOut = findTheOnlyLineOf(String.format("""
                     font (make object! [shadow: (%s)])
                     "label"
-                    """.formatted(said.startsWith("[") ? "quote " + said : said)).layout();
+                    """, said.startsWith("[") ? "quote " + said : said)).layout();
 
             assertThat(laidOut.shadowAcross()).isEqualTo(across);
             assertThat(laidOut.shadowDown()).isEqualTo(down);

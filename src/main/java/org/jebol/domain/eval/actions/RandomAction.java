@@ -44,7 +44,7 @@ public class RandomAction extends DefaultNative implements ActionValue {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value given = arguments.getFirst();
+            Value given = arguments.get(0);
             if (refinements.contains("seed")) {
                 return seedWith(given);
             }

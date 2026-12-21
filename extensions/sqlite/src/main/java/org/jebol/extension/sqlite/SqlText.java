@@ -1,5 +1,7 @@
 package org.jebol.extension.sqlite;
 
+import org.jebol.domain.value.Lists;
+
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.nio.charset.StandardCharsets;
@@ -182,7 +184,7 @@ final class SqlText {
         if (words.isEmpty()) {
             return true;
         }
-        String first = words.getFirst();
+        String first = Lists.first(words);
         if (READING_WORDS.contains(first)) {
             return true;
         }

@@ -22,6 +22,6 @@ public class NegateAction extends ArithmeticNative implements ActionValue {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                arguments.getFirst().negated();
+                arguments.get(0).negated();
     }
 }

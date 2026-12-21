@@ -5,6 +5,7 @@ import org.jebol.application.Interpreter;
 import org.jebol.domain.value.DecimalValue;
 import org.jebol.domain.value.DefaultNative;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,7 +32,7 @@ class ToDegreesAndToRadiansFromTheSourceTest {
     void eachDeclaresAnIntegerOrADecimal() {
         for (DefaultNative function : List.<DefaultNative>of(new ToDegreesNative(), new ToRadiansNative())) {
             assertThat(function.parametersAsWritten()).hasSize(1);
-            assertThat(function.parametersAsWritten().getFirst().acceptedTypes())
+            assertThat(Lists.first(function.parametersAsWritten()).acceptedTypes())
                     .containsExactlyInAnyOrder(IntegerValue.TYPE, DecimalValue.TYPE);
         }
     }

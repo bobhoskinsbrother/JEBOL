@@ -12,7 +12,7 @@ public class FindScriptNative extends DefaultNative {
 
     private static final String HEADER_WORD = "rebol";
 
-    private static final char BYTE_ORDER_MARK = '﻿';
+    private static final char BYTE_ORDER_MARK = '\uFEFF';
 
     @Override
     public String nativeName() {
@@ -27,7 +27,7 @@ public class FindScriptNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            BinaryValue script = (BinaryValue) arguments.getFirst();
+            BinaryValue script = (BinaryValue) arguments.get(0);
             OptionalInt header = headerStartIn(script.asText());
             return header.isPresent()
                     ? script.atIndex(script.index() + header.getAsInt())

@@ -32,7 +32,7 @@ public class DelectNative extends DefaultNative {
         return (arguments, evaluator, context, refinements) -> {
             arguments.get(2).requireChangeable();
             return Delect.read(
-                    (ObjectValue) arguments.getFirst(),
+                    (ObjectValue) arguments.get(0),
                     (AnyBlockValue) arguments.get(1),
                     (AnyBlockValue) arguments.get(2),
                     refinements.contains("all"),

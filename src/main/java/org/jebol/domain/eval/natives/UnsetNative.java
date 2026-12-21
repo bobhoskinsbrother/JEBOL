@@ -22,7 +22,7 @@ public class UnsetNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            switch (arguments.getFirst()) {
+            switch (arguments.get(0)) {
                 case NoneValue nothing -> {
                     return nothing;
                 }

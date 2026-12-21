@@ -22,7 +22,7 @@ public class ReturnNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            throw new ReturnSignal(arguments.getFirst());
+            throw new ReturnSignal(arguments.get(0));
         };
     }
 }

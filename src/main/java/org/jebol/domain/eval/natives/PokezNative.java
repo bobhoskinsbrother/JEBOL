@@ -26,7 +26,7 @@ public class PokezNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value series = arguments.getFirst();
+            Value series = arguments.get(0);
             if (series instanceof TupleValue unchangeable) {
                 throw Raised.of(EvaluationFailure.CANNOT_USE,
                         SetWordValue.of(ACTION_IT_WRAPS),

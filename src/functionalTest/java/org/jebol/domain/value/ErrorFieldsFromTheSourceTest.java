@@ -48,9 +48,9 @@ class ErrorFieldsFromTheSourceTest {
                 "near", "where"})
         @DisplayName("every one of the eight the frame holds")
         void includeEveryField(String field) {
-            assertThat(answerTo(A_CAUGHT_ERROR + """
+            assertThat(answerTo(A_CAUGHT_ERROR + String.format("""
                     e/%s: 99
-                    e/%s""".formatted(field, field)))
+                    e/%s""", field, field)))
                     .as("%s is one of the eight", field)
                     .isEqualTo("99");
         }

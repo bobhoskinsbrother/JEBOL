@@ -56,13 +56,12 @@ class ALongStringThroughTheReaderFromTheSourceTest {
     @DisplayName("a string either side of the same size reads back whole too")
     void readsEitherSideOfTheSameSize(@TempDir Path directory) {
         for (String howMany : new String[] {"9999", "10001"}) {
-            assertThat(answerTo(directory, """
+            assertThat(answerTo(directory, String.format("""
                     data: copy {}
                     insert/dup data {ABCD} %s
                     save %%tmp.data reduce [1 data]
                     back: transcode sys/read-decode %%tmp.data none
-                    reduce [length? back/2 none? find back/2 #"^@" back/2 == data]"""
-                    .formatted(howMany)))
+                    reduce [length? back/2 none? find back/2 #"^@" back/2 == data]""", howMany)))
                     .as(howMany + " repetitions")
                     .isEqualTo("[" + (Integer.parseInt(howMany) * 4)
                             + " #(true) #(true)]");

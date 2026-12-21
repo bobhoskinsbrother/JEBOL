@@ -2,6 +2,7 @@ package org.jebol.domain.render;
 
 import org.jebol.domain.value.AnyDecimalValue;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.PairValue;
 import org.jebol.domain.value.TupleValue;
 import org.jebol.domain.value.Value;
@@ -15,8 +16,7 @@ final class DrawArguments {
     List<PairValue> collectEveryPairIn(List<Value> arguments) {
         return arguments.stream()
                 .filter(PairValue.class::isInstance)
-                .map(PairValue.class::cast)
-                .toList();
+                .map(PairValue.class::cast).collect(Lists.snapshot());
     }
 
     Optional<Colour> readColourAt(List<Value> arguments, int slot) {
@@ -67,8 +67,7 @@ final class DrawArguments {
     List<Double> collectEveryNumberIn(List<Value> arguments) {
         return arguments.stream()
                 .filter(one -> one instanceof AnyDecimalValue || one instanceof IntegerValue)
-                .map(this::asNumber)
-                .toList();
+                .map(this::asNumber).collect(Lists.snapshot());
     }
 
     double asNumber(Value value) {

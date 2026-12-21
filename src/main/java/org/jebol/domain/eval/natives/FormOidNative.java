@@ -26,7 +26,7 @@ public class FormOidNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> StringValue.of(
-                writeObjectIdentifier(((BinaryValue) arguments.getFirst()).octetsFromHere()));
+                writeObjectIdentifier(((BinaryValue) arguments.get(0)).octetsFromHere()));
     }
 
     private String writeObjectIdentifier(byte[] encoded) {

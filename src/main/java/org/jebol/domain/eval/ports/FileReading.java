@@ -7,6 +7,7 @@ import org.jebol.domain.value.BinaryStorage;
 import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.StringValue;
@@ -75,8 +76,7 @@ final class FileReading {
 
     private Value asFiles(List<String> names) {
         return BlockValue.of(names.stream()
-                .<Value>map(FileValue::of)
-                .toList());
+                .<Value>map(FileValue::of).collect(Lists.snapshot()));
     }
 
     private byte[] takeBytesAskedFor(byte[] whole) {
@@ -107,7 +107,7 @@ final class FileReading {
                 line.append(letter);
             }
         }
-        if (!line.isEmpty()) {
+        if (line.length() != 0) {
             lines.add(StringValue.of(line.toString()));
         }
         return BlockValue.ofLines(lines);
@@ -142,8 +142,7 @@ final class FileReading {
             boolean mindingCase = !files.ignoresCaseInNames();
             return files.listFileNames(directory.isEmpty() ? "." : directory).stream()
                     .filter(listed -> Wildcards.STARS_AND_QUESTION_MARKS.matchesWhole(
-                            withoutItsSlash(listed), pattern, mindingCase))
-                    .toList();
+                            withoutItsSlash(listed), pattern, mindingCase)).collect(Lists.snapshot());
         }
 
         String locateThrough(FilePort files) {

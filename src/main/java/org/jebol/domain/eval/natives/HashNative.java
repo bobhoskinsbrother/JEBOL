@@ -23,6 +23,6 @@ public class HashNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                IntegerValue.of(new ValueHash(evaluator.symbols()).of(arguments.getFirst()));
+                IntegerValue.of(new ValueHash(evaluator.symbols()).of(arguments.get(0)));
     }
 }

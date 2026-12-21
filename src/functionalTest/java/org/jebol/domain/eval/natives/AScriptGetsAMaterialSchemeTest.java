@@ -2,6 +2,7 @@ package org.jebol.domain.eval.natives;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.TupleValue;
 import org.junit.jupiter.api.DisplayName;
@@ -14,7 +15,6 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +47,7 @@ class AScriptGetsAMaterialSchemeTest {
     }
 
     private static String tuple(String rrggbb) {
-        int rgb = HexFormat.fromHexDigits(rrggbb);
+        int rgb = Integer.parseInt(rrggbb, 16);
         return (rgb >> 16 & 0xFF) + "." + (rgb >> 8 & 0xFF) + "." + (rgb & 0xFF);
     }
 
@@ -57,7 +57,7 @@ class AScriptGetsAMaterialSchemeTest {
         MaterialSchemeNative scheme = new MaterialSchemeNative();
         assertThat(scheme.nativeName()).isEqualTo("material-scheme");
         assertThat(scheme.parametersAsWritten()).hasSize(1);
-        assertThat(scheme.parametersAsWritten().getFirst().acceptedTypes())
+        assertThat(Lists.first(scheme.parametersAsWritten()).acceptedTypes())
                 .containsExactlyInAnyOrder(TupleValue.TYPE, NoneValue.TYPE);
     }
 

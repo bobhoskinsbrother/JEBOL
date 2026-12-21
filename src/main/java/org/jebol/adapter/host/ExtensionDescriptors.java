@@ -7,6 +7,7 @@ import org.jebol.application.ExtensionReport;
 import org.jebol.domain.read.Transcoder;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyWordValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.Value;
 
@@ -55,7 +56,7 @@ public final class ExtensionDescriptors {
     public Bounds addSetupsTo(Bounds bounds) {
         Bounds added = bounds;
         for (URL listing : listResources(CARRIED_LISTING)) {
-            for (String name : readText(listing).lines().map(String::strip).filter(line -> !line.isEmpty()).toList()) {
+            for (String name : readText(listing).lines().map(String::strip).filter(line -> !line.isEmpty()).collect(Lists.snapshot())) {
                 added = addCarried(added, name);
             }
         }

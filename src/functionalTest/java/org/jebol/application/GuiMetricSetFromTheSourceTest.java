@@ -3,6 +3,7 @@ package org.jebol.application;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.host.WindowArrangement;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -49,8 +50,8 @@ class GuiMetricSetFromTheSourceTest {
 
             assertThat(screen.listArrangementsAskedFor()).containsExactly(arrangement);
             assertThat(screen.listWindowsArranged()).hasSize(1);
-            assertThat(screen.listWindowsArranged().getFirst()
-                    .sharesStorageWith(screen.listWhatOpened().getFirst())).isTrue();
+            assertThat(Lists.first(screen.listWindowsArranged())
+                    .sharesStorageWith(Lists.first(screen.listWhatOpened()))).isTrue();
         }
 
         @ParameterizedTest(name = "{0}")
@@ -133,9 +134,9 @@ class GuiMetricSetFromTheSourceTest {
         @ValueSource(strings = {"restore", "minimize", "maximize", "activate"})
         @DisplayName("without /set each is command-fail with arg1 none, as in the C")
         void needsSet(String word) {
-            assertThat(answerTo(OPEN_A_WINDOW + """
+            assertThat(answerTo(OPEN_A_WINDOW + String.format("""
                     failed: try [gui-metric '%s]
-                    reduce [failed/id none? failed/arg1]""".formatted(word)))
+                    reduce [failed/id none? failed/arg1]""", word)))
                     .isEqualTo("[command-fail #(true)]");
             assertThat(screen.listArrangementsAskedFor()).isEmpty();
         }

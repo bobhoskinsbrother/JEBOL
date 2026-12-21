@@ -51,11 +51,11 @@ public abstract class CompressionLevelsOfOneMethod {
     @Test
     @DisplayName("minus one is the level nobody asked for, and that is the method's own default")
     void defaultsAsTheCDoes() {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 reduce [
                     (compress/level data method -1) = compress data method
                     (compress data method) = compress/level data method %d
-                ]""".formatted(levelNobodyAskedFor()))).isEqualTo("[#(true) #(true)]");
+                ]""", levelNobodyAskedFor()))).isEqualTo("[#(true) #(true)]");
     }
 
     @Test

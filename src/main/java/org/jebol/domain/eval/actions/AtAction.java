@@ -35,7 +35,7 @@ public class AtAction extends SeriesOrFileAction {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             Value index = arguments.get(1);
-            return switch (arguments.getFirst()) {
+            return switch (arguments.get(0)) {
                 case PortValue port when port.isAFile() -> findFileBehind(port, evaluator)
                         .moveTo((long) Arithmetic.asMagnitude(index) - WHERE_IT_STANDS_IS_ONE);
                 case RebolSeries series -> series.atClamped(series.index()

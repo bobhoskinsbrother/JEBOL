@@ -1,5 +1,6 @@
 package org.jebol.application;
 
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -239,8 +240,7 @@ class EmbeddingTest {
                                     Interpreter own = AnInterpreter.create();
                                     own.run(number % 2 == 0 ? A_PAIR_OF_BYTES : A_PAIR_OF_SHORTS);
                                     return own.run(THE_SIZE_OF_A_RECORD_HOLDING_A_PAIR).display();
-                                })
-                                .toList());
+                                }).collect(Lists.snapshot()));
 
                 for (int number = 1; number <= 40; number++) {
                     assertThat(sizes.get(number - 1).get())
@@ -263,8 +263,7 @@ class EmbeddingTest {
                                     Interpreter own = AnInterpreter.create();
                                     own.run("n: " + number);
                                     return own.run("multiply n n").display();
-                                })
-                                .toList());
+                                }).collect(Lists.snapshot()));
 
                 for (int number = 1; number <= 40; number++) {
                     assertThat(answers.get(number - 1).get())

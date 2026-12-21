@@ -1,5 +1,7 @@
 package org.jebol.domain.render;
 
+import org.jebol.domain.value.Lists;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -98,7 +100,7 @@ final class WedgesAndRings {
                 return blend(colours.get(at - 1), colours.get(at), intoIt);
             }
         }
-        return colours.getLast();
+        return Lists.last(colours);
     }
 
     private static Colour blend(Colour from, Colour to, double intoIt) {

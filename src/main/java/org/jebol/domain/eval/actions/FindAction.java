@@ -38,7 +38,7 @@ public class FindAction extends SeriesSearchAction {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value subject = arguments.getFirst();
+            Value subject = arguments.get(0);
             Value wanted = arguments.get(1);
             return switch (subject) {
                 case NoneValue nothing -> nothing;

@@ -3,6 +3,7 @@ package org.jebol.domain.parse;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ class QuestionQuestionShowsWhereTheWalkStandsFromTheSourceTest {
     }
 
     private List<String> linesPrinted() {
-        return printed.toString().lines().toList();
+        return printed.toString().lines().collect(Lists.snapshot());
     }
 
     @Nested

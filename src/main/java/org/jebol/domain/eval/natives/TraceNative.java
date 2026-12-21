@@ -31,7 +31,7 @@ public class TraceNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             evaluator.policies().require(PolicyClass.DEBUG, PolicyAccess.READ, Optional.empty());
-            Value mode = arguments.getFirst();
+            Value mode = arguments.get(0);
             Trace tracing = evaluator.tracing();
             tracing.writeTo(evaluator.findOutput());
             if (refinements.contains("back") && mode instanceof IntegerValue(long lines)) {

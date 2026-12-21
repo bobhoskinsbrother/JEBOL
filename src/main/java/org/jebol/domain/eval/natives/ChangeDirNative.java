@@ -33,7 +33,7 @@ public class ChangeDirNative extends HostNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.WORKING_DIRECTORY);
-            String asked = ((AnyStringValue) arguments.getFirst()).text();
+            String asked = ((AnyStringValue) arguments.get(0)).text();
             return runThroughFileSystem(() -> {
                 evaluator.ports().files().changeDirectory(asked);
                 updateShellWorkingDirectory(evaluator);

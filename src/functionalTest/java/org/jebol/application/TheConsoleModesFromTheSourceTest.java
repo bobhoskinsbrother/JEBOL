@@ -6,6 +6,7 @@ import org.jebol.domain.host.ConsolePort;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.host.ProcessPort;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -183,7 +184,7 @@ class TheConsoleModesFromTheSourceTest {
                     call/wait [{x}]
                     call/wait/console [{x}]""");
 
-            ProcessPort.Program plain = processes.asked.getFirst();
+            ProcessPort.Program plain = Lists.first(processes.asked);
             ProcessPort.Program attached = processes.asked.get(1);
             assertThat(plain.attachedToHostsConsole()).isFalse();
             assertThat(attached.attachedToHostsConsole()).isTrue();
@@ -384,12 +385,12 @@ class TheConsoleModesFromTheSourceTest {
             List<Interpreter> waiting = new ArrayList<>();
             waiting.add(Interpreter.createOn(
                     AnInterpreter.standardPorts().withConsole(console).withPause(milliseconds -> {
-                        waiting.getFirst().escape();
+                        Lists.first(waiting).escape();
                         return true;
                     }),
                     output, Bounds.standard().grant(HostService.CONSOLE).grant(HostService.CLOCK)));
 
-            ScriptOutcome outcome = waiting.getFirst().run("""
+            ScriptOutcome outcome = Lists.first(waiting).run("""
                     wait 1
                     print {after}""");
 

@@ -288,7 +288,7 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
 
     public void initialiseFrom(AnyBlockValue given) {
         List<Value> written = given.remaining();
-        if (!written.isEmpty() && written.getFirst() instanceof SetWordValue) {
+        if (!written.isEmpty() && Lists.first(written) instanceof SetWordValue) {
             for (int at = 0; at + 1 < written.size(); at += 2) {
                 if (!(written.get(at) instanceof AnyWordValue name)) {
                     throw StructLayoutRefused.refuseField(written.get(at),
@@ -332,13 +332,12 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
     /** WORDS-OF and KEYS-OF: the field names, in declaration order. */
     public List<Value> fieldNames() {
         return spec.fields().stream()
-                .map(field -> (Value) WordValue.of(field.name()))
-                .toList();
+                .map(field -> (Value) WordValue.of(field.name())).collect(Lists.snapshot());
     }
 
     /** VALUES-OF: what each field currently holds. */
     public List<Value> fieldValues() {
-        return spec.fields().stream().map(this::reflectedValue).toList();
+        return spec.fields().stream().map(this::reflectedValue).collect(Lists.snapshot());
     }
 
     /** BODY-OF: the field names as set-words, each followed by its value. */

@@ -38,7 +38,7 @@ public abstract class CloakNative extends EncodingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            BinaryValue data = (BinaryValue) arguments.getFirst();
+            BinaryValue data = (BinaryValue) arguments.get(0);
             if (data.isProtected()) {
                 throw Raised.of(EvaluationFailure.PROTECTED);
             }

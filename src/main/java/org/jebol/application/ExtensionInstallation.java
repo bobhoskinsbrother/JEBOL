@@ -13,6 +13,7 @@ import org.jebol.domain.value.DispatcherHandle;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.HandleValue;
 import org.jebol.domain.value.JavaObjectValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ModuleValue;
 import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.Raised;
@@ -95,7 +96,7 @@ final class ExtensionInstallation {
     }
 
     private List<String> listCommandNames(Extension extension) {
-        return extension.commands().stream().map(ExtensionCommand::name).toList();
+        return extension.commands().stream().map(ExtensionCommand::name).collect(Lists.snapshot());
     }
 
     private void refuseIfUnreadable(Extension extension) {
@@ -115,7 +116,7 @@ final class ExtensionInstallation {
     private Optional<Value> readFirstValue(String source) {
         return readValues(source)
                 .filter(values -> values.size() == 1)
-                .map(List::getFirst);
+                .map(values -> values.get(0));
     }
 
     private Optional<List<Value>> readValues(String source) {
@@ -126,10 +127,10 @@ final class ExtensionInstallation {
     private Optional<List<Value>> readHeaderFields(Extension extension) {
         return readValues(extension.header())
                 .filter(values -> values.size() == 2
-                        && values.getFirst() instanceof WordValue word
+                        && Lists.first(values) instanceof WordValue word
                         && word.canonical().equals(HEADER_WORD)
-                        && values.getLast() instanceof AnyBlockValue)
-                .map(values -> ((AnyBlockValue) values.getLast()).remaining());
+                        && Lists.last(values) instanceof AnyBlockValue)
+                .map(values -> ((AnyBlockValue) Lists.last(values)).remaining());
     }
 
     private List<String> readHeaderExports(Extension extension) {

@@ -39,7 +39,7 @@ public class ResizeNative extends DefaultNative {
         return (arguments, evaluator, context, refinements) -> {
             refinementArgument("filter", 0, arguments, refinements)
                     .ifPresent(this::refuseFilterCatalogueHasNot);
-            return resize((ImageValue) arguments.getFirst(), arguments.get(1));
+            return resize((ImageValue) arguments.get(0), arguments.get(1));
         };
     }
 

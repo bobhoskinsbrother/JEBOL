@@ -1,5 +1,6 @@
 package org.jebol.application;
 
+import org.jebol.domain.value.Lists;
 import org.jebol.testing.RunsOn;
 import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
@@ -8,8 +9,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TheModuleTableIsRebolsFromTheSourceTest {
 
     private static final Path SYSOBJ =
-            Path.of("rebol3-source", "src", "boot", "sysobj.reb");
+            Paths.get("rebol3-source", "src", "boot", "sysobj.reb");
 
     private static Map<String, String> listWhatRebolPublishes() {
         String source;
@@ -116,8 +117,7 @@ class TheModuleTableIsRebolsFromTheSourceTest {
         List<String> shouldNotBe = listWhatRebolPublishes().entrySet().stream()
                 .filter(one -> one.getValue().endsWith("/"))
                 .map(Map.Entry::getKey)
-                .filter(offered::contains)
-                .toList();
+                .filter(offered::contains).collect(Lists.snapshot());
 
         assertThat(shouldNotBe)
                 .as("an address here sends IMPORT to fetch a shared library "

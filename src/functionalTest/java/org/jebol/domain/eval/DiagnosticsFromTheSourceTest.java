@@ -52,10 +52,11 @@ class DiagnosticsFromTheSourceTest {
         void countsFewerSlotsOutwards() {
             String printed = readTheOutputOf(
                     "inner: func [y] [ds] outer: func [x] [inner 2] outer 1");
-            java.util.List<Integer> counts = java.util.regex.Pattern
-                    .compile("STACK\\[(\\d+)]").matcher(printed).results()
-                    .map(found -> Integer.valueOf(found.group(1)))
-                    .toList();
+            java.util.List<Integer> counts = new java.util.ArrayList<>();
+            var frames = java.util.regex.Pattern.compile("STACK\\[(\\d+)]").matcher(printed);
+            while (frames.find()) {
+                counts.add(Integer.valueOf(frames.group(1)));
+            }
             assertThat(counts).hasSize(3);
             assertThat(counts).isSortedAccordingTo(java.util.Comparator.reverseOrder());
         }

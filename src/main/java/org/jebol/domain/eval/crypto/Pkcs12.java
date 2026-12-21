@@ -4,6 +4,7 @@ import org.jebol.domain.cipher.Aes;
 import org.jebol.domain.cipher.BlockModes;
 import org.jebol.domain.host.DigestPort;
 import org.jebol.domain.host.RsaServerKey;
+import org.jebol.domain.value.Lists;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -47,7 +48,7 @@ public final class Pkcs12 {
     }
 
     public static byte[] write(List<byte[]> chain, RsaServerKey key, String password, DigestPort digests) {
-        byte[] localKeyId = digests.digestOf(DIGEST, chain.getFirst());
+        byte[] localKeyId = digests.digestOf(DIGEST, Lists.first(chain));
         byte[][] certificateBags = new byte[chain.size()][];
         for (int at = 0; at < chain.size(); at++) {
             byte[] certificate = sequence(objectIdentifier(X509_CERTIFICATE), explicit(0, octetString(chain.get(at))));

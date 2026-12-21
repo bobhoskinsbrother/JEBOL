@@ -19,6 +19,7 @@ import org.jebol.domain.value.GobValue;
 import org.jebol.domain.value.HandleValue;
 import org.jebol.domain.value.ImageValue;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.PathTargetWithFields;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.Maker;
@@ -143,7 +144,7 @@ public final class InterpreterMaker implements Maker {
         if (parts.isEmpty()) {
             return prototype;
         }
-        Value first = parts.getFirst();
+        Value first = Lists.first(parts);
         Optional<AnyBlockValue> newSpecification = first instanceof AnyBlockValue given
                 ? Optional.of(given)
                 : Optional.empty();
@@ -172,7 +173,7 @@ public final class InterpreterMaker implements Maker {
     public Value makeCommandFrom(AnyBlockValue definition) {
         List<Value> parts = definition.remaining();
         if (parts.size() != COMMAND_DEFINITION_PARTS
-                || !(parts.getFirst() instanceof AnyBlockValue spec)
+                || !(Lists.first(parts) instanceof AnyBlockValue spec)
                 || !(parts.get(1) instanceof PathTargetWithFields extension)
                 || !hasExtensionHandleFirst(extension)
                 || !(parts.get(2) instanceof IntegerValue(long index))
@@ -193,7 +194,7 @@ public final class InterpreterMaker implements Maker {
     private boolean hasExtensionHandleFirst(PathTargetWithFields extension) {
         List<ContextSlot> fields = extension.context().slots();
         return !fields.isEmpty()
-                && fields.getFirst().value() instanceof HandleValue handle
+                && Lists.first(fields).value() instanceof HandleValue handle
                 && handle.typeName().equals(DispatcherHandle.KIND_DISPATCHER_IS);
     }
 

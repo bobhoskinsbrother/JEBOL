@@ -4,6 +4,7 @@ import android.view.KeyEvent;
 
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
+import org.jebol.domain.value.Lists;
 
 import java.util.List;
 import java.util.Map;
@@ -45,8 +46,7 @@ public final class AndroidKeys {
     public static List<Report> reportsForText(CharSequence text) {
         return text.codePoints()
                 .map(codePoint -> codePoint == '\n' ? RETURN : codePoint)
-                .mapToObj(AndroidKeys::typed)
-                .toList();
+                .mapToObj(AndroidKeys::typed).collect(Lists.snapshot());
     }
 
     public static Report typed(int codePoint) {

@@ -19,9 +19,9 @@ public abstract class ParityAction extends DefaultNative implements ActionValue 
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> LogicValue.of(
-                arguments.getFirst() instanceof PairValue pair
+                arguments.get(0) instanceof PairValue pair
                         ? pair.holdsForBothHalves(half -> isOdd(roundHalfUp(half)) == asksForOdd())
-                        : isOdd(roundToWhole(arguments.getFirst())) == asksForOdd());
+                        : isOdd(roundToWhole(arguments.get(0))) == asksForOdd());
     }
 
     private boolean isOdd(long whole) {

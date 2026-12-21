@@ -24,11 +24,11 @@ public class PickzNative extends PickingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            if (arguments.getFirst() instanceof BitsetValue members) {
+            if (arguments.get(0) instanceof BitsetValue members) {
                 return pickBy(members, arguments.get(1));
             }
             int countedFromNought = (int) ((IntegerValue) arguments.get(1)).magnitude();
-            return arguments.getFirst().pick(countedFromNought >= 0
+            return arguments.get(0).pick(countedFromNought >= 0
                     ? countedFromNought + 1
                     : countedFromNought);
         };

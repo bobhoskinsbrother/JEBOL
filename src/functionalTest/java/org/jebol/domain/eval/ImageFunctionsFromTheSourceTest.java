@@ -97,11 +97,11 @@ class ImageFunctionsFromTheSourceTest {
         }
 
         private static String blurASpot(int wide, int high, String radius) {
-            return answerTo("""
+            return answerTo(String.format("""
                     i: make image! [%dx%d 0.0.0]
                     i/1: 255.255.255
                     blur i %s
-                    enbase/flat to binary! i 16""".formatted(wide, high, radius));
+                    enbase/flat to binary! i 16""", wide, high, radius));
         }
 
         @Test

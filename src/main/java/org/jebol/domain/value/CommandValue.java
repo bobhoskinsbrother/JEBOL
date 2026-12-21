@@ -29,7 +29,7 @@ public final class CommandValue extends DefaultNative {
         private boolean opensWithSpec(AnyBlockValue definition) {
             List<Value> parts = definition.remaining();
             return parts.size() >= FEWEST_PARTS_FUNCTION_IS_MADE_FROM
-                    && parts.getFirst() instanceof AnyBlockValue;
+                    && Lists.first(parts) instanceof AnyBlockValue;
         }
     };
 
@@ -91,7 +91,7 @@ public final class CommandValue extends DefaultNative {
         if (fields.isEmpty()) {
             return Optional.empty();
         }
-        return fields.getFirst().value() instanceof HandleValue handle
+        return Lists.first(fields).value() instanceof HandleValue handle
                 ? new DispatcherHandle(handle).findDispatcher()
                 : Optional.empty();
     }

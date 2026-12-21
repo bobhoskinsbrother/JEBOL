@@ -39,7 +39,7 @@ public class ToLocalFileNative extends HostNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            String path = ((AnyStringValue) arguments.getFirst()).text();
+            String path = ((AnyStringValue) arguments.get(0)).text();
             if (!refinements.contains("full")) {
                 return StringValue.of(convention.writeLocalPath(path));
             }

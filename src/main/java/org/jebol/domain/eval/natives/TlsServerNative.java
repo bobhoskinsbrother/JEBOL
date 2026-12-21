@@ -12,6 +12,7 @@ import org.jebol.domain.value.ErrorCategory;
 import org.jebol.domain.value.ErrorValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.HandleValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.StringValue;
@@ -37,7 +38,7 @@ public class TlsServerNative extends CipherNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            List<byte[]> chain = readChain(arguments.getFirst());
+            List<byte[]> chain = readChain(arguments.get(0));
             RsaServerKey key = readServingKey(arguments.get(1));
             try {
                 SecureSession session = evaluator.ports().secureTransport().startServer(chain, key);
@@ -51,8 +52,7 @@ public class TlsServerNative extends CipherNative {
 
     protected static List<byte[]> readChain(Value certificates) {
         return ((AnyBlockValue) certificates).remaining().stream()
-                .map(TlsServerNative::readCertificate)
-                .toList();
+                .map(TlsServerNative::readCertificate).collect(Lists.snapshot());
     }
 
     protected RsaServerKey readServingKey(Value key) {

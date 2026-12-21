@@ -31,10 +31,10 @@ public class ThrowNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             if (refinements.contains("name") && arguments.size() > WHERE_NAME_ARRIVES) {
-                throw new ThrownSignal(arguments.getFirst(),
+                throw new ThrownSignal(arguments.get(0),
                         ((AnyWordValue) arguments.get(WHERE_NAME_ARRIVES)).canonical());
             }
-            throw new ThrownSignal(arguments.getFirst());
+            throw new ThrownSignal(arguments.get(0));
         };
     }
 }

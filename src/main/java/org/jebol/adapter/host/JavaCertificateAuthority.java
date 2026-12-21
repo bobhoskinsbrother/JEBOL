@@ -4,6 +4,7 @@ import org.jebol.domain.host.CertificateAuthority;
 import org.jebol.domain.host.CertificateMistrust;
 import org.jebol.domain.host.ChainVerdict;
 import org.jebol.domain.host.VouchedNames;
+import org.jebol.domain.value.Lists;
 
 import java.io.ByteArrayInputStream;
 import java.nio.file.Path;
@@ -64,7 +65,7 @@ public final class JavaCertificateAuthority implements CertificateAuthority {
         if (chain.isEmpty()) {
             return new ChainVerdict.Mistrusted(CertificateMistrust.NO_CERTIFICATE);
         }
-        Optional<X509Certificate> leaf = parse(chain.getFirst());
+        Optional<X509Certificate> leaf = parse(Lists.first(chain));
         if (leaf.isEmpty() || leaf.get().getBasicConstraints() != NOT_AN_AUTHORITY) {
             return new ChainVerdict.Mistrusted(CertificateMistrust.BROKEN_CHAIN);
         }
@@ -126,8 +127,7 @@ public final class JavaCertificateAuthority implements CertificateAuthority {
             parameters.addCertStore(CertStore.getInstance("Collection", new CollectionCertStoreParameters(store)));
             PKIXCertPathBuilderResult built = (PKIXCertPathBuilderResult) CertPathBuilder.getInstance("PKIX").build(parameters);
             return Optional.of(built.getCertPath().getCertificates().stream()
-                    .map(X509Certificate.class::cast)
-                    .toList());
+                    .map(X509Certificate.class::cast).collect(Lists.snapshot()));
         } catch (GeneralSecurityException noPath) {
             return Optional.empty();
         }
@@ -135,8 +135,7 @@ public final class JavaCertificateAuthority implements CertificateAuthority {
 
     private boolean isSignatureByNamedIssuerBroken(X509Certificate leaf, Set<X509Certificate> candidates) {
         List<X509Certificate> namedIssuers = candidates.stream()
-                .filter(candidate -> candidate.getSubjectX500Principal().equals(leaf.getIssuerX500Principal()))
-                .toList();
+                .filter(candidate -> candidate.getSubjectX500Principal().equals(leaf.getIssuerX500Principal())).collect(Lists.snapshot());
         return !namedIssuers.isEmpty() && namedIssuers.stream().noneMatch(issuer -> isSignedBy(leaf, issuer));
     }
 
@@ -209,7 +208,7 @@ public final class JavaCertificateAuthority implements CertificateAuthority {
 
     private Set<String> readAlternativeNames(Collection<List<?>> alternatives, int kind) {
         return alternatives.stream()
-                .filter(alternative -> Integer.valueOf(kind).equals(alternative.getFirst()))
+                .filter(alternative -> Integer.valueOf(kind).equals(Lists.first(alternative)))
                 .map(alternative -> String.valueOf(alternative.get(1)))
                 .collect(Collectors.toSet());
     }

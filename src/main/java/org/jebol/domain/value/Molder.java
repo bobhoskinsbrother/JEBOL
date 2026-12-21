@@ -551,7 +551,7 @@ public final class Molder {
 
     private static String escapeCodepoint(int codepoint) {
         if (codepoint == 0x1E || (codepoint >= 0x7F && codepoint <= 0x9F)) {
-            return "^(" + "%02X".formatted(codepoint) + ")";
+            return "^(" + String.format("%02X", codepoint) + ")";
         }
         return switch (codepoint) {
             case '\t' -> "^-";
@@ -842,8 +842,7 @@ public final class Molder {
             return renderLined(block, forReading, BETWEEN_BRACKETS);
         }
         String items = joinWithSpacesExceptAfterLines(block.remaining().stream()
-                .map(item -> render(item, forReading))
-                .toList());
+                .map(item -> render(item, forReading)).collect(Lists.snapshot()));
         if (!forReading && block.moldsInBrackets()) {
             return items;
         }
@@ -857,7 +856,7 @@ public final class Molder {
         for (int at = 0; at < items.size(); at++) {
             written.append(items.get(at));
             if (at + 1 < items.size()
-                    && (written.isEmpty() || written.charAt(written.length() - 1) != '\n')) {
+                    && (written.length() == 0 || written.charAt(written.length() - 1) != '\n')) {
                 written.append(' ');
             }
         }
@@ -883,7 +882,7 @@ public final class Molder {
     private static boolean cannotReadBackAsPath(AnyBlockValue path, List<Value> segments) {
         return segments.isEmpty()
                 || path.storageLength() <= 1
-                || !(segments.getFirst() instanceof WordValue);
+                || !(Lists.first(segments) instanceof WordValue);
     }
 
     private static String moldInside(HandleValue handle) {
@@ -1015,7 +1014,7 @@ public final class Molder {
             for (Map.Entry<String, Value> field : fields.entrySet()) {
                 if (onSeparateLines) {
                     out.append(indentLineAsDeepAsWeAre());
-                } else if (!out.isEmpty()) {
+                } else if (out.length() != 0) {
                     out.append(' ');
                 }
                 out.append(field.getKey()).append(": ")

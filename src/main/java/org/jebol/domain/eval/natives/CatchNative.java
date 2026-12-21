@@ -37,7 +37,7 @@ public class CatchNative extends DefaultNative {
             Value handled;
             Value carriedName = NoneValue.none();
             try {
-                return evaluator.evaluateOrRaise((AnyBlockValue) arguments.getFirst(), context);
+                return evaluator.evaluateOrRaise((AnyBlockValue) arguments.get(0), context);
             } catch (ThrownSignal thrown) {
                 if (letsThrowPass(thrown, arguments, refinements)) {
                     throw thrown;
@@ -60,12 +60,12 @@ public class CatchNative extends DefaultNative {
             if (!refinements.contains("with")) {
                 return handled;
             }
-            if (arguments.getLast() instanceof AnyBlockValue block) {
+            if (Lists.last(arguments) instanceof AnyBlockValue block) {
                 Value answered = evaluator.evaluateOrRaise(block, context);
                 evaluator.setSystemState("last-result", answered);
                 return answered;
             }
-            return evaluator.applyToCaught(arguments.getLast(), handled, carriedName);
+            return evaluator.applyToCaught(Lists.last(arguments), handled, carriedName);
         };
     }
 

@@ -5,6 +5,7 @@ import org.jebol.domain.read.Transcoder;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.Datatype;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.NativeValue;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.ParameterKind;
@@ -178,8 +179,7 @@ public final class BootDeclarations {
                     && !parameter.acceptedTypes().equals(TypesetValue.ANY_TYPE.members())) {
                 spec.add(BlockValue.of(parameter.acceptedTypes().stream()
                         .sorted(Comparator.comparing(Datatype::spelling))
-                        .<Value>map(type -> WordValue.of(type.literalSpelling()))
-                        .toList()));
+                        .<Value>map(type -> WordValue.of(type.literalSpelling())).collect(Lists.snapshot())));
             }
         }
         return BlockValue.of(spec);

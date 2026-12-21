@@ -12,10 +12,10 @@ import org.jebol.domain.value.Context;
 import org.jebol.domain.value.Datatype;
 import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.FileValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.StringValue;
 import org.jebol.domain.value.EvaluationFailure;
-import org.jebol.domain.value.Molder;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.AnyStringValue;
@@ -58,9 +58,9 @@ public class CallNative extends HostNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.PROCESSES);
-            evaluator.policies().require(PolicyClass.CALL, PolicyAccess.EXECUTE, Optional.of(arguments.getFirst()));
+            evaluator.policies().require(PolicyClass.CALL, PolicyAccess.EXECUTE, Optional.of(arguments.get(0)));
             ProgramCalling calling = new ProgramCalling(
-                    readCommandWordsFrom(arguments.getFirst(), evaluator, context), refinements,
+                    readCommandWordsFrom(arguments.get(0), evaluator, context), refinements,
                     refinementArgument("input", 0, arguments, refinements),
                     refinementArgument("output", 0, arguments, refinements),
                     refinementArgument("error", 0, arguments, refinements));
@@ -76,7 +76,7 @@ public class CallNative extends HostNative {
         if (items.isEmpty()) {
             throw Raised.of(EvaluationFailure.TOO_SHORT);
         }
-        return items.stream().map(item -> commandWord(item, evaluator, context)).toList();
+        return items.stream().map(item -> commandWord(item, evaluator, context)).collect(Lists.snapshot());
     }
 
     private String commandWord(Value item, Evaluator evaluator, Context context) {

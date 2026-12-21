@@ -72,7 +72,7 @@ final class ShapeSubDialect {
             if (points.isEmpty()) {
                 return;
             }
-            PairValue to = points.getFirst();
+            PairValue to = Lists.first(points);
             across = relative ? across + to.x() : to.x();
             down = relative ? down + to.y() : to.y();
             startedAcross = across;

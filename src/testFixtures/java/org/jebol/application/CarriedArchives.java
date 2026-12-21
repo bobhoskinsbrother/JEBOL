@@ -3,7 +3,6 @@ package org.jebol.application;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
-import java.util.HexFormat;
 
 public final class CarriedArchives {
 
@@ -19,6 +18,6 @@ public final class CarriedArchives {
     }
 
     public static String asBinary(String name) {
-        return "#{" + HexFormat.of().withUpperCase().formatHex(bytes(name)) + "}";
+        return "#{" + HexBytes.upper(bytes(name)) + "}";
     }
 }

@@ -50,7 +50,7 @@ public final class LogcatOutput implements OutputPort {
         int from = 0;
         for (int end = text.indexOf('\n'); end >= 0; end = text.indexOf('\n', from)) {
             held.append(text, from, end);
-            if (!held.isEmpty() && held.charAt(held.length() - 1) == '\r') {
+            if (held.length() != 0 && held.charAt(held.length() - 1) == '\r') {
                 held.setLength(held.length() - 1);
             }
             log(held.toString(), isError);
@@ -61,7 +61,7 @@ public final class LogcatOutput implements OutputPort {
     }
 
     private void logHeld(StringBuilder held, boolean isError) {
-        if (!held.isEmpty()) {
+        if (held.length() != 0) {
             log(held.toString(), isError);
             held.setLength(0);
         }

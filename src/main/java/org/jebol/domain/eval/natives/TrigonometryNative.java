@@ -27,7 +27,7 @@ public abstract class TrigonometryNative extends ArithmeticNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                DecimalValue.of(ratioOf(convertToRadians(arguments.getFirst(), refinements)));
+                DecimalValue.of(ratioOf(convertToRadians(arguments.get(0), refinements)));
     }
 
     private double convertToRadians(Value angle, Set<String> refinements) {

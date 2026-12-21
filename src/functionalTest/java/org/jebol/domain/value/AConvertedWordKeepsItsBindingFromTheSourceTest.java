@@ -31,9 +31,9 @@ class AConvertedWordKeepsItsBindingFromTheSourceTest {
     @ValueSource(strings = {"word!", "get-word!", "lit-word!", "refinement!", "issue!"})
     @DisplayName("TO from a bound word to another type of word keeps the binding")
     void keepsTheBindingThroughTo(String kind) {
-        assertThat(answerTo("""
+        assertThat(answerTo(String.format("""
                 o: object [x: 1]
-                get to %s in o 'x""".formatted(kind))).isEqualTo("1");
+                get to %s in o 'x""", kind))).isEqualTo("1");
     }
 
     @Test

@@ -7,6 +7,7 @@ import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.host.SystemCursor;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -194,13 +195,13 @@ class TheWindowCommandsFromTheSourceTest {
                     cursor make image! [1x1 #{0A141E}]
                     cursor make image! 0x0""");
             assertThat(screen.listCursorsAskedFor()).hasSize(2);
-            assertThat(screen.listCursorsAskedFor().getFirst())
+            assertThat(Lists.first(screen.listCursorsAskedFor()))
                     .isInstanceOfSatisfying(ScreenCursor.Picture.class, picture -> {
                         assertThat(picture.pixels().wide()).isEqualTo(1);
                         assertThat(picture.pixels().high()).isEqualTo(1);
                         assertThat(picture.pixels().rgba()).startsWith((byte) 10, (byte) 20, (byte) 30);
                     });
-            assertThat(screen.listCursorsAskedFor().getLast()).isEqualTo(new ScreenCursor.Hidden());
+            assertThat(Lists.last(screen.listCursorsAskedFor())).isEqualTo(new ScreenCursor.Hidden());
         }
 
         @Test
@@ -277,7 +278,7 @@ class TheWindowCommandsFromTheSourceTest {
         }
 
         private String operatorActs(Interpreter interpreter, ScreenEventType kind) {
-            GobValue window = screen.listWhatOpened().getFirst();
+            GobValue window = Lists.first(screen.listWhatOpened());
             screen.actAsTheOperator(kind, window, middleOfTheButton(interpreter));
             return answerFrom(interpreter, """
                     set/any 'outcome try [wait [gui-event-port 0]]

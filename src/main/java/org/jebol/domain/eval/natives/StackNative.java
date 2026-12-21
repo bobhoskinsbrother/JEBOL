@@ -33,7 +33,7 @@ public class StackNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             evaluator.policies().require(PolicyClass.DEBUG, PolicyAccess.READ, Optional.empty());
-            int offset = (int) ((IntegerValue) arguments.getFirst()).magnitude();
+            int offset = (int) ((IntegerValue) arguments.get(0)).magnitude();
             List<String> callsOpen = evaluator.nameEveryCallOpenInnermostFirst();
             if (offset < 0 || offset >= callsOpen.size()) {
                 return NoneValue.none();
@@ -51,8 +51,7 @@ public class StackNative extends DefaultNative {
                 return IntegerValue.of((long) callsOpen.size() * FRAME_VALUE_UNITS);
             }
             return BlockValue.of(callsOpen.subList(offset, callsOpen.size()).stream()
-                    .<Value>map(WordValue::of)
-                    .toList());
+                    .<Value>map(WordValue::of).collect(Lists.snapshot()));
         };
     }
 }

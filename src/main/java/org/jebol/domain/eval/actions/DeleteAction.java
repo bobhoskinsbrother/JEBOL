@@ -39,7 +39,7 @@ public class DeleteAction extends PortAction {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Value target = arguments.getFirst();
+            Value target = arguments.get(0);
             PortValue port = ports.makePortFor(target, evaluator, context);
             return ActionSentToPort
                     .answerOnPort(port, this, arguments, refinements, evaluator)

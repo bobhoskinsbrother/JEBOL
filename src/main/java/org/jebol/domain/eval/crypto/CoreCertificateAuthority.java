@@ -5,6 +5,7 @@ import org.jebol.domain.host.CertificateAuthority;
 import org.jebol.domain.host.CertificateMistrust;
 import org.jebol.domain.host.ChainVerdict;
 import org.jebol.domain.host.DigestPort;
+import org.jebol.domain.value.Lists;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -65,7 +66,7 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
 
     public CoreCertificateAuthority(List<byte[]> anchors, Supplier<Instant> now, DigestPort digests,
                                     SystemTrust systemTrust) {
-        this.anchors = anchors.stream().map(ParsedCertificate::read).flatMap(Optional::stream).toList();
+        this.anchors = anchors.stream().map(ParsedCertificate::read).flatMap(Optional::stream).collect(Lists.snapshot());
         this.now = now;
         this.encodings = new Encodings(digests);
         this.systemTrust = systemTrust;
@@ -76,7 +77,7 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
         if (chain.isEmpty()) {
             return new ChainVerdict.Mistrusted(CertificateMistrust.NO_CERTIFICATE);
         }
-        Optional<ParsedCertificate> leaf = ParsedCertificate.read(chain.getFirst());
+        Optional<ParsedCertificate> leaf = ParsedCertificate.read(Lists.first(chain));
         if (leaf.isEmpty() || leaf.get().isAuthority()) {
             return new ChainVerdict.Mistrusted(CertificateMistrust.BROKEN_CHAIN);
         }
@@ -127,7 +128,7 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
     }
 
     private boolean extendPath(Instant moment, List<ParsedCertificate> path, Set<ParsedCertificate> candidates) {
-        ParsedCertificate last = path.getLast();
+        ParsedCertificate last = Lists.last(path);
         for (ParsedCertificate anchor : anchors) {
             if (anchor.isIssuerNamedBy(last) && isSignedBy(last, anchor)) {
                 return true;
@@ -143,7 +144,7 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
                 if (extendPath(moment, path, candidates)) {
                     return true;
                 }
-                path.removeLast();
+                path.remove(path.size() - 1);
             }
         }
         return false;
@@ -151,7 +152,7 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
 
     private boolean canExtendPath(Instant moment, List<ParsedCertificate> path, ParsedCertificate candidate,
                                   int authoritiesBelow) {
-        ParsedCertificate last = path.getLast();
+        ParsedCertificate last = Lists.last(path);
         return candidate.isAuthority()
                 && candidate.isIssuerNamedBy(last)
                 && path.stream().noneMatch(already -> already.isSameAs(candidate))
@@ -163,8 +164,7 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
 
     private boolean hasBrokenIssuerSignature(ParsedCertificate leaf, Set<ParsedCertificate> candidates) {
         List<ParsedCertificate> namedIssuers = candidates.stream()
-                .filter(candidate -> candidate.isIssuerNamedBy(leaf))
-                .toList();
+                .filter(candidate -> candidate.isIssuerNamedBy(leaf)).collect(Lists.snapshot());
         return !namedIssuers.isEmpty() && namedIssuers.stream().noneMatch(issuer -> isSignedBy(leaf, issuer));
     }
 

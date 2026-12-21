@@ -20,7 +20,7 @@ public class IsSelflessNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> LogicValue.of(
-                !(arguments.getFirst() instanceof ObjectValue(Context fields))
+                !(arguments.get(0) instanceof ObjectValue(Context fields))
                         || !fields.hasItsOwnSelf());
     }
 }

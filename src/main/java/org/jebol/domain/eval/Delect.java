@@ -407,7 +407,7 @@ public final class Delect {
                 }
                 answer.append(placed.get(which).isEmpty()
                         ? NoneValue.none()
-                        : placed.get(which).getFirst());
+                        : Lists.first(placed.get(which)));
             }
         }
     }

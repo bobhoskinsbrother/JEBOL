@@ -144,7 +144,7 @@ public abstract sealed class AnyWordValue implements Value, CopiesItsCell, Clone
             } catch (RuntimeException unreadable) {
                 throw Raised.of(EvaluationFailure.INVALID_CHARS);
             }
-            if (read.size() != 1 || !(read.getFirst() instanceof AnyWordValue word)
+            if (read.size() != 1 || !(Lists.first(read) instanceof AnyWordValue word)
                     || word.datatype() != findDatatypeScannerReads()
                     || !word.spelling().equals(trimmed)) {
                 throw Raised.of(EvaluationFailure.INVALID_CHARS);

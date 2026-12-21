@@ -210,7 +210,7 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
 
         private Value makeImageFromParts(AnyBlockValue specification) {
             List<Value> parts = specification.remaining();
-            if (!(parts.getFirst() instanceof PairValue(double x, double y))) {
+            if (!(Lists.first(parts) instanceof PairValue(double x, double y))) {
                 throw refuseAsMalconstructed(specification);
             }
             ImageValue made = ImageValue.of(

@@ -5,6 +5,7 @@ import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -49,7 +50,7 @@ class AScreenEventCarriesItsPositionOrKeyFromTheSourceTest {
     }
 
     private GobValue findTheWindow() {
-        return screen.listWhatOpened().getFirst();
+        return Lists.first(screen.listWhatOpened());
     }
 
     private String readWhatTheHandlerSawAfter(ScreenEventType kind, ScreenEventDetail detail) {
@@ -71,7 +72,7 @@ class AScreenEventCarriesItsPositionOrKeyFromTheSourceTest {
     @Timeout(20)
     void deliversAPositionAsTheOffset(ScreenEventType kind, int across, int down, String spelt) {
         assertThat(readWhatTheHandlerSawAfter(kind, new ScreenEventDetail.At(across, down)))
-                .isEqualTo("[[%s %dx%d _]]".formatted(spelt, across, down));
+                .isEqualTo(String.format("[[%s %dx%d _]]", spelt, across, down));
     }
 
     @ParameterizedTest(name = "a pointer at {0}x{1} is read back exactly")
@@ -80,7 +81,7 @@ class AScreenEventCarriesItsPositionOrKeyFromTheSourceTest {
     @Timeout(20)
     void coversTheEdgesOfAnOffset(int across, int down) {
         assertThat(readWhatTheHandlerSawAfter(ScreenEventType.DOWN, new ScreenEventDetail.At(across, down)))
-                .isEqualTo("[[down %dx%d _]]".formatted(across, down));
+                .isEqualTo(String.format("[[down %dx%d _]]", across, down));
     }
 
     @Test
@@ -123,7 +124,7 @@ class AScreenEventCarriesItsPositionOrKeyFromTheSourceTest {
     @Timeout(20)
     void deliversANamedKeyAsItsWord(ScreenEventType kind, String spelt, String name) {
         assertThat(readWhatTheHandlerSawAfter(kind, new ScreenEventDetail.NamedKey(name)))
-                .isEqualTo("[[%s _ %s]]".formatted(spelt, name));
+                .isEqualTo(String.format("[[%s _ %s]]", spelt, name));
     }
 
     @Test

@@ -5,6 +5,7 @@ import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -301,8 +302,8 @@ class PaintListFromTheSourceTest {
         @Test
         @DisplayName("a colour becomes a fill of that colour")
         void acolourBecomesAFill() {
-            PaintInstruction only = listFor(
-                    "make gob! [size: 10x10 color: 200.100.50]").getFirst();
+            PaintInstruction only = Lists.first(listFor(
+                    "make gob! [size: 10x10 color: 200.100.50]"));
 
             assertThat(only.kind()).isEqualTo(PaintKind.FILL);
             assertThat(((PaintInstruction.Fill) only).colour())
@@ -312,8 +313,8 @@ class PaintListFromTheSourceTest {
         @Test
         @DisplayName("a string becomes writing")
         void writeAString() {
-            PaintInstruction only = listFor("""
-                    make gob! [size: 100x20 text: "hello"]""").getFirst();
+            PaintInstruction only = Lists.first(listFor("""
+                    make gob! [size: 100x20 text: "hello"]"""));
 
             assertThat(only.kind()).isEqualTo(PaintKind.WRITING);
             assertThat(((PaintInstruction.Writing) only).text()).isEqualTo("hello");
@@ -322,10 +323,9 @@ class PaintListFromTheSourceTest {
         @Test
         @DisplayName("an image becomes a picture")
         void animageBecomesAPicture() {
-            assertThat(listFor("""
+            assertThat(Lists.first(listFor("""
                     picture: make image! 4x4
-                    make gob! [size: 10x10 image: picture]""")
-                    .getFirst().kind()).isEqualTo(PaintKind.PICTURE);
+                    make gob! [size: 10x10 image: picture]""")).kind()).isEqualTo(PaintKind.PICTURE);
         }
 
         @Test
@@ -392,18 +392,18 @@ class PaintListFromTheSourceTest {
         @Test
         @DisplayName("and a surface bigger than the root does not widen what it may paint")
         void alargerSurfaceDoesNotWidenTheRoot() {
-            assertThat(PaintList.onSurface(
+            assertThat(Lists.first(PaintList.onSurface(
                     makeAGobFrom("make gob! [size: 20x20 color: 1.1.1]"), 500, 500)
-                    .instructions().getFirst().where().clip())
+                    .instructions()).where().clip())
                     .isEqualTo(new ClipRectangle(0, 0, 20, 20));
         }
 
         @Test
         @DisplayName("while a surface smaller than the root narrows it")
         void asmallerSurfaceNarrowsTheRoot() {
-            assertThat(PaintList.onSurface(
+            assertThat(Lists.first(PaintList.onSurface(
                     makeAGobFrom("make gob! [size: 200x200 color: 1.1.1]"), 50, 40)
-                    .instructions().getFirst().where().clip())
+                    .instructions()).where().clip())
                     .isEqualTo(new ClipRectangle(0, 0, 50, 40));
         }
     }

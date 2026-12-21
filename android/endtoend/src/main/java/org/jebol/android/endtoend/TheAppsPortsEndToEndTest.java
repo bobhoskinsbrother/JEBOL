@@ -42,7 +42,7 @@ class TheAppsPortsEndToEndTest {
         String plain = TheHost.port("hostPlainPort");
         String secure = TheHost.port("hostSecurePort");
 
-        TheApp app = TheApp.launchedAfreshTrusting("""
+        TheApp app = TheApp.launchedAfreshTrusting(String.format("""
                 said: func [text] [either find text {from the host} ["reached"] [text]]
                 reply: copy #{}
                 port: open tcp://%3$s:%1$s
@@ -61,7 +61,7 @@ class TheAppsPortsEndToEndTest {
                 print rejoin ["tcp " said to string! reply]
                 print rejoin ["http " said either error? e: try [read/string http://%3$s:%1$s/] [form e/id] [e]]
                 print rejoin ["tls " said either error? e: try [read/string https://%3$s:%2$s/] [form e/id] [e]]
-                """.formatted(plain, secure, host), readDeviceTestRoot());
+                """, plain, secure, host), readDeviceTestRoot());
 
         assertThat(app.waitForLineStarting("tcp ", PATIENCE)).isEqualTo("tcp reached");
         assertThat(app.waitForLineStarting("http ", PATIENCE)).isEqualTo("http reached");

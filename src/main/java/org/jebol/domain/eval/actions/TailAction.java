@@ -19,7 +19,7 @@ public class TailAction extends SeriesOrFileAction {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case PortValue port when port.isAFile() ->
                     findFileBehind(port, evaluator).movedToEnd();
             case RebolSeries series -> series.tail();

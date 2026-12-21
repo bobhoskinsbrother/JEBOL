@@ -33,7 +33,7 @@ public class SkipAction extends SeriesOrFileAction {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             Value offset = arguments.get(1);
-            return switch (arguments.getFirst()) {
+            return switch (arguments.get(0)) {
                 case PortValue port when port.isAFile() -> findFileBehind(port, evaluator)
                         .moveBy((long) Arithmetic.asMagnitude(offset));
                 case RebolSeries series -> series.skip(

@@ -26,7 +26,7 @@ public class SplitLinesNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            return BlockValue.ofLines(linesOf((AnyStringValue) arguments.getFirst()));
+            return BlockValue.ofLines(linesOf((AnyStringValue) arguments.get(0)));
         };
     }
 

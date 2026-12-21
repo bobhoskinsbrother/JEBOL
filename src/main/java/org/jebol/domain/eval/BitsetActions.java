@@ -181,7 +181,7 @@ public final class BitsetActions implements Actions {
     private static Value fromBlock(AnyBlockValue written) {
         List<Value> items = written.remaining();
         boolean complemented = !items.isEmpty()
-                && items.getFirst() instanceof AnyWordValue word
+                && Lists.first(items) instanceof AnyWordValue word
                 && word.canonical().equals("not");
         AnyBlockValue rest = complemented ? written.atIndex(written.index() + 1) : written;
         BitsetValue set = BitsetValue.of(collectOctetsNamedBy(rest.remaining(), written));

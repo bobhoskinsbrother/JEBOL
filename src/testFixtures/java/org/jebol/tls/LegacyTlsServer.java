@@ -7,6 +7,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -30,7 +31,7 @@ public final class LegacyTlsServer implements AutoCloseable {
             securitySettings = Files.createTempFile("nothing-disabled", ".security");
             org.jebol.application.TextFiles.write(securitySettings, NOTHING_DISABLED);
             List<String> command = new ArrayList<>(List.of(
-                    Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                    Paths.get(System.getProperty("java.home"), "bin", "java").toString(),
                     "-Djava.security.properties=" + securitySettings,
                     "-Djdk.tls.ephemeralDHKeySize=" + diffieHellmanBits,
                     "-cp", System.getProperty("java.class.path"),

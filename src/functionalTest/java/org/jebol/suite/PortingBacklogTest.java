@@ -1,6 +1,7 @@
 package org.jebol.suite;
 
 import org.jebol.application.AnInterpreter;
+import org.jebol.domain.value.Lists;
 import org.jebol.testing.RunsOn;
 import org.jebol.testing.TestTarget;
 import org.jebol.application.Interpreter;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -58,17 +60,16 @@ class PortingBacklogTest {
         List<String> language = missing.stream()
                 .filter(name -> !HOST.contains(name))
                 .filter(name -> !CRYPTOGRAPHY.contains(name))
-                .filter(name -> !GRAPHICS.contains(name))
-                .toList();
+                .filter(name -> !GRAPHICS.contains(name)).collect(Lists.snapshot());
 
         System.out.printf("%nPORTING BACKLOG: %d of R3's %d functions are missing.%n",
                 missing.size(), theirs.size());
         report("ordinary language -- this is the work", language);
         report("the host -- waiting on where the boundary sits",
-                missing.stream().filter(HOST::contains).toList());
+                missing.stream().filter(HOST::contains).collect(Lists.snapshot()));
         report("cryptography and codecs", missing.stream()
-                .filter(CRYPTOGRAPHY::contains).toList());
-        report("images and colour", missing.stream().filter(GRAPHICS::contains).toList());
+                .filter(CRYPTOGRAPHY::contains).collect(Lists.snapshot()));
+        report("images and colour", missing.stream().filter(GRAPHICS::contains).collect(Lists.snapshot()));
 
         assertThat(missing.size())
                 .as("the backlog only goes down; lower STILL_TO_PORT when a port lands, "
@@ -104,7 +105,7 @@ class PortingBacklogTest {
     }
 
     private static void writeForTheAudit(Set<String> names) {
-        java.nio.file.Path into = java.nio.file.Path.of("build", "jebol-library.txt");
+        java.nio.file.Path into = Paths.get("build", "jebol-library.txt");
         try {
             java.nio.file.Files.createDirectories(into.getParent());
             java.nio.file.Files.write(into, names);

@@ -17,7 +17,7 @@ class BindingNamesTheHolderTest {
     private static AnyWordValue bindOneWord(String spelling, Context into) {
         var block = BlockValue.of(
                 java.util.List.of(WordValue.of(spelling)));
-        return (AnyWordValue) Binder.bind(block, into).remaining().getFirst();
+        return (AnyWordValue) Lists.first(Binder.bind(block, into).remaining());
     }
 
     @Test
@@ -90,9 +90,9 @@ class BindingNamesTheHolderTest {
                 BlockValue.of(
                         java.util.List.of(WordValue.of(WORD)))));
         var inner = (AnyBlockValue)
-                Binder.bind(nested, target).remaining().getFirst();
+                Lists.first(Binder.bind(nested, target).remaining());
 
-        assertThat(((AnyWordValue) inner.remaining().getFirst()).binding())
+        assertThat(((AnyWordValue) Lists.first(inner.remaining())).binding())
                 .as("binding walks into blocks and must answer the same there")
                 .isSameAs(outer);
     }

@@ -21,7 +21,7 @@ public class ClearAction extends SeriesOrFileAction {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case NoneValue nothing -> nothing;
             case PortValue file when file.isAFile() ->
                     findFileBehind(file, evaluator).truncateAtPosition();

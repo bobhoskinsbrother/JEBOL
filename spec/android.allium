@@ -173,6 +173,14 @@ rule CommittedTextIsOneKeyPerCodePoint {
     ensures: for code_point in text: the_screen_hears(key, code_point)
 }
 
+-- A keyboard can select the old word and commit its suggestion. From
+-- Android 14 it can also ask to replace the word in one operation.
+rule AKeyboardSuggestionReplacesTheSelectedTextOnce {
+    when: the_keyboard_corrects_a_word(view, start, end, replacement)
+
+    ensures: the_field_holds_the_text_with_range_replaced_once(start, end, replacement)
+}
+
 -- Delete is the key 8, backspace, and the keyboard's action key is 13,
 -- return, as a desktop keyboard sends them.
 rule DeleteIsBackspace {
@@ -346,6 +354,32 @@ rule APartLineIsHeld {
 ------------------------------------------------------------
 -- A script given at launch
 ------------------------------------------------------------
+
+-- A packaged app and JEBOL's own demo start the same way, from Android 13
+-- onwards. The activity can be visible before the script has even started.
+rule ALaunchRunsTheCarriedApp {
+    when: the_app_is_launched_without_a_script()
+    requires: android_api_level() >= 33
+
+    ensures: the_app_runs(the_carried_entry_script())
+}
+
+rule ANewSessionForgetsThePreviousSessionsOffers {
+    when: a_new_app_session_opens()
+
+    ensures: no_copy_offered_for_browsing_remains()
+    ensures: the_store_is_unchanged()
+}
+
+-- Android 14 introduced the specialUse service type. On Android 13 the
+-- same service runs with its ongoing notification and no explicit type.
+rule AForegroundServiceKeepsTheScriptRunningOffScreen {
+    when: the_script_asks_to_keep_running(purpose)
+
+    ensures: an_ongoing_notification_shows(purpose)
+    ensures: the_script_can_run_in_the_background()
+    ensures: android_api_level() >= 34 implies the_service_type_is(special_use)
+}
 
 -- A debug build runs a script given in its launch intent, under the extra
 -- named script, instead of the app it carries, so a test can start the app on
@@ -526,6 +560,13 @@ rule ASocketReachesAServer {
     requires: scheme in {tcp, tls}
 
     ensures: a_connection_to(ascii_host_name(host), port)
+}
+
+rule CapitalSharpSInAHostNameKeepsTheSameHost {
+    when: the_script_opens(scheme, "FAẞ.de", port)
+    requires: scheme in {tcp, tls}
+
+    ensures: a_connection_to("xn--fa-hia.de", port)
 }
 
 -- Plain http is refused where Android's network security policy refuses it,

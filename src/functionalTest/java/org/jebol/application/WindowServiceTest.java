@@ -3,6 +3,7 @@ package org.jebol.application;
 import org.jebol.domain.host.WindowPort;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -58,7 +59,7 @@ class WindowServiceTest {
             this.filtersAsked = filterPairs;
             this.suggestedNameAsked = suggestedName;
             this.titleAsked = title;
-            return allowingMany || files.isEmpty() ? files : List.of(files.getFirst());
+            return allowingMany || files.isEmpty() ? files : List.of(Lists.first(files));
         }
 
         @Override

@@ -1,5 +1,6 @@
 package org.jebol.suite;
 
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +22,7 @@ class SuiteFailureReportTest {
         Map<String, Integer> byGroup = new LinkedHashMap<>();
         Map<String, String> anExample = new LinkedHashMap<>();
 
-        for (SuiteFile.Assertion assertion : SuiteGrading.listEveryAssertion().toList()) {
+        for (SuiteFile.Assertion assertion : SuiteGrading.listEveryAssertion().collect(Lists.snapshot())) {
             if (SuiteGrading.holds(assertion) || !"answered false".equals(readTheReasonFor(assertion))) {
                 continue;
             }
@@ -44,7 +45,7 @@ class SuiteFailureReportTest {
     @DisplayName("several examples from the two largest groups")
     void samplesTheLargestGroups() {
         Map<String, List<String>> examples = new LinkedHashMap<>();
-        for (SuiteFile.Assertion assertion : SuiteGrading.listEveryAssertion().toList()) {
+        for (SuiteFile.Assertion assertion : SuiteGrading.listEveryAssertion().collect(Lists.snapshot())) {
             if (SuiteGrading.holds(assertion)) {
                 continue;
             }
@@ -75,8 +76,7 @@ class SuiteFailureReportTest {
     void namesTheHostExceptions() {
         List<SuiteFile.Assertion> escaping = SuiteGrading.listEveryAssertion()
                 .filter(assertion -> !SuiteGrading.holds(assertion))
-                .filter(assertion -> readTheReasonFor(assertion).startsWith("host exception"))
-                .toList();
+                .filter(assertion -> readTheReasonFor(assertion).startsWith("host exception")).collect(Lists.snapshot());
 
         System.out.printf("%n%d assertions escaped as a host exception:%n", escaping.size());
         escaping.forEach(assertion -> System.out.printf("  %-34s %s%n      %s%n",
@@ -99,7 +99,7 @@ class SuiteFailureReportTest {
     @DisplayName("the assertions that answer false, named, group by group")
     void namesTheQuietDisagreements() {
         Map<String, List<String>> byGroup = new LinkedHashMap<>();
-        for (SuiteFile.Assertion assertion : SuiteGrading.listEveryAssertion().toList()) {
+        for (SuiteFile.Assertion assertion : SuiteGrading.listEveryAssertion().collect(Lists.snapshot())) {
             if (SuiteGrading.holds(assertion)
                     || !"answered false".equals(readTheReasonFor(assertion))) {
                 continue;
@@ -125,8 +125,7 @@ class SuiteFailureReportTest {
     void namesTheRaisingAssertions() {
         List<SuiteFile.Assertion> raising = SuiteGrading.listEveryAssertion()
                 .filter(assertion -> !SuiteGrading.holds(assertion))
-                .filter(assertion -> readTheReasonFor(assertion).startsWith("error "))
-                .toList();
+                .filter(assertion -> readTheReasonFor(assertion).startsWith("error ")).collect(Lists.snapshot());
 
         int shown = Math.min(60, raising.size());
         System.out.printf("%n%d assertions raised; showing %d:%n", raising.size(), shown);
@@ -145,7 +144,7 @@ class SuiteFailureReportTest {
         Map<String, Integer> byReason = new LinkedHashMap<>();
         int failures = 0;
 
-        for (SuiteFile.Assertion assertion : SuiteGrading.listEveryAssertion().toList()) {
+        for (SuiteFile.Assertion assertion : SuiteGrading.listEveryAssertion().collect(Lists.snapshot())) {
             if (SuiteGrading.holds(assertion)) {
                 continue;
             }
@@ -161,7 +160,7 @@ class SuiteFailureReportTest {
                 .forEach(entry -> System.out.printf("  %5d  %s%n",
                         entry.getValue(), entry.getKey()));
 
-        assertThat(SuiteGrading.listEveryAssertion().toList())
+        assertThat(SuiteGrading.listEveryAssertion().collect(Lists.snapshot()))
                 .as("nothing to report must mean everything held, not that nothing ran")
                 .isNotEmpty();
     }

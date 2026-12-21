@@ -27,7 +27,7 @@ public class CaseNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            AnyBlockValue at = (AnyBlockValue) arguments.getFirst();
+            AnyBlockValue at = (AnyBlockValue) arguments.get(0);
             boolean runsThemAll = refinements.contains("all");
             while (!at.atTail()) {
                 Evaluator.Step condition = evaluator.evaluateNextOrRaise(at, context);

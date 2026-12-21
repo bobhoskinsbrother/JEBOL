@@ -30,8 +30,8 @@ public class InitTopWindowNative extends ScreenNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.WINDOWS);
-            if (!(arguments.getFirst() instanceof GobValue root)) {
-                return refuseArgument(arguments.getFirst(), "gob");
+            if (!(arguments.get(0) instanceof GobValue root)) {
+                return refuseArgument(arguments.get(0), "gob");
             }
             evaluator.ports().screen().takeAsRoot(root);
             return UnsetValue.unset();

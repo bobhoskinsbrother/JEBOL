@@ -2,6 +2,7 @@ package org.jebol.application;
 
 import org.jebol.domain.host.ClipboardPort;
 import org.jebol.domain.host.HostService;
+import org.jebol.domain.value.Lists;
 import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -12,7 +13,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -154,8 +154,7 @@ class TheRebolBugsTranscriptFromTheSourceTest {
                 .filter(label -> !DELIBERATE.containsKey(label))
                 .filter(label -> !answeredOtherwiseByR3.getOrDefault(label, rebol.get(label)).equals(jebol.get(label)))
                 .map(label -> label + SEPARATOR + "R3 " + answeredOtherwiseByR3.getOrDefault(label, rebol.get(label))
-                        + SEPARATOR + "JEBOL " + jebol.get(label))
-                .toList();
+                        + SEPARATOR + "JEBOL " + jebol.get(label)).collect(Lists.snapshot());
         assertThat(disagreeing).isEmpty();
     }
 
@@ -200,8 +199,7 @@ class TheRebolBugsTranscriptFromTheSourceTest {
     @DisplayName("the fixed build differs from a real 3.22.5 only on the deliberate lines")
     void fixedBuildDiffersOnlyOnTheDeliberateLines() {
         List<String> differing = rebol.keySet().stream()
-                .filter(label -> !rebol.get(label).equals(rebolFixed.get(label)))
-                .toList();
+                .filter(label -> !rebol.get(label).equals(rebolFixed.get(label))).collect(Lists.snapshot());
         assertThat(DELIBERATE.keySet()).containsAll(differing);
     }
 }

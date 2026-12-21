@@ -25,14 +25,14 @@ public class ComplementAction extends DefaultNative implements ActionValue {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                switch (arguments.getFirst()) {
+                switch (arguments.get(0)) {
                     case LogicValue truth -> LogicValue.of(!truth.truth());
                     case IntegerValue whole -> IntegerValue.of(~whole.magnitude());
                     case TypesetValue kinds -> new TypesetActions(kinds).complemented();
                     case TupleValue tuple -> new TupleActions().complement(tuple);
                     case Value subject when Actions.of(subject).isPresent() ->
                             Actions.of(subject).orElseThrow().complement();
-                    default -> refuseArgument(arguments.getFirst(), "value");
+                    default -> refuseArgument(arguments.get(0), "value");
                 };
     }
 }

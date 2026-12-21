@@ -48,11 +48,11 @@ class TheDatagramPortFromTheSourceTest {
         @Test
         @DisplayName("it is open once bound and shut once closed")
         void openThenClosed() {
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     p: open udp://:%d
                     was: open? p
                     close p
-                    reduce [was open? p]""".formatted(findAFreePortNumber())))
+                    reduce [was open? p]""", findAFreePortNumber())))
                     .isEqualTo("[#(true) #(false)]");
         }
 
@@ -60,11 +60,11 @@ class TheDatagramPortFromTheSourceTest {
         @DisplayName("a number another socket already holds is refused")
         void refusesANumberAlreadyHeld() {
             int held = findAFreePortNumber();
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     first-one: open udp://:%d
                     failure: try [open udp://:%d]
                     close first-one
-                    failure/id""".formatted(held, held))).isEqualTo("no-connect");
+                    failure/id""", held, held))).isEqualTo("no-connect");
         }
     }
 
@@ -76,14 +76,14 @@ class TheDatagramPortFromTheSourceTest {
         @DisplayName("a datagram written at one end arrives at the other")
         void reachesThePeer() {
             int listening = findAFreePortNumber();
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     here: open udp://:%d
                     there: open udp://127.0.0.1:%d
                     write there "hello udp"
                     read here
                     got: copy here/data
                     close here close there
-                    to string! got""".formatted(listening, listening)))
+                    to string! got""", listening, listening)))
                     .isEqualTo("\"hello udp\"");
         }
 
@@ -91,27 +91,27 @@ class TheDatagramPortFromTheSourceTest {
         @DisplayName("reading answers the port, not the bytes, as the C does")
         void answersThePortOnReading() {
             int listening = findAFreePortNumber();
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     here: open udp://:%d
                     there: open udp://127.0.0.1:%d
                     write there "x"
                     answered: type? read here
                     close here close there
-                    answered""".formatted(listening, listening))).isEqualTo("#(port!)");
+                    answered""", listening, listening))).isEqualTo("#(port!)");
         }
 
         @Test
         @DisplayName("what arrived is a binary in the port's data")
         void landsTheDatagramInTheData() {
             int listening = findAFreePortNumber();
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     here: open udp://:%d
                     there: open udp://127.0.0.1:%d
                     write there "AB"
                     read here
                     got: copy here/data
                     close here close there
-                    reduce [type? got got]""".formatted(listening, listening)))
+                    reduce [type? got got]""", listening, listening)))
                     .isEqualTo("[#(binary!) #{4142}]");
         }
 
@@ -119,7 +119,7 @@ class TheDatagramPortFromTheSourceTest {
         @DisplayName("two datagrams append cleanly, with nothing wedged between")
         void landsBothOfTwoDatagrams() {
             int listening = findAFreePortNumber();
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     here: open udp://:%d
                     there: open udp://127.0.0.1:%d
                     write there "one"
@@ -128,7 +128,7 @@ class TheDatagramPortFromTheSourceTest {
                     read here
                     got: copy here/data
                     close here close there
-                    to string! got""".formatted(listening, listening)))
+                    to string! got""", listening, listening)))
                     .isEqualTo("\"onetwo\"");
         }
 
@@ -136,14 +136,14 @@ class TheDatagramPortFromTheSourceTest {
         @DisplayName("an empty datagram is a datagram")
         void carriesAnEmptyDatagram() {
             int listening = findAFreePortNumber();
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     here: open udp://:%d
                     there: open udp://127.0.0.1:%d
                     write there ""
                     read here
                     got: length? here
                     close here close there
-                    got""".formatted(listening, listening))).isEqualTo("0");
+                    got""", listening, listening))).isEqualTo("0");
         }
     }
 
@@ -154,33 +154,33 @@ class TheDatagramPortFromTheSourceTest {
         @Test
         @DisplayName("answers the port so writes chain")
         void answersThePort() {
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     p: open udp://127.0.0.1:%d
                     answered: port? write p "x"
                     close p
-                    answered""".formatted(findAFreePortNumber()))).isEqualTo("#(true)");
+                    answered""", findAFreePortNumber()))).isEqualTo("#(true)");
         }
 
         @Test
         @DisplayName("and leaves none in the data, because the write is done")
         void leavesNoneInTheData() {
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     p: open udp://127.0.0.1:%d
                     write p "x"
                     left: type? p/data
                     close p
-                    left""".formatted(findAFreePortNumber()))).isEqualTo("#(none!)");
+                    left""", findAFreePortNumber()))).isEqualTo("#(none!)");
         }
 
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"5", "0", "-1", "1.5", "[a b]", "none", "true",
                 "quote word", "10:30"})
         void refusesAnythingButTextAndBytes(String written) {
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     p: open udp://127.0.0.1:%d
                     failure: try [write p %s]
                     close p
-                    failure/id""".formatted(findAFreePortNumber(), written)))
+                    failure/id""", findAFreePortNumber(), written)))
                     .isEqualTo("invalid-port-arg");
         }
     }
@@ -192,25 +192,25 @@ class TheDatagramPortFromTheSourceTest {
         @Test
         @DisplayName("nothing buffered is a length of zero")
         void reportsZeroWhenNothingIsBuffered() {
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     p: open udp://:%d
                     measured: length? p
                     close p
-                    measured""".formatted(findAFreePortNumber()))).isEqualTo("0");
+                    measured""", findAFreePortNumber()))).isEqualTo("0");
         }
 
         @Test
         @DisplayName("and after a read it is how many bytes arrived")
         void reportsTheByteCountAfterARead() {
             int listening = findAFreePortNumber();
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     here: open udp://:%d
                     there: open udp://127.0.0.1:%d
                     write there "abcde"
                     read here
                     measured: length? here
                     close here close there
-                    measured""".formatted(listening, listening))).isEqualTo("5");
+                    measured""", listening, listening))).isEqualTo("5");
         }
     }
 

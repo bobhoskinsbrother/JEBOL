@@ -136,11 +136,11 @@ class EnvironmentWritingFromTheSourceTest {
                 Bounds.standard()
                         .grant(HostService.ENVIRONMENT)
                         .grant(HostService.PROCESSES));
-        assertThat(answerTo(interpreter, """
+        assertThat(answerTo(interpreter, String.format("""
                 set-env "JB_CHILD" "inherited"
                 seen: copy ""
                 call/shell/wait/output {%s} seen
-                trim/lines seen""".formatted(TheShell.echo("JB_CHILD"))))
+                trim/lines seen""", TheShell.echo("JB_CHILD"))))
                 .isEqualTo("\"inherited\"");
     }
 

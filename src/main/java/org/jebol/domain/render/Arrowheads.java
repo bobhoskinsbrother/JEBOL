@@ -1,5 +1,7 @@
 package org.jebol.domain.render;
 
+import org.jebol.domain.value.Lists;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,7 +29,7 @@ final class Arrowheads {
         }
         if (ends.atStart()) {
             heads.addAll(drawHeadAt(
-                    pointOf(path.getFirst()), pointOf(path.get(1)), length));
+                    pointOf(Lists.first(path)), pointOf(path.get(1)), length));
         }
         return List.copyOf(heads);
     }

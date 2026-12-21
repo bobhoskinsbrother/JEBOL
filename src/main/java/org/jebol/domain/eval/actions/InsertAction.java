@@ -21,7 +21,7 @@ public class InsertAction extends AddingAction {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case PortValue queue when queue.findEventQueue().isPresent() ->
                     queue.queue(arguments.get(1), AT_END);
             case Value subject when Actions.of(subject).isPresent() ->

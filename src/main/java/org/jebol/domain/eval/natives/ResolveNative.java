@@ -33,7 +33,7 @@ public class ResolveNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            Context into = arguments.getFirst().fieldsAsContext().orElseThrow();
+            Context into = arguments.get(0).fieldsAsContext().orElseThrow();
             if (into.isClosedToNewNames()) {
                 throw Raised.of(EvaluationFailure.PROTECTED);
             }
@@ -42,7 +42,7 @@ public class ResolveNative extends DefaultNative {
                     : NoneValue.none();
             resolveInto(into, arguments.get(1).fieldsAsContext().orElseThrow(),
                     refinements, onlyThese);
-            return arguments.getFirst();
+            return arguments.get(0);
         };
     }
 

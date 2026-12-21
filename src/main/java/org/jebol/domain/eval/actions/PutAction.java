@@ -37,7 +37,7 @@ public class PutAction extends DefaultNative implements ActionValue {
     private Value put(List<Value> arguments, Set<String> refinements) {
         Value key = arguments.get(1);
         Value written = arguments.get(2);
-        switch (arguments.getFirst()) {
+        switch (arguments.get(0)) {
             case MapValue map -> map.put(key, written, refinements.contains("case"));
             case ObjectValue object when key instanceof AnyWordValue field ->
                     putIntoObject(object, field, written);

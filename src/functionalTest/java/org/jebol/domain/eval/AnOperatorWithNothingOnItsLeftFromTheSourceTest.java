@@ -25,7 +25,7 @@ class AnOperatorWithNothingOnItsLeftFromTheSourceTest {
     private static String answerTo(String asking, String source) {
         StringBuilder printed = new StringBuilder();
         OutputPort output = printed::append;
-        AnInterpreter.createWithOutput(output).run(asking.formatted(source));
+        AnInterpreter.createWithOutput(output).run(String.format(asking, source));
         return printed.toString().strip();
     }
 

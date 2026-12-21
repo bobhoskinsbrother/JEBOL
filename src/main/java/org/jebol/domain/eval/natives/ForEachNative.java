@@ -6,6 +6,7 @@ import org.jebol.domain.eval.MapActions;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.Context;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.MapValue;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.ObjectValue;
@@ -90,8 +91,7 @@ public class ForEachNative extends LoopingNative {
         }
         return switch (series) {
             case ObjectValue object -> object.context().slots().stream()
-                    .<Value>map(slot -> WordValue.of(slot.spelling()))
-                    .toList();
+                    .<Value>map(slot -> WordValue.of(slot.spelling())).collect(Lists.snapshot());
             case MapValue map -> map.keys();
             default -> series.listItems();
         };

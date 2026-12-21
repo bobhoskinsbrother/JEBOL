@@ -83,12 +83,12 @@ class DateLiteralFromTheSourceTest {
         void theshorthandStaysInsideFiftyYears() {
             int thisYear = java.time.Year.now().getValue();
             int lastForward = 50 + thisYear - thisYear / 100 * 100;
-            assertThat(readAndMold("1-Jan-%02d".formatted(lastForward)))
+            assertThat(readAndMold(String.format("1-Jan-%02d", lastForward)))
                     .as("the last shorthand year that still counts forward")
-                    .isEqualTo("1-Jan-%d".formatted(thisYear / 100 * 100 + lastForward));
-            assertThat(readAndMold("1-Jan-%02d".formatted(lastForward + 1)))
+                    .isEqualTo(String.format("1-Jan-%d", thisYear / 100 * 100 + lastForward));
+            assertThat(readAndMold(String.format("1-Jan-%02d", lastForward + 1)))
                     .as("one past it, which falls back a century")
-                    .isEqualTo("1-Jan-%d".formatted(thisYear / 100 * 100 + lastForward - 99));
+                    .isEqualTo(String.format("1-Jan-%d", thisYear / 100 * 100 + lastForward - 99));
         }
     }
 

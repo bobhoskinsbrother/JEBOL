@@ -5,7 +5,6 @@ import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.*;
 
 import java.util.List;
-import java.util.Set;
 
 public class PokeAction extends DefaultNative implements ActionValue {
 
@@ -25,7 +24,7 @@ public class PokeAction extends DefaultNative implements ActionValue {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> switch (arguments.getFirst()) {
+        return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case PortValue queue when queue.findEventQueue().isPresent() ->
                     pokeIntoQueue(queue.findEventQueue().orElseThrow(), arguments);
             case Value subject -> Actions.of(subject)

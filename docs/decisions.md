@@ -3428,15 +3428,18 @@ in `spec/draw.allium`; `GuiMetricSetArrangesAnOpenWindow`,
 `WindowStateReportsTest`, `ArrangingAWindowEndToEndTest` and
 `ArrangingAWindowOnAPageEndToEndTest`.
 
-## 73. Android: API 35, Java 21, the one way of drawing, and a build of its own
+## 73. Android: API 33, Java 21, the one way of drawing, and a build of its own
 
 Owner's decisions, 2026-11-14.
 
-**API 35 at the least.** Android 15, about 41% of active devices in Google's
-October 2026 figures: Pixel 6 and Galaxy S21 onwards. It is the first level
-with `SequencedCollection`, which the core calls about four hundred times
-through `getFirst`, `getLast` and `reversed`; anything older would have meant
-replacing every one. Taken knowing it leaves most phones out today.
+**Android 13 at the least (goal 19).** The app, its libraries and test APKs,
+and apps packaged with jebol-devtools need API 33. We compile against and
+target API 35. The original minimum, Android 15, gave us Java 21's
+`SequencedCollection`. On the Pixel 4a the bundled demo failed at
+`Stream.toList` and the interpreter at `SequencedSet`. D8 left those calls
+and the new `List` operations in the APK. The shared core now uses the
+collections API Android 13 has. See the [port notes](android-port.md) for
+the checks and the changes at API 34.
 
 **The project's level is Java 21.** The core already compiles at `release
 21` for TeaVM, so the language JEBOL is written in is 21's; the project says
