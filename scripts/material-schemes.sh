@@ -3,7 +3,7 @@ set -euo pipefail
 
 commit=e7dd2e6b54aa20d9a820aa11598a020e04ff9aa1
 here=$(cd "$(dirname "$0")" && pwd)
-table="$here/../src/testFixtures/resources/material/tonal-spot-light.txt"
+table="$here/../optional/view/src/testFixtures/resources/material/tonal-spot-light.txt"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 

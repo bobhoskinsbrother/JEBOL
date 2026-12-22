@@ -2083,7 +2083,7 @@ testing preferences for both, which leave the API itself as it is and give
 Web MIDI the test devices that echo what they are sent.
 
 **The password and the console's line are one Rebol form.**
-`src/main/resources/org/jebol/forms/screen-form.reb` draws a window with a
+`org/jebol/forms/screen-form.reb`, in `optional/view`, draws a window with a
 field and runs a modal handler at the front of the event handlers until Enter
 or Escape; REQUEST-PASSWORD uses it wherever the screen has a display, and
 INPUT uses it where the console says it is typed on the screen, which a page's
@@ -5695,10 +5695,27 @@ said the service was unavailable.
 
 **The GUI needs `delect`, so everything that opens a window carries it.** The
 part holds the word alone. The Java that reads a dialect stays in the core, because
-DRAW and EFFECT read their blocks with it. `r3-gui.reb` stays in the core too, and it
-calls the word, so on the core jar alone VIEW of a layout raises an error, while
-VIEW of a gob or an image works. The tests of the GUI are in `optional/delect`, and
-the phones run them from there.
+DRAW and EFFECT read their blocks with it. `r3-gui.reb`, in the `view` part, calls the
+word, so a build with `view` and without `delect` raises an error for VIEW of a
+layout, while VIEW of a gob or an image works.
+
+**`view` is the window functions and the GUI, and every platform carries it.** It
+holds `request-color`, the six functions of R3's `window.reb`, `zoom-window`,
+`size-text`, `caret-to-offset`, `offset-to-caret`, `material-scheme` with Google's
+colour code, `view-funcs.reb`, `r3-gui.reb` and `jebol-material.reb`. They are
+commands, not natives, so `system/catalog/natives` does not list them: an
+`OptionalNatives` makes them in `makeCommands`, which is given the host's granted
+services. Without the part the words have no value and the `font` and `para`
+templates of `system/standard` are none, as in `./r3-core`. The form that
+REQUEST-PASSWORD and INPUT draw on a screen is in the part too. Without it they do
+what they do on a host with no display: ask the platform's own dialog, and read the
+console.
+
+These stay in the core. `map-event`, `map-gob-offset`, `request-file`, `request-dir`,
+`request-password` and `browse` are in R3's Core. So are GOB!, EVENT! and
+`system/dialects`. The screen's host port and the Java that paints a gob stay as
+well, since each platform's own code and `to image!` of a gob use them.
+The tests of the GUI are in `optional/view`, and Android runs them from there.
 
 **The refusals recorded from R3 stay in one table each.** The core runs the rows
 whose word it has and a part runs those of its own natives. Each side states how
@@ -5716,7 +5733,7 @@ out. This differs from `./r3-core`, whose table holds the address IMPORT would
 download from. The scheme answers `no-scheme`, as `./r3-core` does.
 
 **What carries them.** The shipped jar and the site carry every part. Android
-and iOS carry only `image-codecs` and `delect`, and iOS `midi`, so `import` of `mysql`, `daytime`, `csv`, `xml`,
+and iOS carry only `image-codecs`, `delect` and `view`, and iOS `midi`, so `import` of `mysql`, `daytime`, `csv`, `xml`,
 `html-entities`, `plist`, `bbcode`, `wav`, `ico`, `swf`, `pdf` or `prebol` stopped
 working there. So did `whois://` and the colours by name, `red` among them: a
 script there writes `255.0.0`. The GUI is unaffected, because `r3-gui` defines its
@@ -5728,4 +5745,9 @@ no TCP, but one rule for the site is simpler than a list.
 **`prebol` is stored at boot.** It used to be served by address, as `httpd` is.
 R3's Bulk stores it with the delayed modules, and now so does the part.
 
-Goal 30 is the work.
+**The core is held to it by a test.** `what-only-r3-bulk-holds.tsv` lists the 174
+entries by which `./r3-head` exceeds `./r3-core`, written by
+`scripts/what-bulk-adds.py`, and `WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` fails
+if the core holds any of them. R3's Linux builds have no view, audio or MIDI, so
+`TheCoreHoldsNoViewFromTheSourceTest` and
+`TheSchemesRebolDeclaresFromTheSourceTest` check those two that JEBOL has.

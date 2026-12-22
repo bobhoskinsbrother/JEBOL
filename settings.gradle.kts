@@ -44,7 +44,7 @@ include("optional:lzw", "optional:crush", "optional:lzav", "optional:lz4", "opti
     "optional:bbcode", "optional:wav", "optional:ico", "optional:swf", "optional:pdf", "optional:whois",
     "optional:colors", "optional:prebol", "optional:form-oid", "optional:png-filter",
     "optional:image-natives", "optional:image-codecs", "optional:checksums", "optional:bases",
-    "optional:ciphers", "optional:curves", "optional:delect", "optional:midi")
+    "optional:ciphers", "optional:curves", "optional:delect", "optional:midi", "optional:view")
 
 include(
     "extensions:easing", "extensions:blurhash", "extensions:mathpresso", "extensions:deflate",

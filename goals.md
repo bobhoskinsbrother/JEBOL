@@ -17,56 +17,6 @@ ones below the line wait until those are done.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
 
-### 30. Everything only R3's Bulk product has becomes optional
-
-The owner, 2026-12-22: this comes first, before the security goal.
-
-The core is meant to be R3's Core product (decision 74). The rest of what R3's
-Bulk adds moves to `optional/` (decision 99, which says how a part carries a
-REBOL file). The six compressors have moved, and so have twelve modules, the
-whois scheme, the named colours, the image codecs, `form-oid`, `filter`,
-`unfilter`, the ten image natives, the MD4, RIPEMD-160 and SHA3 checksums,
-bases 36 and 85, the ciphers (DES, RC4, ARIA, Camellia, ChaCha20,
-ChaCha20-Poly1305, and the CBC and CCM modes), the Koblitz and Brainpool
-curves, and `delect`.
-
-What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
-`include-rebol-core`, still to move:
-
-- *View:* the window functions, from `show` and `cursor` to `size-text` and
-  `request-color`, with `view-funcs.reb`, `r3-gui.reb` and what they load.
-
-Nothing is left to do for the devices. The `midi://` scheme has moved, R3's Core
-has the `serial` scheme too, and JEBOL has no audio device.
-
-**The exact list is `what-only-r3-bulk-holds.tsv`,** 174 entries by which
-`./r3-head` exceeds `./r3-core`, written by `scripts/what-bulk-adds.py`.
-What JEBOL's core still holds is in `what-of-bulk-is-still-in-the-core.tsv`,
-one entry, `request-color`, which belongs to view.
-`WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` fails if the core gains an entry,
-or loses one while the list still names it, so each move takes its lines out of
-that file.
-
-R3's own Linux Core and Bulk have no view, audio or MIDI, which are for other
-systems, so the transcript cannot show those three. The image file codecs are
-Bulk too: R3's Linux Core reads no PNG, GIF, JPEG, BMP or QOI.
-
-1. *What a script sees without a part,* read from `./r3-core`.
-2. *What the core itself uses.* A part that the core, the window, the web page
-   or TLS depends on is found before it moves.
-3. *The moves,* each with its tests, and with Rebol's suite run both ways as the
-   compressors' is.
-
-The shipped desktop jar merges every part, so its scripts see no change. What
-the site and the Android and iOS apps carry is written down for each part.
-
-The other modules, `httpd`, `websocket` and `github` among them, are in
-neither product: R3 downloads them. They are outside this goal.
-
-**Done when** a test shows the core has nothing that `./r3-core` lacks, other
-than what `docs/standing.md` names on purpose, and every part passes its own
-tests and its share of Rebol's suite.
-
 ### 28. Look for security holes, starting where bytes come in
 
 JEBOL reads things a stranger can write: scripts, web pages, images,
@@ -169,8 +119,7 @@ R3.
 2. *The network.* Close the holes listed below, `httpd`'s request limit first,
    since one request ends the server. Then review what has not been read yet:
    the TLS session, the rest of the certificate code, Postgres, the other
-   protocols and the `websocket` client. MySQL is last, in `optional/mysql`,
-   where goal 30 will have put it.
+   protocols and the `websocket` client. MySQL is last, in `optional/mysql`.
 3. *Decoders.* The GIF below, then the byte fuzzer.
 4. *The confinement.* Every native and port that reaches the machine, each
    checked against `secure`, the grants and `--root`.

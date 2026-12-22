@@ -124,7 +124,6 @@ class WhatEachPortNativeDeclaresTest {
                 Arguments.of(new RequestFileNative(granted), "request-file",
                         Set.of("save", "multi", "file", "title", "filter")),
                 Arguments.of(new RequestDirNative(granted), "request-dir", Set.of("title", "dir", "keep")),
-                Arguments.of(new RequestColorNative(granted), "request-color", Set.of("default")),
                 Arguments.of(new RequestPasswordNative(granted), "request-password", Set.of()),
                 Arguments.of(new QueryAction(granted, ports), "query", Set.of("mode")));
     }

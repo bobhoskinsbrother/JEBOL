@@ -42,7 +42,7 @@ java --enable-native-access=ALL-UNNAMED -jar build/libs/jebol-3.22.5.jar script.
 <li>the page that <code>--screen=web</code> serves</li>
 <li>the six <a href="compressors.html">optional compressors</a></li>
 <li>the optional modules, each brought in with <code>import</code>: <code>bbcode</code>, <code>csv</code>, <code>daytime</code>, <code>html-entities</code>, <code>ico</code>, <code>mysql</code>, <code>pdf</code>, <code>plist</code>, <code>prebol</code>, <code>swf</code>, <code>wav</code> and <code>xml</code></li>
-<li>the optional parts that need no <code>import</code>: the <code>whois://</code> and <code>midi://</code> schemes, the image codecs, which load and save PNG, JPEG, GIF, BMP and QOI files, the colours by name, such as <code>red</code>, the checksums <code>md4</code>, <code>ripemd160</code>, <code>sha3-224</code>, <code>sha3-256</code>, <code>sha3-384</code> and <code>sha3-512</code>, bases 36 and 85 of <code>enbase</code> and <code>debase</code>, the DES, ARIA, Camellia, ChaCha20 and RC4 ciphers with AES in the CBC and CCM modes, the Koblitz and Brainpool curves, and the functions <code>blur</code>, <code>color-distance</code>, <code>delect</code>, <code>filter</code>, <code>form-oid</code>, <code>grayscale</code>, <code>hsv-to-rgb</code>, <code>image-diff</code>, <code>luminosity</code>, <code>premultiply</code>, <code>resize</code>, <code>rgb-to-hsv</code>, <code>tint</code> and <code>unfilter</code></li>
+<li>the optional parts that need no <code>import</code>: windows and the GUI, the <code>whois://</code> and <code>midi://</code> schemes, the image codecs, which load and save PNG, JPEG, GIF, BMP and QOI files, the colours by name, such as <code>red</code>, the checksums <code>md4</code>, <code>ripemd160</code>, <code>sha3-224</code>, <code>sha3-256</code>, <code>sha3-384</code> and <code>sha3-512</code>, bases 36 and 85 of <code>enbase</code> and <code>debase</code>, the DES, ARIA, Camellia, ChaCha20 and RC4 ciphers with AES in the CBC and CCM modes, the Koblitz and Brainpool curves, and the functions <code>blur</code>, <code>color-distance</code>, <code>delect</code>, <code>filter</code>, <code>form-oid</code>, <code>grayscale</code>, <code>hsv-to-rgb</code>, <code>image-diff</code>, <code>luminosity</code>, <code>premultiply</code>, <code>resize</code>, <code>rgb-to-hsv</code>, <code>tint</code> and <code>unfilter</code></li>
 <li>nine <a href="extensions/index.html">extensions</a>: blend2d, blurhash, brotli, bzip2, deflate, easing, mathpresso, zlib-ng and zstd</li>
 </ul>
 
@@ -78,7 +78,7 @@ java --enable-native-access=ALL-UNNAMED -cp build\libs\jebol-3.22.5.jar;extensio
 
 <table>
 <tr><th>Jar</th><th>Contains</th></tr>
-<tr><td><code>build/libs/jebol-core-3.22.5.jar</code></td><td>the interpreter and Rebol's library, 3.2 MB. It runs on Java 21, and alone it is for a host that supplies its own files, clock and screen.</td></tr>
+<tr><td><code>build/libs/jebol-core-3.22.5.jar</code></td><td>the interpreter and Rebol's library, 3.1 MB. It runs on Java 21, and alone it is for a host that supplies its own files, clock and screen.</td></tr>
 <tr><td><code>desktop/build/libs/jebol-desktop-3.22.5.jar</code></td><td>windows, the machine's services, and <code>JavaHost</code></td></tr>
 <tr><td><code>web/build/libs/jebol-web-3.22.5.jar</code></td><td>the browser page</td></tr>
 <tr><td><code>optional/brotli/build/libs/jebol-optional-brotli.jar</code>, and the other five</td><td>one <a href="compressors.html">compressor</a> each</td></tr>
@@ -95,6 +95,7 @@ java --enable-native-access=ALL-UNNAMED -cp build\libs\jebol-3.22.5.jar;extensio
 <tr><td><code>optional/ciphers/build/libs/jebol-optional-ciphers.jar</code></td><td>the DES, ARIA, Camellia, ChaCha20 and RC4 ciphers, and AES in the CBC and CCM modes. Without it, <code>open crypt://aes-128-cbc</code> raises <code>invalid-spec</code>, <code>rc4</code> raises <code>feature-na</code>, and an encrypted PPK key does not open. AES in the ECB and GCM modes needs no jar.</td></tr>
 <tr><td><code>optional/curves/build/libs/jebol-optional-curves.jar</code></td><td>the curves <code>secp192k1</code>, <code>secp224k1</code>, <code>secp256k1</code>, <code>bp256r1</code>, <code>bp384r1</code> and <code>bp512r1</code>. Without it, <code>ecdh/init</code> on one of them returns none. The other seven need no jar.</td></tr>
 <tr><td><code>optional/delect/build/libs/jebol-optional-delect.jar</code></td><td><code>delect</code>, which reads a dialect. The GUI needs it: without it, <code>view</code> of a layout raises an error.</td></tr>
+<tr><td><code>optional/view/build/libs/jebol-optional-view.jar</code></td><td>windows and the GUI: <code>view</code>, <code>unview</code>, <code>show</code>, <code>gui-metric</code>, <code>request-color</code> and the rest. Without it these words have no value. A layout also needs the <code>delect</code> jar, and pictures the <code>image-codecs</code> one.</td></tr>
 </table>
 
 <h2 id="platforms">What each platform carries</h2>
@@ -103,8 +104,8 @@ java --enable-native-access=ALL-UNNAMED -cp build\libs\jebol-3.22.5.jar;extensio
 <tr><th></th><th>Optional parts</th><th>Extensions</th></tr>
 <tr><td>Linux, Mac and Windows</td><td>all</td><td>the nine in the jar; sqlite and postgres when added</td></tr>
 <tr><td>Web</td><td>all, though a page cannot open the connection <code>mysql</code>, <code>daytime</code> and <code>whois</code> need</td><td>the nine; sqlite when an app requires it</td></tr>
-<tr><td>Android</td><td>the image codecs and <code>delect</code></td><td>sqlite, when an app requires it</td></tr>
-<tr><td>iOS</td><td>the image codecs, <code>delect</code> and <code>midi</code></td><td>none</td></tr>
+<tr><td>Android</td><td>the image codecs, <code>delect</code> and <code>view</code></td><td>sqlite, when an app requires it</td></tr>
+<tr><td>iOS</td><td>the image codecs, <code>delect</code>, <code>view</code> and <code>midi</code></td><td>none</td></tr>
 </table>
 
 </main>

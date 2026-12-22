@@ -389,18 +389,8 @@ public final class LibContext {
         registerExtension(new IsCopyableNative());
         registerExtension(new IsImmediateNative());
         registerExtension(new IsInternalNative());
-        registerExtension(new RequestColorNative(grantedServices));
         registerExtension(new XtestNative());
-        registerExtension(new InitTopWindowNative(grantedServices));
-        registerExtension(new CursorNative(grantedServices));
-        registerExtension(new ShowNative(grantedServices));
-        registerExtension(new GuiMetricNative(grantedServices));
-        registerExtension(new ShowSoftKeyboardNative(grantedServices));
-        registerExtension(new ZoomWindowNative(grantedServices));
-        registerExtension(new CaretToOffsetNative(grantedServices));
-        registerExtension(new MaterialSchemeNative());
-        registerExtension(new OffsetToCaretNative(grantedServices));
-        registerExtension(new SizeTextNative(grantedServices));
+        registerOptionalCommands();
         registerExtension(new TlsClientNative(grantedServices));
         registerExtension(new TlsServerNative());
         registerExtension(new TlsListenNative());
@@ -416,6 +406,12 @@ public final class LibContext {
         registerExtension(new AlarmNative(grantedServices));
         registerExtension(new CancelNative(grantedServices));
         registerExtension(new ScheduledNative(grantedServices));
+    }
+
+    private void registerOptionalCommands() {
+        OptionalNativesFound.found().stream()
+                .flatMap(part -> part.makeCommands(grantedServices).stream())
+                .forEach(this::registerExtension);
     }
 
     private void registerOperators() {

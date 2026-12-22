@@ -36,6 +36,18 @@ class TheShippedJarCarriesTheOptionalModulesEndToEndTest {
     }
 
     @Test
+    @DisplayName("the shipped jar carries the window functions and the two files of the GUI")
+    void carriesView() throws Exception {
+        assertThat(linesPrintedBy("""
+                print native? :gui-metric
+                print mold size-class? make gob! [size: 700x500]
+                print native? :request-color
+                print block? load bundled://r3-gui.reb
+                print block? load bundled://jebol-material.reb"""))
+                .containsExactly("true", "medium", "true", "true", "true");
+    }
+
+    @Test
     @DisplayName("the shipped jar has the parts that need no import: the colours and the whois and MIDI schemes")
     void carriesWhatNeedsNoImport() throws Exception {
         assertThat(linesPrintedBy("""

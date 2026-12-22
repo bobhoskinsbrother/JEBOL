@@ -38,6 +38,7 @@ dependencies {
     implementation("org.jebol:image-codecs:3.22.5")
     implementation("org.jebol:delect:3.22.5")
     implementation("org.jebol:midi:3.22.5")
+    implementation("org.jebol:view:3.22.5")
     compileOnly("org.teavm:teavm-classlib:0.17.1")
     compileOnly("org.teavm:teavm-core:0.17.1")
     compileOnly("org.teavm:teavm-extension-spi:0.17.1")
@@ -47,6 +48,7 @@ dependencies {
     "jvmRuntimeOnly"("org.jebol:image-codecs:3.22.5")
     "jvmRuntimeOnly"("org.jebol:delect:3.22.5")
     "jvmRuntimeOnly"("org.jebol:midi:3.22.5")
+    "jvmRuntimeOnly"("org.jebol:view:3.22.5")
     "jvmImplementation"(testFixtures("org.jebol:jebol:3.22.5"))
     "jvmCompileOnly"("org.teavm:teavm-interop:0.17.1")
 }
@@ -62,7 +64,7 @@ teavm {
 }
 
 val libraryRoots = listOf("../src/main/resources", "../optional/image-codecs/src/main/resources",
-    "../optional/midi/src/main/resources")
+    "../optional/midi/src/main/resources", "../optional/view/src/main/resources")
     .map { layout.projectDirectory.dir(it) }
 
 val writeResourceList = tasks.register("writeResourceList") {

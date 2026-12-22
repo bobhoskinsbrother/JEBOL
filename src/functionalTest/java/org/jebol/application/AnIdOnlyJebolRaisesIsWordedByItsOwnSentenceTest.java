@@ -23,7 +23,7 @@ class AnIdOnlyJebolRaisesIsWordedByItsOwnSentenceTest {
     @DisplayName("a window refused for want of a grant says so, as no-service")
     void saysWhyAWindowWasRefused() {
         String formed = formIn(AnInterpreter.withBounds(Bounds.standard()),
-                "form try [view/no-wait make gob! [size: 10x10]]");
+                "form try [request-file]");
 
         assertThat(formed)
                 .contains("** Access error: ")

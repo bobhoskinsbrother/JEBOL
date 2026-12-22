@@ -63,4 +63,3 @@ prot-tls.reb
 repl-completion.reb
 repl-line-editor.reb
 repl-rebol-console.reb
-view-funcs.reb

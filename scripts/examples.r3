@@ -29,7 +29,7 @@ source-index: func [/local index names] [
 ]
 
 resources: %../src/testFixtures/resources/
-colours: skip read/lines join resources %material/tonal-spot-light.txt 2
+colours: skip read/lines %../optional/view/src/testFixtures/resources/material/tonal-spot-light.txt 2
 palette-json: func [/local palettes fields] [
     palettes: make map! []
     foreach line colours [

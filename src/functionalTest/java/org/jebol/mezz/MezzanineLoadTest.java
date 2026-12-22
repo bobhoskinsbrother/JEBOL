@@ -30,7 +30,7 @@ class MezzanineLoadTest {
             Map.entry("sys-load.reb", "no-value"),
             Map.entry("sys-ports-audio.reb", "invalid-arg"),
             Map.entry("sys-ports-midi.reb", "invalid-arg"),
-            Map.entry("view-funcs.reb", "no-service"));
+            Map.entry("view-funcs.reb", "no-value"));
 
     @Test
     @DisplayName("every mezzanine file loads, or stops where this test says it does")

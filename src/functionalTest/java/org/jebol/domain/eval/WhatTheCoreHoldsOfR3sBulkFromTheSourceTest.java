@@ -23,7 +23,6 @@ class WhatTheCoreHoldsOfR3sBulkFromTheSourceTest {
 
     private static final String PROBE = "/org/jebol/what-a-build-holds.r3";
     private static final String ONLY_IN_BULK = "/org/jebol/what-only-r3-bulk-holds.tsv";
-    private static final String STILL_IN_THE_CORE = "/org/jebol/what-of-bulk-is-still-in-the-core.tsv";
     private static final int ENTRIES_ONLY_BULK_HOLDS = 174;
 
     private static String read(String resource) throws IOException {
@@ -61,11 +60,11 @@ class WhatTheCoreHoldsOfR3sBulkFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("of what only R3's Bulk product holds, the core holds what is listed as still to move and nothing else")
-    void theCoreHoldsOnlyWhatIsStillToMove() throws IOException {
+    @DisplayName("the core holds nothing that only R3's Bulk product holds")
+    void theCoreHoldsNothingOfBulks() throws IOException {
         Set<String> bulkInTheCore = heldByTheCore();
         bulkInTheCore.retainAll(entriesIn(read(ONLY_IN_BULK)));
 
-        assertThat(bulkInTheCore).containsExactlyInAnyOrderElementsOf(entriesIn(read(STILL_IN_THE_CORE)));
+        assertThat(bulkInTheCore).isEmpty();
     }
 }

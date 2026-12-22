@@ -55,8 +55,9 @@ public class RequestPasswordNative extends WindowNative {
     }
 
     private Optional<String> askThroughScreenOrPort(Evaluator evaluator) {
-        if (evaluator.ports().screen().hasDisplay() && !evaluator.ports().windows().hasOwnPasswordDialog()) {
-            return new ScreenForm(evaluator).askForPassword();
+        ScreenForm form = new ScreenForm(evaluator);
+        if (form.canBeDrawn() && !evaluator.ports().windows().hasOwnPasswordDialog()) {
+            return form.askForPassword();
         }
         return evaluator.ports().windows().askForPassword();
     }

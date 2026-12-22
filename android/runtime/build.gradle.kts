@@ -20,4 +20,5 @@ dependencies {
     api(project(":host"))
     api("org.jebol:image-codecs:3.22.5")
     api("org.jebol:delect:3.22.5")
+    api("org.jebol:view:3.22.5")
 }

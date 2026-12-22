@@ -16,7 +16,8 @@ public final class WordsOfOptionalParts {
 
     private static final String LIBRARY_WORD = "lib\t";
 
-    private static final Set<String> LEFT_OUT_OF_THE_CORE = listLeftOutOfTheCore();
+    private static final Set<String> LEFT_OUT_OF_THE_CORE =
+            readLibraryWords("/org/jebol/what-only-r3-bulk-holds.tsv");
 
     private WordsOfOptionalParts() {
     }
@@ -34,13 +35,6 @@ public final class WordsOfOptionalParts {
 
     public static String wordCalledIn(String source) {
         return source.split("[ /]", 2)[0];
-    }
-
-    private static Set<String> listLeftOutOfTheCore() {
-        Set<String> stillInTheCore = readLibraryWords("/org/jebol/what-of-bulk-is-still-in-the-core.tsv");
-        return readLibraryWords("/org/jebol/what-only-r3-bulk-holds.tsv").stream()
-                .filter(word -> !stillInTheCore.contains(word))
-                .collect(Collectors.toUnmodifiableSet());
     }
 
     private static Set<String> readLibraryWords(String resource) {

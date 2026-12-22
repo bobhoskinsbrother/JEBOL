@@ -29,6 +29,10 @@ public final class ScreenForm {
         this.evaluator = evaluator;
     }
 
+    public boolean canBeDrawn() {
+        return evaluator.ports().screen().hasDisplay() && evaluator.ports().carriedFiles().exists(FORM_FILE);
+    }
+
     public Optional<String> askForPassword() {
         return ask(true, PASSWORD_LABEL);
     }

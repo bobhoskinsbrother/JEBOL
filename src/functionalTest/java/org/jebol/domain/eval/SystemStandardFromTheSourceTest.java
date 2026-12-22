@@ -18,19 +18,27 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class SystemStandardFromTheSourceTest {
 
-    private record Template(String name, List<String> words) {
+    private record Template(String name, List<String> words, boolean isFilledByView) {
 
         boolean isNone() {
-            return words.isEmpty();
+            return words.isEmpty() && !isFilledByView;
+        }
+
+        boolean isObject() {
+            return !words.isEmpty();
         }
     }
 
     private static Template none(String name) {
-        return new Template(name, List.of());
+        return new Template(name, List.of(), false);
+    }
+
+    private static Template filledByView(String name) {
+        return new Template(name, List.of(), true);
     }
 
     private static Template holding(String name, String... words) {
-        return new Template(name, List.of(words));
+        return new Template(name, List.of(words), false);
     }
 
     private static final List<String> PORT_SPEC_HEAD = List.of("title", "scheme", "ref");
@@ -38,7 +46,7 @@ class SystemStandardFromTheSourceTest {
     private static Template portSpec(String name, String... ownWords) {
         return new Template(name, Stream.concat(
                 PORT_SPEC_HEAD.stream(),
-                Stream.of(ownWords).filter(word -> !PORT_SPEC_HEAD.contains(word))).collect(Lists.snapshot()));
+                Stream.of(ownWords).filter(word -> !PORT_SPEC_HEAD.contains(word))).collect(Lists.snapshot()), false);
     }
 
     private static final List<Template> DECLARED = List.of(
@@ -90,16 +98,11 @@ class SystemStandardFromTheSourceTest {
             holding("type-spec", "title", "type"),
             none("bincode"),
             none("utype"),
-            holding("font",
-                    "name", "style", "size", "color", "offset", "space", "shadow"),
-            holding("para",
-                    "origin", "margin", "indent", "tabs", "wrap?", "scroll", "align",
-                    "valign"));
+            filledByView("font"),
+            filledByView("para"));
 
     private static final Map<String, String> FILLED_BY_A_BORROWED_FILE = Map.of(
-            "enum", "mezz-func.reb:110",
-            "font", "view-funcs.reb:18",
-            "para", "view-funcs.reb:28");
+            "enum", "mezz-func.reb:110");
 
     private static String answerTo(String source) {
         Interpreter interpreter = AnInterpreter.create();
@@ -115,12 +118,12 @@ class SystemStandardFromTheSourceTest {
 
     private static Stream<Arguments> everyObjectTemplate() {
         return DECLARED.stream()
-                .filter(template -> !template.isNone())
+                .filter(Template::isObject)
                 .map(template -> Arguments.of(template.name(), template));
     }
 
     private static Stream<String> everyObjectTemplateName() {
-        return DECLARED.stream().filter(template -> !template.isNone()).map(Template::name);
+        return DECLARED.stream().filter(Template::isObject).map(Template::name);
     }
 
     private static Stream<Arguments> everyPortSpec() {

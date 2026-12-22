@@ -246,8 +246,9 @@ public final class Ports {
 
     private Value lineReadFromConsole(Evaluator evaluator, PortRequest asked) {
         granted.require(HostService.CONSOLE);
-        if (evaluator.ports().console().isTypedOnScreen() && evaluator.ports().screen().hasDisplay()) {
-            return new ScreenForm(evaluator).askForLine()
+        ScreenForm form = new ScreenForm(evaluator);
+        if (evaluator.ports().console().isTypedOnScreen() && form.canBeDrawn()) {
+            return form.askForLine()
                     .map(line -> shapeConsoleLine(line, asked))
                     .orElseGet(NoneValue::none);
         }

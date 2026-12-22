@@ -203,15 +203,6 @@ class WindowServiceTest {
         }
 
         @Test
-        @DisplayName("REQUEST-COLOR answers a tuple")
-        void requestColourAnswersATuple() {
-            Interpreter interpreter = makeAnInterpreterWithAScreen(Screen.makeOneAnswering("x"));
-            assertThat(answerFrom(interpreter, "tuple? request-color")).isEqualTo(TRUE);
-            assertThat(answerFrom(makeAnInterpreterWithAScreen(Screen.makeOneAnswering("x")),
-                    "10.20.30 = request-color")).isEqualTo(TRUE);
-        }
-
-        @Test
         @DisplayName("REQUEST-PASSWORD answers a string, and takes nothing at all")
         void requestPasswordAnswersAString() {
             Interpreter interpreter = makeAnInterpreterWithAScreen(Screen.makeOneAnswering("x"));
@@ -233,8 +224,6 @@ class WindowServiceTest {
                     "request-file")).isEqualTo(NONE);
             assertThat(answerFrom(makeAnInterpreterWithAScreen(Screen.decliningEverything()),
                     "request-dir")).isEqualTo(NONE);
-            assertThat(answerFrom(makeAnInterpreterWithAScreen(Screen.decliningEverything()),
-                    "request-color")).isEqualTo(NONE);
             assertThat(answerFrom(makeAnInterpreterWithAScreen(Screen.decliningEverything()),
                     "request-password")).isEqualTo(NONE);
         }
@@ -261,12 +250,11 @@ class WindowServiceTest {
     class TheRefusals {
 
         @Test
-        @DisplayName("without the grant, every one of the five raises")
+        @DisplayName("without the grant, every one of the four raises")
         void raiseForEveryDialogWithoutTheGrant() {
             Interpreter walled = AnInterpreter.create();
             for (String call : new String[] {
-                    "browse http://a", "request-file", "request-dir",
-                    "request-color", "request-password"}) {
+                    "browse http://a", "request-file", "request-dir", "request-password"}) {
                 assertThat(readTheErrorIdFrom(AnInterpreter.create(), call))
                         .as("%s must raise without the windows grant", call)
                         .isEqualTo("no-service");
