@@ -221,15 +221,11 @@ public final class InterpreterMaker implements Maker {
     public Value makeStructFrom(StructValue prototype, Value spec) {
         StructValue made = prototype.separateCopy();
         if (spec instanceof BinaryValue octets) {
-            byte[] bytes = octets.readBytesFromHere();
-            if (bytes.length < made.size()) {
-                throw StructValue.TYPE.refuse(spec);
-            }
-            made.changeFrom(bytes);
+            made.startWith(octets);
             return made;
         }
         if (!(spec instanceof AnyBlockValue written)) {
-            throw StructValue.TYPE.refuse(spec);
+            throw Raised.of(EvaluationFailure.INVALID_ARG, spec);
         }
         made.startWith(BlockValue.of(evaluator.reduceLeavingSetWords(written)));
         return made;

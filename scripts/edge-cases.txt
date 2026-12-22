@@ -1,0 +1,800 @@
+AJOIN takes its kind from the first item it writes	f: %a ajoin [f "b"]
+AJOIN takes its kind from the first item it writes	f: "x" ajoin [f %b]
+AJOIN takes its kind from the first item it writes	ajoin [none %a]
+AJOIN takes its kind from the first item it writes	ajoin [#(none) %a]
+AJOIN takes its kind from the first item it writes	ajoin [(#(none)) %a]
+AJOIN takes its kind from the first item it writes	ajoin [first [%a] "b"]
+AJOIN takes its kind from the first item it writes	ajoin [@a "b"]
+AJOIN takes its kind from the first item it writes	ajoin [<a> "b"]
+AJOIN takes its kind from the first item it writes	ajoin [a@b "c"]
+AJOIN takes its kind from the first item it writes	o: object [f: %a] ajoin [o/f "b"]
+FIND in a string forms what it is given	find "a1" 1
+FIND in a string forms what it is given	find "none" none
+FIND in a string forms what it is given	find "abc" string!
+FIND in a string forms what it is given	find "string!" string!
+FIND in a string forms what it is given	find "a b" [a b]
+FIND in a string forms what it is given	find "ab" [a b]
+FIND in a string forms what it is given	find "1.5" 1.5
+FIND in a string forms what it is given	find/only "ab" ["ab"]
+FIND in a string forms what it is given	find/tail/only "abc" ["ab"]
+FIND in a string forms what it is given	find "" [a]
+FIND in a string forms what it is given	find "ab" []
+FIND in a string forms what it is given	find %ab ["b"]
+FIND in a string forms what it is given	find "a" #(true)
+FIND in a string forms what it is given	select "abc" ["ab"]
+FIND in a string forms what it is given	find/any "abc" ["*c"]
+FIND in a string forms what it is given	find/last "abab" [ab]
+FIND in a string forms what it is given	find/reverse tail "abab" [ab]
+FIND in a string forms what it is given	find "ab" /b
+FIND in a string forms what it is given	find "ab" to-word "b"
+FIND in a string forms what it is given	find "x/b" /b
+SORT orders different datatypes by number	sort [none 1 #(true) #"a" $1 1.5 50% 1x1 1.2.3 1:00 1-Jan-2000 #{00} "a" %a a@b @a http://a <a>]
+SORT orders different datatypes by number	sort reduce [make bitset! 1 [1] quote (1) 'a/b quote a: quote :a quote 'a /a #a integer! make map! [] make hash! [1] make object! [] make image! 1x1 make vector! [integer! 8 1] quote a/b: quote :a/b quote 'a/b]
+SORT compares words, numbers and blocks among themselves	sort [b a: :c 'd /e #f]
+SORT compares words, numbers and blocks among themselves	sort/case [b a: :c 'd /e #f a]
+SORT compares words, numbers and blocks among themselves	sort [2 1.5 $3 10%]
+SORT compares words, numbers and blocks among themselves	sort/case [2 1.5 $3 10%]
+SORT compares words, numbers and blocks among themselves	sort [#(true) #(false) #(true)]
+SORT compares words, numbers and blocks among themselves	sort [string! integer! block!]
+SORT compares words, numbers and blocks among themselves	sort [[2] [1] [1 2]]
+SORT compares words, numbers and blocks among themselves	sort [[1] (0)]
+SORT compares words, numbers and blocks among themselves	sort [1:00 2 0:0:1]
+SORT compares words, numbers and blocks among themselves	sort [#{02} #{01}]
+SORT compares words, numbers and blocks among themselves	sort [2x1 1x2]
+SORT compares words, numbers and blocks among themselves	sort [#"b" "a"]
+SORT compares strings and MAXIMUM compares numbers	sort ["b" "B" "a" "A"]
+SORT compares strings and MAXIMUM compares numbers	sort/case ["b" "B" "a" "A"]
+SORT compares strings and MAXIMUM compares numbers	sort ["a" "ab" "" "é" "e" "z"]
+SORT compares strings and MAXIMUM compares numbers	sort [%b %a]
+SORT compares strings and MAXIMUM compares numbers	maximum "a" 1
+SORT compares strings and MAXIMUM compares numbers	maximum 1:00 5
+SORT compares strings and MAXIMUM compares numbers	find [1.0] 1
+SORT compares strings and MAXIMUM compares numbers	find ["A"] "a"
+TRIM/AUTO takes the first indent off every line	first-of: trim/auto "^/^/a"
+TRIM/AUTO takes the first indent off every line	trim/auto "  a^/^/  b"
+TRIM/AUTO takes the first indent off every line	trim/auto "^/"
+TRIM/AUTO takes the first indent off every line	trim/auto "   "
+TRIM/AUTO takes the first indent off every line	trim/auto "^-a^/  b"
+TRIM/AUTO takes the first indent off every line	trim/auto " a ^/ b ^/ "
+TRIM/AUTO takes the first indent off every line	trim/auto "a^/ b^/^/"
+ROUND/TO keeps the digits R3 keeps	round/to 0.1 0.03
+ROUND/TO keeps the digits R3 keeps	round/to 2.5 0.1
+ROUND/TO keeps the digits R3 keeps	round/to 12.3% 1%
+ROUND/TO keeps the digits R3 keeps	round/to 1.1 0.1
+ROUND/TO keeps the digits R3 keeps	mold/all round/to 1.1 0.1
+ROUND/TO keeps the digits R3 keeps	mold/all round/to 12.34% 0.1%
+ROUND/TO keeps the digits R3 keeps	mold/all round 12.5%
+ROUND/TO keeps the digits R3 keeps	mold/all round/to 1x1 0.3
+ROUND/TO keeps the digits R3 keeps	mold/all round/floor/to 0.3 0.1
+ROUND/TO keeps the digits R3 keeps	mold/all round/to 1 0.1
+ROUND/TO keeps the digits R3 keeps	mold/all round/to 5 0.3
+ROUND/TO keeps the digits R3 keeps	mold/all round/to 0.7 10%
+ROUND/TO keeps the digits R3 keeps	mold/all 0.1 + 0.2
+ROUND/TO keeps the digits R3 keeps	mold/all 10.0 % 3%
+SORT/COMPARE checks what its comparator takes	sort/compare [1 2 #(unset)] :>
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [/local x][]
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [a][a]
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [a b c][a < b]
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [a b][a < b]
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [a /x b][true]
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [a [string!] b][true]
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] :lesser?
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] :not
+A selector or refinement no value has is refused	sum [#(uint8! [1 2 3])]
+A selector or refinement no value has is refused	s: [1] s/-1
+A selector or refinement no value has is refused	s: :tail s/-1
+A selector or refinement no value has is refused	s: :tail s/1
+A selector or refinement no value has is refused	s: :tail s/a
+A selector or refinement no value has is refused	s: :tail s/a [1]
+A selector or refinement no value has is refused	s: :print s/1
+A selector or refinement no value has is refused	f: func [][1] f/x
+A selector or refinement no value has is refused	f: func [a][1] f/x
+A selector or refinement no value has is refused	f: func [a /y][1] f/x
+A selector or refinement no value has is refused	f: func [a /y b][1] f/y
+A selector or refinement no value has is refused	f: func [a /y b][1] f/y/z 1
+A selector or refinement no value has is refused	f: func [a /y b][1] f/y/z 1 2
+MAKE VECTOR! takes a block or a binary of data	make vector! [integer! 16 (1)]
+MAKE VECTOR! takes a block or a binary of data	make vector! [integer! 16 (2 3)]
+MAKE VECTOR! takes a block or a binary of data	make vector! [integer! 16 a]
+MAKE VECTOR! takes a block or a binary of data	make vector! [integer! 16 "a"]
+MAKE VECTOR! takes a block or a binary of data	make vector! [integer! 16 [1 2]]
+MAKE VECTOR! takes a block or a binary of data	make vector! [integer! 16 2 (1)]
+IN looks through a block of contexts	in [construct/only] [a: on]
+IN looks through a block of contexts	in [a] [b]
+IN looks through a block of contexts	in reduce [object [a: 1]] [a]
+IN looks through a block of contexts	in reduce [object [a: 1]] 'a
+IN looks through a block of contexts	in [a] 'b
+IN looks through a block of contexts	in [] [b]
+IN looks through a block of contexts	in object [a: 1] [a b]
+IN looks through a block of contexts	in [1] 'b
+IN looks through a block of contexts	in [system] 'version
+IN looks through a block of contexts	in reduce [object [a: 1] 1] 'b
+IN looks through a block of contexts	in reduce [object [a: 1] 1] 'a
+MAKE STRUCT! checks the shape before the fields	make struct! [a [23] *]
+MAKE STRUCT! checks the shape before the fields	make struct! [a [int32!] *]
+MAKE STRUCT! checks the shape before the fields	make struct! [a [foo!]]
+MAKE STRUCT! checks the shape before the fields	make struct! [a [int32!] b]
+MAKE STRUCT! checks the shape before the fields	make struct! [1]
+MAKE STRUCT! checks the shape before the fields	make struct! "a"
+A struct! construct names a layout or gives one	#(struct! 1)
+A struct! construct names a layout or gives one	load "#(struct! 1)"
+A struct! construct names a layout or gives one	load "#(struct! foo [1])"
+A struct! construct names a layout or gives one	load "#(struct! [])"
+A struct! construct names a layout or gives one	load "#(struct! 1 [a [int32!]])"
+A struct! construct names a layout or gives one	load "#(struct! [a [int32!]])"
+A struct! construct names a layout or gives one	load "#(struct!)"
+A struct! construct names a layout or gives one	load "#(struct! [a [foo!]])"
+A struct! construct names a layout or gives one	load "#(struct! [a [int32!]] 1)"
+A struct! construct names a layout or gives one	load "#(struct! [a [int32!]] [1] 2)"
+A struct! construct names a layout or gives one	load "#(struct! 250450782 [a 1])"
+A codec refuses what it cannot decode	load/as #{00} 'png
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'Access id: 'Protocol]
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'ACCESS id: 'protocol]
+MAKE ERROR! fills in what the catalogue knows	make error! [code: 500 type: false]
+MAKE ERROR! fills in what the catalogue knows	make error! [code: 500]
+MAKE ERROR! fills in what the catalogue knows	make error! [#{} 'math id: 'foo]
+MAKE ERROR! fills in what the catalogue knows	make error! [[type:] 'Note id: 'exited]
+MAKE ERROR! fills in what the catalogue knows	make error! [1 id: 'exited]
+MAKE ERROR! fills in what the catalogue knows	make error! [id: 'exited]
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 1 id: 'exited]
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'math id: 1]
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'math]
+MAKE ERROR! fills in what the catalogue knows	make error! [type: none id: 'foo]
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'math id: none]
+MAKE ERROR! fills in what the catalogue knows	make error! []
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'foo id: 'bar]
+MAKE ERROR! fills in what the catalogue knows	make error! make object! [type: 'math id: 'foo]
+MAKE ERROR! fills in what the catalogue knows	make error! make object! [id: 'foo]
+MAKE ERROR! fills in what the catalogue knows	make error! make object! [type: 'math]
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'math id: 'overflow]
+A function spec is checked for repeated words first	func [return: #"a" a return: []] []
+A function spec is checked for repeated words first	func [return: [] a return: []] []
+A function spec is checked for repeated words first	func [a return: []] []
+A function spec is checked for repeated words first	func [a a] []
+A function spec is checked for repeated words first	func [a 1.5 a] []
+A function spec is checked for repeated words first	func [a 1.5] []
+A function spec is checked for repeated words first	func [a #a a] []
+A function spec is checked for repeated words first	func [return: [] a] []
+A function spec is checked for repeated words first	func [x: y] []
+A function spec is checked for repeated words first	func [a /b a] []
+A function spec is checked for repeated words first	func [a [foo!] a] []
+A function spec is checked for repeated words first	func ["x" return: [] return] []
+MAKE DATE! says which part is out of range	make date! [2000 -1 1]
+MAKE DATE! says which part is out of range	make date! [2000 1 -1]
+MAKE DATE! says which part is out of range	make date! [2000 -1 1 1:00]
+MAKE DATE! says which part is out of range	make date! [2000 13 1]
+MAKE DATE! says which part is out of range	make date! [-1 1 1]
+MAKE DATE! says which part is out of range	make date! [1 1 -2000]
+MAKE DATE! says which part is out of range	make date! [1 -1 2000]
+MAKE DATE! says which part is out of range	make date! [2000 1 40]
+MAKE DATE! says which part is out of range	make date! [2000 1 1 -1:00]
+MAKE DATE! says which part is out of range	make date! [1 1 2000 1:00 -20:00]
+MAKE DATE! says which part is out of range	make date! [2000 1]
+MAKE DATE! says which part is out of range	make date! [70000 1 1]
+MAKE DATE! says which part is out of range	to date! [2000 -1 1]
+A typeset is named by plain words	to typeset! ['block!]
+A typeset is named by plain words	make typeset! ['block!]
+A typeset is named by plain words	make typeset! [block!]
+A typeset is named by plain words	make typeset! [foo!]
+A typeset is named by plain words	make typeset! [foo]
+A typeset is named by plain words	make typeset! [1]
+A typeset is named by plain words	make typeset! [:block!]
+A typeset is named by plain words	make typeset! [block!:]
+A typeset is named by plain words	make typeset! reduce [block! any-string!]
+A typeset is named by plain words	to typeset! 'block!
+A map takes a block and nothing else	append/part make map! [] :tail 1
+A map takes a block and nothing else	append/part make map! [] "" 1
+A map takes a block and nothing else	append/part make map! [] [a 1] 1
+A map takes a block and nothing else	append/part make map! [] [a 1 b 2] 2
+A map takes a block and nothing else	append/part make map! [] "" [a]
+A map takes a block and nothing else	append/part make map! [] [a 1] "x"
+A map takes a block and nothing else	append make map! [] "x"
+A map takes a block and nothing else	append/dup make map! [] "x" 2
+A map takes a block and nothing else	insert/part make map! [] "x" 2
+A size that is not a number is refused	make "" 1.#NaN
+A size that is not a number is refused	make #{} 1.#NaN
+A size that is not a number is refused	make [] 1.#NaN
+A size that is not a number is refused	make "" 1.#INF
+A size that is not a number is refused	make "" -1
+A size that is not a number is refused	make string! 1.#NaN
+A size that is not a number is refused	make block! 1.#NaN
+A size that is not a number is refused	make binary! 1.#NaN
+A size that is not a number is refused	make map! 1.#NaN
+A size that is not a number is refused	make "" 1e20
+A size that is not a number is refused	make %"" 1.#NaN
+A size that is not a number is refused	make vector! 1.#NaN
+A size that is not a number is refused	make bitset! 1.#NaN
+A size that is not a number is refused	make bitset! -1
+MAKE OP! takes a spec and a body	make op! [[a b /local c] [a] *]
+MAKE OP! takes a spec and a body	make op! [[a b] [a]]
+MAKE OP! takes a spec and a body	o: make op! [[a b] [a + b]] 1 o 2
+MAKE OP! takes a spec and a body	o: make op! [[a b] [a + b]] mold :o
+MAKE OP! takes a spec and a body	mold :+
+MAKE OP! takes a spec and a body	o: make op! func [a b][a] mold :o
+MAKE OP! takes a spec and a body	make op! [[a b][a] [c]]
+MAKE OP! takes a spec and a body	make op! [[a] [a]]
+MAKE OP! takes a spec and a body	make op! [[a b c] [a]]
+MAKE OP! takes a spec and a body	make op! :add
+MAKE OP! takes a spec and a body	make op! [a b]
+MAKE OP! takes a spec and a body	make op! []
+MAKE OP! takes a spec and a body	make op! 1
+MAKE OP! takes a spec and a body	make op! [[a b /local c] [a]]
+MAKE OP! takes a spec and a body	make op! [[a b /x] [a]]
+MOLD/ALL writes a pair in eight digits	mold/all 1.1x2.9
+MOLD/ALL writes a pair in eight digits	mold/all 661.11938x510.1062
+MOLD/ALL writes a pair in eight digits	mold/all 1x2
+MOLD/ALL writes a pair in eight digits	mold 1.1x2.9
+MOLD/ALL writes a pair in eight digits	mold/all 0.1x100000
+MOLD/ALL writes a pair in eight digits	mold/all 1e10x1e-10
+A value that holds itself molds without end	o: object [a: 1 b: none] o/b: o mold/all o
+A value that holds itself molds without end	o: object [a: 1 b: none] o/b: o mold o
+A value that holds itself molds without end	o: object [a: 1 b: none] o/b: o form o
+A value that holds itself molds without end	b: [1] append/only b b mold/all b
+A value that holds itself molds without end	m: make map! [] m/a: m mold/all m
+A value that holds itself molds without end	o: object [a: none] p: object [b: none] o/a: p p/b: o mold/all o
+A string construct counts its position in UTF-8 octets	mold/all next "áb"
+A string construct counts its position in UTF-8 octets	mold/all next next "áb"
+A string construct counts its position in UTF-8 octets	mold/all next %áb
+A string construct counts its position in UTF-8 octets	mold/all tail "áb"
+A string construct counts its position in UTF-8 octets	load {#(string! "áb" 3)}
+A string construct counts its position in UTF-8 octets	index? load {#(string! "áb" 3)}
+A string construct counts its position in UTF-8 octets	index? load {#(string! "áb" 2)}
+A string construct counts its position in UTF-8 octets	index? next "áb"
+A string construct counts its position in UTF-8 octets	index? load mold/all next "áb"
+A string construct counts its position in UTF-8 octets	load {#(string! "ab" 9)}
+A string construct counts its position in UTF-8 octets	index? load {#(string! "ab" 9)}
+A string construct counts its position in UTF-8 octets	load {#(string! "ab" 0)}
+A string construct counts its position in UTF-8 octets	load {#(string! "áb" 4)}
+A string construct counts its position in UTF-8 octets	index? load {#(string! "áb" 9)}
+A string construct counts its position in UTF-8 octets	load {#(file! %áb 3)}
+A time is its nanoseconds in seconds	to decimal! 1:02:03
+A time is its nanoseconds in seconds	mold/all to decimal! 1:02:03
+A time is its nanoseconds in seconds	mold/all to decimal! 0:0:0.3
+A time is its nanoseconds in seconds	mold/all to percent! 0:0:0.3
+A time is its nanoseconds in seconds	mold/all 1:02:03 / 1.0
+A time is its nanoseconds in seconds	1:02:03 = 3723
+A time is its nanoseconds in seconds	3723 = 1:02:03
+A time is its nanoseconds in seconds	0:0:0.3 = 0.3
+A time is its nanoseconds in seconds	mold/all 0:0:0.3 * 1.0
+A time is its nanoseconds in seconds	mold/all 1:0 / 0:0:3
+A time is its nanoseconds in seconds	to integer! 1:02:03
+A lone carriage return is a line end in text	decode 'text #{0D}
+A lone carriage return is a line end in text	decode 'text #{0D0D}
+A lone carriage return is a line end in text	decode 'text #{610D62}
+A lone carriage return is a line end in text	decode 'text #{0D0A}
+A lone carriage return is a line end in text	decode 'text #{0D0D0A}
+A lone carriage return is a line end in text	deline "a^Mb"
+A lone carriage return is a line end in text	deline "^M"
+A lone carriage return is a line end in text	deline "^M^/"
+A lone carriage return is a line end in text	deline/lines "a^Mb"
+A lone carriage return is a line end in text	to string! #{0D}
+A lone carriage return is a line end in text	load "a^Mb"
+BINARY/INIT starts from what it is given	b: binary/init none #{0BADCAFE} b/buffer
+BINARY/INIT starts from what it is given	b: binary/init none #{0BADCAFE} length? b/buffer
+BINARY/INIT starts from what it is given	b: binary #{0BADCAFE} b/buffer
+BINARY/INIT starts from what it is given	b: binary/init none 10 b/buffer
+BINARY/INIT starts from what it is given	b: binary/init none #{0BADCAFE} binary/read b 'ui8
+BINARY/INIT starts from what it is given	b: binary/init none #{0BADCAFE} head b/buffer
+BINARY/INIT starts from what it is given	b: binary/init none #{0BADCAFE} b/buffer-write
+A carriage return is parsed as written	first parse "a^M^/b" [collect [some [keep skip]]]
+ROUND of small decimals	round/even 0.5
+ROUND of small decimals	round/to 0.01 0.00001
+ROUND of small decimals	round/to 1.555555 0.00001
+ROUND of small decimals	mold/all round/to 1.555555 0.00001
+ROUND of small decimals	mold/all round/to 1.555555 $0.01
+ROUND of small decimals	mold/all round/to 50% 0.3
+ROUND of small decimals	mold/all round/to 1:00 0.7
+ROUND of small decimals	mold/all round/to 0.7 33%
+APPEND/PART counts back from where it stands	append/part "" tail "abc" -2
+APPEND/PART counts back from where it stands	append/part "" next "abc" -2
+APPEND/PART counts back from where it stands	append/part #{} tail #{010203} -2
+APPEND/PART counts back from where it stands	append/part "" tail [a b c] -2
+APPEND/PART counts back from where it stands	append/part #{} tail [1 2 3] -2
+APPEND/PART counts back from where it stands	append/part "" 123 -1
+APPEND/PART counts back from where it stands	append/part "" #"a" -1
+APPEND/PART counts back from where it stands	append/part #{} 1 -1
+APPEND/PART counts back from where it stands	append/part #{} #"é" 1
+APPEND/PART counts back from where it stands	append/part #{} "éa" 1
+APPEND/PART counts back from where it stands	append/dup "" "ab" 2.7
+APPEND/PART counts back from where it stands	append/part/dup #{} #{0102} 1 2
+APPEND/PART counts back from where it stands	append/part/dup "" "abc" 2 2
+APPEND/PART counts back from where it stands	append/part/dup "" "abc" 0 2
+APPEND/PART counts back from where it stands	insert/part/dup "x" [a b] 2 2
+APPEND/PART counts back from where it stands	append/part "" next "abc" 1
+APPEND/PART counts back from where it stands	append/part #{} [#{0102} 3] 2
+APPEND/PART counts back from where it stands	append/part #{} next [#{0102} 3 4] 5
+APPEND/PART counts back from where it stands	append/part [] "ab" 1
+APPEND/PART counts back from where it stands	append/part [] 5 0
+APPEND/PART counts back from where it stands	append/part [] [1 2 3] -1
+APPEND/PART counts back from where it stands	append/part [] tail [1 2 3] -2
+APPEND/PART counts back from where it stands	append/part "" 'abc 1.9
+APPEND/PART counts back from where it stands	append/part "" 'abc 100%
+MAKE ERROR! of an object or a block	make error! [id: 'message]
+MAKE ERROR! of an object or a block	make error! make object! [type: 'user id: 'message]
+MAKE ERROR! of an object or a block	make error! make object! [type: none]
+MAKE ERROR! of an object or a block	make error! make object! [type: 'math id: none]
+MAKE ERROR! of an object or a block	to error! quote (type: 'math id: 'overflow)
+MAKE ERROR! of an object or a block	e: make error! [type: 'math id: 'Overflow] e/id
+MAKE ERROR! of an object or a block	e: make error! [type: 'math id: 'Overflow] mold e/type
+MAKE ERROR! of an object or a block	make error! [type: 'access id: 'cannot-open arg1: %a arg2: 3]
+MAKE ERROR! of an object or a block	make error! [type: first [math:] id: 'overflow]
+MAKE DATE! refuses parts below their least	make date! [2000 0 1]
+MAKE DATE! refuses parts below their least	make date! [0 1 1]
+MAKE DATE! refuses parts below their least	make date! [2000 1 0]
+MAKE DATE! refuses parts below their least	make date! [1 1 0]
+MAKE DATE! refuses parts below their least	make date! [2000 1 1 -1 0 0]
+MAKE DATE! refuses parts below their least	make date! [2000 1 1 1 -1 0]
+MAKE DATE! refuses parts below their least	make date! [-1 -2 -3]
+MAKE DATE! refuses parts below their least	make date! [2000 -2 -3]
+MAKE DATE! refuses parts below their least	make date! [5000000000 1 1]
+MAKE DATE! refuses parts below their least	make date! ["a" -1 1]
+MAKE DATE! refuses parts below their least	make date! [2000 "a" -1]
+MAKE DATE! refuses parts below their least	make date! [2000 1 1 25 0 0]
+A typeset in a function spec	func [a ['block!]] []
+A typeset in a function spec	func [a [:block!]] []
+A typeset in a function spec	func [a [block!:]] []
+A typeset in a function spec	func [a [foo]] []
+MAKE of a vector	v: make vector! [integer! 8 [1 2 3]] make v 1
+MAKE of a vector	v: make vector! [integer! 8 [1 2 3]] make v [integer! 8 1]
+MAKE of a vector	v: make vector! [integer! 8 [1 2 3]] make v #{01}
+MAKE of a vector	v: make vector! [integer! 8 [1 2 3]] make v v
+MAKE of a vector	v: make vector! [integer! 8 [1 2 3]] make v 1.5
+MAKE of a vector	v: make vector! [integer! 8 [1 2 3]] make v "a"
+A path is refused after its arguments are read	s: :tail s/1 [1]
+A path is refused after its arguments are read	s: :tail :s/1
+A path is refused after its arguments are read	s: :tail :s/a
+A path is refused after its arguments are read	s: :tail get 's/1
+A path is refused after its arguments are read	f: func [a /y b][1] f/1/y 1
+A path is refused after its arguments are read	f: func [a /y b][1] f/y/1 1 2
+A path is refused after its arguments are read	f: func [a /y b][1] f/("x") 1
+A path is refused after its arguments are read	f: func [a][1] f/"x" 1
+A path is refused after its arguments are read	f: does [1] f/1
+A path is refused after its arguments are read	reduce/x/only 1
+A path is refused after its arguments are read	f: func [a /y][y] f/y/y 1
+A path is refused after its arguments are read	append/x [] 1
+A path is refused after its arguments are read	append/x []
+A path is refused after its arguments are read	append/dup/x [] 1
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/skip "" 0
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/skip "12" 0
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/skip #{0102} 0
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/skip #{010203} 2
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/skip/part "1234" 3 3
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/skip/part [1 2 3 4] 0 1
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare "ba" func [a [string!] b][a < b]
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare [2 1] func [a b [string!]][true]
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare [2 "a"] func [a [integer!] b][true]
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare [1] func [/local x][]
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare/skip [1 2 3 4] func [a [integer!] b][true] 2
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare/skip/all [1 2 3 4] func [a [integer!] b][true] 2
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare [2 1] does [true]
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare/all [2 1] func [a b][true]
+SORT and comparison of money and decimals	sort [$1 1.5 1]
+SORT and comparison of money and decimals	sort [1.5 $1]
+SORT and comparison of money and decimals	sort [$2 1.5 $1 1.2]
+SORT and comparison of money and decimals	sort [10% $0.05 1]
+SORT and comparison of money and decimals	$1 < 1.5
+SORT and comparison of money and decimals	sort/compare [1 2] :+
+SORT and comparison of money and decimals	sort/compare [2 1] :<
+BINARY/INIT of a number	b: binary/init 10 #{0102} b/buffer
+BINARY/INIT of a number	b: binary/init #{01} #{0203} b/buffer
+BINARY/INIT of a number	b: binary/init #{01} none b/buffer
+BINARY/INIT of a number	b: binary/init none none b/buffer
+BINARY/INIT of a number	b: binary none binary/init b #{0102} b/buffer
+BINARY/INIT of a number	b: binary/init none 5 b/buffer
+BINARY/INIT of a number	b: binary/init #{0102} 5 b/buffer
+BINARY/INIT of a number	b: binary #{0102} binary/init b none b/buffer
+BINARY/INIT of a number	b: binary #{0102} binary/init b 1 b/buffer
+SWAP takes two series of one kind	swap [1] make hash! [2]
+SWAP takes two series of one kind	swap 1 [1]
+SWAP takes two series of one kind	swap [1] none
+SWAP takes two series of one kind	swap "" "a"
+SWAP takes two series of one kind	swap [] #{}
+SWAP takes two series of one kind	swap "a" none
+SWAP takes two series of one kind	swap make gob! [] 1
+SWAP takes two series of one kind	swap #{} "a"
+SWAP takes two series of one kind	swap "" #{}
+PICK refuses a selector that is not a number	pick 1 'a
+PICK refuses a selector that is not a number	pick none 1
+PICK refuses a selector that is not a number	pick http://a 'b
+PICK refuses a selector that is not a number	pick object [a: 1] 'a
+PICK refuses a selector that is not a number	pick [1] 1.5
+PICK refuses a selector that is not a number	pick "ab" 100%
+PICK refuses a selector that is not a number	pick [1] $1
+PICK refuses a selector that is not a number	pick [1] [1]
+PICK refuses a selector that is not a number	pick [1] #(unset)
+PICK refuses a selector that is not a number	pick 1-1-2000 'foo
+PICK refuses a selector that is not a number	pick a@b 'user
+PICK refuses a selector that is not a number	pick quote (1) 'a
+PICK refuses a selector that is not a number	pick #{} 'a
+PICK refuses a selector that is not a number	pick [] 'a
+PICK refuses a selector that is not a number	pick "" none
+A ref compares with nothing else	(@a) = (@a)
+A ref compares with nothing else	@a = <a>
+A ref compares with nothing else	<a> = @a
+A ref compares with nothing else	@a == "a"
+A ref compares with nothing else	@a <> "a"
+A ref compares with nothing else	@a >= @a
+FIND/TAIL/ONLY in a string	find/tail/only "abc" "ab"
+FIND/TAIL/ONLY in a string	find/tail "abc" ["ab"]
+FIND/TAIL/ONLY in a string	find/tail/only "aéc" ["é"]
+FIND/TAIL/ONLY in a string	find/tail/only "abc" 'ab
+FIND/TAIL/ONLY in a string	find/tail/only #{0102} #{0102}
+FIND/TAIL/ONLY in a string	find/tail/last "abab" [ab]
+FIND/TAIL/ONLY in a string	find/match/tail "abc" [ab]
+FIND/TAIL/ONLY in a string	find/match/only/tail "abc" [ab]
+FIND/TAIL/ONLY in a string	find/tail/only "abc" <ab>
+FIND/TAIL/ONLY in a string	find/tail "a<ab>c" <ab>
+FIND/TAIL/ONLY in a string	select/only "abc" ["ab"]
+MOLD of an operator made from a block	mold make op! func [a b][a]
+MOLD of an operator made from a block	mold/all make op! [[a b][a]]
+MOLD of an operator made from a block	mold make op! :add
+MOLD of an operator made from a block	form make op! [[a b][a]]
+MOLD of an operator made from a block	mold make op! [["d" a [integer!] b][a + b]]
+MOLD of an operator made from a block	mold make op! make function! [[a b][a]]
+MOLD of an operator made from a block	mold spec-of make op! [[a b][a]]
+MOLD of an operator made from a block	mold body-of make op! [[a b][a]]
+A value that holds itself inside a block	o: object [a: none] o/a: o mold/all reduce [o]
+A value that holds itself inside a block	o: object [a: none] o/a: o mold reduce [o]
+A value that holds itself inside a block	o: object [a: none] o/a: reduce [o] mold/all o
+Arithmetic on a time below a second	to-percent 0:0:0.3
+Arithmetic on a time below a second	mold/all 0:0:0.3 / 0.1
+Arithmetic on a time below a second	mold/all 0.3 + 0:0:0.3
+Arithmetic on a time below a second	mold/all to money! 0:0:0.3
+Arithmetic on a time below a second	mold/all 0:0:0.1 / 0:0:0.3
+Arithmetic on a time below a second	mold/all max 0:0:0.3 0.1
+MAKE STRUCT! and what it molds as	make struct! 1
+MAKE STRUCT! and what it molds as	make struct! 'foo
+MAKE STRUCT! and what it molds as	to struct! 1
+MAKE STRUCT! and what it molds as	to struct! 'foo
+MAKE STRUCT! and what it molds as	make struct! [a [int32!]]
+MAKE STRUCT! and what it molds as	s: make struct! [a [int32!]] load mold/all s
+MAKE STRUCT! and what it molds as	s: make struct! [a [int32!] b [uint8! [2]]] s/a: 5 mold s
+MAKE STRUCT! and what it molds as	s: make struct! [a [int32!] b [uint8! [2]]] s/a: 5 load mold s
+A struct! construct takes octets or named fields	load "#(struct! pair! [x: 1])"
+A struct! construct takes octets or named fields	load "#(struct! [a [int32!]] #{01000000})"
+A struct! construct takes octets or named fields	load "#(struct! [a [int32!]] #{01})"
+A struct! construct takes octets or named fields	load "#(struct! [a [int32!]] [b: 1])"
+A struct! construct takes octets or named fields	load "#(struct! [a [int32!]] [a: x])"
+A struct! construct takes octets or named fields	load "#(struct! 109138096 [a: 7])"
+A struct! construct takes octets or named fields	load "#(struct! 109138096)"
+A struct! construct takes octets or named fields	make struct! [a [int32!]] load "#(struct! -1)"
+A struct! construct takes octets or named fields	load "#(struct! 0)"
+A struct! construct takes octets or named fields	load/all "1 #(struct! 1)"
+A struct! construct takes octets or named fields	transcode/error "1 #(struct! 1) 2"
+A struct layout can be named in the catalogue	do {register struct! [a [int32!]]}
+A struct layout can be named in the catalogue	put system/catalog/structs 'foo [a [int32!]] load "#(struct! foo [a: 3])"
+A struct layout can be named in the catalogue	put system/catalog/structs 'foo [a [int32!]] make struct! [b [struct! foo]]
+SORT compares blocks item by item	sort [[10] [9]]
+SORT compares blocks item by item	sort [[a 2] [a 1.5]]
+SORT compares blocks item by item	sort [[a] [a b]]
+SORT compares blocks item by item	sort [[a b] [a]]
+SORT compares blocks item by item	sort/case [["b"] ["B"] ["a"]]
+SORT compares blocks item by item	sort [["b"] ["B"] ["a"]]
+SORT compares blocks item by item	sort [(2) (1)]
+SORT compares blocks item by item	sort [a/2 a/1]
+SORT compares blocks item by item	sort [a/10 a/9]
+SORT compares blocks item by item	sort reduce [make map! [a 2] make map! [a 1]]
+SORT compares blocks item by item	sort ["a^@" "a" "a "]
+SORT compares blocks item by item	sort [#(string!) #(integer!) #(block!)]
+SORT compares blocks item by item	sort [<b> <a>]
+SORT compares blocks item by item	sort [#{0102} #{01} #{FF} #{}]
+SORT compares blocks item by item	sort [#[b: 1] #[a: 1]]
+SORT compares blocks item by item	sort reduce [object [a: 2] object [a: 1]]
+SORT compares blocks item by item	sort [_ #(none)]
+SORT compares blocks item by item	sort [#"b" #"B" #"a"]
+SORT compares blocks item by item	sort [2x1 10x1]
+SORT compares blocks item by item	sort [1.2 1.10]
+SORT compares blocks item by item	sort [1.2.3 1.2 1.2.3.4]
+SORT compares blocks item by item	sort [10:00 9:00]
+SORT compares blocks item by item	sort [[1 2] [1]]
+SORT compares blocks item by item	sort [[1] [$1]]
+SORT compares blocks item by item	sort [[1] [1.0]]
+SORT compares blocks item by item	[10] < [9]
+SORT compares blocks item by item	[a] < [b]
+SORT compares blocks item by item	[a b] < [a]
+SORT compares blocks item by item	sort/case [b B a A]
+SORT compares blocks item by item	sort [b B a A]
+SORT compares blocks item by item	sort [[] [1] []]
+SORT compares blocks item by item	sort/case [[a] [A]]
+GET of a path and CHANGE/PART counting back	get 'tail
+GET of a path and CHANGE/PART counting back	s: object [t: :tail] get 's/t
+GET of a path and CHANGE/PART counting back	index? change/part next "abc" "x" -1
+GET of a path and CHANGE/PART counting back	head change/part next "abc" "x" -1
+GET of a path and CHANGE/PART counting back	head change/part tail "abc" "xyz" -2
+GET of a path and CHANGE/PART counting back	index? change/part tail "abc" "xyz" -2
+GET of a path and CHANGE/PART counting back	change/part next [a b c] 'x -1
+GET of a path and CHANGE/PART counting back	head change/part next [a b c] 'x -1
+GET of a path and CHANGE/PART counting back	insert/part [] tail [1 2 3] -2
+GET of a path and CHANGE/PART counting back	append/part/only [] tail [1 2 3] -2
+GET of a path and CHANGE/PART counting back	append/part [] next [1 2 3] -5
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part/dup [] [1 2 3] 2 2
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part/dup [] tail [1 2 3] -2 2
+APPEND and INSERT with /PART, /DUP and /ONLY together	insert/part/dup b: [] [1 2 3] 2 2 b
+APPEND and INSERT with /PART, /DUP and /ONLY together	insert/part/dup b: [] tail [1 2 3] -2 2 b
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part/dup/only [] [1 2 3] 2 2
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/dup/only [] [1 2] 2
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/dup/only [] [1 2] 0
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part/only [] [1 2 3] 2
+APPEND and INSERT with /PART, /DUP and /ONLY together	insert/part/only b: [] [1 2 3] 2 b
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part [] [1 2 3] 1
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part [] quote (1 2 3) 1
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part [] next [1 2 3] tail [1 2 3]
+APPEND and INSERT with /PART, /DUP and /ONLY together	b: [1 2 3] append/part [] next b tail b
+APPEND and INSERT with /PART, /DUP and /ONLY together	b: [1 2 3] append/part [] tail b next b
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part/dup [] 5 1 2
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/dup [] 5 2
+APPEND and INSERT with /PART, /DUP and /ONLY together	b: [1 2 3] append/part b b 2
+APPEND and INSERT with /PART, /DUP and /ONLY together	b: [1 2 3] insert/part b tail b -2 b
+APPEND and INSERT with /PART, /DUP and /ONLY together	f: func [a /x][a] get 'f/x
+APPEND and INSERT with /PART, /DUP and /ONLY together	o: object [a: 1] get 'o/a
+APPEND and INSERT with /PART, /DUP and /ONLY together	get 'nope/a
+APPEND and INSERT with /PART, /DUP and /ONLY together	o: object [a: 1] get 'o/b
+APPEND and INSERT with /PART, /DUP and /ONLY together	m: make map! [a 1] get 'm/(first [a])
+APPEND and INSERT with /PART, /DUP and /ONLY together	b: [1 [2 3]] get 'b/2/1
+APPEND and INSERT with /PART, /DUP and /ONLY together	get/any 'system/nope
+APPEND and INSERT splice only a block!	append [] quote (1 2 3)
+APPEND and INSERT splice only a block!	append [] 'a/b
+APPEND and INSERT splice only a block!	append [] make hash! [1 2]
+APPEND and INSERT splice only a block!	insert b: [] quote (1 2) b
+APPEND and INSERT splice only a block!	append/only [] quote (1 2)
+APPEND and INSERT splice only a block!	append quote () [1 2]
+APPEND and INSERT splice only a block!	append [] quote a/b:
+CHANGE of a block with /PART, /DUP and /ONLY together	change b: [1 2 3] quote (8 9) b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/only b: [1 2 3] [8 9] b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/dup b: [1 2 3] [8 9] 2 b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/dup/only b: [1 2 3] [8 9] 2 b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/dup b: [1 2 3] 8 2 b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part b: [1 2 3] [8 9] 1 b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part/only b: [1 2 3] [8 9] 1 b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part/dup b: [1 2 3] [8 9] 1 2 b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part/dup/only b: [1 2 3] [8 9] 1 2 b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part/dup b: [1 2 3] 8 3 2 b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part b: [1 2 3] [] 2 b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/dup b: [1 2 3] 8 0 b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/dup b: [1 2 3] 8 -1 b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part/dup b: [1 2 3] 8 2 0 b
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part/dup b: [1 2 3] 8 2 -1 b
+CHANGE of a string or a binary with /PART and /DUP	change/dup b: "abc" "xy" 2 b
+CHANGE of a string or a binary with /PART and /DUP	change/part/dup b: "abc" "xy" 1 2 b
+CHANGE of a string or a binary with /PART and /DUP	change/part b: "abc" ["x" "y"] 1 b
+CHANGE of a string or a binary with /PART and /DUP	change/part/dup b: "abc" ["x" "y"] 1 2 b
+CHANGE of a string or a binary with /PART and /DUP	change/part b: "abc" 123 1 b
+CHANGE of a string or a binary with /PART and /DUP	change b: "abc" ["x" "y"] b
+CHANGE of a string or a binary with /PART and /DUP	change/dup b: #{010203} #{0809} 2 b
+CHANGE of a string or a binary with /PART and /DUP	change/part/dup b: #{010203} #{0809} 1 2 b
+CHANGE of a string or a binary with /PART and /DUP	change/part b: #{010203} [8 9 #{AA}] 1 b
+CHANGE of a string or a binary with /PART and /DUP	change/part/dup b: #{010203} 7 2 2 b
+CHANGE of a string or a binary with /PART and /DUP	change/part b: #{010203} "ab" 1 b
+CHANGE of a string or a binary with /PART and /DUP	change/dup b: "abc" #"x" 2 b
+CHANGE of a string or a binary with /PART and /DUP	change/part b: "abc" <t> 1 b
+CHANGE of a string or a binary with /PART and /DUP	change/part b: "abc" 'word 2 b
+CHANGE of a string or a binary with /PART and /DUP	change/part b: "abc" #{41} 1 b
+INSERT and APPEND repeated	append/part/dup #{} [1 2 3] 2 2
+INSERT and APPEND repeated	insert/part/dup b: "" "abc" 2 2 b
+INSERT and APPEND repeated	insert/dup b: "x" "ab" 0 b
+INSERT and APPEND repeated	insert/dup b: "x" "ab" -1 b
+INSERT and APPEND repeated	append/dup "x" "ab" -1
+INSERT and APPEND repeated	append/dup [1] 5 -1
+INSERT and APPEND repeated	index? append/dup next [1 2] 5 -1
+INSERT and APPEND repeated	insert/part/only b: [] tail [1 2] -1 b
+INSERT and APPEND repeated	index? insert/dup [] [1 2] 3
+INSERT and APPEND repeated	index? insert/dup "" "ab" 3
+INSERT and APPEND repeated	insert/dup/only b: [] [1] 2 b
+INSERT and APPEND repeated	insert/dup/only b: [] 5 2 b
+INSERT and APPEND repeated	append/dup/only [] 5 2
+APPEND of a series to itself	b: [1 2] append/dup b b 2
+APPEND of a series to itself	b: [1 2] insert/dup next b b 2 b
+APPEND of a series to itself	b: "ab" append/dup b b 2
+APPEND of a series to itself	b: "ab" append/part/dup b b 1 3
+APPEND of a series to itself	append/dup [] [] 3
+APPEND of a series to itself	b: [1^/2] mold append/dup [] b 2
+APPEND of a series to itself	append/dup [] none 2
+APPEND of a series to itself	append/dup "" none 2
+AND, OR and XOR of money refuse everything	$0 or 1
+AND, OR and XOR of money refuse everything	$0 or none
+AND, OR and XOR of money refuse everything	$0 or true
+AND, OR and XOR of money refuse everything	$0 or "a"
+AND, OR and XOR of money refuse everything	$0 and $1
+AND, OR and XOR of money refuse everything	$0 xor true
+AND, OR and XOR of money refuse everything	$1 + true
+AND, OR and XOR of money refuse everything	1 or true
+AND, OR and XOR of money refuse everything	1.5 or true
+AND, OR and XOR of money refuse everything	1 or $1
+AND, OR and XOR of money refuse everything	true or $1
+AND, OR and XOR of money refuse everything	$1 or 1.5
+AND, OR and XOR of money refuse everything	$1 or 10%
+AND, OR and XOR of money refuse everything	$1 or #"a"
+AND, OR and XOR of money refuse everything	$1 = 0
+AND, OR and XOR of money refuse everything	$1 or #(unset)
+AND, OR and XOR of money refuse everything	1 or none
+AND, OR and XOR of money refuse everything	$1 // true
+AND, OR and XOR of money refuse everything	1:00 or true
+AND, OR and XOR of money refuse everything	1x1 or true
+AND, OR and XOR of money refuse everything	1.2.3 or true
+AND, OR and XOR of money refuse everything	or~ $1 true
+AND, OR and XOR of money refuse everything	complement $1
+AND, OR and XOR of money refuse everything	not $1
+AND, OR and XOR of money refuse everything	$1 or [a]
+AND, OR and XOR of money refuse everything	$1 and quote a:
+++ and -- step what can be counted and refuse the rest	a: false ++ a
+++ and -- step what can be counted and refuse the rest	a: none ++ a
+++ and -- step what can be counted and refuse the rest	a: "x" ++ a
+++ and -- step what can be counted and refuse the rest	a: [1] ++ a
+++ and -- step what can be counted and refuse the rest	++ foo-unset
+++ and -- step what can be counted and refuse the rest	a: true -- a
+++ and -- step what can be counted and refuse the rest	a: 1x1 ++ a
+++ and -- step what can be counted and refuse the rest	a: $1 ++ a
+++ and -- step what can be counted and refuse the rest	a: 1:00 ++ a
+++ and -- step what can be counted and refuse the rest	a: 1-1-2000 ++ a
+++ and -- step what can be counted and refuse the rest	a: #{01} ++ a
+++ and -- step what can be counted and refuse the rest	a: 1.2.3 ++ a
+++ and -- step what can be counted and refuse the rest	a: #(unset) ++ a
+++ and -- step what can be counted and refuse the rest	a: context [] ++ a
+++ and -- step what can be counted and refuse the rest	a: %a ++ a a
+++ and -- step what can be counted and refuse the rest	a: 'b ++ a
+++ and -- step what can be counted and refuse the rest	a: make map! [] ++ a
+++ and -- step what can be counted and refuse the rest	a: 1.5 ++ a
+++ and -- step what can be counted and refuse the rest	a: make bitset! 1 ++ a
+++ and -- step what can be counted and refuse the rest	a: string! ++ a
+FORALL and FORSKIP refuse what is not a series	forall false []
+FORALL and FORSKIP refuse what is not a series	x: 1 forall x []
+FORALL and FORSKIP refuse what is not a series	x: none forall x []
+FORALL and FORSKIP refuse what is not a series	x: 1 forskip x 2 []
+FORALL and FORSKIP refuse what is not a series	x: none forskip x 2 []
+FORALL and FORSKIP refuse what is not a series	x: 1x1 forskip x 2 []
+FORALL and FORSKIP refuse what is not a series	x: "abcd" forskip x 2 [x: at "ab" none]
+FORALL and FORSKIP refuse what is not a series	x: "abcd" forskip x 2 [x: 5]
+FORALL and FORSKIP refuse what is not a series	x: "abcd" forall x [x: 5]
+FORALL and FORSKIP refuse what is not a series	x: "abcd" forall x [x: none]
+FORALL and FORSKIP refuse what is not a series	x: "abcd" forall x [x: 5 6]
+FORALL and FORSKIP refuse what is not a series	x: context [] forall x []
+FORALL and FORSKIP refuse what is not a series	x: #(true) forall x []
+FORALL and FORSKIP refuse what is not a series	x: 1.5 forall x []
+FORALL and FORSKIP refuse what is not a series	x: 'a forall x []
+FORALL and FORSKIP refuse what is not a series	x: 1:00 forall x []
+FORALL and FORSKIP refuse what is not a series	x: string! forall x []
+POKE of a vector says whether the place or the value is wrong	a: make vector! [decimal! 32 3] a/1 < 1.0
+POKE of a vector says whether the place or the value is wrong	a: make vector! [decimal! 32 3] poke a 1 < 1.0
+POKE of a vector says whether the place or the value is wrong	a: make vector! [decimal! 32 3] poke a 1 true
+POKE of a vector says whether the place or the value is wrong	a: make vector! [decimal! 32 3] a/1: true
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] poke a 1 none
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] a/1: none
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] poke a 9 1
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] poke a 1 "a"
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] poke a none 1
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] a/x: 1
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] a/9: 1
+POKE of a vector says whether the place or the value is wrong	a: make vector! [decimal! 32 3] 1.0 = pick a 1
+A /PART limit is checked before the value	change/part #{} #(int8! [1 2]) [3 4] 1
+A /PART limit is checked before the value	change/part #{} 1 [3 4]
+A /PART limit is checked before the value	change/part #{} 1 #{}
+A /PART limit is checked before the value	change/part "ab" 1 [3 4]
+A /PART limit is checked before the value	change/part [1] 1 "ab"
+A /PART limit is checked before the value	change/part [1] 1 none
+A /PART limit is checked before the value	change/part #{01} 1 none
+A /PART limit is checked before the value	b: #{0102} change/part b 1 next b
+A /PART limit is checked before the value	change/part #{} 1 1x1
+A /PART limit is checked before the value	remove/part #{01} [3 4]
+A /PART limit is checked before the value	remove/part [1] "a"
+A /PART limit is checked before the value	take/part [1] "a"
+A /PART limit is checked before the value	copy/part [1] "a"
+A /PART limit is checked before the value	copy/part [1] none
+A /PART limit is checked before the value	take/part #{01} [1]
+A /PART limit is checked before the value	append/part [] [1] [2]
+A /PART limit is checked before the value	change/part #{} 1 $1
+A /PART limit is checked before the value	change/part #{} 1 50%
+A /PART limit is checked before the value	change/part #{} 1 1.5
+A /PART limit is checked before the value	change/part #{} #(int8! [1 2]) 1.5
+A /PART limit is checked before the value	change/part #(int8! [1 2]) 1 [1]
+A /PART limit is checked before the value	change/part make image! 1x1 1.2.3 [1]
+A struct field is named by a plain word	make struct! [:a [int8!]]
+A struct field is named by a plain word	make struct! ['a [int8!]]
+A struct field is named by a plain word	make struct! [a: [int8!]]
+A struct field is named by a plain word	make struct! [/a [int8!]]
+A struct field is named by a plain word	make struct! [#a [int8!]]
+Numbers far apart are not nearly equal	to block! 4.0
+Numbers far apart are not nearly equal	[-1] = [4.0]
+Numbers far apart are not nearly equal	[-1] = to block! 4.0
+Numbers far apart are not nearly equal	[1] = [4.0]
+Numbers far apart are not nearly equal	[-1] = quote 4.0
+Numbers far apart are not nearly equal	to block! quote 4.0
+Numbers far apart are not nearly equal	[1.0] = to block! 1.0
+Numbers far apart are not nearly equal	-1 = 4.0
+Numbers far apart are not nearly equal	[4] = [4.0]
+Numbers far apart are not nearly equal	[-1] = try [to block! quote 4.0]
+Numbers far apart are not nearly equal	try [to block! quote 4.0]
+MAKE OP! counts only plain words as operands	op? try [.: make op! [[:a "val1" b "val2" /local c] [c: none join a b]]]
+MAKE OP! counts only plain words as operands	try [.: make op! [[:a "val1" b "val2"] [a]]]
+MAKE OP! counts only plain words as operands	.: make op! [[:a "val1" b "val2" /local c] [c: none join a b]]
+MAKE OP! counts only plain words as operands	.: make op! [[a b] [a]] type? :.
+An operator value met on its own has nothing on its left	do reduce [1 :+ 2]
+An operator value met on its own has nothing on its left	do reduce [:+ 1 2]
+An operator value met on its own has nothing on its left	do reduce [1 :+]
+An operator value met on its own has nothing on its left	do reduce [:+]
+An operator value met on its own has nothing on its left	do reduce [:+ 1]
+An operator value met on its own has nothing on its left	do reduce [1 :+ 2 5]
+An operator value met on its own has nothing on its left	o: make op! [[a b][reduce [a b]]] do reduce [1 :o 2]
+An operator value met on its own has nothing on its left	o: make op! [[a b][reduce [a b]]] do reduce [:o 2 3]
+An operator value met on its own has nothing on its left	do reduce [none :+ 2]
+An operator value met on its own has nothing on its left	do reduce [1 2 :+ 2]
+An operator value met on its own has nothing on its left	do compose [(:+) 1 2]
+An operator value met on its own has nothing on its left	do reduce ['+ 1 2]
+An operator value met on its own has nothing on its left	do reduce [:add 1 2]
+An operator value met on its own has nothing on its left	do reduce [1 :<> 2]
+An operator value met on its own has nothing on its left	do reduce [1 := 2]
+An operator value met on its own has nothing on its left	do reduce [1 :and 2]
+An operator value met on its own has nothing on its left	f: func [x][x] do reduce [:f :+ 2]
+An operator value met on its own has nothing on its left	apply :+ [1 2]
+++ and -- step what can be counted and refuse the rest	a: 1.5 ++ a a
+++ and -- step what can be counted and refuse the rest	a: 1.5 -- a a
+++ and -- step what can be counted and refuse the rest	a: 10% ++ a a
+++ and -- step what can be counted and refuse the rest	a: 9223372036854775807 ++ a a
+A paren is spread, protection comes first, and a position past the tail is kept	b: copy [] append b first [(1 2)] b
+A paren is spread, protection comes first, and a position past the tail is kept	append [] first [(1 2)]
+A paren is spread, protection comes first, and a position past the tail is kept	append [] quote (1 2)
+A paren is spread, protection comes first, and a position past the tail is kept	insert [] quote (1 2)
+A paren is spread, protection comes first, and a position past the tail is kept	m: make map! [] protect m append m 5
+A paren is spread, protection comes first, and a position past the tail is kept	m: make map! [] protect m append m [a 1]
+A paren is spread, protection comes first, and a position past the tail is kept	o: object [] protect o append o 5
+A paren is spread, protection comes first, and a position past the tail is kept	m: make map! [] protect m append m "x"
+A paren is spread, protection comes first, and a position past the tail is kept	b: [] protect b append b 1
+A paren is spread, protection comes first, and a position past the tail is kept	make port! [scheme: 'zork]
+A paren is spread, protection comes first, and a position past the tail is kept	make port! [scheme 'zork]
+A paren is spread, protection comes first, and a position past the tail is kept	load {#(struct! foo)}
+A paren is spread, protection comes first, and a position past the tail is kept	load {#(struct! "a")}
+A paren is spread, protection comes first, and a position past the tail is kept	load {#(struct! [a [zork!]])}
+A paren is spread, protection comes first, and a position past the tail is kept	load {#(struct! [a [int8!]] [a: b])}
+A paren is spread, protection comes first, and a position past the tail is kept	load {#(struct! [a [int8!]] b)}
+A paren is spread, protection comes first, and a position past the tail is kept	b: tail copy "12345678" remove/part head b 8 mold/all b
+A paren is spread, protection comes first, and a position past the tail is kept	b: tail copy [1 2 3] clear head b mold/all b
+MAKE DATE! says which part is out of range	make date! [2000 1 32]
+MAKE DATE! says which part is out of range	make date! [2000 2 30]
+MAKE DATE! says which part is out of range	make date! [0 1 2000]
+MAKE DATE! says which part is out of range	make date! [1 0 2000]
+MAKE DATE! says which part is out of range	make date! [16384 1 1]
+MAKE DATE! says which part is out of range	make date! [1 1 16384]
+MAKE DATE! says which part is out of range	make date! [1 1 -1]
+MAKE DATE! says which part is out of range	make date! [100 1 0]
+MAKE DATE! says which part is out of range	make date! [100 1 32]
+MAKE DATE! says which part is out of range	make date! [99 1 1]
+MAKE DATE! says which part is out of range	make date! [2000 -5 1]
+MAKE DATE! says which part is out of range	make date! [2000 1 -5]
+MAKE DATE! says which part is out of range	make date! [2000 -5 -5]
+MAKE DATE! says which part is out of range	make date! [2000 13 -5]
+MAKE DATE! says which part is out of range	make date! [2000 -5 40]
+MAKE DATE! says which part is out of range	make date! [-5 13 40]
+MAKE DATE! says which part is out of range	make date! [-5 1 2000]
+MAKE DATE! says which part is out of range	make date! [1 -5 20000]
+MAKE DATE! says which part is out of range	make date! [1 1 1 25:00]
+A struct is filled field by field	load "#(struct! [a [int32!]] [a:])"
+A struct is filled field by field	load "#(struct! [a [int32!]] [x])"
+A struct is filled field by field	load "#(struct! [a [int32!]] [1 2])"
+A struct is filled field by field	load "#(struct! [a [int32!]] [#])"
+A struct is filled field by field	make make struct! [a [int32!]] [b: 1]
+A struct is filled field by field	make make struct! [a [int32!]] [a: x]
+A struct is filled field by field	make make struct! [a [int32!]] [a:]
+A struct is filled field by field	make make struct! [a [int32!]] #{01}
+A struct is filled field by field	make make struct! [a [int32!]] ["x"]
+A struct is filled field by field	s: make struct! [a [int32!]] s/a: "x"
+A struct is filled field by field	s: make struct! [a [int32! [2]]] s/a: [1]
+A struct is filled field by field	s: make struct! [a [int32! [2]]] s/a: [1 x]
+A struct is filled field by field	s: make struct! [a [int32!]] s/b: 1
+A struct is filled field by field	make make struct! [a [int32! [2]]] [a: [1]]
+A struct is filled field by field	make make struct! [a [int32! [2]]] [a: 5]
+A struct is filled field by field	s: make struct! [a [word!]] s/a: 1
+A struct is filled field by field	s: make struct! [a [word!]] s/a: 'x s/a
+A struct is filled field by field	change make struct! [a [int32!]] [b: 1]
+A struct is filled field by field	change make struct! [a [int32!]] #{01}
+A struct is filled field by field	transcode/error "1 #(struct! [a]) 2"
+A struct is filled field by field	load/all "#(struct! 1)"
+A struct is filled field by field	transcode/one/error "#(struct! 1)"
+++ and -- step what can be counted and refuse the rest	(to char! 1114111) + 1
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i #{010203040506} 1 i
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i #{0102030405060708} 1 i
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i 1.2.3 1
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i [1.2.3] 1
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i 5 1
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i #{0102030405060708} "a"
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i #{0102030405060708} -1 i
+CHANGE/PART of an image takes a binary	i: make image! 2x1 b: #{0102030405060708} change/part i b skip b 4 i
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i "a" 1

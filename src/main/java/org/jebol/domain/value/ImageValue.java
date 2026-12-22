@@ -385,7 +385,9 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
         if (given instanceof ImageValue rectangle) {
             return writeRectangle(rectangle, howManyTimes, rectangleShape);
         }
-        List<PixelWrite> pixels = collectEveryPixelOrNone(given, colourOnly);
+        List<PixelWrite> pixels = rectangleShape instanceof NoneValue
+                ? collectEveryPixelOrNone(given, colourOnly)
+                : collectPart(given, rectangleShape, colourOnly);
         int at = index;
         for (long again = 0; again < howManyTimes; again++) {
             for (PixelWrite pixel : pixels) {
@@ -491,6 +493,19 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
             }
         }
         return standAt(index + (int) howManyTimes);
+    }
+
+    private List<PixelWrite> collectPart(Value given, Value part, boolean colourOnly) {
+        if (!(given instanceof BinaryValue bytes)) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, given);
+        }
+        long wanted = switch (part) {
+            case IntegerValue(long count) -> count;
+            case BinaryValue end -> (end.index() - bytes.index()) / CHANNELS_PER_PIXEL;
+            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, part);
+        };
+        List<PixelWrite> pixels = readBytesFourAtTime(bytes, colourOnly);
+        return pixels.subList(0, (int) Math.max(0, Math.min(wanted, pixels.size())));
     }
 
     private List<PixelWrite> collectEveryPixelOrNone(Value given, boolean colourOnly) {

@@ -42,33 +42,16 @@ public final class BlockActions extends SeriesActions {
 
     @Override
     public Value append(Asked asked) {
-        if (asked.duplicated() instanceof AnyBlockValue added
-                && splicesRatherThanGoesInWhole(added, asked)) {
-            block.storage().spliceInAt(
-                    block.storage().length() + 1,
-                    asked.takeFirstFewFrom(added.remaining()),
-                    added.storage(), added.index());
-        } else {
-            block.storage().append(asked.given());
-        }
+        AnyBlockValue items = asked.contribution().items();
+        block.storage().spliceInAt(block.storage().length() + 1, items.remaining(), items.storage(), 1);
         return block.head();
     }
 
     @Override
     public Value insert(Asked asked) {
         AnyBlockValue held = (AnyBlockValue) block.clampToTail();
-        if (asked.duplicated() instanceof AnyBlockValue added
-                && splicesRatherThanGoesInWhole(added, asked)) {
-            List<Value> items = asked.pickWantedItemsFrom(added);
-            held.storage().spliceInAt(held.index(), items,
-                    added.storage(), added.index());
-            return held.atIndex(held.index() + items.size());
-        }
-        held.storage().insertAt(held.index(), asked.given());
-        return held.atIndex(held.index() + 1);
-    }
-
-    private static boolean splicesRatherThanGoesInWhole(AnyBlockValue added, Asked asked) {
-        return added instanceof BlockValue && !asked.wholeRatherThanSpliced();
+        AnyBlockValue items = asked.contribution().items();
+        held.storage().spliceInAt(held.index(), items.remaining(), items.storage(), 1);
+        return held.atIndex(held.index() + items.storageLength());
     }
 }

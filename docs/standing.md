@@ -134,6 +134,8 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   cell it does not own.** `reduce next [5 <> 0 7]` is `[#(true) 7]` here and
   `[7]` there, `print <> 0` prints `true` here and the PRINT native there, and
   `reduce/into next [5 + 1] []` refuses `none!` here and `block!` there.
+  An operator value met on its own is the same: `do reduce [1 :+ 2]` is refused
+  in both, but `reduce reduce [1 :+ 2]` is `[3]` there.
   Everywhere R3's answer is deterministic, including the `missing-arg` its
   own suite asserts for `do next [1 <> 0]`, JEBOL answers the same.
   Decision 66.
@@ -230,6 +232,42 @@ and 187ms p95. Compare each change against a baseline from the same machine.
 - **The mutation sweep's JEBOL keeps its files in memory.** Its SET-USER writes
   a new user's file there, where R3 is refused the home folder with
   `security`. This is the sweep's set-up, not the language's.
+- **The mutation sweep cannot compare clocks and call stacks.** `delta-time`,
+  a folder's date and `stack` give each side's own time, files and harness.
+- **Text with letters past ASCII is compared by its characters.** R3's
+  comparison stops at the shorter text or misreads the case of a letter past
+  ASCII: `"" = "é"` and `"a" = "aé"` are true there, `"če" = "Če"` is false
+  and `find [1 "če"] "Če"` finds nothing. Rebol's own suite expects accented
+  text to be found by its characters, and it is here.
+- **/PART counts characters, not octets.** R3 cuts UTF-8 text at an octet when
+  the count is of one character or runs backwards: `append/part "" #"é" 1`
+  is empty there and `"é"` here, and `insert/part "" ["ááá"] 2` leaves half a
+  character. The two agree for ASCII. A string construct's position in the
+  middle of a character moves to the next whole one here.
+- **TO INTEGER! of text reads the whole number.** `to integer! "3.02961E+11"`
+  overflows thirty-two bits in R3 and is `-2147483648`; here it is
+  `302961000000`.
+- **REPEAT over nothing is none.** R3 hands back whatever its result cell last
+  held: `repeat x [] [x]` is `[]` there and another value the next time.
+- **EXISTS? of the root folder is `dir`.** `exists? %/` is none in R3 on Linux,
+  though `dir? %/` is true there.
+- **JEBOL loads images on every system.** `image/load` is `feature-na` in R3 on
+  Linux, and R3's build there has no `tiff` or `dds` codec. A GIF of nothing but
+  a header is `bad-media` here and an image of no size there.
+- **EXIT leaves as soon as it runs.** `try/all [attempt [exit and 'x]]` hands
+  the unwinding signal to AND in R3, as BREAK does.
+- **A struct layout is checked every time.** R3 files a layout under a hash that
+  ignores how its words are written, so `make struct! [:a [uint8!]]` is
+  `malconstruct` until `[a [uint8!]]` has been made, and then succeeds.
+- **`++` and `--` never make a character that cannot exist.** `++` past the last
+  code point and `--` past the first are `invalid-char` here, as adding is in
+  both; R3 leaves a character no text can hold.
+- **MAKE DATE! refuses a second below zero.** `make date! [2000 1 1 1 1 -1]` is
+  `bad-make-arg` here; R3 counts a nanosecond and a minute wrongly from it.
+- **SORT/CASE of characters puts them in order.** R3 subtracts one unsigned
+  character from another and never sees a negative answer, so
+  `sort/case [#"b" #"B" #"a"]` is `[#"a" #"B" #"b"]` there and
+  `[#"B" #"a" #"b"]` here.
 - **A set operation with `/skip` reads a short last record as far as it goes.**
   R3 reads past the end of the block, so what `union/skip [1 2] [3 4] 3` gives
   there depends on what the memory held.

@@ -25,10 +25,18 @@ public final class StructPath {
 
     public static void write(StructValue struct, Value selector, Value written) {
         try {
-            struct.writeField(findFieldChosenBy(struct, selector), written);
+            struct.writeField(findFieldWritten(struct, selector), written);
         } catch (StructLayoutRefused refused) {
-            throw Raised.of(EvaluationFailure.INVALID_TYPE, written.datatype());
+            throw Raised.cannotSet(selector);
         }
+    }
+
+    private static StructSpec.StructField findFieldWritten(StructValue struct, Value selector) {
+        if (!(selector instanceof AnyWordValue asked)) {
+            throw Raised.cannotSelect(selector);
+        }
+        return struct.findFieldCalled(asked.spelling())
+                .orElseThrow(() -> Raised.cannotSet(asked));
     }
 
     private static StructSpec.StructField findFieldChosenBy(StructValue struct, Value selector) {

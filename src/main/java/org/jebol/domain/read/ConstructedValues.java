@@ -8,6 +8,8 @@ import org.jebol.domain.value.Datatype;
 import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.NoneValue;
+import org.jebol.domain.value.Raised;
+import org.jebol.domain.value.StructValue;
 import org.jebol.domain.value.UnsetValue;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.VectorKind;
@@ -83,6 +85,11 @@ final class ConstructedValues {
     private Value buildWith(Datatype datatype, List<Value> contents) {
         try {
             return datatype.construct(contents, construction);
+        } catch (Raised refused) {
+            if (datatype == StructValue.TYPE) {
+                throw refused;
+            }
+            throw new CannotConstruct();
         } catch (RuntimeException refused) {
             throw new CannotConstruct();
         }

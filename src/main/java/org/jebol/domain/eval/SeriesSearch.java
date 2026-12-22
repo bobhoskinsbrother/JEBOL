@@ -38,12 +38,18 @@ public final class SeriesSearch {
             RebolSeries series, Value wanted, Set<String> refinements,
             Optional<Value> part, Optional<Value> skip, Optional<Value> wild) {
         this.series = series;
-        this.wanted = wanted;
+        this.wanted = series instanceof AnyStringValue ? formNeedle(wanted) : wanted;
         this.refinements = refinements;
         this.stride = skip.map(size -> ((IntegerValue) size).magnitude()).orElse(1L);
         this.limit = part.map(range -> (int) series.countUpTo(range))
                 .orElse(Integer.MAX_VALUE);
         this.wildcards = Wildcards.STARS_AND_QUESTION_MARKS.overrideWith(wild);
+    }
+
+    private static Value formNeedle(Value wanted) {
+        return wanted instanceof AnyStringValue || wanted instanceof CharacterValue || wanted instanceof BitsetValue
+                ? wanted
+                : StringValue.of(Molder.form(wanted));
     }
 
     public int findPosition() {
@@ -111,7 +117,7 @@ public final class SeriesSearch {
         if (series instanceof AnyBlockValue && searchesForValueRun()) {
             return needleRun().size();
         }
-        return series instanceof AnyStringValue && !refinements.contains("only")
+        return series instanceof AnyStringValue
                 ? countCharactersIn(Molder.form(wanted))
                 : 1;
     }

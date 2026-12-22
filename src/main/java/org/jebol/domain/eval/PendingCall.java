@@ -62,6 +62,18 @@ final class PendingCall implements CallSite {
         this.calledThrough = calledThrough;
     }
 
+    private Raised deferredRefusal;
+
+    void deferRefusal(Raised refusal) {
+        this.deferredRefusal = refusal;
+    }
+
+    void raiseRefusal() {
+        if (deferredRefusal != null) {
+            throw deferredRefusal;
+        }
+    }
+
     int startedAt() {
         return startedAt;
     }

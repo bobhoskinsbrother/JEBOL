@@ -297,35 +297,78 @@ public abstract sealed class AnyStringValue implements RebolSeries, CopiesItsCel
         if (trimming.intoOneLine()) {
             return text.strip().replaceAll("\\s+", " ");
         }
-        String indented = trimming.ofCommonIndent() ? withoutCommonIndent(text) : text;
-        if (trimming.atOneEndOnly()) {
-            return trimming.fromHead() ? indented.stripLeading() : indented.stripTrailing();
+        if (trimming.ofCommonIndent()) {
+            String indented = withoutCommonIndent(text);
+            return trimming.isTailRequested() ? indented.stripTrailing() : indented;
         }
-        return trimming.ofCommonIndent() || trimming.atBothNamedEnds()
-                ? indented.strip()
-                : trimEachLine(indented);
+        if (trimming.atOneEndOnly()) {
+            return trimming.fromHead() ? text.stripLeading() : text.stripTrailing();
+        }
+        return trimming.atBothNamedEnds() ? text.strip() : trimEachLine(text);
     }
 
-    private String withoutCommonIndent(String text) {
-        String[] lines = text.split("\n", -1);
-        int firstContentLine = 0;
-        while (firstContentLine < lines.length && lines[firstContentLine].isBlank()) {
-            firstContentLine++;
+    private static String withoutCommonIndent(String text) {
+        int content = 0;
+        while (content < text.length() && text.charAt(content) <= ' ') {
+            content++;
         }
-        int indent = firstContentLine < lines.length
-                ? lines[firstContentLine].length()
-                        - lines[firstContentLine].stripLeading().length()
-                : 0;
+        int lineStart = text.lastIndexOf('\n', Math.max(content - 1, 0)) + 1;
+        int indent = 0;
+        for (int at = lineStart; at < content; at++) {
+            indent = widenIndent(indent, text.charAt(at));
+        }
         StringBuilder trimmed = new StringBuilder();
-        for (int at = firstContentLine; at < lines.length; at++) {
-            String line = lines[at];
-            int take = Math.min(indent, line.length() - line.stripLeading().length());
-            trimmed.append(line.substring(take));
-            if (at + 1 < lines.length) {
-                trimmed.append('\n');
+        for (int at = content; at < text.length(); ) {
+            int width = 0;
+            while (at < text.length() && width < indent && isSpaceOrTab(text.charAt(at))) {
+                width = widenIndent(width, text.charAt(at));
+                at++;
             }
+            trimmed.append(" ".repeat(Math.max(0, width - indent)));
+            int lineFeed = text.indexOf('\n', at);
+            int nextLine = lineFeed < 0 ? text.length() : lineFeed + 1;
+            trimmed.append(text, at, nextLine);
+            at = nextLine;
         }
         return trimmed.toString();
+    }
+
+    public int utf8Position() {
+        int position = index;
+        for (int at = 1; at < index && at <= storage.length(); at++) {
+            position += countUtf8Octets(storage.at(at)) - 1;
+        }
+        return position;
+    }
+
+    RebolSeries moveToUtf8Position(long position) {
+        int octets = 1;
+        int at = 1;
+        while (at <= storage.length() && octets < position) {
+            octets += countUtf8Octets(storage.at(at));
+            at++;
+        }
+        return atIndex(position < 1 ? storage.length() + 1 : at);
+    }
+
+    private static int countUtf8Octets(int codepoint) {
+        if (codepoint < 0x80) {
+            return 1;
+        }
+        if (codepoint < 0x800) {
+            return 2;
+        }
+        return codepoint < 0x10000 ? 3 : 4;
+    }
+
+    private static final int TAB_WIDTH = 4;
+
+    private static int widenIndent(int width, char blank) {
+        return blank == ' ' ? width + 1 : (width + TAB_WIDTH) & ~(TAB_WIDTH - 1);
+    }
+
+    private static boolean isSpaceOrTab(char letter) {
+        return letter == ' ' || letter == '\t';
     }
 
     private String trimEachLine(String text) {

@@ -22,6 +22,7 @@ import org.jebol.domain.value.RebolSeries;
 import org.jebol.domain.value.TagValue;
 import org.jebol.domain.value.TypesetValue;
 import org.jebol.domain.value.Value;
+import org.jebol.domain.value.WordValue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -138,8 +139,8 @@ final class ParseInput {
             case Datatype wanted -> here.datatype() == wanted;
             case TypesetValue wanted -> wanted.holds(here.datatype());
             case BitsetValue members when here instanceof CharacterValue(int codepoint) -> members.holds(codepoint);
-            case LitWordValue quoted -> isLike(here, quoted.asWord());
-            case LitPathValue quoted -> isLike(here, quoted.asPath());
+            case LitWordValue quoted -> here instanceof WordValue && isLike(here, quoted.asWord());
+            case LitPathValue quoted -> here instanceof PathValue && isLike(here, quoted.asPath());
             default -> isLike(here, rule);
         };
         return matches ? index + 1 : NO_MATCH;

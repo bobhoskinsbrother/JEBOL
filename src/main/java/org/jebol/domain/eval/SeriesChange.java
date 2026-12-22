@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 
 public final class SeriesChange {
 
@@ -42,19 +43,27 @@ public final class SeriesChange {
         if (part.isPresent() && subject instanceof RebolSeries stranded) {
             return replaceAcrossPart(stranded, part.get());
         }
-        Value replacing = dup.<Value>map(replacement::repeatInBlock).orElse(replacement);
         return switch (subject) {
-            case BinaryValue bytes -> overwrite(bytes, replacing);
-            case AnyStringValue text -> overwrite((AnyStringValue) text.clampToTail(), replacing);
+            case BinaryValue bytes -> overwrite(bytes, contribution().octets());
+            case AnyStringValue text -> overwrite((AnyStringValue) text.clampToTail(), contribution().text());
             case VectorValue vector -> overwrite((VectorValue) vector.clampToTail());
-            case AnyBlockValue block -> overwrite((AnyBlockValue) block.clampToTail(), replacing);
+            case AnyBlockValue block ->
+                    overwrite((AnyBlockValue) block.clampToTail(), contribution().items().remaining());
             case Value anythingElse -> throw Raised.cannotUseAction(anythingElse, "change");
         };
     }
 
+    private Contribution contribution() {
+        return Contribution.of(replacement, Optional.empty(), refinements.contains("only"), dup);
+    }
+
     private Value replaceAcrossPart(RebolSeries stranded, Value limit) {
-        Value copiedReplacement = replacement.copy(replacement instanceof AnyBlockValue);
+        Contribution contribution = contribution();
+        if (contribution.isRefused()) {
+            return stranded.clampToTail();
+        }
         long taking = stranded.countUpTo(limit);
+        Consumer<RebolSeries> insertion = prepareInsertion(stranded, contribution);
         RebolSeries series = stranded.clampToTail();
         if (taking < 0) {
             long back = Math.min(-taking, series.index() - 1L);
@@ -66,12 +75,11 @@ public final class SeriesChange {
             arms.takeOneOutAt(series.index());
         }
         int before = series.storageLength();
-        insertInto(series, copiedReplacement);
+        insertion.accept(series.clampToTail());
         return series.atIndex(series.index() + series.storageLength() - before);
     }
 
-    private Value overwrite(BinaryValue bytes, Value replacing) {
-        int[] octets = SeriesContents.collectOctetsContributedBy(replacing);
+    private Value overwrite(BinaryValue bytes, int[] octets) {
         for (int at = 0; at < octets.length; at++) {
             int where = bytes.index() + at;
             if (where > bytes.storage().length()) {
@@ -83,10 +91,7 @@ public final class SeriesChange {
         return bytes.atIndex(bytes.index() + octets.length);
     }
 
-    private Value overwrite(AnyStringValue text, Value replacing) {
-        String written = replacing instanceof AnyBlockValue several
-                ? several.runTogether()
-                : Molder.form(replacing);
+    private Value overwrite(AnyStringValue text, String written) {
         int[] letters = written.codePoints().toArray();
         int overwrittenCount = Math.min(letters.length, text.lengthFromHere());
         for (int gone = 0; gone < overwrittenCount; gone++) {
@@ -112,12 +117,7 @@ public final class SeriesChange {
         return vector.atIndex(vector.index() + numbers.size());
     }
 
-    private Value overwrite(AnyBlockValue block, Value replacing) {
-        Optional<AnyBlockValue> spread = !refinements.contains("only")
-                && replacing instanceof BlockValue several
-                ? Optional.of(several)
-                : Optional.empty();
-        List<Value> replacements = spread.map(AnyBlockValue::remaining).orElse(List.of(replacing));
+    private Value overwrite(AnyBlockValue block, List<Value> replacements) {
         for (int at = 0; at < replacements.size(); at++) {
             int where = block.index() + at;
             if (where <= block.storageLength()) {
@@ -129,59 +129,40 @@ public final class SeriesChange {
         return block.atIndex(block.index() + replacements.size());
     }
 
-    private void insertInto(RebolSeries stranded, Value value) {
-        RebolSeries series = stranded.clampToTail();
-        switch (series) {
-            case AnyBlockValue block -> {
-                if (value instanceof AnyBlockValue added) {
-                    block.storage().spliceInAt(block.index(), added.remaining(),
-                            added.storage(), added.index());
-                } else {
-                    block.storage().spliceInAt(block.index(), List.of(value), null, 1);
-                }
+    private Consumer<RebolSeries> prepareInsertion(RebolSeries subject, Contribution contribution) {
+        return switch (subject) {
+            case AnyBlockValue ignored -> {
+                AnyBlockValue items = contribution.items();
+                yield series -> ((AnyBlockValue) series).storage()
+                        .spliceInAt(series.index(), items.remaining(), items.storage(), 1);
             }
-            case AnyStringValue text -> {
-                int[] added = Molder.form(value).codePoints().toArray();
-                for (int at = 0; at < added.length; at++) {
-                    text.storage().insertAt(text.index() + at, added[at]);
-                }
+            case AnyStringValue ignored -> {
+                int[] letters = contribution.text().codePoints().toArray();
+                yield series -> insertLetters((AnyStringValue) series, letters);
             }
-            case ImageValue image -> insertPixels(image, value);
-            case GobValue gob -> new GobActions(gob)
-                    .insertChildren(value, gob.findPositionWithinPane());
+            case BinaryValue ignored -> {
+                int[] octets = contribution.octets();
+                yield series -> ((BinaryValue) series).storage().insertAllAt(series.index(), octets);
+            }
             case VectorValue vector -> {
-                List<Value> numbers = vector.kind().collectNumbersContributedBy(value);
-                for (int at = numbers.size(); at > 0; at--) {
-                    vector.storage().insertAt(vector.index(),
-                            VectorPath.encodeForStorage(vector.kind(), numbers.get(at - 1)));
-                }
+                List<Value> numbers = collectNumbersAdded(vector);
+                yield series -> insertNumbers((VectorValue) series, numbers);
             }
-            case BinaryValue bytes -> {
-                bytes.storage().insertAllAt(bytes.index(), SeriesContents.collectOctetsContributedBy(value));
-            }
+            case ImageValue ignored -> throw Raised.cannotUseAction(subject, "change");
+            case GobValue ignored -> throw Raised.cannotUseAction(subject, "change");
+        };
+    }
+
+    private static void insertLetters(AnyStringValue text, int[] letters) {
+        for (int at = 0; at < letters.length; at++) {
+            text.storage().insertAt(text.index() + at, letters[at]);
         }
     }
 
-    private void insertPixels(ImageValue image, Value value) {
-        List<int[]> pixels = new ArrayList<>();
-        if (value instanceof ImageValue added) {
-            for (int at = 1; at <= added.lengthFromHere(); at++) {
-                pixels.add(added.readPixelAt(at));
-            }
-        } else if (value instanceof TupleValue colour) {
-            int[] parts = colour.segments();
-            pixels.add(new int[] {
-                    parts.length > 0 ? parts[0] : 0,
-                    parts.length > 1 ? parts[1] : 0,
-                    parts.length > 2 ? parts[2] : 0,
-                    parts.length > 3 ? parts[3] : 0xFF});
-        } else {
-            throw Raised.of(EvaluationFailure.INVALID_ARG, value);
-        }
-        for (int at = 0; at < pixels.size(); at++) {
-            int[] channels = pixels.get(at);
-            image.storage().insertAt(image.index() + at,
-                    channels[0], channels[1], channels[2], channels[3]);
+    private static void insertNumbers(VectorValue vector, List<Value> numbers) {
+        for (int at = numbers.size(); at > 0; at--) {
+            vector.storage().insertAt(vector.index(),
+                    VectorPath.encodeForStorage(vector.kind(), numbers.get(at - 1)));
         }
     }
 

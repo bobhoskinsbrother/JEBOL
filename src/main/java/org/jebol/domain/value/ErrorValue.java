@@ -103,7 +103,6 @@ public record ErrorValue(
                         makeErrorSpeltOutBy(BlockValue.of(fields.setWordsAndValues()), true, spec, maker);
                 case BlockValue body -> makeErrorSpeltOutBy(BlockValue.of(
                         maker.evaluateObject(body).context().setWordsAndValues()), false, spec, maker);
-                case AnyBlockValue fields -> makeErrorSpeltOutBy(fields, false, spec, maker);
                 case StringValue written -> maker.speakHere(new ErrorValue(ErrorCategory.USER, "message",
                         written.text(), Optional.of(spec),
                         Optional.empty(), Optional.empty(),
@@ -117,12 +116,8 @@ public record ErrorValue(
                 AnyBlockValue fields, boolean fromObject, Value specAsWritten, Maker maker) {
 
             List<Value> items = fields.remaining();
-            ErrorCategory category = ErrorCategory.USER;
-            String errorId = "user-error";
-            String typeWordAsSpelled = "";
-            boolean namedType = false;
-            boolean namedId = false;
-            Value unknownId = NoneValue.none();
+            Value type = WordValue.of("user");
+            Value id = fromObject ? WordValue.of("message") : NoneValue.none();
             Optional<Value> subject = Optional.empty();
             Optional<Value> second = Optional.empty();
             Optional<Value> third = Optional.empty();
@@ -131,40 +126,39 @@ public record ErrorValue(
                     continue;
                 }
                 Value asWritten = items.get(at + 1);
-                String said = asWritten instanceof AnyWordValue spelled
-                        ? spelled.canonical()
-                        : Molder.form(asWritten);
                 switch (name.canonical()) {
-                    case "type" -> {
-                        namedType = true;
-                        typeWordAsSpelled = asWritten instanceof AnyWordValue spelled
-                                ? spelled.spelling()
-                                : said;
-                        category = ErrorCategory.findCategoryNamed(said).orElseThrow(() ->
-                                Raised.of(EvaluationFailure.INVALID_ARG, asWritten));
-                    }
-                    case "id" -> {
-                        namedId = true;
-                        errorId = said;
-                        unknownId = asWritten;
-                    }
+                    case "type" -> type = asWritten;
+                    case "id" -> id = asWritten;
                     case "arg1" -> subject = Optional.of(asWritten);
                     case "arg2" -> second = Optional.of(asWritten);
                     case "arg3" -> third = Optional.of(asWritten);
                     default -> { }
                 }
             }
-            if (!namedType || !namedId) {
+            if (type instanceof NoneValue || id instanceof NoneValue) {
                 throw new Raised(ErrorValue.of(ErrorCategory.INTERNAL,
                         "invalid-error", "an error spec names a type and an id"));
             }
+            ErrorCategory category = findCategory(type);
+            if (!(id instanceof WordValue idWord)) {
+                throw Raised.of(EvaluationFailure.INVALID_ARG, id);
+            }
+            String errorId = idWord.canonical();
             refuseErrorCatalogueHasNot(
-                    category, errorId, unknownId, specAsWritten, fromObject);
+                    category, errorId, id, specAsWritten, fromObject);
             ErrorValue built = new ErrorValue(category, errorId, errorId, subject,
                     second, third, Optional.empty(), Optional.empty(),
                     new LinkedHashMap<>());
-            built.write("type", WordValue.of(typeWordAsSpelled));
+            built.write("type", WordValue.of(((WordValue) type).spelling()));
+            built.write("id", WordValue.of(idWord.spelling()));
             return maker.speakHere(built);
+        }
+
+        private ErrorCategory findCategory(Value type) {
+            return Optional.of(type)
+                    .filter(WordValue.class::isInstance)
+                    .flatMap(word -> ErrorCategory.findCategoryNamed(((WordValue) word).canonical()))
+                    .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_ARG, type));
         }
 
         private void refuseErrorCatalogueHasNot(

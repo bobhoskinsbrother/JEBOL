@@ -35,15 +35,15 @@ class AppendOnlyAndDynamicRefinementFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("a paren goes in whole without being asked")
-        void addsAParenWholeAnyway() {
+        @DisplayName("a paren is spread into its items as a block is")
+        void spreadsAParen() {
             assertThat(answerTo("""
-                    (append copy [] quote (9 8)) = [(9 8)]""")).isEqualTo("#(true)");
+                    (append copy [] quote (9 8)) = [9 8]""")).isEqualTo("#(true)");
         }
 
         @Test
-        @DisplayName("and /ONLY leaves it exactly as it was")
-        void leavesAParenAsItWas() {
+        @DisplayName("and /ONLY puts it in whole")
+        void addsAParenWhole() {
             assertThat(answerTo("""
                     (append/only copy [] quote (9 8)) = [(9 8)]""")).isEqualTo("#(true)");
         }

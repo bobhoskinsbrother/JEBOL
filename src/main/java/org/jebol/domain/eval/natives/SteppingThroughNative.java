@@ -4,6 +4,7 @@ import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.ContextSlot;
 import org.jebol.domain.value.Datatype;
+import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
@@ -18,7 +19,7 @@ public abstract class SteppingThroughNative extends LoopingNative {
             return nothing;
         }
         if (!(slot.value() instanceof RebolSeries start)) {
-            throw Raised.cannotUse(slot.value(), "forall");
+            throw Raised.of(EvaluationFailure.INVALID_ARG, slot.value());
         }
         if (step < 0 && start.index() > start.storageLength()) {
             slot.setValue(start.atIndex(start.storageLength() + 1 + step));
@@ -39,7 +40,7 @@ public abstract class SteppingThroughNative extends LoopingNative {
             last = runOneRoundCatchingContinue(evaluator, body, evaluator.systemContext());
             if (!(slot.value() instanceof RebolSeries moved)
                     || moved.datatype() != walking) {
-                throw Raised.cannotUse(slot.value(), "forall");
+                throw Raised.of(EvaluationFailure.INVALID_ARG, slot.value());
             }
             if (!stepOnwards(slot, moved, step)) {
                 break;

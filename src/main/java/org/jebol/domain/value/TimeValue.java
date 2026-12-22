@@ -66,16 +66,18 @@ public record TimeValue(long nanoseconds) implements Value {
     }
 
     public AnyDecimalValue asSeconds() {
-        return DecimalValue.of((double) nanoseconds / NANOSECONDS_PER_SECOND);
+        return DecimalValue.of(nanoseconds * SECONDS_PER_NANOSECOND);
     }
 
     @Override
     public Optional<AnyDecimalValue> asDecimalNumber() {
-        return Optional.of(asSeconds());
+        return Optional.of(DecimalValue.of(nanoseconds * SECONDS_PER_NANOSECOND));
     }
 
 
     public static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;
+
+    private static final double SECONDS_PER_NANOSECOND = 1.0e-9;
 
     private static final long SECONDS_PER_MINUTE = 60L;
     private static final long MINUTES_PER_HOUR = 60L;
@@ -154,8 +156,7 @@ public record TimeValue(long nanoseconds) implements Value {
 
     @Override
     public Optional<Value> asDecimal(AnyDecimalValue.AnyDecimalDatatype wanted, Conversion asking) {
-        return Optional.of(countInHundredths(
-                wanted, (double) nanoseconds / NANOSECONDS_PER_SECOND));
+        return Optional.of(countInHundredths(wanted, nanoseconds * SECONDS_PER_NANOSECOND));
     }
 
     @Override

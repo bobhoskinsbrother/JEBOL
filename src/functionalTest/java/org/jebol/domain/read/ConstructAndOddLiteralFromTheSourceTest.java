@@ -100,10 +100,10 @@ class ConstructAndOddLiteralFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("a type that is not one of the scalars is malformed")
+        @DisplayName("a type that is not one of the scalars is an invalid argument")
         void refusesANonScalarType() {
             assertThat(answerTo("""
-                    e: try [load {#(struct! [a [integer!]])}] e/id = 'malconstruct"""))
+                    e: try [load {#(struct! [a [integer!]])}] e/id = 'invalid-arg"""))
                     .isEqualTo("#(true)");
         }
 
@@ -116,10 +116,10 @@ class ConstructAndOddLiteralFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("and so is a layout that is not a block at all")
-        void refusesSomethingThatIsNotALayout() {
+        @DisplayName("a number no layout was registered under is an invalid argument")
+        void refusesAnUnregisteredNumber() {
             assertThat(answerTo("""
-                    e: try [load {#(struct! 5)}] e/id = 'malconstruct"""))
+                    e: try [load {#(struct! 5)}] e/id = 'invalid-arg"""))
                     .isEqualTo("#(true)");
         }
     }

@@ -62,7 +62,7 @@ public record OperatorValue(String operatorName, AnyFunctionValue underlying) im
 
         private Value makeFunctionFrom(AnyBlockValue parts, Maker maker) {
             List<Value> items = parts.remaining();
-            if (items.size() < 2
+            if (items.size() != 2
                     || !(items.get(0) instanceof AnyBlockValue functionSpec)
                     || !(items.get(1) instanceof AnyBlockValue body)) {
                 throw refuse(parts);
@@ -81,7 +81,7 @@ public record OperatorValue(String operatorName, AnyFunctionValue underlying) im
                 if (parameter.kind() == ParameterKind.REFINEMENT) {
                     return counted;
                 }
-                if (parameter.kind() != ParameterKind.RETURN_TYPE) {
+                if (parameter.kind() == ParameterKind.NORMAL) {
                     counted++;
                 }
             }

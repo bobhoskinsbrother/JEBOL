@@ -21,6 +21,7 @@ public final class Evaluator {
 
     public static final int DEFAULT_CHECK_EVERY = 1_000;
 
+    private static final WordValue UNNAMED = WordValue.of("-unnamed-");
     private static final int IDENTITY_BEFORE_FIRST_CIPHER = 2000;
 
     private final UnfinishedLine output;
@@ -692,13 +693,6 @@ public final class Evaluator {
                 sink == null ? REFUSES_STRANDED_OPERATOR : FORGIVES_STRANDED_OPERATOR);
     }
 
-    public List<Value> evaluateEachRefusingStrandedOperator(AnyBlockValue code, Context context) {
-        List<Value> results = new ArrayList<>();
-        walk(code, context, 1, (produced, startedAt, stoppedBefore) -> results.add(produced),
-                ORDINARY_BLOCK, REFUSES_STRANDED_OPERATOR);
-        return results;
-    }
-
     private static final boolean REFUSES_STRANDED_OPERATOR = false;
 
     private static final boolean FORGIVES_STRANDED_OPERATOR = true;
@@ -926,8 +920,8 @@ public final class Evaluator {
             case PathValue path -> evaluatePath(frame, frames, path);
             case SetPathValue path -> evaluateSetPath(frame, path);
             case ErrorValue raised -> throw new Raised(raised);
+            case OperatorValue operator -> evaluateOperator(frame, operator, UNNAMED);
             default -> input instanceof AnyFunctionValue
-                            && !(input instanceof OperatorValue)
                     ? startCall(frame, frames, input, null)
                     : StepOutcome.of(input);
         };
@@ -1017,16 +1011,20 @@ public final class Evaluator {
             throw Raised.wordHasNoValue(word);
         }
         if (bound instanceof OperatorValue operator) {
-            if (frame.startedThisValueAt <= 1) {
-                throw Raised.of(EvaluationFailure.NO_OP_ARG, word);
-            }
-            startInfixCallWithNoneOnLeft(frame, operator, word);
-            return StepOutcome.waiting();
+            return evaluateOperator(frame, operator, word);
         }
         if (!(bound instanceof AnyFunctionValue)) {
             return StepOutcome.of(bound);
         }
         return startCall(frame, frames, bound, word);
+    }
+
+    private StepOutcome evaluateOperator(Frame frame, OperatorValue operator, AnyWordValue word) {
+        if (frame.startedThisValueAt <= 1) {
+            throw Raised.of(EvaluationFailure.NO_OP_ARG, word);
+        }
+        startInfixCallWithNoneOnLeft(frame, operator, word);
+        return StepOutcome.waiting();
     }
 
     private void startInfixCallWithNoneOnLeft(Frame frame, OperatorValue operator, AnyWordValue word) {
@@ -1085,7 +1083,10 @@ public final class Evaluator {
     private StepOutcome startCall(
             Frame frame, Deque<Frame> frames, Value callee, Value calledBy,
             List<String> refinements, List<String> mentioned) {
-        PendingCall call = PendingCall.prefix(callee, refinements, mentioned);
+        return startCall(frame, frames, PendingCall.prefix(callee, refinements, mentioned), calledBy);
+    }
+
+    private StepOutcome startCall(Frame frame, Deque<Frame> frames, PendingCall call, Value calledBy) {
         call.startAt(frame.startedThisValueAt, calledBy);
         if (needsNoArguments(call)) {
             frame.callBeingMade = call;
@@ -1133,6 +1134,7 @@ public final class Evaluator {
         if (call.isAssignment()) {
             return assign(call);
         }
+        call.raiseRefusal();
         List<Value> ordered = call.listArgumentsInDeclaredOrder();
         return switch (call.callee()) {
             case NativeValue built -> {
@@ -1325,42 +1327,63 @@ public final class Evaluator {
         if (!(selection.value() instanceof AnyFunctionValue)) {
             return StepOutcome.of(selection.value());
         }
+        int known = countKnownRefinements(selection);
+        if (known < selection.mentioned().size()) {
+            Optional<Value> refinedNative = findRefinedNative(selection);
+            if (refinedNative.isPresent()) {
+                return startCall(frame, frames, refinedNative.get(), selection.calledBy(),
+                        selection.refinements(), selection.mentioned());
+            }
+            Selection granted = selection.keepFirst(known);
+            PendingCall call = PendingCall.prefix(refine(granted), granted.refinements(), granted.mentioned());
+            call.deferRefusal(refuseUnknownRefinement(selection, known));
+            return startCall(frame, frames, call, selection.calledBy());
+        }
         return startCall(
                 frame, frames,
                 refine(selection), selection.calledBy(),
                 selection.refinements(), selection.mentioned());
     }
 
-    private Value refine(Selection selection) {
-        Value callee = selection.value();
-        List<String> mentioned = selection.mentioned();
-        if (callee instanceof DefinedFunctionValue written) {
-            for (int index = 0; index < mentioned.size(); index++) {
-                if (!declaresRefinement(written, mentioned.get(index))) {
-                    throw refuseUnknownRefinement(selection, index);
-                }
-            }
-            return callee;
+    private static int countKnownRefinements(Selection selection) {
+        int known = 0;
+        while (known < selection.mentioned().size() && isRefinementKnown(selection, known)) {
+            known++;
         }
-        if (!(callee instanceof NativeValue built) || mentioned.isEmpty()) {
-            return callee;
+        return known;
+    }
+
+    private static boolean isRefinementKnown(Selection selection, int index) {
+        if (!(selection.mentionedAsWritten().get(index) instanceof AnyWordValue)) {
+            return false;
         }
-        for (int index = 0; index < mentioned.size(); index++) {
-            if (!built.declares(mentioned.get(index))) {
-                String refinedName = built.nativeName() + "/"
-                        + String.join("/", selection.refinements());
-                if (systemContext.contains(refinedName)) {
-                    return systemContext.findSlotFor(refinedName).value();
-                }
-                throw refuseUnknownRefinement(selection, index);
-            }
+        return switch (selection.value()) {
+            case DefinedFunctionValue written -> declaresRefinement(written, selection.mentioned().get(index));
+            case NativeValue built -> built.declares(selection.mentioned().get(index));
+            default -> true;
+        };
+    }
+
+    private Optional<Value> findRefinedNative(Selection selection) {
+        if (!(selection.value() instanceof NativeValue built)) {
+            return Optional.empty();
         }
-        return selection.refinements().isEmpty()
-                ? callee
-                : built.askFor(Set.copyOf(selection.refinements()));
+        String refinedName = built.nativeName() + "/" + String.join("/", selection.refinements());
+        return systemContext.contains(refinedName)
+                ? Optional.of(systemContext.findSlotFor(refinedName).value())
+                : Optional.empty();
+    }
+
+    private static Value refine(Selection selection) {
+        return selection.value() instanceof NativeValue built && !selection.refinements().isEmpty()
+                ? built.askFor(Set.copyOf(selection.refinements()))
+                : selection.value();
     }
 
     private Raised refuseUnknownRefinement(Selection selection, int index) {
+        if (!(selection.mentionedAsWritten().get(index) instanceof AnyWordValue)) {
+            return Raised.of(EvaluationFailure.BAD_REFINE, selection.mentionedAsWritten().get(index));
+        }
         Value calledBy = selection.calledBy() instanceof AnyWordValue word
                 ? word.asWord()
                 : selection.calledBy();
@@ -1584,15 +1607,14 @@ public final class Evaluator {
         Value calledBy = segments.get(0);
         List<String> refinements = new ArrayList<>();
         List<String> mentioned = new ArrayList<>();
-        List<AnyWordValue> mentionedAsWritten = new ArrayList<>();
+        List<Value> mentionedAsWritten = new ArrayList<>();
 
         for (int index = 1; index < segments.size(); index++) {
             Value segment = segments.get(index);
             if (current.value() instanceof AnyFunctionValue) {
-                AnyWordValue refinement = refinementWord(segment);
-                mentioned.add(refinement.canonical());
-                mentionedAsWritten.add(refinement);
-                if (isSwitchedOn(refinement, context)) {
+                mentionedAsWritten.add(segment);
+                mentioned.add(segment instanceof AnyWordValue refinement ? refinement.canonical() : NOT_WORD);
+                if (segment instanceof AnyWordValue refinement && isSwitchedOn(refinement, context)) {
                     refinements.add(refinement.canonical());
                 }
                 continue;
@@ -1691,12 +1713,7 @@ public final class Evaluator {
                 : selector;
     }
 
-    private AnyWordValue refinementWord(Value segment) {
-        if (segment instanceof AnyWordValue word) {
-            return word;
-        }
-        throw Raised.of(EvaluationFailure.BAD_REFINE, segment);
-    }
+    private static final String NOT_WORD = "";
 
     private Value selectWith(Value target, Value selector) {
         if (target instanceof PathTarget steppedInto) {
@@ -1831,7 +1848,14 @@ public final class Evaluator {
 
     private record Selection(
             Slot slot, Value calledBy, List<String> refinements,
-            List<String> mentioned, List<AnyWordValue> mentionedAsWritten) {
+            List<String> mentioned, List<Value> mentionedAsWritten) {
+
+        Selection keepFirst(int known) {
+            List<String> kept = mentioned.subList(0, known);
+            return new Selection(slot, calledBy,
+                    refinements.stream().filter(kept::contains).collect(Lists.snapshot()),
+                    kept, mentionedAsWritten.subList(0, known));
+        }
 
         Value value() {
             return slot.value();

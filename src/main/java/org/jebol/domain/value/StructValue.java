@@ -57,21 +57,20 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
 
         @Override
         public Value construct(List<Value> contents, Construction construction) {
-            if (contents.size() >= 2
-                    && contents.get(0) instanceof AnyBlockValue layout
-                    && contents.get(1) instanceof AnyBlockValue values) {
-                Value made = construction.make(this, layout);
-                if (made instanceof StructValue struct) {
-                    struct.startWith(values);
-                }
-                return made;
+            Value made = construction.make(this,
+                    construction.readStructLayout(Lists.first(contents)));
+            if (made instanceof StructValue struct && contents.size() > 1
+                    && (contents.get(1) instanceof BlockValue || contents.get(1) instanceof BinaryValue)) {
+                struct.startWith(contents.get(1));
             }
-            return super.construct(contents, construction);
+            return made;
         }
 
         private StructSpec layOutBy(AnyBlockValue layout, Maker maker) {
             try {
-                return StructSpec.of(layout, maker.structLayouts());
+                StructSpec laidOut = StructSpec.of(layout, maker.structLayouts());
+                maker.structLayouts().remember(laidOut);
+                return laidOut;
             } catch (StructLayoutRefused refused) {
                 throw Raised.of(refused.malconstructed()
                         ? EvaluationFailure.MALCONSTRUCT
@@ -186,13 +185,13 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
             case StructFieldType.LiveValue ignored -> data.putLiveValueAt(at, written);
             case StructFieldType.NamedWord ignored -> {
                 if (!(written instanceof WordValue word)) {
-                    throw refuseFor(field, written);
+                    throw refuseType(written);
                 }
                 data.putLiveValueAt(at, word);
             }
             case StructFieldType.Numeric number -> {
                 if (!(written instanceof IntegerValue) && !(written instanceof AnyDecimalValue)) {
-                    throw refuseFor(field, written);
+                    throw refuseType(written);
                 }
                 data.writeNumberAt(at, number.kind(), narrowFor(number.kind(), written));
             }
@@ -215,15 +214,13 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
             data.write(at, given.octets(), inside.spec().size());
             return;
         }
-        throw StructLayoutRefused.refuseField(written,
-                "an inner struct takes a block or a struct of the same shape, not "
-                        + written.datatype().literalSpelling());
+        throw written instanceof StructValue
+                ? Raised.of(EvaluationFailure.INVALID_ARG, written)
+                : refuseType(written);
     }
 
-    private static StructLayoutRefused refuseFor(StructField field, Value written) {
-        return StructLayoutRefused.refuseField(written,
-                "the field " + field.name() + " holds " + field.type().spelling()
-                        + " and cannot take " + written.datatype().literalSpelling());
+    private static Raised refuseType(Value written) {
+        return Raised.of(EvaluationFailure.INVALID_TYPE, written.datatype());
     }
 
     /**
@@ -275,21 +272,26 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
      */
     public void startWith(Value given) {
         if (given instanceof BinaryValue octets) {
+            if (octets.lengthFromHere() < size()) {
+                throw Raised.of(EvaluationFailure.INVALID_ARG, given);
+            }
             changeFrom(octets.readBytesFromHere());
             return;
         }
-        AnyBlockValue written = (AnyBlockValue) given;
         try {
-            initialiseFrom(written);
+            initialiseFrom((AnyBlockValue) given);
         } catch (StructLayoutRefused refused) {
-            throw Raised.of(EvaluationFailure.INVALID_ARG, written);
+            throw Raised.of(EvaluationFailure.INVALID_ARG, refused.offending());
         }
     }
 
     public void initialiseFrom(AnyBlockValue given) {
         List<Value> written = given.remaining();
         if (!written.isEmpty() && Lists.first(written) instanceof SetWordValue) {
-            for (int at = 0; at + 1 < written.size(); at += 2) {
+            for (int at = 0; at < written.size(); at += 2) {
+                if (at + 1 == written.size()) {
+                    throw Raised.of(EvaluationFailure.NEED_VALUE, written.get(at));
+                }
                 if (!(written.get(at) instanceof AnyWordValue name)) {
                     throw StructLayoutRefused.refuseField(written.get(at),
                             "a named initialiser is a set-word and then a value");

@@ -60,7 +60,7 @@ public class InNative extends DefaultNative {
             AnyBlockValue searched, Value wanted, Evaluator evaluator, Context context) {
 
         if (!(wanted instanceof AnyWordValue word)) {
-            return refuseArgument(wanted, "word");
+            throw Raised.of(EvaluationFailure.INVALID_ARG, wanted);
         }
         for (Value item : searched.remaining()) {
             Value resolved = switch (item) {

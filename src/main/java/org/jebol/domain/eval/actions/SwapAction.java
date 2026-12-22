@@ -24,12 +24,16 @@ public class SwapAction extends DefaultNative implements ActionValue {
             Value there = arguments.get(1);
             return switch (here) {
                 case GobValue gob -> refuseDatatype(gob);
-                case AnyStringValue text when there instanceof AnyStringValue other ->
+                case AnyStringValue text when there instanceof AnyStringValue other
+                        && text.datatype() == other.datatype() ->
                         text.swapFirstItemWith(other);
                 case BinaryValue bytes when there instanceof BinaryValue other ->
                         bytes.swapFirstItemWith(other);
                 case AnyBlockValue block when there instanceof AnyBlockValue other ->
                         block.swapFirstItemWith(other);
+                case AnyStringValue ignored -> throw Raised.of(EvaluationFailure.NOT_SAME_TYPE);
+                case BinaryValue ignored -> throw Raised.of(EvaluationFailure.NOT_SAME_TYPE);
+                case AnyBlockValue ignored -> throw Raised.of(EvaluationFailure.INVALID_ARG, there);
                 case Value anythingElse -> refuseArgument(anythingElse, "series1");
             };
         };

@@ -28,12 +28,12 @@ public class AjoinNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            List<Value> all = evaluator.evaluateEachOrRaise(
-                    (AnyBlockValue) arguments.get(0), context);
+            AnyBlockValue pieces = (AnyBlockValue) arguments.get(0);
+            List<Value> all = evaluator.evaluateEachOrRaise(pieces, context);
             String separator = refinementArgument("with", 0, arguments, refinements)
                     .map(Molder::form)
                     .orElse("");
-            return chooseKindFor(all).wrap(all.stream()
+            return chooseKindFor(pieces.remaining()).wrap(all.stream()
                     .filter(piece -> refinements.contains("all") || holdsSomething(piece))
                     .map(Value::runTogether)
                     .collect(Collectors.joining(separator)));

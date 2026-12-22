@@ -78,7 +78,7 @@ public final class BinaryActions extends SeriesActions {
 
     @Override
     public Value append(Asked asked) {
-        for (int octet : collectOctetsContributedBy(asked)) {
+        for (int octet : asked.contribution().octets()) {
             bytes.storage().append(octet);
         }
         return bytes.head();
@@ -87,13 +87,8 @@ public final class BinaryActions extends SeriesActions {
     @Override
     public Value insert(Asked asked) {
         BinaryValue held = (BinaryValue) bytes.clampToTail();
-        int[] octets = collectOctetsContributedBy(asked);
+        int[] octets = asked.contribution().octets();
         held.storage().insertAllAt(held.index(), octets);
         return held.atIndex(held.index() + octets.length);
-    }
-
-    private static int[] collectOctetsContributedBy(Asked asked) {
-        return SeriesContents.collectOctetsContributedBy(
-                asked.duplicated(), asked.countOctetsWanted());
     }
 }

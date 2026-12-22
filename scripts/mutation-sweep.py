@@ -5,8 +5,9 @@ on its own is a seed. `mutate.r3`, run by ./r3-head, changes one value of a seed
 at a time and writes the mutants. Both interpreters then run every mutant through
 `mutation-harness.r3`, one line each, and this script compares the lines.
 
-Only the first rung is reported so far: one side answers a value where the
-other raises. Cases the allowlist names are counted, not reported, and an
+Three rungs are reported, in this order: one side answers a value where the
+other raises; both answer, with different values; both raise, with different
+error ids. Cases the allowlist names are counted, not reported, and an
 allowlist line nothing matched is reported too. JEBOL runs with R3's six Bulk
 compressors on its class path, as ./r3-head is a Bulk build.
 
@@ -51,9 +52,17 @@ CLASSES = ":".join(os.path.join(REPO, part) for part in [
      for name in ["brotli", "crush", "lz4", "lzav", "lzma", "lzw"]
      for part in ["classes/java/main", "resources/main"]])
 CARRIED = ["mutation-harness.r3", "mutate.r3", "mutation-run.r3", "mutation-excluded-words.txt"]
+DIFFERS_EVERY_RUN = [
+    (re.compile(r"#\(struct! \d+"), "#(struct! ID"),
+    (re.compile(r"near: .*?where: \[[^\]]*\]"), "near: _ where: _"),
+    (re.compile(r"near: (?!_ where: _).*$"), "near: _ where: _"),
+    (re.compile(r"mutants-(r3|jebol)-\d+"), "FOLDER"),
+]
 MARKER = re.compile(r"#MUT# (\d+|done)(?: (.*))?")
 SILENCE_BEFORE_KILLING_R3 = 8
 SILENCE_BEFORE_KILLING_JEBOL = 60
+RUNGS = ["value-against-error", "different-value", "different-error"]
+RUNG_WHEN_BOTH = {"value": "different-value", "error": "different-error"}
 R3_ADDRESS_SPACE = 2 * 1024 ** 3
 
 
@@ -225,30 +234,42 @@ def allowed(entries, source, r3, jebol):
     return False
 
 
+def without_what_no_two_runs_share(answer):
+    for pattern, stands_for in DIFFERS_EVERY_RUN:
+        answer = pattern.sub(stands_for, answer)
+    return answer
+
+
 def compare(mutants, r3, jebol, out):
     entries = read_allowlist()
     rows = []
     unsettled = 0
     allowed_count = 0
+    counted = dict.fromkeys(RUNGS, 0)
     for number, line in enumerate(mutants, 1):
         seed, mutation, encoded = line.split("\t")
-        left, right = r3.get(number, ""), jebol.get(number, "")
+        left, right = (without_what_no_two_runs_share(answers.get(number, "")) for answers in (r3, jebol))
         sides = {kind(left), kind(right)}
-        if sides != {"value", "error"}:
-            if sides - {"value", "error"}:
-                unsettled += 1
+        if sides - {"value", "error"}:
+            unsettled += 1
             continue
+        if left == right:
+            continue
+        rung = RUNG_WHEN_BOTH[sides.pop()] if len(sides) == 1 else "value-against-error"
         source = base64.b64decode(encoded).decode("utf-8", errors="replace")
         if allowed(entries, source, left, right):
             allowed_count += 1
             continue
-        rows.append((seed, mutation, source.replace("\n", "\\n"), left, right))
+        counted[rung] += 1
+        rows.append((rung, seed, mutation, source.replace("\n", "\\n"), left, right))
     with open(out, "w") as handle:
-        handle.write("seed\tmutation\tsource\tr3\tjebol\n")
+        rows.sort(key=lambda row: RUNGS.index(row[0]))
+        handle.write("rung\tseed\tmutation\tsource\tr3\tjebol\n")
         for row in rows:
             handle.write("\t".join(row) + "\n")
-    print("cases %d, value against error %d, allowed %d, a side timed out, crashed or escaped %d"
-          % (len(mutants), len(rows), allowed_count, unsettled))
+    print("cases %d, %s, allowed %d, a side timed out, crashed or escaped %d"
+          % (len(mutants), ", ".join("%s %d" % (rung, counted[rung]) for rung in RUNGS),
+             allowed_count, unsettled))
     for entry in entries:
         if not entry["matched"]:
             print("allowlist line nothing matched: %s %s" % (entry["what"], entry["pattern"]))
@@ -284,7 +305,8 @@ def main():
         print("R3 died on %d cases: %s" % (len(crashes), crashes[:20]))
     rows = compare(mutants, r3, jebol, os.path.join(round_folder, "differences.tsv"))
     for row in rows[:15]:
-        print("\n%s %s\n  %s\n  r3    %s\n  jebol %s" % (row[0], row[1], row[2][:200], row[3], row[4]))
+        print("\n%s: %s %s\n  %s\n  r3    %s\n  jebol %s"
+              % (row[0], row[1], row[2], row[3][:200], row[4][:200], row[5][:200]))
     print("\n" + os.path.join(round_folder, "differences.tsv"))
 
 

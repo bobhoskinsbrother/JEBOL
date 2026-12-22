@@ -45,6 +45,11 @@ public record MoneyValue(BigDecimal amount, Optional<String> currency, boolean n
 
 
     @Override
+    public Value combineBitwise(Value right, BitwiseOperation operation) {
+        throw new MoneyActions(this).refuseBitwise(right, operation);
+    }
+
+    @Override
     public Value calculate(Value right, ArithmeticOperation operation) {
         return new MoneyActions(this).combineWith(right, operation);
     }

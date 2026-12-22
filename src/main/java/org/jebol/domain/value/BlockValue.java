@@ -70,14 +70,4 @@ public final class BlockValue extends AnyBlockValue {
         List<Value> items = remaining();
         return items.isEmpty() ? NoneValue.none() : items.get(draw.below(items.size()));
     }
-
-    @Override
-    public BlockValue repeatInBlock(Value times) {
-        long count = times.asCountOfRepetitions();
-        BlockStorage repeated = new BlockStorage();
-        for (long round = 0; round < count; round++) {
-            repeated.spliceInAt(repeated.length() + 1, remaining(), storage(), index());
-        }
-        return new BlockValue(repeated, 1);
-    }
 }

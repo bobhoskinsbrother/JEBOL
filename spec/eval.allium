@@ -536,6 +536,11 @@ rule AnOperatorFurtherInTakesNoneOnItsLeft {
         -- walks that collect each value (`reduce`, `ajoin`, `print`,
         -- `apply`, `wait`) forgive it and answer the operator's value.
         -- Rebol's own suite asserts the `do next [1 <> 0]` case (issue 903).
+        --
+        -- An operator's own value, reached rather than named by a word, is
+        -- an operator alone wherever it stands: `do reduce [1 :+ 2]` adds
+        -- to NONE and is refused, and `do reduce [:+ 1 2]` is `no-op-arg`
+        -- naming `-unnamed-`.
 }
 
 -- === Dispatch ==============================================
@@ -959,6 +964,11 @@ rule PathSelectsNextSegment {
 -- misspelled refinement in every script ran as though it had been left
 -- off. Silence there is worse than the mistake it hides, because code
 -- written against an older REBOL goes on looking like it works.
+--
+-- The refusal waits its turn. The refinements before the unknown one are
+-- served first, arguments and all, so `append/x []` is `no-arg` naming VALUE
+-- and only `append/x [] 1` is `no-refine`. A path item that is no word at all
+-- is `bad-refine` at the same point: `s/1 [1]` where S is a function.
 rule PathGathersRefinement {
     when: selection: PathEvaluation.created
     requires: selection.status = selecting

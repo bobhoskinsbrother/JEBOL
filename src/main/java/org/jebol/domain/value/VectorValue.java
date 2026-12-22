@@ -156,6 +156,11 @@ public record VectorValue(VectorStorage storage, int index) implements RebolSeri
 
     public static final Datatype TYPE = new VectorDatatype();
 
+    @Override
+    public Value make(Value spec, Maker maker) {
+        throw TYPE.refuse(spec);
+    }
+
     private static final class VectorDatatype extends SeriesDatatype {
 
         private static final int BYTES_VECTORS_NUMBER_TAKES = 4;
@@ -168,7 +173,7 @@ public record VectorValue(VectorStorage storage, int index) implements RebolSeri
         public Value makeFrom(Value spec, Maker maker) {
             return switch (spec) {
                 case IntegerValue(long magnitude) -> ofSize(spec, magnitude);
-                case DecimalValue number -> ofSize(spec, (long) number.quantity());
+                case DecimalValue number -> ofSize(spec, readSize(number));
                 case BinaryValue bytes -> VectorSpec.ofOctets(bytes);
                 case VectorValue already -> already.copyFirst(already.lengthFromHere());
                 case AnyBlockValue block -> VectorSpec.readMakeSpec(block.remaining(), maker::readSimpleValue)
@@ -176,6 +181,13 @@ public record VectorValue(VectorStorage storage, int index) implements RebolSeri
                         .orElseThrow(() -> refuse(spec));
                 default -> throw refuse(spec);
             };
+        }
+
+        private static long readSize(DecimalValue number) {
+            if (Double.isNaN(number.quantity())) {
+                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, number);
+            }
+            return (long) number.quantity();
         }
 
         private Value ofSize(Value spec, long howMany) {

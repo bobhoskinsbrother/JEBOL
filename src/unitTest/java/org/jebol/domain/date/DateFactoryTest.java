@@ -92,17 +92,17 @@ class DateFactoryTest {
         @DisplayName("a year below nought or above sixteen thousand three hundred and eighty-three is refused")
         void refusesAYearOutsideTheSupportedSpan() {
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(1), IntegerValue.of(-1)))
-                    .isEqualTo("bad-make-arg");
+                    .isEqualTo("out-of-range");
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(1), IntegerValue.of(16_384)))
                     .isEqualTo("bad-make-arg");
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(1),
                     IntegerValue.of(Integer.MAX_VALUE))).isEqualTo("bad-make-arg");
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(1),
-                    IntegerValue.of((long) Integer.MAX_VALUE + 1L))).isEqualTo("bad-make-arg");
+                    IntegerValue.of((long) Integer.MAX_VALUE + 1L))).isEqualTo("out-of-range");
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(1),
-                    IntegerValue.of(Long.MAX_VALUE))).isEqualTo("bad-make-arg");
+                    IntegerValue.of(Long.MAX_VALUE))).isEqualTo("out-of-range");
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(1),
-                    IntegerValue.of(Long.MIN_VALUE))).isEqualTo("bad-make-arg");
+                    IntegerValue.of(Long.MIN_VALUE))).isEqualTo("out-of-range");
         }
 
         @Test
@@ -115,7 +115,7 @@ class DateFactoryTest {
                     .isEqualTo("bad-make-arg");
             assertThat(refusalOf(
                     IntegerValue.of(Long.MAX_VALUE), IntegerValue.of(1), IntegerValue.of(1)))
-                    .isEqualTo("bad-make-arg");
+                    .isEqualTo("out-of-range");
         }
 
         @Test
@@ -126,13 +126,13 @@ class DateFactoryTest {
             assertThat(madeFrom(IntegerValue.of(31), IntegerValue.of(12), IntegerValue.of(2000)))
                     .isEqualTo(DateValue.of(2000, 12, 31));
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(0), IntegerValue.of(2000)))
-                    .isEqualTo("bad-make-arg");
+                    .isEqualTo("out-of-range");
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(13), IntegerValue.of(2000)))
                     .isEqualTo("bad-make-arg");
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(-1), IntegerValue.of(2000)))
-                    .isEqualTo("bad-make-arg");
+                    .isEqualTo("out-of-range");
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(Long.MAX_VALUE),
-                    IntegerValue.of(2000))).isEqualTo("bad-make-arg");
+                    IntegerValue.of(2000))).isEqualTo("out-of-range");
         }
 
         @Test
@@ -163,11 +163,11 @@ class DateFactoryTest {
             assertThat(madeFrom(IntegerValue.of(31), IntegerValue.of(10), IntegerValue.of(2000)))
                     .isEqualTo(DateValue.of(2000, 10, 31));
             assertThat(refusalOf(IntegerValue.of(0), IntegerValue.of(1), IntegerValue.of(2000)))
-                    .isEqualTo("bad-make-arg");
+                    .isEqualTo("out-of-range");
             assertThat(refusalOf(IntegerValue.of(-1), IntegerValue.of(1), IntegerValue.of(2000)))
-                    .isEqualTo("bad-make-arg");
+                    .isEqualTo("out-of-range");
             assertThat(refusalOf(IntegerValue.of(Long.MAX_VALUE), IntegerValue.of(1),
-                    IntegerValue.of(2000))).isEqualTo("bad-make-arg");
+                    IntegerValue.of(2000))).isEqualTo("out-of-range");
         }
 
         @Test
@@ -203,7 +203,7 @@ class DateFactoryTest {
                     .isEqualTo("bad-make-arg");
             assertThat(refusalOf(
                     IntegerValue.of(2000), IntegerValue.of(2), IntegerValue.of(-1)))
-                    .isEqualTo("bad-make-arg");
+                    .isEqualTo("out-of-range");
         }
 
     }

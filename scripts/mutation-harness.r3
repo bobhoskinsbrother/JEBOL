@@ -26,12 +26,20 @@ mutation-isolate: func [code [block!] /local spec] [
     code
 ]
 
+mutation-mold: func [value [any-type!] /local molded] [
+    if any [port? :value handle? :value event? :value] [return ""]
+    molded: try [mold/all/flat/part :value 400]
+    if error? molded [return ajoin ["unmoldable " molded/id]]
+    foreach break-in-line [#"^/" #"^M" #"^-"] [replace/all molded break-in-line " "]
+    molded
+]
+
 mutation-outcome: func [encoded [string!] /local result] [
     set/any 'result try [mutation-evaluate mutation-isolate load/all to string! debase encoded 64]
     either error? :result [
         ajoin ["error " result/type "/" result/id]
     ] [
-        ajoin ["value " mold type? :result]
+        ajoin ["value " mold type? :result " " mutation-mold :result]
     ]
 ]
 

@@ -30,11 +30,6 @@ public final class MoneyCoercion {
     }
 
     public int compareSortingOrder(Value left, Value right) {
-        boolean cmpValueComparesAmounts = right instanceof MoneyValue
-                && (left instanceof MoneyValue || left instanceof AnyDecimalValue);
-        if (!cmpValueComparesAmounts) {
-            return left.datatype().compareTo(right.datatype());
-        }
         Deci ours = asDeci(left);
         Deci theirs = asDeci(right);
         if (ours.isEqualTo(theirs)) {

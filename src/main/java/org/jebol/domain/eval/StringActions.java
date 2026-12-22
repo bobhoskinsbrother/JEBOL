@@ -7,6 +7,7 @@ import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Molder;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.AnyStringValue;
+import org.jebol.domain.value.RebolSeries;
 import org.jebol.domain.value.Value;
 
 import java.util.List;
@@ -60,32 +61,17 @@ public final class StringActions extends SeriesActions {
 
     @Override
     public Value append(Asked asked) {
-        collectWhatIsContributedBy(asked).codePoints().forEach(text.storage()::append);
+        asked.contribution().text().codePoints().forEach(text.storage()::append);
         return text.head();
     }
 
     @Override
     public Value insert(Asked asked) {
         AnyStringValue held = (AnyStringValue) text.clampToTail();
-        int[] added = collectWhatIsContributedBy(asked).codePoints().toArray();
+        int[] added = asked.contribution().text().codePoints().toArray();
         for (int at = 0; at < added.length; at++) {
             held.storage().insertAt(held.index() + at, added[at]);
         }
         return held.atIndex(held.index() + added.length);
-    }
-
-    private String collectWhatIsContributedBy(Asked asked) {
-        Value adding = asked.duplicated();
-        String written = adding instanceof BlockValue added
-                ? added.runTogether()
-                : Molder.form(adding);
-        return asked.howMuchOfIt()
-                .map(count -> firstCodePoints(written, count.intValue()))
-                .orElse(written);
-    }
-
-    private String firstCodePoints(String written, int wanted) {
-        int taking = Math.min(wanted, written.codePointCount(0, written.length()));
-        return written.substring(0, written.offsetByCodePoints(0, taking));
     }
 }

@@ -106,6 +106,17 @@ public sealed interface RebolSeries extends Value
         };
     }
 
+    @Override
+    default Value pickBy(Value selector) {
+        return selector instanceof IntegerValue || selector instanceof AnyDecimalValue
+                ? Value.super.pickBy(selector)
+                : refuseSelector(selector);
+    }
+
+    private static Value refuseSelector(Value selector) {
+        throw Raised.of(EvaluationFailure.INVALID_ARG, selector);
+    }
+
     default RebolSeries head() {
         return atIndex(1);
     }

@@ -12,6 +12,10 @@ public record Trimming(Set<String> asked, Set<Integer> unwantedCodePoints) {
         return asked.contains("tail") || !asked.contains("head");
     }
 
+    public boolean isTailRequested() {
+        return asked.contains("tail");
+    }
+
     public boolean atOneEndOnly() {
         return asked.contains("head") != asked.contains("tail");
     }
