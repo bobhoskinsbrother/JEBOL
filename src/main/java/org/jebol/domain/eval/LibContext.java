@@ -36,6 +36,7 @@ public final class LibContext {
         registerWordsFunctionKindsAreMadeBy();
         registerActions();
         registerNatives();
+        registerOptionalNatives();
         registerDatatypePredicates();
         registerExtensions();
         registerOperators();
@@ -365,21 +366,14 @@ public final class LibContext {
         registerNative(new EcdsaNative());
         registerNative(new BinaryNative());
         registerNative(new IconvNative(encodings));
-        registerNative(new HsvToRgbNative());
-        registerNative(new RgbToHsvNative());
-        registerNative(new ColorDistanceNative());
-        registerNative(new ImageDiffNative());
-        registerNative(new TintNative());
-        registerNative(new LuminosityNative());
-        registerNative(new GrayscaleNative());
-        registerNative(new ResizeNative());
-        registerNative(new PremultiplyNative());
-        registerNative(new BlurNative());
         registerNative(new ImageNative());
-        registerNative(new FilterNative(encodings));
-        registerNative(new UnfilterNative(encodings));
         registerNative(new DelectNative());
-        registerNative(new FormOidNative());
+    }
+
+    private void registerOptionalNatives() {
+        for (OptionalNatives part : OptionalNativesFound.found()) {
+            part.make().forEach(this::registerNative);
+        }
     }
 
     private void registerDatatypePredicates() {

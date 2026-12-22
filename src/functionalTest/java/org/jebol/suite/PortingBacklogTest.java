@@ -56,6 +56,7 @@ class PortingBacklogTest {
         TreeSet<String> missing = new TreeSet<>(theirs);
         missing.removeAll(ours);
         missing.removeAll(REMOVED_BY_REBOL);
+        missing.removeAll(WordsOfOptionalParts.leftOutOfTheCore());
 
         List<String> language = missing.stream()
                 .filter(name -> !HOST.contains(name))

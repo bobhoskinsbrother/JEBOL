@@ -59,11 +59,6 @@ class TheRebolBugsTranscriptFromTheSourceTest {
             entry("image zero size block", "[image 0x0 #{} #{}]"),
             entry("image block from its index", "[image 2x1 #{040506070809} #{FFFF}]"),
             entry("image block integer", "[error invalid-arg 7]"),
-            entry("diff 0x0 1x3 past bottom", "49.9999999999999%"),
-            entry("diff 0x0 3x3 past both", "49.9999999999999%"),
-            entry("diff 1x0 1x3 past bottom", "49.9999999999999%"),
-            entry("diff 0x1 2x2 past bottom", "100%"),
-            entry("diff 1x1 5x5 past both", "100%"),
             entry("clipboard open twice", "[error already-open clipboard://]"),
             entry("detab offset", molded("b   c")),
             entry("detab offset past length", molded("ef  g")),
@@ -140,7 +135,7 @@ class TheRebolBugsTranscriptFromTheSourceTest {
     @Test
     @DisplayName("JEBOL answers every probe the transcript holds, and nothing else")
     void answersEveryProbe() {
-        assertThat(rebol).hasSize(213);
+        assertThat(rebol).hasSize(196);
         assertThat(jebol.keySet()).containsExactlyElementsOf(rebol.keySet());
     }
 

@@ -2,9 +2,11 @@ val OPTIONAL_PARTS = listOf(
     "lzw", "crush", "lzav", "lz4", "lzma", "brotli",
     "mysql", "daytime", "whois", "colors", "prebol",
     "csv", "xml", "html-entities", "plist", "bbcode", "wav", "ico", "swf", "pdf",
+    "form-oid", "png-filter", "image-natives",
 )
 
 val OPTIONAL_PART_SERVICES = listOf(
     "META-INF/services/org.jebol.domain.eval.OptionalCompression",
+    "META-INF/services/org.jebol.domain.eval.OptionalNatives",
     "META-INF/services/org.jebol.application.OptionalLibraryFile",
 )

@@ -41,6 +41,14 @@ class TheShippedJarCarriesTheOptionalModulesEndToEndTest {
         assertThat(linesPrintedBy("print red print system/schemes/whois/spec/port")).containsExactly("255.0.0", "43");
     }
 
+    @Test
+    @DisplayName("and the natives that optional parts bring")
+    void carriesOptionalNatives() throws Exception {
+        assertThat(linesPrintedBy(
+                "print form-oid #{2A} print mold filter #{0A141E28} 4 'sub print tint 0.0.0 255.255.255 0.5"))
+                .containsExactly("1.2", "#{0A0A0A0A}", "128.128.128");
+    }
+
     private static List<String> linesPrintedBy(String source) throws Exception {
         Process running = new ProcessBuilder(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),

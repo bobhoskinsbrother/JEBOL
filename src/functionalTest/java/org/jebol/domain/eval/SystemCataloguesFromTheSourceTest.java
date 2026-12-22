@@ -149,19 +149,9 @@ class SystemCataloguesFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("and FILTERS names the fifteen RESIZE can be asked for")
-        void theFiltersAreTheOnesResizeCanBeAskedFor() {
-            assertThat(answerTo("block? system/catalog/filters")).isEqualTo(TRUE);
-            assertThat(answerTo("15 = length? system/catalog/filters")).isEqualTo(TRUE);
-            for (String filter : new String[] {
-                    "Point", "Box", "Triangle", "Hermite", "Hanning", "Hamming",
-                    "Blackman", "Gaussian", "Quadratic", "Cubic", "Catrom",
-                    "Mitchell", "Lanczos", "Bessel", "Sinc"}) {
-                assertThat(answerTo("true? find system/catalog/filters '" + filter))
-                        .as(filter).isEqualTo(TRUE);
-            }
-            assertThat(answerTo("true? find system/catalog/filters 'nonsense"))
-                    .isEqualTo(FALSE);
+        @DisplayName("and FILTERS is empty in a build without RESIZE, as in R3's Core product")
+        void filtersAreEmptyWithoutResize() {
+            assertThat(answerTo("system/catalog/filters")).isEqualTo("[]");
         }
 
         @Test

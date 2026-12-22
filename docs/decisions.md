@@ -5626,8 +5626,24 @@ that file is missing from its jar. `ORDER.txt` lists the core's files alone, and
 one of those that is missing stops the boot too. It used to be skipped without a
 word.
 
+**How a part carries natives.** It names an `OptionalNatives` in
+`META-INF/services`, which gives the part's name, makes its natives, and lists any
+names it adds to a block of `system/catalog`: `resize` brings the filters. The
+core registers them as its own, after its own, and without the part the word has
+no value, as in `./r3-core`. Their specs stay in the core's `gen-natives.reb`,
+which is one of Rebol's files, so a part's native reads its declaration there.
+
+`form-oid`, `png-filter` (`filter` and `unfilter`) and `image-natives` (ten,
+from `hsv-to-rgb` to `blur`) are parts of this kind. `image` is not among them:
+R3 builds it with the image codecs.
+
+**The refusals recorded from R3 stay in one table each.** The core runs the rows
+whose word it has and a part runs those of its own natives. Each side states how
+many it expects, so a row cannot fall between them.
+
 **A part may need another.** `xml` needs `html-entities`, as its header says, and
-IMPORT raises an error without it. `swf` reads an LZMA movie only with `lzma`. The
+IMPORT raises an error without it. `swf` reads an LZMA movie only with `lzma`, and
+`pdf` reads a filtered stream only with `png-filter`. The
 assertions of Rebol's suite that need two parts name both in
 `needs-an-optional-part.txt`, and the first one's project runs them.
 
@@ -5641,7 +5657,8 @@ and iOS carry none, so `import` of `mysql`, `daytime`, `csv`, `xml`,
 `html-entities`, `plist`, `bbcode`, `wav`, `ico`, `swf`, `pdf` or `prebol` stopped
 working there. So did `whois://` and the colours by name, `red` among them: a
 script there writes `255.0.0`. The GUI is unaffected, because `r3-gui` defines its
-own. The site gains nothing from `mysql`, `daytime` and `whois`, since a page has
+own. `form-oid`, `filter`, `unfilter` and the ten image natives went too, `resize`,
+`tint` and `blur` among them. The site gains nothing from `mysql`, `daytime` and `whois`, since a page has
 no TCP, but one rule for the site is simpler than a list.
 
 **`prebol` is stored at boot.** It used to be served by address, as `httpd` is.

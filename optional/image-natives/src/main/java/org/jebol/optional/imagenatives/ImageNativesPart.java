@@ -1,0 +1,27 @@
+package org.jebol.optional.imagenatives;
+
+import org.jebol.domain.eval.OptionalNatives;
+import org.jebol.domain.value.DefaultNative;
+
+import java.util.List;
+
+public final class ImageNativesPart implements OptionalNatives {
+
+    @Override
+    public String partName() {
+        return "image-natives";
+    }
+
+    @Override
+    public List<DefaultNative> make() {
+        return List.of(
+                new HsvToRgbNative(), new RgbToHsvNative(), new ColorDistanceNative(), new ImageDiffNative(),
+                new TintNative(), new LuminosityNative(), new GrayscaleNative(), new ResizeNative(),
+                new PremultiplyNative(), new BlurNative());
+    }
+
+    @Override
+    public List<String> addToCatalogue(String catalogue) {
+        return catalogue.equals("filters") ? ResizeNative.FILTERS : List.of();
+    }
+}

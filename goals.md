@@ -25,15 +25,15 @@ The core is meant to be R3's Core product (decision 74). The rest of what R3's
 Bulk adds moves to `optional/` (decision 99, which says how a part carries a
 REBOL file). The six compressors have moved, and so have twelve modules, the
 whois scheme and the named colours: every REBOL file but `codec-image-ext`,
-which goes with the image codecs it extends.
+which goes with the image codecs it extends. So have `form-oid`, `filter`,
+`unfilter` and the ten image natives.
 
 What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
 `include-rebol-core`, still to move:
 
-- *Codecs:* the image codecs with `codec-image-ext`, and the PNG `filter` and
-  `unfilter` natives, which the pdf part uses.
-- *Natives and methods:* the image natives, `delect`, `form-oid`, base 36 and
-  base 85, the MD4, RIPEMD-160 and SHA3 checksums.
+- *Codecs:* the image codecs with `codec-image-ext` and the `image` native.
+- *Natives and methods:* `delect`, base 36 and base 85, the MD4, RIPEMD-160 and
+  SHA3 checksums.
 - *Ciphers and curves:* DES, RC4, ARIA, Camellia, ChaCha20,
   ChaCha20-Poly1305, the CCM and CBC modes, and the Koblitz and Brainpool
   curves.
@@ -42,8 +42,7 @@ What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
 **The exact list is `what-only-r3-bulk-holds.tsv`,** 174 entries by which
 `./r3-head` exceeds `./r3-core`, written by `scripts/what-bulk-adds.py`.
 What JEBOL's core still holds is in `what-of-bulk-is-still-in-the-core.tsv`,
-109 entries. `request-color` is in neither file, because JEBOL's is a native of its
-own. `WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` fails if the core gains an
+68 entries. `WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` fails if the core gains an
 entry, or loses one while the list still names it, so each move takes its
 lines out of that file.
 
@@ -51,17 +50,17 @@ R3's own Linux Core and Bulk have no view, audio or MIDI, which are for other
 systems, so the transcript cannot show those three. The image file codecs are
 Bulk too: R3's Linux Core reads no PNG, GIF, JPEG, BMP or QOI.
 
-1. *The mechanism.* An optional part can carry a compression method or a REBOL
-   file. It has to carry natives, a codec in Java, a cipher or a checksum as
-   well, without the core naming any of them.
+1. *The mechanism.* An optional part can carry a compression method, a REBOL file
+   or natives. It has to carry a codec in Java, a cipher or a checksum as well,
+   without the core naming any of them.
 2. *What a script sees without a part,* read from `./r3-core`. ENBASE with base
    36 or 85 raises `feature-na`, and RC4 raises an error though its word is
    still there. An absent module is settled:
    `AModuleInAnAbsentOptionalPartFromTheSourceTest` gains a row for each.
 3. *What the core itself uses.* A part that the core, the window, the web page
-   or TLS depends on is found before it moves. Of the REBOL files, `r3-gui`
-   uses `delect`, and `codec-der` uses `form-oid` but has its own when it is
-   missing. The Java is still to be searched.
+   or TLS depends on is found before it moves. `r3-gui` calls `delect`, and the
+   core carries `r3-gui`, so whatever runs a window has to carry that part. The
+   Java is still to be searched for the codecs, checksums and ciphers.
 4. *The moves,* each with its tests, and with Rebol's suite run both ways as the
    compressors' is.
 

@@ -31,10 +31,6 @@ class WhatEachReflectionNativeDeclaresTest {
 
     private static final Set<Datatype> A_BINARY = Set.of(BinaryValue.TYPE);
 
-    private static final Set<Datatype> AN_IMAGE = Set.of(ImageValue.TYPE);
-
-    private static final Set<Datatype> A_PAIR = Set.of(PairValue.TYPE);
-
     private static final Set<Datatype> A_WORD = Set.of(WordValue.TYPE);
 
     private static final Set<Datatype> A_BLOCK = Set.of(BlockValue.TYPE);
@@ -91,8 +87,6 @@ class WhatEachReflectionNativeDeclaresTest {
                         List.of(Parameter.of("value")), NOTHING),
                 Arguments.of(new IsLatin1Native(), "latin1?",
                         List.of(Parameter.of("value")), NOTHING),
-                Arguments.of(new FormOidNative(), "form-oid",
-                        List.of(Parameter.of("oid", A_BINARY)), NOTHING),
                 Arguments.of(new BinaryNative(), "binary",
                         List.of(Parameter.of("ctx", Set.of(ObjectValue.TYPE,
                                         BinaryValue.TYPE, IntegerValue.TYPE, NoneValue.TYPE)),
@@ -110,27 +104,6 @@ class WhatEachReflectionNativeDeclaresTest {
                                 Parameter.of("value", Set.of(StructValue.TYPE))),
                         NOTHING),
                 Arguments.of(new XtestNative(), "xtest", List.of(), NOTHING),
-                Arguments.of(new PremultiplyNative(), "premultiply",
-                        List.of(Parameter.of("image", AN_IMAGE)), NOTHING),
-                Arguments.of(new BlurNative(), "blur",
-                        List.of(Parameter.of("image", AN_IMAGE),
-                                Parameter.of("radius", TypesetValue.NUMBER.members())),
-                        NOTHING),
-                Arguments.of(new ResizeNative(), "resize",
-                        List.of(Parameter.of("image", AN_IMAGE),
-                                Parameter.of("size", Set.of(PairValue.TYPE,
-                                        PercentValue.TYPE, IntegerValue.TYPE)),
-                                Parameter.belongTo("filter", "name",
-                                        Set.of(WordValue.TYPE, IntegerValue.TYPE)),
-                                Parameter.belongTo("blur", "factor",
-                                        TypesetValue.NUMBER.members())),
-                        Set.of("filter", "blur")),
-                Arguments.of(new ImageDiffNative(), "image-diff",
-                        List.of(Parameter.of("a", AN_IMAGE),
-                                Parameter.of("b", AN_IMAGE),
-                                Parameter.belongTo("part", "offset", A_PAIR),
-                                Parameter.belongTo("part", "size", A_PAIR)),
-                        Set.of("part")),
                 Arguments.of(new ImageNative(), "image",
                         List.of(Parameter.belongTo("load", "src-file",
                                         Set.of(FileValue.TYPE, BinaryValue.TYPE)),
@@ -402,14 +375,6 @@ class WhatEachReflectionNativeDeclaresTest {
                     .isEqualTo(BinaryValue.of(0xFF, 0x42));
             assertThat(answerOf(new InvalidUtfNative(), BinaryValue.of(0x41, 0x42)))
                     .isEqualTo(NoneValue.none());
-        }
-
-        @Test
-        @DisplayName("form-oid writes an object identifier in dotted form")
-        void formOid() {
-            assertThat(answerOf(new FormOidNative(),
-                    BinaryValue.of(0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D)))
-                    .isEqualTo(StringValue.of("1.2.840.113549"));
         }
     }
 }

@@ -42,7 +42,7 @@ java --enable-native-access=ALL-UNNAMED -jar build/libs/jebol-3.22.5.jar script.
 <li>the page that <code>--screen=web</code> serves</li>
 <li>the six <a href="compressors.html">optional compressors</a></li>
 <li>the optional modules, each brought in with <code>import</code>: <code>bbcode</code>, <code>csv</code>, <code>daytime</code>, <code>html-entities</code>, <code>ico</code>, <code>mysql</code>, <code>pdf</code>, <code>plist</code>, <code>prebol</code>, <code>swf</code>, <code>wav</code> and <code>xml</code></li>
-<li>two optional parts that need no <code>import</code>: the <code>whois://</code> scheme, and the colours by name, such as <code>red</code></li>
+<li>the optional parts that need no <code>import</code>: the <code>whois://</code> scheme, the colours by name, such as <code>red</code>, and the functions <code>blur</code>, <code>color-distance</code>, <code>filter</code>, <code>form-oid</code>, <code>grayscale</code>, <code>hsv-to-rgb</code>, <code>image-diff</code>, <code>luminosity</code>, <code>premultiply</code>, <code>resize</code>, <code>rgb-to-hsv</code>, <code>tint</code> and <code>unfilter</code></li>
 <li>nine <a href="extensions/index.html">extensions</a>: blend2d, blurhash, brotli, bzip2, deflate, easing, mathpresso, zlib-ng and zstd</li>
 </ul>
 
@@ -82,9 +82,12 @@ java --enable-native-access=ALL-UNNAMED -cp build\libs\jebol-3.22.5.jar;extensio
 <tr><td><code>desktop/build/libs/jebol-desktop-3.22.5.jar</code></td><td>windows, the machine's services, and <code>JavaHost</code></td></tr>
 <tr><td><code>web/build/libs/jebol-web-3.22.5.jar</code></td><td>the browser page</td></tr>
 <tr><td><code>optional/brotli/build/libs/jebol-optional-brotli.jar</code>, and the other five</td><td>one <a href="compressors.html">compressor</a> each</td></tr>
-<tr><td><code>optional/csv/build/libs/jebol-optional-csv.jar</code>, and one for each of the other modules</td><td>the <code>csv</code> module. Without it, <code>import 'csv</code> raises <code>cannot-open</code>. <code>xml</code> also needs the <code>html-entities</code> jar.</td></tr>
+<tr><td><code>optional/csv/build/libs/jebol-optional-csv.jar</code>, and one for each of the other modules</td><td>the <code>csv</code> module. Without it, <code>import 'csv</code> raises <code>cannot-open</code>. <code>xml</code> also needs the <code>html-entities</code> jar, and <code>pdf</code> the <code>png-filter</code> one.</td></tr>
 <tr><td><code>optional/whois/build/libs/jebol-optional-whois.jar</code></td><td>the <code>whois://</code> scheme</td></tr>
 <tr><td><code>optional/colors/build/libs/jebol-optional-colors.jar</code></td><td>the colours by name. Without it, <code>red</code> has no value: write <code>255.0.0</code>.</td></tr>
+<tr><td><code>optional/image-natives/build/libs/jebol-optional-image-natives.jar</code></td><td>the ten functions that work on pictures and colours, from <code>blur</code> to <code>tint</code></td></tr>
+<tr><td><code>optional/png-filter/build/libs/jebol-optional-png-filter.jar</code></td><td><code>filter</code> and <code>unfilter</code></td></tr>
+<tr><td><code>optional/form-oid/build/libs/jebol-optional-form-oid.jar</code></td><td><code>form-oid</code></td></tr>
 </table>
 
 <h2 id="platforms">What each platform carries</h2>

@@ -55,23 +55,6 @@ image append block integer | [error invalid-arg 7]
 image change block word | [error invalid-arg x]
 image block from its index | [image 2x1 #{040506070809} #{FFFF}]
 image block integer | [error invalid-arg 7]
-diff whole | 49.9999999999999%
-diff 0x0 1x1 | 0%
-diff 0x0 1x2 | 49.9999999999999%
-diff 0x0 1x3 past bottom | 49.9999999999999%
-diff 0x0 3x1 past right | 0%
-diff 0x0 3x3 past both | 49.9999999999999%
-diff 1x0 1x3 past bottom | 49.9999999999999%
-diff 0x1 2x2 past bottom | 100%
-diff 1x1 5x5 past both | 100%
-diff 0x0 2x2 exactly | 49.9999999999999%
-diff 1x0 1x2 | 49.9999999999999%
-diff 2x2 -1x-2 | 49.9999999999999%
-diff 2x2 -3x-3 | 49.9999999999999%
-diff -1x0 2x2 | 49.9999999999999%
-diff 0x0 0x2 zero | [error invalid-data 0x2]
-diff 3x0 1x2 outside | [error invalid-data 3x0]
-diff 0x2 1x2 outside | [error invalid-data 0x2]
 aes-128-gcm write read | [#{16CFA4F31389EF0BAD1CEB4F1F9646C80C63606CD4B56FFBB5345CA548F6D0ED} #{0182853F4EB7F20DFDA0907031F80566}]
 aes-128-gcm write take | #{16CFA4F31389EF0BAD1CEB4F1F9646C80C63606CD4B56FFBB5345CA548F6D0ED0182853F4EB7F20DFDA0907031F80566}
 aes-128-gcm write update read | #{16CFA4F31389EF0BAD1CEB4F1F9646C80C63606CD4B56FFBB5345CA548F6D0ED0182853F4EB7F20DFDA0907031F80566}

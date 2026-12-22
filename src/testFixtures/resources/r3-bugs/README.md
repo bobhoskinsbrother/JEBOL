@@ -31,3 +31,8 @@ first run than on every run after. Finding 246.
 `TheRebolBugsTranscriptFromTheSourceTest` reads all three files. Every line
 JEBOL answers equals `probes.txt`, except the lines JEBOL fixes on purpose; each of those must differ from `probes.txt` and equal
 `probes-fixed.txt`. Regenerate both transcripts after changing `probes.r3`.
+
+`image-diff` is not in the core, so its probes are with the optional part that
+has it, in `optional/image-natives/src/functionalTest/resources/r3-image-diff/`.
+Both scripts take that folder as an argument, and
+`ImageDiffAnswersItsTranscriptFromTheSourceTest` reads what they write.
