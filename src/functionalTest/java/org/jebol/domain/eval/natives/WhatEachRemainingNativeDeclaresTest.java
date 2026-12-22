@@ -244,7 +244,7 @@ class WhatEachRemainingNativeDeclaresTest {
         @CsvSource(delimiter = '|', textBlock = """
                 load-extension %a.so                                                  | [no-extension %a.so]
                 load-extension #{00}                                                  | [invalid-arg #{00}]
-                object? load-extension/dispatch #{00} rc4/key #{0102}                 | #(true)
+                object? load-extension/dispatch #{00} system/codecs/text/entry        | #(true)
                 do-callback make event! [type: 'key]                                  | _
                 unset? do-commands []                                                 | #(true)
                 do-commands [a]                                                       | [expect-val command!:]
@@ -255,9 +255,9 @@ class WhatEachRemainingNativeDeclaresTest {
         }
 
         @Test
-        @DisplayName("an RC4 key is a handle, so it reaches load-extension's refusal under /dispatch")
-        void anRc4KeyIsAHandle() {
-            assertThat(answerTo("type? rc4/key #{0102}")).isEqualTo("#(handle!)");
+        @DisplayName("a codec's entry is a handle, so it reaches load-extension's refusal under /dispatch")
+        void aCodecsEntryIsAHandle() {
+            assertThat(answerTo("type? system/codecs/text/entry")).isEqualTo("#(handle!)");
         }
 
         @ParameterizedTest(name = "{0} is refused for its argument first")

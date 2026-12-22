@@ -1,0 +1,58 @@
+ciphers [aes-128-ecb aes-192-ecb aes-256-ecb aes-128-cbc aes-192-cbc aes-256-cbc aes-128-ccm aes-192-ccm aes-256-ccm aes-128-gcm aes-192-gcm aes-256-gcm camellia-128-ecb camellia-192-ecb camellia-256-ecb camellia-128-cbc camellia-192-cbc camellia-256-cbc camellia-128-ccm camellia-192-ccm camellia-256-ccm camellia-128-gcm camellia-192-gcm camellia-256-gcm aria-128-ecb aria-192-ecb aria-256-ecb aria-128-cbc aria-192-cbc aria-256-cbc aria-128-ccm aria-192-ccm aria-256-ccm aria-128-gcm aria-192-gcm aria-256-gcm chacha20 chacha20-poly1305 des_ecb des3_ecb des_cbc des3_cbc]
+handles [rc4 dhm rsa ecdh crypt port-state!]
+open aes-128-ecb | #(port!)
+url aes-128-ecb | #(port!)
+modify aes-128-ecb | port
+after modify aes-128-ecb | #{69C4E0D86A7B0430D8CDB78070B4C55A}
+open aes-128-gcm | #(port!)
+url aes-128-gcm | #(port!)
+modify aes-128-gcm | port
+after modify aes-128-gcm | #{937D85FD224E9123C34BCB31FA7E9EF7}
+open aes-256-gcm | #(port!)
+url aes-256-gcm | #(port!)
+modify aes-256-gcm | port
+after modify aes-256-gcm | #{A210E2529BBFFEBBA50657B70BC06E35}
+open aes-128-cbc | #(port!)
+url aes-128-cbc | #(port!)
+modify aes-128-cbc | port
+after modify aes-128-cbc | #{13D074BC586143B23CB5823CCD2859F6}
+open aes-128-ccm | #(port!)
+url aes-128-ccm | #(port!)
+modify aes-128-ccm | port
+after modify aes-128-ccm | #{3304D15498D5A2C6F98A635BCE376B7F}
+open aria-128-ecb | #(port!)
+url aria-128-ecb | #(port!)
+modify aria-128-ecb | port
+after modify aria-128-ecb | #{D718FBD6AB644C739DA95F3BE6451778}
+open aria-128-gcm | #(port!)
+url aria-128-gcm | #(port!)
+modify aria-128-gcm | port
+after modify aria-128-gcm | #{DBC4B0DCA4DBCB1C37C76D8AEC99D0BB}
+open camellia-128-ecb | #(port!)
+url camellia-128-ecb | #(port!)
+modify camellia-128-ecb | port
+after modify camellia-128-ecb | #{77CF412067AF8270613529149919546F}
+open chacha20 | #(port!)
+url chacha20 | #(port!)
+modify chacha20 | port
+after modify chacha20 | #{FF0D36EE76E799C5F2C31B88A4FAC8D3}
+open chacha20-poly1305 | #(port!)
+url chacha20-poly1305 | #(port!)
+modify chacha20-poly1305 | port
+after modify chacha20-poly1305 | _
+open des_ecb | #(port!)
+url des_ecb | #(port!)
+modify des_ecb | port
+after modify des_ecb | #{3EF0A891CF8ED9908652CF6B1C7BABB4}
+open des3_cbc | #(port!)
+url des3_cbc | #(port!)
+modify des3_cbc | port
+after modify des3_cbc | #{1A3C4A9BFAA2CB418807267D0A52CDF7}
+open nonsense | [access invalid-spec nonsense _]
+url nonsense | [access invalid-spec %nonsense _]
+modify nonsense | #(false)
+rc4 bare | #(unset)
+rc4 key | #(handle!)
+rc4 key empty | #(handle!)
+rc4 stream on an integer | [Script expect-arg rc4 ctx]
+rc4 stream on another key | [Script invalid-handle _ _]

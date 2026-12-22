@@ -1,5 +1,7 @@
 package org.jebol.domain.cipher;
 
+import java.util.Arrays;
+
 public final class BlockModes {
 
     private BlockModes() {
@@ -43,23 +45,11 @@ public final class BlockModes {
         return answer;
     }
 
-    public static byte[] chainBackwards(
-            OneBlock cipher, byte[] vector, byte[] octets) {
-
-        int width = vector.length;
-        byte[] answer = new byte[octets.length];
-        for (int at = 0; at + width <= octets.length; at += width) {
-            byte[] keptBeforeVectorIsOverwritten = readBlockAt(octets, at, width);
-            byte[] undone = cipher.encipher(keptBeforeVectorIsOverwritten);
-            for (int within = 0; within < width; within++) {
-                answer[at + within] = (byte) (undone[within] ^ vector[within]);
-            }
-            System.arraycopy(keptBeforeVectorIsOverwritten, 0, vector, 0, width);
-        }
-        return answer;
+    public static byte[] keepWholeBlocks(byte[] octets, int width) {
+        return Arrays.copyOf(octets, octets.length - octets.length % width);
     }
 
-    private static byte[] readBlockAt(byte[] octets, int at, int width) {
+    public static byte[] readBlockAt(byte[] octets, int at, int width) {
         byte[] block = new byte[width];
         System.arraycopy(octets, at, block, 0, width);
         return block;

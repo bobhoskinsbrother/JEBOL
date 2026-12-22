@@ -2,108 +2,15 @@ package org.jebol.domain.eval.crypto;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
-
-import java.math.BigInteger;
-import java.security.SecureRandom;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class WeierstrassCurveFromTheSourceTest {
-
-    static Stream<String> listEveryCurveCarriedHere() {
-        return WeierstrassCurve.namesCarriedHere().stream();
-    }
+class WeierstrassCurveFromTheSourceTest extends EveryCarriedCurveObeysTheGroupLaws {
 
     @Test
-    @DisplayName("every curve with two coordinates R3 names is carried here")
-    void carriesEveryCurveR3Names() {
-        assertThat(WeierstrassCurve.namesCarriedHere())
-                .containsExactlyInAnyOrder("secp192r1", "secp224r1", "secp256r1", "secp384r1",
-                        "secp521r1", "secp192k1", "secp224k1", "secp256k1", "bp256r1", "bp384r1", "bp512r1");
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("listEveryCurveCarriedHere")
-    @DisplayName("the generator is on the curve and has the order written beside it")
-    void placesTheGeneratorOnTheCurveWithTheStatedOrder(String name) {
-        WeierstrassCurve curve = WeierstrassCurve.findCurveNamed(name).orElseThrow();
-
-        assertThat(curve.hasValidGenerator())
-                .as("%s: a mistyped parameter would fail this and nothing else", name)
-                .isTrue();
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("listEveryCurveCarriedHere")
-    @DisplayName("and the arithmetic obeys the laws a group obeys")
-    void obeysTheGroupLaws(String name) {
-        WeierstrassCurve curve = WeierstrassCurve.findCurveNamed(name).orElseThrow();
-        SecureRandom randomly = new SecureRandom();
-        BigInteger first = curve.drawPrivateNumber(randomly);
-        BigInteger second = curve.drawPrivateNumber(randomly);
-
-        WeierstrassCurve.Point onePoint = curve.multiplyGenerator(first);
-        WeierstrassCurve.Point another = curve.multiplyGenerator(second);
-
-        assertThat(curve.holds(onePoint)).as("%s: a multiple is on the curve", name)
-                .isTrue();
-        assertThat(curve.addPoints(onePoint, another))
-                .as("%s: adding commutes", name)
-                .isEqualTo(curve.addPoints(another, onePoint));
-        assertThat(curve.multiplyGenerator(first.add(second).mod(curve.order())))
-                .as("%s: the generator's multiples add", name)
-                .isEqualTo(curve.addPoints(onePoint, another));
-        assertThat(curve.doublePoint(onePoint))
-                .as("%s: doubling is adding to itself", name)
-                .isEqualTo(curve.addPoints(onePoint, onePoint));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("listEveryCurveCarriedHere")
-    @DisplayName("and the exchange agrees from either side")
-    void agreesFromEitherSide(String name) {
-        WeierstrassCurve curve = WeierstrassCurve.findCurveNamed(name).orElseThrow();
-        SecureRandom randomly = new SecureRandom();
-        BigInteger hers = curve.drawPrivateNumber(randomly);
-        BigInteger his = curve.drawPrivateNumber(randomly);
-
-        assertThat(curve.multiply(curve.multiplyGenerator(his), hers))
-                .as("%s", name)
-                .isEqualTo(curve.multiply(curve.multiplyGenerator(hers), his));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("listEveryCurveCarriedHere")
-    @DisplayName("a point survives the round trip through the wire form")
-    void carriesAPointThroughTheWireForm(String name) {
-        WeierstrassCurve curve = WeierstrassCurve.findCurveNamed(name).orElseThrow();
-        WeierstrassCurve.Point point =
-                curve.multiplyGenerator(curve.drawPrivateNumber(new SecureRandom()));
-
-        byte[] written = new byte[1 + 2 * curve.coordinateWidth()];
-        written[0] = 0x04;
-        System.arraycopy(curve.writeCoordinateOnWire(point.x()), 0,
-                written, 1, curve.coordinateWidth());
-        System.arraycopy(curve.writeCoordinateOnWire(point.y()), 0,
-                written, 1 + curve.coordinateWidth(), curve.coordinateWidth());
-
-        assertThat(curve.pointFromWire(written)).as("%s", name)
-                .contains(point);
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("listEveryCurveCarriedHere")
-    @DisplayName("and a point that is not on the curve is refused rather than used")
-    void refusesAPointNotOnTheCurve(String name) {
-        WeierstrassCurve curve = WeierstrassCurve.findCurveNamed(name).orElseThrow();
-
-        byte[] written = new byte[1 + 2 * curve.coordinateWidth()];
-        written[0] = 0x04;
-        written[written.length - 1] = 0x01;
-
-        assertThat(curve.pointFromWire(written)).as("%s", name).isEmpty();
+    @DisplayName("the core carries the five curves with two coordinates that R3's Core product has")
+    void carriesTheFiveOfRebolsCore() {
+        assertThat(CarriedCurves.names())
+                .containsExactlyInAnyOrder("secp192r1", "secp224r1", "secp256r1", "secp384r1", "secp521r1");
     }
 }

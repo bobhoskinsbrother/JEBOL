@@ -51,10 +51,8 @@ class HandleFromTheSourceTest {
         @Test
         @DisplayName("and the kinds of handle are a catalogue, as an event's types are")
         void keepsTheKindsInACatalogue() {
-            assertThat(answerTo("true? find system/catalog/handles 'codec"))
-                    .isEqualTo("#(true)");
-            assertThat(answerTo("true? find system/catalog/handles 'rc4"))
-                    .isEqualTo("#(true)");
+            assertThat(answerTo("mold/flat system/catalog/handles"))
+                    .isEqualTo("\"[dhm rsa ecdh crypt port-state!]\"");
         }
 
         @Test

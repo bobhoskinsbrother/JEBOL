@@ -155,8 +155,8 @@ class WhatEachPortNativeDeclaresTest {
             query 1-Jan-2020 [year 1]                           | invalid-arg    | 1                           | _
             query #(i32! [1 2 3]) 'words                        | cannot-use     | words                       | #(vector!)
             query #(i32! [1 2 3]) [type nope]                   | invalid-arg    | nope                        | _
-            h: rc4/key #{0102} query h 'nope                    | cannot-use     | nope                        | #(handle!)
-            h: rc4/key #{0102} query h [type nope]              | invalid-arg    | nope                        | _
+            h: ecdh/init none 'secp256r1 query h 'nope          | cannot-use     | nope                        | #(handle!)
+            h: ecdh/init none 'secp256r1 query h [type nope]    | invalid-arg    | nope                        | _
             query system/ports/output 'words                    | invalid-arg    | words                       | _
             query system/ports/output [window-cols nope]        | invalid-arg    | nope                        | _
             query 'a 'size                                      | no-scheme      | a                           | _
@@ -256,8 +256,8 @@ class WhatEachPortNativeDeclaresTest {
                 unset? query 1-Jan-2020 'nope                      | #(true)
                 query 1-Jan-2020 [year nope]                       | [year: 2020 nope: _]
                 query 1-Jan-2020 [:month]                          | [1]
-                h: rc4/key #{0102} query h 'words                  | [type]
-                h: rc4/key #{0102} query h object!                 | make object! [type: 'rc4]
+                h: ecdh/init none 'secp256r1 query h 'words        | [type]
+                h: ecdh/init none 'secp256r1 query h object!       | make object! [type: 'ecdh]
                 query #(i32! [1 2 3]) [size :type]                 | [size: 32 integer!]
                 """)
         void answersWhatRebolAnswers(String source, String wanted, @TempDir Path directory) throws IOException {

@@ -204,7 +204,7 @@ class CommandsFromTheSourceTest {
         @Test
         @DisplayName("/DISPATCH takes any handle, as the C does, and answers the object")
         void dispatchTakesAnyHandle() {
-            assertThat(answerTo(AnInterpreter.create(), "object? load-extension/dispatch #{00} rc4/key #{0102}"))
+            assertThat(answerTo(AnInterpreter.create(), "object? load-extension/dispatch #{00} ecdh/init none 'secp256r1"))
                     .isEqualTo("#(true)");
         }
 
@@ -212,7 +212,7 @@ class CommandsFromTheSourceTest {
         @DisplayName("but a command made from an extension with no dispatcher is bad-extension")
         void refusesACommandWithoutADispatcher() {
             assertThat(readTheRefusalIn(AnInterpreter.create(), """
-                    ext: load-extension/dispatch #{00} rc4/key #{0102}
+                    ext: load-extension/dispatch #{00} ecdh/init none 'secp256r1
                     make command! reduce [[] ext 0]""")).startsWith("[bad-extension");
         }
     }

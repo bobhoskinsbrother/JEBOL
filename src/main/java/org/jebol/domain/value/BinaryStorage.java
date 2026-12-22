@@ -98,7 +98,6 @@ public final class BinaryStorage extends ProtectableStorage {
         length += incoming.length;
     }
 
-    /** Writes octets over what is there, growing if they reach past the end, as Rebol's own ports do even to a protected series. */
     public void overwriteThoughProtected(int oneBasedIndex, byte[] octets) {
         int end = oneBasedIndex - 1 + octets.length;
         if (end > bytes.length) {

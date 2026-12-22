@@ -1,7 +1,5 @@
 package org.jebol.application;
 
-import org.jebol.domain.host.ClipboardPort;
-import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.Lists;
 import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.BeforeAll;
@@ -11,25 +9,20 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jebol.application.RebolBugsTranscript.SEPARATOR;
 import static org.jebol.testing.OnEachTarget.elsewhere;
 import static org.jebol.testing.OnEachTarget.expected;
 import static org.jebol.testing.OnEachTarget.on;
 
 @ExtendWith(LetsGoOfHeldFiles.class)
 class TheRebolBugsTranscriptFromTheSourceTest {
-
-    private static final String SEPARATOR = " | ";
 
     private static final Set<String> NOT_PATCHED_IN_THE_FIXED_BUILD = Set.of("clipboard open twice");
 
@@ -77,59 +70,11 @@ class TheRebolBugsTranscriptFromTheSourceTest {
     private static Map<String, String> rebolFixed;
     private static Map<String, String> jebol;
 
-    private static final class AnEmptyClipboard implements ClipboardPort {
-
-        @Override
-        public Optional<String> read() {
-            return Optional.of("");
-        }
-
-        @Override
-        public boolean write(String text) {
-            return true;
-        }
-    }
-
     @BeforeAll
     static void runTheProbes(@TempDir Path root) throws IOException {
-        rebol = readTranscript(readResource("probes.txt"));
-        rebolFixed = readTranscript(readResource("probes-fixed.txt"));
-        TextFiles.write(root.resolve("probes.r3"), readResource("probes.r3"));
-        StringBuilder printed = new StringBuilder();
-        Interpreter interpreter = Interpreter.createOn(
-                AnInterpreter.standardPorts()
-                        .withFiles(LetsGoOfHeldFiles.rootFileSystem(root))
-                        .withClipboard(new AnEmptyClipboard()),
-                printed::append,
-                Bounds.standard()
-                        .grant(HostService.FILES)
-                        .grant(HostService.WORKING_DIRECTORY)
-                        .grant(HostService.CLIPBOARD)
-                        .grant(HostService.CONSOLE)
-                        .grant(HostService.NETWORK)
-                        .grant(HostService.WINDOWS)
-                        .withoutTimeLimit());
-        interpreter.run("do %probes.r3");
-        jebol = readTranscript(printed.toString());
-    }
-
-    private static String readResource(String name) throws IOException {
-        try (InputStream in = TheRebolBugsTranscriptFromTheSourceTest.class
-                .getResourceAsStream("/r3-bugs/" + name)) {
-            assertThat(in).as("/r3-bugs/%s is on the test class path", name).isNotNull();
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        }
-    }
-
-    private static Map<String, String> readTranscript(String text) {
-        Map<String, String> answers = new LinkedHashMap<>();
-        for (String line : text.split("\\R")) {
-            int split = line.indexOf(SEPARATOR);
-            if (split > 0) {
-                answers.put(line.substring(0, split), line.substring(split + SEPARATOR.length()));
-            }
-        }
-        return answers;
+        rebol = RebolBugsTranscript.recordedOnRebol();
+        rebolFixed = RebolBugsTranscript.recordedOnFixedRebol();
+        jebol = RebolBugsTranscript.printedHere(root);
     }
 
     @Test
@@ -147,10 +92,20 @@ class TheRebolBugsTranscriptFromTheSourceTest {
                 elsewhere(Map.of()));
         List<String> disagreeing = rebol.keySet().stream()
                 .filter(label -> !DELIBERATE.containsKey(label))
+                .filter(label -> !RebolBugsTranscript.needsCiphersPart(label))
                 .filter(label -> !answeredOtherwiseByR3.getOrDefault(label, rebol.get(label)).equals(jebol.get(label)))
                 .map(label -> label + SEPARATOR + "R3 " + answeredOtherwiseByR3.getOrDefault(label, rebol.get(label))
                         + SEPARATOR + "JEBOL " + jebol.get(label)).collect(Lists.snapshot());
         assertThat(disagreeing).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the nineteen probes of a cipher the core leaves out are refused, as R3's Core product refuses them")
+    void refusesTheCiphersTheCoreLeavesOut() {
+        List<String> refused = rebol.keySet().stream()
+                .filter(RebolBugsTranscript::needsCiphersPart)
+                .filter(label -> jebol.get(label).startsWith("[error invalid-spec ")).collect(Lists.snapshot());
+        assertThat(refused).hasSize(19);
     }
 
     @Test

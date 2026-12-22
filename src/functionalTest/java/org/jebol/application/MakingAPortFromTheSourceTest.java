@@ -61,9 +61,9 @@ class MakingAPortFromTheSourceTest {
     @DisplayName("a url names its scheme, and the rest of the url is spec too")
     void takesTheSchemeAUrlNames() {
         assertThat(answerTo("""
-                p: make port! crypt://AES-128-CBC#decrypt
+                p: make port! crypt://AES-128-GCM#decrypt
                 reduce [p/spec/scheme p/spec/algorithm p/spec/direction]"""))
-                .isEqualTo("[crypt AES-128-CBC decrypt]");
+                .isEqualTo("[crypt AES-128-GCM decrypt]");
     }
 
     @Test

@@ -4657,9 +4657,13 @@ rule ModifyingSomethingThatNamesNoFieldChangesNothing {
     ensures: the_port_is_unchanged()
 }
 
--- A value the field cannot hold answers false rather than raising. The port
--- is unchanged and the caller is told so, which is what lets a script offer a
--- cipher and fall back when the build has not got it.
+-- A value the field cannot hold answers false rather than raising, which is
+-- what lets a script offer a cipher and fall back when the build has not got it.
+--
+-- The field keeps its old value, but the cipher may still start again: it does
+-- for any refused key or vector, and for a direction or algorithm given as a
+-- word this build does not know. Given as anything but a word, those two
+-- change nothing.
 rule AValueACipherPortFieldCannotHoldAnswersFalse {
     when: EvaluateCall(modify, target, field, value)
     requires: names_a_cipher_port(target)
@@ -4667,7 +4671,51 @@ rule AValueACipherPortFieldCannotHoldAnswersFalse {
     requires: not the_field_can_hold(field, value)
 
     ensures: CallResult(value: false)
-    ensures: the_port_is_unchanged()
+    ensures: the_field_keeps_its_value(field)
+}
+
+rule ARefusedChangeOfCipherStillStartsItAgain {
+    when: EvaluateCall(modify, target, field, value)
+    requires: names_a_cipher_port(target)
+    requires: field in {key, iv, init_vector}
+        or (field in {direction, algorithm} and is_word(value))
+    requires: not the_field_can_hold(field, value)
+
+    ensures: the_next_write_starts_the_cipher_again()
+    ensures: a_read_before_that_write_answers(none)
+}
+
+-- Until that write the old message is still there: READ hides it and TAKE
+-- finishes it with the cipher it was written to.
+rule TakingAfterAChangeFinishesTheOldMessage {
+    when: EvaluateCall(take, target)
+    requires: names_a_cipher_port(target)
+    requires: a_field_was_changed_since_the_last_write()
+
+    ensures: CallResult(value: the_old_message_finished_and_not_yet_read())
+}
+
+-- CCM finishes with each write, so a port on it has nothing to pad. A port
+-- moved from CCM to a cipher that makes no tag still never pads, as in R3, and
+-- what does not fill a block waits for the next write.
+rule APortThatWasOnCcmNeverPads {
+    when: EvaluateCall(update, target)
+    requires: names_a_cipher_port(target)
+    requires: the_last_cipher_with_a_mode_of_its_own() = counter_with_cbc_mac
+    requires: the_port_holds_a_partial_block()
+
+    ensures: the_partial_block_is_still_held()
+}
+
+-- Finishing a message twice makes a second tag, unlike the first.
+rule TakingAgainFromAnAuthenticatedCipherMakesAnotherTag {
+    when: EvaluateCall(take, target)
+    requires: names_a_cipher_port(target)
+    requires: the_cipher_authenticates()
+    requires: not the_cipher_is_counter_with_cbc_mac()
+    requires: the_message_was_already_taken()
+
+    ensures: CallResult(value: another_tag_unlike_the_first())
 }
 
 -- Closing forgets the cipher, and every action on a closed cipher port is
@@ -16326,6 +16374,18 @@ rule EcdhInitMakesAKeyPairOnANamedCurve {
     ensures: CallResult(value: a_context_handle_of_type(ecdh))
 }
 
+-- Given a released handle, /INIT fills that one again and returns it. Given
+-- anything else, a key still in use included, it makes a new handle.
+rule EcdhInitRefillsAReleasedHandle {
+    when: EvaluateCall(ecdh, key)
+    requires: the_call_asked_for_init()
+    requires: is_a_released_ecdh_handle(key)
+    requires: the_named_curve_is_one_this_build_has()
+
+    ensures: CallResult(value: key)
+    ensures: the_key_pair_in(key) = a_new_key_pair_on(the_named_curve())
+}
+
 -- A curve this build has not got answers NONE rather than raising, as
 -- DH-INIT does for parameters it cannot use.
 rule EcdhAnswersNoneForACurveItHasNot {
@@ -16454,14 +16514,17 @@ rule EcdsaSignAnswersAnAsn1Signature {
     ensures: CallResult(value: an_asn1_sequence_of_two_numbers())
 }
 
--- Signing is randomised, unlike RSA's. Each signature draws a fresh number,
--- so the same data signed twice under one key gives two different answers and
--- both verify. A caller comparing two signatures for equality is testing the
--- wrong thing.
-rule EcdsaSignIsRandomised {
-    when: signing_the_same_hash_twice_under_one_key()
-    ensures: the_two_signatures_differ = true
-    ensures: both_verify = true
+-- Signing puts a new key pair in the handle first, and signs with that. So the
+-- public point has to be read after signing: one published before does not
+-- verify the signature, and signing again stops the last signature verifying.
+-- This is R3's behaviour, and JEBOL copies it.
+rule EcdsaSignPutsANewKeyInTheHandle {
+    when: EvaluateCall(ecdsa, key, hash)
+    requires: the_call_asked_for_sign()
+    requires: is_an_unreleased_ecdh_handle(key)
+
+    ensures: the_key_pair_in(key) = a_new_key_pair_on_the_same_curve()
+    ensures: the_signature_verifies_with(the_key_pair_in(key))
 }
 
 -- /VERIFY answers TRUE when the signature holds, and NONE when it does not.
@@ -16503,25 +16566,65 @@ rule EcdsaVerifyTakesAPublishedPointAsWellAsAHandle {
             CallResult(value: none)
 }
 
--- Eight of the thirteen curves are computed here rather than by the host
--- runtime, because a JVM stopped serving them.
+-- A point is of no use without the name of its curve, so /CURVE is required
+-- with one. The name is checked against all thirteen of R3's curves whether or
+-- not this build carries it: a word that names none raises, and a curve that is
+-- not carried, or a point that is not on the curve named, returns none.
+rule EcdsaWithAPointNeedsItsCurveNamed {
+    when: EvaluateCall(ecdsa, key, hash)
+    requires: is_binary(key)
+    requires: not the_call_named_a_curve()
+
+    ensures: CallFails(error: missing_arg)
+}
+
+rule EcdsaWithAPointRefusesAWordThatNamesNoCurve {
+    when: EvaluateCall(ecdsa, key, hash)
+    requires: is_binary(key)
+    requires: the_call_named_a_curve()
+    requires: not names_one_of_the_thirteen_curves(the_named_curve())
+
+    ensures: CallFails(error: invalid_arg, about: the_named_curve())
+}
+
+-- A point holds no private number, so signing with one makes a key for that
+-- call alone. Nobody can verify the signature.
+rule EcdsaSignWithAPointUsesAKeyMadeForTheCall {
+    when: EvaluateCall(ecdsa, key, hash)
+    requires: is_binary(key)
+    requires: the_call_asked_for_sign()
+    requires: the_point_is_on(the_named_curve())
+
+    ensures: CallResult(value: an_asn1_sequence_of_two_numbers())
+}
+
+rule EcdsaRefusesAHandleOfAnotherTypeOrAReleasedKey {
+    when: EvaluateCall(ecdsa, key, hash)
+    requires: not is_binary(key)
+    requires: not is_an_unreleased_ecdh_handle(key)
+
+    ensures: CallFails(error: invalid_handle)
+}
+
+rule EcdsaAskedToSignAndVerifyAnswersNone {
+    when: EvaluateCall(ecdsa, key, hash)
+    requires: the_call_asked_for_sign() and the_call_asked_for_verify()
+
+    ensures: CallResult(value: none)
+}
+
+-- The core carries the five NIST curves and the two exchange curves. The three
+-- Koblitz and three Brainpool curves are an optional part's. The arithmetic is
+-- JEBOL's own for all of them, so a curve does not depend on the host.
 --
--- secp192r1, secp224r1, secp192k1, secp224k1, secp256k1 and the three
--- Brainpool curves were withdrawn from the JDK's own provider, which refuses
--- them by name and refuses them again when the parameters are handed over
--- explicitly. The alternative to carrying the parameters and the arithmetic is
--- eight of thirteen curves answering none, and a catalogue that names them
--- anyway.
---
--- Nothing about the language changes with who does the multiplying. The point
--- is published the same way, the secret is the same coordinate, and a
--- signature is the same DER pair -- which is the property worth testing, and
--- it is tested by having a real Rebol verify what this build signed and the
--- other way about.
-rule TheCurvesTheHostDroppedAreComputedHere {
+-- The point is published the same way whichever curve it is on, the secret is
+-- the same coordinate and a signature is the same DER pair. That is tested by
+-- having a real Rebol verify what this build signed, and the other way about.
+rule EveryCarriedCurveIsComputedHere {
     when: EvaluateCall(ecdh, key)
     requires: the_call_asked_for_init()
-    requires: the_named_curve_is_one_the_host_runtime_dropped()
+    requires: the_named_curve_is_one_this_build_has()
+    requires: the_curve_takes_both_coordinates(key)
 
     ensures: CallResult(datatype: handle)
     ensures: the_published_point_is(uncompressed_with_both_coordinates)
@@ -17795,20 +17898,19 @@ rule TheBootFlagCatalogueNamesWhatAFlagMayBe {
     ensures: the_entries_do_not_depend_on_how_the_interpreter_was_started()
 }
 
--- CIPHERS and FILTERS are empty here, and empty is the honest answer rather
--- than a missing field.
+-- CIPHERS, ELLIPTIC-CURVES and FILTERS name what this build carries, in R3's
+-- order, and nothing else.
 --
--- A real 3.22.1 lists forty-two ciphers and fifteen resize filters, and both
--- lists describe a port this build has not got: there is no block cipher
--- here, and RESIZE samples one way with no choice of filter. Naming them
--- would be the catalogue lying about what asking for one would do. The field
--- exists so a script reading it gets an empty list instead of a path failure,
--- and it grows when the capability does.
-rule TheCipherAndFilterCataloguesAreEmptyUntilThereIsSomethingToName {
+-- The core has the six AES ciphers in codebook and Galois modes, the five NIST
+-- curves and the two exchange curves, and no filter, as R3's Core product has.
+-- With the optional parts there are forty-two ciphers, thirteen curves and
+-- fifteen filters, as in R3's Bulk. A name in one of these lists is a promise
+-- that asking for it works.
+rule TheCipherCurveAndFilterCataloguesNameWhatIsCarried {
     when: ReadSystemCatalogue(name)
-    requires: name in [ciphers, filters]
+    requires: name in [ciphers, elliptic_curves, filters]
     ensures: CallResult(datatype: block)
-    ensures: is_empty(result)
+    ensures: every_name_in(result).is_carried_by_this_build
 }
 
 -- SYSTEM/LOCALE names the days and months, because a date formatted for a

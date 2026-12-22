@@ -286,7 +286,7 @@ class RsaFromTheSourceTest {
         @DisplayName("a handle of another type is invalid-handle")
         void aHandleOfAnotherTypeIsRefused() {
             assertThat(answerTo("""
-                    e: try [rsa/encrypt (rc4/key #{01}) msg] e/id"""))
+                    e: try [rsa/encrypt (ecdh/init none 'secp256r1) msg] e/id"""))
                     .isEqualTo("invalid-handle");
         }
 

@@ -473,7 +473,7 @@ class ExtensionsFromTheSourceTest {
         void refuseAnotherKind() {
             Interpreter interpreter = makeAnInterpreterWith(sessions());
 
-            assertThat(readTheRefusalIn(interpreter, "session-label rc4/key #{00}")).startsWith("[invalid-handle");
+            assertThat(readTheRefusalIn(interpreter, "session-label ecdh/init none 'secp256r1")).startsWith("[invalid-handle");
         }
     }
 
@@ -757,15 +757,15 @@ class ExtensionsFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("a handle whose held object has no fields refuses reads and sets as R3 does, rc4's included")
+        @DisplayName("a handle whose held object has no fields refuses reads and sets as R3 does, ECDH's included")
         void refusesFieldsOnAnyContextHandle() {
             Interpreter interpreter = makeAnInterpreterWith(demo());
 
-            assertThat(readTheFailure(interpreter, "k: rc4/key #{0102} k/finished"))
+            assertThat(readTheFailure(interpreter, "k: ecdh/init none 'secp256r1 k/finished"))
                     .isEqualTo("[invalid-path k/finished finished]");
-            assertThat(readTheFailure(interpreter, "k: rc4/key #{0102} k/finished: 1"))
+            assertThat(readTheFailure(interpreter, "k: ecdh/init none 'secp256r1 k/finished: 1"))
                     .isEqualTo("[bad-path-set k/finished: finished]");
-            assertThat(answerTo(interpreter, "k: rc4/key #{0102} k/type")).isEqualTo("rc4");
+            assertThat(answerTo(interpreter, "k: ecdh/init none 'secp256r1 k/type")).isEqualTo("ecdh");
         }
 
         @Test
@@ -791,8 +791,8 @@ class ExtensionsFromTheSourceTest {
         @Test
         @DisplayName("a handle another part of Rebol made answers its kind")
         void answersAnyHandlesKind() {
-            assertThat(answerTo(makeAnInterpreterWith(asking()), "kind-of-handle rc4/key #{00}"))
-                    .isEqualTo("rc4");
+            assertThat(answerTo(makeAnInterpreterWith(asking()), "kind-of-handle ecdh/init none 'secp256r1"))
+                    .isEqualTo("ecdh");
         }
 
         @Test

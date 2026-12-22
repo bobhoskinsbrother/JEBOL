@@ -141,8 +141,8 @@ class DiffieHellmanFromTheSourceTest {
         @Test
         @DisplayName("a handle of another type answers none, which the C doubts in a comment")
         void answerNoneForAHandleOfAnotherType() {
-            assertThat(answerTo("none? dh/public rc4/key #{01}")).isEqualTo(TRUE);
-            assertThat(answerTo("none? dh/secret (rc4/key #{01}) #{02}")).isEqualTo(TRUE);
+            assertThat(answerTo("none? dh/public ecdh/init none 'secp256r1")).isEqualTo(TRUE);
+            assertThat(answerTo("none? dh/secret (ecdh/init none 'secp256r1) #{02}")).isEqualTo(TRUE);
         }
 
         @Test

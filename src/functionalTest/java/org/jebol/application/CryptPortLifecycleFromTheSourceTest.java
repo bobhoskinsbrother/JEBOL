@@ -49,20 +49,20 @@ class CryptPortLifecycleFromTheSourceTest {
     @DisplayName("the url form names the algorithm, and its fragment the direction")
     void namesTheAlgorithmAndTheDirectionInTheUrlForm() {
         assertThat(answerTo("""
-                p: open crypt://AES-128-CBC#decrypt
+                p: open crypt://AES-128-GCM#decrypt
                 reduce [p/spec/algorithm p/spec/direction]"""))
-                .isEqualTo("[AES-128-CBC decrypt]");
+                .isEqualTo("[AES-128-GCM decrypt]");
         assertThat(answerTo("""
-                p: open crypt://AES-128-CBC
+                p: open crypt://AES-128-GCM
                 p/spec/direction""")).isEqualTo("encrypt");
     }
 
     @Test
     @DisplayName("a direction that is neither encrypting nor decrypting is refused")
     void refusesADirectionThatIsNeither() {
-        assertThat(readTheErrorIdFrom("open crypt://AES-128-CBC#sideways"))
+        assertThat(readTheErrorIdFrom("open crypt://AES-128-GCM#sideways"))
                 .isEqualTo("invalid-spec");
-        assertThat(readTheErrorArgumentFrom("open crypt://AES-128-CBC#sideways"))
+        assertThat(readTheErrorArgumentFrom("open crypt://AES-128-GCM#sideways"))
                 .isEqualTo("\"sideways\"");
     }
 
@@ -71,11 +71,11 @@ class CryptPortLifecycleFromTheSourceTest {
     void keepsTheKeyAndTheVectorOutOfTheSpecification() {
         assertThat(answerTo(String.format("""
                 p: open make port! [
-                    scheme: 'crypt algorithm: 'AES-128-CBC
+                    scheme: 'crypt algorithm: 'AES-128-GCM
                     key: %s init-vector: %s
                 ]
                 reduce [p/spec/key p/spec/init-vector p/spec/ref]""", KEY, VECTOR)))
-                .isEqualTo("[_ _ crypt://AES-128-CBC#encrypt]");
+                .isEqualTo("[_ _ crypt://AES-128-GCM#encrypt]");
     }
 
     @Test
@@ -83,12 +83,12 @@ class CryptPortLifecycleFromTheSourceTest {
     void keepsTheKeySomewhere() {
         assertThat(answerTo(String.format("""
                 p: open make port! [
-                    scheme: 'crypt algorithm: 'AES-128-CBC
+                    scheme: 'crypt algorithm: 'AES-128-GCM
                     key: %s init-vector: %s
                 ]
                 write p %s
                 enbase/flat read p 16""", KEY, VECTOR, BLOCK)))
-                .isEqualTo("\"7649ABAC8119B246CEE98E9B12E9197D\"");
+                .isEqualTo("\"26DC8371A5FF7B697D604F8B955E733B\"");
     }
 
     @Test
@@ -105,10 +105,10 @@ class CryptPortLifecycleFromTheSourceTest {
     @Test
     @DisplayName("opening a port that is already open is refused")
     void refusesOpeningAnOpenPort() {
-        assertThat(readTheErrorIdFrom(openOn("AES-128-CBC") + "open p"))
+        assertThat(readTheErrorIdFrom(openOn("AES-128-GCM") + "open p"))
                 .isEqualTo("already-open");
-        assertThat(readTheErrorArgumentFrom(openOn("AES-128-CBC") + "open p"))
-                .isEqualTo("crypt://AES-128-CBC#encrypt");
+        assertThat(readTheErrorArgumentFrom(openOn("AES-128-GCM") + "open p"))
+                .isEqualTo("crypt://AES-128-GCM#encrypt");
     }
 
     @Test
@@ -117,18 +117,18 @@ class CryptPortLifecycleFromTheSourceTest {
         for (String action : new String[] {
                 "write p #{00}", "read p", "update p", "take p",
                 "modify p 'key " + KEY, "close p"}) {
-            assertThat(readTheErrorIdFrom(openOn("AES-128-CBC") + "close p\n" + action))
+            assertThat(readTheErrorIdFrom(openOn("AES-128-GCM") + "close p\n" + action))
                     .as(action).isEqualTo("not-open");
         }
-        assertThat(readTheErrorArgumentFrom(openOn("AES-128-CBC") + "close p\nread p"))
-                .isEqualTo("crypt://AES-128-CBC#encrypt");
+        assertThat(readTheErrorArgumentFrom(openOn("AES-128-GCM") + "close p\nread p"))
+                .isEqualTo("crypt://AES-128-GCM#encrypt");
     }
 
     @Test
     @DisplayName("asking whether a closed port is open raises rather than answering")
     void raisesOnAskingWhetherAClosedPortIsOpen() {
-        assertThat(answerTo(openOn("AES-128-CBC") + "open? p")).isEqualTo("#(true)");
-        assertThat(readTheErrorIdFrom(openOn("AES-128-CBC") + "close p\nopen? p"))
+        assertThat(answerTo(openOn("AES-128-GCM") + "open? p")).isEqualTo("#(true)");
+        assertThat(readTheErrorIdFrom(openOn("AES-128-GCM") + "close p\nopen? p"))
                 .isEqualTo("not-open");
     }
 
@@ -136,37 +136,37 @@ class CryptPortLifecycleFromTheSourceTest {
     @DisplayName("only bytes can be written to it")
     void writesOnlyBytes() {
         for (String data : new String[] {"{hello}", "5", "none", "[1 2 3]", "1.5"}) {
-            assertThat(readTheErrorIdFrom(openOn("AES-128-CBC") + "write p " + data))
+            assertThat(readTheErrorIdFrom(openOn("AES-128-GCM") + "write p " + data))
                     .as(data).isEqualTo("feature-na");
         }
-        assertThat(readTheErrorArgumentFrom(openOn("AES-128-CBC") + "write p 5"))
-                .isEqualTo("crypt://AES-128-CBC#encrypt");
+        assertThat(readTheErrorArgumentFrom(openOn("AES-128-GCM") + "write p 5"))
+                .isEqualTo("crypt://AES-128-GCM#encrypt");
     }
 
     @Test
     @DisplayName("a field that is not a word changes nothing and is not refused")
     void changesNothingForAFieldThatIsNotAWord() {
-        assertThat(answerTo(openOn("AES-128-CBC") + "port? modify p none 1"))
+        assertThat(answerTo(openOn("AES-128-GCM") + "port? modify p none 1"))
                 .isEqualTo("#(true)");
     }
 
     @Test
     @DisplayName("a field the port has not got is refused, and named")
     void refusesAFieldThePortHasNotGot() {
-        assertThat(readTheErrorIdFrom(openOn("AES-128-CBC") + "modify p 'nonsense 1"))
+        assertThat(readTheErrorIdFrom(openOn("AES-128-GCM") + "modify p 'nonsense 1"))
                 .isEqualTo("invalid-arg");
-        assertThat(readTheErrorArgumentFrom(openOn("AES-128-CBC") + "modify p 'nonsense 1"))
+        assertThat(readTheErrorArgumentFrom(openOn("AES-128-GCM") + "modify p 'nonsense 1"))
                 .isEqualTo("nonsense");
     }
 
     @Test
     @DisplayName("a value a field cannot hold answers false")
     void answersFalseForAValueAFieldCannotHold() {
-        assertThat(answerTo(openOn("AES-128-CBC") + "modify p 'direction 'sideways"))
+        assertThat(answerTo(openOn("AES-128-GCM") + "modify p 'direction 'sideways"))
                 .isEqualTo("#(false)");
-        assertThat(answerTo(openOn("AES-128-CBC") + "modify p 'algorithm 'NOPE"))
+        assertThat(answerTo(openOn("AES-128-GCM") + "modify p 'algorithm 'NOPE"))
                 .isEqualTo("#(false)");
-        assertThat(answerTo(openOn("AES-128-CBC") + """
+        assertThat(answerTo(openOn("AES-128-GCM") + """
                 modify p 'init-vector {abc}""")).isEqualTo("#(false)");
     }
 
@@ -183,12 +183,12 @@ class CryptPortLifecycleFromTheSourceTest {
     @Test
     @DisplayName("IV is the other spelling of INIT-VECTOR")
     void ivIsTheOtherSpellingOfInitVector() {
-        assertThat(answerTo(openOn("AES-128-CBC") + String.format("""
+        assertThat(answerTo(openOn("AES-128-GCM") + String.format("""
                 modify p 'key %s
                 modify p 'iv %s
                 write p %s
                 enbase/flat read p 16""", KEY, VECTOR, BLOCK)))
-                .isEqualTo("\"7649ABAC8119B246CEE98E9B12E9197D\"");
+                .isEqualTo("\"26DC8371A5FF7B697D604F8B955E733B\"");
     }
 
     @Test

@@ -1,0 +1,40 @@
+Rebol []
+show: func [label code /local r][
+    r: try code
+    print [reduce label "|" either error? :r [mold reduce [r/type r/id r/arg1 r/arg2]] [copy/part mold/flat :r 150]]
+]
+print ["curves" mold/flat system/catalog/elliptic-curves]
+hash: checksum "a" 'sha256
+foreach c [secp192r1 secp224r1 secp256r1 secp384r1 secp521r1 curve25519 curve448 secp192k1 secp224k1 secp256k1 bp256r1 bp384r1 bp512r1 nonsense][
+    show ["init" c] [type? ecdh/init none c]
+    show ["init over another" c] [k: ecdh/init none 'secp256r1 r: ecdh/init k c reduce [type? r same? :r k ecdh/curve k if r [ecdh/curve r] length? ecdh/public k]]
+    show ["generate" c] [generate c]
+    show ["sign" c] [k: ecdh/init none c type? ecdsa/sign k hash]
+    show ["verify" c] [k: ecdh/init none c s: ecdsa/sign k hash ecdsa/verify/curve (ecdh/public k) hash s c]
+    show ["verify nonsense" c] [ecdsa/verify/curve #{04} #{01} #{02} c]
+]
+k: ecdh/init none 'secp256r1
+show ["init with curve"] [ecdh/init/curve none 'secp384r1]
+show ["init with public"] [length? ecdh/init/public none 'secp384r1]
+show ["init with secret"] [length? ecdh/init/secret none 'secp256r1 ecdh/public k]
+show ["init with curve and public"] [ecdh/init/curve/public none 'secp256r1]
+show ["curve with public"] [ecdh/curve/public k]
+show ["init with curve over another"] [reduce [ecdh/init/curve k 'secp384r1 ecdh/curve k]]
+show ["init after release"] [release k ecdh/init k 'secp384r1 reduce [ecdh/curve k length? ecdh/public k]]
+show ["codec handle signs"] [ecdsa/sign system/codecs/text/entry hash]
+show ["codec handle verifies"] [ecdsa/verify system/codecs/text/entry hash #{01}]
+show ["released key signs"] [k: ecdh/init none 'secp256r1 release k ecdsa/sign k hash]
+show ["released key verifies"] [ecdsa/verify k hash #{01}]
+k: ecdh/init none 'secp256r1
+point: ecdh/public k
+show ["point verifies without a curve"] [ecdsa/verify point hash #{01}]
+show ["point signs without a curve"] [ecdsa/sign point hash]
+show ["point signs on nonsense"] [ecdsa/sign/curve point hash 'nonsense]
+show ["point signs on its curve"] [type? ecdsa/sign/curve point hash 'secp256r1]
+show ["point signs on another curve"] [ecdsa/sign/curve point hash 'secp384r1]
+show ["nonsense point signs"] [ecdsa/sign/curve #{04} hash 'secp256r1]
+show ["key with a nonsense curve"] [type? ecdsa/sign/curve k hash 'nonsense]
+show ["neither refinement signs"] [type? ecdsa k hash]
+show ["sign and verify at once"] [s: ecdsa/sign k hash ecdsa/sign/verify k hash s]
+show ["nonsense signature"] [ecdsa/verify k hash #{01}]
+show ["codec handle publishes"] [ecdh/public system/codecs/text/entry]

@@ -28,8 +28,7 @@ class NamedCurvesAgreeWithTheJdkTest {
     @ValueSource(strings = {"secp256r1", "secp384r1", "secp521r1"})
     @DisplayName("the curve is carried here, its generator on it with the stated order")
     void carriesCurve(String name) {
-        assertThat(WeierstrassCurve.findCurveNamed(name)).isPresent();
-        assertThat(WeierstrassCurve.findCurveNamed(name).orElseThrow().hasValidGenerator()).isTrue();
+        assertThat(CarriedCurves.named(name).map(WeierstrassCurve::hasValidGenerator)).contains(true);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -54,7 +53,7 @@ class NamedCurvesAgreeWithTheJdkTest {
     void signsWhatTheJdkVerifies(String name) throws Exception {
         EllipticCurveKey ours = EllipticCurveKey.onCurve(name).orElseThrow();
         byte[] hash = hashOfLength(32, name.hashCode());
-        byte[] signature = ours.sign(hash).orElseThrow();
+        byte[] signature = ours.signWithNewKey(hash).orElseThrow();
         PublicKey published = jdkPublicKeyAt(ours.publishPoint(), name);
 
         assertThat(jdkVerifies(published, hash, signature)).isTrue();

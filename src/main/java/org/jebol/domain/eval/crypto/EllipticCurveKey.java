@@ -2,6 +2,7 @@ package org.jebol.domain.eval.crypto;
 
 import java.math.BigInteger;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -75,7 +76,7 @@ public final class EllipticCurveKey implements ReleasableKey {
     }
 
     public static Optional<EllipticCurveKey> onCurve(String curveName) {
-        Optional<WeierstrassCurve> carriedHere = WeierstrassCurve.findCurveNamed(curveName);
+        Optional<WeierstrassCurve> carriedHere = CarriedCurves.named(curveName);
         if (carriedHere.isPresent()) {
             WeierstrassCurve curve = carriedHere.get();
             BigInteger privateNumber = curve.drawPrivateNumber(RANDOMLY);
@@ -120,8 +121,8 @@ public final class EllipticCurveKey implements ReleasableKey {
         return exchangedHere.agree(scalar, peersPoint);
     }
 
-    public Optional<byte[]> sign(byte[] hash) {
-        if (handedBack || !hasTwoCoordinates()) {
+    public Optional<byte[]> signWithNewKey(byte[] hash) {
+        if (handedBack || !startAgainOn(curveName) || !hasTwoCoordinates()) {
             return Optional.empty();
         }
         BigInteger[] pair = computedHere.signOver(privateNumber, hash, RANDOMLY);
@@ -140,11 +141,18 @@ public final class EllipticCurveKey implements ReleasableKey {
     public static boolean verifiesWithPublishedPoint(
             byte[] point, String curveName, byte[] hash, byte[] signature) {
 
-        return WeierstrassCurve.findCurveNamed(curveName)
+        return CarriedCurves.named(curveName)
                 .flatMap(curve -> curve.pointFromWire(point)
                         .flatMap(theirs -> readTwoIntegersFrom(signature)
                                 .filter(pair -> curve.verifiesSignature(theirs, hash, pair[0], pair[1]))))
                 .isPresent();
+    }
+
+    public static Optional<byte[]> signOnCurveOfPoint(byte[] point, String curveName, byte[] hash) {
+        return CarriedCurves.named(curveName)
+                .flatMap(curve -> curve.pointFromWire(point))
+                .flatMap(accepted -> onCurve(curveName))
+                .flatMap(key -> key.signWithNewKey(hash));
     }
 
     private static final int DER_SEQUENCE = 0x30;
@@ -205,6 +213,12 @@ public final class EllipticCurveKey implements ReleasableKey {
         }
         return Optional.of(new BigInteger(
                 Arrays.copyOfRange(written, at + 2, at + 2 + length)));
+    }
+
+    public static List<String> carriedCurveNames() {
+        List<String> names = new ArrayList<>(curveNamesInCataloguesOrder());
+        names.removeIf(name -> CarriedCurves.named(name).isEmpty() && MontgomeryCurve.named(name).isEmpty());
+        return List.copyOf(names);
     }
 
     public static List<String> curveNamesInCataloguesOrder() {

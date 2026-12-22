@@ -74,6 +74,18 @@ class TheShippedJarCarriesTheOptionalModulesEndToEndTest {
                 "64", "3SSIR @:E^");
     }
 
+    @Test
+    @DisplayName("and every cipher and curve of R3's Bulk product, RC4 among them")
+    void carriesCiphersAndCurves() throws Exception {
+        assertThat(linesPrintedBy("""
+                print [length? system/catalog/ciphers length? system/catalog/elliptic-curves]
+                print mold system/catalog/handles
+                p: open crypt://chacha20 print p/spec/algorithm
+                print ecdh/curve ecdh/init none 'bp512r1
+                print mold rc4/stream rc4/key #{01} #{0102}""")).containsExactly(
+                "42 13", "[rc4 dhm rsa ecdh crypt port-state!]", "chacha20", "bp512r1", "#{070A}");
+    }
+
     private static List<String> linesPrintedBy(String source) throws Exception {
         Process running = new ProcessBuilder(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),

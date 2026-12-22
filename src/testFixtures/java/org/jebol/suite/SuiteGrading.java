@@ -5,12 +5,14 @@ import org.jebol.application.Interpreter;
 import org.jebol.application.OptionalLibraryFile;
 import org.jebol.application.PlatformUnderTest;
 import org.jebol.application.ScriptOutcome;
+import org.jebol.domain.cipher.OptionalCiphers;
 import org.jebol.domain.eval.OptionalBase;
 import org.jebol.domain.eval.OptionalCompression;
 import org.jebol.domain.eval.OptionalCompressions;
 import org.jebol.domain.eval.OptionalDigests;
 import org.jebol.domain.eval.OptionalNatives;
 import org.jebol.domain.eval.OptionalNativesFound;
+import org.jebol.domain.eval.crypto.OptionalCurves;
 import org.jebol.domain.value.Lists;
 import org.jebol.testing.TestTarget;
 
@@ -192,7 +194,9 @@ final class SuiteGrading {
                         OptionalNativesFound.found().stream().map(OptionalNatives::partName),
                         listModulesOptionalFilesCarry(),
                         listPartsProviding(OptionalDigests.class),
-                        listPartsProviding(OptionalBase.class))
+                        listPartsProviding(OptionalBase.class),
+                        listPartsProviding(OptionalCiphers.class),
+                        listPartsProviding(OptionalCurves.class))
                 .flatMap(names -> names)
                 .collect(Collectors.toUnmodifiableSet());
     }
