@@ -52,11 +52,7 @@ class TheSchemesRebolDeclaresFromTheSourceTest {
     }
 
     private static String readTheBorrowedPortFile() {
-        return readTheBorrowedFile("sys-ports.reb");
-    }
-
-    private static String readTheBorrowedFile(String name) {
-        return readResource("/org/jebol/mezz/" + name);
+        return readResource("/org/jebol/mezz/sys-ports.reb");
     }
 
     private static String readResource(String path) {
@@ -105,7 +101,6 @@ class TheSchemesRebolDeclaresFromTheSourceTest {
         @DisplayName("nothing is registered that Rebol does not declare, bar the protocols and the build's own")
         void inventNothingBesideBundled() {
             List<String> allowed = new ArrayList<>(listTheSchemesTheLibraryDeclares());
-            allowed.addAll(listTheSchemesTheOptionalSysFilesDeclare());
             allowed.addAll(listBuildsOwnSchemes());
             String registered = answerTo("mold sort copy words-of system/schemes");
             for (String name : registered
@@ -117,20 +112,12 @@ class TheSchemesRebolDeclaresFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("the optional MIDI file declares midi, and it is registered")
-        void takeMidiFromTheMidiFile() {
-            assertThat(listTheSchemesTheOptionalSysFilesDeclare()).containsExactly("midi");
-            assertThat(answerTo("object? get in system/schemes (quote midi)")).isEqualTo("#(true)");
-        }
-
-        private List<String> listTheSchemesTheOptionalSysFilesDeclare() {
-            List<String> declared = new ArrayList<>();
-            for (String line : readTheBorrowedFile("sys-ports-midi.reb").split("\n")) {
-                if (line.startsWith("\tname: '")) {
-                    declared.add(line.substring("\tname: '".length()).trim());
-                }
-            }
-            return declared;
+        @DisplayName("MIDI is R3's Bulk product's, so the core has no such scheme, and keeps the standard spec R3 keeps")
+        void leaveMidiToItsPart() {
+            assertThat(answerTo("""
+                    failure: try [open midi://1]
+                    reduce [failure/id failure/arg1 find words-of system/schemes 'midi
+                        object? system/standard/port-spec-midi]""")).isEqualTo("[no-scheme midi _ #(true)]");
         }
 
         private static List<String> listTheProtocolsTheLibraryBrings() {

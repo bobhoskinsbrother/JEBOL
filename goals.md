@@ -35,10 +35,9 @@ What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
 
 - *View:* the window functions, from `show` and `cursor` to `size-text` and
   `request-color`, with `view-funcs.reb`, `r3-gui.reb` and what they load.
-- *MIDI:* the `midi://` scheme and `sys-ports-midi.reb`.
 
-Nothing is left to do for the other two devices. R3's Core has the `serial`
-scheme too, and JEBOL has no audio device.
+Nothing is left to do for the devices. The `midi://` scheme has moved, R3's Core
+has the `serial` scheme too, and JEBOL has no audio device.
 
 **The exact list is `what-only-r3-bulk-holds.tsv`,** 174 entries by which
 `./r3-head` exceeds `./r3-core`, written by `scripts/what-bulk-adds.py`.
