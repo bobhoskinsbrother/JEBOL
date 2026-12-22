@@ -11,9 +11,148 @@ how to work on any goal is in `docs/porting-guide.md`.
 
 ## The goals
 
-Ordered by importance.
+Ordered by importance. The owner, 2026-12-22: the goals above the line get the
+port ready to be used in earnest, so that use finds what is wrong with it. The
+ones below the line wait until those are done.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
+
+### 28. Look for security holes, starting where bytes come in
+
+JEBOL reads things a stranger can write: scripts, web pages, images,
+archives, certificates, database replies. Nobody has yet read it asking what
+a hostile one could do. This is that review, wherever data crosses into JEBOL
+or JEBOL acts on the machine.
+
+**First, write down what is trusted.** One page in `docs/` saying who the
+attacker is on each path (a server, a file, a page's visitor, a script run
+with grants withheld), what each may do, and what `secure` and the host
+grants promise. A finding is a broken promise from that page.
+A script run at the command line is trusted by default, so what it may do
+there is not a finding.
+
+**Then each path, most exposed first:**
+
+1. *The network.* `prot-tls.reb`, the certificate natives and
+   `JavaCertificateAuthority`: chains, names, expiry, downgrade, and lengths
+   in a record or a DER value that lie. The http scheme: redirects from https
+   to http or to a `file:` url, credentials sent on to another host, header
+   injection from a url or a field with a line break in it. `httpd.reb`:
+   paths that climb out of its root, request smuggling, requests that never
+   end. The Postgres and MySQL protocols: a server's own lengths, and SQL
+   built from text.
+2. *Decoders.* Every codec, compressor, image reader, `binary/read` and the
+   scanner itself, on malformed input: a declared length past the end, a size
+   that overflows an `int`, a small file that asks for gigabytes, input
+   nested deep enough to exhaust the stack, a loop that never advances. Each
+   must raise a REBOL error, in bounded time and memory.
+3. *The confinement.* Every native and port that reaches the machine, against
+   `secure` and the grants: `..`, symbolic links, a check made on one path
+   and an open made on another, `call`'s shell quoting on each system, an
+   extension or module loaded from a folder someone else can write, and any
+   way for a confined script to reach the loader's or the system's words.
+4. *Native memory, where a buffer really can overflow.* Java checks its
+   arrays; these do not: the desktop's foreign calls that `reinterpret` a
+   pointer to a length the system gave (`WinRt`, `ObjC`, `LinuxLibc`, the
+   cameras, `WindowsToasts`), several of them to `Long.MAX_VALUE`; the C under
+   `ios/src/main/c`; and TeaVM's generated C, whose own bounds checks need
+   confirming as switched on. Run the C under AddressSanitizer and UBSan.
+5. *The page and the apps.* Text that reaches the page as markup, messages
+   from another origin, what is kept in the browser's storage; Android's
+   exported components, intents and deep links; `AppActivation`'s socket and
+   who may write to it; the text put into toasts, timers and service files.
+6. *Secrets and randomness.* Passwords and keys in error messages, logs,
+   molded ports and temporary files; `random/secure` really secure on every
+   platform; comparisons of digests that stop at the first difference.
+7. *What is built and shipped.* Known vulnerabilities in the extensions'
+   and Android's dependencies, the ported C against its projects' published
+   fixes since the version ported, and the checksum of everything the build
+   downloads.
+
+**Checked against OWASP.** The Top 10 for web applications and for mobile,
+with ASVS and MASVS as the detailed lists, add these to the paths above:
+
+- *Requests to places the caller should not reach.* A url from outside, or a
+  redirect, that lands on `localhost`, a private address or a cloud's metadata
+  service, and a name that resolves differently between the check and the
+  connection.
+- *Data that becomes code.* What `load`, `import`, `do` and `decode` run or
+  bind when the text came from outside, and whether there is one documented
+  safe way to read untrusted REBOL data.
+- *XML entities.* `codec-xml` and `codec-plist` on a DOCTYPE: external
+  entities, and entities that expand into each other without end.
+- *Archive names.* A zip, tar or ar entry called `../../x`, an absolute path,
+  or a link out of the folder.
+- *Integrity of what is fetched and run.* `import` of a url, `upgrade`, the
+  thru cache: is a checksum there, checked before anything runs, and who can
+  replace the cached copy?
+- *Unsafe defaults.* Which address `httpd` listens on, whether its error
+  pages and folder listings show paths or unescaped names, the headers it
+  leaves out, and whether `websocket` checks the origin.
+- *Failing open.* Every catch on a security path: a certificate, a grant, a
+  `secure` rule or a signature that cannot be read must refuse, not allow.
+- *Logs.* Secrets in `httpd`'s and the ports' logs and in Android's logcat,
+  and a line break in a request that forges a log line.
+- *Data at rest on a phone.* What an app keeps, whether backups copy it, and
+  whether other apps can read it.
+
+Accounts, sessions and login limits are left out: JEBOL has none of its own.
+
+**How it is checked.** Reading finds the logic faults; a fuzzer finds the
+decoder faults. Goal 15's sweep already mutates values, and the same shape
+over bytes, seeded from the suite's own files with a time and memory limit
+per case, covers path 2 without a new dependency. Everything runs against
+servers and files the tests make, never a live site.
+
+A hole is fixed when it is found, with a test that fails without the fix. One
+that R3 has too is still fixed, and goes in `docs/standing.md` as a
+difference on purpose.
+
+**Done when** the trust page is written, each path above has a list of what
+was checked and by which test, the byte fuzzer runs from `scripts/` and finds
+nothing new in a full round, and no known hole is open.
+
+### 24. Stepping and breakpoints
+
+R3 does not have them. Three things to
+decide first: what drives it (the Debug Adapter Protocol, text here since
+the jar takes no dependencies); what a paused script does to the deadline and
+grants it runs under; and whether a script may debug itself. The question
+moved here from `spec/eval.allium`: evaluation state lives on the heap, so a
+running evaluation could be paused, resumed, or moved to another thread --
+say which of those JEBOL promises, and at what step a script can be stopped.
+
+### 29. Hot reload
+
+The dev server serves and watches a script's files, the checksum is the change
+detector, and a changed file is re-parsed into the live session. The same
+reload serves the session, the browser page and the desktop app, since all
+three run one interpreter; nothing survives a reload at first.
+
+### 27. Postgres sign-ins from a secret store
+
+A script can already read a login from HashiCorp Vault with `https`,
+`decode 'json` and an `Authorization: Bearer` header, and open Postgres with
+it; that was tried against a stand-in Vault and a real Postgres 18.7. Two things
+make that awkward, and they are small:
+
+1. *The login apart from the address.* `postgres/open` and the scheme take
+   the user and password only inside the url, so a script has to
+   percent-escape every byte of a password and the password sits in a url.
+   A refinement such as `postgres/open/with address [user password]`, and the
+   same for the scheme's spec, takes them as strings and overrides the url's.
+   It works with any secret store, and `secure` still sees no password.
+2. *A `vault` module in REBOL*, carried like `github.reb`: sign in by token
+   or AppRole, read a KV v2 secret and a database engine's short-lived login,
+   and renew or replace the lease before it ends. Its tests run against a
+   stand-in Vault the test starts itself, never a live one.
+
+**Done when** both are in the guide and the Postgres README, each with tests,
+and a script holds a Postgres connection open past its first login's lease.
+
+---
+
+## Below the line
 
 ### 15. Find where JEBOL's answers differ from R3's by mutating real code
 
@@ -156,101 +295,6 @@ difference on any rung, every difference found is either fixed with its
 test or named in the allowlist with its reason, the transcript is checked
 in and read by a test in `allTests`, and the list of unreached C branches
 is in `docs/standing.md` beside the other measures.
-
-### 28. Look for security holes, starting where bytes come in
-
-JEBOL reads things a stranger can write: scripts, web pages, images,
-archives, certificates, database replies. Nobody has yet read it asking what
-a hostile one could do. This is that review, wherever data crosses into JEBOL
-or JEBOL acts on the machine.
-
-**First, write down what is trusted.** One page in `docs/` saying who the
-attacker is on each path (a server, a file, a page's visitor, a script run
-with grants withheld), what each may do, and what `secure` and the host
-grants promise. A finding is a broken promise from that page.
-A script run at the command line is trusted by default, so what it may do
-there is not a finding.
-
-**Then each path, most exposed first:**
-
-1. *The network.* `prot-tls.reb`, the certificate natives and
-   `JavaCertificateAuthority`: chains, names, expiry, downgrade, and lengths
-   in a record or a DER value that lie. The http scheme: redirects from https
-   to http or to a `file:` url, credentials sent on to another host, header
-   injection from a url or a field with a line break in it. `httpd.reb`:
-   paths that climb out of its root, request smuggling, requests that never
-   end. The Postgres and MySQL protocols: a server's own lengths, and SQL
-   built from text.
-2. *Decoders.* Every codec, compressor, image reader, `binary/read` and the
-   scanner itself, on malformed input: a declared length past the end, a size
-   that overflows an `int`, a small file that asks for gigabytes, input
-   nested deep enough to exhaust the stack, a loop that never advances. Each
-   must raise a REBOL error, in bounded time and memory.
-3. *The confinement.* Every native and port that reaches the machine, against
-   `secure` and the grants: `..`, symbolic links, a check made on one path
-   and an open made on another, `call`'s shell quoting on each system, an
-   extension or module loaded from a folder someone else can write, and any
-   way for a confined script to reach the loader's or the system's words.
-4. *Native memory, where a buffer really can overflow.* Java checks its
-   arrays; these do not: the desktop's foreign calls that `reinterpret` a
-   pointer to a length the system gave (`WinRt`, `ObjC`, `LinuxLibc`, the
-   cameras, `WindowsToasts`), several of them to `Long.MAX_VALUE`; the C under
-   `ios/src/main/c`; and TeaVM's generated C, whose own bounds checks need
-   confirming as switched on. Run the C under AddressSanitizer and UBSan.
-5. *The page and the apps.* Text that reaches the page as markup, messages
-   from another origin, what is kept in the browser's storage; Android's
-   exported components, intents and deep links; `AppActivation`'s socket and
-   who may write to it; the text put into toasts, timers and service files.
-6. *Secrets and randomness.* Passwords and keys in error messages, logs,
-   molded ports and temporary files; `random/secure` really secure on every
-   platform; comparisons of digests that stop at the first difference.
-7. *What is built and shipped.* Known vulnerabilities in the extensions'
-   and Android's dependencies, the ported C against its projects' published
-   fixes since the version ported, and the checksum of everything the build
-   downloads.
-
-**Checked against OWASP.** The Top 10 for web applications and for mobile,
-with ASVS and MASVS as the detailed lists, add these to the paths above:
-
-- *Requests to places the caller should not reach.* A url from outside, or a
-  redirect, that lands on `localhost`, a private address or a cloud's metadata
-  service, and a name that resolves differently between the check and the
-  connection.
-- *Data that becomes code.* What `load`, `import`, `do` and `decode` run or
-  bind when the text came from outside, and whether there is one documented
-  safe way to read untrusted REBOL data.
-- *XML entities.* `codec-xml` and `codec-plist` on a DOCTYPE: external
-  entities, and entities that expand into each other without end.
-- *Archive names.* A zip, tar or ar entry called `../../x`, an absolute path,
-  or a link out of the folder.
-- *Integrity of what is fetched and run.* `import` of a url, `upgrade`, the
-  thru cache: is a checksum there, checked before anything runs, and who can
-  replace the cached copy?
-- *Unsafe defaults.* Which address `httpd` listens on, whether its error
-  pages and folder listings show paths or unescaped names, the headers it
-  leaves out, and whether `websocket` checks the origin.
-- *Failing open.* Every catch on a security path: a certificate, a grant, a
-  `secure` rule or a signature that cannot be read must refuse, not allow.
-- *Logs.* Secrets in `httpd`'s and the ports' logs and in Android's logcat,
-  and a line break in a request that forges a log line.
-- *Data at rest on a phone.* What an app keeps, whether backups copy it, and
-  whether other apps can read it.
-
-Accounts, sessions and login limits are left out: JEBOL has none of its own.
-
-**How it is checked.** Reading finds the logic faults; a fuzzer finds the
-decoder faults. Goal 15's sweep already mutates values, and the same shape
-over bytes, seeded from the suite's own files with a time and memory limit
-per case, covers path 2 without a new dependency. Everything runs against
-servers and files the tests make, never a live site.
-
-A hole is fixed when it is found, with a test that fails without the fix. One
-that R3 has too is still fixed, and goes in `docs/standing.md` as a
-difference on purpose.
-
-**Done when** the trust page is written, each path above has a list of what
-was checked and by which test, the byte fuzzer runs from `scripts/` and finds
-nothing new in a full round, and no known hole is open.
 
 ### 11. A url script's own files come from its url, and it cannot leave its root
 
@@ -474,24 +518,6 @@ Gradle plugin that packages apps (decision 78).
    answers as the C does; the declaration parity and the runtime parity's three
    deliberate differences are where reliable comes from.
 
-**Hot reload**
-
-8. The dev server serves and watches a script's files, the
-   checksum is the change detector, and a changed file is re-parsed into the
-   live session. The same reload serves the session, the browser page and the
-   desktop app, since all three run one interpreter; nothing survives a reload
-   at first.
-
-### 24. Stepping and breakpoints
-
-R3 does not have them. Three things to
-decide first: what drives it (the Debug Adapter Protocol, text here since
-the jar takes no dependencies); what a paused script does to the deadline and
-grants it runs under; and whether a script may debug itself. The question
-moved here from `spec/eval.allium`: evaluation state lives on the heap, so a
-running evaluation could be paused, resumed, or moved to another thread --
-say which of those JEBOL promises, and at what step a script can be stopped.
-
 ### 26. Recording from a camera
 
 Video from a camera into a file, R3 having nothing to follow:
@@ -603,25 +629,3 @@ The owner, 2026-11-24: further stages that review a change's design and can
 reject a build that every test passed. The rules already exist, in CLAUDE.md
 and `docs/decisions.md`; they move into a skill the stage runs over the
 change, and a rejection is a failure like any other.
-
-### 27. Postgres sign-ins from a secret store
-
-A script can already read a login from HashiCorp Vault with `https`,
-`decode 'json` and an `Authorization: Bearer` header, and open Postgres with
-it; that was tried against a stand-in Vault and a real Postgres 18.7. Two things
-make that awkward, and they are small:
-
-1. *The login apart from the address.* `postgres/open` and the scheme take
-   the user and password only inside the url, so a script has to
-   percent-escape every byte of a password and the password sits in a url.
-   A refinement such as `postgres/open/with address [user password]`, and the
-   same for the scheme's spec, takes them as strings and overrides the url's.
-   It works with any secret store, and `secure` still sees no password.
-2. *A `vault` module in REBOL*, carried like `github.reb`: sign in by token
-   or AppRole, read a KV v2 secret and a database engine's short-lived login,
-   and renew or replace the lease before it ends. Its tests run against a
-   stand-in Vault the test starts itself, never a live one.
-
-**Done when** both are in the guide and the Postgres README, each with tests,
-and a script holds a Postgres connection open past its first login's lease.
-
