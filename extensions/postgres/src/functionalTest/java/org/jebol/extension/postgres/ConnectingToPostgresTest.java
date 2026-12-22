@@ -123,8 +123,8 @@ class ConnectingToPostgresTest {
         @Test
         @DisplayName("a host that does not exist says so")
         void reportsMissingHost() {
-            assertThat(script.failureOf("p/open postgres://nowhere.invalid"))
-                    .contains("[POSTGRES] 08001 cannot connect to nowhere.invalid:5432: no host of that name");
+            assertThat(script.failureOf("p/open postgres://nowhere.invalid."))
+                    .contains("[POSTGRES] 08001 cannot connect to nowhere.invalid.:5432: no host of that name");
         }
 
         @Test

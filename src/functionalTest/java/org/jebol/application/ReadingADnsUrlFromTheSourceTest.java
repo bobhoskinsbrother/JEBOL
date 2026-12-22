@@ -137,9 +137,9 @@ class ReadingADnsUrlFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("a name under .invalid, which no resolver answers, is none")
+        @DisplayName("a name under .invalid, whole so that no search domain is added and nobody else is asked, is none")
         void answersNoneForAnInvalidName() {
-            assertThat(answerTo(AnInterpreter.socket(), "read dns://nonexistent.invalid")).isEqualTo("_");
+            assertThat(answerTo(AnInterpreter.socket(), "read dns://nonexistent.invalid.")).isEqualTo("_");
         }
     }
 }
