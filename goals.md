@@ -122,12 +122,47 @@ moved here from `spec/eval.allium`: evaluation state lives on the heap, so a
 running evaluation could be paused, resumed, or moved to another thread --
 say which of those JEBOL promises, and at what step a script can be stopped.
 
-### 29. Hot reload
+### 29. Hot reload, and a script's own files from its url
 
 The dev server serves and watches a script's files, the checksum is the change
 detector, and a changed file is re-parsed into the live session. The same
 reload serves the session, the browser page and the desktop app, since all
 three run one interpreter; nothing survives a reload at first.
+
+**A script's own files come from where it came from, and it cannot leave its
+root.** The owner, 2026-12-22: the dev server hands a script and its files over
+by url, so loading remote code is settled here rather than on its own.
+
+A script given by url runs today in the directory the command was given in, so
+`do %my-alt-vid.rb` inside `https://raw.github.com/myresources/main.rb` reads
+a local `./my-alt-vid.rb` or nothing, and never the file beside the script.
+That is the current contract and not an accident: `AScriptMayComeFromAUrl` in
+`spec/repl.allium` says relative paths count from the command's directory, and
+`do*`'s change-dir guard (`sys-base.reb:117`) fires only for a file.
+
+What it should do instead: a relative path inside the script resolves against
+the script's own url. `%my-alt-vid.rb` is
+`https://raw.github.com/myresources/my-alt-vid.rb`, and every way a script
+reaches another file takes it - `do`, `load`, `read`, `import` and a `needs:`
+header naming a file.
+
+**The root is fixed and may not be left.** The directory the first script was
+fetched from is the root, and every fetch resolves under it: a relative path
+may descend into the root, and one that climbs above it (`%../x.rb`) is
+refused with a catchable error naming the url, the way a link leaving a host's
+`--root` is refused (`ALinkLeavingTheRootIsRefused`, `spec/embed.allium`). A
+script fetched under the root resolves its own relative paths against its own
+url, still under the same root, so nothing a run fetches widens what it can
+reach. An explicit url - `read https://other/x.r3` - is the script choosing,
+as DO of a url is, and is left alone.
+
+The spec changes first: `AScriptMayComeFromAUrl` gains the new answer, with
+the root rule beside it.
+`AScriptGivenByUrlAtTheCommandLineEndToEndTest` grows two cases through the
+local TLS server it already builds: a relative include fetched from the
+served tree, and a `%../` refused with nothing requested. `CHANGES.md`'s note
+on `sys-start.reb` says a url has no directory to run in, and stops being true
+the day this lands.
 
 ### 27. Postgres sign-ins from a secret store
 
@@ -295,39 +330,6 @@ difference on any rung, every difference found is either fixed with its
 test or named in the allowlist with its reason, the transcript is checked
 in and read by a test in `allTests`, and the list of unreached C branches
 is in `docs/standing.md` beside the other measures.
-
-### 11. A url script's own files come from its url, and it cannot leave its root
-
-A script given by url runs today in the directory the command was given in, so
-`do %my-alt-vid.rb` inside `https://raw.github.com/myresources/main.rb` reads
-a local `./my-alt-vid.rb` or nothing, and never the file beside the script.
-That is the current contract and not an accident: `AScriptMayComeFromAUrl` in
-`spec/repl.allium` says relative paths count from the command's directory, and
-`do*`'s change-dir guard (`sys-base.reb:117`) fires only for a file.
-
-What it should do instead: a relative path inside the script resolves against
-the script's own url. `%my-alt-vid.rb` is
-`https://raw.github.com/myresources/my-alt-vid.rb`, and every way a script
-reaches another file takes it - `do`, `load`, `read`, `import` and a `needs:`
-header naming a file.
-
-**The root is fixed and may not be left.** The directory the first script was
-fetched from is the root, and every fetch resolves under it: a relative path
-may descend into the root, and one that climbs above it (`%../x.rb`) is
-refused with a catchable error naming the url, the way a link leaving a host's
-`--root` is refused (`ALinkLeavingTheRootIsRefused`, `spec/embed.allium`). A
-script fetched under the root resolves its own relative paths against its own
-url, still under the same root, so nothing a run fetches widens what it can
-reach. An explicit url - `read https://other/x.r3` - is the script choosing,
-as DO of a url is, and is left alone.
-
-The spec changes first: `AScriptMayComeFromAUrl` gains the new answer, with
-the root rule beside it.
-`AScriptGivenByUrlAtTheCommandLineEndToEndTest` grows two cases through the
-local TLS server it already builds: a relative include fetched from the
-served tree, and a `%../` refused with nothing requested. `CHANGES.md`'s note
-on `sys-start.reb` says a url has no directory to run in, and stops being true
-the day this lands.
 
 ### 6. Make `trace` agree with R3
 
@@ -629,3 +631,24 @@ The owner, 2026-11-24: further stages that review a change's design and can
 reject a build that every test passed. The rules already exist, in CLAUDE.md
 and `docs/decisions.md`; they move into a skill the stage runs over the
 change, and a rejection is a failure like any other.
+
+### 30. How fast JEBOL's C is against R3's own
+
+The owner, 2026-12-22: the C that TeaVM makes of JEBOL for iOS, measured
+against Oldes' R3, like for like, to see how far away this implementation is.
+Today's figures compare R3 with JEBOL on a JVM, which has a compiler working
+while the script runs and R3 does not.
+
+1. *The same footing.* Both built here from source, for the same machine, by
+   the same compiler and optimisation level, run one after the other on an idle
+   machine. `ios/compile-c.sh` already builds JEBOL's C for Linux and a Mac;
+   R3 is `scripts/build-r3.sh`'s, whose flags are read first and matched.
+2. *The same work.* `scripts/timing.py`'s `speed` workloads and `examples`
+   jobs, each result checked against R3's before its time counts. Time to
+   start, the most memory held and the size of the program are measured beside
+   them.
+3. *The JVM as a third column,* so what the interpreter costs is told apart
+   from what TeaVM's C costs.
+
+**Done when** `scripts/timing.py` prints the three side by side, the figures
+are in `docs/standing.md`, and the largest gaps are named with their causes.

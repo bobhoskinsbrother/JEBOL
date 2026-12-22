@@ -63,7 +63,7 @@ class DatatypeSelfDescriptionTest {
     void refusesAnUnknownFieldByName() {
         assertThat(answerTo("""
                 e: try [reflect integer! 'nonsense]
-                reduce [e/id = 'cannot-use e/arg1 = 'nonsense e/arg2 = integer!]"""))
+                reduce [e/id = 'cannot-use e/arg1 = 'nonsense e/arg2 = datatype!]"""))
                 .isEqualTo("[#(true) #(true) #(true)]");
     }
 }
