@@ -44,7 +44,7 @@ class ThePostgresSchemeTest {
         void opensTheDatabaseNamed() {
             assertThat(script.answerTo("e: try [open postgres://postgres:password@localhost:" + server.port()
                     + "/nowhere] reduce [e/type e/id e/arg1/sql-state]")).isEqualTo("""
-                    [Access protocol "3D000"]""");
+                    [Access Protocol "3D000"]""");
         }
 
         @Test
@@ -52,7 +52,7 @@ class ThePostgresSchemeTest {
         void reportsWrongPassword() {
             assertThat(script.answerTo("e: try [open postgres://postgres:wrong@localhost:" + server.port()
                     + "] reduce [e/id e/arg1/sql-state e/arg1/severity]")).isEqualTo("""
-                    [protocol "28P01" "FATAL"]""");
+                    [Protocol "28P01" "FATAL"]""");
         }
 
         @Test
@@ -162,7 +162,7 @@ class ThePostgresSchemeTest {
                     m: e/arg1
                     reduce [e/type e/id m/severity m/sql-state m/position m/message
                         same? m pg/extra/last-error open? pg]""")).isEqualTo("""
-                    [Access protocol "ERROR" "42601" "1" {syntax error at or near "SELEC"} #(true) #(true)]""");
+                    [Access Protocol "ERROR" "42601" "1" {syntax error at or near "SELEC"} #(true) #(true)]""");
             assertThat(write("{SELECT 7}", "r/rows")).isEqualTo("""
                     ["7"]""");
         }
@@ -176,7 +176,7 @@ class ThePostgresSchemeTest {
                     e: try [write pg {SELECT 'late', pg_sleep(600)}]
                     r: write pg {SELECT 'next'}
                     reduce [e/id r/rows]""")).isEqualTo("""
-                    [timeout ["next"]]""");
+                    [Timeout ["next"]]""");
         }
     }
 
@@ -286,7 +286,7 @@ class ThePostgresSchemeTest {
                     f: try [write pg [FETCH nothing]]
                     g: try [write pg [EXEC 1]]
                     reduce [e/id e/arg1/message f/arg1/message g/arg1/message]""")).isEqualTo("""
-                    [protocol "Unsupported write block form: [DROP everything]" "Unknown cursor id: nothing" "EXEC expects SQL string as second item"]""");
+                    [Protocol "Unsupported write block form: [DROP everything]" "Unknown cursor id: nothing" "EXEC expects SQL string as second item"]""");
         }
     }
 
