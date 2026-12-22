@@ -169,13 +169,7 @@ class WhatEachReflectionNativeDeclaresTest {
                         Set.of("deep", "words", "values", "hide", "lock")),
                 Arguments.of(new UnprotectNative(), "unprotect",
                         List.of(Parameter.of("target")),
-                        Set.of("deep", "words", "values")),
-                Arguments.of(new DelectNative(), "delect",
-                        List.of(Parameter.of("dialect", Set.of(ObjectValue.TYPE)),
-                                Parameter.of("input", A_BLOCK),
-                                Parameter.of("output", A_BLOCK),
-                                Parameter.belongTo("in", "where", A_BLOCK)),
-                        Set.of("in", "all")));
+                        Set.of("deep", "words", "values")));
     }
 
     @ParameterizedTest(name = "{1}")

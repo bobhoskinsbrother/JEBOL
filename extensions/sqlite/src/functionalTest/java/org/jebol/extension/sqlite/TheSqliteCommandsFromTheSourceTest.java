@@ -604,7 +604,7 @@ class TheSqliteCommandsFromTheSourceTest {
         @DisplayName("another extension's handle is refused the same way, and info/of answers an empty string")
         void refusesAnotherKind() {
             assertThat(answerTo("""
-                    k: rc4/key #{0102}
+                    k: ecdh/init none 'secp256r1
                     reduce [fail-of [s/exec k {select 1}] fail-of [s/step k] fail-of [s/eval db reduce [k]] s/info/of k]"""))
                     .isEqualTo("""
                             [[command-fail "Invalid SQLite DB handle!"] [command-fail "Invalid SQLite STMT handle!"] [command-fail "[SQLITE] bad parameter or other API misuse"] ""]""");

@@ -5631,7 +5631,8 @@ word.
 **How a part carries natives.** It names an `OptionalNatives` in
 `META-INF/services`, which gives the part's name, makes its natives, and lists any
 names it adds to a block of `system/catalog`: `resize` brings the filters. The
-core registers them as its own, after its own, and without the part the word has
+core registers them as its own, after its own, in the order R3's files declare
+them, so `system/catalog/natives` lists what R3's does in R3's order, and without the part the word has
 no value, as in `./r3-core`. Their specs stay in the core's `gen-natives.reb`,
 which is one of Rebol's files, so a part's native reads its declaration there.
 
@@ -5676,13 +5677,20 @@ does (entry 261).
 
 **The image codecs are one part, and Android and iOS carry it.** `image-codecs`
 holds the `image` native, QOI, and Rebol's `codec-image.reb` and
-`codec-image-ext.reb`. It is the one part the phones have, because
+`codec-image-ext.reb`. The phones have it because
 `examples/an-app-of-ones-own` saves the camera's photo with `save %photo.png` and
 `docs/device.html` teaches it. The classes that turn bytes into pixels are behind
 `ImagePort`, and each host has its own. The GIF, BMP and PNG code that several
 hosts share is in the part too, since nothing calls a host's `ImagePort` without
 it. The desktop compiles against the part and runs without it. `blend2d` reads QOI through the part, as `extensions/brotli` uses
 `optional/brotli`.
+
+**The GUI needs `delect`, so everything that opens a window carries it.** The
+part holds the word alone. The Java that reads a dialect stays in the core, because
+DRAW and EFFECT read their blocks with it. `r3-gui.reb` stays in the core too, and it
+calls the word, so on the core jar alone VIEW of a layout raises an error, while
+VIEW of a gob or an image works. The tests of the GUI are in `optional/delect`, and
+the phones run them from there.
 
 **The refusals recorded from R3 stay in one table each.** The core runs the rows
 whose word it has and a part runs those of its own natives. Each side states how
@@ -5700,7 +5708,7 @@ out. This differs from `./r3-core`, whose table holds the address IMPORT would
 download from. The scheme answers `no-scheme`, as `./r3-core` does.
 
 **What carries them.** The shipped jar and the site carry every part. Android
-and iOS carry only `image-codecs`, so `import` of `mysql`, `daytime`, `csv`, `xml`,
+and iOS carry only `image-codecs` and `delect`, so `import` of `mysql`, `daytime`, `csv`, `xml`,
 `html-entities`, `plist`, `bbcode`, `wav`, `ico`, `swf`, `pdf` or `prebol` stopped
 working there. So did `whois://` and the colours by name, `red` among them: a
 script there writes `255.0.0`. The GUI is unaffected, because `r3-gui` defines its

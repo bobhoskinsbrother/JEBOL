@@ -86,6 +86,16 @@ class TheShippedJarCarriesTheOptionalModulesEndToEndTest {
                 "42 13", "[rc4 dhm rsa ecdh crypt port-state!]", "chacha20", "bp512r1", "#{070A}");
     }
 
+    @Test
+    @DisplayName("and delect, which the GUI reads its layouts with")
+    void carriesDelect() throws Exception {
+        assertThat(linesPrintedBy("""
+                dialect: context [default: [] cmd: [any-string! integer!]]
+                commands: make block! 4
+                delect dialect [cmd 3 a@b] commands
+                print mold commands""")).containsExactly("[cmd a@b 3]");
+    }
+
     private static List<String> linesPrintedBy(String source) throws Exception {
         Process running = new ProcessBuilder(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),

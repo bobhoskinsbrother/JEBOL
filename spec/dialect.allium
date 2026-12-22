@@ -10,6 +10,9 @@
 -- and each object's fields are its commands, so writing a bespoke reader for
 -- DRAW would be writing the first of four.
 --
+-- Only a build with the `delect` part has the word. DRAW and EFFECT are read
+-- this way on every build.
+--
 -- The idea worth stating plainly, because it is not how any other parser
 -- works. A command declares the *types* of its arguments rather than their
 -- order, and DELECT puts whatever it finds into whichever slot accepts it. So

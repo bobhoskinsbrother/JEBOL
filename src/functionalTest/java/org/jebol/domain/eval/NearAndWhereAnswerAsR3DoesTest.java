@@ -16,7 +16,7 @@ class NearAndWhereAnswerAsR3DoesTest {
 
     private static final int RECORDED_CASES = 622;
 
-    private static final int CASES_IN_OPTIONAL_PARTS = 42;
+    private static final int CASES_IN_OPTIONAL_PARTS = 48;
 
     @TestFactory
     @DisplayName("every refusal answers r3's id, near and where")

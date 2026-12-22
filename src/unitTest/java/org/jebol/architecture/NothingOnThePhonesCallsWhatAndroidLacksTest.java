@@ -52,7 +52,7 @@ class NothingOnThePhonesCallsWhatAndroidLacksTest {
     }
 
     @Test
-    @DisplayName("the core's and SQLite's main, fixture and functional classes are all handed over, and the image codecs'")
+    @DisplayName("the core's and SQLite's main, fixture and functional classes are all handed over, and those of the parts phones carry")
     void handsOverWhatGoesOntoThePhones() {
         assertThat(folders)
                 .as("jebol.classesOnThePhonesDirs=%s", System.getProperty("jebol.classesOnThePhonesDirs"))
@@ -63,6 +63,8 @@ class NothingOnThePhonesCallsWhatAndroidLacksTest {
         assertThat(onThePhones.contain("org.jebol.application.AFiringReachesTheAppOrRunsItsScriptTest")).isTrue();
         assertThat(onThePhones.contain("org.jebol.extension.sqlite.TheReadmeExamplesFromTheSourceTest")).isTrue();
         assertThat(onThePhones.contain("org.jebol.optional.imagecodecs.GifDecoder")).isTrue();
+        assertThat(onThePhones.contain("org.jebol.optional.delect.DelectPart")).isTrue();
+        assertThat(onThePhones.contain("org.jebol.application.TheLookIsSaidInVidTest")).isTrue();
     }
 
     @Test

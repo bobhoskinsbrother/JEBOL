@@ -240,7 +240,7 @@ class TheZlibNgModuleFromTheSourceTest {
         @DisplayName("refuses another extension's handle with its own message")
         void refusesAnotherHandle() {
             assertThat(answerTo(HELLO + """
-                    e: try [z/read rc4/key #{00}]
+                    e: try [z/read ecdh/init none 'secp256r1]
                     reduce [e/id e/arg1]""")).isEqualTo("""
                     [command-fail "Invalid Zlib encoder or decoder handle!"]""");
         }

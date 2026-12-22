@@ -6,9 +6,12 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.List;
 
 public final class CryptTranscript {
+
+    private static final Duration LONG_ENOUGH_ON_ANY_MACHINE = Duration.ofSeconds(60);
 
     private CryptTranscript() {
     }
@@ -24,9 +27,13 @@ public final class CryptTranscript {
     public static List<String> printedHere(String script) {
         String source = readFixture(script + ".r3");
         StringBuilder printed = new StringBuilder();
-        Interpreter interpreter = AnInterpreter.createWithOutput(printed::append);
+        Interpreter interpreter = AnInterpreter.createWithOutput(printed::append,
+                Bounds.standard().withTimeLimit(LONG_ENOUGH_ON_ANY_MACHINE));
         interpreter.defineNewWordsIn(source);
-        interpreter.run(source);
+        ScriptOutcome outcome = interpreter.run(source);
+        if (!outcome.succeeded()) {
+            throw new IllegalStateException(script + " stopped before its end: " + outcome.display());
+        }
         return splitLines(printed.toString());
     }
 

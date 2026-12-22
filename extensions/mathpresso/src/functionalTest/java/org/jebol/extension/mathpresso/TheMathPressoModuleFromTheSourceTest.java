@@ -152,7 +152,7 @@ class TheMathPressoModuleFromTheSourceTest {
         void refusesAnotherHandle() {
             assertThat(answerTo(IMPORTED + """
                     c: m/context [x]
-                    reduce [m/compile m/compile c {1} {1} m/compile rc4/key #{00} {1}]""")).isEqualTo("""
+                    reduce [m/compile m/compile c {1} {1} m/compile ecdh/init none 'secp256r1 {1}]""")).isEqualTo("""
                     [#(false) #(false)]""");
         }
 

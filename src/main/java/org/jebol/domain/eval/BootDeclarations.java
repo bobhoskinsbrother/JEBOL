@@ -22,6 +22,7 @@ import org.jebol.domain.value.WordValue;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,6 +47,8 @@ public final class BootDeclarations {
     private String functionDeclarationSource = "";
 
     private Map<String, AnyBlockValue> declaredSpecs;
+
+    private Map<String, Integer> declaredPositions;
 
     private String operatorTableSource = "";
 
@@ -104,6 +107,11 @@ public final class BootDeclarations {
         return specBlockFor(built.parameters());
     }
 
+    public int declaredPosition(String nativeName) {
+        readDeclaredSpecs();
+        return declaredPositions.getOrDefault(nativeName, Integer.MAX_VALUE);
+    }
+
     public AnyBlockValue makeSpecEveryDatatypeTestHas() {
         return SPEC_EVERY_DATATYPE_TEST_HAS;
     }
@@ -155,6 +163,9 @@ public final class BootDeclarations {
         } catch (RuntimeException unreadable) {
             found.clear();
         }
+        Map<String, Integer> positions = new HashMap<>();
+        found.keySet().forEach(name -> positions.put(name, positions.size()));
+        declaredPositions = Map.copyOf(positions);
         declaredSpecs = Map.copyOf(found);
         return declaredSpecs;
     }

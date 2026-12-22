@@ -178,6 +178,7 @@ dependencies {
         add("${suite}Implementation", launcher.output)
     }
     "endToEndTestImplementation"(project(":extensions:blend2d"))
+    OPTIONAL_PARTS.forEach { "endToEndTestRuntimeOnly"(project(":optional:$it")) }
 }
 
 tasks.named<Test>("endToEndTests") {

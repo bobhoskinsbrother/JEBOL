@@ -27,21 +27,26 @@ REBOL file). The six compressors have moved, and so have twelve modules, the
 whois scheme, the named colours, the image codecs, `form-oid`, `filter`,
 `unfilter`, the ten image natives, the MD4, RIPEMD-160 and SHA3 checksums,
 bases 36 and 85, the ciphers (DES, RC4, ARIA, Camellia, ChaCha20,
-ChaCha20-Poly1305, and the CBC and CCM modes) and the Koblitz and Brainpool
-curves. No REBOL file is left to move.
+ChaCha20-Poly1305, and the CBC and CCM modes), the Koblitz and Brainpool
+curves, and `delect`.
 
 What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
 `include-rebol-core`, still to move:
 
-- *Natives:* `delect`.
-- *Devices:* view, audio, midi, serial.
+- *View:* the window functions, from `show` and `cursor` to `size-text` and
+  `request-color`, with `view-funcs.reb`, `r3-gui.reb` and what they load.
+- *MIDI:* the `midi://` scheme and `sys-ports-midi.reb`.
+
+Nothing is left to do for the other two devices. R3's Core has the `serial`
+scheme too, and JEBOL has no audio device.
 
 **The exact list is `what-only-r3-bulk-holds.tsv`,** 174 entries by which
 `./r3-head` exceeds `./r3-core`, written by `scripts/what-bulk-adds.py`.
 What JEBOL's core still holds is in `what-of-bulk-is-still-in-the-core.tsv`,
-three entries: `delect` twice and `request-color`. `WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` fails if the core gains an
-entry, or loses one while the list still names it, so each move takes its
-lines out of that file.
+one entry, `request-color`, which belongs to view.
+`WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` fails if the core gains an entry,
+or loses one while the list still names it, so each move takes its lines out of
+that file.
 
 R3's own Linux Core and Bulk have no view, audio or MIDI, which are for other
 systems, so the transcript cannot show those three. The image file codecs are
@@ -49,8 +54,7 @@ Bulk too: R3's Linux Core reads no PNG, GIF, JPEG, BMP or QOI.
 
 1. *What a script sees without a part,* read from `./r3-core`.
 2. *What the core itself uses.* A part that the core, the window, the web page
-   or TLS depends on is found before it moves. `r3-gui` calls `delect`, and the
-   core carries `r3-gui`, so whatever runs a window has to carry that part.
+   or TLS depends on is found before it moves.
 3. *The moves,* each with its tests, and with Rebol's suite run both ways as the
    compressors' is.
 
