@@ -183,7 +183,7 @@ def examples(before, after, pairs="8"):
 NATIVE_R3 = os.path.join(REPO, "r3-head")
 NATIVE_JEBOL = os.path.join(REPO, "ios", "build", "native", "jebol")
 MODULES = os.path.join(REPO, "build", "native-modules")
-JAR = os.path.join(REPO, "build", "libs", "jebol-3.22.5.jar")
+JAR = os.path.join(REPO, "build", "libs", "jebol-full-3.22.5.jar")
 SIDES = {
     "R3": {"program": NATIVE_R3, "rounds": 10, "warmup": 0,
            "command": lambda expression: [NATIVE_R3, "-qs", "--do", expression]},

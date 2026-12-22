@@ -38,7 +38,7 @@ class TheShippedJarCompressesAsRebolsBulkProductEndToEndTest {
     void answersEveryMethodAsTheBulkProduct() throws Exception {
         Process running = new ProcessBuilder(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-jar", System.getProperty("jebol.shippedJar"), "--do", EVERY_METHOD_ONCE))
+                "-jar", System.getProperty("jebol.fullJar"), "--do", EVERY_METHOD_ONCE))
                 .redirectErrorStream(true)
                 .start();
         running.getOutputStream().close();

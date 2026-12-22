@@ -115,15 +115,19 @@ say. Rebol splits its own library the same way, two thirds of it REBOL.
 
 ## desktop/build.gradle.kts
 
-- **The shipped jar is a whole installation:** `java -jar` runs the console,
-  with no launcher script, no dependencies and nothing to unpack. It stays at
-  `build/libs/jebol-3.22.5.jar` in the root, where every script and page that
-  names it looks.
-- **R3's extensions and optional compressors ship inside the jar,** so
-  `import 'zstd` works as in R3 and the desktop answers every method R3's Bulk
-  product does. None is on the desktop's own classpath, so a core test running
-  on the desktop's platform never sees them. Each compressor names its provider
-  in the same services file, and the jar carries one merged copy.
+- **Each of the two jars is a whole installation:** `java -jar` runs the console,
+  with no launcher script, no dependencies and nothing to unpack.
+  `jebol-core-3.22.5.jar` and `jebol-full-3.22.5.jar` are written to the root's
+  `build/libs`, where every script and page that names them looks (decision 100).
+  The interpreter alone, which Android, iOS and the web are built from, is
+  `jebol-interpreter-3.22.5.jar` there.
+- **`jebol-full` merges every optional part.** None is on the desktop's own
+  classpath, so a core test running on the desktop's platform never sees them.
+  Each part names its provider in the same services files, and the jar carries
+  one merged copy.
+- **Neither jar has an extension in it.** Their manifests name the eleven
+  extensions' jars, both beside the jar and in a folder of the extension's name,
+  and Java passes over a name with no file.
 - **The first class a launch loads is built for Java 8,** so a Java too old for
   JEBOL is told so in words rather than by a class file version error
   (`spec/repl.allium`).

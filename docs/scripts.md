@@ -297,7 +297,7 @@ the build with `now` in three places (the copyright line of the boot data and
 of the host init code, and the version in `gen-bootdefs.h`); the two zlib blobs
 are decompressed and compared without their first line, and their sizes set
 aside with them. Every other byte must be equal. Needs `./r3-head` and
-`build/libs/jebol-3.22.5.jar`.
+`build/libs/jebol-full-3.22.5.jar`.
 
 ## scripts/terminal-width-table.py
 

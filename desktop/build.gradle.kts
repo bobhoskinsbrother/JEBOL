@@ -13,22 +13,9 @@ dependencies {
     "unitTestImplementation"(project(":optional:image-codecs"))
 }
 
-val listCarriedExtensions = tasks.register("listCarriedExtensions") {
-    group = "build"
-    description = "Write META-INF/jebol/carried.txt, naming each extension the shipped jar carries"
-    val listing = layout.buildDirectory.file("generated/carried-extensions/META-INF/jebol/carried.txt")
-    val names = CARRIED_EXTENSIONS
-    inputs.property("names", names)
-    outputs.file(listing)
-    doLast {
-        listing.get().asFile.parentFile.mkdirs()
-        listing.get().asFile.writeText(names.joinToString("\n", postfix = "\n"))
-    }
-}
-
 val mergeOptionalParts = tasks.register("mergeOptionalParts") {
     group = "build"
-    description = "Write the shipped jar's services files, naming everything its optional parts provide"
+    description = "Write jebol-full's services files, naming everything its optional parts provide"
     val merged = layout.buildDirectory.dir("generated/optional-parts")
     val declaredByService = OPTIONAL_PART_SERVICES.associateWith { service ->
         OPTIONAL_PARTS.map { core.file("optional/$it/src/main/resources/$service") }
@@ -75,18 +62,40 @@ application {
     applicationDefaultJvmArgs = listOf("-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
 }
 
-val shippedJar = tasks.register<Jar>("shippedJar") {
-    group = "build"
-    description = "The jar that ships: the core, the web project's page and the desktop, with no dependencies"
-    archiveBaseName = "jebol"
-    destinationDirectory = core.layout.buildDirectory.dir("libs")
-    duplicatesStrategy = DuplicatesStrategy.FAIL
-    from(sourceSets.main.get().output)
-    from(launcher.output)
-    listOf(core, project(":web")).forEach { part ->
-        from(part.tasks.named<Jar>("jar").map { zipTree(it.archiveFile) }) {
+val jarsPutBeside = EXTENSIONS.flatMap { listOf("jebol-$it.jar", "jebol-$it/jebol-$it.jar") }
+
+fun wholeJar(name: String, what: String, contents: Jar.() -> Unit) =
+    tasks.register<Jar>("${name}Jar") {
+        group = "build"
+        description = "$what, in one jar that starts on its own"
+        archiveBaseName = "jebol-$name"
+        destinationDirectory = core.layout.buildDirectory.dir("libs")
+        duplicatesStrategy = DuplicatesStrategy.FAIL
+        from(launcher.output)
+        from(core.tasks.named<Jar>("jar").map { zipTree(it.archiveFile) }) {
             exclude("META-INF/MANIFEST.MF")
         }
+        contents()
+        manifest {
+            attributes(
+                "Main-Class" to application.mainClass.get(),
+                "Class-Path" to jarsPutBeside.joinToString(" "),
+                "Enable-Native-Access" to "ALL-UNNAMED",
+                "Add-Exports" to "java.desktop/com.apple.eawt.event",
+            )
+        }
+    }
+
+val coreJar = wholeJar("core", "What R3's Core product has, with the command line") {
+    from(sourceSets.main.get().output) {
+        exclude("org/jebol/adapter/web/**")
+    }
+}
+
+val fullJar = wholeJar("full", "The core, everything R3's Bulk product adds, windows and the page") {
+    from(sourceSets.main.get().output)
+    from(project(":web").tasks.named<Jar>("jar").map { zipTree(it.archiveFile) }) {
+        exclude("META-INF/MANIFEST.MF")
     }
     OPTIONAL_PARTS.forEach { name ->
         from(project(":optional:$name").tasks.named<Jar>("jar").map { zipTree(it.archiveFile) }) {
@@ -94,43 +103,28 @@ val shippedJar = tasks.register<Jar>("shippedJar") {
         }
     }
     from(mergeOptionalParts)
-    CARRIED_EXTENSIONS.forEach { name ->
-        val extensionJar = project(":extensions:$name").tasks.named<Jar>("jar").map { zipTree(it.archiveFile) }
-        from(extensionJar) {
-            exclude("META-INF/MANIFEST.MF", "META-INF/services/**", "META-INF/jebol/**")
-        }
-        from(extensionJar) {
-            include("META-INF/jebol/extension.reb")
-            eachFile { path = "META-INF/jebol/carried/$name.reb" }
-            includeEmptyDirs = false
-        }
-    }
-    from(layout.buildDirectory.dir("generated/carried-extensions"))
-    dependsOn(listCarriedExtensions)
-    manifest {
-        attributes(
-            "Main-Class" to application.mainClass.get(),
-            "Enable-Native-Access" to "ALL-UNNAMED",
-            "Add-Exports" to "java.desktop/com.apple.eawt.event",
-        )
-    }
 }
 
 tasks.jar {
-    finalizedBy(shippedJar)
+    finalizedBy(coreJar, fullJar)
 }
 
 tasks.named<CreateStartScripts>("startScripts") {
-    classpath = files(shippedJar)
+    classpath = files(fullJar)
 }
 
 distributions {
     named("main") {
         distributionBaseName = "jebol"
         contents {
-            exclude("jebol-core-*.jar", "jebol-web-*.jar", "jebol-desktop-*.jar")
+            exclude("jebol-interpreter-*.jar", "jebol-web-*.jar", "jebol-desktop-*.jar")
             into("lib") {
-                from(shippedJar)
+                from(coreJar, fullJar)
+            }
+            EXTENSIONS_THE_SITE_CARRIES.forEach { name ->
+                into("extensions/jebol-$name") {
+                    from(core.file("extensions/$name/build/jebol-extension"))
+                }
             }
             from(core.files("LICENSE", "NOTICE"))
             from(core.file("docs")) {
@@ -143,6 +137,12 @@ distributions {
 
 tasks.named<Sync>("installDist") {
     destinationDir = core.layout.buildDirectory.dir("install/jebol").get().asFile
+}
+
+listOf("installDist", "distZip", "distTar").forEach { distribution ->
+    tasks.named(distribution) {
+        EXTENSIONS_THE_SITE_CARRIES.forEach { dependsOn(":extensions:$it:assembleExtension") }
+    }
 }
 
 listOf("distZip", "distTar").forEach { archive ->
@@ -183,7 +183,8 @@ dependencies {
 }
 
 tasks.named<Test>("endToEndTests") {
-    dependsOn(":web:buildWasmGC", ":web:assembleSite", "installDist", shippedJar)
+    dependsOn(":web:buildWasmGC", ":web:assembleSite", "installDist", coreJar, fullJar)
+    EXTENSIONS.forEach { dependsOn(":extensions:$it:assembleExtension") }
     systemProperty(
         "jebol.olderJavaHome",
         javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(CORE_JAVA) }

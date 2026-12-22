@@ -596,11 +596,12 @@ one implements `WebExtensionProvider`, because a site finds it through
 between the two behind an interface of your own, as `SqliteEngine` is, and
 build the commands once.
 
-**Running it.** On the command line, put both jars on the class path; `java -jar`
-ignores `-cp`:
+**Running it.** JEBOL's own eleven are found when their folder is beside
+`jebol-core` or `jebol-full`, because both name them in their manifest. Put any
+other extension's jar on the class path; `java -jar` ignores `-cp`:
 
 ```sh
-java --enable-native-access=ALL-UNNAMED -cp jebol-3.22.5.jar:jebol-sqlite/jebol-sqlite.jar org.jebol.adapter.cli.JebolLauncher script.r3
+java --enable-native-access=ALL-UNNAMED -cp jebol-full-3.22.5.jar:my-extension/my-extension.jar org.jebol.adapter.cli.JebolLauncher script.r3
 ```
 
 A jar whose descriptor does not read, that has no jvm setup, or whose provider
@@ -615,13 +616,12 @@ everything else still starts. For a site, build the jar first, then name it:
 A jar with no web setup fails that build and says so. Several jars are
 separated by commas.
 
-**Carried in the shipped jar.** The nine of R3's extensions JEBOL ports
-(`CARRIED_EXTENSIONS` in `buildSrc`) are jars like this one, and the desktop's
-shipped jar carries their classes inside it, so `java -jar` stays one file.
-Their descriptors move to `META-INF/jebol/carried/<name>.reb`, named one a line
-in `META-INF/jebol/carried.txt`, and the command line reads those before any
-jar's own descriptor. The site carries the same nine in its WebAssembly.
-Neither carries SQLite (decision 58).
+**Adding one to JEBOL's own.** Name it in `EXTENSIONS` in `buildSrc`, which the
+two jars' manifests and `requires` in `app.reb` are made from, and in
+`jebol-extensions` in `sys-load.reb`, from which `import` says which jar to add.
+A test holds the two lists to each other. The nine that need no library are
+compiled into the site too (`EXTENSIONS_THE_SITE_CARRIES`), since a page has no
+way to add a jar.
 
 **Testing it.** The plugin gives the project `src/unitTest`,
 `src/functionalTest` and `src/endToEndTest`, run by `unitTests`,
@@ -630,7 +630,7 @@ the rest, and a `src/testFixtures` that all three see. A test builds its
 interpreter with the extension added, `Bounds.standard().add(new
 MyExtension().provide())`, because the core's tests carry none. Its fixtures
 are listed for `CarriedFixtures` as the core's are. The end-to-end tests get
-`jebol.shippedJar` and `jebol.extensionJar` to start the command line with and
+`jebol.fullJar` and `jebol.extensionJar` to start the command line with and
 without the extension, and `jebol.webBuild` and `jebol.webBuildWithExtensions`
 for `ShippedRunner`, to drive a site with and without it; the browser
 fixtures are `web/`'s test fixtures, and the interpreters a test builds stand

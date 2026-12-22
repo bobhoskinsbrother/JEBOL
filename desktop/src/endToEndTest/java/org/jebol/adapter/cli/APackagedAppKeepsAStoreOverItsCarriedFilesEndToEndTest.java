@@ -22,7 +22,7 @@ class APackagedAppKeepsAStoreOverItsCarriedFilesEndToEndTest {
 
     private static final String IDENTITY = "com.example.notes";
 
-    private final Path shippedJar = Path.of(System.getProperty("jebol.shippedJar"));
+    private final Path shippedJar = Path.of(System.getProperty("jebol.fullJar"));
     private final Path javaHome = Path.of(System.getProperty("jebol.java25Home"));
 
     @TempDir

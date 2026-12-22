@@ -63,7 +63,8 @@ tasks.register<Test>("endToEndTests") {
     systemProperty("jebol.webBuild", built.dir("generated/teavm/wasm-gc").get().asFile.path)
     systemProperty("jebol.webSite", built.dir("site").get().asFile.path)
     systemProperty("jebol.installedLauncher", built.file("install/jebol/bin/jebol").get().asFile.path)
-    systemProperty("jebol.shippedJar", built.file("libs/jebol-3.22.5.jar").get().asFile.path)
+    systemProperty("jebol.coreJar", built.file("libs/jebol-core-3.22.5.jar").get().asFile.path)
+    systemProperty("jebol.fullJar", built.file("libs/jebol-full-3.22.5.jar").get().asFile.path)
     useJUnitPlatform { excludeTags(TESTS_THAT_OPEN_A_REAL_WINDOW) }
     outputs.upToDateWhen { false }
     mustRunAfter(functionalTests)

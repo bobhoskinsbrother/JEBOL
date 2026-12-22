@@ -7,7 +7,6 @@ import org.jebol.application.ExtensionReport;
 import org.jebol.domain.read.Transcoder;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyWordValue;
-import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.Value;
 
@@ -23,10 +22,6 @@ import java.util.Optional;
 public final class ExtensionDescriptors {
 
     private static final String DESCRIPTOR = "META-INF/jebol/extension.reb";
-
-    private static final String CARRIED_LISTING = "META-INF/jebol/carried.txt";
-
-    private static final String CARRIED_DESCRIPTORS = "META-INF/jebol/carried/";
 
     public static final String JVM_SETUP = "jvm";
 
@@ -55,28 +50,15 @@ public final class ExtensionDescriptors {
 
     public Bounds addSetupsTo(Bounds bounds) {
         Bounds added = bounds;
-        for (URL listing : listResources(CARRIED_LISTING)) {
-            for (String name : readText(listing).lines().map(String::strip).filter(line -> !line.isEmpty()).collect(Lists.snapshot())) {
-                added = addCarried(added, name);
-            }
-        }
-        for (URL descriptor : listResources(DESCRIPTOR)) {
+        for (URL descriptor : listDescriptors()) {
             added = addSetup(added, readText(descriptor));
         }
         return added;
     }
 
-    private Bounds addCarried(Bounds bounds, String name) {
-        URL descriptor = loader.getResource(CARRIED_DESCRIPTORS + name + ".reb");
-        if (descriptor == null) {
-            return bounds.refuse(new ExtensionReport(name, Optional.of(BAD_EXTENSION)));
-        }
-        return addSetup(bounds, readText(descriptor));
-    }
-
-    private List<URL> listResources(String path) {
+    private List<URL> listDescriptors() {
         try {
-            return Collections.list(loader.getResources(path));
+            return Collections.list(loader.getResources(DESCRIPTOR));
         } catch (IOException unlisted) {
             throw new UncheckedIOException(unlisted);
         }

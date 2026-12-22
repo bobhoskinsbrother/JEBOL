@@ -11,7 +11,7 @@ val core = rootProject
 dependencies {
     implementation(core)
     "teavmImplementation"(core)
-    CARRIED_EXTENSIONS.forEach { "teavmImplementation"(project(":extensions:$it")) }
+    EXTENSIONS_THE_SITE_CARRIES.forEach { "teavmImplementation"(project(":extensions:$it")) }
     OPTIONAL_PARTS.forEach { "teavmImplementation"(project(":optional:$it")) }
     OPTIONAL_PARTS.forEach { "functionalTestRuntimeOnly"(project(":optional:$it")) }
     "teavmCompileOnly"("org.teavm:teavm-classlib:0.16.0")

@@ -116,7 +116,7 @@ class TheShippedJarCarriesTheOptionalModulesEndToEndTest {
     private static List<String> linesPrintedBy(String source) throws Exception {
         Process running = new ProcessBuilder(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-jar", System.getProperty("jebol.shippedJar"),
+                "-jar", System.getProperty("jebol.fullJar"),
                 "--do", source))
                 .redirectErrorStream(true)
                 .start();

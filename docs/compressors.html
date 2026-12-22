@@ -29,7 +29,7 @@
 
 <p>Rebol 3 always has three compression methods: <code>deflate</code>, <code>zlib</code> and <code>gzip</code>. Six more are optional, as they are in Oldes' Rebol, whose Bulk build includes them and whose Core build does not. Each is a small jar of its own in JEBOL's <code>optional/</code> folder.</p>
 
-<p>They are in <a href="builds.html#everything">JEBOL's jar</a>, in every packaged desktop app and on the web. The Android and iOS apps leave them out to stay small.</p>
+<p>They are in <a href="builds.html#two">jebol-full</a>, in every packaged desktop app and on the web. The Android and iOS apps leave them out to stay small.</p>
 
 <h2 id="use">Using one</h2>
 
@@ -64,12 +64,6 @@ to string! decompress/size packed 'lzav 5         ; "hello"</pre>
 find system/catalog/compressions 'br              ; none when Brotli is absent</pre>
 
 <p>A method that is absent raises <code>invalid-arg</code>, naming the method.</p>
-
-<h2 id="add">Adding one to a smaller build</h2>
-
-<p>Build the compressor's jar and put it on the class path with <a href="builds.html#parts">the parts you use</a>. JEBOL finds it at startup.</p>
-
-<pre class="language-bash">./gradlew jar      # optional/lz4/build/libs/jebol-optional-lz4.jar, and the other five</pre>
 
 <h2 id="extension">The brotli method and the brotli extension</h2>
 

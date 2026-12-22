@@ -9,15 +9,16 @@ browser it is sqlite.org's own `sqlite3.wasm`. Both are SQLite 3.54.1.
 
 ## Running with it
 
-The jar and the libraries it names sit together in one folder. Put JEBOL's jar
-and this one on the class path; `java -jar` would ignore it.
+The jar and the libraries it names sit together in one folder. Put that folder
+beside JEBOL's jar, named `jebol-sqlite`, and `import 'sqlite` finds it.
 
 ```sh
-java --enable-native-access=ALL-UNNAMED -cp jebol-3.22.5.jar:jebol-sqlite/jebol-sqlite.jar org.jebol.adapter.cli.JebolLauncher script.r3
+./gradlew jar :extensions:sqlite:assembleExtension
+cp -r extensions/sqlite/build/jebol-extension build/libs/jebol-sqlite
+java --enable-native-access=ALL-UNNAMED -jar build/libs/jebol-core-3.22.5.jar script.r3
 ```
 
-Without the jar, `import 'sqlite` fails as a module that cannot be found, as it
-does on any Rebol that has not got it.
+Without the jar, `import 'sqlite` raises `cannot-open` and names the jar to add.
 
 For a site, build it with the jar named and the browser gets the same module:
 

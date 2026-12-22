@@ -20,7 +20,7 @@ class LaunchingOnAJavaTooOldEndToEndTest {
     private static final String REFUSAL = "JEBOL needs Java 25 or later; this is Java 21.";
 
     private final Path installedLauncher = Path.of(System.getProperty("jebol.installedLauncher"));
-    private final Path shippedJar = Path.of(System.getProperty("jebol.shippedJar"));
+    private final Path shippedJar = Path.of(System.getProperty("jebol.fullJar"));
     private final Path olderJava = Path.of(System.getProperty("jebol.olderJavaHome"));
 
     private record Finished(int exitCode, String standardOutput, String standardError) {

@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 R3 = [str(ROOT / "r3-head")]
-JEBOL = ["java", "-jar", str(ROOT / "build/libs/jebol-3.22.5.jar")]
+JEBOL = ["java", "-jar", str(ROOT / "build/libs/jebol-full-3.22.5.jar")]
 
 STAMPED_LINE = re.compile(
     rb"Copyright (?:\(C\) )?REBOL Technologies .*|Rebol/\w+ [\d.]+ \(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC\)")
