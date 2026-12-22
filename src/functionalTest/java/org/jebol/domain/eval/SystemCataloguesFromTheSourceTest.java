@@ -18,8 +18,6 @@ class SystemCataloguesFromTheSourceTest {
 
     private static final String TRUE = "#(true)";
 
-    private static final String FALSE = "#(false)";
-
     @Nested
     @DisplayName("the catalogues of what the interpreter carries")
     class TheFunctionCatalogues {
@@ -132,19 +130,12 @@ class SystemCataloguesFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("CIPHERS names what the cipher port serves, which is now all of them")
+        @DisplayName("CIPHERS names what the cipher port serves, which in the core is AES two ways")
         void theCiphersAreTheOnesTheCipherPortServes() {
-            assertThat(answerTo("block? system/catalog/ciphers")).isEqualTo(TRUE);
-            assertThat(answerTo("42 = length? system/catalog/ciphers")).isEqualTo(TRUE);
-            for (String served : new String[] {
-                    "aes-128-cbc", "aes-128-ccm", "aes-128-gcm", "chacha20",
-                    "camellia-128-ecb", "camellia-256-gcm", "chacha20-poly1305",
-                    "aria-128-ecb", "aria-192-ccm", "aria-256-gcm"}) {
-                assertThat(answerTo("true? find system/catalog/ciphers '" + served))
-                        .as(served).isEqualTo(TRUE);
-            }
-            assertThat(answerTo("true? find system/catalog/ciphers 'nonsense-1"))
-                    .isEqualTo(FALSE);
+            assertThat(answerTo("""
+                    system/catalog/ciphers = [
+                        aes-128-ecb aes-192-ecb aes-256-ecb aes-128-gcm aes-192-gcm aes-256-gcm
+                    ]""")).isEqualTo(TRUE);
         }
 
         @Test

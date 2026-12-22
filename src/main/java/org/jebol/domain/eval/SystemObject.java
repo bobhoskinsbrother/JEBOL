@@ -1,16 +1,21 @@
 package org.jebol.domain.eval;
 
+import org.jebol.domain.cipher.CarriedCiphers;
 import org.jebol.domain.eval.crypto.EllipticCurveKey;
 import org.jebol.domain.eval.natives.CipherNative;
 import org.jebol.domain.eval.ports.Ports;
 import org.jebol.domain.host.MachinePort;
 import org.jebol.domain.value.*;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class SystemObject {
 
     private static final int CODEC_HANDLE_IDENTITY = 1000;
+
+    private static final List<String> HANDLE_TYPES_IN_CORE = List.of(CipherNative.DHM_HANDLE_TYPE,
+            CipherNative.RSA_HANDLE_TYPE, CipherNative.ECDH_HANDLE_TYPE, "crypt", "port-state!");
 
     private final LibContext lib;
     private final Context internals;
@@ -151,12 +156,21 @@ public final class SystemObject {
         catalog.register("natives", lib.nativesInOrder());
         catalog.register("ciphers", BlockValue.of(ports.cryptPort().catalogue()));
         catalog.register("filters", BlockValue.of(OptionalNativesFound.listAddedToCatalogue("filters").stream().<Value>map(WordValue::of).collect(Lists.snapshot())));
-        catalog.register("elliptic-curves", BlockValue.of(EllipticCurveKey.curveNamesInCataloguesOrder().stream().<Value>map(WordValue::of).collect(Lists.snapshot())));
-        catalog.register("handles", BlockValue.of(List.of(WordValue.of(CipherNative.RC4_HANDLE_TYPE), WordValue.of(CipherNative.DHM_HANDLE_TYPE), WordValue.of(CipherNative.RSA_HANDLE_TYPE), WordValue.of(CipherNative.ECDH_HANDLE_TYPE), WordValue.of("codec"))));
+        catalog.register("elliptic-curves", BlockValue.of(EllipticCurveKey.carriedCurveNames().stream().<Value>map(WordValue::of).collect(Lists.snapshot())));
+        catalog.register("handles", listHandleTypes());
         catalog.register("checksums", BlockValue.of(encodings.listChecksumMethods().stream().<Value>map(WordValue::of).collect(Lists.snapshot())));
         catalog.register("compressions", BlockValue.of(new CompressionMethods().catalogue().stream().<Value>map(WordValue::of).collect(Lists.snapshot())));
         catalog.register("file-types", BlockValue.of(List.of()));
         catalog.register("errors", makeErrors());
         return new ObjectValue(catalog);
+    }
+
+    private Value listHandleTypes() {
+        List<Value> types = new ArrayList<>();
+        CarriedCiphers.rc4().ifPresent(carried -> types.add(WordValue.of(CipherNative.RC4_HANDLE_TYPE)));
+        for (String type : HANDLE_TYPES_IN_CORE) {
+            types.add(WordValue.of(type));
+        }
+        return BlockValue.of(types);
     }
 }

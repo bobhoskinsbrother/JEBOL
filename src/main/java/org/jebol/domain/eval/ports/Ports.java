@@ -725,26 +725,7 @@ public final class Ports {
         if (!(port.readFieldValue("spec") instanceof ObjectValue spec)) {
             throw Raised.of(EvaluationFailure.INVALID_SPEC, port);
         }
-        String algorithm = spec.readFieldValue("algorithm") instanceof AnyWordValue word
-                ? word.canonical()
-                : "";
-        if (!cryptPort.serves(algorithm)) {
-            throw Raised.of(EvaluationFailure.INVALID_SPEC, spec);
-        }
-        cryptPort.start(port, algorithm,
-                spec.readFieldValue("direction") instanceof AnyWordValue wanted
-                        && wanted.canonical().equals("decrypt"),
-                readOctetsInSpec(spec, "key"), readOctetsInSpec(spec, "init-vector"));
-        spec.context().register("key", NoneValue.none());
-        spec.context().register("init-vector", NoneValue.none());
-    }
-
-    private byte[] readOctetsInSpec(ObjectValue spec, String field) {
-        return switch (spec.readFieldValue(field)) {
-            case BinaryValue octets -> octets.octetsFromHere();
-            case AnyStringValue text -> text.text().getBytes(StandardCharsets.UTF_8);
-            default -> new byte[0];
-        };
+        cryptPort.start(port, spec);
     }
 
     public Value update(PortValue port) {

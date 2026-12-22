@@ -23,9 +23,9 @@ class APortsStorageFromTheSourceTest {
         assertThat(answerTo("""
                 k: open [
                     scheme: 'crypt
-                    algorithm: 'aes-128-cbc
+                    algorithm: 'aes-128-gcm
                     key: #{000102030405060708090A0B0C0D0E0F}
-                    iv: #{000102030405060708090A0B0C0D0E0F}
+                    init-vector: #{000102030405060708090A0B0C0D0E0F}
                     direction: 'encrypt
                 ]
                 k/extra: "the script's own"

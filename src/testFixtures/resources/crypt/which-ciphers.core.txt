@@ -1,0 +1,49 @@
+ciphers [aes-128-ecb aes-192-ecb aes-256-ecb aes-128-gcm aes-192-gcm aes-256-gcm]
+handles [dhm rsa ecdh crypt port-state!]
+open aes-128-ecb | #(port!)
+url aes-128-ecb | #(port!)
+modify aes-128-ecb | port
+after modify aes-128-ecb | #{69C4E0D86A7B0430D8CDB78070B4C55A}
+open aes-128-gcm | #(port!)
+url aes-128-gcm | #(port!)
+modify aes-128-gcm | port
+after modify aes-128-gcm | #{937D85FD224E9123C34BCB31FA7E9EF7}
+open aes-256-gcm | #(port!)
+url aes-256-gcm | #(port!)
+modify aes-256-gcm | port
+after modify aes-256-gcm | #{A210E2529BBFFEBBA50657B70BC06E35}
+open aes-128-cbc | [access invalid-spec aes-128-cbc _]
+url aes-128-cbc | [access invalid-spec %aes-128-cbc _]
+modify aes-128-cbc | #(false)
+open aes-128-ccm | [access invalid-spec aes-128-ccm _]
+url aes-128-ccm | [access invalid-spec %aes-128-ccm _]
+modify aes-128-ccm | #(false)
+open aria-128-ecb | [access invalid-spec aria-128-ecb _]
+url aria-128-ecb | [access invalid-spec %aria-128-ecb _]
+modify aria-128-ecb | #(false)
+open aria-128-gcm | [access invalid-spec aria-128-gcm _]
+url aria-128-gcm | [access invalid-spec %aria-128-gcm _]
+modify aria-128-gcm | #(false)
+open camellia-128-ecb | [access invalid-spec camellia-128-ecb _]
+url camellia-128-ecb | [access invalid-spec %camellia-128-ecb _]
+modify camellia-128-ecb | #(false)
+open chacha20 | [access invalid-spec chacha20 _]
+url chacha20 | [access invalid-spec %chacha20 _]
+modify chacha20 | #(false)
+open chacha20-poly1305 | [access invalid-spec chacha20-poly1305 _]
+url chacha20-poly1305 | [access invalid-spec %chacha20-poly1305 _]
+modify chacha20-poly1305 | #(false)
+open des_ecb | [access invalid-spec des_ecb _]
+url des_ecb | [access invalid-spec %des_ecb _]
+modify des_ecb | #(false)
+open des3_cbc | [access invalid-spec des3_cbc _]
+url des3_cbc | [access invalid-spec %des3_cbc _]
+modify des3_cbc | #(false)
+open nonsense | [access invalid-spec nonsense _]
+url nonsense | [access invalid-spec %nonsense _]
+modify nonsense | #(false)
+rc4 bare | [Internal feature-na _ _]
+rc4 key | [Internal feature-na _ _]
+rc4 key empty | [Internal feature-na _ _]
+rc4 stream on an integer | [Script expect-arg rc4 ctx]
+rc4 stream on another key | [Internal feature-na _ _]

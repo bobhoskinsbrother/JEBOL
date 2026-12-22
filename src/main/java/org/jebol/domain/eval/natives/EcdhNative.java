@@ -20,7 +20,8 @@ import java.util.Set;
 
 public class EcdhNative extends CipherNative {
 
-    private static final List<String> WHAT_ECDH_DOES = List.of("init", "curve", "public", "secret");
+    private static final Set<String> ONLY_INIT = Set.of("init");
+    private static final Set<String> ASKED_OF_A_KEY = Set.of("curve", "public", "secret");
 
     @Override
     public String nativeName() {
@@ -36,19 +37,22 @@ public class EcdhNative extends CipherNative {
 
     @Override
     public Set<String> refinementsDeclaredApart() {
-        return Set.copyOf(WHAT_ECDH_DOES);
+        return Set.of("init", "curve", "public", "secret");
     }
 
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             refuseMoreThanOneThingAtOnce(refinements);
-            if (refinements.contains("init")) {
-                return makeCurveKeyOn(arguments.get(0),
-                        ((AnyWordValue) arguments.get(1)).canonical(), evaluator);
+            Value handle = refinements.contains("init")
+                    ? makeCurveKeyOn(arguments.get(0), ((AnyWordValue) refinementArgument(
+                            "init", 0, arguments, refinements).orElseThrow()).canonical(), evaluator)
+                    : arguments.get(0);
+            if (refinements.equals(ONLY_INIT)) {
+                return handle;
             }
             Optional<EllipticCurveKey> key = readKeyHeldBy(
-                    arguments.get(0), ECDH_HANDLE_TYPE, EllipticCurveKey.class)
+                    handle, ECDH_HANDLE_TYPE, EllipticCurveKey.class)
                     .filter(held -> !held.released());
             if (key.isEmpty()) {
                 return NoneValue.none();
@@ -68,7 +72,7 @@ public class EcdhNative extends CipherNative {
     }
 
     private void refuseMoreThanOneThingAtOnce(Set<String> refinements) {
-        if (WHAT_ECDH_DOES.stream().filter(refinements::contains).count() > 1) {
+        if (ASKED_OF_A_KEY.stream().filter(refinements::contains).count() > 1) {
             throw Raised.of(EvaluationFailure.BAD_REFINES);
         }
     }
@@ -76,8 +80,9 @@ public class EcdhNative extends CipherNative {
     private Value makeCurveKeyOn(Value given, String curveName, Evaluator evaluator) {
         Optional<EllipticCurveKey> standing =
                 readKeyHeldBy(given, ECDH_HANDLE_TYPE, EllipticCurveKey.class);
-        if (standing.isPresent()) {
-            return standing.get().startAgainOn(curveName) ? given : NoneValue.none();
+        Optional<EllipticCurveKey> free = standing.filter(EllipticCurveKey::released);
+        if (free.isPresent()) {
+            return free.get().startAgainOn(curveName) ? given : NoneValue.none();
         }
         return EllipticCurveKey.onCurve(curveName)
                 .map(key -> wrapInHandle(ECDH_HANDLE_TYPE, key, evaluator))

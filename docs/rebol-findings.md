@@ -1896,9 +1896,10 @@ answer rather than trust that no error meant success.
 either way and a comparison against FALSE does not. Signing is what a call with
 neither refinement does.
 
-A handle carrying the wrong kind of key answers none rather than raising - the C
-declines and doubts itself in the same line:
-`return R_NONE; //or? Trap0(RE_INVALID_HANDLE);`
+For DH and ECDH, a handle carrying the wrong kind of key answers none rather than
+raising - the C declines and doubts itself in the same line:
+`return R_NONE; //or? Trap0(RE_INVALID_HANDLE);`. ECDSA raises `invalid-handle` for
+one, and for a key that was released.
 
 **ECDH names exactly one action**, which is why the count is taken before anything
 else is looked at, and /INIT is apart from the other three because it is the only one
@@ -3676,7 +3677,8 @@ read has left.
 
 **The catalogue's order is a choice.** `codec-safe.reb` falls back to
 `first system/catalog/ciphers` when none of the four it prefers is there, so the first
-name matters. Forty-two ciphers, in the order a real 3.22.5 lists them.
+name matters. Forty-two ciphers with the `ciphers` part and six in the core, in the
+order `./r3-head` and `./r3-core` list them.
 
 ---
 
@@ -3691,8 +3693,9 @@ that state has to be thrown away between messages or the second message decrypts
 nothing. Rebol's own test resets the vector between messages and says why - "must reset
 IV, because it was changed internally".
 
-**A value the field cannot hold answers false and changes nothing**, which is what lets a
-script offer a cipher and fall back when the build has not got it. **A key may be text
+**A value the field cannot hold answers false**, which is what lets a script offer a
+cipher and fall back when the build has not got it. The refusal can still restart the
+cipher: see 260. **A key may be text
 where a starting vector may not**, because the key's arm in the C accepts a string and the
 vector's accepts only a binary.
 
@@ -5391,10 +5394,12 @@ run in eight. It used to say third, counting `open/new` on a missing directory
 answering differently on consecutive runs; finding 246 says why that one was
 the probe's fault, not R3's.
 
-## 186. ECDH/INIT refills the handle it was given rather than making a new one
+## 186. ECDH/INIT refills a released handle, and makes a new one over a key in use
 
-**`ecdh/init k curve` answers the same handle back**, with fresh key material in
-it. Rebol's own `dh-test.r3` depends on it and never says so:
+**After `release k`, `ecdh/init k curve` answers the same handle back**, with fresh
+key material in it. Over a handle that was not released it answers a new one and
+leaves the old key as it was. JEBOL used to refill both. Rebol's own `dh-test.r3`
+depends on the first and never says so:
 
     --assert true? release k-Alice
     --assert handle? ecdh/init k-Alice ecurve   ;- the answer is thrown away
@@ -5412,7 +5417,9 @@ behind the same stop: the loop over `system/catalog/elliptic-curves` never
 reached the re-initialisation because it failed on the first curve.
 
 Pinned by `EveryCurveInTheCatalogueFromTheSourceTest`, which asserts
-`same? alice ecdh/init alice 'curve` and that a released key publishes nothing.
+`same? alice ecdh/init alice 'curve` after a release and that a released key
+publishes nothing, and by the `init with curve over another` and `init after
+release` lines of `src/testFixtures/resources/crypt/which-curves.r3`.
 
 ## 187. Eight of Rebol's thirteen curves are not in a modern JDK, explicit parameters included
 
@@ -7595,3 +7602,60 @@ that plain `rsa/decrypt` opens in `./r3-head`: it was padded with PKCS#1 v1.5,
 and nothing said so. JEBOL without the part returns none instead, on purpose.
 
 **`rsa/sign/hash priv msg 'md4` ends `./r3-head`.** JEBOL returns none.
+
+## 260. What a crypt port does when it is changed, taken from or left unread partway
+
+Read from `p-crypt.c` and recorded from `./r3-core` and `./r3-head`, over 200 cases,
+in `src/testFixtures/resources/crypt/`. JEBOL prints the same lines
+(`CryptPortAgreesWithRebolsCoreTest`, `CryptPortAgreesWithRebolsBulkTest`).
+
+**A change of key, vector, direction or algorithm hides what is ready, and
+nothing is lost until the next WRITE.** READ straight after it returns none. TAKE
+still returns the old message, finished with the old cipher. The next WRITE is
+what throws it away.
+
+**A refused change can restart the cipher too.** `modify p 'key 5`,
+`modify p 'iv "abc"` and a direction or algorithm word R3 does not know return
+false, and READ then returns none. A direction or algorithm that is not a word
+returns false and changes nothing.
+
+**A second TAKE returns a second tag.** GCM and ChaCha20-Poly1305 do not remember
+that they have finished, so each TAKE or UPDATE computes another tag, and it is
+a different one.
+
+**GCM with no vector is refused, and TAKE still returns a tag.** The tag is all
+noughts on a port that never started. A tag of nought length is left out, and one
+of 1 to 3 or over 16 bytes makes TAKE return none.
+
+**A port that was once CCM never pads.** The C sets `cipher_mode` for the CCM and
+GCM ciphers and never clears it. After `modify p 'algorithm` moves a port from CCM
+to a block cipher, UPDATE returns early as it does for CCM, so a part block is never
+padded: it waits for the next WRITE. Changing to GCM ends this and
+ChaCha20-Poly1305 does not. JEBOL copies it. In the same way, a port moved from GCM
+to ChaCha20-Poly1305 takes an empty write as its header, which one opened on that
+cipher ignores.
+
+**A port that was once GCM adds a tag to any cipher, and that is not copied.** With
+`tag-length` set, UPDATE calls `mbedtls_gcm_finish` on the block cipher's own
+context. `./r3-core` gives a different tag on every run, so it is reading memory that
+was never set. JEBOL adds no tag.
+
+## 261. ECDSA/SIGN makes a new key each time, and a bare point can sign
+
+**`ecdsa/sign key hash` replaces the key in the handle.** `n-crypt.c` calls
+`mbedtls_ecp_gen_keypair` on the handle's own context before it signs. So in R3:
+
+- a point published before signing does not verify the signature;
+- signing a second time stops the first signature verifying;
+- a secret agreed after signing is not the one agreed before.
+
+Rebol's own suite publishes after signing, so it does not notice. JEBOL used to
+keep the key, and now does as R3 does. A script has to sign first and publish the
+point after, once for each signature.
+
+**`ecdsa/sign/curve point hash 'secp256r1` signs with a key made for that call,**
+which nobody holds, so nothing can verify the signature. A point that is not on the
+curve, or a curve the build does not carry, returns none. Without `/curve` a point
+raises `missing-arg`, and a word that names no curve raises `invalid-arg`.
+
+`CurvesAgreeWithRebolsBulkTest`, `EllipticCurveFromTheSourceTest`.

@@ -5655,6 +5655,24 @@ returns none, where `./r3-core` pads another way (entry 259 of
 The digests are JEBOL's own Java, so the part works on any host. The
 hosts' own SHA3 is no longer used. A host still brings MD5, SHA-1 and SHA-2.
 
+**How a part carries ciphers or curves.** `ciphers` names an `OptionalCiphers`,
+which lists its ciphers and makes RC4 keys: DES, ARIA, Camellia, ChaCha20,
+ChaCha20-Poly1305, RC4, and AES in the CBC and CCM modes. `curves` names an
+`OptionalCurves`, three Koblitz and three Brainpool. The core keeps AES in ECB and
+GCM, the five NIST curves and the two exchange curves, as R3's Core does. Both
+lists in `system/catalog` name only what is carried. Without the part a crypt port
+raises `invalid-spec`, RC4 raises `feature-na` and ECDH/INIT returns none.
+
+PKCS#12 files still open in the core: that reader uses the core's own AES. Two of
+Rebol's codecs do less without `ciphers`. An encrypted PPK key does not open, since it
+needs AES-256-CBC. The SAFE codec uses ChaCha20 where it is carried, so a `.safe`
+file saved on a desktop does not open on a phone.
+
+The crypt port was rewritten for this move, because the old one asked each cipher
+for whole messages. It now follows R3's step by step (entry 260 of
+`docs/rebol-findings.md`), and `ecdsa/sign` puts a new key in its handle as R3's
+does (entry 261).
+
 **The image codecs are one part, and Android and iOS carry it.** `image-codecs`
 holds the `image` native, QOI, and Rebol's `codec-image.reb` and
 `codec-image-ext.reb`. It is the one part the phones have, because
@@ -5686,8 +5704,8 @@ and iOS carry only `image-codecs`, so `import` of `mysql`, `daytime`, `csv`, `xm
 working there. So did `whois://` and the colours by name, `red` among them: a
 script there writes `255.0.0`. The GUI is unaffected, because `r3-gui` defines its
 own. `form-oid`, `filter`, `unfilter` and the ten image natives went too, `resize`,
-`tint` and `blur` among them, and so did MD4, RIPEMD-160, SHA3 and bases 36 and
-85. The site gains nothing from `mysql`, `daytime` and `whois`, since a page has
+`tint` and `blur` among them, and so did MD4, RIPEMD-160, SHA3, bases 36 and
+85, and the ciphers and curves above. The site gains nothing from `mysql`, `daytime` and `whois`, since a page has
 no TCP, but one rule for the site is simpler than a list.
 
 **`prebol` is stored at boot.** It used to be served by address, as `httpd` is.

@@ -52,6 +52,19 @@ checksums      checksum-test.r3 / Checksum port / checksum-port-sha3-224
 checksums      checksum-test.r3 / Checksum port / checksum-port-sha3-256
 checksums      checksum-test.r3 / Checksum port / checksum-port-sha3-384
 checksums      checksum-test.r3 / Checksum port / checksum-port-sha3-512
+ciphers        crypt-port-camelia-test.r3
+ciphers        crypt-port-ccm-test.r3
+ciphers        crypt-port-test.r3 / FIPS-197 test vectors / AES-128-CBC with chunked input
+ciphers        crypt-port-test.r3 / FIPS-197 test vectors / AES-128-CBC with chunked input which needs padding
+ciphers        crypt-port-test.r3 / NIST test vectors (CBC)
+ciphers        crypt-port-test.r3 / Camellia tests from RFC3713
+ciphers        crypt-port-test.r3 / The ChaCha20 Block Functions from RFC7539
+ciphers        crypt-port-test.r3 / The ChaCha20 encryption from RFC7539
+ciphers        crypt-port-test.r3 / ChaCha20-Poly1305
+ciphers        crypt-port-test.r3 / AES-128-CCM
+ciphers        crypt-port-test.r3 / AES-256-CCM
+ciphers        crypt-test.r3 / PPK codec / Init RSA key from encrypted PPK file #35
+ciphers        rc4-test.r3
 colors         evaluation-test.r3 / compose / compose map #169
 colors         evaluation-test.r3 / compose / compose map #170
 image-natives+colors  image-test.r3 / Luminosity / Grayscale / Luminosity image (BT.709) #186

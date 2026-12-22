@@ -1,7 +1,9 @@
 package org.jebol.domain.eval.natives;
 
+import org.jebol.domain.cipher.CarriedCiphers;
+import org.jebol.domain.cipher.Keystream;
+import org.jebol.domain.cipher.OptionalCiphers;
 import org.jebol.domain.eval.RefinedCallable;
-import org.jebol.domain.eval.crypto.StreamCipher;
 import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.HandleValue;
@@ -35,6 +37,8 @@ public class Rc4Native extends CipherNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
+            OptionalCiphers rc4 = CarriedCiphers.rc4()
+                    .orElseThrow(() -> Raised.of(EvaluationFailure.FEATURE_NA));
             if (refinements.contains("stream")) {
                 return encipherThroughStreamInPlace(
                         (HandleValue) refinementArgument("stream", 0, arguments, refinements)
@@ -44,8 +48,7 @@ public class Rc4Native extends CipherNative {
             }
             if (refinements.contains("key")) {
                 return wrapInHandle(RC4_HANDLE_TYPE,
-                        StreamCipher.keyWith(
-                                ((BinaryValue) arguments.get(0)).octetsFromHere()),
+                        rc4.keyRc4(((BinaryValue) arguments.get(0)).octetsFromHere()),
                         evaluator);
             }
             return UnsetValue.unset();
@@ -53,12 +56,12 @@ public class Rc4Native extends CipherNative {
     }
 
     private Value encipherThroughStreamInPlace(HandleValue held, BinaryValue data) {
-        StreamCipher cipher = readKeyHeldBy(held, RC4_HANDLE_TYPE, StreamCipher.class)
+        Keystream keystream = readKeyHeldBy(held, RC4_HANDLE_TYPE, Keystream.class)
                 .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_HANDLE));
         data.requireChangeable();
         for (int at = data.index(); at <= data.storageLength(); at++) {
             data.storage().set(at, data.storage().at(at)
-                    ^ cipher.readNextKeystreamByte());
+                    ^ keystream.readNextOctet());
         }
         return data;
     }

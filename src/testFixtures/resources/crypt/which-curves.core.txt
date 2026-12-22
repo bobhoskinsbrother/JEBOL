@@ -1,0 +1,107 @@
+curves [secp192r1 secp224r1 secp256r1 secp384r1 secp521r1 curve25519 curve448]
+init secp192r1 | #(handle!)
+init over another secp192r1 | [#(handle!) #(false) secp256r1 secp192r1 65]
+generate secp192r1 | #{00}
+sign secp192r1 | #(binary!)
+verify secp192r1 | #(true)
+verify nonsense secp192r1 | _
+init secp224r1 | #(handle!)
+init over another secp224r1 | [#(handle!) #(false) secp256r1 secp224r1 65]
+generate secp224r1 | #{00}
+sign secp224r1 | #(binary!)
+verify secp224r1 | #(true)
+verify nonsense secp224r1 | _
+init secp256r1 | #(handle!)
+init over another secp256r1 | [#(handle!) #(false) secp256r1 secp256r1 65]
+generate secp256r1 | #{00}
+sign secp256r1 | #(binary!)
+verify secp256r1 | #(true)
+verify nonsense secp256r1 | _
+init secp384r1 | #(handle!)
+init over another secp384r1 | [#(handle!) #(false) secp256r1 secp384r1 65]
+generate secp384r1 | #{00}
+sign secp384r1 | #(binary!)
+verify secp384r1 | #(true)
+verify nonsense secp384r1 | _
+init secp521r1 | #(handle!)
+init over another secp521r1 | [#(handle!) #(false) secp256r1 secp521r1 65]
+generate secp521r1 | #{00}
+sign secp521r1 | #(binary!)
+verify secp521r1 | #(true)
+verify nonsense secp521r1 | _
+init curve25519 | #(handle!)
+init over another curve25519 | [#(handle!) #(false) secp256r1 curve25519 65]
+generate curve25519 | #{00}
+sign curve25519 | #(none!)
+verify curve25519 | [Script expect-arg ecdsa signature]
+verify nonsense curve25519 | _
+init curve448 | #(handle!)
+init over another curve448 | [#(handle!) #(false) secp256r1 curve448 65]
+generate curve448 | #{00}
+sign curve448 | #(none!)
+verify curve448 | [Script expect-arg ecdsa signature]
+verify nonsense curve448 | _
+init secp192k1 | #(none!)
+init over another secp192k1 | [#(none!) #(false) secp256r1 _ 65]
+generate secp192k1 | #{00}
+sign secp192k1 | [Script expect-arg ecdsa key]
+verify secp192k1 | [Script expect-arg ecdsa key]
+verify nonsense secp192k1 | _
+init secp224k1 | #(none!)
+init over another secp224k1 | [#(none!) #(false) secp256r1 _ 65]
+generate secp224k1 | #{00}
+sign secp224k1 | [Script expect-arg ecdsa key]
+verify secp224k1 | [Script expect-arg ecdsa key]
+verify nonsense secp224k1 | _
+init secp256k1 | #(none!)
+init over another secp256k1 | [#(none!) #(false) secp256r1 _ 65]
+generate secp256k1 | #{00}
+sign secp256k1 | [Script expect-arg ecdsa key]
+verify secp256k1 | [Script expect-arg ecdsa key]
+verify nonsense secp256k1 | _
+init bp256r1 | #(none!)
+init over another bp256r1 | [#(none!) #(false) secp256r1 _ 65]
+generate bp256r1 | #{00}
+sign bp256r1 | [Script expect-arg ecdsa key]
+verify bp256r1 | [Script expect-arg ecdsa key]
+verify nonsense bp256r1 | _
+init bp384r1 | #(none!)
+init over another bp384r1 | [#(none!) #(false) secp256r1 _ 65]
+generate bp384r1 | #{00}
+sign bp384r1 | [Script expect-arg ecdsa key]
+verify bp384r1 | [Script expect-arg ecdsa key]
+verify nonsense bp384r1 | _
+init bp512r1 | #(none!)
+init over another bp512r1 | [#(none!) #(false) secp256r1 _ 65]
+generate bp512r1 | #{00}
+sign bp512r1 | [Script expect-arg ecdsa key]
+verify bp512r1 | [Script expect-arg ecdsa key]
+verify nonsense bp512r1 | _
+init nonsense | #(none!)
+init over another nonsense | [#(none!) #(false) secp256r1 _ 65]
+generate nonsense | [Script invalid-arg nonsense _]
+sign nonsense | [Script expect-arg ecdsa key]
+verify nonsense | [Script expect-arg ecdsa key]
+verify nonsense nonsense | [Script invalid-arg nonsense _]
+init with curve | secp384r1
+init with public | 97
+init with secret | 32
+init with curve and public | [Script bad-refines _ _]
+curve with public | [Script bad-refines _ _]
+init with curve over another | [secp384r1 secp256r1]
+init after release | [secp384r1 97]
+codec handle signs | [Script invalid-handle _ _]
+codec handle verifies | [Script invalid-handle _ _]
+released key signs | [Script invalid-handle _ _]
+released key verifies | [Script invalid-handle _ _]
+point verifies without a curve | [Script missing-arg _ _]
+point signs without a curve | [Script missing-arg _ _]
+point signs on nonsense | [Script invalid-arg nonsense _]
+point signs on its curve | #(binary!)
+point signs on another curve | _
+nonsense point signs | _
+key with a nonsense curve | #(binary!)
+neither refinement signs | #(binary!)
+sign and verify at once | _
+nonsense signature | _
+codec handle publishes | _

@@ -133,7 +133,7 @@ class EllipticCurveFromTheSourceTest {
         @Test
         @DisplayName("a handle of another type answers none")
         void answersNoneForAWrongHandle() {
-            assertThat(answerTo("none? ecdh/public rc4/key #{01}")).isEqualTo(TRUE);
+            assertThat(answerTo("none? ecdh/public system/codecs/text/entry")).isEqualTo(TRUE);
         }
     }
 
@@ -261,6 +261,32 @@ class EllipticCurveFromTheSourceTest {
         }
 
         @Test
+        @DisplayName("signing puts a new key in the handle, so a point published before does not verify it")
+        void putsANewKeyInTheHandle() {
+            assertThat(answerTo("""
+                    before: ecdh/public alice
+                    signature: ecdsa/sign alice hash
+                    after: ecdh/public alice
+                    reduce [
+                        before = after
+                        none? ecdsa/verify/curve before hash signature 'secp256r1
+                        true? ecdsa/verify/curve after hash signature 'secp256r1
+                    ]""")).isEqualTo("[#(false) #(true) #(true)]");
+        }
+
+        @Test
+        @DisplayName("and signing again stops the first signature verifying")
+        void stopsTheFirstSignatureVerifying() {
+            assertThat(answerTo("""
+                    first-one: ecdsa/sign alice hash
+                    second-one: ecdsa/sign alice hash
+                    reduce [
+                        none? ecdsa/verify alice hash first-one
+                        true? ecdsa/verify alice hash second-one
+                    ]""")).isEqualTo("[#(true) #(true)]");
+        }
+
+        @Test
         @DisplayName("a signature that does not hold answers NONE, not false")
         void answersNoneWhenVerifyFails() {
             assertThat(answerTo("none? ecdsa/verify alice other ecdsa/sign alice hash"))
@@ -275,9 +301,24 @@ class EllipticCurveFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("a handle of another type answers none")
-        void answersNoneForAWrongHandle() {
-            assertThat(answerTo("none? ecdsa/sign (rc4/key #{01}) hash")).isEqualTo(TRUE);
+        @DisplayName("a handle of another type is invalid-handle, and so is a key that was released")
+        void refusesAWrongHandle() {
+            assertThat(answerTo("""
+                    e: try [ecdsa/sign system/codecs/text/entry hash] e/id""")).isEqualTo("invalid-handle");
+            assertThat(answerTo("""
+                    release alice
+                    e: try [ecdsa/verify alice hash #{01}] e/id""")).isEqualTo("invalid-handle");
+        }
+
+        @Test
+        @DisplayName("a published point needs its curve named, and can sign only with a key made for the purpose")
+        void needsACurveForAPublishedPoint() {
+            assertThat(answerTo("""
+                    e: try [ecdsa/sign ecdh/public alice hash] e/id""")).isEqualTo("missing-arg");
+            assertThat(answerTo("""
+                    signature: ecdsa/sign/curve (ecdh/public alice) hash 'secp256r1
+                    reduce [binary? signature  none? ecdsa/verify alice hash signature]"""))
+                    .isEqualTo("[#(true) #(true)]");
         }
     }
 }

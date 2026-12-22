@@ -16,14 +16,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class EveryCurveInTheCatalogueFromTheSourceTest {
 
-    static Stream<String> listTheThirteen() {
+    static Stream<String> listEveryCurve() {
         return Stream.of("secp192r1", "secp224r1", "secp256r1", "secp384r1",
-                "secp521r1", "secp192k1", "secp224k1", "secp256k1",
-                "bp256r1", "bp384r1", "bp512r1", "curve25519", "curve448");
+                "secp521r1", "curve25519", "curve448");
     }
 
-    static Stream<String> listTheElevenThatSign() {
-        return listTheThirteen().filter(curve -> !curve.startsWith("curve"));
+    static Stream<String> listCurvesThatSign() {
+        return listEveryCurve().filter(curve -> !curve.startsWith("curve"));
     }
 
     private static String answerTo(String source) {
@@ -33,13 +32,11 @@ class EveryCurveInTheCatalogueFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("the catalogue names thirteen curves, in the order Rebol names them")
-    void namesThirteenCurves() {
+    @DisplayName("the catalogue names the seven curves of R3's Core product, in its order")
+    void namesSevenCurves() {
         assertThat(answerTo("""
                 system/catalog/elliptic-curves = [
-                    secp192r1 secp224r1 secp256r1 secp384r1 secp521r1
-                    secp192k1 secp224k1 secp256k1
-                    bp256r1 bp384r1 bp512r1 curve25519 curve448
+                    secp192r1 secp224r1 secp256r1 secp384r1 secp521r1 curve25519 curve448
                 ]""")).isEqualTo("#(true)");
     }
 
@@ -49,7 +46,7 @@ class EveryCurveInTheCatalogueFromTheSourceTest {
 
         @ParameterizedTest(name = "{0}")
         @MethodSource(
-                "org.jebol.domain.eval.EveryCurveInTheCatalogueFromTheSourceTest#listTheThirteen")
+                "org.jebol.domain.eval.EveryCurveInTheCatalogueFromTheSourceTest#listEveryCurve")
         @DisplayName("two sides on the same curve reach the same secret")
         void reachesTheSameSecretOnBothSides(String curve) {
             assertThat(answerTo("""
@@ -67,7 +64,7 @@ class EveryCurveInTheCatalogueFromTheSourceTest {
 
         @ParameterizedTest(name = "{0}")
         @MethodSource(
-                "org.jebol.domain.eval.EveryCurveInTheCatalogueFromTheSourceTest#listTheThirteen")
+                "org.jebol.domain.eval.EveryCurveInTheCatalogueFromTheSourceTest#listEveryCurve")
         @DisplayName("and a released key publishes nothing afterwards")
         void publishesNothingForAReleasedKey(String curve) {
             assertThat(answerTo("""
@@ -80,8 +77,8 @@ class EveryCurveInTheCatalogueFromTheSourceTest {
 
         @ParameterizedTest(name = "{0}")
         @MethodSource(
-                "org.jebol.domain.eval.EveryCurveInTheCatalogueFromTheSourceTest#listTheThirteen")
-        @DisplayName("and initialising over an existing key refills that same handle")
+                "org.jebol.domain.eval.EveryCurveInTheCatalogueFromTheSourceTest#listEveryCurve")
+        @DisplayName("and initialising over a released key refills that same handle")
         void refillsTheHandleWhenInitialisedOverAnExistingKey(String curve) {
             assertThat(answerTo("""
                     alice: ecdh/init none 'CURVE
@@ -98,12 +95,12 @@ class EveryCurveInTheCatalogueFromTheSourceTest {
     }
 
     @Nested
-    @DisplayName("the eleven that can sign, and the two that cannot")
+    @DisplayName("the five that can sign, and the two that cannot")
     class TheSigning {
 
         @ParameterizedTest(name = "{0}")
         @MethodSource(
-                "org.jebol.domain.eval.EveryCurveInTheCatalogueFromTheSourceTest#listTheElevenThatSign")
+                "org.jebol.domain.eval.EveryCurveInTheCatalogueFromTheSourceTest#listCurvesThatSign")
         @DisplayName("a signature verifies by the key and by the published point")
         void verifiesASignatureBothWays(String curve) {
             assertThat(answerTo("""
@@ -122,7 +119,7 @@ class EveryCurveInTheCatalogueFromTheSourceTest {
 
         @ParameterizedTest(name = "{0}")
         @MethodSource(
-                "org.jebol.domain.eval.EveryCurveInTheCatalogueFromTheSourceTest#listTheElevenThatSign")
+                "org.jebol.domain.eval.EveryCurveInTheCatalogueFromTheSourceTest#listCurvesThatSign")
         @DisplayName("and a signature over other data does not")
         void rejectsASignatureOverOtherData(String curve) {
             assertThat(answerTo("""
@@ -136,7 +133,7 @@ class EveryCurveInTheCatalogueFromTheSourceTest {
 
         @ParameterizedTest(name = "{0}")
         @MethodSource(
-                "org.jebol.domain.eval.EveryCurveInTheCatalogueFromTheSourceTest#listTheElevenThatSign")
+                "org.jebol.domain.eval.EveryCurveInTheCatalogueFromTheSourceTest#listCurvesThatSign")
         @DisplayName("and two signatures over one hash differ, because signing is random")
         void givesTwoDifferentSignaturesOverOneHash(String curve) {
             assertThat(answerTo("""
@@ -169,8 +166,6 @@ class EveryCurveInTheCatalogueFromTheSourceTest {
         @CsvSource({
                 "secp192r1, 49", "secp224r1, 57", "secp256r1, 65",
                 "secp384r1, 97", "secp521r1, 133",
-                "secp192k1, 49", "secp224k1, 57", "secp256k1, 65",
-                "bp256r1, 65", "bp384r1, 97", "bp512r1, 129",
         })
         @DisplayName("both coordinates after a lead byte saying it is uncompressed")
         void carriesBothCoordinatesAfterALeadByte(String curve, int width) {
@@ -195,9 +190,7 @@ class EveryCurveInTheCatalogueFromTheSourceTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource({
-                "secp192r1, 24", "secp224r1, 28", "secp256r1, 32",
-                "secp192k1, 24", "secp224k1, 28", "secp256k1, 32",
-                "bp256r1, 32", "bp384r1, 48", "bp512r1, 64",
+                "secp192r1, 24", "secp224r1, 28", "secp256r1, 32", "secp384r1, 48", "secp521r1, 66",
         })
         @DisplayName("and the secret is one coordinate wide")
         void matchesTheSecretsWidthToOneCoordinate(String curve, int width) {
@@ -218,7 +211,7 @@ class EveryCurveInTheCatalogueFromTheSourceTest {
         void refuseAPointFromAnotherCurve() {
             assertThat(answerTo("""
                     alice: ecdh/init none 'secp192r1
-                    boban: ecdh/init none 'bp256r1
+                    boban: ecdh/init none 'secp256r1
                     none? ecdh/secret alice ecdh/public boban"""))
                     .isEqualTo("#(true)");
         }
