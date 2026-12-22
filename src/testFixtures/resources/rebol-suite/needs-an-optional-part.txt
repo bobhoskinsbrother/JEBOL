@@ -67,6 +67,8 @@ ciphers        crypt-test.r3 / PPK codec / Init RSA key from encrypted PPK file 
 ciphers        rc4-test.r3
 colors         evaluation-test.r3 / compose / compose map #169
 colors         evaluation-test.r3 / compose / compose map #170
+delect         delect-test.r3
+delect         protect-test.r3 / Checks if protected data are really protected / delect
 image-natives+colors  image-test.r3 / Luminosity / Grayscale / Luminosity image (BT.709) #186
 image-natives+colors  image-test.r3 / Luminosity / Grayscale / Luminosity/luma image (BT.601) #191
 image-natives+colors  image-test.r3 / Luminosity / Grayscale / Grayscale image #196

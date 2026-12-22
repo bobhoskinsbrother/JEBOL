@@ -3,8 +3,10 @@ val OPTIONAL_PARTS = listOf(
     "mysql", "daytime", "whois", "colors", "prebol",
     "csv", "xml", "html-entities", "plist", "bbcode", "wav", "ico", "swf", "pdf",
     "form-oid", "png-filter", "image-natives", "image-codecs",
-    "checksums", "bases", "ciphers", "curves",
+    "checksums", "bases", "ciphers", "curves", "delect",
 )
+
+val PARTS_THE_PHONES_CARRY = listOf("image-codecs", "delect")
 
 val OPTIONAL_PART_SERVICES = listOf(
     "META-INF/services/org.jebol.domain.eval.OptionalCompression",

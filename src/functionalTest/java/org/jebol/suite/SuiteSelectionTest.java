@@ -194,7 +194,7 @@ class SuiteSelectionTest {
 
     private static final Set<String> WHAT_ONLY_REBOLS_BULK_PRODUCT_HAS =
             Set.of("br", "crush", "lz4", "lzav", "lzma", "lzw",
-                    "bases", "bbcode", "checksums", "ciphers", "colors", "csv", "html-entities", "image-codecs",
+                    "bases", "bbcode", "checksums", "ciphers", "colors", "csv", "delect", "html-entities", "image-codecs",
                     "image-natives", "pdf", "plist", "png-filter", "swf", "xml");
 
     @Test

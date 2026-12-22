@@ -15425,26 +15425,6 @@ rule HidingAFieldTakesItOutOfReach {
     ensures: code_bound_before_still_reads_it(subject)
 }
 
--- DELECT checks its output block's protection before it does anything else,
--- and then declines, because the dialect parse itself is not built.
---
--- The order is the specified part. The C's first act is
--- `if (IS_PROTECT_SERIES(dia.out)) Trap0(RE_PROTECTED);`, before a single
--- rule is read, so a caller handing a protected output gets `protected` and
--- not whatever the parse would have said. Keeping the gate first is what lets
--- the rest be unbuilt honestly: the caller who did the one thing DELECT
--- refuses is told exactly that, and the caller who did not is told the
--- feature is not here rather than given a wrong answer.
-rule DelectGatesOnItsOutputThenDeclines {
-    when: EvaluateCall(delect, dialect, input, output)
-
-    ensures:
-        if is_protected(output):
-            CallFails(error: protected, about: output)
-        else:
-            CallFails(error: feature_na, about: delect)
-}
-
 -- === Reading and writing a series by position ==========
 
 -- FIRST+ answers the first item and moves the WORD on, leaving the series it

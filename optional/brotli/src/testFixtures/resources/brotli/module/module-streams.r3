@@ -149,7 +149,7 @@ scenarios: [
 		show [b/write d none]
 	][
 		print "--- handles of the wrong kind"
-		k: rc4/key #{0102}
+		k: ecdh/init none 'secp256r1
 		show [b/write k hello]
 		show [b/read k]
 		show [k/finished]

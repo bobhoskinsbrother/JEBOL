@@ -111,8 +111,10 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
             into("runtime/android")
             rename { "jebol-core.jar" }
         }
-        from(project(":optional:image-codecs").tasks.named("jar")) {
-            into("runtime/android")
+        PARTS_THE_PHONES_CARRY.forEach { name ->
+            from(project(":optional:$name").tasks.named("jar")) {
+                into("runtime/android")
+            }
         }
     }
     gradle.includedBuilds.firstOrNull { it.name == "ios" }?.let { ios ->

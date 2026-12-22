@@ -242,7 +242,7 @@ new ExtensionCommand("timer-elapsed", "{Milliseconds since the timer started.} t
 If a script passes a handle of another kind, `unwrap` refuses it for you:
 
 ```
->> e: try [timer-elapsed rc4/key #{00}] e/id
+>> e: try [timer-elapsed ecdh/init none 'secp256r1] e/id
 == invalid-handle
 ```
 

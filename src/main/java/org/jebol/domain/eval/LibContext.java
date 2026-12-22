@@ -8,6 +8,7 @@ import org.jebol.domain.host.DigestPort;
 import org.jebol.domain.value.*;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public final class LibContext {
@@ -366,13 +367,13 @@ public final class LibContext {
         registerNative(new EcdsaNative());
         registerNative(new BinaryNative());
         registerNative(new IconvNative(encodings));
-        registerNative(new DelectNative());
     }
 
     private void registerOptionalNatives() {
-        for (OptionalNatives part : OptionalNativesFound.found()) {
-            part.make().forEach(this::registerNative);
-        }
+        OptionalNativesFound.found().stream()
+                .flatMap(part -> part.make().stream())
+                .sorted(Comparator.comparingInt(built -> declarations.declaredPosition(built.nativeName())))
+                .forEach(this::registerNative);
     }
 
     private void registerDatatypePredicates() {

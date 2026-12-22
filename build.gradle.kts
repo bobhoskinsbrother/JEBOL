@@ -122,7 +122,8 @@ val classesOnThePhones = files(provider {
     listOf(project, project(":extensions:sqlite")).flatMap { owner ->
         val declared = owner.extensions.getByType<SourceSetContainer>()
         listOf("main", "testFixtures", "functionalTest").mapNotNull { declared.findByName(it)?.output?.classesDirs }
-    } + project(":optional:image-codecs").extensions.getByType<SourceSetContainer>()["main"].output.classesDirs
+    } + PARTS_THE_PHONES_CARRY.map { project(":optional:$it").extensions.getByType<SourceSetContainer>()["main"].output.classesDirs } +
+        project(":optional:delect").extensions.getByType<SourceSetContainer>()["functionalTest"].output.classesDirs
 })
 
 val unitTests = tasks.named<Test>("unitTests") {
@@ -132,6 +133,8 @@ val unitTests = tasks.named<Test>("unitTests") {
         dependsOn("${inProject}classes")
         SUITE_SOURCE_SETS.forEach { suite -> dependsOn("$inProject${suite}Classes") }
     }
+    PARTS_THE_PHONES_CARRY.forEach { dependsOn(":optional:$it:classes") }
+    dependsOn(":optional:delect:functionalTestClasses")
     readsAlsoFrom("the editor grammar", fileTree("editors"))
     readsAlsoFrom("the shipped examples", fileTree("examples"))
     readsAlsoFrom(
@@ -341,6 +344,12 @@ val allTests = tasks.register("allTests") {
     dependsOn(checkSpec)
     dependsOn(gateTasks)
     finalizedBy(archiveTestResults)
+}
+
+tasks.register("optionalPartsFunctionalTests") {
+    group = "verification"
+    description = "The functional suite of every optional part, for a machine that does not run allTests"
+    dependsOn(optionalPartsWithSuite("functionalTest").map { ":optional:$it:functionalTests" })
 }
 
 gradle.projectsEvaluated {

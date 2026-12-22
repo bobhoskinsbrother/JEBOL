@@ -538,7 +538,7 @@ class TheBrotliModuleFromTheSourceTest {
         @DisplayName("refuse a handle that is neither an encoder nor a decoder, with the C's message")
         void refuseOtherHandles() {
             assertThat(answerTo("""
-                    k: rc4/key #{0102}
+                    k: ecdh/init none 'secp256r1
                     unique collect [foreach code [[b/write k {hello}] [b/read k]] [r: try code keep/only reduce [r/id r/arg1]]]"""))
                     .isEqualTo("""
                     [[command-fail "Invalid Brotli encoder or decoder handle!"]]""");

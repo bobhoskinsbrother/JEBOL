@@ -63,7 +63,7 @@ memory as `?`.
 | a finalized statement | `step`, `columns`, `reset`, `finalize`, `eval` and `eval` in a block |
 | a closed database | `module-one-case.r3` cases 1 to 10 |
 | one handle kind for the other | `exec`, `eval`, `prepare`, `last-insert-id`, `trace`, `close` given a statement; `step`, `columns`, `reset`, `finalize`, `eval` given a database |
-| another extension's handle | `rc4/key`, to `exec`, `step`, `eval` and `info/of` |
+| another extension's handle | `ecdh/init`'s, to `exec`, `step`, `eval` and `info/of` |
 | `eval` with nested rows, a short row, a long row | the `p` table |
 | `eval` with a finalized statement in its block | `eval db reduce [st 1]` |
 | `open` of `:memory:` | `module-files.r3` |

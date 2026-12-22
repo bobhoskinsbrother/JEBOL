@@ -251,7 +251,7 @@ show [s/finalize lk]
 
 print "--- handles of the wrong kind"
 st: s/prepare db "select 1"
-k: rc4/key #{0102}
+k: ecdh/init none 'secp256r1
 show [s/exec st "select 1"]
 show [s/eval st "select 1"]
 show [s/prepare st "select 1"]
