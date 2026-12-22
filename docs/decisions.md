@@ -5784,6 +5784,14 @@ other extension still goes on the class path.
 found: it is an extension, in jebol-brotli.jar". The names are `jebol-extensions` in
 `sys-load.reb`, and `TheTwoJarsEndToEndTest` holds them to the manifests.
 
+**An app has the extensions it requires and no others.** `requires` in `app.reb`
+is checked against the platform before anything is made: a desktop can have all
+eleven, the web all but Postgres, Android SQLite alone and iOS none. A site's
+program still has ten compiled in. Its `app.json` names those required, and the
+worker reads it before it makes the interpreter and adds only those, so an import
+the app forgot to declare fails on every platform alike. A site built from a plain
+folder with `assembleSite` says nothing of them and has them all.
+
 **The interpreter alone is `jebol-interpreter`.** It is what Android, iOS and the
 web are built from, and was called the core jar before there was a `jebol-core` a
 person runs.

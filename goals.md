@@ -266,27 +266,20 @@ As it stands, read from the code on 2026-12-22 and not yet tried in packages:
 
 - The two jars are built, each starts on its own, and extensions go beside them
   (decision 100). Every packaged desktop app carries `jebol-full`.
-- A site has the nine extensions compiled in, since a page's visitor has no way
-  to add a jar, whether or not the app requires them.
-- `requires` accepts all eleven extensions on every platform. Only `sqlite`
-  works outside the desktop, on the web and Android. `postgres` on the web, any
-  other extension on Android and every one on iOS is left out with no warning,
-  so `import` fails when the app runs.
+- An app has the extensions it requires and no others, and one its platform
+  cannot have stops the build (decision 100).
 - An Android or iOS app has the core and three or four optional parts, so it
   cannot have `csv`, `xml` or `pdf`. It could until they left the core (decision
   99).
 
-1. *An app packaged for the web has only the extensions it requires.*
-2. *An app is core or full, on every platform,* said in `app.reb`, and full if it
+1. *An app is core or full, on every platform,* said in `app.reb`, and full if it
    does not say. Measure what full adds to an Android and an iOS app. What cannot
    run on a phone is listed. On iOS the Java is compiled to C beforehand, and
    devtools carries one finished runtime, so an extension with Java in it cannot
    be added to that. Start with a ready-made runtime for each of the two, then
    measure what building one for each app, from the jars, costs on a Mac. Try
    whether an extension of REBOL alone goes in as a file.
-3. *A required extension a platform cannot have stops the build,* saying the
-   extension and the platform.
-4. *A security review of what was built,* by path as goal 28 does it, with a test
+2. *A security review of what was built,* by path as goal 28 does it, with a test
    for each: a name in `requires` that is not one of JEBOL's, or that is a path; a
    jar changed after JEBOL's build made it; an app's own module, or a second jar,
    that takes the name of one JEBOL supplies; an extension that is missing when

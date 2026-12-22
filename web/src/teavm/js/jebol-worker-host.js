@@ -16,6 +16,11 @@ function jebolAnswer(said) {
   }
 }
 
+async function jebolReadStartArguments() {
+  var described = await (await fetch('app.json')).json();
+  return Array.isArray(described.requires) ? ['only-extensions'].concat(described.requires) : [];
+}
+
 var jebolStoreRoot = null;
 
 function jebolStoreRootDirectory() {

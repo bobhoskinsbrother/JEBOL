@@ -16,7 +16,6 @@ import org.jebol.domain.value.Value;
 import org.jebol.domain.value.WordValue;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -359,25 +358,5 @@ public final class AppReb {
             return DEFAULT_ENTRY;
         }
         return name;
-    }
-
-    static final class KnownExtensions {
-
-        private static final String LISTING = "known-extensions.txt";
-
-        private KnownExtensions() {
-        }
-
-        static Set<String> names() {
-            try (InputStream listing = AppReb.class.getResourceAsStream(LISTING)) {
-                if (listing == null) {
-                    return Set.of();
-                }
-                return Set.copyOf(new String(listing.readAllBytes(), StandardCharsets.UTF_8).lines()
-                        .map(String::strip).filter(line -> !line.isEmpty()).toList());
-            } catch (IOException unreadable) {
-                throw new UncheckedIOException(unreadable);
-            }
-        }
     }
 }

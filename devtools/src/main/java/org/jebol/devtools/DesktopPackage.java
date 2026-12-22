@@ -53,7 +53,7 @@ public abstract class DesktopPackage extends AppTask {
             throw new GradleException(getName() + " builds only on " + platform.buildsOn().named()
                     + ", and this is " + here.named());
         }
-        AppDeclaration declaration = declaration();
+        AppDeclaration declaration = declarationFor(platform);
         generate(platform);
         Path work = getWorkDirectory().get().getAsFile().toPath();
         AppFiles.deleteRecursively(work);

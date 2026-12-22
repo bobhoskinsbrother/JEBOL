@@ -25,7 +25,8 @@ class TheWebPackageTest {
     @Test
     @DisplayName("packageWeb makes a site of the app, the runtime, the page, the manifest and its icons")
     void packageWebMakesASite() throws Exception {
-        AnAppBuild build = AnAppBuild.of(ATestApp.completeIn(directory).withFile("notes/list.reb", "REBOL []"));
+        AnAppBuild build = AnAppBuild.of(ATestApp.completeRequiring(directory, "sqlite")
+                .withFile("notes/list.reb", "REBOL []"));
 
         build.run("packageWeb");
 
@@ -113,13 +114,28 @@ class TheWebPackageTest {
     }
 
     @Test
+    @DisplayName("an extension a page cannot have stops the build, naming it and where it can be had, and makes no site")
+    void anExtensionThePageCannotHaveStopsTheBuild() {
+        AnAppBuild build = AnAppBuild.of(ATestApp.completeRequiring(directory, "sqlite postgres"));
+
+        assertThat(build.fail("packageWeb").getOutput())
+                .contains("requires: postgres is not available on the web, only on Linux, macOS and Windows");
+        assertThat(directory.resolve(SITE)).doesNotExist();
+        assertThat(directory.resolve("web")).doesNotExist();
+    }
+
+    @Test
     @DisplayName("SQLite's page files are in the site only when app.reb requires SQLite")
     void sqliteIsCarriedOnlyWhenRequired() {
         AnAppBuild plain = AnAppBuild.of(ATestApp.smallestIn(directory.resolve("plain")));
         plain.run("packageWeb");
-        AnAppBuild requiring = AnAppBuild.of(ATestApp.completeIn(directory.resolve("requiring")));
+        AnAppBuild requiring = AnAppBuild.of(ATestApp.completeRequiring(directory.resolve("requiring"), "sqlite brotli"));
         requiring.run("packageWeb");
 
+        assertThat(plain.read(SITE + "app.json")).contains("""
+                "requires":[]""");
+        assertThat(requiring.read(SITE + "app.json")).contains("""
+                "requires":["sqlite","brotli"]""");
         assertThat(directory.resolve("plain/" + SITE + "sqlite3.wasm")).doesNotExist();
         assertThat(directory.resolve("requiring/" + SITE + "sqlite3.wasm")).isRegularFile();
         assertThat(directory.resolve("requiring/" + SITE + "jebol-sqlite.js")).isRegularFile();

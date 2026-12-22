@@ -3,12 +3,12 @@ package org.jebol.devtools;
 import java.util.Locale;
 
 public enum Platform {
-    WEB(Machine.ANY),
-    ANDROID(Machine.ANY),
-    IOS(Machine.MAC),
-    LINUX(Machine.LINUX),
-    MACOS(Machine.MAC),
-    WINDOWS(Machine.WINDOWS);
+    WEB("the web", Machine.ANY),
+    ANDROID("Android", Machine.ANY),
+    IOS("iOS", Machine.MAC),
+    LINUX("Linux", Machine.LINUX),
+    MACOS("macOS", Machine.MAC),
+    WINDOWS("Windows", Machine.WINDOWS);
 
     public enum Machine {
         ANY("any machine"),
@@ -38,10 +38,20 @@ public enum Platform {
         }
     }
 
+    private final String named;
     private final Machine buildsOn;
 
-    Platform(Machine buildsOn) {
+    Platform(String named, Machine buildsOn) {
+        this.named = named;
         this.buildsOn = buildsOn;
+    }
+
+    public static Platform inFolder(String folder) {
+        return valueOf(folder.toUpperCase(Locale.ROOT));
+    }
+
+    public String named() {
+        return named;
     }
 
     public String folder() {

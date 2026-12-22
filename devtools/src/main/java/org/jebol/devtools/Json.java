@@ -30,10 +30,15 @@ final class Json {
         return QUOTE + escape(text) + QUOTE;
     }
 
-    static String appJson(List<String> files, Optional<String> colour, String look, String entry) {
-        return "{" + quoted("files") + ":" + files.stream().map(Json::quoted).collect(Collectors.joining(",", "[", "]"))
+    private static String list(List<String> texts) {
+        return texts.stream().map(Json::quoted).collect(Collectors.joining(",", "[", "]"));
+    }
+
+    static String appJson(List<String> files, Optional<String> colour, String look, List<String> requires, String entry) {
+        return "{" + quoted("files") + ":" + list(files)
                 + colour.map(tuple -> "," + quoted("colour") + ":" + quoted(tuple)).orElse("")
                 + "," + quoted("look") + ":" + quoted(look)
+                + "," + quoted("requires") + ":" + list(requires)
                 + "," + quoted("entry") + ":" + quoted(entry) + "}";
     }
 }

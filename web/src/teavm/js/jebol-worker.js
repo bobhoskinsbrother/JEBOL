@@ -81,12 +81,15 @@ self.fetch = function (resource, init) {
   return resource === jebolModule ? fetched.then(jebolCountWhileDownloading) : fetched;
 };
 
-TeaVM.wasmGC.load(jebolModule).then(function (teavm) {
+var jebolStartArguments = self.location.search === '?app' ? jebolReadStartArguments() : Promise.resolve([]);
+
+Promise.all([TeaVM.wasmGC.load(jebolModule), jebolStartArguments]).then(function (loaded) {
+  var teavm = loaded[0];
   self.fetch = jebolFetch;
   var loadedAt = performance.now();
   jebol = teavm.exports;
   try {
-    teavm.exports.main([]);
+    teavm.exports.main(loaded[1]);
   } catch (problem) {
     var why = problem && problem.stack ? problem.stack : String(problem);
     self.postMessage({ type: 'failed', text: 'booting the interpreter threw: ' + why });

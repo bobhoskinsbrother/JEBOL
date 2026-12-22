@@ -28,7 +28,7 @@ class TheIosPackageTest {
 
     @BeforeAll
     static void packageTheCompleteApp() {
-        complete = AnAppBuild.of(ATestApp.completeIn(shared.resolve("complete")));
+        complete = AnAppBuild.of(ATestApp.completeRequiring(shared.resolve("complete"), ""));
         made = complete.run("packageIos");
     }
 
