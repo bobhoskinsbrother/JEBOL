@@ -117,7 +117,8 @@ class ActionParityTest {
 
     private static final Set<String> REFUSED_BY_THE_C_TOO = Set.of(
             "path! random", "set-path! random", "get-path! random",
-            "lit-path! random", "hash! random", "paren! random");
+            "lit-path! random", "hash! random", "paren! random",
+            "datatype! reflect");
 
     @Test
     @DisplayName("every action the C implements for a datatype does something here")
