@@ -156,6 +156,72 @@ test or named in the allowlist with its reason, the transcript is checked
 in and read by a test in `allTests`, and the list of unreached C branches
 is in `docs/standing.md` beside the other measures.
 
+### 28. Look for security holes, starting where bytes come in
+
+JEBOL reads things a stranger can write: scripts, web pages, images,
+archives, certificates, database replies. Nobody has yet read it asking what
+a hostile one could do. This is that review, wherever data crosses into JEBOL
+or JEBOL acts on the machine.
+
+**First, write down what is trusted.** One page in `docs/` saying who the
+attacker is on each path (a server, a file, a page's visitor, a script run
+with grants withheld), what each may do, and what `secure` and the host
+grants promise. A finding is a broken promise from that page.
+A script run at the command line is trusted by default, so what it may do
+there is not a finding.
+
+**Then each path, most exposed first:**
+
+1. *The network.* `prot-tls.reb`, the certificate natives and
+   `JavaCertificateAuthority`: chains, names, expiry, downgrade, and lengths
+   in a record or a DER value that lie. The http scheme: redirects from https
+   to http or to a `file:` url, credentials sent on to another host, header
+   injection from a url or a field with a line break in it. `httpd.reb`:
+   paths that climb out of its root, request smuggling, requests that never
+   end. The Postgres and MySQL protocols: a server's own lengths, and SQL
+   built from text.
+2. *Decoders.* Every codec, compressor, image reader, `binary/read` and the
+   scanner itself, on malformed input: a declared length past the end, a size
+   that overflows an `int`, a small file that asks for gigabytes, input
+   nested deep enough to exhaust the stack, a loop that never advances. Each
+   must raise a REBOL error, in bounded time and memory.
+3. *The confinement.* Every native and port that reaches the machine, against
+   `secure` and the grants: `..`, symbolic links, a check made on one path
+   and an open made on another, `call`'s shell quoting on each system, an
+   extension or module loaded from a folder someone else can write, and any
+   way for a confined script to reach the loader's or the system's words.
+4. *Native memory, where a buffer really can overflow.* Java checks its
+   arrays; these do not: the desktop's foreign calls that `reinterpret` a
+   pointer to a length the system gave (`WinRt`, `ObjC`, `LinuxLibc`, the
+   cameras, `WindowsToasts`), several of them to `Long.MAX_VALUE`; the C under
+   `ios/src/main/c`; and TeaVM's generated C, whose own bounds checks need
+   confirming as switched on. Run the C under AddressSanitizer and UBSan.
+5. *The page and the apps.* Text that reaches the page as markup, messages
+   from another origin, what is kept in the browser's storage; Android's
+   exported components, intents and deep links; `AppActivation`'s socket and
+   who may write to it; the text put into toasts, timers and service files.
+6. *Secrets and randomness.* Passwords and keys in error messages, logs,
+   molded ports and temporary files; `random/secure` really secure on every
+   platform; comparisons of digests that stop at the first difference.
+7. *What is built and shipped.* Known vulnerabilities in the extensions'
+   and Android's dependencies, the ported C against its projects' published
+   fixes since the version ported, and the checksum of everything the build
+   downloads.
+
+**How it is checked.** Reading finds the logic faults; a fuzzer finds the
+decoder faults. Goal 15's sweep already mutates values, and the same shape
+over bytes, seeded from the suite's own files with a time and memory limit
+per case, covers path 2 without a new dependency. Everything runs against
+servers and files the tests make, never a live site.
+
+A hole is fixed when it is found, with a test that fails without the fix. One
+that R3 has too is still fixed, and goes in `docs/standing.md` as a
+difference on purpose.
+
+**Done when** the trust page is written, each path above has a list of what
+was checked and by which test, the byte fuzzer runs from `scripts/` and finds
+nothing new in a full round, and no known hole is open.
+
 ### 11. A url script's own files come from its url, and it cannot leave its root
 
 A script given by url runs today in the directory the command was given in, so
