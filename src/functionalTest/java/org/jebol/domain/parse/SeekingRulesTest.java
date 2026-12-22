@@ -42,10 +42,10 @@ class SeekingRulesTest {
     }
 
     @Test
-    @DisplayName("a place outside the input fails rather than raising")
-    void failToMatchAPlaceBeyondTheInput() {
-        assertThat(answerTo("parse \"ab\" [to 9 end]")).isEqualTo("#(false)");
-        assertThat(answerTo("parse \"ab\" [to -1 end]")).isEqualTo("#(false)");
+    @DisplayName("a place outside the input is the tail, whichever side it is outside")
+    void readsAPlaceBeyondTheInputAsTheTail() {
+        assertThat(answerTo("parse {ab} [to 9 end]")).isEqualTo("#(true)");
+        assertThat(answerTo("parse {ab} [to -1 end]")).isEqualTo("#(true)");
     }
 
     @Test

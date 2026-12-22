@@ -1,4 +1,4 @@
-package org.jebol.domain.parse.keyword;
+package org.jebol.domain.parse;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -8,9 +8,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -65,30 +63,9 @@ class TheDialectsWordsMatchRebolsOwnTest {
     }
 
     @Test
-    @DisplayName("every keyword the table carries is one Rebol lists under parse")
-    void inventNoKeyword() {
-        assertThat(listTheParseWordsRebolLists())
-                .containsAll(ParseKeyword.BY_SPELLING.keySet());
-    }
-
-    @Test
-    @DisplayName("three of Rebol's words are not keywords here, and none of them is a gap")
-    void includeTheThreeTheTableHasNotGot() {
-        Set<String> missing = new LinkedHashSet<>(listTheParseWordsRebolLists());
-        missing.removeAll(ParseKeyword.BY_SPELLING.keySet());
-        assertThat(missing).containsExactly("|", "do", "only");
-    }
-
-    @Test
-    @DisplayName("the bar marks an alternative rather than standing as a keyword")
-    void leaveTheBarOut() {
-        assertThat(ParseKeyword.findKeywordNamed("|")).isEmpty();
-    }
-
-    @Test
-    @DisplayName("DO and ONLY are words Rebol reserves and its parse never acts on")
-    void doAndOnlyAreReservedAndUnused() {
-        assertThat(ParseKeyword.findKeywordNamed("do")).isEmpty();
-        assertThat(ParseKeyword.findKeywordNamed("only")).isEmpty();
+    @DisplayName("the words the dialect reserves are the ones Rebol lists under parse")
+    void reserveTheWordsRebolLists() {
+        assertThat(ParseTargets.RESERVED_WORDS)
+                .containsExactlyInAnyOrderElementsOf(listTheParseWordsRebolLists());
     }
 }

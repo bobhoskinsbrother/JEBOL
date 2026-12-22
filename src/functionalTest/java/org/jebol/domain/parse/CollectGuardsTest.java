@@ -36,7 +36,7 @@ class CollectGuardsTest {
     @Test
     @DisplayName("KEEP inside a COLLECT is unaffected")
     void stillLetTheOrdinaryCaseThrough() {
-        assertThat(answerTo("(parse [1 2] [collect some keep skip]) = [1 2]"))
+        assertThat(answerTo("(parse [1 2] [collect some [keep skip]]) = [1 2]"))
                 .isEqualTo("#(true)");
     }
 
@@ -72,7 +72,7 @@ class CollectGuardsTest {
     @Test
     @DisplayName("COLLECT INTO a block still delivers")
     void deliveryStillHappens() {
-        assertThat(answerTo("a: copy [] parse [1 2] [collect into a some keep skip] a = [1 2]"))
+        assertThat(answerTo("a: copy [] parse [1 2] [collect into a some [keep skip]] a = [1 2]"))
                 .isEqualTo("#(true)");
     }
 }
