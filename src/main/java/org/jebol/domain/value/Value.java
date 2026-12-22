@@ -120,7 +120,7 @@ public sealed interface Value permits
     }
 
     default Value reflect(AnyWordValue field) {
-        return NoneValue.none();
+        throw Raised.cannotUse(this, "reflect");
     }
 
     default boolean isAnyObject() {

@@ -43,6 +43,9 @@ public class RoundAction extends DefaultNative implements ActionValue {
             if (subject instanceof TimeValue time) {
                 return roundTime(time, scale);
             }
+            scale.filter(TimeValue.class::isInstance).ifPresent(step -> {
+                throw Raised.of(EvaluationFailure.INVALID_ARG, step);
+            });
             if (subject instanceof PairValue(double x, double y)) {
                 double step = scale.map(Comparison::asDouble).orElse(1.0);
                 return PairValue.of(DecimalRounding.round(x, refinements, step),
@@ -68,9 +71,6 @@ public class RoundAction extends DefaultNative implements ActionValue {
         if (scale.isEmpty()) {
             double rounded = DecimalRounding.round(value, refinements, isPercent ? PERCENT_STEP : 1.0);
             return isPercent ? PercentValue.of(toFifteenDigits(rounded)) : DecimalValue.of(rounded);
-        }
-        if (scale.get() instanceof TimeValue) {
-            throw Raised.of(EvaluationFailure.INVALID_ARG, scale.get());
         }
         double rounded = DecimalRounding.round(value, refinements, Comparison.asDouble(scale.get()));
         return switch (scale.get()) {
@@ -150,6 +150,12 @@ public class RoundAction extends DefaultNative implements ActionValue {
             return TimeValue.ofNanoseconds(nanoseconds == 0
                     ? time.nanoseconds()
                     : Math.round((double) time.nanoseconds() / nanoseconds) * nanoseconds);
+        }
+        if (!(scale.get() instanceof IntegerValue || scale.get() instanceof DecimalValue)) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, scale.get());
+        }
+        if (scale.get() instanceof IntegerValue(long wholeSeconds) && wholeSeconds == 0) {
+            throw Raised.of(EvaluationFailure.ZERO_DIVIDE);
         }
         double stepSeconds = Comparison.asDouble(scale.get());
         double seconds = (double) time.nanoseconds() / TimeValue.NANOSECONDS_PER_SECOND;

@@ -155,6 +155,8 @@ public record CharacterValue(int codepoint) implements Value {
                 case BinaryValue octets -> decodeLeadingCharacter(octets);
                 case IssueValue issue -> decodeHexIssue(issue);
                 case IntegerValue whole -> makeCharacterAt(whole.magnitude());
+                case DecimalValue number when Double.isNaN(number.quantity()) ->
+                        makeCharacterAt(Integer.MIN_VALUE);
                 case DecimalValue number -> makeCharacterAt((long) number.quantity());
                 default -> throw refuse(from);
             };

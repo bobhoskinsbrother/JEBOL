@@ -2,13 +2,9 @@ package org.jebol.domain.eval.actions;
 
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.eval.SeriesSearch;
-import org.jebol.domain.value.AnyBlockValue;
-import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.ImageValue;
-import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.MapValue;
 import org.jebol.domain.value.NoneValue;
-import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.VectorValue;
@@ -65,9 +61,6 @@ public class SelectAction extends SeriesSearchAction {
                 refinementArgument("part", 0, arguments, refinements),
                 refinementArgument("skip", 0, arguments, refinements),
                 refinementArgument("with", 0, arguments, refinements));
-        if (search.stridesForwardByLessThanOne()) {
-            return refuseRecordWidthBelowOne(series, search.stride());
-        }
         int found = search.findPosition();
         if (found < 0) {
             return NoneValue.none();
@@ -76,12 +69,5 @@ public class SelectAction extends SeriesSearchAction {
         return after >= search.end()
                 ? NoneValue.none()
                 : series.head().listItems().get(after);
-    }
-
-    private Value refuseRecordWidthBelowOne(RebolSeries series, long stride) {
-        if (series instanceof AnyBlockValue) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(stride));
-        }
-        return NoneValue.none();
     }
 }

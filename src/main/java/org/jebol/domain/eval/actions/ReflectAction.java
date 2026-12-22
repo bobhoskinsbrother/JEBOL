@@ -37,7 +37,9 @@ public class ReflectAction extends DefaultNative implements ActionValue {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             AnyWordValue field = (AnyWordValue) arguments.get(1);
-            Value reflected = reflect(arguments.get(0), field);
+            Value reflected = arguments.get(0) instanceof DateValue date
+                    ? QueryAction.readDateField(date, field, evaluator)
+                    : reflect(arguments.get(0), field);
             return field.canonical().equals("words") && reflected instanceof AnyBlockValue words
                     ? withFreshWords(words)
                     : reflected;

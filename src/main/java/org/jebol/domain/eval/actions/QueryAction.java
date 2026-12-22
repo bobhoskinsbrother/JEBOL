@@ -100,6 +100,10 @@ public class QueryAction extends PortAction {
         };
     }
 
+    static Value readDateField(DateValue date, AnyWordValue field, Evaluator evaluator) {
+        return new DateFields(date).answer(field, evaluator);
+    }
+
     private Value askPortNamedBy(Value target, List<Value> arguments, Set<String> refinements,
             Evaluator evaluator, Context context) {
 
@@ -213,7 +217,7 @@ public class QueryAction extends PortAction {
 
         @Override
         protected Value answerUnknownAlone(AnyWordValue asked) {
-            return UnsetValue.unset();
+            return asked.canonical().equals("spec") ? date : UnsetValue.unset();
         }
 
         @Override

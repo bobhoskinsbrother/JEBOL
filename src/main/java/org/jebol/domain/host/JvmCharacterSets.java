@@ -9,6 +9,8 @@ public final class JvmCharacterSets implements CharacterSetPort {
 
     private static final int UTF32_WIDTH = 4;
 
+    private static final int REPLACEMENT_CHARACTER = 0xFFFD;
+
     @Override
     public boolean has(String name) {
         return find(name).isPresent();
@@ -51,8 +53,16 @@ public final class JvmCharacterSets implements CharacterSetPort {
                 int octet = octets[at + (bigEndian ? each : UTF32_WIDTH - 1 - each)] & 0xFF;
                 point = (point << 8) | octet;
             }
-            text.appendCodePoint(point);
+            text.appendCodePoint(isCharacter(point) ? point : REPLACEMENT_CHARACTER);
+        }
+        if (octets.length % UTF32_WIDTH != 0) {
+            text.appendCodePoint(REPLACEMENT_CHARACTER);
         }
         return text.toString();
+    }
+
+    private static boolean isCharacter(int point) {
+        return Character.isValidCodePoint(point)
+                && (point < Character.MIN_SURROGATE || point > Character.MAX_SURROGATE);
     }
 }

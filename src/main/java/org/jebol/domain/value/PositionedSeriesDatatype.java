@@ -21,7 +21,7 @@ abstract class PositionedSeriesDatatype extends SeriesDatatype {
     }
 
     private Value withRoomForAsMuchAs(Value spec, double asked) {
-        if (asked < 0) {
+        if (asked < 0 || asked > Integer.MAX_VALUE) {
             throw Raised.of(EvaluationFailure.OUT_OF_RANGE, spec);
         }
         refuseMoreRoomThanFits(asked, bytesItemTakes());

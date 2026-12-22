@@ -61,6 +61,7 @@ public record Asked(
             Optional<Value> times, Optional<Value> part,
             Evaluator evaluator, Context context) {
 
+        times.ifPresent(Asked::refuseCountPastInteger);
         Value limit = part.orElseGet(NoneValue::none);
         return new Asked(
                 subject,
@@ -77,6 +78,12 @@ public record Asked(
                 refinementsAsked,
                 evaluator,
                 context);
+    }
+
+    static void refuseCountPastInteger(Value times) {
+        if (times instanceof IntegerValue(long count) && count != (int) count) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, times);
+        }
     }
 
     private static int countOctetsFor(Value given, Value limit) {
