@@ -122,9 +122,6 @@ final class RebolLibraryLoader {
         if (borrowed.equals(rebolFiles.mezzTail())) {
             registerSchemes();
         }
-        if (!borrowed.exists()) {
-            return;
-        }
         TranscodeResult read = borrowed.readTranscoded();
         if (read.values().isEmpty()) {
             borrowedLoadFailures.put(name, read.error().orElseThrow().toString());

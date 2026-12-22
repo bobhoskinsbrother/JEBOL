@@ -192,22 +192,23 @@ class SuiteSelectionTest {
                 .isEmpty();
     }
 
-    private static final Set<String> REBOLS_OPTIONAL_COMPRESSORS =
-            Set.of("br", "crush", "lz4", "lzav", "lzma", "lzw");
+    private static final Set<String> WHAT_ONLY_REBOLS_BULK_PRODUCT_HAS =
+            Set.of("br", "crush", "lz4", "lzav", "lzma", "lzw",
+                    "bbcode", "csv", "html-entities", "pdf", "plist", "swf", "xml");
 
     @Test
-    @DisplayName("every entry that needs an optional part names one of R3's six and something the suite still has")
+    @DisplayName("every entry that needs an optional part names parts only R3's Bulk product has, and something the suite still has")
     void everyOptionalPartEntryNamesSomethingThatIsThere() {
         List<String> stale = SuiteGrading.optionalPartEntries().stream()
-                .filter(entry -> !REBOLS_OPTIONAL_COMPRESSORS.contains(entry.method())
+                .filter(entry -> !WHAT_ONLY_REBOLS_BULK_PRODUCT_HAS.containsAll(entry.parts())
                         || SuiteGrading.filesInSuite().stream().noneMatch(entry::namesAnyOf))
-                .map(entry -> entry.method() + "  " + entry.place()).collect(Lists.snapshot());
+                .map(entry -> entry.parts() + "  " + entry.place()).collect(Lists.snapshot());
 
         assertThat(SuiteGrading.optionalPartEntries())
                 .as("with no entries the checks below hold vacuously")
                 .isNotEmpty();
         assertThat(stale)
-                .as("these name no compressor R3 leaves out of its Core product, or "
+                .as("these name nothing R3 leaves out of its Core product, or "
                         + "nothing in the suite, so they would hold a line for ever:%n  %s",
                         String.join("\n  ", stale))
                 .isEmpty();
@@ -310,7 +311,8 @@ class SuiteSelectionTest {
     @DisplayName("an entry needing an optional part may name one assertion by its number, and then names no other")
     void optionalPartEntryCanNameOneAssertion() {
         SuiteGrading.OptionalPartEntry entry =
-                new SuiteGrading.OptionalPartEntry("lzma", "codecs-test.r3 / SWF codec / Load SWF file #80");
+                new SuiteGrading.OptionalPartEntry(List.of("lzma", "swf"),
+                        "codecs-test.r3 / SWF codec / Load SWF file #80");
 
         List<String> named = SuiteGrading.filesInSuite().stream()
                 .filter(file -> file.name().equals("codecs-test.r3"))

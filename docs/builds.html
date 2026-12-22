@@ -41,7 +41,7 @@ java --enable-native-access=ALL-UNNAMED -jar build/libs/jebol-3.22.5.jar script.
 <li>the command line, and windows on Linux, Mac and Windows</li>
 <li>the page that <code>--screen=web</code> serves</li>
 <li>the six <a href="compressors.html">optional compressors</a></li>
-<li>the optional <code>mysql</code> module, Rebol's own MySQL client</li>
+<li>the optional modules, each brought in with <code>import</code>: <code>bbcode</code>, <code>csv</code>, <code>daytime</code>, <code>html-entities</code>, <code>ico</code>, <code>mysql</code>, <code>pdf</code>, <code>plist</code>, <code>swf</code>, <code>wav</code> and <code>xml</code></li>
 <li>nine <a href="extensions/index.html">extensions</a>: blend2d, blurhash, brotli, bzip2, deflate, easing, mathpresso, zlib-ng and zstd</li>
 </ul>
 
@@ -81,7 +81,7 @@ java --enable-native-access=ALL-UNNAMED -cp build\libs\jebol-3.22.5.jar;extensio
 <tr><td><code>desktop/build/libs/jebol-desktop-3.22.5.jar</code></td><td>windows, the machine's services, and <code>JavaHost</code></td></tr>
 <tr><td><code>web/build/libs/jebol-web-3.22.5.jar</code></td><td>the browser page</td></tr>
 <tr><td><code>optional/brotli/build/libs/jebol-optional-brotli.jar</code>, and the other five</td><td>one <a href="compressors.html">compressor</a> each</td></tr>
-<tr><td><code>optional/mysql/build/libs/jebol-optional-mysql.jar</code></td><td>the <code>mysql</code> module. Without it, <code>import 'mysql</code> raises <code>cannot-open</code>.</td></tr>
+<tr><td><code>optional/csv/build/libs/jebol-optional-csv.jar</code>, and one for each of the other modules</td><td>the <code>csv</code> module. Without it, <code>import 'csv</code> raises <code>cannot-open</code>. <code>xml</code> also needs the <code>html-entities</code> jar.</td></tr>
 </table>
 
 <h2 id="platforms">What each platform carries</h2>
@@ -89,7 +89,7 @@ java --enable-native-access=ALL-UNNAMED -cp build\libs\jebol-3.22.5.jar;extensio
 <table>
 <tr><th></th><th>Optional parts</th><th>Extensions</th></tr>
 <tr><td>Linux, Mac and Windows</td><td>all</td><td>the nine in the jar; sqlite and postgres when added</td></tr>
-<tr><td>Web</td><td>all, though a page cannot open the connection <code>mysql</code> needs</td><td>the nine; sqlite when an app requires it</td></tr>
+<tr><td>Web</td><td>all, though a page cannot open the connection <code>mysql</code> and <code>daytime</code> need</td><td>the nine; sqlite when an app requires it</td></tr>
 <tr><td>Android</td><td>none</td><td>sqlite, when an app requires it</td></tr>
 <tr><td>iOS</td><td>none</td><td>none</td></tr>
 </table>

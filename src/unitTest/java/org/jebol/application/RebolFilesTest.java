@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,6 +66,14 @@ class RebolFilesTest {
     void answersExistence() {
         assertThat(rebolFiles.prelude().exists()).isTrue();
         assertThat(rebolFiles.mezzDir("no-such-file.reb").exists()).isFalse();
+    }
+
+    @Test
+    @DisplayName("every file the load order lists is in the build")
+    void carriesEveryFileInTheLoadOrder() {
+        assertThat(LibraryOrder.arrange(rebolFiles.orderTxt().textSource(), List.of()))
+                .isNotEmpty()
+                .allMatch(entry -> rebolFiles.mezzDir(LibraryOrder.fileNameIn(entry)).exists());
     }
 
     @Test

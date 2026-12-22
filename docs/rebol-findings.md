@@ -7552,3 +7552,24 @@ a `reduce`. JEBOL loses the last frame word of a `func` called this way,
 unless it is the argument the operator filled. That argument keeps the
 operator's result. `OperatorWithNothingOnLeftLosesLastFrameWordFromTheSourceTest`,
 `AnOperatorWithNothingOnItsLeftFromTheSourceTest`.
+
+## 258. The XML codec fails on `./r3-head` or works, depending on what ran before it
+
+This script fails the same way on every run of `./r3-head`, with
+`expect-arg start-element q-name #(none!)`:
+
+```rebol
+import 'xml
+probe try [decode 'xml {<a>b</a>}]
+```
+
+`codecs/xml/parser/parse-xml "<a>b</a>"` in its place gives the tree. A copy of
+the codec's `decode` in a function of the script's own fails too. A shorter copy,
+in a script that had made other calls first, worked. `{<a/>}` decodes every
+way. PARSE has matched the element's name by then, and the word its COPY set
+reads as none inside the paren that follows.
+
+The cause was not found. R3 reading a stack slot it has overwritten, as in 257,
+would fit, but that is a guess.
+JEBOL always gives the tree, `[document #[] [["a" _ ["b"]]]]`, which is what
+Rebol's own suite asserts of the codec. `TheXmlModuleFromTheSourceTest`.

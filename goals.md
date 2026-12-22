@@ -23,14 +23,15 @@ The owner, 2026-12-22: this comes first, before the security goal.
 
 The core is meant to be R3's Core product (decision 74). The rest of what R3's
 Bulk adds moves to `optional/` (decision 99, which says how a part carries a
-REBOL file). The six compressors and `prot-mysql` have moved.
+REBOL file). The six compressors have moved, and so have eleven modules: mysql,
+daytime, csv, xml, html-entities, plist, bbcode, wav, ico, swf and pdf.
 
 What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
 `include-rebol-core`, still to move:
 
-- *Protocols:* `prot-whois`, `prot-daytime`.
-- *Codecs:* pdf (with the PNG `filter` and `unfilter` natives), swf, bbcode,
-  html-entities, csv, xml, wav, ico, plist, and the image codecs.
+- *Protocols:* `prot-whois`.
+- *Codecs:* the image codecs, and the PNG `filter` and `unfilter` natives, which
+  the pdf part uses.
 - *REBOL files:* `mezz-colors`, `prebol`.
 - *Natives and methods:* the image natives, `delect`, `form-oid`, base 36 and
   base 85, the MD4, RIPEMD-160 and SHA3 checksums.
@@ -42,7 +43,7 @@ What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
 **The exact list is `what-only-r3-bulk-holds.tsv`,** 174 entries by which
 `./r3-head` exceeds `./r3-core`, written by `scripts/what-bulk-adds.py`.
 What JEBOL's core still holds is in `what-of-bulk-is-still-in-the-core.tsv`,
-165 entries. Two more are in neither file's reach: `request-color` is not a
+155 entries. Two more are in neither file's reach: `request-color` is not a
 native here, and `prebol` is served by address like `httpd`, its file still in
 the core jar. `WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` fails if the core gains an
 entry, or loses one while the list still names it, so each move takes its

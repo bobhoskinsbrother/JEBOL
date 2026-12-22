@@ -1,26 +1,33 @@
-# Assertions in Rebol's own suite that need one of R3's optional compressors,
-# each under the method it needs: a whole file, a group, one test, or one
-# assertion.
+# Assertions in Rebol's own suite that need something only R3's Bulk product
+# has, each under the optional part it needs: a whole file, a group, one test,
+# or one assertion.
 #
-#     <method>  <file> [/ <group> [/ <test> [#<number>]]]
+#     <part>[+<part>]  <file> [/ <group> [/ <test> [#<number>]]]
 #
-# R3's Bulk product registers six compressors its Core product leaves out --
-# br crush lz4 lzav lzma lzw -- and JEBOL's core carries none of them: each is
-# a project of its own under optional/. The
-# core's run of the suite expects none of these to pass, because the core is
-# R3's Core product and they need the Bulk one. Each optional project runs the
-# assertions under its method with its method present, so every line here is
-# still graded against R3, in the project that carries what it needs.
+# JEBOL's core is R3's Core product, so it carries none of these parts: each is
+# a project of its own under optional/. A compressor goes by its method (br
+# crush lz4 lzav lzma lzw) and a module by its name. The core's run of the suite
+# expects none of these assertions to pass. Each optional project runs the ones
+# under its part with the part present, so every line here is still graded
+# against R3, in the project that carries what it needs.
+#
+# An assertion that needs two parts names both, joined by a plus. The project of
+# the first one runs it. Where two lines name the same assertion the first line
+# wins, so the narrower one goes first.
 #
 # The steps themselves still run in the core. compress-test.r3 guards each of
 # its groups on `try [compress "test" '<method>]`, so the core takes the branch
 # a build without the method takes, exactly as ./r3-core does: the one
 # assertion in it, `'feature-na = e/id`, fails on both and is in
-# fails-on-rebol-too.txt (docs/rebol-findings.md 252).
+# fails-on-rebol-too.txt (docs/rebol-findings.md 252). The codecs' groups are
+# guarded on `find codecs '<name>`, so the core skips them.
+#
+# The WAV and ICO codecs have no line: the suite never imports them, so their
+# assertions are in fails-on-rebol-too.txt.
 #
 # SuiteSelectionTest fails if an entry names nothing the suite has, or if
-# anything named here passes on a build without its method -- a line that
-# passes without the method does not need it.
+# anything named here passes on a build without its part -- a line that
+# passes without the part does not need it.
 
 # An entry may also name one assertion by its number, where the others in its
 # test pass without the part. In codecs-test.r3 (split for this,
@@ -28,11 +35,18 @@
 # and #82 is reached only past it. Load ZIP file opens on the LZMA archive, so
 # the core reaches none of that test.
 
-br     compress-test.r3 / Brotli compression / decompression
-lzma   compress-test.r3 / LZMA compression / decompression
-lzma   codecs-test.r3 / SWF codec / Load SWF file #80
-lzma   codecs-test.r3 / SWF codec / Load SWF file #81
-lzma   codecs-test.r3 / SWF codec / Load SWF file #82
-lzma   codecs-test.r3 / ZIP codec / Load ZIP file
-lzw    compress-test.r3 / LZW compression / decompression
-crush  compress-test.r3 / CRUSH compression / decompression
+br             compress-test.r3 / Brotli compression / decompression
+lzma           compress-test.r3 / LZMA compression / decompression
+lzma+swf       codecs-test.r3 / SWF codec / Load SWF file #80
+lzma+swf       codecs-test.r3 / SWF codec / Load SWF file #81
+lzma+swf       codecs-test.r3 / SWF codec / Load SWF file #82
+lzma           codecs-test.r3 / ZIP codec / Load ZIP file
+lzw            compress-test.r3 / LZW compression / decompression
+crush          compress-test.r3 / CRUSH compression / decompression
+bbcode         bbcode-test.r3
+csv            csv-test.r3
+html-entities  codecs-test.r3 / HTML-entities codec
+pdf            codecs-test-pdf.r3
+plist          codecs-test.r3 / PLIST codec
+swf            codecs-test.r3 / SWF codec
+xml            codecs-test.r3 / XML codec
