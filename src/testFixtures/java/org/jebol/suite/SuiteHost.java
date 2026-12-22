@@ -95,7 +95,7 @@ final class SuiteHost {
                 .withPause(new WakeablePause())
                 .withCertificateAuthority(new JavaCertificateAuthority());
         Interpreter interpreter = Interpreter.createOn(ports, output, bounds);
-        putTheApplicationDataDirectoryThereToo(interpreter, rebolPathOf(theRootOfThisRun) + "data/");
+        moveHomeAndApplicationDataInto(interpreter, rebolPathOf(theRootOfThisRun));
         try {
             putTheModulesTheSuiteImportsWhereImportLooks(theRootOfThisRun);
         } catch (IOException noModules) {
@@ -135,11 +135,12 @@ final class SuiteHost {
         }
     }
 
-    private static void putTheApplicationDataDirectoryThereToo(Interpreter interpreter, String dataDirectory) {
+    private static void moveHomeAndApplicationDataInto(Interpreter interpreter, String directory) {
         String sayingSo = String.format("""
-                system/options/data: %%%s
+                system/options/home: %%%s
+                system/options/data: join system/options/home %%data/
                 make-dir/deep system/options/data
-                set '~ system/options/data""", dataDirectory);
+                set '~ system/options/data""", directory);
         interpreter.defineNewWordsIn(sayingSo);
         interpreter.run(sayingSo);
         interpreter.followApplicationDataDirectory();

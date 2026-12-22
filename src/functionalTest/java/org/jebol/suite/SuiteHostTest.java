@@ -56,6 +56,13 @@ class SuiteHostTest {
     }
 
     @Test
+    @DisplayName("the home folder is the run's own, so no file is left in the user's or read from it")
+    void homeIsTheRunsOwnFolder() {
+        assertThat(answerTo("system/options/home = first split-path system/options/data"))
+                .isEqualTo("#(true)");
+    }
+
+    @Test
     @DisplayName("and a script can be run from one, which needs all of it at once")
     void ascriptRunsFromAdataFile() {
         assertThat(answerTo("42 = do %units/files/quit-return.r3"))
