@@ -259,6 +259,51 @@ be an error.
 was checked and by which test, the byte fuzzer runs from `scripts/` and finds
 nothing new in a full round, and no known hole is open.
 
+### 30. Two jars, `jebol-core` and `jebol-full`, with extensions beside them
+
+The owner's design, 2026-12-22, for after the security goal, as R3 has Core and
+Bulk with its extensions beside them:
+
+- **`jebol-core`** is what R3's Core product has.
+- **`jebol-full`** is that and everything R3's Bulk adds. The projects under
+  `optional/` stay as how it is built, and nobody chooses among them.
+- **Extensions go beside either one**: REBOL files a script imports by file
+  name, or jars that back REBOL code. JEBOL's own eleven are named in
+  `requires`, and devtools finds the right files for each platform.
+
+As it stands, read from the code on 2026-12-22 and not yet tried in packages:
+
+- The shipped jar is Bulk, nine extensions, the desktop and the web together.
+  `jebol-core` has no command line in it, and the command line's own class needs
+  the web jar at startup, for `PageViewer`.
+- `requires` accepts all eleven extensions on every platform. Only `sqlite`
+  works outside the desktop, on the web and Android. `postgres` on the web, any
+  other extension on Android and every one on iOS is left out with no warning,
+  so `import` fails when the app runs.
+- An Android or iOS app has the core and three or four optional parts, so it
+  cannot have `csv`, `xml` or `pdf`. It could until they left the core (decision
+  99).
+
+1. *The two jars,* each starting on its own with `java -jar` and enough for a
+   service. Whether `jebol-full` keeps the nine extensions the shipped jar has
+   now (decision 58), or they go beside it as R3's do, is to be settled first.
+2. *An app is core or full, on every platform,* said in `app.reb`, and full if it
+   does not say. Measure what full adds to an Android and an iOS app. What cannot
+   run on a phone is listed.
+3. *A required extension a platform cannot have stops the build,* saying the
+   extension and the platform.
+4. *A security review of what was built,* by path as goal 28 does it, with a test
+   for each: a name in `requires` that is not one of JEBOL's, or that is a path; a
+   jar changed after JEBOL's build made it; an app's own module, or a second jar,
+   that takes the name of one JEBOL supplies; an extension that is missing when
+   the app runs; a REBOL file kept where another app or a script can write to it;
+   the permissions an extension brings to an Android app; and known
+   vulnerabilities in the libraries that come with an extension.
+
+**Done when** both jars run a script and a server on their own, a test packages
+and runs an app for each platform, each extension works or stops the build, and
+the review has no open finding.
+
 ### 24. Stepping and breakpoints
 
 R3 does not have them. Three things to
