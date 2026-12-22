@@ -71,7 +71,6 @@ ROUND/TO keeps the digits R3 keeps	mold/all round/to 5 0.3
 ROUND/TO keeps the digits R3 keeps	mold/all round/to 0.7 10%
 ROUND/TO keeps the digits R3 keeps	mold/all 0.1 + 0.2
 ROUND/TO keeps the digits R3 keeps	mold/all 10.0 % 3%
-SORT/COMPARE checks what its comparator takes	sort/compare [1 2 #(unset)] :>
 SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [/local x][]
 SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [a][a]
 SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [a b c][a < b]
@@ -116,7 +115,6 @@ MAKE STRUCT! checks the shape before the fields	make struct! [a [foo!]]
 MAKE STRUCT! checks the shape before the fields	make struct! [a [int32!] b]
 MAKE STRUCT! checks the shape before the fields	make struct! [1]
 MAKE STRUCT! checks the shape before the fields	make struct! "a"
-A struct! construct names a layout or gives one	#(struct! 1)
 A struct! construct names a layout or gives one	load "#(struct! 1)"
 A struct! construct names a layout or gives one	load "#(struct! foo [1])"
 A struct! construct names a layout or gives one	load "#(struct! [])"
@@ -461,7 +459,7 @@ A struct! construct takes octets or named fields	make struct! [a [int32!]] load 
 A struct! construct takes octets or named fields	load "#(struct! 0)"
 A struct! construct takes octets or named fields	load/all "1 #(struct! 1)"
 A struct! construct takes octets or named fields	transcode/error "1 #(struct! 1) 2"
-A struct layout can be named in the catalogue	do {register struct! [a [int32!]]}
+A struct layout can be named in the catalogue	do [register struct! [a [int32!]]]
 A struct layout can be named in the catalogue	put system/catalog/structs 'foo [a [int32!]] load "#(struct! foo [a: 3])"
 A struct layout can be named in the catalogue	put system/catalog/structs 'foo [a [int32!]] make struct! [b [struct! foo]]
 SORT compares blocks item by item	sort [[10] [9]]
@@ -798,3 +796,1560 @@ CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i #{010203
 CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i #{0102030405060708} -1 i
 CHANGE/PART of an image takes a binary	i: make image! 2x1 b: #{0102030405060708} change/part i b skip b 4 i
 CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i "a" 1
+A time met by something it cannot be compared with	0:0:2 < #{}
+A time met by something it cannot be compared with	#{} < 0:0:2
+A time met by something it cannot be compared with	1 < #{}
+A time met by something it cannot be compared with	1.5 < "a"
+A time met by something it cannot be compared with	0:0:2 < "a"
+A time met by something it cannot be compared with	0:0:2 > none
+A time met by something it cannot be compared with	50% < "a"
+A time met by something it cannot be compared with	$1 < "a"
+A time met by something it cannot be compared with	1-1-2000 < "a"
+A time met by something it cannot be compared with	0:0:2 < 1x1
+A time met by something it cannot be compared with	max 0:0:2 "a"
+A time met by something it cannot be compared with	1 < "a"
+A time met by something it cannot be compared with	#"a" < "b"
+A block joined into text is formed with its spaces	to pair! %f
+A block joined into text is formed with its spaces	to pair! "x"
+A block joined into text is formed with its spaces	to pair! http://a
+A block joined into text is formed with its spaces	to pair! <a>
+A block joined into text is formed with its spaces	to tuple! %f
+A block joined into text is formed with its spaces	to integer! %f
+A block joined into text is formed with its spaces	to decimal! %f
+A block joined into text is formed with its spaces	to date! %f
+A block joined into text is formed with its spaces	to time! %f
+A block joined into text is formed with its spaces	to money! %f
+A block joined into text is formed with its spaces	to percent! %f
+A block joined into text is formed with its spaces	to char! %
+A block joined into text is formed with its spaces	ajoin/all [["a" _ 3]]
+A block joined into text is formed with its spaces	ajoin [["a" _ 3]]
+A block joined into text is formed with its spaces	ajoin [[1 2] 3]
+A block joined into text is formed with its spaces	ajoin/all [none 1]
+A block joined into text is formed with its spaces	ajoin/all [[none] 1]
+A block joined into text is formed with its spaces	ajoin ["x" ["a" #(unset) 3]]
+A block joined into text is formed with its spaces	ajoin [["a" none 3]]
+A block joined into text is formed with its spaces	ajoin [["a" "b"]]
+A block joined into text is formed with its spaces	ajoin ["" ["a" _ 3]]
+A block joined into text is formed with its spaces	to binary! 1 = 1
+A block joined into text is formed with its spaces	to #{} first [#(false)]
+A block joined into text is formed with its spaces	b: [[1]] f: func [] b append b/1 2 mold body-of :f
+A block joined into text is formed with its spaces	ajoin [quote a/b]
+A block joined into text is formed with its spaces	ajoin ['a/b 1]
+A block joined into text is formed with its spaces	ajoin [quote (1 2)]
+A block joined into text is formed with its spaces	ajoin [[a [b c]] 1]
+A block joined into text is formed with its spaces	ajoin [["a" <b> #"c" %d]]
+A block joined into text is formed with its spaces	ajoin [<a> 1]
+A block joined into text is formed with its spaces	ajoin/with [[1 2] [3 4]] "-"
+A block joined into text is formed with its spaces	ajoin [reduce [none 1]]
+A block joined into text is formed with its spaces	ajoin [make map! [a 1]]
+A block joined into text is formed with its spaces	ajoin [object [a: 1]]
+A block joined into text is formed with its spaces	ajoin [#{0102}]
+A block joined into text is formed with its spaces	append "" ["a" 3]
+A block joined into text is formed with its spaces	append "" quote a/b
+A block joined into text is formed with its spaces	append "" [[1 2] 3]
+A block joined into text is formed with its spaces	rejoin ["" [1 2]]
+A block joined into text is formed with its spaces	join "" [[1 2] 3]
+A block joined into text is formed with its spaces	ajoin [1x2 1.5 50% $3]
+A block joined into text is formed with its spaces	o: object [] append o [self 1]
+A block joined into text is formed with its spaces	append :a
+A block joined into text is formed with its spaces	append "" quote (1 [2 3])
+A block joined into text is formed with its spaces	append copy "a" quote :a/b
+A block joined into text is formed with its spaces	to string! [1 [2 3]]
+A block joined into text is formed with its spaces	to string! quote (1 [2 3])
+A block joined into text is formed with its spaces	to string! quote a/b/1
+A block joined into text is formed with its spaces	to string! [[1 2] [3 4]]
+A block joined into text is formed with its spaces	to string! [a/b [c/d 1]]
+A block joined into text is formed with its spaces	to-string [1 [2 3]]
+A block joined into text is formed with its spaces	to file! [a [b c]]
+A block joined into text is formed with its spaces	to tag! [a [b c]]
+A block joined into text is formed with its spaces	to word! [a]
+A block joined into text is formed with its spaces	make string! [1 [2 3]]
+A block joined into text is formed with its spaces	insert "" [[1 2] 3]
+A block joined into text is formed with its spaces	change "abcdef" [[1 2] 3]
+A block joined into text is formed with its spaces	append #{} ["a" [1 2]]
+A block joined into text is formed with its spaces	append #{} [[#{01} 2] 3]
+A block joined into text is formed with its spaces	to binary! [1 [2 3]]
+A block joined into text is formed with its spaces	as-string: to-string [[1 2]]
+A block joined into text is formed with its spaces	append "" [a/b [c/d]]
+A block joined into text is formed with its spaces	append "" quote (a b)
+A block joined into text is formed with its spaces	append "" quote [(a b) c]
+A block joined into text is formed with its spaces	append <a> [b [c d]]
+A block joined into text is formed with its spaces	append %a [b [c d]]
+A block joined into text is formed with its spaces	to string! [["x" "y"]]
+A block joined into text is formed with its spaces	append "" [["x" "y"]]
+A block joined into text is formed with its spaces	to string! reduce [none [none]]
+A block joined into text is formed with its spaces	append "" reduce [#(unset) [none]]
+A block joined into text is formed with its spaces	to issue! [a [b c]]
+A block joined into text is formed with its spaces	to url! [a [b c]]
+A block joined into text is formed with its spaces	to email! [a [b c]]
+A block joined into text is formed with its spaces	to string! 'a/b
+A block joined into text is formed with its spaces	append "" [#[a: 1]]
+A block joined into text is formed with its spaces	append "" reduce [object [a: 1]]
+A bitset refuses what it cannot be combined with	#(bitset! #{}) and true
+A bitset refuses what it cannot be combined with	make bitset! 1 and 1
+A bitset refuses what it cannot be combined with	(make bitset! 1) or none
+A bitset refuses what it cannot be combined with	(make bitset! 1) and "a"
+A bitset refuses what it cannot be combined with	(make bitset! 1) xor #{01}
+A bitset refuses what it cannot be combined with	(make bitset! 1) or [a]
+A bitset refuses what it cannot be combined with	use [v] [v: 4 compose or #[num: (v)]]
+A bitset refuses what it cannot be combined with	reword/only "$a" reduce ["a" does [> "A"]]
+A bitset refuses what it cannot be combined with	form ["a" _ 3]
+A bitset refuses what it cannot be combined with	#(bitset! #{}) or 1
+A bitset refuses what it cannot be combined with	(make bitset! 1) xor 1.5
+A bitset refuses what it cannot be combined with	#{01} and 1
+A bitset refuses what it cannot be combined with	1 and #{01}
+A bitset refuses what it cannot be combined with	(make bitset! 1) and none
+A bitset refuses what it cannot be combined with	(make bitset! 1) and false
+A bitset refuses what it cannot be combined with	(make bitset! 1) and 1x1
+A bitset refuses what it cannot be combined with	do [and next 1]
+A bitset refuses what it cannot be combined with	all [s: #{01} and next s]
+A bitset refuses what it cannot be combined with	do [and 1]
+A bitset refuses what it cannot be combined with	none and none
+A bitset refuses what it cannot be combined with	true and none
+A bitset refuses what it cannot be combined with	and~ none none
+A bitset refuses what it cannot be combined with	foreach x 5 [1]
+An image construct that cannot be finished names what it made	load "#(image! 1x1 x)"
+An image construct that cannot be finished names what it made	load "#(image! 1x1 #{FF})"
+An image construct that cannot be finished names what it made	load "#(image! x)"
+An image construct that cannot be finished names what it made	load "#(image! 1x1 #{FFFFFF} x)"
+An image construct that cannot be finished names what it made	load "#(image! 1x1 #{FFFFFF} #{FF} x)"
+An image construct that cannot be finished names what it made	load "#(image! 1x1 #{FFFFFF} 0 0)"
+An image construct that cannot be finished names what it made	load "#(image! 1x1 1.1.1 x)"
+An image construct that cannot be finished names what it made	load "#(image! 0x0 x)"
+An image construct that cannot be finished names what it made	load "#(image! 1x1 #{FFFFFF} 1 x)"
+An image construct that cannot be finished names what it made	load "#(image! 2x1 #{010203040506} #{01} 2 x)"
+An image construct that cannot be finished names what it made	make image! [1x1 #{FFFFFF} x]
+An image construct that cannot be finished names what it made	make image! [1x1 #{FFFFFF} 0 0]
+An image construct that cannot be finished names what it made	make image! [1x1 #{FFFFFF} 0]
+An image construct that cannot be finished names what it made	make image! [x]
+An image construct that cannot be finished names what it made	make image! [-1x1]
+An image construct that cannot be finished names what it made	to image! [1x1 x]
+An image construct that cannot be finished names what it made	load "#(image! 1x1 #{FFFFFF} 0)"
+An image construct that cannot be finished names what it made	load "#(image! -1x1)"
+An image construct that cannot be finished names what it made	load "#(image! 1x1 1.1.1 0 0)"
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "xyz" [copy f thru to end]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "x" [thru some end]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "x" [to skip]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "x" [thru opt "x"]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "x" [to]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "x" [thru any "x"]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "x" [to thru "x"]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "x" [thru 'a]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse [a] [thru 'a]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse [a] [to [b/c]]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "x" [to [some "x"]]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "x" [to (1)]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "x" [to #(none)]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse [x] [to some]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse [x] [thru opt 'x]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse #{01} [to some]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "x" [to 1.5]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "x" [thru 1x1]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	o: [] try [parse "ab" [collect into o [keep skip keep skip 1x1]]] o
+PARSE names the rule it refuses, and COLLECT writes as it keeps	o: next [1 2 3] try [parse "ab" [collect after o [keep skip keep skip 1x1]]] head o
+PARSE names the rule it refuses, and COLLECT writes as it keeps	x: 0 try [parse "ab" [collect set x [keep skip keep skip 1x1]]] x
+PARSE names the rule it refuses, and COLLECT writes as it keeps	o: [] parse "ab" [collect into o [keep skip keep "z"]] o
+PARSE names the rule it refuses, and COLLECT writes as it keeps	o: [] parse "ab" [collect after o [keep skip keep "z"]] o
+PARSE names the rule it refuses, and COLLECT writes as it keeps	o: next [1 2 3] parse "ab" [collect into o [keep skip (p: copy head o) keep skip]] reduce [p head o]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	o: next [1 2 3] parse "ab" [collect after o [keep skip (p: copy head o) keep skip]] reduce [p head o]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	o: "" try [parse "ab" [collect into o [keep skip keep skip 1x1]]] o
+PARSE names the rule it refuses, and COLLECT writes as it keeps	o: "" parse "ab" [collect into o [keep skip keep "z"]] o
+PARSE names the rule it refuses, and COLLECT writes as it keeps	o: [] parse "ab" [any [collect into o [keep skip] | skip]] o
+PARSE names the rule it refuses, and COLLECT writes as it keeps	x: 0 parse "ab" [collect set x [keep skip keep "z"]] x
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "ab" [collect [keep skip 1x1]]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	o: next "xyz" parse "ab" [collect after o [keep skip keep ("qq") keep skip]] head o
+PARSE names the rule it refuses, and COLLECT writes as it keeps	i: "ab" parse i [collect into i [keep skip]] i
+PARSE names the rule it refuses, and COLLECT writes as it keeps	i: [a b] parse i [collect after i [keep skip skip]] i
+PARSE names the rule it refuses, and COLLECT writes as it keeps	i: copy "ab" parse i [collect after i some [keep skip to end]] i
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "ab" [collect [keep skip] "z" | skip]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "ab" [collect []]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	parse "ab" [collect [keep ("x") keep pick ([1 2])]]
+PARSE names the rule it refuses, and COLLECT writes as it keeps	o: [] parse "ab" [some [collect after o [keep skip]]] head o
+PARSE names the rule it refuses, and COLLECT writes as it keeps	o: #{} parse #{0102} [collect into o [keep skip keep skip]] o
+A path that leads nowhere is named as it was written	a: 1x1 :a/b/c
+A path that leads nowhere is named as it was written	a: 1x1 a/b/c
+A path that leads nowhere is named as it was written	a: 1 :a/b
+A path that leads nowhere is named as it was written	a: 1 a/b/c
+A path that leads nowhere is named as it was written	a: 1x1 a/x/c
+A path that leads nowhere is named as it was written	a: none a/b
+A path that leads nowhere is named as it was written	a: 1x1 a/b/c: 1
+A path that leads nowhere is named as it was written	a: 1x1 get 'a/b/c
+A path that leads nowhere is named as it was written	get get in construct/only [a: 'b/c] 'a
+A path that leads nowhere is named as it was written	get quote 'b/c
+A path that leads nowhere is named as it was written	b: [c 1] get quote 'b/c
+A path that leads nowhere is named as it was written	b: object [c: 1] get quote 'b/c
+A path that leads nowhere is named as it was written	get quote (1 2)
+A path that leads nowhere is named as it was written	b: [c 1] get 'b/c
+A path that leads nowhere is named as it was written	b: object [f: func [x][x]] get quote b/f
+A path that leads nowhere is named as it was written	b: object [f: func [x][x]] get quote 'b/f
+A path that leads nowhere is named as it was written	b: 1 get quote 'b/c
+A path that leads nowhere is named as it was written	b: 1 get quote b/c:
+A path that leads nowhere is named as it was written	b: 1 get 'b/c
+A path that leads nowhere is named as it was written	b: 1 get quote :b/c
+FUNC copies its spec and body	func [reduce [a b c]] [a]
+FUNC copies its spec and body	func [1.5] []
+FUNC copies its spec and body	func [a [foo!]] []
+FUNC copies its spec and body	does [a] 
+FUNC copies its spec and body	context [a]
+FUNC copies its spec and body	function [1.5][]
+FUNC copies its spec and body	closure [1.5][]
+FUNC copies its spec and body	make function! [[1.5][]]
+FUNC copies its spec and body	do {"}
+FUNC copies its spec and body	mold/flat body-of :func
+FUNC copies its spec and body	mold/flat body-of :system/contexts/lib/func
+FUNC copies its spec and body	same? :func :lib/func
+FUNC copies its spec and body	lib/func [1.5] []
+FUNC copies its spec and body	do [func [1.5] []]
+FUNC copies its spec and body	o: object [f: func [x [string!]][x]] o/f 1
+FUNC copies its spec and body	same? system/contexts/lib lib
+FUNC copies its spec and body	do {a "}
+FUNC copies its spec and body	do "1 2]"
+FUNC copies its spec and body	do "1 / 0"
+FUNC copies its spec and body	do [do "1 / 0"]
+An error inside an applied function is near what it was applied to	b: does [> "A"] apply :b []
+An error inside an applied function is near what it was applied to	apply func [x][x + none] [1]
+An error inside an applied function is near what it was applied to	apply func [x [string!]][x] [1]
+An error inside an applied function is near what it was applied to	apply :add [1 none]
+An error inside an applied function is near what it was applied to	apply :append [1 2]
+An error inside an applied function is near what it was applied to	f: does [apply :add [1 none]] f
+An error inside an applied function is near what it was applied to	apply func [x][foo] [1]
+An error inside an applied function is near what it was applied to	sort/compare [1 2] func [a b][a + none]
+An error inside an applied function is near what it was applied to	apply :do [[1 + none]]
+An error inside an applied function is near what it was applied to	apply func [x][-] [1]
+An error inside an applied function is near what it was applied to	apply does [1 + none] []
+An error inside an applied function is near what it was applied to	apply :append [#{} [[]]]
+An error inside an applied function is near what it was applied to	apply :do [:do [1 + none]]
+An error inside an applied function is near what it was applied to	apply :do [:add 1 none]
+An error inside an applied function is near what it was applied to	apply :divide [1 0]
+An error inside an applied function is near what it was applied to	apply func [x][x / 0] [1]
+An error inside an applied function is near what it was applied to	apply/only func [x][x / 0] [1]
+An error inside an applied function is near what it was applied to	apply/only :divide [1 0]
+An error inside an applied function is near what it was applied to	apply :do [:divide 1 0]
+An error inside an applied function is near what it was applied to	apply/only :do reduce [:divide 1 0]
+An error inside an applied function is near what it was applied to	apply func [x][foo x] next [9 1]
+An error inside an applied function is near what it was applied to	apply func [x][apply :divide [x 0]] [1]
+An error inside an applied function is near what it was applied to	apply :foreach [x [1] [foo]]
+An error inside an applied function is near what it was applied to	f: func [x][x / 0] apply :f [1]
+An error inside an applied function is near what it was applied to	apply :to-integer ["x"]
+An error inside an applied function is near what it was applied to	apply :find/skip ["a" "a" 1 / 0]
+An error inside an applied function is near what it was applied to	apply 5 []
+An error inside an applied function is near what it was applied to	sort/compare [2 1] func [a b][a / 0]
+An error inside an applied function is near what it was applied to	sort/compare [2 1] func [a b][foo]
+An error inside an applied function is near what it was applied to	apply :reduce [[1 / 0]]
+CHECKSUM/PART checks its limit first	checksum/part #{0102} 'md5 #{}
+CHECKSUM/PART checks its limit first	checksum/part #{0102} 'md5 "a"
+CHECKSUM/PART checks its limit first	checksum/part #{0102} 'md5 none
+CHECKSUM/PART checks its limit first	checksum/part #{0102} 'zork #{}
+CHECKSUM/PART checks its limit first	checksum/part %nothere 'md5 #{}
+CHECKSUM/PART checks its limit first	checksum/part %nothere 'md5 5
+CHECKSUM/PART checks its limit first	checksum/with %nothere 'md5 {a}
+SELF cannot be put into an object	o: make object! [] extend o 'self 'a
+SELF cannot be put into an object	o: object [] put o 'self 1
+SELF cannot be put into an object	extend object [] 'a 1
+SELF cannot be put into an object	o: object [a: 1] put o 'a 2 o/a
+SELF cannot be put into an object	o: object [] put o quote self: 1
+SELF cannot be put into an object	o: object [] put o /self 1
+SELF cannot be put into an object	o: construct [] put o 'self 1
+SELF cannot be put into an object	o: object [] extend o 'b 1 o/b
+SELF cannot be put into an object	o: make map! [] put o 'self 1
+A construct that cannot be built names itself	load {"}
+A construct that cannot be built names itself	load "#(bitset! x)"
+A construct that cannot be built names itself	load "#(block! x)"
+A construct that cannot be built names itself	load "#(string! 5)"
+A construct that cannot be built names itself	load "#(money! x)"
+A construct that cannot be built names itself	load "#(zork! 1)"
+A construct that cannot be built names itself	load "#(vector! x)"
+A construct that cannot be built names itself	load "#(map! [a])"
+A construct that cannot be built names itself	load "#(object! x)"
+A construct that cannot be built names itself	load "#(date! x)"
+A construct that cannot be built names itself	load/all 5x5
+A construct that cannot be built names itself	load form [1 [2 3]]
+A construct that cannot be built names itself	load/all {a "}
+A construct that cannot be built names itself	load "1 2]"
+A path that leads nowhere is named as it was written	b: [c 1] get quote b/c:
+A path that leads nowhere is named as it was written	b: [c 1] get quote :b/c
+A path that leads nowhere is named as it was written	b: 1 b/c: 2
+SORT/COMPARE checks what its comparator takes	sort/compare #{0201} func [a [string!] b][a < b]
+SORT/COMPARE checks what its comparator takes	sort/compare/all "ba" func [a [char!] b][a < b]
+SORT/COMPARE checks what its comparator takes	sort/compare/all/skip "bbaa" func [a [char!] b][a < b] 2
+SORT/COMPARE checks what its comparator takes	sort/compare/all/skip #{02020101} func [a [char!] b][a < b] 2
+SORT/COMPARE checks what its comparator takes	sort/compare [#"b" #"a"] func [a [string!] b][a < b]
+SORT/COMPARE checks what its comparator takes	sort/compare "ba" func [a b [string!]][a < b]
+A selector or refinement no value has is refused	1 + append/x [] 1
+A selector or refinement no value has is refused	reduce [append/x [] 1]
+A selector or refinement no value has is refused	append/x [] 1 / 0
+A struct! construct names a layout or gives one	load "#(struct! 1)"
+SORT/COMPARE checks what its comparator takes	sort/compare #{0201} func [a [char!] b][a < b]
+SORT/COMPARE checks what its comparator takes	sort/compare #{0201} func [a [binary!] b][a < b]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append at i 4 9.8.7 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 9.8.7 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 9.8.7 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 9.8.7 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 9.8.7 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 9.8.7 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part at i 4 9.8.7 1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part at i 4 9.8.7 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part at i 4 9.8.7 1x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part at i 4 9.8.7 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part/dup at i 4 9.8.7 1 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/only at i 4 9.8.7 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append at i 4 77 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 77 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 77 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 77 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 77 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 77 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/only at i 4 77 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append at i 4 [9.8.7 6.5.4] reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 [9.8.7 6.5.4] 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 [9.8.7 6.5.4] 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 [9.8.7 6.5.4] 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 [9.8.7 6.5.4] 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 [9.8.7 6.5.4] 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part at i 4 [9.8.7 6.5.4] 1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part at i 4 [9.8.7 6.5.4] 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part at i 4 [9.8.7 6.5.4] 1x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part at i 4 [9.8.7 6.5.4] 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part/dup at i 4 [9.8.7 6.5.4] 1 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/only at i 4 [9.8.7 6.5.4] reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append at i 4 make image! [2x2 6.6.6] reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 make image! [2x2 6.6.6] 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 make image! [2x2 6.6.6] 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 make image! [2x2 6.6.6] 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 make image! [2x2 6.6.6] 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 make image! [2x2 6.6.6] 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part at i 4 make image! [2x2 6.6.6] 1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part at i 4 make image! [2x2 6.6.6] 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part at i 4 make image! [2x2 6.6.6] 1x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part at i 4 make image! [2x2 6.6.6] 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/part/dup at i 4 make image! [2x2 6.6.6] 1 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/only at i 4 make image! [2x2 6.6.6] reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append at i 4 300 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 300 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 300 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 300 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 300 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/dup at i 4 300 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: append/only at i 4 300 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert at i 4 9.8.7 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 9.8.7 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 9.8.7 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 9.8.7 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 9.8.7 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 9.8.7 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part at i 4 9.8.7 1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part at i 4 9.8.7 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part at i 4 9.8.7 1x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part at i 4 9.8.7 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part/dup at i 4 9.8.7 1 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/only at i 4 9.8.7 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert at i 4 77 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 77 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 77 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 77 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 77 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 77 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/only at i 4 77 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert at i 4 [9.8.7 6.5.4] reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 [9.8.7 6.5.4] 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 [9.8.7 6.5.4] 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 [9.8.7 6.5.4] 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 [9.8.7 6.5.4] 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 [9.8.7 6.5.4] 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part at i 4 [9.8.7 6.5.4] 1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part at i 4 [9.8.7 6.5.4] 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part at i 4 [9.8.7 6.5.4] 1x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part at i 4 [9.8.7 6.5.4] 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part/dup at i 4 [9.8.7 6.5.4] 1 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/only at i 4 [9.8.7 6.5.4] reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert at i 4 make image! [2x2 6.6.6] reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 make image! [2x2 6.6.6] 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 make image! [2x2 6.6.6] 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 make image! [2x2 6.6.6] 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 make image! [2x2 6.6.6] 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 make image! [2x2 6.6.6] 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part at i 4 make image! [2x2 6.6.6] 1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part at i 4 make image! [2x2 6.6.6] 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part at i 4 make image! [2x2 6.6.6] 1x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part at i 4 make image! [2x2 6.6.6] 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/part/dup at i 4 make image! [2x2 6.6.6] 1 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/only at i 4 make image! [2x2 6.6.6] reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert at i 4 300 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 300 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 300 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 300 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 300 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/dup at i 4 300 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: insert/only at i 4 300 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change at i 4 9.8.7 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 9.8.7 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 9.8.7 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 9.8.7 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 9.8.7 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 9.8.7 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part at i 4 9.8.7 1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part at i 4 9.8.7 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part at i 4 9.8.7 1x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part at i 4 9.8.7 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part/dup at i 4 9.8.7 1 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/only at i 4 9.8.7 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change at i 4 77 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 77 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 77 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 77 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 77 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 77 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/only at i 4 77 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change at i 4 [9.8.7 6.5.4] reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 [9.8.7 6.5.4] 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 [9.8.7 6.5.4] 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 [9.8.7 6.5.4] 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 [9.8.7 6.5.4] 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 [9.8.7 6.5.4] 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part at i 4 [9.8.7 6.5.4] 1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part at i 4 [9.8.7 6.5.4] 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part at i 4 [9.8.7 6.5.4] 1x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part at i 4 [9.8.7 6.5.4] 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part/dup at i 4 [9.8.7 6.5.4] 1 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/only at i 4 [9.8.7 6.5.4] reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change at i 4 make image! [2x2 6.6.6] reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 make image! [2x2 6.6.6] 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 make image! [2x2 6.6.6] 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 make image! [2x2 6.6.6] 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 make image! [2x2 6.6.6] 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 make image! [2x2 6.6.6] 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part at i 4 make image! [2x2 6.6.6] 1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part at i 4 make image! [2x2 6.6.6] 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part at i 4 make image! [2x2 6.6.6] 1x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part at i 4 make image! [2x2 6.6.6] 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/part/dup at i 4 make image! [2x2 6.6.6] 1 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/only at i 4 make image! [2x2 6.6.6] reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change at i 4 300 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 300 2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 300 0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 300 2x1 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 300 1x2 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/dup at i 4 300 2.0 reduce [index? r i/size i/rgb i/alpha]
+APPEND, INSERT and CHANGE of an image take every refinement	i: make image! [3x2 1.1.1] r: change/only at i 4 300 reduce [index? r i/size i/rgb i/alpha]
+A construct reads what its datatype reads and names itself when refused	load "#(block! [a] 1 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(block! [a] x)"
+A construct reads what its datatype reads and names itself when refused	load "#(paren! [a] x)"
+A construct reads what its datatype reads and names itself when refused	load "#(char! 1 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(map! [a 1] 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(object! [a: 1] 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(date! 1-1-2000 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(money! 1 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(typeset! [integer!] 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(vector! int8! 2 x)"
+A construct reads what its datatype reads and names itself when refused	load "#(int8! 2 x)"
+A construct reads what its datatype reads and names itself when refused	load "#(int8! [1 2] 2 3)"
+A construct reads what its datatype reads and names itself when refused	load "#(file! %a x)"
+A construct reads what its datatype reads and names itself when refused	load "#(pair! 1 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(tuple! 1 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(function! [[][]] 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(datatype! integer! 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(bitset! 5 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(pair! 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(pair! 1x2 3)"
+A construct reads what its datatype reads and names itself when refused	load "#(pair! [1 2] 3)"
+A construct reads what its datatype reads and names itself when refused	load "#(pair! [1])"
+A construct reads what its datatype reads and names itself when refused	load "#(pair! [1 2 3])"
+A construct reads what its datatype reads and names itself when refused	load "#(pair! [1 a])"
+A construct reads what its datatype reads and names itself when refused	load "#(pair! [1.5 2])"
+A construct reads what its datatype reads and names itself when refused	load "#(int8! [1 2] 2 x)"
+A construct reads what its datatype reads and names itself when refused	load "#(int8! 2 [1 2] 2 3)"
+A construct reads what its datatype reads and names itself when refused	load "#(int8! 2 3)"
+A construct reads what its datatype reads and names itself when refused	load "#(int8! 2 3 4)"
+A construct reads what its datatype reads and names itself when refused	load "#(vector! int8! [1] 1 x)"
+A construct reads what its datatype reads and names itself when refused	load "#(date! [1 2 2000] 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(date! 1 2 2000 x)"
+A construct reads what its datatype reads and names itself when refused	load "#(date! 1 2 2000 1:00 x)"
+A construct reads what its datatype reads and names itself when refused	load "#(date! 1-1-2000 1:00 x)"
+A construct reads what its datatype reads and names itself when refused	load "#(date! 1-1-2000 x)"
+A construct reads what its datatype reads and names itself when refused	load "#(closure! [[][]] 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(tuple! 1.2.3 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(time! 1:00 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(char! 5 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(integer! 5 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(logic! 1 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(percent! 5 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(closure! [[a][a]])"
+A construct reads what its datatype reads and names itself when refused	load "#(function! [[a]])"
+A construct reads what its datatype reads and names itself when refused	load "#(function! [])"
+A construct reads what its datatype reads and names itself when refused	load "#(percent! 5)"
+A construct reads what its datatype reads and names itself when refused	load "#(percent! 5%)"
+A construct reads what its datatype reads and names itself when refused	load "#(percent! [5 1])"
+A construct reads what its datatype reads and names itself when refused	load "#(decimal! 5 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(decimal! 5)"
+A construct reads what its datatype reads and names itself when refused	load "#(decimal! [5 1])"
+A construct reads what its datatype reads and names itself when refused	load "#(money! 5 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(money! 5)"
+A construct reads what its datatype reads and names itself when refused	load "#(time! 5 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(time! 5)"
+A construct reads what its datatype reads and names itself when refused	load "#(tuple! 5 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(tuple! [5 1])"
+A construct reads what its datatype reads and names itself when refused	load "#(char! 5)"
+A construct reads what its datatype reads and names itself when refused	load "#(integer! 5)"
+A construct reads what its datatype reads and names itself when refused	load "#(integer! 5.5)"
+A construct reads what its datatype reads and names itself when refused	load "#(string! 1 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(block! [a b] 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(block! a b)"
+A construct reads what its datatype reads and names itself when refused	load "#(binary! 1 2)"
+A construct reads what its datatype reads and names itself when refused	load "#(path! [a b] 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(hash! [a b] 1)"
+A construct reads what its datatype reads and names itself when refused	load "#(word! a b)"
+A construct reads what its datatype reads and names itself when refused	load "#(word! a)"
+A construct reads what its datatype reads and names itself when refused	load "#(logic! true)"
+A construct reads what its datatype reads and names itself when refused	load "#(logic! 0)"
+A construct reads what its datatype reads and names itself when refused	load "#(logic! 5)"
+A construct reads what its datatype reads and names itself when refused	load "#(tuple! 1.2.3)"
+A construct reads what its datatype reads and names itself when refused	load "#(tuple! 1 2.6 3)"
+A map never holds a key of none	make map! quote $4
+A map never holds a key of none	make map! 1x1
+A map never holds a key of none	make map! "a"
+A map never holds a key of none	make map! 1.5
+A map never holds a key of none	make map! none
+A map never holds a key of none	make map! true
+A map never holds a key of none	make map! #"a"
+A map never holds a key of none	make map! 1.2.3
+A map never holds a key of none	make map! 1:00
+A map never holds a key of none	make map! integer!
+A map never holds a key of none	to map! $4
+A map never holds a key of none	to map! 1x1
+A map never holds a key of none	to map! 1
+A map never holds a key of none	make map! [1]
+A map never holds a key of none	make map! [[a] 1]
+A map never holds a key of none	select make map! [[a] 1] [a]
+A map never holds a key of none	m: make map! [] m/([a]): 1 m
+A map never holds a key of none	make map! [1x1 2]
+A map never holds a key of none	make map! [none 1]
+A map never holds a key of none	make map! reduce [none 1]
+A map never holds a key of none	append/dup make map! [] [a 1] 0
+A map never holds a key of none	append/dup make map! [] [a 1] 1
+A map never holds a key of none	m: make map! [] m/(none): 1 m
+A map never holds a key of none	m: make map! [] put m none 1
+A map never holds a key of none	m: make map! [] put m none 1 m
+A map never holds a key of none	m: make map! [] append m reduce [none 1] m
+A map never holds a key of none	m: make map! [] poke m none 1 m
+A map never holds a key of none	make map! [#(none) 1 a 2]
+A map never holds a key of none	to map! reduce [none 1 2 3]
+A map never holds a key of none	m: #[a: 1] extend m none 2 m
+A map never holds a key of none	map-each [k v] make map! reduce [none 1 2 3] [k]
+A map never holds a key of none	func [a #[x: 1]][]
+Bytes that are not text name themselves from the bad place	make char! 1x1
+Bytes that are not text name themselves from the bad place	to char! $4
+Bytes that are not text name themselves from the bad place	make string! none
+Bytes that are not text name themselves from the bad place	make char! 5133196800.25
+Bytes that are not text name themselves from the bad place	make char! 1.5e6
+Bytes that are not text name themselves from the bad place	make char! -1.5
+Bytes that are not text name themselves from the bad place	to char! -1.5
+Bytes that are not text name themselves from the bad place	to char! 5133196800.25
+Bytes that are not text name themselves from the bad place	make char! 5133196800
+Bytes that are not text name themselves from the bad place	to char! 99999999999
+Bytes that are not text name themselves from the bad place	make char! 65.9
+A date made from parts names the part out of range	make date! $4
+A date made from parts names the part out of range	make date! 1x1
+A date made from parts names the part out of range	to date! 1.2.3
+A date made from parts names the part out of range	to date! true
+A date made from parts names the part out of range	to date! [-1]
+A date made from parts names the part out of range	to date! [1]
+A date made from parts names the part out of range	make date! [-1]
+A date made from parts names the part out of range	to date! [1 2]
+A date made from parts names the part out of range	to date! []
+A date made from parts names the part out of range	to date! [0]
+A date made from parts names the part out of range	to date! [1.5]
+A date made from parts names the part out of range	to date! [99999999999]
+A date made from parts names the part out of range	to date! [a]
+A date made from parts names the part out of range	to date! [-1 -1]
+A date made from parts names the part out of range	to date! [1x1]
+A date made from parts names the part out of range	make date! [1-Feb-2000 1 2 -1 2:00]
+A date made from parts names the part out of range	make date! [1-Feb-2000 1 2 3 2:00]
+A date made from parts names the part out of range	make date! [1-Feb-2000 -1 2 3 2:00]
+A date made from parts names the part out of range	make date! [1-Feb-2000 1 2 3.5]
+A date made from parts names the part out of range	make date! [1-Feb-2000 1 2 -1]
+A date made from parts names the part out of range	make date! [1-Feb-2000 1:02:03 2:00]
+A date made from parts names the part out of range	make date! [2000 2 1 1 2 -1 2:00]
+A date made from parts names the part out of range	make date! [1-Feb-2000 1 -1 3]
+A date made from parts names the part out of range	make date! [1-Feb-2000 1 2 61]
+Angles in degrees are folded before they are measured	tangent 135
+Angles in degrees are folded before they are measured	tangent 45
+Angles in degrees are folded before they are measured	tangent 225
+Angles in degrees are folded before they are measured	tangent 315
+Angles in degrees are folded before they are measured	tangent -45
+Angles in degrees are folded before they are measured	tangent 60
+Angles in degrees are folded before they are measured	tangent 30
+Angles in degrees are folded before they are measured	tangent 120
+Angles in degrees are folded before they are measured	tangent 1
+Angles in degrees are folded before they are measured	tangent 89
+Angles in degrees are folded before they are measured	tangent 100
+Angles in degrees are folded before they are measured	tangent 180
+Angles in degrees are folded before they are measured	tangent 90
+Angles in degrees are folded before they are measured	tangent/radians 1
+Angles in degrees are folded before they are measured	tangent/radians 2.356194490192345
+Angles in degrees are folded before they are measured	sine 135
+Angles in degrees are folded before they are measured	cosine 135
+Angles in degrees are folded before they are measured	sine 45
+Angles in degrees are folded before they are measured	cosine 45
+Angles in degrees are folded before they are measured	tangent -135
+Angles in degrees are folded before they are measured	tangent 10
+Angles in degrees are folded before they are measured	tangent 200
+Angles in degrees are folded before they are measured	tangent 170
+Angles in degrees are folded before they are measured	sine 30
+Angles in degrees are folded before they are measured	sine 150
+Angles in degrees are folded before they are measured	sine 210
+Angles in degrees are folded before they are measured	sine -30
+Angles in degrees are folded before they are measured	sine 390
+Angles in degrees are folded before they are measured	sine 720
+Angles in degrees are folded before they are measured	cosine 60
+Angles in degrees are folded before they are measured	cosine 100
+Angles in degrees are folded before they are measured	cosine 300
+Angles in degrees are folded before they are measured	cosine 90
+Angles in degrees are folded before they are measured	cosine 360
+Angles in degrees are folded before they are measured	sine 180
+Angles in degrees are folded before they are measured	sine 1e10
+Angles in degrees are folded before they are measured	cosine 1e10
+Angles in degrees are folded before they are measured	tangent 1e10
+Angles in degrees are folded before they are measured	tangent 270
+Angles in degrees are folded before they are measured	tangent -90
+Angles in degrees are folded before they are measured	tangent 450
+Angles in degrees are folded before they are measured	mold/all tangent 45
+Angles in degrees are folded before they are measured	mold/all sine 135
+Angles in degrees are folded before they are measured	mold/all cosine 45
+Angles in degrees are folded before they are measured	mold/all tangent 89
+Angles in degrees are folded before they are measured	mold/all sine 1
+Angles in degrees are folded before they are measured	mold/all cosine 1
+Angles in degrees are folded before they are measured	mold/all sine 77.7
+Zero raised to any power but zero is zero	power 0 -1
+Zero raised to any power but zero is zero	power 0 -2
+Zero raised to any power but zero is zero	power 0.0 -1
+Zero raised to any power but zero is zero	power -0.0 -1
+Zero raised to any power but zero is zero	power 0 0
+Zero raised to any power but zero is zero	power 0 0.5
+Zero raised to any power but zero is zero	power -1 0.5
+Zero raised to any power but zero is zero	power 2 -1
+Zero raised to any power but zero is zero	power 0 -0.5
+Zero raised to any power but zero is zero	power 1e200 2
+Zero raised to any power but zero is zero	power -8 1 / 3
+Zero raised to any power but zero is zero	0 ** -1
+Zero raised to any power but zero is zero	power 0% -1
+Zero raised to any power but zero is zero	power $0 -1
+A vector is left alone by an item it cannot hold	make vector! 1x1
+A vector is left alone by an item it cannot hold	append/dup #(int8! [1]) 2 2.5
+A vector is left alone by an item it cannot hold	append/dup #(int8! [1]) 2 -1
+A vector is left alone by an item it cannot hold	insert/dup #(int8! [1]) 2 0.0
+A vector is left alone by an item it cannot hold	v: #(int8! [1 2]) change/dup v 5 2.0 v
+A vector is left alone by an item it cannot hold	v: #(int8! [1 2]) change/dup v 5 0 v
+A vector is left alone by an item it cannot hold	v: #(int8! [1 2]) change/dup v 5 -1 v
+A vector is left alone by an item it cannot hold	append/dup #(int8! [1]) 2 1.5
+A vector is left alone by an item it cannot hold	make vector! [int8! 2 [1 2] 1 5]
+A vector is left alone by an item it cannot hold	make vector! [int8! [1 2] 1 x]
+A function spec is read word by word and its type blocks checked	make function! 1
+A function spec is read word by word and its type blocks checked	1 + do func [x][x]
+A function spec is read word by word and its type blocks checked	has [[arg]] [1]
+A function spec is read word by word and its type blocks checked	has [a [integer!]] [1]
+A function spec is read word by word and its type blocks checked	has ["x"] [1]
+A function spec is read word by word and its type blocks checked	has [a b] [a]
+A function spec is read word by word and its type blocks checked	has [/x] [1]
+A function spec is read word by word and its type blocks checked	has [1] [1]
+A function spec is read word by word and its type blocks checked	has [a:] [1]
+A function spec is read word by word and its type blocks checked	has [(a)][1]
+A function spec is read word by word and its type blocks checked	function [a][]
+A function spec is read word by word and its type blocks checked	function [[a]][]
+A function spec is read word by word and its type blocks checked	func [[a]][]
+A function spec is read word by word and its type blocks checked	func [[a] b][]
+A function spec is read word by word and its type blocks checked	func [a [integer!]][]
+A function spec is read word by word and its type blocks checked	func ["x" [a]][]
+A function spec is read word by word and its type blocks checked	func [/local [a]][]
+A function spec is read word by word and its type blocks checked	func [/x [a]][]
+A function spec is read word by word and its type blocks checked	func [/local [throw]][]
+A function spec is read word by word and its type blocks checked	func [/x [integer!]][]
+A function spec is read word by word and its type blocks checked	func [/x a [foo!]][]
+A function spec is read word by word and its type blocks checked	func [a [1]][]
+A function spec is read word by word and its type blocks checked	func [a ["x"]][]
+A function spec is read word by word and its type blocks checked	func [a ["x" integer!]][]
+A function spec is read word by word and its type blocks checked	func [/local a [foo!]][]
+A function spec is read word by word and its type blocks checked	func [/local a ["x"]][]
+A function spec is read word by word and its type blocks checked	func [a (b)][]
+A function spec is read word by word and its type blocks checked	func [a b/c][]
+A function spec is read word by word and its type blocks checked	func [return: [foo!] a][]
+A function spec is read word by word and its type blocks checked	func [a return: [foo!]][]
+A function spec is read word by word and its type blocks checked	func [a [integer!] [foo!]][]
+A function spec is read word by word and its type blocks checked	func [a "note" [foo!]][]
+A function spec is read word by word and its type blocks checked	func ["x" [foo!] a][]
+A function spec is read word by word and its type blocks checked	func [/local a: ][]
+A function spec is read word by word and its type blocks checked	func [return: ["x"]][]
+A function spec is read word by word and its type blocks checked	func [a [[integer!]]][]
+A function spec is read word by word and its type blocks checked	func [a [a [foo!]]][]
+A function spec is read word by word and its type blocks checked	func [/x "doc" [foo!]][]
+A function spec is read word by word and its type blocks checked	func [a [none]][]
+A function spec is read word by word and its type blocks checked	func [/local a [integer!] b [string!]][]
+A function spec is read word by word and its type blocks checked	func [a 1 [foo!]][]
+A function spec is read word by word and its type blocks checked	func [a :b [foo!]][]
+A function spec is read word by word and its type blocks checked	func [a (foo!)][]
+A function spec is read word by word and its type blocks checked	function [a [foo!]][]
+A function spec is read word by word and its type blocks checked	make function! [[a [foo!]][]]
+A function spec is read word by word and its type blocks checked	f: func [a []][a] f 1
+A function spec is read word by word and its type blocks checked	f: func [a [] [integer!]][a] f 1
+A function spec is read word by word and its type blocks checked	f: func [a [integer!] [string!]][a] f 1
+A function spec is read word by word and its type blocks checked	f: func [a [integer!] [string!]][a] f "x"
+A function spec is read word by word and its type blocks checked	f: func [a "n" [integer!]][a] f "x"
+A function spec is read word by word and its type blocks checked	func [a %x][]
+A function spec is read word by word and its type blocks checked	func [a <x>][]
+A function spec is read word by word and its type blocks checked	func [a 1.0][]
+A function spec is read word by word and its type blocks checked	func [return: [a!] return: [b!]][]
+A function spec is read word by word and its type blocks checked	func [a return:][]
+A function spec is read word by word and its type blocks checked	f: func [/x a [integer!]][a] f/x "s"
+A function spec is read word by word and its type blocks checked	f: func [/local a [integer!]][a] f
+A function spec is read word by word and its type blocks checked	f: func [a /local b [integer!] /c d][d] f/c 1 2
+A function spec is read word by word and its type blocks checked	func [a #x][]
+A function spec is read word by word and its type blocks checked	func ['a [foo!]][]
+A function spec is read word by word and its type blocks checked	func [a 'b [string!]][]
+A function spec is read word by word and its type blocks checked	func [a a][]
+A function spec is read word by word and its type blocks checked	func [a [foo!] a][]
+A function spec is read word by word and its type blocks checked	f: func [return: [a!] [integer!] a][a] f "x"
+A function spec is read word by word and its type blocks checked	spec-of func [a [integer!] "x" /b][]
+A function spec is read word by word and its type blocks checked	func [a (1) [foo!]][]
+A function spec is read word by word and its type blocks checked	make function! [[a [foo!] (1)][]]
+APPLY checks every argument	apply :+ [true 2]
+APPLY checks every argument	apply :+ [2 true]
+APPLY checks every argument	apply :+ [none 2]
+APPLY checks every argument	apply :> [[1 2]]
+APPLY checks every argument	apply :> [[1 2] 3]
+APPLY checks every argument	apply :and [none 1]
+APPLY checks every argument	apply :+ [1 2 3]
+APPLY checks every argument	apply :+ []
+APPLY checks every argument	apply :+ [1]
+A count of times is read the same for every series	append #(int32! [1 2]) [3 4 a]
+A count of times is read the same for every series	append #(int32! [1 2]) [3 4 "a"]
+A count of times is read the same for every series	body-of append/dup make object! [] [a 1] 0.0
+A count of times is read the same for every series	body-of append/dup make object! [] [a 1] 0
+A count of times is read the same for every series	body-of append/dup make object! [] [a 1] 2
+A count of times is read the same for every series	body-of append/dup make object! [] [a 1] -1
+A count of times is read the same for every series	body-of append/dup make object! [] [a 1] 1.5
+A count of times is read the same for every series	body-of append/part make object! [] [a 1 b 2] 2
+A count of times is read the same for every series	body-of append/part make object! [] [a 1 b 2] 1
+A count of times is read the same for every series	append/dup make bitset! [] "a" 0
+A count of times is read the same for every series	copy/part [1] -2147483647
+A count of times is read the same for every series	copy/part [1] -2147483648
+A count of times is read the same for every series	copy/part next [1] -5
+A count of times is read the same for every series	append/dup [] 1 2.5
+A count of times is read the same for every series	append/dup make gob! [] make gob! [] 0
+An error names what was refused	make object! $4
+An error names what was refused	make object! 1x1
+An error names what was refused	to object! 1
+An error names what was refused	make time! $4
+An error names what was refused	make time! #"a"
+An error names what was refused	to time! 1.2.3
+An error names what was refused	make tuple! $4
+An error names what was refused	make pair! $4
+An error names what was refused	make pair! none
+An error names what was refused	to pair! 1.2.3
+An error names what was refused	make integer! 1x1
+An error names what was refused	to integer! 1.2.3
+An error names what was refused	make decimal! 1x1
+An error names what was refused	make percent! 1x1
+An error names what was refused	make money! 1x1
+An error names what was refused	to money! 1.2.3
+An error names what was refused	make typeset! 1
+An error names what was refused	make bitset! 1x1
+An error names what was refused	make bitset! none
+An error names what was refused	make block! $4
+An error names what was refused	make binary! none
+An error names what was refused	make gob! 1
+An error names what was refused	make event! 1
+An error names what was refused	make port! 1
+An error names what was refused	make logic! none
+An error names what was refused	make word! 1
+An error names what was refused	to word! 1x1
+An error names what was refused	to datatype! 1
+An error names what was refused	make datatype! 1x1
+An error names what was refused	make module! 1
+An error names what was refused	make error! 1
+An error names what was refused	make handle! 1
+An error names what was refused	make task! 1
+An error names what was refused	make closure! 1
+An error names what was refused	make tag! none
+An error names what was refused	3% and 1%
+An error names what was refused	3% and true
+An error names what was refused	3% and 1
+An error names what was refused	1.5 and true
+An error names what was refused	1.5 and 1%
+An error names what was refused	1 and 1%
+An error names what was refused	1 and 1.5
+An error names what was refused	3% or 1.5
+An error names what was refused	3% and none
+An error names what was refused	1 and 1x1
+An error names what was refused	make #"a" 5133196800.25
+An error names what was refused	make integer! 1e30
+An error names what was refused	s1: > [1 2]
+An error names what was refused	+ 1 2
+An error names what was refused	v: #(int32! [1 2]) error? try [append v [3 4 a]] v
+An error names what was refused	v: #(int32! [1 2]) error? try [insert v [3 4 a]] v
+An error names what was refused	v: #(int32! [1 2]) error? try [change v [3 4 a]] v
+An error names what was refused	body-of append/only make object! [] [a 1]
+An error names what was refused	to-ref false
+An error names what was refused	to ref! #(unset)
+An error names what was refused	parse [a] [thru true]
+An error names what was refused	make closure! [[/local a [foo!]][]]
+A construct reads what its datatype reads and names itself when refused	transcode/one/error "#(bitset! #{FF} 1)"
+A construct reads what its datatype reads and names itself when refused	select second transcode/error "1 #(bitset! #{FF} 1) 5" 'arg1
+A construct reads what its datatype reads and names itself when refused	transcode/one/error "#(date! 1-1-2000 2)"
+A construct reads what its datatype reads and names itself when refused	transcode/one/error "#(pair! 1 2)"
+A construct reads what its datatype reads and names itself when refused	transcode/one/error "#(function! [[a a][]])"
+A construct reads what its datatype reads and names itself when refused	load "#(function! [[a (1)][]])"
+APPEND, INSERT and CHANGE of an image take every refinement	change/only make image! [2x1 0.0.0] [1.2.3.4]
+APPEND, INSERT and CHANGE of an image take every refinement	append/only make image! [2x1 0.0.0] [1.2.3.4]
+APPEND, INSERT and CHANGE of an image take every refinement	head change/only make image! [2x1 0.0.0] #{01020304}
+SORT/COMPARE checks what its comparator takes	sort/compare #{0201} func [a b [char!]][a < b]
+SORT/COMPARE checks what its comparator takes	sort/compare "ba" func [a b [integer!]][a < b]
+A block searched for under /CASE is matched item by item, kind and case	replace/case [a 'a b] ['a] 1
+A block searched for under /CASE is matched item by item, kind and case	replace [a 'a b] ['a] 1
+A block searched for under /CASE is matched item by item, kind and case	replace/all/case ["a" "A"] ["A"] 1
+A block searched for under /CASE is matched item by item, kind and case	find/case/skip [a 1 'a 2] ['a] 2
+A block searched for under /CASE is matched item by item, kind and case	find/case/match [a 'a] ['a]
+A block searched for under /CASE is matched item by item, kind and case	find/case/tail [a 'a b] ['a]
+A block searched for under /CASE is matched item by item, kind and case	find/reverse/case tail [a 'a a] ['a]
+A block searched for under /CASE is matched item by item, kind and case	find/case quote (a 'a) ['a]
+A block searched for under /CASE is matched item by item, kind and case	find/case [a b A b] [A b]
+A block searched for under /CASE is matched item by item, kind and case	find [['a]] [a]
+A block searched for under /CASE is matched item by item, kind and case	find/only [['a]] [[a]]
+A block searched for under /CASE is matched item by item, kind and case	find/only [['a]] [a]
+A block searched for under /CASE is matched item by item, kind and case	find/only/case [['a]] [a]
+A block searched for under /CASE is matched item by item, kind and case	select/case [a [1] 'a [2]] quote ('a)
+A block searched for under /CASE is matched item by item, kind and case	select [a [1] 'a [2]] quote ('a)
+A block searched for under /CASE is matched item by item, kind and case	select/case [a [1] 'a [2]] quote (a)
+A block searched for under /CASE is matched item by item, kind and case	select/case [a [1] 'a [2]] quote 'a
+A block searched for under /CASE is matched item by item, kind and case	select/case [a [1] 'a [2]] ['a]
+A block searched for under /CASE is matched item by item, kind and case	select/case [a [1] 'a [2]] 'a
+A block searched for under /CASE is matched item by item, kind and case	select/case [a [1] 'a [2]] [a]
+A block searched for under /CASE is matched item by item, kind and case	find/case [a [1] 'a [2]] ['a]
+A block searched for under /CASE is matched item by item, kind and case	find/case [a 'a] quote ('a)
+A block searched for under /CASE is matched item by item, kind and case	find/case [a 'a] ['a]
+A block searched for under /CASE is matched item by item, kind and case	find [a 'a] ['a]
+A block searched for under /CASE is matched item by item, kind and case	select [a 1 'a 2] [a:]
+A block searched for under /CASE is matched item by item, kind and case	find/same [a 'a] ['a]
+A block searched for under /CASE is matched item by item, kind and case	find/case [a [x] ['x]] [['x]]
+A block searched for under /CASE is matched item by item, kind and case	find/case ["a" "A"] ["A"]
+A block searched for under /CASE is matched item by item, kind and case	find ["a" "A"] ["A"]
+A block searched for under /CASE is matched item by item, kind and case	find/case [1 1.0] [1.0]
+A block searched for under /CASE is matched item by item, kind and case	find/case [a 'a] quote 'a
+A block searched for under /CASE is matched item by item, kind and case	find/last/case ['a a] ['a]
+A remainder is of the kind of what was divided	5% // 3%
+A remainder is of the kind of what was divided	25% %% 7%
+A remainder is of the kind of what was divided	mod 10% 3%
+A remainder is of the kind of what was divided	modulo/floor -10% 3%
+A remainder is of the kind of what was divided	modulo -10% 3%
+A remainder is of the kind of what was divided	10% %% 0%
+A remainder is of the kind of what was divided	10% %% 3%
+A remainder is of the kind of what was divided	10% // 3%
+A remainder is of the kind of what was divided	10% %% 3
+A remainder is of the kind of what was divided	10 %% 3%
+A remainder is of the kind of what was divided	10% %% 3.0
+A remainder is of the kind of what was divided	10.0 %% 3%
+A remainder is of the kind of what was divided	$10 %% 3%
+A remainder is of the kind of what was divided	10% %% $3
+A remainder is of the kind of what was divided	10% // 3
+A remainder is of the kind of what was divided	10 // 3%
+A remainder is of the kind of what was divided	1:00 %% 7%
+A remainder is of the kind of what was divided	modulo 10% 3%
+SORT/COMPARE checks what its comparator takes	sort/compare "ba" func [a [integer!] b][a < b]
+A map never holds a key of none	m: make map! [1 a 2 b 3 c 4 d 5 e 6 f 7 g 8 h 9 i [a] j] select m ['a]
+A map never holds a key of none	m: make map! [1 a 2 b 3 c 4 d 5 e 6 f 7 g 8 h 9 i [a] j] select m [a]
+A map never holds a key of none	m: make map! [[1 2] a] select m [1 2]
+A map never holds a key of none	m: make map! [[1 2] a] select m quote (1 2)
+A map never holds a key of none	m: make map! [[1 2] a] remove/key m [1 2] m
+A map never holds a key of none	m: make map! [[a] 1] find m [A]
+A map never holds a key of none	m: make map! [[a] 1] find m ['a]
+A map never holds a key of none	m: make map! [[a] 1] remove/key m ['a] m
+A map never holds a key of none	m: make map! [[a] 1] put m ['a] 2 m
+A map never holds a key of none	m: make map! [[a] 1] put/case m ['a] 2 m
+A map never holds a key of none	to map! none
+A map never holds a key of none	to map! quote _
+A map never holds a key of none	to map! 'a
+A map never holds a key of none	to map! make object! [a: 1]
+A map never holds a key of none	to image! none
+A map never holds a key of none	to map! true
+A map never holds a key of none	m: make map! [[a] 1] select m ['a]
+A map never holds a key of none	m: make map! [[a] 1] select m [a:]
+A map never holds a key of none	m: make map! [[a] 1] select m [:a]
+A map never holds a key of none	m: make map! [[a] 1] select m [/a]
+A map never holds a key of none	m: make map! [[a] 1] select m [A]
+A map never holds a key of none	m: make map! [[a] 1] select/case m [A]
+A map never holds a key of none	m: make map! [[a] 1] select/case m ['a]
+A map never holds a key of none	m: make map! [(a) 1] select m quote (a)
+A map never holds a key of none	m: make map! [[a] 1] select m quote (a)
+A map never holds a key of none	m: make map! [[1] 1] select m [1.0]
+A map never holds a key of none	m: make map! [["a"] 1] select m ["A"]
+A map never holds a key of none	m: make map! [["a"] 1] select m [%a]
+A map never holds a key of none	m: make map! [["a"] 1] select m [#"a"]
+A map never holds a key of none	m: make map! [a/b 1] select m 'a/b
+A map never holds a key of none	m: make map! [a/b 1] select m first ['a/b]
+A map never holds a key of none	m: make map! [[a [b]] 1] select m ['a ['b]]
+A map never holds a key of none	m: make map! [['a] 1] select m [a]
+A map never holds a key of none	m: make map! [[a] 1] m/(['a]): 2 m
+A map never holds a key of none	m: make map! [a 1] select m quote 'a
+A map never holds a key of none	m: make map! [[a] 1 ['a] 2]
+A map never holds a key of none	m: make map! [1 a 2 b 3 c 4 d 5 e 6 f 7 g 8 h 9 i [a] j] select m ['a]
+A map never holds a key of none	m: make map! [1 a 2 b 3 c 4 d 5 e 6 f 7 g 8 h 9 i [a] j] select m [a]
+A map never holds a key of none	m: make map! [[1 2] a] select m [1 2]
+A map never holds a key of none	m: make map! [[1 2] a] select m quote (1 2)
+A map never holds a key of none	m: make map! [[1 2] a] remove/key m [1 2] m
+A map never holds a key of none	m: make map! [[a] 1] find m [A]
+A map never holds a key of none	m: make map! [[a] 1] find m ['a]
+A map never holds a key of none	m: make map! [[a] 1] remove/key m ['a] m
+A map never holds a key of none	m: make map! [[a] 1] put m ['a] 2 m
+A map never holds a key of none	m: make map! [[a] 1] put/case m ['a] 2 m
+A map never holds a key of none	to map! none
+A map never holds a key of none	to map! quote _
+A map never holds a key of none	to map! 'a
+A map never holds a key of none	to map! make object! [a: 1]
+A map never holds a key of none	to image! none
+A map never holds a key of none	to map! true
+A map never holds a key of none	m: make map! [[a] 1] select m ['a]
+A map never holds a key of none	m: make map! [[a] 1] select m [a:]
+A map never holds a key of none	m: make map! [[a] 1] select m [:a]
+A map never holds a key of none	m: make map! [[a] 1] select m [/a]
+A map never holds a key of none	m: make map! [[a] 1] select m [A]
+A map never holds a key of none	m: make map! [[a] 1] select/case m [A]
+A map never holds a key of none	m: make map! [[a] 1] select/case m ['a]
+A map never holds a key of none	m: make map! [(a) 1] select m quote (a)
+A map never holds a key of none	m: make map! [[a] 1] select m quote (a)
+A map never holds a key of none	m: make map! [[1] 1] select m [1.0]
+A map never holds a key of none	m: make map! [["a"] 1] select m ["A"]
+A map never holds a key of none	m: make map! [["a"] 1] select m [%a]
+A map never holds a key of none	m: make map! [["a"] 1] select m [#"a"]
+A map never holds a key of none	m: make map! [a/b 1] select m 'a/b
+A map never holds a key of none	m: make map! [a/b 1] select m first ['a/b]
+A map never holds a key of none	m: make map! [[a [b]] 1] select m ['a ['b]]
+A map never holds a key of none	m: make map! [['a] 1] select m [a]
+A map never holds a key of none	m: make map! [[a] 1] m/(['a]): 2 m
+A map never holds a key of none	m: make map! [a 1] select m quote 'a
+A map never holds a key of none	m: make map! [[a] 1 ['a] 2]
+Bytes that are not text name themselves from the bad place	to string! none
+Bytes that are not text name themselves from the bad place	to char! none
+A date made from parts names the part out of range	to date! none
+A vector is left alone by an item it cannot hold	to vector! none
+A function spec is read word by word and its type blocks checked	to function! none
+An error names what was refused	to block! none
+An error names what was refused	to object! none
+An error names what was refused	to bitset! none
+An error names what was refused	to typeset! none
+An error names what was refused	to pair! none
+An error names what was refused	to tuple! none
+An error names what was refused	to time! none
+An error names what was refused	to gob! none
+An error names what was refused	to error! none
+An error names what was refused	to money! none
+An error names what was refused	to word! none
+An error names what was refused	10% % 3%
+An error names what was refused	10% % 3
+An error names what was refused	remainder 10% 3%
+An error names what was refused	[a] = ['a]
+An error names what was refused	[a] == ['a]
+An error names what was refused	equal? 'a quote 'a
+An error names what was refused	strict-equal? 'a quote 'a
+An error names what was refused	(quote a) == quote 'a
+REFLECT refuses a field its datatype does not have	reflect #"a" 'spec
+REFLECT refuses a field its datatype does not have	reflect none 'spec
+REFLECT refuses a field its datatype does not have	reflect 1 'spec
+REFLECT refuses a field its datatype does not have	reflect "a" 'spec
+REFLECT refuses a field its datatype does not have	reflect [a] 'spec
+REFLECT refuses a field its datatype does not have	reflect :print 'zz
+REFLECT refuses a field its datatype does not have	reflect make object! [] 'zz
+REFLECT refuses a field its datatype does not have	reflect integer! 'spec
+REFLECT refuses a field its datatype does not have	reflect integer! 'zz
+REFLECT refuses a field its datatype does not have	reflect #[a: 1] 'zz
+REFLECT refuses a field its datatype does not have	reflect 1.2.3 'spec
+REFLECT refuses a field its datatype does not have	reflect 'a 'spec
+REFLECT refuses a field its datatype does not have	reflect make error! "a" 'zz
+REFLECT refuses a field its datatype does not have	reflect $1 'spec
+REFLECT refuses a field its datatype does not have	reflect 1x1 'spec
+REFLECT refuses a field its datatype does not have	reflect 1:00 'spec
+REFLECT refuses a field its datatype does not have	reflect make bitset! 1 'spec
+REFLECT refuses a field its datatype does not have	reflect <a> 'spec
+REFLECT refuses a field its datatype does not have	reflect make image! 1x1 'spec
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1]) 'spec
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1]) 'zz
+REFLECT refuses a field its datatype does not have	reflect make gob! [] 'zz
+REFLECT refuses a field its datatype does not have	reflect quote (a) 'spec
+REFLECT refuses a field its datatype does not have	spec-of 1
+REFLECT refuses a field its datatype does not have	words-of 1
+REFLECT refuses a field its datatype does not have	body-of "a"
+REFLECT refuses a field its datatype does not have	find first types-of func [a][b] unset!
+REFLECT refuses a field its datatype does not have	find first types-of func [a [any-type!]][b] unset!
+REFLECT refuses a field its datatype does not have	find first types-of :print unset!
+REFLECT refuses a field its datatype does not have	find second types-of func [a b [integer!]][b] unset!
+REFLECT refuses a field its datatype does not have	first types-of func [/x y][]
+REFLECT refuses a field its datatype does not have	length? types-of func [/x y][]
+REFLECT refuses a field its datatype does not have	find first reflect make closure! [[a][b]] 'types unset!
+REFLECT refuses a field its datatype does not have	title-of :try
+REFLECT refuses a field its datatype does not have	title-of :if
+REFLECT refuses a field its datatype does not have	title-of :foreach
+REFLECT refuses a field its datatype does not have	keys-of make struct! [a [int8!]]
+REFLECT refuses a field its datatype does not have	keys-of make object! [a: 1]
+REFLECT refuses a field its datatype does not have	spec-of #(int8! [1])
+REFLECT refuses a field its datatype does not have	words-of system/ports/system
+REFLECT refuses a field its datatype does not have	values-of :print
+REFLECT refuses a field its datatype does not have	words-of integer!
+REFLECT refuses a field its datatype does not have	title-of 1
+REFLECT refuses a field its datatype does not have	title-of #[a: 1]
+REFLECT refuses a field its datatype does not have	title-of system/modules/help
+REFLECT refuses a field its datatype does not have	spec-of make object! [a: 1]
+REFLECT refuses a field its datatype does not have	reflect :print to set-word! 'spec
+REFLECT refuses a field its datatype does not have	reflect :print to lit-word! 'spec
+REFLECT refuses a field its datatype does not have	reflect make object! [] to set-word! 'words
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1]) 'signed
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1]) 'minimum
+REFLECT refuses a field its datatype does not have	reflect make object! [a: 1] 'words
+REFLECT refuses a field its datatype does not have	reflect make object! [a: 1] 'body
+REFLECT refuses a field its datatype does not have	reflect make object! [a: 1] 'values
+REFLECT refuses a field its datatype does not have	reflect make object! [a: 1] 'types
+REFLECT refuses a field its datatype does not have	reflect make object! [a: 1] 'title
+REFLECT refuses a field its datatype does not have	reflect make object! [a: 1] 'type
+REFLECT refuses a field its datatype does not have	reflect make object! [a: 1] 'keys
+REFLECT refuses a field its datatype does not have	reflect make object! [a: 1] 'length
+REFLECT refuses a field its datatype does not have	reflect make object! [a: 1] 'zz
+REFLECT refuses a field its datatype does not have	reflect :print 'words
+REFLECT refuses a field its datatype does not have	reflect :print 'body
+REFLECT refuses a field its datatype does not have	reflect :print 'values
+REFLECT refuses a field its datatype does not have	reflect :print 'title
+REFLECT refuses a field its datatype does not have	reflect :print 'type
+REFLECT refuses a field its datatype does not have	reflect :print 'keys
+REFLECT refuses a field its datatype does not have	reflect :print 'length
+REFLECT refuses a field its datatype does not have	reflect :+ 'words
+REFLECT refuses a field its datatype does not have	reflect :+ 'body
+REFLECT refuses a field its datatype does not have	reflect :+ 'values
+REFLECT refuses a field its datatype does not have	reflect :+ 'types
+REFLECT refuses a field its datatype does not have	reflect :+ 'title
+REFLECT refuses a field its datatype does not have	reflect :+ 'type
+REFLECT refuses a field its datatype does not have	reflect :+ 'keys
+REFLECT refuses a field its datatype does not have	reflect :+ 'length
+REFLECT refuses a field its datatype does not have	reflect :+ 'zz
+REFLECT refuses a field its datatype does not have	reflect :add 'words
+REFLECT refuses a field its datatype does not have	reflect :add 'body
+REFLECT refuses a field its datatype does not have	reflect :add 'values
+REFLECT refuses a field its datatype does not have	reflect :add 'title
+REFLECT refuses a field its datatype does not have	reflect :add 'type
+REFLECT refuses a field its datatype does not have	reflect :add 'keys
+REFLECT refuses a field its datatype does not have	reflect :add 'length
+REFLECT refuses a field its datatype does not have	reflect :add 'zz
+REFLECT refuses a field its datatype does not have	reflect func [a][b] 'words
+REFLECT refuses a field its datatype does not have	reflect func [a][b] 'body
+REFLECT refuses a field its datatype does not have	reflect func [a][b] 'values
+REFLECT refuses a field its datatype does not have	reflect func [a][b] 'title
+REFLECT refuses a field its datatype does not have	reflect func [a][b] 'type
+REFLECT refuses a field its datatype does not have	reflect func [a][b] 'keys
+REFLECT refuses a field its datatype does not have	reflect func [a][b] 'length
+REFLECT refuses a field its datatype does not have	reflect func [a][b] 'zz
+REFLECT refuses a field its datatype does not have	reflect make closure! [[a][b]] 'words
+REFLECT refuses a field its datatype does not have	reflect make closure! [[a][b]] 'body
+REFLECT refuses a field its datatype does not have	reflect make closure! [[a][b]] 'values
+REFLECT refuses a field its datatype does not have	reflect make closure! [[a][b]] 'title
+REFLECT refuses a field its datatype does not have	reflect make closure! [[a][b]] 'type
+REFLECT refuses a field its datatype does not have	reflect make closure! [[a][b]] 'keys
+REFLECT refuses a field its datatype does not have	reflect make closure! [[a][b]] 'length
+REFLECT refuses a field its datatype does not have	reflect make closure! [[a][b]] 'zz
+REFLECT refuses a field its datatype does not have	reflect integer! 'words
+REFLECT refuses a field its datatype does not have	reflect integer! 'body
+REFLECT refuses a field its datatype does not have	reflect integer! 'values
+REFLECT refuses a field its datatype does not have	reflect integer! 'types
+REFLECT refuses a field its datatype does not have	reflect integer! 'title
+REFLECT refuses a field its datatype does not have	reflect integer! 'type
+REFLECT refuses a field its datatype does not have	reflect integer! 'keys
+REFLECT refuses a field its datatype does not have	reflect integer! 'length
+REFLECT refuses a field its datatype does not have	reflect #[a: 1] 'words
+REFLECT refuses a field its datatype does not have	reflect #[a: 1] 'body
+REFLECT refuses a field its datatype does not have	reflect #[a: 1] 'values
+REFLECT refuses a field its datatype does not have	reflect #[a: 1] 'types
+REFLECT refuses a field its datatype does not have	reflect #[a: 1] 'title
+REFLECT refuses a field its datatype does not have	reflect #[a: 1] 'type
+REFLECT refuses a field its datatype does not have	reflect #[a: 1] 'keys
+REFLECT refuses a field its datatype does not have	reflect #[a: 1] 'length
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1 2]) 'words
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1 2]) 'body
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1 2]) 'values
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1 2]) 'types
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1 2]) 'title
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1 2]) 'type
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1 2]) 'keys
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1 2]) 'length
+REFLECT refuses a field its datatype does not have	reflect #(int8! [1 2]) 'zz
+REFLECT refuses a field its datatype does not have	reflect make task! [[][]] 'words
+REFLECT refuses a field its datatype does not have	reflect make task! [[][]] 'body
+REFLECT refuses a field its datatype does not have	reflect make task! [[][]] 'values
+REFLECT refuses a field its datatype does not have	reflect make task! [[][]] 'types
+REFLECT refuses a field its datatype does not have	reflect make task! [[][]] 'title
+REFLECT refuses a field its datatype does not have	reflect make task! [[][]] 'type
+REFLECT refuses a field its datatype does not have	reflect make task! [[][]] 'keys
+REFLECT refuses a field its datatype does not have	reflect make task! [[][]] 'length
+REFLECT refuses a field its datatype does not have	reflect make task! [[][]] 'zz
+REFLECT refuses a field its datatype does not have	reflect make struct! [a [int32!]] 'words
+REFLECT refuses a field its datatype does not have	reflect make struct! [a [int32!]] 'body
+REFLECT refuses a field its datatype does not have	reflect make struct! [a [int32!]] 'values
+REFLECT refuses a field its datatype does not have	reflect make struct! [a [int32!]] 'types
+REFLECT refuses a field its datatype does not have	reflect make struct! [a [int32!]] 'title
+REFLECT refuses a field its datatype does not have	reflect make struct! [a [int32!]] 'type
+REFLECT refuses a field its datatype does not have	reflect make struct! [a [int32!]] 'keys
+REFLECT refuses a field its datatype does not have	reflect make struct! [a [int32!]] 'length
+REFLECT refuses a field its datatype does not have	reflect make struct! [a [int32!]] 'zz
+REFLECT refuses a field its datatype does not have	reflect make event! [] 'words
+REFLECT refuses a field its datatype does not have	reflect make event! [] 'body
+REFLECT refuses a field its datatype does not have	reflect make event! [] 'values
+REFLECT refuses a field its datatype does not have	reflect make event! [] 'types
+REFLECT refuses a field its datatype does not have	reflect make event! [] 'title
+REFLECT refuses a field its datatype does not have	reflect make event! [] 'type
+REFLECT refuses a field its datatype does not have	reflect make event! [] 'keys
+REFLECT refuses a field its datatype does not have	reflect make event! [] 'length
+REFLECT refuses a field its datatype does not have	reflect make event! [] 'zz
+REFLECT refuses a field its datatype does not have	reflect make gob! [] 'words
+REFLECT refuses a field its datatype does not have	reflect make gob! [] 'body
+REFLECT refuses a field its datatype does not have	reflect make gob! [] 'values
+REFLECT refuses a field its datatype does not have	reflect make gob! [] 'types
+REFLECT refuses a field its datatype does not have	reflect make gob! [] 'title
+REFLECT refuses a field its datatype does not have	reflect make gob! [] 'type
+REFLECT refuses a field its datatype does not have	reflect make gob! [] 'keys
+REFLECT refuses a field its datatype does not have	reflect make gob! [] 'length
+REFLECT refuses a field its datatype does not have	reflect any-type! 'words
+REFLECT refuses a field its datatype does not have	reflect any-type! 'body
+REFLECT refuses a field its datatype does not have	reflect any-type! 'values
+REFLECT refuses a field its datatype does not have	reflect any-type! 'types
+REFLECT refuses a field its datatype does not have	reflect any-type! 'title
+REFLECT refuses a field its datatype does not have	reflect any-type! 'type
+REFLECT refuses a field its datatype does not have	reflect any-type! 'keys
+REFLECT refuses a field its datatype does not have	reflect any-type! 'length
+REFLECT refuses a field its datatype does not have	reflect any-type! 'zz
+REFLECT refuses a field its datatype does not have	reflect make bitset! 1 'words
+REFLECT refuses a field its datatype does not have	reflect make bitset! 1 'body
+REFLECT refuses a field its datatype does not have	reflect make bitset! 1 'values
+REFLECT refuses a field its datatype does not have	reflect make bitset! 1 'types
+REFLECT refuses a field its datatype does not have	reflect make bitset! 1 'title
+REFLECT refuses a field its datatype does not have	reflect make bitset! 1 'type
+REFLECT refuses a field its datatype does not have	reflect make bitset! 1 'keys
+REFLECT refuses a field its datatype does not have	reflect make bitset! 1 'length
+REFLECT refuses a field its datatype does not have	reflect make bitset! 1 'zz
+REFLECT refuses a field its datatype does not have	reflect 1 'words
+REFLECT refuses a field its datatype does not have	reflect 1 'body
+REFLECT refuses a field its datatype does not have	reflect 1 'values
+REFLECT refuses a field its datatype does not have	reflect 1 'types
+REFLECT refuses a field its datatype does not have	reflect 1 'title
+REFLECT refuses a field its datatype does not have	reflect 1 'type
+REFLECT refuses a field its datatype does not have	reflect 1 'keys
+REFLECT refuses a field its datatype does not have	reflect 1 'length
+REFLECT refuses a field its datatype does not have	reflect 1 'zz
+REFLECT refuses a field its datatype does not have	reflect system/ports/system 'words
+REFLECT refuses a field its datatype does not have	reflect system/ports/system 'types
+REFLECT refuses a field its datatype does not have	reflect system/ports/system 'title
+REFLECT refuses a field its datatype does not have	reflect system/ports/system 'type
+REFLECT refuses a field its datatype does not have	reflect system/ports/system 'keys
+REFLECT refuses a field its datatype does not have	reflect system/ports/system 'length
+REFLECT refuses a field its datatype does not have	reflect system/ports/system 'zz
+TRY/WITH checks what its handler takes	try/with [1 / 0] :add
+TRY/WITH checks what its handler takes	try/with [1 / 0] func [a [integer!]][a]
+TRY/WITH checks what its handler takes	try/with [1 / 0] :print
+TRY/WITH checks what its handler takes	try/with [1 / 0] :+
+TRY/WITH checks what its handler takes	try/with [1 / 0] :negate
+TRY/WITH checks what its handler takes	try/with [1 / 0] func [][1]
+TRY/WITH checks what its handler takes	try/with [1 / 0] func [a b][b]
+TRY/WITH checks what its handler takes	try/with [1 / 0] :append
+TRY/WITH checks what its handler takes	try/with [1 / 0] 5
+TRY/WITH checks what its handler takes	try/with [1 / 0] none
+TRY/WITH checks what its handler takes	try/with [1 / 0] :same?
+TRY/WITH checks what its handler takes	try/with [1 / 0] :reduce
+TRY/WITH checks what its handler takes	try/with [1 / 0] func [/x y][x]
+TRY/WITH checks what its handler takes	try/with [1 / 0] :type?
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:1.25 0:0:0.1
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:1.25 0.1
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:1.25 1
+ROUND of a whole number or a time obeys its refinement	round 0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/to 1.25 0:0:0.1
+ROUND of a whole number or a time obeys its refinement	round/to 1 0:0:0.3
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:1.23456 0.001
+ROUND of a whole number or a time obeys its refinement	round/floor 0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round 0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round 0:0:2.5
+ROUND of a whole number or a time obeys its refinement	round -0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round -0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round 0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round -0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round 1.5
+ROUND of a whole number or a time obeys its refinement	round -1.5
+ROUND of a whole number or a time obeys its refinement	round 2.5
+ROUND of a whole number or a time obeys its refinement	round -1.2
+ROUND of a whole number or a time obeys its refinement	round $1.5
+ROUND of a whole number or a time obeys its refinement	round -$2.5
+ROUND of a whole number or a time obeys its refinement	round 15%
+ROUND of a whole number or a time obeys its refinement	round 3
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:7.3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to -0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to 0:1:31 60
+ROUND of a whole number or a time obeys its refinement	round/to 0:1:29.5 0:1
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:1.25 0.5
+ROUND of a whole number or a time obeys its refinement	round/to 7 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to 1.3 0:0:0.5
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:1 0
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:1 0:0
+ROUND of a whole number or a time obeys its refinement	round/to 15 10
+ROUND of a whole number or a time obeys its refinement	round/to 25 10
+ROUND of a whole number or a time obeys its refinement	round/to -15 10
+ROUND of a whole number or a time obeys its refinement	round/to 2.5 $1
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:5 10%
+ROUND of a whole number or a time obeys its refinement	round/even 0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round/even 0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/even 0:0:2.5
+ROUND of a whole number or a time obeys its refinement	round/even -0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/even -0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round/even 0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round/even -0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round/even 1.5
+ROUND of a whole number or a time obeys its refinement	round/even -1.5
+ROUND of a whole number or a time obeys its refinement	round/even 2.5
+ROUND of a whole number or a time obeys its refinement	round/even -1.2
+ROUND of a whole number or a time obeys its refinement	round/even $1.5
+ROUND of a whole number or a time obeys its refinement	round/even -$2.5
+ROUND of a whole number or a time obeys its refinement	round/even 15%
+ROUND of a whole number or a time obeys its refinement	round/even 3
+ROUND of a whole number or a time obeys its refinement	round/to/even 0:0:7.3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/even 0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/even -0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/even 0:1:31 60
+ROUND of a whole number or a time obeys its refinement	round/to/even 0:1:29.5 0:1
+ROUND of a whole number or a time obeys its refinement	round/to/even 0:0:1.25 0.5
+ROUND of a whole number or a time obeys its refinement	round/to/even 7 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/even 1.3 0:0:0.5
+ROUND of a whole number or a time obeys its refinement	round/to/even 0:0:1 0
+ROUND of a whole number or a time obeys its refinement	round/to/even 0:0:1 0:0
+ROUND of a whole number or a time obeys its refinement	round/to/even 15 10
+ROUND of a whole number or a time obeys its refinement	round/to/even 25 10
+ROUND of a whole number or a time obeys its refinement	round/to/even -15 10
+ROUND of a whole number or a time obeys its refinement	round/to/even 2.5 $1
+ROUND of a whole number or a time obeys its refinement	round/to/even 0:0:5 10%
+ROUND of a whole number or a time obeys its refinement	round/down 0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round/down 0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/down 0:0:2.5
+ROUND of a whole number or a time obeys its refinement	round/down -0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/down -0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round/down 0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round/down -0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round/down 1.5
+ROUND of a whole number or a time obeys its refinement	round/down -1.5
+ROUND of a whole number or a time obeys its refinement	round/down 2.5
+ROUND of a whole number or a time obeys its refinement	round/down -1.2
+ROUND of a whole number or a time obeys its refinement	round/down $1.5
+ROUND of a whole number or a time obeys its refinement	round/down -$2.5
+ROUND of a whole number or a time obeys its refinement	round/down 15%
+ROUND of a whole number or a time obeys its refinement	round/down 3
+ROUND of a whole number or a time obeys its refinement	round/to/down 0:0:7.3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/down 0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/down -0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/down 0:1:31 60
+ROUND of a whole number or a time obeys its refinement	round/to/down 0:1:29.5 0:1
+ROUND of a whole number or a time obeys its refinement	round/to/down 0:0:1.25 0.5
+ROUND of a whole number or a time obeys its refinement	round/to/down 7 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/down 1.3 0:0:0.5
+ROUND of a whole number or a time obeys its refinement	round/to/down 0:0:1 0
+ROUND of a whole number or a time obeys its refinement	round/to/down 0:0:1 0:0
+ROUND of a whole number or a time obeys its refinement	round/to/down 15 10
+ROUND of a whole number or a time obeys its refinement	round/to/down 25 10
+ROUND of a whole number or a time obeys its refinement	round/to/down -15 10
+ROUND of a whole number or a time obeys its refinement	round/to/down 2.5 $1
+ROUND of a whole number or a time obeys its refinement	round/to/down 0:0:5 10%
+ROUND of a whole number or a time obeys its refinement	round/half-down 0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round/half-down 0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/half-down 0:0:2.5
+ROUND of a whole number or a time obeys its refinement	round/half-down -0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/half-down -0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round/half-down 0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round/half-down -0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round/half-down 1.5
+ROUND of a whole number or a time obeys its refinement	round/half-down -1.5
+ROUND of a whole number or a time obeys its refinement	round/half-down 2.5
+ROUND of a whole number or a time obeys its refinement	round/half-down -1.2
+ROUND of a whole number or a time obeys its refinement	round/half-down $1.5
+ROUND of a whole number or a time obeys its refinement	round/half-down -$2.5
+ROUND of a whole number or a time obeys its refinement	round/half-down 15%
+ROUND of a whole number or a time obeys its refinement	round/half-down 3
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 0:0:7.3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/half-down -0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 0:1:31 60
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 0:1:29.5 0:1
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 0:0:1.25 0.5
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 7 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 1.3 0:0:0.5
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 0:0:1 0
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 0:0:1 0:0
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 15 10
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 25 10
+ROUND of a whole number or a time obeys its refinement	round/to/half-down -15 10
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 2.5 $1
+ROUND of a whole number or a time obeys its refinement	round/to/half-down 0:0:5 10%
+ROUND of a whole number or a time obeys its refinement	round/floor 0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/floor 0:0:2.5
+ROUND of a whole number or a time obeys its refinement	round/floor -0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/floor -0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round/floor 0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round/floor -0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round/floor 1.5
+ROUND of a whole number or a time obeys its refinement	round/floor -1.5
+ROUND of a whole number or a time obeys its refinement	round/floor 2.5
+ROUND of a whole number or a time obeys its refinement	round/floor -1.2
+ROUND of a whole number or a time obeys its refinement	round/floor $1.5
+ROUND of a whole number or a time obeys its refinement	round/floor -$2.5
+ROUND of a whole number or a time obeys its refinement	round/floor 15%
+ROUND of a whole number or a time obeys its refinement	round/floor 3
+ROUND of a whole number or a time obeys its refinement	round/to/floor 0:0:7.3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/floor 0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/floor -0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/floor 0:1:31 60
+ROUND of a whole number or a time obeys its refinement	round/to/floor 0:1:29.5 0:1
+ROUND of a whole number or a time obeys its refinement	round/to/floor 0:0:1.25 0.5
+ROUND of a whole number or a time obeys its refinement	round/to/floor 7 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/floor 1.3 0:0:0.5
+ROUND of a whole number or a time obeys its refinement	round/to/floor 0:0:1 0
+ROUND of a whole number or a time obeys its refinement	round/to/floor 0:0:1 0:0
+ROUND of a whole number or a time obeys its refinement	round/to/floor 15 10
+ROUND of a whole number or a time obeys its refinement	round/to/floor 25 10
+ROUND of a whole number or a time obeys its refinement	round/to/floor -15 10
+ROUND of a whole number or a time obeys its refinement	round/to/floor 2.5 $1
+ROUND of a whole number or a time obeys its refinement	round/to/floor 0:0:5 10%
+ROUND of a whole number or a time obeys its refinement	round/ceiling 0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round/ceiling 0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/ceiling 0:0:2.5
+ROUND of a whole number or a time obeys its refinement	round/ceiling -0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/ceiling -0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round/ceiling 0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round/ceiling -0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round/ceiling 1.5
+ROUND of a whole number or a time obeys its refinement	round/ceiling -1.5
+ROUND of a whole number or a time obeys its refinement	round/ceiling 2.5
+ROUND of a whole number or a time obeys its refinement	round/ceiling -1.2
+ROUND of a whole number or a time obeys its refinement	round/ceiling $1.5
+ROUND of a whole number or a time obeys its refinement	round/ceiling -$2.5
+ROUND of a whole number or a time obeys its refinement	round/ceiling 15%
+ROUND of a whole number or a time obeys its refinement	round/ceiling 3
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 0:0:7.3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling -0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 0:1:31 60
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 0:1:29.5 0:1
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 0:0:1.25 0.5
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 7 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 1.3 0:0:0.5
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 0:0:1 0
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 0:0:1 0:0
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 15 10
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 25 10
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling -15 10
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 2.5 $1
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling 0:0:5 10%
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling 0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling 0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling 0:0:2.5
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling -0:0:1.5
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling -0:0:1.9
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling 0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling -0:0:1.2
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling 1.5
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling -1.5
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling 2.5
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling -1.2
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling $1.5
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling -$2.5
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling 15%
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling 3
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 0:0:7.3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling -0:0:3 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 0:1:31 60
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 0:1:29.5 0:1
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 0:0:1.25 0.5
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 7 0:0:2
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 1.3 0:0:0.5
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 0:0:1 0
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 0:0:1 0:0
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 15 10
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 25 10
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling -15 10
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 2.5 $1
+ROUND of a whole number or a time obeys its refinement	round/to/half-ceiling 0:0:5 10%
+ROUND of a whole number or a time obeys its refinement	round "a"
+ROUND of a whole number or a time obeys its refinement	round #"a"
+ROUND of a whole number or a time obeys its refinement	round none
+ROUND of a whole number or a time obeys its refinement	round 1.2.3
+ROUND of a whole number or a time obeys its refinement	round/to 5 "a"
+ROUND of a whole number or a time obeys its refinement	round/to 5 none
+ROUND of a whole number or a time obeys its refinement	round/to 5 1x1
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:5 "a"
+ROUND of a whole number or a time obeys its refinement	round/to 1x1 "a"
+ROUND of a whole number or a time obeys its refinement	round/to 1.5 none
+ROUND of a whole number or a time obeys its refinement	round/to $1 none
+ROUND of a whole number or a time obeys its refinement	round/to 9223372036854775807 10
+ROUND of a whole number or a time obeys its refinement	round/to/down 9223372036854775807 10
+ROUND of a whole number or a time obeys its refinement	round/to -9223372036854775808 10
+ROUND of a whole number or a time obeys its refinement	round/to 7 -9223372036854775808
+ROUND of a whole number or a time obeys its refinement	round -9223372036854775808
+ROUND of a whole number or a time obeys its refinement	round/to 5 -3
+ROUND of a whole number or a time obeys its refinement	round/to 5 0.0
+ROUND of a whole number or a time obeys its refinement	round/to 5 0%
+ROUND of a whole number or a time obeys its refinement	round/to 5 $0
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:5 0.0
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:5 $2
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:5 9999999999
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:5.5 -2
+ROUND of a whole number or a time obeys its refinement	round/even/down 5.5
+ROUND of a whole number or a time obeys its refinement	round/to/even/down 15 10
+ROUND of a whole number or a time obeys its refinement	round/to/ceiling/even 15 10
+ROUND of a whole number or a time obeys its refinement	round/to 9007199254740993 1
+ROUND of a whole number or a time obeys its refinement	round/to 9007199254740993 2
+ROUND of a whole number or a time obeys its refinement	round/to 7 2.5
+ROUND of a whole number or a time obeys its refinement	round/to 7 30%
+ROUND of a whole number or a time obeys its refinement	round/to 7:00 0:0:-3
+ROUND of a whole number or a time obeys its refinement	round/to/floor 0:0:1.9 1
+ROUND of a whole number or a time obeys its refinement	round/to/floor 0:0:1.9 1.0
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:5 1:00x1
+ROUND of a whole number or a time obeys its refinement	round/to 25 #"a"
+ROUND of a whole number or a time obeys its refinement	round/to 25 1.2.3
+ROUND of a whole number or a time obeys its refinement	round/to 0:0:9 2147483648
+ROUND of a whole number or a time obeys its refinement	round 2562047:47:16.8
+ROUND of a whole number or a time obeys its refinement	round/to 1:00 2562047:47:16
+ROUND of a whole number or a time obeys its refinement	round/half-ceiling 0:0:-1.5
+ROUND of a whole number or a time obeys its refinement	round/to/floor 15 1000000000000000000
+A character is worked out in thirty-two bits	#"a" * 2147483647
+A character is worked out in thirty-two bits	#"a" - 200
+A character is worked out in thirty-two bits	#"a" + 99999999
+A character is worked out in thirty-two bits	#"a" * 100000
+A character is worked out in thirty-two bits	#"" - 10
+A character is worked out in thirty-two bits	#"a" * 2147483648.0
+A character is worked out in thirty-two bits	#"a" + 1.5
+A character is worked out in thirty-two bits	#"a" - 200.0
+A character is worked out in thirty-two bits	#"a" * -1
+A character is worked out in thirty-two bits	#"a" + 9223372036854775807
+A character is worked out in thirty-two bits	#"a" - 9223372036854775807
+A character is worked out in thirty-two bits	subtract #"a" 98
+A character is worked out in thirty-two bits	#"a" + #"b" - 500
+A character is worked out in thirty-two bits	#"a" * 1e20
+A character is worked out in thirty-two bits	#"a" / 0
+A character is worked out in thirty-two bits	negate #"a"
+A character is worked out in thirty-two bits	add #"a" 55200
+A character is worked out in thirty-two bits	#"a" / -1
+A character is worked out in thirty-two bits	#"a" // -1
+A character is worked out in thirty-two bits	#"a" and -1
+A character is worked out in thirty-two bits	#"" or 98
+A character is worked out in thirty-two bits	#"a" xor 1
+A character is worked out in thirty-two bits	#"a" * 0.0
+A character is worked out in thirty-two bits	#"b" - 4294967297
+A character is worked out in thirty-two bits	#"a" + 4294967296
+A character is worked out in thirty-two bits	#"a" / 1e20
+A character is worked out in thirty-two bits	#"a" + -96.9
+A character is worked out in thirty-two bits	#"a" * 4294967297
+A character is worked out in thirty-two bits	#"a" - 97.5
+A character is worked out in thirty-two bits	#"a" // 1e20
+A character is worked out in thirty-two bits	make time! [1 2 #"a"]
+A time is counted in whole nanoseconds	to time! [9223372035]
+A time is counted in whole nanoseconds	to time! [9223372036]
+A time is counted in whole nanoseconds	to time! [1 9223372036]
+A time is counted in whole nanoseconds	to time! [1 2 9223372036]
+A time is counted in whole nanoseconds	to time! [1 2 3 4]
+A time is counted in whole nanoseconds	to time! [-1]
+A time is counted in whole nanoseconds	to time! [1 -1]
+A time is counted in whole nanoseconds	to time! [1 2.5]
+A time is counted in whole nanoseconds	to time! [596524]
+A time is counted in whole nanoseconds	to time! [2562048]
+A time is counted in whole nanoseconds	to time! ["a"]
+A time is counted in whole nanoseconds	to time! [1 "a"]
+A time is counted in whole nanoseconds	to time! []
+A time is counted in whole nanoseconds	to time! 9223372036
+A time is counted in whole nanoseconds	to time! 9223372036.0
+A time is counted in whole nanoseconds	to time! [1.5]
+A time is counted in whole nanoseconds	to time! [1 99]
+A time is counted in whole nanoseconds	to time! [1 2 99]
+A time is counted in whole nanoseconds	to time! [1 2 -3.5]
+A time is counted in whole nanoseconds	make time! [9223372036]
+A time is counted in whole nanoseconds	to time! [-9223372036]
+A time is counted in whole nanoseconds	to time! [1 -9223372036]
+A time is counted in whole nanoseconds	to time! [1 2 -9223372036]
+A time is counted in whole nanoseconds	to time! [-2147483648]
+A time is counted in whole nanoseconds	to time! [2562047 47 15]
+A time is counted in whole nanoseconds	to time! [2562047 47 16]
+A time is counted in whole nanoseconds	make time! [1 2 3.7]
+A time is counted in whole nanoseconds	make time! [1 2 -3.7]
+A time is counted in whole nanoseconds	make time! []
+A time is counted in whole nanoseconds	make time! [1 2 3 4]
+A time is counted in whole nanoseconds	make time! [-1 2 3]
+A time is counted in whole nanoseconds	make time! [1 2 3%]
+A time is counted in whole nanoseconds	to time! [1 2 3%]
+A time is counted in whole nanoseconds	make time! [9 -1]
+A time is counted in whole nanoseconds	make time! [2562047 47 16]
+A time is counted in whole nanoseconds	make time! [2562047 47 17]
+A time is counted in whole nanoseconds	make time! [2562047 47 16.9]
+A time is counted in whole nanoseconds	make time! ["a"]
+A time is counted in whole nanoseconds	make time! quote (1 2 3)
+A time is counted in whole nanoseconds	make time! 1.0000000006
+A time is counted in whole nanoseconds	make time! -1.0000000006
+A time is counted in whole nanoseconds	make time! -0.3
+A time is counted in whole nanoseconds	to time! 0.1234567895
+A time is counted in whole nanoseconds	to time! -0.1234567895
+A time is counted in whole nanoseconds	to time! 5%
+A time is counted in whole nanoseconds	make time! 5%
+A time is counted in whole nanoseconds	0:0:1 + 0.1234567895
+A time is counted in whole nanoseconds	0:0:1 - 0.1234567895
+A time is counted in whole nanoseconds	0:0:1 + -0.3
+A time is counted in whole nanoseconds	0:0:1 * 0.3
+A time is counted in whole nanoseconds	0:0:1.5 * 3
+A time is counted in whole nanoseconds	0:0:1.5 / 7
+A time is counted in whole nanoseconds	100:00 * 9999999999
+A time is counted in whole nanoseconds	0:0:1 * 9223372037
+A time is counted in whole nanoseconds	0:0:1 * 9223372036
+A time is counted in whole nanoseconds	0:0:0.000000001 * 9007199254740993
+A time is counted in whole nanoseconds	0:0:9007199.254740993 / 1
+A time is counted in whole nanoseconds	0:0:1 / -3
+A time is counted in whole nanoseconds	0:0:1 / 0
+A time is counted in whole nanoseconds	0:0:1 / 0.0
+A time is counted in whole nanoseconds	1 - 0:0:1.5
+A time is counted in whole nanoseconds	1.5 - 0:0:1
+A time is counted in whole nanoseconds	1.5 + 0:0:1
+A time is counted in whole nanoseconds	1.1 * 0:0:1
+A time is counted in whole nanoseconds	0:0:1 // 0.3
+A time is counted in whole nanoseconds	0:0:1 // 7
+A time is counted in whole nanoseconds	0:0:1 + 1e10
+A time is counted in whole nanoseconds	0:0:1 + 9223372036
+A time is counted in whole nanoseconds	0:0:1 + 9223372037
+A time is counted in whole nanoseconds	0:0:1 + 10%
+A time is counted in whole nanoseconds	0:0:1 * 10%
+A time is counted in whole nanoseconds	0:0:1 / 10%
+A time is counted in whole nanoseconds	-0:0:1.5 / 7
+A time is counted in whole nanoseconds	-0:0:1 * 3
+A time is counted in whole nanoseconds	0:0:1 - 9223372037.0
+A time is counted in whole nanoseconds	t: 1:00 t/second: 1.7 t
+A time is counted in whole nanoseconds	t: 1:00 t/second: 0.3 t
+A time is counted in whole nanoseconds	t: 1:00 t/second: -1 t
+A time is counted in whole nanoseconds	t: 1:00 t/hour: 1.7 t
+A time is counted in whole nanoseconds	t: 1:00 t/zz: 1 t
+A time is counted in whole nanoseconds	d: 1-1-2020/0:0:0 d/second: 1.3 d
+A time is counted in whole nanoseconds	1-1-2020/0:0:0 + 0.3
+A time is counted in whole nanoseconds	1-1-2020/0:0:0 + 0:0:0.3
+A time is counted in whole nanoseconds	d: 1-1-2020/1:2:3 d/time: 0.3 d
+A time is counted in whole nanoseconds	d: 1-1-2020/1:2:3 d/time: 7 d
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] :either
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] :print
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] :append
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] :any
+A function spec is read word by word and its type blocks checked	copy func [a][b]
+An error names what was refused	catch/with [throw 1] :add
+An error names what was refused	catch/with [throw 1] :negate
+An error names what was refused	h: codecs/text/entry  reflect h 'words
+An error names what was refused	h: system/codecs/text/entry reflect h 'zz
+An error names what was refused	h: system/codecs/text/entry reflect h 'type
+An error names what was refused	h: system/codecs/text/entry reflect h 'values
+COPY/PART of what has no parts copies the whole of it	copy/part :tail [1]
+COPY/PART of what has no parts copies the whole of it	copy/part :print 1
+COPY/PART of what has no parts copies the whole of it	copy/part func [a][b] 1
+COPY/PART of what has no parts copies the whole of it	copy/part :+ 1
+COPY/PART of what has no parts copies the whole of it	copy/part #[a: 1] 1
+COPY/PART of what has no parts copies the whole of it	copy/part make bitset! 9 1
+COPY/PART of what has no parts copies the whole of it	copy/part make closure! [[a][b]] 1
+COPY/PART of what has no parts copies the whole of it	[1] = copy/part :tail [1] 5
+COPY/PART of what has no parts copies the whole of it	copy/part make object! [a: 1] 1
+COPY/PART of what has no parts copies the whole of it	copy/part make error! "x" 1
+COPY/PART of what has no parts copies the whole of it	m: #[a: 1] n: copy/part m 1 n/a: 2 m

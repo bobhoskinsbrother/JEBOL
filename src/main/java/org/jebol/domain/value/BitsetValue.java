@@ -5,6 +5,7 @@ import org.jebol.domain.value.sets.MembersKept;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 public final class BitsetValue implements Value {
 
@@ -24,20 +25,30 @@ public final class BitsetValue implements Value {
 
         @Override
         public Value construct(List<Value> contents, Construction construction) {
-            if (contents.size() == 2
-                    && Lists.first(contents) instanceof AnyWordValue complementing
+            if (contents.size() > 1
+                    && Lists.first(contents) instanceof WordValue complementing
                     && complementing.canonical().equals("not")
                     && contents.get(1) instanceof BinaryValue octets) {
-                return BitsetValue.of(octets.octetsFromHere()).complement();
+                return requireNothingAfter(contents, 2,
+                        BitsetValue.of(octets.octetsFromHere()).complement());
+            }
+            if (Lists.first(contents) instanceof BinaryValue octets) {
+                return requireNothingAfter(contents, 1, BitsetValue.of(octets.octetsFromHere()));
             }
             if (contents.size() != 1) {
                 throw refuseConstruction(contents);
             }
             return switch (Lists.first(contents)) {
-                case BinaryValue octets -> BitsetValue.of(octets.octetsFromHere());
                 case BitsetValue already -> already;
                 default -> throw refuseConstruction(contents);
             };
+        }
+
+        private Value requireNothingAfter(List<Value> contents, int read, BitsetValue made) {
+            if (contents.size() > read) {
+                throw Raised.of(EvaluationFailure.MALCONSTRUCT, made);
+            }
+            return made;
         }
     };
 
@@ -68,7 +79,7 @@ public final class BitsetValue implements Value {
     }
 
     @Override
-    public Value copy(boolean deeply, java.util.Set<Datatype> kinds) {
+    public Value copy(boolean deeply, Set<Datatype> kinds) {
         return duplicate();
     }
 
@@ -215,7 +226,7 @@ public final class BitsetValue implements Value {
         return switch (right) {
             case BitsetValue members -> members.octets();
             case BinaryValue given -> binaryAsBytes(given);
-            default -> throw Raised.notRelatedToAction(this, operation.actionName());
+            default -> throw Raised.notRelatedToAction(right, operation.actionName());
         };
     }
 

@@ -5,9 +5,10 @@ on its own is a seed. `mutate.r3`, run by ./r3-head, changes one value of a seed
 at a time and writes the mutants. Both interpreters then run every mutant through
 `mutation-harness.r3`, one line each, and this script compares the lines.
 
-Three rungs are reported, in this order: one side answers a value where the
+Five rungs are reported, in this order: one side answers a value where the
 other raises; both answer, with different values; both raise, with different
-error ids. Cases the allowlist names are counted, not reported, and an
+error ids; the same id with different arguments; the same error with a different
+`near` or `where`. Cases the allowlist names are counted, not reported, and an
 allowlist line nothing matched is reported too. JEBOL runs with R3's six Bulk
 compressors on its class path, as ./r3-head is a Bulk build.
 
@@ -61,8 +62,7 @@ DIFFERS_EVERY_RUN = [
 MARKER = re.compile(r"#MUT# (\d+|done)(?: (.*))?")
 SILENCE_BEFORE_KILLING_R3 = 8
 SILENCE_BEFORE_KILLING_JEBOL = 60
-RUNGS = ["value-against-error", "different-value", "different-error"]
-RUNG_WHEN_BOTH = {"value": "different-value", "error": "different-error"}
+RUNGS = ["value-against-error", "different-value", "different-error", "different-arguments", "different-near"]
 R3_ADDRESS_SPACE = 2 * 1024 ** 3
 
 
@@ -223,12 +223,23 @@ def read_allowlist():
     return entries
 
 
+def rung_of(left, right):
+    if kind(left) != kind(right):
+        return "value-against-error"
+    if kind(left) == "value":
+        return "different-value"
+    ours, theirs = left.split(" #| "), right.split(" #| ")
+    if ours[0] != theirs[0]:
+        return "different-error"
+    return "different-arguments" if ours[1:4] != theirs[1:4] else "different-near"
+
+
 def allowed(entries, source, r3, jebol):
     for entry in entries:
         if entry["what"] == "source" and re.search(entry["pattern"], source):
             entry["matched"] += 1
             return True
-        if entry["what"] == "error" and any(a.endswith("/" + entry["pattern"]) for a in (r3, jebol)):
+        if entry["what"] == "error" and any(a.split(" #| ")[0].endswith("/" + entry["pattern"]) for a in (r3, jebol)):
             entry["matched"] += 1
             return True
     return False
@@ -255,7 +266,7 @@ def compare(mutants, r3, jebol, out):
             continue
         if left == right:
             continue
-        rung = RUNG_WHEN_BOTH[sides.pop()] if len(sides) == 1 else "value-against-error"
+        rung = rung_of(left, right)
         source = base64.b64decode(encoded).decode("utf-8", errors="replace")
         if allowed(entries, source, left, right):
             allowed_count += 1

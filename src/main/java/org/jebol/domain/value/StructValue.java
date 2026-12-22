@@ -5,6 +5,7 @@ import org.jebol.domain.value.StructSpec.StructField;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Arrays;
 
 /**
  * A C-shaped record: named fields laid over a run of bytes.
@@ -371,7 +372,7 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
     public Value reflect(AnyWordValue asked) {
         return switch (asked.canonical()) {
             case "spec" -> spec.declaration();
-            case "words", "keys" -> BlockValue.of(fieldNames());
+            case "words" -> BlockValue.of(fieldNames());
             case "values" -> BlockValue.of(fieldValues());
             case "body" -> BlockValue.of(readBody());
             default -> throw Raised.cannotUse(this, asked.spelling());
@@ -392,7 +393,7 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
      */
     public boolean holdsSameAs(StructValue other) {
         return spec.describesSameBytesAs(other.spec)
-                && java.util.Arrays.equals(octets(), other.octets());
+                && Arrays.equals(octets(), other.octets());
     }
 
     @Override

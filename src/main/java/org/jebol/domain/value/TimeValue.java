@@ -170,6 +170,7 @@ public record TimeValue(long nanoseconds) implements Value {
 
         private static final double MOST_SECONDS_DURATION_HOLDS = 9_223_372_036.0;
 
+        private static final double HALF_NANOSECOND = 5.0e-10;
         private static final long MOST_SECONDS_TIME_HOLDS = 9_223_372_036L;
 
         private static final long SECONDS_HOUR = 3600L;
@@ -181,7 +182,7 @@ public record TimeValue(long nanoseconds) implements Value {
         @Override
         public Value makeFrom(Value spec, Maker maker) {
             return spec instanceof AnyBlockValue parts
-                    ? makeTimeFromParts(parts.remaining())
+                    ? timeFromParts(parts)
                     : super.makeFrom(spec, maker);
         }
 
@@ -203,41 +204,17 @@ public record TimeValue(long nanoseconds) implements Value {
             };
         }
 
-        private Value makeTimeFromParts(List<Value> parts) {
-            if (parts.isEmpty() || parts.size() > 3
-                    || !(parts.get(0) instanceof IntegerValue(long hours))) {
-                throw refuse(BlockValue.of(parts));
-            }
-            boolean negative = hours < 0;
-            long seconds = Math.abs(hours) * SECONDS_HOUR;
-            long fraction = 0;
-            if (parts.size() > 1) {
-                if (!(parts.get(1) instanceof IntegerValue(long minutes)) || minutes < 0) {
-                    throw refuse(BlockValue.of(parts));
-                }
-                seconds += minutes * 60;
-            }
-            if (parts.size() > 2) {
-                switch (parts.get(2)) {
-                    case IntegerValue whole when whole.magnitude() >= 0 ->
-                            seconds += whole.magnitude();
-                    case AnyDecimalValue part -> {
-                        seconds += (long) part.quantity();
-                        fraction = Math.round(
-                                (part.quantity() - (long) part.quantity()) * NANOSECONDS_PER_SECOND);
-                    }
-                    default -> throw refuse(BlockValue.of(parts));
-                }
-            }
-            long total = seconds * NANOSECONDS_PER_SECOND + fraction;
-            return ofNanoseconds(negative ? -total : total);
-        }
-
         private Value durationFromSeconds(Value value, double seconds) {
             if (seconds < -MOST_SECONDS_DURATION_HOLDS || seconds > MOST_SECONDS_DURATION_HOLDS) {
                 throw Raised.of(EvaluationFailure.OUT_OF_RANGE, value);
             }
-            return ofNanoseconds(TimeActions.wholeNanoseconds(value));
+            return ofNanoseconds(value instanceof IntegerValue
+                    ? TimeActions.wholeNanoseconds(value)
+                    : roundToNanoseconds(seconds));
+        }
+
+        private static long roundToNanoseconds(double seconds) {
+            return (long) ((seconds + HALF_NANOSECOND) * NANOSECONDS_PER_SECOND);
         }
 
         private Value timeFromParts(AnyBlockValue parts) {
@@ -247,36 +224,35 @@ public record TimeValue(long nanoseconds) implements Value {
                 throw refuse(parts);
             }
             boolean negated = hours < 0;
-            long seconds = fitInThirtyTwoBits(Math.abs(hours), parts) * SECONDS_HOUR;
-            double fraction = 0.0;
+            long seconds = Math.abs(fitInThirtyTwoBits(hours)) * SECONDS_HOUR;
+            long fraction = 0;
             for (int at = 1; at < given.size(); at++) {
                 if (seconds > MOST_SECONDS_TIME_HOLDS) {
                     throw refuse(parts);
                 }
                 Value part = given.get(at);
                 if (at == 2 && part instanceof DecimalValue fractional) {
-                    fraction = fractional.quantity();
-                    if (seconds + (long) fraction + 1 > MOST_SECONDS_TIME_HOLDS) {
+                    fraction = roundToNanoseconds(fractional.quantity());
+                    if (seconds + (long) fractional.quantity() + 1 > MOST_SECONDS_TIME_HOLDS) {
                         throw refuse(parts);
                     }
                     break;
                 }
-                if (!(part instanceof IntegerValue(long magnitude)) || magnitude < 0) {
+                if (!(part instanceof IntegerValue(long magnitude)) || fitInThirtyTwoBits(magnitude) < 0) {
                     throw refuse(parts);
                 }
-                seconds += fitInThirtyTwoBits(magnitude, parts) * (at == 1 ? 60L : 1L);
+                seconds += magnitude * (at == 1 ? 60L : 1L);
             }
             if (seconds > MOST_SECONDS_TIME_HOLDS) {
                 throw refuse(parts);
             }
-            long nanoseconds = seconds * NANOSECONDS_PER_SECOND
-                    + Math.round(fraction * NANOSECONDS_PER_SECOND);
+            long nanoseconds = seconds * NANOSECONDS_PER_SECOND + fraction;
             return ofNanoseconds(negated ? -nanoseconds : nanoseconds);
         }
 
-        private long fitInThirtyTwoBits(long magnitude, Value about) {
-            if (magnitude > Integer.MAX_VALUE) {
-                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, about);
+        private long fitInThirtyTwoBits(long magnitude) {
+            if (magnitude > Integer.MAX_VALUE || magnitude < Integer.MIN_VALUE) {
+                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(magnitude));
             }
             return magnitude;
         }

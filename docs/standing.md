@@ -264,8 +264,22 @@ and 187ms p95. Compare each change against a baseline from the same machine.
 - **`++` and `--` never make a character that cannot exist.** `++` past the last
   code point and `--` past the first are `invalid-char` here, as adding is in
   both; R3 leaves a character no text can hold.
-- **MAKE DATE! refuses a second below zero.** `make date! [2000 1 1 1 1 -1]` is
-  `bad-make-arg` here; R3 counts a nanosecond and a minute wrongly from it.
+- **PARSE names the rule TO and THRU refuse.** `parse "<a>" [thru false]` is
+  `parse-rule` in both, but R3 gives as its argument a cell it has already
+  written over, `unset!`, where the argument here is `false`.
+- **DECODE of `utc-time` leaves its input alone.** R3's codec rewrites the text
+  it is given, so the `near` of a later error shows the rewritten text.
+- **SORT leaves its series alone when its comparator raises.** R3 has already
+  moved some of the values by then.
+- **DO reads its text itself.** R3's DO calls LOAD, so the `where` of an error
+  in `do {"}` starts `transcode case load either -apply-` there; here it starts
+  at `do`. `load {"}` has the same `where` in both.
+- **COLLECT keeps its place.** R3 loses values, or puts them in another order,
+  when one COLLECT is inside another or KEEP takes a paren, PICK or COPY at the
+  end of the input, and one such rule crashes it.
+- **Bytes that are not UTF-16 or UTF-32 are named from the bad place.**
+  `to string! #{FEFFD800}` is `invalid-utf` in both, but R3 works out the place
+  wrongly, and it reads past the end of `#{FEFF00}`.
 - **SORT/CASE of characters puts them in order.** R3 subtracts one unsigned
   character from another and never sees a negative answer, so
   `sort/case [#"b" #"B" #"a"]` is `[#"a" #"B" #"b"]` there and

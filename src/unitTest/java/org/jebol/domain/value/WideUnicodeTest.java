@@ -22,7 +22,7 @@ class WideUnicodeTest {
     private static final int LONGEST_RANDOM_INPUT = 13;
 
     @ParameterizedTest(name = "{0} in {1}")
-    @DisplayName("decodes as the JDK's strict decoder does, refusing what it refuses")
+    @DisplayName("decodes as the JDK's strict decoder does, and refuses a lone surrogate in UTF-32 as R3 does")
     @CsvSource({
             "'', UTF-16BE", "'', UTF-16LE", "'', UTF-32BE", "'', UTF-32LE",
             "0061, UTF-16BE", "6100, UTF-16LE", "00000061, UTF-32BE", "61000000, UTF-32LE",
@@ -34,11 +34,11 @@ class WideUnicodeTest {
     })
     void decodesAsTheJdkDoes(String hex, String charset) {
         byte[] bytes = HexFormat.of().parseHex(hex);
-        assertThat(decodeWithOwn(bytes, charset)).isEqualTo(decodeWithJdk(bytes, charset));
+        assertThat(decodeWithOwn(bytes, charset)).isEqualTo(decodeRefusingLoneSurrogates(bytes, charset));
     }
 
     @Test
-    @DisplayName("agrees with the JDK on thousands of random inputs in all four forms")
+    @DisplayName("agrees with the JDK on thousands of random inputs in all four forms, lone surrogates in UTF-32 apart")
     void agreesOnRandomInputs() {
         Random random = new Random(SEED);
         for (String charset : new String[] {"UTF-16BE", "UTF-16LE", "UTF-32BE", "UTF-32LE"}) {
@@ -50,7 +50,7 @@ class WideUnicodeTest {
                 }
                 assertThat(decodeWithOwn(bytes, charset))
                         .as("%s of %s", charset, HexFormat.of().formatHex(bytes))
-                        .isEqualTo(decodeWithJdk(bytes, charset));
+                        .isEqualTo(decodeRefusingLoneSurrogates(bytes, charset));
             }
         }
     }
@@ -60,6 +60,22 @@ class WideUnicodeTest {
     void decodesOnlyTheSlice() {
         byte[] bytes = HexFormat.of().parseHex("FFFE610062006300");
         assertThat(WideUnicode.decode(bytes, 2, 6, 2, false)).contains("ab");
+    }
+
+    @Test
+    @DisplayName("says where the first unit that is not text begins")
+    void findsWhereTheTextStops() {
+        assertThat(findInvalidUnit("00610062", 2)).isEqualTo(4);
+        assertThat(findInvalidUnit("0061D83D0061", 2)).isEqualTo(2);
+        assertThat(findInvalidUnit("0061D83DDE00DE00", 2)).isEqualTo(6);
+        assertThat(findInvalidUnit("0061D83D", 2)).isEqualTo(2);
+        assertThat(findInvalidUnit("00000061001100000000", 4)).isEqualTo(4);
+        assertThat(findInvalidUnit("0000006100", 4)).isEqualTo(4);
+    }
+
+    private static int findInvalidUnit(String hex, int width) {
+        byte[] bytes = HexFormat.of().parseHex(hex);
+        return WideUnicode.findInvalidUnit(bytes, 0, bytes.length, width, true);
     }
 
     private static void keepCodepointsSmall(byte[] bytes, boolean bigEndian) {
@@ -74,6 +90,11 @@ class WideUnicodeTest {
     private static Optional<String> decodeWithOwn(byte[] bytes, String charset) {
         return WideUnicode.decode(bytes, 0, bytes.length, charset.startsWith("UTF-32") ? 4 : 2,
                 charset.endsWith("BE"));
+    }
+
+    private static Optional<String> decodeRefusingLoneSurrogates(byte[] bytes, String charset) {
+        return decodeWithJdk(bytes, charset).filter(text -> text.codePoints()
+                .noneMatch(codepoint -> codepoint >= Character.MIN_SURROGATE && codepoint <= Character.MAX_SURROGATE));
     }
 
     private static Optional<String> decodeWithJdk(byte[] bytes, String charset) {

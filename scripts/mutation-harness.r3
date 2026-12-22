@@ -34,10 +34,29 @@ mutation-mold: func [value [any-type!] /local molded] [
     molded
 ]
 
+mutation-calls: func [where [any-type!] /local harness] [
+    unless block? :where [return :where]
+    foreach caller [mutation-evaluate mutation-isolate mutation-outcome] [
+        if harness: find where caller [return copy/part where harness]
+    ]
+    where
+]
+
+mutation-describe: func [raised [error!]] [
+    ajoin [
+        "error " raised/type "/" raised/id
+        " #| " mutation-mold raised/arg1
+        " #| " mutation-mold raised/arg2
+        " #| " mutation-mold raised/arg3
+        " #| " mutation-mold raised/near
+        " #| " mutation-mold mutation-calls raised/where
+    ]
+]
+
 mutation-outcome: func [encoded [string!] /local result] [
     set/any 'result try [mutation-evaluate mutation-isolate load/all to string! debase encoded 64]
     either error? :result [
-        ajoin ["error " result/type "/" result/id]
+        mutation-describe result
     ] [
         ajoin ["value " mold type? :result " " mutation-mold :result]
     ]

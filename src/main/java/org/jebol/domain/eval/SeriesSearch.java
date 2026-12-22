@@ -181,7 +181,7 @@ public final class SeriesSearch {
                     : ((TypesetValue) wanted).holds(items.get(at).datatype());
         }
         if (searchesForValueRun()) {
-            return runMatchesAt(items, at, needleRun(), refinements.contains("same"));
+            return runMatchesAt(items, at, needleRun());
         }
         if (refinements.contains("same")
                 && !(series instanceof AnyStringValue)
@@ -261,16 +261,17 @@ public final class SeriesSearch {
                         : CharacterValue::of).collect(Lists.snapshot());
     }
 
-    private boolean runMatchesAt(
-            List<Value> items, int at, List<Value> run, boolean mindingIdentity) {
+    private boolean runMatchesAt(List<Value> items, int at, List<Value> run) {
         if (at + run.size() > items.size()) {
             return false;
         }
         for (int step = 0; step < run.size(); step++) {
-            boolean same = mindingIdentity
-                    ? Comparison.isSameValue(items.get(at + step), run.get(step))
-                    : Comparison.areLooselyEqual(items.get(at + step), run.get(step));
-            if (!same) {
+            Value item = items.get(at + step);
+            Value sought = run.get(step);
+            boolean matched = refinements.contains("same")
+                    ? Comparison.isSameValue(item, sought)
+                    : matches(item, sought, refinements.contains("case"));
+            if (!matched) {
                 return false;
             }
         }
@@ -281,7 +282,7 @@ public final class SeriesSearch {
         List<Value> run = searchesForValueRun()
                 ? needleRun()
                 : List.of(wanted);
-        return runMatchesAt(items, at, run, true);
+        return runMatchesAt(items, at, run);
     }
 
     private int matchPositionInRecords() {
@@ -312,7 +313,7 @@ public final class SeriesSearch {
                     && members.holds(codepoint);
         }
         if (searchesForValueRun()) {
-            return runMatchesAt(items, at, needleRun(), refinements.contains("same"));
+            return runMatchesAt(items, at, needleRun());
         }
         if (wanted instanceof AnyStringValue needle && !refinements.contains("only")) {
             return matchesTextRunIgnoringCaseAt(items, at, needle);

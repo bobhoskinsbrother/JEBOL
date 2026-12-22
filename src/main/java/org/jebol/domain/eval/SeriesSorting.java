@@ -6,19 +6,15 @@ import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyFunctionValue;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.CharacterValue;
-import org.jebol.domain.value.DeclaresParameters;
 import org.jebol.domain.value.ErrorValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LogicValue;
-import org.jebol.domain.value.NoneValue;
-import org.jebol.domain.value.OperatorValue;
-import org.jebol.domain.value.Parameter;
-import org.jebol.domain.value.ParameterKind;
+import org.jebol.domain.value.Molder;
 import org.jebol.domain.value.Raised;
-import org.jebol.domain.value.RefinementValue;
 import org.jebol.domain.value.RebolSeries;
+import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.AnyStringValue;
 import org.jebol.domain.value.StringValue;
 import org.jebol.domain.value.Value;
@@ -132,44 +128,28 @@ public final class SeriesSorting {
             return compareByColumns(left, right, columns.remaining());
         }
         return wholeRecord
-                ? askComparatorOtherWayRound(asked,
+                ? askComparatorOtherWayRound(series, asked,
                         convertRecordToSeriesValue(series, left), convertRecordToSeriesValue(series, right))
-                : askComparatorOtherWayRound(asked,
+                : askComparatorOtherWayRound(series, asked,
                         convertToCharacterValueOrReturnInput(series, Lists.first(left)),
                         convertToCharacterValueOrReturnInput(series, Lists.first(right)));
     }
 
-    private static void checkComparatorArgument(Value comparator, Value given, int position) {
-        List<Parameter> written = listParameters(comparator);
-        if (position < written.size() && !takes(written.get(position), given)) {
+    private static void checkComparatorArgument(
+            RebolSeries series, Value comparator, Value given, int position) {
+        CallbackArgument.findParameterRefusing(given, position, comparator).ifPresent(parameter -> {
             throw new Raised(ErrorValue.of(
                     EvaluationFailure.EXPECT_ARG.category(),
                     EvaluationFailure.EXPECT_ARG.errorId(),
                     EvaluationFailure.EXPECT_ARG.description(),
-                    comparator.datatype(), writeParameter(written.get(position)), given.datatype()));
-        }
+                    comparator.datatype(), parameter, describeType(series, given)));
+        });
     }
 
-    private static boolean takes(Parameter parameter, Value given) {
-        return parameter.kind() == ParameterKind.REFINEMENT
-                ? given instanceof LogicValue || given instanceof NoneValue
-                : parameter.accepts(given.datatype());
-    }
-
-    private static List<Parameter> listParameters(Value comparator) {
-        return switch (comparator) {
-            case OperatorValue operator -> listParameters(operator.underlying());
-            case DeclaresParameters function -> function.parameters().stream()
-                    .filter(parameter -> parameter.kind() != ParameterKind.RETURN_TYPE)
-                    .collect(Lists.snapshot());
-            default -> List.of();
-        };
-    }
-
-    private static Value writeParameter(Parameter parameter) {
-        return parameter.kind() == ParameterKind.REFINEMENT
-                ? RefinementValue.of(parameter.name())
-                : parameter.asWrittenInSpec();
+    private static Value describeType(RebolSeries series, Value given) {
+        return series instanceof AnyBlockValue
+                ? given.datatype()
+                : SetWordValue.of(Molder.form(given.datatype()));
     }
 
     private Value convertRecordToSeriesValue(RebolSeries series, List<Value> record) {
@@ -252,10 +232,10 @@ public final class SeriesSorting {
         return 0;
     }
 
-    private int askComparatorOtherWayRound(Value asked, Value left, Value right) {
-        checkComparatorArgument(asked, right, 0);
-        checkComparatorArgument(asked, left, 1);
-        Value answer = evaluator.applyFunction(asked, List.of(right, left));
+    private int askComparatorOtherWayRound(RebolSeries series, Value asked, Value left, Value right) {
+        checkComparatorArgument(series, asked, series instanceof BinaryValue ? series : right, 0);
+        checkComparatorArgument(series, asked, series instanceof BinaryValue ? series : left, 1);
+        Value answer = evaluator.applyUnchecked(asked, List.of(right, left));
         if (answer instanceof LogicValue(boolean truth)) {
             return truth ? 1 : -1;
         }

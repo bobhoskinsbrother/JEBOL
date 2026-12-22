@@ -203,7 +203,8 @@ public record ErrorValue(
                     .<Value>map(WordValue::of).collect(Lists.snapshot()));
             case "values" -> BlockValue.of(FIELDS.stream()
                     .map(name -> readField(name).orElseGet(NoneValue::none)).collect(Lists.snapshot()));
-            default -> NoneValue.none();
+            case "spec", "title" -> NoneValue.none();
+            default -> throw Raised.cannotUse(this, field.spelling());
         };
     }
 

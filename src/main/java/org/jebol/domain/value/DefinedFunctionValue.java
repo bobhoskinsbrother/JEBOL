@@ -119,14 +119,14 @@ public abstract sealed class DefinedFunctionValue implements DeclaresParameters
 
         @Override
         public Value construct(List<Value> contents, Construction construction) {
-            if (contents.size() != 1
-                    || !(Lists.first(contents) instanceof AnyBlockValue definition)
+            if (!(Lists.first(contents) instanceof AnyBlockValue definition)
                     || definition.remaining().size() != 2
                     || !(definition.remaining().get(0) instanceof BlockValue functionSpec)
                     || !(definition.remaining().get(1) instanceof BlockValue body)) {
                 throw refuseConstruction(contents);
             }
-            return construction.makeFunction(functionSpec, body);
+            Value made = construction.makeFunction(functionSpec, body);
+            return made instanceof FunctionValue function ? fromFunction(function) : made;
         }
     }
 
@@ -169,7 +169,8 @@ public abstract sealed class DefinedFunctionValue implements DeclaresParameters
             case "body" -> body.copy(true);
             case "words" -> spec.declaredParameters();
             case "types" -> listTypesets();
-            default -> NoneValue.none();
+            case "title" -> spec.findTitle();
+            default -> throw Raised.cannotUse(this, field.spelling());
         };
     }
 

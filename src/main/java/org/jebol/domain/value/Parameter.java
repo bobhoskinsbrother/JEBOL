@@ -1,5 +1,6 @@
 package org.jebol.domain.value;
 
+import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
 
@@ -17,6 +18,8 @@ public record Parameter(
         ParameterKind kind,
         Set<Datatype> acceptedTypes,
         Optional<String> owningRefinement) {
+
+    private static final Set<Datatype> NOTHING = Set.of(new Datatype("nothing") { });
 
     static final Set<Datatype> REFINEMENTS_SLOT =
             Set.of(NoneValue.TYPE, LogicValue.TYPE);
@@ -78,6 +81,12 @@ public record Parameter(
         return new Parameter(name, ParameterKind.HARD_QUOTED, Set.of(), Optional.empty());
     }
 
+    public Parameter accepting(Set<Datatype> types) {
+        return kind == ParameterKind.REFINEMENT
+                ? this
+                : new Parameter(name, kind, types.isEmpty() ? NOTHING : types, owningRefinement);
+    }
+
     public static Parameter ofRefinement(String name) {
         return new Parameter(name, ParameterKind.REFINEMENT, Set.of(), Optional.empty());
     }
@@ -106,12 +115,21 @@ public record Parameter(
                 : acceptedTypes.contains(datatype);
     }
 
+    private static Set<Datatype> listEveryTypeExceptUnset() {
+        Set<Datatype> types = new LinkedHashSet<>(TypesetValue.ANY_TYPE.members());
+        types.remove(UnsetValue.TYPE);
+        return types;
+    }
+
     TypesetValue makeTypeset() {
         if (kind == ParameterKind.REFINEMENT) {
             return TypesetValue.of(REFINEMENTS_SLOT);
         }
+        if (acceptedTypes.equals(NOTHING)) {
+            return TypesetValue.of(Set.of());
+        }
         return TypesetValue.of(acceptedTypes.isEmpty()
-                ? TypesetValue.ANY_TYPE.members()
+                ? listEveryTypeExceptUnset()
                 : acceptedTypes);
     }
 }

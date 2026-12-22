@@ -26,7 +26,7 @@ public class GetNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
-            case PathValue path -> readThrough(path,
+            case AnyPathValue path -> readThrough(path,
                     evaluator.pathValueIn(path, context),
                     refinements.contains("any"));
             case ObjectValue object -> object.refuseWhenAnyFieldIsHidden().context().valuesExcludingSelf();
@@ -35,7 +35,7 @@ public class GetNative extends DefaultNative {
         };
     }
 
-    private static Value readThrough(PathValue path, Value held, boolean unsetIsAnswer) {
+    private static Value readThrough(AnyPathValue path, Value held, boolean unsetIsAnswer) {
         if ((held instanceof UnsetValue || held instanceof EndValue) && !unsetIsAnswer) {
             throw Raised.of(EvaluationFailure.NO_VALUE, path);
         }

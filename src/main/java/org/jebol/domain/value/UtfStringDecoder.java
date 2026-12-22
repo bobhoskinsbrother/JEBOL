@@ -117,9 +117,11 @@ public final class UtfStringDecoder {
     }
 
     private static Decoded decodeByMark(byte[] bytes, int from, int width, boolean bigEndian) {
-        return WideUnicode.decode(bytes, from + width, bytes.length, width, bigEndian)
+        int start = from + width;
+        return WideUnicode.decode(bytes, start, bytes.length, width, bigEndian)
                 .<Decoded>map(Text::new)
-                .orElseGet(() -> new Refused(from));
+                .orElseGet(() -> new Refused(
+                        WideUnicode.findInvalidUnit(bytes, start, bytes.length, width, bigEndian)));
     }
 
     private static boolean startsWith(byte[] bytes, int from, int... mark) {

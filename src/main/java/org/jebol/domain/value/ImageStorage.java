@@ -1,5 +1,7 @@
 package org.jebol.domain.value;
 
+import java.util.Arrays;
+
 /**
  * The mutable buffer behind an {@code image!} value: pixels, and the shape they
  * are arranged in.
@@ -60,7 +62,7 @@ public final class ImageStorage extends ProtectableStorage {
      */
     public static ImageStorage of(int width, int height) {
         byte[] pixels = new byte[width * height * BYTES_PIXEL];
-        java.util.Arrays.fill(pixels, FRESH_MEANING_WHITE_AND_OPAQUE);
+        Arrays.fill(pixels, FRESH_MEANING_WHITE_AND_OPAQUE);
         return new ImageStorage(pixels, width, height, width * height);
     }
 
@@ -75,13 +77,13 @@ public final class ImageStorage extends ProtectableStorage {
     /** The same pixels in a buffer of their own, for COPY and MAKE of an image. */
     public ImageStorage copy() {
         return new ImageStorage(
-                java.util.Arrays.copyOf(pixels, length * BYTES_PIXEL),
+                Arrays.copyOf(pixels, length * BYTES_PIXEL),
                 wide, high, length);
     }
 
     public byte[] copyRedGreenBlueAlphaFrom(int firstPixel) {
         int from = Math.min((firstPixel - 1) * BYTES_PIXEL, length * BYTES_PIXEL);
-        return java.util.Arrays.copyOfRange(pixels, from, length * BYTES_PIXEL);
+        return Arrays.copyOfRange(pixels, from, length * BYTES_PIXEL);
     }
 
     public int wide() {
@@ -149,12 +151,25 @@ public final class ImageStorage extends ProtectableStorage {
         }
     }
 
+    public void insertWhiteAt(int oneBasedIndex, int howMany) {
+        admitChange();
+        int at = (oneBasedIndex - 1) * BYTES_PIXEL;
+        int added = Math.multiplyExact(howMany, BYTES_PIXEL);
+        byte[] grown = new byte[Math.addExact(length * BYTES_PIXEL, added)];
+        System.arraycopy(pixels, 0, grown, 0, at);
+        Arrays.fill(grown, at, at + added, FRESH_MEANING_WHITE_AND_OPAQUE);
+        System.arraycopy(pixels, at, grown, at + added, length * BYTES_PIXEL - at);
+        pixels = grown;
+        length += howMany;
+        resetHeightOnlyAfterSomethingChangedPixelCount();
+    }
+
     /** Puts a pixel in at a position, growing the buffer when it has to. */
     public void insertAt(int oneBasedIndex, int red, int green, int blue, int alpha) {
         admitChange();
         int needed = (length + 1) * BYTES_PIXEL;
         if (needed > pixels.length) {
-            pixels = java.util.Arrays.copyOf(pixels, Math.max(needed, pixels.length * 2));
+            pixels = Arrays.copyOf(pixels, Math.max(needed, pixels.length * 2));
         }
         int at = (oneBasedIndex - 1) * BYTES_PIXEL;
         System.arraycopy(pixels, at, pixels, at + BYTES_PIXEL,
@@ -213,7 +228,7 @@ public final class ImageStorage extends ProtectableStorage {
      * not by being told.
      */
     public boolean hasAlpha() {
-        for (int pixel = 1; pixel <= length(); pixel++) {
+        for (int pixel = 1; pixel <= wide * high; pixel++) {
             if (readChannelAt(pixel, 4) != 0xFF) {
                 return true;
             }

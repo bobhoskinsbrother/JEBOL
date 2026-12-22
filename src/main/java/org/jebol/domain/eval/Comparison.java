@@ -106,7 +106,7 @@ public final class Comparison {
 
     private static Raised refuse(Value left, Value right) {
         return Raised.of(EvaluationFailure.INVALID_COMPARE,
-                left.datatype(), right.datatype());
+                left instanceof TimeValue ? DecimalValue.TYPE : left.datatype(), right.datatype());
     }
 
     private static boolean atOneDatatype(Value left, Value right, Strictness strictness) {

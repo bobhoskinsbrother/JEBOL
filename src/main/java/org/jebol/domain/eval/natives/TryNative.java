@@ -44,7 +44,7 @@ public class TryNative extends DefaultNative {
                 if (!refinements.contains("all")) {
                     throw escaping;
                 }
-                failure = makeErrorStandingFor(escaping);
+                failure = evaluator.withCallLocation(makeErrorStandingFor(escaping));
             }
             evaluator.setSystemState("last-error", failure);
             return refinements.contains("with")
@@ -78,6 +78,6 @@ public class TryNative extends DefaultNative {
 
         return handler instanceof AnyBlockValue block
                 ? evaluator.evaluateOrRaise(block, context)
-                : evaluator.applyFunction(handler, List.of(failure));
+                : evaluator.applyToRaised(handler, failure);
     }
 }

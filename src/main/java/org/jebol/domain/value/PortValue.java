@@ -21,6 +21,17 @@ public record PortValue(Context context) implements Value, PathTargetWithFields 
     }
 
     @Override
+    public Value reflect(AnyWordValue field) {
+        return switch (field.canonical()) {
+            case "body" -> context.setWordsAndValuesOnLines();
+            case "words" -> context.wordsExcludingSelf();
+            case "values" -> context.valuesExcludingSelf();
+            case "spec", "title" -> NoneValue.none();
+            default -> throw Raised.cannotUse(this, field.spelling());
+        };
+    }
+
+    @Override
     public List<Value> listItems() {
         return context.listBoundWordsAndValues();
     }

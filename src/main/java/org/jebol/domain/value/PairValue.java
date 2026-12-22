@@ -147,6 +147,16 @@ public record PairValue(double x, double y) implements Value, PathTarget {
         }
 
         @Override
+        public Value construct(List<Value> contents, Construction construction) {
+            return switch (Lists.first(contents)) {
+                case PairValue pair -> pair;
+                case BlockValue block when block.lengthFromHere() >= 2 ->
+                        pairFromBlock(BlockValue.of(block.remaining().subList(0, 2)));
+                default -> throw refuseConstruction(contents);
+            };
+        }
+
+        @Override
         protected Value build(Conversion asking, Value from, Maker maker) {
             return switch (from) {
                 case PairValue pair -> pair;
@@ -179,7 +189,7 @@ public record PairValue(double x, double y) implements Value, PathTarget {
                     .findOneToken(text.text().length());
             List<Value> read = maker.readValuesFrom(token).orElse(List.of());
             if (read.size() != 1 || !(Lists.first(read) instanceof PairValue pair)) {
-                throw refuse(StringValue.of(text.text()));
+                throw refuse(text);
             }
             return pair;
         }

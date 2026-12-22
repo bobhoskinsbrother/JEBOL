@@ -15,6 +15,8 @@ public record Asked(
         int howManyOctets,
         long howManyTimes,
         Set<String> refinementsAsked,
+        Optional<Value> partAsked,
+        Optional<Value> timesAsked,
         Evaluator evaluator,
         Context context) {
 
@@ -59,18 +61,21 @@ public record Asked(
         }
         times.ifPresent(Asked::refuseCountPastInteger);
         Value limit = part.orElseGet(NoneValue::none);
+        Optional<Long> howMuch = subject instanceof ImageValue
+                ? Optional.empty()
+                : measureHowMuchOf(given, limit);
+        Optional<Value> repetitions = subject instanceof ImageValue ? Optional.empty() : times;
         return new Asked(
                 subject,
                 given,
-                Contribution.of(given, measureHowMuchOf(given, limit), refinementsAsked.contains("only"), times),
+                Contribution.of(given, howMuch, refinementsAsked.contains("only"), repetitions),
                 limit,
-                measureHowMuchOf(given, limit),
+                howMuch,
                 countOctetsFor(given, limit),
-                refinementsAsked.contains("dup")
-                        && times.orElseGet(NoneValue::none) instanceof IntegerValue(long magnitude)
-                        ? Math.max(0, magnitude)
-                        : 1,
+                repetitions.map(count -> Math.max(0, count.asCountOfRepetitions())).orElse(1L),
                 refinementsAsked,
+                part,
+                times,
                 evaluator,
                 context);
     }

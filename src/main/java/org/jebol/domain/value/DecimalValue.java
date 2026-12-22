@@ -19,7 +19,7 @@ public final class DecimalValue extends AnyDecimalValue {
         @Override
         public Value construct(List<Value> contents, Construction construction) {
             if (contents.size() != 1) {
-                return super.construct(contents, construction);
+                throw refuseConstruction(contents);
             }
             return switch (Lists.first(contents)) {
                 case IntegerValue(long magnitude) -> DecimalValue.of(magnitude);

@@ -104,10 +104,14 @@ public record HandleValue(
     public Value reflect(AnyWordValue field) {
         return switch (field.canonical()) {
             case "words" -> BlockValue.of(WordValue.of("type"));
-            case "values" -> BlockValue.of(isContext()
-                    ? WordValue.of(typeName)
-                    : NoneValue.none());
-            default -> NoneValue.none();
+            case "spec" -> this;
+            case "type" -> isContext() ? WordValue.of(typeName) : UnsetValue.unset();
+            default -> {
+                if (isContext()) {
+                    throw Raised.cannotUse(this, field.spelling());
+                }
+                yield UnsetValue.unset();
+            }
         };
     }
 

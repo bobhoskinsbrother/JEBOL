@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
+import java.util.Map;
+import java.util.function.BiPredicate;
 
 public record ObjectValue(Context context) implements Value, PathTargetWithFields {
 
@@ -15,13 +17,13 @@ public record ObjectValue(Context context) implements Value, PathTargetWithField
     }
 
     public boolean agreesInEveryField(
-            ObjectValue other, java.util.function.BiPredicate<Value, Value> agree) {
+            ObjectValue other, BiPredicate<Value, Value> agree) {
 
         if (other.context == context) {
             return true;
         }
-        java.util.Map<String, Value> ours = context.listFieldsExceptSelf();
-        java.util.Map<String, Value> theirs = other.context.listFieldsExceptSelf();
+        Map<String, Value> ours = context.listFieldsExceptSelf();
+        Map<String, Value> theirs = other.context.listFieldsExceptSelf();
         if (!ours.keySet().equals(theirs.keySet())
                 || context.fieldCount() != other.context.fieldCount()) {
             return false;
@@ -93,7 +95,8 @@ public record ObjectValue(Context context) implements Value, PathTargetWithField
                     .<Value>map(slot -> WordValue.of(slot.spelling()).bindTo(context)).collect(Lists.snapshot()));
             case "values" -> BlockValue.of(fieldsOtherThanSelf()
                     .map(ContextSlot::value).collect(Lists.snapshot()));
-            default -> NoneValue.none();
+            case "spec", "title" -> NoneValue.none();
+            default -> throw Raised.cannotUse(this, field.spelling());
         };
     }
 

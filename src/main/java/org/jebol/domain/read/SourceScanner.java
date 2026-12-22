@@ -1700,12 +1700,14 @@ final class SourceScanner {
         if (relaxed && !spec.values().isEmpty() && Lists.first(spec.values()) instanceof ErrorValue error) {
             return error;
         }
-        Optional<Value> built = constructions.build(spec.values());
-        if (built.isPresent()) {
-            return built.get();
-        }
-        ScanFailure malformed = new ScanFailure(SyntaxFailure.MALCONSTRUCT,
-                List.of(constructions.describeRefusal(spec.values())), Optional.empty());
+        return switch (constructions.build(spec.values())) {
+            case ConstructedValues.Outcome.Built(Value value) -> value;
+            case ConstructedValues.Outcome.Refused(Value named) -> refuseConstruct(named);
+        };
+    }
+
+    private Value refuseConstruct(Value named) {
+        ScanFailure malformed = new ScanFailure(SyntaxFailure.MALCONSTRUCT, List.of(named), Optional.empty());
         if (!relaxed) {
             throw malformed;
         }

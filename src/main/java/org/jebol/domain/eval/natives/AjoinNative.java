@@ -35,7 +35,7 @@ public class AjoinNative extends DefaultNative {
                     .orElse("");
             return chooseKindFor(pieces.remaining()).wrap(all.stream()
                     .filter(piece -> refinements.contains("all") || holdsSomething(piece))
-                    .map(Value::runTogether)
+                    .map(Molder::form)
                     .collect(Collectors.joining(separator)));
         };
     }

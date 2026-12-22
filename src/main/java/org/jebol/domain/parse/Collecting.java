@@ -1,6 +1,5 @@
 package org.jebol.domain.parse;
 
-import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.Raised;
@@ -14,50 +13,69 @@ import java.util.Optional;
 
 final class Collecting {
 
-    enum Destination { RESULT, NEW_BLOCK, INTO, AFTER }
+    private interface Collection {
 
-    record Collection(Destination destination, AnyWordValue word, List<Value> kept) {
+        void keep(List<Value> values);
 
-        static Collection forResult() {
-            return new Collection(Destination.RESULT, null, new ArrayList<>());
+        void close();
+    }
+
+    private final class ForResult implements Collection {
+
+        private final List<Value> kept = new ArrayList<>();
+
+        @Override
+        public void keep(List<Value> values) {
+            kept.addAll(values);
         }
 
-        static Collection forWord(Destination destination, AnyWordValue word) {
-            return new Collection(destination, word, new ArrayList<>());
+        @Override
+        public void close() {
+            if (!open.isEmpty()) {
+                open.element().keep(List.of(BlockValue.of(kept)));
+            } else if (result == null) {
+                result = kept;
+            } else {
+                result.add(BlockValue.of(kept));
+            }
+        }
+    }
+
+    private record ForWord(CollectTarget target) implements Collection {
+
+        @Override
+        public void keep(List<Value> values) {
+            target.write(values);
+        }
+
+        @Override
+        public void close() {
         }
     }
 
     private final Deque<Collection> open = new ArrayDeque<>();
     private List<Value> result;
 
-    void start(Collection collection) {
-        open.push(collection);
+    void startResult() {
+        open.push(new ForResult());
     }
 
-    Collection stop() {
-        return open.pop();
+    void startWritingInto(CollectTarget target) {
+        open.push(new ForWord(target));
+    }
+
+    void stop() {
+        open.pop().close();
     }
 
     void keep(List<Value> values) {
-        if (open.isEmpty()) {
-            throw Raised.of(EvaluationFailure.PARSE_NO_COLLECT);
-        }
-        open.element().kept().addAll(values);
+        refuseUnlessOpen();
+        open.element().keep(values);
     }
 
     void refuseUnlessOpen() {
         if (open.isEmpty()) {
             throw Raised.of(EvaluationFailure.PARSE_NO_COLLECT);
-        }
-    }
-
-    void addToResult(List<Value> kept) {
-        if (!open.isEmpty()) {
-            open.element().kept().add(BlockValue.of(kept));
-        } else if (result == null) {
-            result = kept;
-        } else {
-            result.add(BlockValue.of(kept));
         }
     }
 

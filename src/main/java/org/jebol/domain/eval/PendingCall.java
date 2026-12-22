@@ -68,6 +68,10 @@ final class PendingCall implements CallSite {
         this.deferredRefusal = refusal;
     }
 
+    boolean isRefused() {
+        return deferredRefusal != null;
+    }
+
     void raiseRefusal() {
         if (deferredRefusal != null) {
             throw deferredRefusal;

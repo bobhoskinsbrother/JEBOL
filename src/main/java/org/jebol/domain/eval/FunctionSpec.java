@@ -17,45 +17,60 @@ final class FunctionSpec {
         List<Value> items = spec.remaining();
         refuseDuplicates(items);
 
-        for (int index = 0; index < items.size(); index++) {
-            Value item = items.get(index);
+        boolean isReturnDeclared = false;
+        Parameter declaring = null;
 
-            if (item instanceof AnyStringValue) {
-                continue;
+        for (int index = 0; index < items.size(); index++) {
+            switch (items.get(index)) {
+                case BlockValue types -> {
+                    if (declaring != null) {
+                        declaring = declaring.accepting(readAcceptedTypes(types));
+                    }
+                }
+                case StringValue ignored -> { }
+                case IntegerValue ignored -> { }
+                case SetWordValue word -> {
+                    if (isReturnDeclared || !isReturnWithTypes(word, items, index)) {
+                        throw refuseWholeSpec(spec);
+                    }
+                    isReturnDeclared = true;
+                    index++;
+                }
+                case RefinementValue word -> {
+                    collect(declaring, parameters);
+                    currentRefinement = word.canonical();
+                    declaring = Parameter.ofRefinement(word.spelling());
+                }
+                case AnyWordValue word when isArgumentName(word) -> {
+                    collect(declaring, parameters);
+                    declaring = declare(word, currentRefinement);
+                }
+                default -> throw refuseWholeSpec(spec);
             }
-            if (item instanceof AnyBlockValue) {
-                continue;
-            }
-            if (isDatatypeTestsOwnTypeNumber(item)) {
-                continue;
-            }
-            if (!(item instanceof AnyWordValue word)
-                    || word instanceof IssueValue
-                    || word instanceof SetWordValue && !isOneSetWordSpecMayHold(word, items, index)) {
-                throw refuseWholeSpec(spec);
-            }
-            if (word instanceof RefinementValue) {
-                currentRefinement = word.canonical();
-                parameters.add(Parameter.ofRefinement(word.spelling()));
-                continue;
-            }
-            if (LOCALS_REFINEMENT.equals(currentRefinement)) {
-                continue;
-            }
-            if (word instanceof SetWordValue) {
-                continue;
-            }
-            parameters.add(new Parameter(
-                    word.spelling(),
-                    word.kindOfParameterItDeclares(),
-                    readAcceptedTypesAfter(items, index),
-                    Optional.ofNullable(currentRefinement)));
         }
+        collect(declaring, parameters);
         return List.copyOf(parameters);
     }
 
-    private static boolean isDatatypeTestsOwnTypeNumber(Value item) {
-        return item instanceof IntegerValue;
+    private static boolean isArgumentName(AnyWordValue word) {
+        return word instanceof WordValue || word instanceof GetWordValue || word instanceof LitWordValue;
+    }
+
+    private static Parameter declare(AnyWordValue word, String refinement) {
+        return new Parameter(word.spelling(), word.kindOfParameterItDeclares(), Set.of(),
+                Optional.ofNullable(refinement));
+    }
+
+    private static void collect(Parameter declared, List<Parameter> parameters) {
+        if (declared != null && !declared.owningRefinement().equals(Optional.of(LOCALS_REFINEMENT))) {
+            parameters.add(declared);
+        }
+    }
+
+    private static boolean isReturnWithTypes(SetWordValue word, List<Value> items, int index) {
+        return word.canonical().equals("return")
+                && index + 1 < items.size()
+                && items.get(index + 1) instanceof BlockValue;
     }
 
     static List<String> readLocalNamesIn(AnyBlockValue spec) {
@@ -74,15 +89,6 @@ final class FunctionSpec {
         return List.copyOf(locals);
     }
 
-    private static boolean isOneSetWordSpecMayHold(
-            AnyWordValue word, List<Value> items, int index) {
-
-        return word instanceof SetWordValue
-                && word.canonical().equals("return")
-                && index + 1 < items.size()
-                && items.get(index + 1) instanceof AnyBlockValue;
-    }
-
     private static void refuseDuplicates(List<Value> items) {
         Set<String> alreadyNamed = new HashSet<>();
         for (Value item : items) {
@@ -95,8 +101,8 @@ final class FunctionSpec {
     private static void refuseDuplicate(
             AnyWordValue word, Set<String> alreadyNamed) {
         if (!alreadyNamed.add(word.canonical())) {
-            throw new Raised(org.jebol.domain.value.ErrorValue.of(
-                    org.jebol.domain.value.ErrorCategory.SCRIPT,
+            throw new Raised(ErrorValue.of(
+                    ErrorCategory.SCRIPT,
                     EvaluationFailure.DUP_VARS.errorId(),
                     EvaluationFailure.DUP_VARS.description(),
                     word));
@@ -105,24 +111,16 @@ final class FunctionSpec {
 
     private static Raised refuseWholeSpec(
             AnyBlockValue spec) {
-        return new Raised(org.jebol.domain.value.ErrorValue.of(
-                org.jebol.domain.value.ErrorCategory.SCRIPT,
+        return new Raised(ErrorValue.of(
+                ErrorCategory.SCRIPT,
                 EvaluationFailure.BAD_FUNC_DEF.errorId(),
                 EvaluationFailure.BAD_FUNC_DEF.description(),
                 spec.head()));
     }
 
-    private static Set<Datatype> readAcceptedTypesAfter(List<Value> items, int index) {
-        if (index + 1 >= items.size() || !(items.get(index + 1) instanceof AnyBlockValue types)) {
-            return Set.of();
-        }
-        boolean describesReturn = items.get(index) instanceof SetWordValue word
-                && word.canonical().equals("return");
+    private static Set<Datatype> readAcceptedTypes(BlockValue types) {
         Set<Datatype> accepted = new HashSet<>();
         for (Value declared : types.remaining()) {
-            if (describesReturn && declared instanceof AnyStringValue) {
-                continue;
-            }
             switch (resolveTypeName(declared)) {
                 case Datatype datatype -> accepted.add(datatype);
                 case TypesetValue typeset -> accepted.addAll(typeset.members());

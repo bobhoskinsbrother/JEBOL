@@ -26,12 +26,12 @@ public final class EmailValue extends AnyStringValue {
             if (written.isEmpty()) {
                 throw refuse(parts);
             }
-            String user = Molder.form(Lists.first(written));
+            String user = Lists.first(written).runTogether();
             if (written.size() == 1) {
                 return EmailValue.of(user);
             }
             String host = written.subList(1, written.size()).stream()
-                    .map(Molder::form)
+                    .map(Value::runTogether)
                     .collect(Collectors.joining("."));
             return EmailValue.of(user + SEPARATES_USER_FROM_HOST + host);
         }

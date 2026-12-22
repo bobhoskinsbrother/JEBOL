@@ -6,6 +6,8 @@ import org.jebol.domain.date.part.DatePart;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.ToLongFunction;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * A date, optionally with a time and a zone, written {@code 15-May-2000} or
@@ -118,7 +120,13 @@ public record DateValue(
             if (!(specification instanceof AnyBlockValue || specification instanceof DateValue)) {
                 throw refuseConstruction(contents);
             }
-            return construction.make(this, specification);
+            try {
+                return construction.make(this, specification);
+            } catch (Raised refused) {
+                throw Lists.first(contents) instanceof DateValue read
+                        ? Raised.of(EvaluationFailure.MALCONSTRUCT, read)
+                        : refused;
+            }
         }
 
         @Override
@@ -161,7 +169,7 @@ public record DateValue(
     }
 
     public long dayNumber() {
-        return java.time.LocalDate.of(year, month, day).toEpochDay();
+        return LocalDate.of(year, month, day).toEpochDay();
     }
 
     public TimeValue measureSpanTo(DateValue other) {
@@ -172,8 +180,8 @@ public record DateValue(
                         + here.nanosecondsIntoDay() - there.nanosecondsIntoDay());
     }
 
-    public java.time.LocalDate asLocalDate() {
-        return java.time.LocalDate.of(year, month, day);
+    public LocalDate asLocalDate() {
+        return LocalDate.of(year, month, day);
     }
 
     private static final int MONTHS_YEAR = 12;
@@ -183,7 +191,7 @@ public record DateValue(
 
     @Override
     public Value randomise(RandomDraw draw) {
-        java.time.LocalDate drawn = java.time.LocalDate
+        LocalDate drawn = LocalDate
                 .of((int) draw.upTo(year), 1, 1)
                 .plusMonths(draw.upTo(MONTHS_YEAR))
                 .plusDays(draw.upTo(LONGEST_MONTH));
@@ -248,19 +256,19 @@ public record DateValue(
         return new DateValue(year, month, day, Optional.of(given), zoneMinutes);
     }
 
-    public DateValue onDay(java.time.LocalDate given) {
+    public DateValue onDay(LocalDate given) {
         return new DateValue(given.getYear(), given.getMonthValue(),
                 given.getDayOfMonth(), timeOfDay, zoneMinutes);
     }
 
     public DateValue onDay(int wantedYear, int wantedMonth, int wantedDay) {
-        return onDay(java.time.LocalDate.of(wantedYear, 1, 1)
+        return onDay(LocalDate.of(wantedYear, 1, 1)
                 .plusMonths(wantedMonth - 1L)
                 .plusDays(wantedDay - 1L));
     }
 
     public DateValue onDayOfYear(int dayOfYear) {
-        return onDay(java.time.LocalDate.of(year, 1, 1).plusDays(dayOfYear - 1L));
+        return onDay(LocalDate.of(year, 1, 1).plusDays(dayOfYear - 1L));
     }
 
     public DateValue onDayFrom(DateValue other) {
@@ -289,7 +297,7 @@ public record DateValue(
         DateValue standing = withSameClockIn(zoneMinutes.orElse(0));
         long sinceMidnight = standing.clock().nanoseconds()
                 + (offsetMinutes - standing.zoneMinutes.orElse(0)) * NANOSECONDS_MINUTE;
-        java.time.LocalDate landed = standing.asLocalDate()
+        LocalDate landed = standing.asLocalDate()
                 .plusDays(Math.floorDiv(sinceMidnight, NANOSECONDS_DAY));
         return new DateValue(landed.getYear(), landed.getMonthValue(),
                 landed.getDayOfMonth(),
@@ -337,7 +345,7 @@ public record DateValue(
         long sinceMidnight = timeOfDay.map(TimeValue::nanoseconds).orElse(0L)
                 - zoneMinutes.orElse(0) * NANOSECONDS_MINUTE;
         return new Moment(
-                java.time.LocalDate.of(year, month, day).toEpochDay()
+                LocalDate.of(year, month, day).toEpochDay()
                         + Math.floorDiv(sinceMidnight, NANOSECONDS_DAY),
                 Math.floorMod(sinceMidnight, NANOSECONDS_DAY));
     }
@@ -367,7 +375,7 @@ public record DateValue(
         if (offsetMinutes == 0) {
             return new DateValue(year, month, day, timeOfDay, Optional.of(0));
         }
-        java.time.LocalDateTime moved = java.time.LocalDate.of(year, month, day)
+        LocalDateTime moved = LocalDate.of(year, month, day)
                 .atStartOfDay()
                 .plusNanos(timeOfDay.map(TimeValue::nanoseconds).orElse(0L))
                 .minusMinutes(offsetMinutes);
