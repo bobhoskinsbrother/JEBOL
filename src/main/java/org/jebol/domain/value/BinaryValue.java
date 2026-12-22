@@ -2,7 +2,6 @@ package org.jebol.domain.value;
 
 import org.jebol.domain.eval.BitsetActions;
 
-import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -501,12 +500,16 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
         }
 
         private Value collectOctets(AnyBlockValue block) {
-            ByteArrayOutputStream joined = new ByteArrayOutputStream();
+            List<byte[]> pieces = new ArrayList<>();
+            int total = 0;
             for (Value item : block.remaining()) {
                 byte[] octets = readOctetsIn(item);
-                joined.write(octets, 0, octets.length);
+                pieces.add(octets);
+                total += octets.length;
             }
-            return BinaryValue.ofBytes(joined.toByteArray());
+            ByteBuffer joined = ByteBuffer.allocate(total);
+            pieces.forEach(joined::put);
+            return BinaryValue.ofBytes(joined.array());
         }
 
         private byte[] readOctetsIn(Value item) {
