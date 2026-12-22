@@ -121,11 +121,12 @@ class SmallSuiteBehavioursFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("an untyped parameter is the any-type set")
-        void anUntypedParameterIsAnyType() {
+        @DisplayName("an untyped parameter is the any-type set without unset!")
+        void anUntypedParameterIsAnyTypeButUnset() {
             assertThat(answerTo("""
-                    (first types-of func [a] [a]) = any-type!"""))
-                    .isEqualTo("#(true)");
+                    taken: first types-of func [a] [a]
+                    reduce [find taken unset! equal? taken exclude any-type! make typeset! [unset!]]"""))
+                    .isEqualTo("[#(false) #(true)]");
         }
     }
 
