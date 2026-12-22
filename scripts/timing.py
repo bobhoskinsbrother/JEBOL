@@ -3,6 +3,14 @@
     python3 scripts/timing.py boot [runs]
     python3 scripts/timing.py speed [workload...]
     python3 scripts/timing.py examples before.jar after.jar [pairs]
+    python3 scripts/timing.py native [processes]
+
+`native` compares two programs gcc or clang made from C at -O2: R3 from
+`scripts/build-r3.sh`, and the C TeaVM makes of JEBOL from
+`./gradlew -p ios compileNative`. The shipped jar is a third column. It runs
+`scripts/workloads.r3` and `scripts/examples.r3`, checks every result against
+R3's, and prints the median time per batch, then the time to start, the most
+memory held and the size of the program. Run it on an idle machine.
 
 `examples` compares two shipped jars built with ./gradlew jar. It checks the
 result of every job against R3, discards five warmup rounds and takes the
@@ -50,6 +58,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLASSES = ":".join(os.path.join(REPO, part) for part in [
@@ -59,6 +68,7 @@ CLASSES = ":".join(os.path.join(REPO, part) for part in [
     "build/resources/testFixtures",
 ])
 WORKLOADS = os.path.join(REPO, "src", "testFixtures", "resources", "timing")
+JOB_LINE = re.compile(r"(\S+) (\d+) (\d+) ([0-9A-F]{64})")
 ANSWER = re.compile(r"workload (\S+) evals (\d+) ms (\d+)")
 
 
@@ -170,9 +180,82 @@ def examples(before, after, pairs="8"):
     return 0
 
 
+NATIVE_R3 = os.path.join(REPO, "r3-head")
+NATIVE_JEBOL = os.path.join(REPO, "ios", "build", "native", "jebol")
+MODULES = os.path.join(REPO, "build", "native-modules")
+JAR = os.path.join(REPO, "build", "libs", "jebol-3.22.5.jar")
+SIDES = {
+    "R3": {"program": NATIVE_R3, "rounds": 10, "warmup": 0,
+           "command": lambda expression: [NATIVE_R3, "-qs", "--do", expression]},
+    "JEBOL C": {"program": NATIVE_JEBOL, "rounds": 2, "warmup": 0,
+                "command": lambda expression: [NATIVE_JEBOL, f"system/options/modules: %/build/native-modules/ {expression}", REPO]},
+    "JEBOL JVM": {"program": JAR, "rounds": 10, "warmup": 5,
+                  "command": lambda expression: [java(), "-Xmx1g", "-jar", JAR, "-qs", "--do", expression]},
+}
+
+
+def run_measured(command):
+    began = time.perf_counter()
+    process = subprocess.Popen(command, cwd=REPO, text=True, stdout=subprocess.PIPE)
+    output = process.stdout.read()
+    _, status, used = os.wait4(process.pid, 0)
+    process.returncode = os.waitstatus_to_exitcode(status)
+    if process.returncode != 0:
+        raise ValueError(f"{command} ended with {process.returncode}: {output[-300:]}")
+    held = used.ru_maxrss / (1024 * 1024 if sys.platform == "darwin" else 1024)
+    return output, (time.perf_counter() - began) * 1000, held
+
+
+def take_samples(side, script, expected, samples):
+    output, _, held = run_measured(
+        side["command"](f"rounds: {side['rounds']} do %scripts/{script}.r3"))
+    rounds = {}
+    for line in output.splitlines():
+        found = JOB_LINE.fullmatch(line.strip())
+        if found:
+            job, micros, size, digest = found.groups()
+            if expected.setdefault(job, (size, digest)) != (size, digest):
+                raise ValueError(f"{side['program']} disagrees with R3: {line}")
+            rounds.setdefault(job, []).append(int(micros) / 1000)
+    if not rounds or any(len(times) != side["rounds"] for times in rounds.values()):
+        raise ValueError(f"Expected {side['rounds']} rounds from {side['program']}: {output[-300:]}")
+    for job, times in rounds.items():
+        samples.setdefault(job, []).extend(times[side["warmup"]:])
+    return held
+
+
+def native(processes="2"):
+    os.makedirs(MODULES, exist_ok=True)
+    expected = {}
+    samples = {name: {} for name in SIDES}
+    started = {name: [] for name in SIDES}
+    held = {name: {} for name in SIDES}
+    for turn in range(int(processes)):
+        for name, side in SIDES.items():
+            for script in ("workloads", "examples"):
+                most = take_samples(side, script, expected, samples[name])
+                held[name][script] = max(most, held[name].get(script, 0))
+            started[name] += [run_measured(side["command"]("1"))[1] for _ in range(5)]
+    print("%-18s %10s %10s %10s %8s %8s" % ("ms per batch", *SIDES, "C / R3", "JVM / R3"))
+    for job in samples["R3"]:
+        print_row(job, [statistics.median(samples[name][job]) for name in SIDES])
+    print_row("to start", [statistics.median(started[name]) for name in SIDES])
+    for script in ("workloads", "examples"):
+        print_row(f"MB, {script}", [held[name][script] for name in SIDES])
+    print_row("MB on disk", [os.path.getsize(side["program"]) / 1024 / 1024 for side in SIDES.values()])
+    return 0
+
+
+def print_row(what, measures):
+    print("%-18s %10.2f %10.2f %10.2f %7.1fx %7.1fx" %
+          (what, *measures, measures[1] / measures[0], measures[2] / measures[0]))
+
+
 def main():
     if len(sys.argv) in (4, 5) and sys.argv[1] == "examples":
         return examples(*sys.argv[2:])
+    if len(sys.argv) in (2, 3) and sys.argv[1] == "native":
+        return native(*sys.argv[2:])
     if len(sys.argv) < 2 or sys.argv[1] not in ("boot", "speed"):
         print(__doc__)
         return 2
