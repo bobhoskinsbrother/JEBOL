@@ -1533,6 +1533,10 @@ locate-extension: function [
 	_
 ]
 
+jebol-extensions: [
+	blend2d blurhash brotli bzip2 deflate easing mathpresso postgres sqlite zlib-ng zstd
+]
+
 in-this-build?: function [
 	"Returns TRUE if the module's address names one the build carries"
 	address [any-type!]
@@ -1793,8 +1797,13 @@ import: function [
 	]
 
 	unless module [
+		reason: "module not found"
+		if find jebol-extensions source [
+			reason: ajoin [reason ": it is an extension, in jebol-" source ".jar"]
+		]
+
 		cause-error 'access 'cannot-open reduce [
-			source "module not found"
+			source reason
 		]
 	]
 

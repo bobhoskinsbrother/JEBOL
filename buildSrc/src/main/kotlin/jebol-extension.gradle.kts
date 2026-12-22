@@ -166,20 +166,20 @@ dependencies {
 }
 
 tasks.register<Test>("endToEndTests") {
-    description = "The extension's tests that run the shipped jar and a built site, with and without it"
+    description = "The extension's tests that run jebol-full and a built site, with and without it"
     runsTheTestsIn(endToEndTest, declaration.name.map { "${it}EndToEndTests" })
-    dependsOn(assembleExtension, ":desktop:shippedJar", ":web:assembleWebBuildWithExtensions", ":web:buildWasmGC")
+    dependsOn(assembleExtension, ":desktop:fullJar", ":web:assembleWebBuildWithExtensions", ":web:buildWasmGC")
     workingDir = core.layout.projectDirectory.asFile
     val folder = layout.buildDirectory.dir("jebol-extension")
     val extensionJar = declaration.name.flatMap { name -> folder.map { it.file("jebol-$name.jar") } }
-    val shippedJar = core.layout.buildDirectory.file("libs/jebol-3.22.5.jar")
+    val fullJar = core.layout.buildDirectory.file("libs/jebol-full-3.22.5.jar")
     val webBuildWith = core.layout.buildDirectory.dir("generated/web-with-extensions")
     val webBuildWithout = core.layout.buildDirectory.dir("generated/teavm/wasm-gc")
     jvmArgumentProviders.add(CommandLineArgumentProvider {
         listOf(
             "-Djebol.extensionFolder=" + folder.get().asFile.path,
             "-Djebol.extensionJar=" + extensionJar.get().asFile.path,
-            "-Djebol.shippedJar=" + shippedJar.get().asFile.path,
+            "-Djebol.fullJar=" + fullJar.get().asFile.path,
             "-Djebol.webBuildWithExtensions=" + webBuildWith.get().asFile.path,
             "-Djebol.webBuild=" + webBuildWithout.get().asFile.path,
         )

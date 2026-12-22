@@ -264,9 +264,10 @@ goal 28 comes after it:
 
 As it stands, read from the code on 2026-12-22 and not yet tried in packages:
 
-- The shipped jar is Bulk, nine extensions, the desktop and the web together.
-  `jebol-core` has no command line in it, and the command line's own class needs
-  the web jar at startup, for `PageViewer`.
+- The two jars are built, each starts on its own, and extensions go beside them
+  (decision 100). Every packaged desktop app carries `jebol-full`.
+- A site has the nine extensions compiled in, since a page's visitor has no way
+  to add a jar, whether or not the app requires them.
 - `requires` accepts all eleven extensions on every platform. Only `sqlite`
   works outside the desktop, on the web and Android. `postgres` on the web, any
   other extension on Android and every one on iOS is left out with no warning,
@@ -275,12 +276,7 @@ As it stands, read from the code on 2026-12-22 and not yet tried in packages:
   cannot have `csv`, `xml` or `pdf`. It could until they left the core (decision
   99).
 
-1. *The two jars,* each starting on its own with `java -jar` and enough for a
-   service. Neither has an extension in it: the nine the shipped jar has now
-   (decision 58) go beside it as SQLite and Postgres do, which the owner settled
-   on 2026-12-22. `import` of one that is not there says which jar to add.
-   The site keeps the nine, compiled into its WebAssembly, since a page's visitor
-   has no way to add a jar; an app packaged for the web has those it requires.
+1. *An app packaged for the web has only the extensions it requires.*
 2. *An app is core or full, on every platform,* said in `app.reb`, and full if it
    does not say. Measure what full adds to an Android and an iOS app. What cannot
    run on a phone is listed. On iOS the Java is compiled to C beforehand, and

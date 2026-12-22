@@ -5319,9 +5319,9 @@ Closures keep their separate frames.
 
 ### Measuring an interpreter change
 
-Build the shipped jar with `./gradlew :desktop:shippedJar`, save a copy
+Build `jebol-full` with `./gradlew :desktop:fullJar`, save a copy
 under `spikes/`, make one change and rebuild. Run
-`python3 scripts/timing.py examples spikes/before.jar build/libs/jebol-3.22.5.jar`.
+`python3 scripts/timing.py examples spikes/before.jar build/libs/jebol-full-3.22.5.jar`.
 The optional last argument is an even number of pairs, eight by default.
 
 Each process loads the data before starting its timers. A batch builds four
@@ -5759,3 +5759,31 @@ entries by which `./r3-head` exceeds `./r3-core`, written by
 if the core holds any of them. R3's Linux builds have no view, audio or MIDI, so
 `TheCoreHoldsNoViewFromTheSourceTest` and
 `TheSchemesRebolDeclaresFromTheSourceTest` check those two that JEBOL has.
+
+## 100. Two jars, core and full, with the extensions beside them
+
+**The desktop builds `jebol-core` and `jebol-full`, as R3 builds Core and Bulk.**
+Core is the interpreter and the command line. Full adds every optional part
+(decision 99) and the page `--screen=web` serves. Each starts with `java -jar`
+and has no dependencies. There is no jar under the old name, `jebol-3.22.5.jar`.
+
+**Neither has an extension inside.** The one jar before them carried the nine of
+R3's extensions JEBOL ports (decision 58). R3 has none in either product: IMPORT
+downloads them. JEBOL downloads nothing, so each is a jar put beside JEBOL's. This
+replaces what the amendment to decision 58 says of the shipped jar. The site keeps
+the nine, since a page has no way to add a jar.
+
+**A jar put beside JEBOL's is found with no option.** `java -jar` ignores `-cp`, so
+both manifests name the eleven extensions' jars in `Class-Path`, straight beside
+the jar and in a folder of the extension's name, `jebol-sqlite/jebol-sqlite.jar`.
+Java passes over a name with no file. The folder form keeps an extension with the
+libraries its own manifest names. Only JEBOL's eleven names are listed, so any
+other extension still goes on the class path.
+
+**IMPORT of one that is absent names its jar.** `cannot-open` carries "module not
+found: it is an extension, in jebol-brotli.jar". The names are `jebol-extensions` in
+`sys-load.reb`, and `TheTwoJarsEndToEndTest` holds them to the manifests.
+
+**The interpreter alone is `jebol-interpreter`.** It is what Android, iOS and the
+web are built from, and was called the core jar before there was a `jebol-core` a
+person runs.

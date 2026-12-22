@@ -5,14 +5,9 @@ import org.jebol.adapter.host.DesktopScreen;
 import org.jebol.adapter.host.WindowsAppIdentity;
 import org.jebol.adapter.host.DesktopWindows;
 import org.jebol.adapter.host.MacWindowServer;
-import org.jebol.application.OneSurfaceScreen;
-import org.jebol.adapter.web.PageScreen;
-import org.jebol.adapter.web.PageWindows;
-import org.jebol.adapter.web.PickedFiles;
-import org.jebol.adapter.web.WebScreenServer;
+import org.jebol.adapter.web.ServedPage;
 import org.jebol.domain.host.HostPorts;
 
-import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.util.Arrays;
@@ -27,17 +22,13 @@ final class ChosenScreen {
     private static final String WINDOW = "window";
     private static final String PAGE = "web";
 
-    private static final int ANY_AVAILABLE_PORT = 0;
-
     private static final String HEADLESS_PROPERTY = "java.awt.headless";
 
     private static final String X_DISPLAY = "DISPLAY";
 
     private static final String WAYLAND_DISPLAY = "WAYLAND_DISPLAY";
 
-    private static final long BROWSER_POLLING_WAIT_MILLISECONDS = 50;
-
-    private static final String PICK_FOLDER = "picked/";
+    private static final String PAGE_CLASS = "/org/jebol/adapter/web/ServedPage.class";
 
     private final String[] arguments;
 
@@ -109,37 +100,11 @@ final class ChosenScreen {
         app.icon().filter(Files::isRegularFile).map(AppIcon::readFrom).ifPresent(screen::wearing);
     }
 
-    private HostPorts attachPage(HostPorts ports, PrintStream out, boolean forScript) {
-        try {
-            WebScreenServer serving = WebScreenServer.on(ANY_AVAILABLE_PORT, ports.carriedFiles());
-            OneSurfaceScreen screen = PageScreen.showTo(serving, ports.carriedFiles());
-            serving.reportTo(screen);
-            PickedFiles picked = new PickedFiles(ports.files(), PICK_FOLDER, serving);
-            if (forScript) {
-                out.println("Screen: a page at " + serving.address()
-                        + " -- the script starts once it is open.");
-                waitForBrowser(screen);
-            } else {
-                out.println("Screen: a page at " + serving.address() + " -- open it, then VIEW.");
-            }
-            return ports.withScreen(screen)
-                    .withFiles(picked)
-                    .withWindows(new PageWindows(serving, picked));
-        } catch (IOException couldNotListen) {
-            throw new IllegalStateException(
-                    "the page could not be served: " + couldNotListen.getMessage(), couldNotListen);
+    private static HostPorts attachPage(HostPorts ports, PrintStream out, boolean forScript) {
+        if (ChosenScreen.class.getResource(PAGE_CLASS) == null) {
+            throw new IllegalArgumentException("jebol-core has no page to show a screen on: use jebol-full");
         }
-    }
-
-    private void waitForBrowser(OneSurfaceScreen screen) {
-        while (!screen.hasDisplay()) {
-            try {
-                Thread.sleep(BROWSER_POLLING_WAIT_MILLISECONDS);
-            } catch (InterruptedException stopped) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-        }
+        return ServedPage.attachTo(ports, out, forScript);
     }
 
     private Optional<String> switchValue() {

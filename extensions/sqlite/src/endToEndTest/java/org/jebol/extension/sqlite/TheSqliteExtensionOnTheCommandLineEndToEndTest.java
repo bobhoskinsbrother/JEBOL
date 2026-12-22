@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TheSqliteExtensionOnTheCommandLineEndToEndTest {
 
-    private static final Path SHIPPED_JAR = Path.of(System.getProperty("jebol.shippedJar"));
+    private static final Path SHIPPED_JAR = Path.of(System.getProperty("jebol.fullJar"));
 
     private static final Path EXTENSION_JAR = Path.of(System.getProperty("jebol.extensionJar"));
 
@@ -87,7 +87,7 @@ class TheSqliteExtensionOnTheCommandLineEndToEndTest {
 
         assertThat(ran.errors()).isEmpty();
         assertThat(ran.out()).containsExactly("""
-                [access cannot-open sqlite "module not found" _]""");
+                [access cannot-open sqlite {module not found: it is an extension, in jebol-sqlite.jar} _]""");
     }
 
     @Test

@@ -24,7 +24,7 @@ esac
 if [[ -x $bootstrap ]]; then
   rebol_command=($bootstrap)
 else
-  jar=$jebol/build/libs/jebol-3.22.5.jar
+  jar=$jebol/build/libs/jebol-full-3.22.5.jar
   if [[ ! -f $jar ]]; then
     echo "no ./r3-head and no $jar to bootstrap with: run ./gradlew jar first" >&2
     exit 1

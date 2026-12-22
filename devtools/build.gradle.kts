@@ -56,11 +56,11 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
     group = "build"
     description = "Gather what jebol-devtools carries: the shipped jar, the web runtime, SQLite, Postgres and the page's template"
     into(carriedRoot.map { it.dir("org/jebol/devtools") })
-    from(project(":desktop").tasks.named("shippedJar")) {
+    from(project(":desktop").tasks.named("fullJar")) {
         into("runtime/desktop")
         rename { "jebol.jar" }
     }
-    EXTENSIONS_BESIDE_THE_JAR.forEach { extension ->
+    EXTENSIONS.forEach { extension ->
         from(project(":extensions:$extension").tasks.named("assembleExtension")) {
             into("runtime/extensions/$extension/jvm")
         }
@@ -109,7 +109,7 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
         }
         from(core.tasks.named("jar")) {
             into("runtime/android")
-            rename { "jebol-core.jar" }
+            rename { "jebol-interpreter.jar" }
         }
         PARTS_THE_PHONES_CARRY.forEach { name ->
             from(project(":optional:$name").tasks.named("jar")) {
@@ -124,7 +124,7 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
             into("runtime/ios")
         }
     }
-    val known = EXTENSIONS_AN_APP_CAN_REQUIRE.sorted()
+    val known = EXTENSIONS.sorted()
     inputs.property("knownExtensions", known)
     doLast {
         val root = destinationDir

@@ -90,7 +90,8 @@ entity Request {
 
 -- import 'postgres gives the module and makes the postgres:// scheme. It
 -- exports nothing, so its open and close never hide the natives. Without the
--- jar the import fails as any module that is not there does.
+-- jar the import fails as any module that is not there does, and names the
+-- jar to add (AnAbsentExtensionNamesItsJar, natives.allium).
 rule ImportGivesTheModuleAndTheScheme {
     when: import(postgres)
     requires: the_jar_is_on_the_class_path()

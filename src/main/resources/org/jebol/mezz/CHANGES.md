@@ -112,7 +112,9 @@ the prelude instead.
   invalid-path rather than "module not found". A module whose address is
   `bundled:` is read from the build every time, neither looked for in that
   folder nor saved to it (`in-this-build?`): a saved copy would outlive a fix to
-  the module, and a file put there under its name would run in its place.
+  the module, and a file put there under its name would run in its place. IMPORT
+  of one of JEBOL's own extensions (`jebol-extensions`) whose jar is absent adds
+  the jar's name to "module not found".
 - **`view-funcs.reb`,** which the `view` optional part carries with the two GUI
   files it loads, adds LOAD-GUI, which loads `bundled://r3-gui.reb` once,
   then `bundled://jebol-material.reb`, answers the GUI's VIEW, and VIEW hands a

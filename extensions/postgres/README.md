@@ -12,18 +12,19 @@ so a site cannot use it, and it is not on Android or iOS.
 
 ## Running with it
 
-The jar and the library it needs are built into one folder. Put JEBOL's jar and
-this one on the class path; `java -jar` ignores it.
+The jar and the library it needs are built into one folder. Put that folder
+beside JEBOL's jar, named `jebol-postgres`, and `import 'postgres` finds it.
 
 ```sh
 ./gradlew jar :extensions:postgres:assembleExtension
-java --enable-native-access=ALL-UNNAMED -cp build/libs/jebol-3.22.5.jar:extensions/postgres/build/jebol-extension/jebol-postgres.jar org.jebol.adapter.cli.JebolLauncher script.r3
+cp -r extensions/postgres/build/jebol-extension build/libs/jebol-postgres
+java --enable-native-access=ALL-UNNAMED -jar build/libs/jebol-core-3.22.5.jar script.r3
 ```
 
-On Windows, put `;` between the jars instead of `:`. The first option stops Java
-warning that JEBOL calls the system's own libraries.
+`jebol-full` finds it the same way. The first option stops Java warning that
+JEBOL calls the system's own libraries.
 
-Without the jar, `import 'postgres` fails with `module not found`. A packaged
+Without the jar, `import 'postgres` raises `cannot-open` and names it. A packaged
 desktop app includes it when `app.reb` lists `postgres` in `requires`.
 
 ## The address

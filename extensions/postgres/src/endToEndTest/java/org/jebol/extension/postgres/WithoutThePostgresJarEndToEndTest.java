@@ -24,7 +24,7 @@ class WithoutThePostgresJarEndToEndTest {
 
         assertThat(ran.errors()).isEmpty();
         assertThat(ran.out()).containsExactly("""
-                [access cannot-open postgres "module not found" _]""");
+                [access cannot-open postgres {module not found: it is an extension, in jebol-postgres.jar} _]""");
     }
 
     @Test

@@ -11288,6 +11288,17 @@ rule ReadingABundledModuleTheBuildHasNotIsRefused {
     ensures: CallFails(error: cannot_open, about: target)
 }
 
+-- JEBOL's own extensions are jars a person puts beside JEBOL's, and it fetches
+-- none of them. So IMPORT of one that is not there says which jar has it.
+rule AnAbsentExtensionNamesItsJar {
+    when: EvaluateCall(import, name)
+    requires: is_one_of_jebols_extensions(name)
+    requires: not the_extension_is_installed(name)
+
+    ensures: CallFails(error: cannot_open, about: name)
+    ensures: the_reason_names_the_jar(name)
+}
+
 -- And it asks for no service, because it reaches nothing. The bytes are in the
 -- build already, and a host that granted no filesystem and no network has not
 -- refused anything by refusing neither.

@@ -306,7 +306,7 @@ end-to-end suite, then the desktop's window, one stage at a time:
 | `heapExhaustionTests` | `src/functionalTest` | The core's functional tests tagged `exhausts-the-heap`, which run the JVM out of memory on purpose, in one fork of their own |
 | `endToEndTests` | `src/endToEndTest` | Tests that drive a real interface: the command line, a real Chrome, servers the tests spin up themselves |
 | `:desktop:desktopWindowTests`, `:devtools:windowTests` | `desktop/src/endToEndTest`, `devtools/src/endToEndTest` | The end-to-end tests tagged `opens-a-real-window`, in one fork that is not headless; they need a display and fail without one (decision 72). The devtools one unpacks the example app's `.deb` and opens it |
-| `:extensions:<name>:unitTests`, `:functionalTests`, `:endToEndTests` | `extensions/<name>/src/...` | Each extension jar's own tests, archived as `<name>UnitTests`, `<name>FunctionalTests` and `<name>EndToEndTests`; `docs/writing-an-extension.md` section 11. Eleven extensions: SQLite, Postgres, whose database tests need Docker, and the nine of R3's the shipped jar and the site carry (decision 58) |
+| `:extensions:<name>:unitTests`, `:functionalTests`, `:endToEndTests` | `extensions/<name>/src/...` | Each extension jar's own tests, archived as `<name>UnitTests`, `<name>FunctionalTests` and `<name>EndToEndTests`; `docs/writing-an-extension.md` section 11. Eleven extensions: SQLite, Postgres, whose database tests need Docker, and the nine of R3's, which the site carries and either desktop jar finds beside it (decisions 58 and 100) |
 | `:optional:<name>:unitTests`, `:functionalTests` | `optional/<name>/src/...` | What only R3's Bulk product has, which the core leaves out as R3's Core product does (decisions 74 and 99): six compressors, twelve modules, the whois and MIDI schemes, the named colours, the image codecs, fourteen natives, six checksums, two bases, thirty-six ciphers with RC4, six curves, and the window functions with the GUI. Each part's own tests, those of the GUI in `view`'s, and the assertions of Rebol's suite that need it, with the part present. Archived as `optional<Name>UnitTests` and `optional<Name>FunctionalTests` |
 
 `./gradlew unitTests` runs every project's unit suite, and so on for each
@@ -516,12 +516,13 @@ Do not `rm -rf build/test-results` to force a re-run -- it makes Gradle fail wit
 `NoSuchFileException` on its own binary results directory. Use `./gradlew
 cleanFunctionalTests` (or `cleanUnitTests`, `cleanEndToEndTests`) instead.
 
-Selenium is a test dependency and nothing else. **The shipped jar
-has no dependencies and this does not change that** -- about 4,810 KB, of which
+Selenium is a test dependency and nothing else. **Neither shipped jar,
+`jebol-core` or `jebol-full`, has dependencies and this does not change that** --
+about 3,440 KB and 4,330 KB (decision 100). In the full one
 556 KB is the carried font, 228 KB the borrowed REBOL library, and about 190 KB
 Brotli's static dictionary and the three tables that index it, all carried in
 the source because the domain may not read a file. The dictionary is
-`optional/brotli`'s, which the shipped jar merges and the core jar leaves out
+`optional/brotli`'s, which `jebol-full` merges and `jebol-core` leaves out
 (decision 74). The size is in `docs/standing.md` too and that is the copy to
 correct when it moves.
 

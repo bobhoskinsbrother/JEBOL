@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 record ACommandLineRun(int exit, List<String> out, String errors) {
 
-    private static final String SHIPPED_JAR = System.getProperty("jebol.shippedJar");
+    private static final String SHIPPED_JAR = System.getProperty("jebol.fullJar");
 
     private static final String EXTENSION_JAR = System.getProperty("jebol.extensionJar");
 

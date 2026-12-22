@@ -50,9 +50,9 @@ packed: zstd/compress "some text"</pre>
 
 <h2 id="where">Where they are available</h2>
 
-<p>All but postgres and sqlite are in <a href="../builds.html#everything">JEBOL's jar</a> on Linux, Mac and Windows, and on the web. <a href="postgres.html">postgres</a> and <a href="sqlite.html">sqlite</a> are each a separate jar, <a href="../builds.html#everything">put beside JEBOL's</a> on the desktop. On Android only sqlite is available, and on iOS none.</p>
+<p>On Linux, Mac and Windows each is a separate jar, <a href="../builds.html#extensions">put beside JEBOL's</a>. The web has all but <a href="postgres.html">postgres</a> and <a href="sqlite.html">sqlite</a> built in. On Android only sqlite is available, and on iOS none.</p>
 
-<p>A <a href="../apps.html#declaration">packaged app</a> lists the extensions it uses in <code>requires</code>. Where an extension is missing, <code>import</code> fails with <code>module not found</code>.</p>
+<p>A <a href="../apps.html#declaration">packaged app</a> lists the extensions it uses in <code>requires</code>. Where one is missing, <code>import</code> raises <code>cannot-open</code> and names the jar it is in.</p>
 
 <h2 id="checksums">Modules from the web</h2>
 

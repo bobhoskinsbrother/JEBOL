@@ -33,7 +33,7 @@ repositories {
 }
 
 tasks.jar {
-    archiveBaseName = "jebol-core"
+    archiveBaseName = "jebol-interpreter"
 }
 
 val writeCoreBuild = tasks.register("writeCoreBuild") {
@@ -92,10 +92,8 @@ publishing {
     }
 }
 
-val extensionProjects = EXTENSIONS_AN_APP_CAN_REQUIRE
-
 fun extensionsWithSuite(sourceSet: String) =
-    extensionProjects.filter { file("extensions/$it/src/$sourceSet").isDirectory }
+    EXTENSIONS.filter { file("extensions/$it/src/$sourceSet").isDirectory }
 
 fun optionalPartsWithSuite(sourceSet: String) =
     OPTIONAL_PARTS.filter { file("optional/$it/src/$sourceSet").isDirectory }
@@ -175,7 +173,7 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
 tasks.register<Jar>("functionalTestJar") {
     group = "build"
     description = "The core's functional tests as a jar, for android/ to run on ART"
-    archiveBaseName = "jebol-core"
+    archiveBaseName = "jebol-interpreter"
     archiveClassifier = "functional-tests"
     from(functionalTest.output)
 }

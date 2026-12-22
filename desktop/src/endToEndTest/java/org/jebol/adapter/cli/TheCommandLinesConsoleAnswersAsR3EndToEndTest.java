@@ -166,7 +166,7 @@ class TheCommandLinesConsoleAnswersAsR3EndToEndTest {
         try {
             List<String> command = new ArrayList<>(List.of("bash", wrapper.toString(), asked.mode(), folder.toString(),
                     Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                    "-jar", System.getProperty("jebol.shippedJar")));
+                    "-jar", System.getProperty("jebol.fullJar")));
             command.addAll(asked.switches());
             if (!asked.script().isEmpty()) {
                 Files.writeString(folder.resolve("case.r3"), asked.script() + "\n");

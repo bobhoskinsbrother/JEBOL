@@ -38,7 +38,7 @@ class SqliteWithoutItsJarFromTheSourceTest {
                 system/options/modules: %/
                 e: try [import 'sqlite]
                 reduce [e/type e/id e/arg1 e/arg2]""")).isEqualTo("""
-                [access cannot-open sqlite "module not found"]""");
+                [access cannot-open sqlite {module not found: it is an extension, in jebol-sqlite.jar}]""");
     }
 
     @Test
@@ -48,7 +48,7 @@ class SqliteWithoutItsJarFromTheSourceTest {
                 system/options/modules: none
                 e: try [import 'sqlite]
                 reduce [e/type e/id e/arg1 e/arg2]""")).isEqualTo("""
-                [access cannot-open sqlite "module not found"]""");
+                [access cannot-open sqlite {module not found: it is an extension, in jebol-sqlite.jar}]""");
     }
 
     @Test
