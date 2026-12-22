@@ -18215,3 +18215,31 @@ rule CopyPartIgnoresTheCountOfWhatHasNoParts {
 
     ensures: the_whole_value_is_copied(copy_call)
 }
+
+-- UNIQUE, UNION, INTERSECT, DIFFERENCE and EXCLUDE take two numbers for one
+-- member only when they are of one datatype, so `unique [5 5.0]` keeps both.
+-- Words are one member whatever kind they are, with /CASE too, which minds
+-- only how they are spelled.
+rule ASetTellsNumbersApartByDatatype {
+    when: EvaluateCall(set_call)
+    requires: the_call_combines_sets(set_call)
+
+    ensures:
+        numbers_of_two_datatypes_are_two_members(set_call)
+        and words_spelled_alike_are_one_member(set_call)
+}
+
+-- SORT puts a whole number against the digits of money, without their decimal
+-- places, when the whole number is the left one: `sort [1 $0.5]` is
+-- `[1 $0.5]`, 1 being less than 5, and `[1] < [$0.5]` is true for the same
+-- reason. FIND, SELECT, SWITCH, PARSE and `=` between blocks compare their
+-- items the same way, so `find [5] $0.5` finds the 5. The numbers on their
+-- own, `5 = $0.5`, are compared as money. The C reads the money's first sixty-four
+-- bits as an integer. With the money on the left the two are compared as money.
+rule SortSetsAWholeNumberAgainstTheDigitsOfMoney {
+    when: EvaluateCall(sort_call)
+    requires: the_action_is(sort_call, "sort")
+        and a_whole_number_is_compared_with_money(sort_call)
+
+    ensures: the_whole_number_is_ordered_against_the_moneys_digits(sort_call)
+}

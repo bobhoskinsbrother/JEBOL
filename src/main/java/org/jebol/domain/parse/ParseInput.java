@@ -1,5 +1,6 @@
 package org.jebol.domain.parse;
 
+import org.jebol.domain.eval.Comparison;
 import org.jebol.domain.eval.SeriesContents;
 import org.jebol.domain.eval.SeriesSearch;
 import org.jebol.domain.value.AnyBlockValue;
@@ -151,13 +152,12 @@ final class ParseInput {
     }
 
     private boolean isLike(Value here, Value wanted) {
-        if (wanted instanceof IntegerValue && !(here instanceof IntegerValue)) {
-            return false;
-        }
         if (wanted instanceof PathValue path && here instanceof PathValue ours) {
             return isSamePath(ours, path);
         }
-        return mindingCase ? here.equals(wanted) : areLooselyEqual(here, wanted);
+        return mindingCase
+                ? Comparison.areIdenticallyEqual(here, wanted)
+                : Comparison.areLooselyEqual(here, wanted);
     }
 
     private boolean isSamePath(AnyBlockValue here, AnyBlockValue wanted) {

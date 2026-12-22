@@ -10,6 +10,13 @@ import java.util.function.ToLongFunction;
 public record IntegerValue(long magnitude) implements Value, RebolNumber {
 
     @Override
+    public boolean isEqualTo(Value other, Sameness how) {
+        return other instanceof MoneyValue amount && !how.theyWereBroughtTogetherFirst()
+                ? amount.compareDigitsWith(magnitude) == 0
+                : RebolNumber.super.isEqualTo(other, how);
+    }
+
+    @Override
     public Value randomise(RandomDraw draw) {
         return IntegerValue.of(draw.upTo(magnitude));
     }

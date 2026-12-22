@@ -287,4 +287,8 @@ public record MoneyValue(BigDecimal amount, Optional<String> currency, boolean n
         return currency.map(designator -> designator + amount.toPlainString())
                 .orElseGet(() -> "$" + amount.toPlainString());
     }
+
+    public int compareDigitsWith(long whole) {
+        return Long.signum(whole - asDeci().significand().longValue());
+    }
 }

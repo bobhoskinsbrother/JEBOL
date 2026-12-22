@@ -361,6 +361,9 @@ public final class Comparison {
                 || !NUMBERS_EXCLUDING_TIME.contains(right.datatype())) {
             return compareForSorting(left, right, false);
         }
+        if (left instanceof IntegerValue(long whole) && right instanceof MoneyValue amount) {
+            return amount.compareDigitsWith(whole);
+        }
         if (left instanceof AnyDecimalValue || right instanceof AnyDecimalValue) {
             double first = asDouble(left);
             double second = asDouble(right);
@@ -435,6 +438,9 @@ public final class Comparison {
         }
         if (left instanceof Datatype first && right instanceof Datatype second) {
             return Integer.compare(first.numberCGivesIt(), second.numberCGivesIt());
+        }
+        if (left instanceof IntegerValue(long whole) && right instanceof MoneyValue amount) {
+            return amount.compareDigitsWith(whole);
         }
         if (MONEY.meetsMoney(left, right)) {
             return MONEY.compareSortingOrder(left, right);

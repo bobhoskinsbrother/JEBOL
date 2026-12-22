@@ -62,8 +62,8 @@ public class SwitchNative extends DefaultNative {
 
     private boolean matches(Value choice, Value wanted, boolean caseSensitive) {
         return caseSensitive
-                ? choice.equals(wanted)
-                : Comparison.areLooselyEqual(choice, wanted);
+                ? Comparison.areIdenticallyEqual(wanted, choice)
+                : Comparison.areLooselyEqual(wanted, choice);
     }
 
     private int findNextBlockFrom(List<Value> choices, int from) {
