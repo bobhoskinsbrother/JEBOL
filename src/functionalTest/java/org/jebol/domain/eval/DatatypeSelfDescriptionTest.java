@@ -59,8 +59,11 @@ class DatatypeSelfDescriptionTest {
     }
 
     @Test
-    @DisplayName("a field a datatype does not describe answers none")
-    void answersNoneForAnUnknownField() {
-        assertThat(answerTo("mold reflect integer! 'nonsense")).isEqualTo("\"_\"");
+    @DisplayName("a field a datatype does not describe is refused by name")
+    void refusesAnUnknownFieldByName() {
+        assertThat(answerTo("""
+                e: try [reflect integer! 'nonsense]
+                reduce [e/id = 'cannot-use e/arg1 = 'nonsense e/arg2 = integer!]"""))
+                .isEqualTo("[#(true) #(true) #(true)]");
     }
 }
