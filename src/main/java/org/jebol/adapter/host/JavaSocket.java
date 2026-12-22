@@ -32,6 +32,8 @@ public final class JavaSocket implements NetworkPort {
 
     private static final int MAX_BYTES = 65_536;
 
+    private static final int SYSTEM_BACKLOG = 0;
+
     private static final int LAST_ASCII_PLUS_ONE = 0x80;
 
     private static final Duration LONGEST_WAIT_FOR_A_PEERS_WRITE = Duration.ofSeconds(1);
@@ -121,9 +123,9 @@ public final class JavaSocket implements NetworkPort {
     }
 
     @Override
-    public Listener listen(int portNumber, Accepting accepting) {
+    public Listener listen(String localAddress, int portNumber, Accepting accepting) {
         try {
-            ServerSocket listening = new ServerSocket(portNumber);
+            ServerSocket listening = openServerSocket(localAddress, portNumber);
             DaemonThreads.start("jebol-listening", () -> acceptEachClient(listening, accepting));
             return new Listener() {
 
@@ -145,6 +147,12 @@ public final class JavaSocket implements NetworkPort {
                     cannotListen.getMessage() == null ? "that port number could not be listened on" : cannotListen.getMessage(),
                     String.valueOf(portNumber));
         }
+    }
+
+    private static ServerSocket openServerSocket(String localAddress, int portNumber) throws IOException {
+        return localAddress.equals(EVERY_ADDRESS)
+                ? new ServerSocket(portNumber)
+                : new ServerSocket(portNumber, SYSTEM_BACKLOG, InetAddress.getByName(localAddress));
     }
 
     private void acceptEachClient(ServerSocket listening, Accepting accepting) {

@@ -101,7 +101,7 @@ public final class ACannedPeer implements NetworkPort {
     }
 
     @Override
-    public Listener listen(int portNumber, Accepting accepting) {
+    public Listener listen(String localAddress, int portNumber, Accepting accepting) {
         throw new Refused("no-connect", "a canned peer takes no clients", String.valueOf(portNumber));
     }
 

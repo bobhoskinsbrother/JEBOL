@@ -157,21 +157,9 @@ probes are in `spikes/security`, which git ignores: `hostile_http.py`,
 `hostile_httpd.py`, `hostile_mysql.py`, `decoders.py` and `second.py`. Each
 becomes a test with its fix.
 
-- `httpd` puts no limit on a request. One whose header never ended used up a
-  256 MB heap after about 6 MB and 18 seconds, and the server exited. Not tried
-  in R3. The whole buffer is searched again at each read.
-- `httpd` listens on every address. Seen with `ss`.
-- *Read only:* `httpd` gives a client fifteen more seconds at each read, so
-  one that sends a byte at a time holds its connection for ever.
-- *Read only:* `httpd` ignores `Transfer-Encoding`. A request with both that
-  and `Content-Length` was answered 200 where it should be refused.
-- *Read only:* `httpd`'s websocket takes a frame of any declared length up to
-  64 bits, takes unmasked frames, and never looks at `Origin`. The
-  `websocket` client puts no limit on a frame either.
+- *Read only:* the `websocket` client puts no limit on a frame.
 - *Read only:* the http client puts no limit on a reply's header, body or
   chunks.
-- `httpd` serves a file outside its root through a symbolic link inside it.
-  Not tried in R3.
 - A GIF that claims 65535 by 65535 pixels ends JEBOL with an uncaught
   `NegativeArraySizeException` from `LzwDecoder`: the width times the height
   overflows an `int`, and `try` does not catch it. R3 segfaults.
@@ -190,8 +178,6 @@ becomes a test with its fix.
 - `secure [file throw]` allows `delete` and `rename`. R3 does the same.
 - *Read only:* `set-cookies` takes any `Domain`, so one site can set another's
   cookie.
-- *Read only:* `httpd`'s folder listing writes file names into the page
-  unescaped.
 - *Read only:* `JavaCertificateAuthority` does not check that a certificate
   was issued for a server.
 
@@ -241,11 +227,15 @@ Defects that turned up beside them, not holes in themselves:
 - XML nested 200,000 deep, and a DOCTYPE with entities, answer differently in
   JEBOL and `./r3-head`. Not looked into.
 
-**Tried and held:** `..` out of `httpd`'s root, plain, escaped once and
-escaped twice; a negative `Content-Length`; an oversized chunk; blocks, JSON
+**Closed:** `httpd`, in `HttpdWithstandsAHostileClientTest` and, behind a real
+nginx, `NoRequestIsSmuggledPastNginxToHttpdEndToEndTest`; what it does now is in
+`docs/standing.md`. And a carried module was saved at its first import and run
+from the copy after that, so no fix to one would have arrived
+(`AModuleTheBuildCarriesIsReadFromItTest`, decision 51).
+
+**Tried and held:** an oversized chunk; blocks, JSON
 and XML nested 200,000 deep; a 1 GB gzip bomb; and XML's external and
-expanding entities. Each still needs its test. Those `httpd` paths were tried
-on Linux alone, so a backslash on Windows is still to try. `decode 'zip` and
+expanding entities. Each still needs its test. `decode 'zip` and
 `decode 'tar` return `../../x` and absolute names as they stand, so the trust
 page has to say that the caller checks them.
 
@@ -261,8 +251,9 @@ nothing new in a full round, and no known hole is open.
 
 ### 30. Two jars, `jebol-core` and `jebol-full`, with extensions beside them
 
-The owner's design, 2026-12-22, for after the security goal, as R3 has Core and
-Bulk with its extensions beside them:
+The owner's design, 2026-12-22, as R3 has Core and Bulk with its extensions
+beside them. It comes once `httpd`'s fixes in goal 28 are pushed, and the rest of
+goal 28 comes after it:
 
 - **`jebol-core`** is what R3's Core product has.
 - **`jebol-full`** is that and everything R3's Bulk adds. The projects under
@@ -285,11 +276,18 @@ As it stands, read from the code on 2026-12-22 and not yet tried in packages:
   99).
 
 1. *The two jars,* each starting on its own with `java -jar` and enough for a
-   service. Whether `jebol-full` keeps the nine extensions the shipped jar has
-   now (decision 58), or they go beside it as R3's do, is to be settled first.
+   service. Neither has an extension in it: the nine the shipped jar has now
+   (decision 58) go beside it as SQLite and Postgres do, which the owner settled
+   on 2026-12-22. `import` of one that is not there says which jar to add.
+   The site keeps the nine, compiled into its WebAssembly, since a page's visitor
+   has no way to add a jar; an app packaged for the web has those it requires.
 2. *An app is core or full, on every platform,* said in `app.reb`, and full if it
    does not say. Measure what full adds to an Android and an iOS app. What cannot
-   run on a phone is listed.
+   run on a phone is listed. On iOS the Java is compiled to C beforehand, and
+   devtools carries one finished runtime, so an extension with Java in it cannot
+   be added to that. Start with a ready-made runtime for each of the two, then
+   measure what building one for each app, from the jars, costs on a Mac. Try
+   whether an extension of REBOL alone goes in as a file.
 3. *A required extension a platform cannot have stops the build,* saying the
    extension and the platform.
 4. *A security review of what was built,* by path as goal 28 does it, with a test

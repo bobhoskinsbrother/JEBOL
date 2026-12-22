@@ -70,13 +70,13 @@ static int32_t jebol_net_connection_error(int32_t fd) {
     return problem > 0 ? -problem : 0;
 }
 
-static int32_t jebol_net_listen(int32_t port) {
+static int32_t jebol_net_listen(const void *ipv4, int32_t port) {
     int32_t fd = jebol_net_prepare(socket(AF_INET, SOCK_STREAM, 0));
     if (fd < 0) return fd;
     int on = 1;
     setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
     struct sockaddr_in address;
-    jebol_net_address(&address, NULL, port);
+    jebol_net_address(&address, ipv4, port);
     if (bind(fd, (struct sockaddr *) &address, sizeof address) != 0 || listen(fd, 16) != 0) {
         int32_t failed = jebol_net_failure();
         close(fd);

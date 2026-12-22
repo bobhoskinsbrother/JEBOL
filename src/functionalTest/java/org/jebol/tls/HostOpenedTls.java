@@ -84,12 +84,12 @@ public final class HostOpenedTls implements NetworkPort {
     }
 
     @Override
-    public Listener listen(int portNumber, Accepting accepting) {
+    public Listener listen(String localAddress, int portNumber, Accepting accepting) {
         Optional<WholeConnectionTls.ServerIdentity> identity = transport.claimServer(portNumber);
         if (identity.isEmpty()) {
-            return network.listen(portNumber, accepting);
+            return network.listen(localAddress, portNumber, accepting);
         }
-        Listener plain = network.listen(0, accepting);
+        Listener plain = network.listen(localAddress, 0, accepting);
         ServerRelay relay = new ServerRelay(portNumber, identity.get(), plain.localPort());
         relays.add(relay);
         return new Listener() {

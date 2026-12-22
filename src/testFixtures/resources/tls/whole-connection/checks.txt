@@ -1,2 +1,3 @@
 [trusted [connect wrote read #(true)] other-host [error "the certificate does not name localhost"] self-signed [error "no trusted authority vouches for localhost"]]
+[this-machine-only [connect wrote read #(true)] not-this-machines no-connect]
 [upgrade {this host opens TLS only on a new connection, so it cannot upgrade one already open}]

@@ -39,6 +39,7 @@ public final class TcpPort {
     private static final int CLIENT_DEFAULT_PORT = 80;
     private static final int LISTENER_DEFAULT_PORT = 8000;
     private static final int OPEN_FAILED = -12;
+    private static final int IPV4_SEGMENTS = 4;
     private static final String HTTP = "http";
     private static final String CLEARTEXT_REFUSED =
             "the platform's network security policy refuses cleartext traffic to this host";
@@ -62,7 +63,8 @@ public final class TcpPort {
             }
             default -> {
                 int number = readPortNumber(port, LISTENER_DEFAULT_PORT);
-                connecting.listener = runThroughNetwork(() -> network.listen(number, client -> {
+                connecting.address = readListeningAddress(port);
+                connecting.listener = runThroughNetwork(() -> network.listen(connecting.address, number, client -> {
                     PortEvents events = new PortEvents(evaluator);
                     connecting.accepted.add(new Accepted(client, events));
                     events.post(port, "accept");
@@ -72,6 +74,14 @@ public final class TcpPort {
             }
         }
         return port;
+    }
+
+    private static String readListeningAddress(PortValue port) {
+        return switch (readSpecField(port, "listen")) {
+            case NoneValue none -> NetworkPort.EVERY_ADDRESS;
+            case TupleValue address when address.segments().length == IPV4_SEGMENTS -> writeDotted(address);
+            case Value other -> throw Raised.of(EvaluationFailure.INVALID_SPEC, other);
+        };
     }
 
     private static void refuseForbiddenCleartext(PortValue port, Value host, NetworkPort network) {
@@ -322,7 +332,7 @@ public final class TcpPort {
 
         private NetworkPort.Endpoints endpoints() {
             if (listener != null) {
-                return new NetworkPort.Endpoints("0.0.0.0", listener.localPort(), "0.0.0.0", 0);
+                return new NetworkPort.Endpoints(address, listener.localPort(), "0.0.0.0", 0);
             }
             if (connection != null) {
                 return connection.endpoints();

@@ -99,12 +99,12 @@ class TheBundledSchemeFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("so IMPORT finds a module without reaching anything")
+    @DisplayName("so IMPORT finds a module without reaching anything, and saves nothing")
     void soImportFindsAModuleWithoutReachingAnything(@TempDir Path root) {
         assertThat(answerWithAFilesystem(root, """
                 reduce [
                     module? import 'soundex
                     true? exists? join system/options/modules %soundex.reb
-                ]""")).isEqualTo("[#(true) #(true)]");
+                ]""")).isEqualTo("[#(true) #(false)]");
     }
 }

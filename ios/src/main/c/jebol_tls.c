@@ -426,8 +426,9 @@ static sec_identity_t import_identity(const void *pkcs12, int32_t pkcs12_length,
     return made;
 }
 
-int32_t jebol_tls_listen(int32_t port, const void *pkcs12, int32_t pkcs12_length, const void *password,
-        int32_t password_length, int32_t intermediates, const void *lengths, const void *encoded) {
+int32_t jebol_tls_listen(const void *ipv4, int32_t port, const void *pkcs12, int32_t pkcs12_length,
+        const void *password, int32_t password_length, int32_t intermediates, const void *lengths,
+        const void *encoded) {
     start_once();
     OSStatus status = errSecSuccess;
     sec_identity_t identity = import_identity(pkcs12, pkcs12_length, password, password_length, intermediates,
@@ -458,7 +459,19 @@ int32_t jebol_tls_listen(int32_t port, const void *pkcs12, int32_t pkcs12_length
     nw_parameters_set_reuse_local_address(parameters, true);
     char port_text[8];
     snprintf(port_text, sizeof port_text, "%d", (int) port);
-    nw_listener_t listener = nw_listener_create_with_port(port_text, parameters);
+    nw_listener_t listener;
+    in_addr_t local_address;
+    memcpy(&local_address, ipv4, sizeof local_address);
+    if (local_address == htonl(INADDR_ANY)) {
+        listener = nw_listener_create_with_port(port_text, parameters);
+    } else {
+        char address_text[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, ipv4, address_text, sizeof address_text);
+        nw_endpoint_t endpoint = nw_endpoint_create_host(address_text, port_text);
+        nw_parameters_set_local_endpoint(parameters, endpoint);
+        nw_release(endpoint);
+        listener = nw_listener_create(parameters);
+    }
     nw_release(parameters);
     if (listener == NULL) return -EADDRNOTAVAIL;
     dispatch_semaphore_t settled = dispatch_semaphore_create(0);
@@ -679,8 +692,10 @@ int32_t jebol_tls_connect(const void *ipv4, int32_t port, const void *host, int3
     return -ENOSYS;
 }
 
-int32_t jebol_tls_listen(int32_t port, const void *pkcs12, int32_t pkcs12_length, const void *password,
-        int32_t password_length, int32_t intermediates, const void *lengths, const void *encoded) {
+int32_t jebol_tls_listen(const void *ipv4, int32_t port, const void *pkcs12, int32_t pkcs12_length,
+        const void *password, int32_t password_length, int32_t intermediates, const void *lengths,
+        const void *encoded) {
+    (void) ipv4;
     (void) port;
     (void) pkcs12;
     (void) pkcs12_length;

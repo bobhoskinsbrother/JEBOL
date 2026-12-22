@@ -62,6 +62,20 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   at allow. Links that stay inside are followed. `AFileIsJudgedByWhereItReallyLeads`
   in `spec/natives.allium` and `ALinkLeavingTheRootIsRefused` in
   `spec/embed.allium`.
+- **`httpd` listens on this machine alone and puts limits on a client, where
+  R3's listens everywhere and has none, on purpose.** `listen: 0.0.0.0` in
+  `serve-http`'s spec opens it to the network, which a server for a phone has to
+  set. It refuses a request whose length is not sure, is chunked, or passes
+  `max-header` or `max-content`; closes a client that is too slow; serves no file
+  that a link puts outside its root; and refuses a websocket to another site's
+  page. The settings are listed under `modules/httpd.reb` in `mezz/CHANGES.md`.
+  A `tcp` or `tls` server takes `listen` too, and without it listens everywhere,
+  as in R3. `HttpdWithstandsAHostileClientTest`.
+- **A module the build carries is read from the build at every import, where
+  R3 saves a copy at the first and runs that from then on.** So a file of its
+  name in `system/options/modules` is not run in its place; `import` of a file
+  name still takes any version. `AModuleTheBuildCarriesIsReadFromItTest`,
+  decision 51.
 - **A GIF's frame is the frames before it composed by their disposal methods,
   and a GIF of more than 256 colours is dithered, on every platform, on
   purpose.** JEBOL has its own GIF codec (decision 77), so frame 2 of

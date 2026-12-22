@@ -186,10 +186,11 @@ final class NativeSockets implements NetworkPort {
         return stream;
     }
 
-    private Listener listenSecurely(int portNumber, WholeConnectionTls.ServerIdentity identity, Accepting accepting) {
+    private Listener listenSecurely(byte[] ipv4, int portNumber, WholeConnectionTls.ServerIdentity identity,
+                                    Accepting accepting) {
         String password = generatePassword();
         List<byte[]> chain = identity.certificateChain();
-        int id = NativeTls.listen(portNumber, Pkcs12.write(chain, identity.key(), password, digests), password,
+        int id = NativeTls.listen(ipv4, portNumber, Pkcs12.write(chain, identity.key(), password, digests), password,
                 chain.subList(1, chain.size()));
         if (id == NativeTls.UNUSABLE_IDENTITY) {
             throw new Refused("no-connect", "the certificates and key given cannot serve TLS", "a listening server");
@@ -262,12 +263,14 @@ final class NativeSockets implements NetworkPort {
     }
 
     @Override
-    public Listener listen(int portNumber, Accepting accepting) {
+    public Listener listen(String localAddress, int portNumber, Accepting accepting) {
+        byte[] ipv4 = resolve(localAddress).orElseThrow(() ->
+                new Refused("no-connect", "not an address of this machine", String.valueOf(portNumber)));
         Optional<WholeConnectionTls.ServerIdentity> identity = secure.claimServer(portNumber);
         if (identity.isPresent()) {
-            return listenSecurely(portNumber, identity.get(), accepting);
+            return listenSecurely(ipv4, portNumber, identity.get(), accepting);
         }
-        int descriptor = jebol_net_listen(portNumber);
+        int descriptor = jebol_net_listen(Address.ofData(ipv4), portNumber);
         if (descriptor < 0) {
             throw new Refused("no-connect", explain(descriptor), String.valueOf(portNumber));
         }
@@ -661,7 +664,7 @@ final class NativeSockets implements NetworkPort {
 
     @Import(name = "jebol_net_listen")
     @Include("jebol_net.h")
-    private static native int jebol_net_listen(int port);
+    private static native int jebol_net_listen(Address ipv4, int port);
 
     @Import(name = "jebol_net_accept")
     @Include("jebol_net.h")
