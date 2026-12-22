@@ -21,11 +21,10 @@ class TheDigestPortFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("the JVM's port has every digest Rebol's catalogue names")
+    @DisplayName("the JVM's port has the digests R3's Core product takes from its C")
     void findsTheCatalogueInTheJvm() {
-        assertThat(THE_PORT.methods()).contains(
-                "md5", "sha1", "sha224", "sha256", "sha384", "sha512",
-                "sha3-224", "sha3-256", "sha3-384", "sha3-512");
+        assertThat(THE_PORT.methods()).containsExactlyInAnyOrder(
+                "md5", "sha1", "sha224", "sha256", "sha384", "sha512");
     }
 
     @Test

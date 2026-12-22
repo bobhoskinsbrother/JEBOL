@@ -7573,3 +7573,25 @@ The cause was not found. R3 reading a stack slot it has overwritten, as in 257,
 would fit, but that is a guess.
 JEBOL always gives the tree, `[document #[] [["a" _ ["b"]]]]`, which is what
 Rebol's own suite asserts of the codec. `TheXmlModuleFromTheSourceTest`.
+
+## 259. What a keyed checksum, a checksum port and RSA do with R3's Bulk digests
+
+**A keyed SHA3 is not the published HMAC-SHA3.** HMAC pads its key to the hash's
+block, which for SHA3 is its rate: 144, 136, 104 and 72 bytes. R3's `digests[]`
+table gives 64 for `sha3-224` and `sha3-256` and 128 for `sha3-384` and
+`sha3-512`, so `checksum/with {abc} 'sha3-256 {key}` differs from what other
+software computes. JEBOL copies R3. `KeyedDigestsFromTheSourceTest` holds thirty
+answers of `./r3-head`, either side of each block.
+
+**A checksum port has one binary and writes every digest into it.** READ gives
+the binary in `port/data` itself, not a copy, so a later READ or UPDATE changes
+what an earlier READ gave. It writes from that binary's position, leaves any
+bytes past the digest, and writes even if the binary is protected.
+`ChecksumPortFromTheSourceTest`.
+
+**R3's Core product pads another way when RIPEMD-160 is absent.**
+`rsa/encrypt/hash/oaep pub msg 'ripemd160` in `./r3-core` gives a message
+that plain `rsa/decrypt` opens in `./r3-head`: it was padded with PKCS#1 v1.5,
+and nothing said so. JEBOL without the part returns none instead, on purpose.
+
+**`rsa/sign/hash priv msg 'md4` ends `./r3-head`.** JEBOL returns none.

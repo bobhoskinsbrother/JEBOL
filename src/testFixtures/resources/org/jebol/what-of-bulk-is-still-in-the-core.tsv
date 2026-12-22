@@ -1,11 +1,3 @@
-base	36
-base	85
-catalog/checksums	md4
-catalog/checksums	ripemd160
-catalog/checksums	sha3-224
-catalog/checksums	sha3-256
-catalog/checksums	sha3-384
-catalog/checksums	sha3-512
 catalog/ciphers	aes-128-cbc
 catalog/ciphers	aes-128-ccm
 catalog/ciphers	aes-192-cbc

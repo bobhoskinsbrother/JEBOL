@@ -2,10 +2,6 @@ package org.jebol.domain.eval;
 
 import org.jebol.domain.eval.compression.Octets;
 import org.jebol.domain.eval.compression.deflate.DeflateCompressor;
-import org.jebol.domain.eval.hashing.Md4;
-import org.jebol.domain.eval.hashing.RipeMd160;
-import org.jebol.domain.eval.hashing.XxHash;
-import org.jebol.domain.eval.hashing.XxHash3;
 import org.jebol.domain.host.DigestPort;
 import org.jebol.domain.value.BitsetValue;
 import org.jebol.domain.value.EvaluationFailure;
@@ -13,13 +9,12 @@ import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Raised;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
+import java.util.Optional;
 import java.util.function.IntPredicate;
 import java.util.zip.Adler32;
 import java.util.zip.CRC32;
@@ -115,17 +110,13 @@ public final class Encodings {
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     private static final String BASE64_URL =
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    private static final String BASE36 =
-            "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
     public String enbase(byte[] octets, int base, boolean urlSafe) {
         return switch (base) {
             case 16 -> hexText(octets);
             case 2 -> bitsAsText(octets);
             case 64 -> writeBase64Of(octets, urlSafe ? BASE64_URL : BASE64);
-            case 36 -> writeBase36Of(octets);
-            case 85 -> writeAscii85Of(octets);
-            default -> throw new IllegalArgumentException("base " + base);
+            default -> findOptionalBase(base).enbase(octets);
         };
     }
 
@@ -134,10 +125,12 @@ public final class Encodings {
             case 16 -> octetsFromHex(text);
             case 2 -> octetsFromBits(text);
             case 64 -> octetsFromBase64(text, urlSafe ? BASE64_URL : BASE64);
-            case 36 -> octetsFromBase36(withoutWhitespace(text));
-            case 85 -> octetsFromAscii85(text);
-            default -> throw new IllegalArgumentException("base " + base);
+            default -> findOptionalBase(base).debase(text);
         };
+    }
+
+    private OptionalBase findOptionalBase(int base) {
+        return OptionalBasesFound.named(base).orElseThrow(() -> Raised.of(EvaluationFailure.FEATURE_NA));
     }
 
     private String hexText(byte[] octets) {
@@ -292,146 +285,6 @@ public final class Encodings {
         return decoded.toArray();
     }
 
-    private static final int LONGEST_BASE36_NUMBER = 13;
-
-    private String writeBase36Of(byte[] octets) {
-        if (octets.length == 0) {
-            return "";
-        }
-        if (octets.length > 8) {
-            throw new ArithmeticException("more bytes than a number can hold");
-        }
-        long number = 0;
-        for (byte each : octets) {
-            number = number << 8 | each & 0xFFL;
-        }
-        if (number == 0) {
-            return "0";
-        }
-        StringBuilder digits = new StringBuilder();
-        while (number != 0) {
-            digits.append(BASE36.charAt((int) Long.remainderUnsigned(number, 36)));
-            number = Long.divideUnsigned(number, 36);
-        }
-        return digits.reverse().toString();
-    }
-
-    private byte[] octetsFromBase36(String text) {
-        if (text.isEmpty()) {
-            return new byte[0];
-        }
-        if (text.length() > LONGEST_BASE36_NUMBER) {
-            throw new IllegalArgumentException("more than thirteen base 36 digits");
-        }
-        long number = 0;
-        for (int at = 0; at < text.length(); at++) {
-            int digit = Character.digit(text.charAt(at), 36);
-            if (digit < 0) {
-                throw new IllegalArgumentException("not a base 36 digit");
-            }
-            number += digit * raiseThirtySixTo(text.length() - at - 1);
-        }
-        byte[] eight = new byte[8];
-        for (int at = 7; at >= 0; at--) {
-            eight[at] = (byte) number;
-            number >>>= 8;
-        }
-        return eight;
-    }
-
-    private long raiseThirtySixTo(int exponent) {
-        long power = 1;
-        for (int step = 0; step < exponent; step++) {
-            power *= 36;
-        }
-        return power;
-    }
-
-    private static final int ASCII85_FIRST = '!';
-    private static final int ASCII85_LAST = 'u';
-    private static final char ASCII85_ZERO_GROUP = 'z';
-
-    private String writeAscii85Of(byte[] octets) {
-        StringBuilder text = new StringBuilder(octets.length * 5 / 4 + 2);
-        for (int at = 0; at < octets.length; at += 4) {
-            int held = Math.min(4, octets.length - at);
-            long group = 0;
-            for (int step = 0; step < 4; step++) {
-                group = group << 8
-                        | (step < held ? octets[at + step] & 0xFFL : 0L);
-            }
-            if (held == 4 && group == 0) {
-                text.append(ASCII85_ZERO_GROUP);
-                continue;
-            }
-            char[] five = new char[5];
-            for (int digit = 4; digit >= 0; digit--) {
-                five[digit] = (char) (ASCII85_FIRST + group % 85);
-                group /= 85;
-            }
-            text.append(five, 0, held + 1);
-        }
-        return text.toString();
-    }
-
-    private byte[] octetsFromAscii85(String text) {
-        Octets decoded = new Octets();
-        long group = 0;
-        int held = 0;
-        for (int at = 0; at < text.length(); at++) {
-            char letter = text.charAt(at);
-            if (isSkippedBetweenDigits(letter) || letter == '\t') {
-                continue;
-            }
-            if (letter == ASCII85_ZERO_GROUP && held == 0) {
-                decoded.write(0);
-                decoded.write(0);
-                decoded.write(0);
-                decoded.write(0);
-                continue;
-            }
-            if (letter < ASCII85_FIRST || letter > ASCII85_LAST) {
-                throw new IllegalArgumentException("not an ascii85 character");
-            }
-            group = group * 85 + (letter - ASCII85_FIRST);
-            if (++held == 5) {
-                writeTopBytes(decoded, group, 4);
-                group = 0;
-                held = 0;
-            }
-        }
-        if (held == 1) {
-            throw new IllegalArgumentException("an ascii85 group of one");
-        }
-        if (held > 1) {
-            for (int padding = held; padding < 5; padding++) {
-                group = group * 85 + 84;
-            }
-            writeTopBytes(decoded, group, held - 1);
-        }
-        return decoded.toArray();
-    }
-
-    private void writeTopBytes(Octets decoded, long group, int wanted) {
-        if (group > 0xFFFFFFFFL) {
-            throw new IllegalArgumentException("an ascii85 group above four bytes");
-        }
-        for (int step = 0; step < wanted; step++) {
-            decoded.write((int) (group >>> (24 - step * 8)) & 0xFF);
-        }
-    }
-
-
-    private String withoutWhitespace(String text) {
-        StringBuilder kept = new StringBuilder(text.length());
-        for (int at = 0; at < text.length(); at++) {
-            if (!Character.isWhitespace(text.charAt(at))) {
-                kept.append(text.charAt(at));
-            }
-        }
-        return kept.toString();
-    }
-
     static final int LINE_WIDTH = 64;
 
     public String breakIntoLines(String text, int base, int byteCount) {
@@ -461,28 +314,7 @@ public final class Encodings {
         return broken.append(text, at, text.length()).toString();
     }
 
-    public static final Map<String, String> DIGESTS = Map.ofEntries(
-            Map.entry("md5", "MD5"),
-            Map.entry("sha1", "SHA-1"),
-            Map.entry("sha224", "SHA-224"),
-            Map.entry("sha256", "SHA-256"),
-            Map.entry("sha384", "SHA-384"),
-            Map.entry("sha512", "SHA-512"),
-            Map.entry("sha3-224", "SHA3-224"),
-            Map.entry("sha3-256", "SHA3-256"),
-            Map.entry("sha3-384", "SHA3-384"),
-            Map.entry("sha3-512", "SHA3-512"),
-            Map.entry("ripemd160", "RIPEMD160"),
-            Map.entry("xxh3", "XXH3"),
-            Map.entry("xxh32", "XXH32"),
-            Map.entry("xxh64", "XXH64"),
-            Map.entry("xxh128", "XXH128"),
-            Map.entry("md4", "MD4"));
-
     public static final List<String> CYCLIC = List.of("crc32", "adler32", "crc24", "tcp");
-
-    static final Set<String> JAVA_DIGESTS = Set.of(
-            "ripemd160", "xxh3", "xxh32", "xxh64", "xxh128", "md4");
 
     private static final List<String> CATALOGUE_ORDER = List.of(
             "adler32", "crc24", "crc32",
@@ -493,10 +325,13 @@ public final class Encodings {
             "tcp");
 
     List<String> listChecksumMethods() {
-        List<String> served = new ArrayList<>(
-                DIGESTS.keySet().stream().filter(this::canDigest).collect(Lists.snapshot()));
-        served.addAll(CYCLIC);
-        return CATALOGUE_ORDER.stream().filter(served::contains).collect(Lists.snapshot());
+        return CATALOGUE_ORDER.stream()
+                .filter(method -> CYCLIC.contains(method) || canDigest(method))
+                .collect(Lists.snapshot());
+    }
+
+    public boolean isDigest(String method) {
+        return CATALOGUE_ORDER.contains(method) && !CYCLIC.contains(method);
     }
 
     private static final int MURMUR_MIXING_MULTIPLIER = 0xcc9e2d51;
@@ -548,23 +383,6 @@ public final class Encodings {
         return avalanche(hash ^ utf8.length);
     }
 
-    public static final String RIPEMD_160 = "RIPEMD160";
-
-    public static final String XXH_3 = "XXH3";
-
-    public static final String XXH_32 = "XXH32";
-
-    public static final String XXH_64 = "XXH64";
-
-    public static final String XXH_128 = "XXH128";
-
-    public static final String MD_4 = "MD4";
-
-    private final RipeMd160 ripeMd160 = new RipeMd160();
-    private final Md4 md4 = new Md4();
-    private final XxHash xxHash = new XxHash();
-    private final XxHash3 xxHash3 = new XxHash3();
-
     private final DigestPort port;
 
     public Encodings(DigestPort port) {
@@ -572,24 +390,9 @@ public final class Encodings {
     }
 
     public byte[] digestOf(byte[] octets, String method) {
-        String algorithm = DIGESTS.get(method);
-        if (RIPEMD_160.equals(algorithm)) {
-            return ripeMd160.of(octets);
-        }
-        if (XXH_3.equals(algorithm)) {
-            return xxHash3.of64MostSignificantByteFirst(octets);
-        }
-        if (XXH_32.equals(algorithm)) {
-            return xxHash.of32MostSignificantByteFirst(octets);
-        }
-        if (XXH_64.equals(algorithm)) {
-            return xxHash.of64MostSignificantByteFirst(octets);
-        }
-        if (XXH_128.equals(algorithm)) {
-            return xxHash3.of128MostSignificantByteFirst(octets);
-        }
-        if (MD_4.equals(algorithm)) {
-            return md4.of(octets);
+        Optional<CarriedDigest> carried = CarriedDigests.named(method);
+        if (carried.isPresent()) {
+            return carried.get().digest(octets);
         }
         try {
             return port.digestOf(method, octets);
@@ -599,6 +402,10 @@ public final class Encodings {
     }
 
     public byte[] digestWithKey(byte[] octets, String method, byte[] key) {
+        Optional<CarriedDigest> carried = CarriedDigests.named(method);
+        if (carried.isPresent()) {
+            return carried.get().digestWithKey(octets, key);
+        }
         try {
             return port.digestWithKey(method, octets, key);
         } catch (DigestPort.Refused refused) {
@@ -607,6 +414,10 @@ public final class Encodings {
     }
 
     public DigestPort.RunningDigest startRunningDigest(String method) {
+        Optional<CarriedDigest> carried = CarriedDigests.named(method);
+        if (carried.isPresent()) {
+            return carried.get().starting().get();
+        }
         try {
             return port.start(method);
         } catch (DigestPort.Refused refused) {
@@ -615,7 +426,7 @@ public final class Encodings {
     }
 
     public boolean canDigest(String method) {
-        return JAVA_DIGESTS.contains(method) || port.methods().contains(method);
+        return CarriedDigests.named(method).isPresent() || port.methods().contains(method);
     }
 
     public long computeCyclicCheck(byte[] octets, String method) {

@@ -1,4 +1,4 @@
-package org.jebol.domain.eval.hashing;
+package org.jebol.optional.checksums;
 
 public final class Md4 extends Md4FamilyDigest {
 
@@ -22,9 +22,8 @@ public final class Md4 extends Md4FamilyDigest {
         0x00000000, 0x5A827999, 0x6ED9EBA1,
     };
 
-    @Override
-    int[] startingWords() {
-        return STARTING_WORDS.clone();
+    public Md4() {
+        super(STARTING_WORDS);
     }
 
     @Override

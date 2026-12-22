@@ -42,7 +42,7 @@ java --enable-native-access=ALL-UNNAMED -jar build/libs/jebol-3.22.5.jar script.
 <li>the page that <code>--screen=web</code> serves</li>
 <li>the six <a href="compressors.html">optional compressors</a></li>
 <li>the optional modules, each brought in with <code>import</code>: <code>bbcode</code>, <code>csv</code>, <code>daytime</code>, <code>html-entities</code>, <code>ico</code>, <code>mysql</code>, <code>pdf</code>, <code>plist</code>, <code>prebol</code>, <code>swf</code>, <code>wav</code> and <code>xml</code></li>
-<li>the optional parts that need no <code>import</code>: the <code>whois://</code> scheme, the image codecs, which load and save PNG, JPEG, GIF, BMP and QOI files, the colours by name, such as <code>red</code>, and the functions <code>blur</code>, <code>color-distance</code>, <code>filter</code>, <code>form-oid</code>, <code>grayscale</code>, <code>hsv-to-rgb</code>, <code>image-diff</code>, <code>luminosity</code>, <code>premultiply</code>, <code>resize</code>, <code>rgb-to-hsv</code>, <code>tint</code> and <code>unfilter</code></li>
+<li>the optional parts that need no <code>import</code>: the <code>whois://</code> scheme, the image codecs, which load and save PNG, JPEG, GIF, BMP and QOI files, the colours by name, such as <code>red</code>, the checksums <code>md4</code>, <code>ripemd160</code>, <code>sha3-224</code>, <code>sha3-256</code>, <code>sha3-384</code> and <code>sha3-512</code>, bases 36 and 85 of <code>enbase</code> and <code>debase</code>, and the functions <code>blur</code>, <code>color-distance</code>, <code>filter</code>, <code>form-oid</code>, <code>grayscale</code>, <code>hsv-to-rgb</code>, <code>image-diff</code>, <code>luminosity</code>, <code>premultiply</code>, <code>resize</code>, <code>rgb-to-hsv</code>, <code>tint</code> and <code>unfilter</code></li>
 <li>nine <a href="extensions/index.html">extensions</a>: blend2d, blurhash, brotli, bzip2, deflate, easing, mathpresso, zlib-ng and zstd</li>
 </ul>
 
@@ -89,6 +89,8 @@ java --enable-native-access=ALL-UNNAMED -cp build\libs\jebol-3.22.5.jar;extensio
 <tr><td><code>optional/image-natives/build/libs/jebol-optional-image-natives.jar</code></td><td>the ten functions that work on pictures and colours, from <code>blur</code> to <code>tint</code></td></tr>
 <tr><td><code>optional/png-filter/build/libs/jebol-optional-png-filter.jar</code></td><td><code>filter</code> and <code>unfilter</code></td></tr>
 <tr><td><code>optional/form-oid/build/libs/jebol-optional-form-oid.jar</code></td><td><code>form-oid</code></td></tr>
+<tr><td><code>optional/checksums/build/libs/jebol-optional-checksums.jar</code></td><td>the MD4, RIPEMD-160 and SHA3 checksums. Without it, <code>checksum {abc} 'sha3-256</code> raises <code>feature-na</code>. MD5, SHA-1 and SHA-2 need no jar.</td></tr>
+<tr><td><code>optional/bases/build/libs/jebol-optional-bases.jar</code></td><td>bases 36 and 85. Without it, <code>enbase {abc} 85</code> raises <code>feature-na</code>. Bases 2, 16 and 64 need no jar.</td></tr>
 </table>
 
 <h2 id="platforms">What each platform carries</h2>

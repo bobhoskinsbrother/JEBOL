@@ -45,12 +45,13 @@ class TheHostsDigestsFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("the JVM computes Rebol's whole digest catalogue")
+    @DisplayName("the JVM computes the whole digest catalogue of R3's Core product")
     void computesTheWholeCatalogueOnTheJvm() {
         Encodings encodings = new Encodings(new JvmDigests());
 
-        assertThat(encodings.listChecksumMethods())
-                .contains("md5", "sha1", "sha256", "ripemd160", "xxh3", "crc32");
+        assertThat(encodings.listChecksumMethods()).containsExactly(
+                "adler32", "crc24", "crc32", "md5", "sha1", "sha224", "sha256", "sha384", "sha512",
+                "xxh3", "xxh32", "xxh64", "xxh128", "tcp");
     }
 
     @Test
@@ -61,12 +62,12 @@ class TheHostsDigestsFromTheSourceTest {
         assertThat(encodings.canDigest("sha256")).isTrue();
         assertThat(encodings.canDigest("sha1")).isFalse();
         assertThat(encodings.canDigest("md5")).isFalse();
-        assertThat(encodings.canDigest("ripemd160"))
+        assertThat(encodings.canDigest("xxh64"))
                 .as("JEBOL's own digests are Java and are here whatever the host has")
                 .isTrue();
         assertThat(encodings.listChecksumMethods())
-                .contains("sha256", "ripemd160", "crc32")
-                .doesNotContain("sha1", "md5", "sha3-256");
+                .contains("sha256", "xxh64", "crc32")
+                .doesNotContain("sha1", "md5", "sha3-256", "ripemd160");
     }
 
     @Test

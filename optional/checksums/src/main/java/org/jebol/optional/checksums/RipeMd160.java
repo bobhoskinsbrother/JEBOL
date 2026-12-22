@@ -1,4 +1,4 @@
-package org.jebol.domain.eval.hashing;
+package org.jebol.optional.checksums;
 
 public final class RipeMd160 extends Md4FamilyDigest {
 
@@ -46,9 +46,8 @@ public final class RipeMd160 extends Md4FamilyDigest {
         0x50A28BE6, 0x5C4DD124, 0x6D703EF3, 0x7A6D76E9, 0x00000000,
     };
 
-    @Override
-    int[] startingWords() {
-        return STARTING_WORDS.clone();
+    public RipeMd160() {
+        super(STARTING_WORDS);
     }
 
     @Override

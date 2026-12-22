@@ -5,8 +5,10 @@ import org.jebol.application.Interpreter;
 import org.jebol.application.OptionalLibraryFile;
 import org.jebol.application.PlatformUnderTest;
 import org.jebol.application.ScriptOutcome;
+import org.jebol.domain.eval.OptionalBase;
 import org.jebol.domain.eval.OptionalCompression;
 import org.jebol.domain.eval.OptionalCompressions;
+import org.jebol.domain.eval.OptionalDigests;
 import org.jebol.domain.eval.OptionalNatives;
 import org.jebol.domain.eval.OptionalNativesFound;
 import org.jebol.domain.value.Lists;
@@ -188,9 +190,20 @@ final class SuiteGrading {
         static final Set<String> CARRIED = Stream.of(
                         OptionalCompressions.found().stream().map(OptionalCompression::name),
                         OptionalNativesFound.found().stream().map(OptionalNatives::partName),
-                        listModulesOptionalFilesCarry())
+                        listModulesOptionalFilesCarry(),
+                        listPartsProviding(OptionalDigests.class),
+                        listPartsProviding(OptionalBase.class))
                 .flatMap(names -> names)
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private static Stream<String> listPartsProviding(Class<?> service) {
+        List<String> parts = new ArrayList<>();
+        for (Object provider : ServiceLoader.load(service)) {
+            String inPackage = provider.getClass().getPackageName();
+            parts.add(inPackage.substring(inPackage.lastIndexOf('.') + 1));
+        }
+        return parts.stream();
     }
 
     private static Stream<String> listModulesOptionalFilesCarry() {

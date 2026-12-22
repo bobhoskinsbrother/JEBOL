@@ -43,7 +43,15 @@ lzma+swf       codecs-test.r3 / SWF codec / Load SWF file #82
 lzma           codecs-test.r3 / ZIP codec / Load ZIP file
 lzw            compress-test.r3 / LZW compression / decompression
 crush          compress-test.r3 / CRUSH compression / decompression
+bases          enbase-test.r3 / enbase-85
+bases          enbase-test.r3 / debase-85
+bases          enbase-test.r3 / de/enbase-36
 bbcode         bbcode-test.r3
+checksums      checksum-test.r3 / Checksum port / checksum-port-ripemd160
+checksums      checksum-test.r3 / Checksum port / checksum-port-sha3-224
+checksums      checksum-test.r3 / Checksum port / checksum-port-sha3-256
+checksums      checksum-test.r3 / Checksum port / checksum-port-sha3-384
+checksums      checksum-test.r3 / Checksum port / checksum-port-sha3-512
 colors         evaluation-test.r3 / compose / compose map #169
 colors         evaluation-test.r3 / compose / compose map #170
 image-natives+colors  image-test.r3 / Luminosity / Grayscale / Luminosity image (BT.709) #186

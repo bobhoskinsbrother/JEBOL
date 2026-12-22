@@ -104,14 +104,13 @@ class SystemCataloguesFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("CHECKSUMS names the twenty methods in the order Rebol names them")
+        @DisplayName("CHECKSUMS names the fourteen methods of R3's Core product in the order it names them")
         void theChecksumsAreNamedInRebolsOrder() {
             assertThat(answerTo("""
                     system/catalog/checksums = [
                         adler32 crc24 crc32
-                        md4 md5 ripemd160
+                        md5
                         sha1 sha224 sha256 sha384 sha512
-                        sha3-224 sha3-256 sha3-384 sha3-512
                         xxh3 xxh32 xxh64 xxh128
                         tcp
                     ]""")).isEqualTo(TRUE);
@@ -128,7 +127,7 @@ class SystemCataloguesFromTheSourceTest {
                             append either binary? answer [digests] [numbers] method
                         ]
                     ]
-                    reduce [numbers 16 = length? digests]"""))
+                    reduce [numbers 10 = length? digests]"""))
                     .isEqualTo("[[adler32 crc24 crc32] #(true)]");
         }
 

@@ -201,9 +201,9 @@ class RsaFromTheSourceTest {
     class TheHashChoice {
 
         @Test
-        @DisplayName("each of R3's seven digests signs and verifies, and only with itself")
+        @DisplayName("each of the six digests of R3's Core product signs and verifies, and only with itself")
         void everyKnownDigestSigns() {
-            for (String digest : new String[] {"md5", "sha1", "sha224", "sha256", "sha384", "sha512", "ripemd160"}) {
+            for (String digest : new String[] {"md5", "sha1", "sha224", "sha256", "sha384", "sha512"}) {
                 assertThat(answerTo("rsa/verify/hash pub msg (rsa/sign/hash priv msg '" + digest + ") '" + digest))
                         .as(digest).isEqualTo(TRUE);
             }
@@ -226,6 +226,8 @@ class RsaFromTheSourceTest {
         @DisplayName("a word naming no digest R3 signs with answers none, to sign and to verify")
         void anUnknownDigestAnswersNone() {
             assertThat(answerTo("none? rsa/sign/hash priv msg 'sha3-256")).isEqualTo(TRUE);
+            assertThat(answerTo("none? rsa/sign/hash priv msg 'ripemd160")).isEqualTo(TRUE);
+            assertThat(answerTo("none? rsa/encrypt/hash/oaep pub msg 'ripemd160")).isEqualTo(TRUE);
             assertThat(answerTo("none? rsa/sign/hash priv msg 'crc32")).isEqualTo(TRUE);
             assertThat(answerTo("none? rsa/verify/hash pub msg (rsa/sign priv msg) 'tiger")).isEqualTo(TRUE);
         }
