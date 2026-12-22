@@ -211,6 +211,28 @@ and 187ms p95. Compare each change against a baseline from the same machine.
 - **ENTAB keeps leading spaces pending at the end, where R3 drops them, on
   purpose.** `entab "  "` is "  " here and "" in a real 3.22.5. Decision 71;
   `EntabKeepsSpacesPendingAtTheEnd`.
+- **BREAK, CONTINUE and THROW leave as soon as they run, where R3 can run on
+  with the signal as a value.** As an operator's left side or in a `make
+  error!` block, R3 hands the unwinding signal to what comes next:
+  `loop 1 [break > 2]` is `invalid-compare` there and ends the loop here.
+- **SELF outside any object is an object, where R3 hands back a `frame!`.**
+  `type? :self` is `frame!` there: R3's own internal type, which has no value
+  a script can use, so `reduce reduce [:self]` is `no-value`.
+- **PICK of place 0 is none in every string.** R3 gives none for `pick "ab" 0`
+  but raises `out-of-range` for `pick "áb" 0`: which one depends on whether
+  the string has ever held a character past ASCII.
+- **`encode 'jpeg` and `encode 'gif` answer on every system.** R3 on Linux has
+  no encoder for either, so a test of the pair stops at the first step there
+  and reaches the picture here.
+- **MAKE of a string or a binary too large for the heap is `no-memory` at
+  once.** R3 asks the system for the memory and Linux grants it before it is
+  used, so `make "" 1632142002` succeeds there.
+- **The mutation sweep's JEBOL keeps its files in memory.** Its SET-USER writes
+  a new user's file there, where R3 is refused the home folder with
+  `security`. This is the sweep's set-up, not the language's.
+- **A set operation with `/skip` reads a short last record as far as it goes.**
+  R3 reads past the end of the block, so what `union/skip [1 2] [3 4] 3` gives
+  there depends on what the memory held.
 - **The image codecs are script codecs with no native `entry`.** `codecs/png`,
   `jpeg`, `gif` and `bmp` have `decode`, `encode` and `identify` here, where a
   real 3.22.5 has one `entry` handle for `do-codec`, so `codecs/png/entry` is

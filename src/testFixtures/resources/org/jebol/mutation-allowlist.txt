@@ -8,3 +8,10 @@ source	\bimage-diff/part\b	image-diff/part clips at the edge
 source	\b(detab|entab)\b	DETAB and ENTAB work from the position to the tail
 error	already-open	a second OPEN raises already-open
 source	\bcodecs/(png|jpeg|gif|bmp)/entry\b	The image codecs are script codecs with no native entry
+source	\b(break|continue)\s*(>|<|=|and|or|\+|-)|\bmake error! \[[^\]]*\bthrow\b	BREAK, CONTINUE and THROW leave as soon as they run
+source	\breduce \[:self\]	SELF outside any object is an object
+source	\bencode '(jpeg|gif)\b	`encode 'jpeg` and `encode 'gif` answer on every system
+source	\bset-user\b	The mutation sweep's JEBOL keeps its files in memory
+source	\bmake ("[^"]*"|%\w+) \d{10}\b	MAKE of a string or a binary too large for the heap is `no-memory` at once
+source	\bpick s 0\.0	PICK of place 0 is none in every string
+source	\w+: (<|<>|=|>) (\[\]|query\b)|\breform (<|<>|=|>) 	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
