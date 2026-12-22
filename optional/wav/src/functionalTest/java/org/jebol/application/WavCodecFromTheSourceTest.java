@@ -105,6 +105,31 @@ class WavCodecFromTheSourceTest {
     }
 
     @Test
+    @DisplayName("the codec appears once the module is imported")
+    void codecWaitsForImport() {
+        assertThat(answerTo(AnInterpreter.create(), """
+                before: none? find codecs 'wav
+                import 'wav
+                reduce [before object? codecs/wav]""")).isEqualTo("[#(true) #(true)]");
+    }
+
+    @Test
+    @DisplayName("bytes laid out by hand decode to an object with the rate, channels and bits they state")
+    void decodesBytesLaidOutByHand(@TempDir Path directory) {
+        assertThat(answerTo(makeAnInterpreterReaching(directory), """
+                b: binary #{}
+                binary/write b [
+                    #{52494646} UI32LE 36 #{57415645}
+                    #{666D7420} UI32LE 16
+                    UI16LE 1 UI16LE 1 UI32LE 8000 UI32LE 16000 UI16LE 2 UI16LE 16
+                    #{64617461} UI32LE 4 #{01000200}
+                ]
+                snd: decode 'WAV b/buffer
+                reduce [type? snd snd/rate snd/channels snd/bits]"""))
+                .isEqualTo("[#(object!) 8000 1 16]");
+    }
+
+    @Test
     @DisplayName("and what it wrote decodes back to the samples it was given")
     void decodesBackWhatItWrote(@TempDir Path directory) {
         assertThat(answerTo(makeAnInterpreterReaching(directory), """

@@ -16,7 +16,7 @@ class DelayedModulesWaitForImportFromTheSourceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"csv", "xml", "wav", "pdf", "ico", "mime-types", "mail"})
+    @ValueSource(strings = {"mime-types", "mime-field", "quoted-printable", "braille", "mail"})
     @DisplayName("a module whose header asks for delay is stored in system/modules, not evaluated")
     void delayedModuleIsStoredNotEvaluated(String name) {
         assertThat(answerTo("block? system/modules/" + name)).isEqualTo("#(true)");
@@ -25,24 +25,25 @@ class DelayedModulesWaitForImportFromTheSourceTest {
     @Test
     @DisplayName("a delayed module's exports are absent until it is imported")
     void exportsWaitForImport() {
-        assertThat(answerTo("reduce [value? 'to-csv value? 'mime-type? value? 'send none? in lib 'to-csv]"))
-                .isEqualTo("[#(false) #(false) #(false) #(true)]");
-        assertThat(answerTo("import 'csv reduce [to-csv [1 2]]")).isEqualTo("""
-                ["1,2"]""");
+        assertThat(answerTo("reduce [value? 'mime-type? value? 'send none? in lib 'mime-type?]"))
+                .isEqualTo("[#(false) #(false) #(true)]");
+        assertThat(answerTo("import 'mime-types {text/html} = mime-type? %a.html")).isEqualTo("#(true)");
     }
 
     @Test
     @DisplayName("a delayed codec is not in the catalogue until its module is imported")
     void codecWaitsForImport() {
-        assertThat(answerTo("reduce [none? find codecs 'csv none? find codecs 'wav]")).isEqualTo("[#(true) #(true)]");
-        assertThat(answerTo("e: try [decode 'csv to binary! {a,b}] reduce [e/id e/arg1]")).isEqualTo("[no-codec csv]");
-        assertThat(answerTo("import 'xml true? find codecs 'xml")).isEqualTo("#(true)");
+        assertThat(answerTo("reduce [none? find codecs 'braille none? find codecs 'quoted-printable]"))
+                .isEqualTo("[#(true) #(true)]");
+        assertThat(answerTo("e: try [decode 'quoted-printable to binary! {a}] reduce [e/id e/arg1]"))
+                .isEqualTo("[no-codec quoted-printable]");
+        assertThat(answerTo("import 'quoted-printable true? find codecs 'quoted-printable")).isEqualTo("#(true)");
     }
 
     @Test
     @DisplayName("the stored header keeps only what R3's boot writes, so its type is none")
     void storedHeaderIsRebuilt() {
-        assertThat(answerTo("spec: first system/modules/csv reduce [spec/name spec/type spec/exports]"))
-                .isEqualTo("[csv _ [to-csv load-csv]]");
+        assertThat(answerTo("spec: first system/modules/mime-types reduce [spec/name spec/type spec/exports]"))
+                .isEqualTo("[mime-types _ [mime-type?]]");
     }
 }

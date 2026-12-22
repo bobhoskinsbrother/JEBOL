@@ -2,6 +2,7 @@ package org.jebol.suite;
 
 import org.jebol.application.CarriedFixtures;
 import org.jebol.application.Interpreter;
+import org.jebol.application.OptionalLibraryFile;
 import org.jebol.application.PlatformUnderTest;
 import org.jebol.application.ScriptOutcome;
 import org.jebol.domain.eval.OptionalCompression;
@@ -20,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
@@ -54,6 +56,8 @@ final class SuiteGrading {
     private static final Path NEEDS_THE_NETWORK = SUITE.resolve("needs-the-network.txt");
 
     private static final Path NEEDS_AN_OPTIONAL_PART = SUITE.resolve("needs-an-optional-part.txt");
+
+    private static final Pattern MODULE_FILE = Pattern.compile("^(?:codec|prot)-(.+)\\.reb$");
 
     private static final String DEFERRED =
             "not run here: it needs the network, which ./gradlew networkTests provides";
@@ -121,17 +125,17 @@ final class SuiteGrading {
         return smallest;
     }
 
-    static Stream<SuiteFile.Assertion> listTheAssertionsNeeding(String method) {
+    static Stream<SuiteFile.Assertion> listTheAssertionsNeeding(String part) {
         return listEveryAssertion()
-                .filter(assertion -> method.equals(optionalPartNeededBy(assertion).orElse(null)));
+                .filter(assertion -> entryNaming(assertion).filter(entry -> entry.isGradedBy(part)).isPresent());
     }
 
     static Stream<SuiteFile.Assertion> listTheAssertionsNeedingAnOptionalPartThisBuildLacks() {
         return listEveryAssertion().filter(SuiteGrading::needsAnOptionalPartThisBuildLacks);
     }
 
-    static Stream<SuiteFile.Assertion> listTheAssertionsNeedingExpectedToPass(String method) {
-        return listTheAssertionsNeeding(method)
+    static Stream<SuiteFile.Assertion> listTheAssertionsNeedingExpectedToPass(String part) {
+        return listTheAssertionsNeeding(part)
                 .filter(assertion -> !assertion.redOnly())
                 .filter(assertion -> !failingOnRebolToo().contains(assertion.toString()))
                 .filter(assertion -> !needsTheNetwork(assertion))
@@ -146,20 +150,23 @@ final class SuiteGrading {
         return TheOptionalPartEntriesReadOncePerProcess.CARRIED;
     }
 
-    private static Optional<String> optionalPartNeededBy(SuiteFile.Assertion assertion) {
+    private static Optional<OptionalPartEntry> entryNaming(SuiteFile.Assertion assertion) {
         return optionalPartEntries().stream()
                 .filter(entry -> entry.names(assertion))
-                .map(OptionalPartEntry::method)
                 .findFirst();
     }
 
     private static boolean needsAnOptionalPartThisBuildLacks(SuiteFile.Assertion assertion) {
-        return optionalPartNeededBy(assertion)
-                .filter(method -> !optionalPartsThisBuildCarries().contains(method))
+        return entryNaming(assertion)
+                .filter(entry -> !optionalPartsThisBuildCarries().containsAll(entry.parts()))
                 .isPresent();
     }
 
-    record OptionalPartEntry(String method, String place) {
+    record OptionalPartEntry(List<String> parts, String place) {
+
+        boolean isGradedBy(String part) {
+            return parts.get(0).equals(part);
+        }
 
         boolean names(SuiteFile.Assertion assertion) {
             String inFile = assertion.file();
@@ -176,16 +183,26 @@ final class SuiteGrading {
 
     private static final class TheOptionalPartEntriesReadOncePerProcess {
         static final List<OptionalPartEntry> ENTRIES = readOptionalPartEntries(linesOf(NEEDS_AN_OPTIONAL_PART));
-        static final Set<String> CARRIED = OptionalCompressions.found().stream()
-                .map(OptionalCompression::name)
+        static final Set<String> CARRIED = Stream.concat(
+                        OptionalCompressions.found().stream().map(OptionalCompression::name),
+                        listModulesOptionalFilesCarry())
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private static Stream<String> listModulesOptionalFilesCarry() {
+        List<String> modules = new ArrayList<>();
+        for (OptionalLibraryFile file : ServiceLoader.load(OptionalLibraryFile.class)) {
+            modules.add(MODULE_FILE.matcher(file.fileName()).replaceFirst("$1"));
+        }
+        return modules.stream();
     }
 
     private static List<OptionalPartEntry> readOptionalPartEntries(List<String> lines) {
         return lines.stream()
                 .map(line -> line.split("\\s+", 2))
                 .filter(halves -> halves.length == 2)
-                .map(halves -> new OptionalPartEntry(halves[0], halves[1].strip())).collect(Lists.snapshot());
+                .map(halves -> new OptionalPartEntry(List.of(halves[0].split("\\+")), halves[1].strip()))
+                .collect(Lists.snapshot());
     }
 
     static Stream<SuiteFile.Assertion> listTheAssertionsNeedingTheNetwork() {

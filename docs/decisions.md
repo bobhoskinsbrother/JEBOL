@@ -5620,9 +5620,16 @@ its commands join a module the core will no longer carry.
 the core would, `org/jebol/mezz/`, and names an `OptionalLibraryFile` in
 `META-INF/services`: the file, and the core's file it loads after.
 `LibraryOrder` puts it there, two after the same file going by name, so the
-classpath's order does not matter. A part that names a file the core does not
-load, or one it already loads, stops the boot. `ORDER.txt` lists the core's
-files alone.
+classpath's order does not matter. A part stops the boot if the file it loads
+after is not the core's, if the core already loads the file it carries, or if
+that file is missing from its jar. `ORDER.txt` lists the core's files alone, and
+one of those that is missing stops the boot too. It used to be skipped without a
+word.
+
+**A part may need another.** `xml` needs `html-entities`, as its header says, and
+IMPORT raises an error without it. `swf` reads an LZMA movie only with `lzma`. The
+assertions of Rebol's suite that need two parts name both in
+`needs-an-optional-part.txt`, and the first one's project runs them.
 
 **What a script sees without the part.** `system/modules` has no entry for the
 module and IMPORT raises `cannot-open`, as decision 61 has it for anything left
@@ -5630,8 +5637,9 @@ out. This differs from `./r3-core`, whose table holds the address IMPORT would
 download from. The scheme answers `no-scheme`, as `./r3-core` does.
 
 **What carries them.** The shipped jar and the site carry every part. Android
-and iOS carry none, so `import 'mysql` stopped working there. The site gains
-nothing from MySQL, since a page has no TCP, but one rule for the site is
-simpler than a list.
+and iOS carry none, so `import` of `mysql`, `daytime`, `csv`, `xml`,
+`html-entities`, `plist`, `bbcode`, `wav`, `ico`, `swf` or `pdf` stopped working
+there. The site gains nothing from `mysql` and `daytime`, since a page has no
+TCP, but one rule for the site is simpler than a list.
 
 Goal 30 is the work.

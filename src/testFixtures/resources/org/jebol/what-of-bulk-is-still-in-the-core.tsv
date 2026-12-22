@@ -150,16 +150,6 @@ lib	wheat
 lib	white
 lib	yello
 lib	yellow
-module	bbcode
-module	csv
-module	daytime
-module	html-entities
-module	ico
 module	image-ext
-module	pdf
-module	plist
-module	swf
-module	wav
-module	xml
 scheme	whois
 works	rc4

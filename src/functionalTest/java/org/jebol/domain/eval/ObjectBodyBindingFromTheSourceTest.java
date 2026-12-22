@@ -83,21 +83,4 @@ class ObjectBodyBindingFromTheSourceTest {
                 o: make base [b: a + 1]
                 reduce [o/a o/b]""")).isEqualTo("[1 2]");
     }
-
-    @Test
-    @DisplayName("and the codec that found this reads a WAV back as an object")
-    void theCodecReadsAnObject() {
-        assertThat(answerTo("""
-                import 'wav
-                b: binary #{}
-                binary/write b [
-                    #{52494646} UI32LE 36 #{57415645}
-                    #{666D7420} UI32LE 16
-                    UI16LE 1 UI16LE 1 UI32LE 8000 UI32LE 16000 UI16LE 2 UI16LE 16
-                    #{64617461} UI32LE 4 #{01000200}
-                ]
-                snd: decode 'WAV b/buffer
-                reduce [type? snd snd/rate snd/channels snd/bits]"""))
-                .isEqualTo("[#(object!) 8000 1 16]");
-    }
 }

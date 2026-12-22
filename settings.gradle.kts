@@ -40,7 +40,8 @@ include("desktop", "web", "devtools", "test-targets")
 include("extensions:sqlite", "extensions:postgres")
 
 include("optional:lzw", "optional:crush", "optional:lzav", "optional:lz4", "optional:lzma", "optional:brotli",
-    "optional:mysql")
+    "optional:mysql", "optional:daytime", "optional:csv", "optional:xml", "optional:html-entities", "optional:plist",
+    "optional:bbcode", "optional:wav", "optional:ico", "optional:swf", "optional:pdf")
 
 include(
     "extensions:easing", "extensions:blurhash", "extensions:mathpresso", "extensions:deflate",

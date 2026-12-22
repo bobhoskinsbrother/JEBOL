@@ -32,9 +32,7 @@ mezz-date.reb
 mezz-tag.reb
 codec-braille.reb
 codec-css.reb
-codec-csv.reb
 codec-gzip.reb
-codec-html-entities.reb
 codec-json.reb
 codec-pkix.reb
 codec-ppk.reb
@@ -43,31 +41,23 @@ codec-srt.reb
 codec-ssh-key.reb
 codec-unixtime.reb
 codec-utc-time.reb
-codec-wav.reb
 
 mezz-tail.reb
 
 codec-ar.reb
-codec-bbcode.reb
 codec-der.reb
 codec-crt.reb
-codec-ico.reb
 codec-image.reb
 codec-image-ext.reb
 codec-mime-field.reb
 codec-mime-types.reb
 codec-pdb.reb
-codec-pdf.reb
-codec-plist.reb
 codec-safe.reb
-codec-swf.reb
 codec-tar.reb
-codec-xml.reb
 codec-zip.reb
 dial-draw.reb
 dial-effect.reb
 dial-text.reb
-prot-daytime.reb
 prot-http.reb
 prot-mail.reb
 prot-pop3.reb

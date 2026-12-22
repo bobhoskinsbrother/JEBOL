@@ -29,8 +29,6 @@ class ArchivesWithoutLzmaFromTheSourceTest {
         assertThat(answerTo("checksum " + CarriedArchives.asBinary("test-lzma.zip") + " 'crc32"))
                 .isEqualTo("2205292669");
         assertThat(CarriedArchives.bytes("test-lzma.zip")).hasSize(623);
-        assertThat(CarriedArchives.bytes("test1-deflate.swf")).hasSize(262).startsWith('C', 'W', 'S');
-        assertThat(CarriedArchives.bytes("test2-lzma.swf")).hasSize(252).startsWith('Z', 'W', 'S');
     }
 
     @Test
@@ -92,33 +90,6 @@ class ArchivesWithoutLzmaFromTheSourceTest {
                         "kept" = to string! data/4/2
                     ] false"""))
                     .isEqualTo("[%a.txt %b.txt #(true) #(true)]");
-        }
-    }
-
-    @Nested
-    class Swf {
-
-        private static final String QUIETLY = """
-                import 'swf
-                codecs/swf/verbose: 0
-                """;
-
-        @Test
-        @DisplayName("a zlib-compressed movie decodes, all 25 frames")
-        void decodesCompressedWithZlib() {
-            assertThat(answerTo(withArchive("test1-deflate.swf", QUIETLY + """
-                    movie: decode 'swf bin
-                    movie/header/frames""")))
-                    .isEqualTo("25");
-        }
-
-        @Test
-        @DisplayName("an LZMA-compressed movie is an invalid argument naming lzma, as R3's Core product answers")
-        void refusesCompressedWithLzma() {
-            assertThat(answerTo(withArchive("test2-lzma.swf", QUIETLY + """
-                    raised: try [decode 'swf bin]
-                    reduce [raised/id raised/arg1]""")))
-                    .isEqualTo("[invalid-arg lzma]");
         }
     }
 }

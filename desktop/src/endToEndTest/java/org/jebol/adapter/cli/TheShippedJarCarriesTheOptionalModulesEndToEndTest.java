@@ -15,9 +15,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TheShippedJarCarriesTheOptionalModulesEndToEndTest {
 
     @ParameterizedTest
-    @CsvSource({"mysql, to-sql [1 {a}]"})
-    @DisplayName("the shipped jar imports the module from its optional part, and the words it exports work")
-    void importsTheModule(String name, String use) throws Exception {
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            mysql         | to-sql [1 {a}]                        | (1,'a')
+            csv           | to-csv [1 2]                          | 1,2
+            xml           | first third decode 'xml {<a>b</a>}    | a none b
+            html-entities | decode 'html-entities {&#65;}         | A
+            wav           | length? encode 'wav #(i16! [0 1])     | 48
+            ico           | codecs/ico/identify #{00000100}       | true
+            plist         | codecs/plist/title                    | Property List File Format
+            bbcode        | decode 'bbcode {[b]a[/b]}             | <p><b>a</b></p>
+            swf           | codecs/swf/name                       | swf
+            pdf           | codecs/pdf/name                       | pdf
+            daytime       | system/schemes/daytime/spec/port      | 13
+            """)
+    @DisplayName("the shipped jar imports the module from its optional part, and what it brings works")
+    void importsTheModule(String name, String use, String answer) throws Exception {
         Process running = new ProcessBuilder(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-jar", System.getProperty("jebol.shippedJar"),
@@ -28,6 +40,6 @@ class TheShippedJarCarriesTheOptionalModulesEndToEndTest {
         String printed = new String(running.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
         assertThat(running.waitFor()).isZero();
-        assertThat(printed.lines().toList()).containsExactly("(1,'a')");
+        assertThat(printed.lines().toList()).containsExactly(answer);
     }
 }
