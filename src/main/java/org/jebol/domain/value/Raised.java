@@ -112,7 +112,7 @@ public final class Raised extends RuntimeException {
     }
 
     public static Raised wordNotBound(AnyWordValue word) {
-        return wordNotBound(word.spelling());
+        return of(EvaluationFailure.NOT_DEFINED, word);
     }
 
     public static Raised wordNotBound(String spelling) {
