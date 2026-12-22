@@ -9,12 +9,13 @@ Five rungs are reported, in this order: one side answers a value where the
 other raises; both answer, with different values; both raise, with different
 error ids; the same id with different arguments; the same error with a different
 `near` or `where`. Cases the allowlist names are counted, not reported, and an
-allowlist line nothing matched is reported too. JEBOL runs with R3's six Bulk
-compressors on its class path, as ./r3-head is a Bulk build.
+allowlist line nothing matched is reported too. JEBOL runs with its optional
+parts on its class path, as ./r3-head is a Bulk build.
 
     ./gradlew testFixturesClasses :desktop:testFixturesClasses :test-targets:classes \
         :optional:brotli:classes :optional:crush:classes :optional:lz4:classes \
-        :optional:lzav:classes :optional:lzma:classes :optional:lzw:classes
+        :optional:lzav:classes :optional:lzma:classes :optional:lzw:classes \
+        :optional:mysql:classes
     python3 scripts/mutation-sweep.py [--files lexer,series] [--per-seed 20] [--jobs 3]
 
 The round is written to build/mutation-sweep/<time>/, with `differences.tsv`.
@@ -50,7 +51,7 @@ CLASSES = ":".join(os.path.join(REPO, part) for part in [
     "desktop/build/resources/testFixtures",
     "test-targets/build/classes/java/main",
 ] + [os.path.join(REPO, "optional", name, "build", part)
-     for name in ["brotli", "crush", "lz4", "lzav", "lzma", "lzw"]
+     for name in ["brotli", "crush", "lz4", "lzav", "lzma", "lzw", "mysql"]
      for part in ["classes/java/main", "resources/main"]])
 CARRIED = ["mutation-harness.r3", "mutate.r3", "mutation-run.r3", "mutation-excluded-words.txt"]
 DIFFERS_EVERY_RUN = [

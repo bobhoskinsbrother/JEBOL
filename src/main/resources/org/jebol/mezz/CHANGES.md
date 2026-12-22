@@ -42,12 +42,10 @@ the prelude instead.
   its lib list because it reaches them through IMPORT. JEBOL has no IMPORT for
   them yet, so a codec that is not booted cannot be reached at all. Each
   registers itself through REGISTER-CODEC, which `sys-codec.reb` exports.
-- **`prot-mysql.reb` loads before the system object is sealed,** not with the
-  other protocols. It ends with `put system/catalog/errors 'MySQL make object!
-  [...]`, and PROTECT-SYSTEM protects `system/catalog` deeply, so loading it
-  afterwards stops the file on that line and leaves JEBOL without the MySQL
-  error category. Rebol never meets this, since it imports the file long after
-  boot.
+- **An optional part's file is not in `ORDER.txt`.** The part names its file and
+  the file here that it loads after, through `OptionalLibraryFile`, and
+  `LibraryOrder` puts it there. Two that follow the same file load by name. The
+  file is kept at the same path in the part's own jar, `org/jebol/mezz/`.
 - **`mezz-tail.reb` is the last of what Rebol boots, and comes before the
   on-demand imports.** It sets the three aliases the rest of the library reads
   (`codecs: :system/codecs` among them) and then calls PROTECT-SYSTEM. Sealing
@@ -69,7 +67,7 @@ the prelude instead.
 - **`sys-ports-midi.reb` is the last sys file,** because Rebol's include-midi
   option appends it to mezz-sys-files. It ends with `append/only system/schemes
   [...]`, which only works while `system/schemes` is still a block: init-schemes,
-  run just before `prot-mysql.reb`, makes `system/schemes` an object. Loaded any
+  run just before `mezz-tail.reb`, makes `system/schemes` an object. Loaded any
   later, appending a block of set-words to the object writes each set-word in as
   though it were a scheme.
 

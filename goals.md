@@ -17,6 +17,65 @@ ones below the line wait until those are done.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
 
+### 30. Everything only R3's Bulk product has becomes optional
+
+The owner, 2026-12-22: this comes first, before the security goal.
+
+The core is meant to be R3's Core product (decision 74). The rest of what R3's
+Bulk adds moves to `optional/` (decision 99, which says how a part carries a
+REBOL file). The six compressors and `prot-mysql` have moved.
+
+What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
+`include-rebol-core`, still to move:
+
+- *Protocols:* `prot-whois`, `prot-daytime`.
+- *Codecs:* pdf (with the PNG `filter` and `unfilter` natives), swf, bbcode,
+  html-entities, csv, xml, wav, ico, plist, and the image codecs.
+- *REBOL files:* `mezz-colors`, `prebol`.
+- *Natives and methods:* the image natives, `delect`, `form-oid`, base 36 and
+  base 85, the MD4, RIPEMD-160 and SHA3 checksums.
+- *Ciphers and curves:* DES, RC4, ARIA, Camellia, ChaCha20,
+  ChaCha20-Poly1305, the CCM and CBC modes, and the Koblitz and Brainpool
+  curves.
+- *Devices:* view, audio, midi, serial.
+
+**The exact list is `what-only-r3-bulk-holds.tsv`,** 174 entries by which
+`./r3-head` exceeds `./r3-core`, written by `scripts/what-bulk-adds.py`.
+What JEBOL's core still holds is in `what-of-bulk-is-still-in-the-core.tsv`,
+165 entries. Two more are in neither file's reach: `request-color` is not a
+native here, and `prebol` is served by address like `httpd`, its file still in
+the core jar. `WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` fails if the core gains an
+entry, or loses one while the list still names it, so each move takes its
+lines out of that file.
+
+R3's own Linux Core and Bulk have no view, audio or MIDI, which are for other
+systems, so the transcript cannot show those three. The image file codecs are
+Bulk too: R3's Linux Core reads no PNG, GIF, JPEG, BMP or QOI.
+
+1. *The mechanism.* An optional part can carry a compression method or a REBOL
+   file. It has to carry natives, a codec in Java, a cipher or a checksum as
+   well, without the core naming any of them.
+2. *What a script sees without a part,* read from `./r3-core`. ENBASE with base
+   36 or 85 raises `feature-na`, and RC4 raises an error though its word is
+   still there. An absent module is settled:
+   `AModuleInAnAbsentOptionalPartFromTheSourceTest` gains a row for each.
+3. *What the core itself uses.* A part that the core, the window, the web page
+   or TLS depends on is found before it moves. Of the REBOL files, `r3-gui`
+   uses `delect`, and `codec-der` uses `form-oid` but has its own when it is
+   missing. The Java is still to be searched.
+4. *The moves,* the other REBOL files next, each with its tests, and with
+   Rebol's suite run both ways as the compressors' is.
+
+The shipped desktop jar merges every part, so its scripts see no change. What
+the site and the Android and iOS apps carry is written down for each part.
+
+The other modules, `httpd`, `websocket` and `github` among them, are in
+neither product: R3 downloads them. They are outside this goal.
+
+**Done when** a test shows the core has nothing that `./r3-core` lacks, other
+than what `docs/standing.md` names on purpose, and every part passes its own
+tests and its share of Rebol's suite.
+
 ### 28. Look for security holes, starting where bytes come in
 
 JEBOL reads things a stranger can write: scripts, web pages, images,
@@ -107,6 +166,154 @@ servers and files the tests make, never a live site.
 A hole is fixed when it is found, with a test that fails without the fix. One
 that R3 has too is still fixed, and goes in `docs/standing.md` as a
 difference on purpose.
+
+**The plan, agreed by the owner on 2026-12-22.** Each step goes spec, failing
+tests, fix, then the note in `docs/standing.md` where JEBOL now differs from
+R3.
+
+1. *The trust page*, `docs/security.md`. With it, correct
+   `docs/access.html`, which says SECURE can only restrict access further. A
+   script can undo its own `secure [file throw]` with `secure [file allow]`,
+   as in R3, unless it also sets `secure [secure throw]`.
+2. *The network.* Close the holes listed below, `httpd`'s request limit first,
+   since one request ends the server. Then review what has not been read yet:
+   the TLS session, the rest of the certificate code, Postgres, the other
+   protocols and the `websocket` client. MySQL is last, in `optional/mysql`,
+   where goal 30 will have put it.
+3. *Decoders.* The GIF below, then the byte fuzzer.
+4. *The confinement.* Every native and port that reaches the machine, each
+   checked against `secure`, the grants and `--root`.
+5. *Paths 4 to 7*, in their order above.
+
+**Three behaviours the owner chose, 2026-12-22.** Each differs from R3, and
+Rebol's own suite asserts none of them.
+
+- `secure`'s file rule covers `delete` and `rename`, as writes. Both of
+  `rename`'s names are checked.
+- `httpd` listens only on this machine unless its spec opens it to the
+  network. What serves to a phone has to set that.
+- A redirect from https to http is refused with a catchable error.
+
+**How the network fixes are tested.** Every server is one the test starts.
+
+- *Https to http:* the local TLS server
+  `UntrustedServersAtTheCommandLineEndToEndTest` uses, with a certificate from
+  the test root, redirects to a plain http server in the same test. The script
+  gets the error, and the http server receives no request. No Docker.
+- *Credentials across a redirect:* two servers in one test, reached as
+  `127.0.0.1` and `localhost`, so that they are two hosts.
+- *Hostile database replies:* a fake server, since a real one never sends
+  them. `hostile_mysql.py` holds the packets.
+- *MySQL in ordinary use:* a real server in Docker, beside the Postgres tests:
+  sign in, query, read the rows. The client knows only `native_password`,
+  which MySQL 8.4 turns off by default and 9.0 removed, so the image has to be
+  8.0 or a MariaDB. No test connects it to a server today.
+- *Request smuggling:* a real nginx in Docker in front of `httpd`, since it
+  takes two servers that disagree about where a request ends.
+
+**Holes known and open.** Found on 2026-12-22 by running JEBOL against hostile
+servers and files on this machine, except where marked as read only. The
+probes are in `spikes/security`, which git ignores: `hostile_http.py`,
+`hostile_httpd.py`, `hostile_mysql.py`, `decoders.py` and `second.py`. Each
+becomes a test with its fix.
+
+- `httpd` puts no limit on a request. One whose header never ended used up a
+  256 MB heap after about 6 MB and 18 seconds, and the server exited. Not tried
+  in R3. The whole buffer is searched again at each read.
+- `httpd` listens on every address. Seen with `ss`.
+- *Read only:* `httpd` gives a client fifteen more seconds at each read, so
+  one that sends a byte at a time holds its connection for ever.
+- *Read only:* `httpd` ignores `Transfer-Encoding`. A request with both that
+  and `Content-Length` was answered 200 where it should be refused.
+- *Read only:* `httpd`'s websocket takes a frame of any declared length up to
+  64 bits, takes unmasked frames, and never looks at `Origin`. The
+  `websocket` client puts no limit on a frame either.
+- *Read only:* the http client puts no limit on a reply's header, body or
+  chunks.
+- `httpd` serves a file outside its root through a symbolic link inside it.
+  Not tried in R3.
+- A GIF that claims 65535 by 65535 pixels ends JEBOL with an uncaught
+  `NegativeArraySizeException` from `LzwDecoder`: the width times the height
+  overflows an `int`, and `try` does not catch it. R3 segfaults.
+- A redirect to another host is sent the first request's headers,
+  `Authorization` and API keys included. R3 does the same. *Read only:* the
+  first host's `Cookie` goes with them, since `make-http-request` puts it into
+  the same headers.
+- `system/options/http-redirects` does not stop a redirect loop when the
+  server closes each connection: `do-redirect` opens the port again, which
+  sets the count back to nought. One `read` made 9,985 requests in ten
+  seconds. R3 does the same.
+- A line break in a header's value adds a header to the request. One in a
+  url's path is escaped. R3 does the same.
+- A cookie's `Secure` and `Path` are stored and never applied, so it is sent
+  over http and to every path. R3 does the same.
+- `secure [file throw]` allows `delete` and `rename`. R3 does the same.
+- *Read only:* `set-cookies` takes any `Domain`, so one site can set another's
+  cookie.
+- *Read only:* `httpd`'s folder listing writes file names into the page
+  unescaped.
+- *Read only:* `JavaCertificateAuthority` does not check that a certificate
+  was issued for a server.
+
+*In `prot-mysql.reb`*, R3's own client, put to a fake server on 2026-12-22:
+
+- A query string that starts with `[` is loaded and evaluated as REBOL, so
+  text from outside passed to `send-sql` can run code. R3 does the same.
+- `to-sql` leaves a `char!` unescaped, so `#"'"` reaches the query as a bare
+  quote. Seen in R3; JEBOL hung before it sent the query.
+- It tells every server it accepts `LOAD DATA LOCAL`, which lets a server ask
+  for any file by path. Nothing is sent today, in JEBOL or R3, only because
+  `file-name` is never declared and the reply raises `not-defined`. Refuse the
+  request and stop offering it, rather than declare the word.
+- *Read only:* it never uses TLS, so queries and rows cross the network in the
+  clear, and it offers several statements in one query, which makes an
+  injection worse.
+- It takes any sign-in reply but an error as success. A server that asked for
+  `caching_sha2_password` was reported as connected, in JEBOL and R3.
+- *Read only:* it puts no limit on a reply made of several packets, and a
+  field's declared length can run on into the packets after its own.
+
+*Read only, in the other protocols:* `prot-smtp.reb` puts addresses into its
+commands with no check for a line break, and can fetch `http://ifconfig.me/ip`
+for the name it greets with, which tells a stranger's site and trusts its
+answer. `prot-pop3.reb` runs `load` on the server's replies, and what `load`
+does with a hostile one is to be checked. `do-thru` runs a cached script with no
+checksum.
+
+**The bundled REBOL files that do input or output**, each to be reviewed:
+`prot-http`, `prot-tls`, `prot-smtp`, `prot-mail`, `prot-pop3`, `prot-mysql`,
+`prot-whois`, `prot-rdap`, `prot-daytime`; and the modules `httpd`,
+`websocket`, `webdriver`, `github`, `spotify`, `thru-cache`, `upgrade`,
+`scheduler`, `prebol` and `identify`. Of the protocols, a search found tests
+that talk to a server for http, TLS and SMTP alone.
+
+Defects that turned up beside them, not holes in themselves:
+
+- Of two `Set-Cookie` headers in one reply JEBOL keeps one, and R3 keeps both.
+- JEBOL's MySQL client sometimes hangs after it connects, before the first
+  query is sent: two of six runs, one at a time. R3 never did.
+- The zip codec reports a CRC failure for a sound file whose CRC is above
+  2^31, comparing a signed number with an unsigned one. R3 does the same.
+- `read` of a gzip reply too big to unpack returns the packed bytes and raises
+  nothing. Not tried in R3.
+- An http reply with no status line raises `cannot compare`, not a protocol
+  error. R3 does the same.
+- XML nested 200,000 deep, and a DOCTYPE with entities, answer differently in
+  JEBOL and `./r3-head`. Not looked into.
+
+**Tried and held:** `..` out of `httpd`'s root, plain, escaped once and
+escaped twice; a negative `Content-Length`; an oversized chunk; blocks, JSON
+and XML nested 200,000 deep; a 1 GB gzip bomb; and XML's external and
+expanding entities. Each still needs its test. Those `httpd` paths were tried
+on Linux alone, so a backslash on Windows is still to try. `decode 'zip` and
+`decode 'tar` return `../../x` and absolute names as they stand, so the trust
+page has to say that the caller checks them.
+
+**Tried and proved nothing, so still open:** a PNG of 60,000 by 60,000 pixels
+and a BMP of 2^30 by 2^30 were refused for having no codec before their sizes
+were read, because the files were not sound enough to be recognised. A DER
+length past the end gave a warning and a partial result where it may need to
+be an error.
 
 **Done when** the trust page is written, each path above has a list of what
 was checked and by which test, the byte fuzzer runs from `scripts/` and finds

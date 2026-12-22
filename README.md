@@ -109,7 +109,7 @@ android/         the Android runtime and app, a build of its own
 ios/             the iOS runtime and app, experimental: Java compiled to C by TeaVM
 devtools/        jebol-devtools, the Gradle plugin that packages an app
 extensions/      the extension jars: SQLite, Postgres and R3's own
-optional/        R3's Bulk compressors, which the core leaves out
+optional/        what only R3's Bulk product has, which the core leaves out
 test-targets/    where a test runs, said with @RunsOn
 examples/        apps: the 2010 R3 GUI demo, an app of one's own
 editors/         Rebol.tmbundle, REBOL highlighting for IntelliJ and VS Code

@@ -15,7 +15,6 @@ import org.jebol.domain.value.ErrorValue;
 import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ModuleValue;
 import org.jebol.domain.value.ObjectValue;
-import org.jebol.domain.value.TextLines;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.WordValue;
 
@@ -53,11 +52,13 @@ final class RebolLibraryLoader {
     private final SystemPaths systemPaths;
     private final Consumer<String> runStep;
     private final Map<String, String> borrowedLoadFailures = new LinkedHashMap<>();
+    private final List<String> libraryOrder;
     private boolean schemesAreRegistered;
 
     RebolLibraryLoader(RebolFiles rebolFiles, Context systemContext,
                        Context systemInternals, Consumer<String> runStep) {
         this.rebolFiles = rebolFiles;
+        this.libraryOrder = LibraryOrder.arrange(rebolFiles.orderTxt().textSource(), OptionalLibraryFiles.found());
         this.systemContext = systemContext;
         this.systemInternals = systemInternals;
         this.systemPaths = new SystemPaths(systemContext);
@@ -88,7 +89,7 @@ final class RebolLibraryLoader {
         declareEverySystemWordBeforeBindingAny();
         declareEveryLibraryWordBeforeBindingAny();
         declareWordsPreludeSets();
-        for (String entry : borrowedFileNames()) {
+        for (String entry : libraryOrder) {
             loadBorrowed(evaluator, entry);
         }
         runBootStep(rebolFiles.qoiCodec());
@@ -116,9 +117,9 @@ final class RebolLibraryLoader {
     }
 
     private void loadBorrowed(Evaluator evaluator, String entry) {
-        String name = readFileNameIn(entry);
+        String name = LibraryOrder.fileNameIn(entry);
         RebolFile borrowed = rebolFiles.mezzDir(name);
-        if (borrowed.equals(rebolFiles.protMysql())) {
+        if (borrowed.equals(rebolFiles.mezzTail())) {
             registerSchemes();
         }
         if (!borrowed.exists()) {
@@ -174,8 +175,8 @@ final class RebolLibraryLoader {
     }
 
     private void declareEveryLibraryWordBeforeBindingAny() {
-        for (String entry : borrowedFileNames()) {
-            String name = readFileNameIn(entry);
+        for (String entry : libraryOrder) {
+            String name = LibraryOrder.fileNameIn(entry);
             if (entry.endsWith(INTO_SYS) || isProtocolAndSoModuleWhateverItsHeaderSays(name)) {
                 continue;
             }
@@ -188,11 +189,11 @@ final class RebolLibraryLoader {
     }
 
     private void declareEverySystemWordBeforeBindingAny() {
-        for (String entry : borrowedFileNames()) {
+        for (String entry : libraryOrder) {
             if (!entry.endsWith(INTO_SYS)) {
                 continue;
             }
-            RebolFile borrowed = rebolFiles.mezzDir(readFileNameIn(entry));
+            RebolFile borrowed = rebolFiles.mezzDir(LibraryOrder.fileNameIn(entry));
             if (borrowed.isLibraryFile()) {
                 declareSetWordsOf(borrowed.readLibraryFile().body(), systemInternals,
                         AssignmentMayLand.HERE_ONLY_SHADOWING_WHATEVER_IS_ABOVE);
@@ -270,17 +271,6 @@ final class RebolLibraryLoader {
 
     private boolean isProtocolAndSoModuleWhateverItsHeaderSays(String fileName) {
         return fileName.startsWith("prot-");
-    }
-
-    private List<String> borrowedFileNames() {
-        return TextLines.of(rebolFiles.orderTxt().textSource()).stream()
-                .map(String::strip)
-                .filter(line -> !line.isEmpty() && !line.startsWith("#")).collect(Lists.snapshot());
-    }
-
-    private String readFileNameIn(String entry) {
-        int marker = entry.indexOf("->");
-        return marker < 0 ? entry : entry.substring(0, marker).strip();
     }
 
     private Optional<byte[]> readBundledModule(String name) {
