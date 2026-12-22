@@ -109,6 +109,13 @@ class TheTwoJarsEndToEndTest {
     }
 
     @Test
+    @DisplayName("each says which it is in system/product, as R3's two products do")
+    void namesItsProduct() throws Exception {
+        assertThat(linesPrintedBy(jar(CORE), "print system/product")).containsExactly("Core");
+        assertThat(linesPrintedBy(jar(FULL), "print system/product")).containsExactly("Bulk");
+    }
+
+    @Test
     @DisplayName("jebol-core holds nothing of the page's, and says which jar has it when a page is asked for")
     void leavesPageToFull() throws Exception {
         assertThat(entriesOf(jar(CORE))).noneMatch(entry -> entry.startsWith("org/jebol/adapter/web/"));

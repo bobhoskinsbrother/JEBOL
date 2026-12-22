@@ -56,7 +56,7 @@ public final class SystemObject {
         system.register("state", makeState());
         system.register("version", lib.version().numbered());
         system.register("platform", WordValue.of(machine.operatingSystem()));
-        system.register("product", WordValue.of(RebolVersion.PRODUCT));
+        system.register("product", WordValue.of(RebolVersion.product()));
         system.register("build", RebolVersion.build());
         system.register("license", NoneValue.none());
         system.register("modules", makeModules());

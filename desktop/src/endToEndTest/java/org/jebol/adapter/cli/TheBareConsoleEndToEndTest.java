@@ -81,7 +81,7 @@ class TheBareConsoleEndToEndTest {
         assertThat(session.exitStatus()).isZero();
         assertThat(session.printed())
                 .isEqualTo(openASessionIn(directory, "", "--do", "print version").printed())
-                .startsWith("REBOL/core 3.22.5 (JEBOL port)\nBuild:        java-21 (javac-21, ")
+                .startsWith("REBOL/Bulk 3.22.5 (JEBOL port)\nBuild:        java-21 (javac-21, ")
                 .endsWith("""
                          UTC)
                         Copyright (c) 2012 REBOL Technologies
@@ -129,7 +129,7 @@ class TheBareConsoleEndToEndTest {
                 """);
 
         assertThat(session.printed())
-                .contains("REBOL/core 3.22.5 (JEBOL port)")
+                .contains("REBOL/Bulk 3.22.5 (JEBOL port)")
                 .contains("2012 REBOL Technologies", "2012-2026 Rebol Open Source Contributors")
                 .contains("https://github.com/bobhoskinsbrother/JEBOL")
                 .doesNotContain("https://github.com/Oldes/Rebol3")
