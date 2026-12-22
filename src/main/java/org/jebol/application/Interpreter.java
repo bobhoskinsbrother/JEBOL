@@ -55,6 +55,8 @@ public final class Interpreter {
     private volatile long deadlineNanos = Long.MAX_VALUE;
     private final List<ExtensionReport> extensionReports;
 
+    private static final Set<String> WORDS_OF_USER_ALONE = Set.of("rebol", "lib-local");
+
     private Context userContext;
     private String sharedRoot = "";
 
@@ -102,6 +104,7 @@ public final class Interpreter {
         library.declareSystemObject(evaluator);
         publishUserContext();
         library.load(evaluator);
+        refreshUserWordsFromLibrary();
         declareLauncherAfterLibraryLoads();
         declareApp(DeclaredApp.NONE);
         library.registerSchemes();
@@ -190,6 +193,14 @@ public final class Interpreter {
             context.register("user", user);
             registerContextWithRebolAndLibLocal(system, user);
         }
+    }
+
+    private void refreshUserWordsFromLibrary() {
+        userContext.listFieldsExceptSelf().keySet().stream()
+                .filter(name -> !WORDS_OF_USER_ALONE.contains(name))
+                .filter(systemContext::hasItsOwnSlotFor)
+                .forEach(name -> userContext.findSlotFor(name)
+                        .setValue(systemContext.findSlotFor(name).value()));
     }
 
     private void registerContextWithRebolAndLibLocal(ObjectValue system, ObjectValue user) {

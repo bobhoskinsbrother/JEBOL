@@ -88,6 +88,7 @@ public final class Arithmetic {
                     (long) ((magnitude + HALF_NANOSECOND_IN_SECONDS) * NANOSECONDS_IN_SECOND));
             case MoneyValue ignored -> new MoneyValue(new Deci(magnitude));
             case IntegerValue ignored -> IntegerValue.of((long) magnitude);
+            case PercentValue ignored -> PercentValue.of(magnitude);
             default -> DecimalValue.of(magnitude);
         };
     }

@@ -139,18 +139,16 @@ no new branch and no new difference ends the search for that seed set.
 
 **The order:**
 
-The first three rungs are built and run over the suite's seeds:
+All five rungs are built and run over the suite's seeds:
 `scripts/mutation-sweep.py`, with every difference left on them named in
 `mutation-allowlist.txt`. What was found is in `scripts/edge-cases.txt` and
 its transcript, read by a test. What is left:
 
 1. Shrinking.
-2. The last two rungs, the same id with different arguments and a different
-   `near`, triaged as they come in. Each new kind of difference is either
+2. The corpus and the library as seeds. Each new kind of difference is either
    fixed under the zero-bug rule or, if it is deliberate, given an allowlist
-   line that names its decision.
-3. The corpus and the library as seeds.
-4. gcov on `r3-head`, the list of unreached branches, and coverage-guided
+   line that names its reason.
+3. gcov on `r3-head`, the list of unreached branches, and coverage-guided
    seeding.
 
 **Done when** a full round over every seed set has no unexplained

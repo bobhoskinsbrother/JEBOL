@@ -272,6 +272,20 @@ public record TupleValue(int[] segments) implements Value, PathTarget {
         }
 
         @Override
+        public Value construct(List<Value> contents, Construction construction) {
+            if (!contents.stream().allMatch(TupleDatatype::isSegment)) {
+                throw refuseConstruction(contents);
+            }
+            return construction.make(this, BlockValue.of(contents));
+        }
+
+        private static boolean isSegment(Value written) {
+            return written instanceof IntegerValue
+                    || written instanceof CharacterValue
+                    || written instanceof DecimalValue;
+        }
+
+        @Override
         protected Value build(Conversion asking, Value from, Maker maker) {
             return switch (from) {
                 case TupleValue already -> already;

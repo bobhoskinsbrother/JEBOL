@@ -6,7 +6,6 @@ import org.jebol.domain.value.*;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -14,8 +13,6 @@ import java.util.Set;
 public class RoundAction extends DefaultNative implements ActionValue {
 
     private static final int DIGITS_DECIMAL_KEEPS = 15;
-
-    private static final double HALFWAY = 0.5;
 
     private static final double PERCENT_STEP = 0.01;
 
@@ -41,7 +38,7 @@ public class RoundAction extends DefaultNative implements ActionValue {
             Value subject = arguments.get(0);
             Optional<Value> scale = refinementArgument("to", 0, arguments, refinements);
             if (subject instanceof TimeValue time) {
-                return roundTime(time, scale);
+                return roundTime(time, scale, refinements);
             }
             scale.filter(TimeValue.class::isInstance).ifPresent(step -> {
                 throw Raised.of(EvaluationFailure.INVALID_ARG, step);
@@ -57,11 +54,7 @@ public class RoundAction extends DefaultNative implements ActionValue {
             if (subject instanceof AnyDecimalValue) {
                 return roundDecimal(subject, scale, refinements);
             }
-            double value = Comparison.asDouble(subject);
-            if (scale.isEmpty()) {
-                return roundKeepingDatatype(subject, roundBy(value, refinements));
-            }
-            return roundToMultiple(subject, value, scale.get());
+            return roundInteger(((IntegerValue) subject).magnitude(), scale, refinements);
         };
     }
 
@@ -129,91 +122,41 @@ public class RoundAction extends DefaultNative implements ActionValue {
 
     private static final MoneyCoercion MONEY = new MoneyCoercion();
 
-    private Value roundToMultiple(Value subject, double value, Value step) {
-        double multiple = Comparison.asDouble(step);
-        if (multiple == 0) {
-            if (step.datatype() == IntegerValue.TYPE && subject.datatype() == IntegerValue.TYPE) {
-                throw Raised.of(EvaluationFailure.ZERO_DIVIDE);
-            }
-            return roundToScalesDatatype(step, value);
-        }
-        return roundToScalesDatatype(step, roundHalfAway(value / multiple) * multiple);
+    private Value roundInteger(long number, Optional<Value> scale, Set<String> refinements) {
+        return scale.map(step -> switch (step) {
+            case IntegerValue(long multiple) ->
+                    IntegerValue.of(IntegerRounding.round(number, refinements, multiple));
+            case PercentValue multiple ->
+                    PercentValue.of(DecimalRounding.round(number, refinements, multiple.quantity()));
+            case DecimalValue multiple ->
+                    DecimalValue.of(DecimalRounding.round(number, refinements, multiple.quantity()));
+            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, step);
+        }).orElseGet(() -> IntegerValue.of(number));
     }
 
-    private Value roundTime(TimeValue time, Optional<Value> scale) {
-        if (scale.isEmpty()) {
-            return TimeValue.ofNanoseconds(Math.round(
-                    (double) time.nanoseconds() / TimeValue.NANOSECONDS_PER_SECOND)
-                    * TimeValue.NANOSECONDS_PER_SECOND);
-        }
-        if (scale.get() instanceof TimeValue(long nanoseconds)) {
-            return TimeValue.ofNanoseconds(nanoseconds == 0
-                    ? time.nanoseconds()
-                    : Math.round((double) time.nanoseconds() / nanoseconds) * nanoseconds);
-        }
-        if (!(scale.get() instanceof IntegerValue || scale.get() instanceof DecimalValue)) {
-            throw Raised.of(EvaluationFailure.INVALID_ARG, scale.get());
-        }
-        if (scale.get() instanceof IntegerValue(long wholeSeconds) && wholeSeconds == 0) {
-            throw Raised.of(EvaluationFailure.ZERO_DIVIDE);
-        }
-        double stepSeconds = Comparison.asDouble(scale.get());
-        double seconds = (double) time.nanoseconds() / TimeValue.NANOSECONDS_PER_SECOND;
-        double rounded = stepSeconds == 0
-                ? seconds
-                : Math.round(seconds / stepSeconds) * stepSeconds;
-        return scale.get() instanceof IntegerValue
-                ? IntegerValue.of(Math.round(rounded))
-                : DecimalValue.of(rounded);
+    private Value roundTime(TimeValue time, Optional<Value> scale, Set<String> refinements) {
+        long nanoseconds = time.nanoseconds();
+        return scale.map(step -> switch (step) {
+            case TimeValue(long multiple) ->
+                    TimeValue.ofNanoseconds(IntegerRounding.round(nanoseconds, refinements, multiple));
+            case DecimalValue multiple -> DecimalValue.of(DecimalRounding.round(nanoseconds, refinements,
+                    multiple.quantity() * TimeValue.NANOSECONDS_PER_SECOND) / TimeValue.NANOSECONDS_PER_SECOND);
+            case IntegerValue(long wholeSeconds) -> IntegerValue.of(roundToWholeSeconds(nanoseconds, wholeSeconds));
+            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, step);
+        }).orElseGet(() -> TimeValue.ofNanoseconds(
+                IntegerRounding.round(nanoseconds, refinements, TimeValue.NANOSECONDS_PER_SECOND)));
     }
 
-    private Value roundKeepingDatatype(Value subject, double rounded) {
-        return switch (subject) {
-            case MoneyValue amount -> amount.amountTo(BigDecimal.valueOf(rounded));
-            case PercentValue ignored -> PercentValue.of(rounded);
-            case IntegerValue ignored -> IntegerValue.of((long) rounded);
-            default -> DecimalValue.of(rounded);
-        };
-    }
-
-    private Value roundToScalesDatatype(Value scale, double rounded) {
-        return switch (scale) {
-            case MoneyValue amount -> amount.amountTo(BigDecimal.valueOf(rounded));
-            case IntegerValue ignored -> IntegerValue.of((long) rounded);
-            case PercentValue ignored -> PercentValue.of(toFifteenDigits(rounded));
-            default -> DecimalValue.of(rounded);
-        };
+    private static long roundToWholeSeconds(long nanoseconds, long wholeSeconds) {
+        if (wholeSeconds < Integer.MIN_VALUE || wholeSeconds > Integer.MAX_VALUE) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(wholeSeconds));
+        }
+        return IntegerRounding.round(nanoseconds, Set.of(), wholeSeconds * TimeValue.NANOSECONDS_PER_SECOND)
+                / TimeValue.NANOSECONDS_PER_SECOND;
     }
 
     private double toFifteenDigits(double rounded) {
         return new BigDecimal(rounded).round(new MathContext(DIGITS_DECIMAL_KEEPS))
                 .doubleValue();
-    }
-
-    private double roundBy(double value, Set<String> refinements) {
-        if (refinements.contains("down")) {
-            return value < 0 ? Math.ceil(value) : Math.floor(value);
-        }
-        if (refinements.contains("floor")) {
-            return Math.floor(value);
-        }
-        if (refinements.contains("ceiling")) {
-            return Math.ceil(value);
-        }
-        if (refinements.contains("even")) {
-            return Math.rint(value);
-        }
-        double fraction = Math.abs(value - (long) value);
-        if (refinements.contains("half-down") && fraction == HALFWAY) {
-            return value < 0 ? Math.ceil(value) : Math.floor(value);
-        }
-        if (refinements.contains("half-ceiling") && fraction == HALFWAY) {
-            return Math.ceil(value);
-        }
-        return roundHalfAway(value);
-    }
-
-    private double roundHalfAway(double value) {
-        return BigDecimal.valueOf(value).setScale(0, RoundingMode.HALF_UP).doubleValue();
     }
 }

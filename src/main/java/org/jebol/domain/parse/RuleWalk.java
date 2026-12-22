@@ -315,30 +315,32 @@ final class RuleWalk {
             case "set" -> {
                 at++;
                 AnyWordValue word = ParseTargets.refuseAnythingButWordOrSetWord(nextRuleOrEnd());
-                parser.assign(word, BlockValue.of(List.of()));
-                openCollection(Collecting.Destination.NEW_BLOCK, word);
+                BlockValue collected = BlockValue.of(List.of());
+                parser.assign(word, collected);
+                writeCollectionInto(CollectTarget.insertAt(collected));
             }
-            case "into" -> collectIntoExisting(Collecting.Destination.INTO);
-            case "after" -> collectIntoExisting(Collecting.Destination.AFTER);
-            default -> parser.collecting().start(Collecting.Collection.forResult());
+            case "into" -> writeCollectionInto(CollectTarget.insertAt(readCollectable()));
+            case "after" -> writeCollectionInto(CollectTarget.appendTo(readCollectable()));
+            default -> parser.collecting().startResult();
         }
     }
 
-    private void collectIntoExisting(Collecting.Destination destination) {
+    private RebolSeries readCollectable() {
         at++;
         AnyWordValue word = ParseTargets.refuseAnythingButWordOrGetWord(nextRuleOrEnd());
-        parser.refuseUnlessCollectable(parser.readWord(word));
-        openCollection(destination, word);
+        Value target = parser.readWord(word);
+        parser.refuseUnlessCollectable(target);
+        return (RebolSeries) target;
     }
 
-    private void openCollection(Collecting.Destination destination, AnyWordValue word) {
+    private void writeCollectionInto(CollectTarget target) {
         at++;
-        parser.collecting().start(Collecting.Collection.forWord(destination, word));
+        parser.collecting().startWritingInto(target);
     }
 
     private void closeCollection() {
         if (flags.remove(RuleFlag.COLLECT)) {
-            parser.deliver(parser.collecting().stop());
+            parser.collecting().stop();
         }
     }
 
@@ -353,7 +355,7 @@ final class RuleWalk {
         if (rules.get(at) instanceof ParenValue expression) {
             at++;
             parser.collecting().refuseUnlessOpen();
-            parser.collecting().keep(List.of(parser.evaluateParen(expression)));
+            parser.keep(List.of(parser.evaluateParen(expression)));
             return;
         }
         flags.add(RuleFlag.KEEP);
@@ -463,7 +465,7 @@ final class RuleWalk {
         }
         return input.isBlock()
                 ? input.seekItem(index, target, past)
-                : input.seekText(index, target, past).orElseThrow(() -> rules.get(at) instanceof WordValue
+                : input.seekText(index, target, past).orElseThrow(() -> rules.get(at) instanceof WordValue word && !ParseTargets.isReserved(word)
                         ? Raised.of(EvaluationFailure.PARSE_RULE, target)
                         : refuseCommand());
     }
@@ -567,9 +569,9 @@ final class RuleWalk {
             return;
         }
         if (flags.contains(RuleFlag.COPY)) {
-            parser.collecting().keep(List.of(input.sliceBetween(from, to)));
+            parser.keep(List.of(input.sliceBetween(from, to)));
         } else if (to > from) {
-            parser.collecting().keep(flags.contains(RuleFlag.KEEP_EACH)
+            parser.keep(flags.contains(RuleFlag.KEEP_EACH)
                     ? input.elementsBetween(from, to)
                     : List.of(input.oneOrSliceBetween(from, to)));
         }

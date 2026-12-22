@@ -24,7 +24,7 @@ class EdgeCasesAnswerAsR3DoesTest {
 
     private static final String R3_ANSWERS = "/org/jebol/edge-cases-as-r3-answers.tsv";
 
-    private static final int EXPECTED_CASES = 794;
+    private static final int EXPECTED_CASES = 2349;
 
     private record EdgeCase(String title, String source, String answer) {
 
@@ -36,10 +36,17 @@ class EdgeCasesAnswerAsR3DoesTest {
 
     private static String answerTo(Interpreter interpreter, String source) {
         String asked = String.format("""
+                molded: func [error field /local text] [
+                    either error? try [text: mold/flat get in error field] ["<unmoldable>"] [text]
+                ]
                 case: {%s}
                 set/any 'r try [do case]
                 either error? :r [
-                    ajoin [r/type "/" r/id " " mold/flat r/arg1 " " mold/flat r/arg2]
+                    ajoin [
+                        r/type "/" r/id " " molded r 'arg1 " " molded r 'arg2 " " molded r 'arg3
+                        " near " molded r 'near
+                        " in " mold/flat either find r/where 'try [copy/part r/where find r/where 'try] [r/where]
+                    ]
                 ] [either unset? :r ["unset"] [mold/flat :r]]
                 """, source);
         interpreter.defineNewWordsIn(asked);

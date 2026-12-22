@@ -1,8 +1,19 @@
 package org.jebol.domain.value;
 
+import java.util.List;
+
 public final class PercentValue extends AnyDecimalValue {
 
     public static final AnyDecimalDatatype TYPE = new AnyDecimalDatatype("percent") {
+
+        @Override
+        public Value construct(List<Value> contents, Construction construction) {
+            if (contents.size() != 1 || !(Lists.first(contents) instanceof IntegerValue
+                    || Lists.first(contents) instanceof DecimalValue)) {
+                throw refuseConstruction(contents);
+            }
+            return super.construct(contents, construction);
+        }
 
         @Override
         public AnyDecimalValue wrap(double quantity) {

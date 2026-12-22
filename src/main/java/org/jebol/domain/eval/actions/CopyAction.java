@@ -76,7 +76,7 @@ public class CopyAction extends PortAction {
             throw Raised.of(EvaluationFailure.BAD_REFINES);
         }
         if (!(original instanceof RebolSeries series)) {
-            return refuseDatatype(original);
+            return original.copy(deeply, kinds);
         }
         Value limit = refinementArgument("part", 0, arguments, refinements).orElseThrow();
         if (series instanceof ImageValue picture && limit instanceof PairValue(double x, double y)) {

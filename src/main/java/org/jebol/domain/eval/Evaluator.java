@@ -144,7 +144,7 @@ public final class Evaluator {
                     running.add(withoutAskedRefinements(open.callBeingMade.callee()));
                 }
             }
-            if (!walk.isEmpty() && walk.peekLast().bodyOfAppliedFunction) {
+            if (isApplied(walk)) {
                 findFunctionRunningIn(walk.peekLast().context).ifPresent(running::add);
             }
         }
@@ -164,6 +164,10 @@ public final class Evaluator {
         return Optional.empty();
     }
 
+    private static boolean isApplied(Deque<Frame> walk) {
+        return !walk.isEmpty() && walk.peekLast().appliedTo != null;
+    }
+
     private static final String APPLIED_FUNCTION = "-apply-";
     private static final CallSite APPLY = () -> APPLIED_FUNCTION;
     private static final CallSite CATCH = () -> "catch";
@@ -176,7 +180,7 @@ public final class Evaluator {
                     open.callBeingMade.findNameInBacktrace().ifPresent(named::add);
                 }
             }
-            if (!walk.isEmpty() && walk.peekLast().bodyOfAppliedFunction) {
+            if (isApplied(walk)) {
                 named.add(APPLIED_FUNCTION);
             }
         }
@@ -374,27 +378,97 @@ public final class Evaluator {
     }
 
     public Value applyFunction(Value callee, List<Value> arguments) {
+        return applyFunction(callee, arguments, null);
+    }
+
+    public Value applyFromBlock(Value callee, List<Value> arguments, AnyBlockValue given) {
+        return applyFunction(callee, arguments, given);
+    }
+
+    private Value applyFunction(Value callee, List<Value> arguments, AnyBlockValue given) {
         return switch (callee) {
             case DefinedFunctionValue function -> {
-                List<Parameter> parameters = function.parameters();
-                checkArgumentTypes(parameters, arguments, APPLY);
-                Context locals = function.makeFreshCallFrame();
-                bindArgumentsPositionally(locals, function, arguments);
-                AnyBlockValue running = findBodyThisCallRuns(function, locals);
-                lendFrameToFunction(function, locals);
-                functionsBeingRun.push(new RunningFunction(null, function, locals));
-                try {
-                    yield walk(running, locals, 1, null, APPLIED_FUNCTION_BODY);
-                } catch (ReturnSignal returned) {
-                    yield returned.value();
-                } finally {
-                    handBackFrameTakenOverBy(functionsBeingRun.pop());
-                }
+                checkArgumentTypes(function.parameters(), arguments, APPLY);
+                yield runFunction(function, arguments, given);
             }
-            case NativeValue built -> runNative(built, arguments, systemContext);
+            case NativeValue built when given != null -> {
+                checkArgumentTypes(built.parameters(), built.askedRefinements(), arguments, APPLY,
+                        EVERY_ARGUMENT_IS_CHECKED);
+                yield runWithin(given, () -> runNative(built, arguments, systemContext));
+            }
+            case NativeValue built ->
+                    runNative(built, fillMissingArguments(built, arguments), systemContext);
+            case OperatorValue operator when given != null
+                    && operator.underlying() instanceof NativeValue built -> {
+                checkArgumentTypes(built.parameters(), built.askedRefinements(), arguments, APPLY,
+                        EVERY_ARGUMENT_IS_CHECKED);
+                yield runWithin(given, () -> invokeUnderlying(operator, arguments, systemContext));
+            }
             case OperatorValue operator -> invokeUnderlying(operator, arguments, systemContext);
             default -> throw Raised.of(EvaluationFailure.INVALID_ARG, callee);
         };
+    }
+
+    public Value applyUnchecked(Value callee, List<Value> arguments) {
+        return callee instanceof DefinedFunctionValue function
+                ? runFunction(function, arguments, null)
+                : applyFunction(callee, arguments);
+    }
+
+    public Value applyToRaised(Value handler, Value failure) {
+        CallbackArgument.findParameterRefusing(failure, 0, handler).ifPresent(parameter -> {
+            throw new Raised(ErrorValue.of(
+                    EvaluationFailure.EXPECT_ARG.category(),
+                    EvaluationFailure.EXPECT_ARG.errorId(),
+                    EvaluationFailure.EXPECT_ARG.description(),
+                    handler.datatype(), parameter, failure.datatype()));
+        });
+        return applyUnchecked(handler, List.of(failure));
+    }
+
+    private List<Value> fillMissingArguments(NativeValue built, List<Value> arguments) {
+        long wanted = built.parameters().stream()
+                .filter(parameter -> parameter.consumesArgument()
+                        && isGranted(parameter, built.askedRefinements()))
+                .count();
+        if (arguments.size() >= wanted) {
+            return arguments;
+        }
+        List<Value> filled = new ArrayList<>(arguments);
+        while (filled.size() < wanted) {
+            filled.add(NoneValue.none());
+        }
+        return filled;
+    }
+
+    private Value runFunction(DefinedFunctionValue function, List<Value> arguments, AnyBlockValue given) {
+        Context locals = function.makeFreshCallFrame();
+        bindArgumentsPositionally(locals, function, arguments);
+        AnyBlockValue running = findBodyThisCallRuns(function, locals);
+        lendFrameToFunction(function, locals);
+        functionsBeingRun.push(new RunningFunction(null, function, locals));
+        try {
+            return walk(running, locals, 1, null, given == null ? running : given);
+        } catch (ReturnSignal returned) {
+            return returned.value();
+        } finally {
+            handBackFrameTakenOverBy(functionsBeingRun.pop());
+        }
+    }
+
+    private Value runWithin(AnyBlockValue given, Supplier<Value> call) {
+        Deque<Frame> frames = new ArrayDeque<>();
+        Frame applying = new Frame(given, systemContext, 1);
+        applying.appliedTo = given;
+        frames.push(applying);
+        walksInProgress.push(frames);
+        try {
+            return call.get();
+        } catch (Raised raised) {
+            throw sayWhereItCameFrom(raised, frames);
+        } finally {
+            walksInProgress.pop();
+        }
     }
 
     public Value applyToCaught(Value handler, Value caught, Value carriedName) {
@@ -683,13 +757,11 @@ public final class Evaluator {
         return walk(code, context, depth, sink, ORDINARY_BLOCK);
     }
 
-    private static final boolean ORDINARY_BLOCK = false;
-
-    private static final boolean APPLIED_FUNCTION_BODY = true;
+    private static final AnyBlockValue ORDINARY_BLOCK = null;
 
     private Value walk(AnyBlockValue code, Context context, int depth, ResultSink sink,
-                       boolean bodyOfAppliedFunction) {
-        return walk(code, context, depth, sink, bodyOfAppliedFunction,
+                       AnyBlockValue appliedTo) {
+        return walk(code, context, depth, sink, appliedTo,
                 sink == null ? REFUSES_STRANDED_OPERATOR : FORGIVES_STRANDED_OPERATOR);
     }
 
@@ -702,11 +774,11 @@ public final class Evaluator {
     }
 
     private Value walk(AnyBlockValue code, Context context, int depth, ResultSink sink,
-                       boolean bodyOfAppliedFunction, boolean forgivesStrandedOperator) {
+                       AnyBlockValue appliedTo, boolean forgivesStrandedOperator) {
         Deque<Frame> frames = new ArrayDeque<>();
         Frame root = new Frame(code, context, depth);
         root.sink = sink;
-        root.bodyOfAppliedFunction = bodyOfAppliedFunction;
+        root.appliedTo = appliedTo;
         root.forgivesStrandedOperator = forgivesStrandedOperator;
         frames.push(root);
         int callsOpenBeforeWalk = functionsBeingRun.size();
@@ -811,16 +883,9 @@ public final class Evaluator {
         }
         List<Value> chain = nameEveryCallOpen(frames).stream()
                 .<Value>map(WordValue::of).collect(Lists.snapshot());
-        Value nearest = null;
-        for (Frame open : listEveryCallOpenInnermostFirst(frames)) {
-            PendingCall running = open.callBeingMade;
-            if (nearest == null && running != null && running.startedAt() >= 0) {
-                nearest = open.code.atIndex(running.startedAt()).asBlock();
-            }
-        }
         ErrorValue said = raised.error();
-        if (nearest != null && said.near().isEmpty()) {
-            said = said.placeNear(nearest);
+        if (said.near().isEmpty()) {
+            said = findInnermostCall(frames).map(said::placeNear).orElse(said);
         }
         if (!chain.isEmpty()) {
             said = said.traceThrough(BlockValue.of(chain));
@@ -833,14 +898,19 @@ public final class Evaluator {
         return spoken == escaping.error() ? escaping : new Raised(spoken);
     }
 
-    private List<Frame> listEveryCallOpenInnermostFirst(Deque<Frame> frames) {
-        List<Frame> open = new ArrayList<>(frames);
-        for (Deque<Frame> enclosing : walksInProgress) {
-            if (enclosing != frames) {
-                open.addAll(enclosing);
+    private Optional<Value> findInnermostCall(Deque<Frame> frames) {
+        for (Deque<Frame> walk : listEveryWalkInnermostFirst(frames)) {
+            for (Frame open : walk) {
+                PendingCall running = open.callBeingMade;
+                if (running != null && running.startedAt() >= 0) {
+                    return Optional.of(open.code.atIndex(running.startedAt()).asBlock());
+                }
+            }
+            if (isApplied(walk)) {
+                return Optional.of(walk.peekLast().appliedTo.asBlock());
             }
         }
-        return open;
+        return Optional.empty();
     }
 
     private void push(Deque<Frame> frames, AnyBlockValue code, Context context) {
@@ -916,7 +986,7 @@ public final class Evaluator {
                 push(frames, paren.asBlock(), frame.context);
                 yield StepOutcome.waiting();
             }
-            case GetPathValue path -> StepOutcome.of(select(path.asPath(), frame.context).value());
+            case GetPathValue path -> StepOutcome.of(select(path.asPath(), path, frame.context).value());
             case PathValue path -> evaluatePath(frame, frames, path);
             case SetPathValue path -> evaluateSetPath(frame, path);
             case ErrorValue raised -> throw new Raised(raised);
@@ -1068,7 +1138,7 @@ public final class Evaluator {
     }
 
     public Value pathValueIn(AnyBlockValue path, Context context) {
-        return select(path, context).value();
+        return select(path.asPath(), path, context).value();
     }
 
     private ContextSlot resolve(AnyWordValue word) {
@@ -1134,6 +1204,9 @@ public final class Evaluator {
         if (call.isAssignment()) {
             return assign(call);
         }
+        if (call.isRefused()) {
+            frame.callBeingMade = null;
+        }
         call.raiseRefusal();
         List<Value> ordered = call.listArgumentsInDeclaredOrder();
         return switch (call.callee()) {
@@ -1169,6 +1242,7 @@ public final class Evaluator {
         if (function instanceof OperatorValue) {
             throw Raised.of(EvaluationFailure.INVALID_TYPE, function.datatype());
         }
+        frame.callBeingMade = null;
         return startCall(frame, frames, function, function.datatype());
     }
 
@@ -1874,7 +1948,7 @@ public final class Evaluator {
         private ResultSink sink;
         private boolean stopped;
         private boolean functionBody;
-        private boolean bodyOfAppliedFunction;
+        private AnyBlockValue appliedTo;
         private boolean ranStrandedOperator;
         private boolean forgivesStrandedOperator;
 

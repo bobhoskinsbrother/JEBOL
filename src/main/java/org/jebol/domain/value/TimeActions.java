@@ -84,12 +84,23 @@ public final class TimeActions {
     }
 
     private Value scaleByPlainNumber(Value right, ArithmeticOperation operation) {
+        if (right instanceof IntegerValue(long times)) {
+            return scaleByInteger(times, operation);
+        }
         double by = Comparison.asDouble(right);
         if (operation.divides()) {
             operation.requireNonZeroDivisor(by);
             return TimeValue.ofNanoseconds((long) (span.nanoseconds() / by));
         }
         return TimeValue.ofNanoseconds((long) (span.nanoseconds() * by));
+    }
+
+    private Value scaleByInteger(long times, ArithmeticOperation operation) {
+        if (operation.divides()) {
+            operation.requireNonZeroDivisor(times);
+            return TimeValue.ofNanoseconds(span.nanoseconds() / times);
+        }
+        return TimeValue.ofNanoseconds(requireWithinDurationRange(span.nanoseconds() * times));
     }
 
     private Value addInWholeNanosecondsTo(Value right, ArithmeticOperation operation) {
@@ -127,7 +138,7 @@ public final class TimeActions {
         if (value instanceof IntegerValue(long magnitude)) {
             return magnitude * TimeValue.NANOSECONDS_PER_SECOND;
         }
-        return Math.round(Comparison.asDouble(value) * TimeValue.NANOSECONDS_PER_SECOND);
+        return (long) (Comparison.asDouble(value) * TimeValue.NANOSECONDS_PER_SECOND);
     }
 
     public static long requireWithinDurationRange(long nanoseconds) {

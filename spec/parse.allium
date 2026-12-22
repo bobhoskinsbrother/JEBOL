@@ -968,6 +968,20 @@ rule CollectSetAssignsItsWordBeforeTheRuleRuns {
         and everything_kept_goes_into(the_block_already_assigned)
 }
 
+-- COLLECT INTO and COLLECT AFTER write each value into the series as it is
+-- kept, INTO at the word's position and AFTER at the series' tail, and move
+-- the word's position when the collect ends. So what was kept stays in the series when a
+-- later rule fails or raises. R3 loses its place when these are nested or
+-- given a paren, and JEBOL does not follow it there.
+rule CollectIntoWritesAsItKeeps {
+    when: attempt: ParseAttempt.collect_read
+    requires: the_collect_named_a_series_to_write_into(attempt)
+
+    ensures:
+        each_kept_value_is_in(the_series_named(attempt))
+        and nothing_kept_is_taken_back_when_a_later_rule_fails()
+}
+
 -- KEEP COPY keeps the SERIES the copy produced, not the single value a plain
 -- KEEP would keep.
 --

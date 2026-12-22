@@ -2242,6 +2242,8 @@ rule TheTextIsTheStoredBytesWithEachInvalidSequenceReplaced {
 -- the binary's head, which is one byte early on a binary not at its head and
 -- negative after a pair; JEBOL counts from the binary's position (the owner,
 -- 2026-11-14). Rebol's suite asserts only the id.
+-- Behind a UTF-16 or UTF-32 mark the same holds of units: the argument stands
+-- at the first unit that is not a character, a lone surrogate included.
 rule BytesThatDoNotDecodeAreInvalidUtfToString {
     when: EvaluateCall(to_string, bytes)
     requires: not decodes_as_the_c_decides(bytes)
@@ -5429,6 +5431,44 @@ rule TheSourceRectangleIsReadFromItsHead {
     requires: is_image(target)
     requires: is_image(value)
     ensures: the_pixels_read = value.every_pixel
+}
+
+-- APPEND, INSERT and CHANGE of an image are one function in the C and take the
+-- same refinements. /DUP is a count of times, or a pair naming a rectangle
+-- that is filled with one colour or one alpha; /PART limits a binary to so
+-- many pixels, or an image to a rectangle, and refuses any other source. The
+-- checks run in that order, and before any pixel is written.
+rule ImageModificationTakesDupThenPart {
+    when: ModifyImage(verb, target, value)
+    requires: verb in {append, insert, change}
+
+    ensures: a_block_item_not_a_tuple_fails(error: invalid_arg, argument: the_item)
+    ensures: a_dup_neither_integer_nor_pair_fails(error: invalid_type, argument: the_type_of_dup)
+    ensures: a_part_of_a_colour_or_an_alpha_fails(error: invalid_arg, argument: value)
+    ensures: an_alpha_outside_a_byte_fails(error: out_of_range, argument: value)
+}
+
+-- APPEND and INSERT make room of white opaque pixels and write into it. An
+-- inserted image makes whole rows of room, so what its rectangle does not
+-- cover stays white. An appended one makes room for one pixel a time and has
+-- no row there to write its rectangle on, so the room stays white.
+rule RoomMadeInAnImageIsWhite {
+    when: ModifyImage(verb, target, value)
+    requires: verb in {append, insert}
+
+    ensures: pixels_added = the_repeats * the_pixels_taken
+    ensures: every_added_pixel_not_written_is_white_and_opaque()
+}
+
+-- /ONLY leaves alpha alone under CHANGE, for a tuple and a binary. A block of
+-- tuples writes its alpha whatever is asked.
+rule ChangeOnlyLeavesAlphaAlone {
+    when: ModifyImage(verb, target, value)
+    requires: verb = change
+    requires: refinement_asked(only)
+    requires: not is_block(value)
+
+    ensures: every_alpha = unchanged
 }
 
 -- And the position answered back moves by one pixel, not by the size of the
@@ -17998,4 +18038,180 @@ rule EntabKeepsSpacesPendingAtTheEnd {
     requires: text.ends_in_leading_spaces_short_of(stop)
 
     ensures: those_spaces_are_kept()
+}
+
+-- A map never holds a key of none: MAKE, TO, PUT and a path all drop the pair.
+-- A block used as a key is found by its items, as FIND finds a block: words of
+-- any kind by their spelling, numbers of any kind by their amount, text
+-- without its case.
+rule AMapDropsAKeyOfNone {
+    when: PutIntoMap(map, key, value)
+    requires: is_none(key)
+
+    ensures: map = unchanged
+}
+
+rule AMapFindsABlockKeyByItsItems {
+    when: SelectFromMap(map, key)
+    requires: is_block(key)
+    requires: not refinement_asked(case)
+
+    ensures: the_entry_found = first_entry_whose_key_matches_item_by_item_without_case(map, key)
+}
+
+-- A run of items searched for in a block is matched item by item. /CASE minds
+-- both the case of text and the kind of a word or a number: `find/case [a 'a]
+-- ['a]` is the second.
+rule ARunOfItemsIsMatchedUnderTheRefinementAsked {
+    when: FindRun(block, run)
+    requires: refinement_asked(case)
+
+    ensures: every_item_matched_has_the_kind_and_the_case_sought()
+}
+
+-- MODULO and MOD answer in the kind of the dividend, percent included.
+rule AModulusIsOfTheKindOfItsDividend {
+    when: Modulus(dividend, divisor)
+
+    ensures: the_result_kind = kind_of(dividend)
+}
+
+-- Zero raised to any power but zero is the zero given, negative powers
+-- included, where IEEE has infinity.
+rule ZeroRaisedToAPowerIsZero {
+    when: Power(base, exponent)
+    requires: base = 0
+    requires: exponent != 0
+
+    ensures: the_result = base
+}
+
+-- Degrees are folded before they are turned into radians: to within a half
+-- circle for COSINE, and on to a quarter circle for SINE and TANGENT. So
+-- `tangent 180` is 0.0 exactly.
+rule DegreesAreFoldedBeforeTheyAreMeasured {
+    when: MeasureAngle(function, degrees)
+    requires: not refinement_asked(radians)
+
+    ensures: the_angle_measured = folded_for(function, degrees)
+}
+
+-- Numbers added to a vector are all converted before any is written, so an
+-- item it cannot hold leaves the vector as it was.
+rule AVectorIsLeftAloneByAnItemItCannotHold {
+    when: ModifyVector(vector, items)
+    requires: exists_item_not_a_number(items)
+
+    ensures: vector = unchanged
+}
+
+-- A function spec is read once, left to right, and the first thing wrong is
+-- what is refused. A block belongs to the last word or refinement before it,
+-- whatever text stands between, and the last such block is the one kept; one
+-- before any word is documentation. An empty one accepts nothing. `return:`
+-- followed by a block is stepped over once, unread. Anything else that is not
+-- a word, a refinement, a string or an integer is bad-func-def, naming the
+-- whole spec.
+rule ATypeBlockBelongsToTheWordBeforeIt {
+    when: ReadFunctionSpec(spec)
+
+    ensures: each_type_block_replaces_the_types_of_the_last_word_before_it()
+    ensures: a_type_block_item_naming_no_type_fails(error: invalid_arg, argument: the_item)
+    ensures: an_item_of_another_kind_fails(error: bad_func_def, argument: spec)
+}
+
+-- An error raised inside a function APPLY calls is near the block of arguments
+-- APPLY was given. APPLY checks every argument, an operator's left one too.
+rule AnErrorUnderApplyIsNearItsArguments {
+    when: ErrorRaisedInside(apply_call)
+
+    ensures: the_errors_near = the_argument_block_given_to(apply_call)
+}
+
+-- A native that calls a function given to it, as SORT/COMPARE does, passes
+-- what it has without checking it against the function's spec; SORT makes its
+-- own check first, and for a binary checks the binary rather than its bytes.
+rule ACalledBackFunctionIsNotCheckedTwice {
+    when: CallBack(native, function, arguments)
+
+    ensures: the_arguments_reach_the_body_unchecked()
+}
+
+-- REFLECT refuses a field its datatype does not have, naming the field: a map
+-- has WORDS, VALUES and BODY, a function has SPEC, BODY, WORDS, TYPES and
+-- TITLE, and an object, an error, a port and a task answer none to SPEC and
+-- TITLE. A datatype with nothing to reflect refuses REFLECT itself. A handle
+-- over a function answers unset to anything but WORDS and SPEC.
+rule ReflectRefusesFieldItsDatatypeLacks {
+    when: EvaluateCall(reflect_call)
+    requires: the_action_is(reflect_call, "reflect")
+        and not the_datatype_has_the_field(reflect_call)
+
+    ensures:
+        if the_datatype_reflects_something(reflect_call):
+            the_call_raises(reflect_call, "cannot-use", the_field_asked_for(reflect_call))
+        else:
+            the_call_raises(reflect_call, "cannot-use", the_set_word("reflect"))
+}
+
+-- A whole number and a time are rounded in whole units, the time in
+-- nanoseconds, and every refinement is obeyed. The one exception is the C's
+-- own: a time rounded to an integer! ignores the refinement and rounds half
+-- away from zero. A multiple of nothing is a division by zero, except that a
+-- decimal multiple of nothing leaves the value alone.
+rule RoundOfWholeUnitsObeysItsRefinement {
+    when: EvaluateCall(round_call)
+    requires: the_action_is(round_call, "round")
+        and the_value_is_an_integer_or_a_time(round_call)
+
+    ensures:
+        if the_multiple_is_a_whole_zero(round_call):
+            the_call_raises(round_call, "zero-divide", none)
+        else:
+            the_result_is_the_neighbouring_multiple_the_refinement_picks(round_call)
+}
+
+-- Arithmetic on a character is done in thirty-two unsigned bits, so the code
+-- point an `invalid-char` names is what is left after wrapping.
+rule CharacterArithmeticWrapsAtThirtyTwoBits {
+    when: EvaluateCall(arithmetic_call)
+    requires: the_left_value_is_a_character(arithmetic_call)
+
+    ensures:
+        the_code_point_is_kept_to_thirty_two_bits(arithmetic_call)
+        and an_impossible_code_point_raises("invalid-char", arithmetic_call)
+}
+
+-- A decimal added to a time is cut to whole nanoseconds. A decimal made into a
+-- time has half a nanosecond added first and is then cut. An integer
+-- multiplies and divides the nanoseconds as integers.
+rule TimeIsCountedInWholeNanoseconds {
+    when: EvaluateCall(time_call)
+    requires: a_time_is_made_or_combined(time_call)
+
+    ensures: the_nanoseconds_are_cut_never_rounded(time_call)
+}
+
+-- TRY/WITH and SORT/COMPARE check the first arguments of the function they are
+-- given before calling it. The error names the function's datatype, since the
+-- function has no name there, and arguments nobody gave are none.
+rule HandlerIsCheckedBeforeItIsCalled {
+    when: EvaluateCall(handling_call)
+    requires: the_call_was_given_a_function_to_call(handling_call)
+
+    ensures:
+        if the_function_refuses_what_it_would_be_given(handling_call):
+            the_call_raises(handling_call, "expect-arg", the_datatype_of_the_function(handling_call))
+}
+
+-- COPY/PART of a function, a map or a bitset has no parts to count, so the
+-- length is ignored and the whole of it is copied. An object, an error, a
+-- module, a port and a struct refuse the refinement.
+rule CopyPartIgnoresTheCountOfWhatHasNoParts {
+    when: EvaluateCall(copy_call)
+    requires: the_action_is(copy_call, "copy")
+        and a_part_was_asked_for(copy_call)
+        and the_value_is_a_function_a_map_or_a_bitset(copy_call)
+
+    ensures: the_whole_value_is_copied(copy_call)
 }

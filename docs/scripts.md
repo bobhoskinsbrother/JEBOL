@@ -263,8 +263,10 @@ error. Each writes the expected answers a test reads.
   the one-line cases in `scripts/edge-cases.txt`, each a title, a tab and the
   source, run in a fresh `./r3-head` apiece. They are the shapes the mutation
   sweep found the two disagreeing on, and their neighbours.
-  `EdgeCasesAnswerAsR3DoesTest` reads the answers and checks how many there
-  are, so its count changes with the file.
+  An error is written with its arguments, its `near` and its `where`, and the
+  frames R3's own DO adds are taken off. `EdgeCasesAnswerAsR3DoesTest` reads
+  the answers and checks how many there are, so its count changes with the
+  file.
 - **`scripts/sweep.py image-test.r3`:** turns a suite file into a probe, each
   `--assert X` rewritten as `probe try [X]`, runs it through `./r3-head` and
   JEBOL (`org.jebol.suite.SweepRunner`, after `./gradlew testFixturesClasses`),

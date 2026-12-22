@@ -86,8 +86,8 @@ public final class Raised extends RuntimeException {
                 value.datatype()));
     }
 
-    public static Raised notRelatedToAction(Value left, String actionName) {
-        return of(EvaluationFailure.NOT_RELATED, SetWordValue.of(actionName), left.datatype());
+    public static Raised notRelatedToAction(Value refused, String actionName) {
+        return of(EvaluationFailure.NOT_RELATED, SetWordValue.of(actionName), refused.datatype());
     }
 
     public static Raised saying(EvaluationFailure failure, String sentence, Value subject) {

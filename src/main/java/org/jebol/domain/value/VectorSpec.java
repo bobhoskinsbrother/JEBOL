@@ -49,7 +49,21 @@ public final class VectorSpec {
         if (kind.isEmpty()) {
             return Optional.empty();
         }
-        return assemble(kind.get(), rest.subList(1, rest.size()), UnaryOperator.identity());
+        return assembleConstructed(kind.get(), rest.subList(1, rest.size()));
+    }
+
+    private static Optional<VectorValue> assembleConstructed(VectorKind kind, List<Value> parts) {
+        if (parts.isEmpty()) {
+            return fillLeavingZeros(kind, 0, null, 1);
+        }
+        Value data = Lists.first(parts);
+        if (!(data instanceof BlockValue || data instanceof BinaryValue)) {
+            return Optional.empty();
+        }
+        int position = parts.size() > 1 && parts.get(1) instanceof IntegerValue(long where)
+                ? refusePositionUnderOne(parts.get(1), where)
+                : 1;
+        return fillLeavingZeros(kind, countOffered(kind, data), data, position);
     }
 
     /**

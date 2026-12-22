@@ -1,5 +1,6 @@
 package org.jebol.domain.eval;
 
+import org.jebol.domain.value.ImageModification;
 import org.jebol.domain.value.ImageStorage;
 import org.jebol.domain.value.ImageValue;
 import org.jebol.domain.value.PairValue;
@@ -59,13 +60,16 @@ public final class ImageActions extends SeriesActions {
 
     @Override
     public Value append(Asked asked) {
-        asked.refuseRefinementsThisDatatypeDoesNotServe("append");
-        return picture.append(asked.given(), asked.howManyTimes());
+        return modify(ImageModification.Kind.APPEND, asked);
     }
 
     @Override
     public Value insert(Asked asked) {
-        asked.refuseRefinementsThisDatatypeDoesNotServe("insert");
-        return picture.insert(asked.given(), asked.howManyTimes());
+        return modify(ImageModification.Kind.INSERT, asked);
+    }
+
+    private Value modify(ImageModification.Kind kind, Asked asked) {
+        return ImageModification.modify(kind, picture, asked.given(), asked.refinementsAsked().contains("only"),
+                asked.partAsked(), asked.timesAsked());
     }
 }

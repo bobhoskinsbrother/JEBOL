@@ -4,7 +4,6 @@ import java.util.Optional;
 
 public final class WideUnicode {
 
-    private static final int UTF16_WIDTH = 2;
     private static final int UTF32_WIDTH = 4;
     private static final int BITS_IN_OCTET = 8;
     private static final int BYTE_ORDER_MARK = 0xFEFF;
@@ -13,39 +12,52 @@ public final class WideUnicode {
     }
 
     public static Optional<String> decode(byte[] bytes, int from, int to, int width, boolean bigEndian) {
-        if ((to - from) % width != 0) {
+        if (findInvalidUnit(bytes, from, to, width, bigEndian) < to) {
             return Optional.empty();
         }
         StringBuilder text = new StringBuilder((to - from) / width);
-        int at = from;
-        if (width == UTF32_WIDTH && at < to && readUnit(bytes, at, width, bigEndian) == BYTE_ORDER_MARK) {
-            at += width;
-        }
-        while (at < to) {
+        for (int at = skipMark(bytes, from, to, width, bigEndian); at < to; at += width) {
             int unit = readUnit(bytes, at, width, bigEndian);
-            at += width;
             if (width == UTF32_WIDTH) {
-                if (!Character.isValidCodePoint(unit)) {
-                    return Optional.empty();
-                }
                 text.appendCodePoint(unit);
-            } else if (Character.isHighSurrogate((char) unit)) {
-                if (at >= to) {
-                    return Optional.empty();
-                }
-                int low = readUnit(bytes, at, UTF16_WIDTH, bigEndian);
-                if (!Character.isLowSurrogate((char) low)) {
-                    return Optional.empty();
-                }
-                text.append((char) unit).append((char) low);
-                at += UTF16_WIDTH;
-            } else if (Character.isLowSurrogate((char) unit)) {
-                return Optional.empty();
             } else {
                 text.append((char) unit);
             }
         }
         return Optional.of(text.toString());
+    }
+
+    public static int findInvalidUnit(byte[] bytes, int from, int to, int width, boolean bigEndian) {
+        int at = skipMark(bytes, from, to, width, bigEndian);
+        while (at + width <= to) {
+            int unit = readUnit(bytes, at, width, bigEndian);
+            if (width == UTF32_WIDTH) {
+                if (!Character.isValidCodePoint(unit) || isSurrogate(unit)) {
+                    return at;
+                }
+            } else if (Character.isHighSurrogate((char) unit)) {
+                if (at + 2 * width > to
+                        || !Character.isLowSurrogate((char) readUnit(bytes, at + width, width, bigEndian))) {
+                    return at;
+                }
+                at += width;
+            } else if (Character.isLowSurrogate((char) unit)) {
+                return at;
+            }
+            at += width;
+        }
+        return at;
+    }
+
+    private static boolean isSurrogate(int codepoint) {
+        return codepoint >= Character.MIN_SURROGATE && codepoint <= Character.MAX_SURROGATE;
+    }
+
+    private static int skipMark(byte[] bytes, int from, int to, int width, boolean bigEndian) {
+        return width == UTF32_WIDTH && from + width <= to
+                && readUnit(bytes, from, width, bigEndian) == BYTE_ORDER_MARK
+                ? from + width
+                : from;
     }
 
     private static int readUnit(byte[] bytes, int at, int width, boolean bigEndian) {

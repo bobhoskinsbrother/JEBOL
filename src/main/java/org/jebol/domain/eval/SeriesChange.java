@@ -31,8 +31,8 @@ public final class SeriesChange {
             return struct.changeBy(replacement);
         }
         if (subject instanceof ImageValue picture) {
-            return picture.change(replacement, countHowManyTimesOver(),
-                    refinements.contains("only"), part.orElseGet(NoneValue::none));
+            return ImageModification.modify(ImageModification.Kind.CHANGE, picture, replacement,
+                    refinements.contains("only"), part, dup);
         }
         if (subject instanceof GobValue gob) {
             GobValue child = GobPath.requireChildWithin(gob, gob.index(), replacement);
@@ -104,16 +104,13 @@ public final class SeriesChange {
     }
 
     private Value overwrite(VectorValue vector) {
-        List<Value> numbers = collectNumbersAdded(vector);
+        List<Long> numbers = encodeNumbersAdded(vector);
         int asked = refinements.contains("part") ? partCount() : numbers.size();
         int removing = Math.max(0, Math.min(asked, vector.lengthFromHere()));
         for (int gone = 0; gone < removing; gone++) {
             vector.storage().removeAt(vector.index());
         }
-        for (int at = numbers.size(); at > 0; at--) {
-            vector.storage().insertAt(vector.index(),
-                    VectorPath.encodeForStorage(vector.kind(), numbers.get(at - 1)));
-        }
+        insertNumbers(vector, numbers);
         return vector.atIndex(vector.index() + numbers.size());
     }
 
@@ -145,7 +142,7 @@ public final class SeriesChange {
                 yield series -> ((BinaryValue) series).storage().insertAllAt(series.index(), octets);
             }
             case VectorValue vector -> {
-                List<Value> numbers = collectNumbersAdded(vector);
+                List<Long> numbers = encodeNumbersAdded(vector);
                 yield series -> insertNumbers((VectorValue) series, numbers);
             }
             case ImageValue ignored -> throw Raised.cannotUseAction(subject, "change");
@@ -159,19 +156,21 @@ public final class SeriesChange {
         }
     }
 
-    private static void insertNumbers(VectorValue vector, List<Value> numbers) {
+    private static void insertNumbers(VectorValue vector, List<Long> numbers) {
         for (int at = numbers.size(); at > 0; at--) {
-            vector.storage().insertAt(vector.index(),
-                    VectorPath.encodeForStorage(vector.kind(), numbers.get(at - 1)));
+            vector.storage().insertAt(vector.index(), numbers.get(at - 1));
         }
+    }
+
+    private List<Long> encodeNumbersAdded(VectorValue vector) {
+        return collectNumbersAdded(vector).stream()
+                .map(number -> VectorPath.encodeForStorage(vector.kind(), number))
+                .collect(Lists.snapshot());
     }
 
     private List<Value> collectNumbersAdded(VectorValue vector) {
         List<Value> once = vector.kind().collectNumbersContributedBy(replacement);
-        long rounds = refinements.contains("dup")
-                && dup.orElseGet(NoneValue::none) instanceof IntegerValue(long magnitude)
-                ? magnitude
-                : 1;
+        long rounds = dup.map(Value::asCountOfRepetitions).orElse(1L);
         List<Value> added = new ArrayList<>();
         for (long round = 0; round < rounds; round++) {
             added.addAll(once);
@@ -190,13 +189,6 @@ public final class SeriesChange {
             return Math.abs(upTo.index() - from.index());
         }
         return EVERY_ONE;
-    }
-
-    private long countHowManyTimesOver() {
-        return refinements.contains("dup")
-                && dup.orElseGet(NoneValue::none) instanceof IntegerValue(long magnitude)
-                ? Math.max(0, magnitude)
-                : 1;
     }
 
     private void refuseGobChangeRefinements() {

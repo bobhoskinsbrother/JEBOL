@@ -1,11 +1,22 @@
 package org.jebol.domain.value;
 
+import java.util.List;
+
 import java.util.function.ToLongFunction;
+import java.util.Optional;
 
 /** {@code true} or {@code false}. The only value whose truth is its content. */
 public record LogicValue(boolean truth) implements Value {
 
     public static final Datatype TYPE = new Datatype("logic") {
+
+        @Override
+        public Value construct(List<Value> contents, Construction construction) {
+            if (!(Lists.first(contents) instanceof IntegerValue(long number))) {
+                throw refuseConstruction(contents);
+            }
+            return LogicValue.of(number != 0);
+        }
 
         @Override
         protected void refuseToBuildSomethingOutOfNothing(Value from) {
@@ -69,11 +80,11 @@ public record LogicValue(boolean truth) implements Value {
     }
 
     @Override
-    public java.util.Optional<Value> asDecimal(AnyDecimalValue.AnyDecimalDatatype wanted, Conversion asking) {
+    public Optional<Value> asDecimal(AnyDecimalValue.AnyDecimalDatatype wanted, Conversion asking) {
         return asking.builds()
-                ? java.util.Optional.of(
+                ? Optional.of(
                         asItStands(wanted, truth() ? 1.0 : 0.0))
-                : java.util.Optional.empty();
+                : Optional.empty();
     }
 
     @Override

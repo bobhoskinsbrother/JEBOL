@@ -3,16 +3,12 @@
 # "source" is a regular expression searched for in the mutant;
 # "error" is an error id either side raised.
 # A matching difference is counted, not reported; a line nothing matches is reported.
-source	\bmake\s+image!\s*\[	make image! reads a block of tuples
-source	\bimage-diff/part\b	image-diff/part clips at the edge
-source	\b(detab|entab)\b	DETAB and ENTAB work from the position to the tail
-error	already-open	a second OPEN raises already-open
 source	\bcodecs/(png|jpeg|gif|bmp)/entry\b	The image codecs are script codecs with no native entry
-source	\b(break|continue)\s*(>|<|=|and|or|\+|-)|\bmake error! \[[^\]]*\bthrow\b	BREAK, CONTINUE and THROW leave as soon as they run
+source	\b(break|continue|return|throw( \d)?)\s*([-><=+*/]|and\b|or\b|xor\b)|\bmake error! \[[^\]]*\bthrow\b	BREAK, CONTINUE and THROW leave as soon as they run
 source	\breduce \[:self\]	SELF outside any object is an object
 source	\bencode '(jpeg|gif)\b	`encode 'jpeg` and `encode 'gif` answer on every system
 source	\bset-user\b	The mutation sweep's JEBOL keeps its files in memory
-source	\bmake ("[^"]*"|%\w+) \d{10}\b	MAKE of a string or a binary too large for the heap is `no-memory` at once
+source	\bmake ("[^"]*"|%\w+|#\{\}) \d{10}\b	MAKE of a string or a binary too large for the heap is `no-memory` at once
 source	\bpick s 0\.0	PICK of place 0 is none in every string
 source	\w+: (<|<>|=|>) (\[\]|query\b)|\breform (<|<>|=|>) 	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
 source	\b(what-dir|pwd|to-real-file)\b|get-env "PWD"|exists\? %units/	The mutation sweep's JEBOL keeps its files in memory
@@ -26,5 +22,12 @@ source	\b(to-string|to-word|to-real-file|remold/flat|if|either|all \[res:|tag|\"
 source	\btry/all \[attempt \[exit\b	EXIT leaves as soon as it runs
 source	make struct! \[[:'/#]	A struct layout is checked every time
 source	\b(delta-time|stack|query %\. 'date)	The mutation sweep cannot compare clocks and call stacks
-source	\bfull %f join|\bfull \"\" join|wildcard %units/files/	The mutation sweep's JEBOL keeps its files in memory
+source	\bfull (%f|0) join|\bfull \"\" join|wildcard %units/files/	The mutation sweep's JEBOL keeps its files in memory
 error	no-codec	JEBOL loads images on every system
+source	\b(to-[\w-]+[!?]?|to|thru|tail|not|catch|index\?|first) (<>|=|<|>)[ \)]|\w+: ?[-+*/]\s|\w+: ?(or|and|xor|<|>)\s	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
+source	\bparse\b[\s\S]*\b(to|thru) (true|false|none|<|>)	PARSE names the rule TO and THRU refuse
+source	(reword|sort/compare).*[\[ ]("?\w"?|\$?\w+:?) (\+|-|\*|/|<|>|<>|and|or|xor) ?("|\d|\w)	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
+source	\bdecode 'utc-time\b	DECODE of `utc-time` leaves its input alone
+source	sort/compare \[1 2 #\(unset\)\]	SORT leaves its series alone when its comparator raises
+source	\bdo \{"\}	DO reads its text itself
+source	\blist-env\b	The mutation sweep's JEBOL keeps its files in memory

@@ -86,8 +86,10 @@ public final class MapValue implements Value, PathTarget {
         }
         Map<Value, Value> built = new LinkedHashMap<>();
         for (int at = 0; at < pairs.size(); at += 2) {
-            built.put(copyAndLockText(
-                    storeAnyWordAsSetWord(pairs.get(at))), pairs.get(at + 1));
+            if (!(pairs.get(at) instanceof NoneValue)) {
+                built.put(copyAndLockText(
+                        storeAnyWordAsSetWord(pairs.get(at))), pairs.get(at + 1));
+            }
         }
         return new MapValue(built);
     }
@@ -165,14 +167,7 @@ public final class MapValue implements Value, PathTarget {
         if (isProtected()) {
             throw Raised.of(EvaluationFailure.PROTECTED);
         }
-        putUnlessKeyIsNone(selector, written);
-    }
-
-    void putUnlessKeyIsNone(Value key, Value written) {
-        if (key instanceof NoneValue) {
-            return;
-        }
-        put(key, written);
+        put(selector, written);
     }
 
     public void put(Value key, Value value, boolean mindingCase) {
@@ -181,6 +176,9 @@ public final class MapValue implements Value, PathTarget {
     }
 
     public void putWhetherProtectedOrNot(Value key, Value value, boolean mindingCase) {
+        if (key instanceof NoneValue) {
+            return;
+        }
         Value existing = findFirstStoredKeyMatching(key, mindingCase);
         if (existing instanceof NoneValue) {
             Value added = copyAndLockText(storeAnyWordAsSetWord(key));
@@ -240,7 +238,7 @@ public final class MapValue implements Value, PathTarget {
             case "words" -> BlockValue.of(keys());
             case "values" -> BlockValue.of(values());
             case "body" -> layPairsOnLines();
-            default -> NoneValue.none();
+            default -> throw Raised.cannotUse(this, field.spelling());
         };
     }
 
@@ -315,6 +313,10 @@ public final class MapValue implements Value, PathTarget {
         }
 
         @Override
+        protected void refuseToBuildSomethingOutOfNothing(Value from) {
+        }
+
+        @Override
         public Value construct(List<Value> contents, Construction construction) {
             if (contents.size() == 1 && (Lists.first(contents) instanceof IntegerValue
                     || Lists.first(contents) instanceof DecimalValue)) {
@@ -342,7 +344,7 @@ public final class MapValue implements Value, PathTarget {
         private Value makeFromPairsIn(Value source) {
             List<Value> pairs = MapActions.listPairsOffered(source);
             if (pairs == null) {
-                throw refuse(source);
+                throw refuse(source.datatype());
             }
             return MapActions.makeFrom(source, pairs);
         }

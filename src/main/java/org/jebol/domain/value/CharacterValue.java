@@ -154,17 +154,17 @@ public record CharacterValue(int codepoint) implements Value {
                 case StringValue text -> CharacterValue.of(text.text().codePointAt(0));
                 case BinaryValue octets -> decodeLeadingCharacter(octets);
                 case IssueValue issue -> decodeHexIssue(issue);
-                case IntegerValue whole -> makeCharacterAt(whole.magnitude());
+                case IntegerValue whole -> makeCharacterAt(whole.magnitude(), from);
                 case DecimalValue number when Double.isNaN(number.quantity()) ->
-                        makeCharacterAt(Integer.MIN_VALUE);
-                case DecimalValue number -> makeCharacterAt((long) number.quantity());
+                        makeCharacterAt(Integer.MIN_VALUE, from);
+                case DecimalValue number -> makeCharacterAt((long) number.quantity(), from);
                 default -> throw refuse(from);
             };
         }
 
-        private Value makeCharacterAt(long asked) {
+        private Value makeCharacterAt(long asked, Value given) {
             if (asked < Integer.MIN_VALUE || asked > Integer.MAX_VALUE) {
-                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(asked));
+                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, given);
             }
             if (asked < 0 || asked > MAXIMUM_CODEPOINT || isALoneSurrogate(asked)) {
                 throw Raised.of(EvaluationFailure.INVALID_CHAR,

@@ -54,6 +54,7 @@ public class ChecksumNative extends EncodingNative {
             Value data = arguments.get(0);
             AnyWordValue method = (AnyWordValue) arguments.get(1);
             if (data instanceof FileValue) {
+                countHowManyWanted(data, arguments, refinements);
                 return fileChecksum(data, method, evaluator, refinements);
             }
             return sum(data, readOctetsWithinAnyPart(data, arguments, refinements), method,

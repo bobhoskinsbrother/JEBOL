@@ -45,21 +45,24 @@ public final class VectorActions extends SeriesActions {
 
     @Override
     public Value append(Asked asked) {
-        for (Value number : collectNumbersAddedBy(asked)) {
-            vector.storage().append(VectorPath.encodeForStorage(vector.kind(), number));
-        }
+        encodeNumbersAdded(asked).forEach(vector.storage()::append);
         return vector.head();
     }
 
     @Override
     public Value insert(Asked asked) {
         VectorValue held = (VectorValue) vector.clampToTail();
-        List<Value> numbers = collectNumbersAddedBy(asked);
+        List<Long> numbers = encodeNumbersAdded(asked);
         for (int at = numbers.size(); at > 0; at--) {
-            held.storage().insertAt(held.index(),
-                    VectorPath.encodeForStorage(held.kind(), numbers.get(at - 1)));
+            held.storage().insertAt(held.index(), numbers.get(at - 1));
         }
         return held.atIndex(held.index() + numbers.size());
+    }
+
+    private List<Long> encodeNumbersAdded(Asked asked) {
+        return collectNumbersAddedBy(asked).stream()
+                .map(number -> VectorPath.encodeForStorage(vector.kind(), number))
+                .collect(Lists.snapshot());
     }
 
     private List<Value> collectNumbersAddedBy(Asked asked) {

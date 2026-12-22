@@ -55,9 +55,9 @@ public class ReflectAction extends DefaultNative implements ActionValue {
             case UnsetValue nothing -> throw Raised.cannotUse(nothing, this);
             case VectorValue vector -> reflectFrom(vector, field);
             case Datatype represents -> declarations.findDatatypeSpec(represents)
-                    .map(described -> reflectFrom(described, field.canonical()))
+                    .map(described -> reflectFrom(described, represents, field))
                     .orElseGet(NoneValue::none);
-            case NativeValue built -> reflectFrom(built, field.canonical());
+            case NativeValue built -> reflectFrom(built, built, field);
             case OperatorValue operator -> reflectFromBehind(operator, field);
             case Value anythingElse -> anythingElse.reflect(field);
         };
@@ -67,15 +67,15 @@ public class ReflectAction extends DefaultNative implements ActionValue {
         return field.canonical().equals("spec")
                 ? VectorQuery.vectorSpec(vector)
                 : VectorQuery.readField(vector, field.canonical()).orElseThrow(
-                        () -> Raised.of(EvaluationFailure.INVALID_ARG, field));
+                        () -> Raised.cannotUse(vector, field.spelling()));
     }
 
-    private Value reflectFrom(DatatypeSpec described, String field) {
-        return switch (field) {
+    private Value reflectFrom(DatatypeSpec described, Datatype represents, AnyWordValue field) {
+        return switch (field.canonical()) {
             case "title" -> StringValue.of(described.title());
             case "type" -> WordValue.of(described.category());
             case "spec" -> new ObjectValue(describeTitleAndType(described));
-            default -> NoneValue.none();
+            default -> throw Raised.cannotUse(represents, field.spelling());
         };
     }
 
@@ -86,18 +86,20 @@ public class ReflectAction extends DefaultNative implements ActionValue {
         return fields;
     }
 
-    private Value reflectFrom(NativeValue built, String field) {
-        return switch (field) {
+    private Value reflectFrom(NativeValue built, Value asked, AnyWordValue field) {
+        return switch (field.canonical()) {
             case "spec" -> declarations.specFor(built);
             case "words" -> declarations.specFor(built).declaredParameters();
             case "types" -> built.listTypesets();
-            default -> NoneValue.none();
+            case "title" -> declarations.specFor(built).findTitle();
+            case "body" -> NoneValue.none();
+            default -> throw Raised.cannotUse(asked, field.spelling());
         };
     }
 
     private Value reflectFromBehind(OperatorValue operator, AnyWordValue field) {
         return switch (operator.underlying()) {
-            case NativeValue behind -> reflectFrom(behind, field.canonical());
+            case NativeValue behind -> reflectFrom(behind, operator, field);
             case Value behind -> behind.reflect(field);
         };
     }

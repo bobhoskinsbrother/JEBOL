@@ -36,19 +36,28 @@ public class ApplyNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             AnyBlockValue given = (AnyBlockValue) arguments.get(1);
-            List<Value> supplied = refinements.contains("only")
-                    ? new ArrayList<>(given.remaining())
-                    : new ArrayList<>(evaluator.evaluateEachOrRaise(given, context));
+            boolean asWritten = refinements.contains("only");
+            List<Value> supplied = new ArrayList<>();
             Value callee = arguments.get(0);
-            while (isDo(callee) && !supplied.isEmpty()
-                    && Lists.first(supplied) instanceof AnyFunctionValue) {
-                callee = supplied.remove(0);
+            AnyBlockValue unread = given;
+            while (isDo(callee) && supplied.isEmpty() && !unread.atTail()) {
+                Evaluator.Step first = asWritten
+                        ? new Evaluator.Step(unread.pickFirst(), unread.index() + 1, false)
+                        : evaluator.evaluateNextOrRaise(unread, context);
+                unread = unread.atIndex(first.nextIndex());
+                if (first.value() instanceof AnyFunctionValue function) {
+                    callee = function;
+                    given = unread;
+                } else {
+                    supplied.add(first.value());
+                }
             }
+            supplied.addAll(asWritten ? unread.remaining() : evaluator.evaluateEachOrRaise(unread, context));
             if (callee instanceof NativeValue builtIn
                     && !builtIn.refinementsDeclaredApart().isEmpty()) {
-                return applyWithRefinements(builtIn, supplied, evaluator);
+                return applyWithRefinements(builtIn, supplied, given, evaluator);
             }
-            return evaluator.applyFunction(callee, takeExactlyAsManyAsItTakes(callee, supplied));
+            return evaluator.applyFromBlock(callee, takeExactlyAsManyAsItTakes(callee, supplied), given);
         };
     }
 
@@ -79,7 +88,7 @@ public class ApplyNative extends DefaultNative {
     }
 
     private Value applyWithRefinements(
-            NativeValue builtIn, List<Value> supplied, Evaluator evaluator) {
+            NativeValue builtIn, List<Value> supplied, AnyBlockValue given, Evaluator evaluator) {
 
         Set<String> asked = new LinkedHashSet<>();
         List<Value> beforeAnyRefinement = new ArrayList<>();
@@ -102,8 +111,8 @@ public class ApplyNative extends DefaultNative {
             }
         }
         NativeValue refined = builtIn.askFor(asked);
-        return evaluator.applyFunction(refined,
-                listArgumentsInDeclaredOrder(refined, asked, beforeAnyRefinement, belongingTo));
+        return evaluator.applyFromBlock(refined,
+                listArgumentsInDeclaredOrder(refined, asked, beforeAnyRefinement, belongingTo), given);
     }
 
     private List<Value> listWordsItTakes(NativeValue builtIn, Evaluator evaluator) {

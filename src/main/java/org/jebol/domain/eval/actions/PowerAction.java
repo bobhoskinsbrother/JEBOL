@@ -34,12 +34,15 @@ public class PowerAction extends ArithmeticNative implements ActionValue {
             if (!Comparison.isNumeric(exponent)) {
                 return refuseArgument(base, "number");
             }
-            double raised = Math.pow(
-                    Comparison.asDouble(base), Comparison.asDouble(exponent));
+            double raised = raise(Comparison.asDouble(base), Comparison.asDouble(exponent));
             return areBothPercents(base, exponent)
                     ? PercentValue.of(raised)
                     : DecimalValue.of(raised);
         };
+    }
+
+    private double raise(double base, double exponent) {
+        return base == 0 && exponent != 0 ? base : Math.pow(base, exponent);
     }
 
     private boolean areBothPercents(Value base, Value exponent) {

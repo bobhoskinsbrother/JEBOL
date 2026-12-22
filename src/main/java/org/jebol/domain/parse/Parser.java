@@ -9,10 +9,8 @@ import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.Context;
 import org.jebol.domain.value.ContextSlot;
 import org.jebol.domain.value.EvaluationFailure;
-import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.LitWordValue;
 import org.jebol.domain.value.LogicValue;
-import org.jebol.domain.value.Molder;
 import org.jebol.domain.value.ParenValue;
 import org.jebol.domain.value.PathValue;
 import org.jebol.domain.value.Raised;
@@ -22,7 +20,6 @@ import org.jebol.domain.value.UnsetValue;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.WordValue;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public final class Parser {
@@ -184,18 +181,8 @@ public final class Parser {
         return replacement;
     }
 
-    void deliver(Collecting.Collection collection) {
-        List<Value> kept = collection.kept();
-        switch (collection.destination()) {
-            case RESULT -> collecting.addToResult(kept);
-            case NEW_BLOCK -> {
-                if (readWord(collection.word()) instanceof AnyBlockValue block) {
-                    insertItems(block, block.storageLength() + 1, kept);
-                }
-            }
-            case INTO -> insertInto(readWord(collection.word()), kept, false);
-            case AFTER -> insertInto(readWord(collection.word()), kept, true);
-        }
+    void keep(List<Value> values) {
+        collecting.keep(values);
         input.rereadIfChanged();
     }
 
@@ -206,45 +193,5 @@ public final class Parser {
         if (!suits) {
             throw Raised.of(EvaluationFailure.PARSE_INTO_TYPE);
         }
-    }
-
-    private void insertInto(Value target, List<Value> kept, boolean past) {
-        refuseUnlessCollectable(target);
-        RebolSeries series = (RebolSeries) target;
-        int where = past ? series.storageLength() + 1 : series.index();
-        switch (series) {
-            case AnyBlockValue block -> insertItems(block, where, kept);
-            case AnyStringValue text -> insertText(text, where, kept);
-            default -> insertOctets((BinaryValue) series, where, kept);
-        }
-    }
-
-    private static void insertItems(AnyBlockValue block, int where, List<Value> kept) {
-        for (int at = kept.size(); at > 0; at--) {
-            block.storage().insertAt(where, kept.get(at - 1));
-        }
-    }
-
-    private static void insertText(AnyStringValue text, int where, List<Value> kept) {
-        StringBuilder formed = new StringBuilder();
-        kept.forEach(item -> formed.append(Molder.form(item)));
-        int[] codePoints = formed.toString().codePoints().toArray();
-        for (int at = codePoints.length; at > 0; at--) {
-            text.storage().insertAt(where, codePoints[at - 1]);
-        }
-    }
-
-    private static void insertOctets(BinaryValue bytes, int where, List<Value> kept) {
-        List<Integer> octets = new ArrayList<>();
-        for (Value item : kept) {
-            if (item instanceof IntegerValue(long magnitude)) {
-                octets.add((int) magnitude);
-            } else if (item instanceof BinaryValue slice) {
-                for (byte octet : slice.octetsFromHere()) {
-                    octets.add(octet & 0xFF);
-                }
-            }
-        }
-        bytes.storage().insertAllAt(where, octets.stream().mapToInt(Integer::intValue).toArray());
     }
 }

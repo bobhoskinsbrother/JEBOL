@@ -4,29 +4,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.Arrays;
 
 public record ImageValue(ImageStorage storage, int index) implements RebolSeries {
 
-    private static final int CHANNELS_PER_PIXEL = 4;
-
     private static final int WHOLLY = 0xFF;
 
-    private static final boolean WRITES_ALPHA_TOO = false;
-
-    private static final boolean WRITTEN = true;
-
-    private static final boolean LEFT_ALONE = false;
-
-    private record PixelWrite(int red, int green, int blue, int alpha,
-                              boolean writesColour, boolean writesAlpha) {
+    private record PixelWrite(int red, int green, int blue, int alpha) {
 
         void writeInto(ImageStorage storage, int pixel) {
-            if (writesColour) {
-                storage.setColourAt(pixel, red, green, blue);
-            }
-            if (writesAlpha) {
-                storage.setAlphaAt(pixel, alpha);
-            }
+            storage.setColourAt(pixel, red, green, blue);
+            storage.setAlphaAt(pixel, alpha);
         }
     }
 
@@ -197,7 +185,15 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
 
         @Override
         public Value construct(List<Value> contents, Construction construction) {
-            return construction.make(this, BlockValue.of(contents));
+            BlockValue specification = BlockValue.of(contents);
+            PartsRead read = readParts(specification);
+            if (!read.reachedEnd()) {
+                throw refuseAsMalconstructed(read.made());
+            }
+            return read.made();
+        }
+
+        private record PartsRead(ImageValue made, boolean reachedEnd) {
         }
 
         private int clampSide(double given) {
@@ -209,6 +205,14 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
         }
 
         private Value makeImageFromParts(AnyBlockValue specification) {
+            PartsRead read = readParts(specification);
+            if (!read.reachedEnd()) {
+                throw refuseAsMalconstructed(specification);
+            }
+            return read.made();
+        }
+
+        private PartsRead readParts(AnyBlockValue specification) {
             List<Value> parts = specification.remaining();
             if (!(Lists.first(parts) instanceof PairValue(double x, double y))) {
                 throw refuseAsMalconstructed(specification);
@@ -241,10 +245,7 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
                 fillFromTuples(made, tuples);
                 at++;
             }
-            if (at != parts.size()) {
-                throw refuseAsMalconstructed(specification);
-            }
-            return made;
+            return new PartsRead(made, at == parts.size());
         }
 
         private int limitSide(double given, AnyBlockValue specification) {
@@ -358,49 +359,6 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
         return new ImageValue(into, 1);
     }
 
-    public Value append(Value given, long howManyTimes) {
-        List<PixelWrite> pixels = collectEveryPixelOrNone(given, WRITES_ALPHA_TOO);
-        for (long again = 0; again < howManyTimes; again++) {
-            for (PixelWrite pixel : pixels) {
-                growWhiteAndWrite(storage.length() + 1, pixel);
-            }
-        }
-        return head();
-    }
-
-    public Value insert(Value given, long howManyTimes) {
-        List<PixelWrite> pixels = collectEveryPixelOrNone(given, WRITES_ALPHA_TOO);
-        int at = index;
-        for (long again = 0; again < howManyTimes; again++) {
-            for (PixelWrite pixel : pixels) {
-                growWhiteAndWrite(at, pixel);
-                at++;
-            }
-        }
-        return atIndex(at);
-    }
-
-    public Value change(Value given, long howManyTimes, boolean colourOnly,
-                        Value rectangleShape) {
-        if (given instanceof ImageValue rectangle) {
-            return writeRectangle(rectangle, howManyTimes, rectangleShape);
-        }
-        List<PixelWrite> pixels = rectangleShape instanceof NoneValue
-                ? collectEveryPixelOrNone(given, colourOnly)
-                : collectPart(given, rectangleShape, colourOnly);
-        int at = index;
-        for (long again = 0; again < howManyTimes; again++) {
-            for (PixelWrite pixel : pixels) {
-                if (at > storage.length()) {
-                    return atIndex(at);
-                }
-                pixel.writeInto(storage, at);
-                at++;
-            }
-        }
-        return atIndex(at);
-    }
-
     public ImageValue copyRectangle(int wanted, int tall) {
         int from = Math.min(index - 1, storage.length());
         int column = storage.wide() == 0 ? 0 : from % storage.wide();
@@ -465,60 +423,6 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
         return colourOnly || parts.length <= 3 || there[3] == parts[3];
     }
 
-    private Value writeRectangle(ImageValue rectangle, long howManyTimes,
-                                 Value rectangleShape) {
-        if (storage.wide() == 0 || howManyTimes == 0) {
-            return this;
-        }
-        int column = (index - 1) % storage.wide();
-        int row = (index - 1) / storage.wide();
-        int wanted = rectangle.storage.wide();
-        int tall = rectangle.storage.high();
-        if (rectangleShape instanceof PairValue(double x, double y)) {
-            wanted = Math.max(0, (int) x);
-            tall = Math.max(0, (int) y);
-        } else if (!(rectangleShape instanceof NoneValue)) {
-            wanted = 0;
-            tall = 0;
-        }
-        int columns = Math.min(wanted, storage.wide() - column);
-        int rows = Math.min(tall, storage.high() - row);
-        for (int down = 0; down < rows; down++) {
-            for (int across = 0; across < columns; across++) {
-                int[] pixel = rectangle.storage
-                        .readPixelAt((down * rectangle.storage.wide()) + across + 1);
-                int into = ((row + down) * storage.wide()) + column + across + 1;
-                storage.setColourAt(into, pixel[0], pixel[1], pixel[2]);
-                storage.setAlphaAt(into, pixel[3]);
-            }
-        }
-        return standAt(index + (int) howManyTimes);
-    }
-
-    private List<PixelWrite> collectPart(Value given, Value part, boolean colourOnly) {
-        if (!(given instanceof BinaryValue bytes)) {
-            throw Raised.of(EvaluationFailure.INVALID_ARG, given);
-        }
-        long wanted = switch (part) {
-            case IntegerValue(long count) -> count;
-            case BinaryValue end -> (end.index() - bytes.index()) / CHANNELS_PER_PIXEL;
-            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, part);
-        };
-        List<PixelWrite> pixels = readBytesFourAtTime(bytes, colourOnly);
-        return pixels.subList(0, (int) Math.max(0, Math.min(wanted, pixels.size())));
-    }
-
-    private List<PixelWrite> collectEveryPixelOrNone(Value given, boolean colourOnly) {
-        if (given instanceof BinaryValue bytes) {
-            return readBytesFourAtTime(bytes, colourOnly);
-        }
-        if (given instanceof BlockValue tuples) {
-            return readTuplesWithTransparency(tuples);
-        }
-        return List.of(asPixel(given, colourOnly).orElseThrow(() -> Raised.of(
-                EvaluationFailure.INVALID_TYPE, given.datatype())));
-    }
-
     private static List<PixelWrite> readTuplesWithTransparency(BlockValue tuples) {
         List<PixelWrite> pixels = new ArrayList<>();
         for (Value one : tuples.remaining()) {
@@ -527,41 +431,9 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
             }
             int[] parts = colour.segments();
             pixels.add(new PixelWrite(partOr(parts, 0, 0), partOr(parts, 1, 0), partOr(parts, 2, 0),
-                    WHOLLY - partOr(parts, 3, 0), WRITTEN, WRITTEN));
+                    WHOLLY - partOr(parts, 3, 0)));
         }
         return pixels;
-    }
-
-    private Optional<PixelWrite> asPixel(Value written, boolean colourOnly) {
-        if (written instanceof TupleValue colour) {
-            int[] parts = colour.segments();
-            return Optional.of(new PixelWrite(partOr(parts, 0, 0), partOr(parts, 1, 0),
-                    partOr(parts, 2, 0), partOr(parts, 3, WHOLLY), WRITTEN,
-                    colourOnly ? LEFT_ALONE : WRITTEN));
-        }
-        if (written instanceof IntegerValue(long magnitude)) {
-            return Optional.of(new PixelWrite(0, 0, 0, (int) magnitude & 0xFF,
-                    LEFT_ALONE, WRITTEN));
-        }
-        return Optional.empty();
-    }
-
-    private List<PixelWrite> readBytesFourAtTime(BinaryValue bytes, boolean colourOnly) {
-        List<PixelWrite> pixels = new ArrayList<>();
-        int howMany = bytes.lengthFromHere() / CHANNELS_PER_PIXEL;
-        for (int pixel = 0; pixel < howMany; pixel++) {
-            int at = bytes.index() + (pixel * CHANNELS_PER_PIXEL);
-            pixels.add(new PixelWrite(bytes.storage().at(at), bytes.storage().at(at + 1),
-                    bytes.storage().at(at + 2),
-                    colourOnly ? 0 : bytes.storage().at(at + 3),
-                    WRITTEN, colourOnly ? LEFT_ALONE : WRITTEN));
-        }
-        return pixels;
-    }
-
-    private void growWhiteAndWrite(int at, PixelWrite pixel) {
-        storage.insertAt(at, WHOLLY, WHOLLY, WHOLLY, WHOLLY);
-        pixel.writeInto(storage, at);
     }
 
     private static int partOr(int[] parts, int which, int missing) {
@@ -591,7 +463,7 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
             return false;
         }
         for (int offset = 1; offset <= lengthFromHere(); offset++) {
-            if (!java.util.Arrays.equals(readPixelAt(offset), image.readPixelAt(offset))) {
+            if (!Arrays.equals(readPixelAt(offset), image.readPixelAt(offset))) {
                 return false;
             }
         }
@@ -602,7 +474,7 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
     public int hashCode() {
         int hash = storage.wide() * 31 + storage.high();
         for (int offset = 1; offset <= lengthFromHere(); offset++) {
-            hash = hash * 31 + java.util.Arrays.hashCode(readPixelAt(offset));
+            hash = hash * 31 + Arrays.hashCode(readPixelAt(offset));
         }
         return hash;
     }

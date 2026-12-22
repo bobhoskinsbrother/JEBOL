@@ -38,7 +38,7 @@ public record ModuleValue(Context context, ObjectValue header) implements Value,
             case "body" -> context.setWordsAndValuesOnLines();
             case "words" -> context.wordsExcludingSelf();
             case "values" -> context.valuesExcludingSelf();
-            default -> NoneValue.none();
+            default -> throw Raised.cannotUse(this, field.spelling());
         };
     }
 

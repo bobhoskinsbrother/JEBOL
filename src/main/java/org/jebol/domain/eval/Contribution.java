@@ -86,7 +86,7 @@ record Contribution(Value given, Optional<Integer> part, boolean whole, int time
     }
 
     private static String form(Value value) {
-        return value instanceof BlockValue several ? several.runTogether() : Molder.form(value);
+        return value instanceof BlockValue several ? several.formEachItem() : Molder.form(value);
     }
 
     private static String truncate(String text, Optional<Integer> limit) {

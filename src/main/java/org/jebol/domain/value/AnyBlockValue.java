@@ -301,9 +301,25 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
                 .filter(AnyBlockValue::declaresParameter).collect(Lists.snapshot()));
     }
 
+    public Value findTitle() {
+        for (Value item : remaining()) {
+            if (item instanceof StringValue title) {
+                return StringValue.of(title.text());
+            }
+            if (item instanceof WordValue) {
+                break;
+            }
+        }
+        return NoneValue.none();
+    }
+
     private static boolean declaresParameter(Value item) {
         return item instanceof AnyWordValue word
                 && !(word instanceof SetWordValue || word instanceof IssueValue);
+    }
+
+    public String formEachItem() {
+        return remaining().stream().map(Molder::form).collect(Collectors.joining());
     }
 
     @Override

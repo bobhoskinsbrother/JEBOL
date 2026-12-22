@@ -250,11 +250,16 @@ class DateFactoryTest {
                     IntegerValue.of(0), IntegerValue.of(0), DecimalValue.of(59.999999999))
                     .timeOfDay()).contains(TimeValue.ofNanoseconds(59_999_999_999L));
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(1), IntegerValue.of(2000),
-                    IntegerValue.of(0), IntegerValue.of(0), IntegerValue.of(-1)))
-                    .isEqualTo("bad-make-arg");
-            assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(1), IntegerValue.of(2000),
                     IntegerValue.of(0), IntegerValue.of(0), IntegerValue.of(60)))
                     .isEqualTo("bad-make-arg");
+        }
+
+        @Test
+        @DisplayName("a second below nought is taken off the clock, a nanosecond short, as R3 rounds it")
+        void aNegativeSecondIsTakenOffTheClock() {
+            assertThat(madeFrom(IntegerValue.of(1), IntegerValue.of(1), IntegerValue.of(2000),
+                    IntegerValue.of(1), IntegerValue.of(2), IntegerValue.of(-1))
+                    .timeOfDay()).contains(TimeValue.ofNanoseconds(3_719_000_000_001L));
         }
 
         @Test

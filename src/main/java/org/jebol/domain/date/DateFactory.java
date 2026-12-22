@@ -76,9 +76,6 @@ public final class DateFactory {
             }
             after = parts.subList(1, parts.size());
         } else {
-            if (parts.size() < 3) {
-                throw refuse(parts);
-            }
             calendar = readCalendarDay(parts);
             after = parts.subList(3, parts.size());
         }
@@ -115,40 +112,34 @@ public final class DateFactory {
     }
 
     private static DateValue readCalendarDay(List<Value> parts) {
-        if (parts.get(0) instanceof IntegerValue(long first)
-                && parts.get(1) instanceof IntegerValue(long month)
-                && parts.get(2) instanceof IntegerValue(long third)) {
-            requireAtLeast(1, parts.get(0));
-            requireAtLeast(1, parts.get(1));
-            requireAtLeast(first > MOST_DAYS_IN_MONTH ? 1 : 0, parts.get(2));
-            long day = first;
-            long year = third;
-            if (first > MOST_DAYS_IN_MONTH) {
-                year = first;
-                day = third;
-            }
-            if (year < DateValue.EARLIEST_YEAR || year > DateValue.LATEST_YEAR
-                    || day < 1 || day > Integer.MAX_VALUE
-                    || month < 1 || month > Integer.MAX_VALUE) {
-                throw refuse(parts);
-            }
-            try {
-                return DateValue.of((int) year, (int) month, (int) day);
-            } catch (IllegalArgumentException namesNoDay) {
-                throw refuse(parts);
-            }
+        int first = readPart(parts, 0, 1);
+        int month = readPart(parts, 1, 1);
+        boolean isYearFirst = first > MOST_DAYS_IN_MONTH;
+        int third = readPart(parts, 2, isYearFirst ? 1 : 0);
+        int year = isYearFirst ? first : third;
+        int day = isYearFirst ? third : first;
+        if (year < DateValue.EARLIEST_YEAR || year > DateValue.LATEST_YEAR || day < 1) {
+            throw refuse(parts);
         }
-        throw refuse(parts);
+        try {
+            return DateValue.of(year, month, day);
+        } catch (IllegalArgumentException namesNoDay) {
+            throw refuse(parts);
+        }
     }
 
-    private static void requireAtLeast(int least, Value part) {
-        long number = ((IntegerValue) part).magnitude();
-        if (number < least || number > Integer.MAX_VALUE) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, part);
+    private static int readPart(List<Value> parts, int position, int least) {
+        if (position >= parts.size() || !(parts.get(position) instanceof IntegerValue(long number))) {
+            throw refuse(parts);
         }
+        if (number < least || number > Integer.MAX_VALUE) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, parts.get(position));
+        }
+        return (int) number;
     }
 
     private static final int MOST_DAYS_IN_MONTH = 99;
+    private static final double HALF_NANOSECOND = 5.0e-10;
 
     private static int countParts(List<Value> after) {
         if (after.isEmpty()) {
@@ -173,14 +164,14 @@ public final class DateFactory {
         double second = Comparison.asDouble(written.get(2));
         if (magnitude1 < 0 || magnitude1 > 23
                 || magnitude < 0 || magnitude >= 60
-                || second < 0 || second >= 60.0) {
+                || second >= 60.0) {
             throw refuse(whole);
         }
         return TimeValue.ofNanoseconds(
                 magnitude1 * SECONDS_IN_HOUR * TimeValue.NANOSECONDS_PER_SECOND
                         + magnitude * SECONDS_IN_MINUTE
                                 * TimeValue.NANOSECONDS_PER_SECOND
-                        + Math.round(second * TimeValue.NANOSECONDS_PER_SECOND));
+                        + (long) ((second + HALF_NANOSECOND) * TimeValue.NANOSECONDS_PER_SECOND));
     }
 
     private static Optional<Integer> readZoneAfterClock(

@@ -45,7 +45,8 @@ public record TaskValue(Context context, AnyBlockValue body) implements Value, P
             case "body" -> context.setWordsAndValuesOnLines();
             case "words" -> context.wordsExcludingSelf();
             case "values" -> context.valuesExcludingSelf();
-            default -> NoneValue.none();
+            case "spec", "title" -> NoneValue.none();
+            default -> throw Raised.cannotUse(this, field.spelling());
         };
     }
 

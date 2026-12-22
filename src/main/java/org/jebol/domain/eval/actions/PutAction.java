@@ -54,6 +54,7 @@ public class PutAction extends DefaultNative implements ActionValue {
         if (object.context().isClosedToNewNames()) {
             throw Raised.of(EvaluationFailure.PROTECTED);
         }
+        object.context().refuseFieldSpeltLikeItsOwnSelf(field);
         object.context().register(field.spelling(), written);
     }
 

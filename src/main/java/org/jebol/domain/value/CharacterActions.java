@@ -8,30 +8,33 @@ public final class CharacterActions {
         this.letter = letter;
     }
 
-    private static final long PAST_WIDEST_CODEPOINT_COUNT = 1L << 32;
+    private static final long THIRTY_TWO_BITS = 0xFFFFFFFFL;
 
     public Value combineWith(Value right, ArithmeticOperation operation) {
         long other = offeredCodepoint(right, operation);
         long codepoint = letter.codepoint();
-        long answered = operation.onCodepoints(codepoint, other);
+        long answered = keepThirtyTwoBits(operation.onCodepoints(codepoint, other));
         if (operation.canSubtractOneFromOther() && right instanceof CharacterValue) {
-            return IntegerValue.of(asUnsignedWord(answered));
+            return IntegerValue.of(answered);
         }
         return CharacterValue.of(requireCodepoint(answered));
     }
 
-    private static long asUnsignedWord(long answered) {
-        return answered < 0
-                ? answered + PAST_WIDEST_CODEPOINT_COUNT
-                : answered;
+    private static long keepThirtyTwoBits(long answered) {
+        return answered & THIRTY_TWO_BITS;
+    }
+
+    private static long truncateToSignedWord(double quantity) {
+        return quantity > Integer.MIN_VALUE - 1.0 && quantity < Integer.MAX_VALUE + 1.0
+                ? (long) quantity
+                : Integer.MIN_VALUE;
     }
 
     private long offeredCodepoint(Value right, ArithmeticOperation operation) {
         return switch (right) {
             case CharacterValue another -> another.codepoint();
-            case IntegerValue whole -> whole.magnitude();
-            case DecimalValue fraction ->
-                    (long) fraction.quantity();
+            case IntegerValue whole -> keepThirtyTwoBits(whole.magnitude());
+            case DecimalValue fraction -> keepThirtyTwoBits(truncateToSignedWord(fraction.quantity()));
             default -> throw Raised.notRelatedToAction(letter, operation.spelling());
         };
     }
