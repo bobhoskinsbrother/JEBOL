@@ -1,6 +1,6 @@
 val OPTIONAL_PARTS = listOf(
     "lzw", "crush", "lzav", "lz4", "lzma", "brotli",
-    "mysql", "daytime",
+    "mysql", "daytime", "whois", "colors", "prebol",
     "csv", "xml", "html-entities", "plist", "bbcode", "wav", "ico", "swf", "pdf",
 )
 

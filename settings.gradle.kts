@@ -41,7 +41,8 @@ include("extensions:sqlite", "extensions:postgres")
 
 include("optional:lzw", "optional:crush", "optional:lzav", "optional:lz4", "optional:lzma", "optional:brotli",
     "optional:mysql", "optional:daytime", "optional:csv", "optional:xml", "optional:html-entities", "optional:plist",
-    "optional:bbcode", "optional:wav", "optional:ico", "optional:swf", "optional:pdf")
+    "optional:bbcode", "optional:wav", "optional:ico", "optional:swf", "optional:pdf", "optional:whois",
+    "optional:colors", "optional:prebol")
 
 include(
     "extensions:easing", "extensions:blurhash", "extensions:mathpresso", "extensions:deflate",

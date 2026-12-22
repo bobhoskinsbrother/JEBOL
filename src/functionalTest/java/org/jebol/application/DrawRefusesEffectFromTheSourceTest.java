@@ -39,7 +39,7 @@ class DrawRefusesEffectFromTheSourceTest {
                 "effect 10x10 20x20 [gradient 0x1 0.0.150 0.0.50 blur]",
                 "effect [grayscale]",
                 "effect",
-                "pen red box 1x1 20x20 effect 0x0 100x100 [invert tint 50] pen blue box 30x30 60x60"})
+                "pen 255.0.0 box 1x1 20x20 effect 0x0 100x100 [invert tint 50] pen 0.0.255 box 30x30 60x60"})
         @DisplayName("in the gob's own draw block, alone or with its arguments")
         void refusesTheGobsOwnBlock(String drawBlock) {
             assertThat(errorIdFrom("show make gob! [size: 100x100 draw: [" + drawBlock + "]]"))
@@ -58,7 +58,7 @@ class DrawRefusesEffectFromTheSourceTest {
         @DisplayName("inside a push block")
         void refusesInsidePush() {
             assertThat(errorIdFrom("""
-                    show make gob! [size: 100x100 draw: [pen red push [box effect 0x0 5x5 [invert]]]]"""))
+                    show make gob! [size: 100x100 draw: [pen 255.0.0 push [box effect 0x0 5x5 [invert]]]]"""))
                     .isEqualTo("feature-na");
         }
 
@@ -146,7 +146,7 @@ class DrawRefusesEffectFromTheSourceTest {
         @Test
         @DisplayName("the word effect in a text block is a string's neighbour, not a command")
         void allowsTheWordInsideText() {
-            assertThat(errorIdFrom("show make gob! [size: 100x100 draw: [pen red text 0x0 [effect]]]"))
+            assertThat(errorIdFrom("show make gob! [size: 100x100 draw: [pen 255.0.0 text 0x0 [effect]]]"))
                     .isEqualTo("none");
         }
 
@@ -179,7 +179,7 @@ class DrawRefusesEffectFromTheSourceTest {
         @DisplayName("a draw block without effect still shows")
         void showsADrawBlockWithoutEffect() {
             assertThat(answerTo("""
-                    gob? show make gob! [size: 10x10 draw: [pen red box 0x0 5x5 push [circle]]]"""))
+                    gob? show make gob! [size: 10x10 draw: [pen 255.0.0 box 0x0 5x5 push [circle]]]"""))
                     .isEqualTo(TRUE);
             assertThat(screen.listWhatWasShown()).hasSize(1);
         }

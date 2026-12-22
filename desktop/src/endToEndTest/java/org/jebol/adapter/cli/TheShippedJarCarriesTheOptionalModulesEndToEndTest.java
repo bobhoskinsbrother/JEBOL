@@ -1,6 +1,7 @@
 package org.jebol.adapter.cli;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -27,19 +28,30 @@ class TheShippedJarCarriesTheOptionalModulesEndToEndTest {
             swf           | codecs/swf/name                       | swf
             pdf           | codecs/pdf/name                       | pdf
             daytime       | system/schemes/daytime/spec/port      | 13
+            prebol        | process-source [] 7                   | 7
             """)
     @DisplayName("the shipped jar imports the module from its optional part, and what it brings works")
     void importsTheModule(String name, String use, String answer) throws Exception {
+        assertThat(linesPrintedBy("import '" + name + " print " + use)).containsExactly(answer);
+    }
+
+    @Test
+    @DisplayName("the shipped jar has the parts that need no import: the colours and the whois scheme")
+    void carriesWhatNeedsNoImport() throws Exception {
+        assertThat(linesPrintedBy("print red print system/schemes/whois/spec/port")).containsExactly("255.0.0", "43");
+    }
+
+    private static List<String> linesPrintedBy(String source) throws Exception {
         Process running = new ProcessBuilder(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-jar", System.getProperty("jebol.shippedJar"),
-                "--do", "import '" + name + " print " + use))
+                "--do", source))
                 .redirectErrorStream(true)
                 .start();
         running.getOutputStream().close();
         String printed = new String(running.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
         assertThat(running.waitFor()).isZero();
-        assertThat(printed.lines().toList()).containsExactly(answer);
+        return printed.lines().toList();
     }
 }

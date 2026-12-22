@@ -154,7 +154,7 @@ class DesktopScreenFromTheSourceTest {
         @DisplayName("a draw block paints nothing yet, and that is a named gap")
         void adrawBlockPaintsNothing() {
             BufferedImage surface = paint(
-                    makeAGobFrom("make gob! [size: 20x20 draw: [pen red line 0x0 20x20]]"),
+                    makeAGobFrom("make gob! [size: 20x20 draw: [pen 255.0.0 line 0x0 20x20]]"),
                     20, 20);
 
             assertThat(readTheColourAt(surface, 10, 10).getAlpha()).isZero();

@@ -57,7 +57,7 @@ final class SuiteGrading {
 
     private static final Path NEEDS_AN_OPTIONAL_PART = SUITE.resolve("needs-an-optional-part.txt");
 
-    private static final Pattern MODULE_FILE = Pattern.compile("^(?:codec|prot)-(.+)\\.reb$");
+    private static final Pattern MODULE_FILE = Pattern.compile("^(?:codec-|prot-|mezz-)?(.+)\\.reb$");
 
     private static final String DEFERRED =
             "not run here: it needs the network, which ./gradlew networkTests provides";

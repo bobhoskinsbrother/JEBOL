@@ -194,7 +194,7 @@ class SuiteSelectionTest {
 
     private static final Set<String> WHAT_ONLY_REBOLS_BULK_PRODUCT_HAS =
             Set.of("br", "crush", "lz4", "lzav", "lzma", "lzw",
-                    "bbcode", "csv", "html-entities", "pdf", "plist", "swf", "xml");
+                    "bbcode", "colors", "csv", "html-entities", "pdf", "plist", "swf", "xml");
 
     @Test
     @DisplayName("every entry that needs an optional part names parts only R3's Bulk product has, and something the suite still has")

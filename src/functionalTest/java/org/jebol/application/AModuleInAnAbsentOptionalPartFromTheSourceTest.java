@@ -20,7 +20,7 @@ class AModuleInAnAbsentOptionalPartFromTheSourceTest {
 
     static Stream<String> modulesInOptionalParts() {
         return Stream.of("mysql", "csv", "xml", "html-entities", "wav", "ico", "plist", "bbcode", "swf", "pdf",
-                "daytime");
+                "daytime", "prebol");
     }
 
     @ParameterizedTest
@@ -40,11 +40,17 @@ class AModuleInAnAbsentOptionalPartFromTheSourceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"mysql, mysql://me:secret@127.0.0.1/db", "daytime, daytime://127.0.0.1"})
+    @CsvSource({"mysql, mysql://me:secret@127.0.0.1/db", "daytime, daytime://127.0.0.1", "whois, whois://127.0.0.1"})
     @DisplayName("opening its scheme raises no-scheme, as R3's Core product does")
     void schemeIsUnknown(String name, String address) {
         assertThat(answerTo("e: try [open " + address + "] reduce [e/id e/arg1]"))
                 .isEqualTo("[no-scheme " + name + "]");
+    }
+
+    @Test
+    @DisplayName("a colour's name has no value, as in R3's Core product")
+    void colourHasNoValue() {
+        assertThat(answerTo("e: try [red] reduce [e/id e/arg1]")).isEqualTo("[no-value red]");
     }
 
     @Test
