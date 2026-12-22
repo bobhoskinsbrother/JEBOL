@@ -7,6 +7,10 @@
 -- events from the screen back to the script. Together these are what
 -- `view-funcs.reb` needs, and that file is REBOL's own: VIEW, UNVIEW,
 -- DO-EVENTS and the handler list are borrowed and never rewritten here.
+-- Only a build with the `view` part has these commands and that file.
+-- Without it the words have no value, as in R3's Core product, and
+-- REQUEST-PASSWORD and INPUT draw no form: they ask the platform's own
+-- dialog and read the console, as on a host with no display.
 --
 -- Excludes:
 --   - The DRAW dialect. A gob whose content is a draw block paints it, and

@@ -7,8 +7,8 @@ import tempfile
 
 COMMIT = "e7dd2e6b54aa20d9a820aa11598a020e04ff9aa1"
 REPOSITORY = "https://github.com/material-foundation/material-color-utilities.git"
-PACKAGE = "org.jebol.domain.material.google"
-TARGET = pathlib.Path(__file__).resolve().parent.parent / "src/main/java" / PACKAGE.replace(".", "/")
+PACKAGE = "org.jebol.optional.view.material.google"
+TARGET = pathlib.Path(__file__).resolve().parent.parent / "optional/view/src/main/java" / PACKAGE.replace(".", "/")
 
 FILES = [
     "hct/Hct.java", "hct/Cam16.java", "hct/ViewingConditions.java", "hct/HctSolver.java",

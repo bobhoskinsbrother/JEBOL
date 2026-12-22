@@ -10,6 +10,10 @@ public interface OptionalNatives {
 
     List<DefaultNative> make();
 
+    default List<DefaultNative> makeCommands(GrantedServices granted) {
+        return List.of();
+    }
+
     default List<String> addToCatalogue(String catalogue) {
         return List.of();
     }

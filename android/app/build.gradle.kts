@@ -76,6 +76,9 @@ val sqliteFunctionalTests = files(core.projectDir.resolve("extensions/sqlite/bui
 val delectFunctionalTests = files(core.projectDir.resolve("optional/delect/build/libs/jebol-delect-3.22.5-functional-tests.jar")) {
     builtBy(core.task(":optional:delect:functionalTestJar"))
 }
+val viewFunctionalTests = files(core.projectDir.resolve("optional/view/build/libs/jebol-view-3.22.5-functional-tests.jar")) {
+    builtBy(core.task(":optional:view:functionalTestJar"))
+}
 
 dependencies {
     implementation(project(":runtime"))
@@ -83,6 +86,7 @@ dependencies {
     androidTestImplementation(coreFunctionalTests)
     androidTestImplementation(sqliteFunctionalTests)
     androidTestImplementation(delectFunctionalTests)
+    androidTestImplementation(viewFunctionalTests)
     androidTestCompileOnly("net.jqwik:jqwik-api:1.9.2")
     androidTestImplementation(testFixtures("org.jebol:jebol:3.22.5"))
     androidTestImplementation(platform("org.junit:junit-bom:5.11.4"))

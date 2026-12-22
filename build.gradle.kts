@@ -123,7 +123,9 @@ val classesOnThePhones = files(provider {
         val declared = owner.extensions.getByType<SourceSetContainer>()
         listOf("main", "testFixtures", "functionalTest").mapNotNull { declared.findByName(it)?.output?.classesDirs }
     } + PARTS_THE_PHONES_CARRY.map { project(":optional:$it").extensions.getByType<SourceSetContainer>()["main"].output.classesDirs } +
-        project(":optional:delect").extensions.getByType<SourceSetContainer>()["functionalTest"].output.classesDirs
+        PARTS_WHOSE_TESTS_RUN_ON_ANDROID.map {
+            project(":optional:$it").extensions.getByType<SourceSetContainer>()["functionalTest"].output.classesDirs
+        }
 })
 
 val unitTests = tasks.named<Test>("unitTests") {
@@ -134,7 +136,7 @@ val unitTests = tasks.named<Test>("unitTests") {
         SUITE_SOURCE_SETS.forEach { suite -> dependsOn("$inProject${suite}Classes") }
     }
     PARTS_THE_PHONES_CARRY.forEach { dependsOn(":optional:$it:classes") }
-    dependsOn(":optional:delect:functionalTestClasses")
+    PARTS_WHOSE_TESTS_RUN_ON_ANDROID.forEach { dependsOn(":optional:$it:functionalTestClasses") }
     readsAlsoFrom("the editor grammar", fileTree("editors"))
     readsAlsoFrom("the shipped examples", fileTree("examples"))
     readsAlsoFrom(

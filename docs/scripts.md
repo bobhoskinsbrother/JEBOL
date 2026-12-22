@@ -276,7 +276,7 @@ error. Each writes the expected answers a test reads.
   works, which no list of names shows. It stops if Core holds anything Bulk
   does not, since the two are then not builds of one source.
   `WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` runs the probe on JEBOL's core
-  and compares it with `what-of-bulk-is-still-in-the-core.tsv`. A build on Linux
+  and fails if it prints any of those lines. A build on Linux
   has no view, audio or MIDI device, so those are not in the transcript.
 - **`scripts/sweep.py image-test.r3`:** turns a suite file into a probe, each
   `--assert X` rewritten as `probe try [X]`, runs it through `./r3-head` and

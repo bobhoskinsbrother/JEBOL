@@ -110,7 +110,8 @@ the prelude instead.
   `system/options/modules` only when it is set: JEBOL leaves it none where the
   data folder is absent, and the path to it would otherwise fail as
   invalid-path rather than "module not found".
-- **`view-funcs.reb`** adds LOAD-GUI, which loads `bundled://r3-gui.reb` once,
+- **`view-funcs.reb`,** which the `view` optional part carries with the two GUI
+  files it loads, adds LOAD-GUI, which loads `bundled://r3-gui.reb` once,
   then `bundled://jebol-material.reb`, answers the GUI's VIEW, and VIEW hands a
   layout block to it. Rebol 3.22 carries no VID, and this is where VIEW would
   otherwise call a LAYOUT nothing defines. Keep the edit. It also adds

@@ -27,7 +27,7 @@ and evaluated at startup, and they are the part of the borrowed code that
 ships: they are inside the jar under org/jebol/mezz/, and thus inside the
 distribution archive. They are the larger part of that jar.
 
-src/main/resources/org/jebol/modules/r3-gui.reb is the R3 GUI, version
+optional/view/src/main/resources/org/jebol/modules/r3-gui.reb is the R3 GUI, version
 0.2.1, by REBOL Technologies: the body of http://www.rebol.com/r3/gui.r, the
 file Rebol's LOAD-GUI fetched in 2010. Neither the file nor its documentation
 at https://www.rebol.com/r3/docs/gui/gui.html states a licence; JEBOL treats
@@ -73,7 +73,7 @@ This product includes part of Material Color Utilities
 (https://github.com/material-foundation/material-color-utilities),
 Copyright 2021-2025 Google LLC, licensed under the Apache License,
 Version 2.0. The 21 files under
-src/main/java/org/jebol/domain/material/google/ are Google's Java at commit
+optional/view/src/main/java/org/jebol/optional/view/material/google/ are Google's Java at commit
 e7dd2e6b54aa20d9a820aa11598a020e04ff9aa1, carried by
 scripts/import-material-colour.py, which says what it changes in them: the
 package, the Android and Error Prone annotations and the comments removed,
