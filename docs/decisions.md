@@ -5642,6 +5642,19 @@ R3 builds it with the image codecs.
 name and what it does. The core gives it a handle in `system/codecs` beside
 `text` and `markup`. QOI is the one there is.
 
+**How a part carries checksums or a base.** `checksums` names an
+`OptionalDigests`: MD4, RIPEMD-160 and the four SHA3 sizes, each with the block
+its key is padded to. The core adds them to `system/catalog/checksums`, to
+CHECKSUM, to the checksum port and to RSA's hashes. `bases` names an
+`OptionalBase` for 36 and one for 85. The core still knows all these names, so
+without the part CHECKSUM, ENBASE and DEBASE raise `feature-na` and a checksum
+port raises `invalid-spec`, as `./r3-core` does. RSA asked for RIPEMD-160
+returns none, where `./r3-core` pads another way (entry 259 of
+`docs/rebol-findings.md`).
+
+The digests are JEBOL's own Java, so the part works on any host. The
+hosts' own SHA3 is no longer used. A host still brings MD5, SHA-1 and SHA-2.
+
 **The image codecs are one part, and Android and iOS carry it.** `image-codecs`
 holds the `image` native, QOI, and Rebol's `codec-image.reb` and
 `codec-image-ext.reb`. It is the one part the phones have, because
@@ -5673,7 +5686,8 @@ and iOS carry only `image-codecs`, so `import` of `mysql`, `daytime`, `csv`, `xm
 working there. So did `whois://` and the colours by name, `red` among them: a
 script there writes `255.0.0`. The GUI is unaffected, because `r3-gui` defines its
 own. `form-oid`, `filter`, `unfilter` and the ten image natives went too, `resize`,
-`tint` and `blur` among them. The site gains nothing from `mysql`, `daytime` and `whois`, since a page has
+`tint` and `blur` among them, and so did MD4, RIPEMD-160, SHA3 and bases 36 and
+85. The site gains nothing from `mysql`, `daytime` and `whois`, since a page has
 no TCP, but one rule for the site is simpler than a list.
 
 **`prebol` is stored at boot.** It used to be served by address, as `httpd` is.

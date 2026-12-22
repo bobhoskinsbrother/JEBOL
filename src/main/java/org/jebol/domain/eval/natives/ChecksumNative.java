@@ -67,7 +67,10 @@ public class ChecksumNative extends EncodingNative {
 
         String asked = method.canonical();
         Optional<Value> spec = refinementArgument("with", 0, arguments, refinements);
-        if (encodings.canDigest(asked)) {
+        if (encodings.isDigest(asked)) {
+            if (!encodings.canDigest(asked)) {
+                throw Raised.of(EvaluationFailure.FEATURE_NA);
+            }
             return BinaryValue.ofBytes(spec
                     .map(key -> digestWithKey(octets, asked, key))
                     .orElseGet(() -> encodings.digestOf(octets, asked)));
@@ -110,7 +113,7 @@ public class ChecksumNative extends EncodingNative {
     private Value fileChecksum(
             Value file, AnyWordValue method, Evaluator evaluator, Set<String> refinements) {
 
-        if (!encodings.canDigest(method.canonical())) {
+        if (!encodings.isDigest(method.canonical())) {
             throw Raised.of(EvaluationFailure.FEATURE_NA);
         }
         if (refinements.contains("part") || refinements.contains("with")) {

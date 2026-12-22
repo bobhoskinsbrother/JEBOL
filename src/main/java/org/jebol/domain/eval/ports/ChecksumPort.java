@@ -4,17 +4,11 @@ import org.jebol.domain.eval.Encodings;
 import org.jebol.domain.host.DigestPort;
 import org.jebol.domain.value.*;
 
-import java.util.Arrays;
 import java.util.Optional;
-import java.util.Set;
 
 final class ChecksumPort {
 
     static final String HANDLE_TYPE = "checksum";
-
-    private static final Set<String> BYTE_PRESERVING_DIGESTS = Set.of(
-            Encodings.RIPEMD_160, Encodings.XXH_3, Encodings.XXH_32,
-            Encodings.XXH_64, Encodings.XXH_128, Encodings.MD_4);
 
     private final Encodings encodings;
 
@@ -22,68 +16,27 @@ final class ChecksumPort {
         this.encodings = encodings;
     }
 
-    private interface RunningSumThatReadDoesNotEnd {
-
-        void add(byte[] octets, int from, int length);
-
-        byte[] soFar();
-    }
-
     void startEvenOnAlreadyOpenPort(PortValue port, String method) {
         port.setField("extra", HandleValue.wrapContext(HANDLE_TYPE,
                 System.identityHashCode(port.context()),
-                JavaObjectValue.of(sumNamed(method))));
-        port.setField("data", NoneValue.none());
+                JavaObjectValue.of(startSum(method))));
     }
 
-    private RunningSumThatReadDoesNotEnd sumNamed(String method) {
-        String algorithm = Optional.ofNullable(Encodings.DIGESTS.get(method))
-                .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_SPEC, WordValue.of(method)));
-        if (BYTE_PRESERVING_DIGESTS.contains(algorithm)) {
-            return keepBytes(method);
+    private DigestPort.RunningDigest startSum(String method) {
+        if (!encodings.canDigest(method)) {
+            throw Raised.of(EvaluationFailure.INVALID_SPEC, WordValue.of(method));
         }
-        DigestPort.RunningDigest running = encodings.startRunningDigest(method);
-        return new RunningSumThatReadDoesNotEnd() {
-
-            @Override
-            public void add(byte[] octets, int from, int length) {
-                running.add(octets, from, length);
-            }
-
-            @Override
-            public byte[] soFar() {
-                return running.soFar();
-            }
-        };
+        return encodings.startRunningDigest(method);
     }
 
-    private RunningSumThatReadDoesNotEnd keepBytes(String method) {
-        return new RunningSumThatReadDoesNotEnd() {
-
-            private byte[] kept = new byte[0];
-
-            @Override
-            public void add(byte[] octets, int from, int length) {
-                byte[] grown = Arrays.copyOf(kept, kept.length + length);
-                System.arraycopy(octets, from, grown, kept.length, length);
-                kept = grown;
-            }
-
-            @Override
-            public byte[] soFar() {
-                return encodings.digestOf(kept, method);
-            }
-        };
-    }
-
-    private Optional<RunningSumThatReadDoesNotEnd> findSumInProgress(PortValue port) {
+    private Optional<DigestPort.RunningDigest> findSumInProgress(PortValue port) {
         if (port.isOpen()
                 && port.readFieldValue("extra") instanceof HandleValue held
                 && HANDLE_TYPE.equals(held.typeName())
                 && held.payload() instanceof JavaObjectValue wrapped) {
             return wrapped.held()
-                    .filter(RunningSumThatReadDoesNotEnd.class::isInstance)
-                    .map(RunningSumThatReadDoesNotEnd.class::cast);
+                    .filter(DigestPort.RunningDigest.class::isInstance)
+                    .map(DigestPort.RunningDigest.class::cast);
         }
         return Optional.empty();
     }
@@ -125,11 +78,19 @@ final class ChecksumPort {
     }
 
     Value digestSoFarLeftInDataFieldAsWell(PortValue port) {
-        return findSumInProgress(port).<Value>map(sum -> {
-            BinaryValue answered = BinaryValue.ofBytes(sum.soFar());
-            port.setField("data", answered);
-            return answered;
-        }).orElseGet(NoneValue::none);
+        return findSumInProgress(port)
+                .<Value>map(sum -> writeIntoBinaryInDataField(port, sum.soFar()))
+                .orElseGet(NoneValue::none);
+    }
+
+    private BinaryValue writeIntoBinaryInDataField(PortValue port, byte[] digest) {
+        if (port.readFieldValue("data") instanceof BinaryValue held) {
+            held.storage().overwriteThoughProtected(held.index(), digest);
+            return held;
+        }
+        BinaryValue made = BinaryValue.ofBytes(digest);
+        port.setField("data", made);
+        return made;
     }
 
     String checksumMethod(PortValue port) {

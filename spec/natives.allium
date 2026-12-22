@@ -10553,7 +10553,19 @@ rule PartCountsTheSeriesOwnUnits {
     ensures: the_bytes_encoded = the_utf8_of(the_span_taken)
 }
 
--- The two are inverses over three of the five bases, and this said all five.
+-- Bases 36 and 85 are an optional part. A build without it still knows the two
+-- numbers, so it says the feature is missing where 37 is an invalid argument.
+-- Asking for none of the value succeeds before the base is looked at.
+rule EnbaseAndDebaseNeedThePartForThirtySixAndEightyFive {
+    when: EvaluateCall(verb, value, base)
+    requires: verb in {enbase, debase}
+    requires: base in {36, 85}
+    requires: not build_carries(bases)
+    requires: not (refinement_asked(part) and the_length_taken(verb) = 0)
+    ensures: CallFails(error: feature_na)
+}
+
+-- The two are inverses over four of the five bases, and this said all five.
 --
 -- Base 36 is not a byte encoding at all: DEBASE of it always answers eight
 -- bytes, so `debase enbase #{01} 36` is `#{0000000000000001}` and the round

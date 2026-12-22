@@ -115,8 +115,6 @@ class WhatEachEncodingNativeDeclaresTest {
                 enbase "abc" 64                             | "YWJj"
                 enbase "abc" 16                             | "616263"
                 enbase "abc" 2                              | "011000010110001001100011"
-                enbase "abc" 36                             | "3SSIR"
-                enbase "abc" 85                             | "@:E^^"
                 enbase 255 16                               | "FF"
                 enbase 0 16                                 | "00"
                 enbase -1 16                                | "FFFFFFFFFFFFFFFF"
@@ -142,9 +140,6 @@ class WhatEachEncodingNativeDeclaresTest {
                 debase/part "616263" 16 0                   | #{}
                 debase "01100001" 2                         | #{61}
                 debase "0110000" 2                          | #{30}
-                debase "2j" 36                              | #{000000000000005B}
-                debase "@:F" 85                             | #{6162}
-                debase "z" 85                               | #{00000000}
                 debase "YW Jj" 64                           | #{616263}
                 debase "YWJj^/" 64                          | #{616263}
                 """)
@@ -196,8 +191,6 @@ class WhatEachEncodingNativeDeclaresTest {
                 checksum "abc" 'sha256                      | #{BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD}
                 checksum "abc" 'sha384                      | #{CB00753F45A35E8BB5A03D699AC65007272C32AB0EDED1631A8B605A43FF5BED8086072BA1E7CC2358BAECA134C825A7}
                 checksum "abc" 'sha512                      | #{DDAF35A193617ABACC417349AE20413112E6FA4E89A97EA20A9EEEE64B55D39A2192992A274FC1A836BA3C23A3FEEBBD454D4423643CE80E2A9AC94FA54CA49F}
-                checksum "abc" 'ripemd160                   | #{8EB208F7E05D987A9B044A8E98C6B087F15A0BFC}
-                checksum "abc" 'md4                         | #{A448017AAF21D8525FC10AE87AA6729D}
                 checksum "abc" 'xxh32                       | #{32D153FF}
                 checksum "abc" 'xxh64                       | #{44BC2CF5AD770999}
                 checksum "abc" 'xxh3                        | #{78AF5F94892F3950}
@@ -241,7 +234,6 @@ class WhatEachEncodingNativeDeclaresTest {
                 p: open checksum:md5 write/seek/part p "abcdef" 1 2 read p   | #{5360AF35BDE9EBD8F01F492DC059593C}
                 p: open checksum:md5 write/part p "abcdef" -2 read p         | #{D41D8CD98F00B204E9800998ECF8427E}
                 p: open checksum:xxh32 write p "abc" read p                  | #{32D153FF}
-                p: open checksum:ripemd160 write p "a" write p "bc" read p   | #{8EB208F7E05D987A9B044A8E98C6B087F15A0BFC}
                 p: open checksum:md5 read p                                  | #{D41D8CD98F00B204E9800998ECF8427E}
                 p: open checksum:md5 write p "abc" close p read p            | _
                 p: open checksum:sha256 write p #{616263} p/data             | _

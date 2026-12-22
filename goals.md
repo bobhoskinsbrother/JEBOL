@@ -25,13 +25,17 @@ The core is meant to be R3's Core product (decision 74). The rest of what R3's
 Bulk adds moves to `optional/` (decision 99, which says how a part carries a
 REBOL file). The six compressors have moved, and so have twelve modules, the
 whois scheme, the named colours, the image codecs, `form-oid`, `filter`,
-`unfilter` and the ten image natives. No REBOL file is left to move.
+`unfilter`, the ten image natives, the MD4, RIPEMD-160 and SHA3 checksums, and
+bases 36 and 85. No REBOL file is left to move.
 
 What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
 `include-rebol-core`, still to move:
 
-- *Natives and methods:* `delect`, base 36 and base 85, the MD4, RIPEMD-160 and
-  SHA3 checksums.
+- *Natives:* `delect`.
+- *The GIF, BMP and PNG pixel code* in `org.jebol.domain.image`. No script can
+  call it without `image-codecs`, but every core jar holds it, because several
+  hosts share it. It moves, after the ciphers, to a jar that `image-codecs` and
+  those hosts depend on.
 - *Ciphers and curves:* DES, RC4, ARIA, Camellia, ChaCha20,
   ChaCha20-Poly1305, the CCM and CBC modes, and the Koblitz and Brainpool
   curves.
@@ -40,7 +44,7 @@ What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
 **The exact list is `what-only-r3-bulk-holds.tsv`,** 174 entries by which
 `./r3-head` exceeds `./r3-core`, written by `scripts/what-bulk-adds.py`.
 What JEBOL's core still holds is in `what-of-bulk-is-still-in-the-core.tsv`,
-55 entries. `WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` fails if the core gains an
+47 entries. `WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` fails if the core gains an
 entry, or loses one while the list still names it, so each move takes its
 lines out of that file.
 
@@ -49,16 +53,14 @@ systems, so the transcript cannot show those three. The image file codecs are
 Bulk too: R3's Linux Core reads no PNG, GIF, JPEG, BMP or QOI.
 
 1. *The mechanism.* An optional part can carry a compression method, a REBOL
-   file, natives or a codec in Java. It has to carry a cipher or a checksum as
-   well, without the core naming any of them.
-2. *What a script sees without a part,* read from `./r3-core`. ENBASE with base
-   36 or 85 raises `feature-na`, and RC4 raises an error though its word is
-   still there. An absent module is settled:
-   `AModuleInAnAbsentOptionalPartFromTheSourceTest` gains a row for each.
+   file, natives, a codec in Java, checksums or a base. It has to carry a cipher
+   and a curve as well, without the core naming any of them.
+2. *What a script sees without a part,* read from `./r3-core`. RC4 raises an
+   error though its word is still there.
 3. *What the core itself uses.* A part that the core, the window, the web page
    or TLS depends on is found before it moves. `r3-gui` calls `delect`, and the
    core carries `r3-gui`, so whatever runs a window has to carry that part. The
-   Java is still to be searched for the codecs, checksums and ciphers.
+   Java is still to be searched for the ciphers and curves.
 4. *The moves,* each with its tests, and with Rebol's suite run both ways as the
    compressors' is.
 

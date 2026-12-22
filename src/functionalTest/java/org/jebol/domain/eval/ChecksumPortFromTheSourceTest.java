@@ -44,12 +44,12 @@ class ChecksumPortFromTheSourceTest {
         assertThat(answerTo("""
                 first-port: open checksum:sha1
                 second-port: open checksum:sha256
-                third-port: open checksum:sha3-512
+                third-port: open checksum:xxh128
                 reduce [
                     first-port/spec/method
                     second-port/spec/method
                     third-port/spec/method
-                ]""")).isEqualTo("[sha1 sha256 sha3-512]");
+                ]""")).isEqualTo("[sha1 sha256 xxh128]");
     }
 
     @Test
@@ -139,13 +139,93 @@ class ChecksumPortFromTheSourceTest {
     }
 
     @Test
+    @DisplayName("READ gives the one binary in port/data, so a later READ changes what an earlier one gave")
+    void readGivesTheBinaryInTheDataField() {
+        assertThat(answerTo("""
+                port: open checksum:md5
+                write port {ab}
+                first-read: read port
+                write port {c}
+                second-read: read port
+                reduce [same? first-read second-read same? first-read port/data first-read]"""))
+                .isEqualTo("[#(true) #(true) #{900150983CD24FB0D6963F7D28E17F72}]");
+        assertThat(answerTo("""
+                port: open checksum:sha1
+                write port {ab}
+                first-read: read port
+                write port {c}
+                update port
+                first-read""")).isEqualTo("#{A9993E364706816ABA3E25717850C26C9CD0D89D}");
+    }
+
+    @Test
+    @DisplayName("opening it again keeps that binary, and closing it lets the binary go unchanged")
+    void openKeepsTheBinaryAndCloseLetsItGo() {
+        assertThat(answerTo("""
+                port: open checksum:md5
+                write port {ab}
+                first-read: read port
+                open port
+                reduce [same? first-read read port first-read]"""))
+                .isEqualTo("[#(true) #{D41D8CD98F00B204E9800998ECF8427E}]");
+        assertThat(answerTo("""
+                port: open checksum:md5
+                write port {ab}
+                first-read: read port
+                close port
+                reduce [first-read port/data]"""))
+                .isEqualTo("[#{187EF4436122D1CC2F40DC2B92F0EBA0} _]");
+    }
+
+    @Test
+    @DisplayName("the digest goes over what port/data holds, from its position, leaving any bytes past it")
+    void writesOverWhatDataHolds() {
+        assertThat(answerTo("""
+                port: open checksum:md5
+                write port {ab}
+                port/data: #{0102030405060708090A0B0C0D0E0F101112}
+                read port""")).isEqualTo("#{187EF4436122D1CC2F40DC2B92F0EBA01112}");
+        assertThat(answerTo("""
+                port: open checksum:md5
+                write port {ab}
+                read port
+                port/data: next port/data
+                read port
+                reduce [index? port/data length? head port/data port/data]"""))
+                .isEqualTo("[2 17 #{187EF4436122D1CC2F40DC2B92F0EBA0}]");
+        assertThat(answerTo("""
+                port: open checksum:md5
+                write port {ab}
+                first-read: read port
+                clear first-read
+                read port
+                first-read""")).isEqualTo("#{187EF4436122D1CC2F40DC2B92F0EBA0}");
+    }
+
+    @Test
+    @DisplayName("even when the binary is protected, and a value of another type is replaced")
+    void writesOverAProtectedBinaryAndReplacesAnotherType() {
+        assertThat(answerTo("""
+                port: open checksum:md5
+                write port {ab}
+                protect read port
+                write port {c}
+                read port""")).isEqualTo("#{900150983CD24FB0D6963F7D28E17F72}");
+        assertThat(answerTo("""
+                port: open checksum:md5
+                write port {ab}
+                port/data: {x}
+                read port""")).isEqualTo("#{187EF4436122D1CC2F40DC2B92F0EBA0}");
+    }
+
+    @Test
     @DisplayName("every digest method this build has works through the port")
     void worksForEveryMethod() {
         assertThat(answerTo("""
                 collect [
                     foreach method [
                         md5 sha1 sha224 sha256 sha384 sha512
-                        sha3-224 sha3-256 sha3-384 sha3-512
+                        xxh3 xxh32 xxh64 xxh128
                     ][
                         port: open to url! join "checksum:" form method
                         write port #{0BAD}

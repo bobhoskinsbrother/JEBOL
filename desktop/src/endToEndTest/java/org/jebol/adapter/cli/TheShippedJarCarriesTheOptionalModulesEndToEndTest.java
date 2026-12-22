@@ -61,6 +61,19 @@ class TheShippedJarCarriesTheOptionalModulesEndToEndTest {
                 "png 3x2", "jpeg 3x2", "gif 3x2", "bmp 3x2", "qoi 3x2", "3x2");
     }
 
+    @Test
+    @DisplayName("and the checksums and the two bases of R3's Bulk product")
+    void carriesChecksumsAndBases() throws Exception {
+        assertThat(linesPrintedBy("""
+                print mold checksum {abc} 'md4
+                print mold checksum {abc} 'ripemd160
+                print length? checksum {abc} 'sha3-512
+                print [enbase {abc} 36 enbase {abc} 85]""")).containsExactly(
+                "#{A448017AAF21D8525FC10AE87AA6729D}",
+                "#{8EB208F7E05D987A9B044A8E98C6B087F15A0BFC}",
+                "64", "3SSIR @:E^");
+    }
+
     private static List<String> linesPrintedBy(String source) throws Exception {
         Process running = new ProcessBuilder(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),

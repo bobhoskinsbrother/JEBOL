@@ -1,16 +1,14 @@
-package org.jebol.domain.host;
+package org.jebol.optional.checksums;
 
-import java.util.Arrays;
+import org.jebol.domain.host.DigestPort;
 
-public final class Sha3 {
+public final class Sha3 implements DigestPort.RunningDigest {
 
     private static final int ROUNDS = 24;
     private static final int LANES = 25;
     private static final int STATE_BYTES = 200;
     private static final byte DOMAIN_PADDING = 0x06;
     private static final byte FINAL_BIT = (byte) 0x80;
-    private static final int HMAC_INNER = 0x36;
-    private static final int HMAC_OUTER = 0x5c;
 
     private static final long[] ROUND_CONSTANTS = {
             0x0000000000000001L, 0x0000000000008082L, 0x800000000000808aL, 0x8000000080008000L,
@@ -45,10 +43,7 @@ public final class Sha3 {
         this.index = index;
     }
 
-    public int blockBytes() {
-        return blockBytes;
-    }
-
+    @Override
     public void add(byte[] octets, int from, int length) {
         for (int at = from; at < from + length; at++) {
             absorb(index, octets[at]);
@@ -59,11 +54,12 @@ public final class Sha3 {
         }
     }
 
-    public Sha3 copy() {
-        return new Sha3(outputBytes, blockBytes, state.clone(), index);
+    @Override
+    public byte[] soFar() {
+        return new Sha3(outputBytes, blockBytes, state.clone(), index).finish();
     }
 
-    public byte[] digest() {
+    private byte[] finish() {
         absorb(index, DOMAIN_PADDING);
         absorb(blockBytes - 1, FINAL_BIT);
         permute(state);
@@ -72,34 +68,6 @@ public final class Sha3 {
             output[at] = (byte) (state[at >> 3] >>> ((at & 7) << 3));
         }
         return output;
-    }
-
-    public static byte[] hmac(int outputBytes, byte[] key, byte[] octets) {
-        Sha3 sizing = new Sha3(outputBytes);
-        byte[] block = key.length > sizing.blockBytes() ? digestOf(outputBytes, key) : key;
-        byte[] padded = Arrays.copyOf(block, sizing.blockBytes());
-        Sha3 inner = new Sha3(outputBytes);
-        inner.add(masked(padded, HMAC_INNER), 0, padded.length);
-        inner.add(octets, 0, octets.length);
-        byte[] innerDigest = inner.digest();
-        Sha3 outer = new Sha3(outputBytes);
-        outer.add(masked(padded, HMAC_OUTER), 0, padded.length);
-        outer.add(innerDigest, 0, innerDigest.length);
-        return outer.digest();
-    }
-
-    private static byte[] digestOf(int outputBytes, byte[] octets) {
-        Sha3 running = new Sha3(outputBytes);
-        running.add(octets, 0, octets.length);
-        return running.digest();
-    }
-
-    private static byte[] masked(byte[] padded, int mask) {
-        byte[] masked = new byte[padded.length];
-        for (int at = 0; at < padded.length; at++) {
-            masked[at] = (byte) (padded[at] ^ mask);
-        }
-        return masked;
     }
 
     private void absorb(int at, byte octet) {

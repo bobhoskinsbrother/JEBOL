@@ -172,10 +172,10 @@ class RsaAgreesWithTheJdkTest {
     }
 
     @Test
-    @DisplayName("R3's seven hashes are known, the SHA-3 family and other words are not")
+    @DisplayName("the hashes of R3's Core product are known; RIPEMD-160 without its part, SHA-3 and other words are not")
     void knowsR3sHashes() {
         assertThat(RsaHash.named("md5", ENCODINGS).orElseThrow().length()).isEqualTo(16);
-        assertThat(RsaHash.named("ripemd160", ENCODINGS).orElseThrow().length()).isEqualTo(20);
+        assertThat(RsaHash.named("ripemd160", ENCODINGS)).isEmpty();
         assertThat(RsaHash.named("sha224", ENCODINGS).orElseThrow().length()).isEqualTo(28);
         assertThat(RsaHash.named("sha384", ENCODINGS).orElseThrow().length()).isEqualTo(48);
         assertThat(RsaHash.named("sha3-256", ENCODINGS)).isEmpty();

@@ -1,4 +1,4 @@
-package org.jebol.domain.host;
+package org.jebol.optional.checksums;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -6,8 +6,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -42,7 +40,7 @@ class Sha3Test {
     private static byte[] ours(Variant variant, byte[] octets) {
         Sha3 running = new Sha3(variant.outputBytes());
         running.add(octets, 0, octets.length);
-        return running.digest();
+        return running.soFar();
     }
 
     static Stream<Arguments> everyBoundary() {
@@ -85,47 +83,27 @@ class Sha3Test {
                 Sha3 running = new Sha3(variant.outputBytes());
                 running.add(octets, 0, split);
                 running.add(octets, split, octets.length - split);
-                assertThat(running.digest()).as("%s split at %d", variant.jdkName(), split).isEqualTo(whole);
+                assertThat(running.soFar()).as("%s split at %d", variant.jdkName(), split).isEqualTo(whole);
             }
         }
     }
 
     @Test
-    @DisplayName("a copy reads the digest so far and leaves the running one free to go on")
-    void copiesSoFar() throws Exception {
+    @DisplayName("the digest so far can be read and leaves the sum free to go on")
+    void readsSoFar() throws Exception {
         Variant variant = VARIANTS[2];
         byte[] first = filled(200);
         byte[] second = filled(77);
         Sha3 running = new Sha3(variant.outputBytes());
         running.add(first, 0, first.length);
 
-        byte[] soFar = running.copy().digest();
+        byte[] soFar = running.soFar();
         running.add(second, 0, second.length);
 
         assertThat(soFar).isEqualTo(jdk(variant, first));
         byte[] both = new byte[first.length + second.length];
         System.arraycopy(first, 0, both, 0, first.length);
         System.arraycopy(second, 0, both, first.length, second.length);
-        assertThat(running.digest()).isEqualTo(jdk(variant, both));
-    }
-
-    static Stream<Arguments> everyKeyLength() {
-        return Stream.of(VARIANTS).flatMap(variant -> IntStream.of(
-                        1, 20, variant.blockBytes() - 1, variant.blockBytes(), variant.blockBytes() + 1, 300)
-                .mapToObj(length -> Arguments.of(variant, length)));
-    }
-
-    @ParameterizedTest(name = "{0}, a key of {1} bytes")
-    @MethodSource("everyKeyLength")
-    @DisplayName("HMAC over each variant answers as the JDK's, with keys shorter than, equal to and longer than its block")
-    void keysAsTheJdkDoes(Variant variant, int keyLength) throws Exception {
-        byte[] key = filled(keyLength + 1000);
-        byte[] octets = filled(333);
-        Mac mac = Mac.getInstance("Hmac" + variant.jdkName());
-        mac.init(new SecretKeySpec(key, 0, keyLength, mac.getAlgorithm()));
-        byte[] keyUsed = new byte[keyLength];
-        System.arraycopy(key, 0, keyUsed, 0, keyLength);
-
-        assertThat(Sha3.hmac(variant.outputBytes(), keyUsed, octets)).isEqualTo(mac.doFinal(octets));
+        assertThat(running.soFar()).isEqualTo(jdk(variant, both));
     }
 }

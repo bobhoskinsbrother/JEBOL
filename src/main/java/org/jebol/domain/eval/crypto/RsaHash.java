@@ -31,9 +31,10 @@ public final class RsaHash {
     }
 
     public static Optional<RsaHash> named(String name, Encodings encodings) {
-        return Optional.ofNullable(KNOWN.get(name)).map(known -> new RsaHash(
-                message -> encodings.digestOf(message, name), known.length(),
-                readHex(known.digestInfo())));
+        return Optional.ofNullable(KNOWN.get(name))
+                .filter(known -> encodings.canDigest(name))
+                .map(known -> new RsaHash(message -> encodings.digestOf(message, name),
+                        known.length(), readHex(known.digestInfo())));
     }
 
     private static byte[] readHex(String digits) {
