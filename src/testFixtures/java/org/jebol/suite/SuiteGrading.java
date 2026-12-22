@@ -7,6 +7,8 @@ import org.jebol.application.PlatformUnderTest;
 import org.jebol.application.ScriptOutcome;
 import org.jebol.domain.eval.OptionalCompression;
 import org.jebol.domain.eval.OptionalCompressions;
+import org.jebol.domain.eval.OptionalNatives;
+import org.jebol.domain.eval.OptionalNativesFound;
 import org.jebol.domain.value.Lists;
 import org.jebol.testing.TestTarget;
 
@@ -183,9 +185,11 @@ final class SuiteGrading {
 
     private static final class TheOptionalPartEntriesReadOncePerProcess {
         static final List<OptionalPartEntry> ENTRIES = readOptionalPartEntries(linesOf(NEEDS_AN_OPTIONAL_PART));
-        static final Set<String> CARRIED = Stream.concat(
+        static final Set<String> CARRIED = Stream.of(
                         OptionalCompressions.found().stream().map(OptionalCompression::name),
+                        OptionalNativesFound.found().stream().map(OptionalNatives::partName),
                         listModulesOptionalFilesCarry())
+                .flatMap(names -> names)
                 .collect(Collectors.toUnmodifiableSet());
     }
 

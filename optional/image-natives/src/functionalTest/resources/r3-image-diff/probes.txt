@@ -1,0 +1,17 @@
+diff whole | 49.9999999999999%
+diff 0x0 1x1 | 0%
+diff 0x0 1x2 | 49.9999999999999%
+diff 0x0 1x3 past bottom | 0%
+diff 0x0 3x1 past right | 0%
+diff 0x0 3x3 past both | 0%
+diff 1x0 1x3 past bottom | 0%
+diff 0x1 2x2 past bottom | 0%
+diff 1x1 5x5 past both | 0%
+diff 0x0 2x2 exactly | 49.9999999999999%
+diff 1x0 1x2 | 49.9999999999999%
+diff 2x2 -1x-2 | 49.9999999999999%
+diff 2x2 -3x-3 | 49.9999999999999%
+diff -1x0 2x2 | 49.9999999999999%
+diff 0x0 0x2 zero | [error invalid-data 0x2]
+diff 3x0 1x2 outside | [error invalid-data 3x0]
+diff 0x2 1x2 outside | [error invalid-data 0x2]

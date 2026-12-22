@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.stream.Stream;
 
@@ -47,10 +48,26 @@ class AModuleInAnAbsentOptionalPartFromTheSourceTest {
                 .isEqualTo("[no-scheme " + name + "]");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"red", "form-oid", "filter", "unfilter", "hsv-to-rgb", "rgb-to-hsv", "color-distance",
+            "image-diff", "tint", "luminosity", "grayscale", "resize", "premultiply", "blur"})
+    @DisplayName("a word an optional part defines has no value, as in R3's Core product")
+    void wordHasNoValue(String word) {
+        assertThat(answerTo("e: try [" + word + "] reduce [e/id e/arg1]")).isEqualTo("[no-value " + word + "]");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"form-oid", "filter", "unfilter", "hsv-to-rgb", "rgb-to-hsv", "color-distance",
+            "image-diff", "tint", "luminosity", "grayscale", "resize", "premultiply", "blur"})
+    @DisplayName("nor does the catalogue of natives list one")
+    void catalogueLeavesItOut(String word) {
+        assertThat(answerTo("find system/catalog/natives '" + word)).isEqualTo("_");
+    }
+
     @Test
-    @DisplayName("a colour's name has no value, as in R3's Core product")
-    void colourHasNoValue() {
-        assertThat(answerTo("e: try [red] reduce [e/id e/arg1]")).isEqualTo("[no-value red]");
+    @DisplayName("the DER codec writes an object identifier with its own function instead")
+    void derCodecFormsObjectIdentifiers() {
+        assertThat(answerTo("equal? codecs/der/form-oid #{2A864886F70D} {1.2.840.113549}")).isEqualTo("#(true)");
     }
 
     @Test

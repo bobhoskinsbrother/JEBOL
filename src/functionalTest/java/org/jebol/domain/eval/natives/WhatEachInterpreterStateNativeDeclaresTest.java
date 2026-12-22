@@ -57,12 +57,6 @@ class WhatEachInterpreterStateNativeDeclaresTest {
                 Arguments.of(new WakeUpNative(), "wake-up", Set.of()),
                 Arguments.of(new MapGobOffsetNative(), "map-gob-offset", Set.of("reverse")),
                 Arguments.of(new AsColorNative(), "as-color", Set.of()),
-                Arguments.of(new GrayscaleNative(), "grayscale", Set.of()),
-                Arguments.of(new LuminosityNative(), "luminosity", Set.of("luma")),
-                Arguments.of(new HsvToRgbNative(), "hsv-to-rgb", Set.of()),
-                Arguments.of(new RgbToHsvNative(), "rgb-to-hsv", Set.of()),
-                Arguments.of(new ColorDistanceNative(), "color-distance", Set.of()),
-                Arguments.of(new TintNative(), "tint", Set.of()),
                 Arguments.of(new LimitUsageNative(), "limit-usage", Set.of()),
                 Arguments.of(new DsNative(), "ds", Set.of()),
                 Arguments.of(new DumpNative(), "dump", Set.of("fmt")),
@@ -87,7 +81,6 @@ class WhatEachInterpreterStateNativeDeclaresTest {
             b: [a b c] pokez b -1 'x b              | out-of-range | -1             | _
             pokez 1.2.3 0 9                         | cannot-use   | poke:          | #(tuple!)
             pokez 1 0 0                             | expect-arg   | pokez          | series
-            color-distance 1.2 3.4.5                | expect-arg   | color-distance | a
             check head insert "abc" #"^@"           | bad-series   | _              | _
             check skip head insert "abc" #"^@" 2    | bad-series   | _              | _
             check #{0001}                           | bad-series   | _              | _
@@ -148,7 +141,7 @@ class WhatEachInterpreterStateNativeDeclaresTest {
     }
 
     @Nested
-    @DisplayName("the colour natives")
+    @DisplayName("as-color")
     class Colours {
 
         @ParameterizedTest(name = "{0}")
@@ -158,34 +151,6 @@ class WhatEachInterpreterStateNativeDeclaresTest {
                 as-color 50% 100% 0%                                    | 128.255.0
                 as-color -5 300 2                                       | 0.255.2
                 as-color 1.5% 0.2% 99.9%                                | 4.1.255
-                grayscale 10.20.30                                      | 20
-                grayscale 10.20.30.40                                   | 20
-                grayscale 255.255.254                                   | 254
-                i: make image! [1x1 10.20.30] grayscale i i/1           | 20.20.20.255
-                luminosity 10.20.30                                     | 18
-                luminosity/luma 10.20.30                                | 18
-                luminosity 255.255.255                                  | 254
-                i: make image! [1x1 10.20.30] luminosity i i/1          | 18.18.18.255
-                hsv-to-rgb 0.255.255                                    | 255.0.0
-                hsv-to-rgb 100.200.150                                  | 32.150.73
-                hsv-to-rgb 0.0.77                                       | 77.77.77
-                hsv-to-rgb 255.255.255                                  | 255.0.255
-                hsv-to-rgb 1.2.3.4                                      | 3.2.2.4
-                rgb-to-hsv 255.0.0                                      | 0.255.255
-                rgb-to-hsv 10.200.30                                    | 89.242.200
-                rgb-to-hsv 0.0.0                                        | 0.0.0
-                rgb-to-hsv 200.10.100                                   | 236.242.200
-                rgb-to-hsv 1.2.3.4                                      | 148.170.3.4
-                color-distance 0.0.0 255.255.255                        | 764.833315173967
-                color-distance 10.20.30 10.20.30                        | 0.0
-                color-distance 255.0.0 0.0.255                          | 569.973683603024
-                tint 100.100.100 200.0.0 0.5                            | 150.50.50
-                tint 100.100.100 200.0.0 0                              | 100.100.100
-                tint 100.100.100 200.0.0 1                              | 200.0.0
-                tint 100.100.100 200.0.0 2                              | 200.0.0
-                tint 100.100.100 200.0.0 50%                            | 150.50.50
-                tint 100.100.100.7 200.0.0 0.25                         | 125.75.75.7
-                i: make image! [1x1 100.100.100] tint i 200.0.0 0.5 i/1 | 150.50.50.255
                 """)
         void answersWhatRebolAnswers(String source, String wanted) {
             assertThat(answerTo(source)).isEqualTo(wanted);
