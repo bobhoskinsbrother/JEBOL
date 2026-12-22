@@ -74,6 +74,9 @@ public class BinaryNative extends DefaultNative {
     }
 
     private ObjectValue dialectContextFor(Value given) {
+        if (given instanceof IntegerValue(long room) && room < 0) {
+            throw Raised.of(EvaluationFailure.NO_MEMORY);
+        }
         if (given instanceof ObjectValue existing
                 && existing.context().contains("buffer")
                 && existing.context().findSlotFor("buffer").value() instanceof BinaryValue) {

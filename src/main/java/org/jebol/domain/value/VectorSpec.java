@@ -72,7 +72,7 @@ public final class VectorSpec {
                     ? WIDEST_WHOLE_NUMBER
                     : WIDEST_DECIMAL, parts.size(), BlockValue.of(parts), 1);
         }
-        if (!(leading instanceof AnyWordValue word)) {
+        if (!(leading instanceof WordValue word)) {
             return Optional.empty();
         }
         Optional<VectorKind> byName = VectorKind.findKindNamed(word.spelling());
@@ -87,7 +87,7 @@ public final class VectorSpec {
 
         int at = 0;
         Boolean unsigned = null;
-        if (parts.get(at) instanceof AnyWordValue sign) {
+        if (parts.get(at) instanceof WordValue sign) {
             if ("unsigned".equals(sign.canonical())) {
                 unsigned = true;
                 at++;
@@ -96,7 +96,7 @@ public final class VectorSpec {
                 at++;
             }
         }
-        if (at >= parts.size() || !(parts.get(at) instanceof AnyWordValue word)) {
+        if (at >= parts.size() || !(parts.get(at) instanceof WordValue word)) {
             return Optional.empty();
         }
         boolean wantsDecimals;

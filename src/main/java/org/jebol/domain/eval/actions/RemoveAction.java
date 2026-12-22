@@ -92,8 +92,7 @@ public class RemoveAction extends DefaultNative implements ActionValue {
             case PairValue ignored -> throw Raised.of(EvaluationFailure.INVALID_PART, count);
             case RebolSeries upTo when series.datatype() == upTo.datatype()
                     && series.sharesStorageWith(upTo) -> upTo.index() - series.index();
-            case RebolSeries ignored -> throw Raised.of(EvaluationFailure.INVALID_PART, count);
-            default -> ONE_ITEM;
+            default -> throw Raised.of(EvaluationFailure.INVALID_PART, count);
         };
     }
 }

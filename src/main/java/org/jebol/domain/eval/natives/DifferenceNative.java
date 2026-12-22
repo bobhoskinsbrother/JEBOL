@@ -60,8 +60,14 @@ public class DifferenceNative extends DefaultNative {
     private int recordWidth(List<Value> arguments, Set<String> refinements) {
         return refinementArgument("skip", 0, arguments, refinements)
                 .filter(IntegerValue.class::isInstance)
-                .map(size -> (int) Math.max(EVERY_MEMBER_ON_ITS_OWN,
-                        ((IntegerValue) size).magnitude()))
+                .map(size -> refuseWidthUnderOne((IntegerValue) size))
                 .orElse(EVERY_MEMBER_ON_ITS_OWN);
+    }
+
+    private static int refuseWidthUnderOne(IntegerValue size) {
+        if (size.magnitude() < 1) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, size);
+        }
+        return (int) size.magnitude();
     }
 }

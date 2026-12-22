@@ -287,7 +287,7 @@ public final class MapValue implements Value, PathTarget {
 
     @Override
     public int hashCode() {
-        return entries.hashCode();
+        return TYPE.hashCode();
     }
 
     @Override
@@ -312,6 +312,15 @@ public final class MapValue implements Value, PathTarget {
                 case DecimalValue number -> withRoomFor(spec, number.quantity());
                 default -> makeFromPairsIn(spec);
             };
+        }
+
+        @Override
+        public Value construct(List<Value> contents, Construction construction) {
+            if (contents.size() == 1 && (Lists.first(contents) instanceof IntegerValue
+                    || Lists.first(contents) instanceof DecimalValue)) {
+                throw refuseConstruction(contents);
+            }
+            return super.construct(contents, construction);
         }
 
         @Override

@@ -3,6 +3,7 @@ package org.jebol.domain.eval;
 import org.jebol.domain.value.BinaryStorage;
 import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.AnyBlockValue;
+import org.jebol.domain.value.AnyFunctionValue;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.CharacterValue;
 import org.jebol.domain.value.EvaluationFailure;
@@ -67,7 +68,7 @@ public final class SeriesSorting {
             records.add(record);
         }
         Comparator<List<Value>> ordering = (left, right) -> {
-            int order = wholeRecord && comparator.isEmpty()
+            int order = wholeRecord && comparator.filter(AnyFunctionValue.class::isInstance).isEmpty()
                     ? compareWholeRecords(left, right)
                     : compareRecords(left, right, series);
             return reversed ? -order : order;

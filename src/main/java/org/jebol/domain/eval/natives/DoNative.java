@@ -59,6 +59,13 @@ public class DoNative extends DefaultNative {
     private Value stepOnceThrough(
             Value value, AnyWordValue var, Evaluator evaluator, Context context) {
 
+        if (value instanceof BinaryValue
+                || value instanceof AnyStringValue address && address.isALocation()) {
+            Value doStar = evaluator.systemContext().findSystemFunctionNamed("do*");
+            return evaluator.applyFunction(doStar, List.of(
+                    value, NoneValue.none(), NoneValue.none(), LogicValue.of(true), var));
+        }
+
         Optional<AnyBlockValue> steppable = findSteppableBlock(value, evaluator, context);
         if (steppable.isEmpty()) {
             var.findBoundSlot().setValue(NoneValue.none());

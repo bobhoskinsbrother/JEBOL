@@ -6,10 +6,12 @@ import org.jebol.domain.value.BitsetValue;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.CharacterValue;
 import org.jebol.domain.value.Datatype;
+import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.HandleValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Molder;
+import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
 import org.jebol.domain.value.AnyStringValue;
 import org.jebol.domain.value.BlockValue;
@@ -44,21 +46,20 @@ public final class SeriesSearch {
         this.wildcards = Wildcards.STARS_AND_QUESTION_MARKS.overrideWith(wild);
     }
 
-    public long stride() {
-        return stride;
-    }
-
-    public boolean stridesForwardByLessThanOne() {
-        return refinements.contains("skip") && stride < 1 && !refinements.contains("reverse");
-    }
-
     public int findPosition() {
-        if (seeksEmptyRun()) {
+        if (refinements.contains("skip") && stride < 1 && series instanceof AnyBlockValue) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(stride));
+        }
+        if (seeksEmptyRun() || stride == 0) {
             return -1;
+        }
+        if (stride < 0 && !refinements.contains("reverse") && !refinements.contains("last")) {
+            int here = series.index() - 1;
+            return here < end() && matchesHere(series.head().listItems(), here, end()) ? here + 1 : -1;
         }
         boolean forcedToSingleStep = refinements.contains("reverse")
                 || refinements.contains("last");
-        return forcedToSingleStep || stride == 1 || stride == 0
+        return forcedToSingleStep || stride == 1
                 ? matchPosition()
                 : matchPositionInRecords();
     }

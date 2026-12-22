@@ -2,6 +2,7 @@ package org.jebol.domain.value;
 
 import org.jebol.domain.eval.BitsetActions;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -500,22 +501,37 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
         }
 
         private Value collectOctets(AnyBlockValue block) {
-            List<Value> items = block.remaining();
-            int[] octets = new int[items.size()];
-            for (int at = 0; at < items.size(); at++) {
-                octets[at] = readOctetIn(items.get(at));
+            ByteArrayOutputStream joined = new ByteArrayOutputStream();
+            for (Value item : block.remaining()) {
+                byte[] octets = readOctetsIn(item);
+                joined.write(octets, 0, octets.length);
             }
-            return BinaryValue.of(octets);
+            return BinaryValue.ofBytes(joined.toByteArray());
         }
 
-        private int readOctetIn(Value item) {
-            if (!(item instanceof IntegerValue(long magnitude))) {
-                throw Raised.of(EvaluationFailure.INVALID_ARG, item);
+        private byte[] readOctetsIn(Value item) {
+            return switch (item) {
+                case IntegerValue(long magnitude) -> {
+                    if (magnitude < 0 || magnitude > LARGEST_OCTET) {
+                        throw Raised.of(EvaluationFailure.OUT_OF_RANGE, item);
+                    }
+                    yield new byte[] {(byte) magnitude};
+                }
+                case BinaryValue octets -> octets.octetsFromHere();
+                case RefValue reference -> throw Raised.of(EvaluationFailure.INVALID_ARG, reference);
+                case AnyStringValue text -> text.text().getBytes(StandardCharsets.UTF_8);
+                case CharacterValue letter ->
+                        new String(Character.toChars(letter.codepoint())).getBytes(StandardCharsets.UTF_8);
+                default -> throw Raised.of(EvaluationFailure.INVALID_ARG, item);
+            };
+        }
+
+        @Override
+        protected Value constructFromOne(Value only, Construction construction) {
+            if (only instanceof IntegerValue || only instanceof DecimalValue) {
+                throw refuseConstruction(List.of(only));
             }
-            if (magnitude < 0 || magnitude > LARGEST_OCTET) {
-                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, item);
-            }
-            return (int) magnitude;
+            return super.constructFromOne(only, construction);
         }
 
         private byte[] octetsFromTuple(TupleValue segments) {

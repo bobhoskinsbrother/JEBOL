@@ -57,6 +57,9 @@ public class SortAction extends DefaultNative implements ActionValue {
                     .map(size -> (int) ((IntegerValue) size).magnitude())
                     .orElse(EACH_ITEM_ON_ITS_OWN);
             refuseWhatCannotBeSorted(refinements, howMany, stride, comparator);
+            if (comparator.isPresent() && comparator.get() instanceof AnyBlockValue columns) {
+                refuseColumns(series, columns, stride, refinements.contains("all"));
+            }
             return sorting.sort(series, stride, howMany);
         };
     }
@@ -93,8 +96,24 @@ public class SortAction extends DefaultNative implements ActionValue {
         }
         if (refinements.contains("all")
                 && comparator.isPresent()
-                && !(comparator.get() instanceof AnyFunctionValue)) {
+                && !(comparator.get() instanceof AnyFunctionValue)
+                && !(comparator.get() instanceof AnyBlockValue)) {
             throw Raised.of(EvaluationFailure.BAD_REFINES);
+        }
+    }
+
+    private static void refuseColumns(
+            RebolSeries series, AnyBlockValue columns, int stride, boolean comparesWholeRecords) {
+        if (!(series instanceof AnyBlockValue)) {
+            throw Raised.of(EvaluationFailure.FEATURE_NA);
+        }
+        if (comparesWholeRecords && stride > 1) {
+            return;
+        }
+        for (Value column : columns.remaining()) {
+            if (!(column instanceof IntegerValue(long offset)) || offset < 1 || offset > stride) {
+                throw Raised.of(EvaluationFailure.INVALID_ARG, column);
+            }
         }
     }
 }

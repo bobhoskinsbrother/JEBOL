@@ -1,10 +1,17 @@
 package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
+import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
+import org.jebol.adapter.host.FileSystemPort;
+import org.jebol.domain.host.HostService;
+import org.jebol.domain.host.OutputPort;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -75,18 +82,22 @@ class DoScriptPipelineFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("a binary is unsteppable too")
-        void answerABinaryAsItself() {
-            assertThat(answerTo("""
-                    (do/next #{01} 'rest) = #{01}""")).isEqualTo("#(true)");
-        }
-
-        @Test
         @DisplayName("and none is unsteppable, so the word comes back none as well")
         void clearTheWordForNone() {
             assertThat(answerTo("""
                     do/next none 'rest none? rest""")).isEqualTo("#(true)");
         }
+    }
+
+    @Test
+    @DisplayName("DO/NEXT of a binary runs it as a script")
+    void stepsABinaryAsAScript(@TempDir Path folder) {
+        Interpreter interpreter = Interpreter.createOn(
+                AnInterpreter.standardPorts().withFiles(FileSystemPort.rootFileSystem(folder)),
+                OutputPort.discard(),
+                Bounds.standard().grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY));
+        assertThat(interpreter.display(interpreter.run("""
+                do/next #{31202B2031} 'rest"""))).isEqualTo("2");
     }
 
     @Nested

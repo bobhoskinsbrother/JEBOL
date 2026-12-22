@@ -28,17 +28,24 @@ class IconvAndRemoveEachFromTheSourceTest {
 
         @ParameterizedTest
         @CsvSource({
-                "28592,  'ISO 8859-2'",
-                "65001,  'UTF-8'",
-                "1200,   'UTF-16 little endian'",
-                "1201,   'UTF-16 big endian'",
-                "1250,   'Windows Central European'",
+                "28592, 41,   'ISO 8859-2'",
+                "65001, 41,   'UTF-8'",
+                "1200,  4100, 'UTF-16 little endian'",
+                "1201,  0041, 'UTF-16 big endian'",
+                "1250,  41,   'Windows Central European'",
         })
         @DisplayName("resolves, where the JVM knows only names")
-        void anumberResolves(String codepage, String describedAs) {
-            assertThat(answerTo("error? try [iconv #{41} " + codepage + "]"))
+        void anumberResolves(String codepage, String letterA, String describedAs) {
+            assertThat(answerTo("(iconv #{" + letterA + "} " + codepage + ") == {A}"))
                     .as("%s is codepage %s in Rebol's own table", describedAs, codepage)
-                    .isEqualTo("#(false)");
+                    .isEqualTo("#(true)");
+        }
+
+        @Test
+        @DisplayName("half a UTF-16 unit is refused rather than replaced")
+        void refusesHalfUtf16Unit() {
+            assertThat(answerTo("either error? e: try [iconv #{41} 1200] [e/id] ['read]"))
+                    .isEqualTo("invalid-data");
         }
 
         @Test

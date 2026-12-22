@@ -21,6 +21,7 @@ public final class SeriesChange {
         this.replacement = replacement;
         this.refinements = refinements;
         this.part = part;
+        dup.ifPresent(Asked::refuseCountPastInteger);
         this.dup = dup;
     }
 

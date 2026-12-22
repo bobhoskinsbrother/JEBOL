@@ -82,10 +82,8 @@ public class ConstructNative extends DefaultNative {
             waiting.clear();
         }
         for (AnyWordValue name : waiting) {
-            if (!asWritten) {
+            if (!asWritten || !built.holds(name.canonical())) {
                 built.register(name.spelling(), NoneValue.none());
-            } else if (!built.contains(name.canonical())) {
-                built.register(name.spelling());
             }
         }
     }

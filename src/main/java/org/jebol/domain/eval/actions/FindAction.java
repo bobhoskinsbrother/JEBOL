@@ -4,12 +4,10 @@ import org.jebol.domain.eval.BitsetActions;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.eval.SeriesSearch;
 import org.jebol.domain.value.BitsetValue;
-import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.Datatype;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.GobValue;
 import org.jebol.domain.value.ImageValue;
-import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.MapValue;
 import org.jebol.domain.value.NoneValue;
@@ -49,9 +47,9 @@ public class FindAction extends SeriesSearchAction {
                 case MapValue map -> map.findStoredKeyLike(wanted, refinements.contains("case"));
                 case BitsetValue bitset -> LogicValue.of(new BitsetActions(bitset).holds(
                         wanted, refinements.contains("any"), !refinements.contains("case")));
-                case TypesetValue typeset -> LogicValue.of(
-                        wanted instanceof Datatype represents
-                                && typeset.holds(represents));
+                case TypesetValue typeset when wanted instanceof Datatype represents ->
+                        LogicValue.of(typeset.holds(represents));
+                case TypesetValue ignored -> throw Raised.of(EvaluationFailure.INVALID_ARG, wanted);
                 case GobValue searched -> findChild(searched, wanted);
                 case ImageValue picture -> picture.findPixel(wanted,
                         refinements.contains("match"), refinements.contains("only"),
@@ -79,12 +77,6 @@ public class FindAction extends SeriesSearchAction {
                 refinementArgument("skip", 0, arguments, refinements),
                 refinementArgument("with", 0, arguments, refinements));
         series.refuseNeedleItCannotHold(wanted, nativeName());
-        if (search.stridesForwardByLessThanOne()) {
-            if (series instanceof AnyBlockValue) {
-                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(search.stride()));
-            }
-            return NoneValue.none();
-        }
         int found = search.findPosition();
         if (found < 0 || (refinements.contains("match") && found != series.index())) {
             return NoneValue.none();

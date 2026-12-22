@@ -402,15 +402,7 @@ public final class Evaluator {
         }
         List<Value> valueAndName = List.of(caught, carriedName);
         checkArgumentTypes(function.parameters(), valueAndName, CATCH);
-        long positionalArity = function.parameters().stream()
-                .filter(Parameter::consumesArgument)
-                .filter(parameter -> parameter.owningRefinement().isEmpty())
-                .count();
-        List<Value> padded = new ArrayList<>(valueAndName);
-        while (padded.size() < positionalArity) {
-            padded.add(NoneValue.none());
-        }
-        return applyFunction(handler, padded);
+        return applyFunction(handler, valueAndName);
     }
 
     public Context systemContext() {
@@ -1947,7 +1939,7 @@ public final class Evaluator {
         for (int at = 0; at < parameters.size(); at++) {
             Value supplied = at < arguments.size()
                     ? arguments.get(at)
-                    : UnsetValue.unset();
+                    : NoneValue.none();
             if (parameters.get(at).kind() != ParameterKind.REFINEMENT) {
                 fillParameterSlot(frame, function, at, supplied);
                 continue;

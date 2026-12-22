@@ -12437,6 +12437,23 @@ rule TheToFormAnswersABinary {
     ensures: CallResult(value: bytes_transcoded(data, codepage, target))
 }
 
+-- UTF-16 and UTF-32 name no byte order. Bytes that open with a mark are read
+-- in the mark's order and the mark is dropped; without one they are read
+-- little-endian. Text written in either opens with the little-endian mark.
+-- UTF-16LE, UTF-16BE and their UTF-32 forms name their order, so a mark there
+-- is an ordinary character. Bytes the character set cannot hold are refused.
+rule BytesWithoutAMarkAreLittleEndian {
+    when: EvaluateCall(iconv, data, codepage)
+    requires: names_no_byte_order(codepage)
+    ensures: CallResult(value: text_read_in_the_order_of(byte_order_mark_or_little_endian(data)))
+}
+
+rule BytesACharacterSetCannotHoldAreRefused {
+    when: EvaluateCall(iconv, data, codepage)
+    requires: not is_text_in(data, codepage)
+    ensures: CallFails(error: invalid_data, about: data)
+}
+
 -- A character set the host does not have is refused rather than guessed at.
 rule AnUnknownCharacterSetIsRefused {
     when: EvaluateCall(iconv, data, codepage)
@@ -14749,8 +14766,8 @@ rule MakingAnObjectFromAPrototypeAndAnythingElseIsRefused {
 -- /ONLY does NOT change this. /ONLY switches off the reading of the seven
 -- named constants -- none, true, on, yes, false, off, no -- so a block that
 -- arrived from somewhere untrusted keeps its words as words. It is a rule
--- about words, not about the floor, and a trailing set-word under /ONLY is
--- defined with no value rather than being given none.
+-- about words: a trailing set-word holds none under it too. The one thing it
+-- lets through is an unset written in the block, which the field then holds.
 rule ConstructFloorsAnUnsetToNoneAndFillsTrailingSetWords {
     when: EvaluateCall(construct, body)
 
@@ -14760,7 +14777,7 @@ rule ConstructFloorsAnUnsetToNoneAndFillsTrailingSetWords {
                 if a_value_followed(field) and value_after(field).datatype != unset:
                     if refinement_asked(only): value_after(field)
                     else: the_named_constant_or_the_value_itself(value_after(field))
-                else if refinement_asked(only): defined_with_no_value()
+                else if a_value_followed(field) and refinement_asked(only): unset_value()
                 else: none_value()
 }
 

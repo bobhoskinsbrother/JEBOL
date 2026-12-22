@@ -76,7 +76,7 @@ class RoomASeriesCannotHaveFromTheSourceTest {
     void theRefusalIsArithmeticRatherThanAnAttempt() {
         assertThat(failureOf("make block! " + ONE_SLOT_PAST_WHAT_A_BLOCK_COUNTS))
                 .isEqualTo("[Internal no-memory]");
-        assertThat(failureOf("make block! 99999999999")).isEqualTo("[Internal no-memory]");
+        assertThat(failureOf("make block! 99999999999")).isEqualTo("[Script out-of-range]");
     }
 
     @Test

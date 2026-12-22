@@ -63,9 +63,13 @@ public class InNative extends DefaultNative {
             return refuseArgument(wanted, "word");
         }
         for (Value item : searched.remaining()) {
-            Value resolved = item instanceof AnyWordValue bound && bound.isBound()
-                    ? evaluator.evaluateOrRaise(BlockValue.of(List.of(bound)), context)
-                    : item;
+            Value resolved = switch (item) {
+                case AnyWordValue named when named.isBound() && named.looksUpItsDeclaration()
+                        && named.binding().contains(named.canonical()) ->
+                        named.binding().findSlotFor(named.canonical()).value();
+                case PathValue path -> evaluator.evaluateOrRaise(BlockValue.of(List.of(path)), context);
+                default -> item;
+            };
             if (resolved instanceof ObjectValue(Context holder)
                     && holder.holds(word.canonical())) {
                 return word.bindTo(holder);

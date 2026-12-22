@@ -233,10 +233,10 @@ class ObjectFillingAndCloningFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("and a trailing set-word under /ONLY holds nothing too")
-        void onlyLeavesATrailingSetWordUndefined() {
+        @DisplayName("but a trailing set-word under /ONLY holds none, as it does without it")
+        void onlyLeavesATrailingSetWordHoldingNone() {
             assertThat(answerTo("""
-                    unset? get/any in construct/only [a: b:] 'a""")).isEqualTo("#(true)");
+                    none? get/any in construct/only [a: b:] 'a""")).isEqualTo("#(true)");
         }
     }
 }
