@@ -265,6 +265,7 @@ do-TLS-open: func [
 			port: spec/port
 			ref: rejoin [tcp:// any [host ""] ":" port]
 		]
+		if select spec 'listen [extend conn/spec 'listen spec/listen]
 		conn/parent: port
 	]
 	either spec/host [

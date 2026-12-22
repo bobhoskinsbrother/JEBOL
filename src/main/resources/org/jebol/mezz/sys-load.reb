@@ -1533,6 +1533,16 @@ locate-extension: function [
 	_
 ]
 
+in-this-build?: function [
+	"Returns TRUE if the module's address names one the build carries"
+	address [any-type!]
+][
+	true? all [
+		url? :address
+		'bundled = select decode-url address 'scheme
+	]
+]
+
 download-extension: function [
 	"Downloads extension from a given url and stores it in the modules directory!"
 
@@ -1568,10 +1578,17 @@ download-extension: function [
 		digest: _
 	]
 
+	if in-this-build? source [
+		if all [digest digest !== checksum read source 'sha256] [
+			cause-error 'access 'invalid-check source
+		]
+
+		return source
+	]
+
 	unless any [
 		digest
 		exists? file
-		'bundled = select decode-url source 'scheme
 	][
 		cause-error 'access 'cannot-open reduce [source "no SHA-256 digest is recorded for it"]
 	]
@@ -1708,7 +1725,12 @@ import: function [
 			file: append to file! source options/default-suffix
 
 			name: module: _
-			if options/modules [
+			carried?: in-this-build? select system/modules source
+
+			if all [
+				options/modules
+				not carried?
+			][
 				set [name: module:] apply :load-module [
 					options/modules/:file
 					version
@@ -1727,7 +1749,10 @@ import: function [
 				; try to locate as an extension...
 
 				either file: any [
-					locate-extension source
+					all [
+						not carried?
+						locate-extension source
+					]
 
 					all [
 						url? module: select system/modules source

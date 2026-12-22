@@ -2221,9 +2221,17 @@ found"; a mismatch and a refused network now escape that TRY.
 open question, and it needs no switch of its own: the read underneath is an
 ordinary network read, it raises `no-service`, and that escapes too.
 
+**A module the build carries is read from the build every time** (2026-12-22).
+Until then the first IMPORT saved a copy in the modules directory, as Rebol's
+does, and every later one ran the copy, so a fix to `httpd` would never have
+reached anyone who had used it before, and a file named `httpd.reb` put there
+ran in its place. R3 behaves that way still. A script that wants another
+version of a carried module imports it by its file name.
+
 **Two things are deliberately left alone.** A copy already in the modules
-directory is loaded as it is: it was checked when it was fetched, and whoever
-can write that directory can write anything a script will run. And an address
+directory of a module the build does not carry is loaded as it is: it was
+checked when it was fetched, and whoever can write that directory can write
+anything a script will run. And an address
 a script names itself, `import https://...` or a url in a `needs:` header, is
 the script choosing what to run, as DO of a url is. The table is the one place
 an address is chosen for the script rather than by it.

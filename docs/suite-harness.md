@@ -339,7 +339,8 @@ old place. Both are set, which is what `mezz-tail.reb` does in one line.
 
 **The modules a suite file imports are put on disk, so no run fetches one.**
 IMPORT looks in three places - what is loaded, a file in the modules directory,
-and the address in `system/modules`, which it downloads and saves. The third
+and the address in `system/modules`, which it downloads and saves, except that a
+module the build carries is always read from the build (decision 51). The third
 works, and a gate that used it would reach `src.rebol.tech` once per file that
 imports anything. That is one host too many: `thru-cache-test.r3` already names
 `raw.githubusercontent.com` and `httpbin.org` in its own assertions, and

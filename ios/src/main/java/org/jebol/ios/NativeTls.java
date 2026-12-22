@@ -52,12 +52,13 @@ final class NativeTls {
         return new Opened(id, descriptor[0]);
     }
 
-    static int listen(int port, byte[] pkcs12, String password, List<byte[]> intermediates) {
+    static int listen(byte[] ipv4, int port, byte[] pkcs12, String password, List<byte[]> intermediates) {
         byte[] secret = password.getBytes(StandardCharsets.UTF_8);
         int[] lengths = lengthsOf(intermediates);
         byte[] joined = join(intermediates);
-        return jebol_tls_listen(port, Address.ofData(pkcs12), pkcs12.length, Address.ofData(secret), secret.length,
-                intermediates.size(), Address.ofData(atLeastOneNumber(lengths)), Address.ofData(atLeastOneByte(joined)));
+        return jebol_tls_listen(Address.ofData(ipv4), port, Address.ofData(pkcs12), pkcs12.length,
+                Address.ofData(secret), secret.length, intermediates.size(),
+                Address.ofData(atLeastOneNumber(lengths)), Address.ofData(atLeastOneByte(joined)));
     }
 
     static int listenerPort(int id) {
@@ -160,9 +161,9 @@ final class NativeTls {
 
     @Import(name = "jebol_tls_listen")
     @Include("jebol_tls.h")
-    private static native int jebol_tls_listen(int port, Address pkcs12, int pkcs12Length, Address password,
-                                               int passwordLength, int intermediates, Address lengths,
-                                               Address encoded);
+    private static native int jebol_tls_listen(Address ipv4, int port, Address pkcs12, int pkcs12Length,
+                                               Address password, int passwordLength, int intermediates,
+                                               Address lengths, Address encoded);
 
     @Import(name = "jebol_tls_listener_port")
     @Include("jebol_tls.h")

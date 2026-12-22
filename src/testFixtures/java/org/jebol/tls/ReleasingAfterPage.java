@@ -76,8 +76,8 @@ public final class ReleasingAfterPage implements NetworkPort {
     }
 
     @Override
-    public Listener listen(int portNumber, Accepting accepting) {
-        return network.listen(portNumber, accepting);
+    public Listener listen(String localAddress, int portNumber, Accepting accepting) {
+        return network.listen(localAddress, portNumber, accepting);
     }
 
     @Override

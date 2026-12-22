@@ -19,8 +19,8 @@ int32_t jebol_tls_available(void);
 int32_t jebol_tls_events_descriptor(void);
 int32_t jebol_tls_next_event(void *four_numbers);
 int32_t jebol_tls_connect(const void *ipv4, int32_t port, const void *host, int32_t host_length, void *descriptor);
-int32_t jebol_tls_listen(int32_t port, const void *pkcs12, int32_t pkcs12_length, const void *password,
-    int32_t password_length, int32_t intermediates, const void *lengths, const void *encoded);
+int32_t jebol_tls_listen(const void *ipv4, int32_t port, const void *pkcs12, int32_t pkcs12_length,
+    const void *password, int32_t password_length, int32_t intermediates, const void *lengths, const void *encoded);
 int32_t jebol_tls_listener_port(int32_t id);
 int32_t jebol_tls_chain_count(int32_t id);
 int32_t jebol_tls_chain_length(int32_t id, int32_t at);

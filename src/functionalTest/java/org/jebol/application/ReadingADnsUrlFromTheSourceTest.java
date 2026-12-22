@@ -59,7 +59,7 @@ class ReadingADnsUrlFromTheSourceTest {
         }
 
         @Override
-        public Listener listen(int portNumber, Accepting accepting) {
+        public Listener listen(String localAddress, int portNumber, Accepting accepting) {
             throw new Refused("no-connect", "this directory takes no clients", String.valueOf(portNumber));
         }
 

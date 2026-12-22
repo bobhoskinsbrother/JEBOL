@@ -109,7 +109,10 @@ the prelude instead.
   every fetched module goes unchecked. IMPORT of a word looks in
   `system/options/modules` only when it is set: JEBOL leaves it none where the
   data folder is absent, and the path to it would otherwise fail as
-  invalid-path rather than "module not found".
+  invalid-path rather than "module not found". A module whose address is
+  `bundled:` is read from the build every time, neither looked for in that
+  folder nor saved to it (`in-this-build?`): a saved copy would outlive a fix to
+  the module, and a file put there under its name would run in its place.
 - **`view-funcs.reb`,** which the `view` optional part carries with the two GUI
   files it loads, adds LOAD-GUI, which loads `bundled://r3-gui.reb` once,
   then `bundled://jebol-material.reb`, answers the GUI's VIEW, and VIEW hands a
@@ -123,8 +126,26 @@ differs from Rebol's:
 - **`modules/unicode-utils.reb`:** the checkout's copy closes its
   `make vector!` specification one bracket short, so no interpreter reads it;
   the bundled copy adds the missing bracket. Upstream's master had the same
-  fault on 2026-10-20. SuiteSelectionTest names this file as the one bundled
-  module allowed to differ. Check upstream before taking a newer copy.
+  fault on 2026-10-20. SuiteSelectionTest names this file and `httpd.reb` as the
+  bundled modules allowed to differ. Check upstream before taking a newer copy.
+- **`modules/httpd.reb`,** version 0.9.4, hardened against a hostile client.
+  HttpdWithstandsAHostileClientTest pins the edits.
+  - **New settings:** `listen`, 127.0.0.1 unless given; `max-header`, 65,536
+    bytes; `max-content`, 10,485,760 bytes, for a body and for a websocket frame;
+    `header-time`, 15 seconds; `content-time`, 5 minutes; and `origins`, the
+    other sites whose pages may open a websocket.
+  - **A request is refused, and its connection closed,** with 400 when a header
+    line is malformed or the length is not sure, 413 or 431 when it is too long,
+    and 501 when it is chunked, which this server does not read.
+  - **Its time is fixed when it begins,** and no longer starts again at each
+    byte. The end of a header is looked for only in what is new.
+  - **A second request that arrives before the first is answered** closes the
+    connection after the first, where it used to be dropped without a word.
+  - **A file is served only if its real path is inside the root,** and a folder's
+    listing writes names as text.
+  - **A websocket** is refused to another site's page, and closed on a frame that
+    is unmasked or too long. A frame that has only partly arrived is waited for,
+    and a reply of 126 bytes has the right length, which it did not.
 - **`modules/r3-gui.reb`,** the 2010 R3 GUI, version 0.2.1, from the body of
   http://www.rebol.com/r3/gui.r. It is not a module and is not in
   `system/modules`; LOAD-GUI reads it. TheGuiTheBuildCarriesFromTheSourceTest,

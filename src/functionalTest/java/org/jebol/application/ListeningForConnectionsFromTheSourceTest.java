@@ -3,6 +3,8 @@ package org.jebol.application;
 import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.adapter.host.JavaCertificateAuthority;
 import org.jebol.domain.host.HostService;
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.jebol.tls.Ipv4Loopback;
 import org.jebol.tls.TestCertificates;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +19,8 @@ import javax.net.ssl.TrustManagerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -98,6 +102,93 @@ class ListeningForConnectionsFromTheSourceTest {
                     server: open tcp://:0
                     also (query server 'local-port) > 0 close server"""))
                     .isEqualTo("#(true)");
+        }
+    }
+
+    @Nested
+    @DisplayName("a server given an address to listen on")
+    class AServerGivenAnAddress {
+
+        private static final String THIS_MACHINE = "127.0.0.1";
+        private static final String THIS_MACHINE_BY_ANOTHER_ADDRESS = "127.0.0.2";
+        private static final String NEEDS_ALL_OF_LOOPBACK =
+                "macOS and a phone answer at 127.0.0.1 alone, of all the addresses that begin with 127";
+
+        private static boolean isReachedAt(String address, String port) {
+            try (Socket client = new Socket()) {
+                client.connect(new InetSocketAddress(address, Integer.parseInt(port)), 5_000);
+                return true;
+            } catch (IOException refused) {
+                return false;
+            }
+        }
+
+        private String readErrorIdOfListeningOn(Path root, String address) {
+            return run(makeAnInterpreterTrustingTheTestRoot(root), String.format("""
+                    failure: try [open [scheme: 'tcp port: 0 listen: %s]]
+                    either error? failure [failure/id] [close failure 'opened]""", address));
+        }
+
+        @Test
+        @DisplayName("is reached at that address and at no other of the machine's")
+        @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_WINDOWS}, because = NEEDS_ALL_OF_LOOPBACK)
+        void isReachedThereAlone(@TempDir Path root) {
+            String port = run(makeAnInterpreterTrustingTheTestRoot(root), """
+                    server: open [scheme: 'tcp port: 0 listen: 127.0.0.1]
+                    query server 'local-port""");
+
+            assertThat(isReachedAt(THIS_MACHINE, port)).isTrue();
+            assertThat(isReachedAt(THIS_MACHINE_BY_ANOTHER_ADDRESS, port)).isFalse();
+        }
+
+        @Test
+        @DisplayName("and one given none is reached at them all, as in R3")
+        @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_WINDOWS}, because = NEEDS_ALL_OF_LOOPBACK)
+        void isReachedEverywhereWithoutOne(@TempDir Path root) {
+            String port = run(makeAnInterpreterTrustingTheTestRoot(root), """
+                    server: open [scheme: 'tcp port: 0]
+                    query server 'local-port""");
+
+            assertThat(isReachedAt(THIS_MACHINE, port)).isTrue();
+            assertThat(isReachedAt(THIS_MACHINE_BY_ANOTHER_ADDRESS, port)).isTrue();
+        }
+
+        @Test
+        @DisplayName("reports it as its LOCAL-IP, and one given none reports 0.0.0.0")
+        void reportsItsAddress(@TempDir Path root) {
+            assertThat(run(makeAnInterpreterTrustingTheTestRoot(root), """
+                    one: open [scheme: 'tcp port: 0 listen: 127.0.0.1]
+                    all-of-them: open [scheme: 'tcp port: 0]
+                    also reduce [query one 'local-ip query all-of-them 'local-ip] (close one close all-of-them)"""))
+                    .isEqualTo("[127.0.0.1 0.0.0.0]");
+        }
+
+        @Test
+        @DisplayName("is refused when what it was given is no address, or none of this machine's")
+        void isRefusedAnAddressItCannotHave(@TempDir Path root) {
+            assertThat(readErrorIdOfListeningOn(root, "{127.0.0.1}")).isEqualTo("invalid-spec");
+            assertThat(readErrorIdOfListeningOn(root, "127.0.0")).isEqualTo("invalid-spec");
+            assertThat(readErrorIdOfListeningOn(root, "'localhost")).isEqualTo("invalid-spec");
+            assertThat(readErrorIdOfListeningOn(root, "192.0.2.1")).isEqualTo("no-connect");
+        }
+
+        @Test
+        @DisplayName("is held to it when it serves tls")
+        void holdsATlsServerToIt(@TempDir Path root) throws IOException {
+            copyTheServersFixtures(root);
+
+            assertThat(run(makeAnInterpreterTrustingTheTestRoot(root), """
+                    server: open [
+                        scheme: 'tls
+                        port: 0
+                        listen: 127.0.0.1
+                        config: [
+                            certificates: [%/localhost-rsa.pem %/test-intermediate.pem]
+                            private-key: %/localhost-rsa.key
+                        ]
+                    ]
+                    also query server/state/tcp-port 'local-ip close server/state/tcp-port"""))
+                    .isEqualTo("127.0.0.1");
         }
     }
 

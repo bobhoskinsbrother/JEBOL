@@ -8,11 +8,12 @@ Rebol [
 
 said: copy []
 
-ask-own-server: func [certificates [block!] /local server port-number client] [
+ask-own-server: func [certificates [block!] address [tuple!] /local server port-number client] [
 	said: copy []
 	server: open compose/deep [
 		scheme: 'tls
 		port: 0
+		listen: (address)
 		config: [
 			certificates: [(certificates)]
 			private-key: %/localhost-rsa.key
@@ -40,9 +41,14 @@ ask-own-server: func [certificates [block!] /local server port-number client] [
 ]
 
 print mold reduce [
-	'trusted ask-own-server [%/localhost-rsa.pem %/test-intermediate.pem]
-	'other-host ask-own-server [%/other-host.pem %/test-intermediate.pem]
-	'self-signed ask-own-server [%/self-signed.pem]
+	'trusted ask-own-server [%/localhost-rsa.pem %/test-intermediate.pem] 0.0.0.0
+	'other-host ask-own-server [%/other-host.pem %/test-intermediate.pem] 0.0.0.0
+	'self-signed ask-own-server [%/self-signed.pem] 0.0.0.0
+]
+refused: try [ask-own-server [%/localhost-rsa.pem %/test-intermediate.pem] 192.0.2.1]
+print mold reduce [
+	'this-machine-only ask-own-server [%/localhost-rsa.pem %/test-intermediate.pem] 127.0.0.1
+	'not-this-machines either error? refused [refused/id] [refused]
 ]
 
 listener: open tcp://:0

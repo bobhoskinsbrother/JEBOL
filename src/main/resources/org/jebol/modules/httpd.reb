@@ -208,6 +208,7 @@ sys/make-scheme [
 				subport: open compose [
 					scheme: 'tcp
 					port: (spec/port)
+					listen: (any [select spec 'listen 127.0.0.1])
 				]
 				subport/awake: :port/scheme/awake-server
 				subport/extra: make object! [
@@ -223,6 +224,11 @@ sys/make-scheme [
 					list-dir?:   true
 					server-name: "Rebol3-HTTPd"
 					trust-ips:   [127.0.0.1]
+					max-header:  65536
+					max-content: 10485760
+					header-time:  0:0:15
+					content-time: 0:5:0
+					origins:     none
 				]
 			]
 			port/state: port/extra/subport/extra/clients
@@ -261,9 +267,11 @@ sys/make-scheme [
 					]
 					if path <> index [
 						; client is requesting directory, which don't have index file
+						unless inside-root? ctx path [return Actor/On-Not-Found ctx target]
 						return Actor/On-List-Dir ctx target
 					]
 				]
+				unless inside-root? ctx path [return Actor/On-Not-Found ctx target]
 				info: query/mode path [date: size:]
 				; prepare modified date of the target
 				modified: info/date
@@ -299,6 +307,7 @@ sys/make-scheme [
 		On-Read-Post: func[ctx [object!] /local content header length type temp][
 			;@@ TODO: handle `Expect` header: https://www.w3.org/Protocols/rfc2616/rfc2616-sec14.html#sec14.20
 			header: ctx/inp/header
+			content: ctx/inp/content
 			length: select header 'Content-Length
 			unless find header 'Content-Type [
 				;make sure there is any Content-Type
@@ -306,12 +315,13 @@ sys/make-scheme [
 			]
 			either all [
 				integer? length
-				length > length? content: ctx/inp/content
+				length > length? content
 			][
 				ctx/state: 'read-data
 			][
 				ctx/state: 'data-received
 				ctx/out/status: 200
+				if integer? length [clear skip content length]
 				type: header/Content-Type: decode-content-params header/Content-Type
 				;@@ TODO: handle charset if not utf-8!
 				case [
@@ -396,8 +406,8 @@ sys/make-scheme [
 				return false
 			]
 			dir: target/file
-			path: join "/" find/match/tail dir ctx/config/root
-		
+			path: escape-markup join "/" find/match/tail dir ctx/config/root
+
 			try/with [
 				out: make string! 2000
 				append out ajoin [
@@ -420,7 +430,7 @@ sys/make-scheme [
 				foreach file files [
 					set [size date] query/mode dir/:file [:size :date]
 					append out ajoin [
-						{<a href="} file {">} file {</a> }
+						{<a href="} enhex/except to string! file unreserved {">} escape-markup file {</a> }
 						pad copy "" 50 - length? file
 						pad/with date/date  -11 #"0" #" "
 						pad/with date/hour   -2 #"0" #":"
@@ -449,6 +459,11 @@ sys/make-scheme [
 				"websocket" = select ctx/inp/header 'Upgrade
 				key: select ctx/inp/header 'Sec-WebSocket-Key
 			][
+				unless allowed-origin? ctx [
+					ctx/close?: true
+					ctx/out/status: 403
+					exit
+				]
 				ctx/out/status: 101
 				ctx/out/header/Upgrade: "websocket"
 				ctx/out/header/Connection: "Upgrade"
@@ -492,7 +507,7 @@ sys/make-scheme [
 		410 "Gone"
 		;411 "Length Required"
 		;412 "Precondition Failed"
-		;413 "Payload Too Large"
+		413 "Payload Too Large"
 		;414 "URI Too Long"
 		;415 "Unsupported Media Type"
 		;416 "Range Not Satisfiable"
@@ -505,7 +520,7 @@ sys/make-scheme [
 		;426 "Upgrade Required"
 		;428 "Precondition Required"
 		;429 "Too Many Requests"
-		;431 "Request Header Fields Too Large"
+		431 "Request Header Fields Too Large"
 		;451 "Unavailable For Legal Reasons" ;@@ https://tools.ietf.org/html/rfc7725
 		500 "Internal Server Error"
 		501 "Not Implemented"
@@ -518,6 +533,107 @@ sys/make-scheme [
 		;508 "Loop Detected"
 		;510 "Not Extended"
 		;511 "Network Authentication Required"
+	]
+
+	unreserved: charset [#"a" - #"z" #"A" - #"Z" #"0" - #"9" "-._~/"]
+
+	escape-markup: func [
+		"Returns text that a page shows as it is written"
+		text [any-string!]
+	][
+		text: to string! text
+		foreach [char entity] [
+			"&" "&amp;"
+			"<" "&lt;"
+			">" "&gt;"
+			{"} "&quot;"
+			"'" "&#39;"
+		][
+			replace/all text char entity
+		]
+		text
+	]
+
+	inside-root?: func [
+		"False for a file that a link in its path puts outside of the served directory"
+		ctx [object!]
+		path [file!]
+		/local root real
+	][
+		to logic! all [
+			root: to-real-file ctx/config/root
+			real: to-real-file path
+			find/match/case dirize real dirize root
+		]
+	]
+
+	allowed-origin?: func [
+		"True when no page asked, or one of this server's own or of the config's `origins`"
+		ctx [object!]
+		/local origin
+	][
+		to logic! any [
+			none? origin: select ctx/inp/header 'Origin
+			find any [ctx/config/origins []] origin
+			all [
+				origin: find/tail origin "://"
+				origin = select ctx/inp/header 'Host
+			]
+		]
+	]
+
+	framing: wrap [
+		letters: func [
+			"Makes a rule that matches the text in bytes, in either case"
+			text [string!]
+		][
+			collect [foreach char text [keep charset reduce [lowercase char uppercase char]]]
+		]
+		digit: charset "0123456789"
+		value-octet: complement charset "^@^M^/"
+		length-name:  letters "Content-Length"
+		coding-name:  letters "Transfer-Encoding"
+
+		func [
+			{Returns a request's length in bytes, or none, or the status! refusing it}
+			header [binary!] "What follows the request line"
+			/local lengths length coded? sound?
+		][
+			lengths: 0
+			length: none
+			coded?: false
+			sound?: parse header [
+				any [
+					length-name #":" any ch_ws copy length 1 15 digit any ch_ws CRLF (lengths: lengths + 1)
+					| coding-name #":" any value-octet CRLF (coded?: true)
+					| not [length-name #":"] some ch_token #":" any value-octet CRLF
+				]
+				CRLF
+			]
+			reduce case [
+				any [not sound? lengths > 1 all [coded? length]] [[none 400]]
+				coded? [[none 501]]
+				length [[to integer! to string! length none]]
+				'else  [[none none]]
+			]
+		]
+	]
+
+	Refuse: func [
+		"Answers a request that is not going to be read, and closes the connection"
+		port [port!]
+		status [integer!]
+		/local inp
+	][
+		inp: port/extra/inp
+		inp/method:  any [inp/method "-"]
+		inp/version: any [inp/version "1.1"]
+		inp/target:  any [inp/target decode-target ""]
+		inp/header:  any [inp/header make map! 1]
+		port/extra/close?: true
+		port/extra/state: 'refused
+		port/extra/out/status: status
+		Respond port
 	]
 
 	Respond: function [port [port!]][
@@ -556,7 +672,11 @@ sys/make-scheme [
 				0
 			]
 
-			if keep-alive: ctx/config/keep-alive [
+			if ctx/close? [ctx/out/header/Connection: "close"]
+			if all [
+				not ctx/close?
+				keep-alive: ctx/config/keep-alive
+			][
 				if logic? keep-alive  [
 					; using defaults
 					ctx/config/keep-alive:
@@ -633,6 +753,7 @@ sys/make-scheme [
 		;from-method: ["GET" | "POST" | "HEAD" | "PUT" | "DELETE" | "TRACE" | "CONNECT" | "OPTIONS"]
 		chars: complement union space: charset " " charset [#"^@" - #"^_"]
 		CRLF2BIN: #{0D0A0D0A}
+		digit: charset "0123456789"
 
 		function [
 			event [event!]
@@ -644,30 +765,59 @@ sys/make-scheme [
 
 			log-more ["Awake:^[[1m" ctx/remote "^[[22m" event/type]
 
-			ctx/timeout: now + 0:0:15
-
 			switch event/type [
 				READ [
 					log-more ["bytes:^[[1m" length? port/data]
-					either header-end: find/tail port/data CRLF2BIN [
+					if ctx/state = 'refused [exit]
+					unless ctx/reading? [
+						ctx/reading?: true
+						ctx/timeout: now + ctx/config/header-time
+					]
+					header-end: none
+					if none? ctx/state [
+						header-end: find/tail at head port/data ctx/searched CRLF2BIN
+						if ctx/config/max-header < either header-end [
+							(index? header-end) - 1
+						][	length? head port/data ][
+							Refuse port 431
+							exit
+						]
+						ctx/searched: max 1 (length? head port/data) - 2
+					]
+					either any [ctx/state header-end] [
 						try/with [
 							if none? ctx/state [
-								with inp [
-									parse copy/part port/data header-end [
-										copy method some chars-method some space
-										copy target some chars        some space
-										"HTTP/" copy version some chars thru CRLF
-										copy header to end
-										(
-											method:  to string! method
-											target:  decode-target target
-											version: to string! version
-											header:  construct header
-											try [header/Content-Length: to integer! header/Content-Length]
-										)
-									]
-									content: header-end
+								method: target: version: header: length: status: none
+								sound?: parse copy/part head port/data header-end [
+									copy method some chars-method some space
+									copy target some chars        some space
+									"HTTP/" copy version ["1." digit] any space CRLF
+									copy header to end
 								]
+								unless sound? [
+									Refuse port 400
+									exit
+								]
+								set [length status] framing header
+								inp/method:  to string! method
+								inp/target:  decode-target target
+								inp/version: to string! version
+								if status [
+									Refuse port status
+									exit
+								]
+								inp/header:  construct header
+								if length [inp/header/Content-Length: length]
+								inp/content: header-end
+								if all [length length > ctx/config/max-content][
+									Refuse port 413
+									exit
+								]
+								ctx/timeout: now + ctx/config/content-time
+								if any [
+									(any [length 0]) < length? header-end
+									all [length length > 0 inp/method <> "POST"]
+								][	ctx/close?: true ]
 								log-more ["Request header:^[[22m" ctx/inp/method mold ctx/inp/header]
 								; on-header actor may be used for rewrite rules (redirection)
 								actor/on-header ctx
@@ -694,7 +844,8 @@ sys/make-scheme [
 					]
 				]
 				WROTE [
-					event/type: 'CLOSE 
+					ctx/timeout: now + 0:0:15
+					event/type: 'CLOSE
 					either all [
 						out
 						out/content
@@ -734,6 +885,7 @@ sys/make-scheme [
 				CLOSE [
 					log-more ["Closing:^[[22m" ctx/remote]
 					if pos: find ctx/parent/extra/clients port [ remove pos ]
+					if port? out/content [try [close out/content]]
 					close port
 				]
 			]
@@ -752,6 +904,15 @@ sys/make-scheme [
 		true
 	]
 
+	Refuse-frame: func [
+		"Closes a websocket for the reason that the code gives"
+		port [port!]
+		code [integer!]
+	][
+		port/extra/close?: true
+		write port join #{8802} skip to binary! code 6
+	]
+
 	Awake-Websocket: function [
 		event [event!]
 	][
@@ -768,35 +929,43 @@ sys/make-scheme [
 				data: head port/data
 				log-more ["bytes:^[[1m" length? data]
 				try/with [
-					while [2 < length? data][
+					while [1 < length? data][
 						final?: data/1 & 2#10000000 = 2#10000000
 						opcode: data/1 & 2#00001111
 						mask?:  data/2 & 2#10000000 = 2#10000000
 						len:    data/2 & 2#01111111
 						data: skip data 2
 						;? final? ? opcode ? len
+						unless mask? [
+							Refuse-frame port 1002
+							exit
+						]
 
 						;@@ Not removing bytes until we make sure, that there is enough data!
 						case [
 							len = 126 [
-								if 2 >= length? data [break]
+								if 2 > length? data [break]
 								len: binary/read data 'UI16
 								data: skip data 2
 							]
 							len = 127 [
-								if 8 >= length? data [break]
-								len: binary/read data 'UI64
+								if 8 > length? data [break]
+								unless #{00000000} = copy/part data 4 [
+									Refuse-frame port 1009
+									exit
+								]
+								len: to integer! copy/part skip data 4 4
 								data: skip data 8
 							]
 						]
-						if (4 + length? data) < len [break]
-						data: truncate data ;; removes already processed bytes from the head
-						either mask? [
-							masks:   take/part data 4
-							request-data: masks xor take/part data len
-						][
-							request-data: take/part data len
+						if len > ctx/config/max-content [
+							Refuse-frame port 1009
+							exit
 						]
+						if (length? data) < (4 + len) [break]
+						data: truncate data ;; removes already processed bytes from the head
+						masks: take/part data 4
+						request-data: masks xor take/part data len
 						ready?: true
 						ctx/inp/content: truncate/part request-data len
 						if opcode = 8 [
@@ -832,8 +1001,8 @@ sys/make-scheme [
 						;prin "out: " ? content
 						bin: binary len
 						binary/write bin case [
-							len < 127                     [ [UI8 129 UI8          :len :content] ]
-							all [ len > 126 len <= 65535 ][ [UI8 129 UI8 126 UI16 :len :content] ]
+							len < 126                     [ [UI8 129 UI8          :len :content] ]
+							len <= 65535                  [ [UI8 129 UI8 126 UI16 :len :content] ]
 							len > 65535                   [ [UI8 129 UI8 127 UI64 :len :content] ]	  
 						]
 						head bin/buffer
@@ -844,7 +1013,10 @@ sys/make-scheme [
 				]
 			]
 			WROTE [
-				read port
+				either ctx/close? [
+					event/type: 'CLOSE
+					Awake-Websocket event
+				][	read port ]
 			]
 			CLOSE [
 				log-more ["Closing:^[[22m" ctx/remote]
@@ -878,7 +1050,10 @@ sys/make-scheme [
 				Content: none
 			]
 			config: none
-			timeout: none
+			timeout: now + port/extra/config/header-time
+			reading?: false
+			searched: 1
+			close?: false
 			done?: none
 			requests: 0   ; number of already served requests per connection
 		]
@@ -909,6 +1084,7 @@ sys/make-scheme [
 		
 		either all [
 			keep-alive
+			not ctx/close?
 			open? port
 			ctx/requests <= keep-alive/2 ; limit to max requests
 			"close" <> select port/extra/inp/Header 'Connection ; client don't want or cannot handle persistent connection
@@ -920,6 +1096,8 @@ sys/make-scheme [
 			foreach v ctx/out [ctx/out/:v: none]
 			ctx/out/Header: make map! 12
 			ctx/state: none
+			ctx/reading?: false
+			ctx/searched: 1
 			; set new timeout
 			ctx/timeout: now + to time! ctx/config/keep-alive/1 
 			read port
@@ -1041,7 +1219,11 @@ serve-http: function [
 		]
 	]
 
-	server: open join httpd://: :port
+	server: open compose [
+		scheme: 'httpd
+		port:   (port)
+		listen: (any [select spec 'listen 127.0.0.1])
+	]
 	sys/log/info 'HTTPD ["Listening on port:" :port "with root directory:" as-green spec/root]
 	
 	if actions: select spec 'actor [

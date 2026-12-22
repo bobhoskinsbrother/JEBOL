@@ -4018,6 +4018,25 @@ rule AConnectionFollowsTheCsSteps {
         the_host_writes_then_queues(wrote)
 }
 
+-- Which of the machine's addresses a server is reached at.
+--
+-- A tcp or tls port naming no host may carry LISTEN in its spec, an address of
+-- this machine, and only a client that connects to that address reaches it:
+-- 127.0.0.1 is reached from this machine alone. With no LISTEN it is reached at
+-- every address, as in R3, which has no such field and ignores one it is given.
+-- QUERY of LOCAL-IP reports the address, 0.0.0.0 standing for all of them.
+rule AServerListensOnTheAddressItIsGiven {
+    when: EvaluateCall(open, a_port)
+    requires: scheme(a_port) in {tcp, tls} and names_no_host(a_port)
+    ensures: if no_listen(a_port): reached_at(a_port, every_address)
+    ensures: if is_ipv4_tuple(a_port.spec.listen):
+        reached_at(a_port, a_port.spec.listen)
+    ensures: if listen_given_and_not_an_ipv4_tuple(a_port):
+        CallFails(error: invalid_spec)
+    ensures: if listen_is_not_an_address_of_this_machine(a_port):
+        CallFails(error: no_connect)
+}
+
 -- Everything that happens goes on one queue, and that queue is a port.
 --
 -- `system/ports/system` holds it: its STATE is the events that have happened
@@ -11326,15 +11345,18 @@ rule WithNoDataDirectoryThereIsNoModulesDirectory {
 -- names and the modules behind them are Rebol's, and where they are read from
 -- is not.
 --
--- Nothing in the mechanism changes -- IMPORT reads the address and writes what
--- it read into the modules directory either way -- and what changes is that a
--- running system cannot be handed different code than the one that was built.
--- An address over the wire has no signature, no checksum and no pinned version,
--- so a proxy in between or a compromised upstream is evaluated as it arrives.
+-- What changes is that a running system cannot be handed different code than
+-- the one that was built. An address over the wire has no signature, no
+-- checksum and no pinned version, so a proxy in between or a compromised
+-- upstream is evaluated as it arrives.
 --
 -- IMPORT walks three places in order: what is already loaded, a file in the
 -- modules directory, and then `select system/modules source`, which it
--- downloads and saves. A module that has been loaded replaces its address in
+-- downloads and saves. A module the build carries skips the second and is
+-- never saved: a copy kept there would go on being run after the build had a
+-- newer one, and a file put there under its name would be run in its place. A
+-- script that wants its own version of one imports the file by its path. A
+-- module that has been loaded replaces its address in
 -- the same object -- `repend system/modules [name module]` -- so the table is
 -- both the list of what may be fetched and the record of what has been.
 --
@@ -11417,6 +11439,16 @@ rule ABundledAddressNeedsNoDigest {
     ensures: CallResult(datatype: module)
 }
 
+rule ABundledModuleIsReadFromTheBuildAlone {
+    when: EvaluateCall(import, name)
+    requires: names_the_bundled_scheme(the_address_for(name))
+    requires: this_build_bundles(the_name_in(the_address_for(name)))
+
+    ensures: CallResult(value: the_module_the_build_carries(name))
+    ensures: nothing_was_read_from_the_modules_directory() = true
+    ensures: nothing_was_written_to_the_modules_directory() = true
+}
+
 -- Bytes whose SHA-256 is the recorded digest are kept and loaded, as they were
 -- before there was a digest.
 rule AFetchedModuleWhoseBytesMatchIsKeptAndLoaded {
@@ -11489,6 +11521,7 @@ rule AHostThatGrantsNoNetworkRefusesTheFetch {
 rule AKeptCopyIsLoadedWithoutFetching {
     when: EvaluateCall(import, name)
     requires: the_modules_directory_holds_a_copy_of(name)
+    requires: not names_the_bundled_scheme(the_address_for(name))
 
     ensures: nothing_was_requested_from(the_address_for(name)) = true
 }

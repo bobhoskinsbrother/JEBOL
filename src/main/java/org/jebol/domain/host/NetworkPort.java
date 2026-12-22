@@ -18,6 +18,8 @@ import java.util.Optional;
  */
 public interface NetworkPort {
 
+    String EVERY_ADDRESS = "0.0.0.0";
+
     /**
      * The first IPv4 address a name stands for, written with dots, or empty.
      *
@@ -60,10 +62,12 @@ public interface NetworkPort {
 
     /**
      * Listens on a port number, zero asking for any free one, or refuses
-     * saying why it could not. Each client that reaches it is handed to the
-     * accepting given, which answers where that client's events go.
+     * saying why it could not. Only a client that connects to the local
+     * address given reaches it, and {@link #EVERY_ADDRESS} is all of the
+     * machine's. Each client is handed to the accepting given, which answers
+     * where that client's events go.
      */
-    Listener listen(int portNumber, Accepting accepting);
+    Listener listen(String localAddress, int portNumber, Accepting accepting);
 
     Datagrams bindTo(int portNumber);
 
@@ -189,7 +193,7 @@ public interface NetworkPort {
             }
 
             @Override
-            public Listener listen(int portNumber, Accepting accepting) {
+            public Listener listen(String localAddress, int portNumber, Accepting accepting) {
                 throw refuse(String.valueOf(portNumber));
             }
 

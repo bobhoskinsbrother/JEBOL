@@ -334,6 +334,8 @@ class SuiteSelectionTest {
                     .filter(one -> Files.exists(upstream.resolve(one.getFileName())))
                     .filter(one -> !REPAIRED_BECAUSE_UPSTREAM_CANNOT_LOAD_IT
                             .contains(one.getFileName().toString()))
+                    .filter(one -> !HARDENED_AGAINST_A_HOSTILE_PEER
+                            .contains(one.getFileName().toString()))
                     .filter(one -> !haveTheSameBytes(one, upstream.resolve(one.getFileName())))
                     .map(one -> one.getFileName().toString()).collect(Lists.snapshot());
         } catch (IOException unreadable) {
@@ -352,6 +354,8 @@ class SuiteSelectionTest {
 
     private static final Set<String> REPAIRED_BECAUSE_UPSTREAM_CANNOT_LOAD_IT =
             Set.of("unicode-utils.reb");
+
+    private static final Set<String> HARDENED_AGAINST_A_HOSTILE_PEER = Set.of("httpd.reb");
 
     private static boolean haveTheSameBytes(Path here, Path upstream) {
         try {

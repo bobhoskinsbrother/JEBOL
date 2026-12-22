@@ -85,7 +85,7 @@ class HostPortsTest {
                 .isInstanceOf(NetworkPort.Refused.class);
         assertThatThrownBy(() -> none.network().connect("192.0.2.1", 80, null))
                 .isInstanceOf(NetworkPort.Refused.class);
-        assertThatThrownBy(() -> none.network().listen(0, null))
+        assertThatThrownBy(() -> none.network().listen(NetworkPort.EVERY_ADDRESS, 0, null))
                 .isInstanceOf(NetworkPort.Refused.class);
         assertThatThrownBy(() -> none.secureTransport().startClient("example.com", 443, chain -> Optional.empty()))
                 .isInstanceOfSatisfying(NetworkPort.Refused.class,
