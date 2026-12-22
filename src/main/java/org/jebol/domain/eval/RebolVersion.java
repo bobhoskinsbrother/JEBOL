@@ -12,14 +12,30 @@ import org.jebol.domain.value.WordValue;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.ServiceLoader;
 
 public final class RebolVersion {
 
-    public static final String PRODUCT = "core";
     public static final String TEXT = Molder.form(number());
+    private static final String CORE = "Core";
     private static final DateValue BUILT = buildDate();
 
     private RebolVersion() {
+    }
+
+    private static final class ProductFoundOncePerProcess {
+        static final String NAME = findOnClasspath();
+    }
+
+    private static String findOnClasspath() {
+        for (OptionalProduct product : ServiceLoader.load(OptionalProduct.class)) {
+            return product.name();
+        }
+        return CORE;
+    }
+
+    static String product() {
+        return ProductFoundOncePerProcess.NAME;
     }
 
     public static TupleValue number() {
@@ -33,7 +49,7 @@ public final class RebolVersion {
                 Copyright (c) 2012 REBOL Technologies
                 Copyright (c) 2012-2026 Rebol Open Source Contributors
                 Source:       https://github.com/bobhoskinsbrother/JEBOL\
-                """, PRODUCT, TEXT, CoreBuild.TARGET, CoreBuild.COMPILER, Molder.form(BUILT));
+                """, product(), TEXT, CoreBuild.TARGET, CoreBuild.COMPILER, Molder.form(BUILT));
     }
 
     static ObjectValue build() {

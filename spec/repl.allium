@@ -844,12 +844,14 @@ rule TheDataSwitchIsRebolHome {
     ensures: environment_variable("REBOL_HOME") = the_data_directory_named()
 }
 
--- The banner keeps Rebol's copyright lines and names JEBOL's source.
+-- The banner keeps Rebol's copyright lines and names JEBOL's source. It names
+-- the product as R3 does: Core, or Bulk where every optional part is there.
 rule TheBannerNamesTheJebolPort {
     when: line: CommandLine.created
     requires: the_banner_is_printed()
 
-    ensures: the_banners_title_line() = "REBOL/core 3.22.5 (JEBOL port)"
+    ensures: the_banners_title_line() =
+        "REBOL/" + (if every_optional_part_is_there(): "Bulk" else: "Core") + " 3.22.5 (JEBOL port)"
     ensures: banner_source() = "https://github.com/bobhoskinsbrother/JEBOL"
 }
 

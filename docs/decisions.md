@@ -1738,7 +1738,7 @@ sandbox was not a boundary; it was an inconsistency that made `read
 goal 9 carried.
 
 **The title identifies the implementation.** The banner built by start says
-`REBOL/core 3.22.5 (JEBOL port)`. The short switches `-v` and `-V` print the
+`REBOL/Core 3.22.5 (JEBOL port)`, or `REBOL/Bulk` in `jebol-full`. The short switches `-v` and `-V` print the
 same text as `print version` and exit before start. Both the banner and
 `version` keep the REBOL Technologies and Rebol Open Source Contributors
 copyright lines. The source link points to JEBOL's repository.
