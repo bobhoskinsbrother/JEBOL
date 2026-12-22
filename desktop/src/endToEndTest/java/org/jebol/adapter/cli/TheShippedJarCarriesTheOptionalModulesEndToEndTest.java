@@ -36,9 +36,14 @@ class TheShippedJarCarriesTheOptionalModulesEndToEndTest {
     }
 
     @Test
-    @DisplayName("the shipped jar has the parts that need no import: the colours and the whois scheme")
+    @DisplayName("the shipped jar has the parts that need no import: the colours and the whois and MIDI schemes")
     void carriesWhatNeedsNoImport() throws Exception {
-        assertThat(linesPrintedBy("print red print system/schemes/whois/spec/port")).containsExactly("255.0.0", "43");
+        assertThat(linesPrintedBy("""
+                print red
+                print system/schemes/whois/spec/port
+                print mold query midi:// none
+                print second find words-of system/schemes 'serial"""))
+                .containsExactly("255.0.0", "43", "[devices-in devices-out]", "midi");
     }
 
     @Test

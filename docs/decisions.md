@@ -5685,6 +5685,14 @@ hosts share is in the part too, since nothing calls a host's `ImagePort` without
 it. The desktop compiles against the part and runs without it. `blend2d` reads QOI through the part, as `extensions/brotli` uses
 `optional/brotli`.
 
+**A scheme's Java comes from its part.** `midi` carries `sys-ports-midi.reb` and names
+an `OptionalSchemeActor`, which gives the scheme's name and makes what answers its
+port's actions. `sys-ports-midi.reb` loads into `sys`, so a part's file takes the
+group of the file it follows. The core keeps the port spec in `system/standard`, as
+R3's Core does, and the `MidiDevices` host port. iOS carries the part and Android
+does not, having no MIDI adapter: `open midi://1` raises `no-scheme` there, where it
+said the service was unavailable.
+
 **The GUI needs `delect`, so everything that opens a window carries it.** The
 part holds the word alone. The Java that reads a dialect stays in the core, because
 DRAW and EFFECT read their blocks with it. `r3-gui.reb` stays in the core too, and it
@@ -5708,7 +5716,7 @@ out. This differs from `./r3-core`, whose table holds the address IMPORT would
 download from. The scheme answers `no-scheme`, as `./r3-core` does.
 
 **What carries them.** The shipped jar and the site carry every part. Android
-and iOS carry only `image-codecs` and `delect`, so `import` of `mysql`, `daytime`, `csv`, `xml`,
+and iOS carry only `image-codecs` and `delect`, and iOS `midi`, so `import` of `mysql`, `daytime`, `csv`, `xml`,
 `html-entities`, `plist`, `bbcode`, `wav`, `ico`, `swf`, `pdf` or `prebol` stopped
 working there. So did `whois://` and the colours by name, `red` among them: a
 script there writes `255.0.0`. The GUI is unaffected, because `r3-gui` defines its

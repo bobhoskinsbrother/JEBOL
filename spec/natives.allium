@@ -3312,11 +3312,23 @@ rule TheClipboardNeedsItsGrant {
 -- the last of the sys files -- so INIT-SCHEMES registers it after SERIAL,
 -- in the order a real 3.22.5 lists it. What the port does with a device is
 -- p-midi.c's MIDI_Actor; what a device is belongs to the host.
+--
+-- R3's Bulk product adds the scheme to its Core product, so only a build with
+-- the `midi` part has it, and every rule on a midi port below is about one.
 rule TheMidiSchemeIsRegisteredAfterSerial {
     when: ReadSystemField(schemes)
+    requires: the_build_carries_part(midi)
 
     ensures: the_schemes_hold_a_field_called(midi)
     ensures: the_field_after(serial) = midi
+}
+
+rule WithoutTheMidiPartThereIsNoMidiScheme {
+    when: EvaluateCall(verb, target)
+    requires: names_the_midi_scheme(target)
+    requires: not the_build_carries_part(midi)
+
+    ensures: CallFails(error: no_scheme)
 }
 
 -- A url names the devices by number, input first: `midi://1/2` is input

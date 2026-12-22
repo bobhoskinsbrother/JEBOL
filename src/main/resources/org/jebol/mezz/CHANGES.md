@@ -65,7 +65,7 @@ the prelude instead.
   other way about, every guard was false and every `put` was skipped without a
   word, which left the image codecs with no `size?`.
 - **`sys-ports-midi.reb` is the last sys file,** because Rebol's include-midi
-  option appends it to mezz-sys-files. It ends with `append/only system/schemes
+  option appends it to mezz-sys-files. The `midi` optional part carries it. It ends with `append/only system/schemes
   [...]`, which only works while `system/schemes` is still a block: init-schemes,
   run just before `mezz-tail.reb`, makes `system/schemes` an object. Loaded any
   later, appending a block of set-words to the object writes each set-word in as

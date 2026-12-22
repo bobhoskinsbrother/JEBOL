@@ -10,7 +10,6 @@ sys-ports.reb -> sys
 sys-codec.reb -> sys
 sys-load.reb -> sys
 sys-start.reb -> sys
-sys-ports-midi.reb -> sys
 
 mezz-ansi.reb
 mezz-secure.reb

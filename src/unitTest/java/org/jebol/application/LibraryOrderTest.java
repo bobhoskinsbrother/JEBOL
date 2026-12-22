@@ -36,11 +36,11 @@ class LibraryOrderTest {
     }
 
     @Test
-    @DisplayName("an optional file can follow a system file, and the last file")
+    @DisplayName("an optional file can follow a system file, and loads into its group, and can follow the last file")
     void followsAMarkedFileAndTheLast() {
         assertThat(LibraryOrder.arrange(THE_CORES_ORDER,
                 List.of(new Part("last.reb", "tail.reb"), new Part("middle.reb", "sys.reb"))))
-                .containsExactly("base.reb", "sys.reb -> sys", "middle.reb", "tail.reb", "last.reb");
+                .containsExactly("base.reb", "sys.reb -> sys", "middle.reb -> sys", "tail.reb", "last.reb");
     }
 
     @Test

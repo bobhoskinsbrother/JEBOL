@@ -32,7 +32,8 @@ final class LibraryOrder {
         List<OptionalLibraryFile> stillWaiting = new ArrayList<>();
         for (OptionalLibraryFile file : waiting) {
             if (placed.contains(file.loadsAfter())) {
-                entries.add(listFileNames(entries).indexOf(file.loadsAfter()) + 1, file.fileName());
+                int before = listFileNames(entries).indexOf(file.loadsAfter());
+                entries.add(before + 1, file.fileName() + groupIn(entries.get(before)));
             } else {
                 stillWaiting.add(file);
             }
@@ -48,6 +49,11 @@ final class LibraryOrder {
     static String fileNameIn(String entry) {
         int marker = entry.indexOf(GROUP_MARKER);
         return marker < 0 ? entry : entry.substring(0, marker).strip();
+    }
+
+    private static String groupIn(String entry) {
+        int marker = entry.indexOf(GROUP_MARKER);
+        return marker < 0 ? "" : " " + entry.substring(marker);
     }
 
     private static List<String> listEntries(String order) {

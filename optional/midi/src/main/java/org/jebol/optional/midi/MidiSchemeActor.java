@@ -1,9 +1,10 @@
-package org.jebol.domain.eval.ports;
+package org.jebol.optional.midi;
 
 import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.QueriedFields;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.eval.ports.ServesPortActions;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.MidiDevice;
 import org.jebol.domain.host.MidiDevices;

@@ -350,7 +350,7 @@ Every port in `HostPorts` has Android's answer, put together by
 | secure transport | `JavaSecureTransport`, on Conscrypt | |
 | http | none: `http://` is `prot-http.reb` over the network port | |
 | clipboard | `AndroidClipboard` on `ClipboardManager` | Read while the app is not in front, it answers none: Android gives the clipboard only to the focused app |
-| MIDI, web | none, marked unavailable | |
+| MIDI, web | none, marked unavailable. The app does not carry the `midi` part, so there is no `midi://` scheme | |
 | tasks | `ThreadTasks`, each task given the app's own ports with the store's working directory copied | |
 
 **A PNG's colours are read as stored.** Asked for sRGB, `BitmapFactory`
