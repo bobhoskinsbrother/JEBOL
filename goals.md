@@ -23,16 +23,15 @@ The owner, 2026-12-22: this comes first, before the security goal.
 
 The core is meant to be R3's Core product (decision 74). The rest of what R3's
 Bulk adds moves to `optional/` (decision 99, which says how a part carries a
-REBOL file). The six compressors have moved, and so have eleven modules: mysql,
-daytime, csv, xml, html-entities, plist, bbcode, wav, ico, swf and pdf.
+REBOL file). The six compressors have moved, and so have twelve modules, the
+whois scheme and the named colours: every REBOL file but `codec-image-ext`,
+which goes with the image codecs it extends.
 
 What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
 `include-rebol-core`, still to move:
 
-- *Protocols:* `prot-whois`.
-- *Codecs:* the image codecs, and the PNG `filter` and `unfilter` natives, which
-  the pdf part uses.
-- *REBOL files:* `mezz-colors`, `prebol`.
+- *Codecs:* the image codecs with `codec-image-ext`, and the PNG `filter` and
+  `unfilter` natives, which the pdf part uses.
 - *Natives and methods:* the image natives, `delect`, `form-oid`, base 36 and
   base 85, the MD4, RIPEMD-160 and SHA3 checksums.
 - *Ciphers and curves:* DES, RC4, ARIA, Camellia, ChaCha20,
@@ -43,9 +42,8 @@ What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
 **The exact list is `what-only-r3-bulk-holds.tsv`,** 174 entries by which
 `./r3-head` exceeds `./r3-core`, written by `scripts/what-bulk-adds.py`.
 What JEBOL's core still holds is in `what-of-bulk-is-still-in-the-core.tsv`,
-155 entries. Two more are in neither file's reach: `request-color` is not a
-native here, and `prebol` is served by address like `httpd`, its file still in
-the core jar. `WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` fails if the core gains an
+109 entries. `request-color` is in neither file, because JEBOL's is a native of its
+own. `WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` fails if the core gains an
 entry, or loses one while the list still names it, so each move takes its
 lines out of that file.
 
@@ -64,8 +62,8 @@ Bulk too: R3's Linux Core reads no PNG, GIF, JPEG, BMP or QOI.
    or TLS depends on is found before it moves. Of the REBOL files, `r3-gui`
    uses `delect`, and `codec-der` uses `form-oid` but has its own when it is
    missing. The Java is still to be searched.
-4. *The moves,* the other REBOL files next, each with its tests, and with
-   Rebol's suite run both ways as the compressors' is.
+4. *The moves,* each with its tests, and with Rebol's suite run both ways as the
+   compressors' is.
 
 The shipped desktop jar merges every part, so its scripts see no change. What
 the site and the Android and iOS apps carry is written down for each part.

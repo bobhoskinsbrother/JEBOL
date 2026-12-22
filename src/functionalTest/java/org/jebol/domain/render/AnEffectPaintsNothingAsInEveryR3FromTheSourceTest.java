@@ -46,7 +46,7 @@ class AnEffectPaintsNothingAsInEveryR3FromTheSourceTest {
     @DisplayName("and every command around it still paints, in order")
     void theCommandsAroundItStillPaint() {
         List<PaintInstruction> painted = drawing("""
-                pen red box 1x1 20x20 effect 0x0 100x100 [invert tint 50] pen blue box 30x30 60x60""");
+                pen 255.0.0 box 1x1 20x20 effect 0x0 100x100 [invert tint 50] pen 0.0.255 box 30x30 60x60""");
 
         assertThat(painted).hasSize(2);
         assertThat(((PaintInstruction.Drawn) painted.get(0)).painted().strokeColour())

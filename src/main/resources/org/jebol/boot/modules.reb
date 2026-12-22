@@ -2,7 +2,6 @@ append system/modules [
     github:          bundled://github.reb
     identify:        bundled://identify.reb
     httpd:           bundled://httpd.reb
-    prebol:          bundled://prebol.reb
     scheduler:       bundled://scheduler.reb
     soundex:         bundled://soundex.reb
     spotify:         bundled://spotify.reb

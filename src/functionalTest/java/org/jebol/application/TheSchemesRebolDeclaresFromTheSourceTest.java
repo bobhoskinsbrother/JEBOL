@@ -135,7 +135,7 @@ class TheSchemesRebolDeclaresFromTheSourceTest {
 
         private static List<String> listTheProtocolsTheLibraryBrings() {
             return List.of("http", "https", "tls", "smtp", "smtps", "pop3", "pop3s",
-                    "rdap", "whois", "mail", "safe");
+                    "rdap", "mail", "safe");
         }
     }
 

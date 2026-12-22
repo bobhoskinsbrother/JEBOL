@@ -44,6 +44,11 @@ lzma           codecs-test.r3 / ZIP codec / Load ZIP file
 lzw            compress-test.r3 / LZW compression / decompression
 crush          compress-test.r3 / CRUSH compression / decompression
 bbcode         bbcode-test.r3
+colors         evaluation-test.r3 / compose / compose map #169
+colors         evaluation-test.r3 / compose / compose map #170
+colors         image-test.r3 / Luminosity / Grayscale / Luminosity image (BT.709) #186
+colors         image-test.r3 / Luminosity / Grayscale / Luminosity/luma image (BT.601) #191
+colors         image-test.r3 / Luminosity / Grayscale / Grayscale image #196
 csv            csv-test.r3
 html-entities  codecs-test.r3 / HTML-entities codec
 pdf            codecs-test-pdf.r3

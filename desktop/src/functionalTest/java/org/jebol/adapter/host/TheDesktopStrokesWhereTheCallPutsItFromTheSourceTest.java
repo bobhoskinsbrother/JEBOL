@@ -52,7 +52,7 @@ class TheDesktopStrokesWhereTheCallPutsItFromTheSourceTest {
     @ValueSource(ints = {20, 42, 64})
     @DisplayName("a dash 14 long on whole pixels is 14 whole red pixels and stops dead, as a canvas draws it")
     void aDashEndsOnThePixelItIsGiven(int start) {
-        BufferedImage painted = paint("pen red line-width 4 line-pattern 14 8 line 20x30 220x30");
+        BufferedImage painted = paint("pen 255.0.0 line-width 4 line-pattern 14 8 line 20x30 220x30");
 
         assertThat(painted.getRGB(start, 30)).as("the dash's first pixel").isEqualTo(RED);
         assertThat(painted.getRGB(start + 13, 30)).as("the dash's last pixel").isEqualTo(RED);
@@ -63,7 +63,7 @@ class TheDesktopStrokesWhereTheCallPutsItFromTheSourceTest {
     @Test
     @DisplayName("a stroke two wide along a whole-pixel row covers the two rows either side of it, and nothing beyond")
     void aStrokeIsNotMovedTowardPixelCentres() {
-        BufferedImage painted = paint("pen red line-width 2 line 20x30 220x30");
+        BufferedImage painted = paint("pen 255.0.0 line-width 2 line 20x30 220x30");
 
         assertThat(painted.getRGB(100, 28)).as("above the stroke").isEqualTo(WHITE);
         assertThat(painted.getRGB(100, 29)).as("the row above the line").isEqualTo(RED);

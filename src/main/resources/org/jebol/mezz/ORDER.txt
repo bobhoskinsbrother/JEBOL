@@ -27,7 +27,6 @@ mezz-math.reb
 mezz-help.reb
 mezz-banner.reb
 
-mezz-colors.reb
 mezz-date.reb
 mezz-tag.reb
 codec-braille.reb
@@ -64,7 +63,6 @@ prot-pop3.reb
 prot-rdap.reb
 prot-smtp.reb
 prot-tls.reb
-prot-whois.reb
 repl-completion.reb
 repl-line-editor.reb
 repl-rebol-console.reb

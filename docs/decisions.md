@@ -5638,8 +5638,13 @@ download from. The scheme answers `no-scheme`, as `./r3-core` does.
 
 **What carries them.** The shipped jar and the site carry every part. Android
 and iOS carry none, so `import` of `mysql`, `daytime`, `csv`, `xml`,
-`html-entities`, `plist`, `bbcode`, `wav`, `ico`, `swf` or `pdf` stopped working
-there. The site gains nothing from `mysql` and `daytime`, since a page has no
-TCP, but one rule for the site is simpler than a list.
+`html-entities`, `plist`, `bbcode`, `wav`, `ico`, `swf`, `pdf` or `prebol` stopped
+working there. So did `whois://` and the colours by name, `red` among them: a
+script there writes `255.0.0`. The GUI is unaffected, because `r3-gui` defines its
+own. The site gains nothing from `mysql`, `daytime` and `whois`, since a page has
+no TCP, but one rule for the site is simpler than a list.
+
+**`prebol` is stored at boot.** It used to be served by address, as `httpd` is.
+R3's Bulk stores it with the delayed modules, and now so does the part.
 
 Goal 30 is the work.

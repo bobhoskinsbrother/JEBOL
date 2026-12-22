@@ -350,7 +350,7 @@ class PaintListFromTheSourceTest {
         @DisplayName("a draw block paints nothing yet, and the gap is here rather than three times")
         void adrawBlockPaintsNothing() {
             assertThat(listFor("""
-                    make gob! [size: 20x20 draw: [pen red line 0x0 20x20]]"""))
+                    make gob! [size: 20x20 draw: [pen 255.0.0 line 0x0 20x20]]"""))
                     .isEmpty();
         }
     }
