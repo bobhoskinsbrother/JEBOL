@@ -1,5 +1,6 @@
 package org.jebol.domain.eval;
 
+import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BitwiseOperation;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.Value;
@@ -32,8 +33,20 @@ public final class Combining {
             SetOperation how, boolean mindingCase, int stride) {
 
         return new MembersKept(how, stride, mindingCase
-                ? Comparison::areIdenticallyEqual
-                : Comparison::areLooselyEqual);
+                ? Combining::isSameMemberMindingCase
+                : Combining::isSameMember);
+    }
+
+    private static boolean isSameMember(Value kept, Value given) {
+        return given instanceof AnyWordValue && kept instanceof AnyWordValue
+                ? Comparison.areLooselyEqual(given, kept)
+                : given.datatype() == kept.datatype() && Comparison.areLooselyEqual(given, kept);
+    }
+
+    private static boolean isSameMemberMindingCase(Value left, Value right) {
+        return left instanceof AnyWordValue first && right instanceof AnyWordValue second
+                ? first.spelling().equals(second.spelling())
+                : Comparison.areIdenticallyEqual(left, right);
     }
 
 }
