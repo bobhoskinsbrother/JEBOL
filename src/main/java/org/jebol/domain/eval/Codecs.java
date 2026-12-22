@@ -108,7 +108,7 @@ public final class Codecs {
     private Answer decodeText(byte[] bytes) {
         return switch (UtfStringDecoder.decode(bytes, 0)) {
             case UtfStringDecoder.Text decoded ->
-                    Answer.string(StringValue.of(decoded.text().replace("\r\n", "\n")));
+                    Answer.string(StringValue.of(decoded.text().replace("\r\n", "\n").replace('\r', '\n')));
             case UtfStringDecoder.Refused refused -> Answer.answerNotAvailable();
         };
     }

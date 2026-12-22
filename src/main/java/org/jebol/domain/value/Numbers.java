@@ -1,6 +1,6 @@
 package org.jebol.domain.value;
 
-final class Numbers {
+public final class Numbers {
 
     private Numbers() {
     }
@@ -36,7 +36,7 @@ final class Numbers {
             return Double.isNaN(ours) && Double.isNaN(theirs) && how.stepsAllowed() > 0;
         }
         if (one instanceof AnyDecimalValue || other instanceof AnyDecimalValue) {
-            return withinAllowedSteps(ours, theirs, how.stepsAllowed());
+            return areWithinSteps(ours, theirs, how.stepsAllowed());
         }
         return ours == theirs;
     }
@@ -57,11 +57,11 @@ final class Numbers {
         };
     }
 
-    private static boolean withinAllowedSteps(
+    public static boolean areWithinSteps(
             double first, double second, long stepsAllowed) {
 
         long steps = placeInRunningOrder(first) - placeInRunningOrder(second);
-        return Math.abs(steps) <= stepsAllowed;
+        return Long.compareUnsigned(Math.abs(steps), stepsAllowed) <= 0;
     }
 
     private static long placeInRunningOrder(double number) {

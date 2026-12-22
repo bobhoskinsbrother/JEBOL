@@ -1,0 +1,794 @@
+AJOIN takes its kind from the first item it writes	f: %a ajoin [f "b"]	"ab"
+AJOIN takes its kind from the first item it writes	f: "x" ajoin [f %b]	"xb"
+AJOIN takes its kind from the first item it writes	ajoin [none %a]	"a"
+AJOIN takes its kind from the first item it writes	ajoin [#(none) %a]	"a"
+AJOIN takes its kind from the first item it writes	ajoin [(#(none)) %a]	"a"
+AJOIN takes its kind from the first item it writes	ajoin [first [%a] "b"]	"ab"
+AJOIN takes its kind from the first item it writes	ajoin [@a "b"]	@ab
+AJOIN takes its kind from the first item it writes	ajoin [<a> "b"]	"<a>b"
+AJOIN takes its kind from the first item it writes	ajoin [a@b "c"]	a@bc
+AJOIN takes its kind from the first item it writes	o: object [f: %a] ajoin [o/f "b"]	"ab"
+FIND in a string forms what it is given	find "a1" 1	"1"
+FIND in a string forms what it is given	find "none" none	"none"
+FIND in a string forms what it is given	find "abc" string!	_
+FIND in a string forms what it is given	find "string!" string!	"string!"
+FIND in a string forms what it is given	find "a b" [a b]	"a b"
+FIND in a string forms what it is given	find "ab" [a b]	_
+FIND in a string forms what it is given	find "1.5" 1.5	"1.5"
+FIND in a string forms what it is given	find/only "ab" ["ab"]	"ab"
+FIND in a string forms what it is given	find/tail/only "abc" ["ab"]	"c"
+FIND in a string forms what it is given	find "" [a]	_
+FIND in a string forms what it is given	find "ab" []	_
+FIND in a string forms what it is given	find %ab ["b"]	%b
+FIND in a string forms what it is given	find "a" #(true)	_
+FIND in a string forms what it is given	select "abc" ["ab"]	#"c"
+FIND in a string forms what it is given	find/any "abc" ["*c"]	"abc"
+FIND in a string forms what it is given	find/last "abab" [ab]	"ab"
+FIND in a string forms what it is given	find/reverse tail "abab" [ab]	"ab"
+FIND in a string forms what it is given	find "ab" /b	"b"
+FIND in a string forms what it is given	find "ab" to-word "b"	"b"
+FIND in a string forms what it is given	find "x/b" /b	"b"
+SORT orders different datatypes by number	sort [none 1 #(true) #"a" $1 1.5 50% 1x1 1.2.3 1:00 1-Jan-2000 #{00} "a" %a a@b @a http://a <a>]	[#(true) 50% 1 $1 1.5 #"a" 1x1 1.2.3 1:00 1-Jan-2000 #{00} "a" %a a@b @a http://a <a> none]
+SORT orders different datatypes by number	sort reduce [make bitset! 1 [1] quote (1) 'a/b quote a: quote :a quote 'a /a #a integer! make map! [] make hash! [1] make object! [] make image! 1x1 make vector! [integer! 8 1] quote a/b: quote :a/b quote 'a/b]	[#(bitset! #{00}) make image! [1x1 #{FFFFFF}] #(int8! [0]) [1] (1) a/b a/b: :a/b 'a/b make hash! [1] #[] #(integer!) a: :a 'a /a #a make object! []]
+SORT compares words, numbers and blocks among themselves	sort [b a: :c 'd /e #f]	[a: b :c 'd /e #f]
+SORT compares words, numbers and blocks among themselves	sort/case [b a: :c 'd /e #f a]	[a b a: :c 'd /e #f]
+SORT compares words, numbers and blocks among themselves	sort [2 1.5 $3 10%]	[10% 1.5 2 $3]
+SORT compares words, numbers and blocks among themselves	sort/case [2 1.5 $3 10%]	[2 1.5 10% $3]
+SORT compares words, numbers and blocks among themselves	sort [#(true) #(false) #(true)]	[#(false) #(true) #(true)]
+SORT compares words, numbers and blocks among themselves	sort [string! integer! block!]	[block! integer! string!]
+SORT compares words, numbers and blocks among themselves	sort [[2] [1] [1 2]]	[[1] [1 2] [2]]
+SORT compares words, numbers and blocks among themselves	sort [[1] (0)]	[[1] (0)]
+SORT compares words, numbers and blocks among themselves	sort [1:00 2 0:0:1]	[2 0:00:01 1:00]
+SORT compares words, numbers and blocks among themselves	sort [#{02} #{01}]	[#{01} #{02}]
+SORT compares words, numbers and blocks among themselves	sort [2x1 1x2]	[1x2 2x1]
+SORT compares words, numbers and blocks among themselves	sort [#"b" "a"]	[#"b" "a"]
+SORT compares strings and MAXIMUM compares numbers	sort ["b" "B" "a" "A"]	["a" "A" "b" "B"]
+SORT compares strings and MAXIMUM compares numbers	sort/case ["b" "B" "a" "A"]	["A" "B" "a" "b"]
+SORT compares strings and MAXIMUM compares numbers	sort ["a" "ab" "" "é" "e" "z"]	["" "a" "ab" "e" "z" "é"]
+SORT compares strings and MAXIMUM compares numbers	sort [%b %a]	[%a %b]
+SORT compares strings and MAXIMUM compares numbers	maximum "a" 1	Script/invalid-compare #(string!) #(integer!)
+SORT compares strings and MAXIMUM compares numbers	maximum 1:00 5	1:00
+SORT compares strings and MAXIMUM compares numbers	find [1.0] 1	[1.0]
+SORT compares strings and MAXIMUM compares numbers	find ["A"] "a"	["A"]
+TRIM/AUTO takes the first indent off every line	first-of: trim/auto "^/^/a"	Syntax/invalid "string" {"}
+TRIM/AUTO takes the first indent off every line	trim/auto "  a^/^/  b"	Syntax/invalid "string" {"  a}
+TRIM/AUTO takes the first indent off every line	trim/auto "^/"	Syntax/invalid "string" {"}
+TRIM/AUTO takes the first indent off every line	trim/auto "   "	""
+TRIM/AUTO takes the first indent off every line	trim/auto "^-a^/  b"	Syntax/invalid "string" {"^-a}
+TRIM/AUTO takes the first indent off every line	trim/auto " a ^/ b ^/ "	Syntax/invalid "string" {" a }
+TRIM/AUTO takes the first indent off every line	trim/auto "a^/ b^/^/"	Syntax/invalid "string" {"a}
+ROUND/TO keeps the digits R3 keeps	round/to 0.1 0.03	0.09
+ROUND/TO keeps the digits R3 keeps	round/to 2.5 0.1	2.5
+ROUND/TO keeps the digits R3 keeps	round/to 12.3% 1%	12%
+ROUND/TO keeps the digits R3 keeps	round/to 1.1 0.1	1.1
+ROUND/TO keeps the digits R3 keeps	mold/all round/to 1.1 0.1	"1.1000000000000001"
+ROUND/TO keeps the digits R3 keeps	mold/all round/to 12.34% 0.1%	"12.3%"
+ROUND/TO keeps the digits R3 keeps	mold/all round 12.5%	"13%"
+ROUND/TO keeps the digits R3 keeps	mold/all round/to 1x1 0.3	"0.89999998x0.89999998"
+ROUND/TO keeps the digits R3 keeps	mold/all round/floor/to 0.3 0.1	"0.29999999999999999"
+ROUND/TO keeps the digits R3 keeps	mold/all round/to 1 0.1	"1.0"
+ROUND/TO keeps the digits R3 keeps	mold/all round/to 5 0.3	"5.0999999999999996"
+ROUND/TO keeps the digits R3 keeps	mold/all round/to 0.7 10%	"69.999999999999996%"
+ROUND/TO keeps the digits R3 keeps	mold/all 0.1 + 0.2	"0.30000000000000004"
+ROUND/TO keeps the digits R3 keeps	mold/all 10.0 % 3%	"0.01000000000000037"
+SORT/COMPARE checks what its comparator takes	sort/compare [1 2 #(unset)] :>	Script/expect-arg #(op!) value1
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [/local x][]	Script/expect-arg #(function!) /local
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [a][a]	[1 2]
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [a b c][a < b]	[1 2]
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [a b][a < b]	[1 2]
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [a /x b][true]	Script/expect-arg #(function!) /x
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] func [a [string!] b][true]	Script/expect-arg #(function!) a
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] :lesser?	[1 2]
+SORT/COMPARE checks what its comparator takes	sort/compare [2 1] :not	[2 1]
+A selector or refinement no value has is refused	sum [#(uint8! [1 2 3])]	Script/bad-make-arg #(vector!) 0
+A selector or refinement no value has is refused	s: [1] s/-1	_
+A selector or refinement no value has is refused	s: :tail s/-1	Script/no-arg s series
+A selector or refinement no value has is refused	s: :tail s/1	Script/no-arg s series
+A selector or refinement no value has is refused	s: :tail s/a	Script/no-arg s series
+A selector or refinement no value has is refused	s: :tail s/a [1]	Script/no-refine s a
+A selector or refinement no value has is refused	s: :print s/1	Script/no-arg s value
+A selector or refinement no value has is refused	f: func [][1] f/x	Script/no-refine f x
+A selector or refinement no value has is refused	f: func [a][1] f/x	Script/no-arg f a
+A selector or refinement no value has is refused	f: func [a /y][1] f/x	Script/no-arg f a
+A selector or refinement no value has is refused	f: func [a /y b][1] f/y	Script/no-arg f a
+A selector or refinement no value has is refused	f: func [a /y b][1] f/y/z 1	Script/no-arg f b
+A selector or refinement no value has is refused	f: func [a /y b][1] f/y/z 1 2	Script/no-refine f z
+MAKE VECTOR! takes a block or a binary of data	make vector! [integer! 16 (1)]	Script/bad-make-arg #(vector!) [integer! 16 (1)]
+MAKE VECTOR! takes a block or a binary of data	make vector! [integer! 16 (2 3)]	Script/bad-make-arg #(vector!) [integer! 16 (2 3)]
+MAKE VECTOR! takes a block or a binary of data	make vector! [integer! 16 a]	Script/bad-make-arg #(vector!) [integer! 16 a]
+MAKE VECTOR! takes a block or a binary of data	make vector! [integer! 16 "a"]	Script/bad-make-arg #(vector!) [integer! 16 "a"]
+MAKE VECTOR! takes a block or a binary of data	make vector! [integer! 16 [1 2]]	#(int16! [1 2])
+MAKE VECTOR! takes a block or a binary of data	make vector! [integer! 16 2 (1)]	Script/bad-make-arg #(vector!) [integer! 16 2 (1)]
+IN looks through a block of contexts	in [construct/only] [a: on]	Script/invalid-arg [a: on] _
+IN looks through a block of contexts	in [a] [b]	Script/invalid-arg [b] _
+IN looks through a block of contexts	in reduce [object [a: 1]] [a]	Script/invalid-arg [a] _
+IN looks through a block of contexts	in reduce [object [a: 1]] 'a	a
+IN looks through a block of contexts	in [a] 'b	_
+IN looks through a block of contexts	in [] [b]	Script/invalid-arg [b] _
+IN looks through a block of contexts	in object [a: 1] [a b]	[a b]
+IN looks through a block of contexts	in [1] 'b	_
+IN looks through a block of contexts	in [system] 'version	version
+IN looks through a block of contexts	in reduce [object [a: 1] 1] 'b	_
+IN looks through a block of contexts	in reduce [object [a: 1] 1] 'a	a
+MAKE STRUCT! checks the shape before the fields	make struct! [a [23] *]	Syntax/malconstruct * _
+MAKE STRUCT! checks the shape before the fields	make struct! [a [int32!] *]	Syntax/malconstruct * _
+MAKE STRUCT! checks the shape before the fields	make struct! [a [foo!]]	Script/invalid-arg [foo!] _
+MAKE STRUCT! checks the shape before the fields	make struct! [a [int32!] b]	Syntax/malconstruct b _
+MAKE STRUCT! checks the shape before the fields	make struct! [1]	Syntax/malconstruct 1 _
+MAKE STRUCT! checks the shape before the fields	make struct! "a"	Script/bad-make-arg #(struct!) "a"
+A struct! construct names a layout or gives one	#(struct! 1)	Script/invalid-arg 1 _
+A struct! construct names a layout or gives one	load "#(struct! 1)"	Script/invalid-arg 1 _
+A struct! construct names a layout or gives one	load "#(struct! foo [1])"	Script/invalid-arg foo _
+A struct! construct names a layout or gives one	load "#(struct! [])"	Syntax/malconstruct [] _
+A struct! construct names a layout or gives one	load "#(struct! 1 [a [int32!]])"	Script/invalid-arg 1 _
+A struct! construct names a layout or gives one	load "#(struct! [a [int32!]])"	#(struct! ID [a: 0])
+A struct! construct names a layout or gives one	load "#(struct!)"	#(struct!)
+A struct! construct names a layout or gives one	load "#(struct! [a [foo!]])"	Script/invalid-arg [foo!] _
+A struct! construct names a layout or gives one	load "#(struct! [a [int32!]] 1)"	#(struct! ID [a: 0])
+A struct! construct names a layout or gives one	load "#(struct! [a [int32!]] [1] 2)"	#(struct! ID [a: 1])
+A struct! construct names a layout or gives one	load "#(struct! 250450782 [a 1])"	Script/invalid-arg 250450782 _
+A codec refuses what it cannot decode	load/as #{00} 'png	access/no-codec png _
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'Access id: 'Protocol]	Access/Protocol _ _
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'ACCESS id: 'protocol]	ACCESS/protocol _ _
+MAKE ERROR! fills in what the catalogue knows	make error! [code: 500 type: false]	Internal/invalid-error _ _
+MAKE ERROR! fills in what the catalogue knows	make error! [code: 500]	Internal/invalid-error _ _
+MAKE ERROR! fills in what the catalogue knows	make error! [#{} 'math id: 'foo]	Script/invalid-arg foo _
+MAKE ERROR! fills in what the catalogue knows	make error! [[type:] 'Note id: 'exited]	Script/invalid-arg exited _
+MAKE ERROR! fills in what the catalogue knows	make error! [1 id: 'exited]	Script/invalid-arg exited _
+MAKE ERROR! fills in what the catalogue knows	make error! [id: 'exited]	Script/invalid-arg exited _
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 1 id: 'exited]	Script/invalid-arg 1 _
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'math id: 1]	Script/invalid-arg 1 _
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'math]	Internal/invalid-error _ _
+MAKE ERROR! fills in what the catalogue knows	make error! [type: none id: 'foo]	Internal/invalid-error _ _
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'math id: none]	Internal/invalid-error _ _
+MAKE ERROR! fills in what the catalogue knows	make error! []	Internal/invalid-error _ _
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'foo id: 'bar]	Script/invalid-arg foo _
+MAKE ERROR! fills in what the catalogue knows	make error! make object! [type: 'math id: 'foo]	Script/invalid-arg foo _
+MAKE ERROR! fills in what the catalogue knows	make error! make object! [id: 'foo]	Script/invalid-arg foo _
+MAKE ERROR! fills in what the catalogue knows	make error! make object! [type: 'math]	Script/invalid-arg message _
+MAKE ERROR! fills in what the catalogue knows	make error! [type: 'math id: 'overflow]	math/overflow _ _
+A function spec is checked for repeated words first	func [return: #"a" a return: []] []	Script/dup-vars return: _
+A function spec is checked for repeated words first	func [return: [] a return: []] []	Script/dup-vars return: _
+A function spec is checked for repeated words first	func [a return: []] []	make function! [[a return: []][]]
+A function spec is checked for repeated words first	func [a a] []	Script/dup-vars a _
+A function spec is checked for repeated words first	func [a 1.5 a] []	Script/dup-vars a _
+A function spec is checked for repeated words first	func [a 1.5] []	Script/bad-func-def [a 1.5] _
+A function spec is checked for repeated words first	func [a #a a] []	Script/dup-vars #a _
+A function spec is checked for repeated words first	func [return: [] a] []	make function! [[return: [] a][]]
+A function spec is checked for repeated words first	func [x: y] []	Script/bad-func-def [x: y] _
+A function spec is checked for repeated words first	func [a /b a] []	Script/dup-vars a _
+A function spec is checked for repeated words first	func [a [foo!] a] []	Script/dup-vars a _
+A function spec is checked for repeated words first	func ["x" return: [] return] []	Script/dup-vars return _
+MAKE DATE! says which part is out of range	make date! [2000 -1 1]	Script/out-of-range -1 _
+MAKE DATE! says which part is out of range	make date! [2000 1 -1]	Script/out-of-range -1 _
+MAKE DATE! says which part is out of range	make date! [2000 -1 1 1:00]	Script/out-of-range -1 _
+MAKE DATE! says which part is out of range	make date! [2000 13 1]	Script/bad-make-arg #(date!) [2000 13 1]
+MAKE DATE! says which part is out of range	make date! [-1 1 1]	Script/out-of-range -1 _
+MAKE DATE! says which part is out of range	make date! [1 1 -2000]	Script/out-of-range -2000 _
+MAKE DATE! says which part is out of range	make date! [1 -1 2000]	Script/out-of-range -1 _
+MAKE DATE! says which part is out of range	make date! [2000 1 40]	Script/bad-make-arg #(date!) [2000 1 40]
+MAKE DATE! says which part is out of range	make date! [2000 1 1 -1:00]	31-Dec-1999/23:00
+MAKE DATE! says which part is out of range	make date! [1 1 2000 1:00 -20:00]	Script/out-of-range -20:00 _
+MAKE DATE! says which part is out of range	make date! [2000 1]	Script/bad-make-arg #(date!) [2000 1]
+MAKE DATE! says which part is out of range	make date! [70000 1 1]	Script/bad-make-arg #(date!) [70000 1 1]
+MAKE DATE! says which part is out of range	to date! [2000 -1 1]	Script/out-of-range -1 _
+A typeset is named by plain words	to typeset! ['block!]	Script/invalid-arg 'block! _
+A typeset is named by plain words	make typeset! ['block!]	Script/invalid-arg 'block! _
+A typeset is named by plain words	make typeset! [block!]	make typeset! [block!]
+A typeset is named by plain words	make typeset! [foo!]	Script/invalid-arg foo! _
+A typeset is named by plain words	make typeset! [foo]	Script/invalid-arg foo _
+A typeset is named by plain words	make typeset! [1]	Script/invalid-arg 1 _
+A typeset is named by plain words	make typeset! [:block!]	Script/invalid-arg :block! _
+A typeset is named by plain words	make typeset! [block!:]	Script/invalid-arg block!: _
+A typeset is named by plain words	make typeset! reduce [block! any-string!]	make typeset! [string! file! email! ref! url! tag! block!]
+A typeset is named by plain words	to typeset! 'block!	Script/bad-make-arg #(typeset!) block!
+A map takes a block and nothing else	append/part make map! [] :tail 1	Script/invalid-arg #[] _
+A map takes a block and nothing else	append/part make map! [] "" 1	Script/invalid-arg #[] _
+A map takes a block and nothing else	append/part make map! [] [a 1] 1	#[]
+A map takes a block and nothing else	append/part make map! [] [a 1 b 2] 2	#[a: 1]
+A map takes a block and nothing else	append/part make map! [] "" [a]	Script/invalid-arg #[] _
+A map takes a block and nothing else	append/part make map! [] [a 1] "x"	Script/invalid-part "x" _
+A map takes a block and nothing else	append make map! [] "x"	Script/invalid-arg #[] _
+A map takes a block and nothing else	append/dup make map! [] "x" 2	Script/invalid-arg #[] _
+A map takes a block and nothing else	insert/part make map! [] "x" 2	Script/invalid-arg #[] _
+A size that is not a number is refused	make "" 1.#NaN	Script/out-of-range 1.#NaN _
+A size that is not a number is refused	make #{} 1.#NaN	Script/out-of-range 1.#NaN _
+A size that is not a number is refused	make [] 1.#NaN	Script/out-of-range 1.#NaN _
+A size that is not a number is refused	make "" 1.#INF	Script/out-of-range 1.#INF _
+A size that is not a number is refused	make "" -1	Script/out-of-range -1 _
+A size that is not a number is refused	make string! 1.#NaN	Script/out-of-range 1.#NaN _
+A size that is not a number is refused	make block! 1.#NaN	Script/out-of-range 1.#NaN _
+A size that is not a number is refused	make binary! 1.#NaN	Script/out-of-range 1.#NaN _
+A size that is not a number is refused	make map! 1.#NaN	Script/out-of-range 1.#NaN _
+A size that is not a number is refused	make "" 1e20	Script/out-of-range 1.0e20 _
+A size that is not a number is refused	make %"" 1.#NaN	Script/out-of-range 1.#NaN _
+A size that is not a number is refused	make vector! 1.#NaN	Script/out-of-range 1.#NaN _
+A size that is not a number is refused	make bitset! 1.#NaN	Script/invalid-arg 1.#NaN _
+A size that is not a number is refused	make bitset! -1	Script/out-of-range -1 _
+MAKE OP! takes a spec and a body	make op! [[a b /local c] [a] *]	Script/bad-make-arg #(op!) [[a b /local c] [a] *]
+MAKE OP! takes a spec and a body	make op! [[a b] [a]]	make op! [[a b][a]]
+MAKE OP! takes a spec and a body	o: make op! [[a b] [a + b]] 1 o 2	3
+MAKE OP! takes a spec and a body	o: make op! [[a b] [a + b]] mold :o	"make op! [[a b][a + b]]"
+MAKE OP! takes a spec and a body	o: make op! func [a b][a] mold :o	"make op! [[a b][a]]"
+MAKE OP! takes a spec and a body	make op! [[a b][a] [c]]	Script/bad-make-arg #(op!) [[a b] [a] [c]]
+MAKE OP! takes a spec and a body	make op! [[a] [a]]	Script/bad-make-arg #(op!) [[a] [a]]
+MAKE OP! takes a spec and a body	make op! [[a b c] [a]]	Script/bad-make-arg #(op!) [[a b c] [a]]
+MAKE OP! takes a spec and a body	make op! :add	make op! [["Returns the addition of two values." value1 [scalar! date! vector!] value2 [scalar! date! vector!]]]
+MAKE OP! takes a spec and a body	make op! [a b]	Script/bad-make-arg #(op!) [a b]
+MAKE OP! takes a spec and a body	make op! []	Script/bad-make-arg #(op!) []
+MAKE OP! takes a spec and a body	make op! 1	Script/bad-make-arg #(op!) 1
+MAKE OP! takes a spec and a body	make op! [[a b /local c] [a]]	make op! [[a b /local c][a]]
+MAKE OP! takes a spec and a body	make op! [[a b /x] [a]]	make op! [[a b /x][a]]
+MOLD/ALL writes a pair in eight digits	mold/all 1.1x2.9	"1.1x2.9000001"
+MOLD/ALL writes a pair in eight digits	mold/all 661.11938x510.1062	"661.11938x510.1062"
+MOLD/ALL writes a pair in eight digits	mold/all 1x2	"1x2"
+MOLD/ALL writes a pair in eight digits	mold 1.1x2.9	"1.1x2.9"
+MOLD/ALL writes a pair in eight digits	mold/all 0.1x100000	"0.1x100000"
+MOLD/ALL writes a pair in eight digits	mold/all 1e10x1e-10	"1e10x1e-10"
+A value that holds itself molds without end	o: object [a: 1 b: none] o/b: o form o	"a: 1^/b: make object! [...]"
+A value that holds itself molds without end	b: [1] append/only b b mold/all b	"[1 [...]]"
+A value that holds itself molds without end	m: make map! [] m/a: m mold/all m	"#(map! [^/    a: #[...]^/])"
+A string construct counts its position in UTF-8 octets	mold/all next "áb"	{#(string! "áb" 3)}
+A string construct counts its position in UTF-8 octets	mold/all next next "áb"	{#(string! "áb" 4)}
+A string construct counts its position in UTF-8 octets	mold/all next %áb	{#(file! "áb" 3)}
+A string construct counts its position in UTF-8 octets	mold/all tail "áb"	{#(string! "áb" 4)}
+A string construct counts its position in UTF-8 octets	load {#(string! "áb" 3)}	"b"
+A string construct counts its position in UTF-8 octets	index? load {#(string! "áb" 3)}	2
+A string construct counts its position in UTF-8 octets	index? load {#(string! "áb" 2)}	2
+A string construct counts its position in UTF-8 octets	index? next "áb"	2
+A string construct counts its position in UTF-8 octets	index? load mold/all next "áb"	2
+A string construct counts its position in UTF-8 octets	load {#(string! "ab" 9)}	""
+A string construct counts its position in UTF-8 octets	index? load {#(string! "ab" 9)}	3
+A string construct counts its position in UTF-8 octets	load {#(string! "ab" 0)}	""
+A string construct counts its position in UTF-8 octets	load {#(string! "áb" 4)}	""
+A string construct counts its position in UTF-8 octets	index? load {#(string! "áb" 9)}	3
+A string construct counts its position in UTF-8 octets	load {#(file! %áb 3)}	%b
+A time is its nanoseconds in seconds	to decimal! 1:02:03	3723.0
+A time is its nanoseconds in seconds	mold/all to decimal! 1:02:03	"3723.0000000000005"
+A time is its nanoseconds in seconds	mold/all to decimal! 0:0:0.3	"0.30000000000000004"
+A time is its nanoseconds in seconds	mold/all to percent! 0:0:0.3	"0.30000000000000005%"
+A time is its nanoseconds in seconds	mold/all 1:02:03 / 1.0	"1:02:03"
+A time is its nanoseconds in seconds	1:02:03 = 3723	#(true)
+A time is its nanoseconds in seconds	3723 = 1:02:03	#(true)
+A time is its nanoseconds in seconds	0:0:0.3 = 0.3	#(true)
+A time is its nanoseconds in seconds	mold/all 0:0:0.3 * 1.0	"0:00:00.3"
+A time is its nanoseconds in seconds	mold/all 1:0 / 0:0:3	"1200.0"
+A time is its nanoseconds in seconds	to integer! 1:02:03	3723
+A lone carriage return is a line end in text	decode 'text #{0D}	"^/"
+A lone carriage return is a line end in text	decode 'text #{0D0D}	"^/^/"
+A lone carriage return is a line end in text	decode 'text #{610D62}	"a^/b"
+A lone carriage return is a line end in text	decode 'text #{0D0A}	"^/"
+A lone carriage return is a line end in text	decode 'text #{0D0D0A}	"^/^/"
+A lone carriage return is a line end in text	deline "a^Mb"	Syntax/invalid "string" {"a}
+A lone carriage return is a line end in text	deline "^M"	Syntax/invalid "string" {"}
+A lone carriage return is a line end in text	deline "^M^/"	Syntax/invalid "string" {"}
+A lone carriage return is a line end in text	deline/lines "a^Mb"	Syntax/invalid "string" {"a}
+A lone carriage return is a line end in text	to string! #{0D}	"^M"
+A lone carriage return is a line end in text	load "a^Mb"	Syntax/invalid "string" {"a}
+BINARY/INIT starts from what it is given	b: binary/init none #{0BADCAFE} b/buffer	#{}
+BINARY/INIT starts from what it is given	b: binary/init none #{0BADCAFE} length? b/buffer	0
+BINARY/INIT starts from what it is given	b: binary #{0BADCAFE} b/buffer	#{0BADCAFE}
+BINARY/INIT starts from what it is given	b: binary/init none 10 b/buffer	#{}
+BINARY/INIT starts from what it is given	b: binary/init none #{0BADCAFE} binary/read b 'ui8	Script/out-of-range ui8 _
+BINARY/INIT starts from what it is given	b: binary/init none #{0BADCAFE} head b/buffer	#{}
+BINARY/INIT starts from what it is given	b: binary/init none #{0BADCAFE} b/buffer-write	#{}
+A carriage return is parsed as written	first parse "a^M^/b" [collect [some [keep skip]]]	Syntax/invalid "string" {"a}
+ROUND of small decimals	round/even 0.5	0.0
+ROUND of small decimals	round/to 0.01 0.00001	0.01
+ROUND of small decimals	round/to 1.555555 0.00001	1.55556
+ROUND of small decimals	mold/all round/to 1.555555 0.00001	"1.5555600000000003"
+ROUND of small decimals	mold/all round/to 1.555555 $0.01	"$1.56"
+ROUND of small decimals	mold/all round/to 50% 0.3	"59.999999999999998%"
+ROUND of small decimals	mold/all round/to 1:00 0.7	"3600.0999999999999"
+ROUND of small decimals	mold/all round/to 0.7 33%	"66.000000000000003%"
+APPEND/PART counts back from where it stands	append/part "" tail "abc" -2	"bc"
+APPEND/PART counts back from where it stands	append/part "" next "abc" -2	"a"
+APPEND/PART counts back from where it stands	append/part #{} tail #{010203} -2	#{0203}
+APPEND/PART counts back from where it stands	append/part "" tail [a b c] -2	"bc"
+APPEND/PART counts back from where it stands	append/part #{} tail [1 2 3] -2	#{0203}
+APPEND/PART counts back from where it stands	append/part "" 123 -1	"123"
+APPEND/PART counts back from where it stands	append/part "" #"a" -1	"a"
+APPEND/PART counts back from where it stands	append/part #{} 1 -1	#{01}
+APPEND/PART counts back from where it stands	append/part #{} #"é" 1	#{C3}
+APPEND/PART counts back from where it stands	append/part #{} "éa" 1	#{C3A9}
+APPEND/PART counts back from where it stands	append/dup "" "ab" 2.7	"abab"
+APPEND/PART counts back from where it stands	append/part/dup #{} #{0102} 1 2	#{0101}
+APPEND/PART counts back from where it stands	append/part/dup "" "abc" 2 2	"abab"
+APPEND/PART counts back from where it stands	append/part/dup "" "abc" 0 2	""
+APPEND/PART counts back from where it stands	insert/part/dup "x" [a b] 2 2	"x"
+APPEND/PART counts back from where it stands	append/part "" next "abc" 1	"b"
+APPEND/PART counts back from where it stands	append/part #{} [#{0102} 3] 2	#{0102}
+APPEND/PART counts back from where it stands	append/part #{} next [#{0102} 3 4] 5	#{0304}
+APPEND/PART counts back from where it stands	append/part [] "ab" 1	["ab"]
+APPEND/PART counts back from where it stands	append/part [] 5 0	[5]
+APPEND/PART counts back from where it stands	append/part [] [1 2 3] -1	[]
+APPEND/PART counts back from where it stands	append/part [] tail [1 2 3] -2	[2 3]
+APPEND/PART counts back from where it stands	append/part "" 'abc 1.9	"a"
+APPEND/PART counts back from where it stands	append/part "" 'abc 100%	Script/invalid-part 100% _
+MAKE ERROR! of an object or a block	make error! [id: 'message]	user/message _ _
+MAKE ERROR! of an object or a block	make error! make object! [type: 'user id: 'message]	user/message _ _
+MAKE ERROR! of an object or a block	make error! make object! [type: none]	Internal/invalid-error _ _
+MAKE ERROR! of an object or a block	make error! make object! [type: 'math id: none]	Internal/invalid-error _ _
+MAKE ERROR! of an object or a block	to error! quote (type: 'math id: 'overflow)	Script/invalid-arg (type: 'math id: 'overflow) _
+MAKE ERROR! of an object or a block	e: make error! [type: 'math id: 'Overflow] e/id	Overflow
+MAKE ERROR! of an object or a block	e: make error! [type: 'math id: 'Overflow] mold e/type	"math"
+MAKE ERROR! of an object or a block	make error! [type: 'access id: 'cannot-open arg1: %a arg2: 3]	access/cannot-open %a 3
+MAKE ERROR! of an object or a block	make error! [type: first [math:] id: 'overflow]	Script/invalid-arg math: _
+MAKE DATE! refuses parts below their least	make date! [2000 0 1]	Script/out-of-range 0 _
+MAKE DATE! refuses parts below their least	make date! [0 1 1]	Script/out-of-range 0 _
+MAKE DATE! refuses parts below their least	make date! [2000 1 0]	Script/out-of-range 0 _
+MAKE DATE! refuses parts below their least	make date! [1 1 0]	1-Jan-0000
+MAKE DATE! refuses parts below their least	make date! [2000 1 1 -1 0 0]	Script/bad-make-arg #(date!) [2000 1 1 -1 0 0]
+MAKE DATE! refuses parts below their least	make date! [2000 1 1 1 -1 0]	Script/bad-make-arg #(date!) [2000 1 1 1 -1 0]
+MAKE DATE! refuses parts below their least	make date! [-1 -2 -3]	Script/out-of-range -1 _
+MAKE DATE! refuses parts below their least	make date! [2000 -2 -3]	Script/out-of-range -2 _
+MAKE DATE! refuses parts below their least	make date! [5000000000 1 1]	Script/out-of-range 5000000000 _
+MAKE DATE! refuses parts below their least	make date! ["a" -1 1]	Script/bad-make-arg #(date!) ["a" -1 1]
+MAKE DATE! refuses parts below their least	make date! [2000 "a" -1]	Script/bad-make-arg #(date!) [2000 "a" -1]
+MAKE DATE! refuses parts below their least	make date! [2000 1 1 25 0 0]	Script/bad-make-arg #(date!) [2000 1 1 25 0 0]
+A typeset in a function spec	func [a ['block!]] []	Script/invalid-arg 'block! _
+A typeset in a function spec	func [a [:block!]] []	Script/invalid-arg :block! _
+A typeset in a function spec	func [a [block!:]] []	Script/invalid-arg block!: _
+A typeset in a function spec	func [a [foo]] []	Script/invalid-arg foo _
+MAKE of a vector	v: make vector! [integer! 8 [1 2 3]] make v 1	Script/bad-make-arg #(vector!) 1
+MAKE of a vector	v: make vector! [integer! 8 [1 2 3]] make v [integer! 8 1]	Script/bad-make-arg #(vector!) [integer! 8 1]
+MAKE of a vector	v: make vector! [integer! 8 [1 2 3]] make v #{01}	Script/bad-make-arg #(vector!) #{01}
+MAKE of a vector	v: make vector! [integer! 8 [1 2 3]] make v v	Script/bad-make-arg #(vector!) #(int8! [1 2 3])
+MAKE of a vector	v: make vector! [integer! 8 [1 2 3]] make v 1.5	Script/bad-make-arg #(vector!) 1.5
+MAKE of a vector	v: make vector! [integer! 8 [1 2 3]] make v "a"	Script/bad-make-arg #(vector!) "a"
+A path is refused after its arguments are read	s: :tail s/1 [1]	Script/bad-refine 1 _
+A path is refused after its arguments are read	s: :tail :s/1	make action! [["Returns the series just past its end." series [series! gob! port!]]]
+A path is refused after its arguments are read	s: :tail :s/a	make action! [["Returns the series just past its end." series [series! gob! port!]]]
+A path is refused after its arguments are read	s: :tail get 's/1	make action! [["Returns the series just past its end." series [series! gob! port!]]]
+A path is refused after its arguments are read	f: func [a /y b][1] f/1/y 1	Script/bad-refine 1 _
+A path is refused after its arguments are read	f: func [a /y b][1] f/y/1 1 2	Script/bad-refine 1 _
+A path is refused after its arguments are read	f: func [a /y b][1] f/("x") 1	Script/bad-refine ("x") _
+A path is refused after its arguments are read	f: func [a][1] f/"x" 1	Syntax/invalid "path" "f/"
+A path is refused after its arguments are read	f: does [1] f/1	Script/bad-refine 1 _
+A path is refused after its arguments are read	reduce/x/only 1	Script/no-refine reduce x
+A path is refused after its arguments are read	f: func [a /y][y] f/y/y 1	#(true)
+A path is refused after its arguments are read	append/x [] 1	Script/no-refine append x
+A path is refused after its arguments are read	append/x []	Script/no-arg append value
+A path is refused after its arguments are read	append/dup/x [] 1	Script/no-arg append count
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/skip "" 0	""
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/skip "12" 0	Script/invalid-arg 0 _
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/skip #{0102} 0	Script/invalid-arg 0 _
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/skip #{010203} 2	Script/invalid-arg 2 _
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/skip/part "1234" 3 3	"1234"
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/skip/part [1 2 3 4] 0 1	[1 2 3 4]
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare "ba" func [a [string!] b][a < b]	Script/expect-arg #(function!) a
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare [2 1] func [a b [string!]][true]	Script/expect-arg #(function!) b
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare [2 "a"] func [a [integer!] b][true]	Script/expect-arg #(function!) a
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare [1] func [/local x][]	[1]
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare/skip [1 2 3 4] func [a [integer!] b][true] 2	[3 4 1 2]
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare/skip/all [1 2 3 4] func [a [integer!] b][true] 2	Script/expect-arg #(function!) a
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare [2 1] does [true]	[1 2]
+SORT/SKIP and SORT/COMPARE refuse a bad column count	sort/compare/all [2 1] func [a b][true]	[1 2]
+SORT and comparison of money and decimals	sort [$1 1.5 1]	[$1 1 1.5]
+SORT and comparison of money and decimals	sort [1.5 $1]	[$1 1.5]
+SORT and comparison of money and decimals	sort [$2 1.5 $1 1.2]	[$1 1.2 1.5 $2]
+SORT and comparison of money and decimals	sort [10% $0.05 1]	[$0.05 10% 1]
+SORT and comparison of money and decimals	$1 < 1.5	#(true)
+SORT and comparison of money and decimals	sort/compare [1 2] :+	[2 1]
+SORT and comparison of money and decimals	sort/compare [2 1] :<	[1 2]
+BINARY/INIT of a number	b: binary/init 10 #{0102} b/buffer	#{}
+BINARY/INIT of a number	b: binary/init #{01} #{0203} b/buffer	#{01}
+BINARY/INIT of a number	b: binary/init #{01} none b/buffer	#{01}
+BINARY/INIT of a number	b: binary/init none none b/buffer	#{}
+BINARY/INIT of a number	b: binary none binary/init b #{0102} b/buffer	#{0102}
+BINARY/INIT of a number	b: binary/init none 5 b/buffer	#{}
+BINARY/INIT of a number	b: binary/init #{0102} 5 b/buffer	#{0102}
+BINARY/INIT of a number	b: binary #{0102} binary/init b none b/buffer	#{}
+BINARY/INIT of a number	b: binary #{0102} binary/init b 1 b/buffer	#{}
+SWAP takes two series of one kind	swap [1] make hash! [2]	[2]
+SWAP takes two series of one kind	swap 1 [1]	Script/expect-arg swap series1
+SWAP takes two series of one kind	swap [1] none	Script/expect-arg swap series2
+SWAP takes two series of one kind	swap "" "a"	""
+SWAP takes two series of one kind	swap [] #{}	Script/invalid-arg #{} _
+SWAP takes two series of one kind	swap "a" none	Script/expect-arg swap series2
+SWAP takes two series of one kind	swap make gob! [] 1	Script/expect-arg swap series2
+SWAP takes two series of one kind	swap #{} "a"	Script/not-same-type _ _
+SWAP takes two series of one kind	swap "" #{}	Script/not-same-type _ _
+PICK refuses a selector that is not a number	pick 1 'a	Script/expect-arg pick aggregate
+PICK refuses a selector that is not a number	pick none 1	Script/expect-arg pick aggregate
+PICK refuses a selector that is not a number	pick http://a 'b	Script/invalid-arg b _
+PICK refuses a selector that is not a number	pick object [a: 1] 'a	Script/expect-arg pick aggregate
+PICK refuses a selector that is not a number	pick [1] 1.5	1
+PICK refuses a selector that is not a number	pick "ab" 100%	#"a"
+PICK refuses a selector that is not a number	pick [1] $1	Script/invalid-arg $1 _
+PICK refuses a selector that is not a number	pick [1] [1]	Script/invalid-arg [1] _
+PICK refuses a selector that is not a number	pick [1] #(unset)	Script/expect-arg pick index
+PICK refuses a selector that is not a number	pick 1-1-2000 'foo	_
+PICK refuses a selector that is not a number	pick a@b 'user	Script/invalid-arg user _
+PICK refuses a selector that is not a number	pick quote (1) 'a	Script/invalid-arg a _
+PICK refuses a selector that is not a number	pick #{} 'a	Script/invalid-arg a _
+PICK refuses a selector that is not a number	pick [] 'a	Script/invalid-arg a _
+PICK refuses a selector that is not a number	pick "" none	Script/invalid-arg _ _
+A ref compares with nothing else	(@a) = (@a)	#(true)
+A ref compares with nothing else	@a = <a>	#(false)
+A ref compares with nothing else	<a> = @a	#(true)
+A ref compares with nothing else	@a == "a"	#(false)
+A ref compares with nothing else	@a <> "a"	#(true)
+A ref compares with nothing else	@a >= @a	#(true)
+FIND/TAIL/ONLY in a string	find/tail/only "abc" "ab"	"c"
+FIND/TAIL/ONLY in a string	find/tail "abc" ["ab"]	"c"
+FIND/TAIL/ONLY in a string	find/tail/only "aéc" ["é"]	"c"
+FIND/TAIL/ONLY in a string	find/tail/only "abc" 'ab	"c"
+FIND/TAIL/ONLY in a string	find/tail/only #{0102} #{0102}	#{}
+FIND/TAIL/ONLY in a string	find/tail/last "abab" [ab]	""
+FIND/TAIL/ONLY in a string	find/match/tail "abc" [ab]	"c"
+FIND/TAIL/ONLY in a string	find/match/only/tail "abc" [ab]	"c"
+FIND/TAIL/ONLY in a string	find/tail/only "abc" <ab>	_
+FIND/TAIL/ONLY in a string	find/tail "a<ab>c" <ab>	"c"
+FIND/TAIL/ONLY in a string	select/only "abc" ["ab"]	#"c"
+MOLD of an operator made from a block	mold make op! func [a b][a]	"make op! [[a b][a]]"
+MOLD of an operator made from a block	mold/all make op! [[a b][a]]	"#(op! [[a b][a]])"
+MOLD of an operator made from a block	form make op! [[a b][a]]	"make op! [[a b][a]]"
+MOLD of an operator made from a block	mold make op! [["d" a [integer!] b][a + b]]	{make op! [["d" a [integer!] b][a + b]]}
+MOLD of an operator made from a block	mold make op! make function! [[a b][a]]	"make op! [[a b][a]]"
+MOLD of an operator made from a block	mold spec-of make op! [[a b][a]]	"[a b]"
+MOLD of an operator made from a block	mold body-of make op! [[a b][a]]	"[a]"
+A value that holds itself inside a block	o: object [a: none] o/a: o mold/all reduce [o]	"[#(object! [^/    a: #(object! [...]^/])]"
+A value that holds itself inside a block	o: object [a: none] o/a: o mold reduce [o]	"[make object! [^/    a: make object! [...]^/]]"
+A value that holds itself inside a block	o: object [a: none] o/a: reduce [o] mold/all o	"#(object! [^/    a: [#(object! [...]]^/])"
+Arithmetic on a time below a second	to-percent 0:0:0.3	0.3%
+Arithmetic on a time below a second	mold/all 0:0:0.3 / 0.1	"0:00:03"
+Arithmetic on a time below a second	mold/all 0.3 + 0:0:0.3	"0:00:00.6"
+Arithmetic on a time below a second	mold/all to money! 0:0:0.3	Script/bad-make-arg #(money!) 0:00:00.3
+Arithmetic on a time below a second	mold/all 0:0:0.1 / 0:0:0.3	"0.33333333333333331"
+Arithmetic on a time below a second	mold/all max 0:0:0.3 0.1	"0:00:00.3"
+MAKE STRUCT! and what it molds as	make struct! 1	Script/bad-make-arg #(struct!) 1
+MAKE STRUCT! and what it molds as	make struct! 'foo	Script/bad-make-arg #(struct!) foo
+MAKE STRUCT! and what it molds as	to struct! 1	Script/bad-make-arg #(struct!) 1
+MAKE STRUCT! and what it molds as	to struct! 'foo	Script/bad-make-arg #(struct!) foo
+MAKE STRUCT! and what it molds as	make struct! [a [int32!]]	#(struct! ID [a: 0])
+MAKE STRUCT! and what it molds as	s: make struct! [a [int32!]] load mold/all s	#(struct! ID [a: 0])
+MAKE STRUCT! and what it molds as	s: make struct! [a [int32!] b [uint8! [2]]] s/a: 5 load mold s	#(struct! ID [a: 5 b: [0 0]])
+A struct! construct takes octets or named fields	load "#(struct! pair! [x: 1])"	Script/invalid-arg pair! _
+A struct! construct takes octets or named fields	load "#(struct! [a [int32!]] #{01000000})"	#(struct! ID [a: 1])
+A struct! construct takes octets or named fields	load "#(struct! [a [int32!]] #{01})"	Script/invalid-arg #{01} _
+A struct! construct takes octets or named fields	load "#(struct! [a [int32!]] [b: 1])"	Script/invalid-arg b: _
+A struct! construct takes octets or named fields	load "#(struct! [a [int32!]] [a: x])"	Script/invalid-type #(word!) _
+A struct! construct takes octets or named fields	load "#(struct! 109138096 [a: 7])"	Script/invalid-arg 109138096 _
+A struct! construct takes octets or named fields	load "#(struct! 109138096)"	Script/invalid-arg 109138096 _
+A struct! construct takes octets or named fields	make struct! [a [int32!]] load "#(struct! -1)"	Script/invalid-arg -1 _
+A struct! construct takes octets or named fields	load "#(struct! 0)"	Script/invalid-arg 0 _
+A struct! construct takes octets or named fields	load/all "1 #(struct! 1)"	Script/invalid-arg 1 _
+A struct! construct takes octets or named fields	transcode/error "1 #(struct! 1) 2"	Script/invalid-arg 1 _
+A struct layout can be named in the catalogue	do {register struct! [a [int32!]]}	Script/expect-arg register value
+A struct layout can be named in the catalogue	put system/catalog/structs 'foo [a [int32!]] load "#(struct! foo [a: 3])"	Script/protected _ _
+A struct layout can be named in the catalogue	put system/catalog/structs 'foo [a [int32!]] make struct! [b [struct! foo]]	Script/protected _ _
+SORT compares blocks item by item	sort [[10] [9]]	[[9] [10]]
+SORT compares blocks item by item	sort [[a 2] [a 1.5]]	[[a 1.5] [a 2]]
+SORT compares blocks item by item	sort [[a] [a b]]	[[a] [a b]]
+SORT compares blocks item by item	sort [[a b] [a]]	[[a] [a b]]
+SORT compares blocks item by item	sort/case [["b"] ["B"] ["a"]]	[["B"] ["a"] ["b"]]
+SORT compares blocks item by item	sort [["b"] ["B"] ["a"]]	[["a"] ["b"] ["B"]]
+SORT compares blocks item by item	sort [(2) (1)]	[(1) (2)]
+SORT compares blocks item by item	sort [a/2 a/1]	[a/1 a/2]
+SORT compares blocks item by item	sort [a/10 a/9]	[a/9 a/10]
+SORT compares blocks item by item	sort reduce [make map! [a 2] make map! [a 1]]	[#[a: 1] #[a: 2]]
+SORT compares blocks item by item	sort ["a^@" "a" "a "]	Syntax/invalid "string" {"a}
+SORT compares blocks item by item	sort [#(string!) #(integer!) #(block!)]	[#(integer!) #(string!) #(block!)]
+SORT compares blocks item by item	sort [<b> <a>]	[<a> <b>]
+SORT compares blocks item by item	sort [#{0102} #{01} #{FF} #{}]	[#{} #{01} #{0102} #{FF}]
+SORT compares blocks item by item	sort [#[b: 1] #[a: 1]]	[#[a: 1] #[b: 1]]
+SORT compares blocks item by item	sort reduce [object [a: 2] object [a: 1]]	[make object! [a: 1] make object! [a: 2]]
+SORT compares blocks item by item	sort [_ #(none)]	[_ _]
+SORT compares blocks item by item	sort [#"b" #"B" #"a"]	[#"a" #"b" #"B"]
+SORT compares blocks item by item	sort [2x1 10x1]	[2x1 10x1]
+SORT compares blocks item by item	sort [1.2 1.10]	[1.1 1.2]
+SORT compares blocks item by item	sort [1.2.3 1.2 1.2.3.4]	[1.2 1.2.3 1.2.3.4]
+SORT compares blocks item by item	sort [10:00 9:00]	[9:00 10:00]
+SORT compares blocks item by item	sort [[1 2] [1]]	[[1] [1 2]]
+SORT compares blocks item by item	sort [[1] [$1]]	[[1] [$1]]
+SORT compares blocks item by item	sort [[1] [1.0]]	[[1] [1.0]]
+SORT compares blocks item by item	[10] < [9]	#(false)
+SORT compares blocks item by item	[a] < [b]	#(true)
+SORT compares blocks item by item	[a b] < [a]	#(false)
+SORT compares blocks item by item	sort/case [b B a A]	[A B a b]
+SORT compares blocks item by item	sort [b B a A]	[a A b B]
+SORT compares blocks item by item	sort [[] [1] []]	[[] [] [1]]
+SORT compares blocks item by item	sort/case [[a] [A]]	[[A] [a]]
+GET of a path and CHANGE/PART counting back	get 'tail	make action! [["Returns the series just past its end." series [series! gob! port!]]]
+GET of a path and CHANGE/PART counting back	s: object [t: :tail] get 's/t	make action! [["Returns the series just past its end." series [series! gob! port!]]]
+GET of a path and CHANGE/PART counting back	index? change/part next "abc" "x" -1	2
+GET of a path and CHANGE/PART counting back	head change/part next "abc" "x" -1	"xbc"
+GET of a path and CHANGE/PART counting back	head change/part tail "abc" "xyz" -2	"axyz"
+GET of a path and CHANGE/PART counting back	index? change/part tail "abc" "xyz" -2	5
+GET of a path and CHANGE/PART counting back	change/part next [a b c] 'x -1	[b c]
+GET of a path and CHANGE/PART counting back	head change/part next [a b c] 'x -1	[x b c]
+GET of a path and CHANGE/PART counting back	insert/part [] tail [1 2 3] -2	[]
+GET of a path and CHANGE/PART counting back	append/part/only [] tail [1 2 3] -2	[[2 3]]
+GET of a path and CHANGE/PART counting back	append/part [] next [1 2 3] -5	[1]
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part/dup [] [1 2 3] 2 2	[1 2 1 2]
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part/dup [] tail [1 2 3] -2 2	[2 3 2 3]
+APPEND and INSERT with /PART, /DUP and /ONLY together	insert/part/dup b: [] [1 2 3] 2 2 b	[1 2 1 2]
+APPEND and INSERT with /PART, /DUP and /ONLY together	insert/part/dup b: [] tail [1 2 3] -2 2 b	[2 3 2 3]
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part/dup/only [] [1 2 3] 2 2	[[1 2 3] [1 2 3]]
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/dup/only [] [1 2] 2	[[1 2] [1 2]]
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/dup/only [] [1 2] 0	[]
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part/only [] [1 2 3] 2	[[1 2 3]]
+APPEND and INSERT with /PART, /DUP and /ONLY together	insert/part/only b: [] [1 2 3] 2 b	[[1 2 3]]
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part [] [1 2 3] 1	[1]
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part [] quote (1 2 3) 1	[1]
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part [] next [1 2 3] tail [1 2 3]	Script/invalid-part [] _
+APPEND and INSERT with /PART, /DUP and /ONLY together	b: [1 2 3] append/part [] next b tail b	[2 3]
+APPEND and INSERT with /PART, /DUP and /ONLY together	b: [1 2 3] append/part [] tail b next b	[2 3]
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/part/dup [] 5 1 2	[5 5]
+APPEND and INSERT with /PART, /DUP and /ONLY together	append/dup [] 5 2	[5 5]
+APPEND and INSERT with /PART, /DUP and /ONLY together	b: [1 2 3] append/part b b 2	[1 2 3 1 2]
+APPEND and INSERT with /PART, /DUP and /ONLY together	b: [1 2 3] insert/part b tail b -2 b	[2 3 1 2 3]
+APPEND and INSERT with /PART, /DUP and /ONLY together	f: func [a /x][a] get 'f/x	make function! [[a /x][a]]
+APPEND and INSERT with /PART, /DUP and /ONLY together	o: object [a: 1] get 'o/a	1
+APPEND and INSERT with /PART, /DUP and /ONLY together	get 'nope/a	Script/no-value nope _
+APPEND and INSERT with /PART, /DUP and /ONLY together	o: object [a: 1] get 'o/b	Script/invalid-path o/b b
+APPEND and INSERT with /PART, /DUP and /ONLY together	m: make map! [a 1] get 'm/(first [a])	1
+APPEND and INSERT with /PART, /DUP and /ONLY together	b: [1 [2 3]] get 'b/2/1	2
+APPEND and INSERT with /PART, /DUP and /ONLY together	get/any 'system/nope	Script/invalid-path system/nope nope
+APPEND and INSERT splice only a block!	append [] quote (1 2 3)	[1 2 3]
+APPEND and INSERT splice only a block!	append [] 'a/b	[a b]
+APPEND and INSERT splice only a block!	append [] make hash! [1 2]	[1 2]
+APPEND and INSERT splice only a block!	insert b: [] quote (1 2) b	[1 2]
+APPEND and INSERT splice only a block!	append/only [] quote (1 2)	[(1 2)]
+APPEND and INSERT splice only a block!	append quote () [1 2]	(1 2)
+APPEND and INSERT splice only a block!	append [] quote a/b:	[a b]
+CHANGE of a block with /PART, /DUP and /ONLY together	change b: [1 2 3] quote (8 9) b	[8 9 3]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/only b: [1 2 3] [8 9] b	[[8 9] 2 3]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/dup b: [1 2 3] [8 9] 2 b	[8 9 8 9]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/dup/only b: [1 2 3] [8 9] 2 b	[[8 9] [8 9] 3]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/dup b: [1 2 3] 8 2 b	[8 8 3]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part b: [1 2 3] [8 9] 1 b	[8 9 2 3]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part/only b: [1 2 3] [8 9] 1 b	[[8 9] 2 3]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part/dup b: [1 2 3] [8 9] 1 2 b	[8 9 8 9 2 3]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part/dup/only b: [1 2 3] [8 9] 1 2 b	[[8 9] [8 9] 2 3]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part/dup b: [1 2 3] 8 3 2 b	[8 8]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part b: [1 2 3] [] 2 b	[3]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/dup b: [1 2 3] 8 0 b	[1 2 3]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/dup b: [1 2 3] 8 -1 b	[1 2 3]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part/dup b: [1 2 3] 8 2 0 b	[3]
+CHANGE of a block with /PART, /DUP and /ONLY together	change/part/dup b: [1 2 3] 8 2 -1 b	[1 2 3]
+CHANGE of a string or a binary with /PART and /DUP	change/dup b: "abc" "xy" 2 b	"xyxy"
+CHANGE of a string or a binary with /PART and /DUP	change/part/dup b: "abc" "xy" 1 2 b	"xyxybc"
+CHANGE of a string or a binary with /PART and /DUP	change/part b: "abc" ["x" "y"] 1 b	"xybc"
+CHANGE of a string or a binary with /PART and /DUP	change/part/dup b: "abc" ["x" "y"] 1 2 b	"xyxybc"
+CHANGE of a string or a binary with /PART and /DUP	change/part b: "abc" 123 1 b	"123bc"
+CHANGE of a string or a binary with /PART and /DUP	change b: "abc" ["x" "y"] b	"xyc"
+CHANGE of a string or a binary with /PART and /DUP	change/dup b: #{010203} #{0809} 2 b	#{08090809}
+CHANGE of a string or a binary with /PART and /DUP	change/part/dup b: #{010203} #{0809} 1 2 b	#{080908090203}
+CHANGE of a string or a binary with /PART and /DUP	change/part b: #{010203} [8 9 #{AA}] 1 b	#{0809AA0203}
+CHANGE of a string or a binary with /PART and /DUP	change/part/dup b: #{010203} 7 2 2 b	#{070703}
+CHANGE of a string or a binary with /PART and /DUP	change/part b: #{010203} "ab" 1 b	#{61620203}
+CHANGE of a string or a binary with /PART and /DUP	change/dup b: "abc" #"x" 2 b	"xxc"
+CHANGE of a string or a binary with /PART and /DUP	change/part b: "abc" <t> 1 b	"<t>bc"
+CHANGE of a string or a binary with /PART and /DUP	change/part b: "abc" 'word 2 b	"wordc"
+CHANGE of a string or a binary with /PART and /DUP	change/part b: "abc" #{41} 1 b	"41bc"
+INSERT and APPEND repeated	append/part/dup #{} [1 2 3] 2 2	#{01020102}
+INSERT and APPEND repeated	insert/part/dup b: "" "abc" 2 2 b	"abab"
+INSERT and APPEND repeated	insert/dup b: "x" "ab" 0 b	"x"
+INSERT and APPEND repeated	insert/dup b: "x" "ab" -1 b	"x"
+INSERT and APPEND repeated	append/dup "x" "ab" -1	"x"
+INSERT and APPEND repeated	append/dup [1] 5 -1	[1]
+INSERT and APPEND repeated	index? append/dup next [1 2] 5 -1	1
+INSERT and APPEND repeated	insert/part/only b: [] tail [1 2] -1 b	[[2]]
+INSERT and APPEND repeated	index? insert/dup [] [1 2] 3	7
+INSERT and APPEND repeated	index? insert/dup "" "ab" 3	7
+INSERT and APPEND repeated	insert/dup/only b: [] [1] 2 b	[[1] [1]]
+INSERT and APPEND repeated	insert/dup/only b: [] 5 2 b	[5 5]
+INSERT and APPEND repeated	append/dup/only [] 5 2	[5 5]
+APPEND of a series to itself	b: [1 2] append/dup b b 2	[1 2 1 2 1 2]
+APPEND of a series to itself	b: [1 2] insert/dup next b b 2 b	[1 1 2 1 2 2]
+APPEND of a series to itself	b: "ab" append/dup b b 2	"ababab"
+APPEND of a series to itself	b: "ab" append/part/dup b b 1 3	"abaaa"
+APPEND of a series to itself	append/dup [] [] 3	[]
+APPEND of a series to itself	b: [1^/2] mold append/dup [] b 2	"[1^/2 1^/2]"
+APPEND of a series to itself	append/dup [] none 2	[_ _]
+APPEND of a series to itself	append/dup "" none 2	"nonenone"
+AND, OR and XOR of money refuse everything	$0 or 1	Script/cannot-use or~: #(money!)
+AND, OR and XOR of money refuse everything	$0 or none	Script/expect-arg or value2
+AND, OR and XOR of money refuse everything	$0 or true	Script/not-related or~: #(money!)
+AND, OR and XOR of money refuse everything	$0 or "a"	Script/expect-arg or value2
+AND, OR and XOR of money refuse everything	$0 and $1	Script/expect-arg and value2
+AND, OR and XOR of money refuse everything	$0 xor true	Script/not-related xor~: #(money!)
+AND, OR and XOR of money refuse everything	$1 + true	Script/expect-arg + value2
+AND, OR and XOR of money refuse everything	1 or true	Script/not-related or~: #(integer!)
+AND, OR and XOR of money refuse everything	1.5 or true	Script/not-related or~: #(decimal!)
+AND, OR and XOR of money refuse everything	1 or $1	Script/expect-arg or value2
+AND, OR and XOR of money refuse everything	true or $1	Script/expect-arg or value2
+AND, OR and XOR of money refuse everything	$1 or 1.5	Script/expect-arg or value2
+AND, OR and XOR of money refuse everything	$1 or 10%	Script/expect-arg or value2
+AND, OR and XOR of money refuse everything	$1 or #"a"	Script/not-related or~: #(money!)
+AND, OR and XOR of money refuse everything	$1 = 0	#(false)
+AND, OR and XOR of money refuse everything	$1 or #(unset)	Script/expect-arg or value2
+AND, OR and XOR of money refuse everything	1 or none	Script/expect-arg or value2
+AND, OR and XOR of money refuse everything	$1 // true	Script/expect-arg // value2
+AND, OR and XOR of money refuse everything	1:00 or true	Script/not-related or~: #(time!)
+AND, OR and XOR of money refuse everything	1x1 or true	Script/not-related or~: #(pair!)
+AND, OR and XOR of money refuse everything	1.2.3 or true	Script/not-related or~: #(tuple!)
+AND, OR and XOR of money refuse everything	or~ $1 true	Script/expect-arg or~ value1
+AND, OR and XOR of money refuse everything	complement $1	Script/expect-arg complement value
+AND, OR and XOR of money refuse everything	not $1	#(false)
+AND, OR and XOR of money refuse everything	$1 or [a]	Script/expect-arg or value2
+AND, OR and XOR of money refuse everything	$1 and quote a:	Script/expect-arg and value2
+++ and -- step what can be counted and refuse the rest	a: false ++ a	Script/invalid-arg a _
+++ and -- step what can be counted and refuse the rest	a: none ++ a	Script/invalid-arg a _
+++ and -- step what can be counted and refuse the rest	a: "x" ++ a	"x"
+++ and -- step what can be counted and refuse the rest	a: [1] ++ a	[1]
+++ and -- step what can be counted and refuse the rest	++ foo-unset	Script/invalid-arg foo-unset _
+++ and -- step what can be counted and refuse the rest	a: true -- a	Script/invalid-arg a _
+++ and -- step what can be counted and refuse the rest	a: 1x1 ++ a	Script/invalid-arg a _
+++ and -- step what can be counted and refuse the rest	a: $1 ++ a	Script/invalid-arg a _
+++ and -- step what can be counted and refuse the rest	a: 1:00 ++ a	Script/invalid-arg a _
+++ and -- step what can be counted and refuse the rest	a: 1-1-2000 ++ a	Script/invalid-arg a _
+++ and -- step what can be counted and refuse the rest	a: #{01} ++ a	#{01}
+++ and -- step what can be counted and refuse the rest	a: 1.2.3 ++ a	Script/invalid-arg a _
+++ and -- step what can be counted and refuse the rest	a: #(unset) ++ a	Script/need-value a: _
+++ and -- step what can be counted and refuse the rest	a: context [] ++ a	Script/invalid-arg a _
+++ and -- step what can be counted and refuse the rest	a: %a ++ a a	%""
+++ and -- step what can be counted and refuse the rest	a: 'b ++ a	Script/invalid-arg a _
+++ and -- step what can be counted and refuse the rest	a: make map! [] ++ a	Script/invalid-arg a _
+++ and -- step what can be counted and refuse the rest	a: 1.5 ++ a	1.5
+++ and -- step what can be counted and refuse the rest	a: make bitset! 1 ++ a	#(bitset! #{00})
+++ and -- step what can be counted and refuse the rest	a: string! ++ a	Script/invalid-arg a _
+FORALL and FORSKIP refuse what is not a series	forall false []	Script/invalid-arg #(false) _
+FORALL and FORSKIP refuse what is not a series	x: 1 forall x []	Script/invalid-arg 1 _
+FORALL and FORSKIP refuse what is not a series	x: none forall x []	_
+FORALL and FORSKIP refuse what is not a series	x: 1 forskip x 2 []	Script/invalid-arg 1 _
+FORALL and FORSKIP refuse what is not a series	x: none forskip x 2 []	_
+FORALL and FORSKIP refuse what is not a series	x: 1x1 forskip x 2 []	Script/invalid-arg 1x1 _
+FORALL and FORSKIP refuse what is not a series	x: "abcd" forskip x 2 [x: at "ab" none]	Script/expect-arg at index
+FORALL and FORSKIP refuse what is not a series	x: "abcd" forskip x 2 [x: 5]	Script/invalid-arg 5 _
+FORALL and FORSKIP refuse what is not a series	x: "abcd" forall x [x: 5]	Script/invalid-arg 5 _
+FORALL and FORSKIP refuse what is not a series	x: "abcd" forall x [x: none]	Script/invalid-arg _ _
+FORALL and FORSKIP refuse what is not a series	x: "abcd" forall x [x: 5 6]	Script/invalid-arg 5 _
+FORALL and FORSKIP refuse what is not a series	x: context [] forall x []	Script/invalid-arg make object! [] _
+FORALL and FORSKIP refuse what is not a series	x: #(true) forall x []	Script/invalid-arg #(true) _
+FORALL and FORSKIP refuse what is not a series	x: 1.5 forall x []	Script/invalid-arg 1.5 _
+FORALL and FORSKIP refuse what is not a series	x: 'a forall x []	Script/invalid-arg a _
+FORALL and FORSKIP refuse what is not a series	x: 1:00 forall x []	Script/invalid-arg 1:00 _
+FORALL and FORSKIP refuse what is not a series	x: string! forall x []	Script/invalid-arg #(string!) _
+POKE of a vector says whether the place or the value is wrong	a: make vector! [decimal! 32 3] a/1 < 1.0	#(true)
+POKE of a vector says whether the place or the value is wrong	a: make vector! [decimal! 32 3] poke a 1 < 1.0	Script/no-arg poke value
+POKE of a vector says whether the place or the value is wrong	a: make vector! [decimal! 32 3] poke a 1 true	Script/invalid-arg #(true) _
+POKE of a vector says whether the place or the value is wrong	a: make vector! [decimal! 32 3] a/1: true	Script/invalid-arg #(true) _
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] poke a 1 none	Script/invalid-arg _ _
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] a/1: none	Script/invalid-arg _ _
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] poke a 9 1	Script/out-of-range 9 _
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] poke a 1 "a"	Script/invalid-arg "a" _
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] poke a none 1	Script/invalid-path #(int8! [0 0 0]) _
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] a/x: 1	Script/bad-path-set a/x: x
+POKE of a vector says whether the place or the value is wrong	a: make vector! [integer! 8 3] a/9: 1	Script/out-of-range 9 _
+POKE of a vector says whether the place or the value is wrong	a: make vector! [decimal! 32 3] 1.0 = pick a 1	#(false)
+A /PART limit is checked before the value	change/part #{} #(int8! [1 2]) [3 4] 1	Script/invalid-part [3 4] _
+A /PART limit is checked before the value	change/part #{} 1 [3 4]	Script/invalid-part [3 4] _
+A /PART limit is checked before the value	change/part #{} 1 #{}	Script/invalid-part #{} _
+A /PART limit is checked before the value	change/part "ab" 1 [3 4]	Script/invalid-part [3 4] _
+A /PART limit is checked before the value	change/part [1] 1 "ab"	Script/invalid-part "ab" _
+A /PART limit is checked before the value	change/part [1] 1 none	Script/expect-arg change range
+A /PART limit is checked before the value	change/part #{01} 1 none	Script/expect-arg change range
+A /PART limit is checked before the value	b: #{0102} change/part b 1 next b	#{02}
+A /PART limit is checked before the value	change/part #{} 1 1x1	Script/invalid-part 1x1 _
+A /PART limit is checked before the value	remove/part #{01} [3 4]	Script/invalid-part [3 4] _
+A /PART limit is checked before the value	remove/part [1] "a"	Script/invalid-part "a" _
+A /PART limit is checked before the value	take/part [1] "a"	Script/invalid-part "a" _
+A /PART limit is checked before the value	copy/part [1] "a"	Script/invalid-part "a" _
+A /PART limit is checked before the value	copy/part [1] none	Script/expect-arg copy range
+A /PART limit is checked before the value	take/part #{01} [1]	Script/invalid-part [1] _
+A /PART limit is checked before the value	append/part [] [1] [2]	Script/invalid-part [2] _
+A /PART limit is checked before the value	change/part #{} 1 $1	Script/expect-arg change range
+A /PART limit is checked before the value	change/part #{} 1 50%	Script/invalid-part 50% _
+A /PART limit is checked before the value	change/part #{} 1 1.5	#{}
+A /PART limit is checked before the value	change/part #{} #(int8! [1 2]) 1.5	Script/invalid-arg #(int8! [1 2]) _
+A /PART limit is checked before the value	change/part #(int8! [1 2]) 1 [1]	Script/invalid-part [1] _
+A /PART limit is checked before the value	change/part make image! 1x1 1.2.3 [1]	Script/invalid-arg 1.2.3 _
+A struct field is named by a plain word	make struct! [:a [int8!]]	Syntax/malconstruct :a _
+A struct field is named by a plain word	make struct! ['a [int8!]]	Syntax/malconstruct 'a _
+A struct field is named by a plain word	make struct! [a: [int8!]]	Syntax/malconstruct a: _
+A struct field is named by a plain word	make struct! [/a [int8!]]	Syntax/malconstruct /a _
+A struct field is named by a plain word	make struct! [#a [int8!]]	Syntax/malconstruct #a _
+Numbers far apart are not nearly equal	to block! 4.0	[4.0]
+Numbers far apart are not nearly equal	[-1] = [4.0]	#(false)
+Numbers far apart are not nearly equal	[-1] = to block! 4.0	#(false)
+Numbers far apart are not nearly equal	[1] = [4.0]	#(false)
+Numbers far apart are not nearly equal	[-1] = quote 4.0	#(false)
+Numbers far apart are not nearly equal	to block! quote 4.0	[4.0]
+Numbers far apart are not nearly equal	[1.0] = to block! 1.0	#(true)
+Numbers far apart are not nearly equal	-1 = 4.0	#(false)
+Numbers far apart are not nearly equal	[4] = [4.0]	#(true)
+Numbers far apart are not nearly equal	[-1] = try [to block! quote 4.0]	#(false)
+Numbers far apart are not nearly equal	try [to block! quote 4.0]	[4.0]
+MAKE OP! counts only plain words as operands	op? try [.: make op! [[:a "val1" b "val2" /local c] [c: none join a b]]]	#(false)
+MAKE OP! counts only plain words as operands	try [.: make op! [[:a "val1" b "val2"] [a]]]	Script/bad-make-arg #(op!) [[:a "val1" b "val2"] [a]]
+MAKE OP! counts only plain words as operands	.: make op! [[:a "val1" b "val2" /local c] [c: none join a b]]	Script/bad-make-arg #(op!) [[:a "val1" b "val2" /local c] [c: none join a b]]
+MAKE OP! counts only plain words as operands	.: make op! [[a b] [a]] type? :.	#(op!)
+An operator value met on its own has nothing on its left	do reduce [1 :+ 2]	Script/cannot-use add: #(none!)
+An operator value met on its own has nothing on its left	do reduce [:+ 1 2]	Script/no-op-arg -unnamed- _
+An operator value met on its own has nothing on its left	do reduce [1 :+]	Script/no-arg -unnamed- value2
+An operator value met on its own has nothing on its left	do reduce [:+]	Script/no-op-arg -unnamed- _
+An operator value met on its own has nothing on its left	do reduce [:+ 1]	Script/no-op-arg -unnamed- _
+An operator value met on its own has nothing on its left	do reduce [1 :+ 2 5]	Script/cannot-use add: #(none!)
+An operator value met on its own has nothing on its left	o: make op! [[a b][reduce [a b]]] do reduce [1 :o 2]	Script/missing-arg _ _
+An operator value met on its own has nothing on its left	o: make op! [[a b][reduce [a b]]] do reduce [:o 2 3]	Script/no-op-arg -unnamed- _
+An operator value met on its own has nothing on its left	do reduce [none :+ 2]	Script/cannot-use add: #(none!)
+An operator value met on its own has nothing on its left	do reduce [1 2 :+ 2]	Script/cannot-use add: #(none!)
+An operator value met on its own has nothing on its left	do compose [(:+) 1 2]	Script/no-op-arg -unnamed- _
+An operator value met on its own has nothing on its left	do reduce ['+ 1 2]	Script/no-op-arg + _
+An operator value met on its own has nothing on its left	do reduce [:add 1 2]	3
+An operator value met on its own has nothing on its left	do reduce [1 :<> 2]	Script/missing-arg _ _
+An operator value met on its own has nothing on its left	do reduce [1 := 2]	Script/missing-arg _ _
+An operator value met on its own has nothing on its left	do reduce [1 :and 2]	Script/cannot-use and~: #(none!)
+An operator value met on its own has nothing on its left	f: func [x][x] do reduce [:f :+ 2]	Script/cannot-use add: #(none!)
+An operator value met on its own has nothing on its left	apply :+ [1 2]	3
+++ and -- step what can be counted and refuse the rest	a: 1.5 ++ a a	2.5
+++ and -- step what can be counted and refuse the rest	a: 1.5 -- a a	0.5
+++ and -- step what can be counted and refuse the rest	a: 10% ++ a a	Script/invalid-arg a _
+++ and -- step what can be counted and refuse the rest	a: 9223372036854775807 ++ a a	-9223372036854775808
+A paren is spread, protection comes first, and a position past the tail is kept	b: copy [] append b first [(1 2)] b	[1 2]
+A paren is spread, protection comes first, and a position past the tail is kept	append [] first [(1 2)]	[1 2]
+A paren is spread, protection comes first, and a position past the tail is kept	append [] quote (1 2)	[1 2]
+A paren is spread, protection comes first, and a position past the tail is kept	insert [] quote (1 2)	[]
+A paren is spread, protection comes first, and a position past the tail is kept	m: make map! [] protect m append m 5	Script/protected _ _
+A paren is spread, protection comes first, and a position past the tail is kept	m: make map! [] protect m append m [a 1]	Script/protected _ _
+A paren is spread, protection comes first, and a position past the tail is kept	o: object [] protect o append o 5	Script/protected _ _
+A paren is spread, protection comes first, and a position past the tail is kept	m: make map! [] protect m append m "x"	Script/protected _ _
+A paren is spread, protection comes first, and a position past the tail is kept	b: [] protect b append b 1	Script/protected _ _
+A paren is spread, protection comes first, and a position past the tail is kept	make port! [scheme: 'zork]	access/no-scheme zork _
+A paren is spread, protection comes first, and a position past the tail is kept	make port! [scheme 'zork]	access/no-scheme zork _
+A paren is spread, protection comes first, and a position past the tail is kept	load {#(struct! foo)}	Script/invalid-arg foo _
+A paren is spread, protection comes first, and a position past the tail is kept	load {#(struct! "a")}	Syntax/malconstruct [struct! "a"] _
+A paren is spread, protection comes first, and a position past the tail is kept	load {#(struct! [a [zork!]])}	Script/invalid-arg [zork!] _
+A paren is spread, protection comes first, and a position past the tail is kept	load {#(struct! [a [int8!]] [a: b])}	Script/invalid-type #(word!) _
+A paren is spread, protection comes first, and a position past the tail is kept	load {#(struct! [a [int8!]] b)}	#(struct! ID [a: 0])
+A paren is spread, protection comes first, and a position past the tail is kept	b: tail copy "12345678" remove/part head b 8 mold/all b	{#(string! "" 9)}
+A paren is spread, protection comes first, and a position past the tail is kept	b: tail copy [1 2 3] clear head b mold/all b	"[]"
+MAKE DATE! says which part is out of range	make date! [2000 1 32]	Script/bad-make-arg #(date!) [2000 1 32]
+MAKE DATE! says which part is out of range	make date! [2000 2 30]	Script/bad-make-arg #(date!) [2000 2 30]
+MAKE DATE! says which part is out of range	make date! [0 1 2000]	Script/out-of-range 0 _
+MAKE DATE! says which part is out of range	make date! [1 0 2000]	Script/out-of-range 0 _
+MAKE DATE! says which part is out of range	make date! [16384 1 1]	Script/bad-make-arg #(date!) [16384 1 1]
+MAKE DATE! says which part is out of range	make date! [1 1 16384]	Script/bad-make-arg #(date!) [1 1 16384]
+MAKE DATE! says which part is out of range	make date! [1 1 -1]	Script/out-of-range -1 _
+MAKE DATE! says which part is out of range	make date! [100 1 0]	Script/out-of-range 0 _
+MAKE DATE! says which part is out of range	make date! [100 1 32]	Script/bad-make-arg #(date!) [100 1 32]
+MAKE DATE! says which part is out of range	make date! [99 1 1]	Script/bad-make-arg #(date!) [99 1 1]
+MAKE DATE! says which part is out of range	make date! [2000 -5 1]	Script/out-of-range -5 _
+MAKE DATE! says which part is out of range	make date! [2000 1 -5]	Script/out-of-range -5 _
+MAKE DATE! says which part is out of range	make date! [2000 -5 -5]	Script/out-of-range -5 _
+MAKE DATE! says which part is out of range	make date! [2000 13 -5]	Script/out-of-range -5 _
+MAKE DATE! says which part is out of range	make date! [2000 -5 40]	Script/out-of-range -5 _
+MAKE DATE! says which part is out of range	make date! [-5 13 40]	Script/out-of-range -5 _
+MAKE DATE! says which part is out of range	make date! [-5 1 2000]	Script/out-of-range -5 _
+MAKE DATE! says which part is out of range	make date! [1 -5 20000]	Script/out-of-range -5 _
+MAKE DATE! says which part is out of range	make date! [1 1 1 25:00]	2-Jan-0001/1:00
+A struct is filled field by field	load "#(struct! [a [int32!]] [a:])"	Script/need-value a: _
+A struct is filled field by field	load "#(struct! [a [int32!]] [x])"	Script/invalid-type #(word!) _
+A struct is filled field by field	load "#(struct! [a [int32!]] [1 2])"	#(struct! ID [a: 1])
+A struct is filled field by field	load "#(struct! [a [int32!]] [#])"	Syntax/invalid "issue" "#"
+A struct is filled field by field	make make struct! [a [int32!]] [b: 1]	Script/invalid-arg b: _
+A struct is filled field by field	make make struct! [a [int32!]] [a: x]	Script/no-value x _
+A struct is filled field by field	make make struct! [a [int32!]] [a:]	Script/need-value a: _
+A struct is filled field by field	make make struct! [a [int32!]] #{01}	Script/invalid-arg #{01} _
+A struct is filled field by field	make make struct! [a [int32!]] ["x"]	Script/invalid-type #(string!) _
+A struct is filled field by field	s: make struct! [a [int32!]] s/a: "x"	Script/invalid-type #(string!) _
+A struct is filled field by field	s: make struct! [a [int32! [2]]] s/a: [1]	Script/bad-path-set s/a: a
+A struct is filled field by field	s: make struct! [a [int32! [2]]] s/a: [1 x]	Script/invalid-type #(word!) _
+A struct is filled field by field	s: make struct! [a [int32!]] s/b: 1	Script/bad-path-set s/b: b
+A struct is filled field by field	make make struct! [a [int32! [2]]] [a: [1]]	Script/invalid-arg [1] _
+A struct is filled field by field	make make struct! [a [int32! [2]]] [a: 5]	Script/invalid-arg 5 _
+A struct is filled field by field	s: make struct! [a [word!]] s/a: 1	Script/invalid-type #(integer!) _
+A struct is filled field by field	s: make struct! [a [word!]] s/a: 'x s/a	x
+A struct is filled field by field	change make struct! [a [int32!]] [b: 1]	Script/invalid-arg b: _
+A struct is filled field by field	change make struct! [a [int32!]] #{01}	#(struct! ID [a: 1])
+A struct is filled field by field	transcode/error "1 #(struct! [a]) 2"	Syntax/malconstruct a _
+A struct is filled field by field	load/all "#(struct! 1)"	Script/invalid-arg 1 _
+A struct is filled field by field	transcode/one/error "#(struct! 1)"	Script/invalid-arg 1 _
+++ and -- step what can be counted and refuse the rest	(to char! 1114111) + 1	Access/invalid-char 1114112 _
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i #{010203040506} 1 i	make image! [2x1 #{010203FFFFFF} #{04FF}]
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i #{0102030405060708} 1 i	make image! [2x1 #{010203FFFFFF} #{04FF}]
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i 1.2.3 1	Script/invalid-arg 1.2.3 _
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i [1.2.3] 1	Script/invalid-arg [1.2.3] _
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i 5 1	Script/invalid-arg 5 _
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i #{0102030405060708} "a"	Script/invalid-arg "a" _
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i #{0102030405060708} -1 i	make image! [2x1 #{FFFFFFFFFFFF}]
+CHANGE/PART of an image takes a binary	i: make image! 2x1 b: #{0102030405060708} change/part i b skip b 4 i	make image! [2x1 #{010203FFFFFF} #{04FF}]
+CHANGE/PART of an image takes a binary	i: make image! 2x1 change/part i "a" 1	Script/invalid-arg "a" _

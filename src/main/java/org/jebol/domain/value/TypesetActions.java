@@ -46,7 +46,7 @@ public final class TypesetActions {
             found.addAll(typeset.members());
             return true;
         }
-        if (!(item instanceof AnyWordValue word)) {
+        if (!(item instanceof WordValue word)) {
             return false;
         }
         String spelling = word.spelling();

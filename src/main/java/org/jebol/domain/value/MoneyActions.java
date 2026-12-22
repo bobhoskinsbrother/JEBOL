@@ -16,6 +16,12 @@ public final class MoneyActions {
         return new MoneyValue(operation.onAmounts(amount.asDeci(), widenToMeet(other, operation)));
     }
 
+    Raised refuseBitwise(Value other, BitwiseOperation operation) {
+        return other instanceof MoneyValue || other instanceof IntegerValue || other instanceof AnyDecimalValue
+                ? Raised.cannotUseAction(amount, operation.actionName())
+                : Raised.notRelatedToAction(amount, operation.actionName());
+    }
+
     private Deci widenToMeet(Value other, ArithmeticOperation operation) {
         return switch (other) {
             case MoneyValue money -> money.asDeci();

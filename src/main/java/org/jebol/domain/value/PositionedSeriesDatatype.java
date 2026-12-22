@@ -21,7 +21,7 @@ abstract class PositionedSeriesDatatype extends SeriesDatatype {
     }
 
     private Value withRoomForAsMuchAs(Value spec, double asked) {
-        if (asked < 0 || asked > Integer.MAX_VALUE) {
+        if (Double.isNaN(asked) || asked < 0 || asked > Integer.MAX_VALUE) {
             throw Raised.of(EvaluationFailure.OUT_OF_RANGE, spec);
         }
         refuseMoreRoomThanFits(asked, bytesItemTakes());
@@ -59,6 +59,9 @@ abstract class PositionedSeriesDatatype extends SeriesDatatype {
         }
         if (!(position instanceof IntegerValue(long magnitude))) {
             return series;
+        }
+        if (series instanceof AnyStringValue text) {
+            return text.moveToUtf8Position(magnitude);
         }
         long tail = series.storageLength() + 1L;
         long counted = magnitude - 1;

@@ -56,7 +56,7 @@ public class SortAction extends DefaultNative implements ActionValue {
             int stride = refinementArgument("skip", 0, arguments, refinements)
                     .map(size -> (int) ((IntegerValue) size).magnitude())
                     .orElse(EACH_ITEM_ON_ITS_OWN);
-            refuseWhatCannotBeSorted(refinements, howMany, stride, comparator);
+            requireSortable(series, refinements, howMany, stride, comparator);
             if (comparator.isPresent() && comparator.get() instanceof AnyBlockValue columns) {
                 refuseColumns(series, columns, stride, refinements.contains("all"));
             }
@@ -83,11 +83,13 @@ public class SortAction extends DefaultNative implements ActionValue {
         }
     }
 
-    private void refuseWhatCannotBeSorted(Set<String> refinements, int howMany, int stride,
-            Optional<Value> comparator) {
+    private void requireSortable(RebolSeries series, Set<String> refinements, int howMany, int stride,
+                                 Optional<Value> comparator) {
         if (refinements.contains("skip")
                 && (stride < 1 || stride > howMany || howMany % stride != 0)) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(stride));
+            throw Raised.of(series instanceof AnyBlockValue
+                    ? EvaluationFailure.OUT_OF_RANGE
+                    : EvaluationFailure.INVALID_ARG, IntegerValue.of(stride));
         }
         if (comparator.isPresent()
                 && comparator.get() instanceof IntegerValue(long magnitude)

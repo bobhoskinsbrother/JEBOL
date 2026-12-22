@@ -43,6 +43,13 @@ public record StructSpec(AnyBlockValue declaration, List<StructField> fields, in
 
     /** Where a {@code [struct! name]} field finds the layout it names. */
     public interface LayoutRegistry extends Function<String, Optional<AnyBlockValue>> {
+
+        default void remember(StructSpec layout) {
+        }
+    }
+
+    public long identifier() {
+        return Integer.toUnsignedLong(declaration.hashCode());
     }
 
     /**
@@ -59,17 +66,13 @@ public record StructSpec(AnyBlockValue declaration, List<StructField> fields, in
         if (at < written.size() && written.get(at) instanceof AnyBlockValue) {
             at++;
         }
+        requireWordBlockPairs(written.subList(at, written.size()));
         List<StructField> fields = new ArrayList<>();
         List<Value> settled = new ArrayList<>();
         int offset = 0;
         while (at < written.size()) {
-            if (!(written.get(at) instanceof WordValue name)
-                    || at + 1 >= written.size()
-                    || !(written.get(at + 1) instanceof AnyBlockValue declared)) {
-                throw StructLayoutRefused.refuseShape(written.get(at),
-                        "a struct field is a word and then a block, and position "
-                                + (at + 1) + " is neither");
-            }
+            WordValue name = (WordValue) written.get(at);
+            AnyBlockValue declared = (AnyBlockValue) written.get(at + 1);
             StructField field = layOutFieldNamed(name.spelling(), declared, offset, registry);
             fields.add(field);
             settled.add(name);
@@ -86,6 +89,22 @@ public record StructSpec(AnyBlockValue declaration, List<StructField> fields, in
                     "a struct with no fields is not allowed");
         }
         return new StructSpec(BlockValue.of(settled), List.copyOf(fields), offset);
+    }
+
+    private static void requireWordBlockPairs(List<Value> written) {
+        int at = 0;
+        while (at < written.size()) {
+            if (!(written.get(at) instanceof WordValue)
+                    || at + 1 >= written.size()
+                    || !(written.get(at + 1) instanceof AnyBlockValue)) {
+                throw StructLayoutRefused.refuseShape(written.get(at),
+                        "a struct field is a word and then a block");
+            }
+            at += 2;
+            while (at < written.size() && written.get(at) instanceof AnyStringValue) {
+                at++;
+            }
+        }
     }
 
     private static AnyBlockValue withTypeNameSettledButInnerStructLeftAsWritten(

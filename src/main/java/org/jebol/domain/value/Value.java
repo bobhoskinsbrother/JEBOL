@@ -179,10 +179,6 @@ public sealed interface Value permits
         throw Raised.of(EvaluationFailure.OUT_OF_RANGE, this);
     }
 
-    default AnyBlockValue repeatInBlock(Value times) {
-        return BlockValue.of(List.of(this)).repeatInBlock(times);
-    }
-
     default Value randomise(RandomDraw draw) {
         throw Raised.cannotUseAction(this, "random");
     }

@@ -183,9 +183,9 @@ class SurfaceTypesFromTheSourceTest {
         @DisplayName("a block is a port specification, and the protocol answers it")
         void aBlockIsAPortSpecification() {
             assertThat(errorIdOf("""
-                    read [scheme: 'http]""")).isEqualTo("protocol");
+                    read [scheme: 'http]""")).isEqualTo("Protocol");
             assertThat(errorIdOf("""
-                    write [scheme: 'http] {x}""")).isEqualTo("protocol");
+                    write [scheme: 'http] {x}""")).isEqualTo("Protocol");
         }
 
         @Test

@@ -259,6 +259,12 @@ error. Each writes the expected answers a test reads.
   `none <op> {a}`), since an operator further into its series than its head
   takes NONE there. The answer is what
   `OperatorWithNoneOnItsLeftAnswersAsR3DoesTest` reads.
+- **`scripts/edge-cases-sweep.py --out src/testFixtures/resources/org/jebol/edge-cases-as-r3-answers.tsv`:**
+  the one-line cases in `scripts/edge-cases.txt`, each a title, a tab and the
+  source, run in a fresh `./r3-head` apiece. They are the shapes the mutation
+  sweep found the two disagreeing on, and their neighbours.
+  `EdgeCasesAnswerAsR3DoesTest` reads the answers and checks how many there
+  are, so its count changes with the file.
 - **`scripts/sweep.py image-test.r3`:** turns a suite file into a probe, each
   `--assert X` rewritten as `probe try [X]`, runs it through `./r3-head` and
   JEBOL (`org.jebol.suite.SweepRunner`, after `./gradlew testFixturesClasses`),

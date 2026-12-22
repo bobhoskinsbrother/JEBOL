@@ -128,7 +128,9 @@ public final class Molder {
             case RebolSeries series when standsWithinNeverPastEndForBlockOrPath(series) > 1 ->
                     Optional.of("#(" + series.datatype().literalSpelling() + " "
                             + constructBodyOf(series) + " "
-                            + standsWithinNeverPastEndForBlockOrPath(series) + ")");
+                            + (series instanceof AnyStringValue text
+                                    ? text.utf8Position()
+                                    : standsWithinNeverPastEndForBlockOrPath(series)) + ")");
             default -> Optional.empty();
         };
     }
@@ -212,7 +214,7 @@ public final class Molder {
     private static String markAsAlreadyInsideItself(Value value) {
         return switch (value) {
             case MapValue ignored -> "#[...]";
-            case ObjectValue ignored -> "make object! [...]";
+            case ObjectValue ignored -> openFor(ObjectValue.TYPE) + "[...]";
             case AnyBlockValue block -> block.moldedWhenAlreadyInsideItself();
             default -> "...";
         };
@@ -307,7 +309,7 @@ public final class Molder {
     private static String renderStruct(StructValue struct, boolean forReading) {
         String layout = WRITING_EVERYTHING_OUT.get()
                 ? writePairsOverLines(struct.spec().declaration().remaining())
-                : Integer.toUnsignedString(struct.spec().declaration().hashCode());
+                : Long.toString(struct.spec().identifier());
         return "#(struct! " + layout + " "
                 + writePairsOverLines(struct.readBody()) + ")";
     }
@@ -381,7 +383,9 @@ public final class Molder {
      * being equal to {@code 0x0}.
      */
     public static String moldHalf(double half) {
-        return renderDouble(half, PAIR_HALF_DIGITS, MINIMAL);
+        return renderDouble(half, WRITING_EVERYTHING_OUT.get()
+                ? EVERY_DIGIT_FLOAT_HAS
+                : PAIR_HALF_DIGITS, MINIMAL);
     }
 
     private static final boolean MINIMAL = true;
@@ -389,6 +393,8 @@ public final class Molder {
     private static final boolean KEEPS_ITS_POINT = false;
 
     private static final int EVERY_DIGIT_DOUBLE_HAS = 17;
+
+    private static final int EVERY_DIGIT_FLOAT_HAS = 8;
 
     private static String renderDouble(double quantity) {
         return renderDouble(quantity, WRITING_EVERYTHING_OUT.get()
@@ -922,10 +928,14 @@ public final class Molder {
     }
 
     private static String renderOperator(OperatorValue operator) {
-        return operator.underlying() instanceof NativeValue built && built.ownSpec().isPresent()
-                ? openFor(OperatorValue.TYPE) + "[" + mold(built.ownSpec().orElseThrow().head()) + "]"
-                        + closedAfterTypeName()
-                : "#[op! " + operator.operatorName() + "]";
+        return switch (operator.underlying()) {
+            case NativeValue built when built.ownSpec().isPresent() ->
+                    openFor(OperatorValue.TYPE) + "[" + mold(built.ownSpec().orElseThrow().head()) + "]"
+                            + closedAfterTypeName();
+            case DefinedFunctionValue function -> openFor(OperatorValue.TYPE) + "["
+                    + mold(function.spec().head()) + mold(function.body().head()) + "]" + closedAfterTypeName();
+            default -> "#[op! " + operator.operatorName() + "]";
+        };
     }
 
     private static String renderFunction(DefinedFunctionValue function, boolean forReading) {

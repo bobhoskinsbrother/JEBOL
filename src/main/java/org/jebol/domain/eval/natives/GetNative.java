@@ -27,7 +27,7 @@ public class GetNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case PathValue path -> readThrough(path,
-                    evaluator.evaluateOrRaise(BlockValue.of(List.of(path)), context),
+                    evaluator.pathValueIn(path, context),
                     refinements.contains("any"));
             case ObjectValue object -> object.refuseWhenAnyFieldIsHidden().context().valuesExcludingSelf();
             case AnyWordValue word -> readWhatIsHeldBy(word, refinements.contains("any"));

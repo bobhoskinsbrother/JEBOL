@@ -52,7 +52,7 @@ class DateFactoryProperties {
         } else {
             assertThat(refusalOf(IntegerValue.of(day), IntegerValue.of(month),
                     IntegerValue.of(year)))
-                    .isEqualTo("bad-make-arg");
+                    .isEqualTo(day < 1 || month < 1 ? "out-of-range" : "bad-make-arg");
         }
     }
 

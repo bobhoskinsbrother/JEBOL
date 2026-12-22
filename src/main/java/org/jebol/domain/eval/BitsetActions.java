@@ -24,8 +24,19 @@ public final class BitsetActions implements Actions {
     @Override
     public Value poke(Value position, Value written) {
         members.requireChangeable();
-        holdAllOf(position, written.isTruthy());
+        holdAllOf(position, readBit(written));
         return members;
+    }
+
+    private static boolean readBit(Value written) {
+        return switch (written) {
+            case NoneValue ignored -> false;
+            case LogicValue logic -> logic.truth();
+            case IntegerValue number -> number.magnitude() != 0;
+            case DecimalValue number -> number.quantity() != 0;
+            case PercentValue number -> number.quantity() != 0;
+            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, written);
+        };
     }
 
     @Override

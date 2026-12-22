@@ -15,7 +15,7 @@ final class FunctionSpec {
         List<Parameter> parameters = new ArrayList<>();
         String currentRefinement = null;
         List<Value> items = spec.remaining();
-        Set<String> alreadyNamed = new java.util.HashSet<>();
+        refuseDuplicates(items);
 
         for (int index = 0; index < items.size(); index++) {
             Value item = items.get(index);
@@ -34,7 +34,6 @@ final class FunctionSpec {
                     || word instanceof SetWordValue && !isOneSetWordSpecMayHold(word, items, index)) {
                 throw refuseWholeSpec(spec);
             }
-            refuseDuplicateNamingItAsItWasWritten(word, alreadyNamed);
             if (word instanceof RefinementValue) {
                 currentRefinement = word.canonical();
                 parameters.add(Parameter.ofRefinement(word.spelling()));
@@ -84,7 +83,16 @@ final class FunctionSpec {
                 && items.get(index + 1) instanceof AnyBlockValue;
     }
 
-    private static void refuseDuplicateNamingItAsItWasWritten(
+    private static void refuseDuplicates(List<Value> items) {
+        Set<String> alreadyNamed = new HashSet<>();
+        for (Value item : items) {
+            if (item instanceof AnyWordValue word) {
+                refuseDuplicate(word, alreadyNamed);
+            }
+        }
+    }
+
+    private static void refuseDuplicate(
             AnyWordValue word, Set<String> alreadyNamed) {
         if (!alreadyNamed.add(word.canonical())) {
             throw new Raised(org.jebol.domain.value.ErrorValue.of(
@@ -125,7 +133,7 @@ final class FunctionSpec {
     }
 
     private static Value resolveTypeName(Value declared) {
-        if (!(declared instanceof AnyWordValue word) || !word.spelling().endsWith("!")) {
+        if (!(declared instanceof WordValue word) || !word.spelling().endsWith("!")) {
             return declared;
         }
         Optional<Datatype> named = Catalogue.DATATYPES.findDatatypeNamed(word.spelling());

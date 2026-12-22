@@ -7564,11 +7564,13 @@ rule TryProducesTheErrorAsAValue {
     ensures: TryResult(value: raised_error(body))
 }
 
--- MAKE ERROR! from a spec block that leaves out the type or the id raises,
--- and what it raises is an Internal error whose id is invalid-error.
+-- MAKE ERROR! from a spec block that leaves out the id raises, and what it
+-- raises is an Internal error whose id is invalid-error.
 --
--- Either missing, not only both. `make error! []`, `make error! [code: 400]`
--- and `make error! [code: 500 type: 'math]` all reach it, the last of those
+-- A missing type is USER, so `make error! [id: 'message]` answers and
+-- `make error! [id: 'exited]` is invalid-arg, USER having no such id. The
+-- type set to none is missing altogether: `make error! [type: none id: 'foo]`
+-- is invalid-error. `make error! []`, `make error! [code: 400]` and `make error! [code: 500 type: 'math]` all reach it, the last of those
 -- naming a type and no id. And the code field is ignored entirely: setting
 -- it neither supplies the missing pair nor changes what happens.
 --
@@ -7580,7 +7582,7 @@ rule TryProducesTheErrorAsAValue {
 rule MakingAnErrorWithoutATypeAndAnIdRaisesInvalidError {
     when: EvaluateCall(make, error_datatype, spec)
     requires: is_block(spec)
-    requires: not names_both_a_type_and_an_id(spec)
+    requires: not names_both_a_type_and_an_id(spec_with_a_missing_type_as_user(spec))
 
     ensures: CallFails(error: invalid_error)
 }
@@ -8125,6 +8127,15 @@ rule RemovingFromABitsetClearsTheStoredBits {
 -- first when the answer is true or positive. /skip sorts records of that
 -- many items by their first, so a flat block of pairs stays paired.
 
+-- Resolved against a real R3: SORT puts values of different datatypes in the
+-- order the datatypes are listed, except that the numbers compare with one
+-- another and so do the words; /case keeps those apart too. Two blocks compare
+-- item by item, the shorter first when one runs out, and a gob has no order.
+
+-- Resolved against a real R3: SORT/COMPARE checks what its function takes
+-- before calling it, so a comparator whose first argument is [string!] is
+-- expect-arg over a block of integers.
+
 -- Resolved against a real R3: SORT/COMPARE hands the comparator values of
 -- the series' own kind, not raw list items. Without /ALL the comparator sees
 -- one element and with /ALL it sees a whole record, and either way the value
@@ -8188,8 +8199,28 @@ rule RemovingFromABitsetClearsTheStoredBits {
 -- tag, because a tag's text carries its own angle brackets and running
 -- two together would produce something that no longer reads as one.
 --
--- The first value decides even when it contributes nothing: `ajoin
--- [none %a 3]` is a string, because the none came first.
+-- The first item as it is written decides, before anything is evaluated:
+-- `ajoin [%a "b"]` is a file, while `ajoin [f "b"]` with F holding %a and
+-- `ajoin [first [%a] "b"]` are strings, and so is `ajoin [none %a 3]`.
+
+-- Resolved against a real R3: APPEND, INSERT and CHANGE share one account of
+-- what is put in. /PART first takes that much of the value, counted back from
+-- where it stands when negative; /DUP then repeats it; and a block of any
+-- kind, a paren or a path too, is spread into its items unless /ONLY puts it in
+-- whole. `append/part/dup [] [1 2 3] 2 2` is [1 2 1 2],
+-- `append/part/dup [] tail [1 2 3] -2 2` is [2 3 2 3] and
+-- `append/dup/only [] [1 2] 2` is [[1 2] [1 2]]. With /ONLY a positive /PART
+-- limits nothing. For CHANGE /PART measures the target instead, and a count of
+-- times below zero changes nothing at all, not even what /PART would remove.
+
+-- Resolved against a real R3: `=` allows two decimals ten representable
+-- numbers of difference, and the distance is counted without a sign, so
+-- numbers at opposite ends of the line are never near: `-1 = 4.0` is false.
+
+-- Resolved against a real R3: ++ and -- step an integer, a character, a
+-- decimal and a series, and refuse everything else with invalid-arg naming
+-- the word. FORALL and FORSKIP refuse a word that holds no series with
+-- invalid-arg naming what it holds.
 
 -- Resolved against a real R3: AJOIN drops an unset as well as a none when
 -- /ALL is absent, so both vanish from the joined text. The C forms each

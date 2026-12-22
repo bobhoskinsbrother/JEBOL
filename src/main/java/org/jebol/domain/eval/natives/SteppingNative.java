@@ -19,17 +19,19 @@ public abstract class SteppingNative extends DefaultNative {
         return (arguments, evaluator, context, refinements) -> {
             ContextSlot slot = ((AnyWordValue) arguments.get(0)).findBoundSlot();
             Value before = slot.value();
-            slot.setValue(step(before));
+            slot.setValue(step(before, arguments.get(0)));
             return before;
         };
     }
 
-    private Value step(Value before) {
+    private Value step(Value before, Value word) {
         return switch (before) {
             case IntegerValue whole -> IntegerValue.of(whole.magnitude() + step());
-            case CharacterValue letter -> CharacterValue.of(letter.codepoint() + step());
+            case CharacterValue letter -> letter.calculate(IntegerValue.of(step()), new Add());
             case RebolSeries series -> series.atClamped(series.index() + step());
-            case Value anythingElse -> refuseDatatype(anythingElse);
+            case DecimalValue number -> DecimalValue.of(number.quantity() + step());
+            case BitsetValue members -> members;
+            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, word);
         };
     }
 }

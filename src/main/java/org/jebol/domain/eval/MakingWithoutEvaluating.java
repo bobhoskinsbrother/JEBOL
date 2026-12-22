@@ -9,7 +9,9 @@ import org.jebol.domain.value.Construction;
 import org.jebol.domain.value.Context;
 import org.jebol.domain.value.Datatype;
 import org.jebol.domain.value.ErrorValue;
+import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.FunctionValue;
+import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Maker;
 import org.jebol.domain.value.MapValue;
 import org.jebol.domain.value.ObjectValue;
@@ -92,10 +94,41 @@ public final class MakingWithoutEvaluating implements Maker, Construction {
 
     @Override
     public StructSpec.LayoutRegistry structLayouts() {
-        return layoutName -> registeredStructLayouts.select(WordValue.of(layoutName))
-                instanceof AnyBlockValue layout
+        return new RegisteredLayouts();
+    }
+
+    @Override
+    public AnyBlockValue readStructLayout(Value given) {
+        return switch (given) {
+            case BlockValue layout -> layout;
+            case WordValue name -> findStructLayout(name)
+                    .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_ARG, given));
+            case IntegerValue identifier -> findStructLayout(identifier)
+                    .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_ARG, given));
+            default -> throw new IllegalArgumentException("a struct is laid out by a block, a word or a number");
+        };
+    }
+
+    private Optional<AnyBlockValue> findStructLayout(Value key) {
+        return registeredStructLayouts.select(key) instanceof AnyBlockValue layout
                 ? Optional.of(layout)
                 : Optional.empty();
+    }
+
+    private final class RegisteredLayouts implements StructSpec.LayoutRegistry {
+
+        @Override
+        public Optional<AnyBlockValue> apply(String name) {
+            return findStructLayout(WordValue.of(name));
+        }
+
+        @Override
+        public void remember(StructSpec layout) {
+            IntegerValue identifier = IntegerValue.of(layout.identifier());
+            if (findStructLayout(identifier).isEmpty()) {
+                registeredStructLayouts.putWhetherProtectedOrNot(identifier, layout.declaration(), false);
+            }
+        }
     }
 
     @Override

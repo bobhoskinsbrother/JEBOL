@@ -36,7 +36,9 @@ public final class VectorPath {
 
     public static void write(VectorValue vector, Value selector, Value written) {
         if (!(selector instanceof IntegerValue) && !(selector instanceof AnyDecimalValue)) {
-            throw Raised.cannotSet(selector);
+            throw selector instanceof WordValue
+                    ? Raised.cannotSet(selector)
+                    : Raised.of(EvaluationFailure.INVALID_PATH, vector, selector);
         }
         Integer chosen = findPositionChosenBy(vector, selector);
         if (chosen == null || chosen < 1 || chosen > vector.storageLength()) {

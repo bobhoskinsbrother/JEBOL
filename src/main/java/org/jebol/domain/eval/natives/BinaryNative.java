@@ -44,6 +44,7 @@ public class BinaryNative extends DefaultNative {
             UnaryOperator<Value> lookedUp = item -> fetchIfItAsksToBe(item, evaluator, context);
             ObjectValue held = dialectContextFor(arguments.get(0));
             refinementArgument("init", 0, arguments, refinements)
+                    .filter(replacement -> arguments.get(0) instanceof ObjectValue)
                     .ifPresent(replacement -> restartWith(held, replacement));
             if (refinements.contains("write")) {
                 arguments.get(0).requireChangeable();

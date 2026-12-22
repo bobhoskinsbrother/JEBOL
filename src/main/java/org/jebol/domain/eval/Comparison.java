@@ -59,7 +59,7 @@ public final class Comparison {
     private static final Set<Datatype> REFUSE_TO_BE_ORDERED = collectEverythingIn(
             TypesetValue.ANY_OBJECT, TypesetValue.ANY_FUNCTION,
             UnsetValue.TYPE, EndValue.TYPE, NoneValue.TYPE, LogicValue.TYPE,
-            BitsetValue.TYPE, MapValue.TYPE, TypesetValue.TYPE,
+            BitsetValue.TYPE, GobValue.TYPE, MapValue.TYPE, TypesetValue.TYPE,
             FrameValue.TYPE, ImageValue.TYPE, JavaObjectValue.TYPE);
 
     private static Set<Datatype> collectEverythingIn(
@@ -93,6 +93,9 @@ public final class Comparison {
     }
 
     private static Optional<Value[]> bringTogether(Value left, Value right) {
+        if (left instanceof RefValue) {
+            return Optional.empty();
+        }
         return left.combineWith(right)
                 .or(() -> right.combineWith(left).map(Comparison::turnRound));
     }
@@ -227,7 +230,7 @@ public final class Comparison {
         }
         if (left instanceof AnyDecimalValue first && right instanceof AnyDecimalValue second) {
             return areBothNotNumber(first, second)
-                    || areNearlySameNumber(first.quantity(), second.quantity(),
+                    || Numbers.areWithinSteps(first.quantity(), second.quantity(),
                     STEPS_ALLOWED_INSIDE_SERIES);
         }
         return areStrictlyEqual(left, right);
@@ -361,7 +364,7 @@ public final class Comparison {
         if (left instanceof AnyDecimalValue || right instanceof AnyDecimalValue) {
             double first = asDouble(left);
             double second = asDouble(right);
-            return areNearlySameNumber(first, second, STEPS_ALLOWED_INSIDE_SERIES)
+            return Numbers.areWithinSteps(first, second, STEPS_ALLOWED_INSIDE_SERIES)
                     ? 0
                     : Double.compare(first, second);
         }
@@ -409,6 +412,9 @@ public final class Comparison {
      * ordering natives, so the only right default is the one they give.
      */
     public static int compareForSorting(Value left, Value right, boolean mindingCase) {
+        if (left.datatype() != right.datatype() && (mindingCase || !areOrderedTogether(left, right))) {
+            return Integer.compare(left.datatype().numberCGivesIt(), right.datatype().numberCGivesIt());
+        }
         if (left instanceof DateValue first && right instanceof DateValue second) {
             return DateOrder.compare(first, second);
         }
@@ -417,6 +423,18 @@ public final class Comparison {
         }
         if (left instanceof TupleValue first && right instanceof TupleValue second) {
             return compareTuples(first, second);
+        }
+        if (left instanceof AnyBlockValue first && right instanceof AnyBlockValue second) {
+            return compareItems(first.remaining(), second.remaining(), mindingCase);
+        }
+        if (left instanceof MapValue first && right instanceof MapValue second) {
+            return compareItems(first.flatten(), second.flatten(), mindingCase);
+        }
+        if (left instanceof ObjectValue && right instanceof ObjectValue) {
+            return areLooselyEqual(left, right) ? 0 : 1;
+        }
+        if (left instanceof Datatype first && right instanceof Datatype second) {
+            return Integer.compare(first.numberCGivesIt(), second.numberCGivesIt());
         }
         if (MONEY.meetsMoney(left, right)) {
             return MONEY.compareSortingOrder(left, right);
@@ -429,21 +447,27 @@ public final class Comparison {
                 : Molder.form(left).compareToIgnoreCase(Molder.form(right));
     }
 
+    private static int compareItems(List<Value> ours, List<Value> theirs, boolean mindingCase) {
+        for (int at = 0; at < Math.min(ours.size(), theirs.size()); at++) {
+            int ordering = compareForSorting(ours.get(at), theirs.get(at), mindingCase);
+            if (ordering != 0) {
+                return ordering;
+            }
+        }
+        return Integer.compare(ours.size(), theirs.size());
+    }
+
+    private static boolean areOrderedTogether(Value left, Value right) {
+        return left instanceof AnyWordValue && right instanceof AnyWordValue
+                || NUMBERS_EXCLUDING_TIME.contains(left.datatype())
+                && NUMBERS_EXCLUDING_TIME.contains(right.datatype());
+    }
+
     private static int compareNumbersForSorting(Value left, Value right) {
         if (left instanceof IntegerValue(long first) && right instanceof IntegerValue(long second)) {
             return Long.compare(first, second);
         }
         return Double.compare(asDouble(left), asDouble(right));
-    }
-
-    private static boolean areNearlySameNumber(double first, double second, long stepsAllowed) {
-        long steps = placeInRunningOrder(first) - placeInRunningOrder(second);
-        return Math.abs(steps) <= stepsAllowed;
-    }
-
-    private static long placeInRunningOrder(double number) {
-        long bits = Double.doubleToRawLongBits(number);
-        return bits < 0 ? Long.MIN_VALUE - bits : bits;
     }
 
     private static int codepointFrom(Value value) {

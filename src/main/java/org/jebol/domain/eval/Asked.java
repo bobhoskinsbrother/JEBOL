@@ -9,26 +9,17 @@ import java.util.Set;
 public record Asked(
         Value subject,
         Value given,
-        Value duplicated,
+        Contribution contribution,
         Value limitAsked,
         Optional<Long> howMuchOfIt,
         int howManyOctets,
         long howManyTimes,
-        boolean wholeRatherThanSpliced,
         Set<String> refinementsAsked,
         Evaluator evaluator,
         Context context) {
 
     public int countOctetsWanted() {
         return howManyOctets;
-    }
-
-    /** The first few of a list, or all of them when {@code /part} said nothing. */
-    public List<Value> takeFirstFewFrom(List<Value> items) {
-        return howMuchOfIt
-                .map(count -> items.subList(0,
-                        (int) Math.max(0, Math.min(count, items.size()))))
-                .orElse(items);
     }
 
     public List<Value> pickWantedItemsFrom(AnyBlockValue added) {
@@ -47,7 +38,6 @@ public record Asked(
                 .orElseGet(added::remaining);
     }
 
-
     public void refuseRefinementsThisDatatypeDoesNotServe(String nativeName) {
         for (String unfinished : List.of("part", "only", "dup")) {
             if (refinementsAsked.contains(unfinished)) {
@@ -61,12 +51,18 @@ public record Asked(
             Optional<Value> times, Optional<Value> part,
             Evaluator evaluator, Context context) {
 
+        if (subject instanceof MapValue map && !(given instanceof BlockValue)) {
+            if (map.isProtected()) {
+                throw Raised.of(EvaluationFailure.PROTECTED);
+            }
+            throw Raised.of(EvaluationFailure.INVALID_ARG, subject);
+        }
         times.ifPresent(Asked::refuseCountPastInteger);
         Value limit = part.orElseGet(NoneValue::none);
         return new Asked(
                 subject,
                 given,
-                times.<Value>map(given::repeatInBlock).orElse(given),
+                Contribution.of(given, measureHowMuchOf(given, limit), refinementsAsked.contains("only"), times),
                 limit,
                 measureHowMuchOf(given, limit),
                 countOctetsFor(given, limit),
@@ -74,7 +70,6 @@ public record Asked(
                         && times.orElseGet(NoneValue::none) instanceof IntegerValue(long magnitude)
                         ? Math.max(0, magnitude)
                         : 1,
-                refinementsAsked.contains("only"),
                 refinementsAsked,
                 evaluator,
                 context);

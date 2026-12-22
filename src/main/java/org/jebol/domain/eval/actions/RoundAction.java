@@ -76,7 +76,7 @@ public class RoundAction extends DefaultNative implements ActionValue {
         return switch (scale.get()) {
             case IntegerValue ignored -> IntegerValue.of((long) rounded);
             case PercentValue ignored -> PercentValue.of(toFifteenDigits(rounded));
-            default -> isPercent ? PercentValue.of(toFifteenDigits(rounded)) : DecimalValue.of(toFifteenDigits(rounded));
+            default -> isPercent ? PercentValue.of(toFifteenDigits(rounded)) : DecimalValue.of(rounded);
         };
     }
 
@@ -181,7 +181,7 @@ public class RoundAction extends DefaultNative implements ActionValue {
             case MoneyValue amount -> amount.amountTo(BigDecimal.valueOf(rounded));
             case IntegerValue ignored -> IntegerValue.of((long) rounded);
             case PercentValue ignored -> PercentValue.of(toFifteenDigits(rounded));
-            default -> DecimalValue.of(toFifteenDigits(rounded));
+            default -> DecimalValue.of(rounded);
         };
     }
 

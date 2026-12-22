@@ -15,3 +15,15 @@ source	\bset-user\b	The mutation sweep's JEBOL keeps its files in memory
 source	\bmake ("[^"]*"|%\w+) \d{10}\b	MAKE of a string or a binary too large for the heap is `no-memory` at once
 source	\bpick s 0\.0	PICK of place 0 is none in every string
 source	\w+: (<|<>|=|>) (\[\]|query\b)|\breform (<|<>|=|>) 	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
+source	\b(what-dir|pwd|to-real-file)\b|get-env "PWD"|exists\? %units/	The mutation sweep's JEBOL keeps its files in memory
+source	[^\x00-\x7f].*[\"%].*(find|=|equal\?|greater\?|part)|(find|=|equal\?|greater\?).*[^\x00-\x7f]	Text with letters past ASCII is compared by its characters
+source	\biconv\b	Text with letters past ASCII is compared by its characters
+source	to integer! "3\.02961E\+11"	TO INTEGER! of text reads the whole number
+source	\brepeat n (\[\]|"")	REPEAT over nothing is none
+source	exists\? \(?%/	EXISTS? of the root folder is `dir`
+source	\bimage/load\b	JEBOL loads images on every system
+source	\b(to-string|to-word|to-real-file|remold/flat|if|either|all \[res:|tag|\"\^M\") (=|<>) |a: <= b	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
+source	\btry/all \[attempt \[exit\b	EXIT leaves as soon as it runs
+source	make struct! \[[:'/#]	A struct layout is checked every time
+source	\b(delta-time|stack|query %\. 'date)	The mutation sweep cannot compare clocks and call stacks
+source	\bfull %f join|\bfull \"\" join|wildcard %units/files/	The mutation sweep's JEBOL keeps its files in memory

@@ -118,6 +118,9 @@ public final class DateFactory {
         if (parts.get(0) instanceof IntegerValue(long first)
                 && parts.get(1) instanceof IntegerValue(long month)
                 && parts.get(2) instanceof IntegerValue(long third)) {
+            requireAtLeast(1, parts.get(0));
+            requireAtLeast(1, parts.get(1));
+            requireAtLeast(first > MOST_DAYS_IN_MONTH ? 1 : 0, parts.get(2));
             long day = first;
             long year = third;
             if (first > MOST_DAYS_IN_MONTH) {
@@ -136,6 +139,13 @@ public final class DateFactory {
             }
         }
         throw refuse(parts);
+    }
+
+    private static void requireAtLeast(int least, Value part) {
+        long number = ((IntegerValue) part).magnitude();
+        if (number < least || number > Integer.MAX_VALUE) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, part);
+        }
     }
 
     private static final int MOST_DAYS_IN_MONTH = 99;

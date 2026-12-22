@@ -100,9 +100,9 @@ class StructFromTheSourceTest {
         @DisplayName("construction evaluates nothing, so a word cannot become a number")
         void includesAWordThatNeedsEvaluating() {
             assertThat(answerTo("""
-                    e: transcode/one/error {#(struct! [a [uint8!]] [random 10])}
+                    e: try [transcode/one/error {#(struct! [a [uint8!]] [random 10])}]
                     e/id"""))
-                    .isEqualTo("malconstruct");
+                    .isEqualTo("invalid-type");
         }
     }
 

@@ -138,7 +138,7 @@ public final class VectorSpec {
             howMany = (int) magnitude1;
             looking = lookUp(parts, ++at, resolveGetWord);
         }
-        if (looking instanceof AnyBlockValue || looking instanceof BinaryValue) {
+        if (looking instanceof BlockValue || looking instanceof BinaryValue) {
             int offered = countOffered(kind, looking);
             if (howMany == 0) {
                 howMany = offered;

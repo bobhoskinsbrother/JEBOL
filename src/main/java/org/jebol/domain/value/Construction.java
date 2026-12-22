@@ -1,10 +1,16 @@
 package org.jebol.domain.value;
 
+import java.util.List;
+
 public interface Construction {
 
     Value make(Datatype datatype, Value specification);
 
     Value makeFunction(AnyBlockValue spec, AnyBlockValue body);
+
+    default AnyBlockValue readStructLayout(Value given) {
+        return given instanceof AnyBlockValue layout ? layout : BlockValue.of(List.of());
+    }
 
     static Construction refused() {
         return Refused.INSTANCE;
