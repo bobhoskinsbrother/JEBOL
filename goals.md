@@ -11,33 +11,11 @@ how to work on any goal is in `docs/porting-guide.md`.
 
 ## The goals
 
-Ordered by importance. The owner, 2026-12-22: the speed comparison comes first,
-and the other goals above the line get the port ready to be used in earnest, so
-that use finds what is wrong with it. The ones below the line wait until those
-are done.
+Ordered by importance. The owner, 2026-12-22: the goals above the line get the
+port ready to be used in earnest, so that use finds what is wrong with it. The
+ones below the line wait until those are done.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
-
-### 30. How fast JEBOL's C is against R3's own
-
-The owner, 2026-12-22: the C that TeaVM makes of JEBOL for iOS, measured
-against Oldes' R3, like for like, to see how far away this implementation is.
-Today's figures compare R3 with JEBOL on a JVM, which has a compiler working
-while the script runs and R3 does not.
-
-1. *The same footing.* Both built here from source, for the same machine, by
-   the same compiler and optimisation level, run one after the other on an idle
-   machine. `ios/compile-c.sh` already builds JEBOL's C for Linux and a Mac;
-   R3 is `scripts/build-r3.sh`'s, whose flags are read first and matched.
-2. *The same work.* `scripts/timing.py`'s `speed` workloads and `examples`
-   jobs, each result checked against R3's before its time counts. Time to
-   start, the most memory held and the size of the program are measured beside
-   them.
-3. *The JVM as a third column,* so what the interpreter costs is told apart
-   from what TeaVM's C costs.
-
-**Done when** `scripts/timing.py` prints the three side by side, the figures
-are in `docs/standing.md`, and the largest gaps are named with their causes.
 
 ### 28. Look for security holes, starting where bytes come in
 

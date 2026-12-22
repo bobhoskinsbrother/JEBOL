@@ -143,6 +143,9 @@ public final class BlockStorage extends ProtectableStorage {
     }
 
     private void moveLineBreaksFrom(int oneBasedIndex, int distance) {
+        if (lineBreaks.isEmpty()) {
+            return;
+        }
         List<Integer> moving = lineBreaks.stream()
                 .filter(marked -> marked >= oneBasedIndex).collect(Lists.snapshot());
         lineBreaks.removeAll(moving);

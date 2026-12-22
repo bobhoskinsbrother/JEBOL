@@ -61,7 +61,7 @@ measure: func [job copies /local start elapsed result] [
     print [job to integer! elapsed / 0:00:00.000001 length? result checksum to binary! result 'sha256]
 ]
 
-loop 10 [
+loop any [all [value? 'rounds rounds] 10] [
     measure 'source-index 4
     measure 'palette-json 1
     measure 'phonetic-index 4
