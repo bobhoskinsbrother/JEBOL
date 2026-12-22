@@ -20,7 +20,7 @@
     }
   }
 
-  const worker = new Worker('jebol-worker.js');
+  const worker = new Worker('jebol-worker.js?app');
 
   function postToWorker(fields) {
     worker.postMessage(fields);

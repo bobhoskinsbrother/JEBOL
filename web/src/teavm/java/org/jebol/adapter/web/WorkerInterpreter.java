@@ -2,12 +2,14 @@ package org.jebol.adapter.web;
 
 import org.teavm.jso.JSExport;
 
+import java.util.List;
+
 public class WorkerInterpreter {
 
     private static WorkerSession session;
 
     public static void main(String[] args) {
-        session = new WorkerSession();
+        session = new WorkerSession(SiteExtensions.fromArguments(List.of(args)));
         session.serve();
     }
 

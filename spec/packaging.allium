@@ -391,9 +391,10 @@ rule TheWindowsPackage {
 -- Each extension an app requires is JEBOL's own jar at the same version,
 -- carried in the way its platform takes it: beside the jar on a desktop,
 -- through its android setup in an APK. A site's runtime has every JEBOL
--- extension compiled in, since that costs a few hundred kilobytes of an
--- eighteen megabyte program, and takes an extension's page files only when
--- the app requires it.
+-- extension that runs in a browser compiled in, since that costs a few hundred
+-- kilobytes of an eighteen megabyte program. It gives a script only those the
+-- app requires, so an import the app forgot to declare fails on every platform
+-- alike, and takes an extension's page files only when the app requires it.
 rule ARequiredExtensionIsCarried {
     when: made: Package.created
     requires: extension in made.carried_extensions
@@ -407,6 +408,21 @@ rule ASiteCarriesOnlyTheFilesItRequires {
     requires: extension not in made.carried_extensions
 
     ensures: carries_none_of_its_page_files(extension)
+    ensures: import_fails_as_for_an_absent_extension(extension)
+}
+
+-- A platform that cannot have an extension the app requires makes no package,
+-- since the app would start and then fail at its import. The build names the
+-- extension, the platform, and where the extension can be had. A desktop has
+-- all eleven; the web all but postgres, for a page opens no TCP connection;
+-- Android sqlite alone; iOS none.
+rule AnExtensionThePlatformCannotHaveStopsTheBuild {
+    when: package(platform, declaration)
+    requires: extension in declaration.requires
+    requires: not available_on(extension, platform)
+
+    ensures: the_build_fails_naming(extension, platform)
+    ensures: nothing_is_made(platform)
 }
 
 ------------------------------------------------------------

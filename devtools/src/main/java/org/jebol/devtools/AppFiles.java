@@ -82,7 +82,7 @@ public final class AppFiles {
         try {
             Files.createDirectories(target.toAbsolutePath().getParent());
             Files.writeString(target, Json.appJson(names, declaration.declaredColour().map(Colour::tuple),
-                    declaration.look().word(), declaration.entry()));
+                    declaration.look().word(), declaration.requires(), declaration.entry()));
         } catch (IOException unwritten) {
             throw new UncheckedIOException(unwritten);
         }

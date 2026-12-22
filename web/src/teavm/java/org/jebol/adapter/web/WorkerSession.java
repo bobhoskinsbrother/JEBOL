@@ -5,6 +5,7 @@ import org.jebol.adapter.host.DrawingJson;
 import org.jebol.adapter.host.PropertiesMachine;
 import org.jebol.application.Bounds;
 import org.jebol.application.DefaultFont;
+import org.jebol.application.Extension;
 import org.jebol.application.Interpreter;
 import org.jebol.application.MemoryFiles;
 import org.jebol.application.OneSurfaceScreen;
@@ -48,7 +49,7 @@ final class WorkerSession implements PageViewer {
     private Optional<Fired> firingToHear = Optional.empty();
     private boolean pageHasSpoken;
 
-    WorkerSession() {
+    WorkerSession(SiteExtensions allowed) {
         WorkerRoundTrip page = new WorkerRoundTrip();
         files = new PickedFiles(new MemoryFiles(BrowserStore.openForPage()), PICK_FOLDER, page);
         midi = new PageMidiDevices(page, this::takePostedLines);
@@ -74,13 +75,16 @@ final class WorkerSession implements PageViewer {
                 .withCamera(camera);
         screen = PageScreen.showTo(this, ports.carriedFiles());
         interpreter = Interpreter.createOn(ports.withScreen(screen), this::relayPrinted,
-                addSiteExtensions(new ShippedPageBounds().bounds()));
+                addSiteExtensions(new ShippedPageBounds().bounds(), allowed));
     }
 
-    private static Bounds addSiteExtensions(Bounds bounds) {
+    private static Bounds addSiteExtensions(Bounds bounds, SiteExtensions allowed) {
         Bounds added = bounds;
         for (WebExtensionProvider provider : ServiceLoader.load(WebExtensionProvider.class)) {
-            added = added.add(provider.provide());
+            Extension extension = provider.provide();
+            if (allowed.allows(extension.name())) {
+                added = added.add(extension);
+            }
         }
         return added;
     }

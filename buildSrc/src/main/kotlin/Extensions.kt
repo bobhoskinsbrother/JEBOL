@@ -3,3 +3,12 @@ val EXTENSIONS_THE_SITE_CARRIES = listOf(
 )
 
 val EXTENSIONS = listOf("sqlite", "postgres") + EXTENSIONS_THE_SITE_CARRIES
+
+val EXTENSIONS_ON_THE_WEB = listOf("sqlite") + EXTENSIONS_THE_SITE_CARRIES
+
+val EXTENSIONS_ON_ANDROID = listOf("sqlite")
+
+fun platformsWithExtension(name: String) =
+    listOf("linux", "macos", "windows") +
+        (if (name in EXTENSIONS_ON_THE_WEB) listOf("web") else emptyList()) +
+        (if (name in EXTENSIONS_ON_ANDROID) listOf("android") else emptyList())

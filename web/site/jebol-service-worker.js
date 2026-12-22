@@ -36,9 +36,9 @@ function bootJebol() {
       failed = reject;
     });
     booting = { started: started, failed: failed, booted: whenBooted };
-    TeaVM.wasmGC.load('jebol-web.wasm').then(function (teavm) {
-      jebol = teavm.exports;
-      teavm.exports.main([]);
+    Promise.all([TeaVM.wasmGC.load('jebol-web.wasm'), jebolReadStartArguments()]).then(function (loaded) {
+      jebol = loaded[0].exports;
+      jebol.main(loaded[1]);
     }).catch(failed);
   }
   return booting.booted;

@@ -65,6 +65,10 @@ public final class ATestApp {
         return in(directory).withAppReb(COMPLETE_APP_REB).withIcon("icon.png", 1024, 1024).withFile("main.reb", MAIN_SCRIPT);
     }
 
+    public static ATestApp completeRequiring(Path directory, String extensions) {
+        return completeIn(directory).withAppReb(COMPLETE_APP_REB.replace("[sqlite postgres]", "[" + extensions + "]"));
+    }
+
     public Path directory() {
         return directory;
     }

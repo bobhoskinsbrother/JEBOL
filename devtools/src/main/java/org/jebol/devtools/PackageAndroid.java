@@ -46,7 +46,7 @@ public abstract class PackageAndroid extends AppTask {
 
     @TaskAction
     public void makePackage() {
-        AppDeclaration declaration = declaration();
+        AppDeclaration declaration = declarationFor(Platform.ANDROID);
         if (!Carried.has(RUNTIME)) {
             throw new GradleException("this jebol-devtools carries no Android runtime: it was built on a machine "
                     + "with no Android SDK");
@@ -74,9 +74,7 @@ public abstract class PackageAndroid extends AppTask {
         AppFiles.writeAppJson(names, declaration, work.resolve("resources/jebol-app/app.json"));
         Carried.copyFolder(RUNTIME, work.resolve("runtime"));
         for (String extension : declaration.requires()) {
-            if (Carried.has("runtime/extensions/" + extension + "/android")) {
-                Carried.copyFolder("runtime/extensions/" + extension + "/android", work.resolve("runtime"));
-            }
+            Carried.copyFolder("runtime/extensions/" + extension + "/android", work.resolve("runtime"));
         }
         writeResources(declaration, work.resolve("res"));
         Placeholders placeholders = Placeholders.of(declaration)

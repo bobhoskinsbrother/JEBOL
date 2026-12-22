@@ -51,7 +51,7 @@ public abstract class PackageIos extends AppTask {
             throw new GradleException(getName() + " builds only on " + Platform.IOS.buildsOn().named()
                     + ", and this is " + here.named());
         }
-        AppDeclaration declaration = declaration();
+        AppDeclaration declaration = declarationFor(Platform.IOS);
         if (!Carried.has(RUNTIME)) {
             throw new GradleException("this jebol-devtools carries no iOS runtime: it was built on a machine without Xcode");
         }

@@ -21,7 +21,7 @@ public abstract class PackageWeb extends AppTask {
 
     @TaskAction
     public void makeSite() {
-        AppDeclaration declaration = declaration();
+        AppDeclaration declaration = declarationFor(Platform.WEB);
         generate(Platform.WEB);
         Path site = getSite().get().getAsFile().toPath();
         List<String> names = AppFiles.overlay(declaration, Platform.WEB, site);

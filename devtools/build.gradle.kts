@@ -124,7 +124,7 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
             into("runtime/ios")
         }
     }
-    val known = EXTENSIONS.sorted()
+    val known = EXTENSIONS.sorted().map { (listOf(it) + platformsWithExtension(it)).joinToString(" ") }
     inputs.property("knownExtensions", known)
     doLast {
         val root = destinationDir

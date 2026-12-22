@@ -6,6 +6,7 @@ import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.tasks.Internal;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.stream.Collectors;
 
 public abstract class AppTask extends DefaultTask {
@@ -24,6 +25,16 @@ public abstract class AppTask extends DefaultTask {
                     .map(fault -> "  " + fault.describe())
                     .collect(Collectors.joining("\n", "app.reb is not right, so nothing was made:\n", "")));
         };
+    }
+
+    protected AppDeclaration declarationFor(Platform platform) {
+        AppDeclaration declaration = declaration();
+        List<String> missing = KnownExtensions.explainMissing(declaration.requires(), platform);
+        if (!missing.isEmpty()) {
+            throw new GradleException(missing.stream().map(each -> "  " + each).collect(Collectors.joining("\n",
+                    "app.reb requires what " + platform.named() + " cannot have, so nothing was made:\n", "")));
+        }
+        return declaration;
     }
 
     protected void generate(Platform platform) {
