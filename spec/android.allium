@@ -515,7 +515,7 @@ rule TheEnvironmentIsTheAppsOwn {
 -- PNG, JPEG, WebP, BMP and GIF. Any other format is one the codec has not got,
 -- and is refused as the desktop refuses one. A picture's stored colours are
 -- what it decodes to: no gamma or colour profile is applied, as ImageIO and
--- R3 apply none. GIF, both ways, is the core's own
+-- R3 apply none. GIF, both ways, is JEBOL's own
 -- codec, so a frame is the same picture on every platform: the frames before
 -- it composed by their disposal methods (GIF89a), and a picture of more than
 -- 256 colours quantised by median cut with Floyd-Steinberg dithering.

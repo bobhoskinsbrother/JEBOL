@@ -4,9 +4,9 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 
 import org.jebol.domain.host.ImagePort;
-import org.jebol.domain.image.BitmapWriter;
-import org.jebol.domain.image.GifDecoder;
-import org.jebol.domain.image.GifEncoder;
+import org.jebol.optional.imagecodecs.BitmapWriter;
+import org.jebol.optional.imagecodecs.GifDecoder;
+import org.jebol.optional.imagecodecs.GifEncoder;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;

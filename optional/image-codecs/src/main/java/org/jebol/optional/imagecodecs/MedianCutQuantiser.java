@@ -1,4 +1,4 @@
-package org.jebol.domain.image;
+package org.jebol.optional.imagecodecs;
 
 import java.util.ArrayList;
 import java.util.Arrays;

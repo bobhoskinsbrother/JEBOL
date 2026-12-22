@@ -1,4 +1,4 @@
-package org.jebol.adapter.host;
+package org.jebol.optional.imagecodecs;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;

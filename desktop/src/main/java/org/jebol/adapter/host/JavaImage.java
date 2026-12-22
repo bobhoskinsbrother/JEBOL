@@ -1,9 +1,9 @@
 package org.jebol.adapter.host;
 
 import org.jebol.domain.host.ImagePort;
-import org.jebol.domain.image.BitmapWriter;
-import org.jebol.domain.image.GifDecoder;
-import org.jebol.domain.image.GifEncoder;
+import org.jebol.optional.imagecodecs.BitmapWriter;
+import org.jebol.optional.imagecodecs.GifDecoder;
+import org.jebol.optional.imagecodecs.GifEncoder;
 
 import java.awt.Graphics2D;
 import java.awt.color.ColorSpace;

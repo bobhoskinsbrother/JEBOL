@@ -1,6 +1,7 @@
-package org.jebol.domain.image;
+package org.jebol.optional.imagecodecs;
 
 import org.jebol.domain.host.ImagePort.Pixels;
+import org.jebol.domain.host.QuantisedGif;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -12,7 +13,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class TheCoresGifCodecTest {
+class GifCodecTest {
 
     private static String md5(byte[] bytes) throws NoSuchAlgorithmException {
         return HexFormat.of().withUpperCase().formatHex(MessageDigest.getInstance("MD5").digest(bytes));

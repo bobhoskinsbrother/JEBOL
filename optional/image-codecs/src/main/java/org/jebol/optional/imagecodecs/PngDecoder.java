@@ -1,4 +1,4 @@
-package org.jebol.domain.image;
+package org.jebol.optional.imagecodecs;
 
 import org.jebol.domain.eval.Encodings;
 import org.jebol.domain.host.ImagePort.Pixels;

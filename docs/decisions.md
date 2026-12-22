@@ -3822,7 +3822,8 @@ here plans for a console view.
 **GIF works on Android as on the desktop: every frame decodes, and a picture
 saves as GIF.** Android gives no frame-by-frame GIF decoding, since
 `ImageDecoder` hands an animated GIF back as a drawable, and it has no GIF
-encoder at all. So the core carries a GIF codec of its own, written from the
+encoder at all. So JEBOL has a GIF codec of its own (in `optional/image-codecs`
+since decision 99), written from the
 GIF89a specification. Refusing a later frame, or refusing to save, would have
 been a difference from the desktop that a script cannot detect in advance.
 The desktop takes the same codec for GIF, so one quantiser decides a picture
@@ -3879,7 +3880,7 @@ Android equivalent.
 owner, 2026-11-18). `JavaImage` built frame N by drawing every earlier frame
 over the last and ignored each frame's disposal method, so a frame that
 restores the background or the previous picture came out as no viewer shows
-it. The core's codec follows GIF89a's four methods, and the desktop decodes
+it. JEBOL's codec follows GIF89a's four methods, and the desktop decodes
 GIF with it too: a frame that disposes by 2 or 3 now answers differently on
 the desktop, and correctly. Matching `JavaImage` was rejected, as it would
 carry a known wrong answer onto a second platform.
@@ -5677,10 +5678,10 @@ does (entry 261).
 holds the `image` native, QOI, and Rebol's `codec-image.reb` and
 `codec-image-ext.reb`. It is the one part the phones have, because
 `examples/an-app-of-ones-own` saves the camera's photo with `save %photo.png` and
-`docs/device.html` teaches it. The classes that turn bytes into pixels stay where
-they were, behind `ImagePort`: each host has its own, and the core holds the GIF,
-BMP and PNG code that several hosts share, which no script can call without the
-part. `blend2d` reads QOI through the part, as `extensions/brotli` uses
+`docs/device.html` teaches it. The classes that turn bytes into pixels are behind
+`ImagePort`, and each host has its own. The GIF, BMP and PNG code that several
+hosts share is in the part too, since nothing calls a host's `ImagePort` without
+it. The desktop compiles against the part and runs without it. `blend2d` reads QOI through the part, as `extensions/brotli` uses
 `optional/brotli`.
 
 **The refusals recorded from R3 stay in one table each.** The core runs the rows

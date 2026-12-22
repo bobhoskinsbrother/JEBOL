@@ -728,8 +728,8 @@ the engine holds it until `jebol_bridge_take_coded` copies it into the Java
 array sized for it, and frees it. The app's codec is ImageIO, as R3's own
 macOS build (`sys-codecs.m`) is: it reads PNG, JPEG, GIF, BMP, TIFF and
 WebP, and writes PNG, JPEG at R3's quality of 0.6, and TIFF. GIF frames and
-written bitmaps and GIFs are the core's own codecs, as on Android, so the
-four platforms write the same octets. Reading a PNG is the core's own too,
+written bitmaps and GIFs are `optional/image-codecs`' own, as on Android, so the
+four platforms write the same octets. Reading a PNG is that part's own too,
 `PngDecoder`: ImageIO on iOS premultiplies a PNG as it reads it, before any
 conversion can ask otherwise, so a pixel of 10.20.30 at alpha 40 came back
 13.19.32. R3 on macOS keeps those premultiplied pixels as they are; R3

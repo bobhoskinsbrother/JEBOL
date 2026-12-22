@@ -3,7 +3,7 @@ package org.jebol.android.unit;
 import org.jebol.adapter.android.AndroidImage;
 import org.jebol.application.HexBytes;
 import org.jebol.domain.host.ImagePort.Pixels;
-import org.jebol.domain.image.QuantisedGif;
+import org.jebol.domain.host.QuantisedGif;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

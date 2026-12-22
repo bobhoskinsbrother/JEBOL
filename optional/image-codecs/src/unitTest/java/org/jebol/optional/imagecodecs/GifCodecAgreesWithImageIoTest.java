@@ -1,8 +1,6 @@
-package org.jebol.adapter.host;
+package org.jebol.optional.imagecodecs;
 
 import org.jebol.domain.host.ImagePort.Pixels;
-import org.jebol.domain.image.GifDecoder;
-import org.jebol.domain.image.GifEncoder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,14 +16,15 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class TheCoresGifCodecAgreesWithImageIoTest {
+class GifCodecAgreesWithImageIoTest {
 
     private static final Path REBOLS_OWN = Path.of("src/testFixtures/resources/rebol-suite/units/files");
 
@@ -49,7 +48,7 @@ class TheCoresGifCodecAgreesWithImageIoTest {
 
     private static byte[] filled(int count, int index) {
         byte[] indices = new byte[count];
-        java.util.Arrays.fill(indices, (byte) index);
+        Arrays.fill(indices, (byte) index);
         return indices;
     }
 
@@ -414,13 +413,11 @@ class TheCoresGifCodecAgreesWithImageIoTest {
     }
 
     private static int distinctColours(Pixels picture) {
-        List<Integer> seen = new ArrayList<>();
-        java.util.Set<Integer> colours = new java.util.HashSet<>();
+        Set<Integer> colours = new HashSet<>();
         for (int at = 0; at < picture.rgba().length; at += 4) {
             colours.add(pixelAt(picture, at / 4));
         }
-        seen.addAll(colours);
-        return seen.size();
+        return colours.size();
     }
 
     private static double averageDistance(Pixels wanted, Pixels got) {

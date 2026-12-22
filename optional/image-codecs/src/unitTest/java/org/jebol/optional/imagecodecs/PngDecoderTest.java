@@ -1,4 +1,4 @@
-package org.jebol.domain.image;
+package org.jebol.optional.imagecodecs;
 
 import org.jebol.domain.host.ImagePort.Pixels;
 import org.junit.jupiter.api.DisplayName;
@@ -24,7 +24,7 @@ import java.util.zip.Deflater;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class TheCoresPngDecoderTest {
+class PngDecoderTest {
 
     private static final int GREY = 0;
     private static final int RGB = 2;

@@ -1,12 +1,12 @@
 package org.jebol.ios;
 
 import org.jebol.domain.host.ImagePort;
-import org.jebol.domain.image.BitmapWriter;
-import org.jebol.domain.image.GifDecoder;
-import org.jebol.domain.image.GifEncoder;
-import org.jebol.domain.image.PngDecoder;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.Raised;
+import org.jebol.optional.imagecodecs.BitmapWriter;
+import org.jebol.optional.imagecodecs.GifDecoder;
+import org.jebol.optional.imagecodecs.GifEncoder;
+import org.jebol.optional.imagecodecs.PngDecoder;
 import org.teavm.interop.Address;
 import org.teavm.interop.Import;
 import org.teavm.interop.c.Include;

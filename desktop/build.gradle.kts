@@ -9,6 +9,8 @@ val core = rootProject
 dependencies {
     implementation(core)
     implementation(project(":web"))
+    compileOnly(project(":optional:image-codecs"))
+    "unitTestImplementation"(project(":optional:image-codecs"))
 }
 
 val listCarriedExtensions = tasks.register("listCarriedExtensions") {
@@ -220,7 +222,7 @@ val mergeWindowsTryServices = tasks.register("mergeWindowsTryServices") {
     inputs.files(windowsTryClasspath).withPropertyName("classpath")
     outputs.dir(merged)
     doLast {
-        val found = entries.get().flatMap { servicesNamedIn(it) }
+        val found = entries.get().filterNot { isOptionalPart(it.name) }.flatMap { servicesNamedIn(it) }
         val folder = merged.get().asFile.resolve("META-INF/services")
         folder.deleteRecursively()
         folder.mkdirs()
