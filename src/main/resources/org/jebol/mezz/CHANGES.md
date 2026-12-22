@@ -43,7 +43,7 @@ the prelude instead.
   them yet, so a codec that is not booted cannot be reached at all. Each
   registers itself through REGISTER-CODEC, which `sys-codec.reb` exports.
 - **An optional part's file is not in `ORDER.txt`.** The part names its file and
-  the file here that it loads after, through `OptionalLibraryFile`, and
+  the file it loads after, one of these or another part's, through `OptionalLibraryFile`, and
   `LibraryOrder` puts it there. Two that follow the same file load by name. The
   file is kept at the same path in the part's own jar, `org/jebol/mezz/`.
 - **`mezz-tail.reb` is the last of what Rebol boots, and comes before the
@@ -59,8 +59,8 @@ the prelude instead.
 - **`codec-der.reb` before `codec-crt.reb`,** which opens with
   `der-codec: system/codecs/DER`. Rebol never has to decide, since it imports
   each on demand.
-- **`codec-image.reb` before `codec-image-ext.reb`,** for the same reason. The
-  extension opens each of its blocks with `if find codecs 'png`, and
+- **`codec-image.reb` before `codec-image-ext.reb`,** for the same reason. Both
+  are in the `image-codecs` optional part, which states the order. The extension opens each of its blocks with `if find codecs 'png`, and
   `codec-image.reb` is what registers png, jpeg, gif, bmp, dds and tiff. The
   other way about, every guard was false and every `put` was skipped without a
   word, which left the image codecs with no `size?`.

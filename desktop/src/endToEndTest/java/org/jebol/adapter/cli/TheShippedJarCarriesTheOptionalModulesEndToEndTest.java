@@ -49,6 +49,18 @@ class TheShippedJarCarriesTheOptionalModulesEndToEndTest {
                 .containsExactly("1.2", "#{0A0A0A0A}", "128.128.128");
     }
 
+    @Test
+    @DisplayName("and the image codecs: the host's own and QOI, with their size? functions")
+    void carriesImageCodecs() throws Exception {
+        assertThat(linesPrintedBy("""
+                foreach name [png jpeg gif bmp qoi] [
+                    picture: decode name encode name make image! 3x2
+                    print [name picture/size]
+                ]
+                print codecs/png/size? encode 'png make image! 3x2""")).containsExactly(
+                "png 3x2", "jpeg 3x2", "gif 3x2", "bmp 3x2", "qoi 3x2", "3x2");
+    }
+
     private static List<String> linesPrintedBy(String source) throws Exception {
         Process running = new ProcessBuilder(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),

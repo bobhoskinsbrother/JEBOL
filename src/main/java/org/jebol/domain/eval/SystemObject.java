@@ -70,8 +70,9 @@ public final class SystemObject {
 
     private Value makeCodecs() {
         Context codecs = Context.root();
-        for (int at = 0; at < Codecs.REGISTERED.size(); at++) {
-            String codec = Codecs.REGISTERED.get(at);
+        List<String> registered = Codecs.registered();
+        for (int at = 0; at < registered.size(); at++) {
+            String codec = registered.get(at);
             codecs.register(codec, HandleValue.wrapFunction("codec", CODEC_HANDLE_IDENTITY + at, WordValue.of(codec)));
         }
         return new ObjectValue(codecs);
@@ -154,7 +155,7 @@ public final class SystemObject {
         catalog.register("handles", BlockValue.of(List.of(WordValue.of(CipherNative.RC4_HANDLE_TYPE), WordValue.of(CipherNative.DHM_HANDLE_TYPE), WordValue.of(CipherNative.RSA_HANDLE_TYPE), WordValue.of(CipherNative.ECDH_HANDLE_TYPE), WordValue.of("codec"))));
         catalog.register("checksums", BlockValue.of(encodings.listChecksumMethods().stream().<Value>map(WordValue::of).collect(Lists.snapshot())));
         catalog.register("compressions", BlockValue.of(new CompressionMethods().catalogue().stream().<Value>map(WordValue::of).collect(Lists.snapshot())));
-        catalog.register("file-types", BlockValue.of(List.of(FileValue.of(".txt"), WordValue.of("text"), FileValue.of(".html"), WordValue.of("markup"), FileValue.of(".htm"), WordValue.of("markup"), FileValue.of(".qoi"), WordValue.of("qoi"))));
+        catalog.register("file-types", BlockValue.of(List.of()));
         catalog.register("errors", makeErrors());
         return new ObjectValue(catalog);
     }

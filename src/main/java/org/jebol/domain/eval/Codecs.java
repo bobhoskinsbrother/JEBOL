@@ -14,7 +14,7 @@ public final class Codecs {
 
         public enum Kind { ERROR, CHECK, BINARY, TEXT, IMAGE, SOUND, BLOCK, STRING }
 
-        static Answer checkAnswer(int error) {
+        public static Answer checkAnswer(int error) {
             return new Answer(Kind.CHECK, LogicValue.of(error == 0), error);
         }
 
@@ -26,75 +26,44 @@ public final class Codecs {
             return new Answer(Kind.BLOCK, items, 0);
         }
 
-        static Answer answerWithBinary(Value bytes) {
+        public static Answer answerWithBinary(Value bytes) {
             return new Answer(Kind.BINARY, bytes, 0);
         }
 
-        static Answer answerNotAvailable() {
+        public static Answer answerNotAvailable() {
             return new Answer(Kind.ERROR, LogicValue.answerNo(), NOT_AVAILABLE);
         }
     }
 
     private static final int NOT_AVAILABLE = 1;
 
-    static final List<String> REGISTERED = List.of("text", "markup", "qoi");
+    private static final int YES = 0;
+
+    private static final int NO = 1;
+
+    static List<String> registered() {
+        List<String> names = new ArrayList<>(List.of("text", "markup"));
+        for (OptionalCodec each : OptionalCodecsFound.found()) {
+            names.add(each.codecName());
+        }
+        return List.copyOf(names);
+    }
 
     public Answer run(String codec, Action action, Value data) {
         return switch (codec) {
             case "text" -> text(action, data);
             case "markup" -> handleMarkup(action, data);
-            case "qoi" -> handleQoi(action, data);
-            default -> Answer.answerNotAvailable();
+            default -> runOptional(codec, action, data);
         };
     }
 
-    private Answer handleQoi(Action action, Value data) {
-        return switch (action) {
-            case IDENTIFY -> Answer.checkAnswer(
-                    Qoi.identifies(binaryAsBytes(data)) ? YES : NO);
-            case DECODE -> decodeImageIn(binaryAsBytes(data));
-            case ENCODE -> Answer.answerWithBinary(writeBytesBlueFirst((ImageValue) data));
-        };
-    }
-
-    private static final int YES = 0;
-
-    private static final int NO = 1;
-
-    private Answer decodeImageIn(byte[] bytes) {
-        Qoi.Decoded read = Qoi.decode(bytes);
-        if (read == null) {
-            return Answer.answerNotAvailable();
+    private Answer runOptional(String codec, Action action, Value data) {
+        for (OptionalCodec each : OptionalCodecsFound.found()) {
+            if (each.codecName().equals(codec)) {
+                return each.run(action, data);
+            }
         }
-        ImageValue picture = ImageValue.of(read.wide(), read.high());
-        byte[] pixels = read.pixels();
-        for (int pixel = 1; pixel <= read.wide() * read.high(); pixel++) {
-            int at = (pixel - 1) * 4;
-            picture.storage().setColourAt(pixel,
-                    pixels[at + 2] & 0xFF, pixels[at + 1] & 0xFF, pixels[at] & 0xFF);
-            picture.storage().setAlphaAt(pixel, pixels[at + 3] & 0xFF);
-        }
-        return new Answer(Answer.Kind.IMAGE, picture, 0);
-    }
-
-    private Value writeBytesBlueFirst(ImageValue picture) {
-        int wide = picture.storage().wide();
-        int high = picture.storage().high();
-        byte[] pixels = new byte[wide * high * 4];
-        for (int pixel = 1; pixel <= wide * high; pixel++) {
-            int[] channels = picture.storage().readPixelAt(pixel);
-            int at = (pixel - 1) * 4;
-            pixels[at] = (byte) channels[2];
-            pixels[at + 1] = (byte) channels[1];
-            pixels[at + 2] = (byte) channels[0];
-            pixels[at + 3] = (byte) channels[3];
-        }
-        byte[] written = Qoi.encode(wide, high, pixels);
-        int[] octets = new int[written.length];
-        for (int at = 0; at < octets.length; at++) {
-            octets[at] = written[at] & 0xFF;
-        }
-        return BinaryValue.of(octets);
+        return Answer.answerNotAvailable();
     }
 
     private Answer text(Action action, Value data) {

@@ -155,6 +155,14 @@ class SystemCataloguesFromTheSourceTest {
         }
 
         @Test
+        @DisplayName("FILE-TYPES begins with the text and markup suffixes, each listed once")
+        void listsEachSuffixOnce() {
+            assertThat(answerTo("copy/part system/catalog/file-types 11")).isEqualTo(
+                    "[%.txt %.cgi text %.html %.htm %.xsl %.wml %.sgml %.asp %.php markup]");
+            assertThat(answerTo("find next system/catalog/file-types %.txt")).isEqualTo("_");
+        }
+
+        @Test
         @DisplayName("but reading either is a block, not a path failure")
         void readingThemDoesNotFail() {
             assertThat(answerTo("""

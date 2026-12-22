@@ -22,6 +22,7 @@ rootProject.name = "jebol-android"
 includeBuild("..") {
     dependencySubstitution {
         substitute(module("org.jebol:jebol")).using(project(":"))
+        substitute(module("org.jebol:image-codecs")).using(project(":optional:image-codecs"))
         substitute(module("org.jebol:sqlite")).using(project(":extensions:sqlite"))
         substitute(module("org.jebol:test-targets")).using(project(":test-targets"))
     }

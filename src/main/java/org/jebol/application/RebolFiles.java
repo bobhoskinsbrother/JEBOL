@@ -91,10 +91,6 @@ final class RebolFiles implements BootSources {
         return bootDir("schemes.reb");
     }
 
-    RebolFile qoiCodec() {
-        return bootDir("qoi-codec.reb");
-    }
-
     RebolFile handOverToStart() {
         return bootDir("hand-over-to-start.reb");
     }

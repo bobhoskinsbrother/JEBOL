@@ -1,4 +1,4 @@
-package org.jebol.domain.eval;
+package org.jebol.optional.imagecodecs;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("IMAGE refuses where the host supplied no codec")
-class ImageWithoutACodecFromTheSourceTest {
+class ImageWithoutAHostCodecFromTheSourceTest {
 
     private static String answerTo(String source) {
         Interpreter interpreter = AnInterpreter.create();

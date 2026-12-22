@@ -51,8 +51,16 @@ image-natives+colors  image-test.r3 / Luminosity / Grayscale / Luminosity/luma i
 image-natives+colors  image-test.r3 / Luminosity / Grayscale / Grayscale image #196
 image-natives  image-test.r3 / RGB - HSV conversions
 image-natives  image-test.r3 / RGB color distance
-image-natives  image-test.r3 / Image difference / image-diff (same sizes)
-image-natives  image-test.r3 / Image difference / image-diff (different sizes)
+image-codecs   codecs-test.r3 / SAVE function / invalid image SAVE
+image-codecs   codecs-test.r3 / PNG codec
+image-codecs   codecs-test.r3 / QOI codec
+image-codecs   codecs-test.r3 / JPEG codec
+image-codecs   codecs-test.r3 / GIF codec
+image-codecs   codecs-test.r3 / BMP codec
+image-codecs   codecs-test.r3 / DDS codec
+image-codecs   image-test.r3 / Save/load image
+image-natives+image-codecs  image-test.r3 / Image difference / image-diff (same sizes)
+image-natives+image-codecs  image-test.r3 / Image difference / image-diff (different sizes)
 image-natives  image-test.r3 / Image difference / image-diff (min/max difference)
 image-natives  image-test.r3 / Image difference / image-diff/part #166
 image-natives  image-test.r3 / Image difference / image-diff/part #167
@@ -69,7 +77,7 @@ image-natives  image-test.r3 / Luminosity / Grayscale
 image-natives  image-test.r3 / PREMULTIPLY / premultiply image 1 (no alpha) #197
 image-natives  image-test.r3 / PREMULTIPLY / premultiply image 2
 image-natives  image-test.r3 / PREMULTIPLY / premultiply image 3 (input not at its head)
-image-natives  image-test.r3 / BLUR
+image-natives+image-codecs  image-test.r3 / BLUR
 csv            csv-test.r3
 html-entities  codecs-test.r3 / HTML-entities codec
 pdf            codecs-test-pdf.r3

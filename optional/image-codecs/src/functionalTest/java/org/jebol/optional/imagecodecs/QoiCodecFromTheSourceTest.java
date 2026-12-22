@@ -1,6 +1,9 @@
-package org.jebol.application;
+package org.jebol.optional.imagecodecs;
 
 import org.jebol.adapter.host.FileSystemPort;
+import org.jebol.application.AnInterpreter;
+import org.jebol.application.Bounds;
+import org.jebol.application.Interpreter;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
 import org.junit.jupiter.api.DisplayName;
@@ -158,7 +161,7 @@ class QoiCodecFromTheSourceTest {
     @Test
     @DisplayName("bytes that are not a QOI image are refused, but a short one is not")
     void refusesBytesThatAreNotAQoiImage() {
-        assertThat(readTheErrorIdFrom("decode 'qoi #{}")).isEqualTo("bad-media");
+        assertThat(answerTo("e: try [decode 'qoi #{}] reduce [e/type e/id]")).isEqualTo("[Access bad-media]");
         assertThat(readTheErrorIdFrom(
                 "decode 'qoi #{6E6F70650000000100000001040055 0000000000000001}"))
                 .isEqualTo("bad-media");

@@ -55,7 +55,27 @@ class LibraryOrderTest {
     }
 
     @Test
-    @DisplayName("a file that names one the core does not load is refused, naming both")
+    @DisplayName("an optional file can follow another optional file, whichever the classpath gave first")
+    void followsAnotherOptionalFile() {
+        Part first = new Part("m.reb", "base.reb");
+        Part afterIt = new Part("a.reb", "m.reb");
+        Part neighbour = new Part("z.reb", "base.reb");
+
+        assertThat(LibraryOrder.arrange(THE_CORES_ORDER, List.of(afterIt, neighbour, first)))
+                .isEqualTo(LibraryOrder.arrange(THE_CORES_ORDER, List.of(first, neighbour, afterIt)))
+                .containsExactly("base.reb", "m.reb", "a.reb", "z.reb", "sys.reb -> sys", "tail.reb");
+    }
+
+    @Test
+    @DisplayName("two files that each wait for the other are refused rather than waited for")
+    void refusesACircle() {
+        assertThatThrownBy(() -> LibraryOrder.arrange(THE_CORES_ORDER,
+                List.of(new Part("a.reb", "b.reb"), new Part("b.reb", "a.reb"))))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("a file that names one this build does not load is refused, naming both")
     void refusesAnUnknownPlace() {
         assertThatThrownBy(() -> LibraryOrder.arrange(THE_CORES_ORDER, List.of(new Part("mine.reb", "gone.reb"))))
                 .isInstanceOf(IllegalStateException.class)

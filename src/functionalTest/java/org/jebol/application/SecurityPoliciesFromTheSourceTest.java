@@ -54,8 +54,7 @@ class SecurityPoliciesFromTheSourceTest {
                 .withFiles(LetsGoOfHeldFiles.rootFileSystem(root))
                 .withEnvironment(new ProcessEnvironment())
                 .withProcesses(PlatformUnderTest.current().processes())
-                .withNetwork(AnInterpreter.socket())
-                .withImages(PlatformUnderTest.current().images());
+                .withNetwork(AnInterpreter.socket());
     }
 
     private String answerTo(String source) {
@@ -413,14 +412,6 @@ class SecurityPoliciesFromTheSourceTest {
             answerTo("echo %../echoed.txt print {hello} echo none");
 
             assertThat(root.resolve("echoed.txt")).exists();
-        }
-
-        @Test
-        @DisplayName("IMAGE/SAVE writes outside unchecked, as in R3")
-        void leaveImageSaveUnchecked() {
-            answerTo("image/save %../img.png make image! 2x2");
-
-            assertThat(root.resolve("img.png")).exists();
         }
 
         @Test

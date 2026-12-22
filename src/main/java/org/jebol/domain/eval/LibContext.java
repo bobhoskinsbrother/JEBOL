@@ -366,7 +366,6 @@ public final class LibContext {
         registerNative(new EcdsaNative());
         registerNative(new BinaryNative());
         registerNative(new IconvNative(encodings));
-        registerNative(new ImageNative());
         registerNative(new DelectNative());
     }
 
