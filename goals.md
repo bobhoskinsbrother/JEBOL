@@ -139,15 +139,16 @@ no new branch and no new difference ends the search for that seed set.
 
 **The order:**
 
-1. The value-against-error rung only. Suite seeds, one mutation each, the
-   allowlist, the side-effect filter, batching. That is the cheapest
-   stage, and it catches the worst class of difference.
-2. Shrinking, and the transcript plus its test.
-3. The other four rungs, rung by rung, triaged as they come in. Each new
+The value-against-error rung is built and run over the suite's seeds:
+`scripts/mutation-sweep.py`, with every difference left on it named in
+`mutation-allowlist.txt`. What is left:
+
+1. Shrinking, and the transcript plus its test.
+2. The other four rungs, rung by rung, triaged as they come in. Each new
    kind of difference is either fixed under the zero-bug rule or, if it is
    deliberate, given an allowlist line that names its decision.
-4. The corpus and the library as seeds.
-5. gcov on `r3-head`, the list of unreached branches, and coverage-guided
+3. The corpus and the library as seeds.
+4. gcov on `r3-head`, the list of unreached branches, and coverage-guided
    seeding.
 
 **Done when** a full round over every seed set has no unexplained
