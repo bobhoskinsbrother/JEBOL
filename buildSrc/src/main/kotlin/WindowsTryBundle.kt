@@ -24,6 +24,9 @@ fun tryBundleLauncherOptions(): List<String> =
 fun isCarriedByTheConsoleLauncher(jarName: String): Boolean =
     JARS_THE_CONSOLE_LAUNCHER_CARRIES.any { jarName.startsWith("$it-") }
 
+fun isOptionalPart(jarName: String): Boolean =
+    jarName.startsWith("jebol-optional-")
+
 private const val SERVICES_FOLDER = "META-INF/services/"
 
 fun servicesNamedIn(entry: java.io.File): List<Pair<String, List<String>>> =

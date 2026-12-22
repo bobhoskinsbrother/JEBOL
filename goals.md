@@ -34,10 +34,6 @@ What `include-rebol-bulk` in `rebol3-source/make/rebol3.nest` adds to
 `include-rebol-core`, still to move:
 
 - *Natives:* `delect`.
-- *The GIF, BMP and PNG pixel code* in `org.jebol.domain.image`. No script can
-  call it without `image-codecs`, but every core jar holds it, because several
-  hosts share it. It moves to a jar that `image-codecs` and those hosts depend
-  on.
 - *Devices:* view, audio, midi, serial.
 
 **The exact list is `what-only-r3-bulk-holds.tsv`,** 174 entries by which

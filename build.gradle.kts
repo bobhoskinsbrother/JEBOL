@@ -122,7 +122,7 @@ val classesOnThePhones = files(provider {
     listOf(project, project(":extensions:sqlite")).flatMap { owner ->
         val declared = owner.extensions.getByType<SourceSetContainer>()
         listOf("main", "testFixtures", "functionalTest").mapNotNull { declared.findByName(it)?.output?.classesDirs }
-    }
+    } + project(":optional:image-codecs").extensions.getByType<SourceSetContainer>()["main"].output.classesDirs
 })
 
 val unitTests = tasks.named<Test>("unitTests") {

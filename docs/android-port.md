@@ -339,7 +339,7 @@ Every port in `HostPorts` has Android's answer, put together by
 | files | `MountedFiles`: `%/picked/` mounted on `DocumentFiles` (below), over `LayeredFiles`: a `FileSystemPort` rooted at `files/jebol` in the app's private storage, laid over `ListedFiles`, the APK's `jebol-app/` files read in place | Past the app's storage, the script reaches only what the user picked. A carried file cannot be deleted or renamed (`read-only`); deleting the store's own file of a carried name shows the carried one again |
 | carried files, digests, machine | `ClasspathFiles`, `JvmDigests`, `AndroidMachine`, as before | |
 | environment | `AndroidEnvironment`: `HOME` and `PWD` `/`, `TMPDIR` `/tmp`, `LANG` the device's locale as `en_GB.UTF-8`, `USER` and `LOGNAME` the app's identifier | Nothing of the device's process environment (`PATH`, `ANDROID_DATA`, `BOOTCLASSPATH`) is told. `TMPDIR` is in the store, not the cache, because the cache is outside what a script can reach; the app empties it as it starts |
-| images | `AndroidImage`: `BitmapFactory` decodes PNG, JPEG, BMP, WebP and HEIF in each picture's own colour space, and the stored bytes are copied out with `copyPixelsToBuffer`; `Bitmap.compress` writes PNG, JPEG (quality 75) and lossless WebP; the core's `BitmapWriter` and GIF codec do BMP and GIF both ways | No TIFF, which Android cannot read; WebP and HEIF, which the desktop cannot, reached through `image/load/as` and `image/save/as`, since Rebol's library registers no codec for WebP and HEIF's on macOS alone. Only GIF has frames past the first |
+| images | `AndroidImage`: `BitmapFactory` decodes PNG, JPEG, BMP, WebP and HEIF in each picture's own colour space, and the stored bytes are copied out with `copyPixelsToBuffer`; `Bitmap.compress` writes PNG, JPEG (quality 75) and lossless WebP; `BitmapWriter` in `optional/image-codecs` writes BMP, and the GIF codec there does GIF both ways | No TIFF, which Android cannot read; WebP and HEIF, which the desktop cannot, reached through `image/load/as` and `image/save/as`, since Rebol's library registers no codec for WebP and HEIF's on macOS alone. Only GIF has frames past the first |
 | console | none: printing is logcat (decision 77) | |
 | screen | `OneSurfaceScreen` (decision 75) | |
 | windows | `AndroidWindows` (below) | |
@@ -452,10 +452,11 @@ Download folder is too long to find a file in by scrolling.
 ### The GIF codec
 
 Android decodes an animated GIF only as a drawable and writes no GIF at all,
-so the core carries its own (decision 77), written from the GIF89a
+so JEBOL carries its own (decision 77), written from the GIF89a
 specification: `GifDecoder`, `LzwDecoder`, `GifEncoder`, `LzwEncoder` and
-`MedianCutQuantiser` in `org.jebol.domain.image`. The desktop's `JavaImage`
-takes it too, both ways, so a GIF is the same picture on every platform.
+`MedianCutQuantiser` in `optional/image-codecs` (decision 99). The desktop's
+`JavaImage` takes it too, both ways, so a GIF is the same picture on every
+platform.
 
 A frame is the frames before it composed by their disposal methods, on a
 canvas the logical screen's size: 0 and 1 leave a frame in place, 2 clears its
@@ -474,7 +475,7 @@ it on the phone from the sheets `scripts/GifQuantiserComparison.java` draws.
 A GIF is written opaque: the alpha is dropped and the colour kept.
 
 The reference is ImageIO, through
-`TheCoresGifCodecAgreesWithImageIoTest` (desktop), which decodes every frame
+`GifCodecAgreesWithImageIoTest` (`optional/image-codecs`), which decodes every frame
 of every fixture both ways. Its fixtures are built by `HandBuiltGif`, whose
 own LZW encoder reports what it did, so each fixture is checked to be what
 it says. The boundaries, and what covers each:
@@ -500,7 +501,7 @@ it says. The boundaries, and what covers each:
 | a frame past the last | every `assertEveryFrameAgrees` |
 | bytes that are not a GIF, or stop short | `notAGif` |
 | Rebol's own flower, rbgw and animation | `rebolsOwnGifs`; the animation's three frames by MD5 in Rebol's suite and `AndroidImageTest` |
-| 1, 2, 3, 255 and 256 colours written | `ownPaletteRoundTrips` (desktop), `ownPaletteReadsBackExactly` (core) |
+| 1, 2, 3, 255 and 256 colours written | `ownPaletteRoundTrips`, `ownPaletteReadsBackExactly` |
 | more than 256 colours written | `manyColoursAreQuantised`, `quantisingIsTheSameEveryTime` |
 | a picture spanning many LZW tables | `aLargePicture` |
 
