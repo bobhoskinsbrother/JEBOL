@@ -18,8 +18,7 @@ class AlternativePositionsTest {
     void restoresTheOffset() {
         Context context = Context.root();
         Parser parser = Parser.parseOver(new Evaluator(context, line -> { }), context,
-                StringValue.of("#ink"), false);
-        parser.advanceOne();
+                StringValue.of("#ink").atIndex(2), false);
         WordValue bar = WordValue.of("|");
         StringValue prefix = StringValue.of("in");
         StringValue rest = StringValue.of("voice");

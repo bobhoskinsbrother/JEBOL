@@ -1,6 +1,5 @@
-package org.jebol.domain.parse.keyword;
+package org.jebol.domain.parse;
 
-import org.jebol.domain.parse.ParseTargets;
 import org.jebol.domain.value.EndValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.Raised;
@@ -15,15 +14,14 @@ record ValueToPutIn(int slot, boolean whole) {
 
     static ValueToPutIn readFrom(List<Value> rules, int from) {
         requireSlot(rules, from);
-        if (rules.get(from) instanceof WordValue word
-                && ParseTargets.WORDS_DIALECT_RESERVES.contains(word.canonical())) {
-            if (!word.canonical().equals(WHOLE)) {
-                throw Raised.of(EvaluationFailure.PARSE_RULE, word);
-            }
-            requireSlot(rules, from + 1);
-            return new ValueToPutIn(from + 1, true);
+        if (!(rules.get(from) instanceof WordValue word && ParseTargets.isReserved(word))) {
+            return new ValueToPutIn(from, false);
         }
-        return new ValueToPutIn(from, false);
+        if (!word.canonical().equals(WHOLE)) {
+            throw Raised.of(EvaluationFailure.PARSE_RULE, word);
+        }
+        requireSlot(rules, from + 1);
+        return new ValueToPutIn(from + 1, true);
     }
 
     private static void requireSlot(List<Value> rules, int slot) {

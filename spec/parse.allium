@@ -220,14 +220,16 @@ rule RepeatCountNeedsARuleToRepeat {
 -- value, and a bare one of those is parse_end. SET and COPY want a variable,
 -- and a bare one of those is parse_variable.
 --
--- Missing only the rule it would have applied does not raise. `parse [a]
--- [some]` is false, and so are bare ANY, WHILE, OPT, AND, AHEAD, NOT, THEN,
--- RETURN, REMOVE, CHANGE, REJECT, BREAK, ACCEPT, CASE, NO-CASE and FAIL. SET
--- and COPY join them once the variable is there: `parse [a] [set x]` is
--- false, not an error.
+-- Missing only the rule it would have applied does not raise, and matches:
+-- the modifier is left waiting for a rule that never comes, and the end of
+-- the block is reached with nothing failed. `parse {ab} [{ab} some]` is
+-- true, and so are ANY, WHILE, OPT, AND, AHEAD, NOT, THEN, RETURN, REMOVE and
+-- CHANGE there, and the same before a `|`. `parse [a] [some]` is false only
+-- because the a is left over. SET and COPY join them once the variable is
+-- there.
 --
 -- CHANGE is the one that shows this is not derivable from the shape. It
--- takes a word's worth of argument exactly as SET does, and bare it is false
+-- takes a word's worth of argument exactly as SET does, and bare it matches
 -- where bare SET raises.
 --
 -- JEBOL had nine of these wrong over a block, raising parse_end where R3
@@ -240,6 +242,46 @@ rule WhetherABareKeywordRaisesIsAFactAboutTheKeyword {
 
     ensures:
         attempt.status != raised or attempt.failure != null
+}
+
+-- === Modifiers wait for one rule ===========================
+
+-- A modifier is a note about the next rule rather than a rule holding it.
+-- `Parse_Rules_Loop` in the C sets a flag and a pair of bounds and reads on;
+-- the next item that matches anything is repeated within the bounds, and
+-- every flag then acts once on all of what the repeats matched.
+--
+-- So `parse {ab} [collect some keep skip]` gives [{ab}], one KEEP of both
+-- characters, and `some change 2 skip {x}` changes one run. To keep each
+-- character the KEEP goes inside a block: `some [keep skip]`.
+--
+-- The same reading says what may stand between a modifier and its rule. A
+-- set-word marks the place, a paren is evaluated once, and the modifier goes
+-- on waiting. A word or get-word that moves the parse to another place cannot
+-- stand there: with a flag waiting it raises parse_rule, except after CHANGE
+-- and REMOVE, which take it as a span.
+--
+-- A later bound replaces an earlier one, so a count after SOME or OPT is the
+-- count alone: `parse {aaa} [some 1 {a}]` is false.
+rule AModifierActsOnceOnTheWholeOfWhatItsRuleMatched {
+    when: MatchRule(rule, input)
+    requires: is_modifier(rule.keyword)
+
+    ensures: RuleMatched(span: everything_the_repeats_matched(rule))
+}
+
+-- A count takes one item. That item is a value to match, a block, or one of
+-- the words that match: SKIP, END, TO, THRU, QUOTE and INTO. Any other
+-- command there raises parse_rule as soon as there is a round to run. A third
+-- integer is the item rather than another count, so `parse [2 2] [1 2 2]` is
+-- true.
+rule ACountedItemIsAMatchAndNotAModifier {
+    when: MatchRule(rule, input)
+    requires: is_integer(rule.item)
+    requires: is_parse_keyword(rule.value)
+    requires: rule.value not in {skip, end, to, thru, quote, into}
+
+    ensures: ParseFails(failure: parse_rule, about: rule.value)
 }
 
 -- === How many times ========================================
@@ -362,14 +404,16 @@ rule StringParsingNeverSkipsWhitespace {
 -- dialect that always minds case, which is not something a rule author
 -- would expect or could switch off.
 
--- Confirmed against a real R3: TO and THRU take a whole rule, not only a
--- value. `parse "zx" [thru [x | y]]` walks forward until either
--- alternative matches, and `parse "abc" [to ["b" | "q"] "bc"]` stops
--- before whichever one did.
+-- Confirmed against a real R3: TO and THRU take a block of targets as well
+-- as a value. `parse "abc" [to ["b" | "q"] "bc"]` walks forward until either
+-- alternative matches and stops before whichever one did.
 --
--- Reading the target as text instead makes every such rule fail, because
--- a block has no text form that appears in the input. It is the kind of
--- failure that looks like a rule that simply did not match.
+-- Such a block is a list of targets and not a rule. `To_Thru` in the C reads
+-- each alternative as one target -- END, QUOTE and a value, a word looked up,
+-- a path evaluated, or a value -- and an optional paren run when that target
+-- is found. Anything else there raises parse_rule when it is reached: two
+-- targets in a row, a command word, a nested block, NONE over a string, or a
+-- string over a binary. An empty block finds nothing.
 
 -- Confirmed against a real R3: TO and THRU refuse a parse command word as
 -- their target, raising parse-rule. Their target is a place -- an index -- or

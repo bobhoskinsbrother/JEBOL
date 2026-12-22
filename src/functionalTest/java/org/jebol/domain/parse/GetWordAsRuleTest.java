@@ -28,10 +28,10 @@ class GetWordAsRuleTest {
     }
 
     @Test
-    @DisplayName("a get-word naming nothing yet is refused the same way")
+    @DisplayName("a get-word naming nothing yet is refused for not holding a series")
     void refusesAnUnsetMarkToo() {
-        assertThat(readTheErrorIdOf("parse \"abcd\" [x: \"ab\" copy y :s thru \"abcd\"]"))
-                .isEqualTo("parse-rule");
+        assertThat(readTheErrorIdOf("parse {abcd} [x: {ab} copy y :s thru {abcd}]"))
+                .isEqualTo("parse-series");
     }
 
     @Test
