@@ -5600,3 +5600,38 @@ The largest avoidable kind of object found was a `HashSet<Integer>` of line
 breaks in each of the 17,889 blocks. Shrinking the boot was judged not worth
 pursuing: most of a boot is evaluating the library rather than allocating,
 so it would save a few milliseconds a boot. Goal 25 was deleted.
+
+## 99. Everything only R3's Bulk product has is optional
+
+Owner's call, 2026-12-22: "all bulk should be optional". It extends decision
+74, which moved the six compressors, to everything else R3's Bulk product
+builds in and its Core product leaves out: protocols, codecs, natives,
+checksums, ciphers and devices.
+
+It came from the security review. `prot-mysql.reb` was in the core jar, so
+every platform carried a database client with known holes, while
+`./r3-core` holds only the address to download it from.
+
+The PDF codec is included, which replaces the earlier view of it as a core
+function. The separate `jebol-pdf` jar of goal 12 is unaffected, except that
+its commands join a module the core will no longer carry.
+
+**How a part carries one of Rebol's files.** The part keeps the file at the path
+the core would, `org/jebol/mezz/`, and names an `OptionalLibraryFile` in
+`META-INF/services`: the file, and the core's file it loads after.
+`LibraryOrder` puts it there, two after the same file going by name, so the
+classpath's order does not matter. A part that names a file the core does not
+load, or one it already loads, stops the boot. `ORDER.txt` lists the core's
+files alone.
+
+**What a script sees without the part.** `system/modules` has no entry for the
+module and IMPORT raises `cannot-open`, as decision 61 has it for anything left
+out. This differs from `./r3-core`, whose table holds the address IMPORT would
+download from. The scheme answers `no-scheme`, as `./r3-core` does.
+
+**What carries them.** The shipped jar and the site carry every part. Android
+and iOS carry none, so `import 'mysql` stopped working there. The site gains
+nothing from MySQL, since a page has no TCP, but one rule for the site is
+simpler than a list.
+
+Goal 30 is the work.

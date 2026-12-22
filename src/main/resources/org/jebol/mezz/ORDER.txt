@@ -45,8 +45,6 @@ codec-unixtime.reb
 codec-utc-time.reb
 codec-wav.reb
 
-prot-mysql.reb
-
 mezz-tail.reb
 
 codec-ar.reb

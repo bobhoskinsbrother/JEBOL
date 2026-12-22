@@ -35,6 +35,8 @@ foreach method system/catalog/compressions [
     packed: compress text method
     print [method checksum packed 'sha1 text = to string! decompress/size packed method length? text]
 ]
+import 'mysql
+print to-sql [1 "a"]
 </script>
 <script type="text/rebol" id="gui">
 the-window: view/no-wait make gob! [size: 100x100 color: 250.10.10]

@@ -267,6 +267,17 @@ error. Each writes the expected answers a test reads.
   frames R3's own DO adds are taken off. `EdgeCasesAnswerAsR3DoesTest` reads
   the answers and checks how many there are, so its count changes with the
   file.
+- **`scripts/what-bulk-adds.py`:** what R3's Bulk product holds and its Core
+  product does not. It runs one probe, `what-a-build-holds.r3`, on `./r3-core`
+  and `./r3-head` and writes `what-only-r3-bulk-holds.tsv`, both under
+  `src/testFixtures/resources/org/jebol/`. Each line is a kind and a name:
+  words, natives, codecs, schemes, modules held rather than named by address,
+  ciphers, curves and checksums, with the bases ENBASE takes and whether RC4
+  works, which no list of names shows. It stops if Core holds anything Bulk
+  does not, since the two are then not builds of one source.
+  `WhatTheCoreHoldsOfR3sBulkFromTheSourceTest` runs the probe on JEBOL's core
+  and compares it with `what-of-bulk-is-still-in-the-core.tsv`. A build on Linux
+  has no view, audio or MIDI device, so those are not in the transcript.
 - **`scripts/sweep.py image-test.r3`:** turns a suite file into a probe, each
   `--assert X` rewritten as `probe try [X]`, runs it through `./r3-head` and
   JEBOL (`org.jebol.suite.SweepRunner`, after `./gradlew testFixturesClasses`),

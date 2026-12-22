@@ -1,3 +1,6 @@
-val OPTIONAL_PARTS = listOf("lzw", "crush", "lzav", "lz4", "lzma", "brotli")
+val OPTIONAL_PARTS = listOf("lzw", "crush", "lzav", "lz4", "lzma", "brotli", "mysql")
 
-const val OPTIONAL_COMPRESSION_SERVICES = "META-INF/services/org.jebol.domain.eval.OptionalCompression"
+val OPTIONAL_PART_SERVICES = listOf(
+    "META-INF/services/org.jebol.domain.eval.OptionalCompression",
+    "META-INF/services/org.jebol.application.OptionalLibraryFile",
+)

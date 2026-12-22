@@ -23,7 +23,7 @@ class RebolFilesTest {
                 rebolFiles.bootSymbolsTxt(), rebolFiles.prelude(), rebolFiles.sysobj(),
                 rebolFiles.systemObject(), rebolFiles.schemes(), rebolFiles.qoiCodec(),
                 rebolFiles.handOverToStart(), rebolFiles.modules(), rebolFiles.modulesDirectory(),
-                rebolFiles.mezzBanner(), rebolFiles.protMysql(), rebolFiles.baseFuncs(),
+                rebolFiles.mezzBanner(), rebolFiles.mezzTail(), rebolFiles.baseFuncs(),
                 rebolFiles.orderTxt(), rebolFiles.mezzDir("x.reb"), rebolFiles.modulesDir("y.reb"))
                 .map(RebolFile::path).toList()).containsExactly(
                 "/org/jebol/errors.reb", "/org/jebol/typespec.reb", "/org/jebol/ops.reb",
@@ -33,7 +33,7 @@ class RebolFilesTest {
                 "/org/jebol/boot/system-object.reb", "/org/jebol/boot/schemes.reb",
                 "/org/jebol/boot/qoi-codec.reb", "/org/jebol/boot/hand-over-to-start.reb",
                 "/org/jebol/boot/modules.reb", "/org/jebol/boot/modules-directory.reb",
-                "/org/jebol/mezz/mezz-banner.reb", "/org/jebol/mezz/prot-mysql.reb",
+                "/org/jebol/mezz/mezz-banner.reb", "/org/jebol/mezz/mezz-tail.reb",
                 "/org/jebol/mezz/base-funcs.reb", "/org/jebol/mezz/ORDER.txt",
                 "/org/jebol/mezz/x.reb", "/org/jebol/modules/y.reb");
     }
@@ -41,8 +41,8 @@ class RebolFilesTest {
     @Test
     @DisplayName("a file named by its directory is the same file as the one named outright")
     void equatesSameFile() {
-        assertThat(rebolFiles.mezzDir("prot-mysql.reb")).isEqualTo(rebolFiles.protMysql());
-        assertThat(rebolFiles.mezzDir("base-funcs.reb")).isNotEqualTo(rebolFiles.protMysql());
+        assertThat(rebolFiles.mezzDir("mezz-tail.reb")).isEqualTo(rebolFiles.mezzTail());
+        assertThat(rebolFiles.mezzDir("base-funcs.reb")).isNotEqualTo(rebolFiles.mezzTail());
     }
 
     @Test

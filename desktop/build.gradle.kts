@@ -24,20 +24,25 @@ val listCarriedExtensions = tasks.register("listCarriedExtensions") {
     }
 }
 
-val mergeOptionalCompressions = tasks.register("mergeOptionalCompressions") {
+val mergeOptionalParts = tasks.register("mergeOptionalParts") {
     group = "build"
-    description = "Write the shipped jar's one services file naming every optional compressor it carries"
-    val merged = layout.buildDirectory.file("generated/optional-compressions/$OPTIONAL_COMPRESSION_SERVICES")
-    val named = files(OPTIONAL_PARTS.map { core.file("optional/$it/src/main/resources/$OPTIONAL_COMPRESSION_SERVICES") })
-    inputs.files(named).withPropertyName("servicesFiles")
-    outputs.file(merged)
+    description = "Write the shipped jar's services files, naming everything its optional parts provide"
+    val merged = layout.buildDirectory.dir("generated/optional-parts")
+    val declaredByService = OPTIONAL_PART_SERVICES.associateWith { service ->
+        OPTIONAL_PARTS.map { core.file("optional/$it/src/main/resources/$service") }
+    }
+    inputs.files(declaredByService.values).withPropertyName("servicesFiles")
+    outputs.dir(merged)
     doLast {
-        merged.get().asFile.parentFile.mkdirs()
-        merged.get().asFile.writeText(named.files.filter { it.isFile }
-            .flatMap { it.readLines() }
-            .map(String::trim)
-            .filter { it.isNotEmpty() && !it.startsWith("#") }
-            .joinToString("\n", postfix = "\n"))
+        declaredByService.forEach { (service, declared) ->
+            val listing = merged.get().file(service).asFile
+            listing.parentFile.mkdirs()
+            listing.writeText(declared.filter { it.isFile }
+                .flatMap { it.readLines() }
+                .map(String::trim)
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .joinToString("\n", postfix = "\n"))
+        }
     }
 }
 
@@ -78,16 +83,15 @@ val shippedJar = tasks.register<Jar>("shippedJar") {
     from(launcher.output)
     listOf(core, project(":web")).forEach { part ->
         from(part.tasks.named<Jar>("jar").map { zipTree(it.archiveFile) }) {
-            exclude("META-INF/MANIFEST.MF", OPTIONAL_COMPRESSION_SERVICES)
+            exclude("META-INF/MANIFEST.MF")
         }
     }
     OPTIONAL_PARTS.forEach { name ->
         from(project(":optional:$name").tasks.named<Jar>("jar").map { zipTree(it.archiveFile) }) {
-            exclude("META-INF/MANIFEST.MF", OPTIONAL_COMPRESSION_SERVICES)
+            exclude("META-INF/MANIFEST.MF", *OPTIONAL_PART_SERVICES.toTypedArray())
         }
     }
-    from(layout.buildDirectory.dir("generated/optional-compressions"))
-    dependsOn(mergeOptionalCompressions)
+    from(mergeOptionalParts)
     CARRIED_EXTENSIONS.forEach { name ->
         val extensionJar = project(":extensions:$name").tasks.named<Jar>("jar").map { zipTree(it.archiveFile) }
         from(extensionJar) {

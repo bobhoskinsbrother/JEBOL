@@ -150,6 +150,13 @@ class AScriptInAPageTagRunsInABrowserEndToEndTest {
     }
 
     @Test
+    @DisplayName("the site imports a module from an optional part, and the words it exports work")
+    void importsAModuleFromAnOptionalPart() {
+        waitUntilTheOutputSays(19, "(1,");
+        assertThat(readTheLinesSoFar().get(18)).isEqualTo("(1,'a')");
+    }
+
+    @Test
     @DisplayName("the window the second script opens is painted on the canvas the page owns")
     void paintsTheWindowOnTheCanvas() {
         waitUntilTheOutputSays(9, "open");

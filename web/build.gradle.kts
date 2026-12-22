@@ -211,15 +211,16 @@ tasks.register<Sync>("assembleSite") {
 val writeTheWebResourceList = tasks.register("writeTheWebResourceList") {
     group = "build"
     description = "List the library files the web build must carry"
-    val library = core.fileTree("src/main/resources/org/jebol")
-    inputs.files(library).withPropertyName("libraryFiles")
+    val resourceRoots = listOf(coreResources.asFile) +
+        OPTIONAL_PARTS.map { core.file("optional/$it/src/main/resources") }
+    val libraryByRoot = resourceRoots.associateWith { core.fileTree(it.resolve("org/jebol")) }
+    inputs.files(libraryByRoot.values).withPropertyName("libraryFiles")
     val list = layout.buildDirectory.file("generated/web/jebol-resources.txt")
-    val resourcesRoot = coreResources.asFile
     outputs.file(list)
     doLast {
         list.get().asFile.parentFile.mkdirs()
-        list.get().asFile.writeText(library.files
-            .map { it.relativeTo(resourcesRoot).invariantSeparatorsPath }
+        list.get().asFile.writeText(libraryByRoot
+            .flatMap { (root, library) -> library.files.map { it.relativeTo(root).invariantSeparatorsPath } }
             .sorted()
             .joinToString("\n"))
     }

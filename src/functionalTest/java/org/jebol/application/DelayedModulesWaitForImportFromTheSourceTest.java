@@ -16,7 +16,7 @@ class DelayedModulesWaitForImportFromTheSourceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"csv", "xml", "wav", "pdf", "ico", "mime-types", "mail", "mysql"})
+    @ValueSource(strings = {"csv", "xml", "wav", "pdf", "ico", "mime-types", "mail"})
     @DisplayName("a module whose header asks for delay is stored in system/modules, not evaluated")
     void delayedModuleIsStoredNotEvaluated(String name) {
         assertThat(answerTo("block? system/modules/" + name)).isEqualTo("#(true)");

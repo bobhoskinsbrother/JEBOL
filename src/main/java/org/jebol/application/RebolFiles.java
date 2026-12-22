@@ -111,8 +111,8 @@ final class RebolFiles implements BootSources {
         return mezzDir("mezz-banner.reb");
     }
 
-    RebolFile protMysql() {
-        return mezzDir("prot-mysql.reb");
+    RebolFile mezzTail() {
+        return mezzDir("mezz-tail.reb");
     }
 
     RebolFile baseFuncs() {

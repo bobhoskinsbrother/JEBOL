@@ -1,0 +1,55 @@
+package org.jebol.application;
+
+import org.jebol.domain.value.Lists;
+import org.jebol.domain.value.TextLines;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+final class LibraryOrder {
+
+    private static final String GROUP_MARKER = "->";
+
+    private LibraryOrder() {
+    }
+
+    static List<String> arrange(String coreOrder, List<OptionalLibraryFile> optional) {
+        List<String> entries = new ArrayList<>(listEntries(coreOrder));
+        List<String> coreFiles = listFileNames(entries);
+        List<OptionalLibraryFile> lastNameFirst = optional.stream()
+                .sorted(Comparator.comparing(OptionalLibraryFile::fileName).reversed())
+                .collect(Lists.snapshot());
+        for (OptionalLibraryFile file : lastNameFirst) {
+            checkPlace(file, coreFiles);
+            entries.add(listFileNames(entries).indexOf(file.loadsAfter()) + 1, file.fileName());
+        }
+        return List.copyOf(entries);
+    }
+
+    static String fileNameIn(String entry) {
+        int marker = entry.indexOf(GROUP_MARKER);
+        return marker < 0 ? entry : entry.substring(0, marker).strip();
+    }
+
+    private static List<String> listEntries(String order) {
+        return TextLines.of(order).stream()
+                .map(String::strip)
+                .filter(line -> !line.isEmpty() && !line.startsWith("#"))
+                .collect(Lists.snapshot());
+    }
+
+    private static List<String> listFileNames(List<String> entries) {
+        return entries.stream().map(LibraryOrder::fileNameIn).collect(Lists.snapshot());
+    }
+
+    private static void checkPlace(OptionalLibraryFile file, List<String> coreFiles) {
+        if (coreFiles.contains(file.fileName())) {
+            throw new IllegalStateException(file.fileName() + " is optional, and the core loads it already");
+        }
+        if (!coreFiles.contains(file.loadsAfter())) {
+            throw new IllegalStateException(
+                    file.fileName() + " loads after " + file.loadsAfter() + ", which the core does not load");
+        }
+    }
+}
