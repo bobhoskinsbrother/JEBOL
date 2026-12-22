@@ -77,7 +77,7 @@ public class ImageNative extends DefaultNative {
         return decodeWithCodec(source, type, which, evaluator)
                 .map(this::imageFromPixels)
                 .orElseThrow(() -> source instanceof BinaryValue
-                        ? Raised.of(EvaluationFailure.BAD_MEDIA)
+                        ? Raised.of(EvaluationFailure.NO_CODEC, IntegerValue.of(0))
                         : Raised.of(EvaluationFailure.CANNOT_OPEN, source));
     }
 

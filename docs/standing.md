@@ -252,8 +252,10 @@ and 187ms p95. Compare each change against a baseline from the same machine.
 - **EXISTS? of the root folder is `dir`.** `exists? %/` is none in R3 on Linux,
   though `dir? %/` is true there.
 - **JEBOL loads images on every system.** `image/load` is `feature-na` in R3 on
-  Linux, and R3's build there has no `tiff` or `dds` codec. A GIF of nothing but
-  a header is `bad-media` here and an image of no size there.
+  Linux, and R3's build there has no `tiff` or `dds` codec. Bytes that are no
+  image are `no-codec` with a zero, as the C's IMAGE has it; R3's Linux codecs
+  say `bad-media`, and take a GIF that is only a header for an image of no
+  size.
 - **EXIT leaves as soon as it runs.** `try/all [attempt [exit and 'x]]` hands
   the unwinding signal to AND in R3, as BREAK does.
 - **A struct layout is checked every time.** R3 files a layout under a hash that

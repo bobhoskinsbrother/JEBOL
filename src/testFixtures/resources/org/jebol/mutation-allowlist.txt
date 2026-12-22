@@ -27,3 +27,4 @@ source	\btry/all \[attempt \[exit\b	EXIT leaves as soon as it runs
 source	make struct! \[[:'/#]	A struct layout is checked every time
 source	\b(delta-time|stack|query %\. 'date)	The mutation sweep cannot compare clocks and call stacks
 source	\bfull %f join|\bfull \"\" join|wildcard %units/files/	The mutation sweep's JEBOL keeps its files in memory
+error	no-codec	JEBOL loads images on every system
