@@ -28,6 +28,8 @@ class MezzanineLoadTest {
             Map.entry("prot-mysql.reb", "no-service"),
             Map.entry("sys-codec.reb", "no-value"),
             Map.entry("sys-load.reb", "no-value"),
+            Map.entry("sys-ports-audio.reb", "invalid-arg"),
+            Map.entry("sys-ports-midi.reb", "invalid-arg"),
             Map.entry("view-funcs.reb", "no-service"));
 
     @Test
