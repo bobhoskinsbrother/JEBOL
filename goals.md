@@ -208,6 +208,35 @@ there is not a finding.
    fixes since the version ported, and the checksum of everything the build
    downloads.
 
+**Checked against OWASP.** The Top 10 for web applications and for mobile,
+with ASVS and MASVS as the detailed lists, add these to the paths above:
+
+- *Requests to places the caller should not reach.* A url from outside, or a
+  redirect, that lands on `localhost`, a private address or a cloud's metadata
+  service, and a name that resolves differently between the check and the
+  connection.
+- *Data that becomes code.* What `load`, `import`, `do` and `decode` run or
+  bind when the text came from outside, and whether there is one documented
+  safe way to read untrusted REBOL data.
+- *XML entities.* `codec-xml` and `codec-plist` on a DOCTYPE: external
+  entities, and entities that expand into each other without end.
+- *Archive names.* A zip, tar or ar entry called `../../x`, an absolute path,
+  or a link out of the folder.
+- *Integrity of what is fetched and run.* `import` of a url, `upgrade`, the
+  thru cache: is a checksum there, checked before anything runs, and who can
+  replace the cached copy?
+- *Unsafe defaults.* Which address `httpd` listens on, whether its error
+  pages and folder listings show paths or unescaped names, the headers it
+  leaves out, and whether `websocket` checks the origin.
+- *Failing open.* Every catch on a security path: a certificate, a grant, a
+  `secure` rule or a signature that cannot be read must refuse, not allow.
+- *Logs.* Secrets in `httpd`'s and the ports' logs and in Android's logcat,
+  and a line break in a request that forges a log line.
+- *Data at rest on a phone.* What an app keeps, whether backups copy it, and
+  whether other apps can read it.
+
+Accounts, sessions and login limits are left out: JEBOL has none of its own.
+
 **How it is checked.** Reading finds the logic faults; a fuzzer finds the
 decoder faults. Goal 15's sweep already mutates values, and the same shape
 over bytes, seeded from the suite's own files with a time and memory limit
