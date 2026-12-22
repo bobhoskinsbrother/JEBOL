@@ -42,9 +42,9 @@ class HandleFromTheSourceTest {
         @Test
         @DisplayName("and the suffixes reach the file-type table, which is what LOAD reads")
         void putsTheSuffixesInTheFileTypeTable() {
-            assertThat(answerTo("select system/catalog/file-types %.txt"))
+            assertThat(answerTo("first find find system/catalog/file-types %.txt word!"))
                     .isEqualTo("text");
-            assertThat(answerTo("select system/catalog/file-types %.html"))
+            assertThat(answerTo("first find find system/catalog/file-types %.html word!"))
                     .isEqualTo("markup");
         }
 

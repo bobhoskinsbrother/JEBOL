@@ -20,5 +20,6 @@ rootProject.name = "jebol-ios"
 includeBuild("..") {
     dependencySubstitution {
         substitute(module("org.jebol:jebol")).using(project(":"))
+        substitute(module("org.jebol:image-codecs")).using(project(":optional:image-codecs"))
     }
 }

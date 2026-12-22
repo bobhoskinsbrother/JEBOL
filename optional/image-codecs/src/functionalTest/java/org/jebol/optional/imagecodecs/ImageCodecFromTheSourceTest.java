@@ -1,6 +1,11 @@
-package org.jebol.application;
+package org.jebol.optional.imagecodecs;
 
 import org.jebol.adapter.host.FileSystemPort;
+import org.jebol.application.AnInterpreter;
+import org.jebol.application.Bounds;
+import org.jebol.application.CarriedFixtures;
+import org.jebol.application.Interpreter;
+import org.jebol.application.PlatformUnderTest;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
 import org.junit.jupiter.api.DisplayName;

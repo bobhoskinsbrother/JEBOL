@@ -92,7 +92,6 @@ final class RebolLibraryLoader {
         for (String entry : libraryOrder) {
             loadBorrowed(evaluator, entry);
         }
-        runBootStep(rebolFiles.qoiCodec());
     }
 
     void registerSchemes() {

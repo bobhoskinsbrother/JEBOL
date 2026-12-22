@@ -2,6 +2,8 @@ package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -15,6 +17,8 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+        because = "it lists what the core holds alone, and the Android app carries the image codecs beside it")
 class WhatTheCoreHoldsOfR3sBulkFromTheSourceTest {
 
     private static final String PROBE = "/org/jebol/what-a-build-holds.r3";

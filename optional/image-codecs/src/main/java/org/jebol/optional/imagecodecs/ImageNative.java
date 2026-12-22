@@ -1,4 +1,4 @@
-package org.jebol.domain.eval.natives;
+package org.jebol.optional.imagecodecs;
 
 import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.host.FilePort;

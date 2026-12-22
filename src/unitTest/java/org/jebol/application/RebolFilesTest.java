@@ -22,7 +22,7 @@ class RebolFilesTest {
                 rebolFiles.errors(), rebolFiles.typespec(), rebolFiles.ops(), rebolFiles.modes(),
                 rebolFiles.actions(), rebolFiles.natives(), rebolFiles.genNatives(),
                 rebolFiles.bootSymbolsTxt(), rebolFiles.prelude(), rebolFiles.sysobj(),
-                rebolFiles.systemObject(), rebolFiles.schemes(), rebolFiles.qoiCodec(),
+                rebolFiles.systemObject(), rebolFiles.schemes(),
                 rebolFiles.handOverToStart(), rebolFiles.modules(), rebolFiles.modulesDirectory(),
                 rebolFiles.mezzBanner(), rebolFiles.mezzTail(), rebolFiles.baseFuncs(),
                 rebolFiles.orderTxt(), rebolFiles.mezzDir("x.reb"), rebolFiles.modulesDir("y.reb"))
@@ -32,7 +32,7 @@ class RebolFilesTest {
                 "/org/jebol/gen-natives.reb", "/org/jebol/boot-symbols.txt",
                 "/org/jebol/prelude.reb", "/org/jebol/sysobj.reb",
                 "/org/jebol/boot/system-object.reb", "/org/jebol/boot/schemes.reb",
-                "/org/jebol/boot/qoi-codec.reb", "/org/jebol/boot/hand-over-to-start.reb",
+                "/org/jebol/boot/hand-over-to-start.reb",
                 "/org/jebol/boot/modules.reb", "/org/jebol/boot/modules-directory.reb",
                 "/org/jebol/mezz/mezz-banner.reb", "/org/jebol/mezz/mezz-tail.reb",
                 "/org/jebol/mezz/base-funcs.reb", "/org/jebol/mezz/ORDER.txt",

@@ -16,15 +16,33 @@ final class LibraryOrder {
 
     static List<String> arrange(String coreOrder, List<OptionalLibraryFile> optional) {
         List<String> entries = new ArrayList<>(listEntries(coreOrder));
-        List<String> coreFiles = listFileNames(entries);
-        List<OptionalLibraryFile> lastNameFirst = optional.stream()
+        refuseWhatCoreLoads(optional, listFileNames(entries));
+        List<OptionalLibraryFile> waiting = optional.stream()
                 .sorted(Comparator.comparing(OptionalLibraryFile::fileName).reversed())
                 .collect(Lists.snapshot());
-        for (OptionalLibraryFile file : lastNameFirst) {
-            checkPlace(file, coreFiles);
-            entries.add(listFileNames(entries).indexOf(file.loadsAfter()) + 1, file.fileName());
+        while (!waiting.isEmpty()) {
+            waiting = placeThoseWhosePlaceIsKnown(waiting, entries);
         }
         return List.copyOf(entries);
+    }
+
+    private static List<OptionalLibraryFile> placeThoseWhosePlaceIsKnown(
+            List<OptionalLibraryFile> waiting, List<String> entries) {
+        List<String> placed = listFileNames(entries);
+        List<OptionalLibraryFile> stillWaiting = new ArrayList<>();
+        for (OptionalLibraryFile file : waiting) {
+            if (placed.contains(file.loadsAfter())) {
+                entries.add(listFileNames(entries).indexOf(file.loadsAfter()) + 1, file.fileName());
+            } else {
+                stillWaiting.add(file);
+            }
+        }
+        if (stillWaiting.size() == waiting.size()) {
+            OptionalLibraryFile lost = waiting.get(0);
+            throw new IllegalStateException(
+                    lost.fileName() + " loads after " + lost.loadsAfter() + ", which this build does not load");
+        }
+        return stillWaiting;
     }
 
     static String fileNameIn(String entry) {
@@ -43,13 +61,11 @@ final class LibraryOrder {
         return entries.stream().map(LibraryOrder::fileNameIn).collect(Lists.snapshot());
     }
 
-    private static void checkPlace(OptionalLibraryFile file, List<String> coreFiles) {
-        if (coreFiles.contains(file.fileName())) {
-            throw new IllegalStateException(file.fileName() + " is optional, and the core loads it already");
-        }
-        if (!coreFiles.contains(file.loadsAfter())) {
-            throw new IllegalStateException(
-                    file.fileName() + " loads after " + file.loadsAfter() + ", which the core does not load");
+    private static void refuseWhatCoreLoads(List<OptionalLibraryFile> optional, List<String> coreFiles) {
+        for (OptionalLibraryFile file : optional) {
+            if (coreFiles.contains(file.fileName())) {
+                throw new IllegalStateException(file.fileName() + " is optional, and the core loads it already");
+            }
         }
     }
 }

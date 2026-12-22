@@ -38,11 +38,10 @@ class ErrorCategoryFollowsTheCatalogueFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("bytes that are not text, a spec that will not do and rubbish for a decoder are access failures")
-    void filesTheThreeAccessOnesUnderAccess() {
+    @DisplayName("bytes that are not text and a spec that will not do are access failures")
+    void filesTheAccessOnesUnderAccess() {
         assertThat(readTheTypeAndIdOf("to string! #{FF}")).isEqualTo("[Access invalid-utf]");
         assertThat(readTheTypeAndIdOf("make port! 5")).isEqualTo("[Access invalid-spec]");
-        assertThat(readTheTypeAndIdOf("decode 'qoi #{}")).isEqualTo("[Access bad-media]");
     }
 
     @Test

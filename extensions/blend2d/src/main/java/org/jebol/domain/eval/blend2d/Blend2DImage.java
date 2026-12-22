@@ -1,7 +1,7 @@
 package org.jebol.domain.eval.blend2d;
 
-import org.jebol.domain.eval.Qoi;
 import org.jebol.domain.host.ImagePort;
+import org.jebol.optional.imagecodecs.Qoi;
 
 import java.util.Optional;
 import java.util.Set;

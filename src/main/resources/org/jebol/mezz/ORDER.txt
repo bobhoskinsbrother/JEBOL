@@ -46,8 +46,6 @@ mezz-tail.reb
 codec-ar.reb
 codec-der.reb
 codec-crt.reb
-codec-image.reb
-codec-image-ext.reb
 codec-mime-field.reb
 codec-mime-types.reb
 codec-pdb.reb

@@ -1,4 +1,4 @@
-package org.jebol.domain.eval;
+package org.jebol.optional.imagecodecs;
 
 public final class Qoi {
 

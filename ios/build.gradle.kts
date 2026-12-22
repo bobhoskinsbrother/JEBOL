@@ -35,12 +35,14 @@ sourceSets {
 
 dependencies {
     implementation("org.jebol:jebol:3.22.5")
+    implementation("org.jebol:image-codecs:3.22.5")
     compileOnly("org.teavm:teavm-classlib:0.17.1")
     compileOnly("org.teavm:teavm-core:0.17.1")
     compileOnly("org.teavm:teavm-extension-spi:0.17.1")
     compileOnly("org.teavm:teavm-interop:0.17.1")
     compileOnly("org.jetbrains:annotations:24.1.0")
     "jvmImplementation"("org.jebol:jebol:3.22.5")
+    "jvmRuntimeOnly"("org.jebol:image-codecs:3.22.5")
     "jvmImplementation"(testFixtures("org.jebol:jebol:3.22.5"))
     "jvmCompileOnly"("org.teavm:teavm-interop:0.17.1")
 }
@@ -55,20 +57,20 @@ teavm {
     }
 }
 
-val coreResources = layout.projectDirectory.dir("../src/main/resources")
+val libraryRoots = listOf("../src/main/resources", "../optional/image-codecs/src/main/resources")
+    .map { layout.projectDirectory.dir(it) }
 
 val writeResourceList = tasks.register("writeResourceList") {
     group = "build"
     description = "List the library files the native build must carry"
-    val library = fileTree(coreResources.dir("org/jebol"))
-    inputs.files(library).withPropertyName("libraryFiles")
+    val libraryByRoot = libraryRoots.associate { it.asFile to fileTree(it.dir("org/jebol")) }
+    inputs.files(libraryByRoot.values).withPropertyName("libraryFiles")
     val list = layout.buildDirectory.file("generated/resource-list/jebol-resources.txt")
-    val resourcesRoot = coreResources.asFile
     outputs.file(list)
     doLast {
         list.get().asFile.parentFile.mkdirs()
-        list.get().asFile.writeText(library.files
-            .map { it.relativeTo(resourcesRoot).invariantSeparatorsPath }
+        list.get().asFile.writeText(libraryByRoot
+            .flatMap { (root, library) -> library.files.map { it.relativeTo(root).invariantSeparatorsPath } }
             .sorted()
             .joinToString("\n"))
     }
