@@ -1,5 +1,6 @@
 package org.jebol.optional.imagecodecs;
 
+import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.ImageValue;
@@ -20,7 +21,7 @@ class WhatImageDeclaresTest {
     @Test
     @DisplayName("IMAGE declares the refinements and arguments Rebol declares")
     void declaresWhatRebolDeclares() {
-        ImageNative image = new ImageNative();
+        ImageNative image = new ImageNative(new GrantedServices());
 
         assertThat(image.nativeName()).isEqualTo("image");
         assertThat(image.refinementsDeclaredApart()).isEqualTo(Set.of("load", "save", "frame", "as"));

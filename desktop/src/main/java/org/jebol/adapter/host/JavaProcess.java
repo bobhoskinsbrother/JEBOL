@@ -54,6 +54,14 @@ public final class JavaProcess implements ProcessPort {
     }
 
     private ProgramResult startAndRun(Program program) {
+        Optional<String> refused = ShellCommands.findRefusal(
+                program.command(), program.isReadByShell(), isWindows());
+        return refused.isPresent()
+                ? new ProgramResult(0, Optional.empty(), Optional.empty(), Optional.empty(), refused)
+                : startProcess(program);
+    }
+
+    private ProgramResult startProcess(Program program) {
         ProcessBuilder builder = buildProcess(program);
         Process child;
         try {

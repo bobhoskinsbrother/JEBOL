@@ -31,13 +31,13 @@
 
 <div class="tabs">
 <div data-tab="Linux">
-<p>The command line grants every service. Rebol's default SECURE policy then allows reads and writes in the script's folder and <code>~/.rebol/</code>, and asks before any other file access. <code>--root folder</code> restricts file access to that folder.</p>
+<p>The command line grants every service. Rebol's default SECURE policy then allows reads and writes in the script's folder and <code>~/.rebol/</code>, and reads in your home folder. It asks before any other file access. <code>--root folder</code> restricts file access to that folder.</p>
 </div>
 <div data-tab="Mac">
-<p>The command line grants every service. Rebol's default SECURE policy then allows reads and writes in the script's folder and <code>~/.rebol/</code>, and asks before any other file access. <code>--root folder</code> restricts file access to that folder.</p>
+<p>The command line grants every service. Rebol's default SECURE policy then allows reads and writes in the script's folder and <code>~/.rebol/</code>, and reads in your home folder. It asks before any other file access. <code>--root folder</code> restricts file access to that folder.</p>
 </div>
 <div data-tab="Windows">
-<p>The command line grants every service. Rebol's default SECURE policy then allows reads and writes in the script's folder and Rebol's data folder, <code>system/options/data</code>, and asks before any other file access. <code>--root folder</code> restricts file access to that folder.</p>
+<p>The command line grants every service. Rebol's default SECURE policy then allows reads and writes in the script's folder and Rebol's data folder, <code>system/options/data</code>, and reads in your home folder. It asks before any other file access. <code>--root folder</code> restricts file access to that folder.</p>
 </div>
 <div data-tab="Web">
 <p>Available: files, stored in the browser when it provides storage and in memory otherwise; the clipboard; MIDI; http and https, through the browser. Not available: tcp, CALL, the environment, certificates.</p>
@@ -52,11 +52,22 @@
 
 <h2 id="secure">SECURE</h2>
 
-<p>SECURE can only restrict access further, never extend it:</p>
+<p>SECURE sets what the running script can use, within what the host granted:</p>
 
 <pre class="language-rebol">secure [file [allow read throw write]]
 secure [envr throw call throw net throw debug throw]
 secure (compose [file throw (folder) allow])</pre>
+
+<p>A script can change its own policies, so the default policy guards against mistakes and not against a hostile script. To confine code you do not trust, set the policies and then lock them before you run it. No later SECURE call can change them:</p>
+
+<pre class="language-rebol">secure (compose [
+    file throw (folder) allow
+    net throw call throw envr throw browse throw extension throw
+    secure throw
+])
+do %untrusted.reb</pre>
+
+<p>Allowing CALL allows everything, because the program it starts is not held to the policies.</p>
 
 <table>
 <tr><td><code>allow</code></td><td>permits it</td></tr>
@@ -71,7 +82,7 @@ secure (compose [file throw (folder) allow])</pre>
 <tr><td><code>jebol --secure quit</code></td><td>exit status 101</td></tr>
 </table>
 
-<p>SECURE checks reading, writing and opening files and folders, opening tcp and udp ports, CALL, BROWSE, GET-ENV, SET-ENV, PROTECT, TRACE and LOAD-EXTENSION. It does not check DELETE, RENAME or QUERY of a file, SIZE?, EXISTS?, a port already open, or LIST-ENV. A symbolic link is checked against its target. An uncaught violation ends the command line with status 1.</p>
+<p>SECURE checks reading, writing, opening, deleting and renaming files and folders, ECHO, loading and saving with IMAGE, opening tcp and udp ports, looking up a name with <code>dns://</code>, CALL, ending a process, BROWSE, GET-ENV, SET-ENV, LIST-ENV, PROTECT, TRACE and LOAD-EXTENSION. It does not check QUERY of a file, SIZE?, EXISTS? or a port already open. The clipboard, windows, notifications, the camera and the location have no policy: only the host's grants limit them. A symbolic link is checked against its target, except by DELETE and RENAME, which act on the link itself. An uncaught violation ends the command line with status 1.</p>
 
 <h2 id="root">Keeping to one folder</h2>
 

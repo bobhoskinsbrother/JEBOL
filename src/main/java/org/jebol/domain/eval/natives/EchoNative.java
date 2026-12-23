@@ -3,6 +3,7 @@ package org.jebol.domain.eval.natives;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.eval.security.PolicyAccess;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.LogicValue;
@@ -47,6 +48,7 @@ public class EchoNative extends HostNative {
             String path = target instanceof AnyStringValue address
                     ? address.text()
                     : WHERE_TRUE_ECHO_WRITES;
+            evaluator.policies().requireFile(path, PolicyAccess.WRITE);
             FilePort files = evaluator.ports().files();
             return runThroughFileSystem(() -> {
                 files.write(path, new byte[0]);

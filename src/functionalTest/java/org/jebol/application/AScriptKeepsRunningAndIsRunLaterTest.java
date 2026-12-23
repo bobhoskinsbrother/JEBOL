@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -202,6 +203,17 @@ class AScriptKeepsRunningAndIsRunLaterTest {
         void runsAFile() {
             assertThat(answerTo("scheduled-job 'sync [every 15 minutes] [print 1]"))
                     .startsWith("** script error: scheduled-job does not allow block! for its script argument");
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"{sync^/Unit=other.service}", "{sync^M.reb}", "{sync^@.reb}", "{sync^-.reb}"})
+        @DisplayName("refuses a script's name that would add a line to what the system keeps")
+        void refusesControlCharactersInScriptName(String script) {
+            ARecordingBackground background = background();
+
+            assertThat(answerWith(background, "f: to file! " + script
+                    + " e: try [scheduled-job 'sync [every 15 minutes] f] e/id")).isEqualTo("invalid-arg");
+            assertThat(background.listScheduled()).isEmpty();
         }
 
         @Test

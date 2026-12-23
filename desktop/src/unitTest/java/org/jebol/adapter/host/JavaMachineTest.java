@@ -72,7 +72,7 @@ class JavaMachineTest {
         assertThat(launcher).startsWith(directory).isExecutable();
         assertThat(Files.readString(launcher))
                 .startsWith("#!/bin/sh")
-                .contains("org.jebol.adapter.cli.Repl --root \"/srv/root\"")
+                .contains("org.jebol.adapter.cli.Repl --root '/srv/root'")
                 .doesNotContain("--data");
     }
 
@@ -83,7 +83,7 @@ class JavaMachineTest {
 
         Path launcher = launcherPath(machine.launcherFor("/srv/root", "/srv/root/.jebol/"));
 
-        assertThat(Files.readString(launcher)).contains("--data \"/srv/root/.jebol/\"");
+        assertThat(Files.readString(launcher)).contains("--data '/srv/root/.jebol/'");
     }
 
     private Path windowsLauncherIn(Path directory, Value launcher) throws IOException {

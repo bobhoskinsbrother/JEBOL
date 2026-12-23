@@ -12160,11 +12160,12 @@ rule LimitUsageRefusesAnythingElse {
 
 -- === What a script may touch: Rebol's security policies ======
 
--- SECURE is Rebol's own REBOL, borrowed whole from `mezz-secure.reb`, and it
--- writes its decisions into `system/state/policies`. What it cannot do is
--- enforce them: in the C a native that reaches outside asks
--- `Check_Security` or `Secure_Port` first, and that question is what this
--- section is.
+-- SECURE's dialect is Rebol's own REBOL, borrowed in `mezz-secure.reb`. The
+-- policies it makes are kept by the interpreter and not in
+-- `system/state/policies`, where R3 keeps them: a script reads a copy with
+-- POLICIES-IN-FORCE and changes them only through CHANGE-POLICIES, which asks
+-- the policies in force first. A native that reaches outside asks them too,
+-- and that question is what this section is.
 --
 -- **The host's grants are the ceiling and SECURE only narrows beneath it.**
 -- That settles the question of where SECURE's boundary sits. The two are not
@@ -12232,8 +12233,11 @@ rule AClassWithOneTupleHasOnePolicy {
 -- Where it holds a block, the block is pairs of a name or a word and a tuple.
 -- The first pair whose name the subject starts with decides; SECURE sorts the
 -- block longest name first, so the first match is the most specific folder.
--- The match is the C's `Match_Sub_Path`: character by character from the
--- front, so `%/app/` covers `%/app/inside.txt` and does not cover `%/app`.
+-- The match is character by character from the front, so `%/app/` covers
+-- `%/app/inside.txt` and does not cover `%/app`. Where the C's
+-- `Match_Sub_Path` stops there, a name here must also end where a part of the
+-- subject ends: `%/app` covers `%/app/x` and not `%/app-private/x`, and
+-- `tcp://example.com` covers its ports and not `tcp://example.com.other.test`.
 rule TheFirstNameASubjectStartsWithDecides {
     when: CheckPolicy(class, access, subject)
     requires: is_block(the_policies_field(class))
@@ -12286,18 +12290,46 @@ rule AllowLetsTheAccessHappen {
     ensures: the_access_proceeds()
 }
 
--- Ask puts the question to `system/state/confirm-policy`, with the class as a
--- word, the access as one, two or three, and the subject. True allows and
--- anything else throws, as `Trap_Security` reads the answer. Rebol's own
--- confirm-policy refuses without asking where no terminal can answer, which is
--- the case for every script a host embeds.
-rule AskPutsTheQuestionToConfirmPolicy {
+-- Ask puts the question to the person at the terminal, in the box R3's
+-- CONFIRM-POLICY draws. The interpreter asks it itself, so a script can neither
+-- answer it nor change what it says, and control characters in the subject are
+-- shown as question marks. It refuses without asking where no terminal can
+-- answer or the host granted no console, which is the case for every script a
+-- host embeds.
+rule AskPutsTheQuestionToThePerson {
     when: CheckPolicy(class, access, subject)
     requires: the_level_applied() = ask
-    ensures: confirm_policy_applied_to(class, the_index_of(access) + 1, subject)
     ensures:
-        if the_answer_is_true(): the_access_proceeds()
+        if the_person_answers_quit(): the_run_quits_with(101)
+        else if the_person_answers_yes_or_once(): the_access_proceeds()
         else: CallFails(error: security, arg1: the_subject_or_the_class(subject, class))
+}
+
+-- Yes is remembered and once is not. For a file it allows that access to that
+-- path from then on, and for the network everything to that address. Any other
+-- class is asked again.
+rule YesIsRememberedForAFileOrAnAddress {
+    when: CheckPolicy(class, access, subject)
+    requires: the_level_applied() = ask
+    requires: the_person_answers_yes()
+    ensures:
+        if class in {file, net}: the_policies_allow_from_now_on(class, access, subject)
+}
+
+-- Changing the policies is itself checked, as a write to the secure class,
+-- naming what was asked for. So `secure [secure throw]` holds: no later SECURE
+-- changes anything. In R3 it does not, since the refusal is written inside the
+-- branch for ask, and `secure [secure throw]` then `secure [file allow]` works.
+rule ChangingThePoliciesIsCheckedByThePoliciesInForce {
+    when: EvaluateCall(change_policies, policies, asked)
+    ensures: CheckPolicy(secure, write, asked)
+}
+
+-- What a script reads back is a copy, and what it hands over is copied, so
+-- keeping hold of either changes nothing.
+rule APolicyReadBackIsACopy {
+    when: EvaluateCall(policies_in_force)
+    ensures: CallResult(value: a_copy_of(the_policies()))
 }
 
 -- Throw raises `security`, naming the subject, or the class's word where the
@@ -12341,27 +12373,39 @@ rule OpeningAFileChecksTheAccessesItAsksFor {
     ensures: for access in modes: CheckPolicy(file, access, path)
 }
 
--- DELETE, RENAME, QUERY and MODIFY on a file set no mode, so the C's
+-- DELETE and RENAME are writes, RENAME to both of its names.
+--
+-- **This is a deliberate difference from R3.** They set no mode, so the C's
 -- `Secure_Port` checks neither access, and a real 3.22.5 deletes a file one
 -- folder up, or renames a file in its own folder to a name outside it, under
--- the default policy. Agreeing with the C comes first: these pass, and only
--- the host's root -- TheDotsAreWorkedOutAndClampAtTheRoot and
--- ALinkLeavingTheRootIsRefused in spec/embed.allium -- bounds them.
-rule DeletingRenamingAndAskingAboutAFileAreNotChecked {
+-- the default policy.
+--
+-- They act on a link and not on what it leads to, so they are judged by the
+-- folder the name is really in: a link outside that leads inside is refused.
+rule DeletingAndRenamingAreWrites {
     when: file_actor_acts(action, path, modes)
-    requires: action in {delete, rename, query, modify}
+    requires: action in {delete, rename}
+    ensures: for name in the_names_changed_by(action, path):
+        CheckPolicy(file, write, the_place_of_the_name_itself(name))
+}
+
+-- Asking about a file is not checked, as in R3: QUERY, SIZE?, MODIFIED? and
+-- EXISTS?, and MODIFY, which changes nothing in a file.
+rule AskingAboutAFileIsNotChecked {
+    when: file_actor_acts(action, path, modes)
+    requires: action in {query, modify}
     ensures: no_policy_is_consulted()
 }
 
--- ECHO and IMAGE reach files without the file actor, through
--- `Value_To_OS_Path` and the OS directly, so they never meet a policy either:
--- `echo %../echoed.txt` and `image/save %../img.png` both write one folder up
--- in a real 3.22.5 under the default policy. The same agreement with the C,
--- and the same bound: the host's root.
-rule EchoAndImageAreNotChecked {
+-- ECHO writes the file it names, IMAGE/SAVE writes and IMAGE/LOAD reads. In R3
+-- all three reach the file without the file actor and no policy is asked.
+-- IMAGE also needs the host's grant of files.
+rule EchoAndImageAreCheckedAsTheFilesTheyUse {
     when: EvaluateCall(native, path)
     requires: native in {echo, image}
-    ensures: no_policy_is_consulted()
+    ensures:
+        if refinement_asked(load): CheckPolicy(file, read, path)
+        else: CheckPolicy(file, write, path)
 }
 
 -- The directory actor checks every action it has, `Init_Dir_Path` passing its
@@ -12377,16 +12421,77 @@ rule ADirectoryIsCheckedForEveryAction {
 
 -- Opening a tcp or udp port checks net execute, naming the port's address.
 -- HTTP runs over tcp, so `read http://...` is checked through it and names
--- the tcp address. DNS is never checked: p-dns.c has no call.
+-- the tcp address. Looking a name up is checked too, where p-dns.c has no
+-- call: the name asked for goes to a server and can carry anything.
+--
+-- The address is the one connected to, made from the port's host and number.
+-- R3 asks about `spec/ref`, which a script writes, so there
+-- `open [scheme: 'tcp host: "a.test" port: 80 ref: tcp://b.test:80]` is judged
+-- as b.test and connects to a.test.
 rule OpeningANetworkPortChecksNet {
     when: network_port_opens(port)
-    requires: port.scheme in {tcp, udp}
-    ensures: CheckPolicy(net, execute, port.spec.ref)
+    requires: port.scheme in {tcp, udp, dns}
+    ensures: CheckPolicy(net, execute, the_address_reached_by(port))
+}
+
+-- Each datagram is checked, since a port's host can be changed between two.
+rule SendingADatagramChecksNet {
+    when: datagram_sent(port)
+    ensures: CheckPolicy(net, execute, the_address_reached_by(port))
+}
+
+-- In a browser no tcp port opens, so the http port asks, naming the server as
+-- the tcp address it would be. The browser follows a redirect by itself, and
+-- where that leads is not asked about.
+rule TheBrowsersHttpChecksNet {
+    when: page_fetches(url)
+    ensures: CheckPolicy(net, execute, the_tcp_address_of(url))
+}
+
+-- An open file port was checked when it was opened, and stays usable when the
+-- policy is tightened, for that file and those accesses alone. R3 holds the
+-- file open, so pointing the port's `spec/ref` elsewhere changes nothing there.
+-- JEBOL opens the file again by its name, so any other file or access is
+-- checked as if the port were closed.
+rule AnOpenPortIsHeldToTheFileItWasOpenedOn {
+    when: open_file_port_acts(port, access)
+    requires: not (port.path = the_path_checked_at_opening(port)
+        and access in the_accesses_checked_at_opening(port))
+    ensures: CheckPolicy(file, access, port.path)
 }
 
 rule CallChecksCall {
     when: EvaluateCall(call, command)
     ensures: CheckPolicy(call, execute, command)
+}
+
+-- Ending or signalling a process by its number is a call, which R3 does not
+-- check.
+rule EndingAProcessChecksCall {
+    when: EvaluateCall(access_os, field, value)
+    requires: field = pid and refinement_asked(set)
+    ensures: CheckPolicy(call, execute, value)
+}
+
+-- Each string of a block given to CALL is one argument of the program, whatever
+-- is in it. Windows gives a program one line of text, so there an argument
+-- holding a space or a quote is written in quotes with its own escaped, and one
+-- for a batch file, which cmd.exe reads again, so that cmd.exe acts on nothing
+-- in it. An argument the script put in quotes itself, as R3 needs, means what
+-- is between them. R3 joins the strings with spaces.
+rule EachStringOfABlockIsOneArgument {
+    when: EvaluateCall(call, command)
+    requires: is_block(command)
+    requires: not refinement_asked(shell)
+    ensures: the_program_is_given(the_strings_of(command))
+}
+
+-- A batch file cannot be given a new line, which would start another command.
+rule ABatchFileIsRefusedANewLine {
+    when: EvaluateCall(call, command)
+    requires: running_on_windows() and names_a_batch_file(command)
+    requires: some_argument_holds_a_new_line(command)
+    ensures: CallFails(error: call_fail)
 }
 
 rule BrowseChecksBrowse {
@@ -12395,7 +12500,13 @@ rule BrowseChecksBrowse {
 }
 
 -- GET-ENV reads and SET-ENV writes, each naming the variable as it was given:
--- a string stays a string and a word stays a word. LIST-ENV is not checked.
+-- a string stays a string and a word stays a word. LIST-ENV reads them all and
+-- names nothing; R3 does not check it.
+rule ListingTheEnvironmentIsARead {
+    when: EvaluateCall(list_env)
+    ensures: CheckPolicy(envr, read, nothing)
+}
+
 rule TheEnvironmentIsCheckedByName {
     when: EvaluateCall(native, name)
     requires: native in {get_env, set_env}

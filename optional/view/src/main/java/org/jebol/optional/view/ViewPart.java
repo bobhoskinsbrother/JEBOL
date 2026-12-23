@@ -14,7 +14,7 @@ public final class ViewPart implements OptionalNatives {
     }
 
     @Override
-    public List<DefaultNative> make() {
+    public List<DefaultNative> make(GrantedServices granted) {
         return List.of();
     }
 

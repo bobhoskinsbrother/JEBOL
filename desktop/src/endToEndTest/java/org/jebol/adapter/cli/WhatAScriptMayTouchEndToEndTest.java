@@ -145,12 +145,12 @@ class WhatAScriptMayTouchEndToEndTest {
         }
 
         @Test
-        @DisplayName("deleting a file one folder up is not checked, as in R3")
-        void leavesDeletingUpUnchecked() throws IOException {
+        @DisplayName("deleting a file one folder up is refused, where R3 does not check it")
+        void refusesDeletingUp() throws IOException {
             Ran ran = run("delete %../outside.txt");
 
-            assertThat(ran.reported()).isEmpty();
-            assertThat(outsideFile).doesNotExist();
+            assertThat(ran.reported()).contains(describeTheViolationNaming(outsideFile));
+            assertThat(outsideFile).exists();
         }
 
         @Test

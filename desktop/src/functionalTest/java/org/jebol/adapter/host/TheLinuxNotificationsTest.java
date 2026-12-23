@@ -90,8 +90,15 @@ class TheLinuxNotificationsTest {
     }
 
     private AFakeService freedesktopService() {
+        return freedesktopServiceAbleTo("actions", "body");
+    }
+
+    private AFakeService freedesktopServiceAbleTo(String... abilities) {
         AFakeService service = new AFakeService(bus.connect());
         service.connection.serve(FREEDESKTOP_PATH, FREEDESKTOP, call -> {
+            if (call.member().orElse("").equals("GetCapabilities")) {
+                return new DBusConnection.Reply("as", List.of(List.of(abilities)));
+            }
             service.calls.add(call);
             if (call.member().orElse("").equals("Notify")) {
                 long replaces = (Long) call.body().get(1);
@@ -156,6 +163,26 @@ class TheLinuxNotificationsTest {
             DBusMessage notify = service.nextCall();
             assertThat(notify.body().get(4)).isEqualTo("");
             assertThat(notify.body().get(6)).isEqualTo(Map.of());
+        }
+
+        @Test
+        @DisplayName("a desktop that reads a body as markup is sent its characters escaped, and never the title's")
+        void escapesBodyForMarkup() throws InterruptedException {
+            AFakeService service = freedesktopServiceAbleTo("body", "body-markup", "body-hyperlinks");
+            onBus(Optional.empty()).show(new Notification(Notification.keyForUntagged(), "a < b & c",
+                    Optional.of("<a href='http://x.test'>1 < 2 & 3</a>")));
+            DBusMessage notify = service.nextCall();
+            assertThat(notify.body().subList(3, 5)).containsExactly("a < b & c",
+                    "&lt;a href='http://x.test'&gt;1 &lt; 2 &amp; 3&lt;/a&gt;");
+        }
+
+        @Test
+        @DisplayName("and one that does not is sent the body as it is written")
+        void sendsPlainBodyAsWritten() throws InterruptedException {
+            AFakeService service = freedesktopServiceAbleTo("body");
+            onBus(Optional.empty()).show(new Notification(Notification.keyForUntagged(), "Sums",
+                    Optional.of("1 < 2 & 3")));
+            assertThat(service.nextCall().body().get(4)).isEqualTo("1 < 2 & 3");
         }
 
         @Test

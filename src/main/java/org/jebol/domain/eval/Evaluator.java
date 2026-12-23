@@ -49,7 +49,7 @@ public final class Evaluator {
 
     private final Trace trace = new Trace();
 
-    private final PolicyEnforcement policies = new PolicyEnforcement(this);
+    private final PolicyEnforcement policies;
 
     private final Postbox postbox = new Postbox();
 
@@ -216,6 +216,7 @@ public final class Evaluator {
             int checkEvery) {
         this.systemContext = systemContext;
         this.ports = ports;
+        this.policies = new PolicyEnforcement(this);
         this.construction = construction;
         this.makerSource = makerSource;
         this.wording = new ErrorWording(systemContext);

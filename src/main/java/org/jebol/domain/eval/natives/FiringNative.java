@@ -7,8 +7,10 @@ import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BlockValue;
+import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.Parameter;
+import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.WordValue;
 
 import java.util.List;
@@ -39,8 +41,15 @@ public abstract class FiringNative extends BackgroundNative {
             String name = ((AnyWordValue) arguments.get(0)).spelling();
             Firing firing = new Firing(kind, name,
                     TimingDialect.read(kind, (AnyBlockValue) arguments.get(1)),
-                    ((FileValue) arguments.get(2)).text());
+                    readScriptName((FileValue) arguments.get(2)));
             return describe(background.schedule(firing));
         });
+    }
+
+    private static String readScriptName(FileValue script) {
+        if (script.text().chars().anyMatch(Character::isISOControl)) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, script);
+        }
+        return script.text();
     }
 }

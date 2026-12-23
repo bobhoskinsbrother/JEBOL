@@ -4,6 +4,7 @@ import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyStringValue;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BinaryValue;
+import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.Context;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.FileValue;
@@ -11,14 +12,20 @@ import org.jebol.domain.value.Molder;
 import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.TupleValue;
+import org.jebol.domain.value.UrlValue;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.WordValue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 public final class SecurityPolicies {
+
+    private static final TupleValue ALLOWS_ALL = TupleValue.of(0, 0, 0);
+
+    private static final String ENDS_PART_OF_URL = "/:?#";
 
     private final Value policies;
 
@@ -31,6 +38,83 @@ public final class SecurityPolicies {
     public SecurityPolicies(Value policies, boolean fileNamesFoldCase) {
         this.policies = policies;
         this.fileNamesFoldCase = fileNamesFoldCase;
+    }
+
+    static SecurityPolicies allowEverything() {
+        Context fields = Context.root();
+        for (PolicyClass kind : PolicyClass.values()) {
+            fields.register(kind.word(), ALLOWS_ALL);
+        }
+        return new SecurityPolicies(new ObjectValue(fields));
+    }
+
+    static SecurityPolicies copyFrom(Value wanted, boolean fileNamesFoldCase) {
+        return new SecurityPolicies(new SecurityPolicies(wanted, fileNamesFoldCase).copyAsObject(), fileNamesFoldCase);
+    }
+
+    Value copyAsObject() {
+        Context fields = Context.root();
+        for (PolicyClass kind : PolicyClass.values()) {
+            fields.register(kind.word(), copyPolicy(findFieldFor(kind)));
+        }
+        return new ObjectValue(fields);
+    }
+
+    private Value copyPolicy(Value held) {
+        if (held instanceof TupleValue tuple) {
+            return tuple;
+        }
+        if (!(held instanceof AnyBlockValue entries)) {
+            throw refuseAsMalformed(held);
+        }
+        List<Value> copied = new ArrayList<>();
+        for (Value entry : entries.remaining()) {
+            copied.add(switch (entry) {
+                case FileValue file -> FileValue.of(file.text());
+                case UrlValue url -> UrlValue.of(url.text());
+                case WordValue word -> word;
+                case TupleValue tuple -> tuple;
+                default -> throw refuseAsMalformed(entry);
+            });
+        }
+        return BlockValue.of(copied);
+    }
+
+    SecurityPolicies remember(PolicyClass kind, PolicyAccess access, Optional<Value> subject) {
+        if (kind == PolicyClass.FILE && subject.orElse(null) instanceof FileValue file) {
+            TupleValue covering = findTupleFor(kind, subject);
+            int[] levels = {covering.readOctetAt(1), covering.readOctetAt(2), covering.readOctetAt(3)};
+            levels[access.ordinal()] = PolicyLevel.ALLOW.ordinal();
+            return withEntry(kind, file, TupleValue.of(levels));
+        }
+        if (kind == PolicyClass.NET && subject.orElse(null) instanceof UrlValue url) {
+            return withEntry(kind, url, ALLOWS_ALL);
+        }
+        return this;
+    }
+
+    private SecurityPolicies withEntry(PolicyClass kind, AnyStringValue name, TupleValue levels) {
+        Value held = findFieldFor(kind);
+        List<Value> entries = held instanceof AnyBlockValue block
+                ? new ArrayList<>(block.remaining())
+                : new ArrayList<>(List.of(WordValue.of(kind.word()), held));
+        int place = 0;
+        while (place < entries.size() && comesBefore(entries.get(place), name)) {
+            place += 2;
+        }
+        entries.addAll(place, List.of(name, levels));
+        SecurityPolicies remembering = copyFrom(policies, fileNamesFoldCase);
+        ((ObjectValue) remembering.policies).context().ownSlotFor(kind.word()).setValue(BlockValue.of(entries));
+        return remembering;
+    }
+
+    private boolean comesBefore(Value held, AnyStringValue name) {
+        return !(held instanceof AnyStringValue other) || other.text().length() > name.text().length();
+    }
+
+    boolean allowsEvery(PolicyClass kind, PolicyAccess access) {
+        return findFieldFor(kind) instanceof TupleValue
+                && findLevelFor(kind, access, Optional.empty()) == PolicyLevel.ALLOW;
     }
 
     public PolicyLevel findLevelFor(PolicyClass kind, PolicyAccess access, Optional<Value> subject) {
@@ -94,7 +178,16 @@ public final class SecurityPolicies {
                 return false;
             }
         }
-        return true;
+        return named.length == 0 || named.length == asked.length || named[named.length - 1] == '/'
+                || endsPart(name, asked[named.length]);
+    }
+
+    private boolean endsPart(Value name, int next) {
+        return switch (name) {
+            case FileValue file -> next == '/';
+            case UrlValue url -> ENDS_PART_OF_URL.indexOf(next) >= 0;
+            default -> true;
+        };
     }
 
     private boolean isSameCharacter(int named, int asked, boolean foldCase) {

@@ -65,6 +65,8 @@ public final class Ports {
 
     private static final Set<String> SCHEMES_CHECKED_AGAINST_NET_POLICY = Set.of("tcp", "udp");
 
+    private static final Pattern WRITTEN_SLASHES_AT_END = Pattern.compile("/+$");
+
     private static final Pattern WRITTEN_AS_ADDRESS = Pattern.compile("\\d+(\\.\\d+){2,}");
 
     private static final int IPV4_PARTS = 4;
@@ -140,6 +142,39 @@ public final class Ports {
             if (accesses.contains(access)) {
                 evaluator.policies().require(PolicyClass.FILE, access, Optional.of(subject));
             }
+        }
+    }
+
+    public void requireEntryPolicy(String path, Evaluator evaluator) {
+        FilePort files = evaluator.ports().files();
+        Value entry = runThroughFileSystem(() -> FileValue.of(locateEntry(path, files)));
+        evaluator.policies().require(PolicyClass.FILE, PolicyAccess.WRITE, Optional.of(entry));
+    }
+
+    private String locateEntry(String path, FilePort files) {
+        String bare = WRITTEN_SLASHES_AT_END.matcher(path).replaceFirst("");
+        String name = bare.substring(bare.lastIndexOf('/') + 1);
+        if (name.isEmpty() || name.equals(".") || name.equals("..")) {
+            return files.locationFor(path);
+        }
+        String folder = bare.substring(0, bare.length() - name.length());
+        Optional<String> within = locateInsideRoot(folder.isEmpty() ? "./" : folder, files);
+        if (within.isEmpty()) {
+            return files.locationFor(path);
+        }
+        String entry = WRITTEN_SLASHES_AT_END.matcher(within.get()).replaceFirst("") + "/" + name;
+        Optional<String> leadsTo = locateInsideRoot(path, files);
+        String asWritten = path.endsWith("/") || leadsTo.filter(place -> place.endsWith("/")).isPresent()
+                ? entry + "/"
+                : entry;
+        return leadsTo.filter(asWritten::equalsIgnoreCase).orElse(asWritten);
+    }
+
+    private Optional<String> locateInsideRoot(String path, FilePort files) {
+        try {
+            return Optional.of(files.locationFor(path));
+        } catch (FilePort.Denied leadsOutOfRoot) {
+            return Optional.empty();
         }
     }
 
@@ -333,8 +368,18 @@ public final class Ports {
         return host.text().isEmpty() ? Optional.empty() : Optional.of(host.text());
     }
 
+    private void requireNetPolicy(PortValue port, Evaluator evaluator) {
+        UrlValue address = switch (port.schemeName()) {
+            case "tcp" -> TcpPort.addressToOpen(port);
+            case "udp" -> UrlValue.of("udp://" + findHostToSendTo(port) + ":" + portNumber(port));
+            default -> UrlValue.of("dns://" + readHostNamedBy(port));
+        };
+        evaluator.policies().require(PolicyClass.NET, PolicyAccess.EXECUTE, Optional.of(address));
+    }
+
     private Value resolveDnsQuery(PortValue port, Evaluator evaluator) {
         granted.require(HostService.NETWORK);
+        requireNetPolicy(port, evaluator);
         String host = readHostNamedBy(port);
         NetworkPort network = evaluator.ports().network();
         return runThroughNetwork(() -> {
@@ -378,6 +423,8 @@ public final class Ports {
             requireFilePolicy(seekable.path(), evaluator, Set.of(PolicyAccess.READ));
             port.markOpen(true);
             seekable.moveTo(0);
+        } else {
+            evaluator.policies().requireOpenFile(port, seekable.path(), PolicyAccess.READ);
         }
         asked.seek().filter(IntegerValue.class::isInstance)
                 .ifPresent(at -> seekable.moveTo(((IntegerValue) at).magnitude()));
@@ -497,10 +544,7 @@ public final class Ports {
             case "crypt" -> encipherIntoPort(port, data);
             case "file" -> {
                 boolean writtenInOneGo = !port.isOpen();
-                if (writtenInOneGo) {
-                    requireFilePolicy(portPath(port), evaluator, Set.of(PolicyAccess.WRITE));
-                }
-                Value written = new OpenFile(port, evaluator.ports().files(), granted)
+                Value written = new OpenFile(port, evaluator, granted)
                         .write(data, asked.seek(), asked.part(), asked.refinements().contains("append"));
                 if (writtenInOneGo) {
                     finishWriting(portPath(port), evaluator);
@@ -568,7 +612,7 @@ public final class Ports {
     public Value open(PortValue port, Evaluator evaluator, Set<String> refinements) {
         requireServiceForScheme(port.schemeName());
         if (SCHEMES_CHECKED_AGAINST_NET_POLICY.contains(port.schemeName())) {
-            evaluator.policies().require(PolicyClass.NET, PolicyAccess.EXECUTE, Optional.of(portReference(port)));
+            requireNetPolicy(port, evaluator);
         }
         if (port.schemeName().equals("tcp")) {
             return tcpPort.open(port, evaluator);
@@ -655,7 +699,8 @@ public final class Ports {
             makeEmptyFileOrRefuseToOpen(port, path, evaluator);
         }
         seekable.openAt(0, asked.canWrite());
-        letGoOfHeldFile(port);
+        letGoOfHeldFile(port, evaluator);
+        evaluator.policies().rememberOpenFile(port, path, asked.listAccessesItAsksFor());
         try {
             heldFiles.put(port, evaluator.ports().files().holdOpen(path));
         } catch (FilePort.Denied refused) {
@@ -663,7 +708,8 @@ public final class Ports {
         }
     }
 
-    private void letGoOfHeldFile(PortValue port) {
+    private void letGoOfHeldFile(PortValue port, Evaluator evaluator) {
+        evaluator.policies().forgetOpenFile(port);
         FilePort.Held held = heldFiles.remove(port);
         if (held != null) {
             held.close();
@@ -772,7 +818,7 @@ public final class Ports {
         }
         boolean wasWrittenThrough = isFileOpenToWrite(port);
         port.markOpen(false);
-        letGoOfHeldFile(port);
+        letGoOfHeldFile(port, evaluator);
         if (wasWrittenThrough) {
             finishWriting(portPath(port), evaluator);
         }
@@ -843,6 +889,7 @@ public final class Ports {
             default -> throw Raised.of(EvaluationFailure.INVALID_PORT_ARG, data);
         };
         NetworkPort.Datagrams bound = findDatagramsBehind(port);
+        requireNetPolicy(port, evaluator);
         return runThroughNetwork(() -> {
             bound.sendTo(findHostToSendTo(port), portNumber(port), bytes);
             port.setField("data", NoneValue.none());

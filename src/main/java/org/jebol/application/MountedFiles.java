@@ -130,7 +130,7 @@ public final class MountedFiles implements FilePort {
     @Override
     public void rename(String from, String to) {
         boolean fromMount = isInMount(from);
-        String target = ScriptPaths.absolute(ScriptPaths.parent(absolute(from)), to);
+        String target = absolute(to);
         if (fromMount != isMountPath(target)) {
             throw new Denied("cannot-open", "cannot rename " + from + " across " + mountFolder + "'s edge");
         }

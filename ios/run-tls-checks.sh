@@ -27,3 +27,12 @@ if [ "$results" != "$(cat "$checks/checks.txt")" ]; then
 fi
 echo "The TLS checks printed what checks.txt expects:"
 echo "$results"
+silent=$(perl -e 'alarm 120; exec @ARGV or die "cannot run $ARGV[0]: $!"' \
+    xcrun simctl spawn --standalone "$JEBOL_SIMULATOR_DEVICE" "$JEBOL_SIMULATOR_ROOT/jebol" \
+    "$(cat "$checks/silent-client.r3")" "$root" "$root/test-root.pem" 2>&1) || true
+if ! grep -qxF '[let-go-of #(true) after-its-time #(true)]' <<<"$silent"; then
+    echo "A client that never shakes hands was not let go of in its time:"
+    echo "$silent"
+    exit 1
+fi
+echo "A client that never shakes hands is let go of in its time"

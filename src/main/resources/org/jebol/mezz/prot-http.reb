@@ -230,6 +230,24 @@ http-awake: func [event /local port http-port state awake res][
 	res
 ]
 
+without-password: func [
+	"An address as an error or a log can show it"
+	url [url!]
+	/local text start server colon at-sign
+][
+	text: to string! url
+	if all [
+		start: find/tail text "://"
+		server: copy/part start any [find start charset "/?#" tail start]
+		at-sign: find/last server #"@"
+		colon: find server #":"
+		(index? colon) < (index? at-sign)
+	][
+		remove/part skip start (index? colon) - 1 (index? at-sign) - (index? colon)
+	]
+	to url! text
+]
+
 throw-http-error: func [
 	http-port  [port!]
 	error [error! string! block!]
@@ -1034,6 +1052,7 @@ sys/make-scheme [
 				chunk-size: none
 			]
 			spec: port/spec
+			if all [select spec 'pass url? select spec 'ref] [spec/ref: without-password spec/ref]
 			port/state/connection: conn: make port! compose [
 				scheme: (to lit-word! either spec/scheme = 'http ['tcp]['tls])
 				host: spec/host

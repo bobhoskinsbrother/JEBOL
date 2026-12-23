@@ -6,7 +6,6 @@ import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.ports.ActionSentToPort;
 import org.jebol.domain.eval.ports.Ports;
 import org.jebol.domain.eval.RefinedCallable;
-import org.jebol.domain.eval.security.PolicyAccess;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.UrlValue;
@@ -53,8 +52,8 @@ public class DeleteAction extends PortAction {
         }
         granted.require(HostService.FILES);
         ports.refuseWhenFileIsOpen(port, EvaluationFailure.NO_DELETE);
+        ports.requireEntryPolicy(ports.portPath(port), evaluator);
         if (port.schemeName().equals("dir")) {
-            ports.requireFilePolicy(ports.portPath(port), evaluator, Set.of(PolicyAccess.WRITE));
             markDirectoryClosed(port);
         }
         try {

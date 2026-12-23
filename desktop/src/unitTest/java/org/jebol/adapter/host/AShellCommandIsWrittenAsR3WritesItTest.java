@@ -37,12 +37,13 @@ class AShellCommandIsWrittenAsR3WritesItTest {
     }
 
     @Test
-    @DisplayName("and its arguments keep a quote escaped by a backslash, and backslashes before no quote, as Windows reads them")
+    @DisplayName("and its arguments are read as Windows reads them, then written so that they are read the same again")
     void readsArgumentQuotingAsWindowsDoes() {
         List<String> written = ShellCommands.asShellCommand(List.of("""
                 prog "a b" c\\\\d e\\"f "g\\\\" h"""), false, true);
 
-        assertThat(written).containsExactly("prog", "a b", "c\\\\d", "e" + '"' + "f", "g\\", "h");
+        assertThat(written).containsExactly("prog", '"' + "a b" + '"', "c\\\\d",
+                '"' + "e\\" + '"' + "f" + '"', "g\\", "h");
     }
 
     @Test

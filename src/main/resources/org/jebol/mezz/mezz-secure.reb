@@ -14,14 +14,7 @@ REBOL [
 secure: function/with [
 	"Set security policies (use SECURE help for more information)."
 	'policy [word! lit-word! block! unset!] "Set single or multiple policies (or HELP)"
-] append bind [
-
-	"Two funcs bound to private system/state/policies with protect/hide after."
-	set-policies: func [p] [set 'policies p]
-	get-policies: func [] [copy/deep policies]
-
-] system/state [
-
+][
 	if unset? :policy [policy: 'help]
 	if policy = 'none [policy: 'allow] ; note: NONE is a word here (like R2)
 	if policy = 'help [
@@ -43,7 +36,7 @@ secure: function/with [
 		exit
 	]
 	;; Get a deep copy of the current policy object
-	pol-obj: get-policies
+	pol-obj: policies-in-force
 
 	if policy = 'query [
 		out: make block! 2 * length? pol-obj
@@ -65,20 +58,11 @@ secure: function/with [
 		return out
 	]
 
-	;; Check if SECURE is secured:
-	if all [check (n: pol-obj/secure/2) > 0 system/options/boot-level = 'full] [
-		if all [n == 1 not confirm-policy 'secure 2 policy][
-			either n == 2 [
-				cause-error 'access 'security :policy
-			][	quit/return 101 ]
-		]
-	]
-
 	; Bulk-set all policies:
 	if word? policy [
 		n: make-policy 'all policy
 		foreach word words-of pol-obj [set word n]
-		set-policies pol-obj
+		change-policies pol-obj policy
 		exit
 	]
 
@@ -126,13 +110,12 @@ secure: function/with [
 			]
 		]
 	]
-	set-policies pol-obj
+	change-policies pol-obj policy
 	exit
 ][
 	;; Permanent values and sub-functions of SECURE:
 	pol-obj: _                   ;; shared policy object, valid only during `secure` evaluation
 	acts: [allow ask throw quit] ;; policy levels, index-based (0=allow 1=ask 2=throw 3=quit)
-	check: true ;; used to detect, if secure must be checked
 
 	assert-policy: func [tst kind arg] [unless tst [cause-error 'access 'security-error reduce [kind arg]]]
 
@@ -215,78 +198,6 @@ secure: function/with [
 			++ n
 		]
 		blk
-	]
-
-	system/state/confirm-policy: confirm-policy: func [
-		policy [word!]    ;; one of: [file net eval memory secure protect debug envr call browse extension]
-		mode   [integer!] ;; 1=read 2=write 3=execute
-		value ;; e.g. file path or URL
-		/local lines mode-name label action response
-	][
-		unless tty? [return false] ;; Deny automatically if not TTY (no terminal input possible)
-		lines: 4
-		;print ["policy:" mold policy "mode:" mold mode "value:" mold value]
-
-		print "^/^[[91m╔══ Security Request ════════════════════════════╴^[[m"
-		if system/options/script [
-			++ lines
-			print ajoin ["^[[91m╟── Script :^[[m " system/options/script]
-		]
-		mode-name: pick ["READ" "WRITE" "EXECUTE"] mode
-
-		label: if :value [switch policy [
-			file
-			extension ["Path   "]
-			net       ["Host   "]
-			protect
-			envr      ["Target "]
-			call      ["Command"]
-			browse    ["URL    "]
-			secure    ["Policy "]
-		]]
-		action: switch/default policy [
-			file      [reform [mode-name either dir? :value ['directory]['file]]]
-			extension ["IMPORT a native extension"]
-			net       ["CONNECT"]
-			envr      [reform [mode-name "environment variable"]]
-			call      ["EXECUTE an external program"]
-			browse    ["BROWSE open"]
-			secure    ["MODIFY security policy"]
-			protect   [pick [UNPROTECT PROTECT] mode]
-		][  reform [mode-name policy]]
-		print ajoin ["^[[91m╟── Action :^[[m " action]
-
-		if label [
-			++ lines
-			print ajoin ["^[[91m╟── " label ":^[[m " either file? :value [to-local-file value][form value]]
-		]
-		prin  {^[[91m║^/╚══ Allow?  ^[[m No / Yes / Once / Quit (default: no)}
-		until [
-			find "ynqo^M^C" response: read-key
-		]
-		;; clear the confirmati^/on dialog after user's answer
-		prin "^M^[[K" loop lines [prin "^[[1A^[[K"]
-		;; resolve user's response
-		switch response [
-			#"y" [
-				check: off
-				case [
-					all [policy = 'file file? value][
-						secure (compose/deep [(value) [
-							allow (pick [read write execute] mode)
-						]])
-					]
-					all [policy = 'net url? value][
-						secure (compose [(value) allow])
-					]
-				]
-				check: on
-				true
-			]
-			#"o" [ true ]
-			#"n" #"^M" [false]
-			#"q" #"^C" [quit/return 101]
-		]
 	]
 ]
 
