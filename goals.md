@@ -157,8 +157,6 @@ becomes a test with its fix.
 - `secure [file throw]` allows `delete` and `rename`. R3 does the same.
 - *Read only:* a `tls` server puts no limit on how long a client takes over its
   handshake.
-- `spotify` makes the `state` that guards its sign-in with `random`, whose
-  numbers are the same in every run. It has to be `random/secure`.
 
 *In `prot-mysql.reb`*, R3's own client, put to a fake server on 2026-12-22:
 
@@ -178,19 +176,11 @@ becomes a test with its fix.
 - *Read only:* it puts no limit on a reply made of several packets, and a
   field's declared length can run on into the packets after its own.
 
-*Read only, in the other protocols:* `prot-smtp.reb` puts addresses into its
-commands with no check for a line break, and can fetch `http://ifconfig.me/ip`
-for the name it greets with, which tells a stranger's site and trusts its
-answer. `prot-pop3.reb` runs `load` on the server's replies, and what `load`
-does with a hostile one is to be checked. `do-thru` runs a cached script with no
-checksum.
+`do-thru` runs a cached script with no checksum, which the trust page has to say.
 
-**The bundled REBOL files that do input or output**, each to be reviewed:
-`prot-http`, `prot-tls`, `prot-smtp`, `prot-mail`, `prot-pop3`, `prot-mysql`,
-`prot-whois`, `prot-rdap`, `prot-daytime`; and the modules `httpd`,
-`websocket`, `webdriver`, `github`, `spotify`, `thru-cache`, `upgrade`,
-`scheduler`, `prebol` and `identify`. Of the protocols, a search found tests
-that talk to a server for http, TLS and SMTP alone.
+**The bundled REBOL files that do input or output** are all reviewed but
+`prot-mysql`. `webdriver`, `github`, `upgrade`, `scheduler` and `identify` needed
+no change; `prebol` runs `#do` in its input by design, for the trust page.
 
 Defects that turned up beside them, not holes in themselves:
 
@@ -216,7 +206,14 @@ the same numbers in every run, as R3's does
 server, and, in the core's own judge, an authority that may not sign, is confined
 to other names or has a short key, and a demand it does not understand
 (`ACertificateAuthorityJudgesChains`). And an https reply cut short
-(`AReplyOverHttpsIsWholeTest`).
+(`AReplyOverHttpsIsWholeTest`). The mail clients: passwords in the clear, line
+breaks, endless replies and STLS never used
+(`TheMailClientsWithstandAHostileServerTest`,
+`UpgradingAConnectionToTlsFromTheSourceTest`). Postgres, which gave its password
+to any server that asked (`APasswordIsNotSentInTheClearTest`). `rdap`, `whois`,
+`daytime`, `spotify` and `thru-cache` (`ARegistryNamesOnlyItsOwnKindTest`,
+`TheWhoisSchemeFromTheSourceTest`, `TheDaytimeModuleFromTheSourceTest`,
+`TheSpotifySignInTest`, `TheThruCacheFunctionsFromTheSourceTest`).
 
 **Tried and held:** an oversized chunk; blocks, JSON
 and XML nested 200,000 deep; a 1 GB gzip bomb; and XML's external and

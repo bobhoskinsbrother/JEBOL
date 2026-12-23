@@ -18,6 +18,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -82,5 +83,26 @@ class TheWhoisSchemeFromTheSourceTest {
         assertThat(answerFromServerSaying(ANOTHER_NAME_FOR_LOOPBACK,
                 List.of("\nrefer\nwhois: 127.0.0.1\n", "status: ACTIVE\n"))).contains("status: ACTIVE");
         assertThat(queries).containsExactly("example.test", "example.test");
+    }
+
+    @Test
+    @DisplayName("servers that name each other without end are followed five times, and the last answer is given")
+    void followsNoEndlessReferrals() throws IOException {
+        List<String> endless = new ArrayList<>();
+        for (int pair = 0; pair < 30; pair++) {
+            endless.add("\nwhois: 127.0.0.1\n");
+            endless.add("\nwhois: localhost\n");
+        }
+
+        assertThat(answerFromServerSaying(ANOTHER_NAME_FOR_LOOPBACK, endless)).contains("whois: localhost");
+        assertThat(queries).hasSize(6);
+    }
+
+    @Test
+    @DisplayName("a question that holds a line break is refused before it is sent")
+    void refusesSecondLine() {
+        assertThat(answerTo("""
+                failure: try [write whois://127.0.0.1:1 "example.test^M^/evil"]
+                failure/id""")).isEqualTo("invalid-arg");
     }
 }

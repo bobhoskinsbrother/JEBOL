@@ -123,14 +123,14 @@ sys/make-scheme [
 			port [port!]
 			/local spec conn
 		][
-			if open? port [return port]
+			if port? port/extra [return port]
 			port/extra: open as url! ajoin [
 				tcp://
 				any [port/spec/host "time.nist.gov"]
 				#":" port/spec/port
 			]
 			port/extra/awake: :daytime-sync-awake
-			port/extra
+			port
 		]
 		open?: func [port][
 			all [
@@ -152,8 +152,7 @@ sys/make-scheme [
 			]
 		]
 		close: func [port][
-			if open? port [return port]
-			close port/extra
+			if port? port/extra [close port/extra]
 			port/extra: none
 			port
 		]

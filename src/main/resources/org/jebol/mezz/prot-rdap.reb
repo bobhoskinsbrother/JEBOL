@@ -24,6 +24,7 @@ system/options/log/rdap: 1
 result:     make map! []
 rdap-cache: make map! [] ;; used to store already downloaded results
 rdap-que:   make block! 4
+most-links: 10 ;; the most addresses that the answers to one question may add
 rdap-content-type: "application/rdap+json"
 
 read-rdap: function/with [url [url!] /quiet ][
@@ -65,6 +66,8 @@ read-rdap: function/with [url [url!] /quiet ][
 				link/type != "self"
 				none? find result link: to url! link/href
 				none? find rdap-que link
+				find/match link https://
+				most-links > length? rdap-que
 			][
 				append rdap-que link
 			]

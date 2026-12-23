@@ -71,13 +71,44 @@ net-log: func[data /C /S /E /local msg][
 	data
 ]
 
+digit:   system/catalog/bitsets/numeric
+control: charset [#"^@" - #"^_" #"^~"]
+
+one-line: func [
+	"The command as it is sent, unless a line break in it would begin another"
+	cmd arg
+][
+	cmd: ajoin either/only arg [cmd SP arg][cmd]
+	if find cmd control [
+		do make error! [type: 'Access id: 'Protocol arg1: "A POP3 command cannot hold a control character"]
+	]
+	append cmd CRLF
+]
+
+local-address: [
+	"localhost"
+	| "::1"
+	| "127." 1 3 digit #"." 1 3 digit #"." 1 3 digit
+]
+
+may-send-password?: func [
+	"Is the connection encrypted, or on this machine, or did the script say it need not be?"
+	pop3 [port!]
+][
+	to logic! any [
+		'tls = pop3/extra/connection/scheme/name
+		true = pop3/spec/clear-text
+		parse form pop3/spec/host [local-address]
+	]
+]
+
 do-cmd: func[ctx cmd /with arg /local pop3][
 	ctx/command: cmd
 	ctx/argument: arg
 	pop3: ctx/connection/parent
 	clear pop3/data
 	try/with [
-		write ctx/connection to binary! net-log/C ajoin either/only arg [cmd SP arg CRLF][cmd CRLF]
+		write ctx/connection to binary! net-log/C one-line cmd arg
 		if pop3/state <> 'INIT [ pop3/state: 'WRITING ]
 	][
 		ctx/error: system/state/last-error
@@ -90,11 +121,39 @@ do-cmd-hide: func[ctx cmd arg msg /local pop3][
 	clear pop3/data
 	try/with [
 		net-log/C ajoin [cmd SP msg]
-		write ctx/connection to binary! ajoin either/only arg [cmd SP arg CRLF][cmd CRLF]
+		write ctx/connection to binary! one-line cmd arg
 		if pop3/state <> 'INIT [ pop3/state: 'WRITING ]
 	][
 		ctx/error: system/state/last-error
 	]
+]
+
+remove-added-dots: func [
+	"A line that begins with a dot is sent with another before it"
+	data [string!]
+	/local out part
+][
+	if find/match data ".." [remove data]
+	unless find data "^M^/.." [return data]
+	out: make string! length? data
+	parse data [
+		any [copy part to "^M^/.." 4 skip (append append out part "^M^/.")]
+		copy part to end (append out part)
+	]
+	append clear data out
+]
+
+read-counts: func [
+	"The two numbers a server gives for STAT"
+	reply [string!]
+	/local messages bytes
+][
+	unless parse reply [
+		copy messages 1 15 digit some SP copy bytes 1 15 digit opt [SP to end]
+	][
+		do make error! compose [type: 'Access id: 'Protocol arg1: (join "Not the count of a mailbox: " mold copy/part reply 80)]
+	]
+	reduce [to integer! messages to integer! bytes]
 ]
 
 pop3-conn-awake: function [event][
@@ -119,7 +178,7 @@ pop3-conn-awake: function [event][
 		connect [
 			either ctx/command = 'STLS [
 				log-debug 'POP3 "TLS connection established..."
-				do-cmd/with ctx 'AUTH 'PLAIN
+				do-cmd ctx 'CAPA
 				return false
 			][
 				log-debug 'POP3 "Reading server's invitation..."
@@ -148,8 +207,16 @@ pop3-conn-awake: function [event][
 						 opt [copy ok-msg: to CRLF CRLF]
 						response: to end
 					|
-					"-ERR " opt [set err: to CRLF CRLF] to end
+					"-ERR" any SP copy err: [to CRLF | to end] to end
 				]
+				if ctx/command = 'STAT [response: any [ok-msg ""]]
+			]
+			if all [err empty? err] [err: "The server refused the command"]
+			if all [
+				integer? pop3/spec/max-content
+				pop3/spec/max-content < add length? pop3/data length? response
+			][
+				err: "The server's reply is longer than max-content"
 			]
 
 			if err [
@@ -170,8 +237,7 @@ pop3-conn-awake: function [event][
 						switch ctx/command [
 							RETR [
 								if pop3/state <> 'READING [
-									stat: load ok-msg
-									log-info 'POP3 ["Receiving message" ctx/argument "having" stat/1 "bytes."]
+									log-info 'POP3 ["Receiving message" ctx/argument "size:" ok-msg]
 								]
 							]
 							TOP [
@@ -180,8 +246,7 @@ pop3-conn-awake: function [event][
 								]
 							]
 							STAT [
-								stat: load ok-msg
-								log-info 'POP3 ["Mailbox has" stat/1 "messages having" stat/2 "bytes."]
+								log-info 'POP3 ["Messages and their bytes:" ok-msg]
 							]
 							DELE [
 								log-info 'POP3 ["Message" ctx/argument response]
@@ -204,7 +269,10 @@ pop3-conn-awake: function [event][
 						read conn
 						false
 					][
-						if end [clear end]
+						if end [
+							clear end
+							if find [RETR TOP] ctx/command [remove-added-dots pop3/data]
+						]
 						pop3/state: 'READY
 						true
 					]
@@ -218,12 +286,25 @@ pop3-conn-awake: function [event][
 							false
 						]
 						CAPA [
+							append pop3/data response
+							unless parse pop3/data [thru ".^M^/" to end][
+								read conn
+								return false
+							]
+							unless find/match skip tail pop3/data -3 ".^M^/" [
+								read conn
+								return false
+							]
+							response: copy pop3/data
 							ctx/capabilities: split-lines copy response
 							take/last ctx/capabilities ;= removes the trailing dot
 							log-info 'POP3 ["Server accepts: ^[[32m" mold/flat ctx/capabilities]
 							case [
-								all [ctx/start-tls? find response "STLS"] [
+								all ['tls <> conn/scheme/name find response "STLS"] [
 									do-cmd ctx 'STLS
+								]
+								not may-send-password? pop3 [
+									ctx/error: "The server offers no encryption, so the password was not sent"
 								]
 								find response "PLAIN" [
 									do-cmd/with ctx 'AUTH 'PLAIN
@@ -303,6 +384,8 @@ sys/make-scheme [
 	spec: make system/standard/port-spec-net [
 		port:    110
 		timeout: 10
+		max-content: 268435456 ;= the most bytes a reply may have, or none for no limit
+		clear-text: none ;= true to send a password to a server that offers no encryption
 	]
 	awake: func[event /local port type][
 		port: event/port
@@ -348,7 +431,6 @@ sys/make-scheme [
 				argument:
 				error:
 				capabilities: none
-				start-tls?: false ;= no TLS upgrade
 			]
 			port/data: copy ""
 
@@ -360,7 +442,7 @@ sys/make-scheme [
 				port:   spec/port
 				ref:    none
 			]
-			conn/scheme: either 995 == spec/port ['tls]['tcp]
+			conn/scheme: either any [995 == spec/port 'pop3s = port/scheme/name] ['tls]['tcp]
 			;; `ref` is used in logging and errors
             conn/ref: as url! ajoin [conn/scheme "://" spec/host #":" spec/port]
             spec/ref: as url! ajoin ["pop3://" spec/user #"@" spec/host #":" spec/port]
@@ -473,7 +555,7 @@ sys/make-scheme [
 			all [
 				wait [port port/spec/timeout]
 				port/data
-				load port/data
+				read-counts port/data
 			]
 		]
 	]

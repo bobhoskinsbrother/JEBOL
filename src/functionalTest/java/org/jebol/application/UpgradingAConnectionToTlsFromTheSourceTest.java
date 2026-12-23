@@ -2,17 +2,21 @@ package org.jebol.application;
 
 import org.jebol.adapter.host.JavaCertificateAuthority;
 import org.jebol.domain.host.HostService;
+import org.jebol.tls.LocalPop3Server;
 import org.jebol.tls.LocalSmtpServer;
 import org.jebol.tls.LocalTlsServer.Identity;
 import org.jebol.tls.TestCertificates;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -68,6 +72,45 @@ class UpgradingAConnectionToTlsFromTheSourceTest {
                     "EHLO jebol.test", "AUTH PLAIN bWUAbWUAc2VjcmV0", "MAIL FROM: <me@jebol.test>",
                     "RCPT TO: <you@jebol.test>", "DATA", "QUIT");
             assertThat(server.message()).contains("sent inside TLS");
+        }
+    }
+
+    private String readMailFrom(LocalPop3Server server, String scheme) {
+        String source = String.format("""
+                import 'pop3
+                outcome: try [
+                    mailbox: open [scheme: '%s host: "localhost" port: %d user: "me" pass: "secret"]
+                    read mailbox
+                    reduce [length? mailbox pick mailbox 1]
+                ]
+                either error? outcome [reduce [outcome/id outcome/arg1]] [outcome]""", scheme, server.port());
+        Interpreter interpreter = makeAnInterpreterTrustingTheTestRoot();
+        interpreter.defineNewWordsIn(source);
+        return interpreter.display(interpreter.run(source));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"pop3, false", "pop3s, true"})
+    @DisplayName("POP3 reads mail inside TLS, begun by STLS or from the start, and gives no password outside it")
+    void readsMailInsideTls(String scheme, boolean fromTheStart) throws Exception {
+        Identity trusted = new Identity(fixtures.chain("localhost-rsa", "test-intermediate"),
+                fixtures.readTheKey("localhost-rsa-key", "RSA"));
+        try (LocalPop3Server server = new LocalPop3Server(trusted, fromTheStart)) {
+            assertThat(readMailFrom(server, scheme)).isEqualTo("[[2 320] \"Subject: hi^M^/^M^/hello\"]");
+            assertThat(server.commandsInTheClear())
+                    .containsExactlyElementsOf(fromTheStart ? List.of() : List.of("CAPA", "STLS"));
+            assertThat(server.commandsInsideTls())
+                    .containsExactly("CAPA", "AUTH PLAIN", "AG1lAHNlY3JldA==", "STAT", "RETR 1");
+        }
+    }
+
+    @Test
+    @DisplayName("and none at all to a server the host does not trust")
+    void givesNoMailPasswordToAnUntrustedServer() throws Exception {
+        Identity untrusted = new Identity(fixtures.chain("self-signed"), fixtures.readTheKey("localhost-rsa-key", "RSA"));
+        try (LocalPop3Server server = new LocalPop3Server(untrusted, false)) {
+            assertThat(readMailFrom(server, "pop3")).doesNotContain("hello");
+            assertThat(server.commandsInsideTls()).isEmpty();
         }
     }
 

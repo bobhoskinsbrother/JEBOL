@@ -63,6 +63,22 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   empty frame, a fragmented message, and one sent along with the handshake's
   answer are read, where R3 raises an error, wakes too early and drops it.
   `TheWebsocketClientWithstandsAHostileServerTest`.
+- **The mail clients send a password only where it cannot be read on the way,
+  where R3's send it in the clear, on purpose.** Over TLS, to this machine, or
+  with `clear-text: true` in the port's spec; otherwise the port fails with an
+  error that says so. POP3 upgrades with STLS whenever the server offers it, and
+  `smtps` and `pop3s` use TLS on every port. A line break in an address is
+  refused. SMTP does not ask ifconfig.me what to greet with. It also sends without
+  signing in, and returns when the server has taken the message, where R3 raises
+  an error after both; findings 238 and 262.
+  `TheMailClientsWithstandAHostileServerTest`.
+- **The lookup clients follow a server only so far, on purpose.** `whois` goes to
+  at most five servers that an answer names, where R3 goes round for ever; `rdap`
+  goes only to https addresses, and to ten for one question.
+  `TheWhoisSchemeFromTheSourceTest`, `ARegistryNamesOnlyItsOwnKindTest`.
+- **`do-thru` keeps its cache in the data folder, where R3 prefers `TEMP`, on
+  purpose,** since it runs what it finds there.
+  `TheThruCacheFunctionsFromTheSourceTest`.
 - **R3's listening TLS server answers clients here, and answers none in a real
   3.22.5.** Finding 237.
 - **The command line trusts the machine's authorities, and a certificate with

@@ -19,6 +19,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
@@ -292,6 +293,38 @@ class HttpdWithstandsAHostileClientTest {
 
         assertThat(ended).isEqualTo("closed");
         assertStillServes();
+    }
+
+    @Test
+    @DisplayName("a server whose page says it is done stops, and returns what the page gave it")
+    void stopsWhenDone() throws IOException {
+        try (ServerSocket free = new ServerSocket(0)) {
+            port = free.getLocalPort();
+        }
+        CompletableFuture<String> page = CompletableFuture.supplyAsync(this::askUntilServed);
+
+        assertThat(run(String.format("""
+                import 'httpd
+                system/options/log/httpd: 0
+                serve-http [port: %d actor: [
+                    On-Header: func [ctx [object!]] [
+                        ctx/out/status: 200
+                        ctx/out/content: {thank you}
+                        ctx/done?: 'finished
+                    ]
+                ]]""", port))).isEqualTo("finished");
+        assertThat(page.join()).endsWith("thank you");
+    }
+
+    private String askUntilServed() {
+        while (true) {
+            try (Socket client = new Socket("127.0.0.1", port)) {
+                send(client, ASK_FOR_PAGE);
+                return readToTheEnd(client);
+            } catch (IOException notListeningYet) {
+                Thread.onSpinWait();
+            }
+        }
     }
 
     @Nested

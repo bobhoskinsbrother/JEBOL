@@ -520,6 +520,39 @@ rule AWebsocketOpensWithOnlyWhatWasAsked {
     ensures: nothing_is_sent_to(address)
 }
 
+-- The mail clients. A password is sent over TLS, to this machine, or when the
+-- port's spec has clear-text: true. A sign-in that never sends it, as CRAM-MD5
+-- does not, needs none of these.
+rule AMailPasswordIsNotSentInTheClear {
+    when: a_mail_server_asks_for_the_password(run, port)
+    requires: not encrypted(port)
+        and not is_this_machine(host(port))
+        and not port.spec.clear_text
+
+    ensures: the_script_gets(access_error("protocol"))
+    ensures: no_password_is_sent()
+}
+
+-- An address, a POP3 command and the name given in ehlo each fill one line, so
+-- none can add a command of its own.
+rule AMailCommandIsOneLine {
+    when: script_sends_a_mail_command(run, port, command)
+    requires: holds_a_control_character(command)
+
+    ensures: the_script_gets(an_error)
+    ensures: nothing_is_sent_to(host(port))
+}
+
+-- What a server names in its answer is followed only so far: whois five
+-- servers, rdap ten addresses and only over https.
+rule ALookupFollowsAServerOnlySoFar {
+    when: an_answer_names_another_server(run, port, address)
+    requires: followed_so_far(port) >= the_most_followed(scheme(port))
+        or (scheme(port) = "rdap" and scheme(address) != "https")
+
+    ensures: nothing_is_sent_to(address)
+}
+
 ------------------------------------------------------------
 -- Pictures
 ------------------------------------------------------------

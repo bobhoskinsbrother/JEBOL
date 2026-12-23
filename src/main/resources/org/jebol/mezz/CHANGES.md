@@ -108,6 +108,32 @@ the prelude instead.
     answer the next request.
   - **A reply of no declared length** is an error over https when the TLS port's
     `cut-short` says the connection went before the server ended the session.
+- **`prot-smtp.reb`, `prot-pop3.reb` and `prot-mail.reb`** are hardened against a
+  hostile server and a hostile address. TheMailClientsWithstandAHostileServerTest
+  and UpgradingAConnectionToTlsFromTheSourceTest pin the edits.
+  - **Addresses, commands and `ehlo`** with a control character are refused, and
+    so is an address for SMTP with an angle bracket. SEND-EMAIL writes an
+    attachment's name in base64, so that it cannot add a header.
+  - **A password** goes only over TLS, to this machine, or with `clear-text: true`
+    in the spec. CRAM-MD5, which does not send it, needs none of these. POP3 uses
+    STLS whenever the server offers it. `smtps` and `pop3s` begin with TLS on any
+    port.
+  - **Replies** are gathered until whole and up to 65,536 bytes; a POP3 message up
+    to `max-content`, 268,435,456 bytes. LENGTH? of a POP3 port reads the server's
+    two numbers without LOAD.
+  - **SMTP greets** with `ehlo`, or `system/options/domain-name`, or
+    `[127.0.0.1]`, and does not ask ifconfig.me for an address. It sends without
+    signing in when no user is given, ends every line with CR LF, doubles a line's
+    first dot, and returns once the server has taken the message.
+  - **A Message-ID** is written in base 16, since base 36 is in the full build
+    alone.
+- **`prot-rdap.reb`** follows only https addresses that a registry's answer names,
+  and at most ten for one question. ARegistryNamesOnlyItsOwnKindTest.
+- **`prot-whois.reb`,** in the `whois` optional part, follows at most five servers
+  that an answer names, and refuses a question with a control character.
+- **`prot-daytime.reb`,** in the `daytime` optional part: CLOSE closes the
+  connection, where it returned without doing so; READ of an open port uses the
+  connection it has, where it made a second; and OPEN returns the port itself.
 - **`mezz-banner.reb`** identifies the JEBOL port and links to JEBOL's
   source. Keep these edits and the upstream copyright and licence notices
   when taking a newer copy.
@@ -141,7 +167,7 @@ the prelude instead.
   otherwise call a LAYOUT nothing defines. Keep the edit. It also adds
   SIZE-CLASS?, Android's three size classes for a window's width.
 
-And four outside this folder, because nowhere else records a borrowed file that
+And six outside this folder, because nowhere else records a borrowed file that
 differs from Rebol's:
 
 - **`modules/unicode-utils.reb`:** the checkout's copy closes its
@@ -182,6 +208,17 @@ differs from Rebol's:
   - **A websocket** is refused to another site's page, and closed on a frame that
     is unmasked or too long. A frame that has only partly arrived is waited for,
     and a reply of 126 bytes has the right length, which it did not.
+  - **A page that sets `ctx/done?`** ends SERVE-HTTP however late its request
+    came: the server's CLOSE goes through the system port, so WAIT sees it, where
+    calling the awake function left SERVE-HTTP waiting on a closed port.
+- **`modules/spotify.reb`** makes the sign-in's `state` and PKCE verifier from 32
+  bytes of RANDOM/SECURE each, sends a `state` with a client's secret as well as
+  without one, shows the browser nothing that it sent, and logs no part of the
+  token. It calls SERVE-HTTP through the imported module, whose word was not
+  visible to it. TheSpotifySignInTest.
+- **`modules/thru-cache.reb`** keeps its cache in the data folder, and in `TEMP`
+  only when there is none: DO-THRU runs what is in the cache, and others may write
+  to a shared `TEMP`. TheThruCacheFunctionsFromTheSourceTest.
 - **`modules/r3-gui.reb`,** the 2010 R3 GUI, version 0.2.1, from the body of
   http://www.rebol.com/r3/gui.r. It is not a module and is not in
   `system/modules`; LOAD-GUI reads it. TheGuiTheBuildCarriesFromTheSourceTest,

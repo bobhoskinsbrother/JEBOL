@@ -1110,7 +1110,7 @@ sys/make-scheme [
 		if all [ctx/done? zero? length? clients][
 			log-more "Server's job done, closing initiated"
 			ctx/parent/data: ctx/done?
-			Awake-Server make event! [type: 'CLOSE port: ctx/parent]
+			insert system/ports/system make event! [type: 'CLOSE port: ctx/parent]
 		]
 	]
 
