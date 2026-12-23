@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -64,8 +63,8 @@ class TheDaytimeModuleFromTheSourceTest {
     private static void sendTo(ServerSocket server, String line) {
         try (Socket client = server.accept()) {
             client.getOutputStream().write(line.getBytes(StandardCharsets.US_ASCII));
-        } catch (IOException unanswered) {
-            throw new UncheckedIOException(unanswered);
+        } catch (IOException clientHasGone) {
+            return;
         }
     }
 

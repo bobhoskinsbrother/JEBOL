@@ -3,6 +3,7 @@ package org.jebol.optional.whois;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
+import org.jebol.application.TestThreads;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
 import org.jebol.tls.Ipv4Loopback;
@@ -13,7 +14,6 @@ import org.junit.jupiter.api.Timeout;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -46,21 +46,27 @@ class TheWhoisSchemeFromTheSourceTest {
 
     private String answerFromServerSaying(String host, List<String> answers) throws IOException {
         try (ServerSocket server = new ServerSocket(0, answers.size(), Ipv4Loopback.address())) {
-            Thread serving = new Thread(() -> answers.forEach(answer -> serveOne(server, answer)), "whois-server");
-            serving.setDaemon(true);
-            serving.start();
+            TestThreads.start(() -> serveUntilClosed(server, answers));
             return answerTo(String.format("write whois://%s:%d {example.test}", host, server.getLocalPort()));
         }
     }
 
-    private void serveOne(ServerSocket server, String answer) {
+    private void serveUntilClosed(ServerSocket server, List<String> answers) {
+        try {
+            for (String answer : answers) {
+                serveOne(server, answer);
+            }
+        } catch (IOException closed) {
+            return;
+        }
+    }
+
+    private void serveOne(ServerSocket server, String answer) throws IOException {
         try (Socket client = server.accept();
              BufferedReader asked = new BufferedReader(
                      new InputStreamReader(client.getInputStream(), StandardCharsets.US_ASCII))) {
             queries.add(asked.readLine());
             client.getOutputStream().write(answer.getBytes(StandardCharsets.US_ASCII));
-        } catch (IOException unanswered) {
-            throw new UncheckedIOException(unanswered);
         }
     }
 

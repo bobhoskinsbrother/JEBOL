@@ -116,13 +116,14 @@ class AndroidPortsThroughRebolTest {
     }
 
     @Test
-    @DisplayName("the carried files read beneath the store, and a script's own file of the same name shadows one")
+    @DisplayName("the carried files read beneath the store, and a script can neither write over one nor delete it")
     void carriedFilesReadBeneath() {
         Interpreter interpreter = app();
 
         assertThat(run(interpreter, "{carried util} = read/string %lib/util.reb")).isEqualTo("#(true)");
-        assertThat(run(interpreter, "write %main.reb {mine} {mine} = read/string %main.reb")).isEqualTo("#(true)");
-        assertThat(run(interpreter, "sort read %/")).contains("%lib/", "%main.reb", "%tmp/");
+        assertThat(run(interpreter, "write %mine.reb {mine} {mine} = read/string %mine.reb")).isEqualTo("#(true)");
+        assertThat(run(interpreter, "sort read %/")).contains("%lib/", "%main.reb", "%mine.reb", "%tmp/");
+        assertThat(run(interpreter, "e: try [write %main.reb {mine}] e/id = 'read-only")).isEqualTo("#(true)");
         assertThat(run(interpreter, "e: try [delete %lib/util.reb] e/id = 'read-only")).isEqualTo("#(true)");
     }
 
