@@ -1534,7 +1534,7 @@ locate-extension: function [
 ]
 
 jebol-extensions: [
-	blend2d blurhash brotli bzip2 deflate easing mathpresso postgres sqlite zlib-ng zstd
+	blend2d blurhash brotli bzip2 deflate easing mathpresso postgres sqlite vault zlib-ng zstd
 ]
 
 in-this-build?: function [

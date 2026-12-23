@@ -38,7 +38,7 @@ class TheTwoJarsEndToEndTest {
     private static final String FULL = "jebol.fullJar";
     private static final Path EXTENSIONS = Path.of("extensions");
     private static final List<String> EVERY_EXTENSION = List.of("blend2d", "blurhash", "brotli", "bzip2", "deflate",
-            "easing", "mathpresso", "postgres", "sqlite", "zlib-ng", "zstd");
+            "easing", "mathpresso", "postgres", "sqlite", "vault", "zlib-ng", "zstd");
 
     @TempDir
     Path directory;

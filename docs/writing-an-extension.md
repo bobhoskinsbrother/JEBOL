@@ -606,7 +606,7 @@ one implements `WebExtensionProvider`, because a site finds it through
 between the two behind an interface of your own, as `SqliteEngine` is, and
 build the commands once.
 
-**Running it.** JEBOL's own eleven are found when their folder is beside
+**Running it.** JEBOL's own twelve are found when their folder is beside
 `jebol-core` or `jebol-full`, because both name them in their manifest. Put any
 other extension's jar on the class path; `java -jar` ignores `-cp`:
 
@@ -630,9 +630,13 @@ separated by commas.
 **Adding one to JEBOL's own.** Name it in `EXTENSIONS` in `buildSrc`, which the
 two jars' manifests and `requires` in `app.reb` are made from, and in
 `jebol-extensions` in `sys-load.reb`, from which `import` says which jar to add.
-A test holds the two lists to each other. The nine that need no library are
-compiled into the site too (`EXTENSIONS_THE_SITE_CARRIES`), since a page has no
-way to add a jar.
+A test holds the two lists to each other. The nine R3 names are compiled into the
+site too (`EXTENSIONS_THE_SITE_CARRIES`), since a page has no way to add a jar, and
+the distribution carries those that need no library from outside JEBOL
+(`EXTENSIONS_WITH_NO_OUTSIDE_LIBRARY`).
+
+An extension can be written in REBOL alone: give it no commands, a header and a
+script. `extensions/vault/` is one.
 
 **Testing it.** The plugin gives the project `src/unitTest`,
 `src/functionalTest` and `src/endToEndTest`, run by `unitTests`,
