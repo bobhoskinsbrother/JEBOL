@@ -1,6 +1,7 @@
 package org.jebol.domain.eval.ports;
 
 import org.jebol.domain.eval.Evaluator;
+import org.jebol.domain.eval.LeftOpen;
 import org.jebol.domain.eval.Postbox;
 import org.jebol.domain.host.NetworkPort;
 import org.jebol.domain.host.PausePort;
@@ -68,7 +69,7 @@ public final class TcpPort {
                 connecting.address = readListeningAddress(port);
                 connecting.listener = runThroughNetwork(() -> network.listen(connecting.address, number, client -> {
                     PortEvents events = new PortEvents(evaluator);
-                    connecting.accepted.add(new Accepted(client, events));
+                    connecting.keepUntilTaken(new Accepted(client, events));
                     events.post(port, "accept");
                     return events;
                 }));
@@ -178,17 +179,19 @@ public final class TcpPort {
         return value instanceof PortValue port && port.schemeName().equals("tcp");
     }
 
-    public static Value takeAccepted(PortValue listening, Value position) {
+    public static Value takeAccepted(PortValue listening, Value position, LeftOpen leftOpen) {
+        Connecting connecting = findConnectingBehind(listening)
+                .filter(Connecting::isOpen)
+                .orElseThrow(() -> Raised.of(EvaluationFailure.NOT_OPEN, listening.reference()));
         if (!(position instanceof IntegerValue(long index)) || index != 1) {
             throw Raised.of(EvaluationFailure.OUT_OF_RANGE, position);
         }
-        return takeAccepted(listening);
+        PortValue client = takeAccepted(listening, connecting);
+        leftOpen.rememberPort(client);
+        return client;
     }
 
-    private static Value takeAccepted(PortValue listening) {
-        Connecting connecting = findConnectingBehind(listening)
-                .filter(found -> found.listener != null)
-                .orElseThrow(() -> Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(1)));
+    private static PortValue takeAccepted(PortValue listening, Connecting connecting) {
         Accepted next = connecting.accepted.poll();
         if (next == null) {
             throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(1));
@@ -321,8 +324,22 @@ public final class TcpPort {
         private volatile NetworkPort.Connection connection;
         private volatile NetworkPort.Listener listener;
         private final Queue<Accepted> accepted = new ConcurrentLinkedQueue<>();
+        private volatile boolean closed;
         private boolean open;
         private boolean connected;
+
+        private void keepUntilTaken(Accepted client) {
+            accepted.add(client);
+            if (closed) {
+                closeUntakenClients();
+            }
+        }
+
+        private void closeUntakenClients() {
+            for (Accepted client = accepted.poll(); client != null; client = accepted.poll()) {
+                client.connection().close();
+            }
+        }
 
         private void markOpen() {
             open = true;
@@ -348,6 +365,8 @@ public final class TcpPort {
             if (listener != null) {
                 listener.close();
             }
+            closed = true;
+            closeUntakenClients();
         }
 
         private NetworkPort.Endpoints endpoints() {

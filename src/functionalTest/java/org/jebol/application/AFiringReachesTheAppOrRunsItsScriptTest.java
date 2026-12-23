@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -120,6 +121,22 @@ class AFiringReachesTheAppOrRunsItsScriptTest {
         assertThat(built).containsExactly("headless");
         assertThat(read(folder.resolve("ran.txt"))).isEqualTo("[job sync]");
         assertThat(firings.takeFired()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the interpreter a firing's script ran in is closed once the script ends")
+    void itsInterpreterIsClosed(@TempDir Path folder) throws Exception {
+        write(folder.resolve("sync.reb"), "write %ran.txt {once}");
+        AKeptSchedule background = scheduling(new AKeptSchedule(), "sync", "sync.reb");
+        AtomicReference<Interpreter> used = new AtomicReference<>();
+
+        firings.dispatch(new Fired(Firing.Kind.JOB, "sync"), background, () -> {
+            used.set(headlessIn(folder, background).get());
+            return used.get();
+        });
+
+        assertThat(read(folder.resolve("ran.txt"))).isEqualTo("once");
+        assertThat(used.get().isClosed()).isTrue();
     }
 
     @Test

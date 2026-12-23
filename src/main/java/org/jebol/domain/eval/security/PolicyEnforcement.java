@@ -3,6 +3,7 @@ package org.jebol.domain.eval.security;
 import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.QuitRequested;
 import org.jebol.domain.host.FilePort;
+import org.jebol.domain.value.Context;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.IntegerValue;
@@ -31,7 +32,7 @@ public final class PolicyEnforcement {
     private record OpenedFile(FileValue location, Set<PolicyAccess> cleared) {
     }
 
-    private final Map<PortValue, OpenedFile> openFiles = new IdentityHashMap<>();
+    private final Map<Context, OpenedFile> openFiles = new IdentityHashMap<>();
 
     public PolicyEnforcement(Evaluator evaluator) {
         this.evaluator = evaluator;
@@ -60,11 +61,11 @@ public final class PolicyEnforcement {
     }
 
     public void rememberOpenFile(PortValue port, String path, Set<PolicyAccess> cleared) {
-        openFiles.put(port, new OpenedFile(locate(path), Set.copyOf(cleared)));
+        openFiles.put(port.context(), new OpenedFile(locate(path), Set.copyOf(cleared)));
     }
 
     public void forgetOpenFile(PortValue port) {
-        openFiles.remove(port);
+        openFiles.remove(port.context());
     }
 
     public void requireOpenFile(PortValue port, String path, PolicyAccess access) {
@@ -72,7 +73,7 @@ public final class PolicyEnforcement {
             return;
         }
         FileValue location = locate(path);
-        OpenedFile opened = openFiles.get(port);
+        OpenedFile opened = openFiles.get(port.context());
         if (opened == null || !opened.cleared().contains(access) || !opened.location().equals(location)) {
             require(PolicyClass.FILE, access, Optional.of(location));
         }

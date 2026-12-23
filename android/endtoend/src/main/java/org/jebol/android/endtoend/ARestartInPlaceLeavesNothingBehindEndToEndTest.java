@@ -55,6 +55,23 @@ class ARestartInPlaceLeavesNothingBehindEndToEndTest {
     }
 
     @Test
+    @DisplayName("a server the last script left listening gives up its port to the next")
+    void aRestartFreesTheServersPort() {
+        String listening = """
+                server: open tcp://:8093
+                print "listening"
+                do-events
+                """;
+        TheApp app = TheApp.runningScript(listening);
+        assertThat(app.waitForLineStarting("listening", PATIENCE)).isEqualTo("listening");
+
+        app.restartWith(listening);
+
+        assertThat(app.waitForLineStarting("listening", PATIENCE)).isEqualTo("listening");
+        assertThat(app.printedAsErrors()).isEmpty();
+    }
+
+    @Test
     @DisplayName("a restart that comes while the last script is still starting ends that script all the same")
     void aRestartDuringStartingStillRestarts() {
         TheApp app = TheApp.launchedAfresh("""

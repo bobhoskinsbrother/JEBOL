@@ -34,13 +34,12 @@ public class PickAction extends PickingNative implements ActionValue {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) ->
-                pick(arguments.get(0), arguments.get(1));
+                TcpPort.isTcp(arguments.get(0))
+                        ? TcpPort.takeAccepted((PortValue) arguments.get(0), arguments.get(1), evaluator.leftOpen())
+                        : pick(arguments.get(0), arguments.get(1));
     }
 
     private Value pick(Value subject, Value selector) {
-        if (TcpPort.isTcp(subject)) {
-            return TcpPort.takeAccepted((PortValue) subject, selector);
-        }
         if (subject instanceof PortValue port && port.findEventQueue().isPresent()) {
             return pickBy(port.findEventQueue().orElseThrow(), selector);
         }

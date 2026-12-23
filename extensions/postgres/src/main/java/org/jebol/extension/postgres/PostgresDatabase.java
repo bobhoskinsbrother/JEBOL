@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-final class PostgresDatabase {
+final class PostgresDatabase implements AutoCloseable {
 
     private static final Cleaner FORGOTTEN = Cleaner.create();
 
@@ -55,6 +55,11 @@ final class PostgresDatabase {
 
     void close(Command call) {
         session.close(call);
+    }
+
+    @Override
+    public void close() {
+        session.closeWithoutWaiting();
     }
 
     QueryAnswer runScript(Command call, String sql) {

@@ -119,7 +119,8 @@ public class DoNative extends DefaultNative {
     private Value handToHost(TaskValue task, Evaluator evaluator) {
         TaskPort tasks = evaluator.ports().tasks();
         if (tasks.runsBodies()) {
-            tasks.runBody(Crossing.prepare(task.body()), evaluator.findOutput());
+            evaluator.leftOpen().rememberTask(
+                    tasks.runBody(Crossing.prepare(task.body()), evaluator.findOutput()));
         }
         return task;
     }

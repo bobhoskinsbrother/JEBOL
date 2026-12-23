@@ -8,6 +8,7 @@ import org.jebol.domain.value.*;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 /**
@@ -20,15 +21,20 @@ import java.util.function.Supplier;
  * threads is a mistake this class does not defend against and does not make
  * safe.
  *
- * <p>The exception is {@link #cancel()}, which is meant to be called from
- * another thread and does nothing but set a flag the running script notices.
+ * <p>The exceptions are {@link #cancel()}, {@link #escape()} and
+ * {@link #close()}, which any thread may call.
  *
  * <p>Nothing here throws for anything a script can do. Failing, running too
  * long and nesting too deep all arrive as a {@link ScriptOutcome}, because a
  * host that had to catch a throwable to learn a script misbehaved could not
  * tell that apart from a bug in JEBOL.
  */
-public final class Interpreter {
+public final class Interpreter implements AutoCloseable {
+
+    private static final Duration PATIENCE_WITH_CLOSING_PORT = Duration.ofSeconds(1);
+    private static final Duration PATIENCE_WITH_CLOSING_EVERY_PORT = Duration.ofSeconds(10);
+
+    private static final String HOST_CLOSED_INTERPRETER = "the host closed the interpreter";
 
     private static final int CONSOLE_PRINT_MAX_LENGTH = 500;
     private static final int CONSOLE_PRINT_MAX_ERROR_LENGTH = 640;
@@ -52,8 +58,11 @@ public final class Interpreter {
     private final HostPorts ports;
     private final AtomicBoolean cancellationRequested = new AtomicBoolean();
     private final AtomicBoolean escapeRequested = new AtomicBoolean();
+    private final AtomicReference<Life> life = new AtomicReference<>(Life.IDLE);
     private volatile long deadlineNanos = Long.MAX_VALUE;
     private final List<ExtensionReport> extensionReports;
+
+    private enum Life { IDLE, RUNNING, CLOSING, CLOSED }
 
     private static final Set<String> WORDS_OF_USER_ALONE = Set.of("rebol", "lib-local");
 
@@ -234,8 +243,84 @@ public final class Interpreter {
                 : UnsetValue.unset();
     }
 
-
     private ScriptOutcome concludeWithinBounds(Supplier<Outcome> evaluating) {
+        return runUnlessClosed(() -> concludeRun(evaluating), this::concludeAsClosed);
+    }
+
+    private <T> T runUnlessClosed(Supplier<T> running, Supplier<T> whenClosed) {
+        if (life.compareAndSet(Life.IDLE, Life.RUNNING)) {
+            try {
+                return running.get();
+            } finally {
+                endRun();
+            }
+        }
+        return life.get() == Life.RUNNING ? running.get() : whenClosed.get();
+    }
+
+    private void endRun() {
+        if (!life.compareAndSet(Life.RUNNING, Life.IDLE)) {
+            life.set(Life.CLOSED);
+            letGo();
+        }
+    }
+
+    private ScriptOutcome concludeAsClosed() {
+        Stopped closed = new Stopped(HOST_CLOSED_INTERPRETER);
+        return new ScriptOutcome(concludeFrom(closed), reportStoppedRun(closed), Duration.ZERO);
+    }
+
+    /**
+     * Ends the script under way, if there is one, and lets go of what this interpreter's scripts left
+     * open: their ports, their tasks and what an extension holds behind a handle that can be closed.
+     * Nothing runs in it afterwards; a run concludes as {@link Conclusion#CANCELLED}.
+     *
+     * <p>Never waits for a script. With one under way this returns at once, and the thread running it
+     * lets go before its run returns. Any thread may call it, and calling it twice does nothing more.
+     */
+    @Override
+    public void close() {
+        for (Life now = life.get(); now == Life.IDLE || now == Life.RUNNING; now = life.get()) {
+            if (now == Life.IDLE && life.compareAndSet(Life.IDLE, Life.CLOSED)) {
+                letGo();
+            } else if (now == Life.RUNNING && life.compareAndSet(Life.RUNNING, Life.CLOSING)) {
+                ports.pause().wake();
+            }
+        }
+    }
+
+    public boolean isClosed() {
+        return life.get() == Life.CLOSED;
+    }
+
+    private void letGo() {
+        LeftOpen leftOpen = evaluator.leftOpen();
+        leftOpen.endTasks();
+        long patienceEnds = System.nanoTime() + PATIENCE_WITH_CLOSING_EVERY_PORT.toNanos();
+        for (Optional<PortValue> port = leftOpen.takeNewestPort(); port.isPresent();
+                port = leftOpen.takeNewestPort()) {
+            closePort(port.get(), patienceEnds);
+        }
+        leftOpen.closeWhatHandlesHold();
+    }
+
+    private void closePort(PortValue port, long patienceEnds) {
+        long startedAt = System.nanoTime();
+        if (startedAt >= patienceEnds && port.actorWrittenInRebol().isPresent()) {
+            return;
+        }
+        cancellationRequested.set(false);
+        escapeRequested.set(false);
+        deadlineNanos = Math.min(startedAt + PATIENCE_WITH_CLOSING_PORT.toNanos(),
+                Math.max(patienceEnds, startedAt + 1));
+        try {
+            evaluator.closePortOrLeaveIt(port);
+        } finally {
+            deadlineNanos = Long.MAX_VALUE;
+        }
+    }
+
+    private ScriptOutcome concludeRun(Supplier<Outcome> evaluating) {
         cancellationRequested.set(false);
         escapeRequested.set(false);
         evaluator.ports().screen().acceptPendingReports();
@@ -280,6 +365,10 @@ public final class Interpreter {
     }
 
     public Step runNext(String source) {
+        return runUnlessClosed(() -> takeStep(source), () -> new Step(concludeAsClosed(), ""));
+    }
+
+    private Step takeStep(String source) {
         cancellationRequested.set(false);
         escapeRequested.set(false);
         evaluator.ports().screen().acceptPendingReports();
@@ -358,6 +447,9 @@ public final class Interpreter {
         }
         if (cancellationRequested.get()) {
             return Optional.of("the host asked the script to stop");
+        }
+        if (life.get() == Life.CLOSING) {
+            return Optional.of(HOST_CLOSED_INTERPRETER);
         }
         return Optional.empty();
     }

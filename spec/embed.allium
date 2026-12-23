@@ -427,6 +427,11 @@ entity Interpreter {
     -- host until one says otherwise.
     http: HttpPort?
 
+    -- Set once, when the host closes the interpreter, and never cleared: a
+    -- request to cancel is forgotten when the next run begins, so a host that
+    -- is finished with an interpreter needs one that is not.
+    closed: Boolean
+
     runs: ScriptRun with interpreter = this
     active_runs: runs where status = running
 
@@ -485,6 +490,12 @@ config {
     default_time_limit: Duration = 5.seconds
     default_maximum_nesting: Integer = 10_000
     default_check_every: Integer = 1_000
+
+    -- How long a port's own CLOSE may take when its interpreter is closed,
+    -- and how long all of those written in REBOL may take together. A mail
+    -- server that has stopped answering must not hold up the host.
+    patience_with_closing_a_port: Duration = 1.seconds
+    patience_with_closing_every_port: Duration = 10.seconds
 }
 
 ------------------------------------------------------------
@@ -1066,6 +1077,57 @@ rule QuitEndsTheRunWithoutEndingTheHost {
         -- choose whether there is one.
 }
 
+-- === Closing: what a host does when it is finished with one ==
+
+-- A host may close an interpreter from any thread, and closing never waits:
+-- an app's own screen thread must not stand still for a script. A run under
+-- way ends as cancelled at the evaluator's next check, and the thread that
+-- was running it lets go of what the script held before it hands the outcome
+-- back. With no run under way the closing thread does it. Closing twice is
+-- closing once.
+rule ClosingAnInterpreterEndsItsRun {
+    when: CloseInterpreter(interpreter)
+    requires: not interpreter.closed
+    ensures: interpreter.closed = true
+    ensures: for run in interpreter.active_runs:
+        run.cancellation_requested = true
+    ensures: InterpreterLetsGo(interpreter)
+}
+
+rule AClosedInterpreterRunsNothing {
+    when: Run(interpreter, source_text)
+    requires: interpreter.closed
+    ensures: the_run_concludes_as_cancelled_with_nothing_evaluated(interpreter)
+}
+
+-- What a script opened and did not close is closed for it: a server's socket
+-- and its clients, a file, a camera, a mail connection. The newest is closed
+-- first, because a port opened by another port's OPEN is closed by that
+-- port's CLOSE: an https port says goodbye over its tcp port, so it cannot
+-- be the second to go.
+rule WhatAScriptLeftOpenIsClosed {
+    when: InterpreterLetsGo(interpreter)
+    ensures: every_port_left_open_is_sent_close_newest_first(interpreter)
+    ensures: every_task_it_started_is_closed(interpreter)
+    ensures: whatever_an_extension_holds_behind_a_handle_is_closed_if_it_can_be(interpreter)
+
+    @guidance
+        -- A program started by CALL is left running, as QUIT leaves one. The
+        -- host's own services, its screen among them, are the host's to end.
+        --
+        -- What a handle holds is remembered weakly. A script that forgets a
+        -- handle may have it collected, and an extension may be waiting for
+        -- exactly that to let go of what the handle held.
+}
+
+-- A CLOSE that raises, quits or never returns stops itself and no other.
+rule OnePortDoesNotKeepTheOthersOpen {
+    when: InterpreterLetsGo(interpreter)
+    ensures: a_close_running_past(config.patience_with_closing_a_port) = stopped
+    ensures: closes_written_in_rebol_after(config.patience_with_closing_every_port) = left_out
+    ensures: the_ports_beneath_them_are_closed_all_the_same(interpreter)
+}
+
 -- === Extensions: what a library adds ========================
 
 -- One way in. A host function used to be a nameless native set in the
@@ -1361,6 +1423,7 @@ surface Embedding {
         Run(host, interpreter, source_text)
         RunNext(host, interpreter, source_text)
         Cancel(host, interpreter)
+        CloseInterpreter(interpreter)
         EscapeRaised(run)
         ConsoleModeSwitched(mode, on)
         AskForExtensions(host, interpreter)

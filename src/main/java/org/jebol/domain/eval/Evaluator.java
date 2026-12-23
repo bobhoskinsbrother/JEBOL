@@ -53,6 +53,8 @@ public final class Evaluator {
 
     private final Postbox postbox = new Postbox();
 
+    private final LeftOpen leftOpen = new LeftOpen();
+
     private int extensionsNumbered;
 
     private static final String EVENT_CALLBACK_IS = "callback";
@@ -364,6 +366,20 @@ public final class Evaluator {
                     systemContext.findSystemFunctionNamed(systemFunction), List.of())));
         } catch (Raised raised) {
             return new Outcome.Raised(raised.error());
+        }
+    }
+
+    public LeftOpen leftOpen() {
+        return leftOpen;
+    }
+
+    public boolean closePortOrLeaveIt(PortValue port) {
+        try {
+            runUnsignalled(() -> applyFunction(
+                    systemContext.findSystemFunctionNamed("close"), List.of(port)));
+            return true;
+        } catch (Raised | QuitRequested | HaltRequested | Stopped wouldNotClose) {
+            return false;
         }
     }
 

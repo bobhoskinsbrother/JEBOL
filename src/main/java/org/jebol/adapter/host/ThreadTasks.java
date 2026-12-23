@@ -20,9 +20,28 @@ public final class ThreadTasks implements TaskPort {
     }
 
     @Override
-    public void runBody(Crossing body, OutputPort output) {
+    public Started runBody(Crossing body, OutputPort output) {
         Interpreter interpreter = Interpreter.createOn(childPorts.get(), output, bounds.withoutTimeLimit());
         Crossing.CrossedCopy copy = interpreter.receive(body);
-        DaemonThreads.start("jebol-task", () -> interpreter.runReceived(copy));
+        DaemonThreads.start("jebol-task", () -> runThenClose(interpreter, copy));
+        return new Started() {
+            @Override
+            public void end() {
+                interpreter.close();
+            }
+
+            @Override
+            public boolean hasEnded() {
+                return interpreter.isClosed();
+            }
+        };
+    }
+
+    private static void runThenClose(Interpreter interpreter, Crossing.CrossedCopy copy) {
+        try {
+            interpreter.runReceived(copy);
+        } finally {
+            interpreter.close();
+        }
     }
 }
