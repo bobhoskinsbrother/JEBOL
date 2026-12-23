@@ -320,6 +320,52 @@ rule WhatIsNotTheAppIsNotCarried {
     ensures: no_project_folder_is_carried(platform)
 }
 
+-- A site keeps its page, its program and its icons beside the app's files, and
+-- a phone's package keeps app.json there. The app's file of the same name is
+-- left out, so a script that asks for it is told there is none, where it would
+-- otherwise read the package's.
+rule AFileThePackageHasOfItsOwnIsLeftOut {
+    when: a_task_packages(platform, declaration)
+    requires: is_shared(name) or is_in_overlay(platform, name)
+    requires: the_package_has_its_own(platform, name)
+
+    ensures: not_carried(platform, name)
+    ensures: the_build_warns_of(name)
+}
+
+------------------------------------------------------------
+-- Running the app while it is written
+------------------------------------------------------------
+
+-- `runApp` starts dev-server.allium's command on the app's directory with the
+-- product, the extensions and the icon app.reb declares, and makes no package.
+-- What the app writes is kept in the build's folder, as a packaged app keeps it
+-- out of what it carries.
+rule TheRunTaskRunsTheAppAsItIsPackaged {
+    when: the_run_task_runs(declaration, options)
+    requires: not options.web
+
+    ensures: the_dev_command_runs_with(declaration.product, declaration.requires, declaration.icon)
+    ensures: is_kept_between_runs("build/jebol/run/files")
+}
+
+-- `runApp --web` makes the site as TheWebPackage has it, apart from the one
+-- packageWeb makes, and runs the app on its page.
+rule TheRunTaskCanRunTheAppOnItsPage {
+    when: the_run_task_runs(declaration, options)
+    requires: options.web
+
+    ensures: a_site_is_made_in("build/jebol/run/site", declaration)
+    ensures: the_dev_command_serves_the_page_of("build/jebol/run/site")
+}
+
+-- Stopping the build stops what it started.
+rule WhatTheRunTaskStartedEndsWithTheBuild {
+    when: the_build_is_stopped(task)
+
+    ensures: the_dev_command_ends(task)
+}
+
 ------------------------------------------------------------
 -- Packages
 ------------------------------------------------------------

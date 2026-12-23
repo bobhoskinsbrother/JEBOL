@@ -42,6 +42,31 @@ java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
 <tr><td><code>--serve</code></td><td>serves the app and runs nothing. Run it with <code>jebol</code> and the address printed</td></tr>
 </table>
 
+<h2 id="run-app">With the build tools</h2>
+
+<p>An app that is built with the <a href="apps.html">build tools</a> has a task for it, and needs no jar of its own:</p>
+
+<pre class="language-bash">./gradlew runApp         # in windows
+./gradlew runApp --web   # in the browser</pre>
+
+<p>The app runs with the product and extensions its <code>app.reb</code> names. What it writes goes in <code>build/jebol/run/files</code>, not among its own files. <code>--port 4400</code> and <code>--screen=web</code> do what they do above.</p>
+
+<h2 id="web">In the browser</h2>
+
+<p><code>--screen=web</code> runs the app here and only shows it on a page. To run it in the browser itself, as its website does, use <code>runApp --web</code> and open the address it prints. Without the build tools, name the site <code>packageWeb</code> made:</p>
+
+<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --site build/jebol/web/site my-app/</pre>
+
+<p>The page is the site's and the files are the ones in the app's folder. On each save the page loads again and the app starts from the beginning.</p>
+
+<ul>
+<li>A script that does not load is shown in the browser's console as well as the terminal, and the page carries on.</li>
+<li>A new file in the app's folder loads the page again too.</li>
+<li>A page with unsaved work loads again without asking.</li>
+<li>Files the app wrote are kept in the browser, and are read instead of the app's own files of the same name. The browser keeps them by address, so give <code>--port</code> to have them the next time you run the command.</li>
+<li>After a change to <code>app.reb</code>, stop and run <code>runApp --web</code> again.</li>
+</ul>
+
 <h2 id="reload">What a save does</h2>
 
 <ul>

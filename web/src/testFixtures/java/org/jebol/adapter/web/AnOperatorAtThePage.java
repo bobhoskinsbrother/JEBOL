@@ -441,6 +441,11 @@ public final class AnOperatorAtThePage implements AutoCloseable {
                 () -> readOutput().stream().anyMatch(each -> each.contains(fragment)));
     }
 
+    public void waitUntilErrorOutputHas(String fragment) {
+        waitUntil("the page reported " + fragment,
+                () -> readErrorOutput().stream().anyMatch(each -> each.contains(fragment)));
+    }
+
     public void waitUntilTypingIsNamed(String heading) {
         waitUntil("the form's typing was named " + heading, () -> !browser.findElements(By.id("jebol-typing")).isEmpty()
                 && heading.equals(browser.findElement(By.id("jebol-typing")).getDomAttribute("aria-label")));

@@ -17,38 +17,13 @@ ones below the line wait until those are done.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
 
-### 29. Hot reload, and a script's own files from its url
-
-There are build tools, which package an app, and nothing yet that runs one
-while it is being written. This is that server, and the reload it makes
-possible. The debugger (goal 24) and goal 7's session share the running
-session it keeps, so it is built first and with them in mind. The owner agreed
-this plan on 2026-12-23.
-
-**Done:** a script's files come from its url, the dev server, and reload on the
-desktop, in a window or on a `--screen=web` page (decision 101).
-
-**What is left:**
-
-4. *Reload in the browser*, the same way, for an app that runs in the page
-   itself, as a packaged website does. Phones come later.
-5. *Ready for the debugger.* A reload happens where the evaluator already
-   checks whether to stop, which is where a breakpoint will pause it, and a
-   breakpoint is kept by file and line so that it outlives a reload.
-
-**Where the server lives.** In the dev tools jar of goal 7, beside the build
-tools and not in them, so `jebol-core` and `jebol-full` do not grow. Alone, it
-is pointed at a script or a folder and needs no Gradle project. The build
-tools get one task that starts the same server and reads `app.reb`, so an app
-runs with the extensions and settings it is packaged with.
-
-**Done when** editing a file of an app that runs in the browser shows on its
-page without starting it again by hand, as it does on the desktop.
-
 ### 24. Stepping and breakpoints
 
 R3 does not have them. The owner, 2026-12-23: the debugger and hot reload work
-tightly together, and hot reload comes first.
+tightly together. Hot reload is there (decision 101), and the debugger joins the
+session it keeps: a reload stops a run where the evaluator already checks
+whether to stop, which is where a breakpoint pauses it, and a breakpoint is kept
+by file and line so that it outlives a reload.
 
 **One debugger, with two ways in.** Editors use the Debug Adapter Protocol:
 IntelliJ IDEA through the LSP4IJ plugin, CLion and PyCharm themselves, and
@@ -394,8 +369,11 @@ measure in 1, and the guide shows how a script shows a stream.
 
 JEBOL's side is 1 and 2. The rest is one executable jar taking JEBOL's jar as
 its one dependency, in a project of its own beside `devtools/`, which is the
-Gradle plugin that packages apps (decision 78). Goals 29 and 24 come first and
-start that jar: the dev server, then the debugger.
+Gradle plugin that packages apps (decision 78). That jar is `jebol-dev.jar`,
+which has the dev server (decision 101). Goal 24 comes first and adds the
+debugger to it.
+
+A change to an app that runs on a phone does not reload it there yet.
 
 **The manual and an example**
 

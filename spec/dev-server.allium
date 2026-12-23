@@ -89,11 +89,12 @@ rule AFileIsServedAsItIsNow {
 
 -- The rest is as though it were not there: a file outside the folder, which a
 -- path that climbs or a link would lead to; a file or folder whose name begins
--- with a dot, such as `.git` and `.env`; and a signing key. What the file
--- really is decides, so a link's name does not disguise it.
+-- with a dot, such as `.git` and `.env`; and a signing key, known by the ending
+-- of its name. What the file really is decides, so a link's name does not
+-- disguise it.
 --
--- A script asking for one is told there is no such file, as it is once the app
--- is packaged without it.
+-- A script asking for one is told there is no such file, as it is for a key or
+-- `.env` once the app is packaged without it.
 rule AFileThatIsNotTheAppsIsNotThere {
     when: a_file_is_asked_for(server, path)
     requires: not is_one_of_the_apps_files(server.folder, path)
@@ -191,10 +192,30 @@ rule TheCommandCanServeAlone {
     ensures: prints_each_changed_file_as_it_changes()
 }
 
+-- `--site build/jebol/web/site my-app` runs the app in the browser itself, on
+-- the page it is packaged with, where `--screen=web` runs it here and only
+-- shows it there. The folder named is a site packaging.allium's TheWebPackage
+-- made: it brings the page, the program and what app.reb declares, and the
+-- app's own files are given from the app's folder, as they are now.
+--
+-- Nothing runs on this machine, so jebol's switches and the app's arguments
+-- have nothing to act on, and are refused.
+rule TheCommandCanRunTheAppOnItsOwnPage {
+    when: the_dev_command_is_given(path, options)
+    requires: is_a_packaged_site(options.site)
+    requires: is_a_folder(path)
+
+    ensures: DevServer.created(folder: path, port: options.port otherwise any_free_port())
+    ensures: prints(the_address_of_the_page())
+    ensures: DevSession.created(server: the_server_created(), screen: none)
+}
+
 -- Said before anything is served, with exit status 2.
 rule AMisusedDevCommandIsRefused {
     when: the_dev_command_is_given(path, options)
     requires: not is_an_app_or_a_script(path) or port_is_taken(options.port)
+        or (exists options.site and not is_a_packaged_site(options.site))
+        or (exists options.site and jebol_was_given_anything_else(options))
 
     ensures: says_why()
     ensures: nothing_is_served()
@@ -293,4 +314,90 @@ rule AReloadedAppKeepsItsWindows {
     ensures: each_window_opened_takes_the_oldest_standing_frame(session)
     ensures: frames_not_taken_are_closed_once_the_run_has_a_window_and_waits(session)
     ensures: nothing_pressed_or_typed_before_reaches_the_new_run(session)
+}
+
+------------------------------------------------------------
+-- Reloading a page the app runs in
+------------------------------------------------------------
+
+-- The page fetches every file app.json lists before the app starts, so the
+-- list is the app's folder as it is when the page asks: of the files this
+-- server gives at all, the ones a new package would carry. The web's own copy
+-- of a file, in `web/files`, is given in place of the app's, as
+-- packaging.allium has it. A copy an editor keeps beside the file it is
+-- writing, `main.reb~` or `#main.reb#`, is no file of the app's.
+rule APageIsGivenTheAppsFilesAsTheyAre {
+    when: a_file_is_asked_for(server, path)
+    requires: serves_a_site(server)
+    requires: a_package_would_carry(server.folder, path)
+
+    ensures: gives(contents_now(server.folder, the_webs_own_copy_or_the_apps(path)))
+}
+
+rule APagesListOfFilesIsMadeWhenItIsAskedFor {
+    when: a_file_is_asked_for(server, path)
+    requires: serves_a_site(server)
+    requires: path = "app.json"
+
+    ensures: gives(the_sites_own_naming(the_files_a_package_would_carry_now(server.folder)))
+}
+
+-- What the site has of its own is the page, the program and the icons. It also
+-- has the app's files as they were when it was made, and those are never
+-- given: one that has gone from the folder since is not there.
+rule APageIsGivenTheRestOfItsSite {
+    when: a_file_is_asked_for(server, path)
+    requires: serves_a_site(server)
+    requires: is_the_sites_own(server, path)
+
+    ensures: gives(contents_now(the_site_of(server), path))
+}
+
+-- Every file the page is given is watched, and so is the list: a page that was
+-- given every file has not got one that is added. A file that has gone is no
+-- change, as it is none to an app that runs here.
+rule AFileAddedIsAChangeToAPage {
+    when: a_file_joins_the_list(server, path)
+    requires: serves_a_site(server)
+
+    ensures: reports_changed(server, path)
+}
+
+-- The page is told, and starts itself again, which is a new run of the app
+-- with nothing of the one before it but what that one saved in the browser's
+-- store. A page that would ask before it is left is not asked.
+--
+-- Every page open on the server is told, and one that was still fetching when
+-- the file changed, or that was open on a server since started again on the
+-- same port, is told as soon as it listens.
+rule AReloadStartsThePageAfresh {
+    when: a_file_changes(session, path)
+    requires: serves_a_site(session.server)
+    requires: can_be_loaded(path)
+
+    ensures: every_open_page_starts_again(session.server)
+    ensures: prints_what_changed(path)
+}
+
+-- app.reb is not given to a page: what it declares went into the site when that
+-- was made.
+rule AChangedDeclarationNeedsANewSite {
+    when: a_file_changes(session, path)
+    requires: serves_a_site(session.server)
+    requires: path = "app.reb"
+
+    ensures: says_the_site_is_to_be_made_again()
+    ensures: every_open_page_carries_on(session.server)
+}
+
+-- An app on a page prints to the browser's console, so the error is there as
+-- well as where the command was given.
+rule AScriptThatDoesNotLoadIsShownOnThePage {
+    when: a_file_changes(session, path)
+    requires: serves_a_site(session.server)
+    requires: is_a_script(path)
+    requires: not can_be_loaded(path)
+
+    ensures: every_open_page_carries_on(session.server)
+    ensures: the_browsers_console_shows_the_error_with(path, the_line_it_is_on)
 }

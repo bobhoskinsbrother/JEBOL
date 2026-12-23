@@ -63,6 +63,10 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
             rename { "jebol-$product.jar" }
         }
     }
+    from(project(":dev").tasks.named("devJar")) {
+        into("runtime/desktop")
+        rename { "jebol-dev.jar" }
+    }
     EXTENSIONS.forEach { extension ->
         from(project(":extensions:$extension").tasks.named("assembleExtension")) {
             into("runtime/extensions/$extension/jvm")

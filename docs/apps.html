@@ -75,6 +75,8 @@ plugins {
 
 <p><code>./gradlew :devtools:publishDevtools</code> in JEBOL puts the plugin in <code>build/devtools-repo</code>.</p>
 
+<p><code>./gradlew runApp</code> runs the app and <a href="developing.html">starts it again as you save its files</a>.</p>
+
 <h2 id="packages">Making the packages</h2>
 
 <p><code>generateProjects</code> writes each platform's project into the app's folder once; they are yours to edit. A platform's own copy of a script goes in its <code>files/</code> folder. <code>packageAll</code> builds every package this machine can; <code>-Pjebol.skip=android</code> skips one. Packages are written to <code>build/jebol/</code>.</p>
@@ -105,6 +107,8 @@ plugins {
 <p>An app's bundled files are read-only on every platform. Files it writes are stored separately and take precedence over a bundled file of the same name. Both appear under <code>%/</code>. A bundled script, a <code>.reb</code>, <code>.r3</code> or <code>.r</code> file, cannot be replaced: writing to it is an error.</p>
 
 <p>Everything in the app's folder goes into the package, where anyone who has the app can read it; a site's files are public. Signing keys (<code>.jks</code>, <code>.keystore</code>, <code>.p12</code>, <code>.pfx</code>, <code>.p8</code>, <code>.mobileprovision</code> and the one <code>android-signing.properties</code> names), the signing files themselves and <code>.env</code> files are left out. Keep other secrets out of the folder.</p>
+
+<p>A site has files of its own, such as <code>index.html</code> and <code>app.json</code>. An app's file with the same name and place is left out, and the build says so. In an Android or iOS package that is <code>app.json</code> alone.</p>
 
 <h2 id="service">Services</h2>
 

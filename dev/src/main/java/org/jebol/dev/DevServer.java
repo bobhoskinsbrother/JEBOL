@@ -31,13 +31,17 @@ public final class DevServer implements AutoCloseable {
     private static final String LOOPBACK_NAME = "127.0.0.1";
     private static final Set<String> READING = Set.of("GET", "HEAD");
     private static final Set<String> SITES_OF_OUR_OWN = Set.of("same-origin", "none");
+    private static final String TOP = "/";
+    private static final String START = "start=";
+    private static final byte[] LISTENING = ": listening\n\n".getBytes(StandardCharsets.UTF_8);
+    private static final String PAGE_CONTENT = "text/html; charset=utf-8";
     private static final String UNKNOWN_CONTENT = "application/octet-stream";
     private static final Map<String, String> CONTENT_BY_ENDING = Map.ofEntries(
             Map.entry("reb", "text/plain; charset=utf-8"),
             Map.entry("r3", "text/plain; charset=utf-8"),
             Map.entry("r", "text/plain; charset=utf-8"),
             Map.entry("txt", "text/plain; charset=utf-8"),
-            Map.entry("html", "text/html; charset=utf-8"),
+            Map.entry("html", PAGE_CONTENT),
             Map.entry("css", "text/css; charset=utf-8"),
             Map.entry("js", "text/javascript; charset=utf-8"),
             Map.entry("json", "application/json"),
@@ -54,22 +58,49 @@ public final class DevServer implements AutoCloseable {
     private final ExecutorService serving = Executors.newVirtualThreadPerTaskExecutor();
     private final ServedFolder folder;
     private final WatchedFiles watched;
+    private final Optional<DevSite> site;
 
-    private DevServer(HttpServer server, ServedFolder folder, WatchedFiles watched) {
+    private DevServer(HttpServer server, ServedFolder folder, WatchedFiles watched, Optional<DevSite> site) {
         this.server = server;
         this.folder = folder;
         this.watched = watched;
+        this.site = site;
     }
 
     public static DevServer serve(Path folder, int port) throws IOException {
+        return start(folder, Optional.empty(), port);
+    }
+
+    static DevServer servePage(Path folder, Path site, int port) throws IOException {
+        return start(folder, Optional.of(site), port);
+    }
+
+    private static DevServer start(Path folder, Optional<Path> siteFolder, int port) throws IOException {
         ServedFolder served = ServedFolder.at(folder);
-        HttpServer listening = HttpServer.create(
-                new InetSocketAddress(InetAddress.getByAddress(LOOPBACK_NAME, LOOPBACK), port), 0);
-        DevServer started = new DevServer(listening, served, new WatchedFiles(served));
-        listening.createContext("/", started::answer);
-        listening.setExecutor(started.serving);
-        listening.start();
-        return started;
+        WatchedFiles watched = new WatchedFiles(served);
+        try {
+            Optional<DevSite> site = siteFolder.isPresent()
+                    ? Optional.of(DevSite.at(siteFolder.get(), watched))
+                    : Optional.empty();
+            HttpServer listening = HttpServer.create(
+                    new InetSocketAddress(InetAddress.getByAddress(LOOPBACK_NAME, LOOPBACK), port), 0);
+            DevServer started = new DevServer(listening, served, watched, site);
+            listening.createContext(TOP, started::answer);
+            listening.setExecutor(started.serving);
+            listening.start();
+            return started;
+        } catch (IOException | IllegalArgumentException notStarted) {
+            watched.close();
+            throw notStarted;
+        }
+    }
+
+    void startPagesAgain() {
+        site.ifPresent(DevSite::startPagesAgain);
+    }
+
+    void showProblem(String problem) {
+        site.ifPresent(shown -> shown.showProblem(problem));
     }
 
     public void reportChangesTo(Consumer<List<String>> report) {
@@ -148,25 +179,40 @@ public final class DevServer implements AutoCloseable {
             } else if (!READING.contains(exchange.getRequestMethod())) {
                 exchange.getResponseHeaders().set("Allow", String.join(", ", "GET", "HEAD"));
                 refuse(exchange, 405, "this server only hands files over");
+            } else if (site.isPresent() && exchange.getRequestURI().getPath().equals(DevSite.CHANGES)) {
+                tellOfChanges(exchange, site.get());
             } else {
                 giveFile(exchange);
             }
         }
     }
 
+    private static void tellOfChanges(HttpExchange exchange, DevSite site) throws IOException {
+        String asked = Optional.ofNullable(exchange.getRequestURI().getQuery()).orElse("");
+        exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        exchange.sendResponseHeaders(200, 0);
+        try (OutputStream page = exchange.getResponseBody()) {
+            page.write(LISTENING);
+            page.flush();
+            site.tell(asked.startsWith(START) ? asked.substring(START.length()) : asked, page);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private boolean isFromThisMachinesOwn(Headers headers) {
         String host = Optional.ofNullable(headers.getFirst("Host")).orElse("").toLowerCase(Locale.ROOT);
-        String site = headers.getFirst("Sec-Fetch-Site");
+        String asker = headers.getFirst("Sec-Fetch-Site");
         return (host.equals(LOOPBACK_NAME + ":" + port()) || host.equals("localhost:" + port()))
-                && (site == null || SITES_OF_OUR_OWN.contains(site));
+                && (asker == null || SITES_OF_OUR_OWN.contains(asker));
     }
 
     private void giveFile(HttpExchange exchange) throws IOException {
         String asked = exchange.getRequestURI().getPath();
-        Optional<Path> file = folder.locate(asked);
         Optional<byte[]> contents;
         try {
-            contents = file.isPresent() ? watched.read(file.get()) : Optional.empty();
+            contents = read(asked);
         } catch (IOException unreadable) {
             refuse(exchange, 500, asked + " could not be read: " + unreadable.getMessage());
             return;
@@ -175,7 +221,15 @@ public final class DevServer implements AutoCloseable {
             refuse(exchange, 404, "there is no " + asked);
             return;
         }
-        respond(exchange, 200, contentOf(asked), contents.get());
+        respond(exchange, 200, asked.equals(TOP) ? PAGE_CONTENT : contentOf(asked), contents.get());
+    }
+
+    private Optional<byte[]> read(String asked) throws IOException {
+        if (site.isPresent()) {
+            return site.get().read(asked.substring(TOP.length()));
+        }
+        Optional<Path> file = folder.locate(asked);
+        return file.isPresent() ? watched.read(file.get()) : Optional.empty();
     }
 
     private static void refuse(HttpExchange exchange, int status, String why) throws IOException {

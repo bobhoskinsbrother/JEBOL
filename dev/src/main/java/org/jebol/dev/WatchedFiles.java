@@ -10,14 +10,15 @@ import java.nio.file.WatchService;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -34,6 +35,7 @@ final class WatchedFiles implements AutoCloseable {
     private final WatchService folders;
     private final Map<Path, String> checksums = new LinkedHashMap<>();
     private final Set<Path> writtenByApp = new HashSet<>();
+    private Optional<Set<Path>> listed = Optional.empty();
     private volatile Consumer<List<String>> reportChanges = names -> {
     };
 
@@ -57,12 +59,23 @@ final class WatchedFiles implements AutoCloseable {
     synchronized Optional<byte[]> read(Path file) throws IOException {
         watchFoldersAbove(file);
         if (!served.isServed(file)) {
-            remember(file, checksums.getOrDefault(file, NOT_THERE));
+            remember(file, NOT_THERE);
             return Optional.empty();
         }
         byte[] contents = Files.readAllBytes(file);
         remember(file, checksum(contents));
         return Optional.of(contents);
+    }
+
+    synchronized Set<String> listForPage() throws IOException {
+        SortedMap<String, Path> files = served.listForPage(this::watchFolder);
+        listed = Optional.of(new HashSet<>(files.values()));
+        return files.keySet();
+    }
+
+    Optional<byte[]> readForPage(String name) throws IOException {
+        Optional<Path> file = served.locateForPage(name);
+        return file.isPresent() ? read(file.get()) : Optional.empty();
     }
 
     synchronized void wasRead(Path hostPath, byte[] contents) {
@@ -86,7 +99,7 @@ final class WatchedFiles implements AutoCloseable {
 
     private void remember(Path file, String checksum) {
         if (!writtenByApp.contains(file)) {
-            checksums.put(file, checksum);
+            checksums.putIfAbsent(file, checksum);
         }
     }
 
@@ -119,7 +132,7 @@ final class WatchedFiles implements AutoCloseable {
     }
 
     private synchronized List<String> findChanged() {
-        List<String> changed = new ArrayList<>();
+        Set<String> changed = new LinkedHashSet<>();
         checksums.replaceAll((file, before) -> {
             watchFoldersAbove(file);
             String now = checksumNow(file).orElse(before);
@@ -128,7 +141,17 @@ final class WatchedFiles implements AutoCloseable {
             }
             return now;
         });
-        return changed;
+        listed.ifPresent(before -> changed.addAll(findAdded(before)));
+        return List.copyOf(changed);
+    }
+
+    private List<String> findAdded(Set<Path> before) {
+        try {
+            return served.listForPage(this::watchFolder).values().stream()
+                    .filter(before::add).map(served::name).toList();
+        } catch (IOException beingWritten) {
+            return List.of();
+        }
     }
 
     private void watchFoldersAbove(Path file) {

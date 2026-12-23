@@ -23,6 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -71,8 +72,10 @@ public abstract class PackageAndroid extends AppTask {
 
         Path work = getWorkDirectory().get().getAsFile().toPath();
         AppFiles.deleteRecursively(work);
-        List<String> names = AppFiles.overlay(declaration, Platform.ANDROID, work.resolve("resources/jebol-app"));
-        AppFiles.writeAppJson(names, declaration, work.resolve("resources/jebol-app/app.json"));
+        AppFiles files = AppFiles.copy(declaration, Platform.ANDROID, work.resolve("resources/jebol-app"),
+                Set.of(AppFiles.LIST));
+        files.writeList(declaration);
+        warnOfLeftOut(files);
         Carried.copyFolder(RUNTIME, work.resolve("runtime"));
         if (declaration.product() == Product.FULL) {
             Carried.copyFolder(OPTIONAL_PARTS, work.resolve("runtime"));

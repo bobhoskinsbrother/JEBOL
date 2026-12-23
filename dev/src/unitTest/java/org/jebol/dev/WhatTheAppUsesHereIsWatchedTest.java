@@ -28,6 +28,7 @@ class WhatTheAppUsesHereIsWatchedTest {
 
     private final BlockingQueue<List<String>> changed = new LinkedBlockingQueue<>();
     private Path app;
+    private ServedFolder served;
     private WatchedFiles watched;
 
     @BeforeEach
@@ -35,7 +36,8 @@ class WhatTheAppUsesHereIsWatchedTest {
         app = Files.createDirectories(directory.resolve("app"));
         save("words.txt", "one");
         save(SAVED_LAST, "one");
-        watched = new WatchedFiles(ServedFolder.at(app));
+        served = ServedFolder.at(app);
+        watched = new WatchedFiles(served);
         watched.reportTo(changed::add);
         watched.wasRead(app.resolve(SAVED_LAST), bytes("one"));
     }
@@ -87,7 +89,7 @@ class WhatTheAppUsesHereIsWatchedTest {
         watched.willChange(app.resolve("words.txt"));
         save("words.txt", "written by the app");
         watched.wasRead(app.resolve("words.txt"), bytes("written by the app"));
-        watched.read(app.resolve("words.txt"));
+        watched.read(served.locate("words.txt").orElseThrow());
         save("words.txt", "written again");
 
         assertNothingElseReported();
