@@ -274,10 +274,12 @@ class AppRebIsReadTest {
                         + "audio, video, developer, network, but was spreadsheets");
     }
 
-    @Test
-    @DisplayName("an extension that is not JEBOL's own is an unknown word")
-    void anUnknownExtensionIsRefused() {
-        assertThat(refused(smallestWith("requires: [sqlite oracle]\n")))
+    @ParameterizedTest
+    @ValueSource(strings = {"oracle", "%../evil.jar", "%/tmp/sqlite", "{sqlite}", "http://203.0.113.1/sqlite.jar",
+            "../../sqlite", "[sqlite]", "sqlite:"})
+    @DisplayName("an extension that is not JEBOL's own, or is a path or an address, is an unknown word")
+    void anUnknownExtensionIsRefused(String entry) {
+        assertThat(refused(smallestWith("requires: [sqlite " + entry + "]\n")))
                 .extracting(FieldFault::field, FieldFault::fault)
                 .containsExactly(tuple("requires", Fault.UNKNOWN_WORD));
     }

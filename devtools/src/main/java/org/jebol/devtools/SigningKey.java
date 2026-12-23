@@ -30,6 +30,24 @@ public record SigningKey(String storeFile, String storePassword, String keyAlias
     }
 
     public static Optional<SigningKey> read(Path appDirectory, Map<String, String> environment) {
+        Map<String, String> fields = readFields(appDirectory, environment);
+        if (!fields.keySet().containsAll(FIELDS)) {
+            return Optional.empty();
+        }
+        return Optional.of(new SigningKey(resolveStore(appDirectory, fields).toString(), fields.get("storePassword"),
+                fields.get("keyAlias"), fields.get("keyPassword")));
+    }
+
+    public static Optional<Path> findStoreFile(Path appDirectory, Map<String, String> environment) {
+        Map<String, String> fields = readFields(appDirectory, environment);
+        return fields.containsKey("storeFile") ? Optional.of(resolveStore(appDirectory, fields)) : Optional.empty();
+    }
+
+    private static Path resolveStore(Path appDirectory, Map<String, String> fields) {
+        return appDirectory.resolve(fields.get("storeFile")).normalize();
+    }
+
+    private static Map<String, String> readFields(Path appDirectory, Map<String, String> environment) {
         Map<String, String> fields = new LinkedHashMap<>();
         Path file = appDirectory.resolve(FILE);
         if (Files.isRegularFile(file)) {
@@ -44,11 +62,6 @@ public record SigningKey(String storeFile, String storePassword, String keyAlias
         FIELDS.forEach(field -> Optional.ofNullable(environment.get(variableFor(field)))
                 .filter(value -> !value.isEmpty())
                 .ifPresent(value -> fields.put(field, value)));
-        if (!fields.keySet().containsAll(FIELDS)) {
-            return Optional.empty();
-        }
-        Path store = appDirectory.resolve(fields.get("storeFile")).normalize();
-        return Optional.of(new SigningKey(store.toString(), fields.get("storePassword"), fields.get("keyAlias"),
-                fields.get("keyPassword")));
+        return fields;
     }
 }

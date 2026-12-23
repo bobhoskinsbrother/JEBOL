@@ -8,6 +8,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -95,6 +96,30 @@ class TheWebPackageTest {
         build.run("packageWeb");
 
         assertThat(build.read(SITE + "main.reb")).contains("the page's own");
+    }
+
+    @Test
+    @DisplayName("a signing key, a password file and a secret kept beside the app are not put into the package")
+    void leavesOutWhatIsSecret() throws Exception {
+        AnAppBuild build = AnAppBuild.of(ATestApp.smallestIn(directory)
+                .withFile("upload.jks", "a key")
+                .withFile("keys/release.bin", "the key that is named")
+                .withFile("keys/app.p12", "a key")
+                .withFile("keys/App.KEYSTORE", "a key")
+                .withFile("lib/.env", "PASSWORD=secret")
+                .withFile(".env.local", "PASSWORD=secret")
+                .withFile("lib/environment.txt", "not a secret")
+                .withFile(SigningKey.FILE, "storeFile=keys/release.bin\nstorePassword=s\nkeyAlias=a\nkeyPassword=k\n"));
+
+        build.run("packageWeb");
+
+        Path site = directory.resolve(SITE);
+        assertThat(site.resolve("lib/environment.txt")).isRegularFile();
+        for (String secret : List.of("upload.jks", "keys/release.bin", "keys/app.p12", "keys/App.KEYSTORE", "lib/.env",
+                ".env.local", SigningKey.FILE)) {
+            assertThat(site.resolve(secret)).doesNotExist();
+            assertThat(build.read(SITE + "app.json")).doesNotContain(secret);
+        }
     }
 
     @Test

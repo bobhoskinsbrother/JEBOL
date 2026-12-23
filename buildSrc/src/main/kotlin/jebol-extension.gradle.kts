@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
 plugins {
     java
     `java-test-fixtures`
@@ -67,7 +69,20 @@ sourceSets.main {
     resources.srcDir(writeExtensionDescriptor)
 }
 
+val pinnedLibraries = layout.projectDirectory.file("libraries.sha256")
+
+val verifyLibraries = tasks.register<VerifyLibraries>("verifyLibraries") {
+    group = "verification"
+    description = "Check the library jars that ship with the extension against the digests in libraries.sha256"
+    libraries.from(jvmLibraries.incoming.artifactView {
+        componentFilter { it is ModuleComponentIdentifier }
+    }.files)
+    pinned.from(pinnedLibraries)
+    verified = layout.buildDirectory.file("verified-libraries.txt")
+}
+
 tasks.jar {
+    dependsOn(verifyLibraries)
     archiveFileName = declaration.name.map { "jebol-$it.jar" }
     from(declaration.webAssets) {
         into("META-INF/jebol/assets")

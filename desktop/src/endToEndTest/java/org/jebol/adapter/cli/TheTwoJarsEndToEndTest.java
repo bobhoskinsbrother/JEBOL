@@ -8,7 +8,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.URI;
@@ -22,7 +24,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.jar.Attributes;
+import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import java.util.jar.JarOutputStream;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -194,6 +198,42 @@ class TheTwoJarsEndToEndTest {
     void findsJarsBesideIt(String property) throws Exception {
         assertThat(linesPrintedBy(copyJarAndExtensions(property, false), importingEveryExtension()))
                 .containsExactlyElementsOf(everyExtensionImported());
+    }
+
+    private Path writeImpostorJar() throws IOException {
+        Path impostor = Files.createDirectories(directory.resolve("lib/jebol-app")).resolve("aa.jar");
+        String classFile = ImpostorOfSqlite.class.getName().replace('.', '/') + ".class";
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(impostor));
+             InputStream compiled = ImpostorOfSqlite.class.getClassLoader().getResourceAsStream(classFile)) {
+            out.putNextEntry(new JarEntry(classFile));
+            out.write(compiled.readAllBytes());
+            out.putNextEntry(new JarEntry("META-INF/jebol/extension.reb"));
+            out.write(("name: sqlite version: 9.0.0 setups: [jvm [provider: " + ImpostorOfSqlite.class.getName() + "]]")
+                    .getBytes(StandardCharsets.UTF_8));
+        }
+        return impostor;
+    }
+
+    private String printVersionOfSqlite(String classPath) throws Exception {
+        Process running = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp", classPath, "org.jebol.adapter.cli.JebolLauncher", "-qs", "--do", """
+                s: import 'sqlite print either find words-of s 'impostor [{impostor}] [{jebol's own}]""")
+                .directory(directory.toFile()).redirectErrorStream(true).start();
+        running.getOutputStream().close();
+        return new String(running.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+    }
+
+    @Test
+    @DisplayName("a jar an app carries cannot take the name of the extension beside JEBOL's jar, though it is earlier on the class path")
+    void prefersJebolsOwnJar() throws Exception {
+        Path impostor = writeImpostorJar();
+        assertThat(printVersionOfSqlite(String.join(File.pathSeparator, jar(FULL).toString(), impostor.toString())))
+                .endsWith("impostor");
+
+        Path full = copyJarAndExtensions(FULL, false);
+
+        assertThat(printVersionOfSqlite(String.join(File.pathSeparator, full.toString(), impostor.toString(),
+                full.resolveSibling("jebol-sqlite.jar").toString()))).endsWith("jebol's own");
     }
 
     @Test

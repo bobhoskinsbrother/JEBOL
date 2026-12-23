@@ -587,7 +587,10 @@ From that one declaration the plugin writes:
 
 `assembleExtension` puts `jebol-<name>.jar` and its libraries in
 `build/jebol-extension/`. A web asset fetched from the internet is pinned with
-`FetchVerifiedArchive`, by SHA-256.
+`FetchVerifiedArchive`, by SHA-256. The library jars are pinned in
+`libraries.sha256` beside the build file, in `sha256sum`'s format; a jar that is
+not in it, or differs, stops the build. `scripts/known-vulnerabilities.py` asks
+osv.dev about each of them, and is run by hand before a release.
 
 **The providers.** A provider is a class with a public no-argument constructor
 that builds the `Extension`. The jvm one implements `ExtensionProvider`; the web
@@ -606,7 +609,8 @@ java --enable-native-access=ALL-UNNAMED -cp jebol-full-3.22.5.jar:my-extension/m
 
 A jar whose descriptor does not read, that has no jvm setup, or whose provider
 is not there is listed in `interpreter.extensions()` as `bad-extension`, and
-everything else still starts. For a site, build the jar first, then name it:
+everything else still starts. One whose name belongs to a module JEBOL carries, or
+to an extension installed before it, is `already-used`. For a site, build the jar first, then name it:
 
 ```sh
 ./gradlew :extensions:sqlite:assembleExtension

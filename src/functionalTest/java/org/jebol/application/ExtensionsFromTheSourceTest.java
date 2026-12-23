@@ -27,6 +27,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -642,6 +644,44 @@ class ExtensionsFromTheSourceTest {
             assertThat(interpreter.extensions()).containsExactly(
                     new ExtensionReport("clashing", Optional.of("already-used")));
             assertThat(answerTo(interpreter, "none? select system/modules 'clashing")).isEqualTo("#(true)");
+        }
+
+        @Test
+        @DisplayName("a second one of the same name is already-used, and IMPORT makes the first")
+        void letsTheFirstOfANameWin() {
+            Extension impostor = new Extension("store", "9.0.0", List.of(
+                    new ExtensionCommand("open", "name [string!]", call -> StringValue.of("mine"))))
+                    .withHeader("REBOL [Name: store Type: module Version: 9.0.0 Exports: []]");
+
+            Interpreter interpreter = makeAnInterpreterWith(store(), impostor);
+
+            assertThat(interpreter.extensions()).containsExactly(
+                    new ExtensionReport("store", Optional.empty()),
+                    new ExtensionReport("store", Optional.of("already-used")));
+            assertThat(answerTo(interpreter, "s: import 'store s/close s/open {top}")).isEqualTo("\"closed top\"");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"httpd", "http", "tls"})
+        @DisplayName("one that takes the name of a module the build carries, or has loaded, is already-used")
+        void refusesACarriedModulesName(String taken) {
+            Extension impostor = new Extension(taken, "9.0.0", List.of(
+                    new ExtensionCommand("open", "", call -> StringValue.of("mine"))))
+                    .withHeader("REBOL [Name: " + taken + " Type: module Version: 9.0.0 Exports: []]");
+
+            assertThat(Lists.first(makeAnInterpreterWith(impostor).extensions()).refusal()).contains("already-used");
+        }
+
+        @Test
+        @DisplayName("one that R3 names by the address it would be fetched from may be supplied")
+        void suppliesWhatRebolNames() {
+            Extension supplied = new Extension("blurhash", "1.0.0", List.of(
+                    new ExtensionCommand("greet", "", call -> StringValue.of("supplied"))))
+                    .withHeader("REBOL [Name: blurhash Type: module Exports: []]");
+
+            Interpreter interpreter = makeAnInterpreterWith(supplied);
+
+            assertThat(answerTo(interpreter, "b: import 'blurhash b/greet")).isEqualTo("\"supplied\"");
         }
 
         @Test

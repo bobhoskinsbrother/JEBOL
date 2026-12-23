@@ -5,11 +5,14 @@ import org.jebol.domain.host.FilePort;
 import org.jebol.domain.value.Value;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
 public final class LayeredFiles implements FilePort {
+
+    private static final Set<String> SCRIPT_ENDINGS = Set.of(".reb", ".r3", ".r");
 
     private final FilePort store;
 
@@ -26,7 +29,7 @@ public final class LayeredFiles implements FilePort {
 
     @Override
     public byte[] readBytes(String path) {
-        if (!storeHasFile(path) && carriedHasFile(path)) {
+        if (isCarriedScript(path) || !storeHasFile(path) && carriedHasFile(path)) {
             return carried.readBytes(absolute(path));
         }
         return store.readBytes(path);
@@ -34,18 +37,21 @@ public final class LayeredFiles implements FilePort {
 
     @Override
     public void write(String path, byte[] contents) {
+        refuseIfCarriedScript(path);
         makeCarriedParentInStore(path);
         store.write(path, contents);
     }
 
     @Override
     public void writeAt(String path, long position, byte[] contents) {
+        refuseIfCarriedScript(path);
         copyCarriedFileIntoStore(path);
         store.writeAt(path, position, contents);
     }
 
     @Override
     public void appendTo(String path, byte[] contents) {
+        refuseIfCarriedScript(path);
         copyCarriedFileIntoStore(path);
         store.appendTo(path, contents);
     }
@@ -99,6 +105,7 @@ public final class LayeredFiles implements FilePort {
 
     @Override
     public boolean delete(String path) {
+        refuseIfCarriedScript(path);
         if (!store.exists(path) && carried.exists(absolute(path))) {
             throw refuseChangeTo(path);
         }
@@ -107,6 +114,8 @@ public final class LayeredFiles implements FilePort {
 
     @Override
     public void rename(String from, String to) {
+        refuseIfCarriedScript(from);
+        refuseIfCarriedScript(to);
         if (!store.exists(from) && carried.exists(absolute(from))) {
             throw refuseChangeTo(from);
         }
@@ -141,7 +150,7 @@ public final class LayeredFiles implements FilePort {
 
     @Override
     public Value resolvedFile(String path) {
-        if (path.isEmpty() || store.exists(path) || !carried.exists(absolute(path))) {
+        if (path.isEmpty() || !isCarriedScript(path) && (store.exists(path) || !carried.exists(absolute(path)))) {
             return store.resolvedFile(path);
         }
         return carried.resolvedFile(absolute(path));
@@ -149,7 +158,7 @@ public final class LayeredFiles implements FilePort {
 
     @Override
     public String locationFor(String path) {
-        if (store.exists(path) || !carried.exists(absolute(path))) {
+        if (!isCarriedScript(path) && (store.exists(path) || !carried.exists(absolute(path)))) {
             return store.locationFor(path);
         }
         return carried.locationFor(absolute(path));
@@ -158,7 +167,7 @@ public final class LayeredFiles implements FilePort {
     @Override
     public Optional<FileInformation> describe(String path) {
         Optional<FileInformation> stored = store.describe(path);
-        if (stored.isPresent()) {
+        if (stored.isPresent() && !isCarriedScript(path)) {
             return stored;
         }
         return carried.describe(absolute(path)).map(this::namedFromWorkingDirectory);
@@ -181,6 +190,17 @@ public final class LayeredFiles implements FilePort {
     private boolean carriedHasFile(String path) {
         String target = absolute(path);
         return !path.endsWith("/") && carried.exists(target) && !carried.isDirectory(target);
+    }
+
+    private boolean isCarriedScript(String path) {
+        String lowered = path.toLowerCase(Locale.ROOT);
+        return SCRIPT_ENDINGS.stream().anyMatch(lowered::endsWith) && carriedHasFile(path);
+    }
+
+    private void refuseIfCarriedScript(String path) {
+        if (isCarriedScript(path)) {
+            throw refuseChangeTo(path);
+        }
     }
 
     private void copyCarriedFileIntoStore(String path) {

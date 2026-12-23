@@ -457,10 +457,35 @@ rule APackagedDesktopAppWritesIntoItsStore {
 rule APackagedDesktopAppReadsItsStoreFirst {
     when: a_packaged_desktop_app_reads(identity, path)
 
-    ensures: answer = if is_in(store_for(identity), path):
+    ensures: answer = if is_in(store_for(identity), path) and not is_carried_script(path):
             read_from(store_for(identity), path)
         else:
             read_from(carried_files(), path)
+}
+
+-- A script the app carries, a .reb, .r3 or .r file, is only ever the carried
+-- one. A file name that came from outside, or another program, could otherwise
+-- put a main.reb into the store and have it run at the next start, and an older
+-- app's copy would outlive its update. On every platform with a store.
+rule ACarriedScriptIsNeverReplaced {
+    when: an_app_changes(identity, path)
+    requires: is_carried_script(path)
+
+    ensures: refused_as(access, "read-only")
+}
+
+------------------------------------------------------------
+-- What a package leaves out
+------------------------------------------------------------
+
+-- A key or a password kept in the app's folder never reaches a package, which
+-- anyone may open, or a site, which anyone may read: the key that
+-- android-signing.properties names, a .jks, .keystore, .p12, .pfx, .p8 or
+-- .mobileprovision file, and .env and what begins .env. in any folder.
+rule ASecretIsNotPackaged {
+    when: made: Package.created
+
+    ensures: carries_no_key_or_password(made)
 }
 
 ------------------------------------------------------------

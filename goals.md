@@ -226,34 +226,6 @@ be an error.
 was checked and by which test, the byte fuzzer runs from `scripts/` and finds
 nothing new in a full round, and no known hole is open.
 
-### 30. Two jars, `jebol-core` and `jebol-full`, with extensions beside them
-
-The owner's design, 2026-12-22, as R3 has Core and Bulk with its extensions
-beside them. It comes once `httpd`'s fixes in goal 28 are pushed, and the rest of
-goal 28 comes after it:
-
-- **`jebol-core`** is what R3's Core product has.
-- **`jebol-full`** is that and everything R3's Bulk adds. The projects under
-  `optional/` stay as how it is built, and nobody chooses among them.
-- **Extensions go beside either one**: REBOL files a script imports by file
-  name, or jars that back REBOL code. JEBOL's own eleven are named in
-  `requires`, and devtools finds the right files for each platform.
-
-All of it is built: the two jars, an app's extensions, and `product` in
-`app.reb` on every platform (decisions 99 and 100). What is left:
-
-1. *A security review of what was built,* by path as goal 28 does it, with a test
-   for each: a name in `requires` that is not one of JEBOL's, or that is a path; a
-   jar changed after JEBOL's build made it; an app's own module, or a second jar,
-   that takes the name of one JEBOL supplies; an extension that is missing when
-   the app runs; a REBOL file kept where another app or a script can write to it;
-   the permissions an extension brings to an Android app; and known
-   vulnerabilities in the libraries that come with an extension.
-
-**Done when** both jars run a script and a server on their own, a test packages
-and runs an app for each platform, each extension works or stops the build, and
-the review has no open finding.
-
 ### 24. Stepping and breakpoints
 
 R3 does not have them. Three things to
