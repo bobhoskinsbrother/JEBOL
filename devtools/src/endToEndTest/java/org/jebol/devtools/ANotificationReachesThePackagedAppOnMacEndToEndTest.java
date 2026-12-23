@@ -95,10 +95,11 @@ class ANotificationReachesThePackagedAppOnMacEndToEndTest {
 
     private static String waitFor(String marker) throws IOException, InterruptedException {
         Path store = theAppsStore();
+        Path written = store.resolve(marker);
         try (WatchService watching = FileSystems.getDefault().newWatchService()) {
             store.register(watching, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY);
             long giveUpAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(PATIENCE_SECONDS);
-            while (!Files.exists(store.resolve(marker))) {
+            while (!Files.exists(written) || Files.size(written) == 0) {
                 WatchKey changed = watching.poll(giveUpAt - System.nanoTime(), TimeUnit.NANOSECONDS);
                 assertThat(changed).as("the app wrote no " + marker + " within " + PATIENCE_SECONDS + " seconds")
                         .isNotNull();
@@ -106,7 +107,7 @@ class ANotificationReachesThePackagedAppOnMacEndToEndTest {
                 changed.reset();
             }
         }
-        return Files.readString(store.resolve(marker), StandardCharsets.UTF_8);
+        return Files.readString(written, StandardCharsets.UTF_8);
     }
 
     private static String showAllowAndPressBanner(String body, String... how) throws Exception {

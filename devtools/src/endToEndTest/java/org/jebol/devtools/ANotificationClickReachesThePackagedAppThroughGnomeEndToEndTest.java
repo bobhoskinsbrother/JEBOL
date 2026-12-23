@@ -48,7 +48,7 @@ class ANotificationClickReachesThePackagedAppThroughGnomeEndToEndTest {
                 body: read/string %show.txt
                 delete %show.txt
                 write notification:// [title: "Reminder" body: body tag: "clicked"]
-                write %shown.txt ""
+                write %shown.txt "shown"
                 if exists? %wait.txt [
                     n: open notification://
                     n/awake: func [event] [heard: event true]
@@ -144,10 +144,11 @@ class ANotificationClickReachesThePackagedAppThroughGnomeEndToEndTest {
 
     private static void waitFor(String marker) throws IOException, InterruptedException {
         Path store = theAppsStore();
+        Path written = store.resolve(marker);
         try (WatchService watching = FileSystems.getDefault().newWatchService()) {
             store.register(watching, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY);
             long giveUpAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(PATIENCE_SECONDS);
-            while (!Files.exists(store.resolve(marker))) {
+            while (!Files.exists(written) || Files.size(written) == 0) {
                 WatchKey changed = watching.poll(giveUpAt - System.nanoTime(), TimeUnit.NANOSECONDS);
                 assertThat(changed).as("the app wrote no " + marker + " within " + PATIENCE_SECONDS + " seconds")
                         .isNotNull();

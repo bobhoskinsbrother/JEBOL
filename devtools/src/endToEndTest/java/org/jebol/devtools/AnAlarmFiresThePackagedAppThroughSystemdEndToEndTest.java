@@ -119,8 +119,9 @@ class AnAlarmFiresThePackagedAppThroughSystemdEndToEndTest {
                 quit
                 """));
         Path store = theAppsStore();
+        Path written = store.resolve("fired.txt");
         Files.createDirectories(store);
-        Files.deleteIfExists(store.resolve("fired.txt"));
+        Files.deleteIfExists(written);
 
         try (WatchService watching = FileSystems.getDefault().newWatchService()) {
             store.register(watching, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY);
@@ -128,7 +129,7 @@ class AnAlarmFiresThePackagedAppThroughSystemdEndToEndTest {
             assertThat(app.waitFor(PATIENCE_SECONDS, TimeUnit.SECONDS)).isTrue();
 
             long giveUpAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(PATIENCE_SECONDS);
-            while (!Files.exists(store.resolve("fired.txt"))) {
+            while (!Files.exists(written) || Files.size(written) == 0) {
                 WatchKey changed = watching.poll(giveUpAt - System.nanoTime(), TimeUnit.NANOSECONDS);
                 assertThat(changed).as("the alarm's script wrote nothing within " + PATIENCE_SECONDS + " seconds")
                         .isNotNull();
@@ -136,7 +137,7 @@ class AnAlarmFiresThePackagedAppThroughSystemdEndToEndTest {
                 changed.reset();
             }
         }
-        assertThat(store.resolve("fired.txt")).hasContent("note ran");
-        Files.delete(store.resolve("fired.txt"));
+        assertThat(written).hasContent("note ran");
+        Files.delete(written);
     }
 }
