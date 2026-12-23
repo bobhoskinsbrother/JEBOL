@@ -263,6 +263,10 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   commands and Rebol-Postgres's `postgres://` scheme over pgjdbc, on the desktop
   alone. Where it differs from the scheme is in `extensions/postgres/README.md`.
   Decision 63.
+- **Vault is a third.** `jebol-vault.jar` reads secrets and short-lived database
+  logins from HashiCorp Vault or OpenBao, on the desktop alone. It is REBOL and has
+  no library. It has been run against a stand-in made from the server's API pages,
+  and never against a real one. Decision 102.
 - **The brotli module refuses what CVE-2026-111497 lets through.** Rebol-Brotli
   0.1.0 is built from a Brotli before the fix, so a real 3.22.5 that imports it
   waits for more input on a stream it should refuse, and overruns a buffer

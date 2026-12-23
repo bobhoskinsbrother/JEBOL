@@ -77,8 +77,8 @@ files, the network or programs, cannot be used by anything the script does.
 - **Limits:** a reply stops at 256 MB and its headers at 64 KB, both settings.
 - **`serve-http` listens on this machine only.** `listen: 0.0.0.0` opens it to the
   network. It speaks http, not https: put a web server in front of it.
-- **Mail and Postgres** do not send a password without encryption, except to this
-  machine or when told to. `mysql://` is not encrypted and somebody listening can
+- **Mail, Postgres and Vault** do not send a password or a token without encryption,
+  except to this machine or when told to. `mysql://` is not encrypted and somebody listening can
   try to guess the password; `mysqls://` is.
 - **On iOS** a reply that is cut short and gives no length cannot be told from a
   whole one.

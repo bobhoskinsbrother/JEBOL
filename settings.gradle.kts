@@ -37,7 +37,7 @@ if (onAMacWithXcode) {
 
 include("desktop", "web", "dev", "devtools", "test-targets")
 
-include("extensions:sqlite", "extensions:postgres")
+include("extensions:sqlite", "extensions:postgres", "extensions:vault")
 
 include("optional:lzw", "optional:crush", "optional:lzav", "optional:lz4", "optional:lzma", "optional:brotli",
     "optional:mysql", "optional:daytime", "optional:csv", "optional:xml", "optional:html-entities", "optional:plist",

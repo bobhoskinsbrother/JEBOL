@@ -5769,10 +5769,10 @@ replaces what the amendment to decision 58 says of the shipped jar. The site kee
 the nine, since a page has no way to add a jar.
 
 **A jar put beside JEBOL's is found with no option.** `java -jar` ignores `-cp`, so
-both manifests name the eleven extensions' jars in `Class-Path`, straight beside
+both manifests name JEBOL's own extensions' jars in `Class-Path`, straight beside
 the jar and in a folder of the extension's name, `jebol-sqlite/jebol-sqlite.jar`.
 Java passes over a name with no file. The folder form keeps an extension with the
-libraries its own manifest names. Only JEBOL's eleven names are listed, so any
+libraries its own manifest names. Only JEBOL's own names are listed, so any
 other extension still goes on the class path.
 
 **IMPORT of one that is absent names its jar.** `cannot-open` carries "module not
@@ -5780,8 +5780,8 @@ found: it is an extension, in jebol-brotli.jar". The names are `jebol-extensions
 `sys-load.reb`, and `TheTwoJarsEndToEndTest` holds them to the manifests.
 
 **An app has the extensions it requires and no others.** `requires` in `app.reb`
-is checked against the platform before anything is made: a desktop can have all
-eleven, the web all but Postgres, Android SQLite alone and iOS none. A site's
+is checked against the platform before anything is made: a desktop can have them
+all, the web all but Postgres and Vault, Android SQLite alone and iOS none. A site's
 program still has ten compiled in. Its `app.json` names those required, and the
 worker reads it before it makes the interpreter and adds only those, so an import
 the app forgot to declare fails on every platform alike. A site built from a plain
@@ -5799,13 +5799,13 @@ An iOS app links one of two finished runtimes, `JebolRuntime.xcframework` built
 with the parts and without. Core's engine is 6,275 KB smaller out of 54,028 KB.
 Building one for each app instead would add TeaVM and every jar to what a
 packager needs. It would be worth that to give an iOS app an extension with Java
-in it, and none of the eleven has an iOS build yet. The two
+in it, and none of JEBOL's has an iOS build yet. The two
 runtimes, for the simulator and a device, and the packaging tests take three
 minutes on a Mac together.
 
 **An extension that is REBOL alone goes in as a file.** An app keeps the module
 beside its script and imports it by file name, `import %lib/greeter.reb`, on every
-platform. `requires` is for JEBOL's own eleven.
+platform. `requires` is for JEBOL's own.
 
 **The interpreter alone is `jebol-interpreter`.** It is what Android, iOS and the
 web are built from, and was called the core jar before there was a `jebol-core` a
@@ -5813,7 +5813,7 @@ person runs.
 
 **What its security review settled,** 2026-12-23:
 
-- *A name in `requires`* is a word from JEBOL's eleven. A path, a string or an
+- *A name in `requires`* is a word from JEBOL's own list. A path, a string or an
   address is refused before anything is made (`AppRebIsReadTest`). The jars come
   out of `jebol-devtools` itself, so no repository is asked and none can answer
   with another's.
@@ -5904,3 +5904,29 @@ tools and the dev tools share no other jar, and each had a list of its own.
 extensions' jars and the icon laid beside it. It runs in `build/jebol/run/files`, so
 what the app writes is kept apart from its own files and read before them, as a
 packaged app's is.
+
+## 102. Vault is an extension, and a script asks for its login to be kept good
+
+**The module is a jar beside JEBOL's, written in REBOL.** R3 has no such module, and
+the core is what R3's is, so it is not carried inside as `github.reb` is, which R3 has.
+As one of JEBOL's own extensions it can be named in `requires`, and `import` says which
+jar is missing. It is on the desktop alone: in a browser or on a phone, whoever holds the
+device could read what it fetched.
+
+**Nothing renews a lease by itself.** A script does one thing at a time, so a timer would
+fire only while the script waited, and would fail where nobody could catch the error. A
+session looks at its own token before each request, and `refresh-login` looks at a login's
+lease when the script calls it. It asks the server nothing until two thirds of the time
+have gone. It returns true when the user and password are new, because only the script
+knows which connections were opened with the old ones.
+
+**A login ends with the token it was issued under**, as the server has it, so `ends` is
+the earlier of the two, and a session that has signed in again replaces the logins of its
+old token.
+
+**A redirect is reported and not followed.** Vault's own client follows one, with the
+token. The server it leads to is one the script never named.
+
+**The user and password go to Postgres apart from the url**, in `postgres/open/with`.
+Percent-escaping every byte of a password was easy to get wrong, and a url is what
+errors, logs and SECURE show.

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vault · JEBOL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="../index.html">JEBOL</a>
+  <a href="../index.html">Guide</a>
+  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
+</header>
+
+<div class="layout">
+
+<nav class="pages"></nav>
+
+<main>
+
+<h1>vault</h1>
+
+<p>Secrets and short-lived database logins from a HashiCorp Vault or OpenBao server. Available on Linux, Mac and Windows.</p>
+
+<div class="tabs">
+<div data-tab="Linux">
+<p>It is a separate jar. Put its folder beside JEBOL's jar:</p>
+<pre class="language-bash">./gradlew jar :extensions:vault:assembleExtension
+cp -r extensions/vault/build/jebol-extension build/libs/jebol-vault
+java -jar build/libs/jebol-core-3.22.5.jar script.r3</pre>
+</div>
+<div data-tab="Mac">
+<p>It is a separate jar. Put its folder beside JEBOL's jar:</p>
+<pre class="language-bash">./gradlew jar :extensions:vault:assembleExtension
+cp -r extensions/vault/build/jebol-extension build/libs/jebol-vault
+java -jar build/libs/jebol-core-3.22.5.jar script.r3</pre>
+</div>
+<div data-tab="Windows">
+<p>It is a separate jar. Put its folder beside JEBOL's jar:</p>
+<pre class="language-dos">gradlew jar :extensions:vault:assembleExtension
+xcopy /e /i extensions\vault\build\jebol-extension build\libs\jebol-vault
+java -jar build\libs\jebol-core-3.22.5.jar script.r3</pre>
+</div>
+<div data-tab="Web">
+<p>Not available: whoever opened the page could read the secrets it fetched.</p>
+</div>
+<div data-tab="Android">
+<p>Not available.</p>
+</div>
+<div data-tab="iOS">
+<p>Not available.</p>
+</div>
+</div>
+
+<p>A packaged desktop app includes it when <code>app.reb</code> lists it in <code>requires</code>.</p>
+
+<pre class="language-rebol">vault: import 'vault
+session: vault/open https://vault.example.com:8200 [role-id secret-id]
+
+secret: vault/read session "shop/mail"            ; a map
+secret/password                                   ; "p@ss:w/rd"</pre>
+
+<table>
+<tr><td><code>open url login</code></td><td>signs in and returns a session. The login is a token, or a block of an AppRole's role id and secret id. <code>/mount</code> says where the AppRole sign-in is mounted, <code>/namespace</code> names the namespace, and <code>/clear-text</code> allows <code>http</code> to another machine.</td></tr>
+<tr><td><code>read session path</code></td><td>returns a secret from a key/value store, version 2, as a map. <code>/version</code> reads an older one, <code>/mount</code> another store than <code>secret</code>.</td></tr>
+<tr><td><code>issue-login session role</code></td><td>returns a database login: an object with <code>user</code>, <code>password</code> and <code>ends</code>. <code>/mount</code> names another engine than <code>database</code>.</td></tr>
+<tr><td><code>refresh-login session login</code></td><td>renews the login's lease once two thirds of it have gone, or replaces the login. Returns true when the user and password are new.</td></tr>
+</table>
+
+<p>With <a href="postgres.html">postgres</a>, a script that calls <code>refresh-login</code> before each piece of work always has a login that works:</p>
+
+<pre class="language-rebol">login: vault/issue-login session "shop-app"
+db: postgres/open/with postgres://db.example.com/shop?sslmode=require reduce [login/user login/password]
+
+refresh-connection: does [
+    if vault/refresh-login session login [
+        postgres/close db
+        db: postgres/open/with postgres://db.example.com/shop?sslmode=require reduce [login/user login/password]
+    ]
+]</pre>
+
+<p><code>http</code> is refused, except to this machine or with <code>/clear-text</code>. An error has the server's status and its own words, and no secret. <code>extensions/vault/README.md</code> has the rest.</p>
+
+</main>
+
+<aside class="toc"></aside>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../guide.js"></script>
+</body>
+</html>

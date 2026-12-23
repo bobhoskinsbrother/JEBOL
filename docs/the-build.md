@@ -125,7 +125,7 @@ say. Rebol splits its own library the same way, two thirds of it REBOL.
   classpath, so a core test running on the desktop's platform never sees them.
   Each part names its provider in the same services files, and the jar carries
   one merged copy.
-- **Neither jar has an extension in it.** Their manifests name the eleven
+- **Neither jar has an extension in it.** Their manifests name the twelve
   extensions' jars, both beside the jar and in a folder of the extension's name,
   and Java passes over a name with no file.
 - **The first class a launch loads is built for Java 8,** so a Java too old for

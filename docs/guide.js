@@ -31,6 +31,7 @@ const guidePages = [
       ['extensions/mathpresso.html', 'mathpresso'],
       ['extensions/postgres.html', 'postgres'],
       ['extensions/sqlite.html', 'sqlite'],
+      ['extensions/vault.html', 'vault'],
       ['extensions/zlib-ng.html', 'zlib-ng'],
       ['extensions/zstd.html', 'zstd']
     ]]

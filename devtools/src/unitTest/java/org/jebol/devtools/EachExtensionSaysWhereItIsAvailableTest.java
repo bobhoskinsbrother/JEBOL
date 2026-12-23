@@ -16,17 +16,17 @@ class EachExtensionSaysWhereItIsAvailableTest {
 
     @ParameterizedTest
     @EnumSource(names = {"LINUX", "MACOS", "WINDOWS"})
-    @DisplayName("a desktop has all eleven")
+    @DisplayName("a desktop has all twelve")
     void aDesktopHasAll(Platform desktop) {
-        assertThat(KnownExtensions.names()).hasSize(11).allMatch(name -> KnownExtensions.isAvailable(name, desktop));
+        assertThat(KnownExtensions.names()).hasSize(12).allMatch(name -> KnownExtensions.isAvailable(name, desktop));
     }
 
     @Test
-    @DisplayName("the web has all but postgres, Android sqlite alone, and iOS none")
+    @DisplayName("the web has all but postgres and vault, Android sqlite alone, and iOS none")
     void theOthersHaveFewer() {
         assertThat(KnownExtensions.names()).filteredOn(name -> KnownExtensions.isAvailable(name, Platform.WEB))
                 .containsExactlyInAnyOrderElementsOf(KnownExtensions.names().stream()
-                        .filter(name -> !name.equals("postgres")).toList())
+                        .filter(name -> !List.of("postgres", "vault").contains(name)).toList())
                 .containsAll(NEEDING_NO_LIBRARY);
         assertThat(KnownExtensions.names()).filteredOn(name -> KnownExtensions.isAvailable(name, Platform.ANDROID))
                 .containsExactly("sqlite");

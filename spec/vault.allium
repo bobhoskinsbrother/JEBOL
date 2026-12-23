@@ -1,0 +1,271 @@
+-- allium: 3
+--
+-- JEBOL: the vault extension, secrets and short-lived database logins from a
+-- HashiCorp Vault or OpenBao server.
+--
+-- Scope: signing in with a token or an AppRole, keeping that sign-in alive,
+-- reading a key/value secret, and a database login whose lease is renewed or
+-- which is replaced before it ends.
+--
+-- Excludes:
+--   - Writing secrets, and every part of the server's own administration.
+--   - Version 1 of the key/value store, static database roles, and the other
+--     engines and sign-ins.
+--   - Wrapped replies, client certificates and following a standby's redirect.
+--   - The web, Android and iOS: a login for a database is a server's to hold.
+--
+-- Dependencies: embed.allium for extensions; the https scheme, and with it the
+-- host's network, SECURE's net policy and the certificates; the JSON codec.
+--
+-- R3 has no such module. The server's own API pages decide these rules:
+-- auth/approle, auth/token, secret/kv/kv-v2, secret/databases, system/leases.
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+enum SignInKind {
+    token                            -- one the script was given
+    | app_role                       -- a role id and a secret id
+}
+
+-- When something ends, and when to renew it. A lease of no seconds never ends.
+value Lease {
+    ends: Timestamp?
+    renew_at: Timestamp?             -- when two thirds of it has gone
+    renewable: Boolean
+}
+
+-- What open returns: an object! that shows the address and not the token, the
+-- role id or the secret id.
+entity Session {
+    address: String
+    kind: SignInKind
+    namespace: String?               -- X-Vault-Namespace, on every request
+    token_lease: Lease
+    sign_ins: Integer                -- how many times it has signed in
+}
+
+-- What issue-login returns: an object! with user, password and ends.
+entity DatabaseLogin {
+    session: Session
+    role: String
+    engine: String
+    user: String
+    password: String
+    lease: Lease
+    signed_in_as: Integer            -- the session's sign_ins when it was issued
+}
+
+------------------------------------------------------------
+-- The module and where it is
+------------------------------------------------------------
+
+-- It exports nothing, so its open and read never hide the natives.
+rule ImportGivesTheModule {
+    when: import(vault)
+    requires: the_jar_is_on_the_class_path()
+
+    ensures: module_is_returned(exports: empty)
+}
+
+rule WithoutTheJarImportFails {
+    when: import(vault)
+    requires: not the_jar_is_on_the_class_path()
+
+    ensures: raised(access, "cannot-open", "vault")
+}
+
+------------------------------------------------------------
+-- Every request
+------------------------------------------------------------
+
+-- open is the only place an address is given, so nothing is ever sent to a
+-- server in the clear without the script having said so there.
+rule AnAddressWithoutTlsIsRefused {
+    when: vault_open(address, sign_in, clear_text)
+    requires: not is_https(address)
+    requires: not is_on_this_machine(address)
+    requires: not clear_text
+
+    ensures: raised(access, "protocol", "[VAULT] http sends secrets in the clear; use https, or open/clear-text")
+    ensures: nothing_is_sent()
+}
+
+-- The token goes in X-Vault-Token, never in the address. X-Vault-Request is
+-- what an agent or proxy may ask for.
+invariant ATokenIsNeverInAnAddressOrAnError {
+    for session in Sessions:
+        never_shown(session, the_token_the_role_id_and_the_secret_id())
+}
+
+-- A reply of 300 or more is an error with its status, the server's own words
+-- and the path asked for. A reply that is not JSON has its status alone.
+rule ARefusalIsRaisedInTheServersWords {
+    when: vault_replied(path, status, errors)
+    requires: status >= 400
+
+    ensures: raised(access, "protocol", in_words("[VAULT]", status, errors, path))
+}
+
+-- A standby that does not forward sends the caller elsewhere. Its token would
+-- go to a server the script never named, so the address is reported instead.
+rule ARedirectIsNotFollowed {
+    when: vault_redirected(path, status, location)
+
+    ensures: raised(access, "protocol", in_words("[VAULT]", status, location, path))
+    ensures: nothing_is_sent()
+}
+
+-- A path or a name is escaped, and may not climb out of its mount.
+rule APathThatClimbsIsRefused {
+    when: vault_asked(path)
+    requires: has_an_empty_or_dotted_part(path)
+
+    ensures: raised(access, "protocol", in_words("[VAULT] not a path", path))
+    ensures: nothing_is_sent()
+}
+
+------------------------------------------------------------
+-- Signing in, and staying signed in
+------------------------------------------------------------
+
+-- A string is a token. Space and line ends around it go, as a file it was read
+-- from often ends in one. lookup-self says how long it lasts, and refuses a
+-- token that is no good before anything is built on it.
+rule OpenWithAToken {
+    when: vault_open(address, token, clear_text)
+    requires: is_string(token)
+
+    ensures: Session.created(address: address, kind: token, sign_ins: 1)
+    ensures: asked("GET", "auth/token/lookup-self")
+}
+
+-- A block is a role id and a secret id, words looked up. /mount names the
+-- engine when it is not approle.
+rule OpenWithAnAppRole {
+    when: vault_open(address, role, clear_text)
+    requires: is_block_of_two_strings(role)
+
+    ensures: Session.created(address: address, kind: app_role, sign_ins: 1)
+    ensures: asked("POST", "auth/approle/login")
+}
+
+rule AnythingElseIsNoSignIn {
+    when: vault_open(address, given, clear_text)
+    requires: not is_string(given)
+    requires: not is_block_of_two_strings(given)
+
+    ensures: raised(access, "protocol", "[VAULT] sign in with a token, or a block of a role id and a secret id")
+    ensures: nothing_is_sent()
+}
+
+-- Looked at before every request, so a session that is used stays signed in. A
+-- renewal that gains less than a tenth of the lease has met its longest life.
+rule ATokenIsRenewedWhenTwoThirdsHaveGone {
+    when: vault_asked_by(session)
+    requires: session.token_lease.renew_at <= now
+    requires: session.token_lease.renewable
+
+    ensures: asked("POST", "auth/token/renew-self")
+}
+
+-- 429 or 500 and over says that the server could not, not that the token may
+-- not be renewed. The request goes ahead and the next one asks again.
+rule AServerInTroubleDoesNotEndATokensRenewal {
+    when: renewal_replied(session, status)
+    requires: status = 429 or status >= 500
+
+    ensures: session.token_lease.renew_at <= now
+    ensures: is_used_as_it_is(session)
+}
+
+rule AnAppRoleSignsInAgainWhenItsTokenCannotBeRenewed {
+    when: token_could_not_be_renewed(session)
+    requires: session.kind = app_role
+
+    ensures: asked("POST", "auth/approle/login")
+    ensures: session.sign_ins = session.sign_ins + 1
+}
+
+-- There is nothing to sign in with again: the token is used until it ends, and
+-- the server refuses it then.
+rule AGivenTokenIsUsedUntilItEnds {
+    when: token_could_not_be_renewed(session)
+    requires: session.kind = token
+
+    ensures: is_not_renewed_again(session)
+}
+
+------------------------------------------------------------
+-- Reading a secret
+------------------------------------------------------------
+
+-- secret is the mount unless /mount names one, and the newest version is read
+-- unless /version names one. The result is a map! of the secret's own keys.
+rule ReadReturnsASecretsData {
+    when: vault_read(session, path, mount, version)
+
+    ensures: asked("GET", mount_data_path(mount, path, version))
+    ensures: returned(the_secrets_map())
+}
+
+-- The server says 404 with no words of its own for a path with nothing in it.
+rule AMissingOrDeletedSecretIsAnError {
+    when: vault_replied(path, status, errors)
+    requires: status = 404
+    requires: errors.count = 0
+
+    ensures: raised(access, "protocol", in_words("[VAULT] 404 nothing there", path))
+}
+
+------------------------------------------------------------
+-- A database login, and keeping it good
+------------------------------------------------------------
+
+rule IssueLoginLeasesOne {
+    when: vault_issue_login(session, role, engine)
+
+    ensures: asked("GET", creds_path(engine, role))
+    ensures: DatabaseLogin.created(session: session, role: role, engine: engine)
+}
+
+-- A lease ends with the token it was issued under, so a login is as good as
+-- its lease and its session's sign-in together.
+rule RefreshLeavesALoginThatIsGood {
+    when: vault_refresh_login(session, login)
+    requires: login.signed_in_as = session.sign_ins
+    requires: login.lease.renew_at > now
+
+    ensures: returned(false)
+    ensures: nothing_is_sent()
+}
+
+rule RefreshRenewsALeaseWhenTwoThirdsHaveGone {
+    when: vault_refresh_login(session, login)
+    requires: login.signed_in_as = session.sign_ins
+    requires: login.lease.renew_at <= now
+    requires: login.lease.renewable
+
+    ensures: asked("POST", "sys/leases/renew")
+    ensures: lease_was_extended(login) implies returned(false)
+}
+
+-- The object is given a new user and password, and true says to connect again.
+-- The old login still works until its own lease ends.
+rule RefreshReplacesALoginThatCannotBeRenewed {
+    when: vault_refresh_login(session, login)
+    requires: login_has_met_its_longest_life(login) or login.signed_in_as != session.sign_ins
+
+    ensures: asked("GET", creds_path(login.engine, login.role))
+    ensures: login.signed_in_as = session.sign_ins
+    ensures: returned(true)
+}
+
+-- So a script can go on with the login it has, and ask again, until it ends.
+rule AFailureLeavesTheLoginAsItWas {
+    when: vault_refresh_failed(session, login)
+
+    ensures: raised(access, "protocol", the_reason())
+    ensures: is_unchanged(login)
+}

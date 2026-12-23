@@ -60,7 +60,7 @@ java --enable-native-access=ALL-UNNAMED -jar build/libs/jebol-full-3.22.5.jar sc
 
 <h2 id="extensions">Adding an extension</h2>
 
-<p>The eleven <a href="extensions/index.html">extensions</a> are in neither jar. Put an extension's folder beside the jar, under the name <code>jebol-</code> and the extension's own, and <code>import</code> finds it:</p>
+<p>The twelve <a href="extensions/index.html">extensions</a> are in neither jar. Put an extension's folder beside the jar, under the name <code>jebol-</code> and the extension's own, and <code>import</code> finds it:</p>
 
 <div class="tabs">
 <div data-tab="Linux">
@@ -108,14 +108,14 @@ serve-http [
 <pre class="language-bash">./gradlew installDist      # build/install/jebol/, with bin/jebol and bin/jebol.bat
 ./gradlew distZip          # build/distributions/jebol-3.22.5.zip, the same folder zipped</pre>
 
-<p>The launcher starts <code>jebol-full</code>. Both jars are in <code>lib</code>, and nine extensions in <code>extensions</code>: move the folder of one you want into <code>lib</code>. sqlite and postgres are left out, because they come with libraries from outside JEBOL. This guide and the licence are there too.</p>
+<p>The launcher starts <code>jebol-full</code>. Both jars are in <code>lib</code>, and ten extensions in <code>extensions</code>: move the folder of one you want into <code>lib</code>. sqlite and postgres are left out, because they come with libraries from outside JEBOL. This guide and the licence are there too.</p>
 
 <h2 id="platforms">What each platform carries</h2>
 
 <table>
 <tr><th></th><th>What jebol-full adds</th><th>Extensions</th></tr>
-<tr><td>Linux, Mac and Windows</td><td>all</td><td>any of the eleven</td></tr>
-<tr><td>Web</td><td>all, though a page cannot open the connection <code>mysql</code>, <code>daytime</code> and <code>whois</code> need</td><td>all but sqlite and postgres; sqlite when an app requires it</td></tr>
+<tr><td>Linux, Mac and Windows</td><td>all</td><td>any of the twelve</td></tr>
+<tr><td>Web</td><td>all, though a page cannot open the connection <code>mysql</code>, <code>daytime</code> and <code>whois</code> need</td><td>all but sqlite, postgres and vault; sqlite when an app requires it</td></tr>
 <tr><td>Android</td><td>all but <code>midi://</code></td><td>sqlite, when an app requires it</td></tr>
 <tr><td>iOS</td><td>all</td><td>none</td></tr>
 </table>

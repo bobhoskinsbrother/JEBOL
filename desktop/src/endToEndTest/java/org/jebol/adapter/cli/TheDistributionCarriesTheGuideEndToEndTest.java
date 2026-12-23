@@ -35,6 +35,19 @@ class TheDistributionCarriesTheGuideEndToEndTest {
     }
 
     @Test
+    @DisplayName("the distribution carries every extension that needs no library from outside JEBOL")
+    void carriesExtensions() throws IOException {
+        try (Stream<Path> folders = Files.list(installed.resolve("extensions"))) {
+            assertThat(folders.map(folder -> folder.getFileName().toString()))
+                    .containsExactlyInAnyOrder("jebol-blend2d", "jebol-blurhash", "jebol-brotli", "jebol-bzip2",
+                            "jebol-deflate", "jebol-easing", "jebol-mathpresso", "jebol-vault", "jebol-zlib-ng",
+                            "jebol-zstd")
+                    .allMatch(name -> Files.isRegularFile(
+                            installed.resolve("extensions").resolve(name).resolve(name + ".jar")));
+        }
+    }
+
+    @Test
     @DisplayName("every page's links, stylesheet and script that are not on the web are files the distribution carries")
     void everyLocalReferenceIsThere() throws IOException {
         List<Path> pages = pages();
