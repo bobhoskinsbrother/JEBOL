@@ -36,34 +36,52 @@ It is started by the editor, or listens on a port for a script that is already
 running. Whoever connects to that port can run code, so it is off unless asked
 for and takes connections from this machine alone.
 
-**First, a small try:** LSP4IJ against a stand-in debugger, to see which parts
-of the protocol it uses and whether it can attach to a running script.
+**The small try is done** (2026-12-23), LSP4IJ against a stand-in debugger
+(`spikes/debugger`). IntelliJ 2025.3 attached to a running script by address and
+port, stopped at a breakpoint in a `.reb` file, stepped, took a breakpoint added
+while paused, and let go; the script ran on, and a second attach was given the
+breakpoints again. What it showed:
 
-**Still to decide:** what a pause does to the script's time limit and grants;
-and whether a script may debug itself. Evaluation state lives on the heap, so a
-running evaluation could be paused, resumed, or moved to another thread -- say
-which of those JEBOL promises, and at what step a script can be stopped.
+- A session sends breakpoints only for files its debug adapter names. JEBOL
+  ships a template for LSP4IJ that names `*.reb`, `*.r3` and `*.r`, with the
+  command to launch and the port to attach to, so nobody fills in a form.
+- It asks for `threads`, `stackTrace`, `scopes` and `variables` at every stop,
+  so the frames on top must be quick to give; the rest can be asked for later.
+- It names a file by its full path, and gives lines from 1.
+- It hides what a debugger does not say it can do, so the first version can say
+  little and grow.
 
-### 27. Postgres sign-ins from a secret store
+**What JEBOL has already.** The evaluator keeps every open call as a frame with
+its block, its position and its words, and checks between values whether to stop.
+So it can pause and be looked into as it is. What it lacks is where a block came
+from: a block knows which of its values start a line, and not which line, or of
+which file.
 
-A script can already read a login from HashiCorp Vault with `https`,
-`decode 'json` and an `Authorization: Bearer` header, and open Postgres with
-it; that was tried against a stand-in Vault and a real Postgres 18.7. Two things
-make that awkward, and they are small:
+**The plan, for the owner to agree:**
 
-1. *The login apart from the address.* `postgres/open` and the scheme take
-   the user and password only inside the url, so a script has to
-   percent-escape every byte of a password and the password sits in a url.
-   A refinement such as `postgres/open/with address [user password]`, and the
-   same for the scheme's spec, takes them as strings and overrides the url's.
-   It works with any secret store, and `secure` still sees no password.
-2. *A `vault` module in REBOL*, carried like `github.reb`: sign in by token
-   or AppRole, read a KV v2 secret and a database engine's short-lived login,
-   and renew or replace the lease before it ends. Its tests run against a
-   stand-in Vault the test starts itself, never a live one.
+1. *Where a value was written.* A run being debugged reads its scripts so that
+   each block knows its file and the line of each value, and a copy of the
+   block, as a function's body is, keeps it. A run that is not debugged keeps
+   nothing and pays nothing. A block made while running has no line, and
+   stepping goes through it to the next that has one.
+2. *Pausing.* At a breakpoint, after a step, when asked, or at an error, before
+   it unwinds. The script's own thread waits; the debugger reads frames and
+   words, sets a word, and evaluates an expression in a frame.
+3. *The Debug Adapter Protocol* in the dev tools jar: `--debug` waits for an
+   editor, and `--debug-port` lets one attach later. The LSP4IJ template and a
+   small VS Code extension go in `editors/`.
+4. *MCP* in the same jar, a whole step to a call.
+5. *With reload:* a save while paused starts the app again, breakpoints kept.
 
-**Done when** both are in the guide and the Postgres README, each with tests,
-and a script holds a Postgres connection open past its first login's lease.
+**Proposed answers to what was still to decide:**
+
+- Time spent paused does not count towards the script's time limit.
+- What the debugger evaluates has the script's own grants and SECURE policy, and
+  no more. Memory and depth limits stay.
+- A script cannot debug itself: there is no word for it.
+- JEBOL promises to pause between two values and go on from there, on the same
+  thread. It does not promise to move a run to another thread, and a native that
+  is running, such as WAIT or a long sort, pauses when it returns.
 
 ---
 
