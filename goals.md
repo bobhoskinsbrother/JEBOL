@@ -17,22 +17,35 @@ ones below the line wait until those are done.
 Agreeing with the C comes before improving on it: a place where JEBOL answers
 something a real 3.22.5 does not is a defect.
 
-### 24. Stepping and breakpoints
-
-R3 does not have them. Three things to
-decide first: what drives it (the Debug Adapter Protocol, text here since
-the jar takes no dependencies); what a paused script does to the deadline and
-grants it runs under; and whether a script may debug itself. The question
-moved here from `spec/eval.allium`: evaluation state lives on the heap, so a
-running evaluation could be paused, resumed, or moved to another thread --
-say which of those JEBOL promises, and at what step a script can be stopped.
-
 ### 29. Hot reload, and a script's own files from its url
 
-The dev server serves and watches a script's files, the checksum is the change
-detector, and a changed file is re-parsed into the live session. The same
-reload serves the session, the browser page and the desktop app, since all
-three run one interpreter; nothing survives a reload at first.
+There are build tools, which package an app, and nothing yet that runs one
+while it is being written. This is that server, and the reload it makes
+possible. The debugger (goal 24) and goal 7's session share the running
+session it keeps, so it is built first and with them in mind. The owner agreed
+this plan on 2026-12-23.
+
+**The order:**
+
+1. *A script's files come from its url*, below. It needs no server.
+2. *The dev server.* One command serves a folder to this machine only and
+   watches the files the script really asked for, a checksum of each saying
+   whether it changed. A script is fetched over `https` alone today; plain
+   `http` is allowed too, from this machine only.
+3. *Reload on the desktop.* A changed file is read first. If it does not load,
+   the session carries on as it was and shows the error. If it does, the
+   script starts afresh in the same window: nothing survives a reload at
+   first.
+4. *Reload in the browser*, the same way. Phones come later.
+5. *Ready for the debugger.* A reload happens where the evaluator already
+   checks whether to stop, which is where a breakpoint will pause it, and a
+   breakpoint is kept by file and line so that it outlives a reload.
+
+**Where the server lives.** In the dev tools jar of goal 7, beside the build
+tools and not in them, so `jebol-core` and `jebol-full` do not grow. Alone, it
+is pointed at a script or a folder and needs no Gradle project. The build
+tools get one task that starts the same server and reads `app.reb`, so an app
+runs with the extensions and settings it is packaged with.
 
 **A script's own files come from where it came from, and it cannot leave its
 root.** The owner, 2026-12-22: the dev server hands a script and its files over
@@ -51,6 +64,13 @@ the script's own url. `%my-alt-vid.rb` is
 reaches another file takes it - `do`, `load`, `read`, `import` and a `needs:`
 header naming a file.
 
+**What a script writes stays on this machine, and it reads its own copy back.**
+As in a packaged Android app, where the app's files lie under a store it may
+write to: `write %notes.txt` writes in the folder the command was given in,
+and `read %notes.txt` looks there first and then at the url. Code is the
+exception and always comes from the url, so a local file cannot stand in for a
+script the url has, and a script cannot write over one.
+
 **The root is fixed and may not be left.** The directory the first script was
 fetched from is the root, and every fetch resolves under it: a relative path
 may descend into the root, and one that climbs above it (`%../x.rb`) is
@@ -68,6 +88,34 @@ local TLS server it already builds: a relative include fetched from the
 served tree, and a `%../` refused with nothing requested. `CHANGES.md`'s note
 on `sys-start.reb` says a url has no directory to run in, and stops being true
 the day this lands.
+
+**Done when** a script given by url finds its own files there and cannot climb
+above them, and editing a file of a running app shows in its window, on the
+desktop and in the browser, without starting it again by hand.
+
+### 24. Stepping and breakpoints
+
+R3 does not have them. The owner, 2026-12-23: the debugger and hot reload work
+tightly together, and hot reload comes first.
+
+**One debugger, with two ways in.** Editors use the Debug Adapter Protocol:
+IntelliJ IDEA through the LSP4IJ plugin, CLion and PyCharm themselves, and
+VS Code with a small extension. An LLM uses MCP, where one call has one answer,
+so a call there is a whole step such as "run to line 40 and show `total` and
+`items`". Both are JSON, which JEBOL reads and writes already, and both live in
+the dev tools jar with goal 7's session.
+
+It is started by the editor, or listens on a port for a script that is already
+running. Whoever connects to that port can run code, so it is off unless asked
+for and takes connections from this machine alone.
+
+**First, a small try:** LSP4IJ against a stand-in debugger, to see which parts
+of the protocol it uses and whether it can attach to a running script.
+
+**Still to decide:** what a pause does to the script's time limit and grants;
+and whether a script may debug itself. Evaluation state lives on the heap, so a
+running evaluation could be paused, resumed, or moved to another thread -- say
+which of those JEBOL promises, and at what step a script can be stopped.
 
 ### 27. Postgres sign-ins from a secret store
 
@@ -394,7 +442,8 @@ measure in 1, and the guide shows how a script shows a stream.
 
 JEBOL's side is 1 and 2. The rest is one executable jar taking JEBOL's jar as
 its one dependency, in a project of its own beside `devtools/`, which is the
-Gradle plugin that packages apps (decision 78).
+Gradle plugin that packages apps (decision 78). Goals 29 and 24 come first and
+start that jar: the dev server, then the debugger.
 
 **The manual and an example**
 
