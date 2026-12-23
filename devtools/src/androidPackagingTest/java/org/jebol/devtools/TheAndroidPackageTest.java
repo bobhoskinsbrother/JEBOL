@@ -79,6 +79,20 @@ class TheAndroidPackageTest {
     }
 
     @Test
+    @DisplayName("and nothing else is asked for but the network and starting again after a restart: an extension brings none")
+    void anExtensionBringsNoPermission() throws Exception {
+        String permissions = run(buildTools().resolve("aapt2").toString(), "dump", "permissions",
+                complete.directory().resolve(APK).toString());
+
+        assertThat(permissions.lines().filter(line -> line.startsWith("uses-permission")))
+                .containsExactlyInAnyOrder(
+                        "uses-permission: name='android.permission.INTERNET'",
+                        "uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'",
+                        "uses-permission: name='android.permission.POST_NOTIFICATIONS'",
+                        "uses-permission: name='android.permission.CAMERA'");
+    }
+
+    @Test
     @DisplayName("an extension app.reb requires is carried with its Android setup")
     void aRequiredExtensionIsCarried() throws Exception {
         String listed = run("unzip", "-l", complete.directory().resolve(APK).toString());

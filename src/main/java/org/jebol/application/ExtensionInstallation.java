@@ -19,6 +19,7 @@ import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.TupleValue;
+import org.jebol.domain.value.UrlValue;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.WordValue;
 
@@ -46,6 +47,8 @@ final class ExtensionInstallation {
     private static final String HEADER_WORD = "rebol";
 
     private static final String EXPORTS_FIELD = "exports";
+
+    private static final String ADDRESS_IN_THIS_BUILD = "bundled:";
 
     private final Evaluator evaluator;
 
@@ -82,6 +85,7 @@ final class ExtensionInstallation {
         refuseIfUnreadable(extension);
         List<String> namesForLib = extension.waitsForImport() ? readHeaderExports(extension) : listCommandNames(extension);
         refuseNamesLibHolds(namesForLib);
+        refuseSuppliedModuleName(extension.name());
         refuseKnownHandleTypes(extension);
         start(extension);
         if (extension.waitsForImport()) {
@@ -161,6 +165,20 @@ final class ExtensionInstallation {
                 });
     }
 
+    private void refuseSuppliedModuleName(String name) {
+        if (findSystemModules().filter(modules -> isSupplied(modules, Context.canonicalise(name))).isPresent()) {
+            throw Raised.of(EvaluationFailure.ALREADY_USED, WordValue.of(name));
+        }
+    }
+
+    private static boolean isSupplied(Context modules, String name) {
+        if (!modules.holds(name)) {
+            return false;
+        }
+        return !(modules.findSlotFor(name).value() instanceof UrlValue address)
+                || address.text().startsWith(ADDRESS_IN_THIS_BUILD);
+    }
+
     private void refuseKnownHandleTypes(Extension extension) {
         Set<String> declaredHere = new HashSet<>();
         for (HandleType kind : extension.handleTypes()) {
@@ -231,8 +249,12 @@ final class ExtensionInstallation {
     }
 
     private void registerSystemModules(String name, ModuleValue module) {
-        if (evaluator.systemContext().readValueAt("system", "modules") instanceof ObjectValue(Context modules)) {
-            modules.register(name, module);
-        }
+        findSystemModules().ifPresent(modules -> modules.register(name, module));
+    }
+
+    private Optional<Context> findSystemModules() {
+        return evaluator.systemContext().readValueAt("system", "modules") instanceof ObjectValue(Context modules)
+                ? Optional.of(modules)
+                : Optional.empty();
     }
 }

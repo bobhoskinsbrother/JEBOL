@@ -5811,3 +5811,32 @@ platform. `requires` is for JEBOL's own eleven.
 **The interpreter alone is `jebol-interpreter`.** It is what Android, iOS and the
 web are built from, and was called the core jar before there was a `jebol-core` a
 person runs.
+
+**What its security review settled,** 2026-12-23:
+
+- *A name in `requires`* is a word from JEBOL's eleven. A path, a string or an
+  address is refused before anything is made (`AppRebIsReadTest`). The jars come
+  out of `jebol-devtools` itself, so no repository is asked and none can answer
+  with another's.
+- *A library that comes with an extension* is pinned by SHA-256 in
+  `libraries.sha256`, and a jar that differs stops the build. None of the eight had
+  a vulnerability osv.dev knows of on that date (`scripts/known-vulnerabilities.py`).
+- *A name JEBOL supplies cannot be taken.* An extension named like a carried
+  module or an earlier extension is `already-used`. `jpackage` puts every jar in an
+  app's folder on the class path, ahead of `jebol-sqlite.jar`, but the main jar's
+  manifest comes first, so JEBOL's own is the one installed
+  (`ExtensionsFromTheSourceTest`, `TheTwoJarsEndToEndTest`).
+- *An extension that is absent* when the app runs names its jar and nothing is
+  fetched (`TheTwoJarsEndToEndTest`).
+- *A script the app carries cannot be replaced* through its store. A file name from
+  outside could otherwise have put a `main.reb` there to run at the next start, and
+  an old copy would have outlived the app's update (`AStoreOverCarriedFilesTest`).
+  Other files still can be. An app cannot update its own scripts this way.
+- *An Android app asks for* the network, starting again after a restart and what
+  `uses` names; SQLite adds nothing (`TheAndroidPackageTest`).
+- *A signing key kept in the app's folder* was put into every package, a website
+  included, and the guide's own command makes one there. Keys and `.env` files are
+  now left out (`TheWebPackageTest`).
+- *What stays with the person who runs it:* either jar loads an extension's jar that
+  is beside it, and that jar is Java with the user's own rights. Keep JEBOL in a
+  folder that others cannot write to, not a downloads folder.

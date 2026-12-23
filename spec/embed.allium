@@ -1115,6 +1115,16 @@ rule AnExtensionMayNotTakeANameTheLibraryHolds {
     ensures: ExtensionRefused(interpreter, extension, error: already_used)
 }
 
+-- The same for the module's own name. A module the build carries, one already
+-- loaded and an extension installed earlier each keep theirs, so a jar cannot
+-- stand in for `httpd`, or a second jar for the first. An extension that R3
+-- names by the address it would be fetched from is the one name to be supplied.
+rule AnExtensionMayNotTakeAModulesName {
+    when: InstallExtension(interpreter, extension)
+    requires: some_module_of_that_name_is_supplied(extension, interpreter)
+    ensures: ExtensionRefused(interpreter, extension, error: already_used)
+}
+
 -- Its source must read as a REBOL module, and every command's spec as a
 -- function spec. Either failing is `bad-extension` naming the extension, as
 -- R3 names the library that gave it a bad definition.

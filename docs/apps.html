@@ -102,7 +102,9 @@ plugins {
 </div>
 </div>
 
-<p>A desktop app's bundled files are read-only. Files it writes are stored separately and take precedence over a bundled file of the same name. Both appear under <code>%/</code>.</p>
+<p>A desktop app's bundled files are read-only. Files it writes are stored separately and take precedence over a bundled file of the same name. Both appear under <code>%/</code>. A bundled script, a <code>.reb</code>, <code>.r3</code> or <code>.r</code> file, cannot be replaced: writing to it is an error, on Android and iOS too.</p>
+
+<p>Everything in the app's folder goes into the package, where anyone who has the app can read it; a site's files are public. Signing keys (<code>.jks</code>, <code>.keystore</code>, <code>.p12</code>, <code>.pfx</code>, <code>.p8</code>, <code>.mobileprovision</code> and the one <code>android-signing.properties</code> names), the signing files themselves and <code>.env</code> files are left out. Keep other secrets out of the folder.</p>
 
 <h2 id="service">Services</h2>
 

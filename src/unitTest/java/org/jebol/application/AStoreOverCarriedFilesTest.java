@@ -4,9 +4,12 @@ import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.domain.host.FileInformation;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.value.FileValue;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +27,8 @@ class AStoreOverCarriedFilesTest {
 
     private static final Map<String, String> CARRIED = Map.of(
             "main.reb", "carried main",
+            "seed.txt", "carried seed",
+            "old.r3", "carried old",
             "lib/util.reb", "carried util",
             "lib/deeper/more.reb", "carried more");
 
@@ -64,9 +69,43 @@ class AStoreOverCarriedFilesTest {
     @DisplayName("a file in the store shadows the carried one of the same name")
     void theStoreShadowsTheCarriedFile() {
         LayeredFiles files = files();
-        files.write("/main.reb", bytes("my own main"));
+        files.write("/seed.txt", bytes("my own seed"));
 
-        assertThat(text(files, "/main.reb")).isEqualTo("my own main");
+        assertThat(text(files, "/seed.txt")).isEqualTo("my own seed");
+    }
+
+    private static void refusedAsReadOnly(ThrowingCallable change) {
+        assertThatThrownBy(change).isInstanceOfSatisfying(FilePort.Denied.class,
+                denied -> assertThat(denied.errorId()).isEqualTo(FilePort.Denied.READ_ONLY));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/main.reb", "main.reb", "/lib/../main.reb", "/lib/util.reb", "/old.r3"})
+    @DisplayName("a script the app carries cannot be written over, added to or renamed onto")
+    void aCarriedScriptCannotBeReplaced(String script) throws IOException {
+        LayeredFiles files = files();
+        files.write("/mine.reb", bytes("mine"));
+
+        refusedAsReadOnly(() -> files.write(script, bytes("mine")));
+        refusedAsReadOnly(() -> files.writeAt(script, 0, bytes("mine")));
+        refusedAsReadOnly(() -> files.appendTo(script, bytes("mine")));
+        refusedAsReadOnly(() -> files.rename("/mine.reb", script));
+        assertThat(text(files, script)).startsWith("carried");
+        assertThat(storeHolds()).containsExactly(storeFolder.resolve("mine.reb"));
+    }
+
+    @Test
+    @DisplayName("and one put into the store by another program, or by an older version of the app, is not read")
+    void aScriptInTheStoreDoesNotTakeACarriedOnesPlace() throws IOException {
+        Files.createDirectories(storeFolder.resolve("lib"));
+        Files.writeString(storeFolder.resolve("main.reb"), "somebody else's main, and a longer one");
+        Files.writeString(storeFolder.resolve("lib/util.reb"), "somebody else's util");
+        LayeredFiles files = files();
+
+        assertThat(text(files, "/main.reb")).isEqualTo("carried main");
+        assertThat(text(files, "lib/util.reb")).isEqualTo("carried util");
+        assertThat(files.describe("/main.reb")).hasValueSatisfying(
+                information -> assertThat(information.size()).contains((long) "carried main".length()));
     }
 
     @Test
@@ -102,11 +141,11 @@ class AStoreOverCarriedFilesTest {
     @DisplayName("a folder lists the store's names and the carried names, each once and in order")
     void aFolderListsBoth() {
         LayeredFiles files = files();
-        files.write("/main.reb", bytes("my own main"));
+        files.write("/seed.txt", bytes("my own seed"));
         files.write("/notes.txt", bytes("kept"));
         files.write("/lib/extra.reb", bytes("extra"));
 
-        assertThat(files.listFileNames("/")).containsExactly("lib/", "main.reb", "notes.txt");
+        assertThat(files.listFileNames("/")).containsExactly("lib/", "main.reb", "notes.txt", "old.r3", "seed.txt");
         assertThat(files.listFileNames("/lib/")).containsExactly("deeper/", "extra.reb", "util.reb");
     }
 
@@ -137,10 +176,10 @@ class AStoreOverCarriedFilesTest {
     @DisplayName("deleting the store's own file of a carried name shows the carried one again")
     void deletingAShadowShowsTheCarriedFile() {
         LayeredFiles files = files();
-        files.write("/main.reb", bytes("my own main"));
+        files.write("/seed.txt", bytes("my own seed"));
 
-        assertThat(files.delete("/main.reb")).isTrue();
-        assertThat(text(files, "/main.reb")).isEqualTo("carried main");
+        assertThat(files.delete("/seed.txt")).isTrue();
+        assertThat(text(files, "/seed.txt")).isEqualTo("carried seed");
     }
 
     @Test
@@ -185,18 +224,18 @@ class AStoreOverCarriedFilesTest {
     @DisplayName("appending to a carried file writes the carried text and the addition into the store")
     void appendingToACarriedFile() throws IOException {
         LayeredFiles files = files();
-        files.appendTo("/main.reb", bytes(" and more"));
+        files.appendTo("/seed.txt", bytes(" and more"));
 
-        assertThat(Files.readString(storeFolder.resolve("main.reb"))).isEqualTo("carried main and more");
+        assertThat(Files.readString(storeFolder.resolve("seed.txt"))).isEqualTo("carried seed and more");
     }
 
     @Test
     @DisplayName("writing part of a carried file keeps the rest of the carried text")
     void writingPartOfACarriedFile() {
         LayeredFiles files = files();
-        files.writeAt("/main.reb", 0, bytes("CARRIED"));
+        files.writeAt("/seed.txt", 0, bytes("CARRIED"));
 
-        assertThat(text(files, "/main.reb")).isEqualTo("CARRIED main");
+        assertThat(text(files, "/seed.txt")).isEqualTo("CARRIED seed");
     }
 
     @Test

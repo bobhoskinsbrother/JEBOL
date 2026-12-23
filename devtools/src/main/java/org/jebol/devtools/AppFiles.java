@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
@@ -18,18 +20,22 @@ public final class AppFiles {
             "gradle.properties", "local.properties", "android-signing.properties", IosSigning.FILE, ".git", ".gitignore", ".idea",
             ".kotlin");
 
+    private static final List<String> KEY_ENDINGS = List.of(".jks", ".keystore", ".p12", ".pfx", ".p8", ".mobileprovision");
+    private static final String PASSWORDS = ".env";
+
     private AppFiles() {
     }
 
     public static List<String> overlay(AppDeclaration declaration, Platform platform, Path target) {
         Path app = declaration.directory();
+        Optional<Path> signingKey = SigningKey.findStoreFile(app, System.getenv());
         deleteRecursively(target);
         Set<String> names = new TreeSet<>();
         try (Stream<Path> top = Files.list(app)) {
             for (Path entry : top.toList()) {
                 String name = entry.getFileName().toString();
                 if (!NOT_THE_APP.contains(name) && !Platform.isProjectFolder(name)) {
-                    names.addAll(copyTree(entry, target.resolve(name), target));
+                    names.addAll(copyTree(entry, target.resolve(name), target, signingKey));
                 }
             }
         } catch (IOException unlisted) {
@@ -39,7 +45,7 @@ public final class AppFiles {
         if (Files.isDirectory(overlay)) {
             try (Stream<Path> top = Files.list(overlay)) {
                 for (Path entry : top.toList()) {
-                    names.addAll(copyTree(entry, target.resolve(entry.getFileName().toString()), target));
+                    names.addAll(copyTree(entry, target.resolve(entry.getFileName().toString()), target, signingKey));
                 }
             } catch (IOException unlisted) {
                 throw new UncheckedIOException(unlisted);
@@ -48,14 +54,22 @@ public final class AppFiles {
         return List.copyOf(names);
     }
 
-    private static Set<String> copyTree(Path source, Path destination, Path root) throws IOException {
+    private static boolean isSecret(Path file, Optional<Path> signingKey) {
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        return name.equals(PASSWORDS) || name.startsWith(PASSWORDS + ".")
+                || KEY_ENDINGS.stream().anyMatch(name::endsWith)
+                || signingKey.filter(key -> key.toAbsolutePath().equals(file.toAbsolutePath().normalize())).isPresent();
+    }
+
+    private static Set<String> copyTree(Path source, Path destination, Path root, Optional<Path> signingKey)
+            throws IOException {
         Set<String> copied = new TreeSet<>();
         try (Stream<Path> walked = Files.walk(source)) {
             for (Path each : walked.toList()) {
                 Path landing = destination.resolve(source.relativize(each).toString());
                 if (Files.isDirectory(each)) {
                     Files.createDirectories(landing);
-                } else {
+                } else if (!isSecret(each, signingKey)) {
                     Files.createDirectories(landing.getParent());
                     Files.copy(each, landing, StandardCopyOption.REPLACE_EXISTING);
                     copied.add(root.relativize(landing).toString().replace('\\', '/'));

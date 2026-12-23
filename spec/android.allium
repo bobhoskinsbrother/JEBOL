@@ -467,9 +467,12 @@ rule HomeIsTheRoot {
 -- file first and the carried one after it; a write lands in the store, so a
 -- script's own file shadows a carried one of the same name; a directory lists
 -- both, each name once; and deleting or renaming a carried file is refused,
--- since the APK cannot be changed. Nothing is copied out of the APK.
+-- since the APK cannot be changed. Nothing is copied out of the APK. A carried
+-- script is the exception to the first: it is only ever the carried one, and
+-- writing over it is refused (packaging.allium, ACarriedScriptIsNeverReplaced).
 rule TheStoreReadsBeforeTheCarriedFiles {
     when: the_script_reads(path)
+    requires: not is_carried_script(path)
 
     ensures: answer = store_file_or_else_carried_file(path)
 }
