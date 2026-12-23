@@ -279,6 +279,7 @@ class AClosedInterpreterHoldsNothingTest {
         answerOf(interpreter, onPort(port, """
                 do make task! [
                     server: open tcp://:%1$d
+                    server/awake: func [event][tell-port 0 false]
                     tell-port %1$d
                     forever [wait [server 1]]
                 ]
@@ -286,6 +287,8 @@ class AClosedInterpreterHoldsNothingTest {
         assertThat(portsTold.take()).isEqualTo(port);
 
         try (Socket client = connectTo(port)) {
+            assertThat(portsTold.take()).as("the server has heard the client").isZero();
+
             interpreter.close();
 
             assertEnded(client);
