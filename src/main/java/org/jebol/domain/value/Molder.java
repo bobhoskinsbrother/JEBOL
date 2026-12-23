@@ -179,7 +179,9 @@ public final class Molder {
      * layer of brackets the source never had.
      */
     public static String moldOnly(AnyBlockValue block) {
-        return renderLined(block, true, WITH_NO_BRACKETS);
+        return IS_RENDERING.get()
+                ? renderLined(block, true, WITH_NO_BRACKETS)
+                : startRendering(() -> renderLined(block, true, WITH_NO_BRACKETS));
     }
 
     private static final boolean BETWEEN_BRACKETS = true;
@@ -190,7 +192,29 @@ public final class Molder {
             ThreadLocal.withInitial(() -> Collections.newSetFromMap(
                     new IdentityHashMap<>()));
 
+    private static final ThreadLocal<Boolean> IS_RENDERING = ThreadLocal.withInitial(() -> false);
+
     private static String render(Value value, boolean forReading) {
+        return IS_RENDERING.get()
+                ? renderNested(value, forReading)
+                : startRendering(() -> renderNested(value, forReading));
+    }
+
+    private static String startRendering(Supplier<String> written) {
+        IS_RENDERING.set(true);
+        try {
+            return written.get();
+        } catch (RuntimeException | Error unfinished) {
+            LINED_DEPTH.set(0);
+            ALREADY_INSIDE.get().clear();
+            BEING_RENDERED.get().clear();
+            throw unfinished;
+        } finally {
+            IS_RENDERING.set(false);
+        }
+    }
+
+    private static String renderNested(Value value, boolean forReading) {
         if (forReading && WRITING_EVERYTHING_OUT.get()) {
             Optional<String> construct = writeAsConstruct(value);
             if (construct.isPresent()) {
@@ -202,11 +226,9 @@ public final class Molder {
             if (!ALREADY_INSIDE.get().add(nesting)) {
                 return markAsAlreadyInsideItself(value);
             }
-            try {
-                return renderOne(value, forReading);
-            } finally {
-                ALREADY_INSIDE.get().remove(nesting);
-            }
+            String rendered = renderOne(value, forReading);
+            ALREADY_INSIDE.get().remove(nesting);
+            return rendered;
         }
         return renderOne(value, forReading);
     }
@@ -753,11 +775,9 @@ public final class Molder {
 
     private static String stepOneLevelIn(Supplier<String> written) {
         LINED_DEPTH.set(LINED_DEPTH.get() + 1);
-        try {
-            return written.get();
-        } finally {
-            LINED_DEPTH.set(LINED_DEPTH.get() - 1);
-        }
+        String rendered = written.get();
+        LINED_DEPTH.set(LINED_DEPTH.get() - 1);
+        return rendered;
     }
 
     private static final int NUMBERS_TO_LINE = 10;
@@ -807,25 +827,22 @@ public final class Molder {
         int outer = LINED_DEPTH.get();
         boolean steppedIn = false;
         boolean somethingWritten = false;
-        try {
-            List<Value> items = itemsBeforeEnd(block.remaining());
-            for (int at = 0; at < items.size(); at++) {
-                if (block.storage().breaksLineAt(block.index() + at)
-                        && canBreakLines && (betweenBrackets || somethingWritten)) {
-                    if (!steppedIn && !somethingWritten) {
-                        steppedIn = true;
-                        LINED_DEPTH.set(LINED_DEPTH.get() + 1);
-                    }
-                    out.append('\n').append(ONE_INDENT.repeat(LINED_DEPTH.get()));
-                } else if (at > 0) {
-                    out.append(' ');
+        List<Value> items = itemsBeforeEnd(block.remaining());
+        for (int at = 0; at < items.size(); at++) {
+            if (block.storage().breaksLineAt(block.index() + at)
+                    && canBreakLines && (betweenBrackets || somethingWritten)) {
+                if (!steppedIn && !somethingWritten) {
+                    steppedIn = true;
+                    LINED_DEPTH.set(LINED_DEPTH.get() + 1);
                 }
-                somethingWritten = true;
-                out.append(render(items.get(at), forReading));
+                out.append('\n').append(ONE_INDENT.repeat(LINED_DEPTH.get()));
+            } else if (at > 0) {
+                out.append(' ');
             }
-        } finally {
-            LINED_DEPTH.set(outer);
+            somethingWritten = true;
+            out.append(render(items.get(at), forReading));
         }
+        LINED_DEPTH.set(outer);
         if (!betweenBrackets) {
             return out.toString();
         }
@@ -974,19 +991,17 @@ public final class Molder {
         if (!enclosing.add(object.context())) {
             return openFor(naming) + "[...]";
         }
-        try {
-            return forReading
-                    ? openFor(naming) + "["
-                            + moldFields(listFieldsOutsideSelf(object).collect(
-                                    Collectors.toMap(ContextSlot::spelling,
-                                            ContextSlot::value,
-                                            (older, newer) -> newer,
-                                            LinkedHashMap::new)))
-                            + "]" + closedAfterTypeName()
-                    : formFields(object);
-        } finally {
-            enclosing.remove(object.context());
-        }
+        String rendered = forReading
+                ? openFor(naming) + "["
+                        + moldFields(listFieldsOutsideSelf(object).collect(
+                                Collectors.toMap(ContextSlot::spelling,
+                                        ContextSlot::value,
+                                        (older, newer) -> newer,
+                                        LinkedHashMap::new)))
+                        + "]" + closedAfterTypeName()
+                : formFields(object);
+        enclosing.remove(object.context());
+        return rendered;
     }
 
     private static String openFor(Datatype datatype) {

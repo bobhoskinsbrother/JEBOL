@@ -31,11 +31,33 @@ class DeepNestingIsAnErrorTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"mold deep", "form deep", "copy/deep deep", "encode 'json deep"})
+    @ValueSource(strings = {"mold deep", "form deep", "encode 'json deep"})
     @DisplayName("and so is a value nested as deep")
     void refusesDeepValue(String use) {
         assertThat(answerTo("deep: [] loop 200000 [deep: reduce [deep]]" + errorFrom(use)))
                 .isEqualTo("[stack-overflow 2]");
+    }
+
+    @Test
+    @DisplayName("copying one works where the stack holds it and is refused where it does not, and the script goes on")
+    void copiesOrRefusesDeepValue() {
+        assertThat(answerTo("""
+                deep: [] loop 200000 [deep: reduce [deep]]
+                failure: try [copy/deep deep none]
+                reduce [any [none? failure failure/id = 'stack-overflow] 1 + 1]""")).isEqualTo("[#(true) 2]");
+    }
+
+    @Test
+    @DisplayName("and what could not be written leaves nothing behind in what is written next")
+    void writesNextValueAsUsual() {
+        assertThat(answerTo("""
+                deep: [] loop 200000 [deep: new-line reduce [deep] true]
+                item: make object! [inside: none] item/inside: deep
+                foreach value reduce [deep item] [try [mold value] try [form value] try [mold/only value]]
+                clear deep
+                reduce [mold deep mold new-line copy [1] true mold item]"""))
+                .isEqualTo("""
+                        ["[]" "[^/    1^/]" "make object! [^/    inside: []^/]"]""");
     }
 
     @Test
