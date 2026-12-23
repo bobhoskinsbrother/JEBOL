@@ -61,6 +61,7 @@ class RandomSecureCannotBePredictedTest {
             "#{010203} = sort random/secure #{010203}",
             "find [1 2 3 4 5] random/secure/only [1 2 3 4 5]",
             "find {abcdef} random/secure/only {abcdef}",
+            "10 = sum random/secure make vector! [integer! 8 [1 2 3 4]]",
     })
     @DisplayName("each datatype is drawn within its limit, a hundred times over")
     void drawsEachDatatypeWithinItsLimit(String source) {
