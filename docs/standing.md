@@ -269,6 +269,11 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   doing so; JEBOL refuses it, as Brotli 1.2.1 does. It also finishes a level 0
   or 1 stream given `none` where the C crashes. Decision 58 and
   `docs/brotli-port.md`.
+- **The zstd module refuses damaged frames that 1.5.7 reads or waits on, on
+  purpose.** One cut inside its header is an error, where the C never returns; one
+  that reaches past its window is refused, where it could show data unpacked
+  before; and one that holds less than it states is refused. The last two are
+  zstd 1.6.0's own fixes. `docs/zstd-port.md`.
 - **`check` on a vector or an image answers it, where R3 may raise.** The C
   walks the series' own memory a byte at a time, so `check make vector! [1 2
   3]` raises `bad-series` on the zero byte inside the first number, and

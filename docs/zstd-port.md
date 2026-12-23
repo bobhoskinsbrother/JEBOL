@@ -80,6 +80,30 @@ from the default distributions, as the C's comment says they were made, and
   damaged frame whose matches run over literals not yet copied, or over the
   wrapped window's history, decodes to the same octets as in C.
 
+## Fixed in zstd since 1.5.7
+
+Read on 23 December 2026: the changes between 1.5.7 and the `release` branch, 1.6.0.
+JEBOL has the three that matter to it (`AZstdFrameIsHeldToWhatItStatesTest`):
+
+- **A stream that ends in an empty block is held to its stated size** (`5f919857`).
+  1.5.7 checks the size at the end of a block with something in it, and in one-pass
+  decoding, so a frame that lost data could be read as whole in pieces. Four rows of
+  `zstd-decode.tsv`, all of one empty frame with a false size, are now refused.
+- **One-pass decoding refuses a block larger than the frame allows** (`75aeac48`), as
+  the streaming pass did. That also covers a block that overwrites its own literals
+  before it reads them.
+- **A match cannot reach past the window after the output buffer wraps, and the bytes
+  after the literals are cleared** (`0c9d2975`). The decoder is kept for the whole
+  session, so a made-up frame of 30 bytes could show 15 bytes at a time of what was
+  unpacked before it.
+
+1.6.0 also refuses an empty block that is not a raw one; JEBOL reads it as empty, as
+1.5.7 does.
+
+The rest are out-of-bounds reads and writes in C, which Java refuses by itself, or are
+in what is not ported: dictionaries, external sequences, the seekable format and the
+older versions' decoders.
+
 ## What the encoder does that a clean one would not
 
 - **A reused context keeps its tables.** When a stream starts its next frame
@@ -114,6 +138,10 @@ from the default distributions, as the C's comment says they were made, and
   gives zstd `SERIES_AVAIL` as the buffer's size, which is the room after the
   tail rather than the room in all; JEBOL grows the series as `Expand_Series`
   does (`ExpandingBinary`) and passes the same size.
+- **Where JEBOL differs:** `decompress` of a frame cut inside its header, such as
+  `#{28B52FFD}`, never returns in C: the decoder asks for more input without counting
+  the call as one with no progress. JEBOL raises the error a frame cut later gives, -82
+  (`ACutZstdFrameEndsInAnErrorTest`).
 - **Where JEBOL differs:** WRITE on an encoder calls `ZSTD_compressStream` until
   the input is consumed without ever growing the output, so a write whose
   compressed form outgrows the binary's rest spins forever in C. JEBOL raises
