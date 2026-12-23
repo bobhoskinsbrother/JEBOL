@@ -1033,6 +1033,7 @@ int main(int argc, char **argv) {
     require(!jebol_engine_fire(JEBOL_FIRING_WAKE, NULL, 0), "a stopped runtime refuses a firing");
     require(!jebol_engine_viewport(320, 240), "a stopped runtime refuses a view");
     require(!input(64, "key left"), "a stopped runtime refuses input");
+    for (size_t run = 0; run < RUNS; run++) free(seen.drawing[run]);
     puts("Native interpreter bridge checks passed");
     return 0;
 }

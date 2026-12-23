@@ -1209,3 +1209,12 @@ source rewriter, the compatibility class and the `isEmpty` category. The
 probe has since become `ios/`'s build: `compileNative` compiles TeaVM's C a
 file at a time with `ios/compile-c.sh`, and `nativeSuite` runs
 `ios/run-suite.sh`. CI runs it on Linux on every push.
+
+**A TLS client that never shakes hands is cancelled after thirty seconds** in
+`accept_connection`, since each holds three descriptors. The time is fixed: the
+`handshake-time` of a `tls` server does not reach Network.framework's listener.
+`run-tls-checks.sh` runs `silent-client.r3` for it.
+
+**JEBOL's own C runs under the address and undefined-behaviour sanitizers** in
+`nativeRuntimeTests` on Linux. `compile-runtime-checks.sh` links those copies ahead of
+the engine's library.

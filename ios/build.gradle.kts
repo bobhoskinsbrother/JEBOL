@@ -357,7 +357,7 @@ fun compileRuntimeChecksTask(name: String, binary: Provider<RegularFile>, engine
         inputs.dir(generatedC)
         inputs.dir("src/runtimeTest/c")
         inputs.file(drawingExpectation)
-        inputs.files("src/main/c/jebol_mailbox.c", "src/main/c/jebol_mailbox.h")
+        inputs.dir("src/main/c")
         inputs.file("compile-runtime-checks.sh")
         inputs.file(program.map { file(it.asFile.absolutePath + ".a") })
         outputs.file(binary)

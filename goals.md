@@ -20,9 +20,8 @@ something a real 3.22.5 does not is a defect.
 ### 28. Look for security holes, starting where bytes come in
 
 JEBOL reads things a stranger can write: scripts, web pages, images,
-archives, certificates, database replies. Nobody has yet read it asking what
-a hostile one could do. This is that review, wherever data crosses into JEBOL
-or JEBOL acts on the machine.
+archives, certificates, database replies. This is a review of what a hostile
+one could do, wherever data crosses into JEBOL or JEBOL acts on the machine.
 
 **First, write down what is trusted.** One page in `docs/` saying who the
 attacker is on each path (a server, a file, a page's visitor, a script run
@@ -108,107 +107,20 @@ A hole is fixed when it is found, with a test that fails without the fix. One
 that R3 has too is still fixed, and goes in `docs/standing.md` as a
 difference on purpose.
 
-**The plan, agreed by the owner on 2026-12-22.** Each step goes spec, failing
-tests, fix, then the note in `docs/standing.md` where JEBOL now differs from
-R3.
+**What has been done** is in `docs/security.md`: who is trusted, what JEBOL promises,
+and each path with the tests that hold it. Where JEBOL now differs from R3 on purpose is
+in `docs/standing.md`. No known hole is open.
 
-1. *The trust page*, `docs/security.md`. With it, correct
-   `docs/access.html`, which says SECURE can only restrict access further. A
-   script can undo its own `secure [file throw]` with `secure [file allow]`,
-   as in R3, unless it also sets `secure [secure throw]`.
-2. *The network.* Close the holes listed below, `httpd`'s request limit first,
-   since one request ends the server. Then review what has not been read yet:
-   the TLS session and the rest of the certificate code. The protocols are
-   done.
-3. *Decoders.* The GIF below, then the byte fuzzer.
-4. *The confinement.* Every native and port that reaches the machine, each
-   checked against `secure`, the grants and `--root`.
-5. *Paths 4 to 7*, in their order above.
+**Left to do:**
 
-**Three behaviours the owner chose, 2026-12-22.** Each differs from R3, and
-Rebol's own suite asserts none of them.
+- Try the Windows quoting, iOS's limit on silent clients and the sanitized C on their own
+  machines, and see CI green with all of it.
+- One full round of `scripts/fuzz-bytes.py` on the final code.
+- The ported C against its projects' fixes since the version ported: Brotli, zstd, LZMA,
+  bzip2, zlib-ng, LZ4 and the image codecs.
+- A list of checksums for test tools and Gradle plugins, if it is worth its upkeep.
 
-- `secure`'s file rule covers `delete` and `rename`, as writes. Both of
-  `rename`'s names are checked.
-- `httpd` listens only on this machine unless its spec opens it to the
-  network. What serves to a phone has to set that.
-- A redirect from https to http is refused with a catchable error.
-
-**How the network fixes are tested.** Every server is one the test starts.
-
-- *Hostile database replies:* a fake server, since a real one never sends them.
-- *MySQL in ordinary use:* a real MariaDB in Docker, beside the Postgres tests.
-- *Request smuggling:* a real nginx in Docker in front of `httpd`, since it
-  takes two servers that disagree about where a request ends.
-
-**Holes known and open.** Found on 2026-12-22 by running JEBOL against hostile
-servers and files on this machine, except where marked as read only. The
-probes are in `spikes/security`, which git ignores: `hostile_http.py`,
-`hostile_httpd.py`, `decoders.py` and `second.py`. Each becomes a test with its fix.
-
-- A GIF that claims 65535 by 65535 pixels ends JEBOL with an uncaught
-  `NegativeArraySizeException` from `LzwDecoder`: the width times the height
-  overflows an `int`, and `try` does not catch it. R3 segfaults.
-- `secure [file throw]` allows `delete` and `rename`. R3 does the same.
-- *Read only:* a `tls` server puts no limit on how long a client takes over its
-  handshake.
-
-`do-thru` runs a cached script with no checksum, which the trust page has to say.
-
-**The bundled REBOL files that do input or output** are all reviewed.
-`webdriver`, `github`, `upgrade`, `scheduler` and `identify` needed no change;
-`prebol` runs `#do` in its input by design, for the trust page.
-
-Defects that turned up beside them, not holes in themselves:
-
-- The zip codec reports a CRC failure for a sound file whose CRC is above
-  2^31, comparing a signed number with an unsigned one. R3 does the same.
-- XML nested 200,000 deep, and a DOCTYPE with entities, answer differently in
-  JEBOL and `./r3-head`. Not looked into.
-
-**Closed:** `httpd`, in `HttpdWithstandsAHostileClientTest` and, behind a real
-nginx, `NoRequestIsSmuggledPastNginxToHttpdEndToEndTest`; what it does now is in
-`docs/standing.md`. The http client, in `TheHttpClientWithstandsAHostileServerTest`
-and `ARedirectNeverLeavesHttpsTest`: limits, redirects, credentials, line breaks
-and cookies. It also read lines of a page's body as headers, so that text in a page
-could redirect or set a cookie; R3 does not (`ConstructFromTheSourceTest`). And a
-carried module was saved at its first import and run
-from the copy after that, so no fix to one would have arrived
-(`AModuleTheBuildCarriesIsReadFromItTest`, decision 51). The `websocket` client,
-in `TheWebsocketClientWithstandsAHostileServerTest`. `random/secure`, which drew
-the same numbers in every run, as R3's does
-(`RandomSecureCannotBePredictedTest`). Certificates: one not issued for a
-server, and, in the core's own judge, an authority that may not sign, is confined
-to other names or has a short key, and a demand it does not understand
-(`ACertificateAuthorityJudgesChains`). And an https reply cut short
-(`AReplyOverHttpsIsWholeTest`). The mail clients: passwords in the clear, line
-breaks, endless replies and STLS never used
-(`TheMailClientsWithstandAHostileServerTest`,
-`UpgradingAConnectionToTlsFromTheSourceTest`). Postgres, which gave its password
-to any server that asked (`APasswordIsNotSentInTheClearTest`). `rdap`, `whois`,
-`daytime`, `spotify` and `thru-cache` (`ARegistryNamesOnlyItsOwnKindTest`,
-`TheWhoisSchemeFromTheSourceTest`, `TheDaytimeModuleFromTheSourceTest`,
-`TheSpotifySignInTest`, `TheThruCacheFunctionsFromTheSourceTest`). The MySQL
-client (`TheMysqlClientWithstandsAHostileServerTest`). And removing, inserting and
-searching took time in the square of a series' length, so that one long answer from
-a server held a script for minutes, past its own time limit
-(`ALongSeriesIsChangedInOneMoveTest`).
-
-**Tried and held:** an oversized chunk; blocks, JSON
-and XML nested 200,000 deep; a 1 GB gzip bomb; and XML's external and
-expanding entities. Each still needs its test. `decode 'zip` and
-`decode 'tar` return `../../x` and absolute names as they stand, so the trust
-page has to say that the caller checks them.
-
-**Tried and proved nothing, so still open:** a PNG of 60,000 by 60,000 pixels
-and a BMP of 2^30 by 2^30 were refused for having no codec before their sizes
-were read, because the files were not sound enough to be recognised. A DER
-length past the end gave a warning and a partial result where it may need to
-be an error.
-
-**Done when** the trust page is written, each path above has a list of what
-was checked and by which test, the byte fuzzer runs from `scripts/` and finds
-nothing new in a full round, and no known hole is open.
+**Done when** those are done and the fuzzer finds nothing new.
 
 ### 24. Stepping and breakpoints
 

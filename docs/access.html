@@ -82,7 +82,7 @@ do %untrusted.reb</pre>
 <tr><td><code>jebol --secure quit</code></td><td>exit status 101</td></tr>
 </table>
 
-<p>SECURE checks reading, writing, opening, deleting and renaming files and folders, ECHO, loading and saving with IMAGE, opening tcp and udp ports, looking up a name with <code>dns://</code>, CALL, ending a process, BROWSE, GET-ENV, SET-ENV, LIST-ENV, PROTECT, TRACE and LOAD-EXTENSION. It does not check QUERY of a file, SIZE?, EXISTS? or a port already open. The clipboard, windows, notifications, the camera and the location have no policy: only the host's grants limit them. A symbolic link is checked against its target, except by DELETE and RENAME, which act on the link itself. An uncaught violation ends the command line with status 1.</p>
+<p>SECURE checks reading, writing, opening, deleting and renaming files and folders, ECHO, loading and saving with IMAGE, opening tcp and udp ports, looking up a name with <code>dns://</code>, CALL, ending a process, BROWSE, GET-ENV, SET-ENV, LIST-ENV, PROTECT, TRACE and LOAD-EXTENSION. It does not check QUERY of a file, SIZE?, or EXISTS?. A file port already open stays usable, for the same file and the same access, when the policy is tightened. The clipboard, windows, notifications, the camera and the location have no policy: only the host's grants limit them. A symbolic link is checked against its target, except by DELETE and RENAME, which act on the link itself. An uncaught violation ends the command line with status 1.</p>
 
 <h2 id="root">Keeping to one folder</h2>
 

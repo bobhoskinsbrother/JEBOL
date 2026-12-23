@@ -173,6 +173,7 @@ included. Every run archives its results in `test-history/`.
 
 - [`goals.md`](goals.md): everything left to do; start here to pick something up
 - [`docs/standing.md`](docs/standing.md): the counts and measures, and where JEBOL differs from a real 3.22.5 on purpose
+- [`docs/security.md`](docs/security.md): what JEBOL protects, what it does not, and what stays your job
 - [`docs/decisions.md`](docs/decisions.md): what has been decided, and why
 - [`docs/porting-guide.md`](docs/porting-guide.md): how to port a function, and what the authorities are
 - [`docs/rebol-findings.md`](docs/rebol-findings.md): what reading Rebol's source turned up about Rebol

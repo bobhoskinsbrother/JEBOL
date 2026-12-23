@@ -370,6 +370,20 @@ class HttpdWithstandsAHostileClientTest {
         }
     }
 
+    @Test
+    @DisplayName("what a client asks for is written in the access log with no control character, quote or space of its own")
+    void keepsControlCharactersOutOfLog() throws IOException {
+        serve("log-access: %/access.log");
+        ask("GET /\u00C2\u009B31mred\u007F\" HTTP/1.1\r\nConnection: close\r\n\r\n");
+        ask("GET /caf\u00C3\u00A9%0Aline HTTP/1.1\r\nConnection: close\r\n\r\n");
+
+        String log = new String(Files.readAllBytes(outside.resolve("access.log")), StandardCharsets.UTF_8);
+
+        assertThat(log.split("\n")).hasSize(2);
+        assertThat(log).contains("\"GET /%C2%9B31mred%7F%22 HTTP/1.1\" 404")
+                .contains("\"GET /caf%C3%A9%0Aline HTTP/1.1\" 404");
+    }
+
     @Nested
     @DisplayName("a websocket")
     class AWebsocket {
