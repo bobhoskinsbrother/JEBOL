@@ -125,23 +125,9 @@ public final class JavaSocket implements NetworkPort {
     @Override
     public Listener listen(String localAddress, int portNumber, Accepting accepting) {
         try {
-            ServerSocket listening = openServerSocket(localAddress, portNumber);
-            DaemonThreads.start("jebol-listening", () -> acceptEachClient(listening, accepting));
-            return new Listener() {
-
-                @Override
-                public int localPort() {
-                    return listening.getLocalPort();
-                }
-
-                @Override
-                public void close() {
-                    try {
-                        listening.close();
-                    } catch (IOException ignored) {
-                    }
-                }
-            };
+            SocketListener listener = new SocketListener(openServerSocket(localAddress, portNumber), accepting);
+            DaemonThreads.start("jebol-listening", listener::acceptEachClient);
+            return listener;
         } catch (IOException cannotListen) {
             throw new Refused("no-connect",
                     cannotListen.getMessage() == null ? "that port number could not be listened on" : cannotListen.getMessage(),
@@ -155,14 +141,63 @@ public final class JavaSocket implements NetworkPort {
                 : new ServerSocket(portNumber, SYSTEM_BACKLOG, InetAddress.getByName(localAddress));
     }
 
-    private void acceptEachClient(ServerSocket listening, Accepting accepting) {
-        while (!listening.isClosed()) {
+    private final class SocketListener implements Listener {
+
+        private final ServerSocket listening;
+        private final Accepting accepting;
+        private boolean holdsPort;
+
+        private SocketListener(ServerSocket listening, Accepting accepting) {
+            this.listening = listening;
+            this.accepting = accepting;
+        }
+
+        @Override
+        public int localPort() {
+            return listening.getLocalPort();
+        }
+
+        @Override
+        public void close() {
             try {
-                Socket client = listening.accept();
-                SocketConnection accepted = new SocketConnection(client, null);
-                accepted.startWorkingAsConnected(accepting.accepted(accepted));
-            } catch (IOException closedOrFailed) {
-                return;
+                listening.close();
+            } catch (IOException ignored) {
+            }
+            awaitPortFree();
+        }
+
+        private void acceptEachClient() {
+            while (!listening.isClosed()) {
+                try {
+                    SocketConnection accepted = new SocketConnection(awaitClient(), null);
+                    accepted.startWorkingAsConnected(accepting.accepted(accepted));
+                } catch (IOException closedOrFailed) {
+                    return;
+                }
+            }
+        }
+
+        private Socket awaitClient() throws IOException {
+            setHoldsPort(true);
+            try {
+                return listening.accept();
+            } finally {
+                setHoldsPort(false);
+            }
+        }
+
+        private synchronized void setHoldsPort(boolean holds) {
+            holdsPort = holds;
+            notifyAll();
+        }
+
+        private synchronized void awaitPortFree() {
+            try {
+                while (holdsPort) {
+                    wait();
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
             }
         }
     }

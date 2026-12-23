@@ -92,12 +92,11 @@ public interface FilePort {
     default void acceptFileFromOutsideRoot(String hostFile) {
     }
 
-    /**
-     * Takes how the session reads a url, for a port some of whose files are at
-     * one. The function returns empty for a file the server has not got, and
-     * raises for any other failure.
-     */
     default void fetchThrough(Function<String, Optional<byte[]>> fetch) {
+    }
+
+    default boolean comesFromUrl(String path) {
+        return false;
     }
 
     /**

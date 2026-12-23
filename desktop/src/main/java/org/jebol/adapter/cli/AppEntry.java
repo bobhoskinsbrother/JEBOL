@@ -19,7 +19,8 @@ import java.util.Optional;
 
 public final class AppEntry {
 
-    static final String DECLARATION = "app.reb";
+    public static final String DECLARATION = "app.reb";
+
     static final String DEFAULT_ENTRY = "main.reb";
     private static final String ENTRY_FIELD = "entry";
     private static final String COLOUR_FIELD = "colour";
@@ -28,9 +29,13 @@ public final class AppEntry {
     private AppEntry() {
     }
 
+    public static String named(Path app) {
+        return declaredEntry(app.resolve(DECLARATION)).orElse(DEFAULT_ENTRY);
+    }
+
     public static Path find(Path app) {
         Path folder = app.toAbsolutePath().normalize();
-        String named = declaredEntry(folder.resolve(DECLARATION)).orElse(DEFAULT_ENTRY);
+        String named = named(folder);
         Path entry = folder.resolve(named).normalize();
         if (Path.of(named).isAbsolute() || !entry.startsWith(folder)) {
             throw new IllegalArgumentException(app + "'s " + DECLARATION + " names the entry " + named

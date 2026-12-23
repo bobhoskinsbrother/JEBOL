@@ -107,6 +107,7 @@ desktop/         the command line, the desktop's window, and what ships
 web/             the browser's program, its page and its service worker
 android/         the Android runtime and app, a build of its own
 ios/             the iOS runtime and app, experimental: Java compiled to C by TeaVM
+dev/             jebol-dev.jar, which runs an app and reloads it as it is written
 devtools/        jebol-devtools, the Gradle plugin that packages an app
 extensions/      the extension jars: SQLite, Postgres and R3's own
 optional/        what only R3's Bulk product has, which the core leaves out

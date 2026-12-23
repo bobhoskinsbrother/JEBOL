@@ -1,0 +1,176 @@
+package org.jebol.dev;
+
+import org.jebol.adapter.cli.AppRun;
+import org.jebol.adapter.cli.AppRun.Ended;
+import org.jebol.adapter.cli.AppRun.Ending;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingQueue;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@Timeout(30)
+class ADevSessionReloadsItsAppTest {
+
+    private final BlockingQueue<StandInRun> started = new LinkedBlockingQueue<>();
+    private final BlockingQueue<String> said = new LinkedBlockingQueue<>();
+    private final Map<String, String> problems = new ConcurrentHashMap<>();
+    private Optional<String> refusal = Optional.empty();
+    private DevSession session;
+    private CompletableFuture<Integer> status;
+
+    private final class StandInRun implements AppRun {
+
+        private final CompletableFuture<Ended> ending = new CompletableFuture<>();
+
+        @Override
+        public Ended run() {
+            started.add(this);
+            return ending.join();
+        }
+
+        @Override
+        public void end() {
+            ending.complete(new Ended(Ending.STOPPED, 0, false));
+        }
+
+        private void endWith(Ending how, int withStatus, boolean showedWindow) {
+            ending.complete(new Ended(how, withStatus, showedWindow));
+        }
+
+        private boolean isStopped() {
+            return ending.isDone();
+        }
+    }
+
+    @BeforeEach
+    void start() {
+        session = new DevSession(this::prepare, name -> Optional.ofNullable(problems.get(name)), said::add);
+        status = CompletableFuture.supplyAsync(session::run, work -> Thread.ofVirtual().start(work));
+    }
+
+    private AppRun prepare() {
+        refusal.ifPresent(why -> {
+            refusal = Optional.empty();
+            throw new IllegalArgumentException(why);
+        });
+        return new StandInRun();
+    }
+
+    @Test
+    @DisplayName("a changed file ends the run under way and starts another, saying what changed")
+    void startsAgain() throws Exception {
+        StandInRun first = started.take();
+
+        session.filesChanged(List.of("main.reb", "words.txt"));
+
+        StandInRun second = started.take();
+        assertThat(first.isStopped()).isTrue();
+        assertThat(second.isStopped()).isFalse();
+        assertThat(said.take()).isEqualTo("changed: main.reb, words.txt");
+        assertThat(said).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a script that does not load leaves the run alone, and nothing is reloaded until it does")
+    void leavesTheRunAloneWhileAScriptIsBroken() throws Exception {
+        StandInRun first = started.take();
+
+        problems.put("part.reb", "** Syntax error: missing");
+        session.filesChanged(List.of("part.reb"));
+        assertThat(said.take()).isEqualTo("changed: part.reb");
+        assertThat(said.take()).contains("part.reb").contains("** Syntax error: missing");
+        session.filesChanged(List.of("main.reb"));
+        assertThat(said.take()).isEqualTo("changed: main.reb");
+        assertThat(said.take()).contains("part.reb").doesNotContain("Syntax");
+        assertThat(first.isStopped()).isFalse();
+
+        problems.clear();
+        session.filesChanged(List.of("part.reb"));
+        started.take();
+        assertThat(first.isStopped()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a broken script that is gone when another file changes holds up nothing")
+    void forgetsABrokenScriptThatIsGone() throws Exception {
+        StandInRun first = started.take();
+        problems.put("part.reb", "** Syntax error: missing");
+        session.filesChanged(List.of("part.reb"));
+
+        problems.clear();
+        session.filesChanged(List.of("main.reb"));
+
+        started.take();
+        assertThat(first.isStopped()).isTrue();
+    }
+
+    @Test
+    @DisplayName("an app that failed, and one with no window that ended or quit, wait for the next change")
+    void waitsAfterAnEnding() throws Exception {
+        started.take().endWith(Ending.FAILED, 1, true);
+        assertThat(said.take()).contains("error");
+        session.filesChanged(List.of("a"));
+        assertThat(said.take()).isEqualTo("changed: a");
+
+        started.take().endWith(Ending.FINISHED, 0, false);
+        assertThat(said.take()).contains("ended");
+        session.filesChanged(List.of("b"));
+        assertThat(said.take()).isEqualTo("changed: b");
+
+        started.take().endWith(Ending.QUIT, 3, false);
+        assertThat(said.take()).contains("quit").contains("3");
+        session.filesChanged(List.of("c"));
+        started.take();
+        assertThat(status).isNotDone();
+    }
+
+    @Test
+    @DisplayName("an app with a window that ended or quit ends the session with its status")
+    void endsWithAnAppThatHadAWindow() throws Exception {
+        started.take().endWith(Ending.QUIT, 3, true);
+
+        assertThat(status.get()).isEqualTo(3);
+        assertThat(said).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the operator stopping it ends the run under way and the session, waiting or not")
+    void stops() throws Exception {
+        StandInRun first = started.take();
+        session.stop();
+        assertThat(status.get()).isZero();
+        assertThat(first.isStopped()).isTrue();
+
+        start();
+        started.take().endWith(Ending.FAILED, 1, false);
+        said.take();
+        session.stop();
+        assertThat(status.get()).isZero();
+        assertThat(started).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an app that cannot be started says why, and the next change tries again")
+    void saysWhyItCannotStart() throws Exception {
+        StandInRun first = started.take();
+        refusal = Optional.of("app.reb names the entry gone.reb, which is not there");
+
+        session.filesChanged(List.of("app.reb"));
+        assertThat(said.take()).isEqualTo("changed: app.reb");
+        assertThat(said.take()).contains("gone.reb");
+        assertThat(first.isStopped()).isTrue();
+
+        session.filesChanged(List.of("gone.reb"));
+        assertThat(started.take()).isNotNull();
+    }
+}

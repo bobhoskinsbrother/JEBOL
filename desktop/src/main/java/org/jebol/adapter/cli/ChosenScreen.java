@@ -76,9 +76,22 @@ final class ChosenScreen {
                     .withScreen(windowScreen(out, ports))
                     .withWindows(DesktopWindows.onThisMachine());
             case PAGE -> attachPage(ports, out, forScript);
-            default -> throw new IllegalArgumentException(
-                    "there is no screen called " + asked + "; it is " + WINDOW + " or " + PAGE);
+            default -> throw refuseUnknownScreen();
         };
+    }
+
+    KeptScreen keepBetweenRuns(PrintStream out) {
+        return switch (switchValue().map(asked -> asked.toLowerCase(Locale.ROOT)).orElse("")) {
+            case "" -> new KeptScreen.NoScreen();
+            case WINDOW -> new KeptScreen.Windows();
+            case PAGE -> new KeptScreen.Page(out);
+            default -> throw refuseUnknownScreen();
+        };
+    }
+
+    private IllegalArgumentException refuseUnknownScreen() {
+        return new IllegalArgumentException(
+                "there is no screen called " + switchValue().orElseThrow() + "; it is " + WINDOW + " or " + PAGE);
     }
 
     private boolean isWindow() {

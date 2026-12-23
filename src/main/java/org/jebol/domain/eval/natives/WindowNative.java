@@ -1,5 +1,6 @@
 package org.jebol.domain.eval.natives;
 
+import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.host.WindowPort;
 import org.jebol.domain.host.ServiceRefusal;
@@ -22,6 +23,12 @@ public abstract class WindowNative extends HostNative {
 
     protected WindowNative(GrantedServices granted) {
         super(granted);
+    }
+
+    protected Value waitForOperator(Evaluator evaluator, Supplier<Value> operation) {
+        Value answer = runThroughWindows(operation);
+        evaluator.haltIfRunIsOver();
+        return answer;
     }
 
     protected Value runThroughWindows(Supplier<Value> operation) {

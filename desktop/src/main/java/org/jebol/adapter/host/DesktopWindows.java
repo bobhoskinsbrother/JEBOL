@@ -126,6 +126,14 @@ public final class DesktopWindows implements WindowPort {
         return Optional.of(secret);
     }
 
+    public static void dismissDialogs() {
+        if (!GraphicsEnvironment.isHeadless()) {
+            SwingUtilities.invokeLater(() -> Arrays.stream(Window.getWindows())
+                    .filter(Dialog.class::isInstance)
+                    .forEach(Window::dispose));
+        }
+    }
+
     private void checkIsNotHeadless() {
         if (GraphicsEnvironment.isHeadless()) {
             throw new Denied("no-service", "this machine has no screen to put a window on");

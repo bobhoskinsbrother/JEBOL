@@ -175,7 +175,9 @@ the prelude instead.
   the directory the command was given in, and `FilesBesideUrlScript` lays the
   files at its url under that one, so changing directory and checking for a
   local file are the file's alone. Keep the edit, or `jebol https://...` stops
-  being a script.
+  being a script. Its first SECURE call also gives a script this machine serves
+  over http the folder the command was given in, as it gives a local one. A
+  script over https gets no folder.
 - **`codec-der.reb`, `codec-utc-time.reb` and `codec-crt.reb`** decode
   GENERALIZED_TIME as well as UTC_TIME, which X.509 permits for a certificate's
   validity. A real 3.22.5 stops at the first GeneralizedTime and loses

@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 public final class PickedFiles implements FilePort {
@@ -98,6 +99,26 @@ public final class PickedFiles implements FilePort {
     @Override
     public void appendTo(String path, byte[] contents) {
         files.appendTo(path, contents);
+    }
+
+    @Override
+    public Held holdOpen(String path) {
+        return files.holdOpen(path);
+    }
+
+    @Override
+    public void fetchThrough(Function<String, Optional<byte[]>> fetch) {
+        files.fetchThrough(fetch);
+    }
+
+    @Override
+    public boolean comesFromUrl(String path) {
+        return files.comesFromUrl(path);
+    }
+
+    @Override
+    public boolean ignoresCaseInNames() {
+        return files.ignoresCaseInNames();
     }
 
     @Override

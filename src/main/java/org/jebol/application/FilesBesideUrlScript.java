@@ -22,25 +22,49 @@ public final class FilesBesideUrlScript implements FilePort {
     public record Place(String scriptUrl, String folder) {
     }
 
+    public interface LocalUse {
+
+        LocalUse UNWATCHED = new LocalUse() {
+
+            @Override
+            public void wasRead(String hostPath, byte[] contents) {
+            }
+
+            @Override
+            public void willChange(String hostPath) {
+            }
+        };
+
+        void wasRead(String hostPath, byte[] contents);
+
+        void willChange(String hostPath);
+    }
+
     private final FilePort local;
     private final String folder;
     private final UrlRoot root;
     private final Map<String, Optional<byte[]>> fetched = new ConcurrentHashMap<>();
     private Function<String, Optional<byte[]>> fetching = url -> Optional.empty();
     private Optional<String> workingFolderAtUrl = Optional.empty();
+    private final LocalUse localUse;
 
     public FilesBesideUrlScript(FilePort local, Place place) {
-        this(local, ScriptPaths.directory(place.folder()), UrlRoot.holding(place.scriptUrl()));
+        this(local, place, LocalUse.UNWATCHED);
     }
 
-    private FilesBesideUrlScript(FilePort local, String folder, UrlRoot root) {
+    public FilesBesideUrlScript(FilePort local, Place place, LocalUse localUse) {
+        this(local, ScriptPaths.directory(place.folder()), UrlRoot.holding(place.scriptUrl()), localUse);
+    }
+
+    private FilesBesideUrlScript(FilePort local, String folder, UrlRoot root, LocalUse localUse) {
         this.local = local;
         this.folder = folder;
         this.root = root;
+        this.localUse = localUse;
     }
 
     public FilesBesideUrlScript copyOver(FilePort anotherLocal) {
-        FilesBesideUrlScript copy = new FilesBesideUrlScript(anotherLocal, folder, root);
+        FilesBesideUrlScript copy = new FilesBesideUrlScript(anotherLocal, folder, root, localUse);
         copy.fetched.putAll(fetched);
         copy.workingFolderAtUrl = workingFolderAtUrl;
         return copy;
@@ -52,8 +76,19 @@ public final class FilesBesideUrlScript implements FilePort {
     }
 
     @Override
+    public boolean comesFromUrl(String path) {
+        return findFromUrl(path).isPresent();
+    }
+
+    @Override
     public byte[] readBytes(String path) {
-        return findFromUrl(path).orElseGet(() -> local.readBytes(localPath(path)));
+        return findFromUrl(path).orElseGet(() -> readLocal(path));
+    }
+
+    private byte[] readLocal(String path) {
+        byte[] contents = local.readBytes(localPath(path));
+        localUse.wasRead(hostPath(path), contents);
+        return contents;
     }
 
     @Override
@@ -215,6 +250,7 @@ public final class FilesBesideUrlScript implements FilePort {
             refuseIfFromUrl(path);
         }
         makeLocalFolderFor(path);
+        localUse.willChange(hostPath(path));
     }
 
     private void copyFromUrlBeforeChange(String path) {

@@ -2,6 +2,7 @@ package org.jebol.adapter.web;
 
 import org.jebol.application.MemoryFiles;
 import org.jebol.domain.host.FilePort;
+import org.jebol.domain.host.WhatAFilePortLeavesToItsDefault;
 import org.jebol.domain.host.WindowPort;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,12 @@ class PickedFilesTest {
 
     private String readBack(String path) {
         return new String(store.readBytes(path), StandardCharsets.UTF_8);
+    }
+
+    @Test
+    @DisplayName("it leaves nothing to a file port's default, which would lose what the store does")
+    void leavesNothingToTheDefault() throws Exception {
+        assertThat(WhatAFilePortLeavesToItsDefault.in(PickedFiles.class)).isEmpty();
     }
 
     @Test

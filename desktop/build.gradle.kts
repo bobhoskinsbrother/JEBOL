@@ -120,6 +120,7 @@ distributions {
             exclude("jebol-interpreter-*.jar", "jebol-web-*.jar", "jebol-desktop-*.jar")
             into("lib") {
                 from(coreJar, fullJar)
+                from(core.layout.buildDirectory.file("libs/jebol-dev-${project.version}.jar"))
             }
             EXTENSIONS_THE_SITE_CARRIES.forEach { name ->
                 into("extensions/jebol-$name") {
@@ -141,6 +142,7 @@ tasks.named<Sync>("installDist") {
 
 listOf("installDist", "distZip", "distTar").forEach { distribution ->
     tasks.named(distribution) {
+        dependsOn(":dev:devJar")
         EXTENSIONS_THE_SITE_CARRIES.forEach { dependsOn(":extensions:$it:assembleExtension") }
     }
 }

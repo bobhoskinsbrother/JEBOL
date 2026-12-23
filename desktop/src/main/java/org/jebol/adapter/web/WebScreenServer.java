@@ -47,7 +47,7 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     private final List<OutputStream> browserConnections = new CopyOnWriteArrayList<>();
     private final AtomicInteger asksMade = new AtomicInteger();
     private final Map<Integer, CompletableFuture<PageAnswer>> waitingForAnswers = new ConcurrentHashMap<>();
-    private OneSurfaceScreen screen;
+    private volatile OneSurfaceScreen screen;
     private volatile Font face;
     private volatile int width;
     private volatile int height;
@@ -93,7 +93,15 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     }
 
     public void reportTo(OneSurfaceScreen given) {
+        if (width > 0 && height > 0) {
+            given.measure(width, height);
+        }
         this.screen = given;
+    }
+
+    public void stopAsking() {
+        waitingForAnswers.values().forEach(waiting -> waiting.complete(new PageAnswer("""
+                {"answer":"refused","why":"the script was stopped"}""")));
     }
 
     @Override

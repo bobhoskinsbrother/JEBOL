@@ -8,9 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * What a script has opened and not yet closed, so that its interpreter can let go of it.
- */
 public final class LeftOpen {
 
     private final WeakList<Context> ports = new WeakList<>();

@@ -38,7 +38,7 @@ public class RequestPasswordNative extends WindowNative {
                 return readFromConsole(evaluator, console);
             }
             granted.require(HostService.WINDOWS);
-            return runThroughWindows(() -> askThroughScreenOrPort(evaluator)
+            return waitForOperator(evaluator, () -> askThroughScreenOrPort(evaluator)
                     .<Value>map(StringValue::of)
                     .orElseGet(NoneValue::none));
         };
@@ -50,7 +50,7 @@ public class RequestPasswordNative extends WindowNative {
             String typed = console.readHiddenLine();
             return typed == null ? NoneValue.none() : StringValue.of(typed);
         });
-        evaluator.haltIfEscaped();
+        evaluator.haltIfRunIsOver();
         return answer;
     }
 

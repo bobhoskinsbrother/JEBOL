@@ -41,6 +41,17 @@ final class ServedFolder {
         }
     }
 
+    Optional<Path> findInFolder(Path hostPath) {
+        try {
+            Path real = Files.exists(hostPath)
+                    ? hostPath.toRealPath()
+                    : hostPath.toAbsolutePath().getParent().toRealPath().resolve(hostPath.getFileName());
+            return real.startsWith(folder) ? Optional.of(real) : Optional.empty();
+        } catch (IOException nowhere) {
+            return Optional.empty();
+        }
+    }
+
     boolean isServed(Path located) {
         try {
             Path real = located.toRealPath();

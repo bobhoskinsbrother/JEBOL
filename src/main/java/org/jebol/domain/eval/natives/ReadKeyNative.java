@@ -39,13 +39,14 @@ public class ReadKeyNative extends HostNative {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.CONSOLE);
             Optional<ConsoleKey> read = evaluator.ports().console().readKey();
+            if (read.filter(ConsoleKey::isCtrlC).isPresent()) {
+                evaluator.takeEscape();
+            }
+            evaluator.haltIfRunIsOver();
             if (read.isEmpty()) {
                 return NoneValue.none();
             }
             ConsoleKey key = read.orElseThrow();
-            if (key.isCtrlC()) {
-                evaluator.takeEscape();
-            }
             recordModifiers(evaluator, key);
             return answerFor(evaluator, key);
         };

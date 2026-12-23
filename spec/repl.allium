@@ -521,6 +521,33 @@ rule AUrlScriptWritesOnThisMachine {
     ensures: nothing_is_sent_to(the_url_root(run))
 }
 
+-- SECURE's file rule is about this machine's files, so it is not asked about
+-- one the url served. The net rule was, when the file was fetched, as it is for
+-- READ of any url. The file rule still judges the machine's own copy of a file,
+-- and every write, which is the machine's.
+rule AFileFromTheUrlIsTheNetRulesToJudge {
+    when: a_url_script_reads(run, path)
+    requires: the_file_reached(run, path) = the_file_served_at(the_url_of(run, path))
+
+    ensures: the_net_rule_judges(the_url_of(run, path))
+    ensures: the_file_rule_is_not_asked(run, path)
+}
+
+-- What the default policy lets a url script do with the machine's own files.
+-- One from another machine gets no folder of its own: it can read what any
+-- script can, and is asked about, or refused, the rest. One this machine
+-- serves is a local script by another address, and has full control of the
+-- folder the command was given in, as `jebol main.reb` has.
+rule AUrlScriptStartsWithItsOwnRights {
+    when: line: CommandLine.created
+    requires: the_path_names_an_https_url(line.script)
+        or the_path_names_an_http_url_on_this_machine(line.script)
+    requires: no_security_flag_was_given(line)
+
+    ensures: has_full_control_of(the_directory_the_command_was_given_in()) =
+        the_path_names_an_http_url_on_this_machine(line.script)
+}
+
 -- The root cannot be left, whatever the script that asks: a relative path that
 -- climbs above it is refused before anything is requested, and the error can
 -- be caught and names the url. A url the script writes out in full is the

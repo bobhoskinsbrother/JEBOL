@@ -27,10 +27,6 @@ import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.application.Interpreter;
 import org.jebol.application.LayeredFiles;
 import org.jebol.domain.host.FilePort;
-import org.jebol.domain.host.BackgroundPort;
-import org.jebol.domain.host.LocationPort;
-import org.jebol.domain.host.CameraPort;
-import org.jebol.domain.host.NotificationPort;
 import org.jebol.domain.host.DeclaredApp;
 import org.jebol.domain.host.Fired;
 import org.jebol.application.ScriptOutcome;
@@ -62,6 +58,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
  * The console: read a line, evaluate it, print the result, repeat.
@@ -123,7 +120,7 @@ public final class Repl {
 
     public static void main(String[] decodedArguments) {
         String[] arguments = PackagedApp.argumentsFrom(System.getProperties(),
-                WindowsCommandLine.asTheShellWroteThem(decodedArguments));
+                WindowsCommandLine.recoverArguments(decodedArguments));
         writeUtf8UnlessToAWindowsConsole();
         StreamOutput output = new StreamOutput(System.out, System.err);
         CommandLineConsole console = CommandLineConsole.forThisProcess(
@@ -190,15 +187,7 @@ public final class Repl {
             return 0;
         }
         Optional<String> firingsScript = fired.flatMap(background::hearAsStartingAndFindScript);
-        NotificationPort notifications = LaunchedNotifications.forLaunch(packaged,
-                Optional.ofNullable(System.getProperty(PackagedApp.LAUNCHER_PROPERTY)),
-                System.getProperty("os.name", ""), System.getenv());
-        LocationPort location = LaunchedLocation.forLaunch(packaged,
-                Optional.ofNullable(System.getProperty(PackagedApp.LAUNCHER_PROPERTY)),
-                System.getProperty("os.name", ""), System.getenv());
-        CameraPort camera = LaunchedCamera.forLaunch(packaged,
-                Optional.ofNullable(System.getProperty(PackagedApp.LAUNCHER_PROPERTY)),
-                System.getProperty("os.name", ""));
+        LaunchedServices services = LaunchedServices.forLaunch(packaged, background.port());
         background.listen();
         Runtime.getRuntime().addShutdownHook(new Thread(background::close));
         packaged.flatMap(PackagedApp::windowsRegistration).ifPresent(WindowsAppRegistration::register);
@@ -212,8 +201,9 @@ public final class Repl {
                 : findAppsEntry(script)));
         boolean anythingWasAsked = asked.script().isPresent() || !asked.flags().isEmpty();
         CommandLine commandLine = new CommandLine(asked, startedIn, root);
-        Interpreter interpreter = buildInterpreter(arguments, out, output, console, anythingWasAsked, root,
-                commandLine.findUrlScript(), background.port(), notifications, location, camera);
+        Interpreter interpreter = buildInterpreter(arguments, output, console, root,
+                commandLine.findUrlScript().map(place -> new UrlScript(place, FilesBesideUrlScript.LocalUse.UNWATCHED)),
+                services, ports -> attachChosenScreen(screen, ports, out, anythingWasAsked));
         interpreter.declareApp(declared);
         console.whenEscaped(interpreter::escape);
         console.askWhetherEscaped(interpreter::isEscaping);
@@ -266,7 +256,7 @@ public final class Repl {
         return reply.toArray(String[]::new);
     }
 
-    private static Path readRoot(String[] arguments) {
+    static Path readRoot(String[] arguments) {
         String trailingArgument = readTrailingArgument(ROOT_SWITCH, arguments);
         return trailingArgument.isEmpty() ? WHOLE_MACHINE : Path.of(trailingArgument);
     }
@@ -280,19 +270,21 @@ public final class Repl {
         return "";
     }
 
-    private static Interpreter buildInterpreter(String[] arguments, PrintStream out, StreamOutput output,
-                                                ConsolePort console, boolean anythingWasAsked, Path root,
-                                                Optional<FilesBesideUrlScript.Place> urlScript,
-                                                BackgroundPort background, NotificationPort notifications,
-                                                LocationPort location, CameraPort camera) {
+    record UrlScript(FilesBesideUrlScript.Place place, FilesBesideUrlScript.LocalUse localUse) {
+
+        private FilesBesideUrlScript filesOver(FilePort onThisMachine) {
+            return new FilesBesideUrlScript(onThisMachine, place, localUse);
+        }
+    }
+
+    static Interpreter buildInterpreter(String[] arguments, StreamOutput output, ConsolePort console, Path root,
+                                        Optional<UrlScript> urlScript, LaunchedServices services,
+                                        UnaryOperator<HostPorts> attachScreen) {
         Bounds bounds = grantEveryHostService().withoutTimeLimit();
         ProcessEnvironment environment = new ProcessEnvironment();
         Interpreter interpreter = Interpreter.createOn(
-                portsFor(bounds, arguments, out, anythingWasAsked, root, urlScript, environment, console)
-                        .withBackground(background)
-                        .withNotifications(notifications)
-                        .withLocation(location)
-                        .withCamera(camera),
+                services.attachTo(attachScreen.apply(
+                        portsWithoutScreen(bounds, arguments, root, urlScript, environment, console))),
                 output, bounds);
         applyDataSwitch(interpreter, environment, arguments);
         return interpreter;
@@ -302,12 +294,19 @@ public final class Repl {
             Bounds bounds, String[] arguments, PrintStream out,
             boolean anythingWasAsked, Path root, ProcessEnvironment environment, ConsolePort console) {
 
-        return portsFor(bounds, arguments, out, anythingWasAsked, root, Optional.empty(), environment, console);
+        return attachChosenScreen(new ChosenScreen(arguments),
+                portsWithoutScreen(bounds, arguments, root, Optional.empty(), environment, console),
+                out, anythingWasAsked);
     }
 
-    private static HostPorts portsFor(
-            Bounds bounds, String[] arguments, PrintStream out, boolean anythingWasAsked, Path root,
-            Optional<FilesBesideUrlScript.Place> urlScript, ProcessEnvironment environment, ConsolePort console) {
+    private static HostPorts attachChosenScreen(ChosenScreen chosen, HostPorts ports, PrintStream out,
+                                                boolean anythingWasAsked) {
+        return chosen.isAskedFor() ? chosen.attachTo(ports, out, anythingWasAsked) : ports;
+    }
+
+    private static HostPorts portsWithoutScreen(
+            Bounds bounds, String[] arguments, Path root, Optional<UrlScript> urlScript,
+            ProcessEnvironment environment, ConsolePort console) {
 
         String cafile = readTrailingArgument(CAFILE_SWITCH, arguments);
         TerminalLending lending = console instanceof TerminalLending lends ? lends : TerminalLending.none();
@@ -318,14 +317,11 @@ public final class Repl {
                         ? new WindowsDrives(mountEveryDrive())
                         : new PlainFiles(store));
         AppFiles files = urlScript
-                .<AppFiles>map(place -> new UrlScriptFiles(onThisMachine,
-                        new FilesBesideUrlScript(onThisMachine.files(), place)))
+                .<AppFiles>map(script -> new UrlScriptFiles(onThisMachine, script.filesOver(onThisMachine.files())))
                 .orElse(onThisMachine);
-        HostPorts ports = hostServicesFor(bounds, files, environment,
+        return hostServicesFor(bounds, files, environment,
                 isWholeMachine(root), new WakeablePause(), cafile, lending)
                 .withConsole(console);
-        ChosenScreen chosen = new ChosenScreen(arguments);
-        return chosen.isAskedFor() ? chosen.attachTo(ports, out, anythingWasAsked) : ports;
     }
 
     private sealed interface AppFiles permits PlainFiles, PackagedFiles, WindowsDrives, UrlScriptFiles {
@@ -391,7 +387,7 @@ public final class Repl {
                         : JavaCertificateAuthority.trustingMachineAnd(Path.of(cafile))));
     }
 
-    private static void writeUtf8UnlessToAWindowsConsole() {
+    static void writeUtf8UnlessToAWindowsConsole() {
         Console console = System.console();
         boolean toAWindowsConsole = File.separatorChar == WINDOWS_SEPARATOR && console != null && console.isTerminal();
         if (!toAWindowsConsole) {
@@ -441,11 +437,28 @@ public final class Repl {
         return everything;
     }
 
-    private record CommandLine(RebolArguments arguments, String startedIn, Path root) {
+    record CommandLine(RebolArguments arguments, String startedIn, Path root) {
 
-        private Optional<FilesBesideUrlScript.Place> findUrlScript() {
+        Optional<FilesBesideUrlScript.Place> findUrlScript() {
             return arguments.script().filter(ScriptUrl::isOne)
                     .map(url -> new FilesBesideUrlScript.Place(url, asScriptSeesIt(Path.of(startedIn))));
+        }
+
+        AppRun.Ended runOnce(Interpreter interpreter, CommandLineConsole console, PrintStream out, PrintStream errors) {
+            tellItWhatWasAsked(interpreter);
+            ScriptOutcome outcome = interpreter.start();
+            if (outcome.conclusion() == Conclusion.QUIT_EARLY) {
+                return new AppRun.Ended(AppRun.Ending.QUIT, readWhatQuitCarries(outcome), false);
+            }
+            if (outcome.conclusion() == Conclusion.CANCELLED) {
+                return new AppRun.Ended(AppRun.Ending.STOPPED, REPORT_PRODUCED_VALUE, false);
+            }
+            int reported = readStartReport(interpreter, outcome, errors);
+            if (arguments.has(RebolArguments.Flag.HALT)) {
+                return new AppRun.Ended(AppRun.Ending.QUIT,
+                        new Repl(interpreter, console::nextPromptLine, out).runUntilExit(), false);
+            }
+            return new AppRun.Ended(reported < 0 ? AppRun.Ending.FAILED : AppRun.Ending.FINISHED, -reported, false);
         }
 
         private int runThrough(Interpreter interpreter, CommandLineConsole console, PrintStream out, PrintStream errors) {
@@ -615,6 +628,9 @@ public final class Repl {
             ScriptOutcome outcome = evaluate(source);
             if (outcome.conclusion() == Conclusion.QUIT_EARLY) {
                 return readWhatQuitCarries(outcome);
+            }
+            if (outcome.conclusion() == Conclusion.CANCELLED) {
+                return REPORT_PRODUCED_VALUE;
             }
             output.print(interpreter.responseBasedOnOutcome(outcome));
         }

@@ -308,14 +308,14 @@ val endToEndStage = listOf(":endToEndTests", ":desktop:endToEndTests", ":web:end
     ":dev:endToEndTests", ":devtools:endToEndTests") +
     extensionsWithSuite("endToEndTest").map { ":extensions:$it:endToEndTests" } +
     optionalPartsWithSuite("endToEndTest").map { ":optional:$it:endToEndTests" }
-val windowStage = listOf(":desktop:desktopWindowTests", ":devtools:windowTests")
+val windowStage = listOf(":desktop:desktopWindowTests", ":dev:windowTests", ":devtools:windowTests")
 val gateStages = listOf(unitStage, functionalStage, endToEndStage, windowStage)
 val gateTasks = gateStages.flatten()
 
 val gateSuites = listOf("unitTests", "desktopUnitTests", "webUnitTests",
     "functionalTests", "heapExhaustionTests", "desktopFunctionalTests", "webFunctionalTests",
     "endToEndTests", "desktopEndToEndTests", "webEndToEndTests", "desktopWindowTests",
-    "devUnitTests", "devEndToEndTests",
+    "devUnitTests", "devFunctionalTests", "devEndToEndTests", "devWindowTests",
     "devtoolsUnitTests", "devtoolsFunctionalTests", "devtoolsEndToEndTests", "devtoolsWindowTests") +
     extensionsWithSuite("unitTest").map { "${it}UnitTests" } +
     extensionsWithSuite("functionalTest").map { "${it}FunctionalTests" } +

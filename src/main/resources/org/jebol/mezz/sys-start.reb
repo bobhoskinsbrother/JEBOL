@@ -228,9 +228,12 @@ start: func [
 						compose [
 							;; full control in the startup and script's directory
 							(path) allow
-							(first script-path) allow 
+							(first script-path) allow
 						]
 					)
+				]
+				if all [url? script find/match script http://] [
+					lib/secure (compose [(path) allow])
 				]
 			]
 		]
