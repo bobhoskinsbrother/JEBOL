@@ -126,7 +126,7 @@ public final class JavaSocket implements NetworkPort {
     public Listener listen(String localAddress, int portNumber, Accepting accepting) {
         try {
             SocketListener listener = new SocketListener(openServerSocket(localAddress, portNumber), accepting);
-            DaemonThreads.start("jebol-listening", listener::acceptEachClient);
+            DaemonThreads.start("jebol-listening", listener::takeClients);
             return listener;
         } catch (IOException cannotListen) {
             throw new Refused("no-connect",
@@ -145,6 +145,7 @@ public final class JavaSocket implements NetworkPort {
 
         private final ServerSocket listening;
         private final Accepting accepting;
+        private final AcceptLoop loop = new AcceptLoop();
         private boolean holdsPort;
 
         private SocketListener(ServerSocket listening, Accepting accepting) {
@@ -159,6 +160,7 @@ public final class JavaSocket implements NetworkPort {
 
         @Override
         public void close() {
+            loop.close();
             try {
                 listening.close();
             } catch (IOException ignored) {
@@ -166,15 +168,11 @@ public final class JavaSocket implements NetworkPort {
             awaitPortFree();
         }
 
-        private void acceptEachClient() {
-            while (!listening.isClosed()) {
-                try {
-                    SocketConnection accepted = new SocketConnection(awaitClient(), null);
-                    accepted.startWorkingAsConnected(accepting.accepted(accepted));
-                } catch (IOException closedOrFailed) {
-                    return;
-                }
-            }
+        private void takeClients() {
+            loop.run(() -> {
+                SocketConnection accepted = new SocketConnection(awaitClient(), null);
+                accepted.startWorkingAsConnected(accepting.accepted(accepted));
+            });
         }
 
         private Socket awaitClient() throws IOException {

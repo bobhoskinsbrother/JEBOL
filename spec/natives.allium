@@ -4038,6 +4038,15 @@ rule AServerListensOnTheAddressItIsGiven {
         CallFails(error: no_connect)
 }
 
+-- Too many clients at once can leave the program with no file handle for the
+-- next one. That client waits, as the C leaves it waiting, and the server takes
+-- it once another handle is free. Nothing but CLOSE ends a server.
+rule AServerWithNoHandleLeftCarriesOn {
+    when: a_client_could_not_be_taken_in(a_listening_port)
+    requires: not is_closed(a_listening_port)
+    ensures: is_taken_in_when_a_handle_is_free(a_listening_port)
+}
+
 -- A client that has reached a server and was not yet taken with FIRST belongs
 -- to the server, so closing the server closes it: nothing in the script holds
 -- a port it could close it by. A server that is closed has no clients to take,

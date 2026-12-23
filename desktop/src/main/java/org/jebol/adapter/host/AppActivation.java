@@ -26,13 +26,14 @@ public final class AppActivation implements AutoCloseable {
 
     private final Path socket;
     private final ServerSocketChannel server;
+    private final AcceptLoop loop = new AcceptLoop();
     private final Set<SocketChannel> connected = ConcurrentHashMap.newKeySet();
     private final Thread listening;
 
     private AppActivation(Path socket, ServerSocketChannel server, Consumer<Fired> hearing) {
         this.socket = socket;
         this.server = server;
-        this.listening = Thread.ofVirtual().name("jebol-app-activation").start(() -> acceptEach(hearing));
+        this.listening = Thread.ofVirtual().name("jebol-app-activation").start(() -> loop.run(() -> takeClient(hearing)));
     }
 
     public static AppActivation listen(Path socket, Consumer<Fired> hearing) {
@@ -60,16 +61,10 @@ public final class AppActivation implements AutoCloseable {
         }
     }
 
-    private void acceptEach(Consumer<Fired> hearing) {
-        while (server.isOpen()) {
-            try {
-                SocketChannel channel = server.accept();
-                connected.add(channel);
-                Thread.ofVirtual().name("jebol-app-firing").start(() -> hearFrom(channel, hearing));
-            } catch (IOException closed) {
-                return;
-            }
-        }
+    private void takeClient(Consumer<Fired> hearing) throws IOException {
+        SocketChannel channel = server.accept();
+        connected.add(channel);
+        Thread.ofVirtual().name("jebol-app-firing").start(() -> hearFrom(channel, hearing));
     }
 
     private void hearFrom(SocketChannel channel, Consumer<Fired> hearing) {
@@ -110,6 +105,7 @@ public final class AppActivation implements AutoCloseable {
     @Override
     public void close() {
         try {
+            loop.close();
             server.close();
             listening.join();
             endConnections();
