@@ -252,6 +252,24 @@ class ConnectingToPostgresTest {
         }
 
         @Test
+        @DisplayName("a connection the script left open ends with its interpreter")
+        void closesWithItsInterpreter() {
+            AnInterpreterForPostgres watcher = AnInterpreterForPostgres.openedOn(server);
+            script.open(server.url() + "?application_name=left-open");
+            assertThat(watcher.query(
+                    "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'left-open'")).isEqualTo("[1]");
+
+            script.interpreter().close();
+
+            watcher.answerTo("""
+                    until [
+                        [0] = p/eval db "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'left-open'"
+                    ]""");
+            assertThat(watcher.query(
+                    "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'left-open'")).isEqualTo("[0]");
+        }
+
+        @Test
         @DisplayName("a connection whose handle nothing holds is closed")
         void closesForgotten() {
             AnInterpreterForPostgres watcher = AnInterpreterForPostgres.openedOn(server);

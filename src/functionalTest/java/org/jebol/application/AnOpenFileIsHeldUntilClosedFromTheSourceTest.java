@@ -76,4 +76,15 @@ class AnOpenFileIsHeldUntilClosedFromTheSourceTest {
         answerTo("close q");
         assertThat(files.countHeld()).isZero();
     }
+
+    @Test
+    @DisplayName("a port taken from a block written over several lines lets go of its file when it is closed")
+    void closesAPortFromABlockOfLines() {
+        answerTo("""
+                write %listed.txt {a}
+                listed: reduce [open %listed.txt]
+                new-line listed true
+                close first listed""");
+        assertThat(files.countHeld()).isZero();
+    }
 }

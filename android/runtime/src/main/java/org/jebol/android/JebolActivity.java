@@ -172,15 +172,16 @@ public final class JebolActivity extends Activity {
                 Optional.of(requests));
         session = opened;
         resumeAt.ifPresent(opened::resumeAt);
-        Interpreter interpreter = opened.interpreter();
-        interpreter.declareApp(CarriedApp.read().declared());
-        ScriptOutcome outcome = interpreter.run(source);
-        output.flush();
-        switch (outcome.conclusion()) {
-            case QUIT_EARLY -> runOnUiThread(this::finish);
-            case PRODUCED_VALUE, CANCELLED -> {
+        try (Interpreter interpreter = opened.interpreter()) {
+            interpreter.declareApp(CarriedApp.read().declared());
+            ScriptOutcome outcome = interpreter.run(source);
+            output.flush();
+            switch (outcome.conclusion()) {
+                case QUIT_EARLY -> runOnUiThread(this::finish);
+                case PRODUCED_VALUE, CANCELLED -> {
+                }
+                default -> Log.e(LogcatOutput.TAG, interpreter.display(outcome));
             }
-            default -> Log.e(LogcatOutput.TAG, interpreter.display(outcome));
         }
     }
 

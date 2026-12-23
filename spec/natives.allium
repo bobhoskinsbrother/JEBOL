@@ -1500,6 +1500,7 @@ rule TheFateOfATasksBodyIsTheHostsToDecide {
             the_body_runs_in_a_fresh_interpreter_on_its_own_thread(subject)
         else:
             the_body_starts_nothing()
+    ensures: the_bodys_interpreter_is_closed_when_the_body_ends_or_its_starters_is(subject)
 
     @guidance
         -- The seam is a port the host wires, in the shape of the file system
@@ -4035,6 +4036,19 @@ rule AServerListensOnTheAddressItIsGiven {
         CallFails(error: invalid_spec)
     ensures: if listen_is_not_an_address_of_this_machine(a_port):
         CallFails(error: no_connect)
+}
+
+-- A client that has reached a server and was not yet taken with FIRST belongs
+-- to the server, so closing the server closes it: nothing in the script holds
+-- a port it could close it by. A server that is closed has no clients to take,
+-- which is the C's own answer: PICK on a port that is not open is `not-open`
+-- (`p-net.c`). A client already taken is a port of its own and stays open.
+rule AClosedServerLeavesNoClientWaiting {
+    when: EvaluateCall(action, a_listening_port)
+    ensures: if action = close:
+        every_client_not_yet_taken_is_closed(a_listening_port)
+    ensures: if action in {pick, first} and is_closed(a_listening_port):
+        CallFails(error: not_open)
 }
 
 -- Everything that happens goes on one queue, and that queue is a port.

@@ -28,6 +28,7 @@ import org.jebol.domain.host.ScreenEventType;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
@@ -36,6 +37,7 @@ public final class AppSession implements AutoCloseable {
     private final AndroidHistory history;
     private final OneSurfaceScreen screen;
     private final Interpreter interpreter;
+    private final AtomicBoolean closed = new AtomicBoolean();
 
     private AppSession(AndroidHistory history, OneSurfaceScreen screen, Interpreter interpreter) {
         this.history = history;
@@ -141,8 +143,11 @@ public final class AppSession implements AutoCloseable {
 
     @Override
     public void close() {
+        if (closed.getAndSet(true)) {
+            return;
+        }
         AndroidBackground.FIRINGS.unregisterRunningApp();
         NotificationHub.stopHearing();
-        interpreter.cancel();
+        interpreter.close();
     }
 }

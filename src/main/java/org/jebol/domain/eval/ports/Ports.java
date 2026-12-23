@@ -65,6 +65,8 @@ public final class Ports {
 
     private static final Set<String> SCHEMES_CHECKED_AGAINST_NET_POLICY = Set.of("tcp", "udp");
 
+    private static final Set<String> SCHEMES_HOLDING_SOMETHING_OUTSIDE = Set.of("udp", "file");
+
     private static final Pattern WRITTEN_SLASHES_AT_END = Pattern.compile("/+$");
 
     private static final Pattern WRITTEN_AS_ADDRESS = Pattern.compile("\\d+(\\.\\d+){2,}");
@@ -82,7 +84,7 @@ public final class Ports {
 
     private final TcpPort tcpPort = new TcpPort();
 
-    private final Map<PortValue, FilePort.Held> heldFiles = new IdentityHashMap<>();
+    private final Map<Context, FilePort.Held> heldFiles = new IdentityHashMap<>();
 
     private final FileSystemCalls fileSystem = new FileSystemCalls();
 
@@ -615,6 +617,7 @@ public final class Ports {
             requireNetPolicy(port, evaluator);
         }
         if (port.schemeName().equals("tcp")) {
+            evaluator.leftOpen().rememberPort(port);
             return tcpPort.open(port, evaluator);
         }
         switch (port.schemeName()) {
@@ -627,6 +630,9 @@ public final class Ports {
         }
         if (port.isAFile()) {
             openFileBehind(port, evaluator, refinements);
+        }
+        if (SCHEMES_HOLDING_SOMETHING_OUTSIDE.contains(port.schemeName())) {
+            evaluator.leftOpen().rememberPort(port);
         }
         return markOpen(port);
     }
@@ -702,7 +708,7 @@ public final class Ports {
         letGoOfHeldFile(port, evaluator);
         evaluator.policies().rememberOpenFile(port, path, asked.listAccessesItAsksFor());
         try {
-            heldFiles.put(port, evaluator.ports().files().holdOpen(path));
+            heldFiles.put(port.context(), evaluator.ports().files().holdOpen(path));
         } catch (FilePort.Denied refused) {
             throw refused.raise();
         }
@@ -710,7 +716,7 @@ public final class Ports {
 
     private void letGoOfHeldFile(PortValue port, Evaluator evaluator) {
         evaluator.policies().forgetOpenFile(port);
-        FilePort.Held held = heldFiles.remove(port);
+        FilePort.Held held = heldFiles.remove(port.context());
         if (held != null) {
             held.close();
         }
@@ -806,6 +812,7 @@ public final class Ports {
     }
 
     public Value close(PortValue port, Evaluator evaluator) {
+        evaluator.leftOpen().forgetPort(port);
         if (port.schemeName().equals("crypt")) {
             cryptPort.refuseWhenClosed(port);
             cryptPort.stop(port);

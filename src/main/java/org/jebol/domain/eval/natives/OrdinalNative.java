@@ -21,7 +21,8 @@ public abstract class OrdinalNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> TcpPort.isTcp(arguments.get(0))
-                ? TcpPort.takeAccepted((PortValue) arguments.get(0), IntegerValue.of(position()))
+                ? TcpPort.takeAccepted((PortValue) arguments.get(0), IntegerValue.of(position()),
+                        evaluator.leftOpen())
                 : arguments.get(0).pick(position());
     }
 }

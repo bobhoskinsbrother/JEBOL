@@ -25,8 +25,8 @@ public final class Firings {
 
     private ScriptOutcome runHeadless(Fired started, String script, Supplier<Interpreter> headless) {
         enqueue(started);
-        try {
-            return headless.get().run("do %/" + script.replaceFirst("^/+", ""));
+        try (Interpreter interpreter = headless.get()) {
+            return interpreter.run("do %/" + script.replaceFirst("^/+", ""));
         } finally {
             heard.removeIf(each -> each == started);
         }

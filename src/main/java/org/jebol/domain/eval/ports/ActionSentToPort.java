@@ -1,6 +1,7 @@
 package org.jebol.domain.eval.ports;
 
 import org.jebol.domain.eval.Evaluator;
+import org.jebol.domain.eval.LeftOpen;
 import org.jebol.domain.value.DeclaresParameters;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.NativeValue;
@@ -42,8 +43,20 @@ public record ActionSentToPort(
                 || !action.reachesPortActor()) {
             return Optional.empty();
         }
-        return new ActionSentToPort(action, arguments, refinements)
+        Optional<Value> answered = new ActionSentToPort(action, arguments, refinements)
                 .answerFromActor(port, evaluator);
+        if (answered.isPresent()) {
+            rememberWhetherOpen(port, action.nativeName(), evaluator.leftOpen());
+        }
+        return answered;
+    }
+
+    private static void rememberWhetherOpen(PortValue port, String action, LeftOpen leftOpen) {
+        if (action.equals("open")) {
+            leftOpen.rememberPort(port);
+        } else if (action.equals("close")) {
+            leftOpen.forgetPort(port);
+        }
     }
 
     /**

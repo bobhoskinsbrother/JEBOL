@@ -104,8 +104,10 @@ class HostPortsTest {
                 .isInstanceOf(MidiDevices.Refused.class);
 
         StringBuilder written = new StringBuilder();
-        none.tasks().runBody(Crossing.prepare(BlockValue.of(StringValue.of("never"))), written::append);
+        TaskPort.Started started = none.tasks()
+                .runBody(Crossing.prepare(BlockValue.of(StringValue.of("never"))), written::append);
         assertThat(written).isEmpty();
+        assertThat(started.hasEnded()).isTrue();
         assertThat(none.tasks().runsBodies()).isFalse();
     }
 
@@ -132,8 +134,7 @@ class HostPortsTest {
         HttpPort http = HttpPort.none();
         ClipboardPort clipboard = ClipboardPort.none();
         MidiDevices midiDevices = new NoMidiDevices();
-        TaskPort tasks = (body, output) -> {
-        };
+        TaskPort tasks = TaskPort.none();
 
         List<Replacement> everyReplacement = List.of(
                 new Replacement("files", files, none.withFiles(files)),

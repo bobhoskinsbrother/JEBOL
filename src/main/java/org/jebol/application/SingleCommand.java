@@ -87,6 +87,7 @@ final class SingleCommand implements Command {
         if (findDeclaredType(type).isEmpty()) {
             throw new IllegalArgumentException(extension.name() + " declares no handle type called " + type);
         }
+        evaluator.leftOpen().rememberIfCloseable(held);
         return HandleValue.wrapContext(type, handlesMade.incrementAndGet(), JavaObjectValue.of(held));
     }
 

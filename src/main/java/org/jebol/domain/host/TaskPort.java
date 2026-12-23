@@ -31,8 +31,18 @@ public interface TaskPort {
      *
      * @param body the body block, checked and ready to copy
      * @param output where the body's own writing goes
+     * @return the body under way, for whoever closes the sender to end
      */
-    void runBody(Crossing body, OutputPort output);
+    Started runBody(Crossing body, OutputPort output);
+
+    /** A body that has been started. */
+    interface Started {
+
+        /** Asks the body to stop and let go of what it holds, and does not wait for it. Any thread may call it. */
+        void end();
+
+        boolean hasEnded();
+    }
 
     /** Whether this port runs a body at all; the sender prepares one to cross only when it does. */
     default boolean runsBodies() {
@@ -43,7 +53,17 @@ public interface TaskPort {
     static TaskPort none() {
         return new TaskPort() {
             @Override
-            public void runBody(Crossing body, OutputPort output) {
+            public Started runBody(Crossing body, OutputPort output) {
+                return new Started() {
+                    @Override
+                    public void end() {
+                    }
+
+                    @Override
+                    public boolean hasEnded() {
+                        return true;
+                    }
+                };
             }
 
             @Override
