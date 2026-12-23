@@ -42,7 +42,7 @@ dispatch-event: function [
 	] [
 		target/parent/awake make event! [type: event port: target]
 	] [
-		insert system/ports/system make event! [type: event port: target]
+		do either event = 'close [:append] [:insert] system/ports/system make event! [type: event port: target]
 	]
 ]
 
@@ -60,6 +60,8 @@ TLS-context: object [
 	read-wanted?: false
 	asked-to-read?: false
 	write-to-report?: false
+	ended?: false
+	cut-short: none
 ]
 
 make-TLS-context: func [conn [port!] port [port! none!] started [handle!] serving? [logic!]] [
@@ -134,8 +136,11 @@ apply-exchange: func [
 	if all [state <> 'closed any [not ctx/connected? ctx/asked-to-read?]] [
 		keep-reading ctx
 	]
-	if all [state = 'closed ctx/connected?] [
-		keep-reading ctx
+	if all [state = 'closed ctx/connected? not ctx/ended?] [
+		either ctx/server? [keep-reading ctx] [
+			ctx/ended?: true
+			append events 'close
+		]
 	]
 	events
 ]
@@ -144,10 +149,11 @@ report-to-TLS-port: func [ctx [object!] events [block!] /local port] [
 	port: either ctx/server? [ctx/tcp-port] [ctx/tls-port]
 	if all [ctx/tls-port not ctx/server?] [ctx/tls-port/data: ctx/port-data]
 	foreach event events [
-		either ctx/server? [
-			if event = 'read [ctx/tcp-port/parent/actor/On-Read ctx/tcp-port]
-		] [
-			dispatch-event event port
+		case [
+			ctx/server? [
+				if event = 'read [ctx/tcp-port/parent/actor/On-Read ctx/tcp-port]
+			]
+			ctx/tls-port [dispatch-event event port]
 		]
 	]
 	not empty? events
@@ -180,10 +186,15 @@ TLS-client-awake: function [
 			report-to-TLS-port ctx apply-exchange ctx tls-exchange ctx/session 'receive arrived
 		]
 		close [
-			unless ctx/connected? [
+			either ctx/connected? [
+				unless ctx/ended? [ctx/cut-short: pick tls-exchange ctx/session 'end none 4]
+			] [
 				end-TLS-with ctx join TCP-port/spec/host " closed the connection during the handshake"
 			]
-			dispatch-event 'close ctx/tls-port
+			unless ctx/ended? [
+				ctx/ended?: true
+				dispatch-event 'close ctx/tls-port
+			]
 			true
 		]
 		error [

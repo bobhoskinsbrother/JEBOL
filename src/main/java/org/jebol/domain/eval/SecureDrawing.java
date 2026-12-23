@@ -1,48 +1,28 @@
 package org.jebol.domain.eval;
 
-import org.jebol.domain.host.DigestPort;
-import org.jebol.domain.value.EvaluationFailure;
-import org.jebol.domain.value.Raised;
+import java.security.SecureRandom;
+import java.util.function.LongSupplier;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.util.Arrays;
+public final class SecureDrawing extends RandomDrawing {
 
-final class SecureDrawing extends RandomDrawing {
-
-    private static final int BYTES_HASHED = 20;
+    private static final SecureRandom RANDOMLY = new SecureRandom();
     private static final double TWO_TO_SIXTY_FOURTH = 0x1p64;
     private static final double ONE_OVER_TWO_TO_SIXTY_FOURTH = 0x1p-64;
     private static final long LARGEST_UNSIGNED = -1L;
 
-    private final RebolRandom generator;
-    private final DigestPort digests;
+    private final LongSupplier numbers;
 
-    SecureDrawing(RebolRandom generator, DigestPort digests) {
-        this.generator = generator;
-        this.digests = digests;
+    public SecureDrawing() {
+        this(RANDOMLY::nextLong);
+    }
+
+    SecureDrawing(LongSupplier numbers) {
+        this.numbers = numbers;
     }
 
     @Override
     public long next() {
-        long drawn = generator.next();
-        ByteBuffer hashed = ByteBuffer.allocate(BYTES_HASHED).order(ByteOrder.LITTLE_ENDIAN);
-        hashed.putLong(drawn);
-        byte lowestByte = (byte) drawn;
-        while (hashed.hasRemaining()) {
-            hashed.put(lowestByte);
-        }
-        byte[] digest = hashWithSha1(hashed.array());
-        return ByteBuffer.wrap(Arrays.copyOf(digest, Long.BYTES))
-                .order(ByteOrder.LITTLE_ENDIAN).getLong();
-    }
-
-    private byte[] hashWithSha1(byte[] octets) {
-        try {
-            return digests.digestOf("sha1", octets);
-        } catch (DigestPort.Refused refused) {
-            throw Raised.of(EvaluationFailure.FEATURE_NA);
-        }
+        return numbers.getAsLong();
     }
 
     @Override

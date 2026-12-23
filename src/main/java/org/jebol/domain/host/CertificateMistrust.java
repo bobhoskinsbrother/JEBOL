@@ -12,6 +12,8 @@ public enum CertificateMistrust {
 
     NO_CERTIFICATE("%s sent no certificate"),
 
+    WRONG_PURPOSE("the certificate for %s was not issued for a server"),
+
     WRONG_HOST("the certificate does not name %s");
 
     private final String template;

@@ -151,13 +151,14 @@ probes are in `spikes/security`, which git ignores: `hostile_http.py`,
 `hostile_httpd.py`, `hostile_mysql.py`, `decoders.py` and `second.py`. Each
 becomes a test with its fix.
 
-- *Read only:* the `websocket` client puts no limit on a frame.
 - A GIF that claims 65535 by 65535 pixels ends JEBOL with an uncaught
   `NegativeArraySizeException` from `LzwDecoder`: the width times the height
   overflows an `int`, and `try` does not catch it. R3 segfaults.
 - `secure [file throw]` allows `delete` and `rename`. R3 does the same.
-- *Read only:* `JavaCertificateAuthority` does not check that a certificate
-  was issued for a server.
+- *Read only:* a `tls` server puts no limit on how long a client takes over its
+  handshake.
+- `spotify` makes the `state` that guards its sign-in with `random`, whose
+  numbers are the same in every run. It has to be `random/secure`.
 
 *In `prot-mysql.reb`*, R3's own client, put to a fake server on 2026-12-22:
 
@@ -208,7 +209,14 @@ and cookies. It also read lines of a page's body as headers, so that text in a p
 could redirect or set a cookie; R3 does not (`ConstructFromTheSourceTest`). And a
 carried module was saved at its first import and run
 from the copy after that, so no fix to one would have arrived
-(`AModuleTheBuildCarriesIsReadFromItTest`, decision 51).
+(`AModuleTheBuildCarriesIsReadFromItTest`, decision 51). The `websocket` client,
+in `TheWebsocketClientWithstandsAHostileServerTest`. `random/secure`, which drew
+the same numbers in every run, as R3's does
+(`RandomSecureCannotBePredictedTest`). Certificates: one not issued for a
+server, and, in the core's own judge, an authority that may not sign, is confined
+to other names or has a short key, and a demand it does not understand
+(`ACertificateAuthorityJudgesChains`). And an https reply cut short
+(`AReplyOverHttpsIsWholeTest`).
 
 **Tried and held:** an oversized chunk; blocks, JSON
 and XML nested 200,000 deep; a 1 GB gzip bomb; and XML's external and

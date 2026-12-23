@@ -4,7 +4,7 @@ import org.jebol.domain.eval.Encodings;
 import org.jebol.domain.eval.RandomDrawing;
 import org.jebol.domain.eval.RebolRandom;
 import org.jebol.domain.eval.RefinedCallable;
-import org.jebol.domain.host.DigestPort;
+import org.jebol.domain.eval.SecureDrawing;
 import org.jebol.domain.value.ActionValue;
 import org.jebol.domain.value.DefaultNative;
 import org.jebol.domain.value.Parameter;
@@ -16,14 +16,12 @@ import java.util.Set;
 
 public class RandomAction extends DefaultNative implements ActionValue {
 
-    private final RebolRandom randomness;
-    private final RandomDrawing secureRandomness;
+    private final RebolRandom randomness = new RebolRandom();
+    private final RandomDrawing secureRandomness = new SecureDrawing();
     private final Encodings encodings;
 
-    public RandomAction(Encodings encodings, DigestPort digests) {
+    public RandomAction(Encodings encodings) {
         this.encodings = encodings;
-        this.randomness = new RebolRandom(digests);
-        this.secureRandomness = randomness.secured();
     }
 
     @Override

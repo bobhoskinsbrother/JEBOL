@@ -38,6 +38,8 @@ import java.util.Optional;
 public final class JavaSecureTransport implements SecureTransport {
 
     private static final char[] NO_PASSWORD = new char[0];
+    private static final String[] VERSIONS_SPOKEN = {"TLSv1.2", "TLSv1.3"};
+    private static final String CUT_SHORT = "the connection was cut short, before the server ended the session";
 
     @Override
     public SecureSession startClient(String asciiHostName, int portNumber, ServerCheck check) {
@@ -173,6 +175,7 @@ public final class JavaSecureTransport implements SecureTransport {
         private EngineSession(SSLEngine engine, CheckingTrust trust) {
             this.engine = engine;
             this.trust = trust;
+            engine.setEnabledProtocols(VERSIONS_SPOKEN);
         }
 
         @Override
@@ -203,6 +206,13 @@ public final class JavaSecureTransport implements SecureTransport {
         public Exchange close() {
             engine.closeOutbound();
             return pump();
+        }
+
+        @Override
+        public Exchange endConnection() {
+            return ended || engine.isInboundDone()
+                    ? Exchange.of(new byte[0], new byte[0], State.CLOSED)
+                    : Exchange.endedBy(new Failure.Refused(CUT_SHORT), new byte[0]);
         }
 
         private Exchange pump() {

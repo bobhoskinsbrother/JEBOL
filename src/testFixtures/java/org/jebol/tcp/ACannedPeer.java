@@ -8,19 +8,24 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 public final class ACannedPeer implements NetworkPort {
 
     public static final String ITS_ADDRESS = "203.0.113.1";
 
-    private final Deque<byte[]> replies = new ArrayDeque<>();
+    private final Deque<UnaryOperator<String>> replies = new ArrayDeque<>();
     private boolean closesWhenDone;
     private final List<String> namesLookedUp = new ArrayList<>();
     private final List<String> addressesReached = new ArrayList<>();
     private final List<String> whatItWasSent = new ArrayList<>();
 
     public ACannedPeer willReply(String text) {
-        replies.add(text.getBytes(StandardCharsets.ISO_8859_1));
+        return willReplyTo(sent -> text);
+    }
+
+    public ACannedPeer willReplyTo(UnaryOperator<String> whatItWasLastSent) {
+        replies.add(whatItWasLastSent);
         return this;
     }
 
@@ -111,7 +116,12 @@ public final class ACannedPeer implements NetworkPort {
     }
 
     private synchronized byte[] takeNextReply() {
-        return replies.pollFirst();
+        UnaryOperator<String> next = replies.pollFirst();
+        if (next == null) {
+            return null;
+        }
+        String lastSent = whatItWasSent.isEmpty() ? "" : whatItWasSent.get(whatItWasSent.size() - 1);
+        return next.apply(lastSent).getBytes(StandardCharsets.ISO_8859_1);
     }
 
     private synchronized void record(byte[] bytes) {

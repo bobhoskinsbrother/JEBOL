@@ -1689,7 +1689,9 @@ enum CertificateMistrust {
     | broken_chain        -- a certificate does not sign the one before it,
                           -- or cannot be read as a certificate at all
     | no_certificate      -- the server sent none
-    | wrong_host          -- the chain is trusted and names another server
+    | wrong_purpose       -- the chain is trusted, and its first certificate
+                          -- or one that signed it is not for servers
+    | wrong_host         -- the chain is trusted and names another server
 }
 
 -- What a host's authority knows about one chain: whether it is trusted,
@@ -1762,6 +1764,49 @@ rule AuthorityAndNameDecideWhetherToTrust {
         TheHandshakeEnds(run: run, mistrust: verdict.mistrust)
     ensures: if verdict.trusted and not names_cover(verdict, host):
         TheHandshakeEnds(run: run, mistrust: wrong_host)
+}
+
+-- A certificate says what it may be used for, and one that names purposes
+-- serves only if they include a server's or any. That holds for the leaf and
+-- for each authority on the path, so a certificate issued to a client, or by
+-- an authority for mail, is wrong_purpose. One the host itself was given as
+-- trusted is not asked.
+rule ACertificateServesOnlyIfItMay {
+    when: server_sends_its_certificates(run, host, chain)
+    requires: a_path_is_trusted(chain)
+    requires: not every_certificate_on_it_may_serve(chain)
+    ensures: TheHandshakeEnds(run: run, mistrust: wrong_purpose)
+}
+
+-- A path is not built through an authority that may not sign certificates,
+-- through an RSA key of fewer than 1,024 bits, or through a certificate that
+-- demands something the host does not understand. An authority confined to some
+-- names vouches for no others. JEBOL's own judge, which a phone running iOS
+-- uses for the authorities it is given, does not read which names those are,
+-- and builds no path through such an authority at all.
+--
+-- More than ten certificates is broken_chain: every order of them is a path to
+-- try, and the server chooses how many it sends.
+rule ACertificateVouchesOnlyAsFarAsItMay {
+    when: server_sends_its_certificates(run, host, chain)
+    ensures: if every_path_passes_one_that_may_not_vouch(chain):
+        TheHandshakeEnds(run: run, mistrust: unknown_authority)
+    ensures: if chain.count > 10:
+        TheHandshakeEnds(run: run, mistrust: broken_chain)
+}
+
+-- TLS 1.2 is the oldest version spoken, as client and as server.
+
+-- A server that ends its session has said all it will, so the port gets its
+-- close event then, whether or not the connection closes. A connection that
+-- goes without that may have been cut by anybody on the way. The port still
+-- gets a close event, and its context holds why in cut-short, except on iOS,
+-- whose own TLS does not say which it was.
+rule ASessionEndsWhenItsServerEndsIt {
+    when: a_secure_connection_stops(run, port)
+    ensures: the_script_hears(port, close)
+    ensures: if not the_server_ended_the_session(port):
+        cut_short(port) != null
 }
 
 -- Where the authorities come from is the host's to choose, and the command

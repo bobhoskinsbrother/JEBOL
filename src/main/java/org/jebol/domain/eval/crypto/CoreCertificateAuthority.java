@@ -7,14 +7,17 @@ import org.jebol.domain.host.ChainVerdict;
 import org.jebol.domain.host.DigestPort;
 import org.jebol.domain.value.Lists;
 
+import java.math.BigInteger;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 public final class CoreCertificateAuthority implements CertificateAuthority {
 
@@ -29,6 +32,7 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
     }
 
     private static final int MOST_AUTHORITIES_BETWEEN_LEAF_AND_ROOT = 5;
+    private static final int FEWEST_RSA_BITS = 1024;
     private static final String RSA_KEY = "1.2.840.113549.1.1.1";
     private static final String ELLIPTIC_CURVE_KEY = "1.2.840.10045.2.1";
     private static final String RSA_PSS = "1.2.840.113549.1.1.10";
@@ -77,6 +81,9 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
         if (chain.isEmpty()) {
             return new ChainVerdict.Mistrusted(CertificateMistrust.NO_CERTIFICATE);
         }
+        if (chain.size() > MOST_CERTIFICATES_SENT) {
+            return new ChainVerdict.Mistrusted(CertificateMistrust.BROKEN_CHAIN);
+        }
         Optional<ParsedCertificate> leaf = ParsedCertificate.read(Lists.first(chain));
         if (leaf.isEmpty() || leaf.get().isAuthority()) {
             return new ChainVerdict.Mistrusted(CertificateMistrust.BROKEN_CHAIN);
@@ -87,14 +94,24 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
             return new ChainVerdict.Mistrusted(outOfDate.get());
         }
         Set<ParsedCertificate> candidates = parseEveryReadable(chain.subList(1, chain.size()));
-        if (isTrustAnchor(leaf.get()) || buildPathAt(moment, leaf.get(), candidates).isPresent()
-                || systemTrust.trusts(chain)) {
+        Set<ParsedCertificate> forServers = candidates.stream()
+                .filter(candidate -> candidate.usage().mayServe()).collect(Collectors.toCollection(LinkedHashSet::new));
+        PathSearch search = new PathSearch();
+        if (isTrustAnchor(leaf.get())) {
             return new ChainVerdict.Trusted(leaf.get().names());
         }
-        if (hasBrokenIssuerSignature(leaf.get(), candidates)) {
+        if (search.buildPathAt(moment, leaf.get(), forServers).isPresent() || systemTrust.trusts(chain)) {
+            return leaf.get().usage().mayServe()
+                    ? new ChainVerdict.Trusted(leaf.get().names())
+                    : new ChainVerdict.Mistrusted(CertificateMistrust.WRONG_PURPOSE);
+        }
+        if (search.buildPathAt(moment, leaf.get(), candidates).isPresent()) {
+            return new ChainVerdict.Mistrusted(CertificateMistrust.WRONG_PURPOSE);
+        }
+        if (search.hasBrokenIssuerSignature(leaf.get(), candidates)) {
             return new ChainVerdict.Mistrusted(CertificateMistrust.BROKEN_CHAIN);
         }
-        return new ChainVerdict.Mistrusted(explainMistrust(leaf.get(), candidates, moment));
+        return new ChainVerdict.Mistrusted(search.explainMistrust(leaf.get(), candidates, moment));
     }
 
     private static Set<ParsedCertificate> parseEveryReadable(List<byte[]> rest) {
@@ -117,70 +134,96 @@ public final class CoreCertificateAuthority implements CertificateAuthority {
         return anchors.stream().anyMatch(anchor -> anchor.isSameAs(leaf));
     }
 
-    private Optional<List<ParsedCertificate>> buildPathAt(Instant moment, ParsedCertificate leaf,
-                                                          Set<ParsedCertificate> candidates) {
-        if (!leaf.isValidAt(moment)) {
-            return Optional.empty();
-        }
-        List<ParsedCertificate> path = new ArrayList<>();
-        path.add(leaf);
-        return extendPath(moment, path, candidates) ? Optional.of(List.copyOf(path)) : Optional.empty();
-    }
+    private final class PathSearch {
 
-    private boolean extendPath(Instant moment, List<ParsedCertificate> path, Set<ParsedCertificate> candidates) {
-        ParsedCertificate last = Lists.last(path);
-        for (ParsedCertificate anchor : anchors) {
-            if (anchor.isIssuerNamedBy(last) && isSignedBy(last, anchor)) {
-                return true;
+        private final Map<List<ParsedCertificate>, Boolean> signaturesChecked = new HashMap<>();
+
+        Optional<List<ParsedCertificate>> buildPathAt(Instant moment, ParsedCertificate leaf,
+                                                      Set<ParsedCertificate> candidates) {
+            if (!leaf.isValidAt(moment) || !leaf.usage().isUnderstood() || hasShortKey(leaf)) {
+                return Optional.empty();
             }
+            List<ParsedCertificate> path = new ArrayList<>();
+            path.add(leaf);
+            return extendPath(moment, path, candidates) ? Optional.of(List.copyOf(path)) : Optional.empty();
         }
-        int authoritiesSoFar = path.size() - 1;
-        if (authoritiesSoFar == MOST_AUTHORITIES_BETWEEN_LEAF_AND_ROOT) {
-            return false;
-        }
-        for (ParsedCertificate candidate : candidates) {
-            if (canExtendPath(moment, path, candidate, authoritiesSoFar)) {
-                path.add(candidate);
-                if (extendPath(moment, path, candidates)) {
+
+        private boolean extendPath(Instant moment, List<ParsedCertificate> path, Set<ParsedCertificate> candidates) {
+            ParsedCertificate last = Lists.last(path);
+            for (ParsedCertificate anchor : anchors) {
+                if (anchor.isIssuerNamedBy(last) && hasSigned(anchor, last)) {
                     return true;
                 }
-                path.remove(path.size() - 1);
             }
-        }
-        return false;
-    }
-
-    private boolean canExtendPath(Instant moment, List<ParsedCertificate> path, ParsedCertificate candidate,
-                                  int authoritiesBelow) {
-        ParsedCertificate last = Lists.last(path);
-        return candidate.isAuthority()
-                && candidate.isIssuerNamedBy(last)
-                && path.stream().noneMatch(already -> already.isSameAs(candidate))
-                && candidate.isValidAt(moment)
-                && (candidate.mostAuthoritiesBelow() == ParsedCertificate.NO_LIMIT
-                        || authoritiesBelow <= candidate.mostAuthoritiesBelow())
-                && isSignedBy(last, candidate);
-    }
-
-    private boolean hasBrokenIssuerSignature(ParsedCertificate leaf, Set<ParsedCertificate> candidates) {
-        List<ParsedCertificate> namedIssuers = candidates.stream()
-                .filter(candidate -> candidate.isIssuerNamedBy(leaf)).collect(Lists.snapshot());
-        return !namedIssuers.isEmpty() && namedIssuers.stream().noneMatch(issuer -> isSignedBy(leaf, issuer));
-    }
-
-    private CertificateMistrust explainMistrust(ParsedCertificate leaf, Set<ParsedCertificate> candidates,
-                                                Instant moment) {
-        for (Instant inside : findOverlapMidpoints(leaf, candidates)) {
-            Optional<List<ParsedCertificate>> path = buildPathAt(inside, leaf, candidates);
-            if (path.isPresent()) {
-                return path.get().stream()
-                        .map(certificate -> checkDates(certificate, moment))
-                        .flatMap(Optional::stream)
-                        .findFirst()
-                        .orElse(CertificateMistrust.UNKNOWN_AUTHORITY);
+            int authoritiesSoFar = path.size() - 1;
+            if (authoritiesSoFar == MOST_AUTHORITIES_BETWEEN_LEAF_AND_ROOT) {
+                return false;
             }
+            for (ParsedCertificate candidate : candidates) {
+                if (canExtendPath(moment, path, candidate, authoritiesSoFar)) {
+                    path.add(candidate);
+                    if (extendPath(moment, path, candidates)) {
+                        return true;
+                    }
+                    path.remove(path.size() - 1);
+                }
+            }
+            return false;
         }
-        return CertificateMistrust.UNKNOWN_AUTHORITY;
+
+        private boolean canExtendPath(Instant moment, List<ParsedCertificate> path, ParsedCertificate candidate,
+                                      int authoritiesBelow) {
+            ParsedCertificate last = Lists.last(path);
+            return candidate.isAuthority()
+                    && candidate.usage().maySignCertificates()
+                    && candidate.usage().isUnderstood()
+                    && candidate.isIssuerNamedBy(last)
+                    && path.stream().noneMatch(already -> already.isSameAs(candidate))
+                    && candidate.isValidAt(moment)
+                    && (candidate.mostAuthoritiesBelow() == ParsedCertificate.NO_LIMIT
+                            || authoritiesBelow <= candidate.mostAuthoritiesBelow())
+                    && !hasShortKey(candidate)
+                    && hasSigned(candidate, last);
+        }
+
+        private boolean hasSigned(ParsedCertificate issuer, ParsedCertificate certificate) {
+            return signaturesChecked.computeIfAbsent(List.of(issuer, certificate),
+                    pair -> isSignedBy(certificate, issuer));
+        }
+
+        boolean hasBrokenIssuerSignature(ParsedCertificate leaf, Set<ParsedCertificate> candidates) {
+            List<ParsedCertificate> namedIssuers = candidates.stream()
+                    .filter(candidate -> candidate.isIssuerNamedBy(leaf)).collect(Lists.snapshot());
+            return !namedIssuers.isEmpty() && namedIssuers.stream().noneMatch(issuer -> hasSigned(issuer, leaf));
+        }
+
+        CertificateMistrust explainMistrust(ParsedCertificate leaf, Set<ParsedCertificate> candidates,
+                                            Instant moment) {
+            for (Instant inside : findOverlapMidpoints(leaf, candidates)) {
+                Optional<List<ParsedCertificate>> path = buildPathAt(inside, leaf, candidates);
+                if (path.isPresent()) {
+                    return path.get().stream()
+                            .map(certificate -> checkDates(certificate, moment))
+                            .flatMap(Optional::stream)
+                            .findFirst()
+                            .orElse(CertificateMistrust.UNKNOWN_AUTHORITY);
+                }
+            }
+            return CertificateMistrust.UNKNOWN_AUTHORITY;
+        }
+    }
+
+    private static boolean hasShortKey(ParsedCertificate certificate) {
+        if (!certificate.key().algorithm().equals(RSA_KEY)) {
+            return false;
+        }
+        try {
+            byte[] modulus = DerElement.readWhole(certificate.key().keyOctets()).expect(DerElement.SEQUENCE)
+                    .child(0).expect(DerElement.INTEGER).contents();
+            return new BigInteger(1, modulus).bitLength() < FEWEST_RSA_BITS;
+        } catch (RuntimeException unreadableKey) {
+            return true;
+        }
     }
 
     private static List<Instant> findOverlapMidpoints(ParsedCertificate leaf,

@@ -670,28 +670,28 @@ rule RandomOfAPercentStaysAPercent {
     ensures: RandomResult(is_percent: true)
 }
 
--- RANDOM/SECURE draws from the same generator as RANDOM, and passes each
--- number it draws through SHA-1 before using it. It is not the operating
--- system's randomness: after `random/seed 1`, `random/secure 100` is 46 every
--- time, where `random 100` is 75.
+-- RANDOM/SECURE draws from the system's own secure randomness, so neither a
+-- seed nor another run says what it draws, and drawing one leaves the numbers
+-- a seed chose for RANDOM where they were.
 --
--- Random_Int in f-random.c lays the drawn number out as its eight bytes, low
--- byte first, pads them to twenty with copies of the low byte, hashes those,
--- and reads the first eight bytes of the digest back the same way. So a
--- secure number spans all sixty-four bits and may be negative, and three
--- things follow from that:
+-- A real 3.22.5 is not secure here: Random_Int in f-random.c takes the next
+-- number of RANDOM's generator and passes it through SHA-1, and that generator
+-- starts from one fixed seed, so every program that sets none draws the same
+-- secure numbers. JEBOL did the same.
+--
+-- What is done with a number once drawn is the C's. It spans all sixty-four
+-- bits and may be negative, and three things follow from that:
 --
 -- * Random_Range does not refuse a limit past two to the sixty-second, so
 --   `random/secure 9223372036854775807` answers rather than overflowing;
 -- * Random_Dec scales by two to the minus sixty-four rather than minus
 --   sixty-two, reading a negative draw as its unsigned value;
 -- * a tuple's octet is the signed remainder cast to a byte, so a negative
---   draw can answer 255 for an octet whose limit was 2:
---   `random/seed 1 random/secure 1.2.3` is 1.255.3.
-rule RandomSecureHashesEachDraw {
+--   draw can answer 255 for an octet whose limit was 2.
+rule RandomSecureDrawsFromTheSystem {
     when: EvaluateRandom(subject)
     requires: refinement_asked(secure)
-    ensures: RandomResult(drawn_from: the_sha1_of_each_number_the_generator_draws)
+    ensures: RandomResult(drawn_from: the_systems_secure_randomness)
 }
 
 -- RANDOM's own refusals carry nothing beyond their id, as the C raises them.

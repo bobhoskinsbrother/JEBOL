@@ -12,6 +12,8 @@ public interface SecureSession {
 
     Exchange close();
 
+    Exchange endConnection();
+
     enum State { HANDSHAKING, OPEN, CLOSED }
 
     sealed interface Failure {

@@ -45,7 +45,7 @@ register-codec [
 			]
 		][
 			;; update a mask...
-			repeat i 4 [mask/:i: 1 + random 254] ;; avoiding zero
+			repeat i 4 [mask/:i: 1 + random/secure 254] ;; avoiding zero
 			data: data xor mask
 			binary/write out case [
 				len <  0#007E [byte2: 2#10000000 | len [UI8 :byte1 UI8 :byte2 :mask :data]]
@@ -65,8 +65,10 @@ register-codec [
 	][
 		out: copy []
 		bin: binary data
+		len: 0
+		msg-start: bin/buffer
 		;; minimal WebSocket message has 2 bytes at least (when no masking involved)
-		unless while [2 < length? bin/buffer][
+		unless while [1 < length? bin/buffer][
 			msg-start: bin/buffer
 			;@@TODO: Rewrite when bincode supports reading bits.
 			binary/read bin [b1: UI8 b2: UI8]
@@ -89,7 +91,12 @@ register-codec [
 
 			sys/log/debug 'WS ["opcode:" opcode "final?" final? "mask?" mask? "len:" pad len 6 "avail:" length? bin/buffer]
 
-			if ((pick [4 0] mask?) + length? bin/buffer) < len [break/return false]
+			;; a length is a number of 63 bits, so its first bit is never set
+			if len < 0 [cause-error 'access 'protocol "Invalid WebSocket frame length"]
+			if any [
+				len > length? bin/buffer
+				(len + pick [4 0] mask?) > length? bin/buffer
+			][ break/return false ]
 			
 			either mask? [
 				masks: binary/read bin 4
@@ -113,16 +120,42 @@ ws-encode: :codecs/ws/encode
 ws-decode: :codecs/ws/decode
 
 ;--- WebSocket Scheme -------------------------------------------------
+printable-ascii: charset [#"!" - #"~"]
+control-char: charset [0 - 32 127]
+
+too-long?: func [
+	"Returns TRUE if there are more bytes than the limit, where NONE is no limit"
+	bytes [binary!]
+	limit [integer! none!]
+][
+	all [limit limit < length? bytes]
+]
+
+refuse: func [
+	"Closes the connection for what the server sent, and wakes the port with an error"
+	port [port!] "The websocket"
+	reason [string!]
+][
+	port/extra/error: make error! [type: 'Access id: 'Protocol arg1: reason]
+	try [close port/extra/connection]
+	insert system/ports/system make event! [type: 'error port: port]
+]
+
 ws-conn-awake: func [event /local port extra parent spec temp] [
 	port: event/port
 	;; wakeup if there is no parent
 	unless parent: port/parent [return true]
 	extra: parent/extra
 	sys/log/debug 'WS ["==TCP-event:" as-red event/type]
+	if extra/error [return true]
 	either extra/handshake [
 		switch event/type [
 			read [
-				;print ";; TCP read" probe port/data 
+				;print ";; TCP read" probe port/data
+				if too-long? extra/buffer select parent/spec 'max-content [
+					refuse parent "WebSocket message is longer than max-content"
+					return true
+				]
 				append extra/buffer take/all port/data
 			]
 		]
@@ -136,7 +169,10 @@ ws-conn-awake: func [event /local port extra parent spec temp] [
 				append extra/buffer port/data
 				clear port/data
 				;probe to string! parent/data
-				either find extra/buffer #{0D0A0D0A} [
+				either temp: find/tail extra/buffer #{0D0A0D0A} [
+					;; what follows the header is already the server's first message
+					extra/unread: copy temp
+					clear temp
 					;; parse response header...
 					try/with [
 						;; skip the first line and construct response fields
@@ -153,10 +189,15 @@ ws-conn-awake: func [event /local port extra parent spec temp] [
 
 					clear port/data
 					clear extra/buffer
+					append extra/buffer extra/unread
 					extra/handshake: true
 					insert system/ports/system make event! [ type: 'connect port: parent ]
 				][
-					;; missing end of the response header...			
+					;; missing end of the response header...
+					if too-long? extra/buffer select parent/spec 'max-header [
+						refuse parent "WebSocket header is longer than max-header"
+						return true
+					]
 					read port ;; keep reading...
 				]
 			]
@@ -164,9 +205,12 @@ ws-conn-awake: func [event /local port extra parent spec temp] [
 			lookup [open port]
 			connect [
 				spec: parent/spec
-				extra/key: enbase/part checksum form now/precise 'sha1 64 16
+				extra/key: make binary! 16
+				loop 16 [append extra/key (random/secure 256) - 1]
+				extra/key: enbase extra/key 64
 				write port ajoin [
-					{GET } spec/path spec/target { HTTP/1.1} CRLF
+					{GET } enhex/uri to file! any [spec/path #"/"] enhex/uri to file! any [spec/target ""]
+					either select spec 'query [join #"?" enhex/except form spec/query printable-ascii][""] { HTTP/1.1} CRLF
 					{Host: } spec/host if spec/port [join #":" spec/port] CRLF
 					{Upgrade: websocket} CRLF
 					{Connection: Upgrade} CRLF
@@ -183,7 +227,10 @@ ws-conn-awake: func [event /local port extra parent spec temp] [
 sys/make-scheme [
 	name: 'ws
 	title: "Websocket"
-	spec: make system/standard/port-spec-net []
+	spec: make system/standard/port-spec-net [
+		max-header:  65536      ;; how many bytes the server's answer to the handshake may have, or none
+		max-content: 268435456  ;; the same for a message
+	]
 	awake: func [event /local port ctx raw frames] [
 		;; This is just a default awake handler...
 		;; one may want to redefine it for a real life use!
@@ -195,7 +242,11 @@ sys/make-scheme [
 			read  [
 				;sys/log/debug 'WS ["== raw-data:" as-blue mold/flat/part raw 100]
 				;; Decode Websocket frames
-				if empty? frames: ws-decode raw [
+				if error? frames: try [ws-decode raw][
+					refuse port form frames/arg1
+					return false
+				]
+				if empty? frames [
 					sys/log/debug 'WS "data not complete..."
 					read port    ;; keep reading...
 					return false ;; don't wake up yet...
@@ -211,6 +262,10 @@ sys/make-scheme [
 					if ctx/fragment-type [
 						;; Append fragment data to an existing fragment buffer
 						append ctx/fragment msg
+						if too-long? ctx/fragment select port/spec 'max-content [
+							refuse port "WebSocket message is longer than max-content"
+							return false
+						]
 						either fin [
 							;; Final fragment, so prepare complete message
 							msg: copy ctx/fragment
@@ -231,6 +286,10 @@ sys/make-scheme [
 						append ctx/fragment msg
 					]
 				]
+				if empty? port/data [
+					read port    ;; only the start of a message has come
+					return false
+				]
 				sys/log/more 'WS ["Queued messages:" as-yellow length? port/data]
 				; Notify the parent port
 				insert system/ports/system make event! [ type: 'read port: port/parent ]
@@ -247,6 +306,7 @@ sys/make-scheme [
 			error [
 				sys/log/info 'WS "Closing..."
 				try [close ctx/connection]
+				if ctx/error [do ctx/error]
 				;wait port/extra/connection
 			]
 		]
@@ -255,12 +315,20 @@ sys/make-scheme [
 	actor: [
 		open: func [port [port!] /local spec host conn port-spec][
 			spec: port/spec
+			if any [
+				not any-string? spec/host
+				parse spec/host [to control-char to end]
+			][
+				cause-error 'access 'protocol "A websocket's host is missing or holds a control character"
+			]
 			port/extra: context [
 				connection:
 				key:
 				handshake:
+				error:  ;; why the connection was refused
 				fields: none
-				buffer:   make binary! 200 ;; used to hold undecoded raw websocket data
+				unread: #{} ;; what came with the server's answer to the handshake
+				buffer:  make binary! 200 ;; used to hold undecoded raw websocket data
 				fragment: make binary! 100 ;; used to hold fragmented message
 				fragment-type: false ;; type of the fragmented message 
 			]
@@ -298,7 +366,12 @@ sys/make-scheme [
 		]
 		read: func[port][
 			either open? port [
-				read port/extra/connection
+				either empty? port/extra/unread [
+					read port/extra/connection
+				][
+					port/extra/unread: #{}
+					insert system/ports/system make event! [type: 'read port: port]
+				]
 			][	sys/log/error 'WS "Not open!"]
 		]
 	]
