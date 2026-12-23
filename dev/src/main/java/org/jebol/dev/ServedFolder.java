@@ -1,19 +1,27 @@
 package org.jebol.dev;
 
+import org.jebol.application.PackagedApp;
+
 import java.io.IOException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 final class ServedFolder {
 
     private static final String SEPARATOR = "/";
     private static final String HIDDEN = ".";
-    private static final List<String> KEY_ENDINGS =
-            List.of(".jks", ".keystore", ".p12", ".pfx", ".p8", ".mobileprovision");
+    private static final String WEBS_OWN = "web/files";
 
     private final Path folder;
 
@@ -62,7 +70,73 @@ final class ServedFolder {
     }
 
     String name(Path located) {
-        return folder.relativize(located).toString().replace('\\', '/');
+        return nameIn(folder, located);
+    }
+
+    Optional<Path> locateForPage(String name) {
+        if (isEditorsCopy(name)) {
+            return Optional.empty();
+        }
+        Optional<Path> websOwn = locate(WEBS_OWN + SEPARATOR + name).filter(this::isServed);
+        return websOwn.isPresent() || !PackagedApp.carries(name) ? websOwn : locate(name);
+    }
+
+    SortedMap<String, Path> listForPage(Consumer<Path> entering) throws IOException {
+        SortedMap<String, Path> files = new TreeMap<>();
+        collect(folder, PackagedApp::carries, entering, files);
+        Path websOwn = folder.resolve(WEBS_OWN);
+        if (Files.isDirectory(websOwn.getParent())) {
+            entering.accept(websOwn.getParent());
+        }
+        collect(websOwn, name -> true, entering, files);
+        return files;
+    }
+
+    private void collect(Path top, Predicate<String> isWanted, Consumer<Path> entering, Map<String, Path> files)
+            throws IOException {
+        Files.walkFileTree(top, new SimpleFileVisitor<>() {
+
+            private boolean isListed(Path visited) {
+                return isServedName(visited.getFileName().toString()) && isWanted.test(nameIn(top, visited));
+            }
+
+            @Override
+            public FileVisitResult preVisitDirectory(Path visited, BasicFileAttributes attributes) {
+                if (!visited.equals(top) && !isListed(visited)) {
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
+                entering.accept(visited);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path visited, BasicFileAttributes attributes) {
+                String name = nameIn(top, visited);
+                if (isListed(visited) && !isEditorsCopy(name) && isServed(visited)) {
+                    files.put(name, visited);
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFileFailed(Path gone, IOException why) {
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path visited, IOException goneMeanwhile) {
+                return FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
+    private static String nameIn(Path top, Path located) {
+        return top.relativize(located).toString().replace('\\', '/');
+    }
+
+    private static boolean isEditorsCopy(String name) {
+        String file = name.substring(name.lastIndexOf(SEPARATOR) + 1);
+        return file.endsWith("~") || (file.startsWith("#") && file.endsWith("#"));
     }
 
     private static boolean isServedInFolder(Path relative) {
@@ -75,8 +149,6 @@ final class ServedFolder {
     }
 
     private static boolean isServedName(String name) {
-        String lowered = name.toLowerCase(Locale.ROOT);
-        return !name.isEmpty() && !name.startsWith(HIDDEN) && name.indexOf('\\') < 0
-                && KEY_ENDINGS.stream().noneMatch(lowered::endsWith);
+        return !name.isEmpty() && !name.startsWith(HIDDEN) && name.indexOf('\\') < 0 && !PackagedApp.isSecret(name);
     }
 }

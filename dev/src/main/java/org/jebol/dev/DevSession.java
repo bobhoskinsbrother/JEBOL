@@ -4,10 +4,8 @@ import org.jebol.adapter.cli.AppRun;
 import org.jebol.adapter.cli.AppRun.Ended;
 import org.jebol.adapter.cli.AppRun.Ending;
 
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -17,17 +15,16 @@ final class DevSession {
     private static final String WAITING = " The next change starts it again.";
 
     private final Supplier<AppRun> prepareRun;
-    private final Function<String, Optional<String>> findProblem;
     private final Consumer<String> say;
-    private final Set<String> broken = new LinkedHashSet<>();
+    private final ChangedScripts scripts;
     private Optional<AppRun> underway = Optional.empty();
     private boolean startIsDue = true;
     private boolean stopped;
 
     DevSession(Supplier<AppRun> prepareRun, Function<String, Optional<String>> findProblem, Consumer<String> say) {
         this.prepareRun = prepareRun;
-        this.findProblem = findProblem;
         this.say = say;
+        this.scripts = new ChangedScripts(findProblem, say, say, this::startAgain);
     }
 
     int run() {
@@ -41,29 +38,8 @@ final class DevSession {
         return 0;
     }
 
-    static String describeChange(List<String> names) {
-        return "changed: " + String.join(", ", names);
-    }
-
     void filesChanged(List<String> names) {
-        say.accept(describeChange(names));
-        broken.removeIf(name -> !names.contains(name) && findProblem.apply(name).isEmpty());
-        broken.stream().filter(name -> !names.contains(name))
-                .forEach(name -> say.accept(name + " still does not load, so nothing was started again."));
-        names.forEach(this::check);
-        if (broken.isEmpty()) {
-            startAgain();
-        }
-    }
-
-    private void check(String name) {
-        Optional<String> problem = findProblem.apply(name);
-        if (problem.isPresent()) {
-            broken.add(name);
-            say.accept(name + " does not load, so nothing was started again:\n" + problem.get());
-        } else {
-            broken.remove(name);
-        }
+        scripts.filesChanged(names);
     }
 
     synchronized void stop() {

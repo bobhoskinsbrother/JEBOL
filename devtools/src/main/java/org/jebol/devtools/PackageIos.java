@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public abstract class PackageIos extends AppTask {
 
@@ -71,8 +72,9 @@ public abstract class PackageIos extends AppTask {
 
         Path work = getWorkDirectory().get().getAsFile().toPath();
         AppFiles.deleteRecursively(work);
-        List<String> names = AppFiles.overlay(declaration, Platform.IOS, work.resolve("jebol-app"));
-        AppFiles.writeAppJson(names, declaration, work.resolve("jebol-app/app.json"));
+        AppFiles files = AppFiles.copy(declaration, Platform.IOS, work.resolve("jebol-app"), Set.of(AppFiles.LIST));
+        files.writeList(declaration);
+        warnOfLeftOut(files);
         SLICE_FOR_PLATFORM.forEach((platform, slice) -> Carried.copyFolder(
                 RUNTIMES.get(declaration.product()) + "/" + slice + "/JebolRuntime.framework",
                 work.resolve("runtime/" + platform + "/JebolRuntime.framework")));

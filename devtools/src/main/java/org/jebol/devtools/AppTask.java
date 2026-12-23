@@ -37,6 +37,10 @@ public abstract class AppTask extends DefaultTask {
         return declaration;
     }
 
+    protected void warnOfLeftOut(AppFiles files) {
+        files.describeLeftOut().ifPresent(getLogger()::warn);
+    }
+
     protected void generate(Platform platform) {
         if (Projects.generate(appDirectory(), platform)) {
             getLogger().lifecycle("generated " + platform.folder() + "/, which is yours from now on");

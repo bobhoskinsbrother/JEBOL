@@ -34,6 +34,12 @@ public final class JebolDevtoolsPlugin implements Plugin<Project> {
             describe(task, "Write a project for each platform into the app's directory, only where it is absent");
             task.getAppDirectory().set(extension.getAppDirectory());
         });
+        project.getTasks().register("runApp", RunApp.class, task -> {
+            describe(task, "Run the app and start it again as its files are saved, in windows, or with --web on its own page");
+            task.getAppDirectory().set(extension.getAppDirectory());
+            task.getWorkDirectory().set(work.map(directory -> directory.dir("run")));
+            task.getJdk().set(jdk);
+        });
         TaskProvider<PackageWeb> web = project.getTasks().register("packageWeb", PackageWeb.class, task -> {
             describe(task, "Make the app's site: its scripts, JEBOL's page and runtime, the manifest and its icons");
             task.getAppDirectory().set(extension.getAppDirectory());

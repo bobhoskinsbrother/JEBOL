@@ -66,12 +66,11 @@ public enum Platform {
         return buildsOn == Machine.ANY || buildsOn == machine;
     }
 
-    public static boolean isProjectFolder(String name) {
-        for (Platform platform : values()) {
-            if (platform.folder().equals(name)) {
-                return true;
-            }
-        }
-        return false;
+    public static Platform runningHere() {
+        return switch (Machine.runningHere(System.getProperty("os.name", ""))) {
+            case WINDOWS -> WINDOWS;
+            case MAC -> MACOS;
+            case LINUX, ANY -> LINUX;
+        };
     }
 }

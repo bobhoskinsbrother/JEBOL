@@ -123,6 +123,23 @@ class TheWebPackageTest {
     }
 
     @Test
+    @DisplayName("an app's file with the name of one the site has itself is left out, and the build says so")
+    void leavesOutWhatTheSiteHasItself() {
+        AnAppBuild build = AnAppBuild.of(ATestApp.smallestIn(directory)
+                .withFile("index.html", "the app's own")
+                .withFile("app.json", "the app's own")
+                .withFile("pages/index.html", "the app's own"));
+
+        String said = build.run("packageWeb").getOutput();
+
+        assertThat(said).contains("left out app.json and index.html: the package has files of its own by those names");
+        assertThat(build.read(SITE + "index.html")).contains("<title>Notes</title>");
+        assertThat(build.read(SITE + "pages/index.html")).isEqualTo("the app's own");
+        assertThat(build.read(SITE + "app.json")).startsWith("""
+                {"files":["icon.png","main.reb","pages/index.html"]""");
+    }
+
+    @Test
     @DisplayName("an edit to app.reb reaches the next package with nothing regenerated")
     void anEditToAppRebReachesThePackage() throws Exception {
         AnAppBuild build = AnAppBuild.of(ATestApp.smallestIn(directory));

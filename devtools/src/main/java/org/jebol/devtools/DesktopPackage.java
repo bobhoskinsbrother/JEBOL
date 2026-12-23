@@ -60,7 +60,7 @@ public abstract class DesktopPackage extends AppTask {
         Path input = work.resolve("input");
         Path resources = work.resolve("resources");
         Path packages = work.resolve("package");
-        AppFiles.overlay(declaration, platform, input.resolve(CARRIED_FOLDER));
+        AppFiles.copy(declaration, platform, input.resolve(CARRIED_FOLDER), Set.of());
         copyTheAppsIcon(declaration, input);
         Carried.copy("runtime/desktop/jebol-" + declaration.product().word() + ".jar", input.resolve(MAIN_JAR));
         for (String extension : declaration.requires()) {

@@ -101,6 +101,52 @@ class TheDevCommandNamesAnAppTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(port + " is not a port");
     }
 
+    private Path writeSite() throws IOException {
+        write("site/index.html", "<!doctype html>");
+        write("site/app.json", "{}");
+        return directory.resolve("site");
+    }
+
+    @Test
+    @DisplayName("an app is given to its own page from the site named, on the port named")
+    void servesAPage() throws IOException {
+        Path site = writeSite();
+        write("app/main.reb", "Rebol []");
+
+        DevCommand command = read("--port", "4400", "--site", site.toString(), directory.resolve("app").toString());
+
+        assertThat(command.site()).contains(site);
+        assertThat(command.folder()).isEqualTo(directory.resolve("app"));
+        assertThat(command.port()).isEqualTo(4400);
+        assertThat(read(directory.resolve("app").toString()).site()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a folder that is no site, and an app that is a script alone, are refused by name")
+    void refusesWhatHasNoPage() throws IOException {
+        Path site = writeSite();
+        write("app/main.reb", "Rebol []");
+        String app = directory.resolve("app").toString();
+
+        assertThatThrownBy(() -> read("--site", app, app))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(app + " is not a site");
+        assertThatThrownBy(() -> read("--site", site.toString(), app + "/main.reb"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("main.reb is not an app's folder");
+    }
+
+    @Test
+    @DisplayName("nothing runs here with --site, so a switch of jebol's, an argument and --serve have nothing to act on")
+    void refusesWhatAPageCannotTake() throws IOException {
+        String site = writeSite().toString();
+        write("app/main.reb", "Rebol []");
+        String app = directory.resolve("app").toString();
+
+        assertThatThrownBy(() -> read("--site", site, "--screen=web", app)).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--site", site, "-s", app)).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--site", site, app, "one")).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--site", site, "--serve", app)).hasMessage(DevCommand.USAGE);
+    }
+
     @Test
     @DisplayName("nothing to run and a switch neither it nor jebol has are told how it is used")
     void saysHowItIsUsed() {

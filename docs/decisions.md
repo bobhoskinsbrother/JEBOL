@@ -5885,3 +5885,22 @@ machine has no folder.
 alone and refuses a request whose `Host` is not this machine's, which keeps out other
 machines and web pages, but another person logged in here can ask for a file by name.
 Hidden files and signing keys are not served.
+
+**An app that runs in the browser is reloaded by loading its page again.** With
+`--site` the server gives the page and the program from a site `packageWeb` made,
+and the app's files from its folder as they are. The page fetches every file its
+`app.json` lists before the app starts, so that list is made when the page asks for
+it, and a file that joins it is a change. The page is told by a server-sent event,
+which a script put into the page as it is served listens for; no site carries that
+script. Each page knows which start it was given, so one still loading when a file
+changed is told as soon as it listens, and a page left open while the command is
+started again on the same port shows the app as it is then. What `app.reb` declares
+went into the site when it was made, so a change to it only says so.
+
+**What a package leaves out is one rule, in the core** (`PackagedApp`): the build
+tools and the dev tools share no other jar, and each had a list of its own.
+
+**`runApp` in the build tools is the same command** with the product's jar, the
+extensions' jars and the icon laid beside it. It runs in `build/jebol/run/files`, so
+what the app writes is kept apart from its own files and read before them, as a
+packaged app's is.
