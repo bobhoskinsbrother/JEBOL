@@ -40,6 +40,7 @@ public final class TcpPort {
     private static final int LISTENER_DEFAULT_PORT = 8000;
     private static final int OPEN_FAILED = -12;
     private static final int IPV4_SEGMENTS = 4;
+    private static final List<String> FIELDS_IN_ORDER = List.of("local-ip", "local-port", "remote-ip", "remote-port");
     private static final String HTTP = "http";
     private static final String CLEARTEXT_REFUSED =
             "the platform's network security policy refuses cleartext traffic to this host";
@@ -213,7 +214,15 @@ public final class TcpPort {
             }
             return BlockValue.of(answers);
         }
-        throw Raised.of(EvaluationFailure.INVALID_ARG, field);
+        return describeAll(endpoints);
+    }
+
+    private ObjectValue describeAll(NetworkPort.Endpoints endpoints) {
+        Context info = Context.root();
+        for (String name : FIELDS_IN_ORDER) {
+            info.register(name, answerField(endpoints, name, NoneValue.none()));
+        }
+        return new ObjectValue(info);
     }
 
     private Value answerField(NetworkPort.Endpoints endpoints, String name, Value asked) {

@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 record PostgresAddress(String user, String password, String host, int port, String database, TlsMode tls,
-                       String allowedSignIns, Duration connectLimit, Optional<Duration> queryLimit,
+                       Optional<List<String>> namedSignIns, Duration connectLimit, Optional<Duration> queryLimit,
                        Optional<String> applicationName, Optional<String> searchPath) {
 
     private static final String SCHEME = "postgres://";
@@ -28,6 +28,9 @@ record PostgresAddress(String user, String password, String host, int port, Stri
     private static final Map<String, String> DRIVERS_NAMES_FOR_SIGN_INS = Map.of(
             "scram", "scram-sha-256", "md5", "md5", "cleartext", "password");
     private static final List<String> EVERY_SIGN_IN = List.of("scram", "md5", "cleartext");
+    private static final List<String> SIGN_INS_THAT_HIDE_THE_PASSWORD = List.of("scram", "md5");
+    private static final Pattern THIS_MACHINE =
+            Pattern.compile("localhost|::1|127(\\.\\d{1,3}){3}", Pattern.CASE_INSENSITIVE);
 
     static PostgresAddress parse(String url) {
         return from(Parts.split(url));
@@ -46,7 +49,7 @@ record PostgresAddress(String user, String password, String host, int port, Stri
                 .orElse(user);
         return new PostgresAddress(user, parts.password().orElse(DEFAULT_PASSWORD), parts.host(), parts.port(),
                 database, TlsMode.parse(options.getOrDefault("sslmode", "")),
-                nameSignIns(options.get("auth")),
+                readSignIns(options.get("auth")),
                 readSeconds(options.get("connect-timeout")).orElse(DEFAULT_CONNECT_LIMIT),
                 readSeconds(options.get("query-timeout")),
                 Optional.ofNullable(options.get("application-name")),
@@ -108,13 +111,21 @@ record PostgresAddress(String user, String password, String host, int port, Stri
         return Optional.of(quoted).filter(path -> !path.isEmpty());
     }
 
-    private static String nameSignIns(String listed) {
-        List<String> wanted = listed == null || listed.isBlank()
-                ? EVERY_SIGN_IN
-                : Arrays.stream(listed.toLowerCase(Locale.ROOT).split(","))
-                        .map(String::strip).filter(DRIVERS_NAMES_FOR_SIGN_INS::containsKey).distinct().toList();
-        return Stream.concat(wanted.stream().map(DRIVERS_NAMES_FOR_SIGN_INS::get),
+    private static Optional<List<String>> readSignIns(String listed) {
+        return Optional.ofNullable(listed).filter(given -> !given.isBlank())
+                .map(given -> Arrays.stream(given.toLowerCase(Locale.ROOT).split(","))
+                        .map(String::strip).filter(DRIVERS_NAMES_FOR_SIGN_INS::containsKey).distinct().toList());
+    }
+
+    String signInsAllowed(boolean encrypted) {
+        List<String> allowed = namedSignIns.orElse(
+                encrypted || isOnThisMachine() ? EVERY_SIGN_IN : SIGN_INS_THAT_HIDE_THE_PASSWORD);
+        return Stream.concat(allowed.stream().map(DRIVERS_NAMES_FOR_SIGN_INS::get),
                 Stream.of(SERVER_WANTS_NO_SIGN_IN)).collect(Collectors.joining(","));
+    }
+
+    private boolean isOnThisMachine() {
+        return THIS_MACHINE.matcher(host).matches();
     }
 
     private static String decode(String written) {

@@ -107,12 +107,21 @@ drop-token: function[
 ]
 
 
+unguessable: func [
+	"32 bytes nobody can foresee, written for an address"
+	/local bytes
+][
+	bytes: make binary! 32
+	loop 32 [append bytes -1 + random/secure 256]
+	trim/with enbase/url bytes 64 #"="
+]
+
 authorize: function [
 	"OAuth2 Spotify authorization used to get the main context"
 	ctx [block! map!] "Data used for initialization (at least client-id is needed)"
 ][
 	sys/log/info 'SPOTIFY "OAuth2 Spotify API authorization."
-	import httpd
+	httpd: import 'httpd
 
 	if block? ctx [ctx: make map! ctx]
 
@@ -143,15 +152,15 @@ authorize: function [
 		"&client_id="    client-id
 		"&scope="        scopes
 		"&redirect_uri=" redirect-uri
+		"&state="        state: unguessable
 	]
 	unless ctx/client-secret [
 		;; if client-secret was not specified, create challenge for PKCE extension
-		code-verifier: form random/secure checksum join client-id now/precise 'sha256
+		code-verifier: unguessable
 		code-challenge: enbase/url checksum code-verifier 'sha256 64
 		trim/with code-challenge #"="
 
 		append url reduce [
-			"&state=" state: form random 99999999999
 			"&code_challenge_method=S256&code_challenge=" code-challenge
 		]
 	]
@@ -162,7 +171,7 @@ authorize: function [
 	; Result from the server is returned as a redirect, so let's start simple server
 	; listening on specified port (limited to accept only local requests, as the redirect is
 	; going from the browser actually.. it automaticaly close itself once data are received
-	result: serve-http [
+	result: httpd/serve-http [
 		port: ctx/port
 		actor: [
 			On-Accept: func [info [object!]][
@@ -175,8 +184,6 @@ authorize: function [
 					ctx/out/status: 200
 					ctx/out/content: ajoin [
 						"<h1>OAuth2 Spotify Callback</h1>"
-						"<br/>Request header:<pre>" mold ctx/inp/header </pre>
-						"<br/>Values:<pre>" mold ctx/inp/target/values </pre>
 						"<h2>You can close this window and return back to Rebol</h2>"
 					]
 					ctx/done?: ctx/inp/target/values
@@ -238,7 +245,6 @@ authorize: function [
 	]
 
 	; return Spotify context 
-	sys/log/debug 'SPOTIFY ["access_token: " copy/part ctx/token/access_token 15 "..."]
 	store-config ctx
 ]
 

@@ -12,6 +12,7 @@ import org.postgresql.util.HostSpec;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
@@ -25,6 +26,13 @@ final class PostgresSession {
     private static final String PLACEHOLDER_HOST = "127.0.0.1";
 
     private static final String SERVER_HAS_NO_TLS = "08004";
+
+    private static final String DRIVERS_NAME_FOR_AUTH = "requireAuth";
+
+    private static final String SIGN_IN_REFUSED = "the server asked for a sign-in that auth does not allow";
+
+    private static final String CLEAR_SIGN_IN_REFUSED = SIGN_IN_REFUSED
+            + "; without TLS a clear password is sent only if auth=cleartext is given";
 
     private static final String NO_LIMIT = "0";
 
@@ -82,8 +90,15 @@ final class PostgresSession {
         try {
             engine = signInTrying(address);
         } catch (SQLException failed) {
-            throw route.explainFailure().orElseGet(() -> PostgresFailure.from(failed));
+            throw route.explainFailure().orElseGet(() -> isRefusedSignIn(failed)
+                    ? PostgresFailure.of(failed.getSQLState(), route.isEncrypted() ? SIGN_IN_REFUSED : CLEAR_SIGN_IN_REFUSED)
+                    : PostgresFailure.from(failed));
         }
+    }
+
+    private static boolean isRefusedSignIn(SQLException failed) {
+        return SERVER_HAS_NO_TLS.equals(failed.getSQLState())
+                && Objects.requireNonNullElse(failed.getMessage(), "").contains(DRIVERS_NAME_FOR_AUTH);
     }
 
     private QueryExecutor signInTrying(PostgresAddress address) throws SQLException {
@@ -111,7 +126,7 @@ final class PostgresSession {
         PGProperty.SSL_FACTORY.set(info, JudgedTlsFactory.class.getName());
         PGProperty.SSL_MODE.set(info, sslMode);
         PGProperty.GSS_ENC_MODE.set(info, "disable");
-        PGProperty.REQUIRE_AUTH.set(info, address.allowedSignIns());
+        PGProperty.REQUIRE_AUTH.set(info, address.signInsAllowed(!sslMode.equals("disable")));
         PGProperty.CONNECT_TIMEOUT.set(info, NO_LIMIT);
         PGProperty.SSL_RESPONSE_TIMEOUT.set(info, NO_LIMIT);
         PGProperty.APPLICATION_NAME.set(info, address.applicationName().orElse(""));

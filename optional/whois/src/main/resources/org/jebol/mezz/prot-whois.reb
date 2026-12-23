@@ -20,6 +20,9 @@ Rebol [
 	]
 ]
 
+most-referrals: 5 ;; how many servers that an answer names are asked in turn
+control: charset [#"^@" - #"^_" #"^~"]
+
 append system/options/log [whois: 1]
 sys/make-scheme [
 	name: 'whois
@@ -112,6 +115,9 @@ sys/make-scheme [
 			target [string! tuple!]
 			/local conn	
 		][
+			if all [string? target find target control] [
+				cause-error 'Script 'invalid-arg reduce [target]
+			]
 			port/spec/path: target
 			if tuple? target [
 				target: join 
@@ -165,13 +171,16 @@ sys/make-scheme [
 						find port/spec/path #"." ;- ... or TLD
 					]
 					port/spec/host <> refer: trim/all refer
+					most-referrals > port/extra: any [port/extra 0]
 				][
+					port/extra: port/extra + 1
 					close port/state/connection
 					port/state: none
 					port/spec/host: refer
 					return port/actor/write port port/spec/path
 				]
 			]
+			port/extra: none
 			result
 		]
 	]

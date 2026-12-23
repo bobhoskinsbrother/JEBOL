@@ -7,6 +7,7 @@ import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
 import org.jebol.application.ScriptOutcome;
 import org.jebol.domain.host.HostService;
+import org.jebol.domain.host.NetworkPort;
 import org.jebol.tls.TestCertificates;
 
 import java.time.Clock;
@@ -22,8 +23,12 @@ final class AnInterpreterForPostgres {
     private final Interpreter interpreter;
 
     private AnInterpreterForPostgres(Bounds bounds, String trustedRoot) {
+        this(bounds, trustedRoot, AnInterpreter.socket());
+    }
+
+    private AnInterpreterForPostgres(Bounds bounds, String trustedRoot, NetworkPort network) {
         interpreter = Interpreter.createOn(
-                AnInterpreter.standardPorts().withNetwork(AnInterpreter.socket()).withCertificateAuthority(
+                AnInterpreter.standardPorts().withNetwork(network).withCertificateAuthority(
                         new JavaCertificateAuthority(new TestCertificates().trustOnly(trustedRoot),
                                 Clock.systemUTC())),
                 printed::append,
@@ -43,6 +48,10 @@ final class AnInterpreterForPostgres {
 
     static AnInterpreterForPostgres bounded(Bounds bounds) {
         return new AnInterpreterForPostgres(bounds, "test-root");
+    }
+
+    static AnInterpreterForPostgres reaching(NetworkPort network) {
+        return new AnInterpreterForPostgres(Bounds.standard().grant(HostService.NETWORK), "test-root", network);
     }
 
     static AnInterpreterForPostgres openedOn(PostgresServer server) {

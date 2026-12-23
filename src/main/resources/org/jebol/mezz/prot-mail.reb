@@ -24,11 +24,23 @@ Rebol [
 	Exports: [send]
 ]
 
+control: charset [#"^@" - #"^_" #"^~"]
+
+one-line: func [
+	"Refuses a value that would begin a header of its own"
+	value [any-string!]
+][
+	if find value control [cause-error 'Script 'invalid-arg reduce [value]]
+	value
+]
+
 form-address: func[
 	address [email! tag! block! none!]
 	/local out name mail
 ][
 	unless address [return none]
+	foreach part to block! address [if email? :part [one-line part]]
+	unless block? address [one-line address]
 	out: clear ""
 
 	either block? address [
@@ -115,9 +127,9 @@ form-message: func[
 			append out ajoin [field-names/:field :value CRLF] 
 		]
 	]
-	Message-ID: any [
+	Message-ID: one-line any [
 		select mail 'Message-ID
-		ajoin [get-id 36 #"." ++ counter "@rebol.mail"]
+		ajoin [get-id 16 #"." ++ counter "@rebol.mail"]
 	]
 	append out ajoin ["Message-ID: " as tag! :Message-Id CRLF] 
 	append out ajoin ["X-REBOL: Rebol/" system/version " (" system/platform "; " system/build/arch ")^M^/"]
@@ -168,7 +180,7 @@ form-message: func[
 			some [
 				to file! set file file! (
 					++ file-id
-					filename: ajoin ["=?UTF-8?Q?" encode 'quoted-printable as string! second split-path file "?="]
+					filename: ajoin ["=?UTF-8?B?" enbase/flat to binary! as string! second split-path file 64 "?="]
 					append out ajoin [
 						:boundary CRLF
 						{Content-Type: } mime-type? file {; name="} filename #"^"" CRLF

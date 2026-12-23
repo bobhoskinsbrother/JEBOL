@@ -355,7 +355,8 @@ class SuiteSelectionTest {
     private static final Set<String> REPAIRED_BECAUSE_UPSTREAM_CANNOT_LOAD_IT =
             Set.of("unicode-utils.reb");
 
-    private static final Set<String> HARDENED_AGAINST_A_HOSTILE_PEER = Set.of("httpd.reb", "websocket.reb");
+    private static final Set<String> HARDENED_AGAINST_A_HOSTILE_PEER =
+            Set.of("httpd.reb", "spotify.reb", "thru-cache.reb", "websocket.reb");
 
     private static boolean haveTheSameBytes(Path here, Path upstream) {
         try {

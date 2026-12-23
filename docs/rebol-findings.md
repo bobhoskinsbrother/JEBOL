@@ -7116,8 +7116,8 @@ answers a JVM client and its own; `ListeningForConnectionsFromTheSourceTest`.
 its branch. When neither matches -- a server that, after STARTTLS, offers no
 AUTH -- IF is given LOG-TRACE's unset answer and raises `expect-arg if
 true-branch #(unset!)`, as `./r3-head` does for `if false log-trace 'SMTP
-["x"]`. Real mail servers offer AUTH once the connection is encrypted, so the
-local peer in `UpgradingAConnectionToTlsFromTheSourceTest` does too.
+["x"]`. JEBOL sends the message without signing in when no user is given, and says
+so when one is; `TheMailClientsWithstandAHostileServerTest`.
 
 ## 239. A deep copy keeps a nested series' position, and a function keeps only its body's series
 
@@ -7659,3 +7659,32 @@ curve, or a curve the build does not carry, returns none. Without `/curve` a poi
 raises `missing-arg`, and a word that names no curve raises `invalid-arg`.
 
 `CurvesAgreeWithRebolsBulkTest`, `EllipticCurveFromTheSourceTest`.
+
+## 262. What R3's mail, lookup and server modules get wrong
+
+Each was seen in R3's source or in `./r3-head` against a local server, and JEBOL
+does otherwise.
+
+- **SMTP reports a timeout after a message is sent.** The server takes the message
+  and ends the session after `QUIT`, and WRITE waits out its time and raises
+  `protocol` with "SMTP timeout".
+- **SMTP's log line cuts the reply it logs.** `trim/tail` changes the server's
+  reply in place, so a server whose `AUTH` line comes last seems to offer none, and
+  WRITE raises `expect-arg` as in finding 238.
+- **SEND-EMAIL needs the full build.** It writes the Message-ID in base 36, which
+  Core does not have.
+- **`length?` of a POP3 port is `[]`,** whatever the mailbox holds: the port's data
+  is empty by the time it is loaded.
+- **The daytime port never closes its connection.** CLOSE begins with
+  `if open? port [return port]`, and READ opens a second connection beside one
+  that is still being made.
+- **SERVE-HTTP does not end when its page sets `ctx/done?`,** unless the request
+  arrives in the same WAIT as its connection. The server is closed by a call to its
+  awake function rather than by an event, so WAIT returns nothing.
+- **Spotify's sign-in cannot start.** SERVE-HTTP is not visible inside the module,
+  and its `state` is a `random` number, which is the same in every run.
+- **WHOIS follows servers that name each other for ever.**
+
+`TheMailClientsWithstandAHostileServerTest`, `TheDaytimeModuleFromTheSourceTest`,
+`HttpdWithstandsAHostileClientTest`, `TheSpotifySignInTest`,
+`TheWhoisSchemeFromTheSourceTest`.

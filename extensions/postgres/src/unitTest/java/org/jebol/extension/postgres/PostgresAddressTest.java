@@ -40,7 +40,7 @@ class PostgresAddressTest {
         assertThat(address.queryLimit()).isEmpty();
         assertThat(address.applicationName()).isEmpty();
         assertThat(address.searchPath()).isEmpty();
-        assertThat(address.allowedSignIns()).isEqualTo("scram-sha-256,md5,password,none");
+        assertThat(address.signInsAllowed(true)).isEqualTo("scram-sha-256,md5,password,none");
     }
 
     @ParameterizedTest
@@ -117,7 +117,21 @@ class PostgresAddressTest {
     })
     @DisplayName("auth lists the sign-ins the server may ask for")
     void limitsSignIns(String auth, String allowed) {
-        assertThat(PostgresAddress.parse("postgres://h?auth=" + auth).allowedSignIns()).isEqualTo(allowed);
+        assertThat(PostgresAddress.parse("postgres://h?auth=" + auth).signInsAllowed(true)).isEqualTo(allowed);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "db.example|scram-sha-256,md5,none",
+            "db.example?auth=cleartext|password,none",
+            "db.example?auth=scram|scram-sha-256,none",
+            "127.0.0.1.example|scram-sha-256,md5,none",
+            "127.0.0.1|scram-sha-256,md5,password,none",
+            "LOCALHOST|scram-sha-256,md5,password,none",
+    })
+    @DisplayName("without TLS a clear password is allowed only by name, or on this machine")
+    void limitsSignInsInTheClear(String host, String allowed) {
+        assertThat(PostgresAddress.parse("postgres://" + host).signInsAllowed(false)).isEqualTo(allowed);
     }
 
     @Test

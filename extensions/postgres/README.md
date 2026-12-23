@@ -41,7 +41,7 @@ password or database as a percent escape: `%40` for `@`.
 | --- | --- | --- |
 | `database` | the database, instead of the path | the path |
 | `sslmode` | `disable`, `prefer` or `require`; anything else is refused | `disable` |
-| `auth` | the sign-ins the server may ask for: `scram`, `md5`, `cleartext` | all three |
+| `auth` | the sign-ins the server may ask for: `scram`, `md5`, `cleartext` | `scram` and `md5`, and `cleartext` over TLS or to this machine |
 | `connect-timeout` | seconds to wait for a connection | 10 |
 | `query-timeout` | seconds to wait for a query, which is then cancelled | no limit for the commands, 15 for the scheme |
 | `application_name` | the name the server shows for the connection | none |
@@ -280,6 +280,10 @@ close pg
 `secure` is asked about the address, without its password, before anything is sent.
 An embedding host must grant the network, and the certificates for TLS. The driver
 reads no password file, service file or `PG` environment variable.
+
+A server chooses how it is given the password, so one that is not the server you
+meant could ask for it in the clear. Without TLS it gets the password itself only on
+this machine, or when the address says `auth=cleartext`.
 
 ## Where JEBOL differs from Rebol-Postgres
 

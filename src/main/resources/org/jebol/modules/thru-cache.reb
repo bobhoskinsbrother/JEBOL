@@ -17,8 +17,8 @@ so/log/thru-cache: 2
 
 unless select so 'thru-cache [
 	put so 'thru-cache join to-real-file any [
-		get-env "TEMP"
 		so/data
+		get-env "TEMP"
 	] %thru-cache/
 	sys/log/info 'THRU-CACHE ["Content directory:" mold so/thru-cache]
 ]

@@ -118,6 +118,20 @@ class TheThruCacheFunctionsFromTheSourceTest {
     }
 
     @Test
+    @DisplayName("the cache is in the script's own data folder, though TEMP names one that others may write to")
+    void keepsItsCacheToItself(@TempDir Path root, @TempDir Path shared) {
+        Interpreter interpreter = makeAnInterpreterTrustingTheTestRoot(root);
+        ran(interpreter, String.format("""
+                make-dir/deep system/options/modules
+                put system/options 'thru-cache none
+                lib/get-env: func [name] [either name = "TEMP" [{%s}] [none]]
+                import 'thru-cache""", shared.toString().replace('\\', '/')));
+
+        assertThat(interpreter.display(interpreter.run("""
+                not none? find form system/options/thru-cache {/data/thru-cache/}"""))).isEqualTo("#(true)");
+    }
+
+    @Test
     @DisplayName("load-thru loads the script the server sends")
     void loadsTheScriptTheServerSends(@TempDir Path root) throws Exception {
         try (LocalTlsServer server = new LocalTlsServer(

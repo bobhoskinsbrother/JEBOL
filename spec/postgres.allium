@@ -177,7 +177,8 @@ rule TheSessionKeepsTheServersTimeZone {
 }
 
 -- auth lists what the script allows the server to ask for: scram, md5,
--- cleartext. All three are allowed when the url has no auth.
+-- cleartext. When the url has no auth, scram and md5 are allowed, and cleartext
+-- only over TLS or to this machine.
 rule AServerAskingForAnotherSignInIsRefused {
     when: postgres_open(address)
     requires: not the_servers_sign_in_is_allowed_by(address)

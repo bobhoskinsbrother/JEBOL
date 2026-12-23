@@ -43,6 +43,24 @@ class TheDaytimeModuleFromTheSourceTest {
         }
     }
 
+    @Test
+    @DisplayName("its connection is closed once it is read")
+    void closesItsConnection() throws IOException {
+        try (ServerSocket server = new ServerSocket(0, 1, Ipv4Loopback.address())) {
+            Thread serving = new Thread(() -> sendTo(server, "Tuesday\r\n"), "daytime-server");
+            serving.setDaemon(true);
+            serving.start();
+
+            assertThat(answerTo(String.format("""
+                    import 'daytime
+                    clock: open daytime://127.0.0.1:%d
+                    connection: clock/extra
+                    read clock
+                    reduce [open? connection none? clock/extra]""", server.getLocalPort())))
+                    .isEqualTo("[#(false) #(true)]");
+        }
+    }
+
     private static void sendTo(ServerSocket server, String line) {
         try (Socket client = server.accept()) {
             client.getOutputStream().write(line.getBytes(StandardCharsets.US_ASCII));

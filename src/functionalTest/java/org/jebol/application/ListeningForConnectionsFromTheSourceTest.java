@@ -103,6 +103,21 @@ class ListeningForConnectionsFromTheSourceTest {
                     also (query server 'local-port) > 0 close server"""))
                     .isEqualTo("#(true)");
         }
+
+        @Test
+        @DisplayName("and query asked for an object gives one of all four, as R3 does for any datatype")
+        void describesItselfAsAnObject(@TempDir Path root) {
+            assertThat(run(makeAnInterpreterTrustingTheTestRoot(root), """
+                    server: open tcp://:0
+                    told: query server object!
+                    also reduce [
+                        words-of told
+                        told/local-ip told/remote-ip told/remote-port
+                        told/local-port = query server 'local-port
+                        object? query server block!
+                    ] close server"""))
+                    .isEqualTo("[[local-ip local-port remote-ip remote-port] 0.0.0.0 0.0.0.0 0 #(true) #(true)]");
+        }
     }
 
     @Nested
