@@ -36,6 +36,10 @@ record PostgresAddress(String user, String password, String host, int port, Stri
         return from(Parts.split(url));
     }
 
+    static PostgresAddress parse(String url, SignIn signIn) {
+        return from(Parts.split(url).signingInWith(signIn));
+    }
+
     static PostgresAddress fromSpec(Optional<String> user, Optional<String> password, String host, int port,
                                     String path, String query) {
         return from(new Parts(user, password, host, port, path.startsWith("/") ? path.substring(1) : path, query));
@@ -165,6 +169,10 @@ record PostgresAddress(String user, String password, String host, int port, Stri
                     portAt < 0 ? DEFAULT_PORT : readPort(server.substring(portAt + 1)),
                     decode(path.startsWith("/") ? path.substring(1) : path),
                     query);
+        }
+
+        Parts signingInWith(SignIn signIn) {
+            return new Parts(Optional.of(signIn.user()), Optional.of(signIn.password()), host, port, path, query);
         }
 
         private static int readPort(String written) {

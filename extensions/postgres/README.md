@@ -53,6 +53,27 @@ password or database as a percent escape: `%40` for `@`.
 another machine. The certificate is checked, as it is for https; `--cafile` adds an
 authority.
 
+### A user and password of their own
+
+`open/with` takes the user and password in a block, as strings or words. They are
+sent as they are, with no percent escapes, and used in place of the address's. Use it
+for a login read from a file or a secret store.
+
+```rebol
+postgres: import 'postgres
+login: ["postgres" "password"]
+db: postgres/open/with postgres://localhost/postgres login
+postgres/close db
+;== unset
+```
+
+The scheme takes them in the port's spec:
+
+```rebol
+pg: open append decode-url postgres://localhost/postgres?row=map [user: login/1 pass: login/2]
+close pg
+```
+
 ## The commands
 
 The module exports nothing, so its `open` and `close` do not hide the natives of

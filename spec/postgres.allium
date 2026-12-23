@@ -132,6 +132,30 @@ rule OpenConnects {
     ensures: returned(handle("postgres-db"))
 }
 
+-- open/with takes the user and the password apart from the url, as strings sent
+-- as they are, so nothing has to be escaped and the password is in no url. They
+-- are used in place of the url's, and the user is the database's name when the
+-- url names none. A word or a path in the block is looked up, as in a query's.
+--
+-- The scheme needs no word for it: a port's spec is a block, and the last user
+-- and pass in one are what a port is made with.
+rule OpenWithTakesTheSignInApart {
+    when: postgres_open_with(url, sign_in)
+    requires: is_a_user_and_a_password(looked_up(sign_in))
+
+    ensures: postgres_open(address_with_sign_in(url, looked_up(sign_in)))
+}
+
+-- An empty user would be the default one, postgres, which is most servers' own
+-- administrator. The message has neither string in it.
+rule AnythingButAUserAndAPasswordIsRefused {
+    when: postgres_open_with(url, sign_in)
+    requires: not is_a_user_and_a_password(looked_up(sign_in))
+
+    ensures: raised(command, "command-fail", "[POSTGRES] 08001 /with takes a block of two strings, a user and a password")
+    ensures: nothing_is_sent()
+}
+
 rule WithoutTheGrantNothingConnects {
     when: postgres_open(address)
     requires: not network_is_granted()
@@ -248,7 +272,7 @@ rule AnUnknownTlsModeIsRefused {
 -- The commands
 ------------------------------------------------------------
 
--- open      url [url!]
+-- open      url [url!] /with sign-in [block!]
 -- exec      db [handle!] sql [string!]
 -- eval      db [handle!] query [string! block! handle!]
 -- prepare   db [handle!] sql [string!]

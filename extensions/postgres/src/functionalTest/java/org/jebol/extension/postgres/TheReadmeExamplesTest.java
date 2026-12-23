@@ -63,7 +63,7 @@ class TheReadmeExamplesTest {
 
         assertThat(examples).hasSizeGreaterThan(20);
         for (Example example : examples) {
-            String code = example.code().replace("@localhost/", "@localhost:" + server.port() + "/");
+            String code = example.code().replace("localhost/", "localhost:" + server.port() + "/");
             String answer = script.answerTo("""
                     set/any 'answer do [%s]
                     either unset? :answer ['unset] [:answer]""".formatted(code));

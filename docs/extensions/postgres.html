@@ -71,7 +71,7 @@ postgres/finalize stmt
 postgres/close db</pre>
 
 <table>
-<tr><td><code>open url</code></td><td>opens a connection and returns its handle</td></tr>
+<tr><td><code>open url</code></td><td>opens a connection and returns its handle. <code>/with</code> takes a block of the user and the password, used in place of the url's.</td></tr>
 <tr><td><code>close db</code></td><td>closes a connection</td></tr>
 <tr><td><code>exec db sql</code></td><td>runs one or more statements separated by semicolons, and prints their rows</td></tr>
 <tr><td><code>eval db query</code></td><td>runs a statement and returns its rows, or the number of rows it changed. The query is a string, a block of a string and its parameters, or a prepared statement.</td></tr>
@@ -83,6 +83,13 @@ postgres/close db</pre>
 </table>
 
 <p>Without <code>sslmode=require</code> the password and the data can be sent unencrypted. The server's certificate is checked; <code>--cafile</code> adds an authority.</p>
+
+<p>A password in a url needs its special characters percent-escaped. One given apart from the url is sent as it is:</p>
+
+<pre class="language-rebol">login: load %login.reb                            ; ["user" "p@ss:w/rd"]
+db: postgres/open/with postgres://db.example.com/shop?sslmode=require login
+
+pg: open append decode-url postgres://db.example.com/shop?sslmode=require [user: login/1 pass: login/2]</pre>
 
 <p>The scheme:</p>
 

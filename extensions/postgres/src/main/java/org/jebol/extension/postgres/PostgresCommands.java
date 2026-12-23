@@ -46,7 +46,9 @@ final class PostgresCommands {
                 new ExtensionCommand("info", "{Returns info about the Postgres extension and its driver}"
                         + " /of handle [handle!] {postgres-db or postgres-stmt}", PostgresCommands::info),
                 new ExtensionCommand("open", "{Opens a new database connection} url [url!]"
-                        + " {postgres://user:password@host:port/database}", PostgresCommands::open),
+                        + " {postgres://user:password@host:port/database}"
+                        + " /with {Signs in with these in place of the url's} sign-in [block!]"
+                        + " {the user and the password, as strings or words}", PostgresCommands::open),
                 new ExtensionCommand("exec", "{Runs any number of SQL statements and prints their rows}"
                         + " db [handle!] {postgres-db} sql [string!] {statements}", PostgresCommands::exec),
                 new ExtensionCommand("eval", "{Evaluates one SQL statement with optional parameters}"
@@ -90,8 +92,14 @@ final class PostgresCommands {
 
     private static Value open(Command call) {
         String url = ((AnyStringValue) call.arguments().getFirst()).text();
-        PostgresAddress address = PostgresAddress.parse(url);
+        PostgresAddress address = call.refinements().contains("with")
+                ? PostgresAddress.parse(url, readSignIn(call, (AnyBlockValue) call.arguments().get(1)))
+                : PostgresAddress.parse(url);
         return connect(call, address, UrlValue.of(PostgresAddress.withoutPassword(url)));
+    }
+
+    private static SignIn readSignIn(Command call, AnyBlockValue given) {
+        return SignIn.from(given.remaining().stream().map(value -> resolve(call, value)).toList());
     }
 
     static Value connect(Command call, PostgresAddress address, UrlValue shown) {
