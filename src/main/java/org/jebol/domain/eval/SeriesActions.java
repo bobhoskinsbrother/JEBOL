@@ -1,7 +1,6 @@
 package org.jebol.domain.eval;
 
 import org.jebol.domain.value.EvaluationFailure;
-import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
@@ -12,8 +11,6 @@ import java.util.List;
 abstract class SeriesActions implements Actions {
 
     abstract RebolSeries held();
-
-    abstract void takeOneOutAt(int oneBasedIndex);
 
     abstract Value ofSameKindHolding(List<Value> items);
 
@@ -30,19 +27,13 @@ abstract class SeriesActions implements Actions {
     @Override
     public Value remove(long howMany) {
         RebolSeries removingFrom = held().reachBackIfNegative(howMany);
-        for (long dropped = 0; dropped < Math.abs(howMany)
-                && !removingFrom.atTail(); dropped++) {
-            takeOneOutAt(removingFrom.index());
-        }
+        long dropping = howMany < 0 ? held().index() - removingFrom.index() : howMany;
+        takeOutFrom(removingFrom.index(), (int) Math.min(dropping, removingFrom.lengthFromHere()));
         return removingFrom;
     }
 
     @Override
-    public void takeOutFrom(int oneBasedIndex, int howMany) {
-        for (int gone = 0; gone < howMany; gone++) {
-            takeOneOutAt(oneBasedIndex);
-        }
-    }
+    public abstract void takeOutFrom(int oneBasedIndex, int howMany);
 
     @Override
     public Value takeSeveral(long wanted) {
@@ -55,7 +46,7 @@ abstract class SeriesActions implements Actions {
             from -= howMany;
         }
         List<Value> taken = List.copyOf(
-                held().head().listItems().subList(from - 1, from - 1 + howMany));
+                held().viewItemsFromHead().subList(from - 1, from - 1 + howMany));
         takeOutFrom(from, howMany);
         return ofSameKindHolding(taken);
     }
@@ -65,7 +56,7 @@ abstract class SeriesActions implements Actions {
         if (held().lengthFromHere() == 0) {
             return NoneValue.none();
         }
-        Value taken = Lists.first(held().listItems());
+        Value taken = held().readItemAt(held().index());
         takeOutFrom(held().index(), 1);
         return taken;
     }
@@ -78,10 +69,8 @@ abstract class SeriesActions implements Actions {
         return held().index() + (int) at - 1;
     }
 
-    Value clearOneAtTime() {
-        for (int last = held().storageLength(); last >= held().index(); last--) {
-            takeOneOutAt(last);
-        }
+    Value clearFromHere() {
+        takeOutFrom(held().index(), held().lengthFromHere());
         return held();
     }
 }

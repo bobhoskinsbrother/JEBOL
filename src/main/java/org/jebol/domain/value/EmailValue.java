@@ -87,10 +87,6 @@ public final class EmailValue extends AnyStringValue {
     }
 
     private void replaceEverythingWith(String rebuilt) {
-        StringStorage storage = storage();
-        while (storage.length() > 0) {
-            storage.removeAt(1);
-        }
-        rebuilt.codePoints().forEach(storage::append);
+        storage().replaceFrom(1, rebuilt.codePoints().toArray());
     }
 }

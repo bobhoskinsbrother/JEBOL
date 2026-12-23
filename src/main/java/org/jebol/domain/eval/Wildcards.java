@@ -5,60 +5,60 @@ import org.jebol.domain.value.Value;
 
 import java.util.Optional;
 
-public record Wildcards(char anyRun, char oneCharacter) {
+public record Wildcards(int anyRun, int oneCharacter) {
 
     public static final Wildcards STARS_AND_QUESTION_MARKS = new Wildcards('*', '?');
 
+    private static final int NOWHERE = -1;
+
     public Wildcards overrideWith(Optional<Value> given) {
         return given.filter(AnyStringValue.class::isInstance)
-                .map(chosen -> chooseFrom(((AnyStringValue) chosen).text()))
+                .map(chosen -> chooseFrom(((AnyStringValue) chosen).text().codePoints().toArray()))
                 .orElse(this);
     }
 
     public boolean matchesWhole(String within, String pattern, boolean mindingCase) {
-        return findPatternEnd(within, 0, within.length(), pattern, mindingCase) == within.length();
+        int[] characters = within.codePoints().toArray();
+        return findPatternEnd(characters, 0, characters.length,
+                pattern.codePoints().toArray(), mindingCase) == characters.length;
     }
 
-    public int findPatternEnd(
-            String within, int from, int upTo, String pattern, boolean mindingCase) {
-        if (pattern.isEmpty()) {
-            return from;
-        }
-        char first = pattern.charAt(0);
-        if (first == anyRun) {
-            return pattern.length() == 1
-                    ? upTo
-                    : endAfterShortestRun(within, from, upTo, pattern, mindingCase);
-        }
-        if (from >= upTo) {
-            return -1;
-        }
-        if (first != oneCharacter && !isSameCharacter(within.charAt(from), first, mindingCase)) {
-            return -1;
-        }
-        return findPatternEnd(within, from + 1, upTo, pattern.substring(1), mindingCase);
-    }
-
-    private Wildcards chooseFrom(String characters) {
-        return new Wildcards(
-                characters.isEmpty() ? anyRun : characters.charAt(0),
-                characters.length() < 2 ? oneCharacter : characters.charAt(1));
-    }
-
-    private int endAfterShortestRun(
-            String within, int from, int upTo, String pattern, boolean mindingCase) {
-        for (int taken = from; taken <= upTo; taken++) {
-            int end = findPatternEnd(within, taken, upTo, pattern.substring(1), mindingCase);
-            if (end >= 0) {
-                return end;
+    public int findPatternEnd(int[] within, int from, int upTo, int[] pattern, boolean mindingCase) {
+        int at = from;
+        int reading = 0;
+        int afterRun = NOWHERE;
+        int runEnd = NOWHERE;
+        while (reading < pattern.length) {
+            if (pattern[reading] == anyRun) {
+                reading++;
+                if (reading == pattern.length) {
+                    return upTo;
+                }
+                afterRun = reading;
+                runEnd = at;
+            } else if (at < upTo && matchesOne(within[at], pattern[reading], mindingCase)) {
+                at++;
+                reading++;
+            } else if (afterRun != NOWHERE && runEnd < upTo) {
+                runEnd++;
+                at = runEnd;
+                reading = afterRun;
+            } else {
+                return NOWHERE;
             }
         }
-        return -1;
+        return at;
     }
 
-    private boolean isSameCharacter(char left, char right, boolean mindingCase) {
-        return mindingCase
-                ? left == right
-                : Character.toLowerCase(left) == Character.toLowerCase(right);
+    private Wildcards chooseFrom(int[] characters) {
+        return new Wildcards(
+                characters.length == 0 ? anyRun : characters[0],
+                characters.length < 2 ? oneCharacter : characters[1]);
+    }
+
+    private boolean matchesOne(int character, int wanted, boolean mindingCase) {
+        return wanted == oneCharacter
+                || character == wanted
+                || !mindingCase && Character.toLowerCase(character) == Character.toLowerCase(wanted);
     }
 }

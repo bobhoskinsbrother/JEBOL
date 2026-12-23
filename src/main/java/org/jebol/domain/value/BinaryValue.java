@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.ToLongFunction;
+import java.util.stream.IntStream;
 
 public record BinaryValue(BinaryStorage storage, int index) implements RebolSeries {
 
@@ -176,24 +177,19 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
     @Override
     public Value trim(Trimming trimming) {
         trimming.refuseWhatOnlyTextServes();
-        List<Integer> kept = new ArrayList<>();
-        for (int at = 0; at < lengthFromHere(); at++) {
-            kept.add(storage.at(index + at));
+        refuseChangeIfProtected();
+        int first = index;
+        int last = storageLength();
+        while (trimming.fromHead() && first <= last && storage.at(first) == 0) {
+            first++;
         }
-        if (trimming.everywhere()) {
-            kept.removeIf(octet -> octet == 0);
-        } else {
-            while (trimming.fromHead() && !kept.isEmpty() && Lists.first(kept) == 0) {
-                kept.remove(0);
-            }
-            while (trimming.fromTail() && !kept.isEmpty() && Lists.last(kept) == 0) {
-                kept.remove(kept.size() - 1);
-            }
+        while (trimming.fromTail() && last >= first && storage.at(last) == 0) {
+            last--;
         }
-        for (int at = storageLength(); at >= index; at--) {
-            storage.removeAt(at);
-        }
-        storage.insertAllAt(index, kept.stream().mapToInt(Integer::intValue).toArray());
+        IntStream between = IntStream.rangeClosed(first, last).map(storage::at);
+        int[] kept = (trimming.everywhere() ? between.filter(octet -> octet != 0) : between).toArray();
+        storage.removeFrom(index, lengthFromHere());
+        storage.insertAllAt(index, kept);
         return this;
     }
 

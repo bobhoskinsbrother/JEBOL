@@ -142,13 +142,27 @@ public final class BlockStorage extends ProtectableStorage {
         return removed;
     }
 
+    public void removeFrom(int oneBasedIndex, int howMany) {
+        int removed = Math.min(howMany, size - oneBasedIndex + 1);
+        if (removed <= 0) {
+            return;
+        }
+        admitChange();
+        int next = oneBasedIndex + removed;
+        System.arraycopy(items, next - 1, items, oneBasedIndex - 1, size - next + 1);
+        Arrays.fill(items, size - removed, size, null);
+        size -= removed;
+        lineBreaks.removeIf(marked -> marked >= oneBasedIndex && marked < next);
+        moveLineBreaksFrom(next, -removed);
+    }
+
     private void moveLineBreaksFrom(int oneBasedIndex, int distance) {
         if (lineBreaks.isEmpty()) {
             return;
         }
         List<Integer> moving = lineBreaks.stream()
                 .filter(marked -> marked >= oneBasedIndex).collect(Lists.snapshot());
-        lineBreaks.removeAll(moving);
+        moving.forEach(lineBreaks::remove);
         moving.forEach(marked -> lineBreaks.add(marked + distance));
     }
 

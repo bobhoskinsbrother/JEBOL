@@ -7688,3 +7688,25 @@ does otherwise.
 `TheMailClientsWithstandAHostileServerTest`, `TheDaytimeModuleFromTheSourceTest`,
 `HttpdWithstandsAHostileClientTest`, `TheSpotifySignInTest`,
 `TheWhoisSchemeFromTheSourceTest`.
+
+## 263. What R3's MySQL client gets wrong
+
+Seen with `./r3-head` against MariaDB 11.8 and a local server that sends what it is
+told to. JEBOL does otherwise on each.
+
+- **The database in the address is ignored.** DECODE-URL puts it in the spec's
+  `target` and the driver reads `path`, so every query fails with "No database
+  selected" until a `use`.
+- **A binary value cannot be sent.** `to-sql-binary` sets `m`, a word it does not
+  declare, and raises `not-defined`.
+- **A query that starts with `[` is run as REBOL** before it is sent.
+- **Any sign-in reply but an error is taken as success,** so a server that asks for
+  `caching_sha2_password` is reported as connected.
+- **A character is written with no quotes,** so `#"'"` ends the string around it.
+- **OPEN connects twice when it is called on a port that is still connecting,** which
+  CONNECT-SQL does to a port that OPEN returned.
+
+**A module's own error category makes errors in R3.** `make error!` looks its type up
+in `system/catalog/errors` as it stands, and the MySQL module adds a category there.
+JEBOL knew only the categories Rebol starts with, so each of the module's errors was
+an `invalid-arg`. `AnErrorOfAScriptsOwnCategoryFromTheSourceTest`.

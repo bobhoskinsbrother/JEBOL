@@ -26,8 +26,8 @@ public final class BlockActions extends SeriesActions {
     }
 
     @Override
-    void takeOneOutAt(int oneBasedIndex) {
-        block.storage().removeAt(oneBasedIndex);
+    public void takeOutFrom(int oneBasedIndex, int howMany) {
+        block.storage().removeFrom(oneBasedIndex, howMany);
     }
 
     @Override
@@ -37,7 +37,7 @@ public final class BlockActions extends SeriesActions {
 
     @Override
     public Value clear() {
-        return clearOneAtTime();
+        return clearFromHere();
     }
 
     @Override

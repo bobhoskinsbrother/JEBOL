@@ -139,6 +139,10 @@ public record ErrorValue(
                 throw new Raised(ErrorValue.of(ErrorCategory.INTERNAL,
                         "invalid-error", "an error spec names a type and an id"));
             }
+            if (type instanceof WordValue added
+                    && ErrorCategory.findCategoryNamed(added.canonical()).isEmpty()) {
+                return makeErrorOfAddedCategory(added, id, List.of(subject, second, third), maker);
+            }
             ErrorCategory category = findCategory(type);
             if (!(id instanceof WordValue idWord)) {
                 throw Raised.of(EvaluationFailure.INVALID_ARG, id);
@@ -152,6 +156,30 @@ public record ErrorValue(
             built.write("type", WordValue.of(((WordValue) type).spelling()));
             built.write("id", WordValue.of(idWord.spelling()));
             return maker.speakHere(built);
+        }
+
+        private Value makeErrorOfAddedCategory(
+                WordValue type, Value id, List<Optional<Value>> arguments, Maker maker) {
+
+            String errorId = id instanceof WordValue named ? named.canonical() : "message";
+            ErrorValue built = maker.speakHere(new ErrorValue(ErrorCategory.USER, errorId, errorId,
+                    arguments.get(0), arguments.get(1), arguments.get(2),
+                    Optional.empty(), Optional.empty(), new LinkedHashMap<>()));
+            Map<String, Value> category = built.wording().findCategory(type.canonical())
+                    .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_ARG, type));
+            if (!(id instanceof WordValue idWord) || !category.containsKey(errorId)) {
+                throw Raised.of(EvaluationFailure.INVALID_ARG, id);
+            }
+            if (!(category.get("code") instanceof IntegerValue base)) {
+                return maker.speakHere(ErrorValue.of(ErrorCategory.INTERNAL,
+                        "invalid-error", "the error's category has no code"));
+            }
+            List<String> entries = new ArrayList<>(category.keySet());
+            built.write("code", IntegerValue.of(
+                    base.magnitude() + entries.indexOf(errorId) - entries.indexOf("type") - 1));
+            built.write("type", WordValue.of(type.spelling()));
+            built.write("id", WordValue.of(idWord.spelling()));
+            return built;
         }
 
         private ErrorCategory findCategory(Value type) {
@@ -392,7 +420,7 @@ public record ErrorValue(
     }
 
     private String readCataloguesMessage() {
-        return wording.wordId(category.spelling(), errorId)
+        return wording.wordId(reportTypeWord(), errorId)
                 .map(this::writeMessageFrom)
                 .orElseGet(this::fallBackToPlainWords);
     }

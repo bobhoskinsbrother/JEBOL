@@ -70,10 +70,8 @@ public final class SeriesChange {
             series = series.atIndex((int) (series.index() - back));
             taking = back;
         }
-        SeriesActions arms = (SeriesActions) Actions.of(series).orElseThrow();
-        for (long gone = 0; gone < taking && !series.atTail(); gone++) {
-            arms.takeOneOutAt(series.index());
-        }
+        Actions.of(series).orElseThrow()
+                .takeOutFrom(series.index(), (int) Math.min(taking, series.lengthFromHere()));
         int before = series.storageLength();
         insertion.accept(series.clampToTail());
         return series.atIndex(series.index() + series.storageLength() - before);
@@ -93,13 +91,8 @@ public final class SeriesChange {
 
     private Value overwrite(AnyStringValue text, String written) {
         int[] letters = written.codePoints().toArray();
-        int overwrittenCount = Math.min(letters.length, text.lengthFromHere());
-        for (int gone = 0; gone < overwrittenCount; gone++) {
-            text.storage().removeAt(text.index());
-        }
-        for (int at = 0; at < letters.length; at++) {
-            text.storage().insertAt(text.index() + at, letters[at]);
-        }
+        text.storage().removeFrom(text.index(), letters.length);
+        text.storage().insertAllAt(text.index(), letters);
         return text.atIndex(text.index() + letters.length);
     }
 
@@ -107,10 +100,8 @@ public final class SeriesChange {
         List<Long> numbers = encodeNumbersAdded(vector);
         int asked = refinements.contains("part") ? partCount() : numbers.size();
         int removing = Math.max(0, Math.min(asked, vector.lengthFromHere()));
-        for (int gone = 0; gone < removing; gone++) {
-            vector.storage().removeAt(vector.index());
-        }
-        insertNumbers(vector, numbers);
+        vector.storage().removeFrom(vector.index(), removing);
+        vector.storage().insertAllAt(vector.index(), numbers);
         return vector.atIndex(vector.index() + numbers.size());
     }
 
@@ -135,7 +126,7 @@ public final class SeriesChange {
             }
             case AnyStringValue ignored -> {
                 int[] letters = contribution.text().codePoints().toArray();
-                yield series -> insertLetters((AnyStringValue) series, letters);
+                yield series -> ((AnyStringValue) series).storage().insertAllAt(series.index(), letters);
             }
             case BinaryValue ignored -> {
                 int[] octets = contribution.octets();
@@ -143,23 +134,11 @@ public final class SeriesChange {
             }
             case VectorValue vector -> {
                 List<Long> numbers = encodeNumbersAdded(vector);
-                yield series -> insertNumbers((VectorValue) series, numbers);
+                yield series -> ((VectorValue) series).storage().insertAllAt(series.index(), numbers);
             }
             case ImageValue ignored -> throw Raised.cannotUseAction(subject, "change");
             case GobValue ignored -> throw Raised.cannotUseAction(subject, "change");
         };
-    }
-
-    private static void insertLetters(AnyStringValue text, int[] letters) {
-        for (int at = 0; at < letters.length; at++) {
-            text.storage().insertAt(text.index() + at, letters[at]);
-        }
-    }
-
-    private static void insertNumbers(VectorValue vector, List<Long> numbers) {
-        for (int at = numbers.size(); at > 0; at--) {
-            vector.storage().insertAt(vector.index(), numbers.get(at - 1));
-        }
     }
 
     private List<Long> encodeNumbersAdded(VectorValue vector) {

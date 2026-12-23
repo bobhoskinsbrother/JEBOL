@@ -349,12 +349,10 @@ final class ParseInput {
     }
 
     void removeBetween(int from, int to) {
-        for (int position = to; position > from; position--) {
-            switch (source) {
-                case AnyBlockValue block -> block.storage().removeAt(position);
-                case AnyStringValue text -> text.storage().removeAt(position);
-                default -> ((BinaryValue) source).storage().removeAt(position);
-            }
+        switch (source) {
+            case AnyBlockValue block -> block.storage().removeFrom(from + 1, to - from);
+            case AnyStringValue text -> text.storage().removeFrom(from + 1, to - from);
+            default -> ((BinaryValue) source).storage().removeFrom(from + 1, to - from);
         }
         readSource();
     }
@@ -373,17 +371,15 @@ final class ParseInput {
         List<Value> putting = !whole && added instanceof BlockValue spread
                 ? List.copyOf(spread.remaining())
                 : List.of(added);
-        for (int at = putting.size(); at > 0; at--) {
-            block.storage().insertAt(index + 1, putting.get(at - 1));
+        if (!putting.isEmpty()) {
+            block.storage().spliceInAt(index + 1, putting, null, 1);
         }
         return putting.size();
     }
 
     private static int insertCharacters(AnyStringValue text, int index, Value added) {
         int[] characters = SeriesContents.collectCharactersContributedBy(added);
-        for (int at = 0; at < characters.length; at++) {
-            text.storage().insertAt(index + 1 + at, characters[at]);
-        }
+        text.storage().insertAllAt(index + 1, characters);
         return characters.length;
     }
 

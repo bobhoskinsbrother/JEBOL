@@ -117,6 +117,17 @@ public final class BinaryStorage extends ProtectableStorage {
         return taken;
     }
 
+    public void removeFrom(int oneBasedIndex, int howMany) {
+        int removed = Math.min(howMany, length - oneBasedIndex + 1);
+        if (removed <= 0) {
+            return;
+        }
+        admitChange();
+        int next = oneBasedIndex - 1 + removed;
+        System.arraycopy(bytes, next, bytes, oneBasedIndex - 1, length - next);
+        length -= removed;
+    }
+
     public byte[] snapshot() {
         return Arrays.copyOf(bytes, length);
     }

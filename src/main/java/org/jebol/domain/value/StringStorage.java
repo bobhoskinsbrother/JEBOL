@@ -73,6 +73,21 @@ public final class StringStorage extends ProtectableStorage {
         return buffer.removeAt(oneBasedIndex - 1);
     }
 
+    public void insertAllAt(int oneBasedIndex, int[] added) {
+        if (added.length > 0) {
+            admitChange();
+            buffer.insertAllAt(oneBasedIndex - 1, added);
+        }
+    }
+
+    public void removeFrom(int oneBasedIndex, int howMany) {
+        int removed = Math.min(howMany, length() - oneBasedIndex + 1);
+        if (removed > 0) {
+            admitChange();
+            buffer.removeBetween(oneBasedIndex - 1, oneBasedIndex - 1 + removed);
+        }
+    }
+
     /** The text from a 1-based position to the end. */
     public String textFrom(int oneBasedIndex) {
         return buffer.text(oneBasedIndex - 1, buffer.length());

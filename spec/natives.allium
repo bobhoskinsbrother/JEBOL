@@ -7724,6 +7724,19 @@ rule MakingAnErrorWithANameTheCatalogueHasNotGotRaisesInvalidArg {
         about: the_name_the_catalogue_has_not_got(spec))
 }
 
+-- The catalogue is system/catalog/errors as it stands, so a category that a
+-- script or a module put there makes errors too. Such an error's code is the
+-- category's `code` plus the place of its id after `type`, and its message is
+-- the category's own. A category with no `code` gives an invalid-error.
+rule AnErrorCanBeOfACategoryAScriptAdded {
+    when: EvaluateCall(make, error_datatype, spec)
+    requires: names_both_a_type_and_an_id(spec)
+    requires: a_script_added(the_category_named_by(spec))
+    requires: the_catalogue_has(the_type_and_id_named_by(spec))
+
+    ensures: CallResult(value: error_of(the_category_named_by(spec), the_id_named_by(spec)))
+}
+
 -- MAKE from an existing error with a string re-messages it, and the result
 -- is a User error carrying the message as its first argument.
 --
@@ -14560,6 +14573,10 @@ rule ALongerRunThanOpenedIsRefused {
 -- and is refused, by the rule below. This was a fresh mistake rather than an
 -- old one: REMOVE used to hand no reference series in, so a same-series
 -- position looked foreign and raised where it should have removed.
+--
+-- A negative count reaches back, and stops at the head: `remove/part` of -5
+-- from the third character of a string takes the two before it and nothing
+-- after them.
 rule ThePartRangeIsAWholeNumberOrAPositionInTheSameSeries {
     when: EvaluateCall(verb, subject, argument)
     requires: refinement_asked(part)

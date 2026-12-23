@@ -404,20 +404,27 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
         trimming.refuseWhatOnlyTextServes();
         refuseChangeIfProtected();
         if (trimming.everywhere()) {
-            for (int at = storageLength(); at >= index; at--) {
-                if (storage.at(at) instanceof NoneValue) {
-                    storage.removeAt(at);
-                }
-            }
+            List<Value> kept = remaining().stream()
+                    .filter(item -> !(item instanceof NoneValue)).collect(Lists.snapshot());
+            storage.removeFrom(index, lengthFromHere());
+            storage.spliceInAt(index, kept, null, 1);
             return this;
         }
         while (trimming.fromTail() && !atTail() && storage.at(storageLength()) instanceof NoneValue) {
             storage.removeAt(storageLength());
         }
-        while (trimming.fromHead() && !atTail() && storage.at(index) instanceof NoneValue) {
-            storage.removeAt(index);
+        if (trimming.fromHead()) {
+            storage.removeFrom(index, countLeadingNones());
         }
         return this;
+    }
+
+    private int countLeadingNones() {
+        int counted = 0;
+        while (index + counted <= storageLength() && storage.at(index + counted) instanceof NoneValue) {
+            counted++;
+        }
+        return counted;
     }
 
     public List<AnyWordValue> setWordsFromHere() {

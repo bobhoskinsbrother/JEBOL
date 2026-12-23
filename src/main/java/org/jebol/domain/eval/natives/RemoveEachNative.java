@@ -112,13 +112,12 @@ public class RemoveEachNative extends LoopingNative {
     }
 
     private void replaceRestWith(AnyBlockValue series, List<Value> kept, List<Boolean> keptMarks) {
-        int had = series.lengthFromHere();
-        for (int removed = 0; removed < had; removed++) {
-            series.storage().removeAt(series.index());
+        series.storage().removeFrom(series.index(), series.lengthFromHere());
+        if (!kept.isEmpty()) {
+            series.storage().spliceInAt(series.index(), kept, null, 1);
         }
-        for (int back = kept.size(); back > 0; back--) {
-            series.storage().insertAt(series.index(), kept.get(back - 1));
-            series.storage().setLineBreakAt(series.index(), keptMarks.get(back - 1));
+        for (int at = 0; at < kept.size(); at++) {
+            series.storage().setLineBreakAt(series.index() + at, keptMarks.get(at));
         }
     }
 
@@ -142,9 +141,7 @@ public class RemoveEachNative extends LoopingNative {
                 kept.add(item);
             }
         }
-        for (int at = series.storageLength(); at >= series.index(); at--) {
-            Actions.of(series).orElseThrow().takeOutFrom(at, 1);
-        }
+        Actions.of(series).orElseThrow().takeOutFrom(series.index(), series.lengthFromHere());
         for (int at = 0; at < kept.size(); at++) {
             insertOneInto(series, series.index() + at, kept.get(at));
         }

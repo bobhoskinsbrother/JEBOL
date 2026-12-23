@@ -44,8 +44,8 @@ public final class StringActions extends SeriesActions {
     }
 
     @Override
-    void takeOneOutAt(int oneBasedIndex) {
-        text.storage().removeAt(oneBasedIndex);
+    public void takeOutFrom(int oneBasedIndex, int howMany) {
+        text.storage().removeFrom(oneBasedIndex, howMany);
     }
 
     @Override
@@ -56,7 +56,7 @@ public final class StringActions extends SeriesActions {
 
     @Override
     public Value clear() {
-        return clearOneAtTime();
+        return clearFromHere();
     }
 
     @Override
@@ -69,9 +69,7 @@ public final class StringActions extends SeriesActions {
     public Value insert(Asked asked) {
         AnyStringValue held = (AnyStringValue) text.clampToTail();
         int[] added = asked.contribution().text().codePoints().toArray();
-        for (int at = 0; at < added.length; at++) {
-            held.storage().insertAt(held.index() + at, added[at]);
-        }
+        held.storage().insertAllAt(held.index(), added);
         return held.atIndex(held.index() + added.length);
     }
 }

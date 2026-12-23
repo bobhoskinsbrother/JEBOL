@@ -24,8 +24,8 @@ public final class GobActions extends SeriesActions {
     }
 
     @Override
-    void takeOneOutAt(int oneBasedIndex) {
-        gob.storage().removeChildren(oneBasedIndex, 1);
+    public void takeOutFrom(int oneBasedIndex, int howMany) {
+        gob.storage().removeChildren(oneBasedIndex, howMany);
     }
 
     @Override

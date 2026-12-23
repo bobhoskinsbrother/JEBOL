@@ -1,6 +1,7 @@
 package org.jebol.domain.value;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * The mutable buffer behind a {@code vector!} value.
@@ -87,6 +88,35 @@ public final class VectorStorage extends ProtectableStorage {
                 length - oneBasedIndex);
         length--;
         return taken;
+    }
+
+    public void removeFrom(int oneBasedIndex, int howMany) {
+        int removed = Math.min(howMany, length - oneBasedIndex + 1);
+        if (removed <= 0) {
+            return;
+        }
+        admitChange();
+        int next = oneBasedIndex - 1 + removed;
+        System.arraycopy(elements, next, elements, oneBasedIndex - 1, length - next);
+        length -= removed;
+    }
+
+    public void insertAllAt(int oneBasedIndex, List<Long> added) {
+        if (added.isEmpty()) {
+            return;
+        }
+        admitChange();
+        int grown = Math.addExact(length, added.size());
+        if (grown > elements.length) {
+            elements = Arrays.copyOf(elements, Math.max(grown, elements.length * 2));
+            reserved.growTo(bytesInBuffer());
+        }
+        System.arraycopy(elements, oneBasedIndex - 1, elements, oneBasedIndex - 1 + added.size(),
+                length - oneBasedIndex + 1);
+        for (int at = 0; at < added.size(); at++) {
+            elements[oneBasedIndex - 1 + at] = added.get(at);
+        }
+        length = grown;
     }
 
     /** Drops everything from a 1-based position onwards, which is what CLEAR does. */

@@ -25,6 +25,13 @@ REBOL [
 	Notes: {
 		Old "native_password" authentication is required so far (with MySQL 8.0).
 		For details how to enable it see: https://stackoverflow.com/a/50131831/494472
+
+		`mysql://` sends everything unencrypted. `mysqls://` encrypts the connection
+		before it signs in, and checks the server's certificate.
+
+		Settings in the port's spec:
+			max-content    the longest answer to one command, in bytes
+			multi-queries  true to allow several statements in one query
 	}
 ]
 
@@ -42,6 +49,11 @@ mysql-driver: make object! [
 	std-header-length: 4
 	std-comp-header-length:	3
 	end-marker: 254
+	seed-size: 20
+	most-columns: 4096
+	utf8mb4: 45
+	no-backslash-escapes: 512
+	quotes-by-doubling?: false ;= true when the server takes a backslash in a string as it is
 
 	change-type-handler: none
 ;------ Internals --------
@@ -157,12 +169,12 @@ mysql-driver: make object! [
 		packet-len: 0
 		last-activity: now/precise
 		next-packet-length: 0
+		received: 0 ;bytes that have come since the last command was sent
 		current-cmd:
 		state:
 		packet-state: none
 		o-buf:
-		buf: make binary! 4 ; buffer for big packets
-		data-in-buf?:	; when this is set, the packet data is in `buf`, instead of tcp-port/data
+		buf: make binary! 4 ; what has come of the packet, which may be in several parts
 		current-result: none ;current result set
 		results: copy [] ;all result sets in current send-sql, there could be multiple results if more queries were sent in one call
 		result-options: none
@@ -346,6 +358,7 @@ mysql-driver: make object! [
 
 	sql-chars: charset sql-want: {^(00)^/^-^M^(08)'"\}
 	sql-no-chars: complement sql-chars
+	sql-name-chars: charset [#"a" - #"z" #"A" - #"Z" #"0" - #"9" "_$."]
 	escaped: make map! [
 		#"^(00)"	"\0"
 		#"^/" 		"\n"
@@ -358,6 +371,7 @@ mysql-driver: make object! [
 	]
 
 	set 'sql-escape func [value [string!] /local c][
+		if quotes-by-doubling? [return replace/all value "'" "''"]
 		parse value [
 			any [
 				c: sql-chars (c: change/part c select escaped c/1 1) :c 
@@ -367,7 +381,7 @@ mysql-driver: make object! [
 		value
 	]
 
-	set 'to-sql-binary func [value [binary!] /local i][
+	set 'to-sql-binary func [value [binary!] /local i m][
 		m: make string! 10 + (2 * length? value) ;preallocate space for better performance
 		append m "_binary 0x"
 		forall value [
@@ -398,8 +412,10 @@ mysql-driver: make object! [
 				forall value [repend res [to-sql value/1 #","]]
 				head change back tail res #")"
 			]
+			integer! decimal! logic! [form value]
+			word!	[either parse form value [some sql-name-chars][form value][to-sql form value]]
 		][
-			either any-string? value [to-sql form value][form value]
+			to-sql form value
 		]
 	]
 	
@@ -550,7 +566,7 @@ mysql-driver: make object! [
 	
 ;------ Data reading ------
 
-	b0: b1: b2: b3: int: int24: long: string: field: len: byte: s: none
+	b0: b1: b2: b3: int: int24: low: long: long64: string: field: len: byte: s: none
 	byte-char: complement charset []
 	null: to-char 0
 	ws: charset " ^-^M^/"
@@ -580,7 +596,7 @@ mysql-driver: make object! [
 	]
 	read-long64: [
 		read-long (low: long)
-		read-long (long64: (shift long 32) or low)
+		read-long (long64: (shift/logical long 32) or low)
 	]
 	read-length: [; length coded binary
 		#"^(FC)" read-int (len: int)
@@ -590,7 +606,8 @@ mysql-driver: make object! [
 	]
 	read-field: [ ;length coded string
 		"^(FB)" (field: none)
-		| read-length copy field [len byte-char]
+		| read-length (if any [negative? len len > 2147483647] [len: 2147483647]) ;no field is that long, so it ends the row
+			copy field [len byte-char]
 	]
 	
 	read-cmd: func [port [port!] cmd [integer!] /local res][
@@ -659,6 +676,7 @@ mysql-driver: make object! [
 
 	send-cmd: func [port [port!] cmd [integer!] cmd-data] compose/deep [
 		port/extra/seq-num: -1
+		port/extra/received: 0
 		port/extra/current-cmd: cmd
 		;log-debug 'MySQL["sending cmd:" cmd]
 		send-packet port rejoin [
@@ -692,27 +710,6 @@ mysql-driver: make object! [
 		none
 	]
 	
-	insert-all-queries: func [port [port!] data [string!] /local s e res d][
-		d: port/extra/delimiter
-		parse s: data [
-			any [
-				#"#" thru newline
-				| #"'"  any ["\\" | "\'" | "''" | not-squote] #"'"
-				| #"^"" any [{\"} | {""} | not-dquote] #"^""
-				| #"`" thru #"`"
-				| "begin" thru "end"
-				| e: d (
-					clear sql-buffer
-					insert*/part sql-buffer s e
-					res: insert-query port sql-buffer
-				  ) any [ws] s:
-				| skip
-			]
-		]
-		if not tail? s [res: insert-query port s]
-		res
-	]
-
 	insert-cmd: func [port [port!] data [block!] /local type][
 		;log-debug 'MySQL["inserting cmd:" mold data]
 		type: select defs/cmd data/1
@@ -723,12 +720,57 @@ mysql-driver: make object! [
 		]
 	]
 
+	refuse-server: func [
+		"Closes the connection and raises an error about what the server sent"
+		port [port!]
+		reason [string! block!]
+		/local mysql-port
+	][
+		reason: ajoin compose [(reason)] ;before the port it may read is closed
+		mysql-port: port/extra/mysql-port
+		close port
+		mysql-port/extra: none
+		do make error! [type: 'Access id: 'Protocol arg1: reason]
+	]
+
+	note-status: func [
+		"Keeps the server's status, which says how it reads a string"
+		pl [object!]
+		status [integer!]
+	][
+		pl/server-status: status
+		pl/more-results?: not zero? status and 8
+	]
+
 	on-error-packet: func[
 		port [port!]
+		buf [binary!]
 		/local pl
 	][
 		pl: port/extra
-		parse next port/data case [
+		remove/part pl/mysql-port/extra/pending-requests pl/mysql-port/extra/pending-block-size
+		read-error-packet pl buf
+		cause-error 'mysql 'message reduce [pl/error-code pl/error-msg]
+	]
+
+	on-refused-sign-in: func[
+		"The server ends a connection that it refuses, so it cannot be used again"
+		port [port!]
+		buf [binary!]
+		/local pl
+	][
+		pl: port/extra
+		read-error-packet pl buf
+		close port
+		pl/mysql-port/extra: none
+		cause-error 'mysql 'message reduce [pl/error-code pl/error-msg]
+	]
+
+	read-error-packet: func[
+		pl [object!]
+		buf [binary!]
+	][
+		parse next buf case [
 			pl/capabilities and defs/client/protocol-41 [
 				[
 					read-int 	(pl/error-code: int)
@@ -747,31 +789,31 @@ mysql-driver: make object! [
 				[read-string (pl/error-msg: string)]
 			]
 		]
-		cause-error 'mysql 'message reduce [pl/error-code pl/error-msg]
 	]
 
 	parse-a-packet: func [
 		port [port!]
+		buf [binary!]
 		/local pl status rules
 	][
 		pl: port/extra
 
-		log-trace 'MySQL["parsing a packet:" mold port/data]
-		pl/last-status: status: to integer! port/data/1
+		log-trace 'MySQL["parsing a packet:" mold buf]
+		pl/last-status: status: to integer! buf/1
 		pl/error-code: pl/error-msg: none
 
 		switch status [
 			255 [
 				pl/state: 'idle
-				on-error-packet port
+				on-error-packet port buf
 				return 'ERR
 			]
 			254 [
-				if pl/packet-len < 9 [
-					if pl/packet-len = 5 [
-						parse/case next port/data [
+				if 9 > length? buf [
+					if 5 = length? buf [
+						parse/case next buf [
 							read-int	(pl/current-result/warnings: int)
-							read-int	(pl/more-results?: not zero? int and 8)
+							read-int	(note-status pl int)
 						]
 					]
 					return 'EOF
@@ -782,8 +824,7 @@ mysql-driver: make object! [
 					rules: copy [
 						read-length	(pl/current-result/affected-rows: len)
 						read-length (pl/current-result/last-insert-id: len)
-						read-int	(pl/more-results?: not zero? int and 8)
-						read-int	(pl/current-result/server-status: int)
+						read-int	(note-status pl int pl/current-result/server-status: int)
 					]
 					if pl/capabilities and defs/client/protocol-41 [
 						append rules [
@@ -791,7 +832,7 @@ mysql-driver: make object! [
 						]
 					]
 					; ignore session track info
-					parse/case next port/data rules
+					parse/case next buf rules
 				]
 				return 'OK
 			]
@@ -852,7 +893,7 @@ mysql-driver: make object! [
 		pkt-type
 		blob-to-text
 		text-type
-		infile-data
+		columns-expected
 	][
 		pl: port/extra
 		mysql-port: pl/mysql-port
@@ -861,38 +902,36 @@ mysql-driver: make object! [
 		switch pl/state [
 			reading-greeting [
 				process-greeting-packet port buf
-				send-packet port pack-auth-packet port
-				pl/state: 'sending-auth-pack
-				log-debug 'MySQL["state changed to sending-auth-pack"]
+				either 'mysqls = mysql-port/scheme/name [
+					send-packet port pack-ssl-request port
+					pl/state: 'sending-ssl-request
+				][
+					send-packet port pack-auth-packet port
+					pl/state: 'sending-auth-pack
+				]
+				log-debug 'MySQL["state changed to" pl/state]
 				pl/stream-end?: true ;wait for a WROTE event
 			]
 
 			reading-auth-resp [
-				either all [1 = length? buf buf/1 = #"^(FE)"][
-					;switch to old password mode
-					send-packet port write-string scramble/v10 port/pass port
-					pl/state: 'sending-old-auth-pack
-					log-debug 'MySQL["state changed to sending-old-auth-pack"]
-				][
-					if buf/1 = 255 [;error packet
-						pl/state: 'init
-						on-error-packet port
+				switch/default to integer! buf/1 [
+					0 [
+						log-debug 'MySQL "handshaked"
+						emit-event port 'connect
+						;log-debug 'MySQL["o-buf after auth resp:" mold port/extra/o-buf]
+						start-next-cmd port
 					]
-					log-debug 'MySQL "handshaked"
-					;OK?
-					emit-event port 'connect
-					;log-debug 'MySQL["o-buf after auth resp:" mold port/extra/o-buf]
-					start-next-cmd port
-				]
-				pl/stream-end?: true ;done or wait for a WROTE event
-			]
-
-			reading-old-auth-resp [
-				if buf/1 = #"^(00)"[
-					emit-event port 'connect
-
-					;log-debug 'MySQL["o-buf after old auth resp:" mold port/extra/o-buf]
-					start-next-cmd port
+					255 [on-refused-sign-in port buf]
+					254 [
+						string: none
+						parse next buf [copy string to #"^@" to end]
+						refuse-server port [
+							"The server asks for a sign-in this client does not have: "
+							either string [mold to string! string]["the one from before MySQL 4.1"]
+						]
+					]
+				][
+					refuse-server port "The server did not answer the sign-in"
 				]
 				pl/stream-end?: true ;done or wait for a WROTE event
 			]
@@ -900,19 +939,24 @@ mysql-driver: make object! [
 			reading-cmd-resp [;reading a response
 				;check if we've got enough data
 				log-debug 'MySQL["read a cmd response for" pl/current-cmd]
-				switch/default parse-a-packet port [
+				switch/default parse-a-packet port buf [
 					OTHER [
 						case [
-							any [pl/current-cmd = defs/cmd/query
-								pl/current-cmd = defs/cmd/field-list][
-								parse/case buf [
-									read-length (if zero? pl/current-result/n-columns: len [
-											pl/stream-end?: true 
-											log-debug 'MySQL["stream ended because of 0 columns"]
-										]
-										log-debug 'MySQL["Read number of columns:" len]
-									)
+							pl/current-cmd = defs/cmd/field-list [
+								;the columns themselves come at once, with no count before them
+								pl/state: 'reading-fields
+								process-a-packet port buf
+							]
+							pl/current-cmd = defs/cmd/query [
+								unless all [
+									parse/case buf [read-length to end]
+									len > 0
+									len <= most-columns
+								][
+									refuse-server port "The server sent no sound number of columns"
 								]
+								pl/current-result/n-columns: len
+								log-debug 'MySQL["Read number of columns:" len]
 								pl/state: 'reading-fields
 							]
 							'else [
@@ -936,24 +980,7 @@ mysql-driver: make object! [
 						]
 					]
 					FB [;LOCAL INFILE request
-						unless parse next buf [
-							read-string (file-name: string)
-						][
-							cause-error 'user 'message reduce ["unrecognized LOCAL INFILE request:" buf]
-						]
-
-						if error? err: try [
-							infile-data: read to file! file-name
-						][
-							pl/stream-end?: true
-							do err
-						]
-
-						write port join
-							pack-packet port write-string infile-data
-							pack-packet port #{} ;last empty packet to end it
-						pl/stream-end?: true
-						pl/state: 'sending-infile-data
+						refuse-server port "The server asked for a file of this machine, which this client never sends"
 					]
 				][
 					cause-error 'user 'message reduce ["Unexpected number of fields" pl]
@@ -964,12 +991,16 @@ mysql-driver: make object! [
 			reading-fields [
 				pkt-type: 'OTHER
 				if 0 != to integer! first buf [; string with a length of 0, will be confused as an OK packet
-					pkt-type: parse-a-packet port
+					pkt-type: parse-a-packet port buf
 				]
 				switch/default pkt-type [
 					OTHER [
+						columns-expected: either pl/current-cmd = defs/cmd/query [pl/current-result/n-columns][most-columns]
+						if columns-expected <= length? pl/current-result/columns [
+							refuse-server port "The server sent more columns than it said"
+						]
 						col: make column-class []
-						either pl/capabilities and defs/client/protocol-41 [
+						unless either pl/capabilities and defs/client/protocol-41 [
 							parse/case buf [
 								read-field 	(col/catalog: to string! field)
 								read-field 	(col/db: to string! field)
@@ -984,7 +1015,8 @@ mysql-driver: make object! [
 								read-int	(col/flags: decode/flags int)
 								read-byte	(col/decimals: byte)
 								read-int	;filler, always 0
-								read-length	(col/default: len)
+								opt [read-length (col/default: len)]
+								to end
 							]
 						][
 							parse/case buf [
@@ -994,7 +1026,10 @@ mysql-driver: make object! [
 								read-length	(col/type: decode/type len)
 								read-length	(col/flags: decode/flags len)
 								read-byte	(col/decimals: byte)
+								to end
 							]
+						][
+							refuse-server port "The server sent a column that does not hold its own fields"
 						]
 						blob-to-text: [blob text tinyblob tinytext mediumblob mediumtext longblob longtext]
 						unless none? text-type: select blob-to-text col/type [
@@ -1010,6 +1045,12 @@ mysql-driver: make object! [
 						pl/state: 'reading-fields
 					]
 					EOF [
+						if all [
+							pl/current-cmd = defs/cmd/query
+							pl/current-result/n-columns <> length? pl/current-result/columns
+						][
+							refuse-server port "The server sent fewer columns than it said"
+						]
 						case compose [
 							(pl/current-cmd = defs/cmd/query) [
 								pl/state: 'reading-rows
@@ -1043,13 +1084,15 @@ mysql-driver: make object! [
 			reading-rows [
 				pkt-type: 'OTHER
 				if 0 != to integer! first buf [; string with a length of 0, will be confused as an OK packet
-					pkt-type: parse-a-packet port
+					pkt-type: parse-a-packet port buf
 				]
 				switch/default pkt-type [
 					OTHER FB[
 						row: make block! pl/current-result/n-columns
 						;log-debug 'MySQL["row buf:" copy/part buf pl/next-packet-length]
-						parse/case buf [pl/current-result/n-columns [read-field (append row field)]]
+						unless parse/case buf [pl/current-result/n-columns [read-field (append row field)]][
+							refuse-server port "The server sent a row that does not hold its own fields"
+						]
 						;log-debug 'MySQL["row:" mold row]
 						if none? pl/current-result/rows [
 							pl/current-result/rows: make block! 10
@@ -1104,23 +1147,15 @@ mysql-driver: make object! [
 		]
 	]
 
-	tcp-port-param: none
 	process-greeting-packet: func [
 		port [port!]
 		data [binary!]
-		/local pl tcp-port feature-supported?
+		/local pl whole?
 	][
 		log-debug 'MySQL["processing a greeting packet"]
-		tcp-port: port
 		pl: port/extra
-		if data/1 = 255 [;error packet
-			parse skip data 1 [
-				read-int 	(pl/error-code: int)
-				read-string (pl/error-msg: string)
-			]
-			cause-error 'Access 'message reduce [pl/error-code pl/error-msg]
-		]
-		parse data [
+		if data/1 = 255 [on-refused-sign-in port data]
+		whole?: parse data [
 			read-byte 	(pl/protocol: byte)
 			read-string (pl/version: string)
 			read-long 	(pl/thread-id: long)
@@ -1140,64 +1175,106 @@ mysql-driver: make object! [
 			to end		; skipping data for pre4.1.x protocols
 		]
 
-		if pl/protocol = -1 [
-			close* tcp-port
-			cause-error 'user 'message ["Server configuration denies access to locals source^/Port closed!"]
+		unless all [
+			whole?
+			pl/protocol = 10
+			seed-size = length? pl/crypt-seed
+			not zero? pl/capabilities and defs/client/protocol-41
+			not zero? pl/capabilities and defs/client/secure-connection
+		][
+			refuse-server port "This is no MySQL server, or one from before MySQL 4.1, whose sign-in is easily broken"
 		]
-
+		if all [
+			'mysqls = pl/mysql-port/scheme/name
+			zero? pl/capabilities and defs/client/ssl
+		][
+			refuse-server port "The server offers no encryption, so nothing was sent"
+		]
 		;show-server pl
+	]
 
-		feature-supported?: func ['feature] [
-			(select defs/client feature) and pl/capabilities
-		]
-
-		tcp-port-param: defs/client/found-rows or defs/client/connect-with-db
-		tcp-port-param: either pl/capabilities and defs/client/protocol-41 [
-			tcp-port-param 
-			or defs/client/long-password 
-			or defs/client/transactions 
+	client-capabilities: func [
+		port [port!]
+		/local spec flags
+	][
+		spec: port/extra/mysql-port/spec
+		flags: defs/client/found-rows
+			or defs/client/connect-with-db
+			or defs/client/long-password
+			or defs/client/transactions
 			or defs/client/protocol-41
 			or defs/client/secure-connection
-			or defs/client/multi-queries
 			or defs/client/multi-results
-			or defs/client/local-files
-		][
-			tcp-port-param and complement defs/client/long-password
+		if true = spec/multi-queries [flags: flags or defs/client/multi-queries]
+		if 'mysqls = port/extra/mysql-port/scheme/name [flags: flags or defs/client/ssl]
+		flags
+	]
+
+	pack-ssl-request: func [
+		"The start of the sign-in, which a server answers with its half of the TLS handshake"
+		port [port!]
+	][
+		rejoin [
+			write-long client-capabilities port
+			write-long to integer! #1000000 ;max packet length, the value 16M is from mysql.exe
+			write-byte utf8mb4
+			{^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@} ;23 0's
 		]
 	]
 
 	pack-auth-packet: func [
 		port [port!]
-		/local pl auth-pack path key
+		/local spec key
 	][
-		pl: port/extra
-		path: to binary! skip port/spec/path 1
-		auth-pack: either pl/capabilities and defs/client/protocol-41 [
-			rejoin [
-				write-long tcp-port-param
-				;write-long (length? port/user) + (length? port/pass)
-				;	+ 7 + std-header-length
-				write-long to integer! #1000000 ;max packet length, the value 16M is from mysql.exe
-				write-byte pl/character-set
-				{^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@^@} ;23 0's
-				write-string any [port/spec/user ""]
-				write-byte length? key: scramble port/spec/pass port
-				key
-				write-string any [path "^@"]
-			]
-		][
-			rejoin [
-				write-int tcp-port-param
-				write-int24 (length? port/spec/user) + (length? port/spec/pass)
-					+ 7 + std-header-length
-				write-string any [port/spec/user ""]
-				write-string key: scramble port/pass port
-				write-string any [path ""]
+		spec: port/extra/mysql-port/spec
+		rejoin [
+			pack-ssl-request port
+			write-string any [spec/user ""]
+			write-byte length? key: scramble spec/pass port
+			key
+			write-string database-of spec
+		]
+	]
+
+	database-of: func [
+		"The name of the database: everything after the host in an address"
+		spec [object!]
+		/local name
+	][
+		name: ajoin [any [spec/path ""] any [spec/target ""]]
+		if #"/" = first name [remove name]
+		name
+	]
+
+	check-spec: func [
+		"A name goes into the sign-in up to a zero byte, so it cannot hold one"
+		spec [object!]
+	][
+		foreach name reduce [any [spec/user ""] database-of spec] [
+			if find name #"^@" [
+				do make error! [type: 'Access id: 'Protocol arg1: "A name to sign in with holds a zero byte"]
 			]
 		]
+	]
 
-		;log-debug 'MySQL["auth-pack:" mold auth-pack]
-		auth-pack
+	encrypt: closure [ ;a closure, because the awake handler below uses its words after it has returned
+		"Puts TLS between the driver and its connection, which has said that it will"
+		tcp-port [port!]
+		/local pl wire
+	][
+		pl: tcp-port/extra
+		wire: make port! [scheme: 'mysql-wire]
+		wire/extra: pl
+		wire/awake: :tcp-awake
+		wire/state: open [scheme: 'tls conn: tcp-port]
+		wire/state/awake: func [event] [
+			if event/type = 'error [
+				refuse-server wire ["The connection could not be encrypted: " event/port/extra/error/arg1]
+			]
+			wire/data: event/port/data
+			tcp-awake make event! [type: event/type port: wire]
+		]
+		pl/mysql-port/extra/tcp-port: wire
 	]
 	
 ;------ Public interface ------
@@ -1212,6 +1289,7 @@ mysql-driver: make object! [
 		mysql-port
 		pl
 		packet-len
+		packet
 	][
 		tcp-port: event/port
 		mysql-port: tcp-port/extra/mysql-port
@@ -1233,6 +1311,11 @@ mysql-driver: make object! [
 			]
 			connect [
 				;;log-debug 'MySQL"connect"
+				if 'mysql-wire = tcp-port/scheme/name [ ;the connection is encrypted now
+					send-packet tcp-port pack-auth-packet tcp-port
+					pl/state: 'sending-auth-pack
+					return false
+				]
 				read tcp-port ;greeting from server
 				pl/packet-state: 'reading-packet-head
 				pl/next-packet-length: std-header-length
@@ -1259,6 +1342,13 @@ mysql-driver: make object! [
 									read-int24  (pl/packet-len: int24)
 									read-byte	(pl/seq-num: byte)
 								]
+								pl/received: pl/received + pl/packet-len
+								if pl/received > any [pl/mysql-port/spec/max-content pl/received] [
+									refuse-server tcp-port ["The answer is longer than max-content, " pl/mysql-port/spec/max-content " bytes"]
+								]
+								if zero? pl/packet-len + length? pl/buf [
+									refuse-server tcp-port "The server sent an empty packet"
+								]
 								pl/packet-state: 'reading-packet
 								pl/next-packet-length: pl/packet-len
 								;log-debug 'MySQL["expected length of next packet:" pl/next-packet-length]
@@ -1268,22 +1358,19 @@ mysql-driver: make object! [
 								;log-debug 'MySQL["read a packet"]
 								either pl/packet-len < 16777215 [; a complete packet is read
 									log-debug 'MySQL["a COMPLETE packet is received"]
-									either pl/data-in-buf? [
-										append/part pl/buf tcp-port/data pl/packet-len
-										process-a-packet tcp-port pl/buf
-										clear pl/buf
-										pl/data-in-buf?: false
-									][
-										process-a-packet tcp-port tcp-port/data ;adjust `state' for next step
-									]
+									packet: append/part pl/buf tcp-port/data pl/packet-len
+									pl/buf: make binary! 4
+									pl/packet-state: 'reading-packet-head
+									pl/next-packet-length: std-header-length
+									remove/part tcp-port/data pl/packet-len
+									process-a-packet tcp-port packet ;adjust `state' for next step
 								][  ; part of a big packet
 									log-debug 'MySQL["a CHUNK of a packet is received"]
-									pl/data-in-buf?: true
 									append/part pl/buf tcp-port/data pl/packet-len
+									pl/packet-state: 'reading-packet-head
+									pl/next-packet-length: std-header-length
+									remove/part tcp-port/data pl/packet-len
 								]
-								pl/packet-state: 'reading-packet-head
-								pl/next-packet-length: std-header-length
-								remove/part tcp-port/data pl/packet-len
 								if pl/stream-end? [
 									log-debug 'MySQL["stream ended, exiting"]
 									break
@@ -1316,12 +1403,9 @@ mysql-driver: make object! [
 					sending-auth-pack [
 						pl/state: 'reading-auth-resp
 					]
-					sending-old-auth-pack [
-						pl/state: 'reading-old-auth-resp
-					]
-					sending-infile-data [
-						pl/state: 'reading-cmd-resp ;an OK packet is expected
-						pl/stream-end?: false
+					sending-ssl-request [
+						encrypt tcp-port
+						return false
 					]
 				][
 					cause-error 'user 'message reduce [rejoin ["never be here in wrote " pl/state]]
@@ -1373,7 +1457,8 @@ mysql-driver: make object! [
 		
 		pl/result-options: options
 		pl/query-start-time: now/precise
-		if all [string? data data/1 = #"["][data: load data]
+		if port/data [clear port/data] ;an answer to a command cannot come before the command
+		quotes-by-doubling?: not zero? pl/server-status and no-backslash-escapes
 		res: either block? data [
 			if empty? data [cause-error 'user 'message ["No data!"]]
 			either string? data/1 [
@@ -1382,11 +1467,7 @@ mysql-driver: make object! [
 				insert-cmd port data
 			]
 		][
-			either port/extra/capabilities and defs/client/protocol-41[
-				insert-query port data
-			][
-				insert-all-queries port data ;FIXME: not tested
-			]
+			insert-query port data
 		]
 		res
 	]; end insert function
@@ -1401,10 +1482,7 @@ mysql-driver: make object! [
 			scheme: 'tcp
 			host:    spec/host
 			port:    spec/port
-			ref:     rejoin [tcp:// host ":" port spec/path]
-			user:    spec/user
-			pass:    spec/pass
-			path:    spec/path
+			ref:     rejoin [tcp:// host ":" port]
 			timeout: spec/timeout
 		]
 
@@ -1491,6 +1569,8 @@ sys/make-scheme [
 		timeout: 120
 		user:
 		pass: none
+		max-content: 268435456 ;= the longest answer to one command, in bytes; none is no limit
+		multi-queries: none    ;= true to allow several statements in one query
 	]
 	
 	info: make system/standard/file-info [
@@ -1510,8 +1590,8 @@ sys/make-scheme [
 				; so password is not visible in logs
 				spec: event/port/spec
 				spec/pass: none
-				spec/ref: rejoin [
-					mysql:// spec/user #"@" spec/host #":" spec/port spec/path
+				spec/ref: as url! ajoin [
+					event/port/scheme/name "://" spec/user #"@" spec/host #":" spec/port spec/path spec/target
 				]
 				log-info 'MySQL ["Connected:^[[22m" spec/ref]
 				pl/handshaked?: true
@@ -1561,6 +1641,7 @@ sys/make-scheme [
 			]
 			close [
 				log-debug 'MySQL["port closed"]
+				event/port/extra: none
 				cause-error 'Access 'not-connected reduce [event/port none none]
 			]
 		][
@@ -1575,7 +1656,9 @@ sys/make-scheme [
 			port[port! url!]
 		][	
 			;;log-debug 'MySQL" new open function "
-			if none? port/spec/host [http-error "Missing host address"]
+			if port/extra [return port] ;it is connected, or about to be
+			if none? port/spec/host [cause-error 'Access 'invalid-spec port/spec]
+			mysql-driver/check-spec port/spec
 			port/extra: make object! [
 				handshaked?: false
 				exit-wait-after-handshaked?: false
@@ -1591,13 +1674,14 @@ sys/make-scheme [
 		]
 		
 		open?: func [port [port!]][
-			all [open? port/extra/tcp-port port/extra/handshaked?]
+			all [port/extra open? port/extra/tcp-port port/extra/handshaked?]
 		]
 
 		close: func [
 			port [port!]
 			/local tcp-port
 		][
+			unless port/extra [return port]
 			tcp-port: port/extra/tcp-port
 			tcp-port/spec/timeout: 4
 			if open? tcp-port [
@@ -1609,6 +1693,7 @@ sys/make-scheme [
 			log-info 'MySQL ["Closed:^[[22m" port/spec/ref]
 			tcp-port/awake: none
 			port/state: none
+			port/extra: none
 			port
 		]
 
@@ -1617,6 +1702,7 @@ sys/make-scheme [
 			data [block!] "hackish: if the first element in the block is an object, then it's an option object"
 			/local tcp-port options pl query
 		][
+			unless port/extra [cause-error 'Access 'not-connected reduce [port none none]]
 			pl: port/extra
 			tcp-port: pl/tcp-port
 			options: data/1
@@ -1652,6 +1738,38 @@ sys/make-scheme [
 	]; end actor
 		
 ]; end sys/make-scheme
+
+sys/make-scheme/with [
+	name:  'mysqls
+	title: "MySQL Driver, encrypted"
+] 'mysql
+
+sys/make-scheme [
+	name:  'mysql-wire
+	title: "What the MySQL driver reads and writes once its connection is encrypted"
+	spec:  make system/standard/port-spec-net [timeout: none]
+	actor: [
+		open?: func [port [port!]][all [port/state open? port/state]]
+		read:  func [port [port!]][read port/state port]
+		write: func [port [port!] value [binary!]][write port/state value port]
+		close: func [port [port!]][
+			if port/state [close port/state]
+			port/state: none
+			port
+		]
+	]
+]
+
+wait-for-server: func [
+	"Waits on this connection alone, or beside the ports that encrypt it"
+	port [port!]
+][
+	either 'mysqls = port/scheme/name [
+		wait [port port/spec/timeout]
+	][
+		wait/only [port port/extra/tcp-port port/spec/timeout]
+	]
+]
 
 send-sql: func [
 
@@ -1689,7 +1807,7 @@ send-sql: func [
 		old-handshaked?: pl/handshaked?
 		while [pl/last-activity + port/spec/timeout >= now/precise][
 			;will not return unless: 1) handshaked, 2) sync request processed, or 3) error
-			ret-from-wait: wait/only [port port/extra/tcp-port port/spec/timeout]
+			ret-from-wait: wait-for-server port
 			either port = ret-from-wait [
 				;assert [empty? pl/pending-requests]
 				;log-debug 'MySQL["port/data:" mold port/data]
@@ -1718,8 +1836,9 @@ connect-sql: func [
 	/local p
 ][
 	if any [url? port not open? port][ port: open port ]
+	if port/extra/handshaked? [return port]
 	port/extra/exit-wait-after-handshaked?: true
-	p: wait/only [port port/extra/tcp-port port/spec/timeout]
+	p: wait-for-server port
 	if port? p [return port]
 	throw-timeout port
 ]
