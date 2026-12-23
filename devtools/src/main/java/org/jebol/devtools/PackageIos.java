@@ -25,7 +25,9 @@ import java.util.Optional;
 
 public abstract class PackageIos extends AppTask {
 
-    static final String RUNTIME ="runtime/ios/JebolRuntime.xcframework";
+    private static final Map<Product, String> RUNTIMES = Map.of(
+            Product.CORE, "runtime/ios-core/JebolRuntime.xcframework",
+            Product.FULL, "runtime/ios/JebolRuntime.xcframework");
     private static final Map<String, String> SLICE_FOR_PLATFORM = Map.of(
             "iphoneos", "ios-arm64",
             "iphonesimulator", "ios-arm64-simulator");
@@ -44,6 +46,10 @@ public abstract class PackageIos extends AppTask {
     @Internal
     public abstract Property<Boolean> getRelease();
 
+    static boolean canPackage() {
+        return RUNTIMES.values().stream().allMatch(Carried::has);
+    }
+
     @TaskAction
     public void makePackage() {
         Platform.Machine here = Platform.Machine.runningHere(System.getProperty("os.name", ""));
@@ -52,7 +58,7 @@ public abstract class PackageIos extends AppTask {
                     + ", and this is " + here.named());
         }
         AppDeclaration declaration = declarationFor(Platform.IOS);
-        if (!Carried.has(RUNTIME)) {
+        if (!canPackage()) {
             throw new GradleException("this jebol-devtools carries no iOS runtime: it was built on a machine without Xcode");
         }
         generate(Platform.IOS);
@@ -68,7 +74,7 @@ public abstract class PackageIos extends AppTask {
         List<String> names = AppFiles.overlay(declaration, Platform.IOS, work.resolve("jebol-app"));
         AppFiles.writeAppJson(names, declaration, work.resolve("jebol-app/app.json"));
         SLICE_FOR_PLATFORM.forEach((platform, slice) -> Carried.copyFolder(
-                RUNTIME + "/" + slice + "/JebolRuntime.framework",
+                RUNTIMES.get(declaration.product()) + "/" + slice + "/JebolRuntime.framework",
                 work.resolve("runtime/" + platform + "/JebolRuntime.framework")));
         writeIcons(IconImage.read(declaration.icon()), declaration.colour(), work.resolve("icons"));
         Placeholders placeholders = Placeholders.of(declaration)

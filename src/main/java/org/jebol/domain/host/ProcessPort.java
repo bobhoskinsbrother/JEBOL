@@ -1,11 +1,11 @@
 package org.jebol.domain.host;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
-
-import static java.util.Map.*;
 
 /**
  * Starting another program.
@@ -55,7 +55,7 @@ public interface ProcessPort {
 
         public Program {
             command = List.copyOf(command);
-            environment = copyOf(environment);
+            environment = Collections.unmodifiableMap(new LinkedHashMap<>(environment));
         }
     }
 

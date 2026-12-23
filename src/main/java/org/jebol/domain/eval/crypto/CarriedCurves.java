@@ -1,5 +1,6 @@
 package org.jebol.domain.eval.crypto;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +31,7 @@ final class CarriedCurves {
         for (OptionalCurves part : ServiceLoader.load(OptionalCurves.class)) {
             part.curves().forEach(each -> found.put(each.name(), new WeierstrassCurve(each)));
         }
-        return Map.copyOf(found);
+        return Collections.unmodifiableMap(found);
     }
 
     private static List<CurveParameters> listCurvesInCore() {

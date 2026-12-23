@@ -26,8 +26,9 @@ public final class WordsOfOptionalParts {
         return LEFT_OUT_OF_THE_CORE;
     }
 
-    public static Set<String> nativesThisBuildsPartsBring() {
+    public static Set<String> nativesBroughtFrom(String packageName) {
         return OptionalNativesFound.found().stream()
+                .filter(part -> part.getClass().getPackageName().equals(packageName))
                 .flatMap(part -> part.make().stream())
                 .map(DefaultNative::nativeName)
                 .collect(Collectors.toUnmodifiableSet());

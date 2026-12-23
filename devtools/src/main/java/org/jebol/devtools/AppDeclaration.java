@@ -24,6 +24,7 @@ public record AppDeclaration(
         GuiLook look,
         Map<Service, String> uses,
         List<String> requires,
+        Product product,
         String entry,
         Optional<Path> iconForeground) {
 }

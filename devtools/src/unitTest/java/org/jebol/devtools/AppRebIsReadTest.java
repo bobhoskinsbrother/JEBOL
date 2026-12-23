@@ -315,6 +315,24 @@ class AppRebIsReadTest {
     }
 
     @Test
+    @DisplayName("product: is core or full, and full when absent")
+    void theProductIsCoreOrFull() {
+        assertThat(declared(smallestWith("product: core\n")).product()).isEqualTo(Product.CORE);
+        assertThat(declared(smallestWith("product: full\n")).product()).isEqualTo(Product.FULL);
+        assertThat(declared(ATestApp.smallestIn(directory)).product()).isEqualTo(Product.FULL);
+    }
+
+    @Test
+    @DisplayName("any other product is an unknown word, saying the two there are")
+    void anyOtherProductIsRefused() {
+        List<FieldFault> faults = refused(smallestWith("product: bulk\n"));
+
+        assertThat(faults).extracting(FieldFault::field, FieldFault::fault)
+                .containsExactly(tuple("product", Fault.UNKNOWN_WORD));
+        assertThat(faults.get(0).describe()).contains("core, full");
+    }
+
+    @Test
     @DisplayName("a field given twice is malformed, rather than one of them quietly winning")
     void aFieldGivenTwiceIsRefused() {
         assertThat(refused(smallestWith("title: {Other}\n")))

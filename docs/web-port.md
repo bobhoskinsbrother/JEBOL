@@ -128,7 +128,7 @@ targets:
 | 2 | `java.lang.String.lines()` | `TextLines.of`, an exact clone, verified against the JDK |
 | 2 | `javax.crypto.spec.SecretKeySpec` | a classlib stand-in that throws |
 | 2 | `java.security.KeyFactory` | a classlib stand-in that throws |
-| 1 each | `Math.fma`, `Long.parseUnsignedLong(String,int)`, `Float.floatToFloat16`, `Float.float16ToFloat`, `File.setExecutable`, `NamedParameterSpec.X25519`, `javax.crypto.spec.IvParameterSpec`, `javax.crypto.spec.ChaCha20ParameterSpec`, `javax.crypto.Mac`, `javax.crypto.KeyAgreement`, `java.security.spec.NamedParameterSpec`, `java.security.spec.ECPoint`, `java.security.AlgorithmParameters` | `ExactFusedMultiplyAdd` (the JVM uses `Math.fma`; the web build is substituted to the `BigDecimal` form, which rounds once and agrees with the JDK), `BigInteger` behind the same length check (with a sign refused, because `parseUnsignedLong` refuses one), `HalfFloats`, `File.setExecutable` behind `ExecutableFile`, and classlib stand-ins that throw for the crypto left over |
+| 1 each | `Math.fma`, `Long.parseUnsignedLong(String,int)`, `Float.floatToFloat16`, `Float.float16ToFloat`, `File.setExecutable`, `NamedParameterSpec.X25519`, `javax.crypto.spec.IvParameterSpec`, `javax.crypto.spec.ChaCha20ParameterSpec`, `javax.crypto.Mac`, `javax.crypto.KeyAgreement`, `java.security.spec.NamedParameterSpec`, `java.security.spec.ECPoint`, `java.security.AlgorithmParameters` | `ExactProduct`, which gives what a product loses to rounding in plain arithmetic, `BigInteger` behind the same length check (with a sign refused, because `parseUnsignedLong` refuses one), `HalfFloats`, `File.setExecutable` behind `ExecutableFile`, and classlib stand-ins that throw for the crypto left over |
 
 Three of those answers exist only because the JDK's own behaviour is not what
 its source says. `Float.floatToFloat16` and `Float.float16ToFloat` are
@@ -171,6 +171,12 @@ Five switches in the core needed it: `WritingIntoText`, `TimeValue`,
 `RemoveAction`, `EncodingNative` and `ParityAction`, each now text with
 `case IntegerValue whole` and the accessor in the guard. Nobody has reported it
 upstream yet.
+
+**`Map.copyOf` of an empty map divides by zero at its first `get`.** TeaVM 0.16's
+copy looks a key up at its hash modulo the number of entries. The site of a
+`product: core` app stopped at its first scheme, because core finds no optional
+one. The core and the page use `Collections.unmodifiableMap`, and
+`DependencyRuleTest` refuses `Map.copyOf`.
 
 **A JDK class the classlib lacks can become a type with no supertype.** A catch
 of `java.security.InvalidKeyException`, a class TeaVM's classlib does not have,

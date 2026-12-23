@@ -1,5 +1,7 @@
 package org.jebol.application;
 
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -33,6 +35,8 @@ class CryptPortAlgorithmsFromTheSourceTest {
     }
 
     @Test
+    @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+            because = "it lists what the core has alone, and the Android app carries the Bulk ciphers beside it")
     @DisplayName("the catalogue names the ciphers of R3's Core product, and every one opens")
     void namesWhatThisBuildServesInTheCatalogue() {
         assertThat(answerTo("mold/flat system/catalog/ciphers")).isEqualTo("""

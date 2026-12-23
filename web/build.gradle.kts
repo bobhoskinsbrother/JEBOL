@@ -127,14 +127,9 @@ tasks.named<org.teavm.gradle.tasks.GenerateWasmGCTask>("generateWasmGC") {
     dependsOn(unpackSiteExtensions)
 }
 
-val buildWasmGCWithExtensions = tasks.register<org.teavm.gradle.tasks.GenerateWasmGCTask>("buildWasmGCWithExtensions") {
+fun org.teavm.gradle.tasks.GenerateWasmGCTask.buildsAgainInto(folder: String) {
     group = "build"
-    description = "The WasmGC build again, carrying every extension in extensions/, for their end-to-end tests"
     val plain = tasks.named<org.teavm.gradle.tasks.GenerateWasmGCTask>("generateWasmGC")
-    classpath.from(plain.map { it.classpath })
-    extensionProjects.forEach { name ->
-        classpath.from(project(":extensions:$name").extensions.getByType<SourceSetContainer>()["main"].output)
-    }
     mainClass.set(plain.flatMap { it.mainClass })
     targetFileName.set(plain.flatMap { it.targetFileName })
     obfuscated.set(plain.flatMap { it.obfuscated })
@@ -145,8 +140,31 @@ val buildWasmGCWithExtensions = tasks.register<org.teavm.gradle.tasks.GenerateWa
     outOfProcess.set(plain.flatMap { it.outOfProcess })
     processMemory.set(plain.flatMap { it.processMemory })
     daemonClasspath.from(plain.map { it.daemonClasspath })
-    outputDir.set(core.layout.buildDirectory.dir("generated/teavm/wasm-gc-extensions").map { it.asFile })
+    outputDir.set(core.layout.buildDirectory.dir("generated/teavm/$folder").map { it.asFile })
     mustRunAfter(plain)
+}
+
+fun classpathWithExtensions(): FileCollection =
+    files(tasks.named<org.teavm.gradle.tasks.GenerateWasmGCTask>("generateWasmGC").map { it.classpath },
+        extensionProjects.map { project(":extensions:$it").extensions.getByType<SourceSetContainer>()["main"].output })
+
+val buildWasmGCWithExtensions = tasks.register<org.teavm.gradle.tasks.GenerateWasmGCTask>("buildWasmGCWithExtensions") {
+    description = "The WasmGC build again, carrying every extension in extensions/, for their end-to-end tests"
+    classpath.from(classpathWithExtensions())
+    buildsAgainInto("wasm-gc-extensions")
+}
+
+val buildCoreWasmGC = tasks.register<org.teavm.gradle.tasks.GenerateWasmGCTask>("buildCoreWasmGC") {
+    description = "The WasmGC build with every extension and no optional part, for an app that runs on the core"
+    dependsOn("writeCoreWebResourceList")
+    val optionalParts = core.file("optional").toPath()
+    classpath.from(layout.buildDirectory.dir("generated/web-core"))
+    classpath.from(classpathWithExtensions().filter { !it.toPath().startsWith(optionalParts) })
+    PARTS_WHOSE_CODE_EXTENSIONS_CALL.forEach { part ->
+        classpath.from(project(":optional:$part").extensions.getByType<SourceSetContainer>()["main"].output.classesDirs)
+    }
+    buildsAgainInto("wasm-gc-core")
+    mustRunAfter(buildWasmGCWithExtensions)
 }
 
 tasks.register<Sync>("assembleWebBuildWithExtensions") {
@@ -167,6 +185,19 @@ tasks.register<Sync>("assembleWebBuildWithExtensions") {
         }
     }
     into(core.layout.buildDirectory.dir("generated/web-with-extensions"))
+}
+
+val assembleCoreWebBuild = tasks.register<Sync>("assembleCoreWebBuild") {
+    group = "build"
+    description = "The web build's files with the WasmGC build that has no optional part"
+    dependsOn(tasks.named("buildWasmGC"))
+    from(webBuild) {
+        exclude("jebol-web.wasm")
+    }
+    from(buildCoreWasmGC) {
+        include("jebol-web.wasm")
+    }
+    into(core.layout.buildDirectory.dir("generated/web-core"))
 }
 
 tasks.register<Sync>("assembleSite") {
@@ -208,14 +239,13 @@ tasks.register<Sync>("assembleSite") {
     }
 }
 
-val writeTheWebResourceList = tasks.register("writeTheWebResourceList") {
+fun registerResourceList(name: String, folder: String, parts: List<String>) = tasks.register(name) {
     group = "build"
-    description = "List the library files the web build must carry"
-    val resourceRoots = listOf(coreResources.asFile) +
-        OPTIONAL_PARTS.map { core.file("optional/$it/src/main/resources") }
+    description = "List the library files a web build must carry"
+    val resourceRoots = listOf(coreResources.asFile) + parts.map { core.file("optional/$it/src/main/resources") }
     val libraryByRoot = resourceRoots.associateWith { core.fileTree(it.resolve("org/jebol")) }
     inputs.files(libraryByRoot.values).withPropertyName("libraryFiles")
-    val list = layout.buildDirectory.file("generated/web/jebol-resources.txt")
+    val list = layout.buildDirectory.file("generated/$folder/jebol-resources.txt")
     outputs.file(list)
     doLast {
         list.get().asFile.parentFile.mkdirs()
@@ -225,6 +255,9 @@ val writeTheWebResourceList = tasks.register("writeTheWebResourceList") {
             .joinToString("\n"))
     }
 }
+
+val writeTheWebResourceList = registerResourceList("writeTheWebResourceList", "web", OPTIONAL_PARTS)
+registerResourceList("writeCoreWebResourceList", "web-core", emptyList())
 
 sourceSets["teavm"].resources.srcDir(layout.buildDirectory.dir("generated/web"))
 
@@ -239,7 +272,8 @@ dependencies {
 }
 
 tasks.named<Test>("endToEndTests") {
-    dependsOn("buildWasmGC", "assembleSite")
+    dependsOn("buildWasmGC", "assembleSite", assembleCoreWebBuild)
+    systemProperty("jebol.coreWebBuild", core.layout.buildDirectory.dir("generated/web-core").get().asFile.path)
     if (browsersCollideOn(providers.systemProperty("os.name").get())) {
         maxParallelForks = 1
     }

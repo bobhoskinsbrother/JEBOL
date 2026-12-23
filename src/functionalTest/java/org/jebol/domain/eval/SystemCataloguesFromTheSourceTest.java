@@ -2,6 +2,8 @@ package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -88,6 +90,8 @@ class SystemCataloguesFromTheSourceTest {
     }
 
     @Nested
+    @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+            because = "these list what the core has alone, and the Android app carries the optional parts beside it")
     @DisplayName("the catalogues that describe a port")
     class ThePortCatalogues {
 

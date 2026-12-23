@@ -7,6 +7,10 @@ android {
     namespace = "org.jebol.android"
     compileSdk = 35
 
+    packaging {
+        resources.merges += "jebol-fixtures.txt"
+    }
+
     lint {
         checkDependencies = true
         checkTestSources = true
@@ -73,11 +77,12 @@ val coreFunctionalTests = files(core.projectDir.resolve("build/libs/jebol-interp
 val sqliteFunctionalTests = files(core.projectDir.resolve("extensions/sqlite/build/libs/jebol-sqlite-3.22.5-functional-tests.jar")) {
     builtBy(core.task(":extensions:sqlite:functionalTestJar"))
 }
-val delectFunctionalTests = files(core.projectDir.resolve("optional/delect/build/libs/jebol-delect-3.22.5-functional-tests.jar")) {
-    builtBy(core.task(":optional:delect:functionalTestJar"))
-}
-val viewFunctionalTests = files(core.projectDir.resolve("optional/view/build/libs/jebol-view-3.22.5-functional-tests.jar")) {
-    builtBy(core.task(":optional:view:functionalTestJar"))
+@Suppress("UNCHECKED_CAST")
+val optionalParts = (gradle as ExtensionAware).extra["optionalParts"] as List<String>
+val optionalPartsFunctionalTests = optionalParts.map { name ->
+    files(core.projectDir.resolve("optional/$name/build/libs/jebol-optional-$name-functional-tests.jar")) {
+        builtBy(core.task(":optional:$name:functionalTestJar"))
+    }
 }
 
 dependencies {
@@ -85,8 +90,7 @@ dependencies {
     androidTestImplementation(project(":sqlite"))
     androidTestImplementation(coreFunctionalTests)
     androidTestImplementation(sqliteFunctionalTests)
-    androidTestImplementation(delectFunctionalTests)
-    androidTestImplementation(viewFunctionalTests)
+    optionalPartsFunctionalTests.forEach { androidTestImplementation(it) }
     androidTestCompileOnly("net.jqwik:jqwik-api:1.9.2")
     androidTestImplementation(testFixtures("org.jebol:jebol:3.22.5"))
     androidTestImplementation(platform("org.junit:junit-bom:5.11.4"))

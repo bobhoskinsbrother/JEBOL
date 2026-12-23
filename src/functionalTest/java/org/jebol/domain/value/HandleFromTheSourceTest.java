@@ -2,6 +2,8 @@ package org.jebol.domain.value;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -49,6 +51,8 @@ class HandleFromTheSourceTest {
         }
 
         @Test
+        @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+                because = "it lists the core's kinds alone, and the Android app carries RC4's beside them")
         @DisplayName("and the kinds of handle are a catalogue, as an event's types are")
         void keepsTheKindsInACatalogue() {
             assertThat(answerTo("mold/flat system/catalog/handles"))

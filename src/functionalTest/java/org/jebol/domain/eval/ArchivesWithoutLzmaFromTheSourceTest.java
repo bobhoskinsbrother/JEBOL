@@ -3,12 +3,16 @@ package org.jebol.domain.eval;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.CarriedArchives;
 import org.jebol.application.Interpreter;
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+        because = "it reads archives with no LZMA, and the Android app carries LZMA beside the core")
 class ArchivesWithoutLzmaFromTheSourceTest {
 
     private static String answerTo(String source) {

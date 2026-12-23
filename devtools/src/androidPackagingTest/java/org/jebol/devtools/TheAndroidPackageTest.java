@@ -87,6 +87,22 @@ class TheAndroidPackageTest {
     }
 
     @Test
+    @DisplayName("an app has everything jebol-full adds that a phone can run, and one that says product: core has none of it")
+    void aCoreAppCarriesNoOptionalPart(@TempDir Path directory) throws Exception {
+        AnAppBuild core = AnAppBuild.of(ATestApp.smallestIn(directory)
+                .withAppReb(ATestApp.SMALLEST_APP_REB + "product: core\n"));
+        core.run("packageAndroid");
+
+        assertThat(run("unzip", "-l", complete.directory().resolve(APK).toString()))
+                .contains("org/jebol/mezz/codec-csv.reb")
+                .contains("META-INF/services/org.jebol.domain.eval.OptionalProduct");
+        assertThat(run("unzip", "-l", core.directory().resolve(APK).toString()))
+                .contains("jebol-app/main.reb")
+                .doesNotContain("org/jebol/mezz/codec-csv.reb")
+                .doesNotContain("META-INF/services/org.jebol.domain.eval.Optional");
+    }
+
+    @Test
     @DisplayName("a release build with no key of the developer's own refuses, giving the keytool command")
     void aReleaseWithNoKeyRefuses(@TempDir Path directory) {
         BuildResult refused = AnAppBuild.of(ATestApp.smallestIn(directory)).fail("packageAndroid", "-Pjebol.release=true");

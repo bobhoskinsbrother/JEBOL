@@ -8,6 +8,7 @@ import org.jebol.domain.value.Value;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -297,7 +298,7 @@ public final class MemoryFiles implements FilePort {
         record Tree(Map<String, byte[]> files, Set<String> directories) {
 
             public Tree {
-                files = Map.copyOf(files);
+                files = Collections.unmodifiableMap(new LinkedHashMap<>(files));
                 directories = Set.copyOf(directories);
             }
 

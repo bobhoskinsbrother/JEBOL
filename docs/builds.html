@@ -114,9 +114,11 @@ serve-http [
 <tr><th></th><th>What jebol-full adds</th><th>Extensions</th></tr>
 <tr><td>Linux, Mac and Windows</td><td>all</td><td>any of the eleven</td></tr>
 <tr><td>Web</td><td>all, though a page cannot open the connection <code>mysql</code>, <code>daytime</code> and <code>whois</code> need</td><td>all but sqlite and postgres; sqlite when an app requires it</td></tr>
-<tr><td>Android</td><td>the image codecs, <code>delect</code>, windows and the GUI</td><td>sqlite, when an app requires it</td></tr>
-<tr><td>iOS</td><td>the image codecs, <code>delect</code>, <code>midi://</code>, windows and the GUI</td><td>none</td></tr>
+<tr><td>Android</td><td>all but <code>midi://</code></td><td>sqlite, when an app requires it</td></tr>
+<tr><td>iOS</td><td>all</td><td>none</td></tr>
 </table>
+
+<p>An app has what jebol-full adds unless its <code>app.reb</code> says <a href="apps.html"><code>product: core</code></a>.</p>
 
 </main>
 

@@ -120,10 +120,10 @@ val classesOnThePhones = files(provider {
     listOf(project, project(":extensions:sqlite")).flatMap { owner ->
         val declared = owner.extensions.getByType<SourceSetContainer>()
         listOf("main", "testFixtures", "functionalTest").mapNotNull { declared.findByName(it)?.output?.classesDirs }
-    } + PARTS_THE_PHONES_CARRY.map { project(":optional:$it").extensions.getByType<SourceSetContainer>()["main"].output.classesDirs } +
-        PARTS_WHOSE_TESTS_RUN_ON_ANDROID.map {
-            project(":optional:$it").extensions.getByType<SourceSetContainer>()["functionalTest"].output.classesDirs
-        }
+    } + PARTS_ON_ANDROID.flatMap { name ->
+        val declared = project(":optional:$name").extensions.getByType<SourceSetContainer>()
+        listOf("main", "testFixtures", "functionalTest").map { declared[it].output.classesDirs }
+    }
 })
 
 val unitTests = tasks.named<Test>("unitTests") {
@@ -133,8 +133,9 @@ val unitTests = tasks.named<Test>("unitTests") {
         dependsOn("${inProject}classes")
         SUITE_SOURCE_SETS.forEach { suite -> dependsOn("$inProject${suite}Classes") }
     }
-    PARTS_THE_PHONES_CARRY.forEach { dependsOn(":optional:$it:classes") }
-    PARTS_WHOSE_TESTS_RUN_ON_ANDROID.forEach { dependsOn(":optional:$it:functionalTestClasses") }
+    PARTS_ON_ANDROID.forEach { name ->
+        listOf("classes", "testFixturesClasses", "functionalTestClasses").forEach { dependsOn(":optional:$name:$it") }
+    }
     readsAlsoFrom("the editor grammar", fileTree("editors"))
     readsAlsoFrom("the shipped examples", fileTree("examples"))
     readsAlsoFrom(

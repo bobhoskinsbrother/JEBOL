@@ -10,6 +10,7 @@ import org.jebol.domain.value.Raised;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -647,7 +648,7 @@ public final class Encodings {
                 found.put(spelling.toLowerCase(Locale.ROOT), halves[0]);
             }
         }
-        return Map.copyOf(found);
+        return Collections.unmodifiableMap(found);
     }
 
     public void swapEndian(byte[] octets, int howFar, int width) {

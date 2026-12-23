@@ -33,22 +33,19 @@ sourceSets {
     }
 }
 
+@Suppress("UNCHECKED_CAST")
+val optionalParts = (gradle as ExtensionAware).extra["optionalParts"] as List<String>
+
 dependencies {
     implementation("org.jebol:jebol:3.22.5")
-    implementation("org.jebol:image-codecs:3.22.5")
-    implementation("org.jebol:delect:3.22.5")
-    implementation("org.jebol:midi:3.22.5")
-    implementation("org.jebol:view:3.22.5")
+    optionalParts.forEach { implementation("org.jebol.optional:$it:3.22.5") }
     compileOnly("org.teavm:teavm-classlib:0.17.1")
     compileOnly("org.teavm:teavm-core:0.17.1")
     compileOnly("org.teavm:teavm-extension-spi:0.17.1")
     compileOnly("org.teavm:teavm-interop:0.17.1")
     compileOnly("org.jetbrains:annotations:24.1.0")
     "jvmImplementation"("org.jebol:jebol:3.22.5")
-    "jvmRuntimeOnly"("org.jebol:image-codecs:3.22.5")
-    "jvmRuntimeOnly"("org.jebol:delect:3.22.5")
-    "jvmRuntimeOnly"("org.jebol:midi:3.22.5")
-    "jvmRuntimeOnly"("org.jebol:view:3.22.5")
+    optionalParts.forEach { "jvmRuntimeOnly"("org.jebol.optional:$it:3.22.5") }
     "jvmImplementation"(testFixtures("org.jebol:jebol:3.22.5"))
     "jvmCompileOnly"("org.teavm:teavm-interop:0.17.1")
 }
@@ -63,16 +60,15 @@ teavm {
     }
 }
 
-val libraryRoots = listOf("../src/main/resources", "../optional/image-codecs/src/main/resources",
-    "../optional/midi/src/main/resources", "../optional/view/src/main/resources")
+val libraryRoots = (listOf("../src/main/resources") + optionalParts.map { "../optional/$it/src/main/resources" })
     .map { layout.projectDirectory.dir(it) }
 
-val writeResourceList = tasks.register("writeResourceList") {
+fun registerResourceList(name: String, folder: String, roots: List<Directory>) = tasks.register(name) {
     group = "build"
-    description = "List the library files the native build must carry"
-    val libraryByRoot = libraryRoots.associate { it.asFile to fileTree(it.dir("org/jebol")) }
+    description = "List the library files a native build must carry"
+    val libraryByRoot = roots.associate { it.asFile to fileTree(it.dir("org/jebol")) }
     inputs.files(libraryByRoot.values).withPropertyName("libraryFiles")
-    val list = layout.buildDirectory.file("generated/resource-list/jebol-resources.txt")
+    val list = layout.buildDirectory.file("generated/$folder/jebol-resources.txt")
     outputs.file(list)
     doLast {
         list.get().asFile.parentFile.mkdirs()
@@ -83,30 +79,75 @@ val writeResourceList = tasks.register("writeResourceList") {
     }
 }
 
+val writeResourceList = registerResourceList("writeResourceList", "resource-list", libraryRoots)
+val writeCoreResourceList = registerResourceList("writeCoreResourceList", "resource-list-core", libraryRoots.take(1))
+
 tasks.named("processResources") {
     dependsOn(writeResourceList)
 }
 
 val generatedC = layout.buildDirectory.dir("generated/teavm/c")
+val generatedCoreC = layout.buildDirectory.dir("generated/teavm-core/c")
+
+val theCoreBuild = gradle.includedBuilds.single { it.name != "ios" }
+val partsWhoseCodeThisBuildCalls = listOf("image-codecs").map { part ->
+    files(theCoreBuild.projectDir.resolve("optional/$part/build/classes/java/main")) {
+        builtBy(theCoreBuild.task(":optional:$part:classes"))
+    }
+}
+
+val generateCoreC = tasks.register<org.teavm.gradle.tasks.GenerateCTask>("generateCoreC") {
+    group = "build"
+    description = "Compile the interpreter to C with no optional part, for an app that runs on the core"
+    dependsOn(writeCoreResourceList)
+    val full = tasks.named<org.teavm.gradle.tasks.GenerateCTask>("generateC")
+    val partsFolder = theCoreBuild.projectDir.resolve("optional").toPath()
+    classpath.from(layout.buildDirectory.dir("generated/resource-list-core"))
+    classpath.from(files(full.map { it.classpath }).filter { !it.toPath().startsWith(partsFolder) })
+    classpath.from(partsWhoseCodeThisBuildCalls)
+    mainClass.set(full.flatMap { it.mainClass })
+    targetFileName.set(full.flatMap { it.targetFileName })
+    asyncEnabled.set(full.flatMap { it.asyncEnabled })
+    obfuscated.set(full.flatMap { it.obfuscated })
+    minHeapSize.set(full.flatMap { it.minHeapSize })
+    maxHeapSize.set(full.flatMap { it.maxHeapSize })
+    heapDump.set(full.flatMap { it.heapDump })
+    shortFileNames.set(full.flatMap { it.shortFileNames })
+    debugInformation.set(full.flatMap { it.debugInformation })
+    optimization.set(full.flatMap { it.optimization })
+    fastGlobalAnalysis.set(full.flatMap { it.fastGlobalAnalysis })
+    assertionsRemoved.set(full.flatMap { it.assertionsRemoved })
+    outOfProcess.set(full.flatMap { it.outOfProcess })
+    processMemory.set(full.flatMap { it.processMemory })
+    daemonClasspath.from(full.map { it.daemonClasspath })
+    outputDir.set(generatedCoreC.map { it.asFile })
+    mustRunAfter(full)
+}
+
 val nativeBinary = layout.buildDirectory.file("native/jebol")
 val compileJobs = providers.gradleProperty("compileJobs").orElse("8")
 
 val simulatorBinary = layout.buildDirectory.file("simulator/jebol")
 val deviceBinary = layout.buildDirectory.file("device/jebol")
 
-fun compileTask(name: String, what: String, binary: Provider<RegularFile>, target: String) =
+val coreNativeBinary = layout.buildDirectory.file("native-core/jebol")
+val coreSimulatorBinary = layout.buildDirectory.file("simulator-core/jebol")
+val coreDeviceBinary = layout.buildDirectory.file("device-core/jebol")
+
+fun compileTask(name: String, what: String, binary: Provider<RegularFile>, target: String,
+        generator: String = "generateC", generated: Provider<Directory> = generatedC) =
     tasks.register<Exec>(name) {
         group = "build"
         description = "Compile TeaVM's C one file at a time into $what"
-        dependsOn("generateC")
-        inputs.dir(generatedC)
+        dependsOn(generator)
+        inputs.dir(generated)
         inputs.dir("src/main/c")
         inputs.file("compile-c.sh")
         outputs.file(binary)
         outputs.file(binary.map { file(it.asFile.absolutePath + ".a") })
         commandLine(
             "bash", file("compile-c.sh").absolutePath,
-            generatedC.get().asFile.absolutePath,
+            generated.get().asFile.absolutePath,
             file("src/main/c").absolutePath,
             binary.get().asFile.absolutePath,
             compileJobs.get(),
@@ -117,6 +158,13 @@ fun compileTask(name: String, what: String, binary: Provider<RegularFile>, targe
 val compileNative = compileTask("compileNative", "a native program for this machine", nativeBinary, "this-machine")
 val compileSimulator = compileTask("compileSimulator", "a program for the iOS simulator", simulatorBinary, "simulator")
 val compileDevice = compileTask("compileDevice", "a native archive for an iOS device", deviceBinary, "device")
+
+compileTask("compileCoreNative", "the core as a native program for this machine", coreNativeBinary, "this-machine",
+        "generateCoreC", generatedCoreC)
+val compileCoreSimulator = compileTask("compileCoreSimulator", "the core for the iOS simulator", coreSimulatorBinary,
+        "simulator", "generateCoreC", generatedCoreC)
+val compileCoreDevice = compileTask("compileCoreDevice", "the core as an archive for an iOS device", coreDeviceBinary,
+        "device", "generateCoreC", generatedCoreC)
 
 tasks.register<Exec>("compileSimulatorApp") {
     group = "build"
@@ -158,22 +206,26 @@ tasks.register<Exec>("compileDeviceApp") {
     }
 }
 
-val runtimeFramework = layout.buildDirectory.dir("runtime/JebolRuntime.xcframework")
-
-tasks.register<Exec>("assembleRuntime") {
+fun registerRuntime(name: String, folder: String, forSimulator: TaskProvider<Exec>, simulator: Provider<RegularFile>,
+        forDevice: TaskProvider<Exec>, device: Provider<RegularFile>) = tasks.register<Exec>(name) {
     group = "build"
-    description = "Assemble JebolRuntime.xcframework, the simulator's and a device's, which an app of one's own links"
-    dependsOn(compileSimulator, compileDevice)
+    description = "Assemble a JebolRuntime.xcframework, the simulator's and a device's, which an app of one's own links"
+    dependsOn(forSimulator, forDevice)
     inputs.dir("app")
     inputs.dir("runtime")
     inputs.file("assemble-runtime.sh")
-    inputs.file(simulatorBinary.map { file(it.asFile.absolutePath + ".a") })
-    inputs.file(deviceBinary.map { file(it.asFile.absolutePath + ".a") })
-    outputs.dir(runtimeFramework)
+    inputs.file(simulator.map { file(it.asFile.absolutePath + ".a") })
+    inputs.file(device.map { file(it.asFile.absolutePath + ".a") })
+    val framework = layout.buildDirectory.dir("$folder/JebolRuntime.xcframework")
+    outputs.dir(framework)
     commandLine("bash", file("assemble-runtime.sh").absolutePath, file("app/Jebol.xcodeproj").absolutePath,
-            simulatorBinary.get().asFile.absolutePath + ".a", deviceBinary.get().asFile.absolutePath + ".a",
-            runtimeFramework.get().asFile.absolutePath)
+            simulator.get().asFile.absolutePath + ".a", device.get().asFile.absolutePath + ".a",
+            framework.get().asFile.absolutePath)
 }
+
+registerRuntime("assembleRuntime", "runtime", compileSimulator, simulatorBinary, compileDevice, deviceBinary)
+registerRuntime("assembleCoreRuntime", "runtime-core", compileCoreSimulator, coreSimulatorBinary,
+        compileCoreDevice, coreDeviceBinary)
 
 val stageRecords = layout.buildDirectory.dir("ios-stages")
 

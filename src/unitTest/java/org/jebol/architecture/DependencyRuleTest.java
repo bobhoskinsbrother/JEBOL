@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,6 +50,14 @@ class DependencyRuleTest {
                         importedPaths,
                         production.stream().map(JavaClass::getName).toList())
                 .isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("nothing copies a map with Map.copyOf, whose copy of an empty map divides by zero at its first get in the web build")
+    void nothingCopiesAMapTheWayTheWebCannotRead() {
+        noClasses()
+                .should().callMethod(Map.class, "copyOf", Map.class)
+                .check(production);
     }
 
     @Test

@@ -5,6 +5,7 @@ import org.jebol.domain.host.EnvironmentPort;
 import org.jebol.domain.host.FilePort;
 
 import java.io.File;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,7 +56,7 @@ public final class ConfinedEnvironment implements EnvironmentPort {
         toldInsteadOfMachines.forEach((name, told) -> told.ifPresentOrElse(
                 value -> reported.put(name, value),
                 () -> reported.remove(name)));
-        return Map.copyOf(reported);
+        return Collections.unmodifiableMap(reported);
     }
 
     @Override

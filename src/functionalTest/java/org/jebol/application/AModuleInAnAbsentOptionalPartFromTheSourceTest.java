@@ -1,5 +1,7 @@
 package org.jebol.application;
 
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -11,6 +13,8 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+        because = "it asks what the core lacks alone, and the Android app carries the optional parts beside it")
 class AModuleInAnAbsentOptionalPartFromTheSourceTest {
 
     private static String answerTo(String source) {

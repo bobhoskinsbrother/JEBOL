@@ -2,6 +2,8 @@ package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -32,6 +34,8 @@ class EveryCurveInTheCatalogueFromTheSourceTest {
     }
 
     @Test
+    @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+            because = "it lists what the core has alone, and the Android app carries six more curves beside it")
     @DisplayName("the catalogue names the seven curves of R3's Core product, in its order")
     void namesSevenCurves() {
         assertThat(answerTo("""

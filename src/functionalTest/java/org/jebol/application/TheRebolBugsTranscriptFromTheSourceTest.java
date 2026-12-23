@@ -1,6 +1,7 @@
 package org.jebol.application;
 
 import org.jebol.domain.value.Lists;
+import org.jebol.testing.RunsOn;
 import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -100,6 +101,8 @@ class TheRebolBugsTranscriptFromTheSourceTest {
     }
 
     @Test
+    @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+            because = "it asks what the core refuses alone, and the Android app carries the Bulk ciphers beside it")
     @DisplayName("the nineteen probes of a cipher the core leaves out are refused, as R3's Core product refuses them")
     void refusesTheCiphersTheCoreLeavesOut() {
         List<String> refused = rebol.keySet().stream()

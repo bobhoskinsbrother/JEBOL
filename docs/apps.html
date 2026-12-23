@@ -48,11 +48,14 @@ uses: [
     camera        "Notes attaches a photo to a note"
 ]
 requires: [sqlite]
+product:   full
 entry:     %main.reb</pre>
 
 <p>The first eight are required. <code>id</code>: two or more dotted parts, at most 129 characters. <code>build</code>: 1 to 2,100,000,000, only ever going up. <code>icon</code>: a square PNG of at least 1024 pixels. <code>category</code>: utility, productivity, game, education, graphics, audio, video, developer or network. <code>colour</code>: the colour the GUI's scheme is made from, and the background of the Android icon. <code>look</code>: material, the default, or r3-2010. <code>uses</code>: notifications, location, camera, foreground-service or alarm. <code>entry</code>: the script the app runs, <code>main.reb</code> if it is left out; <code>jebol my-app/</code> runs the same one. Every fault is reported at once.</p>
 
 <p><code>requires</code> lists the <a href="extensions/index.html">extensions</a> the app imports. The package carries those and no others, so <code>import</code> of one that is not listed fails. Linux, Mac and Windows have all eleven, the web all but postgres, Android only sqlite, and iOS none. Packaging for a platform that cannot have one stops and says which. <code>-Pjebol.skip=ios</code> leaves a platform out of <code>packageAll</code>.</p>
+
+<p><code>product</code> is <code>full</code>, the default, or <code>core</code>: which of <a href="builds.html#two">the two builds</a> the app runs on. Core has no windows and no GUI, so it suits a service.</p>
 
 <h2 id="plugin">Adding the plugin</h2>
 
