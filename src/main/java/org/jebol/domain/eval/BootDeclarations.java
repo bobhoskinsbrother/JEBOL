@@ -21,6 +21,7 @@ import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.WordValue;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -118,7 +119,7 @@ public final class BootDeclarations {
 
     private Map<String, DatatypeSpec> readDatatypeSpecs() {
         if (datatypeSpecs == null) {
-            datatypeSpecs = Map.copyOf(readSpecsFrom(datatypeSpecSource));
+            datatypeSpecs = Collections.unmodifiableMap(readSpecsFrom(datatypeSpecSource));
         }
         return datatypeSpecs;
     }
@@ -165,8 +166,8 @@ public final class BootDeclarations {
         }
         Map<String, Integer> positions = new HashMap<>();
         found.keySet().forEach(name -> positions.put(name, positions.size()));
-        declaredPositions = Map.copyOf(positions);
-        declaredSpecs = Map.copyOf(found);
+        declaredPositions = Collections.unmodifiableMap(positions);
+        declaredSpecs = Collections.unmodifiableMap(found);
         return declaredSpecs;
     }
 

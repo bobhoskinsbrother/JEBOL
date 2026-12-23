@@ -320,13 +320,15 @@ And it must be short: Chrome makes its `SingletonSocket` in
 characters, so under `build/tmp/test-forks/extensions-sqlite-endToEndTests/`
 Chrome could not start.
 
-## The optional core on Android
+## The optional parts on Android
 
-R3's six Bulk compressors are optional parts of the core (decision 74), and
-Android carries none: the APK takes the core, which is R3's Core product.
-Their tests moved to `optional/`, so the device suite lost them, Brotli's
-levels 10 and 11 among them, which had been 25 of 165 emulator-minutes.
-Rebol's suite on the device takes the branch a Core build takes.
+An app carries every optional part but `midi` (decision 99), unless its `app.reb`
+says `product: core`. The build reads the folders under `optional/`, and each
+part's functional tests run on the device with every other part present. A core
+test that asks what the core lacks alone is `@RunsOn` the desktops. Brotli's
+levels 10 and 11 took 25 of 165 emulator-minutes when they last ran there; they
+take under a minute since `ExactProduct` replaced `Math.fma`, which the emulator
+does in `BigDecimal` (`docs/brotli-port.md`).
 
 ## Ports
 

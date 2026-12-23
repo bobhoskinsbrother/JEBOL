@@ -294,8 +294,7 @@ coroutines, and its binary is 61 MB.
   PKCS #1 v1.5, OAEP and PSS, Diffie-Hellman, and ECDH and ECDSA on the five
   NIST curves are Java in the core, each checked in unit tests against the JDK's
   answers. The other ciphers and curves are optional parts, which the iOS app
-  does not carry (decision 99). Nothing needs a stand-in
-  any more, and a dependency rule keeps `javax.crypto` and the JDK's key classes
+  carries too (decision 99). Nothing needs a stand-in, and a dependency rule keeps `javax.crypto` and the JDK's key classes
   out of the domain. CommonCrypto would not have done: it has no GCM, CCM,
   ChaCha20 or Diffie-Hellman.
 - **Network:** `NativeSockets`, over `jebol_net.h`: BSD sockets, IPv4, every

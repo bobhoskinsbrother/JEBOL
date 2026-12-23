@@ -3,6 +3,8 @@ package org.jebol.optional.swf;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.CarriedArchives;
 import org.jebol.application.Interpreter;
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -51,6 +53,8 @@ class TheSwfModuleFromTheSourceTest {
     }
 
     @Test
+    @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+            because = "it reads the movie with no LZMA, and the Android app carries LZMA beside this part")
     @DisplayName("an LZMA-compressed movie is an invalid argument naming lzma, as in R3 without LZMA")
     void refusesCompressedWithLzma() {
         assertThat(answerTo(withMovie("test2-lzma.swf", """

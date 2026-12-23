@@ -77,9 +77,9 @@ public enum RefusalsRecordedFromR3 {
                 .collect(Lists.snapshot());
     }
 
-    public List<Refusal> thoseThisBuildsPartsAnswer() {
+    public List<Refusal> thoseAnsweredFrom(String packageName) {
         return all().stream()
-                .filter(refusal -> WordsOfOptionalParts.nativesThisBuildsPartsBring()
+                .filter(refusal -> WordsOfOptionalParts.nativesBroughtFrom(packageName)
                         .contains(WordsOfOptionalParts.wordCalledIn(refusal.source())))
                 .collect(Lists.snapshot());
     }

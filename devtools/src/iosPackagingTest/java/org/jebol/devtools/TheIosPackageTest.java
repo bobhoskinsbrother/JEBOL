@@ -76,6 +76,19 @@ class TheIosPackageTest {
     }
 
     @Test
+    @DisplayName("an app that says product: core links the smaller runtime")
+    void aCoreAppLinksTheSmallerRuntime(@TempDir Path directory) throws IOException {
+        AnAppBuild core = AnAppBuild.of(ATestApp.smallestIn(directory)
+                .withAppReb(ATestApp.SMALLEST_APP_REB + "product: core\n"));
+        core.run("packageIos");
+
+        String runtime = "Frameworks/JebolRuntime.framework/JebolRuntime";
+        assertThat(Files.size(core.directory().resolve(APP).resolve(runtime)))
+                .isPositive()
+                .isLessThan(Files.size(app().resolve(runtime)));
+    }
+
+    @Test
     @DisplayName("each use app.reb declares becomes the string iOS asks with, and background refresh is permitted under the app's own identity")
     void eachUseBecomesItsUsageString() throws Exception {
         assertThat(plistValue("NSCameraUsageDescription")).isEqualTo("Notes attaches a photo to a note");

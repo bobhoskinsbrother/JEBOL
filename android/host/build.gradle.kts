@@ -18,5 +18,5 @@ android {
 
 dependencies {
     api("org.jebol:jebol:3.22.5")
-    implementation("org.jebol:image-codecs:3.22.5")
+    implementation("org.jebol.optional:image-codecs:3.22.5")
 }

@@ -3,6 +3,9 @@ plugins {
     `java-test-fixtures`
 }
 
+group = "org.jebol.optional"
+version = "3.22.5"
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
@@ -62,6 +65,14 @@ listOf(unitTest, functionalTest, endToEndTest).forEach { suite ->
         testLibraries.forEach { add(suite.implementationConfigurationName, it) }
         add(suite.runtimeOnlyConfigurationName, "org.junit.platform:junit-platform-launcher")
     }
+}
+
+tasks.register<Jar>("functionalTestJar") {
+    group = "build"
+    description = "The optional part's functional tests and their fixtures as a jar, for android/ to run on ART"
+    archiveFileName = "jebol-optional-${project.name}-functional-tests.jar"
+    from(functionalTest.output)
+    from(testFixturesOutput)
 }
 
 val resultsPrefix = "optional" + project.name.replaceFirstChar(Char::uppercase)

@@ -37,7 +37,7 @@ public final class AppReb {
     public static final int LARGEST_BUILD = 2_100_000_000;
 
     private static final List<String> FIELDS = List.of("title", "id", "version", "build", "icon", "summary",
-            "publisher", "contact", "website", "category", "colour", "look", "uses", "requires", "entry",
+            "publisher", "contact", "website", "category", "colour", "look", "uses", "requires", "product", "entry",
             "icon-foreground");
 
     private static final Pattern IDENTITY_PART = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
@@ -135,10 +135,11 @@ public final class AppReb {
         GuiLook look = wordFromList("look", GuiLook::fromWord, "material, r3-2010").orElse(GuiLook.MATERIAL);
         Map<Service, String> uses = uses();
         List<String> requires = requires();
+        Product product = wordFromList("product", Product::named, Product.listed()).orElse(Product.FULL);
         String entry = entry();
         Optional<Path> iconForeground = icon("icon-foreground", false);
         return new AppDeclaration(directory, title, identity, version, build, icon, summary, publisher, contact,
-                website, category, declaredColour.orElse(Colour.WHITE), declaredColour, look, uses, requires, entry,
+                website, category, declaredColour.orElse(Colour.WHITE), declaredColour, look, uses, requires, product, entry,
                 iconForeground);
     }
 

@@ -17,12 +17,13 @@ dependencyResolutionManagement {
 
 rootProject.name = "jebol-ios"
 
+val optionalParts = settingsDir.resolve("../optional").listFiles { part -> part.resolve("build.gradle.kts").isFile }!!
+    .map { it.name }.sorted()
+(gradle as ExtensionAware).extra["optionalParts"] = optionalParts
+
 includeBuild("..") {
     dependencySubstitution {
         substitute(module("org.jebol:jebol")).using(project(":"))
-        substitute(module("org.jebol:image-codecs")).using(project(":optional:image-codecs"))
-        substitute(module("org.jebol:delect")).using(project(":optional:delect"))
-        substitute(module("org.jebol:midi")).using(project(":optional:midi"))
-        substitute(module("org.jebol:view")).using(project(":optional:view"))
+        optionalParts.forEach { substitute(module("org.jebol.optional:$it")).using(project(":optional:$it")) }
     }
 }

@@ -1,6 +1,7 @@
 package org.jebol.domain.cipher;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +66,7 @@ public final class CarriedCiphers {
                 found.put(cipher.name(), cipher);
             }
         }
-        return Map.copyOf(found);
+        return Collections.unmodifiableMap(found);
     }
 
     private static List<CarriedCipher> listAesInCore() {

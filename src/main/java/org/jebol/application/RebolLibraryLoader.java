@@ -19,6 +19,7 @@ import org.jebol.domain.value.Value;
 import org.jebol.domain.value.WordValue;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,7 +113,7 @@ final class RebolLibraryLoader {
     }
 
     Map<String, String> borrowedLoadFailures() {
-        return Map.copyOf(borrowedLoadFailures);
+        return Collections.unmodifiableMap(new LinkedHashMap<>(borrowedLoadFailures));
     }
 
     private void loadBorrowed(Evaluator evaluator, String entry) {

@@ -26,6 +26,7 @@ public abstract class PackageWeb extends AppTask {
         Path site = getSite().get().getAsFile().toPath();
         List<String> names = AppFiles.overlay(declaration, Platform.WEB, site);
         Carried.copyFolder("runtime/web", site);
+        Carried.copyFolder("runtime/web-" + declaration.product().word(), site);
         for (String extension : declaration.requires()) {
             if (Carried.has("runtime/extensions/" + extension + "/web")) {
                 Carried.copyFolder("runtime/extensions/" + extension + "/web", site);

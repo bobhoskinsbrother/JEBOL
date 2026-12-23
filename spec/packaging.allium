@@ -113,6 +113,7 @@ value AppDeclaration {
     colour: String                   -- tuple! of three
     uses: Set<Service>               -- each with a non-empty sentence
     requires: Set<String>            -- word!s naming JEBOL's own extensions
+    product: core | full             -- word!, full when absent
     entry: String                    -- file!, inside the app's directory
     icon_foreground: String?         -- file!, a square PNG for Android
 }
@@ -386,6 +387,19 @@ rule TheWindowsPackage {
     requires: made.platform = windows
 
     ensures: the_shortcut_carries(made.declaration.identity)
+}
+
+-- An app runs on what R3's Core product has, or on that and everything its Bulk
+-- product adds which the platform can run. An Android app has all of it but the
+-- MIDI scheme, because nothing on Android answers it.
+rule AnAppIsCoreOrFull {
+    when: made: Package.created
+
+    ensures:
+        if made.declaration.product = core:
+            carries_no_optional_part(made.platform)
+        else:
+            carries_every_optional_part_that_runs_on(made.platform)
 }
 
 -- Each extension an app requires is JEBOL's own jar at the same version,

@@ -2,6 +2,7 @@ package org.jebol.adapter.host;
 
 import org.jebol.domain.host.EnvironmentPort;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -26,7 +27,7 @@ public final class ProcessEnvironment implements EnvironmentPort {
                 environmentVariables.put(name, held);
             }
         });
-        return Map.copyOf(environmentVariables);
+        return Collections.unmodifiableMap(new LinkedHashMap<>(environmentVariables));
     }
 
     @Override

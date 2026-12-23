@@ -1,5 +1,6 @@
 package org.jebol.domain.eval;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +24,6 @@ final class OptionalBasesFound {
         for (OptionalBase each : ServiceLoader.load(OptionalBase.class)) {
             found.put(each.base(), each);
         }
-        return Map.copyOf(found);
+        return Collections.unmodifiableMap(found);
     }
 }

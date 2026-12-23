@@ -54,7 +54,7 @@ class TheMysqlModuleFromTheSourceTest {
             "[1 {a} #(none)] | (1,'a',NULL)"})
     @DisplayName("TO-SQL writes a value as R3 writes it")
     void writesValuesAsSql(String value, String sql) {
-        assertThat(answerTo("import 'mysql {%s} == to-sql %s".formatted(sql, value))).isEqualTo("#(true)");
+        assertThat(answerTo(String.format("import 'mysql {%s} == to-sql %s", sql, value))).isEqualTo("#(true)");
     }
 
     @Test

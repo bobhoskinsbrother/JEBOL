@@ -1,5 +1,7 @@
 package org.jebol.application;
 
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -98,6 +100,8 @@ class TheSchemesRebolDeclaresFromTheSourceTest {
         }
 
         @Test
+        @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+                because = "it asks what the core registers alone, and the Android app carries the whois scheme beside it")
         @DisplayName("nothing is registered that Rebol does not declare, bar the protocols and the build's own")
         void inventNothingBesideBundled() {
             List<String> allowed = new ArrayList<>(listTheSchemesTheLibraryDeclares());

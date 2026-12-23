@@ -87,7 +87,7 @@ public final class JebolDevtoolsPlugin implements Plugin<Project> {
                 case LINUX -> dependUnlessSkipped(task, deb, Platform.LINUX, skipped);
                 case MAC -> {
                     dependUnlessSkipped(task, mac, Platform.MACOS, skipped);
-                    if (Carried.has(PackageIos.RUNTIME)) {
+                    if (PackageIos.canPackage()) {
                         dependUnlessSkipped(task, ios, Platform.IOS, skipped);
                     }
                 }

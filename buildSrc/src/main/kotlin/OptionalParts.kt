@@ -6,9 +6,9 @@ val OPTIONAL_PARTS = listOf(
     "checksums", "bases", "ciphers", "curves", "delect", "midi", "view", "product",
 )
 
-val PARTS_THE_PHONES_CARRY = listOf("image-codecs", "delect", "view")
+val PARTS_ON_ANDROID = OPTIONAL_PARTS - "midi"
 
-val PARTS_WHOSE_TESTS_RUN_ON_ANDROID = listOf("delect", "view")
+val PARTS_WHOSE_CODE_EXTENSIONS_CALL = listOf("brotli", "image-codecs")
 
 val OPTIONAL_PART_SERVICES = listOf(
     "META-INF/services/org.jebol.domain.eval.OptionalCompression",

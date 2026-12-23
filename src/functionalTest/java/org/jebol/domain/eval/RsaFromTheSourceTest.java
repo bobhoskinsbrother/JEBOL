@@ -2,6 +2,8 @@ package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -223,6 +225,8 @@ class RsaFromTheSourceTest {
         }
 
         @Test
+        @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+                because = "the core has no RIPEMD-160 alone, and the Android app carries it beside the core")
         @DisplayName("a word naming no digest R3 signs with answers none, to sign and to verify")
         void anUnknownDigestAnswersNone() {
             assertThat(answerTo("none? rsa/sign/hash priv msg 'sha3-256")).isEqualTo(TRUE);

@@ -1133,8 +1133,7 @@ suite runs against them on the JVM.
 
 **What the browser lacks is substituted, never branched on.** One policy class
 names every substitution, so a reader can see the whole list in one place.
-`Math.fma` stays `Math.fma` on the JVM and becomes the `BigDecimal` form, which
-rounds once and agrees with it, on the web. `ProcessHandle` answers that only
+`ProcessHandle` answers that only
 this process exists; `PhantomReference`, which the classlib lacks, is a weak
 reference with a null `get()`; `File.setExecutable` is behind one class whose
 web form answers true without touching the file. Nothing tests a runtime flag to
@@ -5740,14 +5739,11 @@ module and IMPORT raises `cannot-open`, as decision 61 has it for anything left
 out. This differs from `./r3-core`, whose table holds the address IMPORT would
 download from. The scheme answers `no-scheme`, as `./r3-core` does.
 
-**What carries them.** The shipped jar and the site carry every part. Android
-and iOS carry only `image-codecs`, `delect` and `view`, and iOS `midi`, so `import` of `mysql`, `daytime`, `csv`, `xml`,
-`html-entities`, `plist`, `bbcode`, `wav`, `ico`, `swf`, `pdf` or `prebol` stopped
-working there. So did `whois://` and the colours by name, `red` among them: a
-script there writes `255.0.0`. The GUI is unaffected, because `r3-gui` defines its
-own. `form-oid`, `filter`, `unfilter` and the ten image natives went too, `resize`,
-`tint` and `blur` among them, and so did MD4, RIPEMD-160, SHA3, bases 36 and
-85, and the ciphers and curves above. The site gains nothing from `mysql`, `daytime` and `whois`, since a page has
+**What carries them.** `jebol-full`, the site and iOS carry every part, and
+Android every part but `midi`, which nothing there answers. For two days the
+phones carried only `image-codecs`, `delect` and `view`, to stay small; all of
+them add 515 KB to a 7,199 KB debug APK. The Android and iOS builds read the
+folders under `optional/`, so a new part reaches both. The site gains nothing from `mysql`, `daytime` and `whois`, since a page has
 no TCP, but one rule for the site is simpler than a list.
 
 **`prebol` is stored at boot.** It used to be served by address, as `httpd` is.
@@ -5791,6 +5787,26 @@ program still has ten compiled in. Its `app.json` names those required, and the
 worker reads it before it makes the interpreter and adds only those, so an import
 the app forgot to declare fails on every platform alike. A site built from a plain
 folder with `assembleSite` says nothing of them and has them all.
+
+**An app says which it runs on.** `product: core` or `product: full` in `app.reb`,
+full when it says nothing. A desktop package carries that jar, an Android one
+leaves the parts' jars out for core, and a site takes one of two programs: core's
+is 1,677 KB smaller, 449 KB compressed. The `brotli` and `blend2d` extensions call
+the code of the `brotli` and `image-codecs` parts, so core's site program has that
+code without the service files that would switch the parts on. On a desktop those
+extensions bring the parts' jars with them, and `compress` gains `br`.
+
+An iOS app links one of two finished runtimes, `JebolRuntime.xcframework` built
+with the parts and without. Core's engine is 6,275 KB smaller out of 54,028 KB.
+Building one for each app instead would add TeaVM and every jar to what a
+packager needs. It would be worth that to give an iOS app an extension with Java
+in it, and none of the eleven has an iOS build yet. The two
+runtimes, for the simulator and a device, and the packaging tests take three
+minutes on a Mac together.
+
+**An extension that is REBOL alone goes in as a file.** An app keeps the module
+beside its script and imports it by file name, `import %lib/greeter.reb`, on every
+platform. `requires` is for JEBOL's own eleven.
 
 **The interpreter alone is `jebol-interpreter`.** It is what Android, iOS and the
 web are built from, and was called the core jar before there was a `jebol-core` a

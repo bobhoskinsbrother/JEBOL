@@ -1,5 +1,6 @@
 package org.jebol.domain.eval.ports;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +24,6 @@ public final class OptionalSchemeActorsFound {
         for (OptionalSchemeActor each : ServiceLoader.load(OptionalSchemeActor.class)) {
             found.put(each.schemeName(), each);
         }
-        return Map.copyOf(found);
+        return Collections.unmodifiableMap(found);
     }
 }

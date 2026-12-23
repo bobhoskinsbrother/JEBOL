@@ -3,6 +3,7 @@ package org.jebol.domain.eval;
 import org.jebol.domain.eval.hashing.XxHash;
 import org.jebol.domain.eval.hashing.XxHash3;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +36,7 @@ final class CarriedDigests {
                 found.put(each.method(), each);
             }
         }
-        return Map.copyOf(found);
+        return Collections.unmodifiableMap(found);
     }
 
     private static List<CarriedDigest> listXxHashes() {

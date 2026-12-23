@@ -26,7 +26,7 @@ public abstract class RefusalsOfAnOptionalPartsNatives {
     }
 
     private Stream<DynamicTest> judgeEach(RefusalsRecordedFromR3 recorded) {
-        List<RefusalsRecordedFromR3.Refusal> refusals = recorded.thoseThisBuildsPartsAnswer();
+        List<RefusalsRecordedFromR3.Refusal> refusals = recorded.thoseAnsweredFrom(getClass().getPackageName());
         assertThat(refusals).hasSize(howManyRecorded());
         return refusals.stream().map(refusal -> DynamicTest.dynamicTest(refusal.source(),
                 () -> assertThat(recorded.answerTo(refusal.source())).isEqualTo(refusal.answer())));

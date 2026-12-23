@@ -50,15 +50,18 @@ gradlePlugin {
 }
 
 val sqliteWebAssets = listOf("jebol-sqlite.js", "sqlite3.js", "sqlite3.wasm")
+val theProgram = "jebol-web.wasm"
 val carriedRoot = layout.buildDirectory.dir("generated/devtools-carried")
 
 val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
     group = "build"
     description = "Gather what jebol-devtools carries: the shipped jar, the web runtime, SQLite, Postgres and the page's template"
     into(carriedRoot.map { it.dir("org/jebol/devtools") })
-    from(project(":desktop").tasks.named("fullJar")) {
-        into("runtime/desktop")
-        rename { "jebol.jar" }
+    listOf("core", "full").forEach { product ->
+        from(project(":desktop").tasks.named("${product}Jar")) {
+            into("runtime/desktop")
+            rename { "jebol-$product.jar" }
+        }
     }
     EXTENSIONS.forEach { extension ->
         from(project(":extensions:$extension").tasks.named("assembleExtension")) {
@@ -68,6 +71,15 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
     from(project(":web").tasks.named("assembleWebBuildWithExtensions")) {
         into("runtime/web")
         exclude(sqliteWebAssets)
+        exclude(theProgram)
+    }
+    from(project(":web").tasks.named("assembleWebBuildWithExtensions")) {
+        into("runtime/web-full")
+        include(theProgram)
+    }
+    from(project(":web").tasks.named("buildCoreWasmGC")) {
+        into("runtime/web-core")
+        include(theProgram)
     }
     from(project(":web").tasks.named("assembleWebBuildWithExtensions")) {
         into("runtime/extensions/sqlite/web")
@@ -111,17 +123,21 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
             into("runtime/android")
             rename { "jebol-interpreter.jar" }
         }
-        PARTS_THE_PHONES_CARRY.forEach { name ->
+        PARTS_ON_ANDROID.forEach { name ->
             from(project(":optional:$name").tasks.named("jar")) {
-                into("runtime/android")
+                into("runtime/android-optional")
             }
         }
     }
     gradle.includedBuilds.firstOrNull { it.name == "ios" }?.let { ios ->
-        dependsOn(ios.task(":assembleRuntime"))
+        dependsOn(ios.task(":assembleRuntime"), ios.task(":assembleCoreRuntime"))
         from(ios.projectDir.resolve("build/runtime")) {
             include("JebolRuntime.xcframework/**")
             into("runtime/ios")
+        }
+        from(ios.projectDir.resolve("build/runtime-core")) {
+            include("JebolRuntime.xcframework/**")
+            into("runtime/ios-core")
         }
     }
     val known = EXTENSIONS.sorted().map { (listOf(it) + platformsWithExtension(it)).joinToString(" ") }

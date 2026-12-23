@@ -1,11 +1,15 @@
 package org.jebol.application;
 
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+        because = "it answers as R3's Core product does, and the Android app carries the Bulk ciphers beside the core")
 class CryptPortAgreesWithRebolsCoreTest {
 
     @ParameterizedTest(name = "{0}")

@@ -262,24 +262,10 @@ goal 28 comes after it:
   name, or jars that back REBOL code. JEBOL's own eleven are named in
   `requires`, and devtools finds the right files for each platform.
 
-As it stands, read from the code on 2026-12-22 and not yet tried in packages:
+All of it is built: the two jars, an app's extensions, and `product` in
+`app.reb` on every platform (decisions 99 and 100). What is left:
 
-- The two jars are built, each starts on its own, and extensions go beside them
-  (decision 100). Every packaged desktop app carries `jebol-full`.
-- An app has the extensions it requires and no others, and one its platform
-  cannot have stops the build (decision 100).
-- An Android or iOS app has the core and three or four optional parts, so it
-  cannot have `csv`, `xml` or `pdf`. It could until they left the core (decision
-  99).
-
-1. *An app is core or full, on every platform,* said in `app.reb`, and full if it
-   does not say. Measure what full adds to an Android and an iOS app. What cannot
-   run on a phone is listed. On iOS the Java is compiled to C beforehand, and
-   devtools carries one finished runtime, so an extension with Java in it cannot
-   be added to that. Start with a ready-made runtime for each of the two, then
-   measure what building one for each app, from the jars, costs on a Mac. Try
-   whether an extension of REBOL alone goes in as a file.
-2. *A security review of what was built,* by path as goal 28 does it, with a test
+1. *A security review of what was built,* by path as goal 28 does it, with a test
    for each: a name in `requires` that is not one of JEBOL's, or that is a path; a
    jar changed after JEBOL's build made it; an app's own module, or a second jar,
    that takes the name of one JEBOL supplies; an extension that is missing when

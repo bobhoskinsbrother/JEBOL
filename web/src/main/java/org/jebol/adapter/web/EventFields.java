@@ -1,6 +1,7 @@
 package org.jebol.adapter.web;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,7 +16,7 @@ final class EventFields {
     private final Map<String, String> asPosted;
 
     EventFields(String posted) {
-        this.asPosted = Map.copyOf(readFields(posted.trim()));
+        this.asPosted = Collections.unmodifiableMap(readFields(posted.trim()));
     }
 
     private static Map<String, String> readFields(String body) {

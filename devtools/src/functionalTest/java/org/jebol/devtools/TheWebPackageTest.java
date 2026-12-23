@@ -125,6 +125,21 @@ class TheWebPackageTest {
     }
 
     @Test
+    @DisplayName("an app that says product: core gets the smaller runtime, and the full one otherwise")
+    void aCoreAppGetsTheSmallerRuntime() throws Exception {
+        AnAppBuild full = AnAppBuild.of(ATestApp.smallestIn(directory.resolve("full")));
+        full.run("packageWeb");
+        AnAppBuild core = AnAppBuild.of(ATestApp.smallestIn(directory.resolve("core"))
+                .withAppReb(ATestApp.SMALLEST_APP_REB + "product: core\n"));
+        core.run("packageWeb");
+
+        assertThat(Files.size(directory.resolve("core/" + SITE + "jebol-web.wasm")))
+                .isPositive()
+                .isLessThan(Files.size(directory.resolve("full/" + SITE + "jebol-web.wasm")));
+        assertThat(directory.resolve("core/" + SITE + "jebol-web-runtime.js")).isRegularFile();
+    }
+
+    @Test
     @DisplayName("SQLite's page files are in the site only when app.reb requires SQLite")
     void sqliteIsCarriedOnlyWhenRequired() {
         AnAppBuild plain = AnAppBuild.of(ATestApp.smallestIn(directory.resolve("plain")));
