@@ -324,7 +324,7 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
                 .onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT)
                 .decode(octets, text, true);
-        return text.flip().toString();
+        return Buffers.flip(text).toString();
     }
 
     public String asStrictTextUpTo(int endIndex) {
