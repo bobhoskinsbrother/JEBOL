@@ -89,6 +89,8 @@ the prelude instead.
 - **`codec-zip.reb`** compares an entry's checksum with the low 32 bits of the one
   it works out. CHECKSUM gives a signed number, so Rebol's copy logs "CRC check
   failed!" for about half of all sound entries.
+- **`prot-http.reb`** takes the password out of `spec/ref` when a port opens, so that
+  no error or log has it. APasswordInAnAddressStaysOutOfErrorsTest.
 - **`prot-http.reb`** writes the Host line from ASCII-HOST of the host, so a
   host written in Unicode is asked for by the name it is registered as. It is also
   hardened against a hostile server: keep the edits when taking a newer copy.
@@ -236,6 +238,8 @@ differs from Rebol's:
     connection after the first, where it used to be dropped without a word.
   - **A file is served only if its real path is inside the root,** and a folder's
     listing writes names as text.
+  - **What a client sent is written in the log as %XX** where a byte is not a plain
+    character, so that it cannot add a line or send the terminal a command.
   - **A websocket** is refused to another site's page, and closed on a frame that
     is unmasked or too long. A frame that has only partly arrived is waited for,
     and a reply of 126 bytes has the right length, which it did not.

@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification"
+                       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                       xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+   <configuration>
+      <verify-metadata>false</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <trust file=".*-(sources|javadoc)[.]jar" regex="true"/>
+         <trust group="^(?!(io[.]roastedroot|org[.]postgresql|org[.]teavm|run[.]endive)$).*$" regex="true"/>
+      </trusted-artifacts>
+   </configuration>
+   <components>
+      <component group="io.roastedroot" name="sqlite4j" version="3.54.1.0">
+         <artifact name="sqlite4j-3.54.1.0.jar">
+            <sha256 value="fe4c860ed9f1a86a8a6abd6358afa7da85ba8d5e5d77978a6a7d9bd5f269d9c2" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="io.roastedroot" name="zerofs" version="0.1.0">
+         <artifact name="zerofs-0.1.0.jar">
+            <sha256 value="e63dee4912ad367a6768439215f76e3dee0c25ab1b6f3a59360f97b98b78378f" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.postgresql" name="postgresql" version="42.7.15">
+         <artifact name="postgresql-42.7.15.jar">
+            <sha256 value="9776fca62dfc84f312d5c1aff9791f6f3cf56d518a8eca4a3a8dca7a95ef8881" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-browser-runner" version="0.16.0">
+         <artifact name="teavm-browser-runner-0.16.0.jar">
+            <sha256 value="65b07b4e3a0a2e8806de8826fa57bbb9e2958e1274a91a5e351d53661f9e7ba2" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-classlib" version="0.16.0">
+         <artifact name="teavm-classlib-0.16.0.jar">
+            <sha256 value="329fd2a9cfb3afb453070cb97c12adb5c0ee7b0d943b357188d7dbf9c6bf3dd5" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-classlib" version="0.17.1">
+         <artifact name="teavm-classlib-0.17.1.jar">
+            <sha256 value="5fb970c71f9badedfbc6e48e605e9d0ea0a921c8659bb520ae8d95e815141d7d" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-core" version="0.16.0">
+         <artifact name="teavm-core-0.16.0.jar">
+            <sha256 value="c94539912c1b951fa741aecfcb6b4acad75c2e2360dc8859b1edd0c44175608a" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-core" version="0.17.1">
+         <artifact name="teavm-core-0.17.1.jar">
+            <sha256 value="c04937724134f108cd4e36f8f258c975840b6c0105756f6d174faeb55edc0338" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-devserver-client" version="0.16.0">
+         <artifact name="teavm-devserver-client-0.16.0.jar">
+            <sha256 value="4113d73ac4241935de10dfdff20f8b67957a3253a0127bb6bada04ee5cd009d7" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-devserver-client" version="0.17.1">
+         <artifact name="teavm-devserver-client-0.17.1.jar">
+            <sha256 value="3b8453ff707d7a522c57f7736177c714569b9da820886b427abccb8edeab349f" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-extension-annotation-processor" version="0.16.0">
+         <artifact name="teavm-extension-annotation-processor-0.16.0.jar">
+            <sha256 value="a801dfbbeef2f11e75b7fc3a6bfe63add003890f8b53679d63adbf92ffac1520" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-extension-annotation-processor" version="0.17.1">
+         <artifact name="teavm-extension-annotation-processor-0.17.1.jar">
+            <sha256 value="0a5824d89db0826edc221954d8a7bcaa5510d2a5656b3db9f828a36758fbd2f7" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-extension-apis" version="0.16.0">
+         <artifact name="teavm-extension-apis-0.16.0.jar">
+            <sha256 value="9e867f3760b1c8d86cdb18ec70e429c23fd933021c8c3bb0cc0b727eac3202c0" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-extension-apis" version="0.17.1">
+         <artifact name="teavm-extension-apis-0.17.1.jar">
+            <sha256 value="9e867f3760b1c8d86cdb18ec70e429c23fd933021c8c3bb0cc0b727eac3202c0" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-extension-spi" version="0.16.0">
+         <artifact name="teavm-extension-spi-0.16.0.jar">
+            <sha256 value="e280bbc31e8d26de2915954990e260871462c146418c7b901249502a1994dde5" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-extension-spi" version="0.17.1">
+         <artifact name="teavm-extension-spi-0.17.1.jar">
+            <sha256 value="257c8fd341f9eb93052b9eec17c0bb9136bb3d2b1a70f3c4f60061bb203e5260" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-extension-spi-util" version="0.16.0">
+         <artifact name="teavm-extension-spi-util-0.16.0.jar">
+            <sha256 value="d94e8d4478c4186d18b657cb67654851d38b9f51d372dc7e7e54e0f3a24347c9" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-extension-spi-util" version="0.17.1">
+         <artifact name="teavm-extension-spi-util-0.17.1.jar">
+            <sha256 value="d94e8d4478c4186d18b657cb67654851d38b9f51d372dc7e7e54e0f3a24347c9" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-gradle-plugin" version="0.16.0">
+         <artifact name="teavm-gradle-plugin-0.16.0.jar">
+            <sha256 value="b0e8b7c00dc8003908e319ff36b0fa4dc53e9c79f222e25ccc660ab8c7d9967f" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-gradle-plugin" version="0.17.1">
+         <artifact name="teavm-gradle-plugin-0.17.1.jar">
+            <sha256 value="f88b4092d2ab4dcb7892331038bc917b6ac4e8c1651d9390503e0697fc7665bd" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-interop" version="0.16.0">
+         <artifact name="teavm-interop-0.16.0.jar">
+            <sha256 value="5c8511d71ae6f6d2ca913130393b64a959303e521727b2d9c1a9b1e14519216f" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-interop" version="0.17.1">
+         <artifact name="teavm-interop-0.17.1.jar">
+            <sha256 value="5c8511d71ae6f6d2ca913130393b64a959303e521727b2d9c1a9b1e14519216f" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-jso" version="0.16.0">
+         <artifact name="teavm-jso-0.16.0.jar">
+            <sha256 value="58b337b93924106bf819c45890c7c231a0c740145afe77795f1e0f099f621d71" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-jso" version="0.17.1">
+         <artifact name="teavm-jso-0.17.1.jar">
+            <sha256 value="58b337b93924106bf819c45890c7c231a0c740145afe77795f1e0f099f621d71" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-jso-apis" version="0.16.0">
+         <artifact name="teavm-jso-apis-0.16.0.jar">
+            <sha256 value="32d28e39957a41404f53a14c2447d980c7b5074a92414d0972014f448a46fcb2" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-jso-apis" version="0.17.1">
+         <artifact name="teavm-jso-apis-0.17.1.jar">
+            <sha256 value="32d28e39957a41404f53a14c2447d980c7b5074a92414d0972014f448a46fcb2" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-jso-impl" version="0.16.0">
+         <artifact name="teavm-jso-impl-0.16.0.jar">
+            <sha256 value="12688d04e7d2d73036adacd72b74fd8fb44f10283004075fbe68706ccb223b75" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-jso-impl" version="0.17.1">
+         <artifact name="teavm-jso-impl-0.17.1.jar">
+            <sha256 value="ac27263840abed0828a6de4849f30e5a878231b9ab4e956ee621b56133e41f77" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-junit" version="0.16.0">
+         <artifact name="teavm-junit-0.16.0.jar">
+            <sha256 value="3a849bd059d6630a3d5d52a7278d52d30466f92cf5fbc1d60cb3e8a7728eedb4" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-metaprogramming-api" version="0.16.0">
+         <artifact name="teavm-metaprogramming-api-0.16.0.jar">
+            <sha256 value="00f053ad35ff78312e48eebbf4e1c6cf5f7a1e759b2432ba0b60d6f111bb3bdd" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-metaprogramming-api" version="0.17.1">
+         <artifact name="teavm-metaprogramming-api-0.17.1.jar">
+            <sha256 value="00f053ad35ff78312e48eebbf4e1c6cf5f7a1e759b2432ba0b60d6f111bb3bdd" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-metaprogramming-impl" version="0.16.0">
+         <artifact name="teavm-metaprogramming-impl-0.16.0.jar">
+            <sha256 value="616d30aa28f7b0180a61c2289b11c77bf84c715bd79f255e1e42400edb5b6d70" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-metaprogramming-impl" version="0.17.1">
+         <artifact name="teavm-metaprogramming-impl-0.17.1.jar">
+            <sha256 value="6d2467f92848fb77891a4990e90bdab3e821a08cb5384065eb4a72f9cad22ec9" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-platform" version="0.16.0">
+         <artifact name="teavm-platform-0.16.0.jar">
+            <sha256 value="999d369ab15aa83c17987d048ba59560759169891de7e13a5a1c2bd93dd060a8" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-platform" version="0.17.1">
+         <artifact name="teavm-platform-0.17.1.jar">
+            <sha256 value="8a4cf8f10b9bbdb0874d80a7144e43913a299388472c2ff9a411602acc9b5d1f" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-asm" version="0.16.0">
+         <artifact name="teavm-relocated-libs-asm-0.16.0.jar">
+            <sha256 value="59deba713805038fb9ceb76f002e3ae0e9660ec9815875917f08e0a235b7b1a2" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-asm" version="0.17.1">
+         <artifact name="teavm-relocated-libs-asm-0.17.1.jar">
+            <sha256 value="59deba713805038fb9ceb76f002e3ae0e9660ec9815875917f08e0a235b7b1a2" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-asm-analysis" version="0.16.0">
+         <artifact name="teavm-relocated-libs-asm-analysis-0.16.0.jar">
+            <sha256 value="8ce092f26dc44cffbfd6a23067b0ae43e32f9ddb29efd6e4eed93095a454b04a" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-asm-analysis" version="0.17.1">
+         <artifact name="teavm-relocated-libs-asm-analysis-0.17.1.jar">
+            <sha256 value="8ce092f26dc44cffbfd6a23067b0ae43e32f9ddb29efd6e4eed93095a454b04a" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-asm-commons" version="0.16.0">
+         <artifact name="teavm-relocated-libs-asm-commons-0.16.0.jar">
+            <sha256 value="b877abd3af4f9ae2650aa0cb3577fcbdd66a9a1a1181d545d5f1f20070ea5924" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-asm-commons" version="0.17.1">
+         <artifact name="teavm-relocated-libs-asm-commons-0.17.1.jar">
+            <sha256 value="b877abd3af4f9ae2650aa0cb3577fcbdd66a9a1a1181d545d5f1f20070ea5924" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-asm-tree" version="0.16.0">
+         <artifact name="teavm-relocated-libs-asm-tree-0.16.0.jar">
+            <sha256 value="e0bd21e6734b1f060c0553c66fe20292f49d146858aec1f1ecfe21f6417885f6" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-asm-tree" version="0.17.1">
+         <artifact name="teavm-relocated-libs-asm-tree-0.17.1.jar">
+            <sha256 value="e0bd21e6734b1f060c0553c66fe20292f49d146858aec1f1ecfe21f6417885f6" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-asm-util" version="0.16.0">
+         <artifact name="teavm-relocated-libs-asm-util-0.16.0.jar">
+            <sha256 value="c69ce1813eaa66643361b70b3f07c13ca924185280c237c832774a2f85eaf431" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-asm-util" version="0.17.1">
+         <artifact name="teavm-relocated-libs-asm-util-0.17.1.jar">
+            <sha256 value="c69ce1813eaa66643361b70b3f07c13ca924185280c237c832774a2f85eaf431" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-hppc" version="0.16.0">
+         <artifact name="teavm-relocated-libs-hppc-0.16.0.jar">
+            <sha256 value="7b82fedf747e0bf5d7a50acece86a8a684901e469165a3c5621c653128df4cd6" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-hppc" version="0.17.1">
+         <artifact name="teavm-relocated-libs-hppc-0.17.1.jar">
+            <sha256 value="7b82fedf747e0bf5d7a50acece86a8a684901e469165a3c5621c653128df4cd6" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-rhino" version="0.16.0">
+         <artifact name="teavm-relocated-libs-rhino-0.16.0.jar">
+            <sha256 value="ea776a11f0233ba9e3fd12faf81cca2101b42443d0d22084e2627898fd7ee76e" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-relocated-libs-rhino" version="0.17.1">
+         <artifact name="teavm-relocated-libs-rhino-0.17.1.jar">
+            <sha256 value="ea776a11f0233ba9e3fd12faf81cca2101b42443d0d22084e2627898fd7ee76e" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-tooling" version="0.16.0">
+         <artifact name="teavm-tooling-0.16.0.jar">
+            <sha256 value="8335feb227d299bf51ba3862e84eb3a2723ff2e9840a885a7537f6454d44ee31" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-tooling" version="0.17.1">
+         <artifact name="teavm-tooling-0.17.1.jar">
+            <sha256 value="472a4d5be5b373f22c0a7ba1f3c84115572a58a6fb72dcbe324ab70ba4d252ed" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-wasm-gc-deobfuscator" version="0.16.0">
+         <artifact name="teavm-wasm-gc-deobfuscator-0.16.0.jar">
+            <sha256 value="5c6ead508a9f26fdd08f09498c3f835de6e068c5c84095dd818ea4638e5171ca" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="org.teavm" name="teavm-wasm-gc-deobfuscator" version="0.17.1">
+         <artifact name="teavm-wasm-gc-deobfuscator-0.17.1.jar">
+            <sha256 value="de65078907d2717c6d9869bcbf6d967a21352efaffe41d029cc2a4f56e1b4f79" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="run.endive" name="annotations" version="1.1.0">
+         <artifact name="annotations-1.1.0.jar">
+            <sha256 value="45573e0fd0e3eed33f8851cfece89cc5e3868df9e94a7b9598b75913d54a3d7e" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="run.endive" name="log" version="1.1.0">
+         <artifact name="log-1.1.0.jar">
+            <sha256 value="63e591120b4349f2a428f524f880ca26c94f0fd3ac223d1452f6b7d5364d7180" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="run.endive" name="runtime" version="1.1.0">
+         <artifact name="runtime-1.1.0.jar">
+            <sha256 value="ff9cf089768392ca3db32478d92bb494b2dabed9f572336e4700fffd24f61123" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="run.endive" name="wasi" version="1.1.0">
+         <artifact name="wasi-1.1.0.jar">
+            <sha256 value="31b3cc3069143c4b8fcdd498832714f2e08ac44941340e6c0d3967abeb324bd4" origin="Maven Central"/>
+         </artifact>
+      </component>
+      <component group="run.endive" name="wasm" version="1.1.0">
+         <artifact name="wasm-1.1.0.jar">
+            <sha256 value="d1ef86bc8682fdf31bdbeec61b1c37a3bfadc462c79e70188627993e8eb7e087" origin="Maven Central"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>

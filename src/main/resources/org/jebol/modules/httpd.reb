@@ -392,7 +392,7 @@ sys/make-scheme [
 			log-info ["WS connection is closing because" reason]
 			unless empty? reason: ctx/inp/content [
 				;; optional client's reason
-				log-info ["Client's reason:" as-red to string! reason]
+				log-info ["Client's reason:" as-red text-for-log reason]
 			]
 		]
 
@@ -711,6 +711,20 @@ sys/make-scheme [
 		]
 	]
 
+	text-for-log: function [
+		"What a client sent, with each byte that is not a plain character written as %XX"
+		sent [any-string! binary! none!]
+	][
+		plain: make bitset! [#"!" #"#" - #"~"]
+		written: make string! 100
+		foreach byte to binary! any [sent ""] [
+			append written either find plain byte [to char! byte][
+				ajoin [#"%" skip tail enbase to binary! byte 16 -2]
+			]
+		]
+		written
+	]
+
 	Write-log: function [ctx][
 		try/with [
 			remote-ip: ctx/remote-ip
@@ -726,7 +740,7 @@ sys/make-scheme [
 				remote-ip
 				{ - - [} to-CLF-idate now {] "}
 				ctx/inp/method #" "
-				to string! ctx/inp/target/original
+				text-for-log ctx/inp/target/original
 				" HTTP/" ctx/inp/version {" }
 				ctx/out/status #" "
 				any [ctx/out/header/Content-Length #"-"]
