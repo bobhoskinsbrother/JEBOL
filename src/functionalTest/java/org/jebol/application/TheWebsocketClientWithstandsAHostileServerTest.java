@@ -208,7 +208,7 @@ class TheWebsocketClientWithstandsAHostileServerTest {
                     try [wait [open ws://ws.example/dir/a%0D%0AInjected:%20yes?q=1&r=%0D%0AInjected:%20too 1]]""");
 
             assertThat(peer.whatItWasSent().get(0))
-                    .startsWith("GET /dir/a%0D%0AInjected:+yes?q=1&r=%0D%0AInjected:%20too HTTP/1.1\r\n")
+                    .startsWith("GET /dir/a%0D%0AInjected:%20yes?q=1&r=%0D%0AInjected:%20too HTTP/1.1\r\n")
                     .doesNotContain("\nInjected");
         }
 

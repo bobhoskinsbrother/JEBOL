@@ -230,6 +230,37 @@ url-parser: make object! [
 
 decode-url: none ; used by sys funcs, defined above, set below
 
+url-path: func [
+	"Returns a url's path as the url writes it, with what no url can hold escaped"
+	url [url!]
+	/local path
+][
+	parse enhex/except to string! url url-parser/enhex-bits [
+		thru "://" any url-server-char
+		copy path to [#"?" | #"#" | end]
+	]
+	unless path [return ""]
+	parse path [any [#"%" 2 url-parser/hex-digit | change #"%" "%25" | skip]]
+	path
+]
+
+url-server-char: make bitset! [not #"/" #"?" #"#"]
+
+request-path: func [
+	"Returns the path a request asks for: as the port's url writes it, or the spec's own escaped"
+	spec [object! block!]
+	/local path written
+][
+	path: ajoin [to string! any [select spec 'path ""] to string! any [select spec 'target ""]]
+	written: all [url? select spec 'ref url-path select spec 'ref]
+	path: either all [written path == to string! to file! dehex to binary! written][
+		written
+	][
+		replace/all enhex/uri to file! path #"+" "%20"
+	]
+	either empty? path ["/"][path]
+]
+
 ;-- Native Schemes -----------------------------------------------------------
 
 make-scheme: func [
