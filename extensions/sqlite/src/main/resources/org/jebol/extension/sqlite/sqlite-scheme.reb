@@ -19,13 +19,6 @@ sys/make-scheme [
 			if all [not new not exists? path][
 				cause-error 'Access 'cannot-open reduce [path "file not exists!"]
 			]
-			;; SQLite expect full path in the local format (C:/ on Windows)
-			;; but Rebol's open function does not accept string...
-			;; so do this strange thing to get over it
-			all [
-				system/platform = 'Windows
-				path: as file! to-local-file path
-			]
 			port/state: make object! [
 				db:          sqlite/open path  ;; used to store a database handle
 				statements:  make map! 0       ;; prepared statements

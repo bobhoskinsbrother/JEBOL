@@ -113,8 +113,8 @@ count the last write left, not 0. That is the C's answer too; the transcript's
 ## The scheme
 
 `sqlite-scheme.reb` is carried as the module's script, so `import 'sqlite`
-also makes the `sqlite:` scheme, where Rebol needs it imported apart. Two edits
-make it work from inside the module, and nothing else in it changes:
+also makes the `sqlite:` scheme, where Rebol needs it imported apart. It has
+three edits, and nothing else in it changes:
 
 - Its `Rebol [...]` header is removed: the file runs as the module's script, not
   as a module of its own.
@@ -122,6 +122,9 @@ make it work from inside the module, and nothing else in it changes:
   from inside itself, is `sqlite: none`, and the script ends
   `system/schemes/sqlite/sqlite: self`, handing the scheme the module once it
   exists.
+- On Windows the path is no longer made a Windows one. The C hands it to SQLite;
+  JEBOL's `open` reads it as any file's, and where a host confines JEBOL to a
+  folder, `\\cars.db` is no name in it.
 
 `take`, `read` and `pick` answer the port's one data block, which the next read
 empties and fills again, as in the C.

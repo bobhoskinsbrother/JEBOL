@@ -41,8 +41,8 @@ class TheSqliteExtensionOnTheCommandLineEndToEndTest {
                 : SHIPPED_JAR.toString();
         Path out = directory.resolve("out.txt");
         Path errors = directory.resolve("errors.txt");
-        Process process = new ProcessBuilder(JAVA, "-Djava.awt.headless=true", "-cp", classPath,
-                "org.jebol.adapter.cli.JebolLauncher", "-qs", script)
+        Process process = new ProcessBuilder(JAVA, "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED",
+                "-cp", classPath, "org.jebol.adapter.cli.JebolLauncher", "-qs", script)
                 .directory(directory.toFile())
                 .redirectOutput(out.toFile())
                 .redirectError(errors.toFile())
