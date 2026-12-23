@@ -1,5 +1,6 @@
 package org.jebol.suite;
 
+import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.OptionalNativesFound;
 import org.jebol.domain.value.DefaultNative;
 
@@ -29,7 +30,7 @@ public final class WordsOfOptionalParts {
     public static Set<String> nativesBroughtFrom(String packageName) {
         return OptionalNativesFound.found().stream()
                 .filter(part -> part.getClass().getPackageName().equals(packageName))
-                .flatMap(part -> part.make().stream())
+                .flatMap(part -> part.make(new GrantedServices()).stream())
                 .map(DefaultNative::nativeName)
                 .collect(Collectors.toUnmodifiableSet());
     }

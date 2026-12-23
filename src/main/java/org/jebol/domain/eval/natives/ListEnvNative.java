@@ -2,6 +2,8 @@ package org.jebol.domain.eval.natives;
 
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.eval.security.PolicyAccess;
+import org.jebol.domain.eval.security.PolicyClass;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.MapValue;
 import org.jebol.domain.value.Parameter;
@@ -11,6 +13,7 @@ import org.jebol.domain.value.Value;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public class ListEnvNative extends EnvironmentNative {
 
@@ -32,6 +35,7 @@ public class ListEnvNative extends EnvironmentNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.ENVIRONMENT);
+            evaluator.policies().require(PolicyClass.ENVR, PolicyAccess.READ, Optional.empty());
             return runThroughFileSystem(() -> {
                 List<Value> pairs = new ArrayList<>();
                 evaluator.ports().environment().readAll().entrySet().stream()

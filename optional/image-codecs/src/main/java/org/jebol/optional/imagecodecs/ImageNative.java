@@ -1,7 +1,11 @@
 package org.jebol.optional.imagecodecs;
 
 import org.jebol.domain.eval.Evaluator;
+import org.jebol.domain.eval.GrantedServices;
+import org.jebol.domain.eval.natives.HostNative;
+import org.jebol.domain.eval.security.PolicyAccess;
 import org.jebol.domain.host.FilePort;
+import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.ImagePort;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.*;
@@ -10,11 +14,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-public class ImageNative extends DefaultNative {
+public class ImageNative extends HostNative {
 
     private static final int FIRST_FRAME = 1;
 
     private static final String CODEC_NOBODY_NAMED_IS = "png";
+
+    public ImageNative(GrantedServices granted) {
+        super(granted);
+    }
 
     @Override
     public String nativeName() {
@@ -88,11 +96,26 @@ public class ImageNative extends DefaultNative {
         try {
             encoded = source instanceof BinaryValue bytes
                     ? bytes.octetsFromHere()
-                    : evaluator.ports().files().readBytes(((AnyStringValue) source).text());
+                    : readFile(((AnyStringValue) source).text(), evaluator);
         } catch (FilePort.Denied unreadable) {
             return Optional.empty();
         }
         return Optional.ofNullable(evaluator.ports().images().decode(encoded, type, frame));
+    }
+
+    private byte[] readFile(String path, Evaluator evaluator) {
+        granted.require(HostService.FILES);
+        evaluator.policies().requireFile(path, PolicyAccess.READ);
+        return evaluator.ports().files().readBytes(path);
+    }
+
+    private Value writeFile(FileValue address, byte[] written, Evaluator evaluator) {
+        granted.require(HostService.FILES);
+        evaluator.policies().requireFile(address.text(), PolicyAccess.WRITE);
+        return runThroughFileSystem(() -> {
+            evaluator.ports().files().write(address.text(), written);
+            return address;
+        });
     }
 
     private Value imageFromPixels(ImagePort.Pixels read) {
@@ -125,8 +148,7 @@ public class ImageNative extends DefaultNative {
             throw Raised.of(EvaluationFailure.NO_CODEC, IntegerValue.of(0));
         }
         if (destination instanceof FileValue address) {
-            evaluator.ports().files().write(address.text(), written);
-            return destination;
+            return writeFile(address, written, evaluator);
         }
         if (destination instanceof BinaryValue holding) {
             return fillWithEncodedBytes(holding, written);

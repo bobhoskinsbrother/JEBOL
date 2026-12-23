@@ -30,9 +30,17 @@ launch: function/with [
 ][
 	;-- just a simple argument escaping function
 	;@@ needs test on other platforms... Linux seems to be ok without any escaping.
-	escape-arg: func[arg] either/only system/platform = 'Windows [
-		replace/all arg #"^"" {\"}
-		append insert arg #"^"" #"^"" 
+	escape-arg: func[arg /local out n] either/only system/platform = 'Windows [
+		out: copy {"}
+		n: 0
+		foreach char arg [
+			switch/default char [
+				#"\"  [++ n]
+				#"^"" [append/dup out #"\" n + 1 n: 0]
+			][ n: 0 ]
+			append out char
+		]
+		append append/dup out #"\" n #"^""
 	][ arg ]
 ]
 

@@ -110,6 +110,7 @@ public final class Interpreter {
         library.registerSchemes();
         evaluator.installHostsHttpActor();
         boot.grantOnly(bounds.grantedServices());
+        evaluator.policies().letAskAtConsole(bounds.grantedServices().contains(HostService.CONSOLE));
         boot.markOnlyUnavailable(bounds.unavailableServices());
         boot.useHostName(bounds.hostName());
         system.forgetStartupState();

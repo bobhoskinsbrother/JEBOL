@@ -52,8 +52,11 @@ public final class FreedesktopNotifications implements NotificationPort, AutoClo
         desktopEntry.ifPresent(entry -> hints.put("desktop-entry", DBusVariant.ofString(entry)));
         long id;
         try {
+            String body = notification.body()
+                    .map(written -> readsMarkup(connected) ? XmlText.escape(written) : written)
+                    .orElse("");
             id = (Long) connected.call(SERVICE, PATH, SERVICE, "Notify", "susssasa{sv}i", List.of(
-                    applicationName, replaces, "", notification.title(), notification.body().orElse(""),
+                    applicationName, replaces, "", notification.title(), body,
                     List.of(DEFAULT_ACTION, DEFAULT_ACTION_LABEL), hints, SERVERS_OWN_TIMEOUT)).getFirst();
         } catch (DBusConnection.Failure refused) {
             throw new Unreachable("no notification service answered on this desktop: " + refused.getMessage());
@@ -62,6 +65,11 @@ public final class FreedesktopNotifications implements NotificationPort, AutoClo
             idsByKey.put(notification.key(), id);
             keysById.put(id, notification.key());
         }
+    }
+
+    private static boolean readsMarkup(DBusConnection connected) {
+        return connected.call(SERVICE, PATH, SERVICE, "GetCapabilities", "", List.of()).getFirst()
+                instanceof List<?> abilities && abilities.contains("body-markup");
     }
 
     @Override

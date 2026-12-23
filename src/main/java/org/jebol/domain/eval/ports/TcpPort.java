@@ -24,6 +24,7 @@ import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.StringValue;
 import org.jebol.domain.value.TupleValue;
+import org.jebol.domain.value.UrlValue;
 import org.jebol.domain.value.Value;
 
 import java.util.ArrayList;
@@ -75,6 +76,16 @@ public final class TcpPort {
             }
         }
         return port;
+    }
+
+    static UrlValue addressToOpen(PortValue port) {
+        String host = switch (readSpecField(port, "host")) {
+            case AnyStringValue named -> named.text();
+            case TupleValue address -> writeDotted(address);
+            default -> "";
+        };
+        int number = readPortNumber(port, host.isEmpty() ? LISTENER_DEFAULT_PORT : CLIENT_DEFAULT_PORT);
+        return UrlValue.of("tcp://" + host + ":" + number);
     }
 
     private static String readListeningAddress(PortValue port) {

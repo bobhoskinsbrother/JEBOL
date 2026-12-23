@@ -15,6 +15,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 public final class AppActivation implements AutoCloseable {
@@ -24,6 +26,7 @@ public final class AppActivation implements AutoCloseable {
 
     private final Path socket;
     private final ServerSocketChannel server;
+    private final Set<SocketChannel> connected = ConcurrentHashMap.newKeySet();
     private final Thread listening;
 
     private AppActivation(Path socket, ServerSocketChannel server, Consumer<Fired> hearing) {
@@ -59,11 +62,31 @@ public final class AppActivation implements AutoCloseable {
 
     private void acceptEach(Consumer<Fired> hearing) {
         while (server.isOpen()) {
-            try (SocketChannel channel = server.accept()) {
-                readFired(channel).ifPresent(hearing);
+            try {
+                SocketChannel channel = server.accept();
+                connected.add(channel);
+                Thread.ofVirtual().name("jebol-app-firing").start(() -> hearFrom(channel, hearing));
             } catch (IOException closed) {
                 return;
             }
+        }
+    }
+
+    private void hearFrom(SocketChannel channel, Consumer<Fired> hearing) {
+        Optional<Fired> fired;
+        try (channel) {
+            fired = readFired(channel);
+        } catch (IOException brokenOff) {
+            fired = Optional.empty();
+        } finally {
+            connected.remove(channel);
+        }
+        fired.ifPresent(hearing);
+    }
+
+    private void endConnections() throws IOException {
+        for (SocketChannel channel : connected) {
+            channel.close();
         }
     }
 
@@ -89,6 +112,7 @@ public final class AppActivation implements AutoCloseable {
         try {
             server.close();
             listening.join();
+            endConnections();
             Files.deleteIfExists(socket);
         } catch (IOException unclosed) {
             throw new UncheckedIOException(unclosed);

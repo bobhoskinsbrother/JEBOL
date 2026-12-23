@@ -8,7 +8,7 @@ public interface OptionalNatives {
 
     String partName();
 
-    List<DefaultNative> make();
+    List<DefaultNative> make(GrantedServices granted);
 
     default List<DefaultNative> makeCommands(GrantedServices granted) {
         return List.of();

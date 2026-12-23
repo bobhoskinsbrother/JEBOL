@@ -6,6 +6,8 @@ import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.ProcessPort;
 import org.jebol.domain.host.ProcessPort.WhoProcessRunsAs;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.eval.security.PolicyAccess;
+import org.jebol.domain.eval.security.PolicyClass;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.*;
 
@@ -57,8 +59,10 @@ public class AccessOsNative extends DefaultNative {
             AnyWordValue field = (AnyWordValue) arguments.get(0);
             Optional<Value> setTo = refinementArgument("set", 0, arguments, refinements);
             if (PROCESS_NUMBER.equals(field.canonical())) {
-                return setTo.map(asked -> signal(asked, evaluator.ports().processes()))
-                        .orElseGet(() -> IntegerValue.of(evaluator.ports().machine().processNumber()));
+                return setTo.map(asked -> {
+                    evaluator.policies().require(PolicyClass.CALL, PolicyAccess.EXECUTE, Optional.of(asked));
+                    return signal(asked, evaluator.ports().processes());
+                }).orElseGet(() -> IntegerValue.of(evaluator.ports().machine().processNumber()));
             }
             WhoProcessRunsAs asked = Optional.ofNullable(IDENTITY_FIELDS.get(field.canonical()))
                     .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_ARG, field));

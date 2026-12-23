@@ -6,6 +6,8 @@ import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -205,6 +207,26 @@ class TheHostsOwnHttpFromTheSourceTest {
                 .isEqualTo("#(object!)");
         assertThat(answerTo(interpreter, "e: try [read http://example.com/a] e/id"))
                 .isEqualTo("no-service");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "read http://example.com/a",
+            "write http://example.com/a {x}",
+            "write http://allowed.test/ [GET http://example.com/a]",
+            "read http://allowed.test:80@example.com/a",
+            "read [scheme: 'http host: {example.com} ref: http:\\\\example.com/a]",
+            "read https://allowed.test/a",
+    })
+    @DisplayName("SECURE's net policy holds what the host fetches, naming the server as a tcp address")
+    void isHeldToTheNetPolicy(String attempt) {
+        ACannedHost host = new ACannedHost();
+        Interpreter interpreter = makeAHostThatFetches(host);
+
+        assertThat(answerTo(interpreter, "secure [net throw tcp://allowed.test:80 allow] e: try [" + attempt + "] e/id"))
+                .isEqualTo("security");
+        assertThat(host.requests).isEmpty();
+        assertThat(answerTo(interpreter, "read http://allowed.test/a")).isEqualTo("\"hello\"");
     }
 
     @Test

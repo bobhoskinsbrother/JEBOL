@@ -166,6 +166,16 @@ class AFolderMountedOverTheStoreTest {
     }
 
     @Test
+    @DisplayName("a new name without a folder is in the working directory, where its location says it is")
+    void renameTakesTheNewNameFromTheWorkingDirectory() {
+        pickFile("/picked/1/a.txt", "a");
+
+        assertThat(files.locationFor("b.txt")).isEqualTo("/b.txt");
+        assertThatThrownBy(() -> files.rename("/picked/1/a.txt", "b.txt")).isInstanceOf(FilePort.Denied.class);
+        assertThat(picked.exists("/picked/1/b.txt")).isFalse();
+    }
+
+    @Test
     @DisplayName("TO-REAL-FILE and the location of a picked file are the mount's own answers")
     void resolvedAndLocatedByTheMount() {
         pickFile("/picked/1/a.txt", "a");

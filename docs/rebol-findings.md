@@ -7726,3 +7726,36 @@ each.
 
 `BytesAfterTheValueReadNeedNotBeTextFromTheSourceTest`,
 `APictureStatingAnImpossibleSizeTest`.
+
+## 265. What SECURE leaves open in R3
+
+Seen with `./r3-head` and read from `mezz-secure.reb`, `c-secure` and the natives.
+
+- **`secure [secure throw]` protects nothing.** The refusal is written inside the
+  branch for `ask` (`if all [n == 1 not confirm-policy ...][ either n == 2 [...`), so
+  at `throw` and at `quit` it is never reached, and `secure [file allow]` works.
+- **DELETE and RENAME of a file, ECHO, IMAGE's load and save, LIST-ENV, a `dns://`
+  read and `access-os/set 'pid` ask no policy at all.** So a script under
+  `secure [file throw net throw call throw envr throw]` can still delete and write
+  files, read every environment variable, send data out in a name it looks up and
+  end other processes.
+- **A name covers any longer name that begins with it.** `%/app` allows
+  `%/app-private/`, and `tcp://example.com` allows `tcp://example.com.other.test`.
+- **On Windows, CALL of a block joins its strings with spaces,** so a string with a
+  space or a quote in it becomes several arguments, and one given to a batch file can
+  start another program.
+- **LAUNCH's quoting for Windows forgets the backslash:** an argument ending in one
+  takes in the argument after it.
+- **The `net` rule judges `spec/ref`, which the script writes.** Under
+  `secure [net throw tcp://allowed.test allow]`,
+  `open [scheme: 'tcp host: "127.0.0.1" port: 9 ref: tcp://allowed.test:80]` opens,
+  and `open tcp://127.0.0.1:9` is refused.
+- **A failed `read http://user:password@host` gives the password** in the error's
+  first argument, and so in anything that logs it.
+
+An open file port is safe in R3: it reads through the file it holds, whatever its
+`spec/ref` is changed to.
+
+`APolicyCannotBeLiftedByWhatItConfinesTest`, `SecurityPoliciesFromTheSourceTest`,
+`ImageIsHeldToThePolicyTest`, `AnArgumentOnWindowsStaysOneArgumentTest`,
+`AnArgumentReachesTheChildWholeTest`, `APasswordInAnAddressStaysOutOfErrorsTest`.

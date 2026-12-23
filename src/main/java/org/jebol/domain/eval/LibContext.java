@@ -368,7 +368,7 @@ public final class LibContext {
 
     private void registerOptionalNatives() {
         OptionalNativesFound.found().stream()
-                .flatMap(part -> part.make().stream())
+                .flatMap(part -> part.make(grantedServices).stream())
                 .sorted(Comparator.comparingInt(built -> declarations.declaredPosition(built.nativeName())))
                 .forEach(this::registerNative);
     }
@@ -392,6 +392,8 @@ public final class LibContext {
         registerExtension(new TlsServerNative());
         registerExtension(new TlsListenNative());
         registerExtension(new TlsExchangeNative());
+        registerExtension(new PoliciesInForceNative());
+        registerExtension(new ChangePoliciesNative());
         registerExtension(new AsciiHostNative(grantedServices));
         registerExtension(new GoNative(grantedServices));
         registerExtension(new GoBackNative(grantedServices));

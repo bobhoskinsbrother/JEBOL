@@ -1,18 +1,19 @@
 package org.jebol.application;
 
 import org.jebol.adapter.host.*;
-import org.jebol.domain.host.ConsoleKey;
-import org.jebol.domain.host.ConsolePort;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.testing.RunsOn;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -21,6 +22,8 @@ import java.nio.file.Paths;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jebol.testing.TestTarget.DESKTOP_LINUX;
+import static org.jebol.testing.TestTarget.DESKTOP_MAC;
 
 @ExtendWith(LetsGoOfHeldFiles.class)
 class SecurityPoliciesFromTheSourceTest {
@@ -221,38 +224,6 @@ class SecurityPoliciesFromTheSourceTest {
         }
     }
 
-    private record KeysTypedAtATerminal(StringBuilder waiting) implements ConsolePort {
-
-        KeysTypedAtATerminal(String keys) {
-            this(new StringBuilder(keys));
-        }
-
-        @Override
-        public String readLine() {
-            return "";
-        }
-
-        @Override
-        public String readHiddenLine() {
-            return "";
-        }
-
-        @Override
-        public Optional<ConsoleKey> readKey() {
-            if (waiting.length() == 0) {
-                return Optional.empty();
-            }
-            char next = waiting.charAt(0);
-            waiting.deleteCharAt(0);
-            return Optional.of(new ConsoleKey(next, 0, false, false, false));
-        }
-
-        @Override
-        public boolean isATerminal() {
-            return true;
-        }
-    }
-
     @Nested
     @DisplayName("a folder allowed inside a class that throws")
     class AFolderAllowed {
@@ -382,19 +353,50 @@ class SecurityPoliciesFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("DELETE of a file outside is not checked, as in R3")
-        void deleteOfAFileIsNotChecked() {
-            answerTo("delete %../out.txt");
+        @DisplayName("DELETE of a file outside is refused, where R3 does not check it")
+        void refusesDeletingFileOutside() {
+            assertThat(readTheRefusalOf("delete %../out.txt")).isEqualTo("[security %/out.txt]");
 
-            assertThat(root.resolve("out.txt")).doesNotExist();
+            assertThat(root.resolve("out.txt")).hasContent("outside");
         }
 
         @Test
-        @DisplayName("RENAME of a file is not checked, even moving it out of the folder, as in R3")
-        void renameOfAFileIsNotChecked() {
-            answerTo("rename %in.txt %../moved.txt");
+        @DisplayName("DELETE inside the folder allowed goes ahead")
+        void deletesInside() {
+            answerTo("delete %in.txt");
 
-            assertThat(root.resolve("moved.txt")).hasContent("inside");
+            assertThat(root.resolve("app").resolve("in.txt")).doesNotExist();
+        }
+
+        @Test
+        @DisplayName("RENAME is refused moving a file out, bringing one in, or giving it a name outside")
+        void refusesRenamingAcrossTheEdge() {
+            assertThat(readTheRefusalOf("rename %in.txt %../moved.txt")).isEqualTo("[security %/moved.txt]");
+            assertThat(readTheRefusalOf("rename %../out.txt %taken.txt")).isEqualTo("[security %/out.txt]");
+            assertThat(readTheRefusalOf("rename %../out.txt %../other.txt")).isEqualTo("[security %/out.txt]");
+
+            assertThat(root.resolve("app").resolve("in.txt")).hasContent("inside");
+            assertThat(root.resolve("out.txt")).hasContent("outside");
+        }
+
+        @Test
+        @DisplayName("RENAME inside the folder allowed goes ahead")
+        void renamesInside() {
+            answerTo("rename %in.txt %again.txt");
+
+            assertThat(root.resolve("app").resolve("again.txt")).hasContent("inside");
+        }
+
+        @Test
+        @RunsOn(value = {DESKTOP_LINUX, DESKTOP_MAC}, because = "it makes a symbolic link")
+        @DisplayName("a link outside that leads inside is neither deleted nor renamed")
+        void leavesLinkOutsideThatLeadsInside() throws IOException {
+            Files.createSymbolicLink(root.resolve("way-in.txt"), Path.of("app").resolve("in.txt"));
+
+            assertThat(readTheRefusalOf("delete %../way-in.txt")).isEqualTo("[security %/way-in.txt]");
+            assertThat(readTheRefusalOf("rename %../way-in.txt %taken.txt")).isEqualTo("[security %/way-in.txt]");
+
+            assertThat(root.resolve("way-in.txt")).isSymbolicLink();
         }
 
         @Test
@@ -407,11 +409,37 @@ class SecurityPoliciesFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("ECHO writes outside unchecked, as in R3")
-        void echoIsNotChecked() {
-            answerTo("echo %../echoed.txt print {hello} echo none");
+        @DisplayName("ECHO to a file outside is refused, where R3 does not check it")
+        void refusesEchoOutside() {
+            assertThat(readTheRefusalOf("echo %../echoed.txt")).isEqualTo("[security %/echoed.txt]");
 
-            assertThat(root.resolve("echoed.txt")).exists();
+            assertThat(root.resolve("echoed.txt")).doesNotExist();
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {
+                "p: open %in.txt p/spec/ref: %../out.txt to string! read p",
+                "p: open %in.txt p/spec/path: %/ p/spec/target: %out.txt to string! read p",
+                "p: open %in.txt p/spec/ref: %../out.txt write p {changed}",
+                "p: open %in.txt p/spec/ref: %../out.txt write/append p {changed}",
+                "p: open %in.txt p/spec/path: %/ p/spec/target: %out.txt write p {changed}",
+                "p: open %in.txt p/spec/ref: %../out.txt copy p",
+                "p: open %in.txt p/spec/ref: %../out.txt close p delete p",
+                "p: open/read %in.txt p/spec/ref: %../out.txt p/state: reduce [0 true] append p {changed}",
+                "p: open %in.txt p/spec/ref: %../out.txt clear p",
+                "p: make port! %../out.txt p/state: true to string! read p",
+                "p: make port! %../out.txt p/state: reduce [0 true] write p {changed}",
+                "p: make port! %../out.txt append p {changed}",
+                "p: open %in.txt cd %/ p/spec/ref: %out.txt to string! read p",
+                "p: open %./ p/spec/ref: %../ read p",
+                "p: open %./ p/spec/path: %/ read p",
+        })
+        @DisplayName("an open port pointed at a file outside reads and changes nothing there")
+        void holdsAnOpenPortToItsFile(String attempt) {
+            String outcome = readTheRefusalOf("probed: (" + attempt + ") if find form probed {out} [cause-error 'user 'message {leaked}]");
+
+            assertThat(outcome).doesNotContain("leaked");
+            assertThat(root.resolve("out.txt")).hasContent("outside");
         }
 
         @Test
@@ -500,11 +528,13 @@ class SecurityPoliciesFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("DNS is not checked")
-        void dnsIsNotChecked() {
+        @DisplayName("looking a name up is refused, since the name itself can carry data out")
+        void refusesLookingNameUp() {
+            assertThat(answerTo("tuple? read dns://localhost")).isEqualTo("#(true)");
+
             answerTo("secure [net throw]");
 
-            assertThat(answerTo("tuple? read dns://localhost")).isEqualTo("#(true)");
+            assertThat(readTheRefusalOf("read dns://localhost")).isEqualTo("[security dns://localhost]");
         }
 
         @Test
@@ -514,6 +544,33 @@ class SecurityPoliciesFromTheSourceTest {
 
             assertThat(readTheRefusalOf("open tcp://127.0.0.1:1")).isEqualTo("[security tcp://127.0.0.1:1]");
             assertThat(readTheRefusalOf("open tcp://localhost:1")).isEqualTo("no-error");
+        }
+
+        @Test
+        @DisplayName("what is checked is the address connected to, whatever the port says its address is")
+        void checksTheRealAddress() {
+            answerTo("secure [net throw tcp://allowed.test allow udp://allowed.test allow]");
+
+            assertThat(readTheRefusalOf("""
+                    open [scheme: 'tcp host: "127.0.0.1" port: 9 ref: tcp://allowed.test:9]"""))
+                    .isEqualTo("[security tcp://127.0.0.1:9]");
+            assertThat(readTheRefusalOf("""
+                    open [scheme: 'tcp host: 127.0.0.1 port: 9 ref: tcp://allowed.test:9]"""))
+                    .isEqualTo("[security tcp://127.0.0.1:9]");
+            assertThat(readTheRefusalOf("""
+                    read [scheme: 'dns host: "secret.elsewhere.test" ref: tcp://allowed.test]"""))
+                    .isEqualTo("[security dns://secret.elsewhere.test]");
+        }
+
+        @Test
+        @DisplayName("a udp port sent somewhere else after it was opened is checked again")
+        void checksEachDatagram() {
+            answerTo("secure [net throw udp://127.0.0.1:9 allow]");
+            answerTo("p: open udp://127.0.0.1:9");
+
+            assertThat(readTheRefusalOf("write p {x}")).isEqualTo("no-error");
+            assertThat(readTheRefusalOf("p/spec/port: 10 write p {x}")).isEqualTo("[security udp://127.0.0.1:10]");
+            answerTo("close p");
         }
 
         @Test
@@ -547,11 +604,22 @@ class SecurityPoliciesFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("LIST-ENV is not checked")
-        void listEnvIsNotChecked() {
+        @DisplayName("LIST-ENV is refused where reading one variable is")
+        void refusesListingVariables() {
+            assertThat(answerTo("map? list-env")).isEqualTo("#(true)");
+
             answerTo("secure [envr throw]");
 
-            assertThat(answerTo("map? list-env")).isEqualTo("#(true)");
+            assertThat(readTheRefusalOf("list-env")).isEqualTo("[security envr]");
+        }
+
+        @Test
+        @DisplayName("ending a process by its number is refused where CALL is")
+        void refusesEndingProcess() {
+            answerTo("secure [call throw]");
+
+            assertThat(readTheRefusalOf("access-os/set 'pid 2147483646")).isEqualTo("[security 2147483646]");
+            assertThat(answerTo("integer? access-os 'pid")).isEqualTo("#(true)");
         }
 
         @Test

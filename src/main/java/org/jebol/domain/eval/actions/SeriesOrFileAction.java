@@ -22,7 +22,7 @@ public abstract class SeriesOrFileAction extends DefaultNative implements Action
     }
 
     protected OpenFile findFileBehind(PortValue port, Evaluator evaluator) {
-        return new OpenFile(port, evaluator.ports().files(), granted);
+        return new OpenFile(port, evaluator, granted);
     }
 
     protected Set<Datatype> somewhereToStand() {

@@ -125,12 +125,29 @@ class SecurityPoliciesTest {
         }
 
         @Test
-        @DisplayName("a file name covers a longer name that begins with it, as Match_Sub_Path compares only the front")
-        void aFileNameCoversALongerOne() {
-            SecurityPolicies policies = policiesFrom("file: [file 2.2.2 %/app/in.txt 0.0.0]");
+        @DisplayName("a name does not cover a longer one that only begins with it, where Match_Sub_Path lets it")
+        void aNameDoesNotCoverALongerOne() {
+            SecurityPolicies policies = policiesFrom("file: [file 2.2.2 %/app/in.txt 0.0.0 %/data 0.0.0]");
 
-            assertThat(policies.findLevelFor(PolicyClass.FILE, PolicyAccess.READ, aFile("/app/in.txt2")))
+            assertThat(policies.findLevelFor(PolicyClass.FILE, PolicyAccess.READ, aFile("/app/in.txt")))
                     .isEqualTo(PolicyLevel.ALLOW);
+            assertThat(policies.findLevelFor(PolicyClass.FILE, PolicyAccess.READ, aFile("/app/in.txt2")))
+                    .isEqualTo(PolicyLevel.THROW);
+            assertThat(policies.findLevelFor(PolicyClass.FILE, PolicyAccess.READ, aFile("/data/x")))
+                    .isEqualTo(PolicyLevel.ALLOW);
+            assertThat(policies.findLevelFor(PolicyClass.FILE, PolicyAccess.READ, aFile("/data-private/x")))
+                    .isEqualTo(PolicyLevel.THROW);
+        }
+
+        @Test
+        @DisplayName("nor a url another host whose name begins the same way")
+        void aUrlDoesNotCoverALongerHost() {
+            SecurityPolicies policies = policiesFrom("net: [net 2.2.2 tcp://example.com 0.0.0]");
+
+            assertThat(policies.findLevelFor(PolicyClass.NET, PolicyAccess.EXECUTE,
+                    Optional.of(UrlValue.of("tcp://example.com:80")))).isEqualTo(PolicyLevel.ALLOW);
+            assertThat(policies.findLevelFor(PolicyClass.NET, PolicyAccess.EXECUTE,
+                    Optional.of(UrlValue.of("tcp://example.com.elsewhere.test:80")))).isEqualTo(PolicyLevel.THROW);
         }
 
         @Test

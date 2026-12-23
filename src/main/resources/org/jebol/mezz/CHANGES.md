@@ -157,6 +157,14 @@ the prelude instead.
 - **`prot-daytime.reb`,** in the `daytime` optional part: CLOSE closes the
   connection, where it returned without doing so; READ of an open port uses the
   connection it has, where it made a second; and OPEN returns the port itself.
+- **`mezz-secure.reb`** reads and changes the policies through two natives of
+  JEBOL's, POLICIES-IN-FORCE and CHANGE-POLICIES, in place of
+  `system/state/policies`, and has no CONFIRM-POLICY: the interpreter checks
+  that the change is allowed and asks the person itself, so a script that takes
+  SECURE apart gains nothing. The block that was to refuse a change under
+  `secure [secure throw]`, and never did, went with them.
+- **`mezz-control.reb`:** LAUNCH's quoting of an argument on Windows doubles the
+  backslashes before a quote and at the end.
 - **`mezz-banner.reb`** identifies the JEBOL port and links to JEBOL's
   source. Keep these edits and the upstream copyright and licence notices
   when taking a newer copy.

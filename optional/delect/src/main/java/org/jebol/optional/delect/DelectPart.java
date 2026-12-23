@@ -1,5 +1,6 @@
 package org.jebol.optional.delect;
 
+import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.OptionalNatives;
 import org.jebol.domain.value.DefaultNative;
 
@@ -13,7 +14,7 @@ public final class DelectPart implements OptionalNatives {
     }
 
     @Override
-    public List<DefaultNative> make() {
+    public List<DefaultNative> make(GrantedServices granted) {
         return List.of(new DelectNative());
     }
 }

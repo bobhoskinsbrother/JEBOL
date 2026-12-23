@@ -2,6 +2,8 @@ package org.jebol.domain.eval.ports;
 
 import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.eval.security.PolicyAccess;
+import org.jebol.domain.eval.security.PolicyClass;
 import org.jebol.domain.host.HttpPort;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyStringValue;
@@ -107,7 +109,7 @@ public final class HttpSchemeActor extends DefaultNative implements ServesPortAc
             PortValue port, List<Value> arguments, Set<String> refinements, Evaluator evaluator) {
 
         WhatWasAsked asked = WhatWasAsked.readFrom(arguments, refinements);
-        HttpPort.Answer answer = fetch(port, asked);
+        HttpPort.Answer answer = fetch(port, asked, evaluator);
         port.markOpen(true);
         port.setField("data", BinaryValue.ofBytes(answer.body()));
         if (asked.all()) {
@@ -125,7 +127,7 @@ public final class HttpSchemeActor extends DefaultNative implements ServesPortAc
 
         OutgoingRequest sent = readOutgoing(data, evaluator);
         WhatWasAsked asked = WhatWasAsked.readFrom(List.of(port), refinements);
-        HttpPort.Answer answer = send(port, sent);
+        HttpPort.Answer answer = send(port, sent, evaluator);
         port.markOpen(true);
         port.setField("data", BinaryValue.ofBytes(answer.body()));
         Value body = sent.isAnsweredInText() && !asked.binary()
@@ -199,9 +201,15 @@ public final class HttpSchemeActor extends DefaultNative implements ServesPortAc
         return flat;
     }
 
-    private HttpPort.Answer send(PortValue port, OutgoingRequest sent) {
+    private void requireNetPolicy(String url, Evaluator evaluator) {
+        evaluator.policies().require(
+                PolicyClass.NET, PolicyAccess.EXECUTE, Optional.of(WebAddress.asTcpAddress(url)));
+    }
+
+    private HttpPort.Answer send(PortValue port, OutgoingRequest sent, Evaluator evaluator) {
         String url = sent.path().map(path -> path.contains("://") ? path : findOrigin(requestUrl(port)) + path)
                 .orElseGet(() -> requestUrl(port));
+        requireNetPolicy(url, evaluator);
         try {
             return host.fetch(new HttpPort.Request(url, sent.method(), sent.headerNames(), sent.headerValues(),
                     sent.content(), followsRedirects(port), httpTimeout(port)));
@@ -218,7 +226,8 @@ public final class HttpSchemeActor extends DefaultNative implements ServesPortAc
         return pathStarts < 0 ? url : url.substring(0, pathStarts);
     }
 
-    private HttpPort.Answer fetch(PortValue port, WhatWasAsked asked) {
+    private HttpPort.Answer fetch(PortValue port, WhatWasAsked asked, Evaluator evaluator) {
+        requireNetPolicy(requestUrl(port), evaluator);
         HttpPort.Request request = new HttpPort.Request(
                 requestUrl(port),
                 httpMethod(port),

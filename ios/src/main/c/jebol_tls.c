@@ -20,6 +20,7 @@
 #define JEBOL_TLS_READ_ROOM 65536
 #define JEBOL_TLS_FAILURE_ROOM 256
 #define JEBOL_TLS_LISTEN_WAIT_SECONDS 10
+#define JEBOL_TLS_HANDSHAKE_SECONDS 30
 
 typedef struct jebol_tls_slot {
     int32_t id;
@@ -221,6 +222,8 @@ static void start_pump(jebol_tls_slot *slot) {
             close(slot->theirs);
             slot->theirs = -1;
             nw_release(connection);
+            dispatch_release(slot->sending);
+            dispatch_release(receiving);
         });
     });
     dispatch_resume(readable);
@@ -359,6 +362,8 @@ int32_t jebol_tls_connect(const void *ipv4, int32_t port, const void *host, int3
             }, slot->queue);
         sec_release(options);
     }, NW_PARAMETERS_DEFAULT_CONFIGURATION);
+    free(slot->host);
+    slot->host = NULL;
     slot->connection = nw_connection_create(endpoint, parameters);
     nw_release(endpoint);
     nw_release(parameters);
@@ -387,6 +392,9 @@ static void accept_connection(int32_t listener_id, nw_connection_t connection) {
     watch_state(slot);
     start_pump(slot);
     nw_connection_start(connection);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t) JEBOL_TLS_HANDSHAKE_SECONDS * NSEC_PER_SEC), table, ^{
+        if (!slot->ready && slot->connection != NULL) nw_connection_cancel(slot->connection);
+    });
 }
 
 static sec_identity_t import_identity(const void *pkcs12, int32_t pkcs12_length, const void *password,

@@ -6,7 +6,6 @@ import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.ports.ActionSentToPort;
 import org.jebol.domain.eval.ports.Ports;
 import org.jebol.domain.eval.RefinedCallable;
-import org.jebol.domain.eval.security.PolicyAccess;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.Datatype;
 import org.jebol.domain.value.BlockValue;
@@ -58,9 +57,8 @@ public class RenameAction extends PortAction {
         }
         granted.require(HostService.FILES);
         ports.refuseWhenFileIsOpen(from, EvaluationFailure.NO_RENAME);
-        if (from.schemeName().equals("dir")) {
-            ports.requireFilePolicy(ports.portPath(from), evaluator, Set.of(PolicyAccess.WRITE));
-        }
+        ports.requireEntryPolicy(ports.portPath(from), evaluator);
+        ports.requireEntryPolicy(to.text(), evaluator);
         try {
             evaluator.ports().files().rename(ports.portPath(from), to.text());
         } catch (FilePort.Denied refused) {

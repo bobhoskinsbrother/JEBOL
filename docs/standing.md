@@ -55,6 +55,24 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   fixed seed, so anybody can work out the numbers of a program that sets none.
   `random/seed` has no effect on `random/secure` here. `random` alone still
   gives R3's numbers. `RandomSecureCannotBePredictedTest`.
+- **SECURE holds a script that tries to undo it, where R3's does not, on
+  purpose.** `secure [secure throw]` stops any later change, which it never did
+  in R3. The policies are kept and the question of `ask` is put outside the
+  script's reach, so `system/state/policies` and
+  `system/state/confirm-policy` do nothing here. DELETE, RENAME (both names),
+  ECHO, IMAGE's load and save, LIST-ENV, reading `dns://` and ending a process
+  with `access-os/set 'pid` are checked, and R3 checks none of them. So by
+  default a script can no longer delete a file outside its own folder. A name
+  covers what is beneath it and not a longer name that begins the same way.
+  The `net` rule judges the host and port really connected to, not the port's
+  `ref`, each datagram is checked, and in a browser http asks it too. Finding 265.
+- **An address in an error of the http client has no password in it, where R3's
+  has, on purpose.** Opening the port takes it out of `spec/ref`; `spec/pass`
+  keeps it. `APasswordInAnAddressStaysOutOfErrorsTest`.
+- **On Windows each string of a block given to CALL is one argument, where R3
+  joins them with spaces, on purpose.** A string in quotes means what is
+  between them, so a script written for R3 still works. A batch file is refused
+  an argument with a new line in it. Finding 265.
 - **The websocket client believes less of a server than R3's does, on
   purpose.** The answer to the handshake stops at 65,536 bytes and a message, in
   one frame or many, at 256 MB; `max-header` and `max-content` in

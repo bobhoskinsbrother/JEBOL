@@ -78,11 +78,15 @@ public final class JavaMachine implements MachinePort {
     }
 
     private String writeLauncherScript(String root, String dataDirectory) {
-        return "#!/bin/sh\nexec \"" + findJvm()
-                + "\" -Djava.awt.headless=true -cp \"" + makeClasspathAbsolute()
-                + "\" " + CONSOLE + " " + ROOT_SWITCH + " \"" + root + "\""
-                + writeDataSwitch(dataDirectory)
+        return "#!/bin/sh\nexec " + quoteForSh(findJvm())
+                + " -Djava.awt.headless=true -cp " + quoteForSh(makeClasspathAbsolute())
+                + " " + CONSOLE + " " + ROOT_SWITCH + " " + quoteForSh(root)
+                + (dataDirectory.isEmpty() ? "" : " " + DATA_SWITCH + " " + quoteForSh(dataDirectory))
                 + " \"$@\"\n";
+    }
+
+    private static String quoteForSh(String written) {
+        return "'" + written.replace("'", "'\\''") + "'";
     }
 
     private String writeCommandScript(String root, String dataDirectory) {

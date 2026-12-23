@@ -1,7 +1,10 @@
 package org.jebol.domain.eval.ports;
 
 import org.jebol.domain.host.FilePort;
+import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.GrantedServices;
+import org.jebol.domain.eval.security.PolicyAccess;
+import org.jebol.domain.eval.security.PolicyEnforcement;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.IntegerValue;
@@ -19,13 +22,21 @@ public final class OpenFile {
     private final PortValue port;
     private final SeekableFilePort seekable;
     private final FilePort files;
+    private final PolicyEnforcement policies;
     private final GrantedServices granted;
 
-    public OpenFile(PortValue port, FilePort files, GrantedServices granted) {
+    public OpenFile(PortValue port, Evaluator evaluator, GrantedServices granted) {
         this.port = port;
         this.seekable = new SeekableFilePort(port);
-        this.files = files;
+        this.files = evaluator.ports().files();
+        this.policies = evaluator.policies();
         this.granted = granted;
+    }
+
+    private void requireReadingFolder() {
+        if (port.schemeName().equals("dir")) {
+            policies.requireOpenFile(port, seekable.path(), PolicyAccess.READ);
+        }
     }
 
     public long position() {
@@ -51,6 +62,7 @@ public final class OpenFile {
     public boolean atItsEnd() {
         refuseClosedPosition();
         granted.require(HostService.FILES);
+        requireReadingFolder();
         return answerAcrossHost(() -> seekable.atTail(files));
     }
 
@@ -67,6 +79,7 @@ public final class OpenFile {
     public Value measureLengthLeft() {
         refuseClosedPosition();
         granted.require(HostService.FILES);
+        requireReadingFolder();
         return answerAcrossHost(() -> seekable.measureLengthLeft(files));
     }
 
@@ -76,6 +89,7 @@ public final class OpenFile {
         if (port.isOpen()) {
             refuseWritingWhenOpenedOnlyToRead(EvaluationFailure.READ_ONLY);
         }
+        policies.requireOpenFile(port, seekable.path(), PolicyAccess.WRITE);
         if (appending) {
             seekable.moveTo(wholeSizeEvenWhenClosed());
         }
@@ -100,6 +114,7 @@ public final class OpenFile {
         refuseClosedPosition();
         refuseWritingWhenOpenedOnlyToRead(EvaluationFailure.WRITE_ERROR);
         granted.require(HostService.FILES);
+        policies.requireOpenFile(port, seekable.path(), PolicyAccess.WRITE);
         return answerAcrossHost(() -> {
             String path = seekable.path();
             byte[] whole = files.readBytes(path);
