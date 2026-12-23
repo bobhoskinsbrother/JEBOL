@@ -10,9 +10,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jebol.testing.OnEachTarget.elsewhere;
+import static org.jebol.testing.OnEachTarget.expected;
+import static org.jebol.testing.OnEachTarget.on;
+import static org.jebol.testing.TestTarget.DESKTOP_WINDOWS;
 
 class CallNativeTest {
 
@@ -102,8 +107,37 @@ class CallNativeTest {
             Recorded port = new Recorded();
             answerTo(makeAnInterpreterReaching(true, port), """
                     call %/bin/ls""");
-            assertThat(port.asked.command()).containsExactly("/bin/ls");
+            assertThat(port.asked.command())
+                    .containsExactly(expected(on(DESKTOP_WINDOWS, "\\\\bin\\ls"), elsewhere("/bin/ls")));
             assertThat(port.asked.isReadByShell()).isFalse();
+        }
+
+        private static List<String> commandAskedOfWindows(String source) {
+            Recorded port = new Recorded();
+            answerTo(Interpreter.createOn(
+                    AnInterpreter.portsWritingLocalFilesWith('\\').withProcesses(port),
+                    OutputPort.discard(),
+                    Bounds.standard().grant(HostService.PROCESSES)), source);
+            return port.asked.command();
+        }
+
+        @Test
+        @DisplayName("on Windows a file is handed over as Windows writes it, in a block or alone, and a string is left as it is")
+        void writesAFileAsWindowsDoes() {
+            assertThat(commandAskedOfWindows("""
+                    file: %/C/tools/run.cmd call [:file %a/b.r3 {%/c/d}]"""))
+                    .containsExactly("C:\\tools\\run.cmd", "a\\b.r3", "%/c/d");
+            assertThat(commandAskedOfWindows("""
+                    call %/C/tools/run.cmd""")).containsExactly("C:\\tools\\run.cmd");
+        }
+
+        @Test
+        @DisplayName("on Windows a file alone whose name has a space in it is quoted, so it is one program and no arguments")
+        void quotesALoneFileWithASpace() {
+            assertThat(commandAskedOfWindows("""
+                    call %/C/My%20tools/run.cmd""")).containsExactly('"' + "C:\\My tools\\run.cmd" + '"');
+            assertThat(commandAskedOfWindows("""
+                    call [%"/C/My tools/run.cmd"]""")).containsExactly('"' + "C:\\My tools\\run.cmd" + '"');
         }
 
         @Test

@@ -270,7 +270,7 @@ public final class LibContext {
         registerNative(new GetEnvNative(grantedServices));
         registerNative(new SetEnvNative(grantedServices));
         registerNative(new ListEnvNative(grantedServices));
-        registerNative(new CallNative(grantedServices));
+        registerNative(new CallNative(grantedServices, localFileConvention));
         registerNative(new BrowseNative(grantedServices));
         registerNative(new EvokeNative());
         registerNative(new RequestFileNative(grantedServices));

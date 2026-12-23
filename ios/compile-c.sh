@@ -29,6 +29,10 @@ case "$target-$(uname -s)" in
         libraries=(-lm -lcrypto -ldl)
         ;;
 esac
+if grep -aEn '\\u00[89][0-9A-Fa-f]' "$generated/strings.c" >&2; then
+    echo "compile-c.sh: Apple's compiler refuses U+0080 to U+009F in a string. A pattern with a range ending at \\x7F writes one." >&2
+    exit 1
+fi
 objects=$output.objects
 rm -rf "$objects" && mkdir -p "$objects"
 sed -n 's/^#include "\(.*\.c\)"$/\1/p' "$generated/all.c" > "$objects/files.txt"
