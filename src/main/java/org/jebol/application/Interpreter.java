@@ -121,6 +121,7 @@ public final class Interpreter {
         bounds.extensions().stream().map(installation::installAndReport).forEach(reports::add);
         this.extensionReports = List.copyOf(reports);
         handFilesystemAndScreenTheirWork();
+        this.ports.files().fetchThrough(new UrlFetching(evaluator, systemContext)::fetch);
         evaluator.symbols().startCountingSessionReads();
     }
 

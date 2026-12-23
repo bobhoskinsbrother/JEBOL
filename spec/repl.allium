@@ -447,9 +447,10 @@ rule AScriptRunsInItsOwnDirectory {
         system_options_args() = run.arguments
 }
 
--- A script given by url has no directory of its own, so it runs in the one the
--- command was given in, and relative file paths count from there. What it can
--- tell about itself names the url it came from.
+-- A script given by url runs in the directory the command was given in, with
+-- the files beside it at its url lying under that directory's own: see
+-- AUrlScriptFindsItsOwnFilesAtItsUrl. What it can tell about itself names the
+-- url it came from.
 --
 -- Everything else a local script gets, it gets too: the fetch is a secure one,
 -- so the machine's authorities decide whether it happens; the header is read;
@@ -468,6 +469,64 @@ rule AScriptMayComeFromAUrl {
         system_options_args() = run.arguments
         the_script_is_fetched_over_a_secure_connection(run.path)
         its_header_is_read_and_its_needs_imported()
+}
+
+-- The directory a url script was fetched from is its root. A relative path
+-- names the file at that place under the root, whichever way the script asks:
+-- DO, LOAD, READ, IMPORT or a file in its NEEDS. A script fetched from a
+-- directory below the root counts its own relative paths from its own url.
+--
+-- A script the url has is only ever the url's. `do %part.reb` with a
+-- `part.reb` in the directory the command was given in runs the one the script
+-- was written with, so what lies about on the machine cannot stand in for it.
+-- One the url has not got, such as one the script wrote itself, is the
+-- machine's. Only the server saying there is no such file counts as not having
+-- it: a failure to ask is an error, and never a reason to run the local one.
+rule AUrlScriptFindsItsOwnFilesAtItsUrl {
+    when: a_url_script_names(run, path)
+    requires: is_relative(path)
+    requires: is_a_script_served_at(the_url_of(run, path))
+    requires: is_inside(the_url_root(run), the_url_of(run, path))
+
+    ensures: the_file_reached(run, path) = the_file_served_at(the_url_of(run, path))
+}
+
+-- Anything else is looked for on the machine first and at the url after it, as
+-- a packaged app looks in its store and then in what it carries. So a script
+-- that saves `%notes.txt` reads its own copy back.
+rule AUrlScriptReadsItsOwnCopyOfDataFirst {
+    when: a_url_script_names(run, path)
+    requires: is_relative(path)
+    requires: not is_a_script_served_at(the_url_of(run, path))
+    requires: is_inside(the_url_root(run), the_url_of(run, path))
+
+    ensures:
+        the_file_reached(run, path) = local_file_or_else_the_file_served_at(path, the_url_of(run, path))
+}
+
+-- Nothing is ever sent to the url: a write, a delete and a rename are the
+-- machine's, and one that would put a local file in a script's place is
+-- refused.
+rule AUrlScriptWritesOnThisMachine {
+    when: a_url_script_writes(run, path, contents)
+    requires: is_relative(path)
+    requires: not is_a_script_served_at(the_url_of(run, path))
+
+    ensures: the_local_directory_holds(the_directory_the_command_was_given_in(), path, contents)
+    ensures: nothing_is_sent_to(the_url_root(run))
+}
+
+-- The root cannot be left, whatever the script that asks: a relative path that
+-- climbs above it is refused before anything is requested, and the error can
+-- be caught and names the url. A url the script writes out in full is the
+-- script choosing, and is left alone.
+rule AUrlScriptCannotClimbAboveItsRoot {
+    when: a_url_script_names(run, path)
+    requires: is_relative(path)
+    requires: not is_inside(the_url_root(run), the_url_of(run, path))
+
+    ensures: CallFails(error: security, arg1: the_url_of(run, path))
+    ensures: nothing_is_requested()
 }
 
 -- A url that cannot be fetched is a failure the way a path that is not there

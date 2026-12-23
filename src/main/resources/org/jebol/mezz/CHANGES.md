@@ -171,9 +171,11 @@ the prelude instead.
   source. Keep these edits and the upstream copyright and licence notices
   when taking a newer copy.
 - **`sys-start.reb`** runs a script given as an https url through the same path
-  as a file: header, `system/script`, NEEDS, module or script, QUIT. A url has
-  no directory to run in and no local file to check, so those two steps are the
-  file's alone. Keep the edit, or `jebol https://...` stops being a script.
+  as a file: header, `system/script`, NEEDS, module or script, QUIT. It runs in
+  the directory the command was given in, and `FilesBesideUrlScript` lays the
+  files at its url under that one, so changing directory and checking for a
+  local file are the file's alone. Keep the edit, or `jebol https://...` stops
+  being a script.
 - **`codec-der.reb`, `codec-utc-time.reb` and `codec-crt.reb`** decode
   GENERALIZED_TIME as well as UTC_TIME, which X.509 permits for a certificate's
   validity. A real 3.22.5 stops at the first GeneralizedTime and loses

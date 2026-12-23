@@ -20,6 +20,7 @@ import org.jebol.adapter.host.WindowsAppRegistration;
 import org.jebol.application.Bounds;
 import org.jebol.application.Conclusion;
 import org.jebol.application.DriveLetterFiles;
+import org.jebol.application.FilesBesideUrlScript;
 import org.jebol.domain.eval.LocalFileConvention;
 import org.jebol.domain.eval.RebolVersion;
 import org.jebol.adapter.host.FileSystemPort;
@@ -212,16 +213,16 @@ public final class Repl {
                 ? "/" + firingsScript.orElse(script).replaceFirst("^/+", "")
                 : findAppsEntry(script)));
         boolean anythingWasAsked = asked.script().isPresent() || !asked.flags().isEmpty();
+        CommandLine commandLine = new CommandLine(asked, startedIn, root);
         Interpreter interpreter = buildInterpreter(arguments, out, output, console, anythingWasAsked, root,
-                background.port(), notifications, location, camera);
+                commandLine.findUrlScript(), background.port(), notifications, location, camera);
         interpreter.declareApp(declared);
         console.whenEscaped(interpreter::escape);
         console.askWhetherEscaped(interpreter::isEscaping);
         if (trapsCtrlC) {
             CtrlCTrap.onInterrupt(interpreter::escape);
         }
-        return new CommandLine(asked, startedIn, root)
-                .runThrough(interpreter, console, out, errors);
+        return commandLine.runThrough(interpreter, console, out, errors);
     }
 
     private static int uninstall(PackagedApp app, PrintStream out, PrintStream errors) {
@@ -286,12 +287,13 @@ public final class Repl {
 
     private static Interpreter buildInterpreter(String[] arguments, PrintStream out, StreamOutput output,
                                                 ConsolePort console, boolean anythingWasAsked, Path root,
+                                                Optional<FilesBesideUrlScript.Place> urlScript,
                                                 BackgroundPort background, NotificationPort notifications,
                                                 LocationPort location, CameraPort camera) {
         Bounds bounds = grantEveryHostService().withoutTimeLimit();
         ProcessEnvironment environment = new ProcessEnvironment();
         Interpreter interpreter = Interpreter.createOn(
-                portsFor(bounds, arguments, out, anythingWasAsked, root, environment, console)
+                portsFor(bounds, arguments, out, anythingWasAsked, root, urlScript, environment, console)
                         .withBackground(background)
                         .withNotifications(notifications)
                         .withLocation(location)
@@ -305,14 +307,25 @@ public final class Repl {
             Bounds bounds, String[] arguments, PrintStream out,
             boolean anythingWasAsked, Path root, ProcessEnvironment environment, ConsolePort console) {
 
+        return portsFor(bounds, arguments, out, anythingWasAsked, root, Optional.empty(), environment, console);
+    }
+
+    private static HostPorts portsFor(
+            Bounds bounds, String[] arguments, PrintStream out, boolean anythingWasAsked, Path root,
+            Optional<FilesBesideUrlScript.Place> urlScript, ProcessEnvironment environment, ConsolePort console) {
+
         String cafile = readTrailingArgument(CAFILE_SWITCH, arguments);
         TerminalLending lending = console instanceof TerminalLending lends ? lends : TerminalLending.none();
         FileSystemPort store = FileSystemPort.rootFileSystem(root);
-        AppFiles files = PackagedApp.readFrom(arguments)
+        AppFiles onThisMachine = PackagedApp.readFrom(arguments)
                 .<AppFiles>map(packaged -> new PackagedFiles(packaged, store))
                 .orElseGet(() -> isWindowsWholeMachine(root)
                         ? new WindowsDrives(mountEveryDrive())
                         : new PlainFiles(store));
+        AppFiles files = urlScript
+                .<AppFiles>map(place -> new UrlScriptFiles(onThisMachine,
+                        new FilesBesideUrlScript(onThisMachine.files(), place)))
+                .orElse(onThisMachine);
         HostPorts ports = hostServicesFor(bounds, files, environment,
                 isWholeMachine(root), new WakeablePause(), cafile, lending)
                 .withConsole(console);
@@ -320,11 +333,20 @@ public final class Repl {
         return chosen.isAskedFor() ? chosen.attachTo(ports, out, anythingWasAsked) : ports;
     }
 
-    private sealed interface AppFiles permits PlainFiles, PackagedFiles, WindowsDrives {
+    private sealed interface AppFiles permits PlainFiles, PackagedFiles, WindowsDrives, UrlScriptFiles {
 
         FilePort files();
 
         AppFiles copyInWorkingDirectory();
+    }
+
+    private record UrlScriptFiles(AppFiles onThisMachine, FilesBesideUrlScript files) implements AppFiles {
+
+        @Override
+        public AppFiles copyInWorkingDirectory() {
+            AppFiles copied = onThisMachine.copyInWorkingDirectory();
+            return new UrlScriptFiles(copied, files.copyOver(copied.files()));
+        }
     }
 
     private record WindowsDrives(DriveLetterFiles files) implements AppFiles {
@@ -425,6 +447,11 @@ public final class Repl {
     }
 
     private record CommandLine(RebolArguments arguments, String startedIn, Path root) {
+
+        private Optional<FilesBesideUrlScript.Place> findUrlScript() {
+            return arguments.script().filter(Repl::isAnHttpsUrl)
+                    .map(url -> new FilesBesideUrlScript.Place(url, asScriptSeesIt(Path.of(startedIn))));
+        }
 
         private int runThrough(Interpreter interpreter, CommandLineConsole console, PrintStream out, PrintStream errors) {
             tellItWhatWasAsked(interpreter);
