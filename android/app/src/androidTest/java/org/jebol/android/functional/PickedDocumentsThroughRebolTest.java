@@ -235,7 +235,7 @@ class PickedDocumentsThroughRebolTest {
         run(interpreter, "write %/picked/1/Docs/new.txt {made by the script}");
         run(interpreter, "make-dir %/picked/1/Docs/made/");
         run(interpreter, "write %/picked/1/Docs/made/inside.txt {deeper}");
-        run(interpreter, "rename %/picked/1/Docs/a.txt %b.txt");
+        run(interpreter, "rename %/picked/1/Docs/a.txt %/picked/1/Docs/b.txt");
 
         assertThat(contents(documents.resolve("Docs/new.txt"))).isEqualTo("made by the script");
         assertThat(contents(documents.resolve("Docs/made/inside.txt"))).isEqualTo("deeper");
@@ -265,7 +265,8 @@ class PickedDocumentsThroughRebolTest {
         pickFile("old.txt");
 
         Interpreter interpreter = app();
-        run(interpreter, "rename %/picked/1/old.txt %new.txt");
+        assertThat(run(interpreter, "e: try [rename %/picked/1/old.txt %new.txt] e/id")).isEqualTo("no-rename");
+        run(interpreter, "rename %/picked/1/old.txt %/picked/1/new.txt");
 
         assertThat(run(interpreter, "read/string %/picked/1/new.txt")).isEqualTo("\"kept\"");
         assertThat(run(app(), "read %/picked/1/")).isEqualTo("[%new.txt]");

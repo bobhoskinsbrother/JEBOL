@@ -429,6 +429,12 @@ gives for the same thing. That is `cannot-open` for a read or a write,
 desktop. A folder is never deleted while it holds anything, since
 `deleteDocument` would delete it whole.
 
+**RENAME needs the whole new path.** A new name without a folder is in the
+working folder, as in R3, and not beside the picked file. So
+`rename %/picked/1/old.txt %new.txt` is refused, because a picked file cannot
+be moved out of `/picked/`; `rename %/picked/1/old.txt %/picked/1/new.txt`
+renames it.
+
 **`request-password` was answered already.** The plan said all five dialogs
 refused. `request-password` did not: wherever the screen has a display, the
 core asks through the screen form it draws itself (decision 49), so on a

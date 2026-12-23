@@ -86,11 +86,14 @@ class JavaMachineTest {
         assertThat(Files.readString(launcher)).contains("--data '/srv/root/.jebol/'");
     }
 
-    private Path windowsLauncherIn(Path directory, Value launcher) throws IOException {
-        List<Path> written;
+    private static List<Path> filesEndingIn(String ending, Path directory) throws IOException {
         try (Stream<Path> files = Files.list(directory)) {
-            written = files.toList();
+            return files.filter(file -> file.toString().endsWith(ending)).toList();
         }
+    }
+
+    private Path windowsLauncherIn(Path directory, Value launcher) throws IOException {
+        List<Path> written = filesEndingIn(".cmd", directory);
         assertThat(written).hasSize(1);
         assertThat(List.of(launcher)).first().isInstanceOf(FileValue.class);
         assertThat(((FileValue) launcher).text()).isEqualTo(
@@ -118,14 +121,28 @@ class JavaMachineTest {
     @Test
     @DisplayName("and a percent sign in what it names is doubled, so cmd reads it as itself")
     void doublesAPercentSignOnWindows(@TempDir Path directory) throws IOException {
-        JavaMachine machine = machineWith("java.io.tmpdir", directory.toString(), "java.class.path", "lib%1.jar",
+        JavaMachine machine = machineWith("java.io.tmpdir", directory.toString(), "java.class.path", "lib.jar",
                 "file.separator", "\\");
 
         Path launcher = windowsLauncherIn(directory, machine.launcherFor("/srv/100%/", ""));
 
-        assertThat(Files.readString(launcher))
-                .contains("lib%%1.jar")
-                .contains("--root \"/srv/100%%/\"");
+        assertThat(Files.readString(launcher)).contains("--root \"/srv/100%%/\"");
+    }
+
+    @Test
+    @DisplayName("and the class path is in a file beside it that java reads, so cmd never sees a line too long for it")
+    void keepsTheClassPathOutOfTheCommandScript(@TempDir Path directory) throws IOException {
+        JavaMachine machine = machineWith("java.io.tmpdir", directory.toString(), "java.class.path", "lib%1.jar",
+                "file.separator", "\\");
+
+        Path launcher = windowsLauncherIn(directory, machine.launcherFor("/srv/root", ""));
+
+        assertThat(Files.readString(launcher)).doesNotContain("lib%").contains("""
+                "@%~dpn0.classpath" org.jebol""");
+        Path classPath = directory.resolve(launcher.getFileName().toString().replace(".cmd", ".classpath"));
+        String library = Path.of("lib%1.jar").toAbsolutePath().toString().replace("\\", "\\\\");
+        assertThat(filesEndingIn(".classpath", directory)).containsExactly(classPath);
+        assertThat(Files.readString(classPath).strip()).isEqualTo("-cp '%s'".formatted(library).replace('\'', '"'));
     }
 
     @Test

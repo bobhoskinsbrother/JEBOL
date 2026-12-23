@@ -128,7 +128,7 @@ fails without the fix.
 | Whois, rdap, daytime, Spotify, thru-cache | `TheWhoisSchemeFromTheSourceTest`, `ARegistryNamesOnlyItsOwnKindTest`, `TheDaytimeModuleFromTheSourceTest`, `TheSpotifySignInTest`, `TheThruCacheFunctionsFromTheSourceTest` |
 | Decoders and the scanner | `scripts/fuzz-bytes.py`, `APictureStatingAnImpossibleSizeTest`, `BytesAfterTheValueReadNeedNotBeTextFromTheSourceTest` |
 | SECURE and the grants | `APolicyCannotBeLiftedByWhatItConfinesTest`, `SecurityPoliciesFromTheSourceTest`, `ImageIsHeldToThePolicyTest`, `WhatAScriptMayTouchEndToEndTest` |
-| Arguments of programs | `AnArgumentOnWindowsStaysOneArgumentTest`, `AnArgumentReachesTheChildWholeTest` |
+| Arguments of programs | `AnArgumentOnWindowsStaysOneArgumentTest`, `AnArgumentReachesTheChildWholeTest`, `ALongClassPathKeepsEachArgumentWholeTest`, `ABatchFileGivenTooMuchRunsNoneOfItTest` |
 | What the system is given: notifications, timers, the app's socket | `TheLinuxNotificationsTest`, `AScriptKeepsRunningAndIsRunLaterTest`, `AFiringReachesTheRunningAppThroughItsSocketTest` |
 | Randomness and passwords in errors | `RandomSecureCannotBePredictedTest`, `APasswordInAnAddressStaysOutOfErrorsTest` |
 | The C on iOS | `nativeRuntimeTests`, which runs JEBOL's own C under the address and undefined-behaviour sanitizers on Linux |

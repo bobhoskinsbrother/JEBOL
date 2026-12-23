@@ -8,6 +8,7 @@ import org.jebol.domain.value.Value;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -20,6 +21,8 @@ public final class JavaMachine implements MachinePort {
     private static final String ROOT_SWITCH = "--root";
     private static final String CONSOLE = "org.jebol.adapter.cli.Repl";
     private static final char WINDOWS_SEPARATOR = '\\';
+    private static final String CLASS_PATH_FILE_ENDING = ".classpath";
+    private static final String CLASS_PATH_FILE_BESIDE_SCRIPT = "\"@%~dpn0" + CLASS_PATH_FILE_ENDING + "\"";
 
     private final PropertiesMachine reported;
 
@@ -62,13 +65,16 @@ public final class JavaMachine implements MachinePort {
         try {
             Path launcher = Files.createTempFile(Path.of(property("java.io.tmpdir")), "jebol-boot",
                     onWindows ? ".cmd" : ".sh");
+            launcher.toFile().deleteOnExit();
             Files.writeString(launcher, onWindows
                     ? writeCommandScript(root, dataDirectory)
                     : writeLauncherScript(root, dataDirectory));
+            if (onWindows) {
+                writeClassPathBeside(launcher);
+            }
             if (!ExecutableFile.markRunnable(launcher.toFile())) {
                 return NoneValue.none();
             }
-            launcher.toFile().deleteOnExit();
             return FileValue.of(LocalFileConvention.forSeparator(fileSeparator())
                     .readLocalPath(launcher.toString())
                     .orElse(launcher.toString().replace('\\', '/')));
@@ -90,11 +96,24 @@ public final class JavaMachine implements MachinePort {
     }
 
     private String writeCommandScript(String root, String dataDirectory) {
-        String startingJava = "@\"" + findJvm()
-                + "\" -Djava.awt.headless=true --enable-native-access=ALL-UNNAMED -cp \"" + makeClasspathAbsolute()
-                + "\" " + CONSOLE + " " + ROOT_SWITCH + " \"" + doubleTrailingBackslashes(root) + "\""
+        String java = "@\"" + findJvm() + "\" -Djava.awt.headless=true --enable-native-access=ALL-UNNAMED ";
+        String console = " " + CONSOLE + " " + ROOT_SWITCH + " \"" + doubleTrailingBackslashes(root) + "\""
                 + writeDataSwitch(doubleTrailingBackslashes(dataDirectory));
-        return startingJava.replace("%", "%%") + " %*\r\n@exit /b %errorlevel%\r\n";
+        return java.replace("%", "%%") + CLASS_PATH_FILE_BESIDE_SCRIPT + console.replace("%", "%%")
+                + " %*\r\n@exit /b %errorlevel%\r\n";
+    }
+
+    private void writeClassPathBeside(Path launcher) throws IOException {
+        String name = launcher.getFileName().toString();
+        Path beside = launcher.resolveSibling(
+                name.substring(0, name.lastIndexOf('.')) + CLASS_PATH_FILE_ENDING);
+        beside.toFile().deleteOnExit();
+        Files.write(beside, ("-cp \"" + makeClasspathAbsolute().replace("\\", "\\\\") + "\"\r\n")
+                .getBytes(encodingJavaReadsArgumentsIn()));
+    }
+
+    private static Charset encodingJavaReadsArgumentsIn() {
+        return Charset.forName(System.getProperty("native.encoding"));
     }
 
     private static String doubleTrailingBackslashes(String quoted) {
