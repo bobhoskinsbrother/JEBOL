@@ -4,10 +4,16 @@ var jebol = null;
 
 onmessage = function (event) {
   var said = event.data;
+  if (said && said.type === 'run-app') {
+    jebolReadEntry().then(function (source) {
+      jebol.runApp(source, jebolApp.colour || null, jebolApp.look || null);
+    }).catch(function (problem) {
+      self.postMessage({ type: 'failed', text: problem.message });
+    });
+    return;
+  }
   if (said && typeof said.run === 'string') {
-    if (jebol && said.app) {
-      jebol.runApp(said.run, said.app.colour || null, said.app.look || null);
-    } else if (jebol) {
+    if (jebol) {
       jebol.runScript(said.run);
     } else {
       self.postMessage({ type: 'failed', text: 'the interpreter was not ready to run a script' });

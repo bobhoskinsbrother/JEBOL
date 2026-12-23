@@ -3,7 +3,6 @@
   const screen = new JebolScreen(canvas);
   const loading = new JebolLoading(document.getElementById('loading'));
   const pageOpenedAt = performance.now();
-  const app = fetch('app.json').then(response => response.json());
 
   let unfinished = '';
 
@@ -24,19 +23,6 @@
 
   function postToWorker(fields) {
     worker.postMessage(fields);
-  }
-
-  function storeAppFiles(names) {
-    return Promise.all(names.map(name =>
-        fetch(name).then(response => response.text()).then(text =>
-            postToWorker({ type: 'file', path: name, text: text }))));
-  }
-
-  function runTheApp() {
-    app.then(described => storeAppFiles(described.files)
-        .then(() => fetch(described.entry))
-        .then(response => response.text())
-        .then(source => postToWorker({ run: source, app: { colour: described.colour, look: described.look } })));
   }
 
   const asks = new JebolAsks({ answer: postToWorker, tell: postToWorker, key: postToWorker });
@@ -62,7 +48,7 @@
     } else if (said.type === 'booted') {
       print('booted in ' + Math.round(performance.now() - pageOpenedAt) + ' ms\n');
       loading.say('Starting the app');
-      runTheApp();
+      postToWorker({ type: 'run-app' });
     } else if (said.type === 'loaded') {
       print('worker loaded in ' + said.loadMs + ' ms and started the interpreter in '
           + said.mainMs + ' ms\n');

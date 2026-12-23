@@ -144,18 +144,6 @@ final class PageEvent {
                 .findFirst();
     }
 
-    boolean isFile() {
-        return eventFields.text("type").filter("file"::equals).isPresent();
-    }
-
-    Optional<String> readFileName() {
-        return eventFields.text("path");
-    }
-
-    Optional<String> readFileText() {
-        return eventFields.text("text");
-    }
-
     int width() {
         return eventFields.readWholeNumber("wide").orElseThrow();
     }

@@ -7,12 +7,12 @@ import org.jebol.application.Bounds;
 import org.jebol.application.DefaultFont;
 import org.jebol.application.Extension;
 import org.jebol.application.Interpreter;
+import org.jebol.application.LayeredFiles;
 import org.jebol.application.MemoryFiles;
 import org.jebol.application.OneSurfaceScreen;
 import org.jebol.application.ThreadPause;
 import org.jebol.application.WebExtensionProvider;
 import org.jebol.domain.host.DeclaredApp;
-import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.Fired;
 import org.jebol.domain.host.Firing;
 import org.jebol.domain.host.HistoryEntry;
@@ -24,7 +24,6 @@ import org.teavm.jso.JSBody;
 import org.teavm.jso.core.JSPromise;
 import org.teavm.jso.function.JSConsumer;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -51,7 +50,8 @@ final class WorkerSession implements PageViewer {
 
     WorkerSession(SiteExtensions allowed) {
         WorkerRoundTrip page = new WorkerRoundTrip();
-        files = new PickedFiles(new MemoryFiles(BrowserStore.openForPage()), PICK_FOLDER, page);
+        files = new PickedFiles(new LayeredFiles(new MemoryFiles(BrowserStore.openForPage()),
+                CarriedAppFiles.fetchedByWorker()), PICK_FOLDER, page);
         midi = new PageMidiDevices(page, this::takePostedLines);
         background = new WebBackground(page);
         notifications = new PageNotifications(page);
@@ -197,8 +197,6 @@ final class WorkerSession implements PageViewer {
             camera.take(said);
         } else if (said.isFiring()) {
             said.readFiring().ifPresent(background::hear);
-        } else if (said.isFile()) {
-            said.readFileName().ifPresent(name -> said.readFileText().ifPresent(text -> storeHandedFile(name, text)));
         } else if (said.isArrival() || said.isMove()) {
             said.reportHistory(screen.navigation());
         } else if (said.isPointer()) {
@@ -224,18 +222,6 @@ final class WorkerSession implements PageViewer {
     @Override
     public void showTitle(String title) {
         postToPage(history.title(title));
-    }
-
-    private void storeHandedFile(String name, String text) {
-        try {
-            int lastSlash = name.lastIndexOf('/');
-            if (lastSlash > 0) {
-                files.makeDirectory(name.substring(0, lastSlash), true);
-            }
-            files.write(name, text.getBytes(StandardCharsets.UTF_8));
-        } catch (FilePort.Denied refused) {
-            say("failed", "the page's file " + name + " would not go in: " + refused.getMessage());
-        }
     }
 
     private void relayPrinted(String text) {

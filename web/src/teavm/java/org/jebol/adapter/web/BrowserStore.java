@@ -75,7 +75,7 @@ final class BrowserStore implements MemoryFiles.Store {
         return array;
     }
 
-    private static byte[] asBytes(Int8Array octets) {
+    static byte[] asBytes(Int8Array octets) {
         byte[] bytes = new byte[octets.getLength()];
         for (int at = 0; at < bytes.length; at++) {
             bytes[at] = octets.get(at);
