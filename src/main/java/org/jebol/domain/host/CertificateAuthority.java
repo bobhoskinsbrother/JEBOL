@@ -16,6 +16,8 @@ import java.util.Optional;
  */
 public interface CertificateAuthority {
 
+    int MOST_CERTIFICATES_SENT = 10;
+
     ChainVerdict judge(List<byte[]> chain);
 
     default Optional<CertificateMistrust> findMistrust(String hostName, List<byte[]> chain) {

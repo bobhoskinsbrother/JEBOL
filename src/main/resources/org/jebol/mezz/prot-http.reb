@@ -199,6 +199,14 @@ http-awake: func [event /local port http-port state awake res][
 					][
 						throw-http-error http-port "Server closed connection"
 					][
+						if all [
+							state/connection/spec/scheme = 'tls
+							object? state/connection/extra
+							state/connection/extra/cut-short
+						][
+							throw-http-error http-port form state/connection/extra/cut-short
+							return true
+						]
 						;set state to CLOSE so the WAIT loop in 'sync-op can be interrupted --Richard
 						state/state: 'ready
 						any [

@@ -485,6 +485,41 @@ rule ACookieIsSentWhereItBelongs {
         those_kept_for(run, host(request.address), path(request.address), scheme(request.address))
 }
 
+-- A reply with no declared length ends when its connection does. Over https
+-- that is believed only when the server ended the TLS session; a connection
+-- that just goes may have been cut on the way, and is an error.
+rule AReplyCutShortIsNotWhole {
+    when: a_reply_ends_with_its_connection(run, port, reply)
+    requires: fewer_bytes_than_declared(reply)
+        or last_chunk_missing(reply)
+        or (scheme(port) = "https" and cut_short(port))
+
+    ensures: the_script_gets(access_error("protocol"))
+}
+
+-- The websocket client holds a server to the same limits: max-header for the
+-- answer to its handshake and max-content for a message, whole or in
+-- fragments. A frame's length is refused when its first bit is set.
+rule AWebsocketMessageIsReadOnlySoFar {
+    when: a_message_arrives(run, port, message)
+    requires: length(message) > port.spec.max_content
+        or not is_a_length(declared_length(message))
+
+    ensures: the_script_gets(access_error("protocol"))
+    ensures: the_connection_is_closed(port)
+}
+
+-- What it sends to open the socket is only what was asked: a line break in the
+-- address is sent escaped, and one in the host is refused before connecting.
+-- The key is sixteen bytes and each mask four, all from RANDOM/SECURE.
+rule AWebsocketOpensWithOnlyWhatWasAsked {
+    when: script_opens_a_websocket(run, address)
+    requires: holds_a_control_character(host(address))
+
+    ensures: the_script_gets(access_error("protocol"))
+    ensures: nothing_is_sent_to(address)
+}
+
 ------------------------------------------------------------
 -- Pictures
 ------------------------------------------------------------

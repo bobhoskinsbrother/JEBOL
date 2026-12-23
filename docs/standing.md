@@ -45,7 +45,24 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   curves, finite-field Diffie-Hellman, servers asking for a client certificate,
   Ed25519, 8192-bit RSA and Unicode hosts all read here and fail in a real
   3.22.5, and a chain sent out of order or with its leaf twice reads in both.
+  A certificate issued for something other than a server is refused, and so is
+  an RSA key under 1,024 bits, a chain of more than ten, and any TLS before 1.2.
+  Whether a certificate has been revoked is not checked.
   Decisions 43 and 65, finding 222.
+- **`random/secure` draws from the system's secure randomness, where R3's is
+  the same numbers in every run, on purpose.** R3 passes each number of
+  `random`'s own generator through SHA-1, and that generator starts from one
+  fixed seed, so anybody can work out the numbers of a program that sets none.
+  `random/seed` has no effect on `random/secure` here. `random` alone still
+  gives R3's numbers. `RandomSecureCannotBePredictedTest`.
+- **The websocket client believes less of a server than R3's does, on
+  purpose.** The answer to the handshake stops at 65,536 bytes and a message, in
+  one frame or many, at 256 MB; `max-header` and `max-content` in
+  `system/schemes/ws/spec` change that. The address is sent escaped, with its
+  query, which R3 leaves out; its key and masks come from `random/secure`. An
+  empty frame, a fragmented message, and one sent along with the handshake's
+  answer are read, where R3 raises an error, wakes too early and drops it.
+  `TheWebsocketClientWithstandsAHostileServerTest`.
 - **R3's listening TLS server answers clients here, and answers none in a real
   3.22.5.** Finding 237.
 - **The command line trusts the machine's authorities, and a certificate with
@@ -81,10 +98,14 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   server closes each connection. A redirect from https to http is refused, and
   one to another scheme, host or port gets no `Authorization`, `Cookie` or other
   header that could be a secret. A line break in a header's value is refused. A
-  cookie's `Secure`, `Path` and `Domain` are obeyed. Rebol's suite asserts none of
-  it. There is no list of public suffixes, so a server under `co.uk` can still
-  set a cookie for `co.uk`, and no limit on a slow reply's whole time, only 15
-  seconds between two arrivals. `TheHttpClientWithstandsAHostileServerTest`,
+  cookie's `Secure`, `Path` and `Domain` are obeyed. An https reply of no
+  declared length ends when the server ends the TLS session, where R3 waits and
+  then fails, and is an error if the connection goes without that, where R3 takes
+  it as whole; on iOS the two cannot be told apart, so it is taken as whole.
+  `AReplyOverHttpsIsWholeTest`. Rebol's suite asserts none of it. There is no
+  list of public suffixes, so a server under `co.uk` can still set a cookie for
+  `co.uk`, and no limit on a slow reply's whole time, only 15 seconds between two
+  arrivals. `TheHttpClientWithstandsAHostileServerTest`,
   `ARedirectNeverLeavesHttpsTest`.
 - **A module the build carries is read from the build at every import, where
   R3 saves a copy at the first and runs that from then on.** So a file of its

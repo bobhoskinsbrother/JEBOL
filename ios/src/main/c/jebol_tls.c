@@ -338,6 +338,7 @@ int32_t jebol_tls_connect(const void *ipv4, int32_t port, const void *host, int3
     nw_endpoint_t endpoint = nw_endpoint_create_host(address, port_text);
     nw_parameters_t parameters = nw_parameters_create_secure_tcp(^(nw_protocol_options_t tls) {
         sec_protocol_options_t options = nw_tls_copy_sec_protocol_options(tls);
+        sec_protocol_options_set_min_tls_protocol_version(options, tls_protocol_version_TLSv12);
         if (!is_address(slot->host)) sec_protocol_options_set_tls_server_name(options, slot->host);
         sec_protocol_options_set_verify_block(options,
             ^(sec_protocol_metadata_t metadata, sec_trust_t trust, sec_protocol_verify_complete_t complete) {
@@ -453,6 +454,7 @@ int32_t jebol_tls_listen(const void *ipv4, int32_t port, const void *pkcs12, int
     }
     nw_parameters_t parameters = nw_parameters_create_secure_tcp(^(nw_protocol_options_t tls) {
         sec_protocol_options_t options = nw_tls_copy_sec_protocol_options(tls);
+        sec_protocol_options_set_min_tls_protocol_version(options, tls_protocol_version_TLSv12);
         sec_protocol_options_set_local_identity(options, identity);
         sec_release(options);
     }, NW_PARAMETERS_DEFAULT_CONFIGURATION);

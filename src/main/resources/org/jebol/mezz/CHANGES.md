@@ -106,6 +106,8 @@ the prelude instead.
     `Path` and `Domain`.
   - **What is left on a connection** after a reply is dropped, so that it cannot
     answer the next request.
+  - **A reply of no declared length** is an error over https when the TLS port's
+    `cut-short` says the connection went before the server ended the session.
 - **`mezz-banner.reb`** identifies the JEBOL port and links to JEBOL's
   source. Keep these edits and the upstream copyright and licence notices
   when taking a newer copy.
@@ -139,14 +141,29 @@ the prelude instead.
   otherwise call a LAYOUT nothing defines. Keep the edit. It also adds
   SIZE-CLASS?, Android's three size classes for a window's width.
 
-And two outside this folder, because nowhere else records a borrowed file that
+And four outside this folder, because nowhere else records a borrowed file that
 differs from Rebol's:
 
 - **`modules/unicode-utils.reb`:** the checkout's copy closes its
   `make vector!` specification one bracket short, so no interpreter reads it;
   the bundled copy adds the missing bracket. Upstream's master had the same
-  fault on 2026-10-20. SuiteSelectionTest names this file and `httpd.reb` as the
+  fault on 2026-10-20. SuiteSelectionTest names the
   bundled modules allowed to differ. Check upstream before taking a newer copy.
+- **`modules/websocket.reb`,** version 0.3.0, hardened against a hostile server.
+  TheWebsocketClientWithstandsAHostileServerTest pins the edits.
+  - **New settings** in the scheme's spec: `max-header`, 65,536 bytes, for the
+    answer to the handshake, and `max-content`, 268,435,456 bytes, for a message
+    and for what is waiting to be read. Passing one closes the connection and
+    gives the port an `error` event, with the error in its context.
+  - **WS-DECODE** reads a frame with nothing in it, which raised an error, waits
+    for a masked frame that has only partly come, and refuses a length whose
+    first bit is set.
+  - **The request** escapes the path and query, sends the query, which was left
+    out, and refuses a host with a control character. The key is sixteen bytes
+    and each mask four, all from RANDOM/SECURE, where the key was the time's
+    checksum.
+  - **A message in fragments** wakes its reader once it is whole, and one that
+    came with the answer to the handshake is kept.
 - **`modules/httpd.reb`,** version 0.9.4, hardened against a hostile client.
   HttpdWithstandsAHostileClientTest pins the edits.
   - **New settings:** `listen`, 127.0.0.1 unless given; `max-header`, 65,536

@@ -103,7 +103,7 @@ class WhatEachRemainingNativeDeclaresTest {
                 Arguments.of(new DoCallbackNative(), "do-callback", List.of()),
                 Arguments.of(new DoCommandsNative(), "do-commands", List.of()),
                 Arguments.of(new AccessOsNative(granted), "access-os", List.of("set")),
-                Arguments.of(new RandomAction(new Encodings(new JvmDigests()), new JvmDigests()), "random",
+                Arguments.of(new RandomAction(new Encodings(new JvmDigests())), "random",
                         List.of("seed", "secure", "only")));
     }
 
@@ -146,7 +146,7 @@ class WhatEachRemainingNativeDeclaresTest {
         void commentAndRandomNameNoType() {
             assertThat(new CommentNative().parametersAsWritten()).extracting(Parameter::name)
                     .containsExactly("value");
-            assertThat(new RandomAction(new Encodings(new JvmDigests()), new JvmDigests()).parametersAsWritten()).extracting(Parameter::name)
+            assertThat(new RandomAction(new Encodings(new JvmDigests())).parametersAsWritten()).extracting(Parameter::name)
                     .containsExactly("value");
         }
 
@@ -376,37 +376,6 @@ class WhatEachRemainingNativeDeclaresTest {
                 """)
         void theLargestLimitIsTwoToTheSixtySecond(String source, String expected) {
             assertThat(answerTo(source)).isEqualTo(expected);
-        }
-
-        @ParameterizedTest(name = "{0} is {1}")
-        @CsvSource(delimiter = '|', textBlock = """
-                random/seed 1 random/secure 100                    | 46
-                random/seed 1 random/secure 1                      | 1
-                random/seed 1 random/secure 0                      | 0
-                random/seed 1 random/secure -10                    | -6
-                random/seed 1 random/secure 4611686018427387905    | 1259905703715269341
-                random/seed 1 random/secure 9223372036854775807    | 5871591722142657246
-                random/seed 1 random/secure -9223372036854775808   | -5871591722142657246
-                random/seed 1 random/secure 1.0                    | 0.31829962505474868
-                random/seed 1 random/secure 100%                   | 31.829962505474868%
-                random/seed 1 random/secure 1.2.3                  | 1.255.3
-                random/seed 1 random/secure 10x20                  | 6x10
-                random/seed 1 random/secure 1:00                   | 0:42:02.142657246
-                random/seed 1 random/secure true                   | #(true)
-                random/seed 1 random/secure [1 2 3 4 5]            | [4 3 1 5 2]
-                random/seed 1 random/secure/only [1 2 3 4 5]       | 2
-                random/seed 1 random/secure {abcdef}               | "beadcf"
-                random/seed 1 random/secure/only {abcdef}          | #"f"
-                """)
-        void secureHashesEachDrawTheWayTheCDoes(String source, String expected) {
-            assertThat(Molder.moldAll(AnInterpreter.create().run(source).value())).isEqualTo(expected);
-        }
-
-        @Test
-        @DisplayName("random/secure draws differently from random after the same seed")
-        void secureIsNotThePlainDraw() {
-            assertThat(answerTo("random/seed 1 a: random 100 random/seed 1 b: random/secure 100 a = b"))
-                    .isEqualTo("#(false)");
         }
     }
 

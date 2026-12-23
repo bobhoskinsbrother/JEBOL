@@ -1406,9 +1406,8 @@ browser's digest methods are those four and the rest (`md5`, `sha224`, the
 SHA-3 sizes) are not in `system/catalog/checksums` there and are refused
 `invalid-arg` by name. The checksum port reads a file through the port's
 running digest; the browser's keeps the bytes and digests them when asked,
-because crypto.subtle cannot be fed a piece at a time. `random/secure`'s
-SHA-1 goes through the same port. JEBOL's own Java digests (RIPEMD-160,
-xxHash, MD4) are unchanged and work everywhere.
+because crypto.subtle cannot be fed a piece at a time. JEBOL's own Java
+digests (RIPEMD-160, xxHash, MD4) are unchanged and work everywhere.
 
 **And its refusals are ordinary REBOL errors, not host exceptions.** A
 method the host has not got raises `feature-na` from the port's own refusal,

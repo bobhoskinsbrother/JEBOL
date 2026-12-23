@@ -4,7 +4,6 @@ import org.jebol.domain.eval.actions.*;
 import org.jebol.domain.eval.natives.*;
 
 import org.jebol.domain.eval.ports.Ports;
-import org.jebol.domain.host.DigestPort;
 import org.jebol.domain.value.*;
 
 import java.util.ArrayList;
@@ -21,16 +20,14 @@ public final class LibContext {
     private final GrantedServices grantedServices;
     private final Ports ports;
     private final Encodings encodings;
-    private final DigestPort digests;
     private final LocalFileConvention localFileConvention;
 
     public LibContext(BootDeclarations declarations, GrantedServices grantedServices, Ports ports,
-            Encodings encodings, DigestPort digests, LocalFileConvention localFileConvention) {
+            Encodings encodings, LocalFileConvention localFileConvention) {
         this.declarations = declarations;
         this.grantedServices = grantedServices;
         this.ports = ports;
         this.encodings = encodings;
-        this.digests = digests;
         this.localFileConvention = localFileConvention;
         registerConstants();
         registerDatatypesAndTypesets();
@@ -98,7 +95,7 @@ public final class LibContext {
         registerAction(new ComplementAction());
         registerAction(new AbsoluteAction());
         registerAction(new RoundAction());
-        registerAction(new RandomAction(encodings, digests));
+        registerAction(new RandomAction(encodings));
         registerAction(new IsOddAction());
         registerAction(new IsEvenAction());
         registerAction(new HeadAction(grantedServices));

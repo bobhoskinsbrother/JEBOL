@@ -26,12 +26,24 @@ record ParsedCertificate(
         boolean isAuthority,
         int mostAuthoritiesBelow,
         PublicKeyInfo key,
-        VouchedNames names) {
+        VouchedNames names,
+        Usage usage) {
 
     static final int NO_LIMIT = -1;
 
+    private static final String SERVER_AUTHENTICATION = "1.3.6.1.5.5.7.3.1";
+    private static final String ANY_PURPOSE = "2.5.29.37.0";
+
     private static final String BASIC_CONSTRAINTS = "2.5.29.19";
     private static final String ALTERNATIVE_NAMES = "2.5.29.17";
+    private static final String KEY_USAGE = "2.5.29.15";
+    private static final String NAME_CONSTRAINTS = "2.5.29.30";
+    private static final String CERTIFICATE_POLICIES = "2.5.29.32";
+    private static final String EXTENDED_KEY_USAGE = "2.5.29.37";
+    private static final Set<String> UNDERSTOOD = Set.of(
+            BASIC_CONSTRAINTS, ALTERNATIVE_NAMES, KEY_USAGE, CERTIFICATE_POLICIES, EXTENDED_KEY_USAGE);
+    private static final Set<String> PURPOSES_OF_A_SERVER = Set.of(SERVER_AUTHENTICATION, ANY_PURPOSE);
+    private static final int KEY_CERT_SIGN = 0x04;
     private static final int EXPLICIT_VERSION = 0;
     private static final int EXTENSIONS = 3;
     private static final int DNS_NAME = 2;
@@ -41,6 +53,10 @@ record ParsedCertificate(
     private static final int UTC_TIME_CENTURY_SPLIT = 50;
 
     record PublicKeyInfo(String algorithm, Optional<String> curve, byte[] keyOctets) {
+    }
+
+    record Usage(boolean maySignCertificates, boolean mayServe, boolean isUnderstood) {
+        static final Usage UNRESTRICTED = new Usage(true, true, true);
     }
 
     static Optional<ParsedCertificate> read(byte[] encoded) {
@@ -82,7 +98,28 @@ record ParsedCertificate(
         return new ParsedCertificate(encoded, signed.whole(), Lists.first(algorithmParts).objectIdentifier(),
                 parameters, signature, issuer, subject,
                 readTime(validity.child(0)), readTime(validity.child(1)),
-                constraints.isAuthority, constraints.mostBelow, key, names);
+                constraints.isAuthority, constraints.mostBelow, key, names,
+                extensions.map(ParsedCertificate::readUsage).orElse(Usage.UNRESTRICTED));
+    }
+
+    private static Usage readUsage(DerElement wrapper) {
+        boolean maySignCertificates = findExtension(wrapper, KEY_USAGE)
+                .map(octets -> DerElement.readWhole(octets).expect(DerElement.BIT_STRING).contents())
+                .map(bits -> bits.length > 1 && (bits[1] & KEY_CERT_SIGN) != 0)
+                .orElse(true);
+        boolean mayServe = findExtension(wrapper, EXTENDED_KEY_USAGE)
+                .map(octets -> DerElement.readWhole(octets).expect(DerElement.SEQUENCE).children().stream()
+                        .anyMatch(purpose -> PURPOSES_OF_A_SERVER.contains(purpose.objectIdentifier())))
+                .orElse(true);
+        boolean isUnderstood = readExtensionList(wrapper).stream().noneMatch(ParsedCertificate::isDemandNotUnderstood);
+        return new Usage(maySignCertificates, mayServe, isUnderstood);
+    }
+
+    private static boolean isDemandNotUnderstood(DerElement extension) {
+        List<DerElement> parts = extension.expect(DerElement.SEQUENCE).children();
+        String identifier = Lists.first(parts).objectIdentifier();
+        boolean isCritical = parts.size() > 2 && parts.get(1).expect(DerElement.BOOLEAN).contents()[0] != 0;
+        return identifier.equals(NAME_CONSTRAINTS) || isCritical && !UNDERSTOOD.contains(identifier);
     }
 
     private record Constraints(boolean isAuthority, int mostBelow) {

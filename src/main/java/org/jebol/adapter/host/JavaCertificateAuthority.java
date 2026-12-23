@@ -20,6 +20,7 @@ import java.security.cert.PKIXCertPathBuilderResult;
 import java.security.cert.TrustAnchor;
 import java.security.cert.X509CertSelector;
 import java.security.cert.X509Certificate;
+import java.security.interfaces.RSAPublicKey;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -37,6 +38,9 @@ public final class JavaCertificateAuthority implements CertificateAuthority {
     private static final int IP_ADDRESS = 7;
     private static final int MOST_AUTHORITIES_BETWEEN_LEAF_AND_ROOT = 5;
     private static final int NOT_AN_AUTHORITY = -1;
+    private static final int FEWEST_RSA_BITS = 1024;
+    private static final String SERVER_AUTHENTICATION = "1.3.6.1.5.5.7.3.1";
+    private static final String ANY_PURPOSE = "2.5.29.37.0";
 
     private final Set<TrustAnchor> trustAnchors;
     private final Clock clock;
@@ -65,6 +69,9 @@ public final class JavaCertificateAuthority implements CertificateAuthority {
         if (chain.isEmpty()) {
             return new ChainVerdict.Mistrusted(CertificateMistrust.NO_CERTIFICATE);
         }
+        if (chain.size() > MOST_CERTIFICATES_SENT) {
+            return new ChainVerdict.Mistrusted(CertificateMistrust.BROKEN_CHAIN);
+        }
         Optional<X509Certificate> leaf = parse(Lists.first(chain));
         if (leaf.isEmpty() || leaf.get().getBasicConstraints() != NOT_AN_AUTHORITY) {
             return new ChainVerdict.Mistrusted(CertificateMistrust.BROKEN_CHAIN);
@@ -75,8 +82,14 @@ public final class JavaCertificateAuthority implements CertificateAuthority {
             return new ChainVerdict.Mistrusted(outOfDate.get());
         }
         Set<X509Certificate> candidates = parseEveryReadable(chain.subList(1, chain.size()));
-        if (isTrustAnchor(leaf.get()) || buildPathAt(now, leaf.get(), candidates).isPresent()) {
+        Set<X509Certificate> forServers = candidates.stream()
+                .filter(JavaCertificateAuthority::mayServe).collect(Collectors.toCollection(LinkedHashSet::new));
+        if (isTrustAnchor(leaf.get())
+                || mayServe(leaf.get()) && buildPathAt(now, leaf.get(), forServers).isPresent()) {
             return trustNamingWhatLeafVouchesFor(leaf.get());
+        }
+        if (buildPathAt(now, leaf.get(), candidates).isPresent()) {
+            return new ChainVerdict.Mistrusted(CertificateMistrust.WRONG_PURPOSE);
         }
         if (isSignatureByNamedIssuerBroken(leaf.get(), candidates)) {
             return new ChainVerdict.Mistrusted(CertificateMistrust.BROKEN_CHAIN);
@@ -109,6 +122,20 @@ public final class JavaCertificateAuthority implements CertificateAuthority {
         return Optional.empty();
     }
 
+    private static boolean mayServe(X509Certificate certificate) {
+        try {
+            List<String> purposes = certificate.getExtendedKeyUsage();
+            return purposes == null || purposes.contains(SERVER_AUTHENTICATION) || purposes.contains(ANY_PURPOSE);
+        } catch (CertificateParsingException unreadablePurposes) {
+            return false;
+        }
+    }
+
+    private static boolean hasShortKey(X509Certificate certificate) {
+        return certificate.getPublicKey() instanceof RSAPublicKey key
+                && key.getModulus().bitLength() < FEWEST_RSA_BITS;
+    }
+
     private boolean isTrustAnchor(X509Certificate leaf) {
         return trustAnchors.stream().anyMatch(anchor -> leaf.equals(anchor.getTrustedCert()));
     }
@@ -126,8 +153,9 @@ public final class JavaCertificateAuthority implements CertificateAuthority {
             store.add(leaf);
             parameters.addCertStore(CertStore.getInstance("Collection", new CollectionCertStoreParameters(store)));
             PKIXCertPathBuilderResult built = (PKIXCertPathBuilderResult) CertPathBuilder.getInstance("PKIX").build(parameters);
-            return Optional.of(built.getCertPath().getCertificates().stream()
-                    .map(X509Certificate.class::cast).collect(Lists.snapshot()));
+            List<X509Certificate> path = built.getCertPath().getCertificates().stream()
+                    .map(X509Certificate.class::cast).collect(Lists.snapshot());
+            return path.stream().anyMatch(JavaCertificateAuthority::hasShortKey) ? Optional.empty() : Optional.of(path);
         } catch (GeneralSecurityException noPath) {
             return Optional.empty();
         }

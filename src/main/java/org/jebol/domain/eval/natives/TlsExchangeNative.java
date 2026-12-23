@@ -43,6 +43,7 @@ public class TlsExchangeNative extends DefaultNative {
                 case "receive" -> session.receive(octetsOf(data));
                 case "send" -> session.send(octetsOf(data));
                 case "close" -> session.close();
+                case "end" -> session.endConnection();
                 default -> throw Raised.of(EvaluationFailure.INVALID_ARG, arguments.get(1));
             };
             return TlsSessions.describe(exchange, held.host());

@@ -80,6 +80,11 @@ public final class WholeConnectionTls implements SecureTransport {
         public Exchange close() {
             return Exchange.of(NOTHING, NOTHING, State.CLOSED);
         }
+
+        @Override
+        public Exchange endConnection() {
+            return close();
+        }
     }
 
     private final class ClientSession implements SecureSession, Opening {
@@ -139,6 +144,11 @@ public final class WholeConnectionTls implements SecureTransport {
         public Exchange close() {
             unclaimed.remove(this);
             return Exchange.of(NOTHING, NOTHING, State.CLOSED);
+        }
+
+        @Override
+        public Exchange endConnection() {
+            return close();
         }
     }
 }

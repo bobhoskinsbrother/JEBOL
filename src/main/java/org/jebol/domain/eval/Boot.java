@@ -61,7 +61,7 @@ public final class Boot {
 
     public SystemObject start() {
         LibContext lib = new LibContext(
-                bootDeclarations, grantedServices, ports, encodings, digests, localFileConvention);
+                bootDeclarations, grantedServices, ports, encodings, localFileConvention);
         return new SystemObject(lib, bootDeclarations, ports, encodings, registeredStructLayouts, machine);
     }
 

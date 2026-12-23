@@ -307,6 +307,21 @@ public abstract class ACertificateAuthorityJudgesChains {
         }
 
         @Test
+        @DisplayName("of more than ten certificates is broken, and one of ten is judged")
+        void holdsNoMoreThanTen() {
+            List<byte[]> chain = new ArrayList<>(fixtures.readTheDers("localhost-rsa", "test-intermediate"));
+            while (chain.size() < 10) {
+                chain.add(fixtures.readTheDer("stranger-root"));
+            }
+            assertThat(authorityAt(FIXTURE_TIME).judge(chain))
+                    .isEqualTo(expectTrustFor(Set.of("localhost"), Set.of("127.0.0.1")));
+
+            chain.add(fixtures.readTheDer("stranger-root"));
+            assertThat(authorityAt(FIXTURE_TIME).judge(chain))
+                    .isEqualTo(expectMistrust(CertificateMistrust.BROKEN_CHAIN));
+        }
+
+        @Test
         @DisplayName("whose first certificate's signature was altered is broken")
         void carriesAnAlteredSignature() {
             byte[] altered = fixtures.readTheDer("localhost-rsa");
@@ -369,6 +384,68 @@ public abstract class ACertificateAuthorityJudgesChains {
 
             assertThat(trusting(FIXTURE_TIME, "rsa-root", "ec-root").judge(chain))
                     .isEqualTo(expectMistrust(CertificateMistrust.BROKEN_CHAIN));
+        }
+    }
+
+    @Nested
+    @DisplayName("what each certificate says it may be used for")
+    class ThePurpose {
+
+        private ChainVerdict judgeUnderItsRoot(String... chain) {
+            return trusting(FIXTURE_TIME, "purpose-root").judge(fixtures.readTheDers(chain));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"for-any-purpose", "for-no-purpose-said", "with-an-unknown-extension"})
+        @DisplayName("is trusted for any purpose, for none said, and with an extension that need not be understood")
+        void trustsWhatMayServe(String leaf) {
+            assertThat(judgeUnderItsRoot(leaf))
+                    .isEqualTo(expectTrustFor(Set.of("localhost"), Set.of("127.0.0.1")));
+        }
+
+        @Test
+        @DisplayName("is trusted through an authority for servers")
+        void trustsAnAuthorityForServers() {
+            assertThat(judgeUnderItsRoot("from-a-server-authority", "server-authority"))
+                    .isEqualTo(expectTrustFor(Set.of("localhost"), Set.of("127.0.0.1")));
+        }
+
+        @Test
+        @DisplayName("is the wrong one for a certificate issued to a client")
+        void refusesAClientsCertificate() {
+            assertThat(judgeUnderItsRoot("for-a-client")).isEqualTo(expectMistrust(CertificateMistrust.WRONG_PURPOSE));
+        }
+
+        @Test
+        @DisplayName("is the wrong one through an authority for mail")
+        void refusesAnAuthorityForMail() {
+            assertThat(judgeUnderItsRoot("from-a-mail-authority", "mail-authority"))
+                    .isEqualTo(expectMistrust(CertificateMistrust.WRONG_PURPOSE));
+        }
+
+        @Test
+        @DisplayName("is not the reason given for a client's certificate that no trusted authority vouches for")
+        void blamesTheAuthorityFirst() {
+            assertThat(judge("for-a-client")).isEqualTo(expectMistrust(CertificateMistrust.UNKNOWN_AUTHORITY));
+        }
+
+        @ParameterizedTest(name = "{0} through {1}")
+        @CsvSource({
+                "from-one-that-may-not-sign, authority-that-may-not-sign",
+                "from-one-for-another-name, authority-for-another-name",
+                "from-one-of-a-weak-key, authority-of-a-weak-key",
+        })
+        @DisplayName("leads to no authority through one that may not sign, that is for another name, or whose key is short")
+        void refusesAnAuthorityThatMayNotVouch(String leaf, String authority) {
+            assertThat(judgeUnderItsRoot(leaf, authority))
+                    .isEqualTo(expectMistrust(CertificateMistrust.UNKNOWN_AUTHORITY));
+        }
+
+        @Test
+        @DisplayName("leads to no authority with an extension that must be understood and is not")
+        void refusesAnUnknownCriticalExtension() {
+            assertThat(judgeUnderItsRoot("with-an-unknown-critical-extension"))
+                    .isEqualTo(expectMistrust(CertificateMistrust.UNKNOWN_AUTHORITY));
         }
     }
 
