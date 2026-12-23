@@ -71,10 +71,11 @@ class AScriptRunsWhenItsAlarmOrJobFiresTest {
     }
 
     private void waitForTheScriptToRun() throws IOException, InterruptedException {
+        Path written = store.resolve("ran.txt");
         try (WatchService watching = FileSystems.getDefault().newWatchService()) {
             store.register(watching, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY);
             long giveUpAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(PATIENCE_SECONDS);
-            while (!Files.exists(store.resolve("ran.txt"))) {
+            while (!Files.exists(written) || Files.size(written) == 0) {
                 WatchKey changed = watching.poll(giveUpAt - System.nanoTime(), TimeUnit.NANOSECONDS);
                 assertThat(changed).as("the script did not run within " + PATIENCE_SECONDS + " seconds").isNotNull();
                 changed.pollEvents();
