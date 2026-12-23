@@ -68,6 +68,17 @@ jebol --help               # Rebol's own options</pre>
 
 <p>A folder is an app. It runs the script its <code>app.reb</code> names in <code>entry:</code>, or <code>main.reb</code> when there is no <code>app.reb</code> or no <code>entry:</code> in it. A folder whose entry is missing, or names a script outside the folder, is refused with exit status 2. Lines piped into the console are evaluated one at a time, as though typed.</p>
 
+<h3 id="urls">A script from a url</h3>
+
+<p>A script given by url finds its other files beside it. In <code>https://example.com/app/main.reb</code>, <code>do %part.reb</code> runs <code>https://example.com/app/part.reb</code>. <code>load</code>, <code>read</code>, <code>import</code> and a file in <code>needs:</code> work the same way.</p>
+
+<ul>
+<li>What the script writes is saved in the folder you ran the command from. <code>read</code> looks there first, and then at the url.</li>
+<li>A script the url has always comes from the url, even if the folder has one with the same name.</li>
+<li>The script cannot use a relative path to leave the folder its url is in. <code>read %../other.txt</code> is a <code>security</code> error. A url written out in full is allowed.</li>
+<li>Each file is fetched once in a run.</li>
+</ul>
+
 <h2 id="switches">Switches</h2>
 
 <p>JEBOL adds these switches:</p>

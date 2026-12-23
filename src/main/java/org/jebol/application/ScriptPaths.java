@@ -2,12 +2,21 @@ package org.jebol.application;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Locale;
+import java.util.Set;
 
 final class ScriptPaths {
 
     private static final String ROOT = "/";
 
+    private static final Set<String> SCRIPT_ENDINGS = Set.of(".reb", ".r3", ".r");
+
     private ScriptPaths() {
+    }
+
+    static boolean isScript(String path) {
+        String lowered = path.toLowerCase(Locale.ROOT);
+        return SCRIPT_ENDINGS.stream().anyMatch(lowered::endsWith);
     }
 
     static String absolute(String workingDirectory, String path) {

@@ -8,6 +8,7 @@ import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.Value;
 
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * Where a script's reading and writing goes.
@@ -89,6 +90,14 @@ public interface FilePort {
     Optional<String> findScriptPath(String hostPath);
 
     default void acceptFileFromOutsideRoot(String hostFile) {
+    }
+
+    /**
+     * Takes how the session reads a url, for a port some of whose files are at
+     * one. The function returns empty for a file the server has not got, and
+     * raises for any other failure.
+     */
+    default void fetchThrough(Function<String, Optional<byte[]>> fetch) {
     }
 
     /**

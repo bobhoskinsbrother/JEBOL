@@ -5,14 +5,11 @@ import org.jebol.domain.host.FilePort;
 import org.jebol.domain.value.Value;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
 public final class LayeredFiles implements FilePort {
-
-    private static final Set<String> SCRIPT_ENDINGS = Set.of(".reb", ".r3", ".r");
 
     private final FilePort store;
 
@@ -193,8 +190,7 @@ public final class LayeredFiles implements FilePort {
     }
 
     private boolean isCarriedScript(String path) {
-        String lowered = path.toLowerCase(Locale.ROOT);
-        return SCRIPT_ENDINGS.stream().anyMatch(lowered::endsWith) && carriedHasFile(path);
+        return ScriptPaths.isScript(path) && carriedHasFile(path);
     }
 
     private void refuseIfCarriedScript(String path) {
