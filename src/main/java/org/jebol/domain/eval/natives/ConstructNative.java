@@ -1,6 +1,7 @@
 package org.jebol.domain.eval.natives;
 
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.read.HeaderFieldScanner;
 import org.jebol.domain.value.*;
 
 import java.nio.charset.StandardCharsets;
@@ -58,8 +59,8 @@ public class ConstructNative extends DefaultNative {
     private List<Value> listItemsFrom(Value body) {
         return switch (body) {
             case AnyBlockValue block -> block.remaining();
-            case AnyStringValue text -> readHeaderFieldsIn(text.text());
-            case BinaryValue bytes -> readHeaderFieldsIn(
+            case AnyStringValue text -> HeaderFieldScanner.scan(text.text());
+            case BinaryValue bytes -> HeaderFieldScanner.scan(
                     new String(bytes.octetsFromHere(), StandardCharsets.UTF_8));
             default -> List.of();
         };
@@ -100,50 +101,4 @@ public class ConstructNative extends DefaultNative {
         };
     }
 
-    private List<Value> readHeaderFieldsIn(String header) {
-        List<Value> fields = new ArrayList<>();
-        String[] lines = header.split("\n", -1);
-        for (int at = 0; at < lines.length; at++) {
-            String line = withoutCarriageReturn(lines[at]);
-            int colon = findColonAfterName(line);
-            if (colon < 0) {
-                continue;
-            }
-            StringBuilder value = new StringBuilder(line.substring(colon + 1).stripLeading());
-            while (at + 1 < lines.length && startsWithSpaceOrTab(lines[at + 1])) {
-                at++;
-                value.append(' ').append(withoutCarriageReturn(lines[at]).stripLeading());
-            }
-            fields.add(SetWordValue.of(line.substring(0, colon).strip()));
-            fields.add(StringValue.of(value.toString()));
-        }
-        return fields;
-    }
-
-    private String withoutCarriageReturn(String line) {
-        return line.endsWith("\r") ? line.substring(0, line.length() - 1) : line;
-    }
-
-    private int findColonAfterName(String line) {
-        String name = line.stripLeading();
-        if (name.isEmpty() || !Character.isLetter(name.charAt(0))) {
-            return -1;
-        }
-        int at = 0;
-        while (at < name.length() && isPartOfName(name.charAt(at))) {
-            at++;
-        }
-        return at < name.length() && name.charAt(at) == ':'
-                ? at + (line.length() - name.length())
-                : -1;
-    }
-
-    private boolean isPartOfName(char letter) {
-        return Character.isLetterOrDigit(letter)
-                || letter == '.' || letter == '-' || letter == '_';
-    }
-
-    private boolean startsWithSpaceOrTab(String line) {
-        return !line.isEmpty() && (line.charAt(0) == ' ' || line.charAt(0) == '\t');
-    }
 }
