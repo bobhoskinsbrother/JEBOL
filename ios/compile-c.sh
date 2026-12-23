@@ -5,7 +5,7 @@ own_c=$2
 output=$3
 jobs=$4
 target=${5:-this-machine}
-apple_flags=(-O2 -fwrapv -pthread -Dsetjmp=_setjmp -Dlongjmp=_longjmp)
+apple_flags=(-O2 -fwrapv -ffp-contract=off -pthread -Dsetjmp=_setjmp -Dlongjmp=_longjmp)
 apple_frameworks=(-framework Network -framework Security -framework CoreFoundation)
 case "$target-$(uname -s)" in
     device-Darwin)
@@ -25,7 +25,7 @@ case "$target-$(uname -s)" in
         libraries=(-lm -liconv "${apple_frameworks[@]}")
         ;;
     *)
-        compiler=(gcc -O2 -fwrapv -fno-optimize-crc -pthread)
+        compiler=(gcc -O2 -fwrapv -ffp-contract=off -fno-optimize-crc -pthread)
         libraries=(-lm -lcrypto -ldl)
         ;;
 esac

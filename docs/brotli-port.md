@@ -139,7 +139,11 @@ confirmed against exact decimal arithmetic on four thousand values -- so
 particular library: split into a power of two and a mantissa, divide the
 mantissa by the nearest sixteenth whose logarithm is tabulated, and put the
 remainder through a short series, all carried in pairs of doubles holding about
-a hundred and six bits.
+a hundred and six bits. `ExactProduct` finds what each product loses to rounding
+with Dekker's split, not `Math.fma`. Where the processor has no such instruction
+`Math.fma` goes through `BigDecimal`, and on an Android emulator levels ten and
+eleven took twenty times as long. The split needs each operation rounded on its
+own, so iOS's C is compiled with `-ffp-contract=off`.
 
 **The dictionary hash table is copied from the C, not rebuilt.** Rebuilding it
 would need the same insertion order and the same collision losses to come out
