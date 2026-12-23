@@ -1,0 +1,133 @@
+package org.jebol.dev;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.ClosedWatchServiceException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.WatchKey;
+import java.nio.file.WatchService;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+
+import static java.nio.file.StandardWatchEventKinds.ENTRY_CREATE;
+import static java.nio.file.StandardWatchEventKinds.ENTRY_DELETE;
+import static java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY;
+
+final class WatchedFiles implements AutoCloseable {
+
+    private static final String NOT_THERE = "";
+    private static final Duration PAUSE_AFTER_A_SAVE = Duration.ofMillis(50);
+
+    private final ServedFolder served;
+    private final Consumer<String> reportChange;
+    private final WatchService folders;
+    private final Map<Path, String> checksums = new LinkedHashMap<>();
+
+    WatchedFiles(ServedFolder served, Consumer<String> reportChange) throws IOException {
+        this.served = served;
+        this.reportChange = reportChange;
+        this.folders = served.folder().getFileSystem().newWatchService();
+        Thread watching = new Thread(this::watch, "watched-files");
+        watching.setDaemon(true);
+        watching.start();
+    }
+
+    synchronized Optional<byte[]> read(Path file) throws IOException {
+        watchFoldersAbove(file);
+        if (!served.isServed(file)) {
+            checksums.putIfAbsent(file, NOT_THERE);
+            return Optional.empty();
+        }
+        byte[] contents = Files.readAllBytes(file);
+        checksums.put(file, checksum(contents));
+        return Optional.of(contents);
+    }
+
+    @Override
+    public void close() throws IOException {
+        folders.close();
+    }
+
+    private void watch() {
+        try {
+            while (true) {
+                forgetEvents(folders.take());
+                waitUntilWritingPauses();
+                findChanged().forEach(reportChange);
+            }
+        } catch (InterruptedException | ClosedWatchServiceException stopped) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private void waitUntilWritingPauses() throws InterruptedException {
+        WatchKey more = folders.poll(PAUSE_AFTER_A_SAVE.toMillis(), TimeUnit.MILLISECONDS);
+        while (more != null) {
+            forgetEvents(more);
+            more = folders.poll(PAUSE_AFTER_A_SAVE.toMillis(), TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private static void forgetEvents(WatchKey disturbed) {
+        disturbed.pollEvents();
+        disturbed.reset();
+    }
+
+    private synchronized List<String> findChanged() {
+        List<String> changed = new ArrayList<>();
+        checksums.replaceAll((file, before) -> {
+            watchFoldersAbove(file);
+            String now = checksumNow(file).orElse(before);
+            if (!now.equals(before)) {
+                changed.add(served.name(file));
+            }
+            return now;
+        });
+        return changed;
+    }
+
+    private void watchFoldersAbove(Path file) {
+        for (Path above = file.getParent(); above != null && above.startsWith(served.folder()); above = above.getParent()) {
+            watchFolder(above);
+        }
+    }
+
+    private void watchFolder(Path folder) {
+        if (!Files.isDirectory(folder)) {
+            return;
+        }
+        try {
+            folder.register(folders, ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE);
+        } catch (IOException unwatched) {
+            if (Files.isDirectory(folder)) {
+                throw new UncheckedIOException(unwatched);
+            }
+        }
+    }
+
+    private Optional<String> checksumNow(Path file) {
+        try {
+            return served.isServed(file) ? Optional.of(checksum(Files.readAllBytes(file))) : Optional.empty();
+        } catch (IOException beingWritten) {
+            return Optional.empty();
+        }
+    }
+
+    private static String checksum(byte[] contents) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contents));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+}

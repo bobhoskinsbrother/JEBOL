@@ -259,7 +259,8 @@ val windowsTryJar = tasks.register<Jar>("windowsTryJar") {
     from(mergeWindowsTryServices)
 }
 
-val projectsWhoseClassesAreScanned = listOf(core, project(":desktop"), project(":web"), project(":devtools"))
+val projectsWhoseClassesAreScanned =
+    listOf(core, project(":desktop"), project(":web"), project(":dev"), project(":devtools"))
 
 tasks.register<Sync>("windowsTryBundle") {
     group = "build"

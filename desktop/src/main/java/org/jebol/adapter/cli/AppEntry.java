@@ -17,7 +17,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
-final class AppEntry {
+public final class AppEntry {
 
     static final String DECLARATION = "app.reb";
     static final String DEFAULT_ENTRY = "main.reb";
@@ -28,7 +28,7 @@ final class AppEntry {
     private AppEntry() {
     }
 
-    static Path find(Path app) {
+    public static Path find(Path app) {
         Path folder = app.toAbsolutePath().normalize();
         String named = declaredEntry(folder.resolve(DECLARATION)).orElse(DEFAULT_ENTRY);
         Path entry = folder.resolve(named).normalize();

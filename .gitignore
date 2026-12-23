@@ -25,6 +25,7 @@
 /ios/.gradle/
 /ios/.kotlin/
 /ios/app/**/xcuserdata/
+/dev/build/
 /devtools/build/
 /test-targets/build/
 /examples/*/build/
