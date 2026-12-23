@@ -11,6 +11,7 @@ public final class ZstdOneShot {
 
     private static final long NO_LIMIT = 0xFFFFFFFFL;
     private static final long LARGEST_SERIES = Integer.MAX_VALUE;
+    private static final int MOST_CALLS_WAITING_FOR_INPUT = 16;
 
     private final ZstdDecompressionStream decoder = new ZstdDecompressionStream();
 
@@ -38,7 +39,9 @@ public final class ZstdOneShot {
         ExpandingBinary output = new ExpandingBinary(SeriesRoom.makeBinaryOf(outputLength));
         ZstdStreamBuffer in = new ZstdStreamBuffer(input, input.length, 0);
         ZstdStreamBuffer out = new ZstdStreamBuffer(output.octets(), (int) output.available(), 0);
+        int callsWaitingForInput = 0;
         for (;;) {
+            int writtenBefore = out.position;
             long result;
             try {
                 result = decoder.decompress(out, in);
@@ -53,6 +56,11 @@ public final class ZstdOneShot {
                 output.expandAtTail(output.rest());
                 output.setTail(out.position);
                 out = new ZstdStreamBuffer(output.octets(), (int) output.available(), out.position);
+            } else if (in.position == in.size && out.position == writtenBefore) {
+                callsWaitingForInput++;
+                if (callsWaitingForInput == MOST_CALLS_WAITING_FOR_INPUT) {
+                    throw new CompressionRefused(-ZstdError.NO_FORWARD_PROGRESS_INPUT_EMPTY.code());
+                }
             }
         }
         int kept = asked != NO_LIMIT && out.position > asked ? (int) asked : out.position;

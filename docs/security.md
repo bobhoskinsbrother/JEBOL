@@ -126,7 +126,7 @@ fails without the fix.
 | Mail | `TheMailClientsWithstandAHostileServerTest`, `UpgradingAConnectionToTlsFromTheSourceTest` |
 | Databases | `TheMysqlClientWithstandsAHostileServerTest`, `APasswordIsNotSentInTheClearTest` |
 | Whois, rdap, daytime, Spotify, thru-cache | `TheWhoisSchemeFromTheSourceTest`, `ARegistryNamesOnlyItsOwnKindTest`, `TheDaytimeModuleFromTheSourceTest`, `TheSpotifySignInTest`, `TheThruCacheFunctionsFromTheSourceTest` |
-| Decoders and the scanner | `scripts/fuzz-bytes.py`, `APictureStatingAnImpossibleSizeTest`, `BytesAfterTheValueReadNeedNotBeTextFromTheSourceTest` |
+| Decoders and the scanner | `scripts/fuzz-bytes.py`, `DeepNestingIsAnErrorTest`, `ACutZstdFrameEndsInAnErrorTest`, `APictureStatingAnImpossibleSizeTest`, `BytesAfterTheValueReadNeedNotBeTextFromTheSourceTest` |
 | SECURE and the grants | `APolicyCannotBeLiftedByWhatItConfinesTest`, `SecurityPoliciesFromTheSourceTest`, `ImageIsHeldToThePolicyTest`, `WhatAScriptMayTouchEndToEndTest` |
 | Arguments of programs | `AnArgumentOnWindowsStaysOneArgumentTest`, `AnArgumentReachesTheChildWholeTest`, `ALongClassPathKeepsEachArgumentWholeTest`, `ABatchFileGivenTooMuchRunsNoneOfItTest` |
 | What the system is given: notifications, timers, the app's socket | `TheLinuxNotificationsTest`, `AScriptKeepsRunningAndIsRunLaterTest`, `AFiringReachesTheRunningAppThroughItsSocketTest` |
@@ -134,6 +134,23 @@ fails without the fix.
 | The C on iOS | `nativeRuntimeTests`, which runs JEBOL's own C under the address and undefined-behaviour sanitizers on Linux |
 | Libraries that ship | `gradle/verification-metadata.xml`: a build stops if one is not the file Maven Central publishes |
 
-**Not covered.** The desktop's calls into the operating system trust the lengths that
-the system gives. The code ported from C was not compared with each project's fixes since. Test tools and Gradle plugins are fetched over https with no
-checksum of ours. Nobody outside the project has reviewed any of this.
+**The code ported from C** was compared on 23 December 2026 with what its projects had
+changed since the version ported:
+
+| Project | Ported | Compared with | Found |
+| --- | --- | --- | --- |
+| Brotli | 1.2.0 | 1.2.1 | CVE-2026-111497, which JEBOL already refused |
+| Zstandard | 1.5.7 | 1.6.0 | a frame could show bytes of data unpacked before it, and two kinds of false frame were accepted; fixed (`AZstdFrameIsHeldToWhatItStatesTest`) |
+| zlib-ng | 2.3.2 | its `stable` branch | nothing in the code ported |
+| libdeflate | 1.25 | its `master` branch, by the titles of its changes | nothing |
+| LZ4 | 1.10.0 | its `dev` branch, by the titles of its changes | bounds that Java checks |
+| bzip2 | 1.0.8 | no later release was compared | - |
+| LZMA | the copy R3 has | public advisories only | none for this decoder |
+| R3's image codecs | the copy R3 has | R3's own changes to those files | nothing |
+
+**Not covered.**
+
+- The desktop's calls into the operating system trust the lengths that the system gives.
+- Test tools and Gradle plugins are fetched over https with no checksum of ours. They
+  never reach what is shipped, and the list would change with every update.
+- Nobody outside the project has reviewed any of this.

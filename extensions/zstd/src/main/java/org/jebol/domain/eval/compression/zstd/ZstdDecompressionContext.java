@@ -149,6 +149,20 @@ final class ZstdDecompressionContext {
             previousEndArray = destination;
             previousEnd = at;
         }
+        if (size > 0 && decodedSize > 0 && decodedSize >= frame.windowSize) {
+            forgetHistoryBeyondWindow();
+        }
+    }
+
+    private void forgetHistoryBeyondWindow() {
+        long earlierHistoryInWindow = Math.max(0, frame.windowSize - (previousEnd - prefixStart));
+        virtualStart = Math.max(virtualStart, prefixStart - earlierHistoryInWindow);
+    }
+
+    private void clearBeyondLiterals(int size) {
+        int end = literalLocation == SPLIT ? literalBuffer + size - LITERAL_EXTRA_SIZE : literalBuffer + size;
+        Arrays.fill(literalArray, end, end + WILDCOPY_OVERLENGTH, (byte) 0);
+        Arrays.fill(literalExtra, LITERAL_EXTRA_SIZE, LITERAL_EXTRA_SIZE + WILDCOPY_OVERLENGTH, (byte) 0);
     }
 
     long nextSourceSizeWithInput(long inputSize) {
@@ -208,6 +222,7 @@ final class ZstdDecompressionContext {
                     return 0;
                 }
                 if (isLast) {
+                    refuseWrongContentSize(decodedSize);
                     if (frame.hasChecksum) {
                         expected = 4;
                         stage = STAGE_CHECK_CHECKSUM;
@@ -251,10 +266,7 @@ final class ZstdDecompressionContext {
                     return produced;
                 }
                 if (stage == STAGE_DECOMPRESS_LAST_BLOCK) {
-                    if (frame.frameContentSize != ZstdFrameHeader.CONTENT_SIZE_UNKNOWN
-                            && decodedSize != frame.frameContentSize) {
-                        throw ZstdError.CORRUPTION_DETECTED.failure();
-                    }
+                    refuseWrongContentSize(decodedSize);
                     if (frame.hasChecksum) {
                         expected = 4;
                         stage = STAGE_CHECK_CHECKSUM;
@@ -389,6 +401,12 @@ final class ZstdDecompressionContext {
         return output - at;
     }
 
+    private void refuseWrongContentSize(long decoded) {
+        if (frame.frameContentSize != ZstdFrameHeader.CONTENT_SIZE_UNKNOWN && decoded != frame.frameContentSize) {
+            throw ZstdError.CORRUPTION_DETECTED.failure();
+        }
+    }
+
     private long decompressFrame(byte[] destination, int at, long capacity, byte[] source, int from, int size,
                                  int[] consumed) {
         int input = from;
@@ -424,6 +442,9 @@ final class ZstdDecompressionContext {
                 case BLOCK_RLE -> setRleBlock(destination, output, end - output, source[input], header >>> 3);
                 default -> throw ZstdError.CORRUPTION_DETECTED.failure();
             };
+            if (produced > frame.blockSizeMax) {
+                throw ZstdError.CORRUPTION_DETECTED.failure();
+            }
             if (isChecksumValidated) {
                 checksum.update(destination, output, (int) produced);
             }
@@ -434,10 +455,7 @@ final class ZstdDecompressionContext {
                 break;
             }
         }
-        if (frame.frameContentSize != ZstdFrameHeader.CONTENT_SIZE_UNKNOWN
-                && output - at != frame.frameContentSize) {
-            throw ZstdError.CORRUPTION_DETECTED.failure();
-        }
+        refuseWrongContentSize(output - at);
         if (frame.hasChecksum) {
             if (remaining < 4) {
                 throw ZstdError.CHECKSUM_WRONG.failure();
@@ -583,6 +601,7 @@ final class ZstdDecompressionContext {
                 if (huffmanFailure != null) {
                     throw ZstdError.CORRUPTION_DETECTED.failure();
                 }
+                clearBeyondLiterals(regenerated);
                 literalPointer = literalBuffer;
                 literalSize = regenerated;
                 hasLiteralEntropy = true;
@@ -627,6 +646,7 @@ final class ZstdDecompressionContext {
                     } else {
                         System.arraycopy(source, from + headerOctets, literalArray, literalBuffer, regenerated);
                     }
+                    clearBeyondLiterals(regenerated);
                     literalPointer = literalBuffer;
                     literalSize = regenerated;
                     return headerOctets + regenerated;
@@ -675,6 +695,7 @@ final class ZstdDecompressionContext {
                 } else {
                     Arrays.fill(literalArray, literalBuffer, literalBuffer + regenerated, value);
                 }
+                clearBeyondLiterals(regenerated);
                 literalPointer = literalBuffer;
                 literalSize = regenerated;
                 return headerOctets + 1;
