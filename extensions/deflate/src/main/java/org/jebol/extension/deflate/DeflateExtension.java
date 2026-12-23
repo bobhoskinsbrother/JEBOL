@@ -96,8 +96,8 @@ public final class DeflateExtension implements WebExtensionProvider {
         SeriesRoom.makeBinaryOf(Math.min(outputLength, LARGEST_SERIES));
         byte[] whole;
         try {
-            whole = Encodings.inflateAsBuiltIn(
-                    StoredOctets.readFromIndex(call.arguments().getFirst(), length), readMethod(call));
+            whole = Encodings.inflateUpTo(StoredOctets.readFromIndex(call.arguments().getFirst(), length),
+                    readMethod(call), (int) Math.min(limit, LARGEST_SERIES));
         } catch (IllegalArgumentException unreadable) {
             throw new IllegalStateException(NO_DECOMPRESS);
         }

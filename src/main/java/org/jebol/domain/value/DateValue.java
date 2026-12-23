@@ -66,6 +66,10 @@ public record DateValue(
         }
     }
 
+    public static boolean isInCalendar(int year, int month, int day) {
+        return month >= 1 && month <= 12 && day >= 1 && day <= countDaysIn(month, year);
+    }
+
     private static int countDaysIn(int month, int year) {
         if (month != 2) {
             return LENGTH_OF_MONTH[month - 1];

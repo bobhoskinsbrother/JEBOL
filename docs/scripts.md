@@ -285,6 +285,29 @@ error. Each writes the expected answers a test reads.
   everything after the first raise reads as a difference: fix the first and
   sweep again.
 
+## scripts/fuzz-bytes.py
+
+    scripts/fuzz-bytes.py [--cases N] [--from N] [--processes N] [--minutes N] [target ...]
+
+Damages sound files and feeds them to everything of JEBOL's that reads bytes:
+the picture and document codecs, the compressors, the certificate and key
+readers, `binary/read`, the scanner, PARSE, and the native extensions' readers.
+It builds the jars, then runs each target in a JVM of its own
+(`org.jebol.suite.ByteFuzzer`), four at a time.
+
+`scripts/fuzz-bytes.txt` lists the targets: a name, the expression that reads
+`data`, and the files of Rebol's suite, or the expressions, that make sound input
+to start from. A target whose sound input cannot be read stops with an error, so
+one that tests nothing is not reported as clean.
+
+A fault is anything but a value or an error a script can catch: a Java exception
+that gets out, a case past its five seconds, one that takes more than three, or a
+process that ends. The bytes that did it are kept in `build/fuzz/found`, and the
+script exits with 1. A case's number always makes the same bytes, so
+`--from 4711 --cases 1 png` repeats one, and a larger `--from` runs cases nobody
+has. The last full round was 5,000 cases of each of 55 targets on 2026-12-23,
+from 10000, with no fault.
+
 ## scripts/compare-pre-make.py
 
     python3 scripts/compare-pre-make.py [core|bulk]

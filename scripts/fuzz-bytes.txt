@@ -1,0 +1,57 @@
+# What scripts/fuzz-bytes.py feeds damaged bytes: a name, the expression that reads them
+# from DATA, and either files of Rebol's own suite or a block of expressions that make a sound input.
+png	decode 'png data	rbgw.png r3.png
+gif	reduce [decode 'gif data try [image/load/frame data 3]]	rbgw.gif animation.gif flower.gif
+bmp	decode 'bmp data	flower.bmp
+jpeg	decode 'jpeg data	flower-tiny.jpg flower.jpg
+qoi	decode 'qoi data	[encode 'qoi make image! 9x7]
+tiff	decode 'tiff data	[encode 'tiff make image! 9x7]
+ico	import 'ico decode 'ico data	test.ico
+swf	import 'swf decode 'swf data	test1-deflate.swf test2-lzma.swf test3.swf test4-as2btn.swf
+pdf	import 'pdf decode 'pdf data	hello-1.pdf hello-2.pdf hello-linearized.pdf pdf-maker-doc.pdf
+wav	import 'wav decode 'wav data	drumloop.wav zblunk_02.wav
+zip	decode 'zip data	test-stored.zip test-deflate.zip test-lzma.zip test.aar
+tar	decode 'tar data	test.tar
+gzip	decode 'gzip data	[compress "some text, some text, some text" 'gzip]
+der	decode 'der data	test.pfx
+crt	decode 'crt data	google.crt apiserver.crt MyCertificate.crt
+pkix	decode 'pkix data	dhparam2048.pem
+ppk	decode 'ppk data	rebol-private-no-pass.ppk rebol-public.ppk
+ssh-key	decode 'ssh-key data	rebol-private-no-pass.key MyKey.key
+mobileprovision	decode 'der data	Some.mobileprovision
+plist	import 'plist decode 'plist data	Some.plist
+xml	import 'xml decode 'xml data	test1.xml test2.xml
+json	decode 'json data	[to binary! {{"a": [1, 2.5, -3e4, "x\u0041y", null, true], "b": {"c": {}}}}]
+css	decode 'css data	[to binary! "a.b > c { color: #fff; margin: 0 1px } /* x */ @media print { p { x: y } }"]
+markup	decode 'markup data	[to binary! {<html><a href="x" b='y'>text</a><!-- c --><br/></html>}]
+csv	import 'csv decode 'csv data	[to binary! {a,"b ""c""",3^/1,2,^/}]
+bbcode	import 'bbcode decode 'bbcode data	[to binary! {[b]bold [i]both[/i][/b] [url=http://x.y]z[/url] [list][*]a[/list]}]
+entities	import 'html-entities decode 'html-entities to string! data	[to binary! {a &amp; b &#65; &#x41; &nbsp; &bogus;}]
+deflate	decompress data 'deflate	[compress append/dup copy "" "some text " 200 'deflate compress "abc" 'deflate]
+zlib	decompress data 'zlib	[compress append/dup copy "" "some text " 200 'zlib]
+gunzip	decompress data 'gzip	[compress append/dup copy "" "some text " 200 'gzip]
+crush	decompress data 'crush	[compress append/dup copy "" "some text " 200 'crush]
+lz4	decompress/size data 'lz4 2000	[compress append/dup copy "" "some text " 200 'lz4]
+lzav	decompress/size data 'lzav 2000	[compress append/dup copy "" "some text " 200 'lzav]
+lzma	decompress data 'lzma	[compress append/dup copy "" "some text " 200 'lzma]
+lzw	decompress data 'lzw	[compress append/dup copy "" "some text " 200 'lzw]
+load	load/all data	[to binary! mold/all/only [REBOL [Title: "x"] a: 1 b/c/2 "str^/^(1F600)" {{x}} #{00FF} 2#{01} 1.5 $3.4 10% 1x2 1.2.3 12:30:01 1-Jan-2020/10:20+2:00 %file http://a.b/c?d a@b.c <t a="b"> #issue #"^(41)" 'l :g /r (p [q]) #[a: 1] #(bitset! #{01}) #(typeset! [none!]) #(object! [a: 1])]]
+transcode	transcode/line/error data 1	[to binary! "a: [b 1 {c^^(41)} (2.5e10 -7) 1:2:3.4 ] ; comment^/ next"]
+compiled	load data	[save/header/compress none [a b "c"] [title: "x"] true save/header/compress none [a b "c"] [title: "x" checksum: true] 'script]
+debase	reduce [try [debase data 64] try [debase data 16] try [debase data 2] try [debase data 85] try [debase data 36]]	[to binary! enbase "some text here" 64 to binary! enbase "some text" 85 to binary! enbase "some" 16]
+utf	reduce [try [to string! data] try [iconv data 'utf-16le] try [iconv data 'utf-32be] try [iconv data 'cp1250] utf? data]	issue-2186-UTF16-BE.txt issue-2186-UTF16-LE.txt issue-2186-UTF32-BE.txt issue-2186-UTF32-LE.txt
+text	t: to string! data reduce [try [dehex t] try [decode-url t] try [to-date t] try [load-json t] try [trim/lines copy t] try [detab t] try [deline t] try [idate-to-date t] try [construct t]]	[to binary! "http://me:pw@www.a.b:80/c%20d/e.f?g=h#i" to binary! "Mon, 1 Apr 2020 10:20:30 +0200" to binary! "Host: a.b^M^/X-Y: z^M^/^M^/"]
+binary	reduce [try [binary/read data [a: UI16LE BYTES :a]] try [binary/read data [a: ENCODEDU32 STRING-BYTES :a]] try [binary/read data [a: UI32 SKIP :a UI8]] try [binary/read data [AT 3 a: SI32 AT :a UI8]] try [binary/read data [UB 5 SB 7 FB 9 ALIGN BITSET8 BITSET32 FLOAT16 DOUBLE STRING UI8BYTES UI16BYTES UI24BYTES UI32BYTES UI32LEBYTES]] try [binary/read data [a: UI32LE TUPLE3 MSDOS-DATETIME UNIXTIME-NOW]]]	[#{0300010203040506070809AABBCCDDEEFF00112233445566778899}]
+vector	reduce [try [to vector! data] try [make vector! compose [uint16! (data)]] try [load rejoin [{#(uint16! [} to string! data {])}]]]	[to binary! "1 2 3 4"]
+image	reduce [try [to image! data] try [make image! reduce [3x3 data]] try [load rejoin [{#(image! } to string! data {)}]]]	[to binary! "2x2 #{FFFFFF000000FFFFFF000000}"]
+structs	reduce [try [s: make struct! [a [uint32!] b [uint8! [4]] c [double!]] change s data mold s] try [make struct! load to string! data]]	[to binary! "[a [uint32!] b [uint8! [4]]]"]
+rsa	reduce [try [rsa-init data #{010001}] try [load-pkix to string! data]]	[#{C0FFEE0102030405060708090A0B0C0D}]
+unfilter	reduce [try [unfilter data 7] try [unfilter/as data 7 'paeth 3]]	[#{0001020304050601020304050607}]
+parse	parse load/all data load/all data	[to binary! {[some [any-string! | integer!] to end] "ab" 1}]
+br	decompress data 'br	[compress append/dup copy "" "some text " 200 'br compress/level "the quick brown fox jumps" 'br 11]
+ar	decode 'ar data	[to binary! rejoin [{!<arch>^/} {a.txt/          1577874030  0     0     100644  4         `^/abcd} {b.txt/          0           0     0     100644  3         `^/xyz^/}]]
+bzip2	import 'bzip2 decompress data 'bzip2	[(import 'bzip2 compress append/dup copy "" "some text " 200 'bzip2)]
+zstd	import 'zstd decompress data 'zstd	[(import 'zstd compress append/dup copy "" "some text " 200 'zstd)]
+zlib-ng	import 'zlib-ng decompress data 'zlib	[compress append/dup copy "" "some text " 200 'zlib]
+blurhash	b: import 'blurhash b/decode data 32x32	[(b: import 'blurhash to binary! b/encode make image! 20x20)]
+streams	reduce [try [z: import 'bzip2 d: z/make-decoder z/write d data z/read d] try [z: import 'zstd d: z/make-decoder z/write d data z/read d] try [z: import 'zlib-ng d: z/make-zlib-decoder z/write d data z/read d]]	[(import 'bzip2 compress "some text some text" 'bzip2) (import 'zstd compress "some text some text" 'zstd) compress "some text some text" 'zlib]

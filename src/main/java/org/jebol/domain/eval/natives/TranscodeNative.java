@@ -16,10 +16,13 @@ import java.util.Set;
 public class TranscodeNative extends DefaultNative {
 
     private static final long FIRST_LINE = 1;
+    private static final String CLOSING_MARKS = """
+            ])}"
+            """.strip();
 
     private record Reading(String whole, String readable, long firstLine,
                            Transcoder.Extent extent, boolean countingLines, boolean handingBackFailures,
-                           boolean answeringValueAlone, Value source) {
+                           boolean answeringValueAlone, boolean endsAtMalformedText, Value source) {
     }
 
     @Override
@@ -47,25 +50,32 @@ public class TranscodeNative extends DefaultNative {
 
     private Reading readReadingAskedFor(List<Value> arguments, Set<String> refinements) {
         Value source = arguments.get(0);
-        String whole = textOf(source);
-        String readable = refinementArgument("part", 0, arguments, refinements)
-                .map(asked -> boundTo(whole, countCharactersPermittedBy(asked)))
-                .orElse(whole);
-        return new Reading(whole, readable,
+        int most = refinementArgument("part", 0, arguments, refinements)
+                .map(this::readLimit).orElse(Integer.MAX_VALUE);
+        String whole = textOf(source, most);
+        return new Reading(whole, source instanceof BinaryValue ? whole : boundTo(whole, most),
                 readFirstLineNumberIn(refinementArgument("line", 0, arguments, refinements)),
                 readExtentAskedFor(refinements),
                 refinements.contains("line"),
                 refinements.contains("error"),
                 refinements.contains("one"),
+                source instanceof BinaryValue bytes
+                        && utf8Length(whole) < Math.min(most, bytes.octetsFromHere().length),
                 source);
     }
 
     private Value answer(Reading asked, Evaluator evaluator) {
+        if (asked.endsAtMalformedText() && asked.extent() == Transcoder.Extent.WHOLE_SOURCE) {
+            throw Raised.of(EvaluationFailure.INVALID_CHARS);
+        }
         Transcoder.Reading reading = Transcoder.read(
                 asked.readable(), asked.firstLine(), asked.extent(), evaluator.construction(),
                 asked.handingBackFailures()
                         ? Transcoder.Errors.STAND_IN_FOR_VALUE
                         : Transcoder.Errors.STOP_READ);
+        if (asked.endsAtMalformedText() && needsMoreText(asked, reading)) {
+            throw Raised.of(EvaluationFailure.INVALID_CHARS);
+        }
         evaluator.symbols().internWhatWasRead(reading.valuesReadBeforeStopping());
         reading.whyItStopped().ifPresent(failure -> {
             throw new Raised(failure.error().orElseThrow());
@@ -81,6 +91,17 @@ public class TranscodeNative extends DefaultNative {
         return reading.markWhereLinesStart(BlockValue.of(stopsShortOfEnd(asked)
                 ? withWhatWasLeftUnread(asked, values, reading)
                 : values));
+    }
+
+    private boolean needsMoreText(Reading asked, Transcoder.Reading reading) {
+        List<Value> values = reading.valuesReadBeforeStopping();
+        if (reading.whyItStopped().isPresent() || values.isEmpty() || Lists.last(values) instanceof ErrorValue) {
+            return true;
+        }
+        String text = asked.readable();
+        boolean closed = Lists.last(values) instanceof TagValue
+                || CLOSING_MARKS.indexOf(text.charAt(text.length() - 1)) >= 0;
+        return !closed && reading.endedAtCodePoint() == text.codePointCount(0, text.length());
     }
 
     private Value bindCallLocations(Value read, Evaluator evaluator) {
@@ -136,10 +157,10 @@ public class TranscodeNative extends DefaultNative {
                 SyntaxFailure.PAST_END.description());
     }
 
-    private String textOf(Value source) {
+    private String textOf(Value source, int most) {
         return switch (source) {
             case AnyStringValue given -> given.text();
-            case BinaryValue given -> given.asStrictText();
+            case BinaryValue given -> given.readTextBeforeMalformed(most);
             default -> throw Raised.of(EvaluationFailure.INVALID_ARG, source);
         };
     }
@@ -165,7 +186,7 @@ public class TranscodeNative extends DefaultNative {
         return asked;
     }
 
-    private int countCharactersPermittedBy(Value part) {
+    private int readLimit(Value part) {
         long asked = (long) Arithmetic.asMagnitude(part);
         if (asked < 0) {
             throw Raised.of(EvaluationFailure.OUT_OF_RANGE, part);

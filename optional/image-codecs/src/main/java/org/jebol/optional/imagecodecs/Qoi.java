@@ -1,5 +1,7 @@
 package org.jebol.optional.imagecodecs;
 
+import org.jebol.domain.value.ImageStorage;
+
 public final class Qoi {
 
     private Qoi() {
@@ -18,6 +20,8 @@ public final class Qoi {
     private static final int TAG_MASK = 0xC0;
 
     private static final int LONGEST_RUN_BEFORE_COUNT_WOULD_SPELL_TAG = 62;
+
+    private static final long PIXELS_READ_HOWEVER_SHORT_THE_FILE = 4096L * 4096;
 
     private static final int TABLE_SIZE = 64;
 
@@ -51,10 +55,16 @@ public final class Qoi {
         }
         int wide = readWholeNumberAt(bytes, 4);
         int high = readWholeNumberAt(bytes, 8);
-        if (wide <= 0 || high <= 0) {
+        if (wide <= 0 || high <= 0 || !ImageStorage.fitsInArray(wide, high)
+                || wide * high > countMostPixelsIn(bytes)) {
             return null;
         }
         return new Decoded(wide, high, readPixelsIn(bytes, wide * high));
+    }
+
+    private static long countMostPixelsIn(byte[] bytes) {
+        return PIXELS_READ_HOWEVER_SHORT_THE_FILE
+                + (long) bytes.length * LONGEST_RUN_BEFORE_COUNT_WOULD_SPELL_TAG;
     }
 
     public record Decoded(int wide, int high, byte[] pixels) {

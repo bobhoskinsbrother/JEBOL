@@ -61,9 +61,16 @@ public final class ImageStorage extends ProtectableStorage {
      * without an alpha binary.
      */
     public static ImageStorage of(int width, int height) {
+        if (!fitsInArray(width, height)) {
+            throw Raised.of(EvaluationFailure.NO_MEMORY);
+        }
         byte[] pixels = new byte[width * height * BYTES_PIXEL];
         Arrays.fill(pixels, FRESH_MEANING_WHITE_AND_OPAQUE);
         return new ImageStorage(pixels, width, height, width * height);
+    }
+
+    public static boolean fitsInArray(int width, int height) {
+        return width >= 0 && height >= 0 && (long) width * height <= Integer.MAX_VALUE / BYTES_PIXEL;
     }
 
     public static ImageStorage holding(int width, int height, byte[] redGreenBlueAlpha) {

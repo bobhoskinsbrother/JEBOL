@@ -33,6 +33,7 @@ final class LzmaDecoder {
     private static final int MATCH_MIN_LEN = 2;
     private static final int LITERAL_MODELS = 0x300;
     private static final int SMALLEST_DICTIONARY = 1 << 12;
+    private static final int ROOM_TO_START_WITH = 1 << 16;
 
     private static final long CODE_STREAM_CANNOT_OPEN_WITH = 0xC0000000L - 0x400;
 
@@ -61,7 +62,8 @@ final class LzmaDecoder {
     private final byte[] input;
     private int inputAt;
     private final int inputEnd;
-    private final byte[] output;
+    private final int wanted;
+    private byte[] output;
 
     private long range;
     private long code;
@@ -98,7 +100,15 @@ final class LzmaDecoder {
         this.input = input;
         this.inputAt = from;
         this.inputEnd = from + length;
-        this.output = new byte[wanted];
+        this.wanted = wanted;
+        this.output = new byte[Math.min(wanted, ROOM_TO_START_WITH)];
+    }
+
+    private void makeRoomFor(int more) {
+        if (output.length - outputAt < more) {
+            output = Arrays.copyOf(output,
+                    (int) Math.min(wanted, Math.max(output.length * 2L, (long) outputAt + more)));
+        }
     }
 
     static byte[] decode(byte[] properties, byte[] input, int from, int length,
@@ -108,7 +118,7 @@ final class LzmaDecoder {
                 new LzmaDecoder(properties, input, from, length, wanted);
         decoder.readOpeningCode();
         decoder.run();
-        return decoder.outputAt == wanted
+        return decoder.outputAt == decoder.output.length
                 ? decoder.output
                 : Arrays.copyOf(decoder.output, decoder.outputAt);
     }
@@ -141,13 +151,14 @@ final class LzmaDecoder {
     }
 
     private void run() {
-        if (output.length == 0) {
+        if (wanted == 0) {
             return;
         }
         if (Long.compareUnsigned(code, CODE_STREAM_CANNOT_OPEN_WITH) >= 0) {
             throw new IllegalArgumentException("LZMA stream opens with a repeat");
         }
-        while (outputAt < output.length && !finished) {
+        while (outputAt < wanted && !finished) {
+            makeRoomFor(1);
             decodeOneSymbol();
         }
     }
@@ -368,11 +379,12 @@ final class LzmaDecoder {
 
     private void copyFromDistanceStoppingShortRatherThanRefusing(int length) {
         int wholeLength = length + MATCH_MIN_LEN;
-        int room = output.length - outputAt;
+        int room = wanted - outputAt;
         if (room == 0) {
             throw new IllegalArgumentException("LZMA run past the end of the answer");
         }
         int howMany = Math.min(room, wholeLength);
+        makeRoomFor(howMany);
         processed += howMany;
         int from = outputAt - recentDistances[0];
         for (int each = 0; each < howMany; each++) {

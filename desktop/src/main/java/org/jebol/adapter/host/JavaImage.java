@@ -1,6 +1,7 @@
 package org.jebol.adapter.host;
 
 import org.jebol.domain.host.ImagePort;
+import org.jebol.domain.value.ImageStorage;
 import org.jebol.optional.imagecodecs.BitmapWriter;
 import org.jebol.optional.imagecodecs.GifDecoder;
 import org.jebol.optional.imagecodecs.GifEncoder;
@@ -77,7 +78,7 @@ public final class JavaImage implements ImagePort {
         ImageReader reader = readers.next();
         try {
             reader.setInput(stream);
-            if (frame < 1 || frame > reader.getNumImages(true)) {
+            if (frame < 1 || !ImageStorage.fitsInArray(reader.getWidth(0), reader.getHeight(0))) {
                 return null;
             }
             if (frame == 1) {

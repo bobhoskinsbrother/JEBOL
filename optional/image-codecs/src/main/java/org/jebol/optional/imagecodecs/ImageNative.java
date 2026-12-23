@@ -136,9 +136,7 @@ public class ImageNative extends DefaultNative {
 
     private Value fillWithEncodedBytes(BinaryValue destination, byte[] written) {
         BinaryStorage storage = destination.storage();
-        while (storage.length() >= destination.index()) {
-            storage.removeAt(destination.index());
-        }
+        storage.removeFrom(destination.index(), storage.length() + 1 - destination.index());
         for (byte octet : written) {
             storage.append(octet & 0xFF);
         }

@@ -1809,6 +1809,18 @@ rule ASessionEndsWhenItsServerEndsIt {
         cut_short(port) != null
 }
 
+-- A script that listens with tls hears nothing of a client until it has shaken
+-- hands, so the scheme lets go of those that never do. When a client arrives,
+-- any other that has not shaken hands in the server's handshake-time, thirty
+-- seconds unless its spec says otherwise, is closed. One that leaves is closed
+-- at once, after what the server is still sending it.
+rule AClientThatNeverShakesHandsIsLetGo {
+    when: a_client_arrives(run, server, earlier)
+    requires: not has_shaken_hands(earlier)
+    requires: waited(earlier) >= handshake_time(server)
+    ensures: closed(earlier)
+}
+
 -- Where the authorities come from is the host's to choose, and the command
 -- line's host chooses the machine it runs on: the runtime's own store and the
 -- store the operating system keeps. macOS keeps them in its keychain, Windows

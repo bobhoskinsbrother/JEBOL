@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 
 import org.jebol.domain.host.ImagePort;
+import org.jebol.domain.value.ImageStorage;
 import org.jebol.optional.imagecodecs.BitmapWriter;
 import org.jebol.optional.imagecodecs.GifDecoder;
 import org.jebol.optional.imagecodecs.GifEncoder;
@@ -58,6 +59,10 @@ public final class AndroidImage implements ImagePort {
         options.inPremultiplied = false;
         Bitmap decoded = BitmapFactory.decodeByteArray(encoded, 0, encoded.length, options);
         if (decoded == null) {
+            return null;
+        }
+        if (!ImageStorage.fitsInArray(decoded.getWidth(), decoded.getHeight())) {
+            decoded.recycle();
             return null;
         }
         try {

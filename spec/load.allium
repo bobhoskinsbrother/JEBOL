@@ -1205,6 +1205,21 @@ rule BinarySourceThatIsNotUtf8IsRefused {
     ensures: LoadFails(error: invalid_chars, about: request.source)
 }
 
+-- One value is read whatever bytes come after it. A script saved compressed is
+-- a header in text and then a body that is no text, so TRANSCODE asked for the
+-- first value alone reads up to the first byte that is not UTF-8, and gives
+-- back what follows the value as it stands. The bytes are refused only where
+-- the value would need them: within a word that has not ended, or a block that
+-- has not closed. /PART of a binary counts its bytes.
+rule OneValueIsReadWhateverFollowsIt {
+    when: request: TranscodeRequest.created
+    requires: is_a_binary(request.source)
+    requires: request.scope = the_first_value
+    requires: the_first_value_ends_before_any_malformed_byte(request.source)
+
+    ensures: request.status = succeeded
+}
+
 rule LoadStartsRead {
     when: request: LoadRequest.created
     requires: not is_a_block_of_sources(request.source)

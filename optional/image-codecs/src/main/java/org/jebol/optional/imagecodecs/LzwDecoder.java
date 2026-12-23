@@ -12,7 +12,7 @@ final class LzwDecoder {
     private final byte[] suffix = new byte[LARGEST_TABLE];
     private final byte[] firstOf = new byte[LARGEST_TABLE];
     private final byte[] stack = new byte[LARGEST_TABLE + 1];
-    private int bitPosition;
+    private long bitPosition;
 
     LzwDecoder(byte[] data, int minimumCodeSize) {
         this.data = data;
@@ -83,13 +83,13 @@ final class LzwDecoder {
     }
 
     private int readCode(int width) {
-        if (bitPosition + width > data.length * 8) {
+        if (bitPosition + width > data.length * 8L) {
             return -1;
         }
         int code = 0;
         for (int bit = 0; bit < width; bit++) {
-            int position = bitPosition + bit;
-            if ((data[position >> 3] & (1 << (position & 7))) != 0) {
+            long position = bitPosition + bit;
+            if ((data[(int) (position >> 3)] & (1 << (position & 7))) != 0) {
                 code |= 1 << bit;
             }
         }
