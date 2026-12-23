@@ -456,6 +456,20 @@ rule ARedirectElsewhereCarriesNoSecret {
     ensures: the_headers_sent_on() = only_harmless(headers(port))
 }
 
+-- A path is sent as its url wrote it, for http and for a websocket: an escaped
+-- ? # or / is part of a name, and a space is %20. R3 sends the path unescaped
+-- and escaped again, where %3F has become a ? that starts a query, %2F a /, and
+-- a space the + that a server reads as a plus. A port made from a block, or
+-- whose path was set after it was made, has its own path escaped, and a ? in
+-- that starts a query as in R3. A redirect's address is a url like any other.
+rule APathIsSentAsItsUrlWroteIt {
+    when: script_sends_a_request(run, request)
+    requires: made_from_a_url(request)
+    requires: path_is_as_the_url_gave_it(request)
+
+    ensures: the_path_sent() = the_path_written_in(request.address)
+}
+
 -- A header's value may not hold a line break or a NUL, and its name and the
 -- method are a token, so data in one cannot add a header or a request.
 rule ARequestIsOnlyWhatWasAsked {

@@ -306,10 +306,9 @@ make-http-request: func [
 
 	request: ajoin [
 		uppercase form :method SP
-		enhex/uri :path
+		sys/request-path spec
 	]
-	if :target [append request enhex/uri :target]
-	if :query  [append append request #"?" escape-query :query]
+	if :query [append append request #"?" escape-query :query]
 
 	if cookies-to-send: apply :get-cookies [
 		spec/host
@@ -627,7 +626,19 @@ headers-for-redirect: func [
 	kept
 ]
 
-do-redirect: func [port [port!] new-uri [url! string! file! block!] /local spec state headers temp][
+ref-for-redirect: func [
+	"Returns the address a redirect leads to, without its query"
+	spec [object!]
+	written [url!]
+][
+	as url! ajoin [
+		spec/scheme "://" spec/host
+		either find [#(none) 80 443] spec/port [""][join #":" spec/port]
+		sys/url-path written
+	]
+]
+
+do-redirect: func [port [port!] new-uri [url! string! file! block!] /local spec state headers temp written][
 	spec: port/spec
 	state: port/state
 	port/data: none
@@ -641,21 +652,25 @@ do-redirect: func [port [port!] new-uri [url! string! file! block!] /local spec 
 		return throw-http-error port {Too many redirections}
 	]
 
-	spec/query: spec/target: none ; old parts not used in redirection!
-
 	;; If decoding of the new uri fails, then it must be just change of the path
 	either temp: decode-url new-uri [
+		written: as url! new-uri
 		new-uri: temp
 	][
 		;; Some servers may have invalid location (missing slash) - Rebol-issues/issues/2604
 		if new-uri/1 != #"/" [insert new-uri #"/"]
-		spec/path: new-uri: as file! new-uri
+		written: as url! ajoin [spec/scheme "://" spec/host #":" spec/port new-uri]
+		new-uri: any [
+			decode-url written
+			compose [scheme: (to lit-word! spec/scheme) host: (spec/host) port: (spec/port) path: (to file! new-uri)]
+		]
 		;; If it's redirection under same url, we can reuse the opened connection
 		if "keep-alive" = select state/info/headers 'Connection [
+			foreach part [path target query] [spec/:part: select new-uri part]
+			spec/ref: ref-for-redirect spec written
 			do-request port
 			return true
 		]
-		new-uri: decode-url as url! ajoin [spec/scheme "://" spec/host #":" spec/port new-uri]
 	]
 
 	unless select new-uri 'port [
@@ -666,9 +681,7 @@ do-redirect: func [port [port!] new-uri [url! string! file! block!] /local spec 
 	]
 	new-uri: construct/with new-uri port/scheme/spec
 	new-uri/method: spec/method
-	new-uri/ref: as url! ajoin either find [#(none) 80 443] new-uri/port [
-		[new-uri/scheme "://" new-uri/host new-uri/path]
-	][	[new-uri/scheme "://" new-uri/host #":" new-uri/port new-uri/path]]
+	new-uri/ref: ref-for-redirect new-uri written
 
 	unless find [http https] new-uri/scheme [
 		return throw-http-error port {Redirect to a protocol different from HTTP or HTTPS not supported}

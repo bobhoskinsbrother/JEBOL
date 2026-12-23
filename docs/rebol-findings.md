@@ -7759,3 +7759,29 @@ An open file port is safe in R3: it reads through the file it holds, whatever it
 `APolicyCannotBeLiftedByWhatItConfinesTest`, `SecurityPoliciesFromTheSourceTest`,
 `ImageIsHeldToThePolicyTest`, `AnArgumentOnWindowsStaysOneArgumentTest`,
 `AnArgumentReachesTheChildWholeTest`, `APasswordInAnAddressStaysOutOfErrorsTest`.
+
+## 266. R3 asks a server for another path than the url's
+
+Seen on the wire with `./r3-head`, against a server that echoes the request line
+(`read http://127.0.0.1:port/...`).
+
+| The url's path | What R3 sends | What JEBOL sends |
+| --- | --- | --- |
+| `/a%20b` | `/a+b` | `/a%20b` |
+| `/a%3Fb` | `/a?b`, so `b` is a query | `/a%3Fb` |
+| `/a%23b` | `/a#b` | `/a%23b` |
+| `/a%2Fb` | `/a/b` | `/a%2Fb` |
+| `/a+b` | `/a%2Bb` | `/a+b` |
+
+`decode-url` in `sys-ports.reb` undoes the path's escapes, and `make-http-request` in
+`prot-http.reb` escapes it again with `enhex/uri`, which writes a space as `+` and
+leaves `?`, `#` and `/`. A `+` is a space only in a form and a query, so a server looks
+for a file whose name has a plus in it. A name escaped into an address with ENHEX does not
+stay one name. The query is sent as written, by both.
+
+`enhex/uri` itself is as Rebol's suite asserts it, and `decode-url` still returns the path
+decoded. JEBOL reads the path from the port's `spec/ref` when `spec/path` is still what
+that url gave. A port made from a block has no such url: its path is escaped, a space as
+`%20`, and a `?` in it starts a query as in R3.
+
+`APathIsSentAsItsUrlWritesItTest`, `TheWebsocketClientWithstandsAHostileServerTest`.

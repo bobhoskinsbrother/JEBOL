@@ -107,6 +107,10 @@ the prelude instead.
     only HEADERS-ANY-SERVER-MAY-HAVE, and refuses https to http.
   - **Requests:** MAKE-HTTP-REQUEST checks the method and each header, and adds
     the cookies to a copy, so they do not follow a redirect.
+  - **The path** is sent as the url writes it, by REQUEST-PATH and URL-PATH in
+    `sys-ports.reb`, which the websocket client uses too. Rebol's copy sends it
+    decoded and escaped again, so `%20` became `+` and `%3F` a `?`. A redirect's
+    path is kept the same way. APathIsSentAsItsUrlWritesItTest.
   - **Cookies:** SET-COOKIES and GET-COOKIES gain /SECURE, and obey `Secure`,
     `Path` and `Domain`.
   - **What is left on a connection** after a reply is dropped, so that it cannot

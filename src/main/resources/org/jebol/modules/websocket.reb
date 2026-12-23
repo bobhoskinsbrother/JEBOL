@@ -209,7 +209,7 @@ ws-conn-awake: func [event /local port extra parent spec temp] [
 				loop 16 [append extra/key (random/secure 256) - 1]
 				extra/key: enbase extra/key 64
 				write port ajoin [
-					{GET } enhex/uri to file! any [spec/path #"/"] enhex/uri to file! any [spec/target ""]
+					{GET } sys/request-path spec
 					either select spec 'query [join #"?" enhex/except form spec/query printable-ascii][""] { HTTP/1.1} CRLF
 					{Host: } spec/host if spec/port [join #":" spec/port] CRLF
 					{Upgrade: websocket} CRLF
