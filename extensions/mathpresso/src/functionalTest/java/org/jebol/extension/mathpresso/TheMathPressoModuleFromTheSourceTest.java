@@ -125,7 +125,7 @@ class TheMathPressoModuleFromTheSourceTest {
             assertThat(answerTo(IMPORTED + """
                     m/compile m/context [x] {x @ 1}""")).isEqualTo("_");
             assertThat(printedBy(IMPORTED + """
-                    m/compile m/context [x] {x @ 1}""")).isEqualTo("ERROR: Unexpected token." + System.lineSeparator());
+                    m/compile m/context [x] {x @ 1}""")).isEqualTo("ERROR: Unexpected token.\n");
         }
 
         @Test
@@ -133,7 +133,7 @@ class TheMathPressoModuleFromTheSourceTest {
         void printsAWarning() {
             assertThat(printedBy(IMPORTED + """
                     m/compile m/context [x] {var x = 2; x}""")).isEqualTo(
-                    "WARNING: Variable 'x' shadows a variable of the same name." + System.lineSeparator());
+                    "WARNING: Variable 'x' shadows a variable of the same name.\n");
             assertThat(answerTo(IMPORTED + """
                     m/eval m/compile m/context [x] {var x = 2; x} #(double! [9])""")).isEqualTo("2.0");
         }
