@@ -15,6 +15,10 @@ public final class JebolLauncher {
     }
 
     public static void main(String[] arguments) throws Throwable {
+        start(CONSOLE, arguments);
+    }
+
+    public static void start(String mainClass, String[] arguments) throws Throwable {
         Optional<String> refusal = new JavaVersionCheck(OLDEST_JAVA)
                 .refusalFor(System.getProperty(JAVA_VERSION_PROPERTY));
         if (refusal.isPresent()) {
@@ -22,7 +26,7 @@ public final class JebolLauncher {
             System.exit(REFUSED);
         }
         try {
-            Class.forName(CONSOLE).getDeclaredMethod("main", String[].class).invoke(null, (Object) arguments);
+            Class.forName(mainClass).getDeclaredMethod("main", String[].class).invoke(null, (Object) arguments);
         } catch (InvocationTargetException failedInside) {
             throw failedInside.getCause();
         }

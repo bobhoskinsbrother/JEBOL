@@ -100,8 +100,6 @@ public final class Repl {
 
     static final String CAFILE_SWITCH = "--cafile";
 
-    private static final String HTTPS_PREFIX = "https://";
-
     private static final String REBOL_HOME = "REBOL_HOME";
 
     @FunctionalInterface
@@ -244,7 +242,8 @@ public final class Repl {
     }
 
     private static boolean isAnAppFolder(String whereItPoints) {
-        return !whereItPoints.isEmpty() && !isAnHttpsUrl(whereItPoints) && Files.isDirectory(Path.of(whereItPoints));
+        return !whereItPoints.isEmpty() && !ScriptUrl.isOne(whereItPoints)
+                && Files.isDirectory(Path.of(whereItPoints));
     }
 
     static String[] argumentsWithoutJebolOnlySwitches(String[] arguments) {
@@ -270,10 +269,6 @@ public final class Repl {
     private static Path readRoot(String[] arguments) {
         String trailingArgument = readTrailingArgument(ROOT_SWITCH, arguments);
         return trailingArgument.isEmpty() ? WHOLE_MACHINE : Path.of(trailingArgument);
-    }
-
-    private static boolean isAnHttpsUrl(String written) {
-        return written.toLowerCase(Locale.ROOT).startsWith(HTTPS_PREFIX);
     }
 
     private static String readTrailingArgument(String switchName, String[] arguments) {
@@ -449,7 +444,7 @@ public final class Repl {
     private record CommandLine(RebolArguments arguments, String startedIn, Path root) {
 
         private Optional<FilesBesideUrlScript.Place> findUrlScript() {
-            return arguments.script().filter(Repl::isAnHttpsUrl)
+            return arguments.script().filter(ScriptUrl::isOne)
                     .map(url -> new FilesBesideUrlScript.Place(url, asScriptSeesIt(Path.of(startedIn))));
         }
 
@@ -505,7 +500,7 @@ public final class Repl {
                 interpreter.setSystemValue("no-color", LogicValue.yes());
             }
             arguments.script().ifPresent(script ->
-                    interpreter.setSystemValue("script", isAnHttpsUrl(script)
+                    interpreter.setSystemValue("script", ScriptUrl.isOne(script)
                             ? UrlValue.of(script)
                             : FileValue.of(script)));
             arguments.valueOf(RebolArguments.Flag.BOOT).ifPresent(level ->

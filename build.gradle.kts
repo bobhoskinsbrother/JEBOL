@@ -298,14 +298,14 @@ abstract class ArchiveTestResults : DefaultTask() {
     }
 }
 
-val unitStage = listOf(":unitTests", ":desktop:unitTests", ":web:unitTests", ":devtools:unitTests") +
+val unitStage = listOf(":unitTests", ":desktop:unitTests", ":web:unitTests", ":dev:unitTests", ":devtools:unitTests") +
     extensionsWithSuite("unitTest").map { ":extensions:$it:unitTests" } +
     optionalPartsWithSuite("unitTest").map { ":optional:$it:unitTests" }
 val functionalStage = listOf(":functionalTests", ":heapExhaustionTests", ":desktop:functionalTests",
     ":web:functionalTests", ":devtools:functionalTests") + extensionsWithSuite("functionalTest").map { ":extensions:$it:functionalTests" } +
     optionalPartsWithSuite("functionalTest").map { ":optional:$it:functionalTests" }
 val endToEndStage = listOf(":endToEndTests", ":desktop:endToEndTests", ":web:endToEndTests",
-    ":devtools:endToEndTests") +
+    ":dev:endToEndTests", ":devtools:endToEndTests") +
     extensionsWithSuite("endToEndTest").map { ":extensions:$it:endToEndTests" } +
     optionalPartsWithSuite("endToEndTest").map { ":optional:$it:endToEndTests" }
 val windowStage = listOf(":desktop:desktopWindowTests", ":devtools:windowTests")
@@ -315,6 +315,7 @@ val gateTasks = gateStages.flatten()
 val gateSuites = listOf("unitTests", "desktopUnitTests", "webUnitTests",
     "functionalTests", "heapExhaustionTests", "desktopFunctionalTests", "webFunctionalTests",
     "endToEndTests", "desktopEndToEndTests", "webEndToEndTests", "desktopWindowTests",
+    "devUnitTests", "devEndToEndTests",
     "devtoolsUnitTests", "devtoolsFunctionalTests", "devtoolsEndToEndTests", "devtoolsWindowTests") +
     extensionsWithSuite("unitTest").map { "${it}UnitTests" } +
     extensionsWithSuite("functionalTest").map { "${it}FunctionalTests" } +

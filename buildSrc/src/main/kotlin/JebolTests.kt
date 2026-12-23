@@ -23,7 +23,7 @@ private const val SIXTEEN_BITS_KEEP_THE_PATH_SHORT = 0xffff
 val diskBackedTemporaryRoot: File =
     if (File.separatorChar == '/') File(DISK_BACKED_TEMPORARY_ROOT) else File(System.getProperty("java.io.tmpdir"))
 
-val PROJECTS_WITH_SUITES = listOf(":", ":desktop", ":web", ":devtools")
+val PROJECTS_WITH_SUITES = listOf(":", ":desktop", ":web", ":dev", ":devtools")
 val SUITE_SOURCE_SETS = listOf("unitTest", "functionalTest", "endToEndTest", "networkTest")
 
 val REPOSITORY_FILES_TESTS_READ_BY_PATH = listOf(

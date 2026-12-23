@@ -1,0 +1,161 @@
+-- allium: 3
+--
+-- JEBOL: the dev server, which runs an app while it is being written.
+--
+-- Scope: the folder it serves and to whom; which of the folder's files it
+-- keeps back; which files it watches, and when it says one has changed; the
+-- command that starts it.
+--
+-- Excludes:
+--   - How a script given by url finds its own files: repl.allium's
+--     AUrlScriptFindsItsOwnFilesAtItsUrl and the rules beside it.
+--   - Packaging the app: packaging.allium.
+--
+-- Rebol has nothing here. Every rule in this file is JEBOL's own.
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+-- One folder, served from when the command starts until it is stopped.
+entity DevServer {
+    folder: String
+    port: Integer
+}
+
+-- A file a script asked for, with the checksum of what it was last given. A
+-- file asked for before it is there has none.
+entity WatchedFile {
+    server: DevServer
+    path: String
+    checksum: String?
+}
+
+------------------------------------------------------------
+-- Who is served
+------------------------------------------------------------
+
+-- It listens on the loopback address alone, so nothing on the network can ask
+-- it for anything.
+rule TheDevServerListensToThisMachineAlone {
+    when: server: DevServer.created
+
+    ensures: listens_on(server, loopback_address(), server.port)
+    ensures: listens_nowhere_else(server)
+}
+
+-- A page on the internet can still ask, through the browser of whoever is
+-- reading it: by a name of its own that it points at this machine, which
+-- arrives as a Host that is not this machine's, or by loading a file into a
+-- page of its own, which a browser marks as coming from another site. Neither
+-- is given anything.
+rule ARequestThroughAnotherSitesPageIsRefused {
+    when: a_request_arrives(server, request)
+    requires: not names_this_machine(request.host, server.port)
+        or comes_from_another_site(request)
+
+    ensures: answers(request, status: 403)
+    ensures: no_file_is_read()
+}
+
+-- It only hands files over. Nothing it is sent is kept.
+rule TheDevServerIsOnlyReadFrom {
+    when: a_request_arrives(server, request)
+    requires: request.method != GET and request.method != HEAD
+
+    ensures: answers(request, status: 405)
+}
+
+------------------------------------------------------------
+-- What is served
+------------------------------------------------------------
+
+-- A file is given as it is now: nothing between the server and the script
+-- keeps an older one.
+rule AFileIsServedAsItIsNow {
+    when: a_file_is_asked_for(server, path)
+    requires: is_one_of_the_apps_files(server.folder, path)
+
+    ensures: gives(contents_now(server.folder, path))
+    ensures: says_it_may_not_be_stored()
+}
+
+-- The rest is as though it were not there: a file outside the folder, which a
+-- path that climbs or a link would lead to; a file or folder whose name begins
+-- with a dot, such as `.git` and `.env`; and a signing key. What the file
+-- really is decides, so a link's name does not disguise it.
+--
+-- A script asking for one is told there is no such file, as it is once the app
+-- is packaged without it.
+rule AFileThatIsNotTheAppsIsNotThere {
+    when: a_file_is_asked_for(server, path)
+    requires: not is_one_of_the_apps_files(server.folder, path)
+
+    ensures: answers_that_there_is_no_such_file(path)
+}
+
+-- A file that is there and cannot be read is a failure, never an absence:
+-- repl.allium lets a script the url has not got be the machine's own.
+rule AFileThatCannotBeReadIsAFailure {
+    when: a_file_is_asked_for(server, path)
+    requires: is_one_of_the_apps_files(server.folder, path)
+    requires: cannot_be_read(path)
+
+    ensures: answers_that_it_failed(path)
+}
+
+------------------------------------------------------------
+-- What is watched
+------------------------------------------------------------
+
+-- What the script asked for is what the app is made of, so nothing has to be
+-- listed and nothing else in the folder disturbs it. A file asked for and not
+-- there is watched too: writing it is what the developer does next.
+rule AFileAskedForIsWatched {
+    when: a_file_is_asked_for(server, path)
+    requires: could_be_one_of_the_apps_files(server.folder, path)
+
+    ensures: WatchedFile.created(server: server, path: path,
+        checksum: checksum_of_what_was_given(path))
+}
+
+-- The checksum says whether it changed, so a file saved again as it was is no
+-- change. It is taken from the bytes that were given, so a change made while
+-- the file was being read is still one.
+--
+-- A file that has gone is no change either. Editors save by removing a file
+-- and putting another in its place, and an app carries on with what it has.
+rule AChangedFileIsReportedOnce {
+    when: a_file_is_written(watched, contents)
+    requires: watched.checksum != checksum(contents)
+
+    ensures: watched.checksum = checksum(contents)
+    ensures: reports_changed(watched.server, watched.path)
+}
+
+------------------------------------------------------------
+-- The command
+------------------------------------------------------------
+
+-- `java -jar jebol-dev.jar my-app` serves the folder and says where; given a
+-- script, it serves the folder the script is in. The entry is the script
+-- given, or the one `jebol my-app` would run.
+rule TheCommandServesAnApp {
+    when: the_dev_command_is_given(path, port)
+    requires: is_an_app_or_a_script(path)
+
+    ensures: DevServer.created(folder: the_folder_of(path),
+        port: port otherwise any_free_port())
+    ensures: prints(the_url_of_the_entry(path))
+    ensures: prints_each_changed_file_as_it_changes()
+}
+
+-- Said before anything is served, with exit status 2.
+rule AMisusedDevCommandIsRefused {
+    when: the_dev_command_is_given(path, port)
+    requires: not is_an_app_or_a_script(path) or port_is_taken(port)
+
+    ensures: says_why()
+    ensures: nothing_is_served()
+    ensures: exits_with(2)
+}

@@ -457,9 +457,14 @@ rule AScriptRunsInItsOwnDirectory {
 -- its NEEDS are imported; a module is imported as a module; and a QUIT is not
 -- caught on the way out. `jebol https://example.test/main.reb` and `jebol
 -- main.reb` differ in where the bytes came from and in nothing a script sees.
+--
+-- Over http it comes from this machine alone, which is where the dev server
+-- is: `localhost`, `127.` anything and `[::1]`, written as just that. What
+-- crosses a network in the clear can be changed on the way, and it would run.
 rule AScriptMayComeFromAUrl {
     when: run: ScriptRun.created
     requires: the_path_names_an_https_url(run.path)
+        or the_path_names_an_http_url_on_this_machine(run.path)
     requires: run.status = running
 
     ensures:
@@ -526,6 +531,17 @@ rule AUrlScriptCannotClimbAboveItsRoot {
     requires: not is_inside(the_url_root(run), the_url_of(run, path))
 
     ensures: CallFails(error: security, arg1: the_url_of(run, path))
+    ensures: nothing_is_requested()
+}
+
+-- Any other http url is refused before anything is asked for, saying that
+-- https is needed.
+rule AScriptFromAnotherMachineNeedsHttps {
+    when: run: ScriptRun.created
+    requires: the_path_names_an_http_url(run.path)
+    requires: not the_path_names_an_http_url_on_this_machine(run.path)
+
+    ensures: the_command_line_is_refused(exit_status: 2)
     ensures: nothing_is_requested()
 }
 
