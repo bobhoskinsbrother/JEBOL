@@ -63,8 +63,8 @@ public final class ServerOfOneReply implements AutoCloseable {
             secured.getOutputStream().write(reply.getBytes(StandardCharsets.US_ASCII));
             secured.getOutputStream().flush();
             if (ending == Ending.SESSION_ENDED_CONNECTION_HELD) {
-                secured.shutdownOutput();
-                waitForClientToClose(secured.getInputStream());
+                secured.close();
+                waitForClientToClose(connection.getInputStream());
             }
         } catch (IOException clientHasGone) {
             return;
