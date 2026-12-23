@@ -21,9 +21,6 @@ import java.util.function.Supplier;
  * threads is a mistake this class does not defend against and does not make
  * safe.
  *
- * <p>The exceptions are {@link #cancel()}, {@link #escape()} and
- * {@link #close()}, which any thread may call.
- *
  * <p>Nothing here throws for anything a script can do. Failing, running too
  * long and nesting too deep all arrive as a {@link ScriptOutcome}, because a
  * host that had to catch a throwable to learn a script misbehaved could not
@@ -270,14 +267,6 @@ public final class Interpreter implements AutoCloseable {
         return new ScriptOutcome(concludeFrom(closed), reportStoppedRun(closed), Duration.ZERO);
     }
 
-    /**
-     * Ends the script under way, if there is one, and lets go of what this interpreter's scripts left
-     * open: their ports, their tasks and what an extension holds behind a handle that can be closed.
-     * Nothing runs in it afterwards; a run concludes as {@link Conclusion#CANCELLED}.
-     *
-     * <p>Never waits for a script. With one under way this returns at once, and the thread running it
-     * lets go before its run returns. Any thread may call it, and calling it twice does nothing more.
-     */
     @Override
     public void close() {
         for (Life now = life.get(); now == Life.IDLE || now == Life.RUNNING; now = life.get()) {

@@ -192,6 +192,38 @@ class FilesBesideAUrlScriptTest {
     }
 
     @Test
+    @DisplayName("whoever watches is told of each file read here and each about to change here, and of none at the url")
+    void tellsWhatIsUsedHere() {
+        List<String> told = new ArrayList<>();
+        files = new FilesBesideUrlScript(local, new FilesBesideUrlScript.Place(AT_URL + "main.reb", "/work"),
+                new FilesBesideUrlScript.LocalUse() {
+
+                    @Override
+                    public void wasRead(String hostPath, byte[] contents) {
+                        told.add("read " + new String(contents, StandardCharsets.UTF_8) + " " + hostPath);
+                    }
+
+                    @Override
+                    public void willChange(String hostPath) {
+                        told.add((local.exists(hostPath) ? "change " : "make ") + hostPath);
+                    }
+                });
+        files.fetchThrough(this::fetch);
+        served.put(AT_URL + "part.reb", "at the url");
+        local.write("/work/here.txt", bytes("here"));
+
+        files.readBytes("part.reb");
+        files.readBytes("here.txt");
+        files.write("made.txt", bytes("made"));
+        files.appendTo("made.txt", bytes("more"));
+        files.rename("made.txt", "moved.txt");
+        files.copyOver(local).readBytes("moved.txt");
+
+        assertThat(told).containsExactly("read here /work/here.txt", "make /work/made.txt", "change /work/made.txt",
+                "make /work/moved.txt", "read mademore /work/moved.txt");
+    }
+
+    @Test
     @DisplayName("a task's copy keeps what was fetched and the folder it works in")
     void copiesForATask() {
         served.put(AT_URL + "inner/first.reb", "first");

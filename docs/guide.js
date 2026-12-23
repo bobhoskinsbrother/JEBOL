@@ -12,6 +12,7 @@ const guidePages = [
     ['interfaces.html', 'User interfaces'],
     ['device.html', 'Device services'],
     ['access.html', 'What a script can access'],
+    ['developing.html', 'Reloading as you write'],
     ['apps.html', 'Packaging an app']
   ]],
   ['In Java', [

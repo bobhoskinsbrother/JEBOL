@@ -246,6 +246,13 @@ If a script passes a handle of another kind, `unwrap` refuses it for you:
 == invalid-handle
 ```
 
+**Closing.** If your object is `AutoCloseable`, it is closed with the interpreter
+that made its handle, when the host calls `Interpreter.close()`. Use this for a
+connection, a file or a thread that a script may leave open. Objects are closed
+newest first, after the script's own ports. The interpreter does not keep the
+object alive: one the script has dropped may be collected first, so do not rely on
+this alone to save data. An exception from `close` is ignored.
+
 **Fields and mold.** What a handle holds can give it fields a script reads and
 sets by path, as an R3 extension's `get_path` and `set_path` do: implement
 `HandleFields`. `readField` answers a field's value, or empty for a field it does

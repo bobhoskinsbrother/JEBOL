@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 
 public final class LayeredFiles implements FilePort {
 
@@ -61,6 +62,16 @@ public final class LayeredFiles implements FilePort {
     @Override
     public Held holdOpen(String path) {
         return store.holdOpen(path);
+    }
+
+    @Override
+    public void fetchThrough(Function<String, Optional<byte[]>> fetch) {
+        store.fetchThrough(fetch);
+    }
+
+    @Override
+    public boolean comesFromUrl(String path) {
+        return !isCarriedScript(path) && store.comesFromUrl(path);
     }
 
     @Override

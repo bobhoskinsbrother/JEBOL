@@ -5839,3 +5839,49 @@ person runs.
 - *What stays with the person who runs it:* either jar loads an extension's jar that
   is beside it, and that jar is Java with the user's own rights. Keep JEBOL in a
   folder that others cannot write to, not a downloads folder.
+
+## 101. An app is reloaded by running it from its url again
+
+**A dev session serves the app's folder over http to this machine and runs it from
+there.** The files an app asks for are then known, so those are what is watched,
+and nothing about the folder has to be declared. The session needs what a script
+from a url needs anyway: its own files found beside it (`AUrlScriptFindsItsOwnFilesAtItsUrl`
+in `spec/repl.allium`). It is `jebol-dev.jar`, a jar of its own that starts with
+`jebol-full.jar` beside it, so neither shipped jar carries the server, the watcher
+or the session. What runs an app again in one process, and url files and closing,
+which every host can use, are 31 KB in `jebol-full`.
+
+**A reload starts the script afresh.** Nothing it held is kept. The old
+interpreter is closed, which closes its ports, tasks and connections, and a new one
+runs in the same process with the same terminal and the same windows. Keeping
+values across a reload was left out: which of them still fit the changed code is
+the app's to know, and an app that is slow to get back to where it was can save
+and read its own state.
+
+**Every changed script is read before anything is stopped.** A script with a
+missing bracket is the usual state of a file being written, so its error is shown
+and the app that runs is left alone.
+
+**A change is known by its contents.** An editor may write a file twice, or replace
+it with the same bytes. A checksum of what the app last read says whether it
+changed, not the file's date. A file the app writes is not watched, or an app that
+saves its settings would start itself again for ever.
+
+**A run is stopped where the evaluator already checks whether to stop.** That is the
+check a host's cancel and time limit use, and where a breakpoint will pause. A wait
+for a person, in `input`, a file chooser or a web page's reply, is given up, and
+its answer never reaches the script (`AnAnswerGivenUpNeverReachesTheScript` in
+`spec/embed.allium`). A run inside `call/wait` ends when that program does.
+
+**SECURE judges a file by where it is.** One read from the script's url is not this
+machine's, so the `net` rule judges it when it is fetched and the `file` rule is
+not asked. Before this, the default policy refused an https script its own files
+whenever the command was given outside the home folder. This machine's own files,
+and every write, stay under the `file` rule. A script this machine serves over http
+has the folder the command was given in, as a script file does. One from another
+machine has no folder.
+
+**Other users of the machine can read what is served.** It listens on `127.0.0.1`
+alone and refuses a request whose `Host` is not this machine's, which keeps out other
+machines and web pages, but another person logged in here can ask for a file by name.
+Hidden files and signing keys are not served.

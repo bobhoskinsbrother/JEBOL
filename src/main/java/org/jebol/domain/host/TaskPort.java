@@ -31,14 +31,11 @@ public interface TaskPort {
      *
      * @param body the body block, checked and ready to copy
      * @param output where the body's own writing goes
-     * @return the body under way, for whoever closes the sender to end
      */
     Started runBody(Crossing body, OutputPort output);
 
-    /** A body that has been started. */
     interface Started {
 
-        /** Asks the body to stop and let go of what it holds, and does not wait for it. Any thread may call it. */
         void end();
 
         boolean hasEnded();

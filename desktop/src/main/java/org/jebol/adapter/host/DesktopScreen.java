@@ -6,6 +6,7 @@ import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.PointerButton;
 import org.jebol.domain.host.PointerFlag;
 import org.jebol.domain.host.PointerPresses;
+import org.jebol.domain.host.ScreenEvent;
 import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.host.ScreenEventType;
 import org.jebol.domain.host.GobScreen;
@@ -54,6 +55,26 @@ public final class DesktopScreen extends GobScreen {
     private final BackForwardChords chords;
     private final DesktopSystem system;
     private Optional<Cursor> chosenCursor = Optional.empty();
+    private final Map<JFrame, FrameListeners> frameListeners = new IdentityHashMap<>();
+    private StandingWindows standing = StandingWindows.none();
+
+    private record FrameListeners(WindowListener closing, WindowStateListener states, ComponentListener moves,
+                                  KeyListener keys) {
+
+        private void attachTo(JFrame frame) {
+            frame.addWindowListener(closing);
+            frame.addWindowStateListener(states);
+            frame.addComponentListener(moves);
+            frame.addKeyListener(keys);
+        }
+
+        private void detachFrom(JFrame frame) {
+            frame.removeWindowListener(closing);
+            frame.removeWindowStateListener(states);
+            frame.removeComponentListener(moves);
+            frame.removeKeyListener(keys);
+        }
+    }
 
     private DesktopScreen(FilePort files, boolean present, LeavingConfirmation leaving, DesktopSystem system) {
         super(() -> System.nanoTime() / NANOSECONDS_IN_A_MILLISECOND, new WindowHistory());
@@ -142,6 +163,38 @@ public final class DesktopScreen extends GobScreen {
     public DesktopScreen belongingTo(String appIdentity) {
         identity = Optional.of(appIdentity);
         return this;
+    }
+
+    public DesktopScreen showingIn(StandingWindows left) {
+        standing = left;
+        return this;
+    }
+
+    public StandingWindows leaveWindows() {
+        List<JFrame> left = new ArrayList<>();
+        if (present) {
+            onToolkitThreadAndWaitedFor(() -> {
+                openedInOrder.forEach(gob -> findWindowFor(gob).ifPresent(left::add));
+                for (Optional<JFrame> next = standing.takeOldest(); next.isPresent(); next = standing.takeOldest()) {
+                    left.add(next.get());
+                }
+                frameListeners.forEach((frame, listeners) -> listeners.detachFrom(frame));
+                frameListeners.clear();
+                windows.clear();
+                stateReports.clear();
+            });
+            openedInOrder.clear();
+            shownScales.clear();
+        }
+        return new StandingWindows(left);
+    }
+
+    @Override
+    public Optional<ScreenEvent> acceptNextEvent() {
+        if (!openedInOrder.isEmpty()) {
+            standing.closeAll();
+        }
+        return super.acceptNextEvent();
     }
 
     BufferedImage iconAt(int size) {
@@ -306,6 +359,7 @@ public final class DesktopScreen extends GobScreen {
             windows.entrySet().removeIf(each -> each.getValue() == standing);
             onToolkitThreadAndWaitedFor(() -> {
                 stateReports.remove(standing);
+                frameListeners.remove(standing);
                 standing.dispose();
             });
         });
@@ -412,17 +466,46 @@ public final class DesktopScreen extends GobScreen {
     }
 
     private JFrame showWindow(GobValue gob) {
-        JFrame frame = new JFrame(windowTitle(gob));
-        chosenCursor.ifPresent(frame::setCursor);
-        showIcon(frame);
-        frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-        frame.setContentPane(paintSurface(gob));
+        return standing.takeOldest()
+                .map(frame -> showInStandingFrame(frame, gob))
+                .orElseGet(() -> showInNewFrame(gob));
+    }
+
+    private JFrame showInNewFrame(GobValue gob) {
+        JFrame frame = new JFrame();
+        dressFrame(frame, gob);
         frame.pack();
         identity.ifPresent(appIdentity -> WindowsAppIdentity.declareForWindow(frame.getTitle(), appIdentity));
         frame.setLocationRelativeTo(null);
         attachListenersThatOnlyQueue(frame, gob);
         frame.setVisible(true);
         return frame;
+    }
+
+    private JFrame showInStandingFrame(JFrame frame, GobValue gob) {
+        dressFrame(frame, gob);
+        boolean fillsScreen = (frame.getExtendedState() & Frame.MAXIMIZED_BOTH) != 0;
+        if (fillsScreen) {
+            frame.validate();
+        } else {
+            frame.pack();
+        }
+        attachListenersThatOnlyQueue(frame, gob);
+        Dimension drawable = frame.getContentPane().getSize();
+        WindowStateReports states = stateReports.get(frame);
+        postEach(fillsScreen
+                ? states.endRemap(frame.getExtendedState(), drawable.width, drawable.height)
+                : states.resized(drawable.width, drawable.height), gob);
+        post(ScreenEventType.OFFSET, gob, new ScreenEventDetail.At(frame.getX(), frame.getY()));
+        return frame;
+    }
+
+    private void dressFrame(JFrame frame, GobValue gob) {
+        frame.setTitle(windowTitle(gob));
+        frame.setCursor(chosenCursor.orElse(null));
+        showIcon(frame);
+        frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        frame.setContentPane(paintSurface(gob));
     }
 
     private String windowTitle(GobValue gob) {
@@ -477,14 +560,14 @@ public final class DesktopScreen extends GobScreen {
         WindowStateReports states = new WindowStateReports(
                 () -> System.nanoTime() / NANOSECONDS_IN_A_MILLISECOND);
         stateReports.put(frame, states);
-        frame.addWindowListener(new WindowAdapter() {
+        WindowListener closing = new WindowAdapter() {
 
             @Override
             public void windowClosing(WindowEvent shutting) {
                 requestClose(gob);
             }
-        });
-        frame.addWindowStateListener(changed -> {
+        };
+        WindowStateListener stateChanges = changed -> {
             Dimension drawable = frame.getContentPane().getSize();
             postEach(states.stateChanged(changed.getOldState(), changed.getNewState(),
                     drawable.width, drawable.height), gob);
@@ -495,8 +578,8 @@ public final class DesktopScreen extends GobScreen {
                     });
             overdue.setRepeats(false);
             overdue.start();
-        });
-        frame.addComponentListener(new ComponentAdapter() {
+        };
+        ComponentListener moves = new ComponentAdapter() {
 
             @Override
             public void componentResized(ComponentEvent changed) {
@@ -509,8 +592,8 @@ public final class DesktopScreen extends GobScreen {
                 post(ScreenEventType.OFFSET, gob,
                         new ScreenEventDetail.At(frame.getX(), frame.getY()));
             }
-        });
-        frame.addKeyListener(new KeyListener() {
+        };
+        KeyListener keys = new KeyListener() {
 
             @Override
             public void keyTyped(KeyEvent typed) {
@@ -525,7 +608,10 @@ public final class DesktopScreen extends GobScreen {
             public void keyReleased(KeyEvent up) {
                 queueKey(up.getKeyCode(), up.getKeyChar(), ScreenEventType.KEY_UP, ScreenEventType.CONTROL_UP, gob);
             }
-        });
+        };
+        FrameListeners listeners = new FrameListeners(closing, stateChanges, moves, keys);
+        listeners.attachTo(frame);
+        frameListeners.put(frame, listeners);
         frame.getContentPane().addMouseListener(new MouseListener() {
 
             @Override
@@ -631,7 +717,7 @@ public final class DesktopScreen extends GobScreen {
             Map.entry(KeyEvent.VK_PAUSE, "pause"),
             Map.entry(KeyEvent.VK_CAPS_LOCK, "capital"));
 
-    private static void onToolkitThreadAndWaitedFor(Runnable work) {
+    static void onToolkitThreadAndWaitedFor(Runnable work) {
         if (SwingUtilities.isEventDispatchThread()) {
             work.run();
             return;

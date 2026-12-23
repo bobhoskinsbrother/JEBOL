@@ -5,7 +5,7 @@ import java.util.Deque;
 import java.util.Locale;
 import java.util.Set;
 
-final class ScriptPaths {
+public final class ScriptPaths {
 
     private static final String ROOT = "/";
 
@@ -14,7 +14,7 @@ final class ScriptPaths {
     private ScriptPaths() {
     }
 
-    static boolean isScript(String path) {
+    public static boolean isScript(String path) {
         String lowered = path.toLowerCase(Locale.ROOT);
         return SCRIPT_ENDINGS.stream().anyMatch(lowered::endsWith);
     }

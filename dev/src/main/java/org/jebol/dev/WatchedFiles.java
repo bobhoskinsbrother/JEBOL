@@ -11,11 +11,13 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -29,28 +31,52 @@ final class WatchedFiles implements AutoCloseable {
     private static final Duration PAUSE_AFTER_A_SAVE = Duration.ofMillis(50);
 
     private final ServedFolder served;
-    private final Consumer<String> reportChange;
     private final WatchService folders;
     private final Map<Path, String> checksums = new LinkedHashMap<>();
+    private final Set<Path> writtenByApp = new HashSet<>();
+    private volatile Consumer<List<String>> reportChanges = names -> {
+    };
 
-    WatchedFiles(ServedFolder served, Consumer<String> reportChange) throws IOException {
+    WatchedFiles(ServedFolder served) throws IOException {
         this.served = served;
-        this.reportChange = reportChange;
         this.folders = served.folder().getFileSystem().newWatchService();
         Thread watching = new Thread(this::watch, "watched-files");
         watching.setDaemon(true);
         watching.start();
     }
 
+    void reportTo(Consumer<List<String>> report) {
+        reportChanges = report;
+    }
+
+    synchronized void beginRun() {
+        checksums.clear();
+        writtenByApp.clear();
+    }
+
     synchronized Optional<byte[]> read(Path file) throws IOException {
         watchFoldersAbove(file);
         if (!served.isServed(file)) {
-            checksums.putIfAbsent(file, NOT_THERE);
+            remember(file, checksums.getOrDefault(file, NOT_THERE));
             return Optional.empty();
         }
         byte[] contents = Files.readAllBytes(file);
-        checksums.put(file, checksum(contents));
+        remember(file, checksum(contents));
         return Optional.of(contents);
+    }
+
+    synchronized void wasRead(Path hostPath, byte[] contents) {
+        served.findInFolder(hostPath).filter(served::isServed).ifPresent(file -> {
+            watchFoldersAbove(file);
+            remember(file, checksum(contents));
+        });
+    }
+
+    synchronized void willChange(Path hostPath) {
+        served.findInFolder(hostPath).ifPresent(file -> {
+            writtenByApp.add(file);
+            checksums.remove(file);
+        });
     }
 
     @Override
@@ -58,12 +84,21 @@ final class WatchedFiles implements AutoCloseable {
         folders.close();
     }
 
+    private void remember(Path file, String checksum) {
+        if (!writtenByApp.contains(file)) {
+            checksums.put(file, checksum);
+        }
+    }
+
     private void watch() {
         try {
             while (true) {
                 forgetEvents(folders.take());
                 waitUntilWritingPauses();
-                findChanged().forEach(reportChange);
+                List<String> changed = findChanged();
+                if (!changed.isEmpty()) {
+                    reportChanges.accept(changed);
+                }
             }
         } catch (InterruptedException | ClosedWatchServiceException stopped) {
             Thread.currentThread().interrupt();

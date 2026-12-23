@@ -21,7 +21,7 @@ final class WindowsCommandLine {
     private WindowsCommandLine() {
     }
 
-    static String[] asTheShellWroteThem(String[] decoded) {
+    static String[] recoverArguments(String[] decoded) {
         if (File.separatorChar != WINDOWS_SEPARATOR || decoded.length == 0) {
             return decoded;
         }

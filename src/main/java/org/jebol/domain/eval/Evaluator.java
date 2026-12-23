@@ -707,10 +707,7 @@ public final class Evaluator {
             return;
         }
         stepsSinceLastCheck = 0;
-        haltIfEscaped();
-        interruption.reasonToStop().ifPresent(reason -> {
-            throw new Stopped(reason);
-        });
+        haltIfRunIsOver();
         if (interruption.isPastMemoryCeiling()) {
             throw Raised.of(EvaluationFailure.NO_MEMORY);
         }
@@ -738,15 +735,20 @@ public final class Evaluator {
             findOutput().writeError(ESCAPE_NOTICE);
             throw new HaltRequested();
         }
-        reasonToStop().ifPresent(reason -> {
-            throw new Stopped(reason);
-        });
+        throwIfStopped();
     }
 
-    public void haltIfEscaped() {
+    public void haltIfRunIsOver() {
         if (interruption.takeEscape()) {
             throw new HaltRequested();
         }
+        throwIfStopped();
+    }
+
+    private void throwIfStopped() {
+        reasonToStop().ifPresent(reason -> {
+            throw new Stopped(reason);
+        });
     }
 
     public boolean takeEscape() {

@@ -54,6 +54,14 @@ outcome.asHostValue();   // 3</pre>
 
 <p>The interpreter can be reused after any of them.</p>
 
+<h2 id="close">Closing an interpreter</h2>
+
+<pre class="language-java">try (Interpreter interpreter = new JavaHost().create()) {
+    interpreter.run(source);
+}</pre>
+
+<p><code>close()</code> closes everything the script left open: its files, sockets, tasks and the database connections of extensions. Any thread may call it. If a script is running, it is stopped, and its thread closes everything before <code>run</code> returns. A port whose scheme is written in REBOL has one second to close, and all of them together have ten. After that <code>run</code> returns <code>CANCELLED</code>.</p>
+
 <h2 id="limits">Limits</h2>
 
 <p><code>Bounds</code>: <code>withTimeLimit</code>, <code>withoutTimeLimit</code>, <code>withMaximumNesting</code> (10,000 by default), <code>withCheckEvery</code> (1,000 steps), and <code>withMemoryCeiling(bytes)</code>, above which the script gets a <code>no-memory</code> error it can catch.</p>

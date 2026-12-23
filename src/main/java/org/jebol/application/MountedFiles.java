@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 
 public final class MountedFiles implements FilePort {
 
@@ -72,6 +73,16 @@ public final class MountedFiles implements FilePort {
     @Override
     public Held holdOpen(String path) {
         return isInMount(path) ? mounted.holdOpen(absolute(path)) : beneath.holdOpen(beneathPath(path));
+    }
+
+    @Override
+    public void fetchThrough(Function<String, Optional<byte[]>> fetch) {
+        beneath.fetchThrough(fetch);
+    }
+
+    @Override
+    public boolean comesFromUrl(String path) {
+        return isInMount(path) ? mounted.comesFromUrl(absolute(path)) : beneath.comesFromUrl(beneathPath(path));
     }
 
     @Override

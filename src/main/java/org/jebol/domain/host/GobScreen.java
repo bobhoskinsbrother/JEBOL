@@ -22,6 +22,7 @@ public abstract class GobScreen implements ScreenPort {
     private final Navigation navigation;
     protected GobValue root;
     protected ObjectValue drawDialect;
+    private boolean openedWindow;
 
     protected GobScreen(LongSupplier millisecondsNow, NavigationPort keptBy) {
         this.navigation = new Navigation(keptBy, new History(millisecondsNow), queued);
@@ -179,7 +180,12 @@ public abstract class GobScreen implements ScreenPort {
             repaintWindowFor(gob);
             return;
         }
+        openedWindow = true;
         openWindowFor(gob);
+    }
+
+    public final boolean hasOpenedWindow() {
+        return openedWindow;
     }
 
     private Optional<GobValue> findWindowHolding(GobValue gob) {

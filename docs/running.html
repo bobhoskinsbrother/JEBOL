@@ -77,7 +77,10 @@ jebol --help               # Rebol's own options</pre>
 <li>A script the url has always comes from the url, even if the folder has one with the same name.</li>
 <li>The script cannot use a relative path to leave the folder its url is in. <code>read %../other.txt</code> is a <code>security</code> error. A url written out in full is allowed.</li>
 <li>Each file is fetched once in a run.</li>
+<li>Reading a file the url has needs no permission for this machine's files. Writing in the folder you ran the command from does: a script from another machine asks you first at a terminal, and gets a <code>security</code> error anywhere else. <code>-s</code> allows it everything.</li>
 </ul>
+
+<p>The url is <code>https</code>. Plain <code>http</code> is allowed from this machine only, <code>http://127.0.0.1</code> or <code>http://localhost</code>, and such a script may use the folder you ran the command from as a script file may. To run an app this way and start it again as you save it, see <a href="developing.html">Reloading as you write</a>.</p>
 
 <h2 id="switches">Switches</h2>
 

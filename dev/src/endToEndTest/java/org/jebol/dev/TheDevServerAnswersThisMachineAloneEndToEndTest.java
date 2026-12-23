@@ -38,7 +38,7 @@ class TheDevServerAnswersThisMachineAloneEndToEndTest {
         Files.writeString(directory.resolve("a photo.png"), "photo");
         Files.writeString(directory.resolve("empty.txt"), "");
         Files.writeString(directory.resolve(".env"), "PASSWORD=x");
-        server = DevServer.serve(directory, 0, name -> { });
+        server = DevServer.serve(directory, 0);
         port = URI.create(server.address()).getPort();
     }
 

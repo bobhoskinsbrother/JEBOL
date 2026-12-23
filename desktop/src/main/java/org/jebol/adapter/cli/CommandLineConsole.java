@@ -58,6 +58,7 @@ public final class CommandLineConsole implements ConsolePort, TerminalLending, A
 
     private byte[] pending = new byte[0];
     private boolean lineMode = true;
+    private boolean concealed;
     private ConsoleMode lastModeSet = ConsoleMode.ECHO;
     private boolean lastSetting;
     private volatile boolean closed;
@@ -335,10 +336,24 @@ public final class CommandLineConsole implements ConsolePort, TerminalLending, A
             return;
         }
         switch (mode) {
-            case ECHO -> output.write(on ? REVEAL : CONCEAL);
+            case ECHO -> {
+                concealed = !on;
+                output.write(on ? REVEAL : CONCEAL);
+            }
             case LINE -> switchLineMode(on);
             case ERROR -> output.useErrorStream(on);
         }
+    }
+
+    void forgetModes() {
+        switchLineMode(true);
+        if (concealed) {
+            switchMode(ConsoleMode.ECHO, true);
+        }
+        output.useErrorStream(false);
+        lastModeSet = ConsoleMode.ECHO;
+        lastSetting = false;
+        pending = new byte[0];
     }
 
     void whenEscaped(Runnable escaping) {

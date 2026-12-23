@@ -25,18 +25,13 @@ possible. The debugger (goal 24) and goal 7's session share the running
 session it keeps, so it is built first and with them in mind. The owner agreed
 this plan on 2026-12-23.
 
-**The order:**
+**Done:** a script's files come from its url, the dev server, and reload on the
+desktop, in a window or on a `--screen=web` page (decision 101).
 
-1. *A script's files come from its url*, below. It needs no server.
-2. *The dev server.* One command serves a folder to this machine only and
-   watches the files the script really asked for, a checksum of each saying
-   whether it changed. A script is fetched over `https` alone today; plain
-   `http` is allowed too, from this machine only.
-3. *Reload on the desktop.* A changed file is read first. If it does not load,
-   the session carries on as it was and shows the error. If it does, the
-   script starts afresh in the same window: nothing survives a reload at
-   first.
-4. *Reload in the browser*, the same way. Phones come later.
+**What is left:**
+
+4. *Reload in the browser*, the same way, for an app that runs in the page
+   itself, as a packaged website does. Phones come later.
 5. *Ready for the debugger.* A reload happens where the evaluator already
    checks whether to stop, which is where a breakpoint will pause it, and a
    breakpoint is kept by file and line so that it outlives a reload.
@@ -47,51 +42,8 @@ is pointed at a script or a folder and needs no Gradle project. The build
 tools get one task that starts the same server and reads `app.reb`, so an app
 runs with the extensions and settings it is packaged with.
 
-**A script's own files come from where it came from, and it cannot leave its
-root.** The owner, 2026-12-22: the dev server hands a script and its files over
-by url, so loading remote code is settled here rather than on its own.
-
-A script given by url runs today in the directory the command was given in, so
-`do %my-alt-vid.rb` inside `https://raw.github.com/myresources/main.rb` reads
-a local `./my-alt-vid.rb` or nothing, and never the file beside the script.
-That is the current contract and not an accident: `AScriptMayComeFromAUrl` in
-`spec/repl.allium` says relative paths count from the command's directory, and
-`do*`'s change-dir guard (`sys-base.reb:117`) fires only for a file.
-
-What it should do instead: a relative path inside the script resolves against
-the script's own url. `%my-alt-vid.rb` is
-`https://raw.github.com/myresources/my-alt-vid.rb`, and every way a script
-reaches another file takes it - `do`, `load`, `read`, `import` and a `needs:`
-header naming a file.
-
-**What a script writes stays on this machine, and it reads its own copy back.**
-As in a packaged Android app, where the app's files lie under a store it may
-write to: `write %notes.txt` writes in the folder the command was given in,
-and `read %notes.txt` looks there first and then at the url. Code is the
-exception and always comes from the url, so a local file cannot stand in for a
-script the url has, and a script cannot write over one.
-
-**The root is fixed and may not be left.** The directory the first script was
-fetched from is the root, and every fetch resolves under it: a relative path
-may descend into the root, and one that climbs above it (`%../x.rb`) is
-refused with a catchable error naming the url, the way a link leaving a host's
-`--root` is refused (`ALinkLeavingTheRootIsRefused`, `spec/embed.allium`). A
-script fetched under the root resolves its own relative paths against its own
-url, still under the same root, so nothing a run fetches widens what it can
-reach. An explicit url - `read https://other/x.r3` - is the script choosing,
-as DO of a url is, and is left alone.
-
-The spec changes first: `AScriptMayComeFromAUrl` gains the new answer, with
-the root rule beside it.
-`AScriptGivenByUrlAtTheCommandLineEndToEndTest` grows two cases through the
-local TLS server it already builds: a relative include fetched from the
-served tree, and a `%../` refused with nothing requested. `CHANGES.md`'s note
-on `sys-start.reb` says a url has no directory to run in, and stops being true
-the day this lands.
-
-**Done when** a script given by url finds its own files there and cannot climb
-above them, and editing a file of a running app shows in its window, on the
-desktop and in the browser, without starting it again by hand.
+**Done when** editing a file of an app that runs in the browser shows on its
+page without starting it again by hand, as it does on the desktop.
 
 ### 24. Stepping and breakpoints
 

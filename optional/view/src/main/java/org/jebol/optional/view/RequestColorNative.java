@@ -41,7 +41,7 @@ public class RequestColorNative extends WindowNative {
             Optional<int[]> suggested = refinementArgument("default", 0, arguments, refinements)
                     .filter(TupleValue.class::isInstance)
                     .map(given -> ((TupleValue) given).segments());
-            return runThroughWindows(() -> evaluator.ports().windows().chooseColour(suggested)
+            return waitForOperator(evaluator, () -> evaluator.ports().windows().chooseColour(suggested)
                     .<Value>map(TupleValue::of)
                     .orElseGet(NoneValue::none));
         };

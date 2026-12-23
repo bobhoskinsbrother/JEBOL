@@ -1,0 +1,135 @@
+package org.jebol.adapter.cli;
+
+import org.jebol.application.FilesBesideUrlScript;
+import org.jebol.application.Interpreter;
+import org.jebol.domain.host.DeclaredApp;
+
+import java.io.FileDescriptor;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.PrintStream;
+import java.nio.file.Path;
+import java.util.Optional;
+
+public final class AppRunner implements AutoCloseable {
+
+    private final JebolCommandLine given;
+    private final FilesBesideUrlScript.LocalUse localUse;
+    private final String startedIn;
+    private final PrintStream out;
+    private final PrintStream errors;
+    private final StreamOutput output;
+    private final RecallableInput typed;
+    private final CommandLineConsole console;
+    private final KeptScreen screen;
+
+    AppRunner(JebolCommandLine given, FilesBesideUrlScript.LocalUse localUse, String startedIn,
+              InputStream typed, PrintStream out, PrintStream errors) {
+        this.given = given;
+        this.localUse = localUse;
+        this.startedIn = startedIn;
+        this.out = out;
+        this.errors = errors;
+        this.output = new StreamOutput(out, errors);
+        this.typed = new RecallableInput(typed);
+        this.console = CommandLineConsole.forThisProcess(this.typed, output, out);
+        ChosenScreen chosen = new ChosenScreen(given.arguments());
+        chosen.chooseHeadlessMode();
+        this.screen = chosen.keepBetweenRuns(out);
+        console.askWhetherEscaped(this.typed::isRecalled);
+    }
+
+    public static AppRunner onThisTerminal(JebolCommandLine given, FilesBesideUrlScript.LocalUse localUse) {
+        Repl.writeUtf8UnlessToAWindowsConsole();
+        AppRunner runner = new AppRunner(given, localUse, System.getProperty("user.dir", "."),
+                new FileInputStream(FileDescriptor.in), System.out, System.err);
+        Runtime.getRuntime().addShutdownHook(new Thread(runner.console::close));
+        return runner;
+    }
+
+    public void whenOperatorStops(Runnable stop) {
+        console.whenEscaped(stop);
+        screen.whenOperatorClosesLast(stop);
+    }
+
+    public AppRun prepare(String url, Optional<Path> appFolder) {
+        return new Run(url, appFolder.map(AppEntry::declaredApp).orElse(DeclaredApp.NONE));
+    }
+
+    @Override
+    public void close() {
+        screen.close();
+        console.close();
+    }
+
+    private final class Run implements AppRun {
+
+        private final String url;
+        private final DeclaredApp declared;
+        private Optional<Interpreter> running = Optional.empty();
+        private boolean askedToEnd;
+
+        private Run(String url, DeclaredApp declared) {
+            this.url = url;
+            this.declared = declared;
+        }
+
+        @Override
+        public Ended run() {
+            typed.resume();
+            console.forgetModes();
+            RebolArguments asked = given.read();
+            asked.nameScript(url);
+            Path root = Repl.readRoot(given.arguments());
+            Repl.CommandLine commandLine = new Repl.CommandLine(asked, startedIn, root);
+            Interpreter interpreter = build(commandLine, root);
+            Ended ended;
+            try {
+                begin(interpreter);
+                ended = commandLine.runOnce(interpreter, console, out, errors);
+            } finally {
+                interpreter.close();
+            }
+            boolean stopped = finish();
+            Ending ending = stopped ? Ending.STOPPED : ended.ending();
+            boolean showedWindow = screen.hasShownWindow();
+            screen.endRun(ending == Ending.STOPPED || ending == Ending.FAILED);
+            return new Ended(ending, ended.status(), showedWindow);
+        }
+
+        private Interpreter build(Repl.CommandLine commandLine, Path root) {
+            Interpreter interpreter = Repl.buildInterpreter(given.arguments(), output, console, root,
+                    commandLine.findUrlScript().map(place -> new Repl.UrlScript(place, localUse)),
+                    LaunchedServices.forLaunch(Optional.empty(), new BareScriptBackground()),
+                    ports -> screen.attachTo(ports, this::isAskedToEnd));
+            interpreter.declareApp(declared);
+            return interpreter;
+        }
+
+        private synchronized void begin(Interpreter interpreter) {
+            running = Optional.of(interpreter);
+            if (askedToEnd) {
+                end();
+            }
+        }
+
+        private synchronized boolean isAskedToEnd() {
+            return askedToEnd;
+        }
+
+        private synchronized boolean finish() {
+            running = Optional.empty();
+            return askedToEnd;
+        }
+
+        @Override
+        public synchronized void end() {
+            askedToEnd = true;
+            running.ifPresent(interpreter -> {
+                interpreter.close();
+                typed.recall();
+                screen.stopAsking();
+            });
+        }
+    }
+}

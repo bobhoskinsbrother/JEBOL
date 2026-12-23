@@ -9,6 +9,11 @@ val desktop = project(":desktop")
 dependencies {
     implementation(core)
     implementation(desktop)
+    listOf("unitTest", "functionalTest", "endToEndTest").forEach { suite ->
+        add("${suite}Implementation", desktop)
+    }
+    "endToEndTestImplementation"(testFixtures(project(":web")))
+    OPTIONAL_PARTS.forEach { "endToEndTestRuntimeOnly"(project(":optional:$it")) }
 }
 
 java {
@@ -56,4 +61,23 @@ tasks.jar {
 tasks.named<Test>("endToEndTests") {
     dependsOn(devJar, ":desktop:fullJar")
     systemProperty("jebol.devJar", devJar.get().archiveFile.get().asFile.path)
+}
+
+tasks.register<Test>("windowTests") {
+    description = "The end-to-end tests that reload an app in its real window, in one fork that is not headless"
+    runsTheTestsIn(sourceSets["endToEndTest"], "devWindowTests")
+    useJUnitPlatform { includeTags(TESTS_THAT_OPEN_A_REAL_WINDOW) }
+    systemProperty("java.awt.headless", "false")
+    listOf("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY").forEach { name ->
+        providers.environmentVariable(name).orNull?.let { environment(name, it) }
+    }
+    maxParallelForks = 1
+    outputs.upToDateWhen { false }
+    mustRunAfter("endToEndTests")
+}
+
+if (System.getProperty("os.name").startsWith("Mac")) {
+    tasks.withType<Test>().configureEach {
+        jvmArgs("--add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED")
+    }
 }

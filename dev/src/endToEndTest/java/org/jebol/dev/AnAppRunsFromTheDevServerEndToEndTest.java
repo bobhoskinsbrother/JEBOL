@@ -71,7 +71,7 @@ class AnAppRunsFromTheDevServerEndToEndTest {
     @Test
     @DisplayName("an app runs from the url it prints, and each file of it that changes is named")
     void runsAnApp() throws Exception {
-        BufferedReader said = start(DEV_JAR, app.toString()).inputReader(StandardCharsets.UTF_8);
+        BufferedReader said = start(DEV_JAR, "--serve", app.toString()).inputReader(StandardCharsets.UTF_8);
         assertThat(said.readLine()).contains(app.toString());
         String url = said.readLine();
         assertThat(url).startsWith("http://127.0.0.1:").endsWith("/main.reb");
@@ -102,7 +102,7 @@ class AnAppRunsFromTheDevServerEndToEndTest {
     @Test
     @DisplayName("a port that is taken is refused by its number, with exit status 2")
     void refusesATakenPort() throws Exception {
-        try (DevServer first = DevServer.serve(app, 0, name -> { })) {
+        try (DevServer first = DevServer.serve(app, 0)) {
             String port = first.address().replaceAll(".*:(\\d+)/", "$1");
 
             assertThat(runToEnd(DEV_JAR, "--port", port, app.toString()))

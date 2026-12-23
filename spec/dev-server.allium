@@ -4,7 +4,7 @@
 --
 -- Scope: the folder it serves and to whom; which of the folder's files it
 -- keeps back; which files it watches, and when it says one has changed; the
--- command that starts it.
+-- command that starts it; what a change does to the app it runs.
 --
 -- Excludes:
 --   - How a script given by url finds its own files: repl.allium's
@@ -29,6 +29,13 @@ entity WatchedFile {
     server: DevServer
     path: String
     checksum: String?
+}
+
+-- One app being written, from when the command starts it until its last window
+-- is closed or the command is stopped.
+entity DevSession {
+    server: DevServer
+    screen: String?
 }
 
 ------------------------------------------------------------
@@ -133,29 +140,157 @@ rule AChangedFileIsReportedOnce {
     ensures: reports_changed(watched.server, watched.path)
 }
 
+-- A script's data is read from the folder the command was given in when it is
+-- there (repl.allium), so with the command given inside the app's own folder
+-- the server is never asked for it. It is part of the app all the same.
+rule AFileReadHereIsWatchedToo {
+    when: a_run_reads_a_file_on_this_machine(server, path, contents)
+    requires: is_one_of_the_apps_files(server.folder, path)
+
+    ensures: WatchedFile.created(server: server, path: path, checksum: checksum(contents))
+}
+
+-- What the app writes is its own doing and no change of the developer's:
+-- watching it would start the app again each time it saved. The next run
+-- begins with nothing written and nothing asked for.
+rule AFileTheAppWritesIsNotWatched {
+    when: a_run_writes_a_file_on_this_machine(server, path)
+
+    ensures: not exists WatchedFile{server: server, path: path}
+    ensures: asking_for_it_again_in_this_run_does_not_watch_it(server, path)
+}
+
 ------------------------------------------------------------
 -- The command
 ------------------------------------------------------------
 
--- `java -jar jebol-dev.jar my-app` serves the folder and says where; given a
--- script, it serves the folder the script is in. The entry is the script
--- given, or the one `jebol my-app` would run.
-rule TheCommandServesAnApp {
-    when: the_dev_command_is_given(path, port)
+-- `java -jar jebol-dev.jar my-app` serves the folder, says where, and runs the
+-- app from there; given a script, it serves the folder the script is in. The
+-- entry is the script given, or the one `jebol my-app` would run.
+--
+-- What comes before the path is the command's own, and `--screen` with it;
+-- what comes after it is the app's, as it is for `jebol`.
+rule TheCommandServesAnAppAndRunsIt {
+    when: the_dev_command_is_given(path, options)
     requires: is_an_app_or_a_script(path)
 
     ensures: DevServer.created(folder: the_folder_of(path),
-        port: port otherwise any_free_port())
+        port: options.port otherwise any_free_port())
     ensures: prints(the_url_of_the_entry(path))
+    ensures: if not options.serve_alone:
+        DevSession.created(server: the_server_created(), screen: options.screen)
+}
+
+-- `--serve` runs nothing here: the url is for a `jebol` started somewhere else
+-- on this machine. Each file that changes is named, and nothing more is done.
+rule TheCommandCanServeAlone {
+    when: the_dev_command_is_given(path, options)
+    requires: is_an_app_or_a_script(path)
+    requires: options.serve_alone
+
     ensures: prints_each_changed_file_as_it_changes()
 }
 
 -- Said before anything is served, with exit status 2.
 rule AMisusedDevCommandIsRefused {
-    when: the_dev_command_is_given(path, port)
-    requires: not is_an_app_or_a_script(path) or port_is_taken(port)
+    when: the_dev_command_is_given(path, options)
+    requires: not is_an_app_or_a_script(path) or port_is_taken(options.port)
 
     ensures: says_why()
     ensures: nothing_is_served()
     ensures: exits_with(2)
+}
+
+------------------------------------------------------------
+-- Reloading
+------------------------------------------------------------
+
+-- The session outlives every run of the app it makes. A run starts from the
+-- app's url as `jebol url` would, with the command line's grants and first
+-- policy, and with nothing of the run before it: no word, port, task or
+-- handler (embed.allium's WhatAScriptLeftOpenIsClosed). What the app wrote to
+-- disk is there, as it is for an app started again by hand.
+--
+-- The screen is the session's, not the run's, and so is the terminal. A run
+-- that is waiting for a line to be typed, or for a dialog to be answered, is
+-- not waited for.
+rule AReloadStartsTheAppAfresh {
+    when: a_file_changes(session, path)
+    requires: can_be_loaded(path)
+
+    ensures: the_run_under_way_is_closed(session)
+    ensures: a_new_run_starts_after_that_one_has_let_go(session)
+    ensures: prints_what_changed(path)
+}
+
+-- Several files saved together, by an editor's Save All or a checkout of
+-- another branch, are one change and one reload.
+rule FilesSavedTogetherAreOneReload {
+    when: files_change_within_a_moment(session, paths)
+
+    ensures: one_reload_covers(paths)
+}
+
+-- A script is read before anything is stopped. Half a line saved by habit must
+-- not cost the developer the state they were looking at, so the app carries on
+-- as it was, and the error is shown where the app prints. The next save is
+-- read in its turn. Nothing is reloaded until every changed script can be
+-- read: saving another file while one is broken would only start an app that
+-- cannot run.
+--
+-- Only what LOAD would refuse is found this way. A script that loads and then
+-- fails as it runs has already replaced the one before it.
+rule AScriptThatDoesNotLoadStopsNothing {
+    when: a_file_changes(session, path)
+    requires: is_a_script(path)
+    requires: not can_be_loaded(path)
+
+    ensures: the_run_under_way_carries_on(session)
+    ensures: prints_the_error_with(path, the_line_it_is_on)
+}
+
+-- An app that stopped at an error is started again by the next change, and so
+-- is one with no window that has come to its end or quit: a script that
+-- prints an answer is run again each time it is saved. The session says how it
+-- ended and waits. Ctrl-C ends it.
+rule AnAppThatEndedIsStartedByTheNextChange {
+    when: the_run_ends(session, outcome)
+    requires: is_an_error(outcome) or not has_shown_a_window(session)
+
+    ensures: prints_how_it_ended(outcome)
+    ensures: the_session_waits_for_a_change(session)
+}
+
+-- An app with a window that ends without an error has been closed by whoever
+-- was using it, with the window's own button or one of the app's: they are
+-- finished, and the command ends with the app's status. Closing the last of
+-- the windows a failed run left standing is the same.
+rule AnAppWithAWindowThatEndsEndsTheSession {
+    when: the_run_ends(session, outcome)
+    requires: has_shown_a_window(session) and not is_an_error(outcome)
+
+    ensures: the_server_stops(session.server)
+    ensures: exits_with(the_status_of(outcome))
+}
+
+-- A window stays where it is through a reload. The first window the new run
+-- opens is shown in the frame of the first one the old run had open, the
+-- second in the second's, and so on: at the place on the desktop the operator
+-- left it, still maximised or minimised if it was, without the frame going
+-- away and coming back. What it holds, its title and its size are the new
+-- run's.
+--
+-- A frame keeps showing the last picture until the new run has one. Once the
+-- new run has a window and waits for events, the frames it has not taken are
+-- closed, and all of them when it ends. An error closes none: the developer
+-- mends it, and the next run finds them where they were.
+--
+-- A page (`--screen=web`) stays open in its browser, and shows the new run's
+-- windows.
+rule AReloadedAppKeepsItsWindows {
+    when: a_new_run_starts_after_that_one_has_let_go(session)
+
+    ensures: each_window_opened_takes_the_oldest_standing_frame(session)
+    ensures: frames_not_taken_are_closed_once_the_run_has_a_window_and_waits(session)
+    ensures: nothing_pressed_or_typed_before_reaches_the_new_run(session)
 }

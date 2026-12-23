@@ -16,6 +16,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -58,13 +59,23 @@ class AUrlScriptFindsItsOwnFilesAtItsUrlEndToEndTest {
     }
 
     private Ran runMain(String source) {
+        return runMain(source, List.of());
+    }
+
+    private Ran runMainAllowedEverything(String source) {
+        return runMain(source, List.of("-s"));
+    }
+
+    private Ran runMain(String source, List<String> switches) {
         served.put("/app/main.reb", source);
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
         ByteArrayOutputStream reported = new ByteArrayOutputStream();
+        List<String> arguments = new ArrayList<>(switches);
+        arguments.addAll(List.of(Repl.CAFILE_SWITCH, directory.resolve("authorities.pem").toString(),
+                Repl.DATA_SWITCH, directory.resolve("kept").toString(),
+                "https://localhost:" + server.port() + "/app/main.reb"));
         int status = Repl.runCommandLine(
-                new String[] {Repl.CAFILE_SWITCH, directory.resolve("authorities.pem").toString(),
-                        Repl.DATA_SWITCH, directory.toString(),
-                        "https://localhost:" + server.port() + "/app/main.reb"},
+                arguments.toArray(String[]::new),
                 new PrintStream(printed, true, StandardCharsets.UTF_8),
                 new PrintStream(reported, true, StandardCharsets.UTF_8),
                 directory.toString());
@@ -128,7 +139,7 @@ class AUrlScriptFindsItsOwnFilesAtItsUrlEndToEndTest {
         Files.writeString(directory.resolve("part.reb"), "Rebol []\nprint {the part on this machine}\n");
         served.put("/app/part.reb", "Rebol []\nprint {the part at the url}\n");
 
-        Ran ran = runMain("""
+        Ran ran = runMainAllowedEverything("""
                 Rebol []
                 do %part.reb
                 print either error? try [write %part.reb {changed}] ["refused"] ["written"]
@@ -143,7 +154,7 @@ class AUrlScriptFindsItsOwnFilesAtItsUrlEndToEndTest {
     void readsItsOwnCopyBack() {
         served.put("/app/notes.txt", "the url's notes");
 
-        Ran ran = runMain("""
+        Ran ran = runMainAllowedEverything("""
                 Rebol []
                 print read/string %notes.txt
                 write %notes.txt {my notes}
@@ -152,6 +163,26 @@ class AUrlScriptFindsItsOwnFilesAtItsUrlEndToEndTest {
 
         assertThat(ran.printed()).isEqualTo("the url's notes\nmy notes\n");
         assertThat(directory.resolve("notes.txt")).hasContent("my notes");
+    }
+
+    @Test
+    @DisplayName("with no security switch it reads its own files, and the folder it was started in is not its to change")
+    void hasNoRightsToTheFolderItWasStartedIn() throws IOException {
+        served.put("/app/notes.txt", "the url's notes");
+        Files.writeString(directory.resolve("mine.txt"), "mine");
+
+        Ran ran = runMain("""
+                Rebol []
+                print read/string %notes.txt
+                foreach attempted [[write %notes.txt {changed}] [write %mine.txt {changed}] [delete %mine.txt]] [
+                    e: try attempted
+                    print e/id
+                ]
+                """);
+
+        assertThat(ran.printed()).isEqualTo("the url's notes\nsecurity\nsecurity\nsecurity\n");
+        assertThat(directory.resolve("mine.txt")).hasContent("mine");
+        assertThat(directory.resolve("notes.txt")).doesNotExist();
     }
 
     @Test

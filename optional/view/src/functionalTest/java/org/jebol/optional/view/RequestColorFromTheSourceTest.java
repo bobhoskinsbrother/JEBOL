@@ -2,6 +2,7 @@ package org.jebol.optional.view;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Bounds;
+import org.jebol.application.Conclusion;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.host.HostService;
@@ -18,7 +19,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class RequestColorFromTheSourceTest {
 
-    private record ColourDialog(Optional<int[]> chosen) implements WindowPort {
+    private Interpreter waiting;
+
+    private record ColourDialog(Optional<int[]> chosen, Runnable whileOpen) implements WindowPort {
 
         @Override
         public boolean browse(String target) {
@@ -38,6 +41,7 @@ class RequestColorFromTheSourceTest {
 
         @Override
         public Optional<int[]> chooseColour(Optional<int[]> suggested) {
+            whileOpen.run();
             return chosen;
         }
 
@@ -48,8 +52,13 @@ class RequestColorFromTheSourceTest {
     }
 
     private static Interpreter interpreterWhoseOperatorChooses(Optional<int[]> chosen) {
+        return interpreterWhoseOperatorChooses(chosen, () -> {
+        });
+    }
+
+    private static Interpreter interpreterWhoseOperatorChooses(Optional<int[]> chosen, Runnable whileOpen) {
         return Interpreter.createOn(
-                AnInterpreter.standardPorts().withWindows(new ColourDialog(chosen)),
+                AnInterpreter.standardPorts().withWindows(new ColourDialog(chosen, whileOpen)),
                 OutputPort.discard(),
                 Bounds.standard().grant(HostService.WINDOWS));
     }
@@ -70,6 +79,15 @@ class RequestColorFromTheSourceTest {
     @DisplayName("declining the dialog is none, and raises nothing")
     void returnsNoneWhenDeclined() {
         assertThat(answerFrom(interpreterWhoseOperatorChooses(Optional.empty()), "request-color")).isEqualTo("_");
+    }
+
+    @Test
+    @DisplayName("a colour that comes after the host cancelled the run never reaches the script")
+    void endsWithTheRunThatWasCancelled() {
+        waiting = interpreterWhoseOperatorChooses(Optional.of(new int[] {10, 20, 30}), () -> waiting.cancel());
+
+        assertThat(waiting.run("chosen: none chosen: request-color").conclusion()).isEqualTo(Conclusion.CANCELLED);
+        assertThat(answerFrom(waiting, "chosen")).isEqualTo("_");
     }
 
     @Test

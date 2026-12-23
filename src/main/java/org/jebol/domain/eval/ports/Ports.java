@@ -139,12 +139,18 @@ public final class Ports {
     }
 
     public void requireFilePolicy(String path, Evaluator evaluator, Set<PolicyAccess> accesses) {
-        Value subject = runThroughFileSystem(() -> FileValue.of(locateForPolicy(path, evaluator.ports().files())));
+        FilePort files = evaluator.ports().files();
+        Value subject = runThroughFileSystem(() -> FileValue.of(locateForPolicy(path, files)));
         for (PolicyAccess access : PolicyAccess.values()) {
-            if (accesses.contains(access)) {
+            if (accesses.contains(access) && !(access == PolicyAccess.READ && isJudgedByNetRule(path, files))) {
                 evaluator.policies().require(PolicyClass.FILE, access, Optional.of(subject));
             }
         }
+    }
+
+    private boolean isJudgedByNetRule(String path, FilePort files) {
+        return !new FileReading.Wildcard(path).isPresent()
+                && runThroughFileSystem(() -> LogicValue.of(files.comesFromUrl(path))).isTruthy();
     }
 
     public void requireEntryPolicy(String path, Evaluator evaluator) {
@@ -293,7 +299,7 @@ public final class Ports {
             byte[] line = evaluator.ports().console().readLineBytes();
             return shapeConsoleBytes(line == null ? new byte[0] : line, asked);
         });
-        evaluator.haltIfEscaped();
+        evaluator.haltIfRunIsOver();
         return answer;
     }
 
@@ -339,7 +345,7 @@ public final class Ports {
     private Optional<String> askClipboard(Evaluator evaluator) {
         try {
             Optional<String> copied = evaluator.ports().clipboard().read();
-            evaluator.haltIfEscaped();
+            evaluator.haltIfRunIsOver();
             return copied;
         } catch (ClipboardPort.Unreachable unreachable) {
             throw Raised.of(EvaluationFailure.READ_ERROR,
@@ -572,7 +578,7 @@ public final class Ports {
         };
         try {
             boolean written = evaluator.ports().clipboard().write(text);
-            evaluator.haltIfEscaped();
+            evaluator.haltIfRunIsOver();
             return written ? port : NoneValue.none();
         } catch (ClipboardPort.Unreachable unreachable) {
             throw Raised.of(EvaluationFailure.WRITE_ERROR,

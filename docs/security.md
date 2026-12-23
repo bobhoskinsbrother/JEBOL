@@ -28,6 +28,10 @@ files, the network or programs, cannot be used by anything the script does.
 - **The default policy guards against mistakes, not against a hostile script.** It
   lets a script read your home folder, start programs and read the environment, and
   the script can change it.
+- **A script from an https url** gets the default policy without a folder of its own.
+  To write in the folder the command was given in it asks you, or is refused where
+  there is no terminal. Files beside it at its url are read under the `net` rule,
+  not the `file` rule.
 - **To lock it,** set your rules and then `secure [secure throw]`. No later SECURE
   changes anything, and a script cannot reach the rules by any other way.
 - **CALL allows everything.** A program that a script starts is not confined. Deny

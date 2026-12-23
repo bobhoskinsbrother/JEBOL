@@ -1094,6 +1094,17 @@ rule ClosingAnInterpreterEndsItsRun {
     ensures: InterpreterLetsGo(interpreter)
 }
 
+-- A script waiting for a person is waiting inside the host: for a line or a
+-- key, a password, a file chooser, or a clipboard the browser asks about. A
+-- host that ends the run gives up the wait too, and has to answer something.
+-- What it answers is not the person's, so the run ends there: the script never
+-- sees a line nobody typed, nor acts on it before its next check.
+rule AnAnswerGivenUpNeverReachesTheScript {
+    when: a_wait_for_a_person_returns(run, answer)
+    requires: run.cancellation_requested or run.interpreter.closed
+    ensures: the_run_concludes_as_cancelled_with_nothing_more_evaluated(run)
+}
+
 rule AClosedInterpreterRunsNothing {
     when: Run(interpreter, source_text)
     requires: interpreter.closed

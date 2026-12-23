@@ -37,7 +37,8 @@ class AFileAskedForIsWatchedTest {
         save("notes.txt", "one");
         save(SAVED_LAST, "one");
         served = ServedFolder.at(directory);
-        watched = new WatchedFiles(served, changed::add);
+        watched = new WatchedFiles(served);
+        watched.reportTo(changed::addAll);
         ask("/" + SAVED_LAST);
     }
 

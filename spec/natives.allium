@@ -4043,10 +4043,14 @@ rule AServerListensOnTheAddressItIsGiven {
 -- a port it could close it by. A server that is closed has no clients to take,
 -- which is the C's own answer: PICK on a port that is not open is `not-open`
 -- (`p-net.c`). A client already taken is a port of its own and stays open.
+--
+-- The number it listened on is free when CLOSE returns, as it is after the C's
+-- closesocket, so a script can open another server on it in the next line.
 rule AClosedServerLeavesNoClientWaiting {
     when: EvaluateCall(action, a_listening_port)
     ensures: if action = close:
         every_client_not_yet_taken_is_closed(a_listening_port)
+        can_be_listened_on(a_listening_port.spec.port)
     ensures: if action in {pick, first} and is_closed(a_listening_port):
         CallFails(error: not_open)
 }

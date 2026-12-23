@@ -4,14 +4,19 @@ import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
+import org.jebol.application.FilesBesideUrlScript;
+
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -56,15 +61,57 @@ public final class DevServer implements AutoCloseable {
         this.watched = watched;
     }
 
-    public static DevServer serve(Path folder, int port, Consumer<String> reportChange) throws IOException {
+    public static DevServer serve(Path folder, int port) throws IOException {
         ServedFolder served = ServedFolder.at(folder);
         HttpServer listening = HttpServer.create(
                 new InetSocketAddress(InetAddress.getByAddress(LOOPBACK_NAME, LOOPBACK), port), 0);
-        DevServer started = new DevServer(listening, served, new WatchedFiles(served, reportChange));
+        DevServer started = new DevServer(listening, served, new WatchedFiles(served));
         listening.createContext("/", started::answer);
         listening.setExecutor(started.serving);
         listening.start();
         return started;
+    }
+
+    public void reportChangesTo(Consumer<List<String>> report) {
+        watched.reportTo(report);
+    }
+
+    void beginRun() {
+        watched.beginRun();
+    }
+
+    void watch(String name) {
+        folder.locate(name).ifPresent(file -> {
+            try {
+                watched.read(file);
+            } catch (IOException unreadable) {
+                throw new UncheckedIOException(unreadable);
+            }
+        });
+    }
+
+    Optional<byte[]> readNow(String name) {
+        try {
+            Optional<Path> file = folder.locate(name).filter(folder::isServed);
+            return file.isPresent() ? Optional.of(Files.readAllBytes(file.get())) : Optional.empty();
+        } catch (IOException gone) {
+            return Optional.empty();
+        }
+    }
+
+    FilesBesideUrlScript.LocalUse filesUsedHere() {
+        return new FilesBesideUrlScript.LocalUse() {
+
+            @Override
+            public void wasRead(String hostPath, byte[] contents) {
+                watched.wasRead(Path.of(hostPath), contents);
+            }
+
+            @Override
+            public void willChange(String hostPath) {
+                watched.willChange(Path.of(hostPath));
+            }
+        };
     }
 
     public String address() {
