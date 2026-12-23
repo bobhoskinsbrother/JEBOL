@@ -51,10 +51,9 @@ public final class BinaryActions extends SeriesActions {
     }
 
     @Override
-    void takeOneOutAt(int oneBasedIndex) {
-        bytes.storage().removeAt(oneBasedIndex);
+    public void takeOutFrom(int oneBasedIndex, int howMany) {
+        bytes.storage().removeFrom(oneBasedIndex, howMany);
     }
-
 
     @Override
     Value ofSameKindHolding(List<Value> items) {
@@ -64,7 +63,7 @@ public final class BinaryActions extends SeriesActions {
 
     @Override
     public Value clear() {
-        return clearOneAtTime();
+        return clearFromHere();
     }
 
     @Override

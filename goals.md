@@ -118,8 +118,8 @@ R3.
    as in R3, unless it also sets `secure [secure throw]`.
 2. *The network.* Close the holes listed below, `httpd`'s request limit first,
    since one request ends the server. Then review what has not been read yet:
-   the TLS session, the rest of the certificate code, Postgres, the other
-   protocols and the `websocket` client. MySQL is last, in `optional/mysql`.
+   the TLS session and the rest of the certificate code. The protocols are
+   done.
 3. *Decoders.* The GIF below, then the byte fuzzer.
 4. *The confinement.* Every native and port that reaches the machine, each
    checked against `secure`, the grants and `--root`.
@@ -136,20 +136,15 @@ Rebol's own suite asserts none of them.
 
 **How the network fixes are tested.** Every server is one the test starts.
 
-- *Hostile database replies:* a fake server, since a real one never sends
-  them. `hostile_mysql.py` holds the packets.
-- *MySQL in ordinary use:* a real server in Docker, beside the Postgres tests:
-  sign in, query, read the rows. The client knows only `native_password`,
-  which MySQL 8.4 turns off by default and 9.0 removed, so the image has to be
-  8.0 or a MariaDB. No test connects it to a server today.
+- *Hostile database replies:* a fake server, since a real one never sends them.
+- *MySQL in ordinary use:* a real MariaDB in Docker, beside the Postgres tests.
 - *Request smuggling:* a real nginx in Docker in front of `httpd`, since it
   takes two servers that disagree about where a request ends.
 
 **Holes known and open.** Found on 2026-12-22 by running JEBOL against hostile
 servers and files on this machine, except where marked as read only. The
 probes are in `spikes/security`, which git ignores: `hostile_http.py`,
-`hostile_httpd.py`, `hostile_mysql.py`, `decoders.py` and `second.py`. Each
-becomes a test with its fix.
+`hostile_httpd.py`, `decoders.py` and `second.py`. Each becomes a test with its fix.
 
 - A GIF that claims 65535 by 65535 pixels ends JEBOL with an uncaught
   `NegativeArraySizeException` from `LzwDecoder`: the width times the height
@@ -158,34 +153,14 @@ becomes a test with its fix.
 - *Read only:* a `tls` server puts no limit on how long a client takes over its
   handshake.
 
-*In `prot-mysql.reb`*, R3's own client, put to a fake server on 2026-12-22:
-
-- A query string that starts with `[` is loaded and evaluated as REBOL, so
-  text from outside passed to `send-sql` can run code. R3 does the same.
-- `to-sql` leaves a `char!` unescaped, so `#"'"` reaches the query as a bare
-  quote. Seen in R3; JEBOL hung before it sent the query.
-- It tells every server it accepts `LOAD DATA LOCAL`, which lets a server ask
-  for any file by path. Nothing is sent today, in JEBOL or R3, only because
-  `file-name` is never declared and the reply raises `not-defined`. Refuse the
-  request and stop offering it, rather than declare the word.
-- *Read only:* it never uses TLS, so queries and rows cross the network in the
-  clear, and it offers several statements in one query, which makes an
-  injection worse.
-- It takes any sign-in reply but an error as success. A server that asked for
-  `caching_sha2_password` was reported as connected, in JEBOL and R3.
-- *Read only:* it puts no limit on a reply made of several packets, and a
-  field's declared length can run on into the packets after its own.
-
 `do-thru` runs a cached script with no checksum, which the trust page has to say.
 
-**The bundled REBOL files that do input or output** are all reviewed but
-`prot-mysql`. `webdriver`, `github`, `upgrade`, `scheduler` and `identify` needed
-no change; `prebol` runs `#do` in its input by design, for the trust page.
+**The bundled REBOL files that do input or output** are all reviewed.
+`webdriver`, `github`, `upgrade`, `scheduler` and `identify` needed no change;
+`prebol` runs `#do` in its input by design, for the trust page.
 
 Defects that turned up beside them, not holes in themselves:
 
-- JEBOL's MySQL client sometimes hangs after it connects, before the first
-  query is sent: two of six runs, one at a time. R3 never did.
 - The zip codec reports a CRC failure for a sound file whose CRC is above
   2^31, comparing a signed number with an unsigned one. R3 does the same.
 - XML nested 200,000 deep, and a DOCTYPE with entities, answer differently in
@@ -213,7 +188,11 @@ breaks, endless replies and STLS never used
 to any server that asked (`APasswordIsNotSentInTheClearTest`). `rdap`, `whois`,
 `daytime`, `spotify` and `thru-cache` (`ARegistryNamesOnlyItsOwnKindTest`,
 `TheWhoisSchemeFromTheSourceTest`, `TheDaytimeModuleFromTheSourceTest`,
-`TheSpotifySignInTest`, `TheThruCacheFunctionsFromTheSourceTest`).
+`TheSpotifySignInTest`, `TheThruCacheFunctionsFromTheSourceTest`). The MySQL
+client (`TheMysqlClientWithstandsAHostileServerTest`). And removing, inserting and
+searching took time in the square of a series' length, so that one long answer from
+a server held a script for minutes, past its own time limit
+(`ALongSeriesIsChangedInOneMoveTest`).
 
 **Tried and held:** an oversized chunk; blocks, JSON
 and XML nested 200,000 deep; a 1 GB gzip bomb; and XML's external and

@@ -31,8 +31,10 @@ public final class ImageActions extends SeriesActions {
     }
 
     @Override
-    void takeOneOutAt(int oneBasedIndex) {
-        picture.storage().removeFrom(oneBasedIndex, 1);
+    public void takeOutFrom(int oneBasedIndex, int howMany) {
+        if (howMany > 0) {
+            picture.storage().removeFrom(oneBasedIndex, howMany);
+        }
     }
 
     @Override

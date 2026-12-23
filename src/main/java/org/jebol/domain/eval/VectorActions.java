@@ -25,8 +25,8 @@ public final class VectorActions extends SeriesActions {
     }
 
     @Override
-    void takeOneOutAt(int oneBasedIndex) {
-        vector.storage().removeAt(oneBasedIndex);
+    public void takeOutFrom(int oneBasedIndex, int howMany) {
+        vector.storage().removeFrom(oneBasedIndex, howMany);
     }
 
     @Override
@@ -53,9 +53,7 @@ public final class VectorActions extends SeriesActions {
     public Value insert(Asked asked) {
         VectorValue held = (VectorValue) vector.clampToTail();
         List<Long> numbers = encodeNumbersAdded(asked);
-        for (int at = numbers.size(); at > 0; at--) {
-            held.storage().insertAt(held.index(), numbers.get(at - 1));
-        }
+        held.storage().insertAllAt(held.index(), numbers);
         return held.atIndex(held.index() + numbers.size());
     }
 

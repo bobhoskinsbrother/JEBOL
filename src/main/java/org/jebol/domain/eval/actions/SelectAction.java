@@ -68,6 +68,6 @@ public class SelectAction extends SeriesSearchAction {
         int after = found - 1 + search.measureLengthMatchedAt(found);
         return after >= search.end()
                 ? NoneValue.none()
-                : series.head().listItems().get(after);
+                : series.readItemAt(after + 1);
     }
 }

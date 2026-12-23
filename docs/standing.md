@@ -76,6 +76,16 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   at most five servers that an answer names, where R3 goes round for ever; `rdap`
   goes only to https addresses, and to ten for one question.
   `TheWhoisSchemeFromTheSourceTest`, `ARegistryNamesOnlyItsOwnKindTest`.
+- **The MySQL client believes less of a server than R3's does, and can encrypt, on
+  purpose.** `mysqls://` is JEBOL's own and checks the server's certificate;
+  `mysql://` is not encrypted, as in R3. A query that starts with `[` is sent as
+  text, where R3 runs it as REBOL. Every value is quoted for the server it goes to.
+  One query holds one statement unless the port's spec has `multi-queries: true`.
+  No file is sent to a server, only `mysql_native_password` signs in, and an answer
+  stops at 256 MB unless `max-content` says otherwise. The database in the address
+  is used, which R3 leaves out. Finding 263,
+  `TheMysqlClientWithstandsAHostileServerTest`,
+  `TheMysqlClientWithARealServerEndToEndTest`.
 - **`do-thru` keeps its cache in the data folder, where R3 prefers `TEMP`, on
   purpose,** since it runs what it finds there.
   `TheThruCacheFunctionsFromTheSourceTest`.

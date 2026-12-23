@@ -543,6 +543,28 @@ rule AMailCommandIsOneLine {
     ensures: nothing_is_sent_to(host(port))
 }
 
+-- The MySQL client. mysqls encrypts before it signs in, and sends nothing to a
+-- server that offers no encryption. Either scheme signs in with
+-- mysql_native_password alone, and never sends a file of this machine.
+rule AMysqlServerIsSignedInToOnlyAsKnown {
+    when: a_database_server_answers(run, port, reply)
+    requires: asks_for_another_sign_in(reply)
+        or asks_for_a_file(reply)
+        or (scheme(port) = "mysqls" and not offers_encryption(reply))
+
+    ensures: the_script_gets(access_error("protocol"))
+    ensures: the_connection_is_closed(port)
+}
+
+-- A value in a query is written so that it cannot end its own string, by the
+-- rule the server says it reads strings by.
+rule AValueInAQueryStaysAValue {
+    when: script_sends_a_query(run, port, query, value)
+    requires: not is_a_number(value) and not is_a_plain_name(value)
+
+    ensures: the_text_sent_for(value) = quoted_for(server(port), value)
+}
+
 -- What a server names in its answer is followed only so far: whois five
 -- servers, rdap ten addresses and only over https.
 rule ALookupFollowsAServerOnlySoFar {

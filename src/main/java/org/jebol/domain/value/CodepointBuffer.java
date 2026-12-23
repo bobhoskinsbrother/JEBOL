@@ -78,6 +78,19 @@ final class CodepointBuffer {
         return removed;
     }
 
+    void insertAllAt(int zeroBasedIndex, int[] added) {
+        ensureCapacityFor(Math.addExact(length, added.length));
+        System.arraycopy(codepoints, zeroBasedIndex, codepoints, zeroBasedIndex + added.length,
+                length - zeroBasedIndex);
+        System.arraycopy(added, 0, codepoints, zeroBasedIndex, added.length);
+        length += added.length;
+    }
+
+    void removeBetween(int zeroBasedFrom, int zeroBasedTo) {
+        System.arraycopy(codepoints, zeroBasedTo, codepoints, zeroBasedFrom, length - zeroBasedTo);
+        length -= zeroBasedTo - zeroBasedFrom;
+    }
+
     String text(int zeroBasedFrom, int zeroBasedTo) {
         if (zeroBasedFrom >= zeroBasedTo) {
             return "";

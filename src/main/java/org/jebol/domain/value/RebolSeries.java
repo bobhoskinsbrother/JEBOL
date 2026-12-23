@@ -1,5 +1,6 @@
 package org.jebol.domain.value;
 
+import java.util.List;
 import java.util.Set;
 
 public sealed interface RebolSeries extends Value
@@ -26,6 +27,10 @@ public sealed interface RebolSeries extends Value
         }
         Value wholeSeries = atIndex(1).copy(deeply, deeply ? kinds : Copying.NOTHING_INSIDE);
         return wholeSeries instanceof RebolSeries copied ? copied.atIndex(index()) : wholeSeries;
+    }
+
+    default List<Value> viewItemsFromHead() {
+        return SeriesView.of(storageLength(), at -> readItemAt(at + 1));
     }
 
     default RebolSeries reversedFromHere() {

@@ -131,6 +131,26 @@ the prelude instead.
   and at most ten for one question. ARegistryNamesOnlyItsOwnKindTest.
 - **`prot-whois.reb`,** in the `whois` optional part, follows at most five servers
   that an answer names, and refuses a question with a control character.
+- **`prot-mysql.reb`,** in the `mysql` optional part, is hardened against a hostile
+  server and hostile values. TheMysqlClientWithstandsAHostileServerTest and
+  TheMysqlClientWithARealServerEndToEndTest pin the edits.
+  - **`mysqls://`** is new: it encrypts the connection before signing in, through a
+    port of its own scheme, `mysql-wire`, that stands between the driver and TLS.
+  - **New settings** in the spec: `max-content`, 268,435,456 bytes, for the answer
+    to one command; `multi-queries`, without which several statements in one query
+    are refused by the server.
+  - **Signing in** takes only the server's OK. Another sign-in, a server from before
+    4.1 and the old password are refused. The text is always UTF-8, and the
+    database is the address's TARGET, which was left out.
+  - **A query** that starts with a bracket is sent and not run. TO-SQL quotes every
+    value that is not a number, a logic or a plain name, and doubles a quote for a
+    server whose NO_BACKSLASH_ESCAPES is on. TO-SQL-BINARY declares its word.
+  - **An answer** is read a packet at a time from its own bytes, so no field runs
+    into the next packet. Wrong lengths and column counts are refused, and so is a
+    request for a local file, which the client no longer says it accepts.
+  - **OPEN** of a port that is already connecting returns it, where it made a second
+    connection; CLOSE lets the port be opened again; a failed query no longer leaves
+    its request at the head of the queue; FIELD-LIST lists the first column too.
 - **`prot-daytime.reb`,** in the `daytime` optional part: CLOSE closes the
   connection, where it returned without doing so; READ of an open port uses the
   connection it has, where it made a second; and OPEN returns the port itself.

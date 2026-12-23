@@ -33,6 +33,9 @@ public final class SeriesSearch {
     private final int limit;
     private final long stride;
     private final Wildcards wildcards;
+    private Optional<List<Value>> needle = Optional.empty();
+    private Optional<int[]> searchedCharacters = Optional.empty();
+    private Optional<int[]> patternCharacters = Optional.empty();
 
     public SeriesSearch(
             RebolSeries series, Value wanted, Set<String> refinements,
@@ -61,7 +64,7 @@ public final class SeriesSearch {
         }
         if (stride < 0 && !refinements.contains("reverse") && !refinements.contains("last")) {
             int here = series.index() - 1;
-            return here < end() && matchesHere(series.head().listItems(), here, end()) ? here + 1 : -1;
+            return here < end() && matchesHere(series.viewItemsFromHead(), here, end()) ? here + 1 : -1;
         }
         boolean forcedToSingleStep = refinements.contains("reverse")
                 || refinements.contains("last");
@@ -87,21 +90,35 @@ public final class SeriesSearch {
     }
 
     private List<Value> needleRun() {
-        return ((AnyBlockValue) wanted).remaining();
+        if (needle.isEmpty()) {
+            needle = Optional.of(((AnyBlockValue) wanted).remaining());
+        }
+        return needle.get();
     }
 
     public int end() {
-        List<Value> items = series.head().listItems();
         return limit < 0
-                ? items.size()
-                : (int) Math.min(items.size(), (long) series.index() - 1 + limit);
+                ? series.storageLength()
+                : (int) Math.min(series.storageLength(), (long) series.index() - 1 + limit);
+    }
+
+    private boolean matchesPattern() {
+        return series instanceof AnyStringValue && refinements.contains("any");
+    }
+
+    private int findPatternEnd(int from, int end) {
+        if (searchedCharacters.isEmpty()) {
+            searchedCharacters = Optional.of(((AnyStringValue) series.head()).text().codePoints().toArray());
+            patternCharacters = Optional.of(Molder.form(wanted).codePoints().toArray());
+        }
+        return wildcards.findPatternEnd(searchedCharacters.get(), from, end,
+                patternCharacters.orElseThrow(), refinements.contains("case"));
     }
 
     public int measureLengthMatchedAt(int found) {
-        if (series instanceof AnyStringValue patterned && refinements.contains("any")) {
+        if (matchesPattern()) {
             int from = found - 1;
-            int reached = wildcards.findPatternEnd(patterned.head().text(), from, end(),
-                    Molder.form(wanted), refinements.contains("case"));
+            int reached = findPatternEnd(from, end());
             return reached < 0 ? 1 : reached - from;
         }
         if (wanted instanceof BitsetValue) {
@@ -125,7 +142,7 @@ public final class SeriesSearch {
     private int matchPosition() {
         boolean lookingBehind = refinements.contains("reverse");
         boolean takingLast = refinements.contains("last");
-        List<Value> items = series.head().listItems();
+        List<Value> items = series.viewItemsFromHead();
         int here = series.index() - 1;
         int end = end();
         int step = 1;
@@ -170,9 +187,8 @@ public final class SeriesSearch {
     }
 
     private boolean matchesHere(List<Value> items, int at, int end) {
-        if (series instanceof AnyStringValue text && refinements.contains("any")) {
-            return wildcards.findPatternEnd(text.head().text(), at, end, Molder.form(wanted),
-                    refinements.contains("case")) >= 0;
+        if (matchesPattern()) {
+            return findPatternEnd(at, end) >= 0;
         }
         if ((wanted instanceof Datatype || wanted instanceof TypesetValue)
                 && !refinements.contains("only")) {
@@ -242,6 +258,13 @@ public final class SeriesSearch {
     }
 
     private List<Value> needleItems() {
+        if (needle.isEmpty()) {
+            needle = Optional.of(readNeedleItems());
+        }
+        return needle.get();
+    }
+
+    private List<Value> readNeedleItems() {
         if (series instanceof BinaryValue && wanted instanceof BinaryValue bytes) {
             return bytes.listItems();
         }
@@ -289,7 +312,7 @@ public final class SeriesSearch {
         boolean backwards = stride < 0 || refinements.contains("reverse")
                 || refinements.contains("last");
         int width = (int) Math.abs(stride);
-        List<Value> items = series.head().listItems();
+        List<Value> items = series.viewItemsFromHead();
         int from = backwards ? series.index() - 2 : series.index() - 1;
         int end = end();
         for (int at = from; at >= 0 && at < end; at += backwards ? -width : width) {
@@ -301,9 +324,8 @@ public final class SeriesSearch {
     }
 
     private boolean matchesAtRecord(List<Value> items, int at, int end) {
-        if (series instanceof AnyStringValue text && refinements.contains("any")) {
-            return wildcards.findPatternEnd(text.head().text(), at, end, Molder.form(wanted),
-                    refinements.contains("case")) >= 0;
+        if (matchesPattern()) {
+            return findPatternEnd(at, end) >= 0;
         }
         if (wanted instanceof BitsetValue members && series instanceof BinaryValue) {
             return holdsItem(members, items.get(at));
