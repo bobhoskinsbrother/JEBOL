@@ -354,6 +354,12 @@ tasks.register("optionalPartsFunctionalTests") {
     dependsOn(optionalPartsWithSuite("functionalTest").map { ":optional:$it:functionalTests" })
 }
 
+tasks.register("extensionsFunctionalTests") {
+    group = "verification"
+    description = "The functional suite of every extension, for a machine that does not run allTests"
+    dependsOn(EXTENSIONS.map { ":extensions:$it:functionalTests" })
+}
+
 gradle.projectsEvaluated {
     gateStages.zipWithNext().forEach { (earlier, later) ->
         later.forEach { laterTask ->
