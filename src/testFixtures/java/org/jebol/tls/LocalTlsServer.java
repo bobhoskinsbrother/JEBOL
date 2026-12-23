@@ -27,6 +27,7 @@ import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
@@ -42,6 +43,7 @@ public final class LocalTlsServer implements AutoCloseable {
     private final Thread acceptor;
     private final Function<String, String> bodyForPath;
     private final boolean closesWhenReleased;
+    private final Optional<String> redirectsTo;
     private final CountDownLatch released = new CountDownLatch(1);
     private volatile boolean pageWritten;
     private int connectionsAccepted;
@@ -57,22 +59,26 @@ public final class LocalTlsServer implements AutoCloseable {
     public enum ClientCertificate { NOT_ASKED, WANTED, NEEDED }
 
     public record Settings(List<String> protocols, List<String> cipherSuites, ClientCertificate clientCertificate,
-                           boolean closesWhenReleased) {
+                           boolean closesWhenReleased, Optional<String> redirectsTo) {
 
         public static Settings speaking(String protocol) {
-            return new Settings(List.of(protocol), List.of(), ClientCertificate.NOT_ASKED, false);
+            return new Settings(List.of(protocol), List.of(), ClientCertificate.NOT_ASKED, false, Optional.empty());
         }
 
         public Settings offeringOnly(String... suites) {
-            return new Settings(protocols, List.of(suites), clientCertificate, closesWhenReleased);
+            return new Settings(protocols, List.of(suites), clientCertificate, closesWhenReleased, redirectsTo);
         }
 
         public Settings asking(ClientCertificate asked) {
-            return new Settings(protocols, cipherSuites, asked, closesWhenReleased);
+            return new Settings(protocols, cipherSuites, asked, closesWhenReleased, redirectsTo);
         }
 
         public Settings closingWhenReleased() {
-            return new Settings(protocols, cipherSuites, clientCertificate, true);
+            return new Settings(protocols, cipherSuites, clientCertificate, true, redirectsTo);
+        }
+
+        public Settings redirectingTo(String address) {
+            return new Settings(protocols, cipherSuites, clientCertificate, closesWhenReleased, Optional.of(address));
         }
     }
 
@@ -91,6 +97,7 @@ public final class LocalTlsServer implements AutoCloseable {
     public LocalTlsServer(Identity identity, Settings settings, Function<String, String> bodyForPath) {
         this.bodyForPath = bodyForPath;
         this.closesWhenReleased = settings.closesWhenReleased();
+        this.redirectsTo = settings.redirectsTo();
         try {
             SSLContext context = SSLContext.getInstance("TLS");
             context.init(new KeyManager[] {new FixedKeyManager(identity)}, new TrustManager[] {new TrustingNoClient()}, null);
@@ -262,7 +269,8 @@ public final class LocalTlsServer implements AutoCloseable {
 
     private void writePage(OutputStream out, String page) throws IOException {
         byte[] body = page.getBytes(StandardCharsets.UTF_8);
-        String head = "HTTP/1.0 200 OK\r\nContent-Type: text/plain\r\nContent-Length: "
+        String status = redirectsTo.map(address -> "302 Found\r\nLocation: " + address).orElse("200 OK");
+        String head = "HTTP/1.0 " + status + "\r\nContent-Type: text/plain\r\nContent-Length: "
                 + body.length + "\r\nConnection: close\r\n\r\n";
         out.write(head.getBytes(StandardCharsets.US_ASCII));
         out.write(body);

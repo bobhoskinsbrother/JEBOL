@@ -73,6 +73,19 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   page. The settings are listed under `modules/httpd.reb` in `mezz/CHANGES.md`.
   A `tcp` or `tls` server takes `listen` too, and without it listens everywhere,
   as in R3. `HttpdWithstandsAHostileClientTest`.
+- **An http or https port believes less of a server than R3's does, on
+  purpose.** A reply's header stops at 65,536 bytes and its body, packed or
+  unpacked, at 256 MB; `max-header` and `max-content` in the port's spec, or in
+  `system/schemes/http/spec` and `https/spec`, change that, and `none` is no
+  limit. A redirect loop stops at `system/options/http-redirects` even when the
+  server closes each connection. A redirect from https to http is refused, and
+  one to another scheme, host or port gets no `Authorization`, `Cookie` or other
+  header that could be a secret. A line break in a header's value is refused. A
+  cookie's `Secure`, `Path` and `Domain` are obeyed. Rebol's suite asserts none of
+  it. There is no list of public suffixes, so a server under `co.uk` can still
+  set a cookie for `co.uk`, and no limit on a slow reply's whole time, only 15
+  seconds between two arrivals. `TheHttpClientWithstandsAHostileServerTest`,
+  `ARedirectNeverLeavesHttpsTest`.
 - **A module the build carries is read from the build at every import, where
   R3 saves a copy at the first and runs that from then on.** So a file of its
   name in `system/options/modules` is not run in its place; `import` of a file

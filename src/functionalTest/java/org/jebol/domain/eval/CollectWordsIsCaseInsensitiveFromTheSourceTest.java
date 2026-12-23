@@ -43,12 +43,12 @@ class CollectWordsIsCaseInsensitiveFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("and the borrowed SET-COOKIES has the locals R3 gives it")
-    void setCookiesHasTheLocalsRebolGivesIt() {
+    @DisplayName("and SET-COOKIES, which spells one word two ways, has each local once")
+    void setCookiesHasEachLocalOnce() {
         assertThat(answerTo("""
                 (words-of :set-cookies) = [
-                    host data /local timestamp Expires domain path max-age
-                    attr c-name c-value set? dcooks
+                    host data /secure /local timestamp Expires domain path max-age
+                    c-name c-value attr set? dcooks
                 ]"""))
                 .as("this is the function the difference was found in; compared "
                         + "inside REBOL because a list this long molds with braces")

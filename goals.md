@@ -136,12 +136,6 @@ Rebol's own suite asserts none of them.
 
 **How the network fixes are tested.** Every server is one the test starts.
 
-- *Https to http:* the local TLS server
-  `UntrustedServersAtTheCommandLineEndToEndTest` uses, with a certificate from
-  the test root, redirects to a plain http server in the same test. The script
-  gets the error, and the http server receives no request. No Docker.
-- *Credentials across a redirect:* two servers in one test, reached as
-  `127.0.0.1` and `localhost`, so that they are two hosts.
 - *Hostile database replies:* a fake server, since a real one never sends
   them. `hostile_mysql.py` holds the packets.
 - *MySQL in ordinary use:* a real server in Docker, beside the Postgres tests:
@@ -158,26 +152,10 @@ probes are in `spikes/security`, which git ignores: `hostile_http.py`,
 becomes a test with its fix.
 
 - *Read only:* the `websocket` client puts no limit on a frame.
-- *Read only:* the http client puts no limit on a reply's header, body or
-  chunks.
 - A GIF that claims 65535 by 65535 pixels ends JEBOL with an uncaught
   `NegativeArraySizeException` from `LzwDecoder`: the width times the height
   overflows an `int`, and `try` does not catch it. R3 segfaults.
-- A redirect to another host is sent the first request's headers,
-  `Authorization` and API keys included. R3 does the same. *Read only:* the
-  first host's `Cookie` goes with them, since `make-http-request` puts it into
-  the same headers.
-- `system/options/http-redirects` does not stop a redirect loop when the
-  server closes each connection: `do-redirect` opens the port again, which
-  sets the count back to nought. One `read` made 9,985 requests in ten
-  seconds. R3 does the same.
-- A line break in a header's value adds a header to the request. One in a
-  url's path is escaped. R3 does the same.
-- A cookie's `Secure` and `Path` are stored and never applied, so it is sent
-  over http and to every path. R3 does the same.
 - `secure [file throw]` allows `delete` and `rename`. R3 does the same.
-- *Read only:* `set-cookies` takes any `Domain`, so one site can set another's
-  cookie.
 - *Read only:* `JavaCertificateAuthority` does not check that a certificate
   was issued for a server.
 
@@ -215,21 +193,20 @@ that talk to a server for http, TLS and SMTP alone.
 
 Defects that turned up beside them, not holes in themselves:
 
-- Of two `Set-Cookie` headers in one reply JEBOL keeps one, and R3 keeps both.
 - JEBOL's MySQL client sometimes hangs after it connects, before the first
   query is sent: two of six runs, one at a time. R3 never did.
 - The zip codec reports a CRC failure for a sound file whose CRC is above
   2^31, comparing a signed number with an unsigned one. R3 does the same.
-- `read` of a gzip reply too big to unpack returns the packed bytes and raises
-  nothing. Not tried in R3.
-- An http reply with no status line raises `cannot compare`, not a protocol
-  error. R3 does the same.
 - XML nested 200,000 deep, and a DOCTYPE with entities, answer differently in
   JEBOL and `./r3-head`. Not looked into.
 
 **Closed:** `httpd`, in `HttpdWithstandsAHostileClientTest` and, behind a real
 nginx, `NoRequestIsSmuggledPastNginxToHttpdEndToEndTest`; what it does now is in
-`docs/standing.md`. And a carried module was saved at its first import and run
+`docs/standing.md`. The http client, in `TheHttpClientWithstandsAHostileServerTest`
+and `ARedirectNeverLeavesHttpsTest`: limits, redirects, credentials, line breaks
+and cookies. It also read lines of a page's body as headers, so that text in a page
+could redirect or set a cookie; R3 does not (`ConstructFromTheSourceTest`). And a
+carried module was saved at its first import and run
 from the copy after that, so no fix to one would have arrived
 (`AModuleTheBuildCarriesIsReadFromItTest`, decision 51).
 

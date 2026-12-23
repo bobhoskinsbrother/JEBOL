@@ -259,6 +259,9 @@ escape-query: function/with [
 	allowed: charset [#"a"-#"z" #"A"-#"Z" #"0"-#"9" "-~!@*/|\;,._()[]{}+=?~&"]
 ]
 
+header-name-char:  complement charset [{()<>@,;:\"/[]?={} ^-} 0 - 31 127]
+header-value-char: complement charset "^@^M^/"
+
 make-http-request: func [
 	"Create an HTTP request (returns binary!)"
 	spec [block! object!] "Request specification from an opened port"
@@ -271,6 +274,10 @@ make-http-request: func [
 	headers: any [select spec 'headers []]
 	content:      select spec 'content
 
+	unless parse form :method [some header-name-char] [
+		do make error! [type: 'Access id: 'Protocol arg1: "Invalid method"]
+	]
+
 	request: ajoin [
 		uppercase form :method SP
 		enhex/uri :path
@@ -278,13 +285,24 @@ make-http-request: func [
 	if :target [append request enhex/uri :target]
 	if :query  [append append request #"?" escape-query :query]
 
-	if cookies-to-send: get-cookies spec/host path [
+	if cookies-to-send: apply :get-cookies [
+		spec/host
+		ajoin [path any [target ""]]
+		'https = select spec 'scheme
+	][
+		headers: copy headers
 		put headers 'Cookie cookies-to-send
 	]
 
 	append request " HTTP/1.1^M^/"
-	
+
 	foreach [word string] :headers [
+		unless all [
+			parse form :word [some header-name-char]
+			parse form :string [any header-value-char]
+		][
+			do make error! [type: 'Access id: 'Protocol arg1: "Invalid header"]
+		]
 		append request ajoin [form :word #":" SP :string CRLF]
 	]
 
@@ -311,7 +329,7 @@ make-http-request: func [
 do-request: func [
 	"Perform an HTTP request"
 	port [port!]
-	/local spec info
+	/local spec info request
 ][
 	spec: port/spec
 	info: port/state/info
@@ -332,7 +350,10 @@ do-request: func [
 	info/headers: info/response-line: info/status-code: port/data:
 	info/size: info/modified: info/name: none
 
-	write port/state/connection make-http-request :spec
+	if error? request: try [make-http-request :spec] [
+		return throw-http-error port request
+	]
+	write port/state/connection request
 ]
 parse-write-dialect: func [port block /local spec][
 	spec: port/spec
@@ -398,6 +419,24 @@ put system/catalog 'http-status-codes http-status-codes: #[
 	510 "Not Extended"
 	511 "Network Authentication Required"
 ]
+most-interim-replies: 10
+
+read-length: func [
+	"Returns the length a Content-Length header declares, or none if it is not one"
+	declared [string! block!]
+	/local length
+][
+	if block? declared [
+		unless single? unique declared [return none]
+		declared: first declared
+	]
+	all [
+		parse declared [some digits any [#" " | #"^-"]]
+		integer? length: try [to integer! trim copy declared]
+		length
+	]
+]
+
 check-response: func [port /local conn res headers d1 d2 line info state awake spec date code cookies][
 	state:   port/state
 	spec:    port/spec
@@ -422,22 +461,26 @@ check-response: func [port /local conn res headers d1 d2 line info state awake s
 			]
 		]
 	][
+		if all [spec/max-header spec/max-header < offset? conn/data d2][
+			return throw-http-error port "Header longer than max-header"
+		]
 		info/response-line: line: to string! copy/part conn/data d1
 		log-info 'HTTP line
 		;probe to-string copy/part d1 d2
-		info/headers: headers: construct/with d1 http-response-headers
+		info/headers: headers: construct/with copy/part d1 d2 http-response-headers
 		log-info 'HTTP ["Headers:^[[22m" mold body-of headers]
+		foreach field [Content-Encoding Transfer-Encoding][
+			if block? headers/:field [headers/:field: last headers/:field]
+		]
 		info/name: spec/ref
-		if state/error: try [
-			; make sure that values bellow are valid
-			if headers/content-length [info/size: headers/content-length: to integer! headers/content-length]
-			none ; no error
-		][
-			awake make event! [type: 'error port: port]
+		if headers/content-length [
+			unless info/size: headers/content-length: read-length headers/content-length [
+				return throw-http-error port "Invalid Content-Length"
+			]
 		]
 		if cookies: select headers 'set-cookie [
-			set-cookies port/spec/host cookies
-		] 
+			apply :set-cookies [spec/host cookies 'https = spec/scheme]
+		]
 		if date: any [
 			;@@ https://github.com/Oldes/Rebol-issues/issues/2496
 			select headers 'last-modified
@@ -450,16 +493,20 @@ check-response: func [port /local conn res headers d1 d2 line info state awake s
 		state/state: 'reading-data
 	]
 	unless headers [
+		if all [spec/max-header spec/max-header < length? conn/data][
+			return throw-http-error port "Header longer than max-header"
+		]
 		read conn
 		return false
 	]
 	res: false
 	unless info/status-code [
-		if parse line [
+		unless parse line [
 			"HTTP/1." [#"0" | #"1"] some #" " copy code: 3 digits to end
 		][
-			info/status-code: to integer! code
+			return throw-http-error port "Not an HTTP reply"
 		]
+		info/status-code: to integer! code
 	]
 	code: info/status-code
 
@@ -469,6 +516,11 @@ check-response: func [port /local conn res headers d1 d2 line info state awake s
 		code < 200 [ ;= Information responses
 			info/headers: info/response-line: info/status-code: port/data: none
 			state/state: 'reading-headers
+			state/interim: state/interim + 1
+			if state/interim > most-interim-replies [
+				return throw-http-error port "Too many interim replies"
+			]
+			unless empty? conn/data [return check-response port]
 			read conn
 		]
 		find [204 304] code [ ;= No Content | Not Modified
@@ -523,18 +575,44 @@ http-response-headers: construct [
 	Last-Modified:
 ]
 
-do-redirect: func [port [port!] new-uri [url! string! file!] /local spec state headers temp][
+headers-any-server-may-have: [
+	Accept Accept-Charset Accept-Encoding Accept-Language Cache-Control Content-Type Range User-Agent
+]
+
+headers-for-redirect: func [
+	"Returns the headers to send on: all but Host to the same server, and only harmless ones to another"
+	headers [block! map! object!]
+	from [object!]
+	to [object!]
+	/local same? kept
+][
+	same?: all [
+		from/scheme = to/scheme
+		from/host = to/host
+		from/port = to/port
+	]
+	kept: make block! 16
+	foreach [name value] lib/to block! headers [
+		name: lib/to word! name
+		if either same? [name <> 'Host][find headers-any-server-may-have name][
+			repend kept [lib/to set-word! name value]
+		]
+	]
+	kept
+]
+
+do-redirect: func [port [port!] new-uri [url! string! file! block!] /local spec state headers temp][
 	spec: port/spec
 	state: port/state
 	port/data: none
 
-	;new-uri: as url! new-uri
+	if block? new-uri [new-uri: last new-uri]
 
 	log-info 'HTTP ["Redirect to:^[[m" mold new-uri]
 
 	state/redirects: state/redirects + 1
 	if state/redirects > system/options/http-redirects [
-		res: throw-http-error port {Too many redirections}
+		return throw-http-error port {Too many redirections}
 	]
 
 	spec/query: spec/target: none ; old parts not used in redirection!
@@ -554,8 +632,6 @@ do-redirect: func [port [port!] new-uri [url! string! file!] /local spec state h
 		new-uri: decode-url as url! ajoin [spec/scheme "://" spec/host #":" spec/port new-uri]
 	]
 
-	spec/headers/host: new-uri/host
-
 	unless select new-uri 'port [
 		switch new-uri/scheme [
 			'https [append new-uri [port: 443]]
@@ -572,16 +648,33 @@ do-redirect: func [port [port!] new-uri [url! string! file!] /local spec state h
 		return throw-http-error port {Redirect to a protocol different from HTTP or HTTPS not supported}
 	]
 
-	; store original request headers
-	headers: spec/headers
+	if all [spec/scheme = 'https new-uri/scheme = 'http][
+		return throw-http-error port {Redirect from HTTPS to HTTP refused}
+	]
+
+	headers: headers-for-redirect spec/headers spec new-uri
+	foreach setting [timeout max-header max-content][
+		new-uri/:setting: spec/:setting
+	]
 	; we need to reset tcp connection here before doing a redirect
 	close port/state/connection
 	port/spec: new-uri
 	port/state: none
 	open port
-	; restore original request headers
+	port/state/redirects: state/redirects
+	port/state/close?: state/close?
 	port/spec/headers: headers
 	port
+]
+
+longest-chunk-line: 1024
+
+content-too-long?: func [
+	"Returns TRUE if a body of this length is more than the port reads"
+	port [port!]
+	length [integer!]
+][
+	true? all [port/spec/max-content length > port/spec/max-content]
 ]
 
 check-data: func [port /local headers res data available out chunk-size pos trailer state conn][
@@ -602,61 +695,61 @@ check-data: func [port /local headers res data available out chunk-size pos trai
 			unless port/data [ port/data: make binary! 32000 ]
 			out: port/data 
 
-			if state/chunk-size [
-				;- rests from previous unfinished chunk
-				either state/chunk-size <= available [
-					; we have enough data to end the chunk
-					append out take/part data state/chunk-size
-					state/chunk-size: none
-					if crlfbin <> take/part data 2 [
-						throw-http-error port "Missing CRLF after chunk end!"
+			; state/chunk says what comes next: NONE for a size, then 'data, 'end or 'trailer,
+			; so that the data can be cut between any two bytes
+			forever [
+				switch/default state/chunk [
+					data [
+						available: min state/chunk-size length? data
+						append out take/part data available
+						state/chunk-size: state/chunk-size - available
+						if state/chunk-size > 0 [break]
+						state/chunk: 'end
+					]
+					end [
+						if 2 > length? data [break]
+						if crlfbin <> take/part data 2 [
+							return throw-http-error port "Missing CRLF after chunk end!"
+						]
+						state/chunk: none
+					]
+					trailer [
+						unless parse data [
+							crlfbin (trailer: "") to end | copy trailer to crlf2bin to end
+						][
+							if all [port/spec/max-header port/spec/max-header < length? data][
+								return throw-http-error port "Header longer than max-header"
+							]
+							break
+						]
+						append headers body-of construct trailer
+						state/chunk: none
+						state/state: 'ready
+						res: state/awake make event! [type: 'custom port: port code: 0]
+						clear head conn/data
+						break
 					]
 				][
-					append out take/part data available
-					state/chunk-size: state/chunk-size - available
-				]
-			]
-			if not empty? data [
-				until [
-					either parse data [
-						copy chunk-size some hex-digits
-						crlfbin pos: to end
-					][
-						;- ugly conversion of the chunk size from hexadecimal string to integer
-						chunk-size: to integer! to issue! to string! :chunk-size
-						remove/part data pos
-						available: length? data
-						log-debug 'HTTP ["Chunk-size:^[[m" chunk-size " ^[[36mavailable:^[[m " available]
-						either chunk-size = 0 [
-							if parse data [
-								crlfbin (trailer: "") to end | copy trailer to crlf2bin to end
-							][
-								trailer: construct trailer
-								append headers body-of trailer
-								state/state: 'ready
-								res: state/awake make event! [type: 'custom port: port code: 0]
-								clear head conn/data
-							]
-							true ; end of loop
-						][
-							available: length? data
-							either chunk-size <= available [
-								append out take/part data :chunk-size
-								if crlfbin <> take/part data 2 [
-									throw-http-error port "Missing CRLF after chunk end!???"
-								]
-								empty? data
-							][
-								;print "unfinished chunk.."
-								state/chunk-size: chunk-size - available
-								append out take/part data available
-								true ; end of loop
-							]
+					unless pos: find data crlfbin [
+						if longest-chunk-line < length? data [
+							return throw-http-error port "Invalid chunk data!"
 						]
+						break
+					]
+					unless parse copy/part data pos [
+						copy chunk-size 1 15 hex-digits any [#" " | #"^-"] opt [#";" to end]
 					][
-						throw-http-error port "Invalid chunk data!"
-						true ; end of loop
-					] 
+						return throw-http-error port "Invalid chunk data!"
+					]
+					;- ugly conversion of the chunk size from hexadecimal string to integer
+					chunk-size: to integer! to issue! to string! chunk-size
+					log-debug 'HTTP ["Chunk-size:^[[m" chunk-size]
+					if content-too-long? port chunk-size + length? out [
+						return throw-http-error port "Reply longer than max-content"
+					]
+					remove/part data skip pos 2
+					state/chunk-size: chunk-size
+					state/chunk: either chunk-size = 0 ['trailer]['data]
 				]
 			]
 			unless state/state = 'ready [
@@ -665,9 +758,13 @@ check-data: func [port /local headers res data available out chunk-size pos trai
 			]
 		]
 		integer? headers/content-length [
+			if content-too-long? port headers/content-length [
+				return throw-http-error port "Reply longer than max-content"
+			]
 			if headers/content-length <= length? conn/data [
 				state/state: 'ready
 				port/data: copy/part conn/data headers/content-length
+				clear conn/data
 				if state/info/status-code >= 300 [ return false ]
 			;	if state/info/status-code < 300 [
 			;		return state/awake make event! [type: 'custom port: port code: 0]
@@ -677,6 +774,9 @@ check-data: func [port /local headers res data available out chunk-size pos trai
 			res: true
 		]
 		true [
+			if content-too-long? port length? conn/data [
+				return throw-http-error port "Reply longer than max-content"
+			]
 			port/data: conn/data
 			either state/info/status-code < 300 [
 				;Awake from the WAIT loop to prevent timeout when reading big data. --Richard
@@ -690,18 +790,47 @@ check-data: func [port /local headers res data available out chunk-size pos trai
 	res
 ]
 
+encodings-asked-for: [gzip deflate br]
+most-a-byte-inflates-to: 1032
+output-did-not-fit: 3
+
+unpack-content: func [
+	"Returns the unpacked data, or an error if it cannot be unpacked or is longer than the limit"
+	data [binary!]
+	encoding [word!]
+	limit [integer! none!]
+	/local unpacked too-long
+][
+	unless limit [return try [decompress data encoding]]
+	too-long: make error! [type: 'Access id: 'Protocol arg1: "Reply longer than max-content once unpacked"]
+	if encoding = 'br [
+		unpacked: try [decompress/size data encoding limit + 1]
+		return either all [binary? unpacked limit < length? unpacked][too-long][unpacked]
+	]
+	if limit < (most-a-byte-inflates-to * length? data) [
+		unpacked: try [decompress/size data encoding limit]
+		if all [error? unpacked unpacked/arg1 = output-did-not-fit][return too-long]
+	]
+	try [decompress data encoding]
+]
+
 decode-result: func[
 	result [block!] {[header body]}
-	/local body content-type code-page encoding
+	limit [integer! none!] "The most bytes the body may unpack to"
+	/local body content-type code-page encoding unpacked
 ][
 	if encoding: attempt [to word! result/2/Content-Encoding] [
-		either find system/catalog/compressions encoding [
-			try/with [
-				result/3: decompress result/3 encoding
-			][
+		either all [
+			find encodings-asked-for encoding
+			find system/catalog/compressions encoding
+		][
+			unpacked: unpack-content result/3 encoding limit
+			if error? unpacked [
+				if unpacked/id = 'Protocol [do unpacked]
 				log-info 'HTTP ["Failed to decode data using:^[[22m" encoding]
 				return result
 			]
+			result/3: unpacked
 			log-info 'HTTP ["Extracted using:^[[22m" encoding "^[[1mto:^[[22m" length? result/3 "bytes"]
 		][
 			log-info 'HTTP ["Unknown Content-Encoding:^[[m" encoding]
@@ -739,8 +868,8 @@ anonymize: func[
 	parse data [
 		any [
 			thru LF [
-				  "Authorization:" some SP some uri
-				| ["X-Token:" | "X-Auth-Token:" | "X-goog-api-key:"]
+				  ["Authorization:" | "Proxy-Authorization:"] some SP some uri
+				| ["X-Token:" | "X-Auth-Token:" | "X-goog-api-key:" | "X-Api-Key:" | "Cookie:"]
 			] some SP 0 4 uri change to LF "****"
 			| skip
 		]
@@ -761,6 +890,8 @@ sys/make-scheme [
 		content: none
 		timeout: 15
 		redirect?: on
+		max-header: 65536
+		max-content: 268435456
 	]
 	info: make system/standard/file-info [
 		response-line:
@@ -809,7 +940,7 @@ sys/make-scheme [
 						]
 					]
 				][
-					decode-result result
+					decode-result result port/spec/max-content
 					case/all [
 						string [ try [result/3: to string! result/3] ]
 						lines  [ try [result/3: split-lines to string! result/3] ]
@@ -861,7 +992,7 @@ sys/make-scheme [
 				if lib/all [
 					not binary
 					find [GET POST PATCH] port/spec/method
-				] [decode-result result]
+				] [decode-result result port/spec/max-content]
 				check-result result :all
 			]
 		]
@@ -890,6 +1021,7 @@ sys/make-scheme [
 				info: make port/scheme/info [type: 'url]
 				awake: :port/awake
 				redirects: 0
+				interim: 0
 				chunk: none
 				chunk-size: none
 			]
@@ -1015,9 +1147,54 @@ with cookies-rules: context [
 	cookie-octet-sp: make bitset! #{00400000DFF7FFEFFFFFFFF7FFFFFFFE} ; includes SPACE
 	; any CHAR except CTLs or separators:
 	token-char: complement charset [{()<>@,;:\"/[]?={} ^-} 0 - 31 127]
-	domain-char: charset [#"a"-#"z" #"A"-#"Z" ".-"]
 	path-char: complement charset [0 - 31 #";"]
 	digit: system/catalog/bitsets/numeric
+
+	domain-to-store: func [
+		"Returns the domain a cookie is stored under, or none if its server may not set it"
+		domain [string!] "What the cookie's Domain says"
+		host [string!]
+		/local under
+	][
+		domain: lowercase copy domain
+		if #"." = first domain [remove domain]
+		under: ajoin [#"." domain]
+		case [
+			parse host [some [digit | #"."] | thru #":" to end][
+				; an address has no names under it
+				all [domain = host copy host]
+			]
+			not find domain #"." [
+				; a name of one part, such as "com", is nobody's to share
+				all [domain = host copy host]
+			]
+			domain = host [under]
+			all [
+				lesser? length? under length? host
+				under = skip tail host negate length? under
+			][	under ]
+		]
+	]
+
+	is-under?: func [
+		"Returns TRUE if a cookie with this Path goes to a page at this path"
+		path [any-string!]
+		cookie-path [string! none!]
+		/local rest
+	][
+		true? any [
+			none? cookie-path
+			#"/" <> first cookie-path
+			all [
+				rest: find/match/case/tail path cookie-path
+				any [
+					#"/" = last cookie-path
+					tail? rest
+					#"/" = first rest
+				]
+			]
+		]
+	]
 
 	=cookie-value: [#"^"" any cookie-octet-sp #"^"" | any cookie-octet]
 	=cookie-name:  [some token-char]
@@ -1039,31 +1216,41 @@ with cookies-rules: context [
 		"Cookies are stored in `system/state/cookies` map."
 		host [string!] "Current host (used when the cookie doesn't set its domain)"
 		data [string! block!] "Either a string or block containing `Set-Cookie` lines."
+		/secure "They came over https, without which a Secure cookie is not kept"
 	][
 		timestamp: to integer! now/utc
 		foreach line to block! data [
-			Expires: domain: path: max-age: none
+			Expires: domain: path: max-age: c-name: c-value: none
 			attr: parse line [
 				copy c-name:  =cookie-name #"="
 				[
 					#"^"" copy c-value: any cookie-octet-sp #"^""
 					| copy c-value: any cookie-octet
 				]
-				collect any ["; " [
+				any path-char
+				collect any [#";" any #" " [
 					"Expires=" copy Expires: =rfc1123-date |
-					"Domain="  copy Domain: any domain-char |
-					"Path="    copy Path:   any path-char |
-					"Max-Age=" copy Max-Age: some digit |
+					"Domain="  copy Domain: some path-char |
+					"Path="    copy Path:   some path-char |
+					"Max-Age=" copy Max-Age: [opt #"-" some digit] |
 					"Secure"   keep ('Secure) |
 					"HttpOnly" keep ('HttpOnly) |
-					keep some path-char
-				]]
+					keep some path-char |
+					none
+				] any path-char]
+			]
+			if any [
+				none? c-name
+				all [not secure block? attr find attr 'Secure]
+			][
+				log-info 'COOKIES ["REFUSED" host c-name]
+				continue
 			]
 			;print [Domain Path Expires mold head attr]
 			;; The Expires attribute indicates the maximum lifetime of the cookie
 			try [Expires: to integer! to-date expires]
 			;; the Max-Age attribute has precedence and controls the expiration date of the cookie!
-			if Max-Age [Expires: timestamp + to integer! Max-Age]
+			if Max-Age [Expires: timestamp + to integer! copy/part Max-Age 10]
 			unless Expires [Expires: timestamp + 3600 append attr 'not-persistent]
 
 			;; https://datatracker.ietf.org/doc/html/rfc6265#section-4.1.2.3
@@ -1071,7 +1258,10 @@ with cookies-rules: context [
 				;; If the value of the Domain attribute is "example.com", the user
 				;; agent will include the cookie in the Cookie header to example.com,
 				;; www.example.com, and www.corp.example.com
-				if #"." != Domain/1 [insert Domain #"."]
+				unless Domain: domain-to-store trim Domain host [
+					log-info 'COOKIES ["REFUSED" host c-name]
+					continue
+				]
 			][
 				;; When domain is not specified, use host name without the leading dot!
 				;; So when host was: "example.com", cookie must be available only to this
@@ -1087,6 +1277,11 @@ with cookies-rules: context [
 					dcooks/3 == c-name
 					dcooks/2 == Path
 				][	;; cookie with this name and path already exists
+					if all [not secure block? dcooks/5 find dcooks/5 'Secure][
+						;; and it came over https, so what comes in the clear leaves it alone
+						set?: true
+						break
+					]
 					either Expires <= timestamp [
 						;; cookie is expired, so remove it
 						remove/part dcooks 5
@@ -1108,7 +1303,7 @@ with cookies-rules: context [
 				][	dcooks: skip dcooks 5 ]
 			]
 			
-			unless set? [
+			unless any [set? Expires <= timestamp][
 				log-info 'COOKIES ["SET" domain Path c-name "=>" c-value]
 				repend dcooks [Expires Path c-name c-value attr]
 				new-line skip dcooks -5 true
@@ -1121,6 +1316,7 @@ with cookies-rules: context [
 		"Retrieves and formats valid cookies for HTTP requests."
 		host [string!] "The host for which cookies are being retrieved."
 		path [string! file!] "The path for which cookies are being retrieved."
+		/secure "They go over https, without which a Secure cookie is left out"
 		return: [string! "Cookies formated into a single string suitable for HTTP requests."]
 	][
 		clear values
@@ -1128,11 +1324,11 @@ with cookies-rules: context [
 		domain: ajoin ["." host]
 		;; collect values for subdomains
 		while [ all [domain temp: find next domain #"."] ][
-			get-host-cookies domain
+			get-host-cookies domain path secure
 			domain: temp
 		]
 		;; collect "host-only" cookies
-		get-host-cookies host
+		get-host-cookies host path secure
 		if empty? values [return none]
 		foreach [key value] values [
 			append str ajoin [key #"=" value "; "]
@@ -1143,13 +1339,18 @@ with cookies-rules: context [
 		values: make map! []
 		str: make string! 500
 		timestamp: domain: none
-		get-host-cookies: func[domain /local data Expires Path Name Value attr][
+		get-host-cookies: func[domain asked secure /local data Expires Path Name Value attr][
 			;print ["get-host-cookies for" domain]
 			if block? data: cookies-data/:domain [
 				while [not tail? data][
 					set [Expires: Path: Name: Value: attr:] data
-					either Expires >= timestamp [
-						values/:Name: Value
+					either Expires > timestamp [
+						if all [
+							is-under? asked Path
+							any [secure not block? attr not find attr 'Secure]
+						][
+							values/:Name: Value
+						]
 						data: skip data 5
 					][
 						log-info 'COOKIES ["DEL" domain path name]

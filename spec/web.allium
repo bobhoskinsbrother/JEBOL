@@ -417,6 +417,75 @@ rule WhatEachKindOfDataSends {
 }
 
 ------------------------------------------------------------
+-- What an HTTP client believes of a server
+------------------------------------------------------------
+
+-- These hold where JEBOL speaks HTTP itself. In a page the browser does, and
+-- has its own limits, redirects and cookies.
+
+-- A reply is read only so far. The port's spec holds both limits, 65,536 bytes
+-- and 268,435,456, and none is no limit. A length the reply declares is held
+-- against the limit before the bytes come, and so is each chunk's.
+rule AReplyIsReadOnlySoFar {
+    when: a_reply_arrives(run, port, reply)
+    requires: header_length(reply) > port.spec.max_header
+        or body_length(reply) > port.spec.max_content
+        or unpacked_length(reply) > port.spec.max_content
+
+    ensures: the_script_gets(access_error("protocol"))
+    ensures: the_connection_is_closed(port)
+}
+
+-- A redirect is followed as often as system/options/http-redirects allows,
+-- counted across the connections it opens, and never from https to http.
+rule ARedirectIsFollowedWithinLimits {
+    when: a_reply_redirects(run, port, address)
+    requires: redirects_so_far(port) >= run.system.options.http_redirects
+        or (scheme(port) = "https" and scheme(address) = "http")
+
+    ensures: the_script_gets(access_error("protocol"))
+    ensures: nothing_is_sent_to(address)
+}
+
+-- Another server is one whose scheme, host or port differs. It gets the headers
+-- that name formats, languages and the browser, and none that could be a secret.
+rule ARedirectElsewhereCarriesNoSecret {
+    when: a_reply_redirects(run, port, address)
+    requires: another_server(port, address)
+
+    ensures: the_headers_sent_on() = only_harmless(headers(port))
+}
+
+-- A header's value may not hold a line break or a NUL, and its name and the
+-- method are a token, so data in one cannot add a header or a request.
+rule ARequestIsOnlyWhatWasAsked {
+    when: script_sends_a_request(run, request)
+    requires: holds_a_line_break(request.header_values)
+        or not is_a_token(request.header_names)
+        or not is_a_token(request.method)
+
+    ensures: the_script_gets(access_error("protocol"))
+    ensures: nothing_is_sent_to(request.address)
+}
+
+-- A cookie is kept only if its server may set it: for its own host, or for a
+-- domain of two parts or more that the host is in, and Secure only over https.
+rule ACookieIsKeptIfItsServerMaySetIt {
+    when: a_reply_sets_a_cookie(run, port, cookie)
+    requires: may_be_set_by(cookie.domain, host(port))
+    requires: not cookie.secure or scheme(port) = "https"
+
+    ensures: the_cookie_is_kept(run, cookie)
+}
+
+rule ACookieIsSentWhereItBelongs {
+    when: script_sends_a_request(run, request)
+
+    ensures: the_cookies_sent() =
+        those_kept_for(run, host(request.address), path(request.address), scheme(request.address))
+}
+
+------------------------------------------------------------
 -- Pictures
 ------------------------------------------------------------
 

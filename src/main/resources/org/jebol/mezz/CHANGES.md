@@ -87,8 +87,25 @@ the prelude instead.
   sees it, with the handshake done by the host's TLS through five natives. Do
   not take Rebol's copy over it.
 - **`prot-http.reb`** writes the Host line from ASCII-HOST of the host, so a
-  host written in Unicode is asked for by the name it is registered as. Keep the
-  edit when taking a newer copy.
+  host written in Unicode is asked for by the name it is registered as. It is also
+  hardened against a hostile server: keep the edits when taking a newer copy.
+  TheHttpClientWithstandsAHostileServerTest and ARedirectNeverLeavesHttpsTest pin
+  them.
+  - **Limits:** `max-header` and `max-content` in the spec; at most ten interim
+    replies; a Content-Length or a chunk's size that is no number is refused, and
+    so is a reply with no status line. Only gzip, deflate and br are unpacked,
+    since those are what is asked for.
+  - **Chunks** are read whatever two bytes the data is cut between, where a size
+    line in two pieces was an error.
+  - **Redirects:** DO-REDIRECT keeps its count, the timeout and the limits when it
+    opens another connection, closes that one after a READ, sends another server
+    only HEADERS-ANY-SERVER-MAY-HAVE, and refuses https to http.
+  - **Requests:** MAKE-HTTP-REQUEST checks the method and each header, and adds
+    the cookies to a copy, so they do not follow a redirect.
+  - **Cookies:** SET-COOKIES and GET-COOKIES gain /SECURE, and obey `Secure`,
+    `Path` and `Domain`.
+  - **What is left on a connection** after a reply is dropped, so that it cannot
+    answer the next request.
 - **`mezz-banner.reb`** identifies the JEBOL port and links to JEBOL's
   source. Keep these edits and the upstream copyright and licence notices
   when taking a newer copy.

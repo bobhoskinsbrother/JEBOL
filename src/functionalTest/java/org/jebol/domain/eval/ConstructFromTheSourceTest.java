@@ -5,6 +5,9 @@ import org.jebol.application.Interpreter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -210,6 +213,37 @@ class ConstructFromTheSourceTest {
                     .isEqualTo("#(true)");
             assertThat(answerTo("[\"a b c\"] = values-of construct \"f: a b^M^/    c\""))
                     .isEqualTo("#(true)");
+        }
+
+        @Test
+        @DisplayName("a name written more than once holds its values in a block, in the order they came")
+        void gathersARepeatedName() {
+            assertThat(answerTo("[Set-Cookie: [{a=1} {b=2} {c}] X: {y}] = body-of construct "
+                    + "{Set-Cookie: a=1^M^/X: y^M^/Set-Cookie: b=2^M^/Set-Cookie: c^M^/}")).isEqualTo("#(true)");
+            assertThat(answerTo("[{1} {2}] = get in construct/with {A: 1^/A: 2} object [a: {p}] 'a"))
+                    .isEqualTo("#(true)");
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {
+                "A: 1^M^/^M^/B: 2", "A: 1^/^/B: 2", "A: 1^/words with no colon^/B: 2", "A: 1^/B^/B: 2",
+                "A: 1^/B : 2^/B: 2", "A: 1^/1B: 2^/B: 2", "A: 1^/_b: 2^/B: 2", "A: 1^/B+C: 2^/B: 2",
+                "A: 1^/;c^/B: 2", "A: 1^@2^/B: 2"})
+        @DisplayName("the header ends at the first line that is no field, so nothing after a blank line is read")
+        void endsAtTheFirstLineThatIsNoField(String header) {
+            assertThat(answerTo("[a: {1}] = body-of construct {" + header + "}")).isEqualTo("#(true)");
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+                "A: 1^MB: 2                 | [a: {1} b: {2}]",
+                "A:   1  ^M^/B:^M^/C:^M^/ 3 | [a: {1  } b: {} c: { 3}]",
+                "^M^/ ^-A: 1^M^/ B: 2^M^/   | [a: {1 B: 2}]",
+                "A:^-1^/^-2^/ ^- 3^/        | [a: {1 2 3}]",
+                "a.b-c_d: 1                 | [a.b-c_d: {1}]"})
+        @DisplayName("a lone return ends a line, and a value loses its leading blanks and keeps its trailing ones")
+        void readsBlanksAndLineBreaksAsRebolDoes(String header, String fields) {
+            assertThat(answerTo(fields + " = body-of construct {" + header + "}")).isEqualTo("#(true)");
         }
 
         @Test
