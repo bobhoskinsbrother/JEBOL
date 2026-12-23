@@ -132,7 +132,8 @@ register-codec [
 					if all [
 						data
 						any [validate validate-crc?]
-						crc <> crc2: checksum data 'crc32
+						crc2: checksum data 'crc32
+						(crc and 4294967295) <> crc2
 					][
 						log-error 'ZIP ["CRC check failed!" crc "<>" crc2]
 					]

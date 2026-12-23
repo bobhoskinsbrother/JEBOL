@@ -5141,6 +5141,17 @@ rule BuildingAnImageStartsWithItsSize {
     ensures: MakeFails(error: malconstruct)
 }
 
+-- An image is four bytes a pixel and has to fit in one array, so a size past
+-- 2,147,483,647 bytes is out of memory before anything is made. A picture file
+-- that states such a size is refused the same way, and one that states a size
+-- its own bytes could not fill is refused before the room for it is taken.
+rule AnImageTooLargeForAnArrayIsRefused {
+    when: MakeValue(image, specification)
+    requires: bytes_of_pixels(specification) > 2147483647
+
+    ensures: MakeFails(error: no_memory)
+}
+
 -- Neither dimension may be negative. A width of nought is fine and makes an
 -- empty image, but a width of minus one is not a smaller image than that; it
 -- is a caller who has computed the size wrongly, and answering an empty
@@ -11117,6 +11128,27 @@ rule ACompressionLevelOutsideTheMethodsRangeIsClamped {
 
     ensures: CallResult(value: compress(data, method,
         the_nearest_level_the_method_has(method, the_level)))
+}
+
+-- What compressed data says of its own size is not believed. The answer grows
+-- as the data is unpacked, so data that claims a gigabyte and holds ten bytes
+-- takes the memory of ten. Asked for a size, DECOMPRESS stops one byte past it
+-- and does not unpack the rest to find out how much there was.
+rule AStatedSizeIsNotTrusted {
+    when: EvaluateCall(decompress, data, method)
+    requires: the_size_the_data_states(data) > what_the_data_holds(data)
+
+    ensures: memory_taken_follows(what_the_data_holds(data))
+}
+
+-- Gzip ends with a checksum and the length of what it holds. Data that does not
+-- agree with either is refused, and so is data that stops before them. Bytes
+-- after them are passed over, so of two gzips joined the first is read.
+rule ADamagedGzipIsRefused {
+    when: EvaluateCall(decompress, data, gzip)
+    requires: not the_checksum_and_length_agree(data)
+
+    ensures: CallFails(error: bad_press)
 }
 
 -- The level nobody asked for belongs to the method, and is not the same one

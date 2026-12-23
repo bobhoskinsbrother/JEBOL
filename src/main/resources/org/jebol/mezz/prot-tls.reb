@@ -62,6 +62,8 @@ TLS-context: object [
 	write-to-report?: false
 	ended?: false
 	cut-short: none
+	client-left?: false
+	shake-hands-by: none
 ]
 
 make-TLS-context: func [conn [port!] port [port! none!] started [handle!] serving? [logic!]] [
@@ -210,12 +212,30 @@ TLS-client-awake: function [
 	]
 ]
 
+close-overdue-handshakes: func [
+	"Closes the clients that have not shaken hands in the time the server gives them"
+	serv [object!] /local ctx
+] [
+	remove-each client serv/shaking-hands [
+		ctx: client/extra
+		case [
+			any [none? ctx ctx/connected? not open? client] [true]
+			ctx/shake-hands-by <= stats/timer [close client true]
+		]
+	]
+]
+
+close-if-all-is-sent: func [ctx [object!]] [
+	unless any [ctx/writing? not empty? ctx/waiting-to-send] [close ctx/tcp-port]
+]
+
 TLS-server-awake: func [
 	event [event!]
 	/local port serv
 ] [
 	if event/type = 'accept [
 		serv: event/port
+		close-overdue-handshakes serv/extra
 		port: first serv
 		port/extra: make-TLS-context port serv/parent
 			tls-server serv/extra/certificates serv/extra/private-key
@@ -223,6 +243,8 @@ TLS-server-awake: func [
 		port/spec/title: "TLS Server's client"
 		port/awake: :TLS-server-client-awake
 		port/extra/asked-to-read?: true
+		port/extra/shake-hands-by: stats/timer + serv/extra/handshake-time
+		append serv/extra/shaking-hands port
 		keep-reading port/extra
 	]
 	false
@@ -251,9 +273,14 @@ TLS-server-client-awake: function [
 				ctx/write-to-report?: false
 				TCP-port/parent/actor/On-Wrote TCP-port
 			]
+			if ctx/client-left? [close-if-all-is-sent ctx]
 			false
 		]
-		close [true]
+		close [
+			ctx/client-left?: true
+			close-if-all-is-sent ctx
+			true
+		]
 	]
 ]
 
@@ -296,6 +323,8 @@ do-TLS-open: func [
 			TCP-port: conn
 			certificates: copy []
 			private-key: none
+			handshake-time: any [select spec 'handshake-time 0:0:30]
+			shaking-hands: copy []
 		]
 		if config: select spec 'config [
 			certs: any [select config 'certificates []]

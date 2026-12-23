@@ -485,11 +485,11 @@ public final class Encodings {
         };
     }
 
-    public byte[] decompress(byte[] octets, String method) {
+    public byte[] decompress(byte[] octets, String method, int most) {
         if (octets.length == 0) {
             return octets;
         }
-        return inflateAsBuiltIn(octets, method);
+        return inflateUpTo(octets, method, most);
     }
 
     private static final int GZIP_MAGIC_FIRST = 0x1F;
@@ -497,16 +497,22 @@ public final class Encodings {
     private static final int GZIP_HEADER_LENGTH = 10;
     private static final int GZIP_TRAILER_LENGTH = 8;
 
-    /** Decompresses deflate, zlib or gzip as COMPRESS's built-in method does, whatever an extension registered. */
-    public static byte[] inflateAsBuiltIn(byte[] octets, String method) {
+    /**
+     * Decompresses deflate, zlib or gzip as COMPRESS's built-in method does, whatever an extension registered.
+     * Data longer than {@code most} is read one byte past it and no further.
+     */
+    public static byte[] inflateUpTo(byte[] octets, String method, int most) {
         return switch (method) {
-            case "gzip" -> ungzip(octets);
-            case "zlib" -> inflate(octets, false);
-            default -> inflate(octets, true);
+            case "gzip" -> ungzip(octets, most);
+            case "zlib" -> inflate(octets, false, most).octets();
+            default -> inflate(octets, true, most).octets();
         };
     }
 
-    private static byte[] ungzip(byte[] octets) {
+    private record Inflated(byte[] octets, int taken, boolean whole) {
+    }
+
+    private static byte[] ungzip(byte[] octets, int most) {
         if (octets.length < GZIP_HEADER_LENGTH + GZIP_TRAILER_LENGTH
                 || (octets[0] & 0xFF) != GZIP_MAGIC_FIRST
                 || (octets[1] & 0xFF) != GZIP_MAGIC_SECOND) {
@@ -527,11 +533,29 @@ public final class Encodings {
         if ((flags & 0x02) != 0) {
             from += 2;
         }
-        int length = octets.length - from - GZIP_TRAILER_LENGTH;
-        if (length < 0) {
+        if (octets.length - from < GZIP_TRAILER_LENGTH) {
             throw new IllegalArgumentException("gzip data ends early");
         }
-        return inflate(Arrays.copyOfRange(octets, from, from + length), true);
+        Inflated inflated = inflate(Arrays.copyOfRange(octets, from, octets.length), true, most);
+        if (inflated.whole()) {
+            requireSoundTrailer(octets, from + inflated.taken(), inflated.octets());
+        }
+        return inflated.octets();
+    }
+
+    private static void requireSoundTrailer(byte[] octets, int from, byte[] unpacked) {
+        CRC32 checksum = new CRC32();
+        checksum.update(unpacked, 0, unpacked.length);
+        if (octets.length - from < GZIP_TRAILER_LENGTH
+                || readLittleEndian32(octets, from) != (int) checksum.getValue()
+                || readLittleEndian32(octets, from + 4) != unpacked.length) {
+            throw new IllegalArgumentException("gzip data is damaged");
+        }
+    }
+
+    private static int readLittleEndian32(byte[] octets, int from) {
+        return (octets[from] & 0xFF) | (octets[from + 1] & 0xFF) << 8
+                | (octets[from + 2] & 0xFF) << 16 | (octets[from + 3] & 0xFF) << 24;
     }
 
     private static int skipPastNextZero(byte[] octets, int from) {
@@ -542,21 +566,24 @@ public final class Encodings {
         return at + 1;
     }
 
-    private static byte[] inflate(byte[] octets, boolean raw) {
+    private static Inflated inflate(byte[] octets, boolean raw, int most) {
         Inflater inflater = new Inflater(raw);
         try {
-            inflater.setInput(raw ? withDummyByteRawInflateAsksFor(octets) : octets);
+            byte[] given = raw ? withDummyByteRawInflateAsksFor(octets) : octets;
+            inflater.setInput(given);
             Octets into = new Octets();
             byte[] page = new byte[8192];
-            while (!inflater.finished()) {
-                int written = inflater.inflate(page);
+            long untilPastMost = most + 1L;
+            while (!inflater.finished() && untilPastMost > 0) {
+                int written = inflater.inflate(page, 0, (int) Math.min(page.length, untilPastMost));
                 into.write(page, 0, written);
+                untilPastMost -= written;
                 if (written == 0 && !inflater.finished()
                         && (inflater.needsInput() || inflater.needsDictionary())) {
                     throw new IllegalArgumentException("compressed data ends early");
                 }
             }
-            return into.toArray();
+            return new Inflated(into.toArray(), given.length - inflater.getRemaining(), inflater.finished());
         } catch (DataFormatException notDeflate) {
             throw new IllegalArgumentException("not deflate data");
         } finally {

@@ -2,6 +2,7 @@ package org.jebol.optional.imagecodecs;
 
 import org.jebol.domain.eval.compression.Octets;
 import org.jebol.domain.host.ImagePort.Pixels;
+import org.jebol.domain.value.ImageStorage;
 
 import java.util.Optional;
 
@@ -70,11 +71,18 @@ public final class GifDecoder {
             if (introducer != IMAGE) {
                 break;
             }
+            if (!ImageStorage.fitsInArray(readTwoBytes(at + 4), readTwoBytes(at + 6))) {
+                return Optional.empty();
+            }
             Frame read = readFrame(globalTable);
             count++;
             if (canvas == null) {
-                canvas = new Canvas(screenWide > 0 ? screenWide : read.left + read.wide,
-                        screenHigh > 0 ? screenHigh : read.top + read.high);
+                int wide = screenWide > 0 ? screenWide : read.left + read.wide;
+                int high = screenHigh > 0 ? screenHigh : read.top + read.high;
+                if (!ImageStorage.fitsInArray(wide, high)) {
+                    return Optional.empty();
+                }
+                canvas = new Canvas(wide, high);
             } else {
                 canvas.dispose(previous);
             }

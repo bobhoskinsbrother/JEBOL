@@ -315,6 +315,18 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
         return decodeStrictlyAsUtf8(withNeverUtf8BytesReadAsControls(octetsFromHere()));
     }
 
+    public String readTextBeforeMalformed(int most) {
+        byte[] left = octetsFromHere();
+        int count = Math.min(most, left.length);
+        ByteBuffer octets = ByteBuffer.wrap(withNeverUtf8BytesReadAsControls(left), 0, count);
+        CharBuffer text = CharBuffer.allocate(count);
+        StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(octets, text, true);
+        return text.flip().toString();
+    }
+
     public String asStrictTextUpTo(int endIndex) {
         return decodeStrictlyAsUtf8(withNeverUtf8BytesReadAsControls(copyOctetsUpTo(endIndex)));
     }

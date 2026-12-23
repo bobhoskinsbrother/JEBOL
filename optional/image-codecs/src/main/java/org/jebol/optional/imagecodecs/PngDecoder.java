@@ -38,6 +38,22 @@ public final class PngDecoder {
             };
         }
 
+        int[][] passes() {
+            return interlaced ? ADAM7 : ONE_PASS;
+        }
+
+        int countColumnsIn(int[] pass) {
+            return (int) (((long) wide - pass[0] + pass[2] - 1) / pass[2]);
+        }
+
+        int countRowsIn(int[] pass) {
+            return (int) (((long) high - pass[1] + pass[3] - 1) / pass[3]);
+        }
+
+        long countRowBytesIn(int[] pass) {
+            return ((long) countColumnsIn(pass) * channels() * depth + 7) / 8;
+        }
+
         boolean isValid() {
             boolean depthFits = switch (colourType) {
                 case GREY -> depth == 1 || depth == 2 || depth == 4 || depth == 8 || depth == 16;
@@ -137,23 +153,27 @@ public final class PngDecoder {
         if (header.colourType() == PALETTE && chunks.palette == null) {
             return Optional.empty();
         }
-        byte[] scanlines = Encodings.inflateAsBuiltIn(chunks.imageData(), "zlib");
+        long expected = countScanlineBytes(header);
+        if (expected >= Integer.MAX_VALUE) {
+            return Optional.empty();
+        }
+        byte[] scanlines = Encodings.inflateUpTo(chunks.imageData(), "zlib", (int) expected);
+        if (scanlines.length < expected) {
+            return Optional.empty();
+        }
         byte[] rgba = new byte[header.wide() * header.high() * 4];
         int bitsPerPixel = header.channels() * header.depth();
         int bytesPerPixel = Math.max(1, bitsPerPixel / 8);
         int at = 0;
-        for (int[] pass : header.interlaced() ? ADAM7 : ONE_PASS) {
-            int passWide = (header.wide() - pass[0] + pass[2] - 1) / pass[2];
-            int passHigh = (header.high() - pass[1] + pass[3] - 1) / pass[3];
+        for (int[] pass : header.passes()) {
+            int passWide = header.countColumnsIn(pass);
+            int passHigh = header.countRowsIn(pass);
             if (passWide <= 0 || passHigh <= 0) {
                 continue;
             }
-            int rowLength = (passWide * bitsPerPixel + 7) / 8;
+            int rowLength = (int) header.countRowBytesIn(pass);
             byte[] previous = new byte[rowLength];
             for (int row = 0; row < passHigh; row++) {
-                if (at + 1 + rowLength > scanlines.length) {
-                    return Optional.empty();
-                }
                 byte[] current = unfilter(scanlines[at], scanlines, at + 1, rowLength, previous, bytesPerPixel);
                 at += 1 + rowLength;
                 placeRow(chunks, current, pass, row, passWide, rgba);
@@ -161,6 +181,16 @@ public final class PngDecoder {
             }
         }
         return Optional.of(new Pixels(header.wide(), header.high(), rgba));
+    }
+
+    private static long countScanlineBytes(Header header) {
+        long bytes = 0;
+        for (int[] pass : header.passes()) {
+            if (header.countColumnsIn(pass) > 0 && header.countRowsIn(pass) > 0) {
+                bytes += (1 + header.countRowBytesIn(pass)) * header.countRowsIn(pass);
+            }
+        }
+        return bytes;
     }
 
     private static byte[] unfilter(byte filter, byte[] scanlines, int from, int length, byte[] previous,

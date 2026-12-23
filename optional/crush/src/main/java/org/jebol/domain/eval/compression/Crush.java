@@ -42,6 +42,7 @@ public final class Crush {
     private static final int HARDEST_LEVEL = CHAIN_DEPTH_PER_LEVEL.length - 1;
 
     private static final int HEADER_BYTES = 4;
+    private static final int ROOM_TO_START_WITH = 1 << 16;
 
     private static final class Bits {
 
@@ -63,8 +64,10 @@ public final class Crush {
 
         int take(int howMany) {
             while (count < howMany) {
-                buffer |= (index < data.length ? data[index] & 0xFF : 0) << count;
-                index++;
+                if (index >= data.length) {
+                    throw new IllegalArgumentException("crush data ends before the size it states");
+                }
+                buffer |= (data[index++] & 0xFF) << count;
                 count += 8;
             }
             int taken = buffer & ((1 << howMany) - 1);
@@ -272,17 +275,18 @@ public final class Crush {
         if (source.length < HEADER_BYTES) {
             throw new IllegalArgumentException("crush data ends before its length");
         }
-        int size = readLittleEndian(source);
-        if (limit > 0 && size > limit) {
-            size = limit;
-        }
+        long stated = readLittleEndian(source) & 0xFFFFFFFFL;
+        int size = (int) Math.min(stated, limit > 0 ? limit : Integer.MAX_VALUE);
         Bits bits = new Bits();
         bits.data = source;
         bits.index = HEADER_BYTES;
-        byte[] into = new byte[size];
+        byte[] into = new byte[Math.min(size, ROOM_TO_START_WITH)];
 
         int at = 0;
         while (at < size) {
+            if (into.length < size && into.length - at < MAX_MATCH) {
+                into = Arrays.copyOf(into, (int) Math.min(size, into.length * 2L));
+            }
             if (bits.take(1) == 0) {
                 into[at++] = (byte) bits.take(8);
                 continue;

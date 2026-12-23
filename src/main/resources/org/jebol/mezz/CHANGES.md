@@ -86,6 +86,9 @@ the prelude instead.
 - **`prot-tls.reb`** is JEBOL's own, not Rebol's: R3's tls scheme as a script
   sees it, with the handshake done by the host's TLS through five natives. Do
   not take Rebol's copy over it.
+- **`codec-zip.reb`** compares an entry's checksum with the low 32 bits of the one
+  it works out. CHECKSUM gives a signed number, so Rebol's copy logs "CRC check
+  failed!" for about half of all sound entries.
 - **`prot-http.reb`** writes the Host line from ASCII-HOST of the host, so a
   host written in Unicode is asked for by the name it is registered as. It is also
   hardened against a hostile server: keep the edits when taking a newer copy.

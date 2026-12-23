@@ -67,7 +67,7 @@ public class DecompressNative extends CompressionNative {
                     throw refuseAsBadPress(refused, arguments.get(1));
                 }
             }
-            return BinaryValue.ofBytes(ofSizeAsked(decompressOrRefuse(compressed, method), wanted));
+            return BinaryValue.ofBytes(ofSizeAsked(decompressOrRefuse(compressed, method, wanted), wanted));
         };
     }
 
@@ -79,9 +79,10 @@ public class DecompressNative extends CompressionNative {
         return (int) size;
     }
 
-    private byte[] decompressOrRefuse(byte[] compressed, String method) {
+    private byte[] decompressOrRefuse(byte[] compressed, String method, int wanted) {
         try {
-            return encodings.decompress(compressed, method);
+            return encodings.decompress(compressed, method,
+                    wanted == AS_MUCH_AS_IT_HOLDS ? Integer.MAX_VALUE : wanted);
         } catch (IllegalArgumentException unreadable) {
             throw Raised.of(EvaluationFailure.BAD_PRESS, IntegerValue.of(DEFLATE_BAD_DATA));
         }

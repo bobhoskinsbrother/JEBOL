@@ -201,8 +201,8 @@ public final class Bincode {
             return writeMoment(cursor, dialect, step, code, secondsSinceEpoch);
         }
         switch (baseCode(code)) {
-            case "at" -> moveTo(cursor, writeWholeNumber(readItemAt(dialect, ++step, code)) - 1);
-            case "atz" -> moveTo(cursor, writeWholeNumber(readItemAt(dialect, ++step, code)));
+            case "at" -> moveWriterTo(cursor, writeWholeNumber(readItemAt(dialect, ++step, code)), 1);
+            case "atz" -> moveWriterTo(cursor, writeWholeNumber(readItemAt(dialect, ++step, code)), 0);
             case "bytes" -> writeBytes(cursor, readItemAt(dialect, ++step, code));
             case "pad" -> padTo(cursor,
                     alignUp(cursor.at, writeWholeNumber(readItemAt(dialect, ++step, code))));
@@ -283,19 +283,19 @@ public final class Bincode {
         }
         Value command = dialect.asWritten(step);
         switch (baseCode(code)) {
-            case "at" -> moveTo(cursor,
-                    readWholeNumberAfter(dialect, ++step, command) - 1);
-            case "atz" -> moveTo(cursor,
-                    readWholeNumberAfter(dialect, ++step, command));
-            case "skip" -> moveTo(cursor,
-                    cursor.at + readWholeNumberAfter(dialect, ++step, command));
+            case "at" -> moveReader(cursor, -1L,
+                    (int) readWholeNumberAfter(dialect, ++step, command));
+            case "atz" -> moveReader(cursor, 0,
+                    (int) readWholeNumberAfter(dialect, ++step, command));
+            case "skip" -> moveReader(cursor, cursor.at,
+                    (int) readWholeNumberAfter(dialect, ++step, command));
             case "index" -> read.add(IntegerValue.of(cursor.at + 1));
             case "indexz" -> read.add(IntegerValue.of(cursor.at));
             case "length" -> read.add(IntegerValue.of(readLengthPrefix(cursor)));
             case "length?" -> read.add(
                     IntegerValue.of(cursor.octets.size() - (long) cursor.at));
-            case "pad" -> moveTo(cursor, alignUp(cursor.at,
-                    readWholeNumberAfter(dialect, ++step, command)));
+            case "pad" -> moveReaderToMultiple(cursor,
+                    readWholeNumberAfter(dialect, ++step, command));
             case "ub" -> read.add(IntegerValue.of(readBits(cursor,
                     (int) readWholeNumberAfter(dialect, ++step, command))));
             case "sb" -> read.add(IntegerValue.of(readSignedBits(cursor,
@@ -369,8 +369,9 @@ public final class Bincode {
     }
 
     private static Value readBytesAfterTheirLength(Cursor cursor, String lengthCode) {
-        int wanted = (int) readWholeNumber(cursor, lengthCode);
-        refuseReadPastEnd(cursor, wanted);
+        long stated = readWholeNumber(cursor, lengthCode);
+        refuseReadPastEnd(cursor, stated);
+        int wanted = (int) stated;
         Value taken = binaryAt(cursor, cursor.at, wanted);
         cursor.at += wanted;
         return taken;
@@ -621,16 +622,21 @@ public final class Bincode {
 
     private static Value readMsdosDate(Cursor cursor) {
         long packed = readWholeNumber(cursor, "ui16le");
-        return DateValue.of((int) (packed >> 9 & 0x7F) + MSDOS_EPOCH_YEAR,
-                (int) (packed >> 5 & 0x0F), (int) (packed & 0x1F));
+        int year = (int) (packed >> 9 & 0x7F) + MSDOS_EPOCH_YEAR;
+        int month = (int) (packed >> 5 & 0x0F);
+        int day = (int) (packed & 0x1F);
+        return DateValue.isInCalendar(year, month, day)
+                ? DateValue.of(year, month, day)
+                : NoneValue.none();
     }
 
     private static final int MSDOS_EPOCH_YEAR = 1980;
 
     private static Value readMsdosDateTime(Cursor cursor) {
         TimeValue clock = (TimeValue) readMsdosTime(cursor);
-        DateValue day = (DateValue) readMsdosDate(cursor);
-        return DateValue.of(day.year(), day.month(), day.day(), clock);
+        return readMsdosDate(cursor) instanceof DateValue day
+                ? DateValue.of(day.year(), day.month(), day.day(), clock)
+                : NoneValue.none();
     }
 
     private static int writeMoment(Cursor cursor, Script dialect,
@@ -780,6 +786,9 @@ public final class Bincode {
     }
 
     private static void writeRandom(Cursor cursor, long howMany) {
+        if (howMany < 0) {
+            throw Raised.of(EvaluationFailure.PAST_END);
+        }
         SecureRandom source = new SecureRandom();
         byte[] drawn = new byte[(int) howMany];
         source.nextBytes(drawn);
@@ -800,10 +809,25 @@ public final class Bincode {
         return boundary <= 0 ? at : ((at + boundary - 1) / boundary) * boundary;
     }
 
-    private static void moveTo(Cursor cursor, long position) {
-        if (position < 0) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE,
-                    IntegerValue.of(position));
+    private static void moveWriterTo(Cursor cursor, long stated, int countedFrom) {
+        if (stated < countedFrom) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(stated));
+        }
+        cursor.at = (int) stated - countedFrom;
+    }
+
+    private static void moveReader(Cursor cursor, long from, int stated) {
+        long position = from + stated;
+        if (position < 0 || position > cursor.octets.size()) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(stated));
+        }
+        cursor.at = (int) position;
+    }
+
+    private static void moveReaderToMultiple(Cursor cursor, long boundary) {
+        long position = boundary < 0 ? boundary : alignUp(cursor.at, boundary);
+        if (position < 0 || position > cursor.octets.size()) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(position));
         }
         cursor.at = (int) position;
     }
@@ -836,7 +860,7 @@ public final class Bincode {
         return counted;
     }
 
-    private static void refuseReadPastEnd(Cursor cursor, int wanted) {
+    private static void refuseReadPastEnd(Cursor cursor, long wanted) {
         if (wanted < 0 || cursor.at + wanted > cursor.octets.size()) {
             throw Raised.of(EvaluationFailure.OUT_OF_RANGE,
                     cursor.reading instanceof NoneValue

@@ -7710,3 +7710,19 @@ told to. JEBOL does otherwise on each.
 in `system/catalog/errors` as it stands, and the MySQL module adds a category there.
 JEBOL knew only the categories Rebol starts with, so each of the module's errors was
 an `invalid-arg`. `AnErrorOfAScriptsOwnCategoryFromTheSourceTest`.
+
+## 264. What damaged bytes do to R3
+
+Seen with `./r3-head`, on input that a fuzzer or a hand made. JEBOL does otherwise on
+each.
+
+- **TRANSCODE of a string holding `#{FF}` never returns,** and the process ignores
+  a polite request to stop: `transcode/next #{2261FF622220}`.
+- **A GIF that states 65535 by 65535 pixels** ends the process with a segmentation
+  fault.
+- **The zip codec logs "CRC check failed!" for about half of all sound entries.**
+  CHECKSUM gives a signed number and the file holds an unsigned one, so every
+  checksum above 2^31 differs.
+
+`BytesAfterTheValueReadNeedNotBeTextFromTheSourceTest`,
+`APictureStatingAnImpossibleSizeTest`.

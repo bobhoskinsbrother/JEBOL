@@ -86,6 +86,19 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   is used, which R3 leaves out. Finding 263,
   `TheMysqlClientWithstandsAHostileServerTest`,
   `TheMysqlClientWithARealServerEndToEndTest`.
+- **A file's stated size is not believed, on purpose.** Compressed data and
+  pictures take memory as their own bytes fill it, so one that states a gigabyte
+  and holds ten bytes is refused or read small. `decompress/size` stops one byte
+  past the size. An image past 2,147,483,647 bytes is `no-memory`. Some of these
+  files end a real 3.22.5. The MSDOS dates in `binary/read` that no calendar has
+  read as none, where R3 makes a date with empty fields. A string cut short by a
+  byte that is not text raises `invalid-chars`, where R3 never returns.
+  `AStatedSizeIsNotTrustedTest`, `InflatingStopsAtTheSizeAskedForTest`,
+  `APictureStatingAnImpossibleSizeTest`, `ADamagedPictureIsRefusedQuicklyTest`,
+  `BytesAfterTheValueReadNeedNotBeTextFromTheSourceTest`, finding 264.
+- **A `tls` server closes a client that has not shaken hands in 30 seconds, when
+  the next one arrives, on purpose.** `handshake-time` in its spec changes that.
+  `ATlsServerLetsGoOfIdleClientsTest`.
 - **`do-thru` keeps its cache in the data folder, where R3 prefers `TEMP`, on
   purpose,** since it runs what it finds there.
   `TheThruCacheFunctionsFromTheSourceTest`.
