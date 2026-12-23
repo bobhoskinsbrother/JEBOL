@@ -44,17 +44,8 @@ function bootJebol() {
   return booting.booted;
 }
 
-async function handAppFilesToJebol() {
-  var described = await (await fetch('app.json')).json();
-  for (const name of described.files) {
-    var text = await (await fetch(name)).text();
-    inbox.push(JSON.stringify({ type: 'file', path: name, text: text }));
-  }
-}
-
 async function runWithoutPage(kind, scheduled) {
   await bootJebol();
-  await handAppFilesToJebol();
   await new Promise(function (finished, failed) {
     running = { finished: finished, failed: failed };
     jebol.runFiring(kind, scheduled.name, scheduled.script);

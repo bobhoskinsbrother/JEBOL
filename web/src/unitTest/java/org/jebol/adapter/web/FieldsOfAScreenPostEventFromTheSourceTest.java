@@ -43,20 +43,6 @@ class FieldsOfAScreenPostEventFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("a whole file crosses as one string, commas, quotes and newlines included")
-    void carriesAFileWhole() {
-        PageEvent said = new PageEvent("""
-                {"type":"file","path":"examples/r3-gui/sliders.r",\
-                "text":"REBOL [Title: \\"Sliders, and more\\"]\\nview [title \\"x\\"]"}\
-                """);
-
-        assertThat(said.isFile()).isTrue();
-        assertThat(said.readFileName()).contains("examples/r3-gui/sliders.r");
-        assertThat(said.readFileText()).contains("""
-                REBOL [Title: "Sliders, and more"]\nview [title "x"]""");
-    }
-
-    @Test
     @DisplayName("a MIDI message that arrived names its connection and carries its bytes in base64")
     void carriesAMidiArrival() {
         PageEvent said = new PageEvent("""

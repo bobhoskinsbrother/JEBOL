@@ -23,7 +23,7 @@ The pieces:
 | The web's main class, the run loop in the worker | `web/src/teavm/java/org/jebol/adapter/web/WorkerInterpreter`, booting on `main` and awaiting scripts the page hands over |
 | The worker's shell | `web/src/teavm/js/jebol-worker.js`, copied beside the module by the `copyWorkerScript` task |
 | The worker's host functions | `web/src/teavm/js/jebol-worker-host.js`, copied the same way: the store, digests, pictures, the font and text measuring, which the module calls. The worker and the service worker both load it. A service worker has no sync access handles, so there the store reads with `getFile` and writes with `createWritable` |
-| The service worker | `web/site/jebol-service-worker.js`. A scheduled-job is a Periodic Background Sync, tagged with the job's name, timing and script. When it fires with a page open, the page gets the firing and its worker hears a `job` event. With no page open, the service worker boots JEBOL itself, hands it the app's files, and runs the job's script; every ask it makes is refused, as no page is there to answer it |
+| The service worker | `web/site/jebol-service-worker.js`. A scheduled-job is a Periodic Background Sync, tagged with the job's name, timing and script. When it fires with a page open, the page gets the firing and its worker hears a `job` event. With no page open, the service worker boots JEBOL itself, with the app's files as the page's worker has them, and runs the job's script; every ask it makes is refused, as no page is there to answer it |
 | The page's half of an ask | `web/src/main/resources/jebol-page/jebol-asks.js`, copied beside the module by `copyPageScripts` and served by the command line's page from the jar |
 | The page's half of the history | `web/src/main/resources/jebol-page/jebol-navigation.js`, copied and served the same way: it reports the address at load and each popstate, carries out `push`, `replace`, `back` and `forward`, holds the unsaved-work flag for `beforeunload`, reports the close on `pagehide` and reloads a page restored from the back-forward cache (decision 50) |
 | The replayer of the surface's calls | `web/src/main/resources/jebol-page/jebol-paint.js`, one `JebolPainter` over any canvas 2D context, copied and served the same way and loaded by three places: the runner page, the command line's page, and the worker, which paints a gob into an OffscreenCanvas over white for `to image!` |
@@ -31,7 +31,7 @@ The pieces:
 | Each page's start | `web/site/jebol-runner.js` for a site, talking to the worker by `postMessage`, and `jebol-page/jebol-served-page.js` for the command line's page, talking to the JVM by `fetch` and an `EventSource`; the HTML of each is a canvas and script tags and nothing else |
 | The web's substitutions and the library-file list | `web/src/teavm/java` and `web/src/teavm/resources`, wired in `web/build.gradle.kts` |
 | The library files TeaVM must embed | listed by the `writeTheWebResourceList` task from `src/main/resources/org/jebol`, so the list cannot drift |
-| The page and its scripts | `web/site/runner.html` is the runner every site is built around -- a canvas and the scripts above, unchanged by the build; the app's file list and entry are in an `app.json` beside it that `jebol-runner.js` reads; the browser tests serve it as it ships through `ShippedRunner`, and `src/testFixtures/resources/web/rebol-on-a-page.html` is the one gate page of its own |
+| The page and its scripts | `web/site/runner.html` is the runner every site is built around -- a canvas and the scripts above, unchanged by the build; the app's file list and entry are in an `app.json` beside it that `jebol-worker-host.js` reads; the browser tests serve it as it ships through `ShippedRunner`, and `src/testFixtures/resources/web/rebol-on-a-page.html` is the one gate page of its own |
 | The site a host serves | `assembleSite` copies the app (`examples/r3-gui` by default, `-PsiteDir=my-app`), the module, its loader, the worker's shell, the page's scripts and the font with its licence into `build/site`, copies `web/site/runner.html` as `index.html` unless the app has one, and writes `app.json` naming the app's files and its entry; `TheExamplesWithNoServerEndToEndTest` serves that directory and nothing else, so the gate drives the artifact itself |
 | The unit level | `AScriptInAPageTagFromTheSourceTest` runs the first tag's script on the JVM and pins its eight printed lines; `AFilesystemInMemoryTest` (the core's, since the page's files became `MemoryFiles`) and `ThePageConsoleFromTheSourceTest` cover the browser's files and console |
 | The end-to-end level | `AScriptInAPageTagRunsInABrowserEndToEndTest` serves the build and the page, drives Chrome, and checks the eight lines, the canvas, a click, and a resize; `TheBrowserAdaptersEndToEndTest` fetches from the test's own server, writes and reads a file, types into the console element, and catches the refusals; `TheExamplesWithNoServerEndToEndTest` drives the assembled site -- a real drag changes the slider, a real wheel turn changes the scroller, and a real click and real keys put a name in the survey's field |
@@ -241,7 +241,10 @@ origin is subject to the browser's CORS rules like any other page.
 `MemoryFiles` (`org.jebol.application`, which Android's app uses too) and the
 page's `BrowserStore` (`org.jebol.adapter.web`). The whole store is loaded once at
 boot and every change is awaited into it, so a reload finds what a script
-wrote; a browser without OPFS falls back to memory. Decision 33.
+wrote; a browser without OPFS falls back to memory. Decision 33. The files the
+app came with lie read-only under it (`CarriedAppFiles` in a `LayeredFiles`, as on
+Android): the worker fetches each name in `app.json` as bytes while the program
+downloads, and copies none into the store.
 
 **The console's line is typed into JEBOL's own form on the screen.**
 `WebConsole` says it is typed on the screen, so INPUT draws the same Rebol

@@ -463,6 +463,25 @@ rule APackagedDesktopAppReadsItsStoreFirst {
             read_from(carried_files(), path)
 }
 
+-- A site's app reads the same way, over the store the browser keeps for the
+-- page: a file it shipped with is the shipped one until the app writes its
+-- own, and what it wrote is there at the next visit. The files are fetched
+-- before the app starts, byte for byte, whatever is in them and whatever
+-- letters are in their names. One the site has not got is reported on the
+-- page's console, and the app starts without it.
+rule ASitesFilesLieUnderItsStore {
+    when: a_sites_app_starts(site)
+
+    ensures:
+        for name in the_files_app_json_lists(site):
+            if is_served(site, name):
+                carried_file(name) = the_bytes_served(site, name)
+            else:
+                the_console_reports_missing(name)
+    ensures: reads_the_browsers_store_before_the_carried_files(site)
+    ensures: nothing_carried_is_copied_into_the_store(site)
+}
+
 -- A script the app carries, a .reb, .r3 or .r file, is only ever the carried
 -- one. A file name that came from outside, or another program, could otherwise
 -- put a main.reb into the store and have it run at the next start, and an older

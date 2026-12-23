@@ -16,9 +16,36 @@ function jebolAnswer(said) {
   }
 }
 
+var jebolApp = null;
+var jebolAppFiles = new Map();
+
+function jebolAddressOf(name) {
+  return name.split('/').map(encodeURIComponent).join('/');
+}
+
+async function jebolFetchAppFile(name) {
+  var response = await fetch(jebolAddressOf(name));
+  if (response.ok) {
+    jebolAppFiles.set(name, new Int8Array(await response.arrayBuffer()));
+  } else {
+    self.postMessage({
+      type: 'printed', stream: 'error', text: 'the site has no ' + name + ', which its app.json lists\n'
+    });
+  }
+}
+
 async function jebolReadStartArguments() {
-  var described = await (await fetch('app.json')).json();
-  return Array.isArray(described.requires) ? ['only-extensions'].concat(described.requires) : [];
+  jebolApp = await (await fetch('app.json')).json();
+  await Promise.all(jebolApp.files.map(jebolFetchAppFile));
+  return Array.isArray(jebolApp.requires) ? ['only-extensions'].concat(jebolApp.requires) : [];
+}
+
+async function jebolReadEntry() {
+  var response = await fetch(jebolAddressOf(jebolApp.entry));
+  if (!response.ok) {
+    throw new Error('the site has no ' + jebolApp.entry + ', which is the script the app starts from');
+  }
+  return response.text();
 }
 
 var jebolStoreRoot = null;

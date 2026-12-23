@@ -23,7 +23,7 @@ class APageEventCarriesAFiringTest {
     @DisplayName("any other message is not a firing")
     void otherMessagesAreNot() {
         PageEvent said = new PageEvent("""
-                {"type":"file","path":"main.reb","text":"print 1"}""");
+                {"type":"notification","answer":"clicked","key":"main"}""");
 
         assertThat(said.isFiring()).isFalse();
         assertThat(said.readFiring()).isEmpty();
