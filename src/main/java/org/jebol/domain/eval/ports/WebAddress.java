@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 
 final class WebAddress {
 
-    private static final Pattern PASSED_OVER_BY_BROWSERS = Pattern.compile("[\\x00-\\x20\\x7F]+");
+    private static final char DELETE = 0x7F;
     private static final Pattern SCHEME_AND_SERVER = Pattern.compile("(?i)^(https?):[/\\\\]*([^/\\\\?#]*)");
     private static final Pattern WRITTEN_PORT = Pattern.compile(":\\d+$");
 
@@ -16,7 +16,7 @@ final class WebAddress {
     }
 
     static UrlValue asTcpAddress(String url) {
-        Matcher read = SCHEME_AND_SERVER.matcher(PASSED_OVER_BY_BROWSERS.matcher(url).replaceAll(""));
+        Matcher read = SCHEME_AND_SERVER.matcher(removeCharactersBrowsersPassOver(url));
         if (!read.find()) {
             return UrlValue.of(url);
         }
@@ -25,5 +25,16 @@ final class WebAddress {
         boolean isSecure = read.group(1).equalsIgnoreCase("https");
         return UrlValue.of("tcp://" + host
                 + (WRITTEN_PORT.matcher(host).find() ? "" : isSecure ? ":443" : ":80"));
+    }
+
+    private static String removeCharactersBrowsersPassOver(String url) {
+        StringBuilder kept = new StringBuilder(url.length());
+        for (int at = 0; at < url.length(); at++) {
+            char letter = url.charAt(at);
+            if (letter > ' ' && letter != DELETE) {
+                kept.append(letter);
+            }
+        }
+        return kept.toString();
     }
 }

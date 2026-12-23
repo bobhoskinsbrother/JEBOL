@@ -47,6 +47,14 @@ class AShellCommandIsWrittenAsR3WritesItTest {
     }
 
     @Test
+    @DisplayName("and a doubled quote inside quotes is one quote, as Windows programs read it")
+    void readsDoubledQuote() {
+        assertThat(WindowsWords.split("""
+                prog "b"" ""c" tail""")).containsExactly("prog", """
+                b" "c""", "tail");
+    }
+
+    @Test
     @DisplayName("away from Windows one string read by no shell stays one program name, as R3's execvp is given it")
     void leavesOneStringWholeAwayFromWindows() {
         assertThat(ShellCommands.asShellCommand(List.of("boot.sh -s x.r3"), false, false))

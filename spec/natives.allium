@@ -5679,6 +5679,11 @@ rule AFileCommandIsTheExecutableItself {
         read_by_the_shell: request.reads_through_the_shell)
 }
 
+-- A file is written as the system it runs on writes one, alone or in a
+-- block: `%/C/tools/run.cmd` is `C:\tools\run.cmd` on Windows, and
+-- `%/bin/ls` stays `/bin/ls` elsewhere. LAUNCH depends on it, because it
+-- gives CALL the boot program as a file. A string is never rewritten.
+
 -- A block command is the program and its arguments already separated, one
 -- item each. Nothing splits it and nothing needs quoting, which is what
 -- makes it the form to reach for when an argument holds a space.

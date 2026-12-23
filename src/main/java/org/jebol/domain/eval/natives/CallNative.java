@@ -2,6 +2,7 @@ package org.jebol.domain.eval.natives;
 
 import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.GrantedServices;
+import org.jebol.domain.eval.LocalFileConvention;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.eval.security.PolicyAccess;
 import org.jebol.domain.eval.security.PolicyClass;
@@ -30,8 +31,11 @@ import java.util.Set;
 
 public class CallNative extends HostNative {
 
-    public CallNative(GrantedServices granted) {
+    private final LocalFileConvention convention;
+
+    public CallNative(GrantedServices granted, LocalFileConvention convention) {
         super(granted);
+        this.convention = convention;
     }
 
     @Override
@@ -69,24 +73,36 @@ public class CallNative extends HostNative {
     }
 
     private List<String> readCommandWordsFrom(Value command, Evaluator evaluator, Context context) {
-        if (!(command instanceof BlockValue block)) {
-            return List.of(((AnyStringValue) command).text());
-        }
-        List<Value> items = block.remaining();
+        List<Value> items = command instanceof BlockValue block ? block.remaining() : List.of(command);
         if (items.isEmpty()) {
             throw Raised.of(EvaluationFailure.TOO_SHORT);
         }
-        return items.stream().map(item -> commandWord(item, evaluator, context)).collect(Lists.snapshot());
+        List<Value> resolved = items.stream()
+                .map(item -> resolveCommandItem(item, evaluator, context))
+                .collect(Lists.snapshot());
+        if (resolved.size() == 1 && resolved.get(0) instanceof FileValue program) {
+            return List.of(writeLoneProgram(program));
+        }
+        return resolved.stream().map(this::commandWord).collect(Lists.snapshot());
     }
 
-    private String commandWord(Value item, Evaluator evaluator, Context context) {
-        Value resolved = item;
-        if (item instanceof GetWordValue word) {
-            resolved = word.findBoundSlot().value();
-        } else if (item instanceof GetPathValue path) {
-            resolved = evaluator.evaluateOrRaise(BlockValue.of(List.of(path)), context);
-        }
+    private Value resolveCommandItem(Value item, Evaluator evaluator, Context context) {
+        return switch (item) {
+            case GetWordValue word -> word.findBoundSlot().value();
+            case GetPathValue path -> evaluator.evaluateOrRaise(BlockValue.of(List.of(path)), context);
+            default -> item;
+        };
+    }
+
+    private String writeLoneProgram(FileValue program) {
+        String local = convention.writeLocalPath(program.text());
+        boolean wouldBeSplit = convention == LocalFileConvention.WINDOWS && local.indexOf(' ') >= 0;
+        return wouldBeSplit ? '"' + local + '"' : local;
+    }
+
+    private String commandWord(Value resolved) {
         return switch (resolved) {
+            case FileValue file -> convention.writeLocalPath(file.text());
             case AnyStringValue text -> text.text();
             case WordValue word -> word.spelling();
             default -> throw Raised.of(EvaluationFailure.INVALID_ARG, resolved);

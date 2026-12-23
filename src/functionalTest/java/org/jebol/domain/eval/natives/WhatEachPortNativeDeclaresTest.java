@@ -102,7 +102,7 @@ class WhatEachPortNativeDeclaresTest {
                         Set.of("part", "seek", "append", "allow", "lines", "binary", "all")),
                 Arguments.of(new ToLocalFileNative(granted, LocalFileConvention.POSIX), "to-local-file", Set.of("full")),
                 Arguments.of(new ToRebolFileNative(LocalFileConvention.POSIX), "to-rebol-file", Set.of()),
-                Arguments.of(new CallNative(granted), "call",
+                Arguments.of(new CallNative(granted, LocalFileConvention.POSIX), "call",
                         Set.of("wait", "console", "shell", "info", "input", "output", "error")),
                 Arguments.of(new GetEnvNative(granted), "get-env", Set.of()),
                 Arguments.of(new ListEnvNative(granted), "list-env", Set.of()),
