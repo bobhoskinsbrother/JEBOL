@@ -196,6 +196,6 @@ engine runs, 3.54.1, while the module keeps its version, 3.46.0.0.
 
 ## Licences
 
-Rebol-SQLite is MIT, and its scheme is carried here with two edits that
+Rebol-SQLite is MIT, and its scheme is carried here with three edits that
 `docs/sqlite-port.md` lists. sqlite4j, Endive and ZeroFS are Apache-2.0.
 SQLite is in the public domain.
