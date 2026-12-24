@@ -298,11 +298,13 @@ abstract class ArchiveTestResults : DefaultTask() {
     }
 }
 
-val unitStage = listOf(":unitTests", ":desktop:unitTests", ":web:unitTests", ":dev:unitTests", ":devtools:unitTests") +
+val unitStage = listOf(":unitTests", ":desktop:unitTests", ":web:unitTests", ":debugger:unitTests", ":dev:unitTests",
+    ":devtools:unitTests") +
     extensionsWithSuite("unitTest").map { ":extensions:$it:unitTests" } +
     optionalPartsWithSuite("unitTest").map { ":optional:$it:unitTests" }
 val functionalStage = listOf(":functionalTests", ":heapExhaustionTests", ":desktop:functionalTests",
-    ":web:functionalTests", ":devtools:functionalTests") + extensionsWithSuite("functionalTest").map { ":extensions:$it:functionalTests" } +
+    ":web:functionalTests", ":debugger:functionalTests", ":dev:functionalTests", ":devtools:functionalTests") +
+    extensionsWithSuite("functionalTest").map { ":extensions:$it:functionalTests" } +
     optionalPartsWithSuite("functionalTest").map { ":optional:$it:functionalTests" }
 val endToEndStage = listOf(":endToEndTests", ":desktop:endToEndTests", ":web:endToEndTests",
     ":dev:endToEndTests", ":devtools:endToEndTests") +
@@ -315,6 +317,7 @@ val gateTasks = gateStages.flatten()
 val gateSuites = listOf("unitTests", "desktopUnitTests", "webUnitTests",
     "functionalTests", "heapExhaustionTests", "desktopFunctionalTests", "webFunctionalTests",
     "endToEndTests", "desktopEndToEndTests", "webEndToEndTests", "desktopWindowTests",
+    "debuggerUnitTests", "debuggerFunctionalTests",
     "devUnitTests", "devFunctionalTests", "devEndToEndTests", "devWindowTests",
     "devtoolsUnitTests", "devtoolsFunctionalTests", "devtoolsEndToEndTests", "devtoolsWindowTests") +
     extensionsWithSuite("unitTest").map { "${it}UnitTests" } +
@@ -391,15 +394,18 @@ tasks.jacocoTestReport {
 
 val checkCoreForAndroid = tasks.register<Exec>("checkCoreForAndroid") {
     group = "verification"
-    description = "Fails if the core reaches anything Android 13 lacks or any class it does not carry"
+    description = "Fails if the core or the debugger reaches anything Android 13 lacks or any class they do not carry"
     val script = layout.projectDirectory.file("scripts/AndroidApiGaps.java").asFile
     val report = layout.projectDirectory.file("scripts/android-api-gaps.txt").asFile
     val coreJar = tasks.jar.flatMap { it.archiveFile }
+    val debuggerClasses = layout.projectDirectory.dir("debugger/build/classes/java/main")
     val androidSdk = providers.environmentVariable("ANDROID_HOME")
         .orElse(providers.systemProperty("user.home").map { "$it/Android/Sdk" })
     val platform = androidSdk.map { file("$it/platforms/android-33/android.jar") }
     inputs.file(platform)
     inputs.file(coreJar)
+    dependsOn(":debugger:classes")
+    inputs.dir(debuggerClasses)
     inputs.file(script)
     outputs.file(report)
     executable(
@@ -408,7 +414,7 @@ val checkCoreForAndroid = tasks.register<Exec>("checkCoreForAndroid") {
     )
     args(
         script.path, "--fail-on-gaps", "--report", report.path,
-        coreJar.get().asFile.path, platform.get().path,
+        coreJar.get().asFile.path, debuggerClasses.asFile.path, platform.get().path,
     )
 }
 

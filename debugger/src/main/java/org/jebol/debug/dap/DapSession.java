@@ -11,6 +11,7 @@ import org.jebol.debug.Stop;
 import org.jebol.domain.eval.watch.PausedCall;
 import org.jebol.domain.eval.watch.PausedRun;
 import org.jebol.domain.eval.watch.WordScope;
+import org.jebol.domain.value.Lists;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -251,11 +252,12 @@ public final class DapSession implements Debugger.Listener {
     private Message setBreakpoints(Message asked) {
         String path = asked.part("source").text("path").orElseThrow(() ->
                 new IllegalArgumentException("a breakpoint is set in a file, and this names none"));
-        List<Breakpoint> breakpoints = asked.parts("breakpoints").stream().map(this::readBreakpoint).toList();
+        List<Breakpoint> breakpoints = asked.parts("breakpoints").stream().map(this::readBreakpoint)
+                .collect(Lists.snapshot());
         Optional<String> source = files.read(path);
         String whyNot = source.isPresent() ? NO_CODE_FROM_LINE : "there is no " + path;
         return Message.empty().with("breakpoints", debugger.setBreakpoints(path, source.orElse(""), breakpoints)
-                .stream().map(standing -> describeBreakpoint(standing, whyNot)).toList());
+                .stream().map(standing -> describeBreakpoint(standing, whyNot)).collect(Lists.snapshot()));
     }
 
     private Message describeBreakpoint(StandingBreakpoint standing, String whyNot) {

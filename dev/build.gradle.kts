@@ -5,12 +5,16 @@ plugins {
 
 val core = rootProject
 val desktop = project(":desktop")
+val debugger = project(":debugger")
 
 dependencies {
     implementation(core)
     implementation(desktop)
+    implementation(debugger)
     listOf("unitTest", "functionalTest", "endToEndTest").forEach { suite ->
         add("${suite}Implementation", desktop)
+        add("${suite}Implementation", debugger)
+        add("${suite}Implementation", testFixtures(debugger))
     }
     "endToEndTestImplementation"(testFixtures(project(":web")))
     OPTIONAL_PARTS.forEach { "endToEndTestRuntimeOnly"(project(":optional:$it")) }
@@ -43,6 +47,7 @@ val devJar = tasks.register<Jar>("devJar") {
     destinationDirectory = core.layout.buildDirectory.dir("libs")
     from(launcher.output)
     from(sourceSets.main.get().output)
+    from(files(debugger.layout.buildDirectory.dir("classes/java/main")).builtBy(":debugger:classes"))
     manifest {
         attributes(
             "Main-Class" to "org.jebol.dev.DevLauncher",

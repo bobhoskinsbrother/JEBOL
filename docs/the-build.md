@@ -107,10 +107,10 @@ say. Rebol splits its own library the same way, two thirds of it REBOL.
   suite, then every functional suite, then every end-to-end suite, then the
   window), because the functional tests' five-second bounds do not survive
   sharing them.
-- **`checkCoreForAndroid`** checks the core against Android 13's API 33
+- **`checkCoreForAndroid`** checks the core and the debugger against Android 13's API 33
   `android.jar`, allowing the calls D8 rewrites. javac cannot compile against `android.jar` as the
-  platform past level 8, so `scripts/AndroidApiGaps.java` reads the core's jar
-  and writes what it finds to `scripts/android-api-gaps.txt`. It needs the SDK,
+  platform past level 8, so `scripts/AndroidApiGaps.java` reads the core's jar and
+  the debugger's classes and writes what it finds to `scripts/android-api-gaps.txt`. It needs the SDK,
   so it is not part of `allTests`.
 
 ## desktop/build.gradle.kts

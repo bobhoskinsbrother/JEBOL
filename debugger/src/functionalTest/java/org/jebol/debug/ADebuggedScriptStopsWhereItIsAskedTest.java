@@ -1,10 +1,10 @@
 package org.jebol.debug;
 
 import org.jebol.adapter.host.FileSystemPort;
-import org.jebol.adapter.host.JavaHost;
 import org.jebol.application.Bounds;
 import org.jebol.application.Conclusion;
 import org.jebol.application.Interpreter;
+import org.jebol.application.PlatformUnderTest;
 import org.jebol.application.ScriptOutcome;
 import org.jebol.domain.eval.watch.Evaluation;
 import org.jebol.domain.eval.watch.PausedRun;
@@ -143,7 +143,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
     private void start(String source) {
         write("main.reb", source);
         interpreter = Interpreter.createOn(
-                new JavaHost().ports().withFiles(FileSystemPort.rootFileSystem(folder)),
+                PlatformUnderTest.current().ports().withFiles(FileSystemPort.rootFileSystem(folder)),
                 OutputPort.discard(),
                 Bounds.standard().withoutTimeLimit()
                         .grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY)
