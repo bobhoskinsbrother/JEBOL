@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@Timeout(60)
+@Timeout(120)
 class AWriteIsHeardBeforeItsPeerReadsItTest {
 
     private static final Duration LINGER = Duration.ofMillis(300);

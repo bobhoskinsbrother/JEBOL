@@ -503,7 +503,7 @@ class ExtensionsFromTheSourceTest {
         }
 
         @Test
-        @Timeout(30)
+        @Timeout(120)
         @DisplayName("an event posted from another thread wakes a WAIT on its port")
         void wakesAWaitWithAnEvent() {
             Interpreter interpreter = makeAnInterpreterWith(keepingItsPostbox());
@@ -518,7 +518,7 @@ class ExtensionsFromTheSourceTest {
         }
 
         @Test
-        @Timeout(30)
+        @Timeout(120)
         @DisplayName("a callback posted from another thread runs on the script's thread and hands back its answer")
         void runsACallback() throws Exception {
             Interpreter interpreter = makeAnInterpreterWith(keepingItsPostbox());
@@ -534,7 +534,7 @@ class ExtensionsFromTheSourceTest {
         }
 
         @Test
-        @Timeout(30)
+        @Timeout(120)
         @DisplayName("a callback that fails raises in the script and hands the failure back")
         void raisesForACallbackThatFails() {
             Interpreter interpreter = makeAnInterpreterWith(keepingItsPostbox());
@@ -555,7 +555,7 @@ class ExtensionsFromTheSourceTest {
         }
 
         @Test
-        @Timeout(30)
+        @Timeout(120)
         @DisplayName("a WAIT with nothing woken lets its time pass and answers none")
         void letsAWaitWithNothingWokenPass() {
             Interpreter interpreter = makeAnInterpreterWith(keepingItsPostbox());

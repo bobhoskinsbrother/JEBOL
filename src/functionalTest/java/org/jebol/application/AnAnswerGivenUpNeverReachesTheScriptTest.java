@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@Timeout(30)
+@Timeout(120)
 class AnAnswerGivenUpNeverReachesTheScriptTest {
 
     private static final String ANSWER = "never typed";

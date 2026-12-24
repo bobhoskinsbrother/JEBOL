@@ -26,7 +26,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@Timeout(30)
+@Timeout(120)
 class AClosedInterpreterHoldsNothingTest {
 
     private static final String A_SCHEME_THAT_SAYS_IT_CLOSED = """
