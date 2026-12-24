@@ -1,0 +1,20 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug the app",
+      "type": "jebol",
+      "request": "launch",
+      "program": "${workspaceFolder}",
+      "cwd": "${workspaceFolder}",
+      "args": ["one", "two"],
+      "stopOnEntry": true
+    },
+    {
+      "name": "Debug an app that is running",
+      "type": "jebol",
+      "request": "attach",
+      "port": 4711
+    }
+  ]
+}
