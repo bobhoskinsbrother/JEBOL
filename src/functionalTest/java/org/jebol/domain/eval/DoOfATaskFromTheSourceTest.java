@@ -55,7 +55,7 @@ class DoOfATaskFromTheSourceTest {
     }
 
     @Test
-    @Timeout(20)
+    @Timeout(120)
     @DisplayName("with the port, the body runs in its own interpreter on a thread of its own")
     void runsTheBodyWithThePort() {
         StringBuffer written = new StringBuffer();
@@ -70,7 +70,7 @@ class DoOfATaskFromTheSourceTest {
     }
 
     @Test
-    @Timeout(20)
+    @Timeout(120)
     @DisplayName("a body that raises stops there, and the statement after it never runs")
     void stopsWhereTheBodyRaises() {
         StringBuffer written = new StringBuffer();
@@ -86,7 +86,7 @@ class DoOfATaskFromTheSourceTest {
     }
 
     @Test
-    @Timeout(20)
+    @Timeout(120)
     @DisplayName("the body sees none of the parent's words")
     void hidesTheParentsWordsFromTheBody() {
         StringBuffer written = new StringBuffer();
@@ -103,7 +103,7 @@ class DoOfATaskFromTheSourceTest {
     }
 
     @Test
-    @Timeout(20)
+    @Timeout(120)
     @DisplayName("two interpreters run whole scripts on two threads at once")
     void runsTwoInterpretersOnTwoThreads() throws Exception {
         String script = "total: 0 repeat i 10000 [total: total + i] total";

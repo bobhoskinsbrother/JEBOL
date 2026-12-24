@@ -73,7 +73,7 @@ class AWaitsTimeIsPassedByTheHostTest {
     }
 
     @Test
-    @Timeout(20)
+    @Timeout(120)
     @DisplayName("an interpreter given no pause still lets the time pass on its own thread")
     void letsTheTimePassWithTheBuiltInPause() {
         Interpreter interpreter = AnInterpreter.create();

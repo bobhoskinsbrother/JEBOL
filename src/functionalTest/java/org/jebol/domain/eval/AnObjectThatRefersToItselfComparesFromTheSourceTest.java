@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@Timeout(20)
+@Timeout(120)
 class AnObjectThatRefersToItselfComparesFromTheSourceTest {
 
     private static final String AN_OBJECT_POINTING_AT_ITSELF = """

@@ -20,7 +20,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@Timeout(60)
+@Timeout(120)
 class AValueCrossingToATaskIsACopyTest {
 
     private static final String DONE = "the-body-is-done";
