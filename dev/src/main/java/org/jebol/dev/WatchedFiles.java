@@ -1,7 +1,6 @@
 package org.jebol.dev;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.ClosedWatchServiceException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,9 +30,12 @@ final class WatchedFiles implements AutoCloseable {
 
     private static final String NOT_THERE = "";
     private static final Duration PAUSE_AFTER_A_SAVE = Duration.ofMillis(50);
+    private static final Duration BETWEEN_LOOKS = Duration.ofSeconds(1);
 
     private final ServedFolder served;
+    private final FolderRegistration registration;
     private final WatchService folders;
+    private volatile boolean isFolderUnwatched;
     private final Map<Path, String> checksums = new LinkedHashMap<>();
     private final Set<Path> writtenByApp = new HashSet<>();
     private Optional<Set<Path>> listed = Optional.empty();
@@ -41,7 +43,12 @@ final class WatchedFiles implements AutoCloseable {
     };
 
     WatchedFiles(ServedFolder served) throws IOException {
+        this(served, (folder, changes) -> folder.register(changes, ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE));
+    }
+
+    WatchedFiles(ServedFolder served, FolderRegistration registration) throws IOException {
         this.served = served;
+        this.registration = registration;
         this.folders = served.folder().getFileSystem().newWatchService();
         Thread watching = new Thread(this::watch, "watched-files");
         watching.setDaemon(true);
@@ -115,7 +122,7 @@ final class WatchedFiles implements AutoCloseable {
     private void watch() {
         try {
             while (true) {
-                forgetEvents(folders.take());
+                waitUntilDisturbed();
                 waitUntilWritingPauses();
                 List<String> changed = findChanged();
                 if (!changed.isEmpty()) {
@@ -125,6 +132,14 @@ final class WatchedFiles implements AutoCloseable {
         } catch (InterruptedException | ClosedWatchServiceException stopped) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    private void waitUntilDisturbed() throws InterruptedException {
+        Optional<WatchKey> disturbed;
+        do {
+            disturbed = Optional.ofNullable(folders.poll(BETWEEN_LOOKS.toMillis(), TimeUnit.MILLISECONDS));
+        } while (disturbed.isEmpty() && !isFolderUnwatched);
+        disturbed.ifPresent(WatchedFiles::forgetEvents);
     }
 
     private void waitUntilWritingPauses() throws InterruptedException {
@@ -174,11 +189,9 @@ final class WatchedFiles implements AutoCloseable {
             return;
         }
         try {
-            folder.register(folders, ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE);
-        } catch (IOException unwatched) {
-            if (Files.isDirectory(folder)) {
-                throw new UncheckedIOException(unwatched);
-            }
+            registration.register(folder, folders);
+        } catch (IOException refused) {
+            isFolderUnwatched |= Files.isDirectory(folder);
         }
     }
 
