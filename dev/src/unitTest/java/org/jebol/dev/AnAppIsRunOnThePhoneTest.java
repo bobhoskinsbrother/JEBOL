@@ -62,9 +62,13 @@ class AnAppIsRunOnThePhoneTest {
             if (written.contains("date")) {
                 return "1766521800.123\n";
             }
-            return written.contains("pm list packages")
-                    ? "package:org.jebol.example.notes.other uid:10301\npackage:org.jebol.example.notes uid:10300\n"
-                    : "";
+            return written.contains("pm list packages") ? listPackages(written.contains("--user current")) : "";
+        }
+
+        private String listPackages(boolean isForOneUser) {
+            String cloned = isForOneUser ? "" : ",9510300";
+            return "package:org.jebol.example.notes.other uid:10301\n"
+                    + "package:org.jebol.example.notes uid:10300" + cloned + "\n";
         }
 
         private void waitUntilClosed() {

@@ -181,7 +181,7 @@ final class AppOnPhone implements AutoCloseable {
 
     private String findUser() {
         String named = "package:" + identity + " uid:";
-        return ask("shell", "pm", "list", "packages", "-U", identity).lines()
+        return ask("shell", "pm", "list", "packages", "-U", "--user", "current", identity).lines()
                 .filter(line -> line.startsWith(named)).findFirst()
                 .map(line -> line.substring(named.length()).strip())
                 .orElseThrow(() -> new ToolRefused(identity + " is not on " + phone.describe()));
