@@ -23,6 +23,9 @@ class TheRebolGrammarFromTheSourceTest {
 
     private static final Path THE_BUNDLE_INFO = THE_BUNDLE.resolve("info.plist");
 
+    private static final String LOADING_THE_DTD_THEY_NAME =
+            "http://apache.org/xml/features/nonvalidating/load-external-dtd";
+
     private static final Map<String, String> THE_XML_ENTITIES = Map.of(
             "&amp;", "&",
             "&lt;", "<",
@@ -69,6 +72,7 @@ class TheRebolGrammarFromTheSourceTest {
     @DisplayName("both plists are well-formed, so an editor can read them at all")
     void parsesBothPlists() throws Exception {
         DocumentBuilderFactory parsing = DocumentBuilderFactory.newInstance();
+        parsing.setFeature(LOADING_THE_DTD_THEY_NAME, false);
         Document info = parsing.newDocumentBuilder().parse(THE_BUNDLE_INFO.toFile());
         Document grammar = parsing.newDocumentBuilder().parse(THE_GRAMMAR.toFile());
 
