@@ -213,7 +213,8 @@ public final class Trace {
         String whole = moldAtLeast(value, octets);
         String cut = cutToOctets(whole, octets);
         return (cut.length() < whole.length() ? cut + "..." : cut)
-                .replaceAll("[\\p{Cntrl} ]+", " ")
+                .replaceAll("\\p{Cntrl}", " ")
+                .replaceAll(" +", " ")
                 .stripLeading();
     }
 
