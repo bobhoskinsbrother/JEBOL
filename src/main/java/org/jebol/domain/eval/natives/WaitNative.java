@@ -13,8 +13,8 @@ import org.jebol.domain.host.ScreenEventDetail;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyFunctionValue;
 import org.jebol.domain.value.BlockValue;
-import org.jebol.domain.value.AnyDecimalValue;
 import org.jebol.domain.value.CharacterValue;
+import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.EventCatalogue;
 import org.jebol.domain.value.EventValue;
 import org.jebol.domain.value.FileValue;
@@ -27,7 +27,9 @@ import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.DecimalValue;
 import org.jebol.domain.value.PairValue;
 import org.jebol.domain.value.Parameter;
+import org.jebol.domain.value.PercentValue;
 import org.jebol.domain.value.PortValue;
+import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.TimeValue;
 import org.jebol.domain.value.TypesetValue;
@@ -71,6 +73,9 @@ public class WaitNative extends PortWakingNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             Value asked = arguments.get(0);
+            if (asked instanceof PercentValue) {
+                throw Raised.of(EvaluationFailure.INVALID_ARG, asked);
+            }
             if (isAnEventPort(asked)) {
                 return waitOnScreen((PortValue) asked, List.of(), evaluator);
             }
@@ -85,12 +90,33 @@ public class WaitNative extends PortWakingNative {
                         .map(milliseconds -> waitOnScreenFor(eventPort.get(), otherPorts, milliseconds, evaluator))
                         .orElseGet(() -> waitOnScreen(eventPort.get(), otherPorts, evaluator));
             }
-            return waitForFirstToWakeWithin(waitedOn, findHowLongToWaitAmong(waitedOn), evaluator);
+            Optional<Long> milliseconds = findHowLongToWaitAmong(waitedOn);
+            return milliseconds.isPresent() || waitedOn.isEmpty() || namesPort(waitedOn)
+                    ? waitForFirstToWakeWithin(waitedOn, milliseconds, evaluator)
+                    : waitUntilStopped(evaluator);
         };
     }
 
+    private static boolean namesPort(List<Value> waitedOn) {
+        return waitedOn.stream().anyMatch(PortValue.class::isInstance);
+    }
+
+    private Value waitUntilStopped(Evaluator evaluator) {
+        Optional<PortValue> eventPort = findEventPortAmong(List.of(evaluator.findHostPort("event")));
+        long slice;
+        do {
+            evaluator.deliverWhatWasPosted();
+            findWhicheverPortWoke(List.of(), evaluator);
+            eventPort.ifPresent(port -> doesQueuedEventWake(port, evaluator));
+            slice = doesScreenStillHaveSomethingToSay(evaluator)
+                    ? SCREEN_POLL_MILLISECONDS
+                    : PAUSE_SLICE_MILLISECONDS;
+        } while (sleepWithoutBeingInterrupted(slice, evaluator));
+        return NoneValue.none();
+    }
+
     private Value waitForFirstToWakeWithin(List<Value> waitedOn, Optional<Long> milliseconds, Evaluator evaluator) {
-        boolean untilWoken = milliseconds.isEmpty() && waitedOn.stream().anyMatch(PortValue.class::isInstance);
+        boolean untilWoken = milliseconds.isEmpty() && namesPort(waitedOn);
         long left = milliseconds.map(asked -> Math.max(0, asked)).orElse(0L);
         while (true) {
             evaluator.deliverWhatWasPosted();
@@ -116,7 +142,7 @@ public class WaitNative extends PortWakingNative {
     private Optional<Long> findHowLongToWaitAmong(List<Value> waitedOn) {
         return waitedOn.stream()
                 .filter(each -> each instanceof IntegerValue
-                        || each instanceof AnyDecimalValue
+                        || each instanceof DecimalValue
                         || each instanceof TimeValue)
                 .findFirst()
                 .map(this::countMillisecondsIn);

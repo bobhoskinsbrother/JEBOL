@@ -81,9 +81,8 @@ public record ObjectValue(Context context) implements Value, PathTargetWithField
         Context fields = Context.root();
         ObjectValue duplicate = new ObjectValue(fields);
         fields.pointItsOwnSelfAt(duplicate);
-        context.slots()
-                .forEach(slot -> fields.register(slot.spelling(),
-                        slot.value().copyAsMember(deeply, kinds)));
+        context.listEverySlot()
+                .forEach(slot -> fields.registerCopy(slot, slot.value().copyAsMember(deeply, kinds)));
         return duplicate;
     }
 
@@ -91,10 +90,8 @@ public record ObjectValue(Context context) implements Value, PathTargetWithField
     public Value reflect(AnyWordValue field) {
         return switch (field.canonical()) {
             case "body" -> context.setWordsAndValuesOnLines();
-            case "words" -> BlockValue.of(fieldsOtherThanSelf()
-                    .<Value>map(slot -> WordValue.of(slot.spelling()).bindTo(context)).collect(Lists.snapshot()));
-            case "values" -> BlockValue.of(fieldsOtherThanSelf()
-                    .map(ContextSlot::value).collect(Lists.snapshot()));
+            case "words" -> context.wordsExcludingSelf();
+            case "values" -> context.valuesExcludingSelf();
             case "spec", "title" -> NoneValue.none();
             default -> throw Raised.cannotUse(this, field.spelling());
         };
@@ -116,10 +113,6 @@ public record ObjectValue(Context context) implements Value, PathTargetWithField
             throw Raised.of(EvaluationFailure.HIDDEN);
         }
         return this;
-    }
-
-    private Stream<ContextSlot> fieldsOtherThanSelf() {
-        return context.slots().stream();
     }
 
     private boolean hidesDeclaredField(AnyWordValue word) {
@@ -144,8 +137,8 @@ public record ObjectValue(Context context) implements Value, PathTargetWithField
         public Value makeFrom(Value spec, Maker maker) {
             return switch (spec) {
                 case AnyBlockValue body -> maker.evaluateObject(body);
-                case IntegerValue(long magnitude) -> makeEmptyObjectWithRoomFor(spec, magnitude, maker);
-                case DecimalValue number -> makeEmptyObjectWithRoomFor(spec, number.quantity(), maker);
+                case IntegerValue ignored -> makeEmptyObjectWithRoomFor(spec, maker);
+                case DecimalValue ignored -> makeEmptyObjectWithRoomFor(spec, maker);
                 case MapValue map -> objectFromWordKeys(map, maker);
                 default -> throw refuse(spec);
             };
@@ -163,10 +156,8 @@ public record ObjectValue(Context context) implements Value, PathTargetWithField
             return made;
         }
 
-        private Value makeEmptyObjectWithRoomFor(Value spec, double asked, Maker maker) {
-            if (asked < 0) {
-                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, spec);
-            }
+        private Value makeEmptyObjectWithRoomFor(Value howMany, Maker maker) {
+            Int32.readAtLeast(0, howMany);
             return maker.evaluateObject(BlockValue.of());
         }
 
@@ -180,7 +171,7 @@ public record ObjectValue(Context context) implements Value, PathTargetWithField
                 throw Raised.of(EvaluationFailure.INVALID_ARG, from);
             }
             Context fields = Context.makeChildOf(Context.root());
-            for (String field : ErrorValue.FIELDS) {
+            for (String field : raised.fieldNames()) {
                 fields.register(field, raised.readField(field).orElseGet(NoneValue::none));
             }
             return new ObjectValue(fields);

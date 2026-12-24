@@ -1,5 +1,6 @@
 package org.jebol.domain.date.part;
 
+import org.jebol.domain.date.UnrolledDate;
 import org.jebol.domain.value.DateValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Value;
@@ -12,7 +13,7 @@ final class Year implements WritableDateField {
     }
 
     @Override
-    public DateValue writeOn(DateValue date, Assigned given) {
-        return date.onDay(given.asWholeNumber(), date.month(), date.day());
+    public UnrolledDate writeOn(UnrolledDate date, Assigned given) {
+        return date.withYear(given.wholeNumber());
     }
 }

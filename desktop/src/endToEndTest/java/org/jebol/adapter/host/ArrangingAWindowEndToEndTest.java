@@ -46,7 +46,7 @@ class ArrangingAWindowEndToEndTest {
                 name: 'watcher
                 priority: 90
                 handler: func [event] [
-                    if find [minimize maximize restore resize] event/type [append seen event/type]
+                    if find [minimize maximize restore resize] event/type [append seen to word! event/type]
                     event
                 ]
             ]""".formatted(TITLE);

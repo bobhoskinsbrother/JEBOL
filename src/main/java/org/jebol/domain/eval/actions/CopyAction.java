@@ -82,20 +82,16 @@ public class CopyAction extends PortAction {
         if (series instanceof ImageValue picture && limit instanceof PairValue(double x, double y)) {
             return picture.copyRectangle((int) x, (int) y);
         }
+        if (series instanceof ImageValue && limit instanceof ImageValue end && !series.sharesStorageWith(end)) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, end);
+        }
         return copyFront(series, limit, deeply, kinds);
     }
 
     private Value copyFront(
             RebolSeries series, Value limit, boolean deeply, Set<Datatype> kinds) {
-        long wanted = series.countUpTo(limit);
-        RebolSeries from = limit instanceof RebolSeries upTo ? series.earlierSeries(upTo) : series;
-        if (wanted < 0) {
-            int reaching = (int) Math.min(-wanted, from.index() - 1);
-            from = from.atIndex(from.index() - reaching);
-            wanted = reaching;
-        }
-        int taking = (int) Math.max(0, Math.min(wanted, from.lengthFromHere()));
-        return from.copyFront(taking, deeply, kinds);
+        SeriesPart part = series.clampToTail().partUpTo(limit);
+        return part.start().copyFront(part.length(), deeply, kinds);
     }
 
     private Set<Datatype> chooseWhichDatatypesToCopy(List<Value> arguments, Set<String> refinements) {

@@ -197,11 +197,11 @@ final class RuntimeModelTests: XCTestCase {
             server: open tcp://:0
             port-number: query server 'local-port
             server/awake: func [event /local accepted] [
-                append server-saw event/type
+                append server-saw to word! event/type
                 if event/type = 'accept [
                     accepted: first event/port
                     accepted/awake: func [event] [
-                        append accepted-saw event/type
+                        append accepted-saw to word! event/type
                         switch event/type [
                             read [write event/port join "echo: " to string! event/port/data]
                             wrote [close event/port true]
@@ -214,7 +214,7 @@ final class RuntimeModelTests: XCTestCase {
             ]
             client: open join tcp://127.0.0.1: port-number
             client/awake: func [event] [
-                append client-saw event/type
+                append client-saw to word! event/type
                 switch event/type [
                     lookup [open event/port]
                     connect [write event/port "hello"]

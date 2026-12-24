@@ -13,9 +13,10 @@ public final class Context {
     private final boolean unbound;
     private boolean loopFrameWhichContextQuestionCannotReach;
     private Value ownedByFunction;
+    private boolean selfless;
     private boolean onlyThroughCallThatIsRunning;
     private Context supersededBy;
-    private boolean closedToNewNames;
+    private Protection protection = Protection.OPEN;
     private Optional<ContextSlot> itsOwnSelf = Optional.empty();
 
     private static final String WORD_OBJECT_ANSWERS_TO_FOR_ITSELF = "self";
@@ -46,6 +47,7 @@ public final class Context {
             throw new IllegalArgumentException("a call frame needs a parent");
         }
         Context frame = new Context(parent, false, new SlotTable(spellings.size()));
+        frame.selfless = true;
         for (int position = 0; position < spellings.size(); position++) {
             ContextSlot slot = new ContextSlot(frame, spellings.get(position), canonicalNames.get(position));
             slot.setValue(NoneValue.none());
@@ -60,12 +62,14 @@ public final class Context {
 
     public static Context collectWordsFunctionDeclares() {
         Context declared = new Context(null, false);
+        declared.selfless = true;
         declared.onlyThroughCallThatIsRunning = true;
         return declared;
     }
 
     public static Context loopFrameOf(Context parent) {
         Context frame = makeChildOf(parent);
+        frame.selfless = true;
         frame.loopFrameWhichContextQuestionCannotReach = true;
         return frame;
     }
@@ -75,8 +79,7 @@ public final class Context {
     }
 
     public static String canonicalise(String spelling) {
-        String folded = spelling.toLowerCase(Locale.ROOT);
-        return folded.equals(spelling) ? spelling : folded;
+        return UnicodeCases.TABLES.canonicalWord(spelling);
     }
 
     public String sharedCanonicalName(String canonicalName) {
@@ -86,6 +89,10 @@ public final class Context {
 
     int ownPosition(String canonicalName) {
         return slotsByCanonicalName.findPosition(canonicalName);
+    }
+
+    public boolean isSelfless() {
+        return selfless;
     }
 
     public boolean isALoopFrame() {
@@ -113,11 +120,15 @@ public final class Context {
     }
 
     public boolean isClosedToNewNames() {
-        return closedToNewNames;
+        return protection.refusesChange();
     }
 
-    public void closeToNewNames(boolean closed) {
-        this.closedToNewNames = closed;
+    public Protection protection() {
+        return protection;
+    }
+
+    public void changeProtection(Protection wanted) {
+        this.protection = protection.changeTo(wanted);
     }
 
     public boolean contains(String canonicalName) {
@@ -293,6 +304,14 @@ public final class Context {
         return slot;
     }
 
+    public void registerMissing(List<AnyWordValue> words) {
+        for (AnyWordValue word : words) {
+            if (!hasItsOwnSlotFor(word.canonical())) {
+                register(word.spelling(), NoneValue.none());
+            }
+        }
+    }
+
     public ContextSlot ownSlotFor(String canonicalName) {
         ContextSlot slot = slotsByCanonicalName.get(canonicalName);
         if (slot == null) {
@@ -332,14 +351,20 @@ public final class Context {
             boolean holdsNothing = slot.value() instanceof NoneValue
                     || slot.value() instanceof UnsetValue;
             if (!holdsNothing) {
-                kept.register(slot.spelling(), slot.value());
+                kept.registerCopy(slot, slot.value());
             }
         }
         return kept;
     }
 
+    public void registerCopy(ContextSlot original, Value value) {
+        ContextSlot copy = register(original.spelling());
+        copy.setBeneathAnyProtection(value);
+        copy.copyGuards(original);
+    }
+
     public boolean holdsNothingButSelf() {
-        return slots().isEmpty();
+        return slotsByCanonicalName.values().isEmpty();
     }
 
     public Map<String, Value> listFieldsExceptSelf() {
@@ -360,6 +385,10 @@ public final class Context {
         return slotsByCanonicalName.size();
     }
 
+    public ContextSlot slotAt(int position) {
+        return slotsByCanonicalName.at(position);
+    }
+
     public List<Value> setWordsAndValues() {
         return slots().stream().flatMap(slot -> Stream.of(SetWordValue.of(slot.spelling()), slot.value())).collect(Lists.snapshot());
     }
@@ -371,8 +400,8 @@ public final class Context {
     }
 
     public AnyBlockValue wordsExcludingSelf() {
-        return BlockValue.of(listFieldsExceptSelf().keySet().stream()
-                .<Value>map(spelling -> WordValue.of(spelling).bindTo(this)).collect(Lists.snapshot()));
+        return BlockValue.of(slots().stream()
+                .<Value>map(slot -> WordValue.of(slot.spelling()).bindTo(this)).collect(Lists.snapshot()));
     }
 
     public AnyBlockValue valuesExcludingSelf() {

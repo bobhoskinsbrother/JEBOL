@@ -5,6 +5,8 @@ import org.jebol.domain.host.PausePort;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -18,15 +20,21 @@ class AWaitsTimeIsPassedByTheHostTest {
 
         private final List<Long> askedFor = new ArrayList<>();
         private final boolean letsItPass;
+        private final int mostPauses;
 
         ARecordedPause(boolean letsItPass) {
+            this(letsItPass, Integer.MAX_VALUE);
+        }
+
+        ARecordedPause(boolean letsItPass, int mostPauses) {
             this.letsItPass = letsItPass;
+            this.mostPauses = mostPauses;
         }
 
         @Override
         public boolean pauseFor(long milliseconds) {
             askedFor.add(milliseconds);
-            return letsItPass;
+            return letsItPass && askedFor.size() < mostPauses;
         }
     }
 
@@ -70,6 +78,41 @@ class AWaitsTimeIsPassedByTheHostTest {
 
         assertThat(pause.askedFor).containsExactly(50L);
         assertThat(answer).isEqualTo("_");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"wait none", "wait [none]", "wait [1 = 2]", "wait [{a}]", "wait [50%]", "wait [[0.001]]"})
+    @DisplayName("a wait given neither a length nor a port goes on until it is stopped")
+    void goesOnUntilStoppedWithoutLength(String source) {
+        ARecordedPause pause = new ARecordedPause(true, 200);
+        Interpreter interpreter = makeAnInterpreterWithThePause(pause);
+
+        interpreter.run(source);
+
+        assertThat(pause.askedFor).hasSize(200);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"wait []", "wait 0", "wait [{a} 0]", "wait -1"})
+    @DisplayName("a wait on an empty block, or for no time, passes none")
+    void passesNoTime(String source) {
+        ARecordedPause pause = new ARecordedPause(true);
+        Interpreter interpreter = makeAnInterpreterWithThePause(pause);
+
+        String answer = interpreter.display(interpreter.run(source));
+
+        assertThat(pause.askedFor).isEmpty();
+        assertThat(answer).isEqualTo("_");
+    }
+
+    @Test
+    @DisplayName("a percent is no length to wait")
+    void refusesPercent() {
+        Interpreter interpreter = AnInterpreter.create();
+
+        String answer = interpreter.display(interpreter.run("e: try [wait 50%] reduce [e/id e/arg1]"));
+
+        assertThat(answer).isEqualTo("[invalid-arg 50%]");
     }
 
     @Test

@@ -1,14 +1,13 @@
 package org.jebol.domain.eval.natives;
 
-import org.jebol.domain.eval.Binder;
+import org.jebol.domain.eval.Evaluator;
+import org.jebol.domain.eval.LoopSignal;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.BlockValue;
-import org.jebol.domain.value.Context;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.UnsetValue;
 import org.jebol.domain.value.Value;
-import org.jebol.domain.value.AnyWordValue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,23 +28,26 @@ public class MapEachNative extends LoopingNative {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> {
-            Context locals = Context.loopFrameOf(context);
-            List<AnyWordValue> names = loopNamesIn(arguments.get(0));
-            names.forEach(name -> locals.register(name.spelling()));
-            AnyBlockValue bound = Binder.bindCopyOfWhatTargetHoldsItself((AnyBlockValue) arguments.get(2), locals);
-            List<Value> items = arguments.get(1).listItems();
-            List<Value> gathered = new ArrayList<>();
-            int at = 0;
-            while (at < items.size()) {
-                at = setLoopNamesFillingWithNonePastEnd(
-                        locals, names, items, at, arguments.get(1));
-                Value made = evaluator.evaluateOrRaise(bound, locals);
+        return (arguments, evaluator, context, refinements) -> gather(evaluator,
+                EachWalk.over(arguments.get(1), loopNamesIn(arguments.get(0)),
+                        (AnyBlockValue) arguments.get(2), context));
+    }
+
+    private Value gather(Evaluator evaluator, EachWalk walk) {
+        List<Value> gathered = new ArrayList<>();
+        try {
+            while (walk.hasMore()) {
+                walk.beginRound();
+                Value made = runOneRoundCatchingContinue(evaluator, walk.body(), walk.locals());
                 if (!(made instanceof UnsetValue)) {
                     gathered.add(made);
                 }
             }
-            return BlockValue.of(gathered);
-        };
+        } catch (LoopSignal stopped) {
+            if (stopped.carriesAnswer()) {
+                return stopped.answer();
+            }
+        }
+        return BlockValue.of(gathered);
     }
 }

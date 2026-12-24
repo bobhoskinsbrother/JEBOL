@@ -1,5 +1,6 @@
 package org.jebol.domain.eval.natives;
 
+import org.jebol.domain.eval.Binder;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.read.HeaderFieldScanner;
 import org.jebol.domain.value.*;
@@ -37,32 +38,28 @@ public class ConstructNative extends DefaultNative {
             Context built = Context.makeChildOf(evaluator.systemContext());
             ObjectValue constructed = new ObjectValue(built);
             built.pointItsOwnSelfAt(constructed);
-            List<Value> items = listItemsFrom(arguments.get(0));
-            refuseAnyFieldSpeltLikeItsOwnSelf(built, items);
+            AnyBlockValue items = readItemsFrom(arguments.get(0));
+            items.setWordsFromHere().forEach(built::refuseFieldSpeltLikeItsOwnSelf);
             if (refinements.contains("with")
                     && arguments.size() > WHERE_PROTOTYPE_ARRIVES
                     && arguments.get(WHERE_PROTOTYPE_ARRIVES)
                             instanceof ObjectValue(Context prototype)) {
-                prototype.listFieldsExceptSelf().forEach(built::register);
+                prototype.listEverySlot().forEach(slot -> built.registerCopy(slot, slot.value()));
             }
-            constructInto(built, items, refinements.contains("only"));
+            built.registerMissing(items.setWordsFromHere());
+            Binder.bindWordsTargetHolds(items, built, Binder.TOP_LEVEL_ONLY);
+            constructInto(built, items.remaining(), refinements.contains("only"));
             return constructed;
         };
     }
 
-    private void refuseAnyFieldSpeltLikeItsOwnSelf(Context built, List<Value> items) {
-        items.stream()
-                .filter(SetWordValue.class::isInstance)
-                .forEach(built::refuseFieldSpeltLikeItsOwnSelf);
-    }
-
-    private List<Value> listItemsFrom(Value body) {
+    private AnyBlockValue readItemsFrom(Value body) {
         return switch (body) {
-            case AnyBlockValue block -> block.remaining();
-            case AnyStringValue text -> HeaderFieldScanner.scan(text.text());
-            case BinaryValue bytes -> HeaderFieldScanner.scan(
-                    new String(bytes.octetsFromHere(), StandardCharsets.UTF_8));
-            default -> List.of();
+            case AnyBlockValue block -> block;
+            case AnyStringValue text -> BlockValue.of(HeaderFieldScanner.scan(text.text()));
+            case BinaryValue bytes -> BlockValue.of(HeaderFieldScanner.scan(
+                    new String(bytes.octetsFromHere(), StandardCharsets.UTF_8)));
+            default -> BlockValue.of(List.of());
         };
     }
 
@@ -78,15 +75,20 @@ public class ConstructNative extends DefaultNative {
                 held = NoneValue.none();
             }
             for (AnyWordValue name : waiting) {
-                built.register(name.spelling(), held);
+                assign(built.register(name.spelling()), held);
             }
             waiting.clear();
         }
         for (AnyWordValue name : waiting) {
             if (!asWritten || !built.holds(name.canonical())) {
-                built.register(name.spelling(), NoneValue.none());
+                assign(built.register(name.spelling()), NoneValue.none());
             }
         }
+    }
+
+    private void assign(ContextSlot slot, Value held) {
+        slot.requireAssignable();
+        slot.setValue(held);
     }
 
     private Value readNamedConstant(Value value) {

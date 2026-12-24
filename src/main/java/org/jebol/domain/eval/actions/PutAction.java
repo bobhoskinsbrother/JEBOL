@@ -17,6 +17,11 @@ public class PutAction extends DefaultNative implements ActionValue {
     }
 
     @Override
+    public boolean refusesProtectedTarget() {
+        return true;
+    }
+
+    @Override
     public List<Parameter> parametersAsWritten() {
         return List.of(Parameter.of("target"),
                 Parameter.of("key", TypesetValue.ANY_TYPE.members()),
@@ -50,12 +55,15 @@ public class PutAction extends DefaultNative implements ActionValue {
     }
 
     private void putIntoObject(ObjectValue object, AnyWordValue field, Value written) {
-        object.refuseHiddenFieldsIn(field);
         if (object.context().isClosedToNewNames()) {
             throw Raised.of(EvaluationFailure.PROTECTED);
         }
         object.context().refuseFieldSpeltLikeItsOwnSelf(field);
-        object.context().register(field.spelling(), written);
+        ContextSlot slot = object.context().register(field.spelling());
+        if (slot.isHidden() || slot.isProtected()) {
+            throw Raised.of(EvaluationFailure.HIDDEN);
+        }
+        slot.setValue(written);
     }
 
     private void putIntoBlock(
@@ -87,7 +95,7 @@ public class PutAction extends DefaultNative implements ActionValue {
 
     private int recordWidth(List<Value> arguments, Set<String> refinements) {
         return refinementArgument("skip", 0, arguments, refinements)
-                .map(size -> Math.max(1, (int) ((IntegerValue) size).magnitude()))
+                .map(size -> Int32.readAtLeast(1, size))
                 .orElse(1);
     }
 }

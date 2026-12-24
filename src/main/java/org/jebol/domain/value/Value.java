@@ -76,10 +76,6 @@ public sealed interface Value permits
         return copy(deeply, deeply ? kinds : Copying.NOTHING_INSIDE);
     }
 
-    default long asPosition() {
-        throw Raised.of(EvaluationFailure.INVALID_ARG, this);
-    }
-
     default String runTogether() {
         return Molder.form(this);
     }
@@ -102,21 +98,10 @@ public sealed interface Value permits
     }
 
     default Value pickBy(Value selector) {
-        if (selector instanceof IntegerValue(long magnitude)) {
-            return pick((int) magnitude);
-        }
-        if (selector instanceof AnyDecimalValue fraction) {
-            return pick(truncateToPosition(fraction));
+        if (selector instanceof IntegerValue || selector instanceof AnyDecimalValue) {
+            return pick(Int32.readPosition(selector));
         }
         throw Raised.cannotUseAction(this, "pick");
-    }
-
-    static int truncateToPosition(AnyDecimalValue fraction) {
-        double quantity = fraction.quantity();
-        if (quantity > Integer.MAX_VALUE || quantity < Integer.MIN_VALUE || Double.isNaN(quantity)) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, fraction);
-        }
-        return (int) quantity;
     }
 
     default Value reflect(AnyWordValue field) {
@@ -173,10 +158,6 @@ public sealed interface Value permits
 
     default Value negated() {
         return IntegerValue.of(0).calculate(this, new Subtract());
-    }
-
-    default long asCountOfRepetitions() {
-        throw Raised.of(EvaluationFailure.OUT_OF_RANGE, this);
     }
 
     default Value randomise(RandomDraw draw) {

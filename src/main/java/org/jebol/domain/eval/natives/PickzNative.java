@@ -4,6 +4,7 @@ import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.BitsetValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Parameter;
+import org.jebol.domain.value.Value;
 
 import java.util.List;
 import java.util.Set;
@@ -24,13 +25,10 @@ public class PickzNative extends PickingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            if (arguments.get(0) instanceof BitsetValue members) {
-                return pickBy(members, arguments.get(1));
-            }
-            int countedFromNought = (int) ((IntegerValue) arguments.get(1)).magnitude();
-            return arguments.get(0).pick(countedFromNought >= 0
-                    ? countedFromNought + 1
-                    : countedFromNought);
+            Value subject = arguments.get(0);
+            long fromNought = ((IntegerValue) arguments.get(1)).magnitude();
+            boolean countsFromOne = fromNought >= 0 && !(subject instanceof BitsetValue);
+            return pickBy(subject, IntegerValue.of(countsFromOne ? fromNought + 1 : fromNought));
         };
     }
 }

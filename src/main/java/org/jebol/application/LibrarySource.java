@@ -57,7 +57,7 @@ final class LibrarySource {
     private static Value copyBitset(BitsetValue set) {
         BitsetValue copy = BitsetValue.of(set.octets());
         copy = set.isComplemented() ? copy.complement() : copy;
-        copy.protectFromChange(set.isProtected());
+        copy.changeProtection(set.protection());
         return copy;
     }
 
@@ -68,7 +68,7 @@ final class LibrarySource {
             members.add(newCopy(member));
         }
         MapValue copy = MapValue.of(members);
-        copy.protectFromChange(map.isProtected());
+        copy.changeProtection(map.protection());
         return copy;
     }
 

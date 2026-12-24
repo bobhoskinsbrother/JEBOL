@@ -4,5 +4,4 @@
  [35m[TLS] [95m** Where: binary while decode-certificates switch while TLS-parse-handshake-records switch while TLS-read-data try switch -apply- wake-up either while -apply- wait do either either if -apply-[0m
  [35m[TLS] [95m** Near: binary/read msg 'UI24BYTES if ctx/TLS13? [[0m
  [35m[TLS] [95m** Error:     cert-extensio...[0m
-[listening #(true) #(true) client
-error]
+[listening #(true) #(true) client error]

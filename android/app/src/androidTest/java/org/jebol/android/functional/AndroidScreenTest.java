@@ -95,7 +95,7 @@ class AndroidScreenTest {
                     name: 'touches
                     priority: 100
                     handler: func [event] [
-                        if find [down up] event/type [append heard reduce [event/type event/offset]]
+                        if find [down up] event/type [append heard reduce [to word! event/type event/offset]]
                         none
                     ]
                 ]
@@ -120,7 +120,7 @@ class AndroidScreenTest {
                     name: 'moves
                     priority: 100
                     handler: func [event] [
-                        if find [back forward] event/type [append/only heard reduce [event/type event/data]]
+                        if find [back forward] event/type [append/only heard reduce [to word! event/type event/data]]
                         event
                     ]
                 ]

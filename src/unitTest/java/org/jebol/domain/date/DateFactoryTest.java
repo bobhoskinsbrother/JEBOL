@@ -340,7 +340,7 @@ class DateFactoryTest {
         @DisplayName("a time that would leave the supported years is refused")
         void refusesATimeThatLeavesTheSupportedYears() {
             assertThat(refusalOf(IntegerValue.of(31), IntegerValue.of(12), IntegerValue.of(16_383),
-                    TimeValue.of(24, 0, 0, 0))).isEqualTo("bad-make-arg");
+                    TimeValue.of(24, 0, 0, 0))).isEqualTo("type-limit");
         }
 
         @Test
@@ -369,8 +369,8 @@ class DateFactoryTest {
         }
 
         @Test
-        @DisplayName("keeps the sign and the minute it was given")
-        void keepsTheSignAndTheMinute() {
+        @DisplayName("keeps its sign and is counted in whole quarters of an hour")
+        void keepsTheSignAndTheQuarterHour() {
             assertThat(madeFrom(IntegerValue.of(1), IntegerValue.of(1), IntegerValue.of(2000),
                     TimeValue.of(4, 0, 0, 0), TimeValue.of(2, 0, 0, 0)).zoneMinutes())
                     .contains(120);
@@ -379,27 +379,27 @@ class DateFactoryTest {
                     .contains(-120);
             assertThat(madeFrom(IntegerValue.of(1), IntegerValue.of(1), IntegerValue.of(2000),
                     TimeValue.of(4, 0, 0, 0), TimeValue.of(0, 0, 0, 0)).zoneMinutes())
-                    .contains(0);
+                    .isEmpty();
             assertThat(madeFrom(IntegerValue.of(1), IntegerValue.of(1), IntegerValue.of(2000),
                     TimeValue.of(4, 0, 0, 0), TimeValue.of(2, 37, 30, 0)).zoneMinutes())
-                    .contains(157);
+                    .contains(150);
         }
 
         @Test
-        @DisplayName("reaches fifteen hours and no further")
+        @DisplayName("reaches fifteen hours and is refused a quarter of an hour past them")
         void reachesFifteenHoursAndNoFurther() {
             assertThat(madeFrom(IntegerValue.of(1), IntegerValue.of(1), IntegerValue.of(2000),
-                    TimeValue.of(4, 0, 0, 0), TimeValue.of(15, 0, 59, 0)).zoneMinutes())
+                    TimeValue.of(4, 0, 0, 0), TimeValue.of(15, 14, 59, 0)).zoneMinutes())
                     .contains(900);
             assertThat(madeFrom(IntegerValue.of(1), IntegerValue.of(1), IntegerValue.of(2000),
                     TimeValue.of(4, 0, 0, 0), TimeValue.of(-15, 0, 0, 0)).zoneMinutes())
                     .contains(-900);
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(1), IntegerValue.of(2000),
-                    TimeValue.of(4, 0, 0, 0), TimeValue.of(15, 1, 0, 0)))
+                    TimeValue.of(4, 0, 0, 0), TimeValue.of(15, 15, 0, 0)))
                     .isEqualTo("out-of-range");
             assertThat(refusalOf(IntegerValue.of(1), IntegerValue.of(1), IntegerValue.of(2000),
                     TimeValue.of(4, 0, 0, 0), TimeValue.ofNanoseconds(
-                            -901L * 60L * TimeValue.NANOSECONDS_PER_SECOND)))
+                            -915L * 60L * TimeValue.NANOSECONDS_PER_SECOND)))
                     .isEqualTo("out-of-range");
         }
 

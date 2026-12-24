@@ -61,8 +61,9 @@ public class ReadAction extends PortAction {
                         .answerOnPort(routed, this, arguments, refinements, evaluator)
                         .orElseGet(() -> ports.readFrom(routed, evaluator, arguments, asked));
             }
-            return ports.readFile(
-                    behindUrl.orElseGet(() -> ((AnyStringValue) source).text()), evaluator, asked);
+            AnyStringValue file = behindUrl.<AnyStringValue>map(FileValue::of)
+                    .orElseGet(() -> (AnyStringValue) source);
+            return ports.readFile(file, evaluator, asked);
         };
     }
 }

@@ -1,13 +1,21 @@
 package org.jebol.domain.eval;
 
+import org.jebol.domain.value.AnyStringValue;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BitwiseOperation;
+import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.sets.MembersKept;
 import org.jebol.domain.value.sets.SetOperation;
 
+import java.util.Optional;
+import java.util.function.BiPredicate;
+
 public final class Combining {
+
+    private static final int EVERY_MEMBER_ON_ITS_OWN = 1;
 
     private Combining() {
     }
@@ -17,24 +25,34 @@ public final class Combining {
     }
 
     public static Value sets(Value first, Value second, SetOperation how) {
-        return sets(first, second, how, false, 1);
+        return sets(first, second, how, false, Optional.empty());
     }
 
     public static Value sets(
-            Value first, Value second, SetOperation how, boolean mindingCase, int stride) {
+            Value first, Value second, SetOperation how, boolean mindingCase, Optional<Value> recordSize) {
 
         if (first.datatype() != second.datatype()) {
             throw Raised.differentKindsOfSet(first, second);
         }
-        return first.asSetWith(second, keep(how, mindingCase, stride), mindingCase);
+        int stride = recordSize.map(Combining::readRecordSize).orElse(EVERY_MEMBER_ON_ITS_OWN);
+        return first.asSetWith(second, new MembersKept(how, stride, chooseComparison(first, mindingCase)), mindingCase);
     }
 
-    private static MembersKept keep(
-            SetOperation how, boolean mindingCase, int stride) {
+    private static int readRecordSize(Value asked) {
+        if (!(asked instanceof IntegerValue size)) {
+            return EVERY_MEMBER_ON_ITS_OWN;
+        }
+        if (size.magnitude() < EVERY_MEMBER_ON_ITS_OWN || size.magnitude() > Integer.MAX_VALUE) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, size);
+        }
+        return (int) size.magnitude();
+    }
 
-        return new MembersKept(how, stride, mindingCase
-                ? Combining::isSameMemberMindingCase
-                : Combining::isSameMember);
+    private static BiPredicate<Value, Value> chooseComparison(Value set, boolean mindingCase) {
+        if (mindingCase) {
+            return Combining::isSameMemberMindingCase;
+        }
+        return set instanceof AnyStringValue ? Comparison::areAlikeInText : Combining::isSameMember;
     }
 
     private static boolean isSameMember(Value kept, Value given) {

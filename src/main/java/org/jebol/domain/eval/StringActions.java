@@ -49,6 +49,11 @@ public final class StringActions extends SeriesActions {
     }
 
     @Override
+    public void moveItems(int fromIndex, int toIndex, int howMany) {
+        text.storage().moveItems(fromIndex, toIndex, howMany);
+    }
+
+    @Override
     Value ofSameKindHolding(List<Value> items) {
         return text.wrap(items.stream()
                 .map(Molder::form).collect(Collectors.joining()));

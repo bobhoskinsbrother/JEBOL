@@ -2,14 +2,15 @@ package org.jebol.domain.eval.natives;
 
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.AnyBlockValue;
-import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.AnyWordValue;
+import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Parameter;
 
 import java.util.List;
 
 public class ForAllNative extends SteppingThroughNative {
 
-    private static final int ONE_AT_TIME = 1;
+    private static final IntegerValue ONE_AT_TIME = IntegerValue.of(1);
 
     @Override
     public String nativeName() {

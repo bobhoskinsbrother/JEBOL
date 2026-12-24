@@ -88,7 +88,7 @@ public class ReflectAction extends DefaultNative implements ActionValue {
 
     private Value reflectFrom(NativeValue built, Value asked, AnyWordValue field) {
         return switch (field.canonical()) {
-            case "spec" -> declarations.specFor(built);
+            case "spec" -> declarations.specFor(built).copyAsCode().unbindInPlace(true);
             case "words" -> declarations.specFor(built).declaredParameters();
             case "types" -> built.listTypesets();
             case "title" -> declarations.specFor(built).findTitle();

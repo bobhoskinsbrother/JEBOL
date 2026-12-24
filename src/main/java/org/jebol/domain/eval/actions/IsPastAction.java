@@ -20,6 +20,7 @@ public class IsPastAction extends SeriesOrFileAction {
         return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case PortValue port when port.isAFile() ->
                     LogicValue.of(findFileBehind(port, evaluator).pastItsEnd());
+            case ImageValue picture -> refuseDatatype(picture);
             case RebolSeries series -> LogicValue.of(series.isPastEnd());
             case Value anythingElse -> refuseArgument(anythingElse, "series");
         };

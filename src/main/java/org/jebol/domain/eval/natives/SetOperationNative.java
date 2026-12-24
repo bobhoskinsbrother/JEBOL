@@ -6,12 +6,9 @@ import org.jebol.domain.value.*;
 import org.jebol.domain.value.sets.SetOperation;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 public abstract class SetOperationNative extends DefaultNative {
-
-    private static final int EVERY_MEMBER_ON_ITS_OWN = 1;
 
     private static final Set<Datatype> SET = Set.of(
             BitsetValue.TYPE, TypesetValue.TYPE, StringValue.TYPE, MapValue.TYPE, BlockValue.TYPE);
@@ -34,16 +31,6 @@ public abstract class SetOperationNative extends DefaultNative {
                 arguments.get(0), arguments.get(1),
                 SetOperation.findOperationNamed(nativeName()).orElseThrow(),
                 refinements.contains("case"),
-                recordWidthOf(refinementArgument("skip", 0, arguments, refinements)));
-    }
-
-    private int recordWidthOf(Optional<Value> width) {
-        if (width.isEmpty() || !(width.get() instanceof IntegerValue wanted)) {
-            return EVERY_MEMBER_ON_ITS_OWN;
-        }
-        if (wanted.magnitude() < 1) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, wanted);
-        }
-        return (int) wanted.magnitude();
+                refinementArgument("skip", 0, arguments, refinements));
     }
 }

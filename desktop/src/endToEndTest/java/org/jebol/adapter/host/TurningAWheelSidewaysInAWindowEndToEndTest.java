@@ -50,7 +50,7 @@ class TurningAWheelSidewaysInAWindowEndToEndTest {
                 name: 'watcher
                 priority: 90
                 handler: func [event] [
-                    if find [down up scroll-line scroll-page back forward] event/type [append seen event/type]
+                    if find [down up scroll-line scroll-page back forward] event/type [append seen to word! event/type]
                     event
                 ]
             ]""".formatted(TITLE);

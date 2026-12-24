@@ -13,6 +13,11 @@ public class SwapAction extends DefaultNative implements ActionValue {
     }
 
     @Override
+    public boolean refusesProtectedTarget() {
+        return true;
+    }
+
+    @Override
     public List<Parameter> parametersAsWritten() {
         return acceptsWhateverComesAlong("series", "with");
     }
@@ -24,6 +29,8 @@ public class SwapAction extends DefaultNative implements ActionValue {
             Value there = arguments.get(1);
             return switch (here) {
                 case GobValue gob -> refuseDatatype(gob);
+                case ImageValue picture -> refuseDatatype(picture);
+                case VectorValue vector -> refuseDatatype(vector);
                 case AnyStringValue text when there instanceof AnyStringValue other
                         && text.datatype() == other.datatype() ->
                         text.swapFirstItemWith(other);

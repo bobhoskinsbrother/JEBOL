@@ -1082,11 +1082,15 @@ invariant ExportedNamesAreHeld {
 --
 -- The floor is on what a tuple shows and not on what it keeps, so a
 -- tuple of one octet is legal and shows as three.
--- Twenty-six digits and no more, because the significand has eighty-seven
--- bits to hold them in.
+-- Twenty-six digits, because the significand has eighty-seven bits to hold
+-- them in. A difference alone may have a twenty-seventh, where eighty-seven
+-- bits hold it: `$1e30 - 1` is $100000000000000000000000000e4, as in R3. One
+-- that does not fit is rounded to twenty-six, so `$2e26 - 1` is
+-- $20000000000000000000000000e1. R3 keeps its low eighty-seven bits and gives
+-- $45257495089327465637609471.
 invariant MoneySignificandFitsInEightySevenBits {
     for money in MoneyValues:
-        money.significand < power(10, 26)
+        money.significand < power(2, 87)
 }
 
 -- And the power of ten fits in a signed byte.
@@ -1172,6 +1176,11 @@ invariant RefinementArgumentsHaveOwners {
 --
 -- So Java's Double.toString is the wrong tool: it gives seventeen digits
 -- where fifteen are wanted. The rounding is ours to do.
+--
+-- A number exactly halfway between two of so many digits goes to the one whose
+-- last digit is even, as `dtoa` does: 100000000000000.5 molds as
+-- 100000000000000.0 and 100000000000001.5 as 100000000000002.0. The seventeen
+-- digits of MOLD/ALL and a pair's seven are rounded the same way.
 
 -- Resolved: money! is an arbitrary-precision decimal carrying a currency
 -- designator, held as a Decimal here and as a BigDecimal in the code.

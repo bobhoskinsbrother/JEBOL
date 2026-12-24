@@ -1205,6 +1205,23 @@ rule BinarySourceThatIsNotUtf8IsRefused {
     ensures: LoadFails(error: invalid_chars, about: request.source)
 }
 
+-- A zero ends the source, in a binary and in a string, and what comes after it
+-- is not looked at. `transcode #{610080}` is [a], and /NEXT and /ERROR give the
+-- position of the zero as what is left. A string or block still open there is
+-- refused as one that never closes. DO and MAKE BLOCK! of a binary stop there
+-- too, so what follows need not be text: `do #{310080}` is 1.
+rule AZeroEndsTheSource {
+    when: request: LoadRequest.created
+    requires: has_a_zero(request.source)
+
+    ensures: TranscodeRequest.created(
+        source: what_stands_before_the_first_zero(request.source),
+        scope: the_whole_source,
+        status: reading,
+        load_request: request
+    )
+}
+
 -- One value is read whatever bytes come after it. A script saved compressed is
 -- a header in text and then a body that is no text, so TRANSCODE asked for the
 -- first value alone reads up to the first byte that is not UTF-8, and gives
@@ -1314,6 +1331,24 @@ rule AHeaderIsTheWordRebolFollowedByABlock {
 
     ensures:
         load.status = loading
+}
+
+-- FIND-SCRIPT looks for a header in a binary line by line, before anything is
+-- read as REBOL. A line counts if REBOL, in any case, is its first text; a
+-- bracket may come before the word and a comment after it, and the block may
+-- start on a later line. Any other text on the line spoils it.
+--
+-- A script in brackets starts at its bracket, so LOAD and DO read what is inside
+-- the brackets and nothing after them. A UTF-8 mark at the start is stepped over,
+-- and a binary that starts with the mark of UTF-16 or UTF-32 has no script. A zero
+-- byte ends the text.
+rule AScriptIsFoundInABinaryByItsHeader {
+    when: FindScript(source)
+
+    ensures: ScriptFound(at: first_line_with_a_header_in(source))
+        when has_a_line_with_a_header(source) and not starts_with_a_wider_mark(source)
+    ensures: NoScriptFound()
+        when starts_with_a_wider_mark(source) or not has_a_line_with_a_header(source)
 }
 
 rule LibraryFileLoadBegins {
@@ -1612,6 +1647,7 @@ surface SourceReading {
     provides:
         Transcode(source, scope, hands_back_failures, answers_the_value_alone, first_line_number, characters_permitted)
         Load(source, always_answers_a_block)
+        FindScript(source)
         LoadLibraryFile(file_name, header, declared_type, declared_exports, catalogue_target)
 
     contracts:
@@ -1770,7 +1806,9 @@ rule AMalconstructNamesTheFirstItemUnlessItIsAWord {
 --
 -- Asking for a value where the source has none left raises past-end.
 -- Answering none would be wrong because none is a value a source can
--- genuinely hold, and a caller could not tell the two apart.
+-- genuinely hold, and a caller could not tell the two apart. With /ERROR the
+-- error is the answer, and it names the source and where the call stood; the
+-- one raised without /ERROR names nothing.
 
 -- Resolved against a real 3.22.5: a module whose header exports a word its
 -- body never defines says nothing, in both, and the word reaches the

@@ -62,6 +62,16 @@ class AValueMakesItsOwnKindTest {
         }
 
         @Override
+        public Context fillFields(Context fields, AnyBlockValue body) {
+            asked.add("fields filled");
+            return fields;
+        }
+
+        @Override
+        public void checkParameters(AnyBlockValue spec) {
+        }
+
+        @Override
         public FunctionValue bindFunction(AnyBlockValue spec, AnyBlockValue body) {
             asked.add("function bound");
             return aBoundFunction;

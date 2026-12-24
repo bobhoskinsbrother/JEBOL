@@ -6,12 +6,11 @@ import org.jebol.domain.value.BitsetValue;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.CharacterValue;
 import org.jebol.domain.value.Datatype;
-import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.HandleValue;
+import org.jebol.domain.value.Int32;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Molder;
-import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
 import org.jebol.domain.value.AnyStringValue;
 import org.jebol.domain.value.BlockValue;
@@ -30,12 +29,11 @@ public final class SeriesSearch {
     private final RebolSeries series;
     private final Value wanted;
     private final Set<String> refinements;
-    private final int limit;
-    private final long stride;
+    private final int reach;
+    private final int stride;
     private final Wildcards wildcards;
     private Optional<List<Value>> needle = Optional.empty();
-    private Optional<int[]> searchedCharacters = Optional.empty();
-    private Optional<int[]> patternCharacters = Optional.empty();
+    private Optional<WildcardSearch.Found> patternFound = Optional.empty();
 
     public SeriesSearch(
             RebolSeries series, Value wanted, Set<String> refinements,
@@ -43,9 +41,8 @@ public final class SeriesSearch {
         this.series = series;
         this.wanted = series instanceof AnyStringValue ? formNeedle(wanted) : wanted;
         this.refinements = refinements;
-        this.stride = skip.map(size -> ((IntegerValue) size).magnitude()).orElse(1L);
-        this.limit = part.map(range -> (int) series.countUpTo(range))
-                .orElse(Integer.MAX_VALUE);
+        this.reach = series.measurePart(part).length();
+        this.stride = skip.map(this::readStride).orElse(1);
         this.wildcards = Wildcards.STARS_AND_QUESTION_MARKS.overrideWith(wild);
     }
 
@@ -55,22 +52,22 @@ public final class SeriesSearch {
                 : StringValue.of(Molder.form(wanted));
     }
 
+    private int readStride(Value size) {
+        return series instanceof AnyBlockValue ? Int32.readAtLeast(1, size) : Int32.read(size);
+    }
+
     public int findPosition() {
-        if (refinements.contains("skip") && stride < 1 && series instanceof AnyBlockValue) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(stride));
-        }
         if (seeksEmptyRun() || stride == 0) {
             return -1;
+        }
+        if (matchesPattern()) {
+            return findPattern().map(found -> found.start() + 1).orElse(-1);
         }
         if (stride < 0 && !refinements.contains("reverse") && !refinements.contains("last")) {
             int here = series.index() - 1;
             return here < end() && matchesHere(series.viewItemsFromHead(), here, end()) ? here + 1 : -1;
         }
-        boolean forcedToSingleStep = refinements.contains("reverse")
-                || refinements.contains("last");
-        return forcedToSingleStep || stride == 1
-                ? matchPosition()
-                : matchPositionInRecords();
+        return matchPosition();
     }
 
     private boolean seeksEmptyRun() {
@@ -97,29 +94,50 @@ public final class SeriesSearch {
     }
 
     public int end() {
-        return limit < 0
-                ? series.storageLength()
-                : (int) Math.min(series.storageLength(), (long) series.index() - 1 + limit);
+        return Math.min(series.storageLength(), series.index() - 1 + reach);
     }
 
     private boolean matchesPattern() {
-        return series instanceof AnyStringValue && refinements.contains("any");
+        return refinements.contains("any")
+                && !(wanted instanceof TagValue)
+                && (series instanceof AnyStringValue && wanted instanceof AnyStringValue
+                        || series instanceof BinaryValue
+                        && (wanted instanceof AnyStringValue || wanted instanceof BinaryValue));
     }
 
-    private int findPatternEnd(int from, int end) {
-        if (searchedCharacters.isEmpty()) {
-            searchedCharacters = Optional.of(((AnyStringValue) series.head()).text().codePoints().toArray());
-            patternCharacters = Optional.of(Molder.form(wanted).codePoints().toArray());
+    private Optional<WildcardSearch.Found> findPattern() {
+        if (patternFound.isEmpty()) {
+            boolean takingLast = refinements.contains("last");
+            boolean lookingBehind = !takingLast && refinements.contains("reverse");
+            int here = series.index() - 1;
+            int end = end();
+            int[] pattern = readCharacters((RebolSeries) wanted);
+            patternFound = new WildcardSearch(readCharacters(series.head()), pattern, wildcards,
+                    series instanceof BinaryValue || refinements.contains("case") || refinements.contains("same"))
+                    .find(lookingBehind ? 0 : here,
+                            takingLast ? end - pattern.length : lookingBehind ? here - 1 : here,
+                            end,
+                            takingLast || lookingBehind ? -1 : stride,
+                            refinements.contains("match"));
         }
-        return wildcards.findPatternEnd(searchedCharacters.get(), from, end,
-                patternCharacters.orElseThrow(), refinements.contains("case"));
+        return patternFound;
+    }
+
+    private int[] readCharacters(RebolSeries read) {
+        if (series instanceof AnyStringValue) {
+            return ((AnyStringValue) read).text().codePoints().toArray();
+        }
+        byte[] octets = read.asOctets();
+        int[] characters = new int[octets.length];
+        for (int at = 0; at < octets.length; at++) {
+            characters[at] = octets[at] & 0xFF;
+        }
+        return characters;
     }
 
     public int measureLengthMatchedAt(int found) {
         if (matchesPattern()) {
-            int from = found - 1;
-            int reached = findPatternEnd(from, end());
-            return reached < 0 ? 1 : reached - from;
+            return patternFound.map(run -> run.end() - run.start()).orElse(1);
         }
         if (wanted instanceof BitsetValue) {
             return 1;
@@ -145,7 +163,7 @@ public final class SeriesSearch {
         List<Value> items = series.viewItemsFromHead();
         int here = series.index() - 1;
         int end = end();
-        int step = 1;
+        int step = stride;
         int start = here;
         int at = here;
         if (lookingBehind || takingLast) {
@@ -187,9 +205,6 @@ public final class SeriesSearch {
     }
 
     private boolean matchesHere(List<Value> items, int at, int end) {
-        if (matchesPattern()) {
-            return findPatternEnd(at, end) >= 0;
-        }
         if ((wanted instanceof Datatype || wanted instanceof TypesetValue)
                 && !refinements.contains("only")) {
             return wanted instanceof Datatype represents
@@ -209,16 +224,15 @@ public final class SeriesSearch {
         if (series instanceof AnyStringValue || series instanceof BinaryValue) {
             return textRunMatchesAt(items, at);
         }
-        if (wanted instanceof BitsetValue members) {
-            return items.get(at) instanceof CharacterValue(int codepoint)
-                    && members.holds(codepoint);
-        }
         return matches(items.get(at), wanted, refinements.contains("case"));
     }
 
-    private static boolean holdsItem(BitsetValue members, Value item) {
+    private boolean holdsItem(BitsetValue members, Value item) {
         return switch (item) {
-            case CharacterValue(int codepoint) -> members.holds(codepoint);
+            case CharacterValue(int codepoint) ->
+                    refinements.contains("case") || refinements.contains("same")
+                            ? members.holds(codepoint)
+                            : members.holdsEitherCaseOf(codepoint);
             case IntegerValue(long octet) -> members.holds((int) octet);
             default -> false;
         };
@@ -234,7 +248,12 @@ public final class SeriesSearch {
         }
         boolean mindingCase = refinements.contains("case") || refinements.contains("same");
         for (int step = 0; step < run.size(); step++) {
-            if (!matches(items.get(at + step), run.get(step), mindingCase)) {
+            Value item = items.get(at + step);
+            Value sought = run.get(step);
+            boolean matched = mindingCase
+                    ? Comparison.areIdenticallyEqual(item, sought)
+                    : Comparison.areAlikeInText(item, sought);
+            if (!matched) {
                 return false;
             }
         }
@@ -306,59 +325,6 @@ public final class SeriesSearch {
                 ? needleRun()
                 : List.of(wanted);
         return runMatchesAt(items, at, run);
-    }
-
-    private int matchPositionInRecords() {
-        boolean backwards = stride < 0 || refinements.contains("reverse")
-                || refinements.contains("last");
-        int width = (int) Math.abs(stride);
-        List<Value> items = series.viewItemsFromHead();
-        int from = backwards ? series.index() - 2 : series.index() - 1;
-        int end = end();
-        for (int at = from; at >= 0 && at < end; at += backwards ? -width : width) {
-            if (matchesAtRecord(items, at, end)) {
-                return at + 1;
-            }
-        }
-        return -1;
-    }
-
-    private boolean matchesAtRecord(List<Value> items, int at, int end) {
-        if (matchesPattern()) {
-            return findPatternEnd(at, end) >= 0;
-        }
-        if (wanted instanceof BitsetValue members && series instanceof BinaryValue) {
-            return holdsItem(members, items.get(at));
-        }
-        if (wanted instanceof BitsetValue members) {
-            return items.get(at) instanceof CharacterValue(int codepoint)
-                    && members.holds(codepoint);
-        }
-        if (searchesForValueRun()) {
-            return runMatchesAt(items, at, needleRun());
-        }
-        if (wanted instanceof AnyStringValue needle && !refinements.contains("only")) {
-            return matchesTextRunIgnoringCaseAt(items, at, needle);
-        }
-        return matches(items.get(at), wanted, refinements.contains("case"));
-    }
-
-    private boolean matchesTextRunIgnoringCaseAt(
-            List<Value> items, int at, AnyStringValue needle) {
-        int[] sought = (needle instanceof StringValue
-                ? needle.text()
-                : Molder.form(needle)).codePoints().toArray();
-        if (at + sought.length > items.size()) {
-            return false;
-        }
-        for (int step = 0; step < sought.length; step++) {
-            if (!(items.get(at + step) instanceof CharacterValue(int codepoint))
-                    || Character.toLowerCase(codepoint)
-                            != Character.toLowerCase(sought[step])) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private boolean matches(Value item, Value sought, boolean mindingCase) {

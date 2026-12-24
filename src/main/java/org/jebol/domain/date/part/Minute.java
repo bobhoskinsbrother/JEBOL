@@ -1,5 +1,6 @@
 package org.jebol.domain.date.part;
 
+import org.jebol.domain.date.UnrolledDate;
 import org.jebol.domain.value.DateValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Value;
@@ -17,7 +18,7 @@ final class Minute implements WritableDateField {
     }
 
     @Override
-    public DateValue writeOn(DateValue date, Assigned given) {
-        return date.atTime(date.clock().withMinute(given.asWholeNumber()));
+    public UnrolledDate writeOn(UnrolledDate date, Assigned given) {
+        return date.withClock(date.clock().withMinute(given.wholeNumber()).nanoseconds());
     }
 }

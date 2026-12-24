@@ -45,7 +45,7 @@ public final class ImageModification {
         this.part = part;
         this.count = count;
         this.width = pixels.wide();
-        this.start = kind == Kind.APPEND ? pixels.length() : picture.index() - 1;
+        this.start = kind == Kind.APPEND ? pixels.length() : Math.min(picture.index() - 1, pixels.length());
         this.column = width == 0 ? 0 : start % width;
         this.row = width == 0 ? 0 : start / width;
     }
@@ -63,11 +63,12 @@ public final class ImageModification {
         if (isCountEmpty() || isPartEmpty()) {
             return picture;
         }
+        long added = (long) repeats * taken;
         if (kind != Kind.CHANGE) {
-            pixels.insertWhiteAt(start + 1, repeats * taken);
+            pixels.insertWhiteAt(start + 1, added);
         }
         write();
-        return kind == Kind.APPEND ? picture.head() : picture.standAt(start + repeats * taken + 1);
+        return kind == Kind.APPEND ? picture.head() : picture.standAt(start + added + 1);
     }
 
     private void refuseItemsNotTuples() {
@@ -85,7 +86,7 @@ public final class ImageModification {
             return false;
         }
         switch (count.get()) {
-            case IntegerValue(long times) -> repeats = (int) Math.max(times, 0);
+            case IntegerValue times -> repeats = Math.max(Int32.read(times), 0);
             case PairValue(double wide, double high) -> {
                 filled = clipToPicture((int) wide, (int) high);
                 if (kind == Kind.INSERT) {
@@ -126,7 +127,7 @@ public final class ImageModification {
 
     private int countPixels(BinaryValue octets, Value asked) {
         return switch (asked) {
-            case IntegerValue(long wanted) -> (int) wanted;
+            case IntegerValue wanted -> Int32.read(wanted);
             case BinaryValue end -> (end.index() - octets.index()) / CHANNELS;
             default -> throw Raised.of(EvaluationFailure.INVALID_ARG, asked);
         };
@@ -134,8 +135,8 @@ public final class ImageModification {
 
     private boolean isRectangleEmpty(ImageValue source, Value asked) {
         switch (asked) {
-            case IntegerValue(long wanted) -> {
-                taken = (int) Math.max(wanted, 0);
+            case IntegerValue wanted -> {
+                taken = Math.max(Int32.read(wanted), 0);
                 return false;
             }
             case PairValue(double wide, double high) -> copyRectangle((int) wide, (int) high);

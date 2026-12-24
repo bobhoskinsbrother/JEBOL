@@ -433,7 +433,7 @@ class TheMidiPortFromTheSourceTest {
             assertThat(answerTo("""
                     seen: copy []
                     p: open midi://1
-                    p/awake: func [event] [append seen event/type false]
+                    p/awake: func [event] [append seen to word! event/type false]
                     wait [p 0]
                     seen""")).isEqualTo("[open]");
         }
@@ -706,7 +706,7 @@ class TheMidiPortFromTheSourceTest {
             assertThat(answerTo("""
                     seen: copy []
                     p: open midi://1
-                    p/awake: func [event] [append seen event/type false]
+                    p/awake: func [event] [append seen to word! event/type false]
                     close p
                     wait [p 0]
                     seen""")).isEqualTo("[open close]");

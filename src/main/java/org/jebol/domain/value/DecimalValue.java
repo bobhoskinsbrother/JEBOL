@@ -46,9 +46,4 @@ public final class DecimalValue extends AnyDecimalValue {
     DecimalValue makeSameKindHolding(double another) {
         return new DecimalValue(another);
     }
-
-    @Override
-    public long asCountOfRepetitions() {
-        return (long) quantity();
-    }
 }

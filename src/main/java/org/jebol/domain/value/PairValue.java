@@ -162,7 +162,7 @@ public record PairValue(double x, double y) implements Value, PathTarget {
                 case PairValue pair -> pair;
                 case IntegerValue whole -> PairValue.square(whole.magnitude());
                 case DecimalValue quantity -> PairValue.square(quantity.quantity());
-                case AnyStringValue text -> readPair(text, maker);
+                case StringValue text -> readPair(text, maker);
                 case BlockValue block -> pairFromBlock(block);
                 default -> throw refuse(from);
             };
@@ -184,7 +184,7 @@ public record PairValue(double x, double y) implements Value, PathTarget {
             };
         }
 
-        private Value readPair(AnyStringValue text, Maker maker) {
+        private Value readPair(StringValue text, Maker maker) {
             String token = new WrittenText(text.text())
                     .findOneToken(text.text().length());
             List<Value> read = maker.readValuesFrom(token).orElse(List.of());
@@ -213,8 +213,8 @@ public record PairValue(double x, double y) implements Value, PathTarget {
     @Override
     public Value stepIntoBy(Value selector) {
         Optional<Value> half = switch (selector) {
-            case IntegerValue position -> readHalfAt((int) position.magnitude());
-            case AnyWordValue name -> readHalf(name.canonical());
+            case IntegerValue position -> readHalfAt(Int32.read(position));
+            case WordValue name -> readHalf(name.canonical());
             default -> Optional.empty();
         };
         return half.orElseThrow(() -> Raised.cannotSelect(selector));
@@ -229,7 +229,7 @@ public record PairValue(double x, double y) implements Value, PathTarget {
         int half = findHalfNamedBy(selector);
         double replacement = switch (written) {
             case IntegerValue whole -> whole.magnitude();
-            case AnyDecimalValue quantity -> quantity.quantity();
+            case DecimalValue quantity -> quantity.quantity();
             default -> throw Raised.of(EvaluationFailure.BAD_PATH_SET);
         };
         return withHalfAt(half, replacement);
@@ -237,14 +237,17 @@ public record PairValue(double x, double y) implements Value, PathTarget {
 
     private int findHalfNamedBy(Value selector) {
         return switch (selector) {
-            case AnyWordValue name when name.canonical().equals(FIRST_HALF) -> 1;
-            case AnyWordValue name when name.canonical().equals(SECOND_HALF) -> 2;
-            case AnyWordValue name when name.canonical().equals(AREA) ->
+            case WordValue name when name.canonical().equals(FIRST_HALF) -> 1;
+            case WordValue name when name.canonical().equals(SECOND_HALF) -> 2;
+            case WordValue name when name.canonical().equals(AREA) ->
                     throw Raised.of(EvaluationFailure.BAD_PATH_SET);
-            case IntegerValue position when position.magnitude() == 1
-                    || position.magnitude() == 2 -> (int) position.magnitude();
+            case IntegerValue position when isHalf(Int32.read(position)) -> Int32.read(position);
             default -> throw Raised.of(EvaluationFailure.INVALID_PATH);
         };
+    }
+
+    private static boolean isHalf(int position) {
+        return position == 1 || position == 2;
     }
 
     @Override
@@ -255,17 +258,11 @@ public record PairValue(double x, double y) implements Value, PathTarget {
 
     @Override
     public Value pickBy(Value selector) {
-        if (selector instanceof AnyWordValue name) {
+        if (selector instanceof WordValue name) {
             return readHalf(name.canonical()).orElseThrow(() ->
                     Raised.of(EvaluationFailure.INVALID_ARG, selector));
         }
-        int position = switch (selector) {
-            case IntegerValue(long magnitude) -> (int) Math.max(Integer.MIN_VALUE,
-                    Math.min(Integer.MAX_VALUE, magnitude));
-            case AnyDecimalValue fraction -> Value.truncateToPosition(fraction);
-            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, selector);
-        };
-        return readHalfAt(position).orElseThrow(() ->
+        return readHalfAt(Int32.readPosition(selector)).orElseThrow(() ->
                 Raised.of(EvaluationFailure.OUT_OF_RANGE, selector));
     }
 

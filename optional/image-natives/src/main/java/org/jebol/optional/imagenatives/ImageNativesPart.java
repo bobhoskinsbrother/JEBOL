@@ -23,6 +23,6 @@ public final class ImageNativesPart implements OptionalNatives {
 
     @Override
     public List<String> addToCatalogue(String catalogue) {
-        return catalogue.equals("filters") ? ResizeNative.FILTERS : List.of();
+        return catalogue.equals("filters") ? ResizeFilter.listNames() : List.of();
     }
 }

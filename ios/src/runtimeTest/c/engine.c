@@ -819,7 +819,7 @@ int main(int argc, char **argv) {
     snprintf(inner, sizeof inner, "%s/inner.txt", picked_folder);
     require_file(inner, "in", "a write in a picked folder reaches the folder itself");
     submit(46, "heard: copy [] n: open notification:// "
-        "n/awake: func [event] [append heard reduce [event/type event/data] true] "
+        "n/awake: func [event] [append heard reduce [to word! event/type event/data] true] "
         "write n [title: {New message} body: {From Sam} tag: {inbox}] print {shown} wait [n 30] close n heard");
     question = await_question(&seen, 18);
     require(question.kind == JEBOL_QUESTION_NOTIFY && strcmp(question.text, "tinbox\nNew message\nFrom Sam") == 0,
@@ -853,7 +853,7 @@ int main(int argc, char **argv) {
     require(jebol_engine_fire(JEBOL_FIRING_NOTIFICATION_CLICKED, "tlater", 6), "a click is accepted while idle");
     await_firings_handled(&seen, 6);
     submit(49, "heard: copy [] n: open notification:// "
-        "n/awake: func [event] [append heard reduce [event/type event/data] false] wait [n 0.5] close n heard");
+        "n/awake: func [event] [append heard reduce [to word! event/type event/data] false] wait [n 0.5] close n heard");
     await_finished(&seen, 49);
     require_text(seen.result[49], "[close \"gone\" active \"later\"]",
         "a dismissal and a click while no script listens are kept, in order, for the next port opened");
@@ -883,7 +883,7 @@ int main(int argc, char **argv) {
     require_text(seen.result[51], "[timeout cannot-open no-service _ coarse]",
         "no position in time is a timeout, the user's refusal cannot-open, and a host's no-service");
     submit(52, "heard: copy [] p: open location://fine/always "
-        "p/awake: func [event] [append heard reduce [event/type p/data/latitude] true] "
+        "p/awake: func [event] [append heard reduce [to word! event/type p/data/latitude] true] "
         "print {watching} wait [p 30] close p heard");
     question = await_question(&seen, 28);
     require(question.kind == JEBOL_QUESTION_LOCATION_WATCH && strcmp(question.text, "1\nfine\nalways") == 0,
@@ -899,7 +899,7 @@ int main(int argc, char **argv) {
     await_finished(&seen, 52);
     require_text(seen.result[52], "[read 48.8584]", "a move is a read event with the newest position");
     await_firings_handled(&seen, 7);
-    submit(53, "heard: copy [] p: open location:// p/awake: func [event] [append heard event/type true] "
+    submit(53, "heard: copy [] p: open location:// p/awake: func [event] [append heard to word! event/type true] "
         "print {watching again} wait [p 30] reduce [heard open? p]");
     question = await_question(&seen, 30);
     require(strcmp(question.text, "2\ncoarse\nin-use") == 0, "each watch has a number of its own");
@@ -955,7 +955,7 @@ int main(int argc, char **argv) {
         "closing the port stops its camera");
     require_text(seen.result[57], "[0.0.255.255 [\"Front Camera\" 1280x720 30.0]]",
         "a frame is a read event, and the port says the camera and mode it opened");
-    submit(58, "heard: copy [] cam: open camera:// cam/awake: func [event] [append heard event/type true] "
+    submit(58, "heard: copy [] cam: open camera:// cam/awake: func [event] [append heard to word! event/type true] "
         "print {filming} wait [cam 30] reduce [heard open? cam]");
     question = await_question(&seen, 41);
     require(jebol_engine_answer(58, question.number, two_cameras, strlen(two_cameras)), "the cameras are listed");

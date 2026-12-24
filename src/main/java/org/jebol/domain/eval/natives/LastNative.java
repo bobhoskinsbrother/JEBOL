@@ -22,6 +22,7 @@ public class LastNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case TupleValue parts -> IntegerValue.of(parts.readOctetAt(parts.segmentCount()));
+            case GobValue gob -> gob.head().pick(gob.storageLength());
             case RebolSeries series -> series.pick(series.lengthFromHere());
             case Value anythingElse -> refuseDatatype(anythingElse);
         };

@@ -167,6 +167,24 @@ class ChecksumOfAFileFromTheSourceTest {
         }
 
         @Test
+        @DisplayName("and the error names FILE-CHECKSUM as a call no word made")
+        void namesFileChecksumAsUnnamedCall(@TempDir Path directory) throws IOException {
+            assertThat(answerTo(makeAnInterpreterReaching(directory),
+                    "copy/part select try [checksum %nothing.txt 'md5] 'where 3"))
+                    .isEqualTo("[open -unnamed- checksum]");
+        }
+
+        @Test
+        @DisplayName("and a FILE-CHECKSUM that is not a function is a feature that is not there")
+        void refusesWithoutFileChecksum(@TempDir Path directory) throws IOException {
+            assertThat(readTheErrorIdFrom(makeAnInterpreterReaching(directory), """
+                    lib: system/contexts/lib
+                    lib/file-checksum: 5
+                    checksum %subject.txt 'md5"""))
+                    .isEqualTo("feature-na");
+        }
+
+        @Test
         @DisplayName("and without the filesystem grant the service is refused")
         void refusesTheServiceWithoutTheGrant() {
             Interpreter interpreter = AnInterpreter.create();

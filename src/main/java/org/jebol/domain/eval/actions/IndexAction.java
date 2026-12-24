@@ -46,6 +46,7 @@ public class IndexAction extends SeriesOrFileAction {
             case PortValue port when port.isAFile() -> IntegerValue.of(
                     findFileBehind(port, evaluator).position() + COUNTING_FROM_ONE);
             case GobValue gob -> IntegerValue.of(gob.positionCountedAsUnsigned());
+            case ImageValue picture -> IntegerValue.of(picture.clampToTail().index());
             case RebolSeries series -> IntegerValue.of(series.index());
             case Value anythingElse -> refuseDatatype(anythingElse);
         };

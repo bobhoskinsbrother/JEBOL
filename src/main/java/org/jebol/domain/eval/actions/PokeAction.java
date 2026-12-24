@@ -14,6 +14,11 @@ public class PokeAction extends DefaultNative implements ActionValue {
     }
 
     @Override
+    public boolean refusesProtectedTarget() {
+        return true;
+    }
+
+    @Override
     public List<Parameter> parametersAsWritten() {
         return List.of(
                 Parameter.of("series", TypesetValue.SERIES.membersAnd(

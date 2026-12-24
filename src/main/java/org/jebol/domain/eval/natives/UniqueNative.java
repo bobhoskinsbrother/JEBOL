@@ -8,18 +8,14 @@ import org.jebol.domain.value.MapValue;
 import org.jebol.domain.value.StringValue;
 import org.jebol.domain.value.TypesetValue;
 import org.jebol.domain.value.DefaultNative;
-import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Parameter;
-import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.sets.SetOperation;
 
 import java.util.List;
 import java.util.Set;
 
 public class UniqueNative extends DefaultNative {
-
-    private static final int EVERY_MEMBER_ON_ITS_OWN = 1;
 
     @Override
     public String nativeName() {
@@ -41,21 +37,10 @@ public class UniqueNative extends DefaultNative {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> {
-            int stride = refinementArgument("skip", 0, arguments, refinements)
-                    .filter(IntegerValue.class::isInstance)
-                    .map(size -> recordWidthAtLeastOne((IntegerValue) size))
-                    .orElse(EVERY_MEMBER_ON_ITS_OWN);
-            return Combining.sets(arguments.get(0), arguments.get(0),
-                    SetOperation.findOperationNamed("union").orElseThrow(),
-                    refinements.contains("case"), stride);
-        };
-    }
-
-    private static int recordWidthAtLeastOne(IntegerValue size) {
-        if (size.magnitude() < EVERY_MEMBER_ON_ITS_OWN || size.magnitude() > Integer.MAX_VALUE) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, size);
-        }
-        return (int) size.magnitude();
+        return (arguments, evaluator, context, refinements) -> Combining.sets(
+                arguments.get(0), arguments.get(0),
+                SetOperation.findOperationNamed("union").orElseThrow(),
+                refinements.contains("case"),
+                refinementArgument("skip", 0, arguments, refinements));
     }
 }

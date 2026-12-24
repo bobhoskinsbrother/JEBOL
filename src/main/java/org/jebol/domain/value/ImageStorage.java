@@ -39,6 +39,8 @@ public final class ImageStorage extends ProtectableStorage {
     /** How many bytes one pixel takes. {@code sizeof(u32)}. */
     public static final int BYTES_PIXEL = 4;
 
+    private static final int MOST_PIXELS = Integer.MAX_VALUE / BYTES_PIXEL;
+
     private static final byte FRESH_MEANING_WHITE_AND_OPAQUE = (byte) 0xFF;
 
     private byte[] pixels;
@@ -70,7 +72,7 @@ public final class ImageStorage extends ProtectableStorage {
     }
 
     public static boolean fitsInArray(int width, int height) {
-        return width >= 0 && height >= 0 && (long) width * height <= Integer.MAX_VALUE / BYTES_PIXEL;
+        return width >= 0 && height >= 0 && (long) width * height <= MOST_PIXELS;
     }
 
     public static ImageStorage holding(int width, int height, byte[] redGreenBlueAlpha) {
@@ -149,6 +151,12 @@ public final class ImageStorage extends ProtectableStorage {
         resetHeightOnlyAfterSomethingChangedPixelCount();
     }
 
+    public void moveItems(int fromIndex, int toIndex, int howMany) {
+        admitChange();
+        System.arraycopy(pixels, (fromIndex - 1) * BYTES_PIXEL,
+                pixels, (toIndex - 1) * BYTES_PIXEL, howMany * BYTES_PIXEL);
+    }
+
     /** Drops everything from a position on, which is what CLEAR does to an image. */
     public void clearFrom(int oneBasedIndex) {
         admitChange();
@@ -158,16 +166,19 @@ public final class ImageStorage extends ProtectableStorage {
         }
     }
 
-    public void insertWhiteAt(int oneBasedIndex, int howMany) {
+    public void insertWhiteAt(int oneBasedIndex, long howMany) {
         admitChange();
+        if (length + howMany > MOST_PIXELS) {
+            throw Raised.of(EvaluationFailure.NO_MEMORY);
+        }
         int at = (oneBasedIndex - 1) * BYTES_PIXEL;
-        int added = Math.multiplyExact(howMany, BYTES_PIXEL);
-        byte[] grown = new byte[Math.addExact(length * BYTES_PIXEL, added)];
+        int added = (int) howMany * BYTES_PIXEL;
+        byte[] grown = new byte[length * BYTES_PIXEL + added];
         System.arraycopy(pixels, 0, grown, 0, at);
         Arrays.fill(grown, at, at + added, FRESH_MEANING_WHITE_AND_OPAQUE);
         System.arraycopy(pixels, at, grown, at + added, length * BYTES_PIXEL - at);
         pixels = grown;
-        length += howMany;
+        length += (int) howMany;
         resetHeightOnlyAfterSomethingChangedPixelCount();
     }
 

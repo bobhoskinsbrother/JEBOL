@@ -577,6 +577,9 @@ rule InertValueProducesItself {
 -- argument of the same name -- which is the whole of what makes a body
 -- adjustable from outside.
 --
+-- A block inside the body is bound from its head, whatever its position there,
+-- as `Bind_Relative_Words` walks `VAL_SERIES(value)`.
+--
 -- And a body shared between two functions belongs to whichever was made last,
 -- because making the second one binds the same block again. Calling the first
 -- afterwards raises not-defined rather than reading the second's arguments: a
@@ -953,6 +956,63 @@ rule PathSelectsNextSegment {
         -- difference, and a real 3.22.5 draws it in the same place.
 }
 
+-- A get-word segment whose word has no value selects nothing at all: the path is
+-- refused, naming the word as it is written, whatever the path has reached. A
+-- paren that gives no value does select, as a value no part has the name of.
+rule AnUnsetWordInAPathIsRefused {
+    when: selection: PathEvaluation.created
+    requires: selection.status = selecting
+    requires: segment_at_is_a_get_word(selection.path, selection.position)
+    requires: not the_word_has_a_value(selection.path, selection.position)
+
+    ensures:
+        selection.status = raised
+        selection.failure = no_value
+        selection.error = script_error(no_value)
+}
+
+-- The parts of a gob, a time, an image, a vector, an event, a struct, a pair, an
+-- email, a binary, a string and a character are named by a plain word alone, in
+-- a path and in PICK. An object, a map and a block take any kind of word.
+rule OnlyAPlainWordNamesAPart {
+    when: selection: PathEvaluation.created
+    requires: selection.status = selecting
+    requires: has_parts_named_by_plain_words(selection.current)
+    requires: is_a_word_of_another_kind(what_selects_at(selection.path, selection.position))
+
+    ensures:
+        selection.status = raised
+        selection.failure = invalid_path
+        selection.error = script_error(invalid_path)
+}
+
+-- A character has parts to read and none to write, however far the path goes.
+rule NothingIsWrittenIntoACharacter {
+    when: selection: PathEvaluation.created
+    requires: selection.status = selecting
+    requires: is_written_through(selection.path)
+    requires: is_a_character(selection.current)
+
+    ensures:
+        selection.status = raised
+        selection.failure = bad_path_set
+        selection.error = script_error(bad_path_set)
+}
+
+-- A file or a url has no parts either. A segment is joined to it after one slash,
+-- as the text a person would read of it: `f/(#"b")` of %a is %a/b, and a block
+-- gives its items with a space between.
+rule APathThroughAFileJoinsItsSegment {
+    when: selection: PathEvaluation.created
+    requires: selection.status = selecting
+    requires: is_a_location(selection.current)
+
+    let selector = selector_at(selection.path, selection.position)
+
+    ensures: selection.current =
+        joined_by_one_slash(selection.current, the_formed_text_of(selector))
+}
+
 -- Once a function has been reached, the remaining segments stop being
 -- selectors and start naming refinements. `append/only` is APPEND with
 -- its ONLY refinement, not a selection of ONLY from APPEND.
@@ -1073,9 +1133,22 @@ rule PathProducesForItsStep {
         selection.step.consumed = 1
 }
 
+-- A path that reaches an operator is `invalid-type` naming `op!`, with or
+-- without something on its left: `o/plus 1 2` and `1 o/plus 2` are both
+-- refused. The value on the left is gone before the path is read. A get-path
+-- still gives the operator.
+rule APathToAnOperatorIsRefused {
+    when: selection: PathEvaluation.status transitions_to selected
+    requires: is_op(selection.result)
+    requires: selection.path.datatype = path
+
+    ensures: EvaluationFails(error: invalid_type, about: op_datatype)
+}
+
 rule PathAppliesFunction {
     when: selection: PathEvaluation.status transitions_to selected
     requires: selection.selects_a_function
+    requires: not is_op(selection.result)
     requires: selection.path.datatype = path
 
     ensures: Application.created(

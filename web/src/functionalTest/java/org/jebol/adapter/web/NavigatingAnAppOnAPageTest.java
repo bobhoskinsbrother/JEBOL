@@ -107,7 +107,7 @@ class NavigatingAnAppOnAPageTest {
                     priority: 100
                     handler: func [event] [
                         if find [back forward] event/type [
-                            append/only heard reduce [event/type event/data none? event/window]
+                            append/only heard reduce [to word! event/type event/data none? event/window]
                         ]
                         event
                     ]

@@ -1,9 +1,12 @@
 package org.jebol.domain.eval;
 
+import org.jebol.domain.value.BinaryStorage;
 import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.CharacterValue;
 import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.Int32;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.LenientUtf8;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
 import org.jebol.domain.value.AnyStringValue;
@@ -15,6 +18,8 @@ final class WritingIntoText {
 
     private static final int GREATEST_OCTET = 0xFF;
 
+    private static final int GREATEST_ASCII = 0x7F;
+
     private static final int WRITES_NOWHERE = 0;
 
     private final RebolSeries text;
@@ -23,23 +28,29 @@ final class WritingIntoText {
         this.text = text;
     }
 
-    void write(IntegerValue selector, Value written) {
-        int counted = (int) selector.magnitude();
+    void write(int counted, Value written) {
         if (counted == WRITES_NOWHERE) {
             return;
         }
-        int fromHere = counted < 0 ? counted + 1 : counted;
-        int oneBased = text.index() + fromHere - 1;
-        if (oneBased < 1 || oneBased > text.storageLength()) {
+        int oneBased = text.findPlaceCounted(counted);
+        if (oneBased == RebolSeries.NO_PLACE) {
             throw Raised.of(EvaluationFailure.OUT_OF_RANGE);
         }
         int replacement = codepointFrom(written);
         text.requireChangeable();
         switch (text) {
-            case BinaryValue octets -> octets.storage().set(oneBased, replacement & GREATEST_OCTET);
+            case BinaryValue octets when written instanceof IntegerValue || replacement <= GREATEST_ASCII ->
+                    octets.storage().set(oneBased, replacement);
+            case BinaryValue octets -> replaceCharacter(octets.storage(), oneBased, replacement);
             case AnyStringValue characters -> characters.storage().set(oneBased, replacement);
             default -> throw Raised.of(EvaluationFailure.BAD_PATH_SET);
         }
+    }
+
+    private static void replaceCharacter(BinaryStorage octets, int oneBased, int codepoint) {
+        int replaced = LenientUtf8.lengthPromisedBy(octets.at(oneBased));
+        octets.removeFrom(oneBased, replaced);
+        octets.insertAllAt(oneBased, SeriesContents.collectOctetsContributedBy(CharacterValue.of(codepoint)));
     }
 
     private int codepointFrom(Value written) {
@@ -47,17 +58,22 @@ final class WritingIntoText {
             case CharacterValue(int codepoint) when codepoint > GREATEST_CODEPOINT ->
                     throw Raised.of(EvaluationFailure.BAD_PATH_SET);
             case CharacterValue(int codepoint) -> codepoint;
-            case IntegerValue whole when whole.magnitude() < 0
-                    || whole.magnitude() > GREATEST_CODEPOINT ->
-                    throw Raised.of(EvaluationFailure.BAD_PATH_SET);
-            case IntegerValue whole when text instanceof BinaryValue
-                    && whole.magnitude() > GREATEST_OCTET ->
-                    throw Raised.of(EvaluationFailure.OUT_OF_RANGE, written);
-            case IntegerValue whole -> (int) whole.magnitude();
+            case IntegerValue whole -> codepointCountedBy(whole);
             case RebolSeries other when other instanceof AnyStringValue || other instanceof BinaryValue ->
                     firstCodepoint(other);
             default -> throw Raised.of(EvaluationFailure.INVALID_PATH);
         };
+    }
+
+    private int codepointCountedBy(IntegerValue whole) {
+        int counted = Int32.read(whole);
+        if (counted < 0 || counted > GREATEST_CODEPOINT) {
+            throw Raised.of(EvaluationFailure.BAD_PATH_SET);
+        }
+        if (text instanceof BinaryValue && counted > GREATEST_OCTET) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, whole);
+        }
+        return counted;
     }
 
     private int firstCodepoint(RebolSeries source) {

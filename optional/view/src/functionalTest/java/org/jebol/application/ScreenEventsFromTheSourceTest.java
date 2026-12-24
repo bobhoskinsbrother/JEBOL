@@ -70,7 +70,7 @@ class ScreenEventsFromTheSourceTest {
             handle-events [
                 name: 'watcher
                 priority: 90
-                handler: func [event] [append seen event/type  event]
+                handler: func [event] [append seen to word! event/type event]
             ]
             """;
 
@@ -222,7 +222,7 @@ class ScreenEventsFromTheSourceTest {
                     view/no-wait make gob! [size: 100x100]
                     seen: copy []
                     own-port: open [scheme: 'event]
-                    own-port/awake: func [event] [append seen event/type false]
+                    own-port/awake: func [event] [append seen to word! event/type false]
                     """);
             deliversADownAMoveAndALetGo();
 
@@ -239,7 +239,7 @@ class ScreenEventsFromTheSourceTest {
                     view/no-wait make gob! [size: 100x100]
                     seen: copy []
                     own-port: open [scheme: 'event]
-                    own-port/awake: func [event] [append seen event/type event/type = 'move]
+                    own-port/awake: func [event] [append seen to word! event/type event/type = 'move]
                     """);
             deliversADownAMoveAndALetGo();
 
@@ -256,7 +256,7 @@ class ScreenEventsFromTheSourceTest {
                     view/no-wait make gob! [size: 100x100]
                     seen: copy []
                     own-port: open [scheme: 'event]
-                    own-port/awake: func [event] [append seen event/type event/type = 'move]
+                    own-port/awake: func [event] [append seen to word! event/type event/type = 'move]
                     """);
             deliversADownAMoveAndALetGo();
 

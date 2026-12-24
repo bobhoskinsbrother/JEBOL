@@ -156,6 +156,18 @@ public final class BlockStorage extends ProtectableStorage {
         moveLineBreaksFrom(next, -removed);
     }
 
+    public void moveItems(int fromIndex, int toIndex, int howMany) {
+        admitChange();
+        System.arraycopy(items, fromIndex - 1, items, toIndex - 1, howMany);
+        for (int at = 0; at < howMany; at++) {
+            if (lineBreaks.contains(fromIndex + at)) {
+                lineBreaks.add(toIndex + at);
+            } else {
+                lineBreaks.remove(toIndex + at);
+            }
+        }
+    }
+
     private void moveLineBreaksFrom(int oneBasedIndex, int distance) {
         if (lineBreaks.isEmpty()) {
             return;
@@ -253,6 +265,12 @@ public final class BlockStorage extends ProtectableStorage {
         }
         if (oneBasedIndex >= 1 && oneBasedIndex <= size) {
             items[oneBasedIndex - 1] = LineMarks.withMark(items[oneBasedIndex - 1], breaks);
+        }
+    }
+
+    void clearLineBreaksBeforeItems() {
+        for (int at = 1; at <= size; at++) {
+            setLineBreakAt(at, false);
         }
     }
 

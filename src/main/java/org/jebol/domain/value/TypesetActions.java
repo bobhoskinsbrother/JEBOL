@@ -3,10 +3,14 @@ package org.jebol.domain.value;
 import org.jebol.domain.value.sets.SetOperation;
 
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 public final class TypesetActions {
+
+    private static final List<TypesetValue> DEFINED_BY_LIBRARY = List.of(
+            TypesetValue.IMMEDIATE, TypesetValue.COPYABLE, TypesetValue.INTERNAL);
 
     private final TypesetValue members;
 
@@ -46,14 +50,20 @@ public final class TypesetActions {
             found.addAll(typeset.members());
             return true;
         }
-        if (!(item instanceof WordValue word)) {
-            return false;
+        return item instanceof WordValue word
+                && findTypeNamedBy(word).filter(named -> addTypesNamedBy(named, found)).isPresent();
+    }
+
+    private static Optional<Value> findTypeNamedBy(WordValue word) {
+        ContextSlot slot = word.binding().findSlotOrNone(word.canonical());
+        if (slot != null && !(slot.value() instanceof UnsetValue)) {
+            return Optional.of(slot.value()).filter(held -> !(held instanceof WordValue));
         }
-        String spelling = word.spelling();
-        Optional<Datatype> one = Catalogue.DATATYPES.findDatatypeNamed(spelling);
-        one.ifPresent(found::add);
-        Optional<TypesetValue> family = Catalogue.DATATYPES.findTypesetNamed(spelling);
-        family.ifPresent(whole -> found.addAll(whole.members()));
-        return one.isPresent() || family.isPresent();
+        if (!word.spelling().endsWith("!")) {
+            return Optional.empty();
+        }
+        return Catalogue.DATATYPES.findDatatypeNamed(word.spelling()).<Value>map(datatype -> datatype)
+                .or(() -> Catalogue.DATATYPES.findTypesetNamed(word.spelling())
+                        .filter(family -> !DEFINED_BY_LIBRARY.contains(family)));
     }
 }

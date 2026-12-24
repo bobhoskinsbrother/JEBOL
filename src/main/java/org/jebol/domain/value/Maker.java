@@ -17,6 +17,10 @@ public interface Maker {
 
     ObjectValue evaluateObject(AnyBlockValue body);
 
+    Context fillFields(Context fields, AnyBlockValue body);
+
+    void checkParameters(AnyBlockValue spec);
+
     FunctionValue bindFunction(AnyBlockValue spec, AnyBlockValue body);
 
     Value applySystemFunction(String name, Value argument);
@@ -30,6 +34,10 @@ public interface Maker {
     Optional<List<Value>> readValuesFrom(String source);
 
     AnyBlockValue readSource(String source);
+
+    default Optional<Value> readDate(String written) {
+        return Optional.empty();
+    }
 
     default Optional<ImageValue> paintGob(GobValue gob) {
         return Optional.empty();

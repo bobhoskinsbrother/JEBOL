@@ -7,6 +7,7 @@ import org.jebol.domain.value.AnyFunctionValue;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.BlockValue;
+import org.jebol.domain.value.ClosureValue;
 import org.jebol.domain.value.CommandValue;
 import org.jebol.domain.value.Context;
 import org.jebol.domain.value.ContextSlot;
@@ -53,6 +54,18 @@ public final class InterpreterMaker implements Maker {
     }
 
     @Override
+    public Context fillFields(Context fields, AnyBlockValue body) {
+        Binder.bindEachInPlace(body, fields, fields.listNamesItBinds());
+        evaluator.evaluateOrRaise(body, context);
+        return fields;
+    }
+
+    @Override
+    public void checkParameters(AnyBlockValue spec) {
+        FunctionSpec.readParametersIn(spec);
+    }
+
+    @Override
     public FunctionValue bindFunction(AnyBlockValue spec, AnyBlockValue body) {
         return Binder.bindFunctionsBody(spec, body, context);
     }
@@ -80,6 +93,11 @@ public final class InterpreterMaker implements Maker {
     @Override
     public Optional<List<Value>> readValuesFrom(String source) {
         return withoutEvaluating.readValuesFrom(source);
+    }
+
+    @Override
+    public Optional<Value> readDate(String written) {
+        return withoutEvaluating.readDate(written);
     }
 
     @Override
@@ -117,23 +135,22 @@ public final class InterpreterMaker implements Maker {
     private ObjectValue copyObject(ObjectValue prototype) {
         ObjectValue built = evaluator.makeFreshObjectWithin(context);
         Context fields = built.context();
-        prototype.context().slots().forEach(slot -> fields.register(
-                slot.spelling(), Binder.cloneAndRebind(
-                        slot.value(), Set.of(prototype.context()), fields)));
+        prototype.context().listEverySlot().forEach(slot -> fields.registerCopy(slot,
+                Binder.cloneAndRebind(slot.value(), Set.of(prototype.context()), fields)));
         return built;
     }
 
     private Value mergeObjects(ObjectValue prototype, ObjectValue other) {
         Context fields = Context.makeChildOf(context);
-        prototype.context().slots()
-                .forEach(slot -> fields.register(slot.spelling(), slot.value()));
-        other.context().slots()
-                .forEach(slot -> fields.register(slot.spelling(), slot.value()));
+        prototype.context().listEverySlot()
+                .forEach(slot -> fields.registerCopy(slot, slot.value()));
+        other.context().listEverySlot()
+                .forEach(slot -> fields.register(slot.spelling()).setBeneathAnyProtection(slot.value()));
 
         ObjectValue merged = new ObjectValue(fields);
         fields.pointItsOwnSelfAt(merged);
         Set<Context> sources = Set.of(prototype.context(), other.context());
-        fields.slots().forEach(slot -> fields.register(slot.spelling(),
+        fields.listEverySlot().forEach(slot -> slot.setBeneathAnyProtection(
                 Binder.cloneAndRebind(slot.value(), sources, fields)));
         return merged;
     }
@@ -142,7 +159,9 @@ public final class InterpreterMaker implements Maker {
     public AnyFunctionValue makeFunctionFrom(AnyFunctionValue prototype, AnyBlockValue spec) {
         List<Value> parts = spec.remaining();
         if (parts.isEmpty()) {
-            return prototype;
+            return prototype instanceof DefinedFunctionValue written
+                    ? Binder.cloneFunction(written)
+                    : prototype;
         }
         Value first = Lists.first(parts);
         Optional<AnyBlockValue> newSpecification = first instanceof AnyBlockValue given
@@ -151,15 +170,16 @@ public final class InterpreterMaker implements Maker {
         if (newSpecification.isEmpty() && !isWildcard(first)) {
             throw prototype.refuseAsPrototypeFor(spec);
         }
+        newSpecification.ifPresent(FunctionSpec::readParametersIn);
         Optional<Value> newBody = parts.size() > 1 ? Optional.of(parts.get(1)) : Optional.empty();
         if (newBody.isPresent() && !takesBody(prototype, newBody.get())) {
             throw prototype.refuseAsPrototypeFor(spec);
         }
         return switch (prototype) {
-            case DefinedFunctionValue written -> Binder.bindFunctionsBody(
+            case DefinedFunctionValue written -> makeSameKindAs(written, Binder.bindFunctionsBody(
                     newSpecification.orElseGet(() -> asBlock(written.spec())),
-                    newBody.map(this::asBlock).orElseGet(() -> asBlock(written.body())),
-                    written.closedOver());
+                    newBody.map(this::asBlock).orElseGet(() -> written.body().copyAsCode()),
+                    written.closedOver()));
             case NativeValue built -> newSpecification
                     .<AnyFunctionValue>map(given -> built.deriveWith(given, FunctionSpec.readParametersIn(given)))
                     .orElse(built);
@@ -207,6 +227,10 @@ public final class InterpreterMaker implements Maker {
                 makeFunctionFrom(operator.underlying(), BlockValue.of(List.of(specification))));
     }
 
+    private DefinedFunctionValue makeSameKindAs(DefinedFunctionValue prototype, FunctionValue made) {
+        return prototype instanceof ClosureValue ? made.asClosure() : made;
+    }
+
     private AnyBlockValue asBlock(Value half) {
         return half instanceof AnyBlockValue block
                 ? block
@@ -224,7 +248,7 @@ public final class InterpreterMaker implements Maker {
             made.startWith(octets);
             return made;
         }
-        if (!(spec instanceof AnyBlockValue written)) {
+        if (!(spec instanceof BlockValue written)) {
             throw Raised.of(EvaluationFailure.INVALID_ARG, spec);
         }
         made.startWith(BlockValue.of(evaluator.reduceLeavingSetWords(written)));

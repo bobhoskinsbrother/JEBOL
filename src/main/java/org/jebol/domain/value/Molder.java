@@ -1,7 +1,10 @@
 package org.jebol.domain.value;
 
+import org.jebol.domain.eval.EventPath;
+
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.math.RoundingMode;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -99,8 +102,9 @@ public final class Molder {
                     Optional.of(writeAsVector(vector, 1, true, vector.index()));
             case HashValue hash -> Optional.of(writeHashAsConstruct(hash));
             case ImageValue picture -> Optional.empty();
+            case GobValue gob -> Optional.empty();
             case TagValue tag when tag.storageLength() == 0 ->
-                    Optional.of("#(tag! " + moldText("") + ")");
+                    Optional.of("#(tag! " + moldText("") + moldedPosition(tag) + ")");
             case RebolSeries series when standsWithinNeverPastEndForBlockOrPath(series) > 1 ->
                     Optional.of("#(" + series.datatype().literalSpelling() + " "
                             + constructBodyOf(series) + " "
@@ -112,20 +116,24 @@ public final class Molder {
     }
 
     private static String writeHashAsConstruct(HashValue hash) {
-        String items = itemsBeforeEnd(hash.remaining()).stream()
-                .map(Molder::mold)
-                .collect(Collectors.joining(" "));
-        int position = standsWithinNeverPastEndForBlockOrPath(hash);
-        return "#(hash! [" + items + "]" + (position > 1 ? " " + position : "") + ")";
+        return "#(hash! " + renderLinedBetween("[", hash, "]") + positionPastHead(hash) + ")";
+    }
+
+    private static String positionPastHead(AnyBlockValue block) {
+        int position = standsWithinNeverPastEndForBlockOrPath(block);
+        return position > 1 ? " " + position : "";
     }
 
     private static String constructBodyOf(RebolSeries series) {
         return switch (series) {
             case AnyStringValue text -> moldText(text.head().text());
-            case AnyBlockValue block -> "[" + itemsBeforeEnd(block.head().remaining()).stream()
-                    .map(Molder::mold).collect(Collectors.joining(" ")) + "]";
+            case AnyBlockValue block -> renderWholeInSquareBrackets(block);
             default -> mold(series.head());
         };
+    }
+
+    private static String renderWholeInSquareBrackets(AnyBlockValue block) {
+        return renderLinedBetween("[", block.head(), "]");
     }
 
     /** Text for a person: strings unquoted, blocks without their brackets. */
@@ -142,12 +150,11 @@ public final class Molder {
      * layer of brackets the source never had.
      */
     public static String moldOnly(AnyBlockValue block) {
-        return Rendering.current().write(() -> renderLined(block, true, WITH_NO_BRACKETS));
+        Supplier<String> items = () -> renderLinedBetween("", block, "");
+        return Rendering.current().write(() -> Rendering.current().openValue(block.storage())
+                ? renderOpened(block.storage(), items)
+                : items.get());
     }
-
-    private static final boolean BETWEEN_BRACKETS = true;
-
-    private static final boolean WITH_NO_BRACKETS = false;
 
     private static String render(Value value, boolean forReading) {
         Rendering rendering = Rendering.current();
@@ -157,29 +164,33 @@ public final class Molder {
     }
 
     private static String renderNested(Value value, boolean forReading) {
-        if (forReading && Rendering.current().isEverythingOut()) {
-            Optional<String> construct = writeAsConstruct(value);
-            if (construct.isPresent()) {
-                return construct.orElseThrow();
-            }
-        }
         Object nesting = nestingKey(value);
-        if (nesting != null) {
-            Rendering rendering = Rendering.current();
-            if (!rendering.openValue(nesting)) {
-                return markAsAlreadyInsideItself(value);
-            }
-            String rendered = renderOne(value, forReading);
-            rendering.closeValue(nesting);
-            return rendered;
+        if (nesting == null) {
+            return renderConstructOrPlain(value, forReading);
         }
-        return renderOne(value, forReading);
+        return Rendering.current().openValue(nesting)
+                ? renderOpened(nesting, () -> renderConstructOrPlain(value, forReading))
+                : markAsAlreadyInsideItself(value);
+    }
+
+    private static String renderOpened(Object nesting, Supplier<String> rendering) {
+        String rendered = rendering.get();
+        Rendering.current().closeValue(nesting);
+        return rendered;
+    }
+
+    private static String renderConstructOrPlain(Value value, boolean forReading) {
+        Optional<String> construct = forReading && Rendering.current().isEverythingOut()
+                ? writeAsConstruct(value)
+                : Optional.empty();
+        return construct.orElseGet(() -> renderOne(value, forReading));
     }
 
     private static String markAsAlreadyInsideItself(Value value) {
         return switch (value) {
             case MapValue ignored -> "#[...]";
             case ObjectValue ignored -> openFor(ObjectValue.TYPE) + "[...]";
+            case HashValue ignored when Rendering.current().isEverythingOut() -> "#(hash! [...])";
             case AnyBlockValue block -> block.moldedWhenAlreadyInsideItself();
             default -> "...";
         };
@@ -217,7 +228,7 @@ public final class Molder {
             case AnyStringValue string -> forReading ? string.mold() : string.form();
             case BinaryValue binary -> renderBinary(binary, forReading);
             case ImageValue image -> renderImage(image, forReading);
-            case GobValue gob -> renderGob(gob, forReading);
+            case GobValue gob -> renderGob(gob);
             case VectorValue vector -> writeAsVector(
                     vector, vector.index(), forReading, 1);
             case AnyBlockValue block -> renderBlock(block, forReading);
@@ -273,7 +284,7 @@ public final class Molder {
 
     private static String renderStruct(StructValue struct, boolean forReading) {
         String layout = Rendering.current().isEverythingOut()
-                ? writePairsOverLines(struct.spec().declaration().remaining())
+                ? render(struct.spec().declaration(), true)
                 : Long.toString(struct.spec().identifier());
         return "#(struct! " + layout + " "
                 + writePairsOverLines(struct.readBody()) + ")";
@@ -318,11 +329,14 @@ public final class Molder {
         if (quantity == 0.0) {
             return 1 / quantity < 0 ? "-0" : "0";
         }
-        BigDecimal rounded = new BigDecimal(quantity)
-                .round(new MathContext(digits))
-                .stripTrailingZeros()
-                .movePointRight(PERCENT_MOVES_POINT_THIS_FAR);
+        BigDecimal rounded = roundToDigits(quantity, digits).movePointRight(PERCENT_MOVES_POINT_THIS_FAR);
         return renderRounded(rounded, digits, MINIMAL);
+    }
+
+    private static BigDecimal roundToDigits(double quantity, int digits) {
+        return new BigDecimal(quantity)
+                .round(new MathContext(digits, RoundingMode.HALF_EVEN))
+                .stripTrailingZeros();
     }
 
     private static boolean hasDigits(double quantity) {
@@ -379,9 +393,7 @@ public final class Molder {
             return minimal ? zero : zero + ".0";
         }
 
-        return renderRounded(new BigDecimal(quantity)
-                .round(new MathContext(digits))
-                .stripTrailingZeros(), digits, minimal);
+        return renderRounded(roundToDigits(quantity, digits), digits, minimal);
     }
 
     private static String renderRounded(
@@ -606,6 +618,10 @@ public final class Molder {
         return Rendering.current().writeBinariesInBase(base, written);
     }
 
+    public static <T> T findSystemPortsThrough(Function<String, Value> ports, Supplier<T> running) {
+        return Rendering.current().findSystemPortsThrough(ports, running);
+    }
+
     private static String moldBytes(byte[] whole) {
         byte[] octets = Arrays.copyOf(whole,
                 countBytesLimitAllows(whole.length));
@@ -743,12 +759,11 @@ public final class Molder {
         return out.append(')').toString();
     }
 
-    private static String renderLined(AnyBlockValue block, boolean forReading,
-                                      boolean betweenBrackets) {
+    private static String renderLinedBetween(String opens, AnyBlockValue block, String closes) {
         Rendering rendering = Rendering.current();
         boolean canBreakLines = !rendering.isOnOneLine();
-        StringBuilder out = new StringBuilder(
-                betweenBrackets ? block.opensWith() : "");
+        boolean betweenBrackets = !closes.isEmpty();
+        StringBuilder out = new StringBuilder(opens);
         int outer = rendering.linedDepth();
         boolean steppedIn = false;
         boolean somethingWritten = false;
@@ -765,7 +780,7 @@ public final class Molder {
                 out.append(' ');
             }
             somethingWritten = true;
-            out.append(render(items.get(at), forReading));
+            out.append(mold(items.get(at)));
         }
         rendering.changeLinedDepth(outer);
         if (!betweenBrackets) {
@@ -774,7 +789,7 @@ public final class Molder {
         if (canBreakLines && steppedIn) {
             out.append('\n').append(ONE_INDENT.repeat(outer));
         }
-        return out.append(block.closesWith()).toString();
+        return out.append(closes).toString();
     }
 
     private static List<Value> itemsBeforeEnd(List<Value> items) {
@@ -787,7 +802,7 @@ public final class Molder {
 
     private static String renderBlock(AnyBlockValue block, boolean forReading) {
         if (forReading && block.moldsInBrackets()) {
-            return renderLined(block, forReading, BETWEEN_BRACKETS);
+            return renderLinedBetween(block.opensWith(), block, block.closesWith());
         }
         String items = joinWithSpacesExceptAfterLines(block.remaining().stream()
                 .map(item -> render(item, forReading)).collect(Lists.snapshot()));
@@ -818,9 +833,8 @@ public final class Molder {
         }
         if (cannotReadBackAsPath(path, segments)) {
             return Rendering.current().writeEverythingOut(() -> "#("
-                    + path.datatype().literalSpelling() + " ["
-                    + segments.stream().map(Molder::mold).collect(Collectors.joining(" "))
-                    + "])");
+                    + path.datatype().literalSpelling() + " "
+                    + renderWholeInSquareBrackets(path) + positionPastHead(path) + ")");
         }
         return prefix + segments.stream()
                 .map(Molder::mold)
@@ -842,20 +856,14 @@ public final class Molder {
 
     private static String renderEvent(EventValue event) {
         boolean onSeparateLines = !Rendering.current().isOnOneLine();
-        List<Value> spec = event.moldSpec();
+        Map<String, Value> held = EventPath.readFields(event, Rendering.current().systemPorts());
         String fields = Rendering.current().writeOneLevelIn(() -> {
             StringBuilder written = new StringBuilder();
-            for (int at = 0; at < spec.size(); at++) {
-                boolean opensField = spec.get(at) instanceof SetWordValue;
-                if (onSeparateLines && opensField) {
-                    written.append(indentLineAsDeepAsWeAre());
-                } else if (at > 0) {
-                    written.append(' ');
-                }
-                Value shown = spec.get(at);
-                boolean quoted = shown instanceof WordValue;
-                written.append(quoted ? "'" : "").append(render(shown, ALWAYS_MOLDED));
-            }
+            held.forEach((field, value) -> written
+                    .append(onSeparateLines ? indentLineAsDeepAsWeAre() : EventPath.isFirstField(field) ? "" : " ")
+                    .append(field).append(": ")
+                    .append(value instanceof WordValue ? "'" : "")
+                    .append(render(value, ALWAYS_MOLDED)));
             return written.toString();
         });
         return openFor(EventValue.TYPE) + "[" + fields
@@ -887,14 +895,14 @@ public final class Molder {
                 + "]" + closedAfterTypeName();
     }
 
-    private static String renderGob(GobValue gob, boolean forReading) {
+    private static String renderGob(GobValue gob) {
         StringBuilder built = new StringBuilder(openFor(GobValue.TYPE)).append('[');
         List<Value> spec = gob.storage().moldSpec();
         for (int at = 0; at < spec.size(); at++) {
             if (at > 0) {
                 built.append(' ');
             }
-            built.append(render(spec.get(at), forReading));
+            built.append(render(spec.get(at), true));
         }
         return built.append(']').append(closedAfterTypeName()).toString();
     }
@@ -914,7 +922,7 @@ public final class Molder {
             return openFor(naming) + "[...]";
         }
         String rendered = forReading
-                ? openFor(naming) + "["
+                ? openFor(naming) + "[" + separateFromHiddenFirstField(object)
                         + moldFields(listFieldsOutsideSelf(object).collect(
                                 Collectors.toMap(ContextSlot::spelling,
                                         ContextSlot::value,
@@ -940,7 +948,7 @@ public final class Molder {
             return error.formAsRebolDoes();
         }
         Map<String, Value> fields = new LinkedHashMap<>();
-        for (String name : ErrorValue.FIELDS) {
+        for (String name : error.fieldNames()) {
             fields.put(name, error.readField(name).orElseGet(NoneValue::none));
         }
         return openFor(ErrorValue.TYPE) + "[" + moldFields(fields) + "]"
@@ -952,6 +960,12 @@ public final class Molder {
                 .sorted()
                 .map(Datatype::literalSpelling)
                 .collect(Collectors.joining(" "));
+    }
+
+    private static String separateFromHiddenFirstField(ObjectValue object) {
+        return Rendering.current().isOnOneLine()
+                && listFieldsOutsideSelf(object).findAny().isPresent()
+                && Lists.first(object.context().listEverySlot()).isHidden() ? " " : "";
     }
 
     private static String moldFields(Map<String, Value> fields) {

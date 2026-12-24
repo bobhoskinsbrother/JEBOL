@@ -40,6 +40,11 @@ public record RespecifiedNative(NativeValue original, AnyBlockValue spec, List<P
     }
 
     @Override
+    public boolean refusesProtectedTarget() {
+        return original.refusesProtectedTarget();
+    }
+
+    @Override
     public Optional<AnyBlockValue> ownSpec() {
         return Optional.of(spec);
     }

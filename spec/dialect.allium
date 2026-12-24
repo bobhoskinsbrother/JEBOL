@@ -177,6 +177,25 @@ rule AWordOutsideTheDialectIsLookedUp {
     ensures: the_argument_placed_is(what_the_word_holds)
 }
 
+-- With /IN the objects given are searched first, in the order they stand. A word
+-- or a path in that block may name an object, and what is no object is passed
+-- over. A word none of them holds is looked up as it is without /IN.
+rule InLooksAWordUpInTheObjectsFirst {
+    when: script_delects(run)
+    requires: run.searches_contexts
+    requires: some_argument_is_a_word_the_dialect_does_not_know(run)
+    ensures: the_argument_placed_is(what_the_first_object_holding_the_word_gives)
+}
+
+-- A mistake inside a paren or a path is raised as it is, not as DELECT's own.
+rule AnErrorInAnArgumentIsItsOwn {
+    when: script_delects(run)
+    requires: evaluating_an_argument_fails(run)
+    ensures:
+        run.conclusion = raised
+        run.error_id = the_error_the_argument_raised(run)
+}
+
 -- A paren is evaluated, so a dialect can carry a computed value.
 rule AParenArgumentIsEvaluated {
     when: script_delects(run)

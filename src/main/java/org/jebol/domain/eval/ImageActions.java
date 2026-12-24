@@ -3,7 +3,6 @@ package org.jebol.domain.eval;
 import org.jebol.domain.value.ImageModification;
 import org.jebol.domain.value.ImageStorage;
 import org.jebol.domain.value.ImageValue;
-import org.jebol.domain.value.PairValue;
 import org.jebol.domain.value.Value;
 
 import java.util.List;
@@ -23,11 +22,14 @@ public final class ImageActions extends SeriesActions {
 
     @Override
     public Value poke(Value position, Value written) {
-        int at = position instanceof PairValue
-                ? (int) picture.findPositionNamedBy(position, true)
-                : (int) position.asPosition();
-        ImagePath.write(picture, at, written);
+        ImagePath.writeThroughPath(picture, position, written);
         return written;
+    }
+
+    @Override
+    public Value clear() {
+        picture.storage().clearFrom(picture.index());
+        return picture;
     }
 
     @Override
@@ -38,11 +40,16 @@ public final class ImageActions extends SeriesActions {
     }
 
     @Override
+    public void moveItems(int fromIndex, int toIndex, int howMany) {
+        picture.storage().moveItems(fromIndex, toIndex, howMany);
+    }
+
+    @Override
     public Value complement() {
         ImageStorage flipped = ImageStorage.of(
                 picture.storage().wide(), picture.storage().high());
-        for (int pixel = 1; pixel <= picture.storage().length(); pixel++) {
-            int[] channels = picture.storage().readPixelAt(pixel);
+        for (int pixel = 1; pixel <= Math.min(picture.lengthFromHere(), flipped.length()); pixel++) {
+            int[] channels = picture.readPixelAt(pixel);
             flipped.setColourAt(pixel,
                     ~channels[0] & 0xFF, ~channels[1] & 0xFF, ~channels[2] & 0xFF);
             flipped.setAlphaAt(pixel, ~channels[3] & 0xFF);

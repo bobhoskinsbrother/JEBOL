@@ -408,6 +408,18 @@ rule SwitchComparesItsCasesAsValues {
     ensures: BranchTaken(branch: the_body_after_the_first_case_equal_to(subject))
 }
 
+-- Only a block runs. A paren or a path that CASE is given as a branch, from a
+-- word or a function, is its result as it stands: after `v: quote (1 + 1)`,
+-- `case [true :v]` is (1 + 1). SWITCH/DEFAULT with a paren or a path is none
+-- when no case matches.
+rule OnlyABlockRunsAsABranch {
+    when: EvaluateBranch(verb, branch)
+    requires: verb in {case, switch_default}
+    requires: not is_block(branch)
+
+    ensures: ResultIs(value: if verb = case: branch else: none)
+}
+
 -- SWITCH/ALL is run for what its branches do. The C discards each branch's
 -- value and ends in R_NONE, so a match returns none and only a miss with
 -- /DEFAULT returns a value, the default's.
@@ -450,7 +462,7 @@ rule UntakenBranchIsNotEvaluated {
 -- FORSKIP with a step of zero does not refuse. It runs the body at the same
 -- position, round after round, until the body breaks out -- `Loop_All` in the
 -- C has no check on the step, and a real 3.22.5 does exactly that. Over an
--- empty series it runs nothing and answers none, as it does for any step.
+-- empty series it runs nothing and gives none, as it does for any step.
 rule ForskipWithAStepOfZeroStaysWhereItIs {
     when: EvaluateCall(forskip, word, step, body)
     requires: step = 0
@@ -901,6 +913,23 @@ rule BindingABlockTouchesOnlyWhatTheContextHoldsItself {
         word_keeps_the_binding_it_had(word) when not holds_itself(target, word)
 }
 
+-- The walk starts at the head of the block given, whatever its position:
+-- `BLK_HEAD(blk)` for BIND and WITH, `VAL_BLK(word)` for IN. So
+-- `b: next [c c] bind b context [c: 5] reduce head b` is `[5 5]`. A block
+-- inside it is walked from its own position, and /COPY copies from the
+-- position on, so what stood before it is not in the answer. /SET and /NEW
+-- collect the words of the same stretch.
+rule BindingStartsAtTheHeadOfTheBlockGiven {
+    when: EvaluateCall(function, block, target)
+    requires: function in {bind, in_context, with}
+    requires: is_block(block) and not refinement_asked(copy)
+
+    ensures: for word in words_before_the_position_of(block):
+        word_is_bound_to(word, target) when holds_itself(target, word)
+    ensures: for word in words_before_the_position_of(blocks_inside(block)):
+        word_keeps_the_binding_it_had(word)
+}
+
 -- /ONLY says how far down that walk goes, and it is the only refinement that
 -- says so. The first line of the C's BIND is `flags = D_REF(4) ? 0 :
 -- BIND_DEEP`: every other refinement adds a flag and this one takes the deep
@@ -915,6 +944,17 @@ rule BindOnlyStaysAtTheTopLevelOfTheBlock {
         word_is_bound_to(word, target) when holds_itself(target, word)
     ensures: for word in the_words_below_the_top_level_of(block):
         word_keeps_the_binding_it_had(word)
+}
+
+-- /NEW and /SET go into maps and paths as well as blocks, and /NEW/SET adds
+-- every word. A word is bound from where it is added, so one that stands before
+-- it in the walk keeps the binding it had.
+rule BindAddsWordsAsItWalks {
+    when: EvaluateCall(bind, block, target)
+    requires: refinement_asked(new) or refinement_asked(set)
+
+    ensures: for word in the_words_added_by_the_walk(block):
+        word_is_bound_from_where_it_was_added(word, target)
 }
 
 -- /SET and /NEW add the words they find to the context as they walk, so how
@@ -1133,6 +1173,55 @@ rule ADerivedFunctionKeepsTheBehaviourUnlessANewBodyIsGiven {
     ensures: CallResult(value: a_function_that_does_what(original) does)
 }
 
+-- MAKE of a function reads the parameters before it looks at the body, so a
+-- wrong parameter is the error even where the body is wrong too:
+-- `make function! [[%f] 5]` is `bad-func-def` and `make function! [[x] 5]` is
+-- `bad-make-arg`. MAKE from another function does the same. The definition, the
+-- parameters and the body are blocks and nothing else, a paren included. They
+-- are read from their heads, though the definition must have two items left
+-- from its position: `make function! next [[x] [y] 5]` has the parameter x.
+rule AFunctionsParametersAreReadBeforeItsBody {
+    when: MakeFunctionFrom(definition)
+    requires: length_from_position(definition) >= 2
+    requires: has_a_wrong_parameter(first_from_head(definition))
+
+    ensures: MakeFailed(failure: error_about_parameters(first_from_head(definition)))
+}
+
+-- A type is named by a datatype, a typeset or a word. A word that has a value is
+-- looked up, whatever its name, and the value must be a datatype or a typeset:
+-- after `foo!: integer!`, `func [x [foo!]] [x]` takes integers. A word without a
+-- value must be the name of a datatype, or one of any-type! any-word! any-path!
+-- any-function! number! scalar! series! any-string! any-object! any-block!, with
+-- its mark. So [integer], [none] and [foo!] are `invalid-arg` naming the word,
+-- in a function's parameters, in MAKE TYPESET! and in ASSERT/TYPE.
+rule ATypeIsNamedByWhatItsWordHolds {
+    when: ReadTypeName(word)
+    requires: is_word(word)
+
+    ensures:
+        TypeNamed(type:
+            if has_a_value(word): the_datatype_or_typeset_in(word)
+            else: the_type_known_by_name(word))
+}
+
+-- A function made from another without a body of its own has a copy of the
+-- body, text and blocks inside it included, and so has one made by COPY. After
+-- `f: func [c] [append "" c] g: copy :f`, `f 1 g 2` is "2". The new function is
+-- not the same as the old one nor equal to it, and one made from a closure is
+-- a closure. `make :f []` is a copy too.
+--
+-- COPY/DEEP of a block shares the functions the block holds. COPY/TYPES with
+-- `function!` or `closure!` copies them.
+rule ACopiedFunctionHasABodyOfItsOwn {
+    when: EvaluateCall(copies_a_function, original)
+    requires: is_function(original) or is_closure(original)
+
+    ensures: CallResult(datatype: datatype_of(original))
+    ensures: the_body_is_copied_with_what_is_inside(original)
+    ensures: the_answer_is_not(same_as: original)
+}
+
 rule ADerivedBuiltInReadsAsItsOwnSpecificationRatherThanTheOriginals {
     when: EvaluateCall(spec_of, derived)
     requires: was_derived_from_a_built_in(derived)
@@ -1162,6 +1251,22 @@ rule BodyOfAnswersADeepCopyOfTheBody {
 
     ensures: CallResult(value: a_deep_copy_of_the_body_of(subject))
     ensures: the_function_body_is_unchanged_by_mutating(the_answer)
+}
+
+-- SPEC-OF gives a copy in the same way, of a native's specification too, so
+-- `same? spec-of :append spec-of :append` is false.
+--
+-- The words in what SPEC-OF, BODY-OF and WORDS-OF give are bound to nothing,
+-- at every depth: `Unbind_Block(VAL_BLK(value), TRUE)`. So `do body-of :f` is
+-- `not-defined`, naming the first word it reaches.
+rule WhatIsReadFromAFunctionIsBoundToNothing {
+    when: EvaluateCall(reflector, subject)
+    requires: reflector in {spec_of, body_of, words_of}
+    requires: is_function(subject) or is_closure(subject)
+
+    ensures: for word in words_at_every_depth_of(the_answer):
+        word_is_unbound(word)
+    ensures: the_function_is_unchanged_by_mutating(the_answer)
 }
 
 -- MAKE from a native or an action prototype refuses a body. A native's
@@ -1547,10 +1652,66 @@ rule PokingABitsetAnswersTheSetItChanged {
 -- A path reads one bit of a bitset and answers a logic. A character the set
 -- does not hold answers false and never none, which matters because the two
 -- look alike in a condition and part company under NONE?.
+--
+-- The selector is anything FIND takes from a set, so `b/("ab")` and
+-- `b/([#"a" - #"z"])` ask about several characters at once.
 rule ReadingABitOfASetAnswersALogic {
     when: EvaluatePath(target, selector)
-    requires: is_bitset(target) and is_char(selector)
-    ensures: PathResult(value: target.holds(selector))
+    requires: is_bitset(target)
+    ensures: PathResult(value: holds_all_of(target, selector))
+}
+
+-- What names bits: a character, a whole number, the characters of any string,
+-- the octets of a binary, each octet as a character, and a block of those.
+-- `append charset "xy" #{41}` adds the letter A. Anything else is
+-- `invalid-type` with its datatype, and a number below 0 or past 32 bits is
+-- `out-of-range` naming it. APPEND, INSERT, POKE, REMOVE and a write through a
+-- path all read it this way: `Set_Bits` in t-bitset.c.
+--
+-- In a block:
+--
+--     a number or a character, `-` and another of the same kind name the run
+--         between them; a run written backwards is `past-end`, naming its end
+--     only the word `-` makes a run, not `'-` or `-:`
+--     a binary, with the word `bits` before it or without, is octets of the
+--         set itself, which are added whatever the call was to do, so
+--         `remove/key b [#{FF}]` adds eight bits
+--     the word `not` at the head makes the set a complemented one
+--     anything else is `invalid-arg` naming the whole block, or for a write
+--         through a path `bad-path-set`
+--
+-- What came before the value refused has been written.
+rule ABlockWrittenIntoASetIsReadValueByValue {
+    when: EvaluateCall(verb, target, named)
+    requires: is_bitset(target) and is_any_block(named)
+    requires: verb in {append, insert, poke, remove}
+
+    ensures: if first_of(named) = the_word_not:
+        target.is_complemented = true
+    ensures: for value in the_values_before_one_that_names_no_bits(named):
+        the_bits_named_by(value) = written
+    ensures: if has_one_that_names_no_bits(named):
+        CallFails(error: invalid_arg, about: named)
+}
+
+-- FIND, PICK and a path ask whether the set holds all of what is named, and
+-- FIND/ANY whether it holds any of it. A block is read value by value until the
+-- answer is known, so a value past that point is not looked at.
+--
+-- FIND/ANY of a block that runs out with nothing found answers true, and so
+-- does one of an empty block: `Check_Bits` ends in `return TRUE` for both ways
+-- of asking. FIND/ANY of a string that holds nothing found answers false.
+--
+-- A ref, `not` and `bits` in the block are refused here with their datatype,
+-- though APPEND takes them.
+rule AskingASetAboutABlockReadsItValueByValue {
+    when: EvaluateCall(verb, target, named)
+    requires: is_bitset(target) and is_any_block(named)
+    requires: verb in {find, pick}
+
+    ensures: CallResult(value: if refinement_asked(any):
+            any_value_is_held(target, named) or no_value_is_held(target, named)
+        else: every_value_is_held(target, named))
 }
 
 -- Writing a bit minds the complement flag, and the flag inverts what true
@@ -1561,7 +1722,7 @@ rule ReadingABitOfASetAnswersALogic {
 -- to leave out and hard to notice.
 rule WritingABitOfAComplementedSetInvertsIt {
     when: EvaluateSetPath(target, selector, written)
-    requires: is_bitset(value_of(target)) and is_char(selector)
+    requires: is_bitset(value_of(target))
     ensures: SetPathResult(
         octet_set: if value_of(target).is_complemented:
                 not written.is_truthy
@@ -4124,6 +4285,28 @@ rule WakeUpAsksOnePortAndOnlyTrueCounts {
         CallResult(value: the_awake_function_answered_the_logic_true())
 }
 
+-- Before it asks, WAKE-UP brings the port up to date: `if (IS_NATIVE(val))
+-- Do_Port_Action(D_ARG(1), A_UPDATE);`. So a checksum port's `data` holds the
+-- digest so far when its AWAKE runs, and a port whose UPDATE is refused, as a
+-- file's or a folder's is, cannot be woken.
+rule WakeUpUpdatesThePortBeforeItAsks {
+    when: EvaluateCall(wake_up, target, happening)
+    requires: scheme_of(target) in {file, dir, checksum, crypt}
+
+    ensures:
+        if update_is_refused(target): CallFails(the_refusal_of_update(target))
+        else: the_awake_function_runs_after_update(target)
+}
+
+-- UPDATE of a checksum port that is not open is none, as READ of one is.
+rule UpdatingAClosedChecksumPortIsNone {
+    when: EvaluateCall(update, target)
+    requires: scheme_of(target) = checksum
+    requires: not is_open(target)
+
+    ensures: CallResult(value: none)
+}
+
 -- A port that has nobody listening is not something to wait for, so it counts
 -- as woken the moment anything happens to it.
 rule WaitingOnAPortWithNoAwakeFunctionEndsAtOnce {
@@ -4479,6 +4662,33 @@ rule WaitingOnAPortWithNoLengthWaitsUntilWoken {
     requires: names_a_port(waited_on)
     requires: not there_is_a_length_among(waited_on)
     ensures: CallResult(value: the_first_port_an_awake_function_woke())
+}
+
+-- WAIT of none is the C's wait for all windows: it hands every event to its
+-- port and goes on until the run is stopped. A block with something in it and
+-- no length waits in the same way, whatever the something is: `Wait` counts
+-- each value that is not a port as one still to come. An empty block has
+-- nothing to wait for.
+rule WaitingForNothingInParticularGoesOnUntilTheRunIsStopped {
+    when: EvaluateCall(wait, waited_on)
+    requires: is_none(waited_on) or is_block_holding_something(waited_on)
+    requires: not there_is_a_length_among(waited_on)
+    requires: not names_a_port(waited_on)
+    ensures: the_wait_ends_when(the_run_is_stopped())
+}
+
+rule WaitingOnAnEmptyBlockReturnsNoneAtOnce {
+    when: EvaluateCall(wait, waited_on)
+    requires: is_empty_block(waited_on)
+    ensures: CallResult(value: none)
+}
+
+-- A length is a whole number, a decimal or a time. A percent is a number to
+-- the argument's type and to nothing else.
+rule APercentIsNoLengthToWait {
+    when: EvaluateCall(wait, waited_on)
+    requires: is_percent(waited_on)
+    ensures: CallFails(error: invalid_arg, about: waited_on)
 }
 
 -- A cipher port encrypts what is written to it, `crypt://`.
@@ -5209,6 +5419,25 @@ rule AnImageIsFilledByBytesOrByOneColour {
 
     ensures: the_bytes_are_read_three_to_a_pixel_where_it_is_a_run()
     ensures: the_colour_paints_every_pixel_where_it_is_one_colour()
+}
+
+-- An image made from an image is a copy of what stands from its position. MAKE
+-- of an image with none or with an empty block copies it the same way.
+rule AnImageMadeFromAnImageIsACopy {
+    when: MakeValue(image, specification)
+    requires: is_an_image(specification)
+
+    ensures: the_pixels_are_copied_from_its_position(specification)
+}
+
+-- A vector is not made from a vector: COPY does that. A binary fills it, one too
+-- short for the numbers asked for its first bytes and the rest with zeros. Any
+-- name asked of a vector with nothing in it is none.
+rule AVectorIsNotMadeFromAVector {
+    when: MakeValue(vector, specification)
+    requires: is_a_vector(specification)
+
+    ensures: MakeFails(error: bad_make_arg)
 }
 
 -- A position may follow the colour bytes, counted from one the way every
@@ -6592,6 +6821,9 @@ rule TheTrigonometricAndLogarithmicFamilyTakesANumberAlone {
 -- block and a money are. JEBOL's own declaration of the two let a percent in
 -- until 2026-10-15; Rebol's catalogue spec always refused it, so a script
 -- never saw the difference, but the surface JEBOL reports did.
+--
+-- Each multiplies before it divides, which settles the last digit:
+-- `to-radians to-radians 180` is 0.054831135561607541 in full.
 rule ToDegreesAndToRadiansTakeAnIntegerOrADecimal {
     when: EvaluateCall(function, argument)
     requires: function in {to_degrees, to_radians}
@@ -6822,9 +7054,20 @@ rule SevenDatatypesMakeAMoney {
     ensures: MakeResult(is_money: true)
 }
 
+-- A decimal with no digits is a money of $0.0001, and minus infinity of
+-- -$0.0001. R3 writes the decimal as text and reads the text as an amount; an
+-- infinity is written `1#INF`, and that reads as a one and a place.
+rule ADecimalWithNoDigitsIsASmallMoney {
+    when: EvaluateMake(money, source)
+    requires: is_decimal(source) and not is_finite(source)
+    ensures: MakeResult(amount: if source < 0: -0.0001 else: 0.0001)
+}
+
 -- An issue is refused on purpose. It looks like the obvious way to write a
 -- money in hexadecimal, and Rebol removed the support rather than never
--- having had it, so the refusal is a decision and not a gap.
+-- having had it, so the refusal is a decision and not a gap. A string is the
+-- one kind of text that makes a money, a tuple or a pair: a file, tag, email,
+-- url or ref is refused the same way.
 rule MakingAMoneyFromAnythingElseIsRefused {
     when: EvaluateMake(money, source)
     requires: not (is_integer(source) or is_decimal(source) or is_percent(source)
@@ -7334,15 +7577,58 @@ rule NotANumberInsideAnotherValueIsAlwaysEqual {
 -- `pickz b 1` are different items, and neither spelling is wrong. Code
 -- that mixes them is off by one in a way that reads as correct.
 --
--- ATZ clamps rather than raising. A position past the tail gives the
--- tail and a negative one gives the head, so `atz [1 2 3] 4` is the
--- empty tail and `atz [1 2 3] -1` is the whole series. That is the same
--- clamping SKIP does, and it is why neither of them has an out-of-range
--- failure.
+-- ATZ counts from where the series stands, as AT does, and clamps rather
+-- than raising. A position past the tail gives the tail and one before the
+-- head gives the head, so `atz [1 2 3] 4` is the empty tail,
+-- `atz [1 2 3] -1` is the whole series, and `atz tail [1 2 3] -1` is [3].
 rule ZeroBasedPositionsClampAtBothEnds {
     when: EvaluateAtz(series, position)
     ensures: SeriesPosition(
-        index: clamp(position, 0, series.length))
+        index: clamp(series.index + position, 1, series.storage_length + 1))
+}
+
+-- SKIP moves by the count. AT has no position zero, so the count's own number
+-- less one is the move when it is above zero, and the count itself when it is
+-- not: `at tail [1 2 3] 0` is the tail and `at tail [1 2 3] -1` is [3].
+rule AtAndSkipMoveFromWhereTheSeriesStands {
+    when: EvaluateCall(verb, series, offset)
+    requires: verb in {at, skip}
+    requires: not is_pair(offset)
+
+    ensures: the_move =
+        if verb = at and the_offset_counted(at) > 0: the_offset_counted(at) - 1
+        else: the_offset_counted(verb)
+    ensures: SeriesPosition(
+        index: clamp(series.index + the_move, 1, series.storage_length + 1))
+}
+
+-- Every position and every count of values is read as a number of 32 bits:
+-- AT, ATZ, SKIP, PICK, POKE, a path's number, /PART, /SKIP, /SIZE, /DUP, the
+-- step of FOR and FORSKIP. One past either end of that range raises
+-- out-of-range naming it, and is never cut to fit.
+rule ACountPastThirtyTwoBitsIsRefused {
+    when: ACountIsRead(given)
+    requires: is_number(given)
+    requires: truncated(given) < -2147483648 or truncated(given) > 2147483647
+
+    ensures: CallFails(error: out_of_range, about: given)
+}
+
+-- A negative /PART takes the values before the one the series stands at, as
+-- far back as its head, and the work starts there: `sort/part tail b -2` sorts
+-- the last two. It is one rule for COPY, TAKE, REMOVE, CHANGE, SORT, REVERSE,
+-- APPEND and INSERT.
+--
+-- FIND and SELECT only borrow the length: they start where the series stands and
+-- look through as many values as the count would have gone back over. So
+-- `find/part at [1 2 3 4 5 6] 4 5 -2` finds the 5, and does not find a 3.
+rule ANegativePartCountsBack {
+    when: APartIsMeasured(verb, series, count)
+    requires: count < 0
+    requires: verb not in {find, select}
+
+    ensures: the_part_starts_at(max(1, series.index + count))
+    ensures: the_part_is_long(min(-count, series.index - 1))
 }
 
 -- AT and SKIP read their offset the way every native that takes a count
@@ -7350,20 +7636,19 @@ rule ZeroBasedPositionsClampAtBothEnds {
 -- towards zero, so `skip s 1.9` moves one.
 --
 -- And a logic, where true counts one and false counts two. That is not a
--- typo. The C is `n = (VAL_LOGIC(val) ? 1 : 2)`, so `skip [1 2 3] false` is
--- [3] and `at [1 2 3] false` is [2 3], while the same calls with true move
--- one and none respectively. No reading of "false means nothing" or "false
--- means zero" gives that, and nothing in the language explains it; it is
--- behaviour to reproduce rather than to rationalise, and it is the sort of
--- thing an implementation quietly gets wrong because the sensible answer
--- looks obvious.
+-- typo: it is what makes `pick [1 2] test` choose between two values. AT takes
+-- one off a count above zero, as it always does, and SKIP takes one off a
+-- logic, so `at [1 2 3] false` and `skip [1 2 3] false` are both [2 3] and
+-- the same calls with true do not move. ATZ takes nothing off, so
+-- `atz [1 2 3] false` is [3].
 rule AnOffsetCountsAnIntegerATruncatedNumberOrALogic {
     when: EvaluateCall(verb, series, offset)
-    requires: verb in {at, skip}
+    requires: verb in {at, atz, skip}
     requires: is_number(offset) or is_logic(offset)
 
     ensures: the_offset_counted(verb) =
-        if is_logic(offset): (if offset: 1 else: 2)
+        if is_logic(offset) and verb = skip: (if offset: 0 else: 1)
+        else if is_logic(offset): (if offset: 1 else: 2)
         else: truncated(offset)
 }
 
@@ -7797,6 +8082,48 @@ rule MakingFromAnErrorWithAStringGivesAUserError {
     requires: is_string(message)
 
     ensures: CallResult(value: a_user_error_whose_first_argument_is(message))
+}
+
+-- MAKE ERROR! of an object or of another error copies its fields, those the
+-- script added and `near` and `where` included, and the error's code is read
+-- again from its type and id. The copy is deep, so changing one error's argument
+-- leaves the other's.
+rule AnErrorMadeFromAnObjectOrAnErrorKeepsItsFields {
+    when: EvaluateCall(make, error_datatype, spec)
+    requires: is_object(spec) or is_error(spec)
+    requires: the_catalogue_has(the_type_and_id_named_by(spec))
+
+    ensures: CallResult(value: an_error_with(copies_of(the_fields_of(spec))))
+}
+
+-- The block an error is made from is run with only the error's own fields bound to
+-- it. A set-word of another name sets the script's own word and adds no field.
+rule AnErrorsBlockSetsNoOtherField {
+    when: EvaluateCall(make, error_datatype, spec)
+    requires: is_block(spec)
+
+    ensures:
+        for word in the_set_words_of(spec):
+            if word not in {code, type, id, arg1, arg2, arg3, near, where}:
+                the_scripts_own_word_is_set(word)
+}
+
+-- TO with an error value, and not the datatype, as its first argument is refused.
+rule AnErrorValueIsNoTargetForTo {
+    when: EvaluateCall(to, target, given)
+    requires: is_error(target)
+
+    ensures: CallFails(error: bad_make_arg, about: error_datatype)
+}
+
+-- Two errors are equal when all their fields are, as two objects are. An error
+-- never equals the object made from it, and is the same as nothing but itself.
+rule ErrorsAreComparedByTheirFields {
+    when: EvaluateComparison(request)
+    requires: request.operation in {equal, strict_equal}
+    requires: is_error(request.left) and is_error(request.right)
+
+    ensures: CallResult(value: the_fields_are_equal(request.left, request.right, request.operation))
 }
 
 -- Opening a plain file that is not there raises cannot-open, and the file
@@ -8330,6 +8657,13 @@ rule RemovingFromABitsetClearsTheStoredBits {
 -- catch, while one that only subtracts two numbers would not. The C's
 -- Compare_Call sets a char for a single element and a string-or-binary
 -- sub-series for a whole record.
+--
+-- The comparator is called with the later value first. A logic means the same
+-- in every series: true where the later one belongs before the other. A whole
+-- number or a decimal does not. In a block a positive one says so, and in a
+-- string or a binary a negative one: `func [a b] [(to integer! a) - to integer!
+-- b]` sorts "cab" to "abc" and a block of the same characters to c, b, a. Any
+-- other answer, a percent and money among them, leaves the two as they stand.
 
 -- Resolved against a real R3: PROTECT on an object protects its fields,
 -- so assigning through a path into it raises locked_word exactly as
@@ -8394,8 +8728,9 @@ rule RemovingFromABitsetClearsTheStoredBits {
 
 -- Resolved against a real R3: ++ and -- step an integer, a character, a
 -- decimal and a series, and refuse everything else with invalid-arg naming
--- the word. FORALL and FORSKIP refuse a word that holds no series with
--- invalid-arg naming what it holds.
+-- the word, a gob among them. FORALL and FORSKIP refuse a word that holds no series with
+-- invalid-arg naming what it holds, and a hash, a gob and a bitset are
+-- refused with it.
 
 -- Resolved against a real R3: AJOIN drops an unset as well as a none when
 -- /ALL is absent, so both vanish from the joined text. The C forms each
@@ -8615,17 +8950,54 @@ rule LookingForAnEmptyRunFindsNothing {
 --
 -- /HEAD or /TAIL says which end to work on; /ALL and /WITH say to work
 -- everywhere. Asking for one of each leaves nothing coherent to do, so
--- `trim/head/all` and `trim/tail/with` are refused. /AUTO is not in that
--- quarrel and `trim/auto/tail` is a perfectly ordinary call.
+-- `trim/head/all` and `trim/tail/with` are refused, and so are /LINES and
+-- /AUTO beside either of /ALL and /WITH. /AUTO goes with /TAIL and with
+-- nothing else.
 --
 -- /WITH, /AUTO and /LINES are about text, so a binary or a block refuses
 -- all three. /HEAD, /TAIL and /ALL still work on both: a binary drops
--- zero bytes and a block drops nones, which is the same idea as dropping
--- spaces.
+-- zero bytes, and a block drops each none and each unset.
 --
--- Ten of the fourteen TRIM assertions in the suite are these two rules and
--- nothing else, which is what a refinement combination nobody checked
--- looks like from the outside.
+-- The refinements are looked at before the value of /WITH is, so
+-- `trim/head/with "a" -1` is bad-refines and `trim/with "a" -1` is
+-- out-of-range.
+rule TrimRefusesRefinementsThatDisagree {
+    when: EvaluateCall(trim, subject)
+    requires: is_any_string(subject)
+    requires:
+        (refinement_asked(all) or refinement_asked(with))
+            and (refinement_asked(head) or refinement_asked(tail)
+                or refinement_asked(lines) or refinement_asked(auto))
+        or refinement_asked(auto) and (refinement_asked(head) or refinement_asked(lines))
+
+    ensures: CallFails(error: bad_refines)
+}
+
+-- What counts as white is every character up to a space but the null and the
+-- escape. So a form feed goes, and a no-break space, or any other space past
+-- ASCII, stays. /ALL alone takes out four: the space, the tab, the line feed
+-- and the carriage return. At the ends of each line inside the text only spaces
+-- and tabs go.
+rule TrimTakesOutWhiteCharacters {
+    when: EvaluateCall(trim, subject)
+    requires: is_any_string(subject)
+    requires: not refinement_asked(with)
+
+    ensures: taken_out(character) implies
+        if refinement_asked(all): character in {space, tab, line_feed, carriage_return}
+        else: codepoint(character) >= 1 and codepoint(character) <= 32 and character != escape
+}
+
+-- An object or a module trimmed is a new one of the same kind, without the
+-- fields that hold none or unset. A trimmed module keeps its header. An error
+-- trimmed is an object, because an error has all of its fields; in R3 it ends
+-- the script without a word.
+rule TrimmingFieldsLeavesOutTheEmptyOnes {
+    when: EvaluateCall(trim, subject)
+    requires: is_object(subject) or is_module(subject)
+
+    ensures: CallResult(value: a_new_one_with(fields_holding_something(subject)))
+}
 
 -- Resolved against a real R3: seven more refinements, found by comparing
 -- the whole library against the binary rather than by reading failures.
@@ -8636,6 +9008,12 @@ rule LookingForAnEmptyRunFindsNothing {
 -- ones, and a change through either is visible through both. It combines
 -- with /PART: `copy/part/deep` takes the first few and copies those
 -- deeply.
+--
+-- What it copies inside is every string, binary, block and map. A bitset, an
+-- image, a vector, an object, a port and a function are shared with the
+-- original unless /TYPES names them: after
+-- `x: copy/deep b: reduce [make bitset! 8]`, `same? first x first b` is true.
+-- A series inside is copied whole and keeps its position.
 --
 -- TAKE/DEEP is the same distinction, and it reaches the /PART take as well
 -- as the single-item one. Without /DEEP the taken block holds the very same
@@ -8831,12 +9209,36 @@ rule ChangingCaseOfAnythingElseIsRefused {
 -- of it. A CONTINUE caught where BREAK is would end the loop, which makes
 -- the two words the same.
 --
--- A round that was cut short answers none, so a loop whose last round
--- continued answers none rather than whatever the round before it left.
+-- A round that was cut short gives unset, so a loop whose last round
+-- continued gives unset rather than whatever the round before it left. MAP-EACH
+-- adds nothing for such a round, and REMOVE-EACH keeps what the round read.
 --
 -- Either may sit several blocks deep inside the body, which is why both
 -- are thrown rather than returned: every step in between would otherwise
 -- have to carry the news back.
+rule ARoundCutShortGivesUnset {
+    when: ContinueIsReached(round)
+    ensures: RoundResult(value: unset)
+}
+
+-- UNTIL's body is its own test. A CONTINUE in it has given nothing to test, so
+-- the body runs again.
+rule ContinueInUntilRunsTheBodyAgain {
+    when: ContinueIsReached(round)
+    requires: round.loop = until
+
+    ensures: the_body_runs_again(round)
+}
+
+-- In the condition of WHILE a CONTINUE counts as a condition that was met: the
+-- body runs.
+rule ContinueInWhilesConditionRunsTheBody {
+    when: ContinueIsReached(round)
+    requires: round.loop = while
+    requires: is_in_the_condition(round)
+
+    ensures: the_body_runs(round)
+}
 
 -- Resolved against a real R3: /ANY reads the needle as a shape rather
 -- than as text to find. A question mark stands for one character and a
@@ -8976,6 +9378,10 @@ rule ChangingCaseOfAnythingElseIsRefused {
 -- shared path -- so the first function stops working the moment the second is
 -- made. That is Rebol's own issue 217, and it is a test of COMPOSE rather
 -- than of MAKE.
+--
+-- Only a block or a map is composed. A paren, a hash, a path or a word comes back
+-- as it was, `compose quote (a (1 + 1))` being (a (1 + 1)). Given to /INTO it is
+-- put in whole, but a word or a path goes in as what it holds, as in REDUCE/INTO.
 rule ComposeDeepCopiesTheBlockShapesItDoesNotRebuild {
     when: EvaluateCall(compose, template)
     requires: refinement_asked(deep)
@@ -9086,8 +9492,47 @@ rule ComposeDeepCopiesTheBlockShapesItDoesNotRebuild {
 --
 -- The body may move the counter, and the next position is taken from wherever
 -- the counter then sits rather than from where the loop would have put it.
--- That is what lets a body skip ahead or repeat a position, and it is the
--- same re-reading FOR does for an integer counter a body reassigned.
+-- That is what lets a body skip ahead or repeat a position. It is so for every
+-- FOR and REPEAT, whatever they count.
+rule TheNextRoundCountsFromWhereTheBodyLeftTheCounter {
+    when: RoundEnds(loop, counter)
+    requires: loop.native in {for_loop, repeat}
+    requires: datatype_of(counter) = the_datatype_counted(loop)
+
+    ensures: the_next_value(loop) = counter + the_step(loop)
+}
+
+-- A body that puts something else in the counter ends the loop with an error,
+-- which names the datatype it found. Walking a series, it names the value.
+rule ACounterOfAnotherKindIsRefused {
+    when: RoundEnds(loop, counter)
+    requires: loop.native in {for_loop, repeat}
+    requires: datatype_of(counter) != the_datatype_counted(loop)
+
+    ensures: CallFails(error: invalid_type,
+        about: if walks_a_series(loop): counter else: datatype_of(counter))
+}
+
+-- FOR with three pairs walks a grid as REPEAT does, across and then down, with
+-- a step of its own for each: `for x 1x1 3x2 2x1 [...]` sets x to 1x1, 3x1, 1x2
+-- and 3x2.
+rule ForWithPairsWalksAGrid {
+    when: EvaluateCall(for_loop, word, start, end, step, body)
+    requires: is_pair(start) and is_pair(end) and is_pair(step)
+
+    ensures: the_word_takes_each_cell(from: start, to: end, by: step, across_first: true)
+}
+
+-- The step of a series walk is read before its end, and both as 32-bit numbers.
+-- An end below one is out-of-range; one past the tail stops at the tail, where
+-- the body runs once more with the empty series.
+rule ForOverASeriesEndsNoLaterThanItsTail {
+    when: EvaluateCall(for_loop, word, start, end, step, body)
+    requires: is_series(start)
+
+    ensures: the_word_takes_each_position_of(start,
+        from: start.index, to: min(the_place(end), start.storage_length + 1))
+}
 
 -- Resolved against a real R3: REPEAT over a pair walks a two-dimensional
 -- grid. A count of N by M runs the counter across then down: the across half,
@@ -9106,19 +9551,28 @@ rule ComposeDeepCopiesTheBlockShapesItDoesNotRebuild {
 -- before.
 
 -- REPEAT also takes a series and a decimal count, as the C does. A series is
--- walked the way FOR walks one, from where it stands to its tail, so `repeat
--- x "abc"` sets x to "abc", "bc" and "c". A decimal count drops its fraction
--- and counts from one, so `repeat x 2.7` runs twice. A real 3.22.5 answers
--- the same; ForAndRepeatFromTheSourceTest covers both.
+-- walked the way FOR walks one, from where it stands to its last value, so
+-- `repeat x "abc"` sets x to "abc", "bc" and "c". An empty series is the
+-- exception: its body runs once, with the empty series. A decimal count drops
+-- its fraction and counts from one, so `repeat x 2.7` runs twice. LOOP drops it
+-- too.
 rule RepeatWalksASeriesAndDropsADecimalsFraction {
     when: EvaluateCall(repeat, word, count, body)
     requires: is_series(count) or is_decimal(count)
 
     ensures:
         if is_series(count):
-            the_word_takes_each_position_of(count, from: count.index, to: the_tail_of(count))
+            the_word_takes_each_position_of(count,
+                from: count.index, to: max(1, count.storage_length))
         else:
             the_word_counts_from_one_to(truncated(count))
+}
+
+rule LoopDropsADecimalsFraction {
+    when: EvaluateCall(loop, count, body)
+    requires: is_decimal(count) or is_percent(count)
+
+    ensures: the_body_runs(max(0, truncated(count)))
 }
 
 -- Resolved: there are three ways out and each stops somewhere different.
@@ -9282,6 +9736,11 @@ rule TheTypeWordKeepsTheSpellingItWasGiven {
 -- a/2/6. The C declares the target any-block! and the two INTO natives share
 -- that, which is why filling a path from one and not the other would be a
 -- difference no caller asked for.
+--
+-- A value that is neither a block nor a paren goes in as it is, but a word or a
+-- path given to /INTO goes in as what it holds: after `a: 5`,
+-- `reduce/into 'a b` puts 5 in b, where `reduce 'a` is the word. A function is
+-- put in and not called, and a word without a value puts in unset.
 
 -- Resolved against a real R3: ++ and -- step a character as readily as a
 -- number, so `a: #"a"` then `++ a` answers #"a" and leaves a holding
@@ -9303,7 +9762,9 @@ rule TheTypeWordKeepsTheSpellingItWasGiven {
 -- the double they are, big-endian, rather than as text or as a number to
 -- be scaled. `to decimal! #{3FD3333333333333}` is 0.3, and the pattern
 -- for an infinity or a NaN gives that. A binary shorter than eight bytes
--- is read right-aligned, so #{01} is the smallest subnormal there is.
+-- is read right-aligned, so #{01} is the smallest subnormal there is. Of a
+-- longer one only the first eight bytes are read, and TO INTEGER! does the
+-- same: `to integer! #{010203040506070809}` is 72623859790382856.
 --
 -- TO BINARY! of a decimal is the same thing backwards: `to binary! 0.3`
 -- is #{3FD3333333333333}. The pair is how a test suite pins floating
@@ -9623,6 +10084,26 @@ rule TrimTakesEverySeriesAndRefusesLater {
 -- is ahead answers none for every such call, and measuring the match
 -- from the position rather than from the head gives a negative offset.
 -- `find/any/reverse tail "abcdabcd" "?c"` is "bcd".
+--
+-- Read from Find_Str_Str_Any, which decides more than those cases show:
+--
+--   * A pattern that begins with a star is found at the head of the series,
+--     whatever position was searched from: `find/any skip "abcabc" 3 "*b"` is
+--     the whole string.
+--   * A star at the end of the pattern must still have a character to stand
+--     for, so `find/any "abc" "abc*"` is none and `find/any "abcd" "abc*"` is
+--     "abcd".
+--   * Looking backwards, a star at the end of the pattern is found where the
+--     match starts, also under /TAIL.
+--   * Once a star has been passed and the next character of the pattern is not
+--     in what is left, nothing further on is tried.
+--   * A mismatch after a star goes back to the star. Minding case, or where
+--     either character is past 2E00, the character that follows the star is
+--     then taken to match whatever stands there: `find/any/case "aXYZb" "a*Yb"`
+--     is found.
+--
+-- The needle is a pattern in a binary too, given as text or as bytes, and there
+-- case counts. A char, a set of characters and a tag are never patterns.
 
 -- Resolved against a real R3: searching a binary for a number no byte
 -- could hold raises out_of_range rather than answering "not found".
@@ -10105,6 +10586,51 @@ rule APositionedSeriesMoldsItsBodyInConstructNotation {
         if is_any_block(subject): bracketed_as_a_block(the_items_of(subject.head))
         else if is_any_string(subject): quoted_as_a_string(the_whole_text_of(subject))
         else: what_plain_mold_writes(subject.head))
+    ensures: the_line_breaks_between_its_items_are_kept(subject)
+}
+
+-- A path standing where its text would not read back as a path, because what
+-- stands there is no word, is written whole with its position, /ALL or not. A
+-- path made from a block has none of the block's line breaks.
+rule APathThatWouldNotReadBackIsWrittenWhole {
+    when: EvaluateMold(subject)
+    requires: is_any_path(subject)
+    requires: not starts_with_a_word(the_items_from_where_it_stands(subject))
+
+    ensures: MoldResult(text: the_construct_form_naming(subject.datatype,
+        the_items_of(subject.head), subject.index))
+}
+
+-- MOLD and FORM of a gob leave ALPHA out while its colour made the gob opaque,
+-- which a colour of three parts does. Other content brings it back.
+rule AnOpaqueGobIsWrittenWithoutItsAlpha {
+    when: EvaluateMold(subject)
+    requires: is_gob(subject)
+
+    ensures: the_alpha_is_written(subject) = not made_opaque_by_its_colour(subject)
+}
+
+-- A ref whose text reads back is written with its mark, a space past ASCII in
+-- it included. One with a character that would end it is a construct.
+rule ARefIsWrittenPlainlyWhenItReadsBack {
+    when: EvaluateMold(subject)
+    requires: is_ref(subject)
+
+    ensures:
+        if the_text_reads_back_as_a_ref(subject):
+            MoldResult(text: the_mark_and_the_text_of(subject))
+        else:
+            MoldResult(text: the_construct_form_of(subject))
+}
+
+-- A value that holds itself is written, bound, compared and converted without
+-- following it round: it is written as three dots where it meets itself, a
+-- block is equal to itself, and every item is bound once.
+rule AValueThatHoldsItselfIsFollowedOnce {
+    when: EvaluateMold(subject)
+    requires: holds_itself(subject)
+
+    ensures: MoldResult(text: the_text_with_dots_where_it_meets_itself(subject))
 }
 
 -- A hash under MOLD/ALL is a construct whether or not it stands at its head,
@@ -10168,6 +10694,18 @@ rule AnEventMoldsItsFieldsWhetherItIsMoldedOrFormed {
     requires: is_event(subject)
 
     ensures: the_text = what_mold_would_write(subject)
+}
+
+-- The fields written are all that a path would read something from, in this order.
+-- So an event of a window shows the port of `system/ports/event`, an event given a
+-- character as its key shows the code beside it, and a dropped file is shown as the
+-- data.
+rule AnEventMoldsEveryFieldItHas {
+    when: EvaluateMold(subject)
+    requires: is_event(subject)
+
+    ensures: the_fields_shown() =
+        those_not_none(subject, [type, port, gob, offset, key, flags, code, data])
 }
 
 -- Forming a block puts a space between its items, except after one that
@@ -10630,6 +11168,17 @@ rule DehexReadsTwoHexDigits {
     ensures: CallResult(value: percent_decoded(value))
 }
 
+-- DEHEX reads the bytes of what it is given, as ENHEX writes them, so a
+-- character past ASCII and a byte past 127 pass through as they are, and the two
+-- digits are ASCII ones. An escape character past ASCII is one byte in a binary
+-- and its UTF-8 bytes in text. With /URI, an escape is read before the character
+-- that stands for a space: `dehex/uri/escape "a+b+20c" #"+"` is `a b c`.
+rule DehexReadsBytes {
+    when: EvaluateCall(dehex, value)
+    ensures: every_byte_that_is_no_escape_is_kept(value)
+    ensures: the_escape_is_read_before_the_space_character(value)
+}
+
 -- /URI spells a space as a special character rather than as %20, because a
 -- form-encoded query writes it as a plus.
 --
@@ -10668,6 +11217,17 @@ rule EnbaseAndDebaseBoundTheirReadingWithPart {
     requires: refinement_asked(part)
 
     ensures: CallResult(value: the_encoding_of_only(the_length_taken(verb)))
+}
+
+-- What DEBASE/PART refuses is named from where the reading started: a negative
+-- count moves that back, so `debase/part tail "YWI=" 65 -2` names the string at
+-- its third character.
+rule DebaseNamesWhereItsReadingStarted {
+    when: EvaluateCall(debase, value, base)
+    requires: refinement_asked(part)
+    requires: the_reading_is_refused(value, base)
+
+    ensures: CallFails(error: invalid_data, about: the_position_reading_started(value))
 }
 
 -- And the units it counts are the series' own, so a string is bounded in
@@ -10780,14 +11340,17 @@ rule EnbaseEightyFiveWritesAZedForAWholeZeroGroup {
 
 -- Reading skips whitespace between characters -- space, tab, newline and
 -- carriage return -- so a stream broken across lines reads back. A character
--- outside the alphabet is refused, a lone trailing character is refused
--- because a group of one records nothing, and a group whose value will not
--- fit in thirty-two bits is refused rather than wrapped.
+-- outside the alphabet is refused, and a group whose value will not fit in
+-- thirty-two bits is refused rather than wrapped. A lone trailing character
+-- records no byte, so it adds none and `debase "f" 85` is empty.
+--
+-- Whitespace also begins a group, so a text that ends with it after a whole
+-- group is refused, and so is a `z` that follows it: `debase "z z" 85`.
 rule DebaseEightyFiveRefusesWhatItCannotRead {
     when: EvaluateCall(debase, text, 85)
     requires: has_a_character_outside(ascii85_alphabet)
-        or ends_with_a_group_of_one
         or has_a_group_above(0xFFFFFFFF)
+        or has_whitespace_where_a_group_begins_that_no_character_but_z_follows()
     ensures: CallFails(error: invalid_data)
 }
 
@@ -11040,6 +11603,16 @@ rule ChecksumOfAFileIsDispatchedToFileChecksum {
     requires: is_file(data) and is_a_digest_method(method)
         and not asked_for_part(call) and not asked_for_with(call)
     ensures: CallResult(value: file_checksum_of(data, method))
+}
+
+-- FILE-CHECKSUM is the library's word, run as a call without a name, so what
+-- a script puts there is what runs. Anything but a function is feature-na.
+rule ChecksumOfAFileRunsWhatFileChecksumHolds {
+    when: EvaluateCall(checksum, data, method)
+    requires: is_file(data) and is_a_digest_method(method)
+    requires: not is_any_function(value_of(file_checksum))
+
+    ensures: CallFails(error: feature_na)
 }
 
 -- /PART and /WITH are refused rather than passed on, because FILE-CHECKSUM
@@ -12564,6 +13137,111 @@ rule TheDebuggingNativesCheckDebug {
     ensures: CheckPolicy(debug, read, nothing)
 }
 
+-- TRACE of a number sets how many levels of calls are shown, and ON is
+-- `Trace_Level = IS_TRUE(arg) ? 100000 : 0;`. The calls open where TRACE was
+-- called are level nothing, so a line's level is the number of calls opened
+-- since. A paren opens none.
+rule TraceSetsHowManyLevelsAreShown {
+    when: EvaluateCall(trace, mode, refinements)
+    requires: not asks_for_kept_lines(mode, refinements)
+
+    ensures:
+        if is_integer(mode): the_trace_level_becomes(mode)
+        else if is_truthy(mode): the_trace_level_becomes(100000)
+        else: the_trace_level_becomes(0)
+    ensures: the_trace_shows_calls_alone() = (function in refinements)
+    ensures: the_trace_keeps_its_lines() = (back in refinements and is_truthy(mode))
+    ensures: CallResult(value: unset)
+}
+
+rule TraceLineIsShownWithinItsLevel {
+    when: TraceLine(text, calls_opened_since)
+    requires: calls_opened_since >= 0
+    requires: calls_opened_since < the_trace_level()
+
+    ensures: TraceWritten(text: set_in_by(3 * the_lesser_of(calls_opened_since, 10), text))
+}
+
+-- `Trace_Line`: before a value is evaluated its position is written, two
+-- places wide, and the value, molded on one line and cut at fifty bytes. A
+-- word or get-word goes on with what it holds: a function's type and its
+-- words, and the type alone of an object, error, port, gob, event, handle or
+-- struct. An operator between its operands has a line as any other word has,
+-- and a function value itself has none.
+rule TraceShowsEachValueBeforeItIsEvaluated {
+    when: EvaluateTracedValue(value, position)
+    requires: not the_trace_shows_calls_alone()
+    requires: not is_any_function(value)
+
+    ensures:
+        if names_a_value(value): TraceLine(text: the_position_value_and_what_it_holds(position, value))
+        else: TraceLine(text: the_position_and_value(position, value))
+}
+
+-- `Trace_Func` and `Trace_Return`: a call has a line as it is made and one
+-- with its result, both one level inside the call. /FUNCTION writes each
+-- argument too, one for every word the function declares: cut at twenty
+-- bytes, a dot for one that is none or unset unless it is the first.
+rule TraceShowsEachCallAndItsResult {
+    when: InvokeTracedFunction(name, arguments, result)
+
+    ensures:
+        if the_trace_shows_calls_alone(): TraceLine(text: the_call_with(name, arguments))
+        else: TraceLine(text: the_call(name))
+    ensures:
+        if the_call_returned(): TraceLine(text: the_result_of(name, result))
+}
+
+-- `Trace_Error`, in `Throw_Error`. PARSE raises an error from its rules a
+-- second time, so it is shown again one level out.
+rule TraceShowsAnErrorWhereItIsRaised {
+    when: TracedErrorRaised(error)
+
+    ensures: TraceLine(text: the_type_and_id_of(error))
+}
+
+-- `Parse_Next_String` and `Parse_Next_Block`: the item to match and the first
+-- sixty bytes of the input it is matched against, or the value of a block.
+-- PARSE's own commands have no line.
+rule TraceShowsEachMatchParseTries {
+    when: ParseMatchesWhileTraced(item, input)
+
+    ensures: TraceLine(text: the_item_to_match(item))
+    ensures: TraceLine(text: the_input_it_is_matched_against(input))
+}
+
+-- The trace is written where errors go. With /BACK the lines are kept: once
+-- there are a hundred thousand characters, the first two thousand are dropped
+-- before each piece is added.
+rule TraceIsWrittenOrKept {
+    when: TraceWritten(text)
+
+    ensures:
+        if the_trace_keeps_its_lines(): the_kept_trace_gains(text)
+        else: ErrorOutputWritten(text)
+}
+
+-- TRACE/BACK of a number ends the trace and writes that many of the lines
+-- kept, or says that none are.
+rule TraceBackShowsTheLastLines {
+    when: EvaluateCall(trace, lines, refinements)
+    requires: asks_for_kept_lines(lines, refinements)
+
+    ensures: the_trace_level_becomes(0)
+    ensures:
+        if the_trace_keeps_its_lines(): ErrorOutputWritten(the_last_lines_kept(lines))
+        else: ErrorOutputWritten("backtrace not enabled")
+    ensures: CallResult(value: unset)
+}
+
+-- R3 loses a RETURN, BREAK, CONTINUE or THROW while a trace is on, so
+-- `f: func [] [if true [return 5] 7]` is 7 there.
+rule ATracedProgramRunsAsItDoesUntraced {
+    when: EvaluateTracedValue(value, position)
+
+    ensures: result_when_traced(value) = result_when_untraced(value)
+}
+
 -- LOAD-EXTENSION given a file checks extension execute before it is refused
 -- as never portable, so a script under `secure [extension throw]` sees the
 -- violation R3 would.
@@ -13221,6 +13899,16 @@ rule AssigningSelfIsRefused {
     ensures: CallFails(error: self_protected)
 }
 
+-- UNSET of a block unsets the plain words in it. A lit-word, a get-word, a
+-- set-word and anything that is no word are passed over.
+rule UnsetOfABlockTakesItsPlainWords {
+    when: EvaluateCall(unset, word)
+    requires: is_block(word)
+
+    ensures: for item in the_items_of(word):
+        holds_nothing(item) when is_word(item)
+}
+
 rule UnsettingSelfIsRefused {
     when: EvaluateCall(unset, word)
     requires: reaches_its_contexts_own_self(word)
@@ -13535,6 +14223,28 @@ rule WalkingAMapWithOneWordWalksTheKeys {
     ensures: EachRound(sets: names.first, to: next_key_of(subject) as a plain word)
 }
 
+-- The step past the value is taken when the word is the last name in the list.
+-- With a set-word after it the walk moves on by the key alone, so each key comes
+-- twice: `foreach [k p:] #[a 1 b 2] [...]` sets k to a, a, b and b. With the
+-- set-word first each comes once.
+rule AWordBeforeASetWordWalksEachKeyTwice {
+    when: WalkOver(subject, names, body)
+    requires: is_map(subject)
+    requires: count_of_plain_words_in(names) = 1
+    requires: is_a_set_word(names.last)
+    ensures: EachRound(sets: the_plain_word_in(names), to: next_key_of(subject), rounds_for_each_key: 2)
+}
+
+-- One word over an object, an error, a port or a module walks the names of its
+-- fields, each bound to it, so GET of the word gives the field's value. Two words
+-- walk each name with its value. Hidden fields are passed over.
+rule WalkingFieldsWithOneWordWalksTheirNames {
+    when: WalkOver(subject, names, body)
+    requires: is_any_object(subject)
+    requires: count_of(names) = 1
+    ensures: EachRound(sets: names.first, to: next_field_name_of(subject) as a word bound to subject)
+}
+
 -- Two words walk the keys and the values together, one pair a round.
 rule WalkingAMapWithTwoWordsWalksThePairs {
     when: WalkOver(subject, names, body)
@@ -13544,12 +14254,15 @@ rule WalkingAMapWithTwoWordsWalksThePairs {
 }
 
 -- Three is refused, because a pair has two halves and there is nothing for a
--- third name to be set to: `else Trap_Arg(words);`.
+-- third name to be set to: `else Trap_Arg(words);`. It is refused as the third
+-- name is reached with something left to walk, and the error names it. Over a
+-- single pair nothing is left, and the third name holds none.
 rule WalkingAMapWithThreeWordsIsRefused {
     when: WalkOver(subject, names, body)
-    requires: is_map(subject)
-    requires: count_of(names) > 2
-    ensures: WalkFails(error: invalid_arg, about: names)
+    requires: is_map(subject) or is_any_object(subject)
+    requires: count_of_plain_words_in(names) > 2
+    requires: length_of(subject) > 1
+    ensures: WalkFails(error: invalid_arg, about: names.third)
 }
 
 -- A removed key is not walked, and a key holding none is.
@@ -13618,9 +14331,26 @@ rule ALastRoundWithNothingLeftStillRuns {
     ensures: EachRound(sets: the_names_with_nothing_left, to: none)
 }
 
-rule ForeachReadsTheBlockAgainAfterEachRound {
-    when: EvaluateCall(foreach, names, subject, body)
-    requires: is_any_block(subject)
+-- What each walk gives, and what BREAK leaves. FOREACH gives its last round's
+-- value. MAP-EACH gives what it has made so far, and REMOVE-EACH has removed what
+-- it was told to so far and gives the series, or the count. BREAK/RETURN gives
+-- its value from all three, and REMOVE-EACH has still removed what it was told
+-- to.
+rule BreakLeavesAWalkWithWhatItHasDone {
+    when: BreakIsReached(walk, value)
+    ensures: CallResult(value:
+        if value_was_given(value): value
+        else if walk.native = map_each: the_values_made_so_far(walk)
+        else if walk.native = remove_each and refinement_asked(count): how_many_were_removed(walk)
+        else if walk.native = remove_each: walk.subject
+        else: unset)
+    ensures: if walk.native = remove_each:
+        removed(what_the_rounds_so_far_asked_for(walk))
+}
+
+rule AWalkReadsTheSeriesAgainAfterEachRound {
+    when: WalkOver(subject, names, body)
+    requires: is_a_series(subject)
     ensures:
         EachRound(reads: current_cells_from_the_next_position(subject))
         EachRound(advances_by: max(1, count_of_cells_actually_taken))
@@ -13923,12 +14653,17 @@ rule AQualifiedStringTheScannerCannotReadIsANamedRefusal {
 -- number are out of range naming the number. A count that fits but is past
 -- 0x0FFFFFFF -- the most bits a set is allowed -- is an invalid argument
 -- naming the number instead: `if (len == UNKNOWN || len > 0x0FFFFFFF)
--- Trap_Arg(arg);`.
+-- Trap_Arg(arg);`. The numbers in a block are read by the same rules, those in
+-- blocks inside it included.
+--
+-- A ref is not taken on its own, though it is in a block, and of the blocks
+-- only `block!` is.
 rule ABitsetRefusesAValueItCannotHoldNamingIt {
     when: EvaluateCall(verb, datatype, offered)
     requires: verb in {make, to}
     requires: datatype = bitset
-    requires: not (is_any_string(offered) or is_char(offered) or is_binary(offered)
+    requires: not (is_string(offered) or is_file(offered) or is_url(offered)
+        or is_email(offered) or is_tag(offered) or is_char(offered) or is_binary(offered)
         or is_bitset(offered) or is_block(offered) or is_integer(offered))
 
     ensures: CallFails(error: invalid_arg, about: offered)
@@ -14079,6 +14814,18 @@ rule MakingAStructSkipsALeadingBlockAndReadsFields {
     ensures: CallResult(value: a_struct_laid_out_by(the_fields_of(spec)))
 }
 
+-- The block and the strings a spec has before its fields, and the strings after
+-- a field, stay in the layout. SPEC-OF returns them, MOLD/ALL writes them, and
+-- two layouts that differ only in them are different layouts. They are copies,
+-- so changing the block given to MAKE changes no struct. In the layout each
+-- field starts a line and nothing else does.
+rule AStructsLayoutKeepsItsTitles {
+    when: MakeStruct(spec)
+    requires: has_titles(spec)
+
+    ensures: the_layout_made().titles = copies_of(the_titles_of(spec))
+}
+
 rule AStructSpecWithNoFieldIsMalconstructed {
     when: EvaluateCall(make, datatype, spec)
     requires: datatype = struct
@@ -14128,6 +14875,98 @@ rule AStructConstructTakesALayoutAndThenItsValues {
 
     ensures: ReadResult(value: a_struct_laid_out_by(first_of(contents))
         holding_what_the_second_block_sets)
+}
+
+-- A field's count is read as an unsigned number of 32 bits, so 4294967298 is 2.
+-- A struct longer than its length can count is refused, and so is a count that
+-- asks for more memory than there is.
+rule AStructFieldsCountIsReadIn32Bits {
+    when: EvaluateCall(make, datatype, spec)
+    requires: datatype = struct
+    requires: has_a_field_with_a_count(spec)
+
+    ensures:
+        if bytes_described_by(spec) > 4294967295:
+            CallFails(error: size_limit)
+        else:
+            CallResult(value: a_struct_laid_out_by(the_fields_of(spec)))
+}
+
+-- An array in a struct is written whole. It takes a vector whose numbers are as
+-- wide as its own, read from where the vector stands, or a block of exactly as
+-- many values, read from the block's head. A number, a paren and a value of
+-- another type are refused.
+rule AStructsArrayIsWrittenWhole {
+    when: WriteThroughPath(subject, field, given)
+    requires: is_struct(subject)
+    requires: is_array(field)
+
+    ensures:
+        if is_vector_as_wide_as(given, field) or is_block_as_long_as(given, field):
+            the_field_becomes(subject, field, the_values_of(given))
+        else:
+            CallFails()
+}
+
+-- An event and a struct have no order: `<`, `<=`, `>` and `>=` refuse them, and
+-- so do MIN and MAX.
+rule EventsAndStructsHaveNoOrder {
+    when: EvaluateComparison(request)
+    requires: request.operation in {lesser, lesser_or_equal, greater, greater_or_equal}
+    requires: is_event(request.left) or is_struct(request.left)
+
+    ensures: CallFails(error: invalid_compare, about: request.left.datatype)
+}
+
+-- A string, file, email, url and tag are ordered by their text, whichever two
+-- of them meet: `%a < "b"`. A tag's brackets are not part of its text, so
+-- `<a> < <a1>`. A ref on the right is read as text too, and one on the left
+-- meets another ref alone. SORT puts different kinds in the order of their
+-- datatypes first, and orders text the same way within one kind.
+rule TextOfAnyKindIsOrderedByItsCharacters {
+    when: EvaluateComparison(request)
+    requires: request.operation in {lesser, lesser_or_equal, greater, greater_or_equal}
+    requires: is_any_string(request.left) and is_any_string(request.right)
+    requires: not is_ref(request.left) or is_ref(request.right)
+
+    ensures: the_first_character_that_differs_orders(small_letter_of_each(request.left),
+        small_letter_of_each(request.right))
+}
+
+-- Two characters compared on their own, or as part of a text, are alike when
+-- they have one small letter. Two held as items of a block, a map or an object
+-- are alike when they have one capital, and so are a character given to PARSE as
+-- a rule and the one it meets. The two differ only for letters several capitals
+-- or small letters share: `#"σ" = #"ς"` is true and `find [#"σ"] #"ς"` is none.
+-- One table says which letters are a pair, for every character up to U+2DFF.
+rule AlikeApartFromCaseIsReadFromOneTable {
+    when: TwoCharactersAreCompared(one, other, where_they_stand)
+
+    ensures: if where_they_stand in {on_their_own, in_a_text}:
+            they_are_alike_where(small_letter_of(one) = small_letter_of(other))
+        else:
+            they_are_alike_where(capital_of(one) = capital_of(other))
+}
+
+-- A word is found by its small letters, but a capital whose small letter takes
+-- another number of bytes in UTF-8 stays as it is, and so does a first letter
+-- whose small letter begins with another byte: `'aΩ = 'aω` is true and
+-- `'Ω = 'ω` is false.
+rule AWordIsNamedByItsSmallLetters {
+    when: AWordIsMade(spelling)
+
+    ensures: the_word_is_the_one_named(small_letters_of_as_many_bytes(spelling))
+}
+
+-- An event keeps its offset and its key's code in one place, so the one written
+-- last is the one it has. A key with a name, such as `down`, gives no code of its
+-- own and leaves an offset as it is. A code is read back as an unsigned number.
+rule AnEventKeepsItsOffsetOrItsCode {
+    when: MakeEvent(spec)
+    requires: sets(spec, offset) and sets(spec, key)
+    requires: is_character(the_key_in(spec))
+
+    ensures: the_event_made().has = the_last_of(offset, key, in: spec)
 }
 
 -- NOW answers the local date and time, with the host's offset attached.
@@ -14357,6 +15196,17 @@ rule ADateOnTheRightOfASubtractionNeedsADateOnTheLeft {
     ensures: CallFails(error: not_related, about: request.left.datatype)
 }
 
+-- A decimal added to a date or taken from it counts days and parts of a day. A
+-- clock counts nanoseconds in 64 bits, and a decimal past what those hold is
+-- refused and never turned into another date.
+rule ADateMovesNoFurtherThanAClockCounts {
+    when: EvaluateArithmetic(request)
+    requires: is_date(request.left) and is_decimal(request.right)
+    requires: nanoseconds_in(request.right) >= 9223372036854775808
+
+    ensures: CallFails(error: type_limit, about: date)
+}
+
 -- === Writing a date's parts ==========
 
 -- A part is written by the same names and the same numbers it is read by.
@@ -14417,6 +15267,142 @@ rule TheWeekdayIsReadOnly {
     requires: is_date(subject)
 
     ensures: CallFails(error: bad_path_set)
+}
+
+-- What is written past the end of a part rolls into the rest of the date:
+-- `d/hour: 30` is six o'clock on the next day, `d/day: 32` is in the next month,
+-- `d/month: 0` is December of the year before, and `d/yearday: -1` counts back
+-- from the first of January. A date with no clock is given one by its hour,
+-- minute, second or zone, and starts at midnight.
+rule WhatIsWrittenPastADatePartRollsIntoTheDate {
+    when: WriteThroughPath(subject, part, given)
+    requires: is_date(subject)
+    requires: is_past_the_end_of(part, given)
+    requires: year_reached(subject, part, given) >= 0
+    requires: year_reached(subject, part, given) <= 16383
+
+    ensures: the_date_becomes(rolled_forward_or_back(subject, part, given))
+}
+
+-- A year before 0 or after 16383 is no date, and the date is measured both as
+-- written and in UTC: a zone can carry the last evening of 16383 over the end.
+rule ADateWrittenPastItsYearsIsRefused {
+    when: WriteThroughPath(subject, part, given)
+    requires: is_date(subject)
+    requires: year_reached(subject, part, given) < 0 or year_reached(subject, part, given) > 16383
+
+    ensures: CallFails(error: type_limit, about: date)
+}
+
+-- A number is checked before the part looks at it: it is refused if it does not
+-- fit 32 bits or is negative, except that a month, a day of the year, a time and
+-- a zone go below zero. A refused type names the part as the script wrote it.
+rule ADatePartRefusesANumberNoDateCanHold {
+    when: WriteThroughPath(subject, part, given)
+    requires: is_date(subject)
+    requires: is_number(given)
+    requires: not fits_32_bits(given) or (given < 0 and part not in {time, zone, timezone, yearday})
+
+    ensures: CallFails(error: out_of_range, about: given)
+}
+
+-- A zone is counted in quarters of an hour, and a shorter rest is dropped:
+-- 1:20 is +1:15 and 0:10 is no zone. It reaches 15:00 both ways, so 15:14 is
+-- +15:00 and 15:15 is refused. ZONE keeps the clock and changes the instant;
+-- TIMEZONE keeps the instant and changes the clock.
+rule ADatesZoneIsCountedInQuarterHours {
+    when: WriteThroughPath(subject, part, given)
+    requires: is_date(subject)
+    requires: part in {zone, timezone}
+
+    ensures:
+        if size_of(quarter_hours_in(given)) <= 60:
+            the_zone_becomes(quarter_hours_in(given))
+        else:
+            CallFails(error: out_of_range, about: part)
+}
+
+-- A date written into TIME gives its clock in UTC, and one written into DATE
+-- gives its day in UTC and its zone.
+rule ADateWrittenIntoADateIsReadInUtc {
+    when: WriteThroughPath(subject, part, given)
+    requires: is_date(subject)
+    requires: is_date(given)
+    requires: part in {time, date}
+
+    ensures:
+        if part = time:
+            the_clock_becomes(the_utc_clock_of(given))
+        else:
+            the_day_becomes(the_utc_day_of(given), with_the_zone_of(given))
+}
+
+-- A path never goes into a part of a time, a pair, a tuple, a string, a binary, a
+-- vector or a set of characters. Each segment after the value names a part of that
+-- same value, and each is written: `u/1/2: 9` makes 1.2.3 into 9.9.3. A segment
+-- that is refused leaves what the ones before it wrote. A date is written once and
+-- then the path is refused.
+rule EverySegmentPastAValueWritesToIt {
+    when: WriteThroughPath(subject, path, given)
+    requires: is_time(subject) or is_pair(subject) or is_tuple(subject) or is_date(subject)
+        or is_string(subject) or is_binary(subject) or is_vector(subject) or is_bitset(subject)
+    requires: number_of_segments(path) > 1
+
+    ensures:
+        if is_date(subject):
+            the_part_is_written(subject, first_segment(path), given)
+            CallFails(error: invalid_path, about: path)
+        else:
+            for segment in the_segments_of(path):
+                the_part_is_written(subject, segment, given)
+}
+
+-- TO DATE! of a string reads a date at the start of its text, as the reader reads
+-- one in a script, and leaves what follows it: `to date! "6-Jan-2020x"` is a
+-- date. Points, slashes and dashes all separate its parts. A tag, a file and any
+-- other kind of text is refused.
+rule ADateIsReadFromTheStartOfAString {
+    when: EvaluateCall(to, date, text)
+
+    ensures:
+        if is_string(text) and starts_with_a_date(text):
+            CallResult(value: the_date_at_the_start_of(text))
+        else:
+            CallFails(error: bad_make_arg, about: date)
+}
+
+-- A span is counted in seconds that fit 32 bits, so dates more than 24,855 days
+-- apart have no DIFFERENCE.
+rule DatesTooFarApartHaveNoDifference {
+    when: EvaluateCall(difference, first, second)
+    requires: is_date(first) and is_date(second)
+    requires: days_between(first, second) > 24855
+
+    ensures: CallFails(error: overflow)
+}
+
+-- RANDOM of a date draws its year, month, day and clock in UTC and then shows the
+-- result in the date's own zone. A date in year 0 leaves no year to draw.
+rule RandomOfADateDrawsInUtc {
+    when: EvaluateCall(random, value)
+    requires: is_date(value)
+
+    ensures:
+        if the_utc_year_of(value) = 0:
+            CallFails(error: cannot_use, about: random)
+        else:
+            CallResult(value: a_date_drawn_in_utc(value, with_the_zone_of(value)))
+}
+
+-- A number that text or a block of a number and an exponent describes, and that
+-- is too large for a decimal, is an overflow and never an infinity. Only the
+-- text `1.#INF` is one.
+rule ANumberTooLargeForADecimalIsAnOverflow {
+    when: EvaluateCall(make, datatype, given)
+    requires: datatype in {decimal, percent}
+    requires: is_too_large_for_a_decimal(given)
+
+    ensures: CallFails(error: overflow)
 }
 
 -- === Reaching into a block through a path ==========
@@ -14594,8 +15580,16 @@ rule DoNextStepsAStringAndAnswersNoneForAnythingUnsteppable {
             CallResult(value: what_the_first_expression_answers(subject))
             the_word_holds(stepping_word) = what_is_left_after_that_expression(subject)
         else:
-            CallResult(value: subject)
+            CallResult(value: what_do_answers_without_next(subject))
             the_word_holds(stepping_word) = none_value()
+}
+
+-- A tag and a ref are given back, and not run as source though both are text.
+rule DoOfATagOrARefAnswersIt {
+    when: EvaluateCall(do, subject)
+    requires: subject.datatype in {tag, ref}
+
+    ensures: CallResult(value: subject)
 }
 
 -- A top-level RETURN inside a DO'd string unwinds to the DO, and DO answers
@@ -14988,6 +15982,32 @@ rule SettingAListOfWordsNamesTheOneWithNoValue {
         about: the_word_of(target, the_first_absent_position(written)))
 }
 
+-- Over an object the fields are looked at in order before any is written: a
+-- locked one is `locked-word` and one that would be given no value is
+-- `need-value`, each naming the field as a set-word. Every field is looked at,
+-- also where the value is an object without a field of that name.
+rule SettingAnObjectLooksAtEveryFieldFirst {
+    when: EvaluateCall(set, target, written)
+    requires: is_object(target)
+    requires: a_field_is_locked(target)
+
+    ensures: CallFails(error: locked_word, about: the_first_locked_field_as_a_set_word(target))
+}
+
+-- /SOME means two things. In a block of words, a none leaves its word alone, and
+-- so do the values that ran out. Over an object it only stops where the block
+-- ends: a none in the block is written, and so is one given on its own or as an
+-- empty block, to every field. From another object a none does not replace a
+-- field that holds something.
+rule SetSomeOverAnObjectStopsWhereTheBlockEnds {
+    when: EvaluateCall(set, target, written)
+    requires: refinement_asked(some)
+    requires: is_object(target) and is_block(written)
+    requires: length_of(written) > 0
+
+    ensures: fields_written(target) = first(length_of(written), the_fields_of(target))
+}
+
 -- SET with a path for a target writes through the path into an object's
 -- field, rather than reading the path's segments as a list of words.
 --
@@ -15250,6 +16270,19 @@ rule ALoopBindsOnlyItsOwnWords {
     ensures: every_other_word_keeps_the_binding_it_came_with(body) = true
 }
 
+-- The copy is of code: every string, binary and block written in the body is
+-- copied whole, positions kept, and shared by the rounds of that one loop. So
+-- `foreach c [1 2] b: [append "" c]` gives "12" and leaves `b` as it was, and
+-- `x: [] loop 2 [foreach c [1] [append x append "" 1]] x` is `["1" "1"]`.
+-- Maps, bitsets, images and vectors in the body are not copied. BIND/COPY
+-- copies the same things. LOOP, WHILE, UNTIL, FOREVER and FORALL have no words
+-- of their own and run the block they are given.
+rule ALoopLeavesTheTextWrittenInItsBodyAlone {
+    when: EvaluateCall(loop_native, words, series, body)
+    requires: goes_through_init_loop(loop_native)
+    ensures: strings_binaries_and_blocks_inside(body) = what_they_were_before_the_call
+}
+
 -- BIND accepts an ERROR as its context, and binds through the error's own
 -- fields.
 --
@@ -15302,6 +16335,40 @@ rule ApplyFillsTheWholeFramePositionally {
                 the_first_few_of(supplied, the_frame_size_of(callee))
             else:
                 supplied_padded_with_none_to(the_frame_size_of(callee))
+}
+
+-- A refinement's place turns it on with any value but none and false, and an
+-- unset is such a value: `apply :copy [[1 2 3] #(unset) 2]` copies two.
+rule AnUnsetTurnsARefinementOnUnderApply {
+    when: EvaluateCall(apply, callee, supplied)
+    requires: is_unset(the_value_in_the_place_of_a_refinement(callee, supplied))
+
+    ensures: that_refinement_is_asked_for(callee)
+}
+
+-- When DO, applied, reads a function from a word or a path, that function is
+-- called with what follows the APPLY: `apply/only :do [add] 1 2` is 3.
+rule AFunctionReadByAnAppliedDoIsCalled {
+    when: EvaluateCall(apply, callee, supplied)
+    requires: callee = the_do_native()
+    requires: is_any_function(what_the_word_or_path_holds(first_of(supplied)))
+
+    ensures: CallResult(value: that_function_called_with_what_follows_the_apply())
+}
+
+-- REDUCE/ONLY reads words and paths and leaves everything else as written. A
+-- word it was told to keep stays, and so does a path that starts with one.
+-- What reads as unset is need-value, naming it as a set-word.
+rule ReduceOnlyReadsWordsAndPaths {
+    when: EvaluateCall(reduce, source, kept_words)
+    requires: refinement_asked(only)
+
+    ensures:
+        for item in the_items_of(source):
+            if is_word_or_path(item) and not starts_with_one_of(item, kept_words):
+                the_result_there_is(item, what_it_holds(item))
+            else:
+                the_result_there_is(item, item)
 }
 
 -- APPLY of DO to a function re-applies that function to the rest of the
@@ -15648,12 +16715,16 @@ rule ProtectingAPathThatNamesNothingChangesNothing {
 -- There is no UNPROTECT/HIDE. Hiding is not a lock to be lifted and Rebol
 -- offers no native that reveals a hidden word again, so offering the undoing
 -- is a promise the language does not make.
+--
+-- /WORDS and /VALUES are read first, so `protect/hide/words [a b]` hides a
+-- and b, and `protect/hide/values [1 2]` is not refused.
 rule HidingSomethingThatIsNotANameIsRefused {
     when: EvaluateCall(protect, subject)
     requires: refinement_asked(hide)
     requires: not is_word(subject) and not names_a_field(subject)
+    requires: not refinement_asked(words) and not refinement_asked(values)
 
-    ensures: CallFails(error: bad_refines, about: subject)
+    ensures: CallFails(error: bad_refines)
 }
 
 -- Hiding is a property of the slot. A hidden field leaves WORDS-OF and every
@@ -15671,6 +16742,169 @@ rule HidingAFieldTakesItOutOfReach {
     ensures: a_path_to_the_field_raises(invalid_path)
     ensures: appending_the_name_raises(hidden)
     ensures: code_bound_before_still_reads_it(subject)
+}
+
+-- PUT on a field that is locked or hidden raises hidden, and RESOLVE/EXTEND
+-- leaves a hidden field of its target as it is.
+rule AHiddenFieldIsNotWrittenFromOutside {
+    when: AFieldIsWritten(verb, object, name)
+    requires: verb in {put, resolve}
+    requires: the_field(object, name).is_hidden
+
+    ensures: the_field(object, name).value = unchanged
+    ensures: if verb = put: CallFails(error: hidden)
+}
+
+-- A copy of an object, and an object made from one, has every field of the
+-- first, the hidden ones too, so its functions still find what they use. Each
+-- field keeps its lock and its hiding. The copy itself is open: what is copied
+-- of `protect o` refuses `p/a: 5` and takes a new field.
+--
+-- In R3 the two share one list of names, so protecting a field of one later
+-- protects the other's. Here a later PROTECT or UNPROTECT changes one object.
+rule ACopiedObjectKeepsItsFieldsProtection {
+    when: AnObjectIsCopied(original, copied)
+
+    ensures:
+        for field in every_field_of(original):
+            the_field(copied, field).is_locked = the_field(original, field).is_locked
+            the_field(copied, field).is_hidden = the_field(original, field).is_hidden
+    ensures: copied.is_closed_to_new_names = false
+}
+
+-- PROTECT/LOCK protects for good. UNPROTECT of a series, a map, a bitset, a
+-- vector or an image that was locked changes nothing and raises nothing. An
+-- object stays closed to new names, while its fields can be unprotected. A
+-- word can always be unprotected, because the lock is on the value.
+rule WhatIsLockedStaysProtected {
+    when: EvaluateCall(unprotect, subject)
+    requires: subject.is_locked_for_good
+
+    ensures: subject.is_protected
+    ensures: CallResult(value: subject)
+}
+
+-- A word given to PROTECT protects the word. A function's own word, as an
+-- argument or a local, is not protected and nothing is raised.
+rule AFunctionsOwnWordIsNotProtected {
+    when: EvaluateCall(protect, subject)
+    requires: is_word(subject)
+    requires: subject.belongs_to_a_function
+
+    ensures: subject.is_locked = false
+    ensures: CallResult(value: subject)
+}
+
+-- An action that changes a value refuses a protected one before it looks at
+-- anything else, so `append protect "a" ""` and `clear protect ""` are refused
+-- though they would change nothing. RANDOM of a string, a binary or a block
+-- refuses as it is the series it was given that it shuffles; RANDOM/ONLY of
+-- one is refused too.
+rule AProtectedValueRefusesEveryChange {
+    when: EvaluateCall(verb, target)
+    requires: verb in {append, insert, change, clear, poke, put, remove, take, reverse, swap, sort, trim}
+    requires: target.is_protected
+
+    ensures: CallFails(error: protected)
+}
+
+-- SET over an object asks every field first: with one locked, none is written.
+rule SetOverAnObjectWritesAllOrNothing {
+    when: EvaluateCall(set, target, values)
+    requires: is_object(target)
+    requires: any_field_of(target).is_locked
+
+    ensures: CallFails(error: locked_word, about: the_first_locked_field_of(target))
+    ensures: every_field_of(target) = unchanged
+}
+
+-- A loop may walk with a locked word: FOREACH, REPEAT, FOR and FORSKIP write
+-- the word they were given beneath its lock.
+rule ALoopWritesItsWordBeneathTheLock {
+    when: ALoopTakesItsNextValue(loop, word, value)
+
+    ensures: word.value = value
+}
+
+-- A field keeps the spelling it was added with. APPEND, INSERT, RESOLVE/EXTEND
+-- and BIND/NEW of `dEf` give a field that WORDS-OF and MOLD write `dEf`,
+-- and that any spelling still finds.
+rule AnAddedFieldKeepsItsSpelling {
+    when: AFieldIsAdded(object, name)
+
+    ensures: the_field(object, name).spelling = name.spelling
+}
+
+-- BIND of one word that the context lacks is not-in-context, naming the word
+-- as it was given, set-word or lit-word included. /NEW adds it. /SET adds the
+-- set-words inside a block, and adds nothing for one word on its own.
+rule OnlyNewAddsOneWord {
+    when: EvaluateCall(bind, word, target)
+    requires: is_any_word(word)
+    requires: not context_of(target).holds(word)
+
+    ensures:
+        if refinement_asked(new): context_of(target).holds(word)
+        else: CallFails(error: not_in_context, about: word)
+}
+
+-- === Writing through a path ============================
+
+-- Each segment of a path is read once, the last one too. `img/1/(f): 5` calls
+-- f once, whatever the write has to put back on the way out.
+rule APathsParenRunsOnce {
+    when: APathIsWritten(path, value)
+
+    ensures:
+        for segment in path.segments:
+            times_evaluated(segment) = 1
+}
+
+-- What a path reaches inside a value that is held by another is written back
+-- into the holder: a part of a colour or a size in a gob, a channel of an
+-- image's pixel, a place in a struct's array, and a part of a pair, a time, a
+-- date or a tuple in a struct's field. `s/a/1: 5` changes the struct.
+rule APathWritesWhatItReaches {
+    when: APathIsWritten(path, value)
+    requires: is_struct(path.holder) or is_gob(path.holder) or is_image(path.holder)
+
+    ensures: value_at(path) = value
+}
+
+-- === A position that is left past the tail =============
+
+-- A series can become shorter than the position something still holds:
+-- `x: tail s clear s`. Such a position reads as the tail does, and writing
+-- there works from the tail. INDEX? tells the place it was left at, and
+-- PAST? is true for it.
+rule APositionPastTheTailWorksFromTheTail {
+    when: EvaluateCall(verb, series)
+    requires: series.index > series.storage_length + 1
+    requires: verb in {copy, take, remove, reverse, append, insert, change, find, sort, clear}
+
+    ensures: the_place_worked_from = series.storage_length + 1
+}
+
+-- An image has no such position: it is moved to the tail, so PAST? of an image
+-- is cannot-use.
+rule AnImageIsNeverPastItsTail {
+    when: APositionIsRead(image)
+
+    ensures: position_of(image) = min(image.index, length_of(image.head) + 1)
+}
+
+-- === Writing a value as text ===========================
+
+-- MOLD and FORM keep how deep they are and what they are inside while they
+-- write one value, and nothing after it. A value nested deeper than the stack
+-- holds raises stack-overflow, and the next value is written as if that one had
+-- never been.
+rule AMoldThatFailsLeavesNothingBehind {
+    when: AMoldFollowsOneThatFailed(following)
+
+    ensures: following.starting_depth = 0
+    ensures: following.values_already_open = none_of_them
+    ensures: following.on_one_line = following.was_asked_for_flat
 }
 
 -- === Reading and writing a series by position ==========
@@ -15750,6 +16984,48 @@ rule AWrappedGobPositionReachesTheTail {
     ensures: the_position_used = one_past_the_last_child(subject)
 }
 
+-- A block given to a gob is read one value at a time. A word gives what it holds,
+-- and each gob leaves the pane it was in before the next value is looked at. So a
+-- value that is no gob is refused after the ones before it have left their panes,
+-- and none of them joins this one. A gob given twice is refused at its second
+-- place, and what came before that has joined.
+rule AGobTakesItsChildrenOneByOne {
+    when: ChildrenGiven(subject, children)
+    requires: is_gob(subject)
+
+    ensures:
+        if children.all(child => is_gob(what_it_holds(child))) and not repeats(children):
+            the_pane_holds(subject, children, at: the_position_of(subject))
+        else if repeats(children):
+            CallFails(error: not_open)
+        else:
+            CallFails()
+            for child in children_before_the_refused_one(children):
+                child.leaves_its_pane()
+}
+
+-- PANE takes a gob, a block or none and empties the pane first. A value it refuses
+-- leaves it empty. The children that were in it keep the gob as their PARENT.
+rule AGobsPaneIsEmptiedBeforeItIsFilled {
+    when: WriteThroughPath(subject, pane, given)
+    requires: is_gob(subject)
+
+    ensures: for child in the_old_children_of(subject):
+        child not in the_children_of(subject)
+        child.parent = subject
+    ensures: CallFails(error: bad_path_set) when not (is_gob(given) or is_block(given) or is_none(given))
+}
+
+-- MAKE from a gob starts with that gob's fields and changes the ones it is given.
+-- The new gob has no children and no parent.
+rule AGobMadeFromAGobKeepsItsFields {
+    when: EvaluateCall(make, subject, spec)
+    requires: is_gob(subject)
+
+    ensures: CallResult(value: a_gob_with(the_fields_of(subject), changed_by(spec)))
+    ensures: the_children_of(the_gob_made()) = nothing
+}
+
 -- LAST takes a series, a tuple or a gob, and nothing else: its declaration is
 -- `value [series! tuple! gob!]`. A tuple answers its last written part, so
 -- `last 1.2.3` is 3 and `last 1.2.3.0` is the nought that was written rather
@@ -15796,6 +17072,17 @@ rule PickzCountsFromZeroForwardsOnly {
     requires: is_series(subject)
     requires: position >= 0
     ensures: SameOutcomeAs(pick, subject, position + 1)
+}
+
+-- FIRST to TENTH are PICK with the place written in the name, for every kind of
+-- value PICK takes: `sixth now` is the zone, `third 10:11:12.5` is 12.5 and
+-- `second` of a map looks up the key 2. A port's actor is asked to PICK. One
+-- written in REBOL is given no position, so its second parameter is none.
+rule AnOrdinalIsAPick {
+    when: EvaluateCall(ordinal, subject)
+    requires: ordinal in {first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth}
+    requires: not is_port(subject)
+    ensures: SameOutcomeAs(pick, subject, the_place_named_by(ordinal))
 }
 
 -- PUT into a block looks at every position, not every other one.
@@ -16077,6 +17364,20 @@ rule SortingABinaryIsAlwaysUnstable {
     requires: series.datatype = binary
 
     ensures: the_sorting_used_was_unstable() = true
+}
+
+-- For a string or a binary the call is checked before anything is compared,
+-- even when /SKIP leaves one record and nothing would be. A comparator whose
+-- first or second parameter does not take a char! (a string! or binary! with
+-- /ALL, a binary! for a binary) is `expect-arg`. A column number with /ALL is
+-- `bad-refines`, whatever the number; without /ALL it is checked against the
+-- record. A block checks its comparator only when it calls it.
+rule SortingTextChecksTheComparisonFirst {
+    when: EvaluateCall(sort, text)
+    requires: is_text_or_binary(text) and items_that_take_part(text) > 1
+    requires: the_comparison_cannot_be_used(sort)
+
+    ensures: the_call_raises(sort, the_reason_it_cannot_be_used(sort))
 }
 
 -- === Adding a block to a block, whole or item by item ==========
@@ -17120,21 +18421,20 @@ rule APairWithOneSideAtNoughtTakesThatSideFromTheShape {
     ensures: the_other_side = the_side_given_scaled_by_the_shape()
 }
 
-rule APairWithNoSidesAtAllIsRefused {
+-- A size of nothing at all, and one with a negative side, is refused by name:
+-- `0x0`, `-1x2`, `0`, `-3`, `0%`. A side is rounded to the nearest whole
+-- number first.
+rule ASizeWithNoSidesOrANegativeOneIsRefused {
     when: EvaluateCall(resize, image, size)
-    requires: size.datatype = pair
-    requires: size.width = 0
-    requires: size.height = 0
+    requires: width_asked_for(size) < 0 or height_asked_for(size) < 0
+        or (width_asked_for(size) = 0 and height_asked_for(size) = 0)
 
     ensures: CallFails(error: invalid_arg)
 }
 
 -- /FILTER names how the pixels are sampled, out of the fifteen in
--- `system/catalog/filters`, and anything else is refused.
---
--- Which filter runs changes how a shrunken photograph looks and does not
--- change what RESIZE is, so a build that samples one way for all of them is
--- still RESIZE. Accepting a name that means nothing is a different matter: a
+-- `system/catalog/filters`, by its word or by its place there from 1 to 15. 0
+-- asks for the default. Anything else is refused, before the size is read: a
 -- caller who mistypes one should hear about it rather than quietly get the
 -- default.
 rule ResizeRefusesAFilterItDoesNotHave {
@@ -17143,6 +18443,47 @@ rule ResizeRefusesAFilterItDoesNotHave {
     requires: not the_catalogue_of_filters_holds(filter)
 
     ensures: CallFails(error: invalid_arg)
+}
+
+-- With no filter, or 0, the picture is resampled with Lanczos when it gets
+-- smaller and is opaque, and with Mitchell when it gets larger or has a
+-- transparent pixel. Larger is by area: the two factors multiplied.
+rule ResizeChoosesItsFilterFromThePicture {
+    when: EvaluateCall(resize, image, size)
+    requires: not refinement_asked(filter)
+
+    ensures: the_filter_used() = if has_transparency(image) or grows_in_area(image, size):
+        mitchell
+    else:
+        lanczos
+}
+
+-- Each new pixel is the weighted mean of the old ones near where it lies, by
+-- the filter's curve, one direction at a time and the shorter way round
+-- first. The curve is stretched by the shrinking and by the blur, so every
+-- old pixel counts when a picture is made smaller; one narrower than half a
+-- pixel is the nearest pixel alone, which is what POINT asks for. The weights
+-- are scaled to add up to one. A picture with transparency weighs each colour
+-- by its alpha as well, so the colour under a transparent pixel does not
+-- bleed into its neighbours. A channel is rounded and kept within 0 to 255
+-- after each direction.
+rule ResizeWeighsTheOldPixelsNearEachNewOne {
+    when: EvaluateCall(resize, image, size)
+    requires: size_of(image) != the_size_asked_for(size) or blur_asked_for() != 1
+
+    ensures: pixels_of(result) = resampled(pixels_of(image), the_filter_used(), blur_asked_for())
+}
+
+-- /BLUR stretches the filter's curve: above 1 is blurrier, below 1 sharper,
+-- and more than 100 is 100. A blur of 0 or less samples the nearest pixel.
+--
+-- The size it already has, with no blur, is a copy. (The C returns a white
+-- picture of that size.)
+rule ResizeToTheSameSizeIsACopy {
+    when: EvaluateCall(resize, image, size)
+    requires: size_of(image) = the_size_asked_for(size) and blur_asked_for() = 1
+
+    ensures: pixels_of(result) = pixels_of(image)
 }
 
 -- IMAGE-DIFF is how far apart two images look, nought per cent to a hundred.
@@ -17286,6 +18627,19 @@ rule ARectanglePastTheEdgeIsClippedToIt {
         or offset.y + size.height > the_taller_of(a, b)
 
     ensures: the_pixels_compared = the_rectangle_up_to_the_far_edges(offset, size)
+}
+
+-- Two images of different sizes are compared only where both have a pixel, so
+-- a rectangle is cut to the smaller of them as well. One that lies where only
+-- the larger reaches has nothing to compare and is not a number, as two
+-- images with no pixels are. (The C reads past the end of the smaller one.)
+rule ARectangleOnlyOneImageReachesComparesNothing {
+    when: EvaluateCall(image_diff, a, b, offset, size)
+    requires: refinement_asked(part)
+    requires: offset.x >= the_narrower_of(a, b) or offset.y >= the_shorter_of(a, b)
+    requires: offset.x < the_wider_of(a, b) and offset.y < the_taller_of(a, b)
+
+    ensures: CallResult(value: not_a_number)
 }
 
 -- IMAGE is the shim onto whatever image codec the platform has, and this
@@ -17543,6 +18897,30 @@ rule SettingAnEnvironmentNameChangesWhatThisInterpreterReports {
     ensures: list_env_holds(name)
     ensures: a_program_started_afterwards_inherits(name)
     ensures: CallResult(value: value)
+}
+
+-- An empty name and a name with `=` in it cannot stand in an environment, where
+-- `=` ends the name. `setenv` refuses both, and the native then does
+-- `if (!success) return R_UNSET;`, so nothing is set and nothing is said.
+rule AnImpossibleEnvironmentNameSetsNothing {
+    when: EvaluateCall(set_env, name, value)
+    requires: the_text_of(name) = "" or the_text_of(name).contains("=")
+
+    ensures: CallResult(value: unset)
+    ensures: get_env(name) = none
+    ensures: a_program_started_afterwards_inherits_nothing_of(name)
+}
+
+-- A zero character ends the name and the value, as it ends any text handed to
+-- the system. SECURE is asked about the name that is used, so a name cannot
+-- pass a rule by what follows its zero.
+rule AZeroCharacterEndsAnEnvironmentNameAndValue {
+    when: EvaluateCall(verb, name, value)
+    requires: verb in {get_env, set_env}
+
+    ensures: the_name_used = up_to_a_zero_character(the_text_of(name))
+    ensures: the_name_secure_is_asked_about = the_name_used
+    ensures: the_value_used = up_to_a_zero_character(value)
 }
 
 -- Setting a name to none takes it away, so GET-ENV answers none again and
@@ -17954,16 +19332,131 @@ rule TheMsDosCodesWriteTheInstantAndNotTheWallTime {
 
 -- A code the dialect has not got raises rather than being skipped.
 --
--- The decision worth defending here. Eighty-one codes exist in the C and this
--- carries the ones for whole numbers, position and raw bytes. Skipping the
--- rest would be the friendlier-looking choice and the wrong one: a dialect
--- that ignores what it does not understand writes a message of the wrong
--- length, and the reader at the far end is left to discover it. Refusing by
--- name puts the failure where the mistake is.
+-- A dialect that ignores what it does not understand writes a message of the
+-- wrong length, and the reader at the far end is left to discover it.
+--
+-- Writing and reading have a list of codes each, and they are not the same
+-- list. SI16LE, SI32LE and the like are read and not written; SI64 and the
+-- UI16BEBYTES kind are written and not read. SI24LE is neither.
 rule AnUnknownDialectCodeIsRefusedByName {
     when: EvaluateCall(binary, ctx)
-    requires: the_dialect_names_a_code_this_build_has_not_got()
-    ensures: CallFails(error: feature_na)
+    requires: the_dialect_names_a_code_it_has_not_got()
+
+    ensures: writing() implies CallFails(error: dialect, names: the_item_as_written())
+    ensures: reading() implies CallFails(error: invalid_spec, names: the_item_as_written())
+}
+
+-- Writing goes through the block twice: once to check every item and count
+-- the bytes, once to write them.
+--
+-- An item of the wrong kind is found the first time, so nothing has been
+-- written. The buffer then takes its whole length, filled with zeros. A number
+-- too large for its code is found the second time, so what stands before it
+-- has been written: `[ui8 1 ui8 300]` leaves `#{0100}` and the position after
+-- the 1.
+--
+-- A set-word is given its position both times, so a code may use a word that
+-- is set further on: `[ui8 :end ui8 1 ui8 2 end:]` writes `#{040102}`. A path
+-- after a code is worked out both times too.
+--
+-- ENCODEDU32 of a negative counts the ten bytes sixty-four bits take and
+-- writes five, so five zeros follow whatever is written after it.
+rule AWriteIsCheckedAndMeasuredBeforeItIsMade {
+    when: EvaluateCall(binary, ctx)
+    requires: the_call_asked_for_write()
+
+    ensures: an_item_of_the_wrong_kind() implies the_buffer_is_as_it_was()
+    ensures: a_number_too_large_for_its_code() implies the_buffer_holds(every_item_before_it())
+}
+
+-- A whole number's code takes a character too, for its number. A float's code
+-- takes an integer or a decimal and no percent. BYTES and its kind take a
+-- binary or any kind of text.
+rule ACodeTakesTheKindsOfValueItCanWrite {
+    when: EvaluateCall(binary, ctx)
+    requires: the_call_asked_for_write()
+    requires: the_value_is_of_no_kind_the_code_takes()
+
+    ensures: CallFails(error: dialect, names: the_value_as_written())
+}
+
+-- AT past the end of the buffer makes it longer, with zeros. PAD of a
+-- negative is `invalid-arg`.
+rule WritingPastTheEndFillsWithZeros {
+    when: EvaluateCall(binary, ctx)
+    requires: the_call_asked_for_write()
+    requires: the_position_is_past_the_end()
+
+    ensures: the_bytes_between = zeros()
+}
+
+-- The binary given is the buffer, not a copy of it, so writing, CROP and INIT
+-- change it, and two contexts on one binary see each other's bytes.
+--
+-- A buffer BINARY makes itself is protected: a script reads it, and only
+-- BINARY writes it. CROP of one is refused, as it is a change made by a read.
+-- A binary the script protected is not written at all.
+rule TheBufferIsTheBinaryGiven {
+    when: EvaluateCall(binary, ctx)
+    requires: is_a_binary(ctx)
+
+    ensures: same_series(the_context_buffer(), ctx)
+}
+
+-- A read that fails keeps the position it had reached. INTO keeps what was
+-- read before the failure.
+rule AFailedReadKeepsWhatItHadRead {
+    when: EvaluateCall(binary, ctx)
+    requires: the_call_asked_for_read()
+    requires: a_later_code_fails()
+
+    ensures: the_position = after(the_last_code_that_read())
+}
+
+-- Bits are read from the highest down. The context's R-MASK is the bit to
+-- read next, as a number with that one bit set, or 0 at the start of a byte.
+-- A whole byte read by UB, SB or FB leaves 128, and by BIT leaves 0.
+--
+-- SKIPBITS moves within one read alone. The bits it passed are not kept for
+-- the next call, though whole bytes are.
+rule TheBitToReadNextIsKeptAsAMask {
+    when: EvaluateCall(binary, ctx)
+    requires: the_code_is_one_of({ub, sb, fb, bit, not_bit})
+
+    ensures: the_context_field(r_mask) = the_bit_to_read_next()
+}
+
+-- F16 cuts a number to sixteen bits towards zero: 0.3 is `#{34CC}`, and
+-- anything finite past 65504 is 65504. Not a number is `#{7E00}`.
+--
+-- The C writes infinity as 65504 and everything smaller than 2 ** -14 as
+-- zero, and reads zero back as 0.000030517578125. Here infinity stays
+-- infinite, a small number keeps the digits its sixteen bits have, and zero
+-- reads as zero.
+rule AHalfFloatIsCutTowardsZero {
+    when: EvaluateCall(binary, ctx)
+    requires: the_code_is_one_of({float16, f16, f16le, f16be})
+
+    ensures: magnitude(the_number_written) <= magnitude(the_number_given)
+}
+
+-- STRING and STRING-BYTES read UTF-8, up to the first zero byte. Bytes that
+-- are no text become U+FFFD.
+rule ABinarysTextIsReadAsUtf8 {
+    when: EvaluateCall(binary, ctx)
+    requires: the_code_is_one_of({string, string_bytes})
+
+    ensures: the_value_read = text_of(the_bytes_before_the_first_zero())
+}
+
+-- A read never leaves the buffer. The C lets LENGTH, the UI8BYTES kind, UB
+-- and SB read a little past its end, and gives what the memory there held.
+rule AReadPastTheEndIsRefused {
+    when: EvaluateCall(binary, ctx)
+    requires: the_call_asked_for_read()
+    requires: the_code_needs_more_bytes_than_are_left()
+
+    ensures: CallFails(error: out_of_range, names: the_count_as_written_or_else_the_code())
 }
 
 -- A get-word or a get-path in the dialect is looked up, and everything else
@@ -18439,7 +19932,8 @@ rule DegreesAreFoldedBeforeTheyAreMeasured {
 }
 
 -- Numbers added to a vector are all converted before any is written, so an
--- item it cannot hold leaves the vector as it was.
+-- item it cannot hold leaves the vector as it was. A percent is one it cannot
+-- hold, wherever it is written.
 rule AVectorIsLeftAloneByAnItemItCannotHold {
     when: ModifyVector(vector, items)
     requires: exists_item_not_a_number(items)
@@ -18584,4 +20078,325 @@ rule SortSetsAWholeNumberAgainstTheDigitsOfMoney {
         and a_whole_number_is_compared_with_money(sort_call)
 
     ensures: the_whole_number_is_ordered_against_the_moneys_digits(sort_call)
+}
+
+-- SET of a path writes what an assignment to that path writes, whatever the
+-- path reaches: a place in a block, a character, a pixel, a part of a pair, a
+-- key of a map. With /ANY it writes unset. A path of one part is refused.
+rule SetWritesThroughAnyPath {
+    when: EvaluateCall(set_call)
+    requires: the_action_is(set_call, "set")
+        and the_first_argument_is_a_path(set_call)
+
+    ensures: the_path_is_written_as_an_assignment_writes_it(set_call)
+}
+
+-- A path with nothing in it, read or written, is `bad-path-type` naming the
+-- path and `end!`.
+rule AnEmptyPathIsRefused {
+    when: EvaluateCall(path_call)
+    requires: the_path_has_no_parts(path_call)
+
+    ensures: the_call_raises(path_call, "bad-path-type", the_empty_path(path_call))
+}
+
+-- LCM divides the first number by the greatest common divisor, which is never
+-- negative, and multiplies by the second, so `lcm 4 -6` is -12. A product past
+-- 64 bits is `overflow`.
+rule TheLeastCommonMultipleKeepsTheSign {
+    when: EvaluateCall(lcm_call)
+    requires: the_action_is(lcm_call, "lcm")
+
+    ensures: the_product_of_the_signs_is_the_sign_of_the_result(lcm_call)
+}
+
+-- INSERT, APPEND and CHANGE with /DUP refuse, before they write anything, a
+-- count that would make a series longer than 2147483647 items.
+rule ARepeatLongerThanASeriesHoldsIsRefused {
+    when: EvaluateCall(repeat_call)
+    requires: the_repeated_length_is_past_what_a_series_holds(repeat_call)
+
+    ensures: the_call_raises(repeat_call, "past-end", none)
+}
+
+-- TAKE of a vector ignores /ALL, and its /LAST counts from the vector's own
+-- end wherever the vector stands: `take/last tail v` takes the last number.
+rule TakeOfAVectorIgnoresAll {
+    when: EvaluateCall(take_call)
+    requires: the_action_is(take_call, "take")
+        and the_first_argument_is_a_vector(take_call)
+
+    ensures: one_number_or_the_part_asked_for_is_taken(take_call)
+}
+
+-- DELINE/LINES, READ/LINES and the like end a line at a line feed, at a
+-- carriage return, and at the two together, once.
+rule ACarriageReturnAloneEndsALine {
+    when: EvaluateCall(lines_call)
+    requires: the_call_splits_text_into_lines(lines_call)
+
+    ensures: each_ending_of_either_kind_ends_one_line(lines_call)
+}
+
+-- GCD treats both numbers without their signs, so it is never negative. The
+-- one result a signed number cannot hold, 9223372036854775808, is `overflow`.
+rule TheGreatestCommonDivisorIsNeverNegative {
+    when: EvaluateCall(gcd_call)
+    requires: the_action_is(gcd_call, "gcd")
+
+    ensures:
+        if the_greatest_divisor_is_past_a_signed_number(gcd_call):
+            the_call_raises(gcd_call, "overflow", none)
+        else:
+            the_result_is_the_greatest_divisor(gcd_call)
+}
+
+-- A number combined with a vector becomes one of the vector's own numbers
+-- first: a decimal loses its fraction and a whole number is cut to the
+-- vector's width, so `#(uint8! [10]) + 257` adds 1. Each result is cut the
+-- same way. Unsigned numbers are divided unsigned. A divisor that is 0 once it
+-- is cut is `zero-divide`.
+rule ANumberCombinedWithAVectorIsCutToItsWidth {
+    when: EvaluateCall(vector_call)
+    requires: a_vector_and_a_number_are_combined(vector_call)
+
+    ensures:
+        if the_number_cut_to_the_vectors_kind(vector_call) = 0
+                and the_action_divides(vector_call):
+            the_call_raises(vector_call, "zero-divide", none)
+        else:
+            every_result_is_cut_to_the_vectors_kind(vector_call)
+}
+
+-- FIND and SELECT look for a set of characters in text in either case, as they
+-- do for a char, unless /CASE or /SAME asks them to mind it. A byte has no case.
+rule ASetOfCharactersIsLookedForInEitherCase {
+    when: EvaluateCall(verb, text, members)
+    requires: verb in {find, select}
+    requires: is_string(text) and is_bitset(members)
+    requires: not (refinement_asked(case) or refinement_asked(same))
+
+    ensures: a_character_matches_where(members, holds_its_capital_or_its_small_letter)
+}
+
+-- FIND/SKIP and SELECT/SKIP look for the same things FIND does, at each
+-- record's first item, and obey /CASE. A block looked for matches where its
+-- items stand in a row from the record's start. A set of characters looked for
+-- in a block is the set itself, never a character it holds.
+rule ASearchByRecordsLooksForWhatAnySearchDoes {
+    when: EvaluateSkippingSearch(series, step)
+    requires: is_block(series)
+    requires: step >= 1
+
+    ensures: every_record_start_is_compared_as_a_plain_search_compares()
+}
+
+-- SELFLESS? asks about the context itself. The frame of a call, a loop, USE
+-- or a closure is selfless; an object, and the contexts of a script's own
+-- words and of the library, are not. A word that belongs to no context is
+-- `not-defined`, and a module, an error and a port are never selfless.
+rule OnlyFramesAreSelfless {
+    when: EvaluateCall(selfless_call)
+    requires: the_action_is(selfless_call, "selfless?")
+
+    ensures:
+        if the_argument_is_a_word_without_a_context(selfless_call):
+            the_call_raises(selfless_call, "not-defined", the_first_argument(selfless_call))
+        else:
+            the_result_is_whether_a_call_a_loop_or_use_made_the_context(selfless_call)
+}
+
+-- The words an object's block sets become fields before any of it runs, and
+-- hold none until their turn: `object [a: b b: 1]` is an object whose `a` is
+-- none, whatever `b` is outside.
+--
+-- The block itself is bound to the new object and run, not a copy of it. So a
+-- block or a string written in it belongs to the object and to the code: a
+-- function that makes an object holding `[]` each time it is called gives
+-- every one of them the same block.
+rule AnObjectsBlockIsBoundAndRunItself {
+    when: EvaluateCall(making_call)
+    requires: the_call_makes_an_object_from_a_block(making_call)
+
+    ensures: every_word_the_block_sets_is_a_field_holding_none_first(making_call)
+    ensures: the_words_of_the_block_given_are_bound_to_the_object(making_call)
+    ensures: values_written_in_the_block_are_shared_with_the_object(making_call)
+}
+
+-- OBJECT, and CONTEXT which calls it, is not quite MAKE OBJECT!. It runs the
+-- block from its head wherever the block stands. /ONLY leaves the words of
+-- nested blocks alone. And BREAK, CONTINUE, RETURN, EXIT and THROW written in
+-- the block only end the block: the object made so far is the result, and the
+-- code around it carries on. In MAKE OBJECT! they leave it as they leave any
+-- block.
+rule ObjectKeepsWhatItHasWhenItsBlockIsLeft {
+    when: EvaluateCall(object_call)
+    requires: the_action_is(object_call, "object")
+
+    ensures: the_block_runs_from_its_head(object_call)
+    ensures:
+        if the_block_is_left_early(object_call):
+            the_fields_not_reached_hold_none(object_call)
+}
+
+-- CONSTRUCT binds the words of the block it is given to the object too, those
+-- of nested blocks excepted.
+rule ConstructBindsItsBlockShallowly {
+    when: EvaluateCall(construct, body)
+    requires: is_block(body)
+
+    ensures: only_the_words_written_directly_in_the_block_are_bound(body)
+}
+
+-- AND, OR and XOR of a character work on thirty-two bits as its arithmetic
+-- does, and a code point that cannot exist is `invalid-char` naming it.
+rule CharacterBitsWrapAtThirtyTwoBits {
+    when: EvaluateCall(bitwise_call)
+    requires: the_left_value_is_a_character(bitwise_call)
+
+    ensures:
+        the_code_point_is_kept_to_thirty_two_bits(bitwise_call)
+        and an_impossible_code_point_raises("invalid-char", bitwise_call)
+}
+
+-- ASSERT/TYPE takes a word, a typeset, a datatype or a block after each name.
+-- A word is looked up, once. Anything else, or a word holding anything else,
+-- is `invalid-arg` naming what was written. Inside a block each word is looked
+-- up too, and a value that is not a type is `invalid-type` naming its own
+-- type. The block is read only as far as the type that matches.
+rule AssertTypeLooksUpTheTypesItIsGiven {
+    when: EvaluateCall(assert_call)
+    requires: the_refinement_is_given(assert_call, "type")
+
+    ensures: a_type_written_as_another_value_is_refused(assert_call)
+}
+
+-- A percent is not a number to a gob's size and offset, a time's parts, or a
+-- vector, in its arithmetic as in what it holds. A decimal is.
+rule APercentIsNotTakenForANumber {
+    when: ValueWritten(subject, part, value)
+    requires: subject.datatype in {gob, time, vector}
+    requires: value.datatype = percent
+
+    ensures: CallFails()
+}
+
+-- FIRST+ gives what stands at a word's position and steps the word on, a locked
+-- word included. A set of characters is answered for and stays where it is; a
+-- hash is refused.
+rule FirstPlusStepsItsWord {
+    when: EvaluateCall(first_plus, word)
+    requires: is_series(value_of(word))
+    requires: not is_hash(value_of(word))
+
+    ensures: CallResult(value: first_of(value_of(word)))
+    ensures: the_word_stands_one_further(word)
+}
+
+-- DECODE of markup gives tags and the text between them. A tag that never ends
+-- is text without its bracket, and a comment ends at its own mark, however
+-- short it is.
+rule MarkupIsSplitIntoTagsAndText {
+    when: EvaluateCall(decode, codec, data)
+    requires: codec = markup
+
+    ensures: CallResult(value: the_tags_and_the_text_between_them(data))
+}
+
+-- COLLECT-WORDS/DEEP looks into blocks and parens, and not into paths or a hash.
+rule CollectWordsDeepLooksIntoBlocksAndParens {
+    when: EvaluateCall(collect_words, block)
+    requires: refinement_asked(deep)
+
+    ensures: CallResult(value: the_words_in_its_blocks_and_parens(block))
+}
+
+-- A refinement in a path is named by a word, or by a get-word that decides
+-- whether it is asked for. Anything else there is refused, naming it.
+rule ARefinementIsNamedByAWordOrAGetWord {
+    when: EvaluateCall(function_path, refinement)
+    requires: not (is_word(refinement) or is_get_word(refinement))
+
+    ensures: CallFails(error: bad_refine)
+}
+
+-- Room asked for by a number is a count of 32 bits: `make vector! 2147483648`,
+-- `make object! 2147483648`, `make map! 2147483648` and a length or width
+-- inside a vector's block are `out-of-range` naming the number. So is a place
+-- for PARSE's TO and THRU, the part of a date PICK asks for by number, and a
+-- number written into a string or a binary by a path: `s/1: 2147483648`. In a
+-- vector's block SIGNED and UNSIGNED may stand
+-- without INTEGER! after them: `[unsigned 8 5]` is five of uint8!.
+rule ACountPastThirtyTwoBitsIsRefusedByName {
+    when: EvaluateCall(sized_call)
+    requires: a_count_past_thirty_two_bits_is_given(sized_call)
+
+    ensures: the_call_raises(sized_call, "out-of-range", the_count(sized_call))
+}
+
+-- A character past ASCII written into a binary by a path goes in as its UTF-8
+-- bytes: `b: #{6162} b/1: #"é"` gives `#{C3A962}`. So does the first character
+-- of a string, or the first byte of another binary read as a character. It
+-- takes the place of the character that starts there, as the byte written over
+-- says how long that character is: `b: #{C3A961} b/1: #"漢"` gives
+-- `#{E6BCA261}`. A character of ASCII, and a number up to 255, replace the one
+-- byte. POKE writes the character's number as one byte.
+--
+-- What is no character or number, and a number no character has, is
+-- `invalid-arg` naming it.
+--
+-- A binary that ends inside the character written over keeps its bytes before
+-- that place and gains the whole new character. (The C cuts the new character
+-- short: `b: #{C3} b/1: #"é"` gives `#{C3}`.)
+rule APathWritesACharacterIntoABinaryAsUtf8 {
+    when: EvaluateCall(path_write)
+    requires: is_binary(the_holder(path_write))
+    requires: code_point_written(path_write) > 127 and not is_integer(the_value(path_write))
+
+    ensures: the_bytes_there(path_write) = utf8_of(code_point_written(path_write))
+}
+
+-- A binary has `length` and `size`, both the bytes from its position, and
+-- `width`, the columns its bytes take read as UTF-8 from its position. What is
+-- not UTF-8 takes one column: the byte that breaks a character off is part of
+-- it, so `#{C361}` is one column wide. None of them can be set.
+rule ABinaryHasALengthASizeAndAWidth {
+    when: EvaluateCall(path_read)
+    requires: is_binary(the_holder(path_read))
+    requires: the_field(path_read) in {"length", "size", "width"}
+
+    ensures: result = the_count_asked_for(path_read)
+}
+
+-- `e/user: value` and `e/host: value` change the whole address, wherever the
+-- email value stands. A block's items are written one after another with
+-- nothing between, as APPEND writes them: `e/user: [a b]` gives `ab@b.c`. A
+-- protected address is refused. (The C writes into it.)
+rule HalfAnAddressIsWrittenIntoTheWholeOfIt {
+    when: EvaluateCall(path_write)
+    requires: is_email(the_holder(path_write))
+    requires: the_field(path_write) in {"user", "host"}
+
+    ensures: the_other_half(path_write) = the_other_half_before(path_write)
+}
+
+-- READ and WRITE name the file as it was given, position and all, when it
+-- cannot be opened: `read next %nofile` gives `#(file! "nofile" 2)`. A name
+-- with nothing in it is no file: READ is `read-error` with 7, WRITE and OPEN
+-- `cannot-open` with 3.
+rule AFileThatCannotBeOpenedIsNamedAsGiven {
+    when: EvaluateCall(file_call)
+    requires: the_file_cannot_be_opened(file_call)
+
+    ensures: the_errors_first_argument_is_the_file_given(file_call)
+}
+
+-- SORT asks its comparison about pairs in the order R3's merge sort does, so a
+-- comparator that counts or prints sees the same pairs in the same order: up
+-- to 32 records are sorted by insertion, more are cut into runs and merged.
+rule SortingAsksAboutPairsInOneOrder {
+    when: EvaluateCall(sort, series)
+    requires: not the_call_asked_for_unstable_sorting()
+
+    ensures: the_pairs_asked_about_are_those_of_the_same_merge_sort(series)
 }

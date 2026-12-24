@@ -194,15 +194,10 @@ public abstract sealed class AnyStringValue implements RebolSeries, CopiesItsCel
 
     @Override
     public RebolSeries reverseFront(int howMany) {
-        return rewriteFromHere(whole -> new StringBuilder(whole.substring(0, howMany)).reverse()
-                + whole.substring(howMany));
-    }
-
-    @Override
-    public RebolSeries reversedFromHere() {
-        int[] forwards = text().codePoints().toArray();
-        for (int at = 0; at < forwards.length; at++) {
-            storage.set(index + at, forwards[forwards.length - 1 - at]);
+        for (int near = index, far = index + howMany - 1; near < far; near++, far--) {
+            int held = storage.at(near);
+            storage.set(near, storage.at(far));
+            storage.set(far, held);
         }
         return this;
     }
@@ -260,7 +255,7 @@ public abstract sealed class AnyStringValue implements RebolSeries, CopiesItsCel
         if (text.isEmpty()) {
             return List.of();
         }
-        String[] split = text.replace("\r\n", "\n").split("\n", -1);
+        String[] split = text.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
         int howMany = split[split.length - 1].isEmpty() ? split.length - 1 : split.length;
         List<Value> lines = new ArrayList<>(howMany);
         for (int at = 0; at < howMany; at++) {
@@ -279,58 +274,11 @@ public abstract sealed class AnyStringValue implements RebolSeries, CopiesItsCel
 
     @Override
     public Value trim(Trimming trimming) {
+        refuseChangeIfProtected();
         trimming.refuseContradictions();
-        return rewriteFromHere(text -> trimText(text, trimming));
-    }
-
-    private String trimText(String text, Trimming trimming) {
-        if (trimming.ofGivenCharacters()) {
-            StringBuilder kept = new StringBuilder();
-            text.codePoints()
-                    .filter(letter -> !trimming.unwantedCodePoints().contains(letter))
-                    .forEach(kept::appendCodePoint);
-            return kept.toString();
-        }
-        if (trimming.everywhere()) {
-            return text.replaceAll("\\s", "");
-        }
-        if (trimming.intoOneLine()) {
-            return text.strip().replaceAll("\\s+", " ");
-        }
-        if (trimming.ofCommonIndent()) {
-            String indented = withoutCommonIndent(text);
-            return trimming.isTailRequested() ? indented.stripTrailing() : indented;
-        }
-        if (trimming.atOneEndOnly()) {
-            return trimming.fromHead() ? text.stripLeading() : text.stripTrailing();
-        }
-        return trimming.atBothNamedEnds() ? text.strip() : trimEachLine(text);
-    }
-
-    private static String withoutCommonIndent(String text) {
-        int content = 0;
-        while (content < text.length() && text.charAt(content) <= ' ') {
-            content++;
-        }
-        int lineStart = text.lastIndexOf('\n', Math.max(content - 1, 0)) + 1;
-        int indent = 0;
-        for (int at = lineStart; at < content; at++) {
-            indent = widenIndent(indent, text.charAt(at));
-        }
-        StringBuilder trimmed = new StringBuilder();
-        for (int at = content; at < text.length(); ) {
-            int width = 0;
-            while (at < text.length() && width < indent && isSpaceOrTab(text.charAt(at))) {
-                width = widenIndent(width, text.charAt(at));
-                at++;
-            }
-            trimmed.append(" ".repeat(Math.max(0, width - indent)));
-            int lineFeed = text.indexOf('\n', at);
-            int nextLine = lineFeed < 0 ? text.length() : lineFeed + 1;
-            trimmed.append(text, at, nextLine);
-            at = nextLine;
-        }
-        return trimmed.toString();
+        storage.replaceFrom(Math.min(index, storageLength() + 1),
+                TextTrim.trim(text().codePoints().toArray(), trimming));
+        return this;
     }
 
     public int utf8Position() {
@@ -359,35 +307,6 @@ public abstract sealed class AnyStringValue implements RebolSeries, CopiesItsCel
             return 2;
         }
         return codepoint < 0x10000 ? 3 : 4;
-    }
-
-    private static final int TAB_WIDTH = 4;
-
-    private static int widenIndent(int width, char blank) {
-        return blank == ' ' ? width + 1 : (width + TAB_WIDTH) & ~(TAB_WIDTH - 1);
-    }
-
-    private static boolean isSpaceOrTab(char letter) {
-        return letter == ' ' || letter == '\t';
-    }
-
-    private String trimEachLine(String text) {
-        String afterLead = text.stripLeading();
-        String core = afterLead.stripTrailing();
-        boolean endedWithLineFeed =
-                afterLead.substring(core.length()).indexOf('\n') >= 0;
-        String[] lines = core.split("\n", -1);
-        StringBuilder joined = new StringBuilder();
-        for (int at = 0; at < lines.length; at++) {
-            if (at > 0) {
-                joined.append('\n');
-            }
-            joined.append(lines[at].strip());
-        }
-        if (endedWithLineFeed) {
-            joined.append('\n');
-        }
-        return joined.toString();
     }
 
     @Override
@@ -488,15 +407,11 @@ public abstract sealed class AnyStringValue implements RebolSeries, CopiesItsCel
         for (int offset = 0; offset < length; offset++) {
             int left = storage.at(index + offset);
             int right = other.storage.at(other.index + offset);
-            if (left != right && foldCase(left) != foldCase(right)) {
+            if (!UnicodeCases.TABLES.areAlike(left, right)) {
                 return false;
             }
         }
         return true;
-    }
-
-    private static int foldCase(int codepoint) {
-        return Character.toLowerCase(Character.toUpperCase(codepoint));
     }
 
     @Override

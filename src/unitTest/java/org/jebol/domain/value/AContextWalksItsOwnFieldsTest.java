@@ -82,7 +82,7 @@ class AContextWalksItsOwnFieldsTest {
         @DisplayName("a hidden field is not found, as field selection would not find it")
         void readsAHiddenFieldAsNone() {
             Context inside = makeAContextHolding("version", TupleValue.of(3, 22, 5));
-            inside.findSlotFor("version").hide(true);
+            inside.findSlotFor("version").hide();
             Context context = makeAContextHolding("system", new ObjectValue(inside));
 
             assertThat(context.readValueAt("system", "version")).isEqualTo(NoneValue.none());

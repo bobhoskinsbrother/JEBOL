@@ -3,24 +3,33 @@ package org.jebol.domain.eval.actions;
 import org.jebol.domain.eval.BitsetActions;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.eval.SeriesSearch;
+import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.BitsetValue;
 import org.jebol.domain.value.Datatype;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.GobValue;
 import org.jebol.domain.value.ImageValue;
+import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.MapValue;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
+import org.jebol.domain.value.TupleValue;
 import org.jebol.domain.value.TypesetValue;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.VectorValue;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
 public class FindAction extends SeriesSearchAction {
+
+    private static final int LARGEST_ALPHA = 255;
+
+    private static final Set<String> NOT_SERVED_BY_AN_IMAGE =
+            Set.of("part", "case", "any", "with", "skip", "last", "reverse");
 
     @Override
     public String nativeName() {
@@ -51,15 +60,36 @@ public class FindAction extends SeriesSearchAction {
                         LogicValue.of(typeset.holds(represents));
                 case TypesetValue ignored -> throw Raised.of(EvaluationFailure.INVALID_ARG, wanted);
                 case GobValue searched -> findChild(searched, wanted);
-                case ImageValue picture -> picture.findPixel(wanted,
-                        refinements.contains("match"), refinements.contains("only"),
-                        refinements.contains("tail"));
+                case ImageValue picture -> findPixel(picture, wanted, refinements);
                 case VectorValue numbers -> refuseDatatype(numbers);
                 case RebolSeries series ->
                         findMatch(series, wanted, arguments, refinements);
                 case Value anythingElse -> refuseDatatype(anythingElse);
             };
         };
+    }
+
+    private Value findPixel(ImageValue picture, Value wanted, Set<String> refinements) {
+        if (picture.atTail()) {
+            return NoneValue.none();
+        }
+        if (!Collections.disjoint(refinements, NOT_SERVED_BY_AN_IMAGE)) {
+            throw Raised.of(EvaluationFailure.BAD_REFINES);
+        }
+        return switch (wanted) {
+            case ImageValue ignored -> throw Raised.of(EvaluationFailure.NOT_DONE);
+            case BinaryValue ignored -> throw Raised.of(EvaluationFailure.NOT_DONE);
+            case IntegerValue(long alpha) when alpha < 0 || alpha > LARGEST_ALPHA ->
+                    throw Raised.of(EvaluationFailure.OUT_OF_RANGE, wanted);
+            case IntegerValue alpha -> findPixelLike(picture, alpha, refinements);
+            case TupleValue colour -> findPixelLike(picture, colour, refinements);
+            default -> throw Raised.of(EvaluationFailure.INVALID_TYPE, wanted.datatype());
+        };
+    }
+
+    private Value findPixelLike(ImageValue picture, Value wanted, Set<String> refinements) {
+        return picture.findPixel(wanted, refinements.contains("match"),
+                refinements.contains("only"), refinements.contains("tail"));
     }
 
     private Value findChild(GobValue searched, Value wanted) {

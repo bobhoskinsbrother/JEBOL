@@ -2,7 +2,8 @@
 
 The counts, the measures and the deliberate differences from a real 3.22.5 live
 here and nowhere else. `README.md`, `docs/porting-guide.md`, the guide (`docs/index.html`) and
-`CLAUDE.md` point here for them. What is left to do is `goals.md`.
+`CLAUDE.md` point here for them. What is left to do is `goals.md`, and what can
+wait is `nice-to-have.md`, which holds the goals this file names by number.
 
 ## The measures
 
@@ -114,6 +115,14 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   `AStatedSizeIsNotTrustedTest`, `InflatingStopsAtTheSizeAskedForTest`,
   `APictureStatingAnImpossibleSizeTest`, `ADamagedPictureIsRefusedQuicklyTest`,
   `BytesAfterTheValueReadNeedNotBeTextFromTheSourceTest`, finding 264.
+- **BINARY never reads past its buffer, on purpose.** R3 gives what the memory there
+  held for `length`, the `ui8bytes` kind, `ub` and `sb`; here it is `out-of-range`.
+  A position stops at the end, where R3's can pass it. Zero, infinity and numbers under
+  2 ** -14 keep their value as half floats. Text that is not UTF-8 reads with U+FFFD,
+  where R3 never returns. `pad 0` does nothing, where R3 ends. A number past 32 bits is
+  refused where R3 cuts it, and `ub 32` and wider give the right number. A binary or a
+  block the script protected is not written. Finding 130,
+  `BincodeStaysInsideItsBufferWhereR3DoesNotTest`.
 - **A `tls` server closes a client that has not shaken hands in 30 seconds, when
   the next one arrives, on purpose.** `handshake-time` in its spec changes that.
   `ATlsServerLetsGoOfIdleClientsTest`.
@@ -289,7 +298,9 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   127, on purpose.** `Find_Str_Char` gives up on any number above `0x7F`
   before it looks, so `find #{00FF} 255` and `select #{FF01} 255` are none in a
   real 3.22.5, under every refinement. A char or a binary needle finds 255 in
-  both. Decision 71; `FindingAByteInABinaryFindsEveryByte` in
+  both. `find/any` steps through such bytes there as if they began a character,
+  so `find/any #{FF6263} #{FF2A63}` is none in R3 and found here, and it never
+  returns when a byte before the match is zero. Decision 71; `FindingAByteInABinaryFindsEveryByte` in
   `spec/natives.allium`.
 - **`make image!` reads a block of tuples, where R3 refuses every block, on
   purpose.** `Create_Image` reads the block and never steps past it, so
@@ -334,6 +345,14 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   with the signal as a value.** As an operator's left side or in a `make
   error!` block, R3 hands the unwinding signal to what comes next:
   `loop 1 [break > 2]` is `invalid-compare` there and ends the loop here.
+  PRIN, PRINT and the comparator given to SORT take the signal for an answer
+  there and carry on: `x: 0 loop 2 [prin [break] x: x + 1]` runs both rounds,
+  and `catch [prin [throw 5] 6]` is 6. THROW, RETURN and EXIT are lost the same
+  way, and in a paren of a path that is read, `b/(return 7)`, or inside a block
+  that COMPOSE/DEEP goes into. All of them leave at once here. `throw/name 5 'A`
+  is caught by no CATCH there, since the name is compared by its small letters
+  on one side only; here `catch/name [...] 'a` catches it. An error made with the type `throw` and
+  the id `break` is itself a BREAK there, and an error like any other here.
 - **SELF outside any object is an object, where R3 hands back a `frame!`.**
   `type? :self` is `frame!` there: R3's own internal type, which has no value
   a script can use, so `reduce reduce [:self]` is `no-value`.
@@ -346,26 +365,61 @@ and 187ms p95. Compare each change against a baseline from the same machine.
 - **MAKE of a string or a binary too large for the heap is `no-memory` at
   once.** R3 asks the system for the memory and Linux grants it before it is
   used, so `make "" 1632142002` succeeds there.
+- **Money is counted right.** R3 cuts a result of 27 digits to its low 87 bits,
+  so `$2e26 - 1` is $45257495089327465637609471 there and
+  `round/to $99999999999999999999999999 $0.3` is $7154497053596479382565682.2.
+  Here the first is $20000000000000000000000000e1 and the second does not
+  change. Some of R3's divisions are wrong: `-$0.75 / -$1297017417.5955751322`
+  is $0.0000004803316862254957468 there and
+  $5.7824975195040794701796867e-10 here. Dividing a small amount by a much
+  larger one, or the other way round, can end R3.
+- **A loop of two thousand million rounds is not waited for.** R3 gives up on
+  `collect [repeat x 2147483648 [keep x]]` when a block's size passes 32 bits,
+  and JEBOL when the heap is full, which takes longer than the mutation sweep
+  allows a case.
 - **The mutation sweep's JEBOL keeps its files in memory.** Its SET-USER writes
   a new user's file there, where R3 is refused the home folder with
   `security`. This is the sweep's set-up, not the language's.
-- **The mutation sweep cannot compare clocks and call stacks.** `delta-time`,
-  a folder's date and `stack` give each side's own time, files and harness.
+- **The mutation sweep cannot compare clocks, call stacks and memory.**
+  `delta-time`, a folder's date and `stack` give each side's own time, files and
+  harness. R3 runs there with a limit on its memory, so `binary/init 2147483600
+  none` is `no-memory`, though it succeeds without the limit as it does here.
+- **CONSTRUCT of an empty string is an empty object.** R3 reads the text up to a
+  zero without asking its length, and in one sweep `construct ""` was
+  `invalid-chars` there.
 - **Text with letters past ASCII is compared by its characters.** R3's
   comparison stops at the shorter text or misreads the case of a letter past
   ASCII: `"" = "é"` and `"a" = "aé"` are true there, `"če" = "Če"` is false
   and `find [1 "če"] "Če"` finds nothing. Rebol's own suite expects accented
-  text to be found by its characters, and it is here.
+  text to be found by its characters, and it is here. So is a letter whose
+  capital takes another number of octets: `parse "Ω" ["ω"]`, with the sign for
+  ohm, is false there, `split` cuts such text in the middle of a character, and
+  `lowercase` leaves broken text or never ends. Past the last letter of R3's
+  table, U+2DFF, a comparison of characters reads memory outside it.
+- **HASH of a word is one R3's number for it.** R3 numbers its words as it
+  starts, so the numbers differ from one build of R3 to another. `hash 'a` is
+  917 in the build this project compiles on Linux. It is 914 here, from the
+  words of an earlier build for the Mac. In all of them, words that are the
+  same apart from case have one number.
 - **/PART counts characters, not octets.** R3 cuts UTF-8 text at an octet when
   the count is of one character or runs backwards: `append/part "" #"é" 1`
   is empty there and `"é"` here, and `insert/part "" ["ááá"] 2` leaves half a
-  character. The two agree for ASCII. A string construct's position in the
+  character. TAKE, SORT and REVERSE with a `/part` lose, repeat or cut the
+  characters of such text there: `reverse/part "éabc" 2` leaves `"cbabc"`. The
+  two agree for ASCII. A string construct's position in the
   middle of a character moves to the next whole one here.
+- **What MOLD writes reads back.** A path that starts with something other than
+  a word is written as a construct, `#(path! [1 a])`, and R3 then writes the
+  rest of the same MOLD as `/all` does. An object it was inside ends in `])`
+  there, which does not load. Here only the path is a construct. A path made
+  with AS from a block with line breaks has them after its slashes in R3; here
+  it is on one line. An image with see-through pixels, and a multiple of ten
+  pixels in all, is written with a zero character near its end in R3.
 - **TO INTEGER! of text reads the whole number.** `to integer! "3.02961E+11"`
   overflows thirty-two bits in R3 and is `-2147483648`; here it is
-  `302961000000`.
-- **REPEAT over nothing is none.** R3 hands back whatever its result cell last
-  held: `repeat x [] [x]` is `[]` there and another value the next time.
+  `302961000000`. Text of an infinity, of `1.#NaN` or of a number past 64 bits
+  is `-2147483648` there too, and `bad-make-arg` here. So is
+  `to tuple! "9223372036854775808"`, which is `0.0.0` there.
 - **EXISTS? of the root folder is `dir`.** `exists? %/` is none in R3 on Linux,
   though `dir? %/` is true there.
 - **JEBOL loads images on every system.** `image/load` is `feature-na` in R3 on
@@ -377,13 +431,23 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   the unwinding signal to AND in R3, as BREAK does.
 - **A struct layout is checked every time.** R3 files a layout under a hash that
   ignores how its words are written, so `make struct! [:a [uint8!]]` is
-  `malconstruct` until `[a [uint8!]]` has been made, and then succeeds.
+  `malconstruct` until `[a [uint8!]]` has been made, and then succeeds. Counts
+  that are the same in 32 bits, or next to each other below one, share a layout
+  too. A negative count is `no-memory` here, where R3 also crashes.
+- **A struct is written where its field is.** In R3 a block given to a struct
+  inside a struct inside a struct is written over the wrong bytes, and
+  `s/a/0: value`, for an array of structs, is written before the field. A
+  negative whole number put in a decimal field is 1.8446744073709552e19 there
+  and keeps its value here. A vector of numbers put in an array of words becomes
+  whatever words have those numbers, and is `bad-path-set` here.
 - **`++` and `--` never make a character that cannot exist.** `++` past the last
   code point and `--` past the first are `invalid-char` here, as adding is in
   both; R3 leaves a character no text can hold.
 - **PARSE names the rule TO and THRU refuse.** `parse "<a>" [thru false]` is
   `parse-rule` in both, but R3 gives as its argument a cell it has already
-  written over, `unset!`, where the argument here is `false`.
+  written over, `unset!`, where the argument here is `false`. For a type,
+  `parse "" [to word!]`, it gives the native or number whose place in the
+  library is the type's own number, and the argument here is the type.
 - **DECODE of `utc-time` leaves its input alone.** R3's codec rewrites the text
   it is given, so the `near` of a later error shows the rewritten text.
 - **SORT leaves its series alone when its comparator raises.** R3 has already
@@ -391,16 +455,38 @@ and 187ms p95. Compare each change against a baseline from the same machine.
 - **DO reads its text itself.** R3's DO calls LOAD, so the `where` of an error
   in `do {"}` starts `transcode case load either -apply-` there; here it starts
   at `do`. `load {"}` has the same `where` in both.
+- **PARSE keeps a vector and an image whole.** COPY and KEEP of a vector's
+  elements give a vector of its own kind here. R3 gives an `int8!` of the first
+  bytes, so `copy x 2 skip` from `[97 98]` of `int32!` is `[97 0]` there. An
+  image's pixels copied are an image with a size here, and `0x0` with memory it
+  does not own there. INSERT and CHANGE into an image are `cannot-use` here and
+  write over its pixels there; into a vector of decimals they write whole
+  numbers here and part of one there. A character past ASCII matches the byte
+  with its number here in a string rule too, and there only as a `char!`.
+- **A get-word in a PARSE rule refuses a set of characters, and `:o/p` moves the
+  whole walk.** R3 walks the set's memory as if it were text. After `:o/p` it
+  goes on reading the series it was in up to the length of the new one, so
+  `o: object [p: "zz"] parse "abc" [:o/p copy y to end]` leaves "ab" in Y there
+  and "zz" here.
 - **COLLECT keeps its place.** R3 loses values, or puts them in another order,
   when one COLLECT is inside another or KEEP takes a paren, PICK or COPY at the
-  end of the input, and one such rule crashes it.
+  end of the input, and one such rule crashes it. `parse [1 2] [collect [collect
+  [keep skip] keep skip]]` is `[2 [1]]` there and `[[1] 2]` here. `keep copy x skip`
+  after a COLLECT that has closed adds to it there. It is `parse-no-collect`
+  here, as `keep skip` is in both.
 - **Bytes that are not UTF-16 or UTF-32 are named from the bad place.**
   `to string! #{FEFFD800}` is `invalid-utf` in both, but R3 works out the place
   wrongly, and it reads past the end of `#{FEFF00}`.
 - **SORT/CASE of characters puts them in order.** R3 subtracts one unsigned
   character from another and never sees a negative answer, so
   `sort/case [#"b" #"B" #"a"]` is `[#"a" #"B" #"b"]` there and
-  `[#"B" #"a" #"b"]` here.
+  `[#"B" #"a" #"b"]` here. `sort/skip/all/reverse` of text with a letter past
+  ASCII compares with the number 1 where R3 means the other character, so
+  `sort/skip/all/reverse "č1é2" 2` is `"é2č1"` there and `"č1é2"` here.
+- **A date moves no further than a clock counts.** A decimal of more than about
+  106,751 days is more nanoseconds than 64 bits hold, and R3 uses whatever the
+  machine leaves: `20-Sep-2021/12:46 + 200000.0` is in 1729 there, and
+  `20-Sep-2021 + 200000.0` is 20-Sep-2021. Both are `type-limit` here.
 - **A set operation with `/skip` reads a short last record as far as it goes.**
   R3 reads past the end of the block, so what `union/skip [1 2] [3 4] 3` gives
   there depends on what the memory held.
@@ -409,3 +495,200 @@ and 187ms p95. Compare each change against a baseline from the same machine.
   real 3.22.5 has one `entry` handle for `do-codec`, so `codecs/png/entry` is
   `invalid-path`. Rebol's own suite allows for both forms: it checks
   `select codecs/png 'entry` before it calls `do-codec` on one.
+- **A count stops at the ends of a series.** With a count that is negative or
+  too large, R3 reads, moves or clears memory outside the series, or does
+  nothing. That is
+  `insert/part`, `append/part`, `take/part` and `clear` of a vector away from
+  its head, `copy/part` of a vector from past its tail, `change/part` of an
+  image from a binary shorter than the count, `sort/part` and `reverse/part`
+  with -2147483648, `unique/skip` with a record longer than the block, CLEAR of
+  a vector away from its head, which clears bytes at the head, and a
+  `/part` or `/dup` of an image past what memory holds, which ends R3 and is
+  `no-memory` here. A negative count means that many before the position in
+  both, and stops at the head here.
+- **A hash is copied, sorted and changed as a block is.** R3 counts a hash as
+  one value: `copy make hash! [1 2 3]` is `make hash! [1]` there, SORT and
+  REVERSE leave a hash as it was, CHANGE replaces one value whatever it puts
+  in, a negative `/part` is `no-memory`, `past-end` or a crash, and a `/part`
+  that ends at a position in the hash is `invalid-part`.
+- **A string's place is a character's place, whatever its letters.** Where a
+  string holds a letter past ASCII, R3 ignores a POKE or a path write outside
+  it (`out-of-range` in both without such a letter), changes the wrong
+  characters with a negative `change/part` or `insert/part`, leaves SWAP's
+  position or a set-word of FOREACH in the middle of a character, and counts
+  rounds rather than characters in `remove-each/count` with several words.
+- **TAKE copies what it takes from where it takes it.** `take/part/deep` and
+  `take/all/deep` away from the head copy from the head in R3, and `take/part`
+  of a vector with a negative count takes what follows the position there
+  instead of what is before it.
+- **TRIM changes nothing it refuses.** Given refinements that do not go
+  together, R3 has already trimmed the ends of a binary when it raises
+  `bad-refines`.
+- **DELINE/LINES splits all of the text.** Away from the head R3 stops as many
+  characters early as the position is from the head.
+- **A path of one part, or into a function, is not written.** R3 reads past the
+  end of `to path! [a]`, whatever follows it in memory, and gives the value of
+  `f/a: 5` and `set 'f/a 5` without writing it anywhere. SET of the first is
+  `cannot-use` here and a write into a function is `invalid-path`.
+- **A number is not cut to 32 bits.** `lcm 65536 65537` is 65536 in R3,
+  `lcm 9223372036854775807 2` is -2, where it is `overflow` here, and
+  `gcd 4294967296 6` is 6, where it is 2 here. CLAMP, a character compared with
+  a whole number and a pair's bits are cut there too: `clamp 0 2147483648 10` is
+  0, `#"a" < -2147483649` is true and `1x2 xor 2147483648` is negative.
+- **A character equals the number it is.** `65 = make char! 65` is false in R3,
+  though `65 = #"A"` is true: MAKE and TO set half of the cell, and the
+  comparison reads all of it.
+- **A count of -2147483648 goes back to the head.** Turning it round does not fit
+  in 32 bits, so in R3 `copy/part tail "ab" -2147483648` is `no-memory`,
+  `remove/part` leaves a string standing before its own head and
+  `uppercase/part` crashes. Each works here as any other count past the head.
+- **A whole number is ENCLOAK's key by its digits.** R3 means to use them, but
+  reads the memory cell the number is in, so 0, 1 and 5 are one key there. What
+  R3 encloaks with a number as the key cannot be decloaked here. Finding
+  216.
+- **COLLECT-WORDS of a block with nothing in it is a block with nothing in it.**
+  `collect-words collect-words []` is `[self]` in R3, which reads on past the
+  end of the inner answer.
+- **A stack overflow says where it happened.** The error's `near` and `where` are
+  none in R3, and a function that calls itself without end crashes it when
+  the error is looked at.
+- **A word before a nested block's position is bound like the rest.**
+  `use [c] compose/only [c: 5 reduce head (next [c c])]` is `[_ 5]` in R3, where
+  the first word reads the closure USE made and not the call of it. Both words
+  are the call's here, so it is `[5 5]`.
+- **A set is asked about whole numbers and characters.** Where a block is
+  looked for in a bitset, R3 cuts each character to 16 bits and finds no number
+  past 65535, so `find charset [#"^(10001)"] [#"^(10001)"]` is false there,
+  though the character alone is found. Where a string is looked for, R3 asks
+  about its octets, so `find charset "é" "é"` is false there. R3 reads past the
+  end of `make bitset! [1 -]`.
+- **A vector is not divided by nothing.** `#(uint8! [10]) / 256` divides by 256
+  cut to 8 bits, which is 0 and ends R3. It is `zero-divide` here.
+- **Octets that are not text are refused.** LOAD and TRANSCODE of
+  `#{2261DA6222}` make a string of broken characters in R3 and are
+  `invalid-chars` here, whatever comes before the broken octet. R3 never
+  finishes loading `#{43575325FF}`.
+- **SHOW takes a gob, a block or none.** The R3 this project compiles has no
+  graphics, and its SHOW gives back whatever it is given.
+- **TRIM/AUTO writes only its own text.** R3 reads the indentation of
+  `" a^/^-b^/^-^-c"` from lines it has already moved.
+- **EXIT, RETURN and THROW leave MAP-EACH and REMOVE-EACH as soon as they run.**
+  R3 keeps the signal of RETURN as the round's value and goes on. When a body
+  raises, REMOVE-EACH has closed the gap here, where R3 leaves the values it
+  was moving in twice.
+- **REMOVE-EACH and TRUNCATE of an image keep its height.** R3 leaves the old
+  height over fewer pixels.
+- **FORALL and FORSKIP refuse a bitset.** R3 walks one as if it were a string
+  and gives the bits' octets, or nothing.
+- **A trimmed error is an object.** `trim try [1 / 0]` ends the script in R3,
+  without a message and with exit code 0. Here it is an object with the
+  error's fields that hold something.
+- **A trimmed module keeps its header.** SPEC-OF and TITLE-OF of one are none in
+  R3.
+- **A gob refuses a count that is not a number.** AT, ATZ and SKIP of a gob read
+  a pair, a decimal, a percent or a logic value as raw bits in R3. A decimal is
+  its whole number here and the others are `invalid-arg`. A negative `/part` of
+  TAKE and REMOVE takes nothing here, where R3 takes every pane or crashes.
+  `g/alpha:` of a character, a logic value, none, a tuple or money reads those
+  bits in R3 too, and is `out-of-range` here.
+- **A path writes what it reaches.** `g/color/1: 9` of a gob, `img/1/:c: 5` and
+  `img/1/(c): 5` of an image, `s/a/1: 5` of a tuple in a struct's `rebval!`
+  field change a copy in R3, so the value is lost without an error, and they
+  are written here. `e/offset/x: 3` of an event and `i/size/x: 5` of an image,
+  lost in R3, are `invalid-path`.
+- **A comment may stand between REBOL and its block.** R3 finds a script's
+  header and then walks back from the block to the nearest `r`, so
+  `rebol ;for me` with the block on the next line starts at the `r` of `for`
+  there and does not load. It starts at REBOL here.
+- **A date's seconds go back.** `d/second: -0.5` puts a date half a second before
+  its minute here. R3 reads the fraction as an unsigned number and adds 3.79
+  seconds.
+- **A port's `state` is what this host keeps in it.** R3 keeps a handle to its own
+  request there, or nothing for the console. Here an open console, DNS or
+  checksum port has `#(true)`.
+- **An event's key is a character or nothing.** A code past the last character,
+  as `make event! [type: 'key key: 'f12]` has, gives `e/key` a character no text
+  can hold in R3, and none here.
+  A `control` event with the code 0 reads the cell before R3's list of keys, and
+  its key is none here.
+- **A gob is in one place.** After a block that names a gob twice is refused, R3
+  leaves the pane holding memory it does not own. Here it holds the gobs it had
+  and the one named twice, once.
+- **A character is made from a whole character.** `to char! "é"` is `#"Ã"` in
+  R3, the first octet of the text.
+- **What is put into itself is read first.** `insert/part v v 1` of a vector
+  with elements of more than 8 bits puts a zero in, in R3, which reads the
+  element from the place it has just cleared. Here it puts the element in.
+- **A vector's sum and range stop at the largest number.** Past 64 bits R3 gives
+  -9223372036854775808, also for `max` when several fields are asked at once.
+  Here it is the end of the range the result has passed.
+- **PARSE looks for a character past ASCII by its number.** In the block of a TO
+  or THRU, R3 compares such a character and a set of characters with one octet
+  of the text: `parse "aéb" [to [#"é"] to end]` is false there and true here,
+  and a set stops at the character after the one it holds.
+- **RANDOM of text keeps every character.** Where a string holds characters past
+  ASCII, R3 loses an emoji, and loses or breaks the characters before the
+  string's position.
+- **A set of characters has no position.** FIRST+ and `++` of one step into it in
+  R3, so that its first byte goes missing when it is written or compared, though
+  FIND still sees it. Here the set is left as it was.
+- **WAIT of a port waits for it to be woken.** R3 returns none at once from
+  `wait port` when nothing is pending on the port, as after opening a tcp port
+  to an address it already knows.
+- **CALL does not hide a failure.** `call/wait/info` of a program that does not
+  start has no `exit-code` here, and 0 in R3. A file given to `/output` or
+  `/error` is emptied first, where R3 leaves the end of a longer one after the
+  new text. An empty `/input` is empty here and an error in R3.
+- **A zero character in a file's name or a command is refused.** R3 ends the name
+  there, so `read to file! "a^@b"` reads `%a`.
+- **A traced program runs as it does untraced.** Under `trace on` R3 loses a
+  RETURN, BREAK, CONTINUE or THROW, so a function goes on past its RETURN and a
+  loop past its BREAK. A trace also shows a character past ASCII whole, the
+  value PARSE stands at in a block, `#(unset)` for a call that returned nothing
+  and dots wherever an argument was cut; R3 cuts a character in half, prints
+  bytes of its memory for the next two and sometimes leaves the dots out.
+- **LATIN1? is false for text past Latin-1.** `latin1? "€"` is true in R3.
+- **An empty binary has no octets to combine.** `(to binary! "") xor #{F0F1}`
+  reads past the end of the empty one in R3.
+- **DECODE of `markup` ends on octets that are not text.** R3 gives back a
+  string of broken characters, and never finishes writing it out.
+- **DEHEX makes text of what it decodes.** R3 leaves octets that are not UTF-8 in
+  the string, so `to binary! dehex "a%C3b"` is `#{61C362}` there. A string holds
+  characters here, and such an octet becomes U+FFFD. `dehex to binary! "a%C3b"`
+  keeps it in both. An escape character past ASCII, as in
+  `enhex/escape "a b" #"é"`, leaves broken text in R3, and DEHEX does not find
+  one in a string there. Both work here.
+- **An image's numbers are read whole.** R3 cuts a number past 32 bits written
+  into an image, and takes a negative width in `size`; both are refused here.
+  CHANGE at an image's tail stays at the tail, where
+  R3 stands past it.
+- **Two images are equal when their sizes are.** R3 means to compare the sizes,
+  but its source compares the first image's width and height with themselves,
+  so `equal? make image! 2x1 make image! 1x2` is true there.
+- **RESIZE to the size an image already has is a copy of it.** R3 returns a
+  white image of that size, unless there is a blur other than 1.
+- **BLUR reads zeros past an image.** With the widest radius an image allows and
+  an even width, R3 reads one pixel past its end, whatever that memory holds.
+- **`image-diff/part` compares only where both images have a pixel.** Where the
+  images differ in size, R3 reads past the end of the smaller one. Here a
+  rectangle only the larger one reaches is `1.#NaN`, as two images with no
+  pixels are.
+- **A character written into a binary by a path goes in whole.** Over a byte
+  that starts a longer character than the binary holds, R3 cuts the new one
+  short: `b: #{C3} b/1: #"é"` is `#{C3}` there and `#{C3A9}` here. After such a
+  write R3 also counts that binary in characters, so in
+  `b: #{6162} b/1: #"é" b/2: 0` it writes the third byte. Here a binary is
+  always counted in bytes.
+- **A protected value stays as it was.** PROTECT is passed by in R3 by
+  TRUNCATE, RANDOM of a vector, `blur`, APPEND and SORT of a hash, a path into
+  a binary (`x/1: 5`), an email's `user` and `host`, a path to an image's field
+  (`x/rgb:`, `x/alpha:`,
+  `x/size:`), and `x/1: 5` or `x/x: 5` where the protected word holds a tuple
+  or a pair. All are refused here. Reading a pixel of a protected image works
+  here and is `protected` in R3.
+- **A copied object's fields are its own.** An object and its copy share one
+  list of names in R3, so `protect 'copied/a` protects `original/a` too. A copy
+  takes its fields' protection with it here, and a later PROTECT or UNPROTECT
+  changes one object. `bind/new [a]` of a field that is hidden adds a second
+  `a` in R3, and `resolve/extend/all` writes over a hidden one; neither changes
+  the object here.

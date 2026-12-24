@@ -22,6 +22,11 @@ public class AppendAction extends AddingAction {
     }
 
     @Override
+    public boolean refusesProtectedTarget() {
+        return true;
+    }
+
+    @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             Value added = arguments.get(1);

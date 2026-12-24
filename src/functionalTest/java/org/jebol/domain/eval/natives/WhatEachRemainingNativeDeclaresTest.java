@@ -6,6 +6,7 @@ import org.jebol.testing.TestTarget;
 import org.jebol.application.PlatformUnderTest;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
+import org.jebol.domain.eval.BootDeclarations;
 import org.jebol.domain.eval.Encodings;
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.host.JvmDigests;
@@ -98,7 +99,7 @@ class WhatEachRemainingNativeDeclaresTest {
                 Arguments.of(new AlsoNative(), "also", List.of()),
                 Arguments.of(new CommentNative(), "comment", List.of()),
                 Arguments.of(new ToValueNative(), "to-value", List.of()),
-                Arguments.of(new TraceNative(), "trace", List.of("back", "function")),
+                Arguments.of(new TraceNative(new BootDeclarations()), "trace", List.of("back", "function")),
                 Arguments.of(new LoadExtensionNative(), "load-extension", List.of("dispatch")),
                 Arguments.of(new DoCallbackNative(), "do-callback", List.of()),
                 Arguments.of(new DoCommandsNative(), "do-commands", List.of()),
@@ -153,7 +154,7 @@ class WhatEachRemainingNativeDeclaresTest {
         @Test
         @DisplayName("trace's mode is an integer or a logic and nothing else")
         void traceTakesAnIntegerOrALogic() {
-            Parameter mode = Lists.first(new TraceNative().parametersAsWritten());
+            Parameter mode = Lists.first(new TraceNative(new BootDeclarations()).parametersAsWritten());
             assertThat(mode.name()).isEqualTo("mode");
             assertThat(mode.accepts(IntegerValue.TYPE)).isTrue();
             assertThat(mode.accepts(LogicValue.TYPE)).isTrue();

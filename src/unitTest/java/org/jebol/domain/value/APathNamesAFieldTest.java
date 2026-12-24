@@ -116,7 +116,7 @@ class APathNamesAFieldTest {
     @DisplayName("a hidden field is named by nothing, as field selection would not find it")
     void answersAHiddenField() {
         Context balanceHolder = makeAContextHolding("balance", IntegerValue.of(10));
-        balanceHolder.findSlotFor("balance").hide(true);
+        balanceHolder.findSlotFor("balance").hide();
         Context script = makeAContextHolding("account", new ObjectValue(balanceHolder));
 
         assertThat(makeAPath(bindIn("account", script), WordValue.of("balance"))

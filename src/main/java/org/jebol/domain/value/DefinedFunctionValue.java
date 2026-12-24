@@ -1,5 +1,7 @@
 package org.jebol.domain.value;
 
+import org.jebol.domain.eval.Binder;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -101,15 +103,17 @@ public abstract sealed class DefinedFunctionValue implements DeclaresParameters
 
         @Override
         public Value makeFrom(Value spec, Maker maker) {
-            if (!(spec instanceof AnyBlockValue parts)) {
+            if (!(spec instanceof BlockValue parts)
+                    || parts.remaining().size() < SPEC_AND_BODY
+                    || !(parts.storage().at(1) instanceof BlockValue parameters)) {
                 throw refuse(spec);
             }
+            maker.checkParameters(parameters.atIndex(1));
             if (parts.remaining().size() != SPEC_AND_BODY
-                    || !(parts.readItemAt(1) instanceof AnyBlockValue functionSpec)
-                    || !(parts.readItemAt(2) instanceof AnyBlockValue body)) {
+                    || !(parts.storage().at(2) instanceof BlockValue body)) {
                 throw refuse(spec);
             }
-            return fromFunction(maker.bindFunction(functionSpec.atIndex(1), body.atIndex(1)));
+            return fromFunction(maker.bindFunction(parameters.atIndex(1), body.atIndex(1)));
         }
 
         @Override
@@ -133,6 +137,11 @@ public abstract sealed class DefinedFunctionValue implements DeclaresParameters
     public abstract DefinedFunctionValue makeSameKindRunning(AnyBlockValue anotherBody, Context closedOverInstead);
 
     public abstract Context makeFreshCallFrame();
+
+    @Override
+    public DefinedFunctionValue copy(boolean deeply, Set<Datatype> kinds) {
+        return Binder.cloneFunction(this);
+    }
 
     public AnyBlockValue spec() {
         return spec;
@@ -165,9 +174,9 @@ public abstract sealed class DefinedFunctionValue implements DeclaresParameters
     @Override
     public Value reflect(AnyWordValue field) {
         return switch (field.canonical()) {
-            case "spec" -> spec;
-            case "body" -> body.copy(true);
-            case "words" -> spec.declaredParameters();
+            case "spec" -> spec.copyAsCode().unbindInPlace(true);
+            case "body" -> body.copyAsCode().unbindInPlace(true);
+            case "words" -> spec.declaredParameters().unbindInPlace(false);
             case "types" -> listTypesets();
             case "title" -> spec.findTitle();
             default -> throw Raised.cannotUse(this, field.spelling());

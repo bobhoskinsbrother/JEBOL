@@ -31,12 +31,13 @@ final class Collecting {
 
         @Override
         public void close() {
-            if (!open.isEmpty()) {
-                open.element().keep(List.of(BlockValue.of(kept)));
-            } else if (result == null) {
-                result = kept;
-            } else {
+            if (kept == result) {
+                return;
+            }
+            if (open.isEmpty()) {
                 result.add(BlockValue.of(kept));
+            } else {
+                open.element().keep(List.of(BlockValue.of(kept)));
             }
         }
     }
@@ -57,7 +58,11 @@ final class Collecting {
     private List<Value> result;
 
     void startResult() {
-        open.push(new ForResult());
+        ForResult started = new ForResult();
+        if (result == null && open.isEmpty()) {
+            result = started.kept;
+        }
+        open.push(started);
     }
 
     void startWritingInto(CollectTarget target) {

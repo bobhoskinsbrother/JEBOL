@@ -14,6 +14,8 @@ public final class RefValue extends AnyStringValue {
 
     private static final char OPENS_EMAIL_INSTEAD = '@';
 
+    private static final int DELETE_CHARACTER = 0x7F;
+
     RefValue(StringStorage storage, int index) {
         super(storage, index);
     }
@@ -42,10 +44,8 @@ public final class RefValue extends AnyStringValue {
     private boolean canBeReadBack() {
         return text().codePoints().noneMatch(codepoint ->
                 codepoint == OPENS_EMAIL_INSTEAD
-                        || !Character.isLetterOrDigit(codepoint)
-                                && (codepoint < 21
-                                        || Character.isWhitespace(codepoint)
-                                        || codepoint < 0x80 && LEXER_DELIMITERS
-                                                .indexOf(codepoint) >= 0));
+                        || codepoint <= ' '
+                        || codepoint == DELETE_CHARACTER
+                        || LEXER_DELIMITERS.indexOf(codepoint) >= 0);
     }
 }

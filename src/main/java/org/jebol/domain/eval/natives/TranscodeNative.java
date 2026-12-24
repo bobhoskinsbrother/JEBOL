@@ -3,7 +3,6 @@ package org.jebol.domain.eval.natives;
 import org.jebol.domain.eval.Arithmetic;
 import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.RefinedCallable;
-import org.jebol.domain.read.SyntaxFailure;
 import org.jebol.domain.read.Transcoder;
 import org.jebol.domain.value.*;
 
@@ -16,6 +15,7 @@ import java.util.Set;
 public class TranscodeNative extends DefaultNative {
 
     private static final long FIRST_LINE = 1;
+    private static final char ZERO_THAT_ENDS_SOURCE = '\0';
     private static final String CLOSING_MARKS = """
             ])}"
             """.strip();
@@ -53,13 +53,14 @@ public class TranscodeNative extends DefaultNative {
         int most = refinementArgument("part", 0, arguments, refinements)
                 .map(this::readLimit).orElse(Integer.MAX_VALUE);
         String whole = textOf(source, most);
+        boolean endsAtZero = whole.indexOf(ZERO_THAT_ENDS_SOURCE) >= 0;
         return new Reading(whole, source instanceof BinaryValue ? whole : boundTo(whole, most),
                 readFirstLineNumberIn(refinementArgument("line", 0, arguments, refinements)),
                 readExtentAskedFor(refinements),
                 refinements.contains("line"),
                 refinements.contains("error"),
                 refinements.contains("one"),
-                source instanceof BinaryValue bytes
+                !endsAtZero && source instanceof BinaryValue bytes
                         && utf8Length(whole) < Math.min(most, bytes.octetsFromHere().length),
                 source);
     }
@@ -83,7 +84,10 @@ public class TranscodeNative extends DefaultNative {
         List<Value> values = reading.valuesReadBeforeStopping().stream()
                 .map(value -> bindCallLocations(value, evaluator)).collect(Lists.snapshot());
         if (stopsShortOfEnd(asked) && values.isEmpty()) {
-            return handBackOrRaise(asked, pastEnd());
+            if (asked.handingBackFailures()) {
+                return evaluator.withCallLocation(Raised.of(EvaluationFailure.PAST_END, asked.source()).error());
+            }
+            throw Raised.of(EvaluationFailure.PAST_END);
         }
         if (asked.answeringValueAlone()) {
             return Lists.first(values);
@@ -142,19 +146,6 @@ public class TranscodeNative extends DefaultNative {
             answer.add(IntegerValue.of(reading.lineEndedOn()));
         }
         return answer;
-    }
-
-    private Value handBackOrRaise(Reading asked, ErrorValue failure) {
-        if (asked.handingBackFailures()) {
-            return failure;
-        }
-        throw new Raised(failure);
-    }
-
-    private ErrorValue pastEnd() {
-        return ErrorValue.of(SyntaxFailure.PAST_END.category(),
-                SyntaxFailure.PAST_END.errorId(),
-                SyntaxFailure.PAST_END.description());
     }
 
     private String textOf(Value source, int most) {

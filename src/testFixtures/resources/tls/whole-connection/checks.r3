@@ -22,7 +22,7 @@ ask-own-server: func [certificates [block!] address [tuple!] /local server port-
 	port-number: query server/state/tcp-port 'local-port
 	client: open join tls://localhost: port-number
 	client/awake: func [event] [
-		append said event/type
+		append said to word! event/type
 		switch event/type [
 			connect [write event/port "GET / HTTP/1.0^M^/^M^/"]
 			wrote [read event/port]

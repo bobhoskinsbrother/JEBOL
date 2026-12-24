@@ -14,7 +14,6 @@ import org.jebol.domain.value.Value;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 public final class DateFactory {
 
@@ -27,7 +26,8 @@ public final class DateFactory {
     private static final long MICROSECONDS_IN_SECOND = 1_000_000L;
     private static final long MICROSECONDS_IN_DAY = SECONDS_IN_DAY * MICROSECONDS_IN_SECOND;
 
-    private static final int FURTHEST_ZONE_MINUTES = 15 * 60;
+    private static final int ZONE_STEP_MINUTES = 15;
+    private static final int FURTHEST_ZONE_STEPS = 15 * 60 / ZONE_STEP_MINUTES;
 
     public static Value fromTimestamp(long microseconds) {
         return onEpochDay(
@@ -90,25 +90,11 @@ public final class DateFactory {
             throw refuse(parts);
         }
         TimeValue clock = readClock(after.subList(0, clockTakes), parts);
-        Optional<Integer> zone =
-                readZoneAfterClock(after.subList(clockTakes, after.size()), parts);
-        return withClockNormalised(calendar, clock, zone, parts);
-    }
-
-    private static DateValue withClockNormalised(
-            DateValue calendar, TimeValue clock, Optional<Integer> zone, List<Value> parts) {
-        long wholeDays = Math.floorDiv(clock.nanoseconds(), TimeValue.NANOSECONDS_PER_DAY);
-        long withinDay = Math.floorMod(clock.nanoseconds(), TimeValue.NANOSECONDS_PER_DAY);
-        try {
-            LocalDate day = calendar.asLocalDate().plusDays(wholeDays);
-            if (day.getYear() < DateValue.EARLIEST_YEAR || day.getYear() > DateValue.LATEST_YEAR) {
-                throw refuse(parts);
-            }
-            return new DateValue(day.getYear(), day.getMonthValue(), day.getDayOfMonth(),
-                    Optional.of(TimeValue.ofNanoseconds(withinDay)), zone);
-        } catch (DateTimeException outsideSupportedYears) {
-            throw refuse(parts);
-        }
+        int zoneMinutes = readZoneAfterClock(after.subList(clockTakes, after.size()), parts);
+        return UnrolledDate.copyFrom(calendar)
+                .withClock(clock.nanoseconds())
+                .withZone(zoneMinutes)
+                .roll();
     }
 
     private static DateValue readCalendarDay(List<Value> parts) {
@@ -174,21 +160,19 @@ public final class DateFactory {
                         + (long) ((second + HALF_NANOSECOND) * TimeValue.NANOSECONDS_PER_SECOND));
     }
 
-    private static Optional<Integer> readZoneAfterClock(
-            List<Value> left, List<Value> whole) {
-
+    private static int readZoneAfterClock(List<Value> left, List<Value> whole) {
         if (left.isEmpty()) {
-            return Optional.empty();
+            return 0;
         }
         if (left.size() > 1 || !(Lists.first(left) instanceof TimeValue(long nanoseconds))) {
             throw refuse(whole);
         }
-        long minutes = nanoseconds
-                / (SECONDS_IN_MINUTE * TimeValue.NANOSECONDS_PER_SECOND);
-        if (Math.abs(minutes) > FURTHEST_ZONE_MINUTES) {
+        int quarters = (int) (nanoseconds
+                / (ZONE_STEP_MINUTES * SECONDS_IN_MINUTE * TimeValue.NANOSECONDS_PER_SECOND));
+        if (Math.abs((long) quarters) > FURTHEST_ZONE_STEPS) {
             throw Raised.of(EvaluationFailure.OUT_OF_RANGE, Lists.first(left));
         }
-        return Optional.of((int) minutes);
+        return quarters * ZONE_STEP_MINUTES;
     }
 
     private static Raised refuse(List<Value> parts) {

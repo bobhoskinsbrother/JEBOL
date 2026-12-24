@@ -16,8 +16,6 @@ public record NoneValue() implements Value {
 
     private static final NoneValue INSTANCE = new NoneValue();
 
-    private static final long NO_POSITION_AT_ALL = 0;
-
     public static NoneValue none() {
         return INSTANCE;
     }
@@ -35,11 +33,6 @@ public record NoneValue() implements Value {
     @Override
     public boolean isTruthy() {
         return false;
-    }
-
-    @Override
-    public long asPosition() {
-        return NO_POSITION_AT_ALL;
     }
 
     @Override

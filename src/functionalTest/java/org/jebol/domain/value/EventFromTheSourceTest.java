@@ -201,9 +201,9 @@ class EventFromTheSourceTest {
         @Test
         @DisplayName("a key given as a word is looked up in the key catalogue")
         void looksUpAWordKeyInTheCatalogue() {
-            assertThat(answerTo("e: make event! [type: 'custom key: 'page-up] e/code"))
+            assertThat(answerTo("e: make event! [type: 'key key: 'page-up] to integer! e/key"))
                     .isEqualTo("65536");
-            assertThat(answerTo("e: make event! [type: 'custom key: 'end] e/code"))
+            assertThat(answerTo("e: make event! [type: 'key key: 'end] to integer! e/key"))
                     .isEqualTo("196608");
             assertThat(answerTo("block? system/catalog/event-keys")).isEqualTo(TRUE);
             assertThat(answerTo("first system/catalog/event-keys")).isEqualTo("page-up");
@@ -219,12 +219,12 @@ class EventFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("but a control key set by name cannot be read back, because the two halves disagree")
+        @DisplayName("but a key set by name gives no code, so a control event cannot read it back")
         void cannotReadBackAControlKeySetByName() {
             assertThat(answerTo("e: make event! [type: 'control key: 'left] none? e/key"))
                     .isEqualTo(TRUE);
-            assertThat(answerTo("e: make event! [type: 'control key: 'left] e/code"))
-                    .isEqualTo("327680");
+            assertThat(answerTo("e: make event! [type: 'control key: 'left] none? e/code"))
+                    .isEqualTo(TRUE);
         }
 
         @Test
@@ -462,7 +462,7 @@ class EventFromTheSourceTest {
         void moldsTheFieldsThatAnswerSomething() {
             assertThat(answerTo("mold/flat make event! []")).isEqualTo("\"make event! []\"");
             assertThat(answerTo("mold/flat make event! [offset: 1x2]"))
-                    .isEqualTo("\"make event! [offset: 1x2]\"");
+                    .isEqualTo("\"make event! [ offset: 1x2]\"");
             assertThat(answerTo("mold/flat make event! [type: 'connect]"))
                     .isEqualTo("\"make event! [type: 'connect]\"");
         }

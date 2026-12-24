@@ -19,8 +19,17 @@ public class IsSelflessNative extends DefaultNative {
 
     @Override
     public RefinedCallable behaviour() {
-        return (arguments, evaluator, context, refinements) -> LogicValue.of(
-                !(arguments.get(0) instanceof ObjectValue(Context fields))
-                        || !fields.hasItsOwnSelf());
+        return (arguments, evaluator, context, refinements) ->
+                LogicValue.of(isSelfless(arguments.get(0)));
+    }
+
+    private static boolean isSelfless(Value asked) {
+        return switch (asked) {
+            case AnyWordValue word when !word.isBound() ->
+                    throw Raised.of(EvaluationFailure.NOT_DEFINED, word);
+            case AnyWordValue word -> word.binding().isSelfless();
+            case ObjectValue(Context fields) -> fields.isSelfless();
+            default -> false;
+        };
     }
 }

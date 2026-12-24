@@ -101,6 +101,11 @@ public final class VectorStorage extends ProtectableStorage {
         length -= removed;
     }
 
+    public void moveItems(int fromIndex, int toIndex, int howMany) {
+        admitChange();
+        System.arraycopy(elements, fromIndex - 1, elements, toIndex - 1, howMany);
+    }
+
     public void insertAllAt(int oneBasedIndex, List<Long> added) {
         if (added.isEmpty()) {
             return;

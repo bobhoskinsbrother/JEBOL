@@ -60,9 +60,9 @@ class ContinueTest {
     }
 
     @Test
-    @DisplayName("a loop whose last round continued answers none")
+    @DisplayName("a loop whose last round continued gives unset")
     void answersNothingForTheCutShortRound() {
-        assertThat(answerTo("none? loop 2 [continue 5]")).isEqualTo("#(true)");
+        assertThat(answerTo("unset? loop 2 [continue 5]")).isEqualTo("#(true)");
     }
 
     @Test

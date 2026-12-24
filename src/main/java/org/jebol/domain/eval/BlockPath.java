@@ -3,6 +3,7 @@ package org.jebol.domain.eval;
 import org.jebol.domain.value.*;
 
 import java.util.Optional;
+import java.util.function.Predicate;
 
 final class BlockPath {
 
@@ -17,9 +18,7 @@ final class BlockPath {
 
     static Optional<Integer> findPositionIn(AnyBlockValue block, Value selector) {
         int at = switch (selector) {
-            case IntegerValue position -> countPositionFrom(position.magnitude(), block.index());
-            case AnyDecimalValue fraction ->
-                    countPositionFrom((long) fraction.quantity(), block.index());
+            case IntegerValue(long counted) -> block.findPlaceCounted((int) counted);
             case AnyWordValue name -> findAfterFirstMatch(
                     block, item ->
                     item instanceof AnyWordValue held
@@ -32,29 +31,15 @@ final class BlockPath {
     }
 
     static boolean isNowhereAtAllSoWriteQuietlyDoesNothing(Value selector) {
-        return switch (selector) {
-            case IntegerValue position -> position.magnitude() == 0;
-            case AnyDecimalValue fraction -> (long) fraction.quantity() == 0;
-            default -> false;
-        };
+        return selector instanceof IntegerValue(long counted) && counted == 0;
     }
 
-    private static int countPositionFrom(long wanted, int here) {
-        if (wanted == 0) {
-            return 0;
-        }
-        long counted = wanted < 0 ? wanted + 1 : wanted;
-        return (int) (counted + here - 1);
-    }
-
-    private static int findAfterFirstMatch(
-            AnyBlockValue block, java.util.function.Predicate<Value> matches) {
-
+    private static int findAfterFirstMatch(AnyBlockValue block, Predicate<Value> matches) {
         for (int at = block.index(); at <= block.storageLength(); at++) {
             if (matches.test(block.storage().at(at))) {
                 return at + 1;
             }
         }
-        return 0;
+        return RebolSeries.NO_PLACE;
     }
 }

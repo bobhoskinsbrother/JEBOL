@@ -352,11 +352,11 @@ class GobFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("PICK with none, and past the end, both answer none")
+        @DisplayName("PICK past the ends answers none, and a place of none is refused where there is a pane")
         void pickAtTheEdges() {
-            assertThat(answerTo(
-                    "g: make gob! [] append g make gob! [] none? pick g none"))
-                    .isEqualTo(TRUE);
+            assertThat(answerTo("none? pick make gob! [] none")).isEqualTo(TRUE);
+            assertThat(readTheErrorIdFrom("g: make gob! [] append g make gob! [] pick g none"))
+                    .isEqualTo("invalid-arg");
             assertThat(answerTo(
                     "g: make gob! [] append g make gob! [] none? pick g 0"))
                     .isEqualTo(TRUE);

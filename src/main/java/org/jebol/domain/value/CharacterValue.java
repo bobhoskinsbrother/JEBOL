@@ -23,8 +23,7 @@ public record CharacterValue(int codepoint) implements Value {
     private int drawValidCodepoint(RandomDraw draw) {
         while (true) {
             int picked = 1 + draw.below(codepoint);
-            boolean surrogate = picked >= FIRST_SURROGATE && picked <= LAST_SURROGATE;
-            if (!surrogate && picked <= MAXIMUM_CODEPOINT) {
+            if (isCharacter(picked)) {
                 return picked;
             }
         }
@@ -61,14 +60,11 @@ public record CharacterValue(int codepoint) implements Value {
 
     @Override
     public boolean isEqualTo(Value other, Sameness how) {
-        if (other instanceof CharacterValue || how.theyWereBroughtTogetherFirst()) {
-            return fold(codepoint) == fold(codepointFrom(other));
+        if (how.theyWereBroughtTogetherFirst()) {
+            return UnicodeCases.TABLES.areAlike(codepoint, codepointFrom(other));
         }
-        return false;
-    }
-
-    private static int fold(int codepoint) {
-        return Character.toLowerCase(codepoint);
+        return other instanceof CharacterValue(int theirs)
+                && UnicodeCases.TABLES.haveSameCapital(codepoint, theirs);
     }
 
     private static int codepointFrom(Value value) {
@@ -91,8 +87,8 @@ public record CharacterValue(int codepoint) implements Value {
 
     @Override
     public Value combineBitwise(Value right, BitwiseOperation operation) {
-        return CharacterValue.of(
-                (int) operation.onWholeElements(codepoint, readWholeNumberFrom(right, operation)));
+        return new CharacterActions(this)
+                .combineBitwise(readWholeNumberFrom(right, operation), operation);
     }
 
     private long readWholeNumberFrom(Value right, BitwiseOperation operation) {
@@ -105,6 +101,11 @@ public record CharacterValue(int codepoint) implements Value {
 
 
     public static final int MAXIMUM_CODEPOINT = 0x10FFFF;
+
+    public static boolean isCharacter(long number) {
+        boolean surrogate = number >= FIRST_SURROGATE && number <= LAST_SURROGATE;
+        return number >= 0 && number <= MAXIMUM_CODEPOINT && !surrogate;
+    }
 
     public CharacterValue {
         if (codepoint < 0 || codepoint > MAXIMUM_CODEPOINT) {
@@ -137,6 +138,14 @@ public record CharacterValue(int codepoint) implements Value {
 
         private static final int MOST_HEX_DIGITS_SCANNED = 16;
 
+        private static final int LAST_OCTET_READ_AS_ITSELF = 0x80;
+
+        private static final int OCTETS_IN_SURROGATE = 3;
+
+        private static final int NOT_A_SEQUENCE = -1;
+
+        private static final int[] SMALLEST_BY_CONTINUATIONS = {0, 0x80, 0x800, 0x10000};
+
         CharacterDatatype() {
             super("char");
         }
@@ -166,7 +175,7 @@ public record CharacterValue(int codepoint) implements Value {
             if (asked < Integer.MIN_VALUE || asked > Integer.MAX_VALUE) {
                 throw Raised.of(EvaluationFailure.OUT_OF_RANGE, given);
             }
-            if (asked < 0 || asked > MAXIMUM_CODEPOINT || isALoneSurrogate(asked)) {
+            if (!isCharacter(asked)) {
                 throw Raised.of(EvaluationFailure.INVALID_CHAR,
                         IntegerValue.of(Integer.toUnsignedLong((int) asked)));
             }
@@ -179,29 +188,45 @@ public record CharacterValue(int codepoint) implements Value {
 
         private Value decodeLeadingCharacter(BinaryValue octets) {
             byte[] bytes = octets.readBytesFromHere();
-            if (bytes.length == 0) {
-                throw refuse(octets);
+            if (bytes.length > 0 && (bytes[0] & 0xFF) <= LAST_OCTET_READ_AS_ITSELF) {
+                return CharacterValue.of(bytes[0] & 0xFF);
             }
-            int lead = bytes[0] & 0xFF;
-            if (lead <= 0x80) {
-                return CharacterValue.of(lead);
+            int decoded = decodeSequenceAt(0, bytes);
+            if (isALoneSurrogate(decoded)) {
+                decoded = joinSurrogates(decoded, decodeSequenceAt(OCTETS_IN_SURROGATE, bytes));
             }
-            int continuations = countContinuationBytes(lead);
-            if (continuations == 0 || bytes.length <= continuations) {
-                throw refuse(octets);
-            }
-            int decoded = lead & (0x7F >> continuations);
-            for (int at = 1; at <= continuations; at++) {
-                int following = bytes[at] & 0xFF;
-                if ((following & 0xC0) != 0x80) {
-                    throw refuse(octets);
-                }
-                decoded = (decoded << 6) | (following & 0x3F);
-            }
-            if (decoded > Character.MAX_CODE_POINT) {
+            if (decoded == NOT_A_SEQUENCE) {
                 throw refuse(octets);
             }
             return CharacterValue.of(decoded);
+        }
+
+        private int joinSurrogates(int leading, int trailing) {
+            boolean isPair = trailing != NOT_A_SEQUENCE
+                    && Character.isHighSurrogate((char) leading) && Character.isLowSurrogate((char) trailing);
+            return isPair ? Character.toCodePoint((char) leading, (char) trailing) : NOT_A_SEQUENCE;
+        }
+
+        private int decodeSequenceAt(int start, byte[] bytes) {
+            if (start >= bytes.length) {
+                return NOT_A_SEQUENCE;
+            }
+            int lead = bytes[start] & 0xFF;
+            int continuations = countContinuationBytes(lead);
+            if (continuations == 0 || bytes.length - start <= continuations) {
+                return NOT_A_SEQUENCE;
+            }
+            int decoded = lead & (0x7F >> continuations);
+            for (int at = start + 1; at <= start + continuations; at++) {
+                int following = bytes[at] & 0xFF;
+                if ((following & 0xC0) != 0x80) {
+                    return NOT_A_SEQUENCE;
+                }
+                decoded = (decoded << 6) | (following & 0x3F);
+            }
+            boolean isInRange = decoded >= SMALLEST_BY_CONTINUATIONS[continuations]
+                    && decoded <= Character.MAX_CODE_POINT;
+            return isInRange ? decoded : NOT_A_SEQUENCE;
         }
 
         private int countContinuationBytes(int lead) {

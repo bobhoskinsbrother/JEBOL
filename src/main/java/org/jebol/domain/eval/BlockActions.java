@@ -31,6 +31,16 @@ public final class BlockActions extends SeriesActions {
     }
 
     @Override
+    public void moveItems(int fromIndex, int toIndex, int howMany) {
+        block.storage().moveItems(fromIndex, toIndex, howMany);
+    }
+
+    @Override
+    public Value takeSeveral(long wanted) {
+        return wanted == 0 || block.lengthFromHere() == 0 ? BlockValue.of() : super.takeSeveral(wanted);
+    }
+
+    @Override
     Value ofSameKindHolding(List<Value> items) {
         return block.wrap(items);
     }

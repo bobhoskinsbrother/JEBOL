@@ -36,7 +36,7 @@ class PickingByAFractionOrAPairFromTheSourceTest {
     void aVectorTakesADecimalButNotAPercent() {
         assertThat(answerTo("""
                 v: make vector! [integer! 8 [5 6 7]]
-                reduce [pick v 2.5 (e: try [pick v 50%] e/id)]""")).isEqualTo("[6 cannot-use]");
+                reduce [pick v 2.5 (e: try [pick v 50%] e/id)]""")).isEqualTo("[6 invalid-path]");
     }
 
     @Test
@@ -45,7 +45,7 @@ class PickingByAFractionOrAPairFromTheSourceTest {
         assertThat(answerTo("""
                 img: make image! 3x2
                 img/5: 9.9.9
-                reduce [pick img 2x2 pick img 1.6x1.5 img/(1.6x1.5) pick img 5.9 (e: try [pick img 50%] e/id)]""")).isEqualTo("[9.9.9.255 9.9.9.255 9.9.9.255 9.9.9.255 cannot-use]");
+                reduce [pick img 2x2 pick img 1.6x1.5 img/(1.6x1.5) pick img 5.9 (e: try [pick img 50%] e/id)]""")).isEqualTo("[9.9.9.255 9.9.9.255 9.9.9.255 9.9.9.255 invalid-path]");
     }
 
     @Test

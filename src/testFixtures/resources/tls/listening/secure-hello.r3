@@ -18,7 +18,7 @@ append said reduce ['listening integer? port-number port-number > 0]
 
 client: open join tls://localhost: port-number
 client/awake: func [event] [
-	append said reduce ['client event/type]
+	append said reduce ['client to word! event/type]
 	switch event/type [
 		connect [write event/port "GET / HTTP/1.0^M^/^M^/"]
 		wrote [read event/port]

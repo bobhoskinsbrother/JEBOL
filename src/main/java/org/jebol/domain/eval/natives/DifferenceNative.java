@@ -14,8 +14,6 @@ public class DifferenceNative extends DefaultNative {
             BitsetValue.TYPE, TypesetValue.TYPE, StringValue.TYPE, MapValue.TYPE,
             BlockValue.TYPE, DateValue.TYPE);
 
-    private static final int EVERY_MEMBER_ON_ITS_OWN = 1;
-
     @Override
     public String nativeName() {
         return "difference";
@@ -39,35 +37,20 @@ public class DifferenceNative extends DefaultNative {
         return (arguments, evaluator, context, refinements) -> {
             Value first = arguments.get(0);
             Value second = arguments.get(1);
-            if (first instanceof DateValue from && second instanceof DateValue to) {
-                return from.measureSpanTo(to);
+            if (first instanceof DateValue || second instanceof DateValue) {
+                return requireDate(first).measureSpanTo(requireDate(second));
             }
-            int stride = hasNoRecords(first)
-                    ? EVERY_MEMBER_ON_ITS_OWN
-                    : recordWidth(arguments, refinements);
             return Combining.sets(first, second,
                     SetOperation.findOperationNamed(nativeName()).orElseThrow(),
-                    refinements.contains("case"), stride);
+                    refinements.contains("case"),
+                    refinementArgument("skip", 0, arguments, refinements));
         };
     }
 
-    private boolean hasNoRecords(Value first) {
-        return first instanceof TypesetValue
-                || first instanceof BitsetValue
-                || first instanceof MapValue;
-    }
-
-    private int recordWidth(List<Value> arguments, Set<String> refinements) {
-        return refinementArgument("skip", 0, arguments, refinements)
-                .filter(IntegerValue.class::isInstance)
-                .map(size -> refuseWidthUnderOne((IntegerValue) size))
-                .orElse(EVERY_MEMBER_ON_ITS_OWN);
-    }
-
-    private static int refuseWidthUnderOne(IntegerValue size) {
-        if (size.magnitude() < 1) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, size);
+    private static DateValue requireDate(Value given) {
+        if (given instanceof DateValue date) {
+            return date;
         }
-        return (int) size.magnitude();
+        throw Raised.of(EvaluationFailure.INVALID_ARG, given);
     }
 }

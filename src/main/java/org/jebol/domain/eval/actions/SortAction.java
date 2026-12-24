@@ -18,6 +18,11 @@ public class SortAction extends DefaultNative implements ActionValue {
     }
 
     @Override
+    public boolean refusesProtectedTarget() {
+        return true;
+    }
+
+    @Override
     public List<Parameter> parametersAsWritten() {
         return List.of(Parameter.of("series", TypesetValue.SERIES.members()),
                 Parameter.belongTo("skip", "size", Set.of(IntegerValue.TYPE)),
@@ -38,23 +43,22 @@ public class SortAction extends DefaultNative implements ActionValue {
                 return refuseDatatype(arguments.get(0));
             }
             Optional<Value> comparator = refinementArgument("compare", 0, arguments, refinements);
-            Optional<Value> partCount = refinementArgument("part", 0, arguments, refinements);
-            RebolSeries series = startOfPart(given, partCount);
-            Optional<Value> measuredFromGiven = partCount.map(part -> IntegerValue.of(given.countUpTo(part)));
+            SeriesPart part = given.measurePart(refinementArgument("part", 0, arguments, refinements));
+            RebolSeries series = part.start();
+            int howMany = part.length();
             SeriesSorting sorting = new SeriesSorting(evaluator, comparator,
                     refinements.contains("case"), refinements.contains("reverse"),
                     refinements.contains("all"),
                     refinements.contains("unstable") || series instanceof BinaryValue);
             if (series instanceof VectorValue vector) {
                 refuseRecordsInVector(refinements);
-                return sorting.sortFront(vector, countHowManyOf(vector, measuredFromGiven));
+                return sorting.sortFront(vector, howMany);
             }
-            int howMany = Math.max(0, countHowManyOf(series, measuredFromGiven));
             if (howMany <= 1) {
                 return series;
             }
             int stride = refinementArgument("skip", 0, arguments, refinements)
-                    .map(size -> (int) ((IntegerValue) size).magnitude())
+                    .map(Int32::readPosition)
                     .orElse(EACH_ITEM_ON_ITS_OWN);
             requireSortable(series, refinements, howMany, stride, comparator);
             if (comparator.isPresent() && comparator.get() instanceof AnyBlockValue columns) {
@@ -62,19 +66,6 @@ public class SortAction extends DefaultNative implements ActionValue {
             }
             return sorting.sort(series, stride, howMany);
         };
-    }
-
-    private static RebolSeries startOfPart(RebolSeries given, Optional<Value> partCount) {
-        return partCount.filter(part -> part instanceof RebolSeries upTo
-                        && given.sharesStorageWith(upTo) && upTo.index() < given.index())
-                .map(RebolSeries.class::cast)
-                .orElse(given);
-    }
-
-    private int countHowManyOf(RebolSeries series, Optional<Value> partCount) {
-        return partCount.map(series::countUpTo)
-                .map(count -> (int) Math.min(count, series.lengthFromHere()))
-                .orElse(series.lengthFromHere());
     }
 
     private void refuseRecordsInVector(Set<String> refinements) {
@@ -90,6 +81,10 @@ public class SortAction extends DefaultNative implements ActionValue {
             throw Raised.of(series instanceof AnyBlockValue
                     ? EvaluationFailure.OUT_OF_RANGE
                     : EvaluationFailure.INVALID_ARG, IntegerValue.of(stride));
+        }
+        if (!(series instanceof AnyBlockValue) && refinements.contains("all")
+                && comparator.isPresent() && comparator.get() instanceof IntegerValue) {
+            throw Raised.of(EvaluationFailure.BAD_REFINES);
         }
         if (comparator.isPresent()
                 && comparator.get() instanceof IntegerValue(long magnitude)

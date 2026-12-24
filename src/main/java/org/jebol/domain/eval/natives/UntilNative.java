@@ -1,5 +1,7 @@
 package org.jebol.domain.eval.natives;
 
+import org.jebol.domain.eval.ContinueSignal;
+import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.Parameter;
@@ -26,10 +28,20 @@ public class UntilNative extends LoopingNative {
             return runLoop(() -> {
                 Value last;
                 do {
-                    last = runOneRoundCatchingContinue(evaluator, body, evaluator.systemContext());
+                    last = runRoundAgainOnContinue(evaluator, body);
                 } while (!isTrueForLoop(last));
                 return last;
             });
         };
+    }
+
+    private Value runRoundAgainOnContinue(Evaluator evaluator, AnyBlockValue body) {
+        while (true) {
+            try {
+                return evaluator.evaluateOrRaise(body, evaluator.systemContext());
+            } catch (ContinueSignal skipped) {
+                continue;
+            }
+        }
     }
 }

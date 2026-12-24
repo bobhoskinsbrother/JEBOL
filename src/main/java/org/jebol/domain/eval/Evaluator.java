@@ -189,6 +189,16 @@ public final class Evaluator {
         return named;
     }
 
+    public void traceError(ErrorValue error) {
+        if (trace.isOn()) {
+            trace.showError(error, countCallsOpen());
+        }
+    }
+
+    public int countCallsOpen() {
+        return walksInProgress.isEmpty() ? 0 : nameEveryCallOpen(walksInProgress.peek()).size();
+    }
+
     private List<Deque<Frame>> listEveryWalkInnermostFirst(Deque<Frame> innermostWalk) {
         List<Deque<Frame>> walks = new ArrayList<>();
         walks.add(innermostWalk);
@@ -231,14 +241,7 @@ public final class Evaluator {
     private OutputPort alsoWritingTo;
 
     public OutputPort findOutput() {
-        if (alsoWritingTo == null) {
-            return output;
-        }
-        OutputPort copyingTo = alsoWritingTo;
-        return text -> {
-            output.write(text);
-            copyingTo.write(text);
-        };
+        return alsoWritingTo == null ? output : new EchoedOutput(output, alsoWritingTo);
     }
 
     public String readUnfinishedLine() {
@@ -478,13 +481,14 @@ public final class Evaluator {
         Frame applying = new Frame(given, systemContext, 1);
         applying.appliedTo = given;
         frames.push(applying);
+        int walksOpenBefore = walksInProgress.size();
         walksInProgress.push(frames);
         try {
             return call.get();
         } catch (Raised raised) {
             throw sayWhereItCameFrom(raised, frames);
         } finally {
-            walksInProgress.pop();
+            closeWalksDownTo(walksOpenBefore);
         }
     }
 
@@ -608,10 +612,19 @@ public final class Evaluator {
     }
 
     public ObjectValue evaluateInto(ObjectValue built, AnyBlockValue body) {
+        return evaluateInto(built, body, Binder.ALL_WAY_DOWN);
+    }
+
+    public ObjectValue evaluateInto(ObjectValue built, AnyBlockValue body, boolean bindsNested) {
         Context fields = built.context();
         body.setWordsFromHere().forEach(fields::refuseFieldSpeltLikeItsOwnSelf);
-        body.setWordsFromHere().stream().map(AnyWordValue::spelling).forEach(fields::register);
-        evaluateOrRaise(Binder.bindOnly(body, fields, fields.listNamesItBinds()), fields);
+        fields.registerMissing(body.setWordsFromHere());
+        if (bindsNested) {
+            Binder.bindEachInPlace(body, fields, fields.listNamesItBinds());
+        } else {
+            Binder.bindWordsTargetHolds(body, fields, Binder.TOP_LEVEL_ONLY);
+        }
+        evaluateOrRaise(body, fields);
         return built;
     }
 
@@ -686,12 +699,13 @@ public final class Evaluator {
         frames.push(frame);
         frame.sink = (produced, startedAt, stoppedBefore) -> false;
         frame.forgivesStrandedOperator = true;
+        int walksOpenBefore = walksInProgress.size();
         walksInProgress.push(frames);
         Value produced;
         try {
             produced = walkFrames(frames);
         } finally {
-            walksInProgress.pop();
+            closeWalksDownTo(walksOpenBefore);
         }
         return new Step(produced, frame.position);
     }
@@ -801,14 +815,21 @@ public final class Evaluator {
         root.forgivesStrandedOperator = forgivesStrandedOperator;
         frames.push(root);
         int callsOpenBeforeWalk = functionsBeingRun.size();
+        int walksOpenBefore = walksInProgress.size();
         walksInProgress.push(frames);
         try {
             return walkFrames(frames);
         } finally {
-            walksInProgress.pop();
+            closeWalksDownTo(walksOpenBefore);
             while (functionsBeingRun.size() > callsOpenBeforeWalk) {
                 handBackFrameTakenOverBy(functionsBeingRun.pop());
             }
+        }
+    }
+
+    private void closeWalksDownTo(int walksOpen) {
+        while (walksInProgress.size() > walksOpen) {
+            walksInProgress.pop();
         }
     }
 
@@ -831,7 +852,6 @@ public final class Evaluator {
             try {
                 stopIfAsked();
                 Frame frame = frames.peek();
-                trace.moveToDepth(frames.size() - 1);
                 if (frame.expressionStartedAt < 0) {
                     frame.expressionStartedAt = frame.position;
                 }
@@ -860,6 +880,9 @@ public final class Evaluator {
                     framesOpen = frames.size();
                     if (frames.isEmpty()) {
                         return finished;
+                    }
+                    if (frame.functionBody && trace.isOn()) {
+                        trace.showResult(frames.peek().callBeingMade, finished, countCallsOpen());
                     }
                     frames.peek().callBeingMade = null;
                     deliver(frames.peek(), finished, frames);
@@ -903,6 +926,7 @@ public final class Evaluator {
         List<Value> chain = nameEveryCallOpen(frames).stream()
                 .<Value>map(WordValue::of).collect(Lists.snapshot());
         ErrorValue said = raised.error();
+        trace.showError(said, chain.size());
         if (said.near().isEmpty()) {
             said = findInnermostCall(frames).map(said::placeNear).orElse(said);
         }
@@ -988,11 +1012,11 @@ public final class Evaluator {
 
     private StepOutcome takeOneStep(Frame frame, Deque<Frame> frames) {
         Value input = frame.current();
-        if (trace.isOn()) {
-            trace.line(frame.position, input, frame.context);
-        }
         frame.startedThisValueAt = frame.position;
         frame.callBeingMade = null;
+        if (trace.isOn()) {
+            trace.showValue(frame.position, input, countCallsOpen());
+        }
         frame.advance();
 
         return switch (input) {
@@ -1043,6 +1067,9 @@ public final class Evaluator {
             return false;
         }
         int wroteOperatorAt = frame.position;
+        if (trace.isOn()) {
+            trace.showValue(wroteOperatorAt, word, countCallsOpen());
+        }
         frame.advance();
         PendingCall infix = PendingCall.makeInfix(operator, left);
         infix.startAt(wroteOperatorAt, word);
@@ -1144,6 +1171,20 @@ public final class Evaluator {
         return StepOutcome.waiting();
     }
 
+    private boolean resultOfApplyIsCalled;
+
+    public void callResultAsDoWould(Value given) {
+        resultOfApplyIsCalled = asksForReEvaluation(given);
+    }
+
+    private boolean willCallResult(NativeValue built, List<Value> arguments) {
+        boolean calledByApply = resultOfApplyIsCalled;
+        resultOfApplyIsCalled = false;
+        return calledByApply
+                || built.canReevaluateResult() && !arguments.isEmpty()
+                        && asksForReEvaluation(Lists.first(arguments));
+    }
+
     private static boolean asksForReEvaluation(Value argument) {
         return switch (argument) {
             case AnyWordValue word -> word.looksUpItsDeclaration();
@@ -1205,9 +1246,7 @@ public final class Evaluator {
             if (isUnsetOrEnd(given)) {
                 throw Raised.of(EvaluationFailure.NEED_VALUE, SetWordValue.of(slot.spelling()));
             }
-            if (slot.isProtected()) {
-                throw Raised.of(EvaluationFailure.LOCKED_WORD, SetWordValue.of(slot.spelling()));
-            }
+            slot.requireAssignable();
             slot.setValue(given);
         } else {
             try {
@@ -1228,31 +1267,28 @@ public final class Evaluator {
         }
         call.raiseRefusal();
         List<Value> ordered = call.listArgumentsInDeclaredOrder();
+        if (trace.isOn()) {
+            trace.showCall(call, ordered, countCallsOpen() + 1);
+        }
         return switch (call.callee()) {
             case NativeValue built -> {
-                if (trace.isOn()) {
-                    trace.call(built.nativeName(), built, ordered);
-                }
                 Value produced = runNative(built, ordered, frame.context,
                         EVERY_ARGUMENT_IS_CHECKED, call);
                 if (trace.isOn()) {
-                    trace.traceAnswer(built.nativeName(), produced);
+                    trace.showResult(call, produced, countCallsOpen());
                 }
-                yield produced instanceof AnyFunctionValue
-                        && built.canReevaluateResult()
-                        && !ordered.isEmpty()
-                        && asksForReEvaluation(Lists.first(ordered))
+                yield willCallResult(built, ordered) && produced instanceof AnyFunctionValue
                         ? reEvaluate(frame, frames, produced)
                         : StepOutcome.of(produced);
             }
-            case OperatorValue operator -> StepOutcome.of(invokeUnderlying(
-                    operator, ordered, frame.context, call));
-            case DefinedFunctionValue function -> {
+            case OperatorValue operator -> {
+                Value produced = invokeUnderlying(operator, ordered, frame.context, call);
                 if (trace.isOn()) {
-                    trace.call(call.nameInArgumentError(), function, ordered);
+                    trace.showResult(call, produced, countCallsOpen());
                 }
-                yield runFunction(frames, function, call, ordered);
+                yield StepOutcome.of(produced);
             }
+            case DefinedFunctionValue function -> runFunction(frames, function, call, ordered);
             default -> throw Raised.of(EvaluationFailure.INVALID_ARG, call.callee());
         };
     }
@@ -1302,6 +1338,9 @@ public final class Evaluator {
         try {
             Optional<Value> theActorsOwn = ActionSentToPort.answer(
                     built, arguments, built.askedRefinements(), this);
+            if (built.refusesProtectedTarget()) {
+                Lists.first(arguments).requireChangeable();
+            }
             produced = theActorsOwn.isPresent()
                     ? theActorsOwn.orElseThrow()
                     : behaviour.call(arguments, this, context, built.askedRefinements());
@@ -1420,6 +1459,9 @@ public final class Evaluator {
         if (!(selection.value() instanceof AnyFunctionValue)) {
             return StepOutcome.of(selection.value());
         }
+        if (selection.value() instanceof OperatorValue) {
+            throw Raised.of(EvaluationFailure.INVALID_TYPE, OperatorValue.TYPE);
+        }
         int known = countKnownRefinements(selection);
         if (known < selection.mentioned().size()) {
             Optional<Value> refinedNative = findRefinedNative(selection);
@@ -1446,8 +1488,12 @@ public final class Evaluator {
         return known;
     }
 
+    private static boolean canNameRefinement(Value segment) {
+        return segment instanceof WordValue || segment instanceof GetWordValue;
+    }
+
     private static boolean isRefinementKnown(Selection selection, int index) {
-        if (!(selection.mentionedAsWritten().get(index) instanceof AnyWordValue)) {
+        if (!canNameRefinement(selection.mentionedAsWritten().get(index))) {
             return false;
         }
         return switch (selection.value()) {
@@ -1474,7 +1520,7 @@ public final class Evaluator {
     }
 
     private Raised refuseUnknownRefinement(Selection selection, int index) {
-        if (!(selection.mentionedAsWritten().get(index) instanceof AnyWordValue)) {
+        if (!canNameRefinement(selection.mentionedAsWritten().get(index))) {
             return Raised.of(EvaluationFailure.BAD_REFINE, selection.mentionedAsWritten().get(index));
         }
         Value calledBy = selection.calledBy() instanceof AnyWordValue word
@@ -1495,16 +1541,25 @@ public final class Evaluator {
             throw Raised.of(EvaluationFailure.NEED_VALUE, path);
         }
         frame.pushCall(PendingCall.makeAssignmentInto(
-                written -> writeThroughPath(frame, path, written)));
+                written -> assignThroughPath(path, written, frame.context)));
         return StepOutcome.waiting();
+    }
+
+    private void assignThroughPath(AnyBlockValue path, Value written, Context context) {
+        if (isUnsetOrEnd(written)) {
+            throw Raised.of(EvaluationFailure.NEED_VALUE, path);
+        }
+        writeThroughPath(path, written, context);
     }
 
     private void writeIntoStructAt(
             AnyBlockValue elements, IntegerValue which, StructValue given) {
         List<Value> each = elements.remaining();
         int chosen = (int) which.magnitude();
-        if (chosen < 1 || chosen > each.size()
-                || !(each.get(chosen - 1) instanceof StructValue slot)) {
+        if (chosen > each.size()) {
+            throw Raised.of(EvaluationFailure.INVALID_PATH);
+        }
+        if (chosen < 1 || !(each.get(chosen - 1) instanceof StructValue slot)) {
             throw Raised.cannotSet(which);
         }
         if (slot.size() != given.size()) {
@@ -1513,150 +1568,139 @@ public final class Evaluator {
         slot.changeFrom(given.octets());
     }
 
-    private void writeThroughPath(Frame frame, AnyBlockValue path, Value written) {
-        if (isUnsetOrEnd(written)) {
-            throw Raised.of(EvaluationFailure.NEED_VALUE, path);
-        }
+    public void writeThroughPath(AnyBlockValue path, Value written, Context context) {
+        refuseEmptyPath(path);
         List<Value> segments = path.remaining();
-        AnyBlockValue allButLast = PathValue.of(segments.subList(0, segments.size() - 1));
-        Slot place = select(allButLast, path, frame.context).slot();
-        refusePathIntoSomethingWithNoParts(path, place.value(), segments.size() - 2);
-        try {
-            writeThroughLastSegment(frame, path, place, written);
-        } catch (Raised refused) {
-            throw refuseAt(refused, path, Lists.last(segments));
+        int last = segments.size() - 1;
+        if (last == VARIABLE_PATH_STARTS_FROM) {
+            throw Raised.of(EvaluationFailure.INVALID_PATH, path);
+        }
+        Slot place = selectFirst(Lists.first(segments), context);
+        for (int index = 1; index < last; index++) {
+            if (place.value() instanceof AnyFunctionValue) {
+                continue;
+            }
+            refusePathIntoSomethingWithNoParts(path, place.value(), index - 1);
+            if (isWrittenAtEverySegment(place.value())) {
+                writeAtEverySegment(path, place, index, written, context);
+                return;
+            }
+            place = findSlotWithSegment(path, place, segments.get(index), context);
+        }
+        refusePathIntoSomethingWithNoParts(path, place.value(), last - 1);
+        writeAtEverySegment(path, place, last, written, context);
+    }
+
+    private void writeAtEverySegment(
+            AnyBlockValue path, Slot place, int from, Value written, Context context) {
+
+        List<Value> segments = path.remaining();
+        boolean goesOn = from < segments.size() - 1;
+        if (place instanceof ComputedSlot && isScalarWithParts(place.value())) {
+            throw Raised.of(EvaluationFailure.INVALID_PATH, path, segments.get(from - 1));
+        }
+        if (goesOn && place instanceof SeriesSlot pixel && pixel.series() instanceof ImageValue) {
+            throw Raised.of(EvaluationFailure.BAD_PATH_SET, path, segments.get(from));
+        }
+        Slot holder = goesOn && isScalarWithParts(place.value()) ? new RewrittenSlot(place) : place;
+        for (int index = from; index < segments.size(); index++) {
+            Value segment = segments.get(index);
+            Value selector = makeSelector(holder.value(), segment, context);
+            try {
+                writeThroughSelector(holder, selector, written);
+            } catch (Raised refused) {
+                throw refuseAt(refused, path, segment);
+            }
+            if (index < segments.size() - 1 && isNothingLeftToWrite(holder.value(), selector)) {
+                throw Raised.of(EvaluationFailure.INVALID_PATH, path, segment);
+            }
         }
     }
 
-    private void writeThroughLastSegment(
-            Frame frame, AnyBlockValue path, Slot place, Value written) {
+    private static boolean isNothingLeftToWrite(Value holder, Value selector) {
+        return holder instanceof DateValue
+                || holder instanceof RebolSeries && selector.equals(IntegerValue.of(0));
+    }
 
-        List<Value> segments = path.remaining();
-        Value target = place.value();
-        Value lastSegment = segments.get(segments.size() - 1);
+    private static boolean isWrittenAtEverySegment(Value holder) {
+        return isScalarWithParts(holder) || holder instanceof AnyStringValue
+                || holder instanceof BinaryValue || holder instanceof VectorValue
+                || holder instanceof BitsetValue || holder instanceof CharacterValue;
+    }
 
-        if (segments.size() == 3 && lastSegment instanceof IntegerValue(long magnitude1)
-                && select(PathValue.of(segments.subList(0, 1)),
-                        frame.context).value() instanceof ImageValue image) {
-            Value pixelSegment = makeSelectorFor(segments.get(1), frame.context);
-            ImagePath.writeOneChannel(
-                    image, pixelSegment, (int) magnitude1, written);
-            return;
-        }
+    private static boolean isScalarWithParts(Value held) {
+        return held instanceof DateValue || held instanceof TimeValue
+                || held instanceof PairValue || held instanceof TupleValue;
+    }
 
-        if (target instanceof EventValue event && lastSegment instanceof AnyWordValue field) {
-            place.setValue(EventPath.write(event, field.canonical(), written)
-                    .orElseThrow(() -> Raised.cannotSet(field)));
+    private void writeThroughSelector(Slot place, Value selector, Value written) {
+        if (place instanceof SeriesSlot(RebolSeries series, int pixel, Value ignored)
+                && series instanceof ImageValue image && selector instanceof IntegerValue channel) {
+            ImagePath.writeOneChannel(image, pixel, Int32.read(channel), written);
             return;
         }
-        if (target instanceof GobValue gob && lastSegment instanceof AnyWordValue field) {
-            GobPath.write(gob, field, written);
-            return;
-        }
-        if (target instanceof HandleValue handle && lastSegment instanceof AnyWordValue field) {
-            HandlePath.write(handle, field, written);
-            return;
-        }
-        if (segments.size() == 3 && segments.get(1) instanceof AnyWordValue pairField
-                && select(PathValue.of(segments.subList(0, 1)),
-                        frame.context).value() instanceof GobValue holdingPair
-                && GobPath.readField(holdingPair, pairField) instanceof PairValue half) {
-            GobPath.write(holdingPair, pairField, half.withHalfWritten(
-                    makeSelectorFor(lastSegment, frame.context), written));
-            return;
-        }
-        if (target instanceof PathTarget steppedInto) {
-            steppedInto.writeThrough(
-                    place, makeSelectorFor(lastSegment, frame.context), written);
-            return;
-        }
-        if (segments.size() >= 3 && target instanceof AnyBlockValue elements
-                && written instanceof StructValue given
-                && lastSegment instanceof IntegerValue which
-                && select(PathValue.of(segments.subList(0, segments.size() - 2)),
-                        frame.context).value() instanceof StructValue) {
+        if (place instanceof StructFieldSlot && place.value() instanceof AnyBlockValue elements
+                && written instanceof StructValue given && selector instanceof IntegerValue which) {
             writeIntoStructAt(elements, which, given);
             return;
         }
-        if (target instanceof AnyBlockValue block) {
-            Value selector = makeSelectorFor(lastSegment, frame.context);
-            if (BlockPath.isNowhereAtAllSoWriteQuietlyDoesNothing(selector)) {
-                return;
-            }
-            int at = BlockPath.findPositionIn(block, selector)
-                    .orElseThrow(() -> Raised.cannotSelect(selector));
-            SeriesSlot.write(block, at, written);
-            return;
+        if (place instanceof StructFieldSlot field && field.holdsCopiedWords()) {
+            throw Raised.cannotSet(selector);
         }
-        if (target instanceof AnyStringValue joining && joining.isALocation()) {
-            throw Raised.cannotSet(lastSegment);
-        }
-        if (target instanceof VectorValue vector) {
-            VectorPath.write(vector, makeSelectorFor(lastSegment, frame.context), written);
-            return;
-        }
-        if (target instanceof ImageValue picture) {
-            ImagePath.writeThroughPath(
-                    picture, makeSelectorFor(lastSegment, frame.context), written);
-            return;
-        }
-        if (target instanceof StructValue struct) {
-            StructPath.write(struct, makeSelectorFor(lastSegment, frame.context), written);
-            return;
-        }
-        if (target instanceof TimeValue time) {
-            place.setValue(new WritingIntoTime().write(
-                    time, resolveSegment(lastSegment, frame.context), written));
-            return;
-        }
-        if ((target instanceof AnyStringValue || target instanceof BinaryValue)
-                && makeSelectorFor(lastSegment, frame.context) instanceof IntegerValue counted) {
-            new WritingIntoText((RebolSeries) target).write(counted, written);
-            return;
-        }
-        if (target instanceof RebolSeries series
-                && makeSelectorFor(lastSegment, frame.context) instanceof IntegerValue(long magnitude)) {
-            SeriesSlot.write(series,
-                    series.index() + (int) magnitude - 1, written);
-            return;
-        }
-        if (target instanceof BitsetValue set) {
-            Value chosen = makeSelectorFor(lastSegment, frame.context);
-            Integer bit = switch (chosen) {
-                case CharacterValue letter -> letter.codepoint();
-                case IntegerValue number -> (int) number.magnitude();
-                default -> null;
-            };
-            if (bit != null) {
-                if (set.isProtected()) {
-                    throw Raised.of(EvaluationFailure.PROTECTED);
+        switch (place.value()) {
+            case EventValue event when selector instanceof WordValue field ->
+                    place.setValue(EventPath.write(event, field.canonical(), written)
+                            .orElseThrow(() -> Raised.cannotSet(field)));
+            case GobValue gob -> GobPath.writeThroughPath(gob, selector, written);
+            case HandleValue handle when selector instanceof AnyWordValue field ->
+                    HandlePath.write(handle, field, written);
+            case PathTarget steppedInto -> steppedInto.writeThrough(place, selector, written);
+            case AnyBlockValue block -> writeIntoBlock(block, selector, written);
+            case VectorValue vector -> {
+                VectorPath.write(vector, selector, written);
+                if (place instanceof StructFieldSlot) {
+                    place.setValue(vector);
                 }
-                set.hold(bit, written.isTruthy());
-                return;
             }
+            case ImageValue picture -> ImagePath.writeThroughPath(picture, selector, written);
+            case StructValue struct -> StructPath.write(struct, selector, written);
+            case TimeValue time ->
+                    place.setValue(new WritingIntoTime().write(time, selector, written));
+            case BitsetValue set -> new BitsetActions(set).writeThroughPath(selector, written);
+            case ErrorValue raised when selector instanceof AnyWordValue field ->
+                    writeIntoError(raised, field, written);
+            case AnyStringValue location when location.isALocation() ->
+                    throw Raised.cannotSet(selector);
+            case RebolSeries text when selector instanceof IntegerValue(long counted) ->
+                    new WritingIntoText(text).write((int) counted, written);
+            case EmailValue address when selector instanceof WordValue half && isPartOfEmail(half) ->
+                    writeEmailPart(address, half, written);
+            case RebolSeries ignored when selector instanceof WordValue ->
+                    throw Raised.of(EvaluationFailure.BAD_PATH_SET);
+            case CharacterValue ignored ->
+                    throw Raised.of(EvaluationFailure.BAD_PATH_SET);
+            default -> throw Raised.of(EvaluationFailure.INVALID_PATH);
         }
-        if (target instanceof ErrorValue raised && lastSegment instanceof AnyWordValue field) {
-            if (!ErrorValue.FIELDS.contains(field.canonical())) {
-                throw Raised.cannotSelect(field);
-            }
-            raised.write(field.canonical(), written);
-            return;
-        }
-        if (target instanceof EmailValue address
-                && makeSelectorFor(lastSegment, frame.context) instanceof AnyWordValue half
-                && (half.canonical().equals("user") || half.canonical().equals("host"))) {
-            writeEmailPart(address, half, written);
-            return;
-        }
-        if ((target instanceof AnyStringValue || target instanceof BinaryValue)
-                && makeSelectorFor(lastSegment, frame.context) instanceof AnyWordValue) {
-            throw Raised.of(EvaluationFailure.BAD_PATH_SET);
-        }
-        throw Raised.of(EvaluationFailure.INVALID_PATH);
     }
 
-    private static long countFromSeriesPosition(long index) {
-        return index < 0 ? index + 1 : index;
+    private static void writeIntoBlock(AnyBlockValue block, Value selector, Value written) {
+        if (BlockPath.isNowhereAtAllSoWriteQuietlyDoesNothing(selector)) {
+            return;
+        }
+        int at = BlockPath.findPositionIn(block, selector)
+                .orElseThrow(() -> Raised.cannotSelect(selector));
+        SeriesSlot.write(block, at, written);
+    }
+
+    private static void writeIntoError(ErrorValue raised, AnyWordValue field, Value written) {
+        if (!raised.declaresField(field.canonical())) {
+            throw Raised.cannotSelect(field);
+        }
+        raised.write(field.canonical(), written);
+    }
+
+    private static boolean isPartOfEmail(AnyWordValue half) {
+        return half.canonical().equals("user") || half.canonical().equals("host");
     }
 
     private Selection select(AnyBlockValue path, Context context) {
@@ -1666,7 +1710,7 @@ public final class Evaluator {
     private Slot findSlotWithSegment(
             AnyBlockValue asWritten, Slot holder, Value segment, Context context) {
 
-        Value selector = makeSelectorFor(segment, context);
+        Value selector = makeSelector(holder.value(), segment, context);
         try {
             return findSlotWith(holder, selector);
         } catch (Raised refused) {
@@ -1679,6 +1723,11 @@ public final class Evaluator {
         if (refusal.equals(EvaluationFailure.OUT_OF_RANGE.errorId())
                 && refused.error().subject().isEmpty()) {
             return Raised.of(EvaluationFailure.OUT_OF_RANGE, segment);
+        }
+        if (refusal.equals(EvaluationFailure.BAD_FIELD_SET.errorId())
+                && refused.error().secondArgument().isPresent()) {
+            return Raised.of(EvaluationFailure.BAD_FIELD_SET,
+                    segment, refused.error().secondArgument().get());
         }
         for (EvaluationFailure saidOfWholePath : WHOLE_PATH_FAILURES) {
             if (refusal.equals(saidOfWholePath.errorId())) {
@@ -1693,6 +1742,7 @@ public final class Evaluator {
 
     private Selection select(AnyBlockValue path, AnyBlockValue asWritten, Context context) {
         List<Value> segments = path.remaining();
+        refuseEmptyPath(asWritten);
         if (segments.isEmpty()) {
             throw Raised.of(EvaluationFailure.INVALID_PATH, asWritten);
         }
@@ -1731,25 +1781,36 @@ public final class Evaluator {
         if (target instanceof PathTarget steppedInto) {
             return steppedInto.placeSteppedIntoBy(selector);
         }
-        if (target instanceof RebolSeries series
-                && selector instanceof IntegerValue position
-                && reachesIntoSeries(series, position)) {
-            return new SeriesSlot(series, findPositionIn(series, position),
-                    selectWith(target, selector));
+        if (target instanceof AnyBlockValue block) {
+            return findSlotIn(block, selector);
         }
-        return new ComputedSlot(selectWith(target, selector), selector);
+        Value found = selectWith(target, selector);
+        if (target instanceof GobValue gob && selector instanceof AnyWordValue field) {
+            return new GobFieldSlot(gob, field, found);
+        }
+        if (target instanceof StructValue struct) {
+            return new StructFieldSlot(struct, selector, found);
+        }
+        int at = findPlaceSelected(target, selector);
+        return target instanceof RebolSeries series && at != RebolSeries.NO_PLACE
+                ? new SeriesSlot(series, at, found)
+                : new ComputedSlot(found, selector);
     }
 
-    private static boolean reachesIntoSeries(
-            RebolSeries series, IntegerValue position) {
-
-        long counted = countFromSeriesPosition(position.magnitude());
-        return counted >= 1 && counted <= series.lengthFromHere();
+    private static Slot findSlotIn(AnyBlockValue block, Value selector) {
+        return BlockPath.findPositionIn(block, selector)
+                .<Slot>map(at -> new SeriesSlot(block, at, block.storage().at(at)))
+                .orElseGet(() -> new ComputedSlot(NoneValue.none(), selector));
     }
 
-    private static int findPositionIn(RebolSeries series, IntegerValue position) {
-        return series.index()
-                + (int) countFromSeriesPosition(position.magnitude()) - 1;
+    private static int findPlaceSelected(Value target, Value selector) {
+        return switch (target) {
+            case ImageValue image when !(selector instanceof WordValue) ->
+                    ImagePath.findPlace(image, selector);
+            case RebolSeries series when selector instanceof IntegerValue(long counted) ->
+                    series.findPlaceCounted((int) counted);
+            default -> RebolSeries.NO_PLACE;
+        };
     }
 
     private void refusePathIntoSomethingWithNoParts(
@@ -1764,6 +1825,12 @@ public final class Evaluator {
         }
         throw Raised.of(EvaluationFailure.INVALID_PATH,
                 asWritten, asWritten.remaining().get(reachedThroughSegment));
+    }
+
+    private static void refuseEmptyPath(AnyBlockValue path) {
+        if (path.atTail()) {
+            throw Raised.of(EvaluationFailure.BAD_PATH_TYPE, path, EndValue.TYPE);
+        }
     }
 
     private static final int VARIABLE_PATH_STARTS_FROM = 0;
@@ -1786,24 +1853,35 @@ public final class Evaluator {
         return new ComputedSlot(segment, segment);
     }
 
-    private Value makeSelectorFor(Value segment, Context context) {
-        return withAnyFractionTruncated(resolveSegment(segment, context));
+    private Value makeSelector(Value target, Value segment, Context context) {
+        Value selector = resolveSegment(segment, context);
+        return isCountedBy(target, selector) ? IntegerValue.of(Int32.read(selector)) : selector;
+    }
+
+    private static boolean isCountedBy(Value target, Value selector) {
+        boolean isWhole = selector instanceof IntegerValue;
+        return switch (target) {
+            case AnyStringValue path when path.isALocation() -> false;
+            case GobValue gob -> isWhole && gob.storageLength() > 0;
+            case DateValue ignored -> isWhole;
+            case RebolSeries ignored -> isWhole || selector instanceof DecimalValue;
+            case PairValue ignored -> isWhole || selector instanceof DecimalValue;
+            default -> false;
+        };
     }
 
     private Value resolveSegment(Value segment, Context context) {
         if (segment instanceof GetWordValue word) {
-            return resolve(word.isBound() ? word : word.bindTo(context)).value();
+            Value named = resolve(word.isBound() ? word : word.bindTo(context)).value();
+            if (named instanceof UnsetValue) {
+                throw Raised.wordHasNoValue(word);
+            }
+            return named;
         }
         if (segment instanceof ParenValue paren) {
             return evaluateOrRaise(Binder.bind(paren.asBlock(), context), context);
         }
         return segment;
-    }
-
-    private static Value withAnyFractionTruncated(Value selector) {
-        return selector instanceof AnyDecimalValue fractional
-                ? IntegerValue.of((long) fractional.quantity())
-                : selector;
     }
 
     private static final String NOT_WORD = "";
@@ -1825,7 +1903,7 @@ public final class Evaluator {
         if (target instanceof AnyStringValue path && path.isALocation()) {
             return joinOntoPath(path, selector);
         }
-        if (target instanceof AnyStringValue text && selector instanceof AnyWordValue field) {
+        if (target instanceof AnyStringValue text && selector instanceof WordValue field) {
             return switch (field.canonical()) {
                 case "length" -> IntegerValue.of(text.lengthFromHere());
                 case "size" -> IntegerValue.of(
@@ -1833,6 +1911,14 @@ public final class Evaluator {
                 case "width" -> IntegerValue.of(terminalWidth(text.text()));
                 case "user" -> findEmailNamedBy(text, field).user();
                 case "host" -> findEmailNamedBy(text, field).host();
+                default -> throw Raised.cannotSelect(field);
+            };
+        }
+        if (target instanceof BinaryValue octets && selector instanceof WordValue field) {
+            return switch (field.canonical()) {
+                case "length", "size" -> IntegerValue.of(octets.lengthFromHere());
+                case "width" -> IntegerValue.of(
+                        new LenientUtf8(octets.octetsFromHere()).terminalWidth());
                 default -> throw Raised.cannotSelect(field);
             };
         }
@@ -1849,8 +1935,7 @@ public final class Evaluator {
             return HandlePath.read(handle, selector);
         }
         if (target instanceof EventValue event) {
-            return EventPath.read(event, selector,
-                    findHostPort("event"), findHostPort("callback"), findHostPort("input"));
+            return EventPath.read(event, selector, this::findHostPort);
         }
         if (target instanceof VectorValue vector) {
             return VectorPath.read(vector, selector);
@@ -1858,28 +1943,14 @@ public final class Evaluator {
         if (target instanceof StructValue struct) {
             return StructPath.read(struct, selector);
         }
-        if (target instanceof RebolSeries series && selector instanceof IntegerValue(long magnitude)) {
-            long index = countFromSeriesPosition(magnitude);
-            if (index < 1 - (series.index() - 1) || index > series.lengthFromHere()) {
-                return NoneValue.none();
-            }
-            return switch (series) {
-                case AnyStringValue text -> CharacterValue.of(
-                        text.storage().at(text.index() + (int) index - 1));
-                case BinaryValue bytes -> IntegerValue.of(
-                        bytes.storage().at(bytes.index() + (int) index - 1));
-                case AnyBlockValue block -> block.storage().at(
-                        block.index() + (int) index - 1);
-                case ImageValue pixels -> ImagePath.read(pixels, selector);
-                case GobValue gob -> GobPath.read(gob, selector);
-                case VectorValue vector -> VectorPath.read(vector, selector);
-            };
+        if (target instanceof RebolSeries textOrBytes && selector instanceof IntegerValue(long counted)) {
+            return textOrBytes.pick((int) counted);
         }
         if (target instanceof BitsetValue members) {
             return pickFromBitsetForPath(members, selector);
         }
         if (target instanceof CharacterValue(int codepoint)
-                && selector instanceof AnyWordValue asked) {
+                && selector instanceof WordValue asked) {
             switch (asked.canonical()) {
                 case "width" -> {
                     return IntegerValue.of(
@@ -1919,7 +1990,7 @@ public final class Evaluator {
         long fraction = Math.abs(time.nanoseconds()) % NANOSECONDS_IN_SECOND;
         int which = switch (selector) {
             case IntegerValue position -> (int) position.magnitude();
-            case AnyWordValue field -> switch (field.canonical()) {
+            case WordValue field -> switch (field.canonical()) {
                 case "hour" -> 1;
                 case "minute" -> 2;
                 case "second" -> 3;
@@ -2020,9 +2091,7 @@ public final class Evaluator {
         if (built.length() == 0 || built.charAt(built.length() - 1) != '/') {
             built.append('/');
         }
-        String added = segment instanceof AnyStringValue text
-                ? text.text()
-                : Molder.mold(segment);
+        String added = segment instanceof AnyStringValue text ? text.text() : Molder.form(segment);
         built.append(added.startsWith("/") || added.startsWith("\\")
                 ? added.substring(1)
                 : added);
@@ -2041,7 +2110,9 @@ public final class Evaluator {
     }
 
     private static void writeEmailPart(EmailValue address, AnyWordValue half, Value written) {
-        String replacement = Molder.form(written);
+        String replacement = written instanceof BlockValue items
+                ? items.formEachItem()
+                : Molder.form(written);
         if (half.canonical().equals("host")) {
             address.rewriteHostAs(replacement);
         } else {
@@ -2061,7 +2132,7 @@ public final class Evaluator {
                 fillParameterSlot(frame, function, at, supplied);
                 continue;
             }
-            boolean asked = supplied.datatype() != UnsetValue.TYPE && supplied.isTruthy();
+            boolean asked = supplied.isTruthy() || supplied instanceof UnsetValue;
             fillParameterSlot(frame, function, at, asked ? LogicValue.of(true) : NoneValue.none());
             while (!asked && at + 1 < parameters.size()
                     && parameters.get(at + 1).kind() != ParameterKind.REFINEMENT) {

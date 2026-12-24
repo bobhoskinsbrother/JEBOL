@@ -2,7 +2,10 @@ package org.jebol.domain.eval.natives;
 
 import org.jebol.domain.eval.Actions;
 import org.jebol.domain.eval.RefinedCallable;
-import org.jebol.domain.value.*;
+import org.jebol.domain.value.DefaultNative;
+import org.jebol.domain.value.Parameter;
+import org.jebol.domain.value.RebolSeries;
+import org.jebol.domain.value.Value;
 
 import java.util.List;
 import java.util.Optional;
@@ -29,18 +32,20 @@ public class TruncateNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
-            case RebolSeries series -> truncate(series,
-                    refinementArgument("part", 0, arguments, refinements)
-                            .map(count -> ((IntegerValue) count).magnitude()));
+            case RebolSeries series ->
+                    truncate(series, refinementArgument("part", 0, arguments, refinements));
             case Value anythingElse -> refuseDatatype(anythingElse);
         };
     }
 
-    private RebolSeries truncate(RebolSeries series, Optional<Long> keeping) {
+    private RebolSeries truncate(RebolSeries series, Optional<Value> limit) {
+        int keeping = series.measurePart(limit).length();
         Actions.of(series).orElseThrow().takeOutFrom(1, series.index() - 1);
         RebolSeries kept = series.atIndex(1);
-        keeping.ifPresent(wanted -> Actions.of(kept).orElseThrow()
-                .takeOutFrom((int) (wanted + 1), (int) (kept.lengthFromHere() - wanted)));
+        int dropping = kept.lengthFromHere() - keeping;
+        if (dropping > 0) {
+            Actions.of(kept).orElseThrow().takeOutFrom(keeping + 1, dropping);
+        }
         return kept;
     }
 }

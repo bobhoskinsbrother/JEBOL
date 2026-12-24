@@ -1,10 +1,34 @@
 package org.jebol.domain.eval;
 
 import org.jebol.domain.host.OutputPort;
-import org.jebol.domain.value.*;
+import org.jebol.domain.value.AnyBlockValue;
+import org.jebol.domain.value.AnyFunctionValue;
+import org.jebol.domain.value.AnyWordValue;
+import org.jebol.domain.value.BlockValue;
+import org.jebol.domain.value.ContextSlot;
+import org.jebol.domain.value.Datatype;
+import org.jebol.domain.value.ErrorValue;
+import org.jebol.domain.value.EventValue;
+import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.HandleValue;
+import org.jebol.domain.value.LogicValue;
+import org.jebol.domain.value.ModuleValue;
+import org.jebol.domain.value.Molder;
+import org.jebol.domain.value.NoneValue;
+import org.jebol.domain.value.ObjectValue;
+import org.jebol.domain.value.PortValue;
+import org.jebol.domain.value.RefinementValue;
+import org.jebol.domain.value.StructValue;
+import org.jebol.domain.value.TaskValue;
+import org.jebol.domain.value.UnsetValue;
+import org.jebol.domain.value.Value;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 public final class Trace {
 
@@ -12,155 +36,223 @@ public final class Trace {
 
     private static final int DEEPEST_INDENT = 10;
 
-    private static final int MOLD_LIMIT = 50;
+    private static final int SPACES_A_LEVEL = 3;
 
-    private final Deque<String> keptLines = new ArrayDeque<>();
+    private static final int OCTETS_OF_VALUE = 50;
+
+    private static final int OCTETS_OF_RESULT = 50;
+
+    private static final int OCTETS_OF_ARGUMENT = 20;
+
+    private static final int OCTETS_OF_PARSE_INPUT = 60;
+
+    private static final int ENOUGH_TO_CHOOSE_QUOTES = 200;
+
+    private static final int KEPT_AT_MOST = 100_000;
+
+    private static final int DROPPED_AT_ONCE = 2_000;
+
+    private static final Set<Datatype> SHOWN_BY_TYPE_ALONE = Set.of(
+            ObjectValue.TYPE, ModuleValue.TYPE, ErrorValue.TYPE, TaskValue.TYPE, PortValue.TYPE,
+            GobValue.TYPE, EventValue.TYPE, HandleValue.TYPE, StructValue.TYPE);
+
+    private final StringBuilder kept = new StringBuilder();
+
+    private Supplier<OutputPort> output = OutputPort::discard;
+
+    private Function<Value, AnyBlockValue> functionWords = callee -> BlockValue.of(List.of());
 
     private int level;
     private boolean callsOnly;
-    private boolean keepingRatherThanPrinting;
-    private int depthWhenTraceBegan;
+    private boolean keeping;
+    private int callsOpenAtStart;
 
-    private static final int KEPT_LINES = 100;
-
-    private OutputPort output;
-
-    public void writeTo(OutputPort port) {
+    public void writeTo(Supplier<OutputPort> port) {
         this.output = port;
     }
 
-    boolean isOn() {
+    public void readFunctionWordsWith(Function<Value, AnyBlockValue> reading) {
+        this.functionWords = reading;
+    }
+
+    public boolean isOn() {
         return level > 0;
     }
 
-    public void setLevel(int wanted, boolean functionsOnly) {
-        this.level = Math.max(0, wanted);
-        this.callsOnly = level > 0 && functionsOnly;
-        this.depthWhenTraceBegan = findZeroIndentationCountsFrom();
-        if (level == 0) {
-            keepingRatherThanPrinting = false;
-        }
+    public void setLevel(int wanted, boolean functionsOnly, int callsOpen) {
+        this.level = wanted;
+        this.callsOnly = functionsOnly;
+        this.callsOpenAtStart = callsOpen;
     }
 
-    private int findZeroIndentationCountsFrom() {
-        return depthNow;
-    }
-
-    public void keepRatherThanPrint(boolean keeping) {
-        this.keepingRatherThanPrinting = keeping;
-        if (!keeping) {
-            keptLines.clear();
+    public void keepRatherThanPrint(boolean wanted) {
+        if (!wanted) {
+            kept.setLength(0);
         }
+        this.keeping = wanted;
     }
 
     public void showLastAndStopTracing(int lines) {
         level = 0;
-        callsOnly = false;
-        if (output == null) {
-            return;
-        }
-        int skip = Math.max(0, keptLines.size() - lines);
-        int at = 0;
-        for (String line : keptLines) {
-            if (at++ >= skip) {
-                output.writeLine(line);
-            }
-        }
+        output.get().writeError(keeping ? readLast(lines) : "backtrace not enabled\n");
     }
 
-    void line(int position, Value value, Context context) {
-        if (callsOnly || value instanceof AnyFunctionValue) {
-            return;
-        }
-        int depth = indentFor(AT_THIS_DEPTH);
-        if (depth < 0) {
-            return;
-        }
-        StringBuilder written = new StringBuilder(" ".repeat(3 * depth));
-        written.append(String.format("%-2d", position))
-                .append(": ")
-                .append(mold(value));
-        if (value instanceof AnyWordValue word && word.looksUpItsDeclaration()) {
-            written.append(describeHeldValue(word, context));
-        }
-        emit(written.toString());
-    }
-
-    void call(String name, Value callee, java.util.List<Value> arguments) {
-        int depth = indentFor(AT_THIS_DEPTH);
-        if (depth < 0) {
-            return;
-        }
-        StringBuilder written = new StringBuilder(" ".repeat(3 * depth));
-        written.append("--> ").append(name);
-        if (callsOnly) {
-            for (Value argument : arguments) {
-                written.append(' ').append(mold(argument));
-            }
-        }
-        emit(written.toString());
-    }
-
-    void traceAnswer(String name, Value produced) {
-        int depth = indentFor(ONE_FURTHER_OUT);
-        if (depth < 0) {
-            return;
-        }
-        emit(" ".repeat(3 * depth) + "<-- " + name + " == " + mold(produced));
-    }
-
-    private static final int AT_THIS_DEPTH = 0;
-
-    private static final int ONE_FURTHER_OUT = 1;
-
-    private static final int PAST_LEVEL = -1;
-
-    private int indentFor(int plus) {
-        int depth = depthNow - depthWhenTraceBegan + plus;
-        if (depth < 0 || depth >= level) {
-            return PAST_LEVEL;
-        }
-        return Math.min(depth, DEEPEST_INDENT);
-    }
-
-    private int depthNow;
-
-    void moveToDepth(int depth) {
-        this.depthNow = depth;
-    }
-
-    private String describeHeldValue(AnyWordValue word, Context context) {
-        if (!word.isBound() && !context.contains(word.canonical())) {
+    private String readLast(int lines) {
+        if (lines == -1) {
             return "";
         }
-        Context holder = word.isBound() ? word.binding() : context;
-        if (!holder.contains(word.canonical())) {
-            return "";
+        int from = kept.length();
+        for (int left = lines; left != 0 && from > 0; left--) {
+            from = kept.lastIndexOf("\n", from - 2) + 1;
         }
-        Value held = holder.findSlotFor(word.canonical()).value();
+        return kept.substring(from);
+    }
+
+    void showValue(int position, Value value, int callsOpen) {
+        if (callsOnly || value instanceof AnyFunctionValue || !isWithinLevel(callsOpen)) {
+            return;
+        }
+        String shown = indent(callsOpen) + padPosition(position) + ": " + moldOnOneLine(value, OCTETS_OF_VALUE);
+        if (!(value instanceof AnyWordValue word) || !word.looksUpItsDeclaration()) {
+            write(shown + "\n");
+            return;
+        }
+        ContextSlot slot = word.findBoundSlotOrNone();
+        write(slot == null ? shown : shown + " : " + describeHeldValue(slot.value()) + "\n");
+    }
+
+    void showCall(PendingCall call, List<Value> arguments, int callsOpen) {
+        if (!isWithinLevel(callsOpen)) {
+            return;
+        }
+        write(indent(callsOpen) + "--> " + call.nameInArgumentError()
+                + (callsOnly ? describeArguments(call, arguments) : "") + "\n");
+    }
+
+    void showResult(PendingCall call, Value produced, int callsOpen) {
+        if (!isWithinLevel(callsOpen)) {
+            return;
+        }
+        write(indent(callsOpen) + "<-- " + call.nameInArgumentError() + " == "
+                + moldWithoutRepeatedSpaces(produced, OCTETS_OF_RESULT) + "\n");
+    }
+
+    void showError(ErrorValue error, int callsOpen) {
+        if (isWithinLevel(callsOpen)) {
+            write(indent(callsOpen) + "**: error : " + moldField(error, "type") + " " + moldField(error, "id") + "\n");
+        }
+    }
+
+    private static String moldField(ErrorValue error, String name) {
+        return Molder.moldFlat(error.readField(name).orElseGet(NoneValue::none));
+    }
+
+    public void showParseStep(Value rule, String input, int callsOpen) {
+        if (isWithinLevel(callsOpen)) {
+            write(indent(callsOpen) + "Parse match: " + Molder.moldFlat(rule) + "\n");
+            write(indent(callsOpen) + "Parse input: " + cutToOctets(input, OCTETS_OF_PARSE_INPUT) + "\n");
+        }
+    }
+
+    private boolean isWithinLevel(int callsOpen) {
+        int depth = callsOpen - callsOpenAtStart;
+        return depth >= 0 && depth < level;
+    }
+
+    private String indent(int callsOpen) {
+        return " ".repeat(SPACES_A_LEVEL * Math.min(callsOpen - callsOpenAtStart, DEEPEST_INDENT));
+    }
+
+    private static String padPosition(int position) {
+        return position < 10 ? " " + position : String.valueOf(position);
+    }
+
+    private String describeHeldValue(Value held) {
+        String type = held.datatype().literalSpelling();
         if (held instanceof AnyFunctionValue) {
-            return " : " + held.datatype().literalSpelling() + " " + mold(held);
+            return type + " " + moldOnOneLine(functionWords.apply(held), OCTETS_OF_VALUE);
         }
-        return " : " + mold(held);
+        return SHOWN_BY_TYPE_ALONE.contains(held.datatype()) ? type : moldOnOneLine(held, OCTETS_OF_VALUE);
     }
 
-    private String mold(Value value) {
-        String written = Molder.mold(value);
-        return written.length() <= MOLD_LIMIT
-                ? written
-                : written.substring(0, MOLD_LIMIT);
+    private String describeArguments(PendingCall call, List<Value> arguments) {
+        StringBuilder described = new StringBuilder();
+        for (Value each : fillFrame(call, arguments)) {
+            boolean isFirst = described.length() == 0;
+            described.append(' ').append(!isFirst && isUnsetOrNone(each)
+                    ? "."
+                    : moldWithoutRepeatedSpaces(each, OCTETS_OF_ARGUMENT));
+        }
+        return described.toString();
     }
 
-    private void emit(String line) {
-        if (keepingRatherThanPrinting) {
-            keptLines.addLast(line);
-            while (keptLines.size() > KEPT_LINES) {
-                keptLines.removeFirst();
+    private List<Value> fillFrame(PendingCall call, List<Value> arguments) {
+        List<Value> filled = new ArrayList<>();
+        Iterator<Value> given = arguments.iterator();
+        boolean granted = true;
+        for (Value word : functionWords.apply(call.callee()).remaining()) {
+            if (word instanceof RefinementValue refinement) {
+                granted = call.refinements().contains(refinement.canonical());
+                filled.add(granted ? LogicValue.yes() : NoneValue.none());
+            } else {
+                filled.add(granted && given.hasNext() ? given.next() : NoneValue.none());
             }
+        }
+        return filled;
+    }
+
+    private static boolean isUnsetOrNone(Value value) {
+        return value instanceof UnsetValue || value instanceof NoneValue;
+    }
+
+    private static String moldOnOneLine(Value value, int octets) {
+        return cutToOctets(moldAtLeast(value, ENOUGH_TO_CHOOSE_QUOTES), octets).replaceAll("\\p{Cntrl}", " ");
+    }
+
+    private static String moldWithoutRepeatedSpaces(Value value, int octets) {
+        String whole = moldAtLeast(value, octets);
+        String cut = cutToOctets(whole, octets);
+        return (cut.length() < whole.length() ? cut + "..." : cut)
+                .replaceAll("[\\p{Cntrl} ]+", " ")
+                .stripLeading();
+    }
+
+    private static String moldAtLeast(Value value, int octets) {
+        return Molder.moldWithin(value, octets + 1, Molder::moldFlat);
+    }
+
+    private static String cutToOctets(String text, int octets) {
+        int at = 0;
+        int counted = 0;
+        while (at < text.length()) {
+            int code = text.codePointAt(at);
+            counted += countOctets(code);
+            if (counted > octets) {
+                break;
+            }
+            at += Character.charCount(code);
+        }
+        return text.substring(0, at);
+    }
+
+    private static int countOctets(int code) {
+        if (code < 0x80) {
+            return 1;
+        }
+        if (code < 0x800) {
+            return 2;
+        }
+        return code < 0x10000 ? 3 : 4;
+    }
+
+    private void write(String text) {
+        if (!keeping) {
+            output.get().writeError(text);
             return;
         }
-        if (output != null) {
-            output.writeLine(line);
+        if (kept.length() >= KEPT_AT_MOST) {
+            kept.delete(0, DROPPED_AT_ONCE);
         }
+        kept.append(text);
     }
 }

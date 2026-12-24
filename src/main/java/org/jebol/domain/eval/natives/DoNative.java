@@ -68,8 +68,9 @@ public class DoNative extends DefaultNative {
 
         Optional<AnyBlockValue> steppable = findSteppableBlock(value, evaluator, context);
         if (steppable.isEmpty()) {
+            Value evaluated = evaluate(value, evaluator, context);
             var.findBoundSlot().setValue(NoneValue.none());
-            return value;
+            return evaluated;
         }
         AnyBlockValue stepping = steppable.get();
         if (stepping.atTail()) {
@@ -99,9 +100,12 @@ public class DoNative extends DefaultNative {
             case ParenValue paren -> evaluator.evaluateOrRaise(paren, context);
             case AnyStringValue address when address.isALocation() ->
                     runAsScript(address, evaluator);
-            case AnyStringValue text -> evaluateSource(text.text(), evaluator);
+            case StringValue text -> evaluateSource(text.text(), evaluator);
             case BinaryValue bytes -> doAsScript(bytes, evaluator);
-            case ErrorValue built -> throw new Raised(built.raisedAsItStands());
+            case ErrorValue built -> {
+                evaluator.traceError(built);
+                throw new Raised(built.raisedAsItStands());
+            }
             case AnyWordValue word when word.looksUpItsDeclaration() ->
                     evaluator.wordValueIn(word, context);
             case LitWordValue quoted -> quoted.asWord();
@@ -158,11 +162,11 @@ public class DoNative extends DefaultNative {
     }
 
     private String scriptBody(List<Value> parts) {
-        return parts.get(1) instanceof BinaryValue mark
-                && parts.get(2) instanceof BinaryValue remaining
-                && mark.sharesStorageWith(remaining)
-                ? mark.asStrictTextUpTo(remaining.index())
-                : ((BinaryValue) parts.get(1)).asStrictText();
+        BinaryValue body = (BinaryValue) parts.get(1);
+        int endOfBody = parts.get(2) instanceof BinaryValue remaining && body.sharesStorageWith(remaining)
+                ? remaining.index()
+                : body.storageLength() + 1;
+        return body.asStrictTextUpTo(Math.min(endOfBody, body.findFirstZero()));
     }
 
     private boolean doesInterpreterMeet(TupleValue wanted, Evaluator evaluator) {

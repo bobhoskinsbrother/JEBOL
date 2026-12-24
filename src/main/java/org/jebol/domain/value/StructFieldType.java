@@ -20,6 +20,10 @@ public sealed interface StructFieldType {
     /** The type word this field molds as, after the aliases are settled. */
     String spelling();
 
+    default int countBytesReached() {
+        return size();
+    }
+
     /** A number: the ten widths {@code vector!} also knows. */
     record Numeric(VectorKind kind) implements StructFieldType {
 
@@ -76,6 +80,11 @@ public sealed interface StructFieldType {
         @Override
         public int size() {
             return spec.size();
+        }
+
+        @Override
+        public int countBytesReached() {
+            return spec.countBytesReached();
         }
 
         @Override

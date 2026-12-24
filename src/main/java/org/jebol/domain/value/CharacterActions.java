@@ -20,6 +20,11 @@ public final class CharacterActions {
         return CharacterValue.of(requireCodepoint(answered));
     }
 
+    public Value combineBitwise(long other, BitwiseOperation operation) {
+        return CharacterValue.of(requireCodepoint(
+                keepThirtyTwoBits(operation.onWholeElements(letter.codepoint(), other))));
+    }
+
     private static long keepThirtyTwoBits(long answered) {
         return answered & THIRTY_TWO_BITS;
     }
@@ -54,8 +59,7 @@ public final class CharacterActions {
     }
 
     static int requireCodepoint(long wanted) {
-        boolean surrogate = wanted >= 0xD800 && wanted <= 0xDFFF;
-        if (wanted < 0 || wanted > CharacterValue.MAXIMUM_CODEPOINT || surrogate) {
+        if (!CharacterValue.isCharacter(wanted)) {
             throw Raised.of(EvaluationFailure.INVALID_CHAR, IntegerValue.of(wanted));
         }
         return (int) wanted;

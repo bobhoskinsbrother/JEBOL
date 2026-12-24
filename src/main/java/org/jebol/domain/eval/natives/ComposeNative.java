@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-public class ComposeNative extends DefaultNative {
+public class ComposeNative extends BlockBuildingNative {
 
     private static final boolean GOING_DEEP = true;
 
@@ -39,20 +39,15 @@ public class ComposeNative extends DefaultNative {
                 return composeMap(map, evaluator, context, keepingBlocksWhole, goingDeep);
             }
             Optional<Value> target = refinementArgument("into", 0, arguments, refinements);
-            if (!(template instanceof AnyBlockValue block)) {
+            if (!(template instanceof BlockValue block)) {
                 return target.isEmpty()
                         ? template
-                        : splice(BlockValue.of(List.of(template)), (AnyBlockValue) target.get());
+                        : splice(BlockValue.of(List.of(readWordOrPath(template, evaluator, context))),
+                                (AnyBlockValue) target.get());
             }
             AnyBlockValue built = compose(block, evaluator, context, keepingBlocksWhole, goingDeep);
             return target.isEmpty() ? built : splice(built, (AnyBlockValue) target.get());
         };
-    }
-
-    private Value splice(AnyBlockValue built, AnyBlockValue target) {
-        List<Value> items = built.remaining();
-        target.storage().spliceInAt(target.index(), items, built.storage(), built.index());
-        return target.atIndex(target.index() + items.size());
     }
 
     private AnyBlockValue compose(AnyBlockValue template, Evaluator evaluator, Context context,

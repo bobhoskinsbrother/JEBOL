@@ -1,5 +1,7 @@
 package org.jebol.domain.value;
 
+import java.util.function.IntUnaryOperator;
+
 public final class UnicodeCases {
 
     public static final int TABLE_SIZE = 0x2E00;
@@ -152,6 +154,12 @@ public final class UnicodeCases {
             0x2CDC, 0x2CDD, 0x2CDE, 0x2CDF, 0x2CE0, 0x2CE1, 0x2CE2, 0x2CE3,
     };
 
+    private static final int FIRST_OF_TWO_OCTETS = 0x80;
+
+    private static final int FIRST_OF_THREE_OCTETS = 0x800;
+
+    private static final int BITS_IN_LATER_OCTET = 6;
+
     public static final UnicodeCases TABLES = new UnicodeCases();
 
     private final int[] upper = new int[TABLE_SIZE];
@@ -181,6 +189,66 @@ public final class UnicodeCases {
 
     public int toLower(int codepoint) {
         return isInTable(codepoint) ? lower[codepoint] : codepoint;
+    }
+
+    public boolean areAlike(int one, int other) {
+        return one == other || toLower(one) == toLower(other);
+    }
+
+    public boolean haveSameCapital(int one, int other) {
+        return one == other || toUpper(one) == toUpper(other);
+    }
+
+    public String toLower(String text) {
+        return isWithoutCapitals(text) ? text : convertEachLetter(text, this::toLower);
+    }
+
+    public String canonicalWord(String spelling) {
+        if (isWithoutCapitals(spelling)) {
+            return spelling;
+        }
+        int first = spelling.codePointAt(0);
+        String rest = spelling.substring(Character.charCount(first));
+        return new String(Character.toChars(toLowerWithSameFirstOctet(first)))
+                + convertEachLetter(rest, this::toLowerOfSameSize);
+    }
+
+    private String convertEachLetter(String text, IntUnaryOperator conversion) {
+        StringBuilder converted = new StringBuilder(text.length());
+        for (int at = 0; at < text.length(); at += Character.charCount(text.codePointAt(at))) {
+            converted.appendCodePoint(conversion.applyAsInt(text.codePointAt(at)));
+        }
+        return converted.toString();
+    }
+
+    private int toLowerWithSameFirstOctet(int codepoint) {
+        int small = toLowerOfSameSize(codepoint);
+        int bitsAfterFirstOctet = BITS_IN_LATER_OCTET * (countOctets(codepoint) - 1);
+        return small >> bitsAfterFirstOctet == codepoint >> bitsAfterFirstOctet || codepoint < FIRST_OF_TWO_OCTETS
+                ? small
+                : codepoint;
+    }
+
+    private int toLowerOfSameSize(int codepoint) {
+        int small = toLower(codepoint);
+        return countOctets(small) == countOctets(codepoint) ? small : codepoint;
+    }
+
+    private int countOctets(int codepoint) {
+        if (codepoint < FIRST_OF_TWO_OCTETS) {
+            return 1;
+        }
+        return codepoint < FIRST_OF_THREE_OCTETS ? 2 : 3;
+    }
+
+    private boolean isWithoutCapitals(String text) {
+        for (int at = 0; at < text.length(); at++) {
+            int unit = text.charAt(at);
+            if (toLower(unit) != unit) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean isInTable(int codepoint) {

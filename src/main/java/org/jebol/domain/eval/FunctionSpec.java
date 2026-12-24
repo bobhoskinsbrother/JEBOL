@@ -24,7 +24,7 @@ final class FunctionSpec {
             switch (items.get(index)) {
                 case BlockValue types -> {
                     if (declaring != null) {
-                        declaring = declaring.accepting(readAcceptedTypes(types));
+                        declaring = declaring.accepting(TypesetActions.listDatatypesNamedIn(types));
                     }
                 }
                 case StringValue ignored -> { }
@@ -118,28 +118,4 @@ final class FunctionSpec {
                 spec.head()));
     }
 
-    private static Set<Datatype> readAcceptedTypes(BlockValue types) {
-        Set<Datatype> accepted = new HashSet<>();
-        for (Value declared : types.remaining()) {
-            switch (resolveTypeName(declared)) {
-                case Datatype datatype -> accepted.add(datatype);
-                case TypesetValue typeset -> accepted.addAll(typeset.members());
-                default -> throw Raised.of(EvaluationFailure.INVALID_ARG, declared);
-            }
-        }
-        return accepted;
-    }
-
-    private static Value resolveTypeName(Value declared) {
-        if (!(declared instanceof WordValue word) || !word.spelling().endsWith("!")) {
-            return declared;
-        }
-        Optional<Datatype> named = Catalogue.DATATYPES.findDatatypeNamed(word.spelling());
-        if (named.isPresent()) {
-            return named.get();
-        }
-        return Catalogue.DATATYPES.findTypesetNamed(word.spelling())
-                .<Value>map(typeset -> typeset)
-                .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_ARG, word));
-    }
 }

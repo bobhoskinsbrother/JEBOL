@@ -54,7 +54,7 @@ final class SourceScanner {
         "issue", "tag", "path", "ref", "refine", "construct", "map",
     };
 
-    private static final int PADDING = 16;
+    static final int PADDING = 16;
 
     private static final int LF = '\n';
 
@@ -1438,7 +1438,8 @@ final class SourceScanner {
             after++;
             begin = after;
             if (at(after) != '(' && lex.isDelimit(at(after))) {
-                throw refuseAsInvalid(TOKEN_PATH, bp, after);
+                int spelledFrom = token == TOKEN_LIT || token == TOKEN_GET ? bp + 1 : bp;
+                throw refuseAsInvalid(TOKEN_PATH, spelledFrom, after);
             }
         }
         return only || block.justOnce ? AfterToken.END_BLOCK : AfterToken.CARRY_ON;

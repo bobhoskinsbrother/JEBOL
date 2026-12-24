@@ -247,12 +247,16 @@ public final class Interpreter implements AutoCloseable {
     private <T> T runUnlessClosed(Supplier<T> running, Supplier<T> whenClosed) {
         if (life.compareAndSet(Life.IDLE, Life.RUNNING)) {
             try {
-                return running.get();
+                return withSystemPorts(running);
             } finally {
                 endRun();
             }
         }
-        return life.get() == Life.RUNNING ? running.get() : whenClosed.get();
+        return life.get() == Life.RUNNING ? withSystemPorts(running) : whenClosed.get();
+    }
+
+    private <T> T withSystemPorts(Supplier<T> running) {
+        return Molder.findSystemPortsThrough(evaluator::findHostPort, running);
     }
 
     private void endRun() {
@@ -604,7 +608,7 @@ public final class Interpreter implements AutoCloseable {
         if (!showsResults(result.datatype())) {
             return "";
         }
-        return RESULT_MARKER + truncateAt(CONSOLE_PRINT_MAX_LENGTH, Molder.mold(result)) + "\n\n";
+        return RESULT_MARKER + truncateAt(CONSOLE_PRINT_MAX_LENGTH, show(result)) + "\n\n";
     }
 
     private boolean showsResults(Datatype type) {
@@ -631,6 +635,6 @@ public final class Interpreter implements AutoCloseable {
     }
 
     public String show(Value value) {
-        return Molder.mold(value);
+        return withSystemPorts(() -> Molder.mold(value));
     }
 }

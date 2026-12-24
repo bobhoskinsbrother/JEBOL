@@ -1,12 +1,11 @@
 package org.jebol.domain.date.part;
 
-import org.jebol.domain.value.EvaluationFailure;
-import org.jebol.domain.value.Raised;
+import org.jebol.domain.date.UnrolledDate;
 import org.jebol.domain.value.DateValue;
 import org.jebol.domain.value.TimeValue;
 
 import java.time.LocalDate;
-import java.util.Optional;
+import java.util.OptionalLong;
 
 final class JulianDay {
 
@@ -15,8 +14,6 @@ final class JulianDay {
 
     private static final long NOON_GIVEN_TO_DATE_WITH_NO_CLOCK =
             12L * 3600 * TimeValue.NANOSECONDS_PER_SECOND;
-
-    private static final int WIDEST_YEAR_DATE_HOLDS = 0x3fff;
 
     static double countFromNoon(DateValue date) {
         long nanoseconds = date.timeOfDay().isEmpty()
@@ -43,12 +40,12 @@ final class JulianDay {
         long julian = year * 365 + year / 4 - year / 100 + year / 400 - 1200820;
         julian += (month * 153 + 3) / 5 - 92;
         julian += dayOfMonth;
-        return julian + hours / 24.0 + minutes / 1440.0 + wholeSeconds / 86400.0;
+        return julian + (hours / 24.0 + minutes / 1440.0 + wholeSeconds / 86400.0);
     }
 
-    static DateValue asDate(double julian) {
-        double fraction = julian - Math.floor(julian);
-        int wholeDays = (int) Math.floor(julian);
+    static UnrolledDate findDate(double julian) {
+        int wholeDays = (int) julian;
+        double fraction = julian - wholeDays;
         int leapYearsSince4713bc = (int) ((wholeDays - 1867216.25) / 36524.25);
         int fourYearCycles = leapYearsSince4713bc / 4;
         int adjusted = wholeDays + 1 + leapYearsSince4713bc - fourYearCycles + 1524;
@@ -59,43 +56,18 @@ final class JulianDay {
         int day = (int) (adjusted - daysBeforeThisDay - daysBeforeThisMonth + fraction);
         int month = monthNumber < 14 ? monthNumber - 1 : monthNumber - 13;
         int year = month > 2 ? estimatedYear - 4716 : estimatedYear - 4715;
-        return makeDayFromFraction(year, month, day, fraction);
+        return new UnrolledDate(year, month, day,
+                OptionalLong.of(countNanosecondsPastNoon(fraction) + NOON_GIVEN_TO_DATE_WITH_NO_CLOCK), 0);
     }
 
-    private static DateValue makeDayFromFraction(
-            int year, int month, int day, double fraction) {
-
+    private static long countNanosecondsPastNoon(double fraction) {
         double hoursAndOver = fraction * 24;
         long hours = (long) hoursAndOver;
         double minutesAndOver = (hoursAndOver - hours) * 60;
         long minutes = (long) minutesAndOver;
         long seconds = Math.round((minutesAndOver - minutes) * 60);
-        long nanoseconds = (hours + 12) * TimeValue.NANOSECONDS_PER_HOUR
+        return hours * TimeValue.NANOSECONDS_PER_HOUR
                 + minutes * 60 * TimeValue.NANOSECONDS_PER_SECOND
                 + seconds * TimeValue.NANOSECONDS_PER_SECOND;
-        LocalDate landedOn = rollDayOver(year, month, day)
-                .plusDays(nanoseconds / TimeValue.NANOSECONDS_PER_DAY);
-        return new DateValue(landedOn.getYear(), landedOn.getMonthValue(),
-                landedOn.getDayOfMonth(),
-                Optional.of(TimeValue.ofNanoseconds(
-                        nanoseconds % TimeValue.NANOSECONDS_PER_DAY)),
-                Optional.of(0));
-    }
-
-    private static LocalDate rollDayOver(int year, int month, int day) {
-        if (year < 0 || year > WIDEST_YEAR_DATE_HOLDS) {
-            throw refuseUnreachableYear();
-        }
-        try {
-            return LocalDate.of(year, 1, 1)
-                    .plusMonths(month - 1L)
-                    .plusDays(day - 1L);
-        } catch (java.time.DateTimeException | ArithmeticException unreachable) {
-            throw refuseUnreachableYear();
-        }
-    }
-
-    private static Raised refuseUnreachableYear() {
-        return Raised.of(EvaluationFailure.TYPE_LIMIT, DateValue.TYPE);
     }
 }

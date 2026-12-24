@@ -1,8 +1,11 @@
 package org.jebol.domain.eval.natives;
 
-import org.jebol.domain.eval.Bincode;
 import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.eval.bincode.BincodeContext;
+import org.jebol.domain.eval.bincode.BincodeDialect;
+import org.jebol.domain.eval.bincode.BincodeReader;
+import org.jebol.domain.eval.bincode.BincodeWriter;
 import org.jebol.domain.value.*;
 
 import java.time.Instant;
@@ -10,9 +13,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 public class BinaryNative extends DefaultNative {
+
+    private static final long LARGEST_ROOM = 0xFFFF_FFFFL;
 
     @Override
     public String nativeName() {
@@ -41,175 +47,97 @@ public class BinaryNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            UnaryOperator<Value> lookedUp = item -> fetchIfItAsksToBe(item, evaluator, context);
-            ObjectValue held = dialectContextFor(arguments.get(0));
-            refinementArgument("init", 0, arguments, refinements)
-                    .filter(replacement -> arguments.get(0) instanceof ObjectValue)
-                    .ifPresent(replacement -> restartWith(held, replacement));
-            if (refinements.contains("write")) {
-                arguments.get(0).requireChangeable();
-                writeThroughDialect(held, readCodesWrittenIn(
-                        refinementArgument("write", 0, arguments, refinements).orElseThrow()), lookedUp);
-                if (arguments.get(0) instanceof BinaryValue given) {
-                    layBackInto(given, findCursorNamed(held, "buffer").head());
-                }
+            UnaryOperator<Value> evaluate =
+                    item -> evaluator.evaluateOrRaise(BlockValue.of(List.of(item)), context);
+            BincodeContext bincode = openContext(arguments.get(0));
+            if (arguments.get(0) instanceof ObjectValue) {
+                refinementArgument("init", 0, arguments, refinements)
+                        .ifPresent(spec -> bincode.restart(startingOctets(spec)));
             }
-            if (refinements.contains("read")) {
-                return readThroughDialect(held,
-                        refinementArgument("read", 0, arguments, refinements).orElseThrow(),
-                        lookedUp,
-                        refinementArgument("with", 0, arguments, refinements)
-                                .orElseGet(NoneValue::none),
-                        refinementArgument("into", 0, arguments, refinements)
-                                .filter(into -> !(into instanceof NoneValue)));
+            refinementArgument("write", 0, arguments, refinements)
+                    .ifPresent(data -> write(bincode, data, evaluate));
+            Optional<Value> asked = refinementArgument("read", 0, arguments, refinements);
+            if (asked.isEmpty()) {
+                return bincode.held();
             }
-            return held;
+            Optional<BlockValue> into = refinementArgument("into", 0, arguments, refinements)
+                    .filter(BlockValue.class::isInstance).map(BlockValue.class::cast);
+            Optional<Value> with = refinementArgument("with", 0, arguments, refinements)
+                    .filter(IntegerValue.class::isInstance);
+            return read(bincode, asked.get(), with, into, evaluate);
         };
     }
 
-    private Value fetchIfItAsksToBe(Value item, Evaluator evaluator, Context context) {
-        boolean fetches = item instanceof GetWordValue || item instanceof GetPathValue;
-        return fetches
-                ? evaluator.evaluateOrRaise(BlockValue.of(List.of(item)), context)
-                : item;
+    private BincodeContext openContext(Value given) {
+        return switch (given) {
+            case ObjectValue existing -> new BincodeContext(existing);
+            case BinaryValue buffer -> BincodeContext.onto(buffer);
+            case IntegerValue room -> {
+                requireRoom(room);
+                yield BincodeContext.withBufferOfItsOwn();
+            }
+            default -> BincodeContext.withBufferOfItsOwn();
+        };
     }
 
-    private ObjectValue dialectContextFor(Value given) {
-        if (given instanceof IntegerValue(long room) && room < 0) {
+    private void requireRoom(IntegerValue room) {
+        if (room.magnitude() != (int) room.magnitude()) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, room);
+        }
+        if (room.magnitude() < 0 || room.magnitude() == Integer.MAX_VALUE) {
             throw Raised.of(EvaluationFailure.NO_MEMORY);
         }
-        if (given instanceof ObjectValue existing
-                && existing.context().contains("buffer")
-                && existing.context().findSlotFor("buffer").value() instanceof BinaryValue) {
-            return existing;
-        }
-        return findDialectContextFor(dialectBufferIn(given));
     }
 
-    private BinaryValue dialectBufferIn(Value given) {
-        if (given instanceof BinaryValue bytes) {
-            return bytes;
+    private byte[] startingOctets(Value spec) {
+        if (spec instanceof IntegerValue(long room) && (room < 0 || room >= LARGEST_ROOM)) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, spec);
         }
-        if (given instanceof ObjectValue(Context context)
-                && context.contains("buffer")
-                && context.findSlotFor("buffer").value() instanceof BinaryValue held) {
-            return held;
-        }
-        return BinaryValue.of();
+        return spec instanceof BinaryValue octets ? octets.octetsFromHere() : new byte[0];
     }
 
-    private ObjectValue findDialectContextFor(BinaryValue buffer) {
-        Context made = Context.root();
-        made.register("type", WordValue.of("bincode"));
-        made.register("buffer", buffer);
-        made.register("buffer-write", buffer);
-        made.register("r-mask", IntegerValue.of(0));
-        made.register("w-mask", IntegerValue.of(0));
-        return new ObjectValue(made);
+    private void write(BincodeContext bincode, Value data, UnaryOperator<Value> evaluate) {
+        bincode.requireWritable();
+        new BincodeWriter(bincode, new BincodeDialect(listItems(data), evaluate),
+                this::setWord, () -> Instant.now().getEpochSecond()).write();
     }
 
-    private void restartWith(ObjectValue held, Value replacement) {
-        BinaryValue fresh = replacement instanceof BinaryValue given
-                ? BinaryValue.ofBytes(given.octetsFromHere())
-                : BinaryValue.of();
-        held.context().register("buffer", fresh);
-        held.context().register("buffer-write", fresh);
-    }
-
-    private void layBackInto(BinaryValue given, BinaryValue written) {
-        BinaryStorage storage = given.storage();
-        byte[] octets = written.octetsFromHere();
-        while (storage.length() > octets.length) {
-            storage.removeAt(storage.length());
-        }
-        for (int at = 1; at <= octets.length; at++) {
-            if (at <= storage.length()) {
-                storage.set(at, octets[at - 1] & 0xFF);
-            } else {
-                storage.append(octets[at - 1] & 0xFF);
-            }
-        }
-    }
-
-    private BinaryValue findCursorNamed(ObjectValue held, String field) {
-        return held.context().contains(field)
-                && held.context().findSlotFor(field).value() instanceof BinaryValue at
-                ? at
-                : BinaryValue.of();
-    }
-
-    private void writeThroughDialect(ObjectValue held, List<Value> dialect,
-                                     UnaryOperator<Value> lookedUp) {
-
-        BinaryValue writing = findCursorNamed(held, "buffer-write");
-        Bincode.Cursor cursor = new Bincode.Cursor(
-                bufferOctets(writing.head()), writing.index() - 1);
-        Bincode.write(cursor, new Bincode.Script(dialect, lookedUp),
-                () -> Instant.now().getEpochSecond(), this::nameValueRead);
-        BinaryValue written = BinaryValue.of(
-                cursor.octets().stream().mapToInt(Integer::intValue).toArray());
-        held.context().register("buffer", written.atIndex(findCursorNamed(held, "buffer").index()));
-        held.context().register("buffer-write", written.atIndex(cursor.at() + 1));
-    }
-
-    private Value readThroughDialect(ObjectValue held, Value asked,
-                                     UnaryOperator<Value> lookedUp, Value count, Optional<Value> into) {
-
-        BinaryValue reading = findCursorNamed(held, "buffer");
-        Bincode.Cursor cursor = new Bincode.Cursor(
-                bufferOctets(reading.head()), reading.index() - 1,
-                countBitsAlreadyTakenIn(held));
-        Value blockItself = lookedUp.apply(asked);
-        if (blockItself instanceof IntegerValue howMany) {
-            return readTheseManyBytes(held, reading, cursor, howMany, into);
-        }
-        List<Value> codes = new ArrayList<>(readCodesWrittenIn(blockItself));
-        if (!(count instanceof NoneValue)) {
-            codes.add(count);
-        }
-        List<Value> read = Bincode.read(cursor, new Bincode.Script(codes, lookedUp),
-                this::nameValueRead);
-        held.context().register("r-mask", IntegerValue.of(cursor.bitsTaken()));
-        if (cursor.cropped() > 0) {
-            shortenFromFront(held, cursor);
-        } else {
-            held.context().register("buffer", reading.atIndex(cursor.at() + 1));
-        }
-        return into.map(target -> layInto(target, read))
-                .orElseGet(() -> shapeLikeAsking(blockItself, read));
-    }
-
-    private Value readTheseManyBytes(ObjectValue held, BinaryValue reading,
-                                     Bincode.Cursor cursor, IntegerValue howMany, Optional<Value> into) {
-
-        if (into.isPresent()) {
+    private Value read(BincodeContext bincode, Value asked, Optional<Value> with,
+                       Optional<BlockValue> into, UnaryOperator<Value> evaluate) {
+        if (asked instanceof IntegerValue && into.isPresent()) {
             throw Raised.of(EvaluationFailure.FEATURE_NA);
         }
-        List<Value> read = Bincode.read(cursor,
-                new Bincode.Script(List.of(WordValue.of("bytes"), howMany),
-                        UnaryOperator.identity()),
-                this::nameValueRead);
-        held.context().register("buffer", reading.atIndex(cursor.at() + 1));
-        return Lists.first(read);
+        List<Value> codes = new ArrayList<>(listItems(asked));
+        if (asked instanceof BlockValue) {
+            if (codes.isEmpty()) {
+                return NoneValue.none();
+            }
+            into.ifPresent(BlockValue::requireChangeable);
+        }
+        if (asked instanceof IntegerValue) {
+            codes.add(0, WordValue.of("bytes"));
+        }
+        if (asked instanceof WordValue) {
+            with.ifPresent(codes::add);
+        }
+        List<Value> values = new ArrayList<>();
+        BlockCursor target = into.map(BlockCursor::new).orElse(null);
+        Consumer<Value> keep = target == null ? values::add : target::insert;
+        new BincodeReader(bincode, new BincodeDialect(codes, evaluate), this::setWord, keep).read();
+        if (target != null) {
+            return target.position();
+        }
+        if (asked instanceof BlockValue) {
+            return BlockValue.of(values);
+        }
+        return values.isEmpty() ? NoneValue.none() : Lists.first(values);
     }
 
-    private void shortenFromFront(ObjectValue held, Bincode.Cursor cursor) {
-        int writingWas = findCursorNamed(held, "buffer-write").index();
-        BinaryValue shortened = BinaryValue.of(
-                cursor.octets().stream().mapToInt(Integer::intValue).toArray());
-        held.context().register("buffer", shortened.atIndex(cursor.at() + 1));
-        held.context().register("buffer-write",
-                shortened.atIndex(Math.max(1, writingWas - cursor.cropped())));
+    private List<Value> listItems(Value given) {
+        return given instanceof BlockValue block ? block.remaining() : List.of(given);
     }
 
-    private int countBitsAlreadyTakenIn(ObjectValue held) {
-        return held.context().contains("r-mask")
-                && held.context().findSlotFor("r-mask").value() instanceof IntegerValue(long magnitude)
-                ? (int) magnitude
-                : 0;
-    }
-
-    private void nameValueRead(AnyWordValue word, Value read) {
+    private void setWord(AnyWordValue word, Value value) {
         if (!word.isBound() || !word.binding().contains(word.canonical())) {
             throw Raised.wordNotBound(word);
         }
@@ -217,37 +145,26 @@ public class BinaryNative extends DefaultNative {
         if (slot.isProtected()) {
             throw Raised.of(EvaluationFailure.LOCKED_WORD, word);
         }
-        slot.setValue(read);
+        slot.setValue(value);
     }
 
-    private List<Integer> bufferOctets(BinaryValue buffer) {
-        List<Integer> octets = new ArrayList<>();
-        for (byte octet : buffer.octetsFromHere()) {
-            octets.add(octet & 0xFF);
-        }
-        return octets;
-    }
+    private static final class BlockCursor {
 
-    private List<Value> readCodesWrittenIn(Value asked) {
-        return asked instanceof AnyBlockValue block ? block.remaining() : List.of(asked);
-    }
+        private final BlockValue given;
+        private int index;
 
-    private Value shapeLikeAsking(Value asked, List<Value> values) {
-        if (asked instanceof AnyBlockValue) {
-            return BlockValue.of(values);
+        private BlockCursor(BlockValue given) {
+            this.given = given;
+            this.index = Math.min(given.index(), given.storage().length() + 1);
         }
-        return values.isEmpty() ? NoneValue.none() : Lists.first(values);
-    }
 
-    private Value layInto(Value target, List<Value> read) {
-        if (!(target instanceof AnyBlockValue into)) {
-            throw Raised.of(EvaluationFailure.INVALID_ARG, target);
+        private void insert(Value value) {
+            given.storage().insertAt(index, value);
+            index++;
         }
-        int at = into.index();
-        for (Value value : read) {
-            into.storage().insertAt(at, value);
-            at++;
+
+        private Value position() {
+            return given.atIndex(index);
         }
-        return into.atIndex(at);
     }
 }

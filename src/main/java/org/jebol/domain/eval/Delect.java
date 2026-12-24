@@ -1,8 +1,20 @@
 package org.jebol.domain.eval;
 
-import org.jebol.domain.value.*;
+import org.jebol.domain.value.AnyBlockValue;
+import org.jebol.domain.value.AnyWordValue;
+import org.jebol.domain.value.BlockStorage;
+import org.jebol.domain.value.BlockValue;
+import org.jebol.domain.value.Context;
+import org.jebol.domain.value.ContextSlot;
+import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.LitWordValue;
+import org.jebol.domain.value.NoneValue;
+import org.jebol.domain.value.ObjectValue;
+import org.jebol.domain.value.ProtectedFromChange;
+import org.jebol.domain.value.Raised;
+import org.jebol.domain.value.Value;
+import org.jebol.domain.value.WordValue;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,7 +28,41 @@ import java.util.Optional;
  */
 public final class Delect {
 
-    private Delect() {
+    private static final int DEFAULT_COMMAND = 1;
+
+    private static final int NOT_IN_DIALECT = 0;
+
+    private enum Reading { COMPLETE, STOPPED_EARLY, REFUSED }
+
+    private final Context dialect;
+
+    private final List<ContextSlot> fields;
+
+    private final AnyBlockValue input;
+
+    private final BlockStorage output;
+
+    private final boolean readsWholeBlock;
+
+    private final DialectArguments arguments;
+
+    private int nextInput;
+
+    private int nextOutput;
+
+    private boolean writesLitWords;
+
+    private Delect(ObjectValue dialect, AnyBlockValue input, AnyBlockValue output,
+            boolean readsWholeBlock, DialectArguments arguments) {
+
+        this.dialect = dialect.context();
+        this.fields = this.dialect.slots();
+        this.input = input;
+        this.output = output.storage();
+        this.readsWholeBlock = readsWholeBlock;
+        this.arguments = arguments;
+        this.nextInput = input.index();
+        this.nextOutput = output.index() - 1;
     }
 
     /**
@@ -24,391 +70,136 @@ public final class Delect {
      * Answers the input standing after what was read, so a caller loops on it,
      * and none at the end so the loop has something to stop on.
      */
-    public static Value read(
-            ObjectValue dialect, AnyBlockValue input, AnyBlockValue output,
-            boolean readsWholeBlock, Evaluator evaluator, Context where) {
+    public static Value read(ObjectValue dialect, AnyBlockValue input, AnyBlockValue output,
+            boolean readsWholeBlock, DialectArguments arguments) {
 
         if (output.storage().isProtected()) {
             throw new ProtectedFromChange();
         }
-        Run run = new Run(dialect, input, output, evaluator, where);
-        if (run.hasNothingLeft()) {
+        if (input.atTail()) {
             return NoneValue.none();
         }
+        Delect reader = new Delect(dialect, input, output, readsWholeBlock, arguments);
+        boolean understood = readsWholeBlock ? reader.readEveryCommand() : reader.readCommand();
+        AnyBlockValue reached = input.atIndex(reader.nextInput);
+        if (!understood) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, reached);
+        }
+        return reached;
+    }
+
+    private boolean readEveryCommand() {
+        clearOutput();
+        boolean understood = true;
+        while (understood && hasInputLeft()) {
+            understood = readCommand();
+        }
+        return understood;
+    }
+
+    private boolean readCommand() {
+        Value opening = input.storage().at(nextInput);
+        writesLitWords |= opening instanceof LitWordValue;
+        int command = startsCommand(opening) ? commandIndexFor((AnyWordValue) opening) : NOT_IN_DIALECT;
+        if (command <= DEFAULT_COMMAND) {
+            return readArguments(DEFAULT_COMMAND, 1) == Reading.COMPLETE;
+        }
+        return readArguments(command, countArgumentsAfter(nextInput)) != Reading.REFUSED;
+    }
+
+    private int countArgumentsAfter(int commandAt) {
+        int ahead = commandAt + 1;
+        while (ahead <= input.storage().length() && !isLaterCommand(input.storage().at(ahead))) {
+            ahead++;
+        }
+        return ahead - commandAt - 1;
+    }
+
+    private boolean isLaterCommand(Value written) {
+        return startsCommand(written) && commandIndexFor((AnyWordValue) written) > DEFAULT_COMMAND;
+    }
+
+    private static boolean startsCommand(Value written) {
+        return written instanceof WordValue || written instanceof LitWordValue;
+    }
+
+    private Reading readArguments(int command, int howMany) {
+        if (command > fields.size() || !(fields.get(command - 1).value() instanceof BlockValue block)) {
+            return Reading.REFUSED;
+        }
+        int slotsDeclared = DialectSlots.countDeclared(block.remaining());
         if (!readsWholeBlock) {
-            run.emptyOutput();
-            run.readOneCommand();
-            return input.atIndex(run.reachedIndex());
+            clearOutput();
         }
-        run.emptyOutput();
-        while (!run.hasNothingLeft() && run.readOneCommand()) {
-            continue;
+        output.append(nameCommand(fields.get(command - 1)));
+        nextOutput++;
+        boolean isDefault = command == DEFAULT_COMMAND;
+        if (!isDefault) {
+            nextInput++;
         }
-        return input.atIndex(run.reachedIndex());
+        Reading reading = placeArguments(howMany, new DialectSlots(
+                block.storage().snapshot(), output, nextOutput, isDefault, arguments));
+        if (reading == Reading.COMPLETE) {
+            if (!isDefault) {
+                padOutputTo(Math.max(slotsDeclared, howMany) + 1);
+            }
+            nextOutput = output.length();
+        }
+        return reading;
     }
 
-    private sealed interface Slot {
-
-        boolean accepts(Value value);
-
-        record Plain(java.util.Set<Datatype> types) implements Slot {
-
-            @Override
-            public boolean accepts(Value value) {
-                return types.contains(value.datatype()) || convertsInto(types, value);
+    private Reading placeArguments(int howMany, DialectSlots slots) {
+        for (int taken = 0; taken < howMany; taken++) {
+            Optional<Value> argument = readArgument(input.storage().at(nextInput));
+            if (argument.isEmpty()) {
+                return Reading.REFUSED;
             }
-        }
-
-        record Repeating(java.util.Set<Datatype> types) implements Slot {
-
-            @Override
-            public boolean accepts(Value value) {
-                return types.contains(value.datatype()) || convertsInto(types, value);
-            }
-        }
-
-        record Named(String word) implements Slot {
-
-            @Override
-            public boolean accepts(Value value) {
-                return value instanceof WordValue written
-                        && written.canonical().equals(word);
-            }
-        }
-    }
-
-    private static boolean convertsInto(java.util.Set<Datatype> types, Value value) {
-        return types.contains(IntegerValue.TYPE) && value instanceof AnyDecimalValue
-                || types.contains(DecimalValue.TYPE) && value instanceof IntegerValue;
-    }
-
-    private static Value convertFor(java.util.Set<Datatype> types, Value value) {
-        if (types.contains(value.datatype())) {
-            return value;
-        }
-        if (types.contains(IntegerValue.TYPE) && value instanceof AnyDecimalValue fraction) {
-            return IntegerValue.of(cutDownRatherThanRounded(fraction));
-        }
-        if (types.contains(DecimalValue.TYPE) && value instanceof IntegerValue(long magnitude)) {
-            return DecimalValue.of(magnitude);
-        }
-        return value;
-    }
-
-    private static long cutDownRatherThanRounded(AnyDecimalValue fraction) {
-        return (long) fraction.quantity();
-    }
-
-    private static final class Run {
-
-        private final List<ContextSlot> fields;
-        private final AnyBlockValue input;
-        private final AnyBlockValue output;
-        private final Evaluator evaluator;
-        private final Context where;
-
-        private int at;
-
-        Run(ObjectValue dialect, AnyBlockValue input, AnyBlockValue output,
-            Evaluator evaluator, Context where) {
-
-            this.fields = dialect.context().slots();
-            this.input = input;
-            this.output = output;
-            this.evaluator = evaluator;
-            this.where = where;
-            this.at = input.index();
-        }
-
-        boolean hasNothingLeft() {
-            return at > input.storage().length();
-        }
-
-        int reachedIndex() {
-            return Math.min(at, input.storage().length() + 1);
-        }
-
-        void emptyOutput() {
-            while (output.storage().length() > 0) {
-                output.storage().removeAt(1);
-            }
-        }
-
-        boolean readOneCommand() {
-            Value next = input.storage().at(at);
-            boolean asLitWord = next instanceof LitWordValue;
-            int command = next instanceof AnyWordValue word
-                            && (word instanceof WordValue || asLitWord)
-                    ? commandIndexFor(word)
-                    : 0;
-
-            if (command <= 1) {
-                return readDialectsFirstFieldWhateverItIsNamed();
-            }
-            at++;
-            return readNamedCommand(command, asLitWord, countFollowingArguments());
-        }
-
-        private int countFollowingArguments() {
-            int ahead = at;
-            while (ahead <= input.storage().length()) {
-                Value item = input.storage().at(ahead);
-                if (item instanceof AnyWordValue word
-                        && (word instanceof WordValue || word instanceof LitWordValue)
-                        && startsNextCommandRatherThanBeingKeyword(word)) {
-                    break;
-                }
-                ahead++;
-            }
-            return ahead - at;
-        }
-
-        private boolean startsNextCommandRatherThanBeingKeyword(AnyWordValue word) {
-            return commandIndexFor(word) > 1;
-        }
-
-        private boolean readDialectsFirstFieldWhateverItIsNamed() {
-            if (fields.isEmpty()) {
-                throw Raised.of(EvaluationFailure.INVALID_ARG, input);
-            }
-            int lengthBefore = output.storage().length();
-            boolean tookIt = readNamedCommand(1, false, 1);
-            if (!tookIt || output.storage().length() == lengthBefore + 1) {
-                throw Raised.of(EvaluationFailure.INVALID_ARG, input);
-            }
-            return true;
-        }
-
-        private boolean readNamedCommand(int command, boolean asLitWord, int howMany) {
-            ContextSlot field = fields.get(command - 1);
-            if (!(field.value() instanceof AnyBlockValue declared)) {
-                throw Raised.of(EvaluationFailure.INVALID_ARG, input);
-            }
-            List<Slot> slots = listSlotsDeclaredBy(declared, where);
-            output.storage().append(asLitWord
-                    ? LitWordValue.of(field.spelling())
-                    : WordValue.of(field.spelling()));
-
-            Placing placing = new Placing(slots);
-            boolean readEverything = true;
-            for (int taken = 0; taken < howMany; taken++) {
-                Optional<Value> argument = readArgumentAt(at);
-                if (argument.isEmpty()) {
-                    readEverything = false;
-                    break;
-                }
-                at++;
-                if (argument.get() instanceof NoneValue) {
-                    continue;
-                }
-                if (!placing.place(argument.get())) {
-                    at--;
-                    readEverything = false;
-                    break;
+            if (!(argument.orElseThrow() instanceof NoneValue)) {
+                DialectSlots.Placing placing = slots.place(argument.orElseThrow());
+                nextOutput = slots.nextOutput();
+                if (placing != DialectSlots.Placing.PLACED) {
+                    return placing == DialectSlots.Placing.MALFORMED ? Reading.REFUSED : Reading.STOPPED_EARLY;
                 }
             }
-            placing.writeInto(output.storage());
-            if (readEverything) {
-                padTo(pickLonger(placing.countOfPlainSlots(), howMany) + 1);
-            }
-            return readEverything;
+            nextInput++;
         }
+        return Reading.COMPLETE;
+    }
 
-        private void padTo(int howLong) {
-            while (output.storage().length() < howLong) {
-                output.storage().append(NoneValue.none());
-            }
-        }
+    private Optional<Value> readArgument(Value written) {
+        return written instanceof WordValue word && commandIndexFor(word) != NOT_IN_DIALECT
+                ? Optional.of(word)
+                : arguments.evaluate(written);
+    }
 
-        private static int pickLonger(int slotsDeclared, int argumentsWritten) {
-            return Math.max(slotsDeclared, argumentsWritten);
-        }
+    private AnyWordValue nameCommand(ContextSlot field) {
+        WordValue name = WordValue.of(field.spelling()).bindTo(dialect);
+        return writesLitWords ? LitWordValue.of(name.spelling()).bindTo(dialect) : name;
+    }
 
-        private Optional<Value> readArgumentAt(int position) {
-            if (position > input.storage().length()) {
-                return Optional.empty();
-            }
-            Value written = input.storage().at(position);
-            return switch (written) {
-                case WordValue word ->
-                        isWordDialectLeavesAlone(word)
-                                ? Optional.of(word)
-                                : readWhatWordHolds(word);
-                case LitWordValue quoted -> Optional.of(WordValue.of(quoted.spelling()));
-                case ParenValue paren -> evaluate(paren);
-                case PathValue path -> evaluate(path);
-                default -> Optional.of(written);
-            };
-        }
-
-        private boolean isWordDialectLeavesAlone(AnyWordValue word) {
-            return commandIndexFor(word) != 0;
-        }
-
-        private Optional<Value> readWhatWordHolds(AnyWordValue word) {
-            if (!word.binding().isUnbound() && word.binding().holds(word.canonical())) {
-                return Optional.of(word.binding().findSlotFor(word.canonical()).value());
-            }
-            return where.holds(word.canonical())
-                    ? Optional.of(where.findSlotFor(word.canonical()).value())
-                    : Optional.empty();
-        }
-
-        private Optional<Value> evaluate(AnyBlockValue block) {
-            if (thereIsNoEvaluatorBecauseGobIsBeingFlattened()) {
-                return Optional.empty();
-            }
-            try {
-                return Optional.of(evaluator.evaluateOrRaise(
-                        Binder.bind(BlockValue.of(List.of(block)), where), where));
-            } catch (Raised unreachable) {
-                return Optional.empty();
-            }
-        }
-
-        private boolean thereIsNoEvaluatorBecauseGobIsBeingFlattened() {
-            return evaluator == null;
-        }
-
-        private int commandIndexFor(AnyWordValue word) {
-            for (int position = 0; position < fields.size(); position++) {
-                if (fields.get(position).canonical().equals(word.canonical())) {
-                    return fields.get(position).value() instanceof NoneValue
-                            ? negatedKeywordIndex(position)
-                            : position + 1;
-                }
-            }
-            return 0;
-        }
-
-        private static int negatedKeywordIndex(int position) {
-            return -(position + 1);
+    private void padOutputTo(int length) {
+        while (output.length() < length) {
+            output.append(NoneValue.none());
         }
     }
 
-    private static List<Slot> listSlotsDeclaredBy(AnyBlockValue declared, Context where) {
-        List<Slot> slots = new ArrayList<>();
-        List<Value> written = declared.remaining();
-        for (int at = 0; at < written.size(); at++) {
-            Value item = written.get(at);
-            boolean repeats = item instanceof AnyWordValue star
-                    && star.canonical().equals("*");
-            if (repeats && at + 1 < written.size()) {
-                at++;
-                item = written.get(at);
-            }
-            makeSlotFor(item, repeats, where).ifPresent(slots::add);
+    private void clearOutput() {
+        while (output.length() > 0) {
+            output.removeAt(output.length());
         }
-        return List.copyOf(slots);
     }
 
-    private static Optional<Slot> makeSlotFor(
-            Value written, boolean repeats, Context where) {
-
-        Optional<java.util.Set<Datatype>> types = findTypesNamedBy(written, where);
-        if (types.isPresent()) {
-            return Optional.of(repeats
-                    ? new Slot.Repeating(types.get())
-                    : new Slot.Plain(types.get()));
-        }
-        return written instanceof AnyWordValue word
-                ? Optional.of(new Slot.Named(word.canonical()))
-                : Optional.empty();
+    private boolean hasInputLeft() {
+        return nextInput <= input.storage().length();
     }
 
-    private static Optional<java.util.Set<Datatype>> findTypesNamedBy(
-            Value written, Context where) {
-
-        if (written instanceof Datatype represents) {
-            return Optional.of(java.util.Set.of(represents));
-        }
-        if (written instanceof TypesetValue family) {
-            return Optional.of(family.members());
-        }
-        if (!(written instanceof AnyWordValue word)) {
-            return Optional.empty();
-        }
-        Optional<Datatype> one = Catalogue.DATATYPES.findDatatypeNamed(word.spelling());
-        if (one.isPresent()) {
-            return Optional.of(java.util.Set.of(one.get()));
-        }
-        return datatypesNamedBy(word, where);
-    }
-
-    private static Optional<java.util.Set<Datatype>> datatypesNamedBy(
-            AnyWordValue word, Context where) {
-
-        if (where.holds(word.canonical())
-                && where.findSlotFor(word.canonical()).value()
-                        instanceof TypesetValue family) {
-            return Optional.of(family.members());
-        }
-        return Catalogue.DATATYPES.findTypesetNamed(word.spelling()).map(TypesetValue::members);
-    }
-
-    private static final class Placing {
-
-        private final List<Slot> slots;
-        private final List<List<Value>> placed = new ArrayList<>();
-        private int searchFrom;
-
-        Placing(List<Slot> slots) {
-            this.slots = slots;
-            slots.forEach(ignored -> placed.add(new ArrayList<>()));
-        }
-
-        boolean place(Value argument) {
-            for (int which = searchFrom; which < slots.size(); which++) {
-                Slot slot = slots.get(which);
-                if (isFull(which) || !slot.accepts(argument)) {
-                    continue;
-                }
-                placed.get(which).add(placeValueFor(slot, argument));
-                advancePast(which, slot);
-                return true;
-            }
-            return false;
-        }
-
-        private static Value placeValueFor(Slot slot, Value argument) {
-            return switch (slot) {
-                case Slot.Plain plain -> convertFor(plain.types(), argument);
-                case Slot.Repeating repeating -> convertFor(repeating.types(), argument);
-                case Slot.Named ignored -> argument;
-            };
-        }
-
-        private void advancePast(int which, Slot slot) {
-            if (slot instanceof Slot.Named) {
-                searchFrom = which + 1;
-                return;
-            }
-            if (which == searchFrom && !(slot instanceof Slot.Repeating)) {
-                searchFrom = which + 1;
+    private int commandIndexFor(AnyWordValue word) {
+        for (int position = 0; position < fields.size(); position++) {
+            ContextSlot field = fields.get(position);
+            if (field.canonical().equals(word.canonical())) {
+                return field.value() instanceof NoneValue ? -(position + 1) : position + 1;
             }
         }
-
-        private boolean isFull(int which) {
-            return !(slots.get(which) instanceof Slot.Repeating)
-                    && !placed.get(which).isEmpty();
-        }
-
-        int countOfPlainSlots() {
-            return (int) slots.stream()
-                    .filter(slot -> !(slot instanceof Slot.Repeating))
-                    .count();
-        }
-
-        void writeInto(BlockStorage answer) {
-            for (int which = 0; which < slots.size(); which++) {
-                if (slots.get(which) instanceof Slot.Repeating) {
-                    placed.get(which).forEach(answer::append);
-                    continue;
-                }
-                answer.append(placed.get(which).isEmpty()
-                        ? NoneValue.none()
-                        : Lists.first(placed.get(which)));
-            }
-        }
+        return NOT_IN_DIALECT;
     }
 }

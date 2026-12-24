@@ -88,6 +88,11 @@ public final class StringStorage extends ProtectableStorage {
         }
     }
 
+    public void moveItems(int fromIndex, int toIndex, int howMany) {
+        admitChange();
+        buffer.moveCodepoints(fromIndex - 1, toIndex - 1, howMany);
+    }
+
     /** The text from a 1-based position to the end. */
     public String textFrom(int oneBasedIndex) {
         return buffer.text(oneBasedIndex - 1, buffer.length());

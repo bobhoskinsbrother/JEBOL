@@ -54,7 +54,7 @@ public class SwitchNative extends DefaultNative {
                 at = branchAt;
             }
             return !matchedSomething
-                    && readFallbackAskedFor(arguments, refinements) instanceof AnyBlockValue fallback
+                    && readFallbackAskedFor(arguments, refinements) instanceof BlockValue fallback
                     ? evaluator.evaluateOrRaise(fallback, context)
                     : NoneValue.none();
         };

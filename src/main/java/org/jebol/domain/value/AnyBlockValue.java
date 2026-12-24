@@ -115,7 +115,14 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
 
         @Override
         protected Value build(Conversion asking, Value from, Maker maker) {
-            return allocateWithinHost(() -> buildBlock(asking, from, maker));
+            return allocateWithinHost(() -> clearLineBreaksInPath(buildBlock(asking, from, maker)));
+        }
+
+        private static Value clearLineBreaksInPath(Value built) {
+            if (built instanceof AnyPathValue path) {
+                path.storage().clearLineBreaksBeforeItems();
+            }
+            return built;
         }
 
         private Value buildBlock(Conversion asking, Value from, Maker maker) {
@@ -147,7 +154,8 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
                 return readSourceToNoughtByte(text.text(), maker);
             }
             if (from instanceof BinaryValue octets) {
-                return readSourceToNoughtByte(octets.decodeStrictlyJoiningSurrogatePairs(), maker);
+                return readSourceToNoughtByte(
+                        octets.copyUpToFirstZero().decodeStrictlyJoiningSurrogatePairs(), maker);
             }
             if (from instanceof PairValue) {
                 return wrap(List.of());
@@ -296,6 +304,22 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
         }
     }
 
+    public AnyBlockValue copyAsCode() {
+        return (AnyBlockValue) copy(true, Copying.CODE_DATATYPES);
+    }
+
+    public AnyBlockValue unbindInPlace(boolean deeply) {
+        for (int at = index; at <= storageLength(); at++) {
+            Value item = storage.at(at);
+            if (item instanceof AnyWordValue word) {
+                storage.rebindAt(at, word.bindTo(Context.unbound()));
+            } else if (deeply && item instanceof AnyBlockValue nested) {
+                nested.unbindInPlace(true);
+            }
+        }
+        return this;
+    }
+
     public BlockValue declaredParameters() {
         return BlockValue.of(remaining().stream()
                 .filter(AnyBlockValue::declaresParameter).collect(Lists.snapshot()));
@@ -333,6 +357,9 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
     public boolean isEqualTo(Value other, Sameness how) {
         if (!(other instanceof AnyBlockValue theirs) || datatype() != theirs.datatype()) {
             return false;
+        }
+        if (isSamePositionAs(theirs)) {
+            return true;
         }
         List<Value> ours = remaining();
         List<Value> yours = theirs.remaining();
@@ -401,27 +428,40 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
 
     @Override
     public Value trim(Trimming trimming) {
-        trimming.refuseWhatOnlyTextServes();
         refuseChangeIfProtected();
+        trimming.refuseWhatOnlyTextServes();
         if (trimming.everywhere()) {
             List<Value> kept = remaining().stream()
-                    .filter(item -> !(item instanceof NoneValue)).collect(Lists.snapshot());
+                    .filter(item -> !holdsNothing(item)).collect(Lists.snapshot());
             storage.removeFrom(index, lengthFromHere());
             storage.spliceInAt(index, kept, null, 1);
             return this;
         }
-        while (trimming.fromTail() && !atTail() && storage.at(storageLength()) instanceof NoneValue) {
-            storage.removeAt(storageLength());
+        if (trimming.fromTail()) {
+            int trailing = countTrailingNothings();
+            storage.removeFrom(storageLength() - trailing + 1, trailing);
         }
         if (trimming.fromHead()) {
-            storage.removeFrom(index, countLeadingNones());
+            storage.removeFrom(index, countLeadingNothings());
         }
         return this;
     }
 
-    private int countLeadingNones() {
+    private static boolean holdsNothing(Value item) {
+        return item instanceof NoneValue || item instanceof UnsetValue;
+    }
+
+    private int countLeadingNothings() {
         int counted = 0;
-        while (index + counted <= storageLength() && storage.at(index + counted) instanceof NoneValue) {
+        while (index + counted <= storageLength() && holdsNothing(storage.at(index + counted))) {
+            counted++;
+        }
+        return counted;
+    }
+
+    private int countTrailingNothings() {
+        int counted = 0;
+        while (counted < lengthFromHere() && holdsNothing(storage.at(storageLength() - counted))) {
             counted++;
         }
         return counted;
@@ -442,7 +482,7 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
     private void gatherWordsInto(List<Value> found, boolean deeply, boolean settersOnly) {
         for (Value item : remaining()) {
             if (item instanceof AnyBlockValue nested) {
-                if (deeply) {
+                if (deeply && (nested instanceof BlockValue || nested instanceof ParenValue)) {
                     nested.gatherWordsInto(found, true, settersOnly);
                 }
                 continue;
@@ -469,11 +509,15 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
         return other instanceof AnyBlockValue block && block.storage == storage;
     }
 
+    public boolean isSamePositionAs(AnyBlockValue other) {
+        return other.storage == storage && other.index() == index();
+    }
+
     @Override
     public boolean equals(Object other) {
         return other instanceof AnyBlockValue block
                 && block.datatype() == datatype()
-                && block.remaining().equals(remaining());
+                && (isSamePositionAs(block) || block.remaining().equals(remaining()));
     }
 
     @Override

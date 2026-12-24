@@ -73,6 +73,16 @@ public final class MakingWithoutEvaluating implements Maker, Construction {
     }
 
     @Override
+    public Context fillFields(Context fields, AnyBlockValue body) {
+        throw Raised.cannotUseAction(body, "make");
+    }
+
+    @Override
+    public void checkParameters(AnyBlockValue spec) {
+        FunctionSpec.readParametersIn(spec);
+    }
+
+    @Override
     public FunctionValue bindFunction(AnyBlockValue spec, AnyBlockValue body) {
         return Binder.bindFunctionsBody(spec, body, Context.root());
     }
@@ -118,8 +128,8 @@ public final class MakingWithoutEvaluating implements Maker, Construction {
     private final class RegisteredLayouts implements StructSpec.LayoutRegistry {
 
         @Override
-        public Optional<AnyBlockValue> apply(String name) {
-            return findStructLayout(WordValue.of(name));
+        public Optional<AnyBlockValue> apply(Value nameOrIdentifier) {
+            return findStructLayout(nameOrIdentifier);
         }
 
         @Override
@@ -134,6 +144,11 @@ public final class MakingWithoutEvaluating implements Maker, Construction {
     @Override
     public Optional<List<Value>> readValuesFrom(String source) {
         return Transcoder.transcode(source).values().map(AnyBlockValue::remaining);
+    }
+
+    @Override
+    public Optional<Value> readDate(String written) {
+        return Transcoder.readDate(written);
     }
 
     @Override

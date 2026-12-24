@@ -73,13 +73,13 @@ public final class EmailValue extends AnyStringValue {
     }
 
     public void rewriteUserAs(String replacement) {
-        String whole = text();
+        String whole = head().text();
         int at = whole.indexOf(SEPARATES_USER_FROM_HOST);
         replaceEverythingWith(replacement + (at < 0 ? "" : whole.substring(at)));
     }
 
     public void rewriteHostAs(String replacement) {
-        String whole = text();
+        String whole = head().text();
         int at = whole.indexOf(SEPARATES_USER_FROM_HOST);
         replaceEverythingWith(at < 0
                 ? whole + SEPARATES_USER_FROM_HOST + replacement

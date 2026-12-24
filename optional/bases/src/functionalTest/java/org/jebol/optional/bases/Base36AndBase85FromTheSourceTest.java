@@ -136,6 +136,29 @@ class Base36AndBase85FromTheSourceTest {
         }
 
         @Test
+        @DisplayName("a last digit on its own adds no byte, and one too large for a group is refused")
+        void readsALastDigitOnItsOwn() {
+            assertThat(answerTo("debase {f} 85")).isEqualTo("#{}");
+            assertThat(answerTo("debase {s8W-!f} 85")).isEqualTo("#{FFFFFFFF}");
+            assertThat(answerTo("debase/part {abcdefg} 85 6")).isEqualTo("#{C989A3A2}");
+            assertThat(readTheErrorIdFrom("debase {s8W-!u} 85")).isEqualTo("invalid-data");
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"'!!$!', '#{000055}'", "'!!*#', '#{0000FF}'", "'5sdq', '#{414243}'", "'!!$! ', '#{000055}'"})
+        @DisplayName("a short group is filled up as R3 fills it")
+        void fillsAShortGroup(String given, String expected) {
+            assertThat(answerTo("debase {" + given + "} 85")).isEqualTo(expected);
+        }
+
+        @ParameterizedTest(name = "[{0}]")
+        @ValueSource(strings = {"s8W-! ", " ", "z ", "z z"})
+        @DisplayName("white space begins a group, so nothing or a z after it is refused")
+        void refusesAGroupOfWhiteSpace(String given) {
+            assertThat(readTheErrorIdFrom("debase {" + given + "} 85")).isEqualTo("invalid-data");
+        }
+
+        @Test
         @DisplayName("and what it will not read is refused rather than guessed at")
         void refusesWhatItWillNotRead() {
             assertThat(readTheErrorIdFrom("debase \"abcx\" 85")).isEqualTo("invalid-data");

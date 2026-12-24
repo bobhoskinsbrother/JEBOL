@@ -1,8 +1,8 @@
 package org.jebol.domain.date.part;
 
-import org.jebol.domain.value.DateValue;
+import org.jebol.domain.date.UnrolledDate;
 
 interface WritableDateField extends DateField {
 
-    DateValue writeOn(DateValue date, Assigned given);
+    UnrolledDate writeOn(UnrolledDate date, Assigned given);
 }

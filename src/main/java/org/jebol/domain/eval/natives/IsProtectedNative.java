@@ -30,9 +30,12 @@ public class IsProtectedNative extends DefaultNative {
             case AnyBlockValue block -> block.storage().isProtected();
             case AnyStringValue text -> text.storage().isProtected();
             case BinaryValue bytes -> bytes.storage().isProtected();
+            case ImageValue picture -> picture.isProtected();
+            case VectorValue vector -> vector.storage().isProtected();
+            case BitsetValue members -> members.isProtected();
             case MapValue map -> map.isProtected();
-            case ObjectValue object -> object.context().slots().stream()
-                    .anyMatch(ContextSlot::isProtected);
+            case ObjectValue object -> object.context().isClosedToNewNames();
+            case ModuleValue module -> module.context().isClosedToNewNames();
             case AnyWordValue word -> word.isBound()
                     && word.binding().contains(word.canonical())
                     && word.binding().findSlotFor(word.canonical()).isProtected();

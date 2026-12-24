@@ -1,5 +1,6 @@
 package org.jebol.domain.date.part;
 
+import org.jebol.domain.date.UnrolledDate;
 import org.jebol.domain.value.DateValue;
 import org.jebol.domain.value.DecimalValue;
 import org.jebol.domain.value.Value;
@@ -12,7 +13,7 @@ final class Julian implements WritableDateField {
     }
 
     @Override
-    public DateValue writeOn(DateValue date, Assigned given) {
-        return JulianDay.asDate(given.asJulianDayCount());
+    public UnrolledDate writeOn(UnrolledDate date, Assigned given) {
+        return JulianDay.findDate(given.asDecimal());
     }
 }

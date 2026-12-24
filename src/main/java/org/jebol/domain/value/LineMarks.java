@@ -73,17 +73,17 @@ public final class LineMarks {
             if ((occupied + 1) * 2 > table.length) {
                 rehash();
             }
-            place(new WeakReference<>(marked), marked);
+            placeIn(table, new WeakReference<>(marked), marked);
             occupied++;
         }
 
-        private void place(WeakReference<?> entry, Object referent) {
-            int mask = table.length - 1;
+        private static void placeIn(WeakReference<?>[] places, WeakReference<?> entry, Object referent) {
+            int mask = places.length - 1;
             int at = System.identityHashCode(referent) & mask;
-            while (table[at] != null) {
+            while (places[at] != null) {
                 at = (at + 1) & mask;
             }
-            table[at] = entry;
+            places[at] = entry;
         }
 
         private void rehash() {
@@ -94,15 +94,17 @@ public final class LineMarks {
             while (capacity < alive.length * 4) {
                 capacity <<= 1;
             }
-            table = new WeakReference<?>[capacity];
-            occupied = 0;
+            WeakReference<?>[] rehashed = new WeakReference<?>[capacity];
+            int placed = 0;
             for (WeakReference<?> entry : alive) {
                 Object referent = entry.get();
                 if (referent != null) {
-                    place(entry, referent);
-                    occupied++;
+                    placeIn(rehashed, entry, referent);
+                    placed++;
                 }
             }
+            table = rehashed;
+            occupied = placed;
         }
     }
 

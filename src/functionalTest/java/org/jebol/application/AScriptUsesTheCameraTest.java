@@ -322,7 +322,7 @@ class AScriptUsesTheCameraTest {
         private static final String LISTEN = """
                 heard: copy []
                 cam: open camera://
-                cam/awake: func [event] [append heard event/type false]
+                cam/awake: func [event] [append heard to word! event/type false]
                 """;
 
         @Test
@@ -442,7 +442,7 @@ class AScriptUsesTheCameraTest {
             answer(interpreter, """
                     heard: copy []
                     cam: open camera://
-                    cam/awake: func [event] [append heard reduce [event/type open? event/port] false]
+                    cam/awake: func [event] [append heard reduce [to word! event/type open? event/port] false]
                     """);
             platform.deliver(RED_THEN_BLUE);
             assertThat(answer(interpreter, "close cam cam: none wait [system/ports/event 0.1] heard"))

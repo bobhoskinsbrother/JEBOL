@@ -172,10 +172,9 @@ public record VectorValue(VectorStorage storage, int index) implements RebolSeri
         @Override
         public Value makeFrom(Value spec, Maker maker) {
             return switch (spec) {
-                case IntegerValue(long magnitude) -> ofSize(spec, magnitude);
-                case DecimalValue number -> ofSize(spec, readSize(number));
+                case IntegerValue ignored -> ofSize(Int32.readAtLeast(0, spec));
+                case DecimalValue ignored -> ofSize(Int32.readAtLeast(0, spec));
                 case BinaryValue bytes -> VectorSpec.ofOctets(bytes);
-                case VectorValue already -> already.copyFirst(already.lengthFromHere());
                 case AnyBlockValue block -> VectorSpec.readMakeSpec(block.remaining(), maker::readSimpleValue)
                         .<Value>map(made -> made)
                         .orElseThrow(() -> refuse(spec));
@@ -183,25 +182,14 @@ public record VectorValue(VectorStorage storage, int index) implements RebolSeri
             };
         }
 
-        private static long readSize(DecimalValue number) {
-            if (Double.isNaN(number.quantity())) {
-                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, number);
-            }
-            return (long) number.quantity();
-        }
-
-        private Value ofSize(Value spec, long howMany) {
+        private Value ofSize(int howMany) {
             refuseMoreRoomThanFits(howMany, BYTES_VECTORS_NUMBER_TAKES);
-            if (howMany < 0) {
-                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, spec);
-            }
-            return allocateWithinHost(() -> VectorSpec.ofSize((int) howMany));
+            return allocateWithinHost(() -> VectorSpec.ofSize(howMany));
         }
 
         @Override
         protected Value build(Conversion asking, Value from, Maker maker) {
             return switch (from) {
-                case VectorValue already -> already;
                 case BinaryValue octets -> VectorSpec.ofOctets(octets);
                 case AnyBlockValue block -> VectorSpec.readMakeSpec(
                                 block.remaining(), UnaryOperator.identity())

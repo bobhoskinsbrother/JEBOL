@@ -10,4 +10,12 @@ interface DateField {
     default boolean needsClock() {
         return false;
     }
+
+    default boolean takesNegativeNumbers() {
+        return false;
+    }
+
+    default boolean takes(Value given) {
+        return false;
+    }
 }

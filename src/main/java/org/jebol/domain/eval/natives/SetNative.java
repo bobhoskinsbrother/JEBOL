@@ -10,6 +10,8 @@ import java.util.Set;
 
 public class SetNative extends DefaultNative {
 
+    private static final int SHORTEST_PATH = 2;
+
     @Override
     public String nativeName() {
         return "set";
@@ -48,41 +50,65 @@ public class SetNative extends DefaultNative {
                     word.findBoundSlot().setValue(supplied);
                     yield supplied;
                 }
-                case AnyPathValue path ->
-                        writeThroughPath(path, supplied);
+                case AnyPathValue path when path.lengthFromHere() < SHORTEST_PATH -> refuseDatatype(path);
+                case AnyPathValue path -> {
+                    evaluator.writeThroughPath(path, supplied, context);
+                    yield supplied;
+                }
                 case ObjectValue into when supplied instanceof ObjectValue from
                         && !refinements.contains("only") -> {
-                    refuseEachUnassignable(listWordsIn(into));
+                    into.context().slots().forEach(ContextSlot::requireAssignable);
                     setFieldsFromObjectMatchedByName(into, from, refinements);
                     yield supplied;
                 }
-                case ObjectValue into -> spreadOver(listWordsIn(into), supplied, refinements);
+                case ObjectValue into -> {
+                    spreadOverFields(into.context().slots(), supplied, refinements);
+                    yield supplied;
+                }
                 case AnyBlockValue words -> spreadOver(words.remaining(), supplied, refinements);
                 default -> refuseDatatype(target);
             };
         };
     }
 
+    private Optional<List<Value>> readValuesToSpread(Value supplied, Set<String> refinements) {
+        return Optional.of(supplied)
+                .filter(value -> value instanceof AnyBlockValue && !refinements.contains("only"))
+                .map(block -> ((AnyBlockValue) block).remaining());
+    }
+
+    private static Value valueFor(int index, Optional<List<Value>> spread, Value supplied) {
+        return spread.isEmpty()
+                ? supplied
+                : index < spread.get().size() ? spread.get().get(index) : NoneValue.none();
+    }
+
+    private void spreadOverFields(List<ContextSlot> fields, Value supplied, Set<String> refinements) {
+        Optional<List<Value>> spread = readValuesToSpread(supplied, refinements);
+        for (int index = 0; index < fields.size(); index++) {
+            fields.get(index).requireAssignable();
+            if (!refinements.contains("any") && valueFor(index, spread, supplied) instanceof UnsetValue) {
+                throw Raised.of(EvaluationFailure.NEED_VALUE, SetWordValue.of(fields.get(index).spelling()));
+            }
+        }
+        boolean stopsWithTheValues = refinements.contains("some")
+                && spread.filter(values -> !values.isEmpty()).isPresent();
+        int reached = stopsWithTheValues ? Math.min(fields.size(), spread.get().size()) : fields.size();
+        for (int index = 0; index < reached; index++) {
+            fields.get(index).setValue(valueFor(index, spread, supplied));
+        }
+    }
+
     private Value spreadOver(List<Value> words, Value supplied, Set<String> refinements) {
         words.forEach(Value::refuseToBeWrittenWhenItReachesItsContextsOwnSelf);
-        Optional<List<Value>> values = refinements.contains("only")
-                ? Optional.empty()
-                : Optional.of(supplied)
-                        .filter(AnyBlockValue.class::isInstance)
-                        .map(block -> ((AnyBlockValue) block).remaining());
+        Optional<List<Value>> spread = readValuesToSpread(supplied, refinements);
         if (!refinements.contains("any")) {
-            values.ifPresent(spread -> refuseUnsetAmong(words, spread));
+            spread.ifPresent(values -> refuseUnsetAmong(words, values));
         }
-        boolean onlySome = refinements.contains("some");
         for (int index = 0; index < words.size(); index++) {
-            boolean ranOut = values.isPresent() && index >= values.get().size();
-            if (ranOut && onlySome) {
-                break;
-            }
-            Value assigned = values.isEmpty()
-                    ? supplied
-                    : ranOut ? NoneValue.none() : values.get().get(index);
-            if (onlySome && assigned instanceof NoneValue) {
+            Value assigned = valueFor(index, spread, supplied);
+            if (refinements.contains("some") && assigned instanceof NoneValue
+                    && !(words.get(index) instanceof UnsetValue)) {
                 continue;
             }
             assignTo(words.get(index), assigned);
@@ -92,65 +118,30 @@ public class SetNative extends DefaultNative {
 
     private static void assignTo(Value target, Value assigned) {
         switch (target) {
-            case GetWordValue named when assigned instanceof WordValue word ->
-                    named.findBoundSlot().setValue(word.findBoundSlot().value());
-            case AnyWordValue word when !isUnassignable(word) -> word.findBoundSlot().setValue(assigned);
+            case AnyWordValue word when !isUnassignable(word) ->
+                    word.findBoundSlot().setValue(valueReadFor(word, assigned));
             default -> throw Raised.of(EvaluationFailure.INVALID_ARG, target);
         }
     }
 
     private void refuseUnsetAmong(List<Value> words, List<Value> values) {
         for (int index = 0; index < words.size() && index < values.size(); index++) {
-            if (values.get(index) instanceof UnsetValue) {
-                throw Raised.of(EvaluationFailure.NEED_VALUE, words.get(index));
+            Value word = words.get(index);
+            if (word instanceof AnyWordValue named && !isUnassignable(named)
+                    && valueReadFor(named, values.get(index)) instanceof UnsetValue) {
+                throw Raised.of(EvaluationFailure.NEED_VALUE, word);
             }
         }
     }
 
-    private List<Value> listWordsIn(ObjectValue object) {
-        return object.context().slots().stream()
-                .<Value>map(slot -> WordValue.of(slot.spelling()).bindTo(object.context())).collect(Lists.snapshot());
-    }
-
-    private void refuseEachUnassignable(List<Value> words) {
-        for (Value word : words) {
-            if (isUnassignable(word)) {
-                throw Raised.of(EvaluationFailure.INVALID_ARG, word);
-            }
-        }
-        words.forEach(Value::refuseToBeWrittenWhenItReachesItsContextsOwnSelf);
+    private static Value valueReadFor(AnyWordValue target, Value given) {
+        return target instanceof GetWordValue && given instanceof WordValue word
+                ? word.findBoundSlot().value()
+                : given;
     }
 
     private static boolean isUnassignable(Value word) {
         return word instanceof IssueValue || word instanceof RefinementValue;
-    }
-
-    private Value writeThroughPath(AnyBlockValue path, Value supplied) {
-        List<Value> segments = path.remaining();
-        if (segments.size() < 2 || !(Lists.first(segments) instanceof AnyWordValue head)) {
-            return refuseDatatype(path);
-        }
-        Value holder = head.findBoundSlot().value();
-        if (holder instanceof UnsetValue) {
-            throw Raised.wordHasNoValue(head);
-        }
-        for (int at = 1; at < segments.size() - 1; at++) {
-            if (!(segments.get(at) instanceof AnyWordValue field)
-                    || !(holder instanceof ObjectValue(Context fields))
-                    || !fields.holds(field.canonical())) {
-                return refuseDatatype(path);
-            }
-            holder = fields.findSlotFor(field.canonical()).value();
-        }
-        if (!(Lists.last(segments) instanceof AnyWordValue field)
-                || !(holder instanceof ObjectValue(Context fields))) {
-            return refuseDatatype(path);
-        }
-        if (!fields.holds(field.canonical())) {
-            throw Raised.of(EvaluationFailure.INVALID_PATH, path, field);
-        }
-        fields.ownSlotFor(field.canonical()).setValue(supplied);
-        return supplied;
     }
 
     private void setFieldsFromObjectMatchedByName(

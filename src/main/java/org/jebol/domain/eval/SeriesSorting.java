@@ -1,5 +1,6 @@
 package org.jebol.domain.eval;
 
+import org.jebol.domain.value.Protection;
 import org.jebol.domain.value.BinaryStorage;
 import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.AnyBlockValue;
@@ -8,6 +9,7 @@ import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.CharacterValue;
 import org.jebol.domain.value.ErrorValue;
 import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.DecimalValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.LogicValue;
@@ -17,6 +19,7 @@ import org.jebol.domain.value.RebolSeries;
 import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.AnyStringValue;
 import org.jebol.domain.value.StringValue;
+import org.jebol.domain.value.TextOrder;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.VectorValue;
 
@@ -60,7 +63,19 @@ public final class SeriesSorting {
         return vector;
     }
 
+    private void checkTextComparator(RebolSeries series, AnyFunctionValue asked) {
+        Value compared = series instanceof BinaryValue ? series
+                : wholeRecord ? StringValue.of("")
+                : CharacterValue.of(0);
+        checkComparatorArgument(series, asked, compared, 0);
+        checkComparatorArgument(series, asked, compared, 1);
+    }
+
     public Value sort(RebolSeries series, int stride, int howMany) {
+        if (!(series instanceof AnyBlockValue)
+                && comparator.isPresent() && comparator.get() instanceof AnyFunctionValue asked) {
+            checkTextComparator(series, asked);
+        }
         int step = Math.max(1, stride);
         List<Value> items = series.listItems().subList(0, Math.min(howMany, series.listItems().size()));
         List<List<Value>> records = new ArrayList<>();
@@ -72,14 +87,14 @@ public final class SeriesSorting {
         }
         Comparator<List<Value>> ordering = (left, right) -> {
             int order = wholeRecord && comparator.filter(AnyFunctionValue.class::isInstance).isEmpty()
-                    ? compareWholeRecords(left, right)
+                    ? compareWholeRecords(left, right, series)
                     : compareRecords(left, right, series);
             return reversed ? -order : order;
         };
         if (unstably) {
             SymmetryPartitionSort.sort(records, ordering);
         } else {
-            records = mergeSortedTakingFromLeftUnlessOutOfOrder(records, ordering);
+            StableMergeSort.sort(records, ordering);
         }
         if (series instanceof AnyBlockValue block) {
             putRecordsBackWithTheirMarks(block, records, whereEachRecordBegan, step);
@@ -118,7 +133,7 @@ public final class SeriesSorting {
 
     private int compareRecords(List<Value> left, List<Value> right, RebolSeries series) {
         if (comparator.isEmpty()) {
-            return Comparison.compareForSorting(Lists.first(left), Lists.first(right), mindingCase);
+            return compareItems(Lists.first(left), Lists.first(right), series);
         }
         Value asked = comparator.get();
         if (asked instanceof IntegerValue column) {
@@ -133,6 +148,13 @@ public final class SeriesSorting {
                 : askComparatorOtherWayRound(series, asked,
                         convertToCharacterValueOrReturnInput(series, Lists.first(left)),
                         convertToCharacterValueOrReturnInput(series, Lists.first(right)));
+    }
+
+    private int compareItems(Value left, Value right, RebolSeries series) {
+        return series instanceof AnyStringValue
+                && left instanceof CharacterValue(int one) && right instanceof CharacterValue(int other)
+                ? TextOrder.compare(one, other, mindingCase)
+                : Comparison.compareForSorting(left, right, mindingCase);
     }
 
     private static void checkComparatorArgument(
@@ -168,7 +190,7 @@ public final class SeriesSorting {
             return StringValue.of(characters.toString());
         }
         AnyBlockValue lent = BlockValue.of(record);
-        lent.storage().protectFromChange(true);
+        lent.storage().changeProtection(Protection.PROTECTED);
         return lent;
     }
 
@@ -178,36 +200,9 @@ public final class SeriesSorting {
                 : element;
     }
 
-    private <T> List<T> mergeSortedTakingFromLeftUnlessOutOfOrder(
-            List<T> items, Comparator<T> order) {
-        if (items.size() < 2) {
-            return items;
-        }
-        int half = items.size() / 2;
-        List<T> front = mergeSortedTakingFromLeftUnlessOutOfOrder(
-                new ArrayList<>(items.subList(0, half)), order);
-        List<T> back = mergeSortedTakingFromLeftUnlessOutOfOrder(
-                new ArrayList<>(items.subList(half, items.size())), order);
-        List<T> merged = new ArrayList<>(items.size());
-        int here = 0;
-        int there = 0;
-        while (here < front.size() && there < back.size()) {
-            if (order.compare(front.get(here), back.get(there)) <= 0) {
-                merged.add(front.get(here));
-                here++;
-            } else {
-                merged.add(back.get(there));
-                there++;
-            }
-        }
-        merged.addAll(front.subList(here, front.size()));
-        merged.addAll(back.subList(there, back.size()));
-        return merged;
-    }
-
-    private int compareWholeRecords(List<Value> left, List<Value> right) {
+    private int compareWholeRecords(List<Value> left, List<Value> right, RebolSeries series) {
         for (int at = 0; at < Math.min(left.size(), right.size()); at++) {
-            int order = Comparison.compareForSorting(left.get(at), right.get(at), mindingCase);
+            int order = compareItems(left.get(at), right.get(at), series);
             if (order != 0) {
                 return order;
             }
@@ -233,15 +228,17 @@ public final class SeriesSorting {
     }
 
     private int askComparatorOtherWayRound(RebolSeries series, Value asked, Value left, Value right) {
-        checkComparatorArgument(series, asked, series instanceof BinaryValue ? series : right, 0);
-        checkComparatorArgument(series, asked, series instanceof BinaryValue ? series : left, 1);
+        if (series instanceof AnyBlockValue) {
+            checkComparatorArgument(series, asked, right, 0);
+            checkComparatorArgument(series, asked, left, 1);
+        }
         Value answer = evaluator.applyUnchecked(asked, List.of(right, left));
         if (answer instanceof LogicValue(boolean truth)) {
             return truth ? 1 : -1;
         }
-        if (Comparison.isNumeric(answer)) {
-            double amount = Comparison.asDouble(answer);
-            return amount > 0 ? 1 : amount == 0 ? 0 : -1;
+        if (answer instanceof IntegerValue || answer instanceof DecimalValue) {
+            int sign = (int) Math.signum(Comparison.asDouble(answer));
+            return series instanceof AnyBlockValue ? sign : -sign;
         }
         return -1;
     }

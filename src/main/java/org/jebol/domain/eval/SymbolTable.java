@@ -1,8 +1,8 @@
 package org.jebol.domain.eval;
 
 import org.jebol.domain.value.AnyBlockValue;
+import org.jebol.domain.value.Context;
 import org.jebol.domain.value.MapValue;
-import org.jebol.domain.value.UnicodeCases;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.AnyWordValue;
 
@@ -41,7 +41,7 @@ public final class SymbolTable {
             return canonByIndex.get(known);
         }
         int index = canonByIndex.size();
-        int canon = canonByFoldedSpelling.computeIfAbsent(fold(spelling), unseen -> index);
+        int canon = canonByFoldedSpelling.computeIfAbsent(Context.canonicalise(spelling), unseen -> index);
         canonByIndex.add(canon);
         spellingByIndex.add(spelling);
         indexBySpelling.put(spelling, index);
@@ -58,6 +58,12 @@ public final class SymbolTable {
         }
     }
 
+    public void internWhatWasMade(Value source, Value made) {
+        if (!(source instanceof AnyBlockValue || source instanceof MapValue)) {
+            internWhatWasRead(List.of(made));
+        }
+    }
+
     private void internEveryWordIn(Value read) {
         switch (read) {
             case AnyWordValue word -> canonicalIndexFor(word.spelling());
@@ -68,11 +74,5 @@ public final class SymbolTable {
     }
 
     private void addNoWord() {
-    }
-
-    private String fold(String spelling) {
-        StringBuilder folded = new StringBuilder(spelling.length());
-        spelling.codePoints().map(UnicodeCases.TABLES::toLower).forEach(folded::appendCodePoint);
-        return folded.toString();
     }
 }

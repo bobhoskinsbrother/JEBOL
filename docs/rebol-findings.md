@@ -1879,9 +1879,15 @@ nought asks the same question and says which side is being given. The derived si
 is not brought up to one: a width so small that the height works out at nothing is a
 tenth of a row, and there is no such picture, so the caller hears about it.
 
-Which /FILTER runs changes how a shrunken photograph looks and does not change what
-RESIZE is, so a build that samples one way for all fifteen is still RESIZE.
-Accepting a *name that means nothing* is a different matter.
+**RESIZE resamples as GraphicsMagick does.** `u-image-resize.c` is its code: each new
+pixel is the mean of the old ones near it, weighted by the filter's curve, across first
+or down first, whichever is less work. With no /FILTER an opaque picture getting smaller
+uses Lanczos, and one getting larger or with transparency Mitchell. /BLUR stretches the
+curve. JEBOL sampled the nearest pixel whatever was asked until 24 December 2026; the 468
+cases in `r3-resize/probes.txt` are a real 3.22.5's, and
+`ResizeResamplesAsR3DoesFromTheSourceTest` compares every byte. Asking for the size a
+picture already has returns a white picture in R3, because it returns the new image before
+filling it; here it is a copy.
 
 ## 73. The crypto natives divide their refusals between raising and answering none
 
@@ -2162,8 +2168,8 @@ to read them the other way round, so the turning has to happen at conversion or
 answers four bytes a pixel.
 
 **A binary read as a double is right-aligned.** Shorter than eight is padded at the
-front, so `#{01}` is the smallest subnormal rather than the number one; longer keeps
-the last eight.
+front, so `#{01}` is the smallest subnormal rather than the number one; of a longer one
+the first eight bytes are read, as TO INTEGER! reads them.
 
 ## 83. TO DECIMAL! and TO PERCENT! are one switch, and which group a source is in is not guessable
 
@@ -3491,13 +3497,43 @@ fails the same comparison - and the answer is right however it got there.
 reaches ten, which is undefined in C and in practice never leaves the loop. Refusing is
 the only answer that terminates.
 
-**SKIP's count is unsigned, so a negative is not a step backwards** - it is a step of
-four thousand million bytes, and it runs off the end.
+**A negative SKIP steps back**, because the unsigned sum wraps to the right place, and
+one that would pass the head is `out-of-range`. A negative count for BYTES is not a step
+back but a run of four thousand million bytes, so it is `out-of-range` too.
 
 **AT counts from one and `AT 0` raises.** `ASSERT_INDEX_RANGE` refuses rather than
 settling for the head, because a caller who wrote 0 has muddled the two conventions and
-clamping writes their bytes in the wrong place. Past the end is *not* an error - the
-series grows to meet it.
+clamping writes their bytes in the wrong place. Past the end is an error when reading.
+When writing the series grows to meet it, with zeros, even with nothing written after.
+
+**Reading and writing have a list of codes each.** Seven a reader would expect are in one
+and not the other: `SI16LE`, `SI32LE` and their `BE` forms only read, `SI64` and the
+three `BEBYTES` codes only write. `SI24LE` is in neither.
+
+**A write is two passes.** The first checks each item and adds up the bytes, the buffer
+grows by that much, and the second writes. So a wrong kind of value leaves the buffer as
+it was, and a number too large leaves what stood before it. Set-words are set in both,
+which lets `[ui8 :end ui8 1 ui8 2 end:]` write a length before the bytes it counts. The
+first pass measures `encodedu32 -1` as ten bytes and the second writes five, so five
+zeros stay behind. `BincodeChecksAndMeasuresBeforeItWritesFromTheSourceTest`.
+
+**The buffer is the binary given, and a buffer BINARY makes is protected from the
+script.** Writing, INIT and CROP change the given binary itself, except that a write
+whose first argument is a protected binary is refused, and so is CROP. A context made on
+a binary that is protected afterwards still writes to it in R3.
+`ABincodeContextWorksInTheBinaryItIsGivenFromTheSourceTest`.
+
+**`r-mask` is the bit to read next, not a count of bits.** UB, SB and FB leave 128 at the
+start of a byte and BIT leaves 0. SKIPBITS moves the local copy and never stores it.
+`BincodeReadsItemByItemFromTheSourceTest`.
+
+**What R3's dialect does wrong.** LENGTH, the length-prefixed runs, UB and SB read the
+memory past the buffer. `vint -1` and a STRING of bytes that are no UTF-8 never return.
+`pad 0` ends the program. `UB 32` is 0. A half float under 2^-14 is written as 0, an
+infinity as 65504, and zero reads back as 0.000030517578125. `[x: index]` in a write puts
+the position in the script's own word `index`. A STRING with no zero after it leaves the
+position one past the end. JEBOL does none of these, and
+`BincodeStaysInsideItsBufferWhereR3DoesNotTest` says what it does instead.
 
 **A binary laid in a read dialect is a test, not a field.** `[#{0bad} #{F00D}]`
 answers true then false and has moved by **two**, not four - the failed match leaves
@@ -4467,7 +4503,33 @@ anyway because the call hook reports it instead:
 
 **Asking for the backtrace is also how tracing is turned off.** `trace/back 5` prints the last
 five and stops: `Trace_Flags = 0; Display_Backtrace(Int32(arg));`. A caller that wanted both
-has to ask for the level again afterwards. The buffer is a ring of a hundred lines.
+has to ask for the level again afterwards. The buffer is a hundred thousand bytes, and the
+first two thousand are dropped when it is full.
+
+**Everything a trace prints goes where errors go**, so a script's own output stays clean when
+the two are sent to different places. ECHO copies both.
+
+**The level counts calls, not blocks.** A paren sets nothing in, and the lines of a native's
+block are one level inside the native. `-->` and `<--` both stand one level inside the call.
+
+**Three more hooks**: `Trace_Error` in `Throw_Error`, and `Trace_Value` and `Trace_String` where
+PARSE matches one item. An error in a PARSE rule is shown twice, because PARSE catches it to
+tidy up and throws it again.
+
+**A traced program does not run as it does untraced in R3.** A RETURN, BREAK, CONTINUE or THROW
+travels as the result of each call it leaves. `Trace_Return` molds that result, and
+`Mold_Error` turns such a signal into an ordinary error value (`Disarm_Throw_Error`), so it
+goes no further:
+
+```
+f: func [x] [if x [return 5] 7]
+trace on
+f true                                    ; 7 in R3
+loop 3 [n: n + 1 if n = 1 [break]]        ; runs three times in R3
+```
+
+JEBOL's `WhatTraceShowsFromTheSourceTest` holds R3's own output for each kind of line, and
+`ATracedProgramRunsAsItDoesUntracedTest` the parts that are not copied.
 
 ---
 
@@ -7785,3 +7847,143 @@ that url gave. A port made from a block has no such url: its path is escaped, a 
 `%20`, and a `?` in it starts a query as in R3.
 
 `APathIsSentAsItsUrlWritesItTest`, `TheWebsocketClientWithstandsAHostileServerTest`.
+
+## 267. What changing working code one value at a time showed about R3
+
+Read from the C and seen in `./r3-head`, while comparing 88,000 small changes to
+Rebol's suite, JEBOL's corpus and Rebol's library.
+
+- **An object's block is the object's.** `Make_Object` fills every field with none, then
+  the block given is bound in place and run. So a field read before its turn is none, and
+  a block or string written in it is shared by every object the code makes:
+  `f: does [object [b: []]] x: f append x/b 1 y: f y/b` is `[1]`.
+- **OBJECT is not MAKE OBJECT!.** The native runs its block from the head whatever the
+  position, and ignores what the block ends with, so BREAK, RETURN and THROW in it end the
+  block and nothing else. MAKE OBJECT! passes them on.
+- **SORT's comparator sees pairs in an order that can be told.** Up to 32 records are an
+  insertion sort. More are cut into runs of 32 to 64 and merged as Timsort merges, without
+  its galloping. A comparator that prints or counts shows it.
+- **FIND/ANY of a block in a bitset is true when nothing is found.** `Check_Bits` leaves
+  its loop only on a bit that is missing. With a word that is not `-` in the block the
+  search is refused.
+- **REMOVE/KEY of a block holding a binary adds bits.** `Set_Bits` treats a binary inside a
+  block as the set's own octets and writes them in whatever it was asked to do.
+- **A vector divided by a number that is 0 in the vector's width ends R3.** The number is
+  cut before it is used and checked before it is cut.
+- **SIGNED and UNSIGNED stand alone in a vector's block.** `make vector! [unsigned 8 5]` is
+  five of uint8!.
+- **BREAK in a paren of a PARSE rule ends the PARSE.** `REBNATIVE(parse)` catches it and
+  gives none, or BREAK/RETURN's value, so a loop around the PARSE goes on. CONTINUE is not
+  caught there.
+- **A lone operator in a path is refused, and its left side is lost.** `1 o/plus 2`, where
+  `plus` holds an operator, is `invalid-type` naming `op!`.
+- **BIND starts at the head, whatever the position.** A function's body is bound the same
+  way, blocks inside it included. What is read back with SPEC-OF, BODY-OF or WORDS-OF is
+  bound to nothing.
+- **A zero ends the source.** LOAD, TRANSCODE, DO and MAKE BLOCK! stop at the first zero
+  of a string or a binary, so what follows it need not be text.
+- **PRIN, PRINT and SORT's comparator swallow a signal.** BREAK, THROW, RETURN and EXIT
+  reach them as a value, and they go on.
+- **A type's word is looked up.** `foo!: integer! func [x [foo!]] [x]` takes integers. Only a
+  word without a value is read as a type's name, and `Typesets[]` in `t-typeset.c` has ten
+  of those besides the datatypes: `immediate!`, `internal!` and `copyable!` are not in it.
+- **MAKE FUNCTION! reads its definition from the head** and counts what is left from the
+  position, so `make function! next [[x] [y] 5]` has the parameter x. The parameters are
+  checked before the body.
+- **CASE runs a block and gives anything else back.** A paren held by a word is returned as
+  a paren, which is how REWORD puts one into its text.
+- **An infinity is a money of $0.0001.** The decimal is written as `1#INF` and that text is
+  read as an amount.
+- **REDUCE/INTO reads a word or a path it is given.** `a: 5 reduce/into 'a b` puts 5 in b.
+  Without /INTO the word comes back.
+- **FIND/ANY's star is not the usual one.** At the pattern's end it needs a character to
+  stand for, and a pattern that starts with one is found at the head of the series. With
+  /CASE, what follows a star is taken as matched after a mismatch, so
+  `find/any/case "aXYZb" "a*Yb"` is found. A binary is searched by pattern too.
+- **A comparator's number sorts a string the other way from a block.** A negative number
+  puts the later value first in a string or a binary, a positive one in a block. A percent
+  and a money move nothing.
+- **A date's part rolls into the date.** `Normalize_Time` and `Normalize_Date` run after
+  every write, so `d/hour: 30` is six o'clock the next day. A date is `type-limit` when its
+  year leaves 0 to 16383, as written or in UTC. A zone is kept in quarters of an hour.
+- **A date written into a date is read in UTC.** `d/time: other` takes the other's UTC
+  clock and `d/date: other` its UTC day and its zone.
+- **TO DATE! stops where the date does.** `Scan_Date` reads the text without the scanner's
+  tokens, so `to date! "6-Jan-2020x"` and `to date! "6.1.2020"` are dates.
+- **An error made from an object keeps the object's own fields,** and `near` and `where`.
+  A block is run bound to the error's eight fields alone, so any other set-word in it sets
+  the script's word.
+- **A script's header is found by lines.** `Scan_Head` takes a line whose first text is
+  REBOL, with a bracket before it or not, and lets a comment, or anything starting with an
+  `r`, stand between it and its block. A script in brackets is what is in the brackets.
+- **DEHEX and ENHEX work on octets.** An escape character is cut to one octet, and DEHEX
+  reads an escape before it looks for the `+` that stands for a space.
+- **A gob's children move one at a time.** `Insert_Gobs` takes each gob out of its pane as
+  it reads the block, so a block refused at its third value has already emptied two panes.
+- **An event has one place for its offset and its key.** `make event! [offset: 3x4 key:
+  #"a"]` has no offset. A key with a name leaves the offset as it is.
+- **A struct's array takes a block of its own length, read from the block's head,** and a
+  vector of its own width, read from where the vector stands.
+- **A lone last digit of base 85 adds no octet.** The group is filled up by adding one to
+  the last digit, and white space begins a group, so white space after a whole one is
+  refused.
+- **A set-path that goes on past a scalar writes at every segment.** `Do_Path` hands the
+  value to each part's path function while a segment is left, so `t/1/2: 9` on a tuple sets
+  both. A date refuses the second one, after the first is written.
+- **A path through a file joins the formed text,** so `f/(#"b")` is `%a/b`. A word with no
+  value in any path is `no-value` naming the word as written.
+- **An event is molded with every field that is not none,** its port and data among them.
+- **A comparison has two tables.** `LO_CASE` serves characters on their own, texts and the
+  word table, and `UP_CASE` serves values inside a block (`Cmp_Value`) and a character
+  given to PARSE. Several capitals share a small letter, `Σ` and `ς` with `σ`, so the two
+  disagree. The word table's hash starts with the word's length in octets and its first
+  octet, so `'Ω` and `'ω` are two words and `'aΩ` and `'aω` are one.
+- **MAKE of a money, tuple or pair reads a string alone.** A file, tag, url or ref is
+  `bad-make-arg`.
+- **An unset given to a refinement by APPLY turns it on.** `apply` reads each argument as
+  true unless it is none or false, and an unset is neither.
+- **PARSE reads a vector and an image as text.** Text, a character or a set of characters
+  in a rule is matched against the nth octet of the series' memory, whatever the width of
+  its numbers, while a position still counts elements.
+- **PARSE is at its end when the series it was given is.** A rule that changes or replaces
+  its input is judged by the first series' tail, and INTO by the exact tail of what it
+  went into.
+- **A value held by a word in a rule can be refused by the word's name.** An object, a
+  function, a port, a gob, an event, a struct or an error there is `parse-rule` naming the
+  word, though the same value written in the rule names the value.
+- **A name is a plain word.** `g/'size`, `t/(quote /hour)` and `pick 1x2 first [x:]` are
+  `invalid-path`, while an object, a map and a block compare the word whatever its kind.
+- **UNSET of a block passes over what is not a plain word,** lit-words and get-words
+  included.
+
+`WhatReduceApplyAndDoTakeFromTheSourceTest`, `WhatParseWalksFromTheSourceTest`,
+`WhatParsePutsInFromTheSourceTest`, `OnlyAPlainWordNamesAFieldFromTheSourceTest`,
+`UnsetTakesOnlyPlainWordsFromTheSourceTest`,
+`AnObjectsBlockIsBoundItselfFromTheSourceTest`, `SortAsksAboutPairsInOneOrderFromTheSourceTest`,
+`NamingTheBitsOfASetFromTheSourceTest`, `APathToAnOperatorIsRefusedFromTheSourceTest`,
+`ACountPastThirtyTwoBitsIsRefusedByNameFromTheSourceTest`,
+`BreakInAParenEndsTheParseFromTheSourceTest`,
+`ANumberMadeFromALongBinaryFromTheSourceTest`,
+`ANumberCombinedWithAVectorIsCutToItsWidthFromTheSourceTest`,
+`BindingStartsAtTheHeadOfTheBlockFromTheSourceTest`, `AZeroEndsTheSourceFromTheSourceTest`,
+`ATypeIsNamedByWhatItsWordHoldsFromTheSourceTest`,
+`AFunctionsParametersAreReadBeforeItsBodyFromTheSourceTest`,
+`OnlyABlockRunsAsABranchFromTheSourceTest`,
+`ADecimalWithNoDigitsIsASmallMoneyFromTheSourceTest`,
+`ReduceIntoReadsAWordOrAPathFromTheSourceTest`, `FindAnyReadsAPatternFromTheSourceTest`,
+`AComparatorsNumberOrdersASeriesFromTheSourceTest`,
+`ADatesPartsRollIntoItsDayFromTheSourceTest`,
+`ADateIsReadFromTheStartOfATextFromTheSourceTest`,
+`AnErrorIsMadeFromAnErrorFromTheSourceTest`,
+`AScriptsHeaderIsFoundInItsBytesFromTheSourceTest`,
+`PercentEscapesAreReadAsBytesFromTheSourceTest`,
+`AGobTakesItsChildrenOneByOneFromTheSourceTest`,
+`AnEventKeepsWhatItWasGivenFromTheSourceTest`,
+`AStructsArraysAreWrittenWholeFromTheSourceTest`, `Base36AndBase85FromTheSourceTest`,
+`ASetPathWritesEverySegmentPastAPartFromTheSourceTest`,
+`AFileIsJoinedToWhatAPathNamesFromTheSourceTest`,
+`AnUnsetWordInAPathIsRefusedByNameFromTheSourceTest`,
+`AnEventIsWrittenWithEveryFieldItHasFromTheSourceTest`,
+`TextOfAnyKindIsOrderedByItsCharactersFromTheSourceTest`,
+`LettersAreAlikeByOneTableFromTheSourceTest`,
+`OnlyAStringMakesAMoneyATupleOrAPairFromTheSourceTest`.

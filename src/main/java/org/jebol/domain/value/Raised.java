@@ -108,7 +108,7 @@ public final class Raised extends RuntimeException {
     }
 
     public static Raised wordHasNoValue(AnyWordValue word) {
-        return of(EvaluationFailure.NO_VALUE, WordValue.of(word.spelling()));
+        return of(EvaluationFailure.NO_VALUE, word);
     }
 
     public static Raised wordNotBound(AnyWordValue word) {

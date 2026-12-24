@@ -40,20 +40,20 @@ public final class VectorMath {
 
         VectorKind kind = vector.kind();
         refuseBitwiseOnDecimals(kind, operation);
-        double asDecimal = switch (number) {
-            case AnyDecimalValue fraction -> fraction.quantity();
+        long asWholeNumber = switch (number) {
+            case DecimalValue fraction -> VectorKind.cutToWholeNumber(fraction.quantity());
             case IntegerValue(long magnitude) -> magnitude;
             default -> throw Raised.cannotUseAction(vector, actionNamed(operation));
         };
-        long asWholeNumber = (long) asDecimal;
-        refuseDivisionByZero(kind, operation, asWholeNumber);
+        long asElement = kind.encodeForStorage(number);
+        refuseDivisionByZero(kind, operation, kind.measures() ? asWholeNumber : asElement);
 
         VectorStorage answer = new VectorStorage(kind, vector.lengthFromHere());
         for (int at = 0; at < vector.lengthFromHere(); at++) {
             long held = vector.storage().at(vector.index() + at);
             answer.set(at + 1, kind.measures()
-                    ? measure(kind, kind.asDecimal(held), asDecimal, operation)
-                    : count(kind, held, asWholeNumber, operation));
+                    ? measure(kind, kind.asDecimal(held), kind.asDecimal(asElement), operation)
+                    : count(kind, held, asElement, operation));
         }
         return new VectorValue(answer, 1);
     }
@@ -73,7 +73,7 @@ public final class VectorMath {
             long theirs = right.storage().at(right.index() + at);
             if (kind.measures()) {
                 double divisor = kind.asDecimal(theirs);
-                refuseElementByZero(operation, divisor == 0.0);
+                refuseElementByZero(operation, divisor == 0.0 && !operation.keepsDividendSign());
                 answer.set(at + 1,
                         measure(kind, kind.asDecimal(ours), divisor, operation));
             } else {
@@ -119,7 +119,9 @@ public final class VectorMath {
     private static long count(VectorKind kind, long held, long against,
                               ValueOperation operation) {
 
-        return kind.store(operation.onWholeElements(held, against));
+        return kind.store(kind.isSigned()
+                ? operation.onWholeElements(held, against)
+                : operation.onUnsignedElements(held, against));
     }
 
     private static long measure(VectorKind kind, double held, double against,

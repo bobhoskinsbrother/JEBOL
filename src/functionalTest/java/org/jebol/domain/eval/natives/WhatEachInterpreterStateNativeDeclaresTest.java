@@ -3,6 +3,7 @@ package org.jebol.domain.eval.natives;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.eval.GrantedServices;
+import org.jebol.domain.eval.ports.Ports;
 import org.jebol.domain.host.JvmDigests;
 import org.jebol.domain.value.DefaultNative;
 import org.jebol.domain.value.Molder;
@@ -54,7 +55,7 @@ class WhatEachInterpreterStateNativeDeclaresTest {
                 Arguments.of(new DoCodecNative(), "do-codec", Set.of()),
                 Arguments.of(new ReleaseNative(), "release", Set.of()),
                 Arguments.of(new MapEventNative(), "map-event", Set.of()),
-                Arguments.of(new WakeUpNative(), "wake-up", Set.of()),
+                Arguments.of(new WakeUpNative(new Ports(granted, new JvmDigests())), "wake-up", Set.of()),
                 Arguments.of(new MapGobOffsetNative(), "map-gob-offset", Set.of("reverse")),
                 Arguments.of(new AsColorNative(), "as-color", Set.of()),
                 Arguments.of(new LimitUsageNative(), "limit-usage", Set.of()),

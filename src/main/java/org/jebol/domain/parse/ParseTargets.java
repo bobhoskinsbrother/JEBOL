@@ -1,10 +1,21 @@
 package org.jebol.domain.parse;
 
+import org.jebol.domain.value.AnyFunctionValue;
 import org.jebol.domain.value.AnyWordValue;
+import org.jebol.domain.value.ErrorValue;
 import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.EventValue;
+import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.HandleValue;
+import org.jebol.domain.value.ModuleValue;
+import org.jebol.domain.value.ObjectValue;
+import org.jebol.domain.value.PortValue;
 import org.jebol.domain.value.Raised;
-import org.jebol.domain.value.RebolSeries;
 import org.jebol.domain.value.SetWordValue;
+import org.jebol.domain.value.StructValue;
+import org.jebol.domain.value.TaskValue;
+import org.jebol.domain.value.UnsetValue;
+import org.jebol.domain.value.UtypeValue;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.WordValue;
 
@@ -56,8 +67,26 @@ final class ParseTargets {
     }
 
     static void requireSeriesInput(Value rule, Value held) {
-        if (!(held instanceof RebolSeries)) {
+        if (!ParseInput.canBeWalked(held)) {
             throw Raised.of(EvaluationFailure.PARSE_SERIES, rule);
         }
+    }
+
+    static boolean canNeverMatch(Value held) {
+        return switch (held) {
+            case UnsetValue nothing -> true;
+            case AnyFunctionValue function -> true;
+            case ObjectValue object -> true;
+            case ModuleValue module -> true;
+            case ErrorValue error -> true;
+            case TaskValue task -> true;
+            case PortValue port -> true;
+            case GobValue gob -> true;
+            case EventValue event -> true;
+            case HandleValue handle -> true;
+            case StructValue struct -> true;
+            case UtypeValue utype -> true;
+            default -> false;
+        };
     }
 }

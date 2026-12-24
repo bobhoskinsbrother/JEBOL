@@ -29,7 +29,7 @@ public class MakeAction extends DefaultNative implements ActionValue {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             Value made = arguments.get(0).make(arguments.get(1), evaluator.makeMakerIn(context));
-            evaluator.symbols().internWhatWasRead(List.of(made));
+            evaluator.symbols().internWhatWasMade(arguments.get(1), made);
             return made;
         };
     }

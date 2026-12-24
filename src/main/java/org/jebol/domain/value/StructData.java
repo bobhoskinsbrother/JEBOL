@@ -70,8 +70,8 @@ public final class StructData {
     }
 
     /** A separate copy of one span, which is what COPY on a struct gives. */
-    public StructData copyOf(int offset, int howMany) {
-        StructData taken = new StructData(howMany);
+    public StructData copyOf(int offset, int howMany, int room) {
+        StructData taken = new StructData(room);
         taken.write(0, readBytesFrom(offset, howMany), howMany);
         liveValues.forEach((at, held) -> {
             if (at >= offset && at < offset + howMany) {

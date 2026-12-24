@@ -27,9 +27,8 @@ public abstract class CaseChangeNative extends DefaultNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case CharacterValue letter -> CharacterValue.of(change(letter.codepoint()));
-            case AnyStringValue text when refinements.contains("part") -> partChanged(text,
-                    refinementArgument("part", 0, arguments, refinements).orElseThrow());
-            case AnyStringValue text -> text.rewriteFromHere(this::changeText);
+            case AnyStringValue text -> changePart(text,
+                    text.measurePart(refinementArgument("part", 0, arguments, refinements)));
             case Value anythingElse -> refuseDatatype(anythingElse);
         };
     }
@@ -40,23 +39,8 @@ public abstract class CaseChangeNative extends DefaultNative {
         return changed.toString();
     }
 
-    private Value partChanged(AnyStringValue text, Value limit) {
-        long wanted = countHowManyAskedOf(text, limit);
-        AnyStringValue changingFrom = (AnyStringValue) text.reachBackIfNegative(wanted);
-        int changing = wanted < 0
-                ? text.index() - changingFrom.index()
-                : (int) Math.min(wanted, text.lengthFromHere());
-        changingFrom.rewriteFront(changing, this::changeText);
+    private Value changePart(AnyStringValue text, SeriesPart part) {
+        ((AnyStringValue) part.start()).rewriteFront(part.length(), this::changeText);
         return text;
-    }
-
-    private long countHowManyAskedOf(AnyStringValue text, Value limit) {
-        return switch (limit) {
-            case IntegerValue whole -> whole.magnitude();
-            case DecimalValue fraction ->
-                    (long) fraction.quantity();
-            case AnyStringValue upTo when upTo.sharesStorageWith(text) -> upTo.index() - text.index();
-            default -> throw Raised.of(EvaluationFailure.INVALID_PART, limit);
-        };
     }
 }

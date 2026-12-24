@@ -45,6 +45,18 @@ public final class VectorQuery {
         };
     }
 
+    public static Optional<Value> readFieldAmongSeveral(VectorValue vector, String field) {
+        Spread spread = Spread.of(vector);
+        if (spread.count == 0) {
+            return readField(vector, field);
+        }
+        return switch (field) {
+            case "min", "minimum" -> Optional.of(asVectorCounts(vector.kind(), spread.smallest));
+            case "max", "maximum" -> Optional.of(asVectorCounts(vector.kind(), spread.largest));
+            default -> readField(vector, field);
+        };
+    }
+
     /**
      * The spec a vector reflects, which is how it would be written down again.
      *
@@ -94,12 +106,12 @@ public final class VectorQuery {
     }
 
     private static Optional<Value> computeStatistic(VectorValue vector, String field) {
-        if (!FIELDS.contains(field) && !"average".equals(field)) {
-            return Optional.empty();
-        }
         Spread spread = Spread.of(vector);
         if (spread.count == 0) {
             return Optional.of(NoneValue.none());
+        }
+        if (!FIELDS.contains(field) && !"average".equals(field)) {
+            return Optional.empty();
         }
         VectorKind kind = vector.kind();
         return Optional.of(switch (field) {

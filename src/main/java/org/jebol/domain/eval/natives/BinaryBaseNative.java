@@ -6,6 +6,7 @@ import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.Value;
 
 import java.util.List;
+import java.util.Set;
 
 public abstract class BinaryBaseNative extends EncodingNative {
 
@@ -13,12 +14,12 @@ public abstract class BinaryBaseNative extends EncodingNative {
         super(encodings);
     }
 
-    abstract Raised refuseUnknownBase(List<Value> arguments);
+    abstract Raised refuseUnknownBase(List<Value> arguments, Set<String> refinements);
 
-    protected int readKnownBase(List<Value> arguments) {
+    protected int readKnownBase(List<Value> arguments, Set<String> refinements) {
         long base = ((IntegerValue) arguments.get(1)).magnitude();
         if (base != (int) base || !Encodings.BASES.contains((int) base)) {
-            throw refuseUnknownBase(arguments);
+            throw refuseUnknownBase(arguments, refinements);
         }
         return (int) base;
     }

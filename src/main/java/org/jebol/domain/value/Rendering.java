@@ -3,6 +3,7 @@ package org.jebol.domain.value;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 final class Rendering {
@@ -21,8 +22,13 @@ final class Rendering {
     private int limit = NO_LIMIT;
     private int binaryBase = ORDINARY_BASE;
     private int linedDepth;
+    private Function<String, Value> systemPorts = Rendering::findNoPort;
 
     private Rendering() {
+    }
+
+    private static Value findNoPort(String field) {
+        return NoneValue.none();
     }
 
     static Rendering current() {
@@ -98,6 +104,20 @@ final class Rendering {
         String oneLevelIn = written.get();
         linedDepth = was;
         return oneLevelIn;
+    }
+
+    <T> T findSystemPortsThrough(Function<String, Value> ports, Supplier<T> running) {
+        Function<String, Value> was = systemPorts;
+        systemPorts = ports;
+        try {
+            return running.get();
+        } finally {
+            systemPorts = was;
+        }
+    }
+
+    Function<String, Value> systemPorts() {
+        return systemPorts;
     }
 
     boolean isUnderWay() {

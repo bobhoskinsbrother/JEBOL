@@ -46,7 +46,7 @@ public class EnbaseNative extends BinaryBaseNative {
             if (octets.length == 0 && refinements.contains("part")) {
                 return StringValue.of("");
             }
-            int base = readKnownBase(arguments);
+            int base = readKnownBase(arguments, refinements);
             String encoded = encodeOrRefuse(value, octets, base, refinements.contains("url"));
             return StringValue.of(refinements.contains("flat")
                     ? encoded
@@ -55,7 +55,7 @@ public class EnbaseNative extends BinaryBaseNative {
     }
 
     @Override
-    Raised refuseUnknownBase(List<Value> arguments) {
+    Raised refuseUnknownBase(List<Value> arguments, Set<String> refinements) {
         return Raised.of(EvaluationFailure.INVALID_ARG, arguments.get(1));
     }
 

@@ -86,7 +86,7 @@ public final class Codecs {
         return switch (action) {
             case IDENTIFY -> Answer.checkAnswer(NO);
             case DECODE -> Answer.answerWithBlock(BlockValue.of(
-                    parseMarkup(new String(binaryAsBytes(data), StandardCharsets.UTF_8))));
+                    new MarkupReader(binaryAsBytes(data)).readParts()));
             case ENCODE -> Answer.answerNotAvailable();
         };
     }
@@ -99,80 +99,4 @@ public final class Codecs {
         }
         return bytes;
     }
-
-    private List<Value> parseMarkup(String source) {
-        List<Value> parts = new ArrayList<>();
-        int textFrom = 0;
-        int at = 0;
-        while (at < source.length()) {
-            int opened = source.indexOf('<', at);
-            if (opened < 0) {
-                break;
-            }
-            if (!canStartTag(source, opened + 1)) {
-                at = opened + 1;
-                continue;
-            }
-            if (opened > textFrom) {
-                parts.add(StringValue.of(source.substring(textFrom, opened)));
-            }
-            int closed = endOfTag(source, opened + 1);
-            if (closed < 0) {
-                textFrom = treatNeverClosedTagAsText(opened);
-                at = source.length();
-                break;
-            }
-            parts.add(TagValue.of(source.substring(opened + 1, closed)));
-            textFrom = closed + 1;
-            at = textFrom;
-        }
-        if (textFrom < source.length()) {
-            parts.add(StringValue.of(source.substring(textFrom)));
-        }
-        return parts;
-    }
-
-    private int treatNeverClosedTagAsText(int opened) {
-        return opened;
-    }
-
-    private boolean canStartTag(String source, int at) {
-        if (at >= source.length()) {
-            return false;
-        }
-        char next = source.charAt(at);
-        return Character.isLetter(next) || next == '/' || next == '?' || next == '!';
-    }
-
-    private int endOfTag(String source, int from) {
-        if (source.startsWith("!--", from)) {
-            return endOfComment(source, from);
-        }
-        for (int at = from; at < source.length(); at++) {
-            char here = source.charAt(at);
-            if (here == '>') {
-                return at;
-            }
-            if (here == '"' || here == '\'') {
-                int closed = skipQuotedRun(source, here, at);
-                if (closed < 0) {
-                    return NOWHERE;
-                }
-                at = closed;
-            }
-        }
-        return NOWHERE;
-    }
-
-    private int endOfComment(String source, int from) {
-        int ended = source.indexOf("-->", from + 3);
-        return ended < 0 ? NOWHERE : ended + 2;
-    }
-
-    private int skipQuotedRun(
-            String source, char quote, int at) {
-        return source.indexOf(quote, at + 1);
-    }
-
-    private static final int NOWHERE = -1;
 }

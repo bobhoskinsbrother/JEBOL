@@ -147,6 +147,14 @@ public record EventValue(
         return new EventValue(typeIndex, now, model, given, attached, carried);
     }
 
+    public EventValue withDataKeepingFlags(int given) {
+        return new EventValue(typeIndex, flags, model, given, attached, carried);
+    }
+
+    public IntegerValue readCode() {
+        return IntegerValue.of(Integer.toUnsignedLong(data));
+    }
+
     public EventValue withFlag(Flag raised) {
         Set<Flag> now = EnumSet.noneOf(Flag.class);
         now.addAll(flags);
@@ -181,51 +189,6 @@ public record EventValue(
     }
 
     /**
-     * The fields {@code Mold_Event} writes, as name and value pairs.
-     *
-     * <p>It walks a fixed list -- type, port, gob, offset, key, flags, code, data
-     * -- and writes each one that answers something other than none. So the mold
-     * shows what can be <em>read</em> rather than what was written: an event given
-     * a key molds a code beside it, because the same bytes answer both.
-     *
-     * <p>The port is the one field this cannot always fill in. Three of the seven
-     * models answer a field of {@code system/ports} rather than anything the event
-     * holds, and those fields are none in a build with no window system -- in a
-     * stock console 3.22.1 as much as here, which is why Rebol's own event test
-     * guards its port case with {@code if system/ports/event [...]}. When a host
-     * fills one of them, the resolution has to move to where the system object is
-     * reachable.
-     */
-    public List<Value> moldSpec() {
-        List<Value> spec = new ArrayList<>();
-        if (typeIndex != 0) {
-            setWord(spec,"type", WordValue.of(EventCatalogue.readTypeAt(typeIndex)));
-        }
-        if (model == Model.PORT || model == Model.OBJECT || model == Model.MIDI) {
-            setWord(spec,"port", attached);
-        }
-        if (model == Model.GUI && attached instanceof GobValue gob) {
-            setWord(spec,"gob", gob);
-        }
-        if (has(Flag.HAS_XY)) {
-            setWord(spec,"offset", PairValue.of(offsetX(), offsetY()));
-        }
-        readKey().ifPresent(key -> setWord(spec, "key", key));
-        if (!listRaisedFlagWords().isEmpty()) {
-            setWord(spec,"flags", BlockValue.of(listRaisedFlagWords()));
-        }
-        if (has(Flag.HAS_CODE)) {
-            setWord(spec,"code", IntegerValue.of(data));
-        }
-        return spec;
-    }
-
-    private static void setWord(List<Value> spec, String field, Value value) {
-        spec.add(SetWordValue.of(field));
-        spec.add(value);
-    }
-
-    /**
      * What {@code e/key} answers, or nothing.
      *
      * <p>One stored number read two ways, and the type decides which. A key or
@@ -235,14 +198,13 @@ public record EventValue(
      */
     public Optional<Value> readKey() {
         if (typeIndex == EventCatalogue.KEY || typeIndex == EventCatalogue.KEY_UP) {
-            if (!Character.isValidCodePoint(data)) {
-                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(data));
-            }
-            return Optional.of(CharacterValue.of(data));
+            return CharacterValue.isCharacter(data)
+                    ? Optional.of(CharacterValue.of(data))
+                    : Optional.empty();
         }
         if (typeIndex == EventCatalogue.CONTROL || typeIndex == EventCatalogue.CONTROL_UP) {
             return data >= 1 && data <= EventCatalogue.KEYS.size()
-                    ? Optional.of(WordValue.of(EventCatalogue.KEYS.get(data - 1)))
+                    ? Optional.of(EventCatalogue.keyWordAt(data - 1))
                     : Optional.empty();
         }
         return Optional.empty();
