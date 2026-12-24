@@ -16,9 +16,10 @@ class AForegroundServiceKeepsTheScriptRunningEndToEndTest {
     private TheApp app;
 
     @AfterEach
-    void wakeTheDevice() {
+    void wakeTheDeviceAndEndTheScript() {
         if (app != null) {
             app.shell("dumpsys deviceidle unforce");
+            app.endProcess();
         }
     }
 
