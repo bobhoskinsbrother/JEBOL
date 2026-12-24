@@ -1,12 +1,11 @@
 package org.jebol.domain.parse;
 
-import java.util.concurrent.TimeUnit;
-
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -15,9 +14,7 @@ class AParenInAStringRuleRereadsOnlyAChangedInputTest {
     private static final String TRUE = "#(true)";
 
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     @Test

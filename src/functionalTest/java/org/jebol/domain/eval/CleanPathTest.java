@@ -15,9 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CleanPathTest {
 
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     @Test

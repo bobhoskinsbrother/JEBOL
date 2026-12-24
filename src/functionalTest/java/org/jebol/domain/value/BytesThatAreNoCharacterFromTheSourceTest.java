@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class BytesThatAreNoCharacterFromTheSourceTest {
 
     private static String answerTo(String source) {
-        return Molder.mold(AnInterpreter.create().run(source).value());
+        return Molder.mold(AnInterpreter.evaluateCase(source));
     }
 
     @ParameterizedTest(name = "to char! {0} is {1}")

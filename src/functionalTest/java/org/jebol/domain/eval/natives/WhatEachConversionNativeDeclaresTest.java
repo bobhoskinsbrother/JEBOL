@@ -1,7 +1,6 @@
 package org.jebol.domain.eval.natives;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.domain.eval.LocalFileConvention;
 import org.jebol.domain.eval.actions.ToAction;
 import org.jebol.domain.value.DefaultNative;
@@ -23,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WhatEachConversionNativeDeclaresTest {
 
     private String answerTo(String source) {
-        return Molder.moldFlat(AnInterpreter.create().run(source).value());
+        return Molder.moldFlat(AnInterpreter.evaluateCase(source));
     }
 
     private String errorIdOf(String source) {

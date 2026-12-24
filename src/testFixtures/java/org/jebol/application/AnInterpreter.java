@@ -5,6 +5,7 @@ import org.jebol.adapter.host.JavaSocket;
 import org.jebol.adapter.host.WakeablePause;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Value;
 
 import java.time.Duration;
 
@@ -19,6 +20,14 @@ public final class AnInterpreter {
 
     public static Interpreter create() {
         return createWithOutput(OutputPort.discard(), Bounds.standard());
+    }
+
+    public static String displayCase(String source) {
+        return InterpreterForManyCases.sharedByCallingTestClass().display(source);
+    }
+
+    public static Value evaluateCase(String source) {
+        return InterpreterForManyCases.sharedByCallingTestClass().evaluate(source);
     }
 
     public static Interpreter withBounds(Bounds bounds) {

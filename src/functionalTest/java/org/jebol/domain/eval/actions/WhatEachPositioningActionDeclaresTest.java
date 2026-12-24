@@ -1,20 +1,8 @@
 package org.jebol.domain.eval.actions;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.domain.eval.GrantedServices;
-import org.jebol.domain.value.BitsetValue;
-import org.jebol.domain.value.Datatype;
-import org.jebol.domain.value.DefaultNative;
-import org.jebol.domain.value.GobValue;
-import org.jebol.domain.value.IntegerValue;
-import org.jebol.domain.value.LogicValue;
-import org.jebol.domain.value.MapValue;
-import org.jebol.domain.value.NoneValue;
-import org.jebol.domain.value.PairValue;
-import org.jebol.domain.value.Parameter;
-import org.jebol.domain.value.PortValue;
-import org.jebol.domain.value.TypesetValue;
+import org.jebol.domain.value.*;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -41,8 +29,7 @@ class WhatEachPositioningActionDeclaresTest {
     private final GrantedServices granted = new GrantedServices();
 
     private String ran(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     private Set<Datatype> somewhereToStand() {

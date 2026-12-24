@@ -1,7 +1,6 @@
 package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -105,9 +104,7 @@ class SystemStandardFromTheSourceTest {
             "enum", "mezz-func.reb:110");
 
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     private static final String TRUE = "#(true)";

@@ -1,7 +1,6 @@
 package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -13,9 +12,7 @@ class HiddenFieldTest {
             "o: object [f: 1 g: 2 test: does [f]] protect/hide in o 'f ";
 
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     private static String readTheErrorIdOf(String setup, String attempt) {

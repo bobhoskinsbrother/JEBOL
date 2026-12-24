@@ -10,8 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ANumberWrittenByAPathIsThirtyTwoBitsFromTheSourceTest {
 
     private static String refusalOf(String source) {
-        return Molder.mold(AnInterpreter.create()
-                .run("e: try [" + source + "] reduce [e/id e/arg1]").value());
+        return Molder.mold(AnInterpreter.evaluateCase("e: try [" + source + "] reduce [e/id e/arg1]"));
     }
 
     @ParameterizedTest(name = "{0} is {1}")

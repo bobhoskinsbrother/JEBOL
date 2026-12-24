@@ -1,7 +1,6 @@
 package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.domain.value.Molder;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -11,8 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ARefusedArgumentIsLocatedAtTheCallAlreadyRunningTest {
 
     private String readNearAndWhereOfTheErrorFrom(String source) {
-        return Molder.moldFlat(AnInterpreter.create().run(
-                source + " reduce [first e/near first e/where]").value());
+        return Molder.moldFlat(AnInterpreter.evaluateCase(source + " reduce [first e/near first e/where]"));
     }
 
     @ParameterizedTest(name = "{0} is located at {1}")

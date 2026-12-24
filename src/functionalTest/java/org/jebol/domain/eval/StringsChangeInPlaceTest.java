@@ -10,9 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class StringsChangeInPlaceTest {
 
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     private static String errorIdOf(String source) {
