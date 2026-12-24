@@ -73,7 +73,10 @@ public class TranscodeNative extends DefaultNative {
                 asked.readable(), asked.firstLine(), asked.extent(), evaluator.construction(),
                 asked.handingBackFailures()
                         ? Transcoder.Errors.STAND_IN_FOR_VALUE
-                        : Transcoder.Errors.STOP_READ);
+                        : Transcoder.Errors.STOP_READ,
+                asked.source() instanceof BinaryValue bytes
+                        ? bytes.storage().originAt(bytes.index())
+                        : Optional.empty());
         if (asked.endsAtMalformedText() && needsMoreText(asked, reading)) {
             throw Raised.of(EvaluationFailure.INVALID_CHARS);
         }

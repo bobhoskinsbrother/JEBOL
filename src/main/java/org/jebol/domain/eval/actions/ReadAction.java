@@ -5,8 +5,10 @@ import org.jebol.domain.eval.ports.ActionSentToPort;
 import org.jebol.domain.eval.ports.PortRequest;
 import org.jebol.domain.eval.ports.Ports;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.FileValue;
+import org.jebol.domain.value.SourceOrigin;
 import org.jebol.domain.value.UrlValue;
 import org.jebol.domain.value.WordValue;
 import org.jebol.domain.value.Parameter;
@@ -57,13 +59,26 @@ public class ReadAction extends PortAction {
             Optional<String> behindUrl = ports.findFileNamedByUrl(source, evaluator, context);
             if (behindUrl.isEmpty() && ports.routesToScheme(source)) {
                 PortValue routed = ports.openPortFor(source, evaluator, context);
-                return ActionSentToPort
+                Value fetched = ActionSentToPort
                         .answerOnPort(routed, this, arguments, refinements, evaluator)
                         .orElseGet(() -> ports.readFrom(routed, evaluator, arguments, asked));
+                return source instanceof UrlValue url && evaluator.isWatched()
+                        ? tellOrigin(fetched, url.text(), refinements)
+                        : fetched;
             }
             AnyStringValue file = behindUrl.<AnyStringValue>map(FileValue::of)
                     .orElseGet(() -> (AnyStringValue) source);
-            return ports.readFile(file, evaluator, asked);
+            Value read = ports.readFile(file, evaluator, asked);
+            return evaluator.isWatched()
+                    ? tellOrigin(read, evaluator.ports().files().locationFor(file.text()), refinements)
+                    : read;
         };
+    }
+
+    private Value tellOrigin(Value read, String file, Set<String> refinements) {
+        if (read instanceof BinaryValue octets && !refinements.contains("seek")) {
+            octets.storage().comesFrom(new SourceOrigin(file, 1));
+        }
+        return read;
     }
 }

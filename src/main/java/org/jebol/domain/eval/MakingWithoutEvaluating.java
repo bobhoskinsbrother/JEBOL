@@ -16,6 +16,7 @@ import org.jebol.domain.value.Maker;
 import org.jebol.domain.value.MapValue;
 import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.Raised;
+import org.jebol.domain.value.SourceOrigin;
 import org.jebol.domain.value.StructSpec;
 import org.jebol.domain.value.StructValue;
 import org.jebol.domain.value.Value;
@@ -152,8 +153,8 @@ public final class MakingWithoutEvaluating implements Maker, Construction {
     }
 
     @Override
-    public AnyBlockValue readSource(String source) {
-        TranscodeResult read = Transcoder.transcode(source, this);
+    public AnyBlockValue readSource(String source, Optional<SourceOrigin> origin) {
+        TranscodeResult read = Transcoder.transcode(source, this, origin);
         if (!read.succeeded()) {
             throw new Raised(read.error().orElseThrow());
         }

@@ -71,7 +71,9 @@ the next value that has one.
 TRACE makes already.
 
 **An LLM needs nothing more.** Bridges from MCP to DAP exist, so JEBOL has no MCP
-server. Their source was read on 2026-12-24, and none has been run yet:
+server. DebugMCP 0.1.3 was run against the stand-in on 2026-12-24 as it is, and
+set a breakpoint, stopped there, read a word, evaluated, stepped, went on and
+ended (`spikes/debugger/ask-debugmcp.py`). IntelliJ's tools have not been tried:
 
 | Where the LLM works | What it uses | What JEBOL needs |
 | --- | --- | --- |
@@ -106,9 +108,9 @@ a second attach was given the breakpoints again.
 
 Each ends with something that works, its rules in `spec/` and its tests.
 
-1. **The bridges against the stand-in.** Give it standard input and output, and
-   run DebugMCP and IntelliJ's `xdebug_` tools on it. This shows what they send
-   before anything is built.
+1. **IntelliJ's `xdebug_` tools against the stand-in,** over LSP4IJ, as DebugMCP
+   was tried. It needs the LSP4IJ plugin in the owner's IntelliJ, and no later
+   step waits for it.
 2. **The places.** A run being debugged reads its scripts with the line of each
    value, and a copy of a block, as a function's body is, keeps them.
 3. **The watcher, the paused run and the debugger.** At a breakpoint, after a

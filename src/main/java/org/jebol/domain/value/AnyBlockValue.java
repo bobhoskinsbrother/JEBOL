@@ -151,11 +151,12 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
                         : wrap(List.of(from));
             }
             if (from instanceof StringValue text) {
-                return readSourceToNoughtByte(text.text(), maker);
+                return readSourceToNoughtByte(text.text(), Optional.empty(), maker);
             }
             if (from instanceof BinaryValue octets) {
                 return readSourceToNoughtByte(
-                        octets.copyUpToFirstZero().decodeStrictlyJoiningSurrogatePairs(), maker);
+                        octets.copyUpToFirstZero().decodeStrictlyJoiningSurrogatePairs(),
+                        octets.storage().originAt(octets.index()), maker);
             }
             if (from instanceof PairValue) {
                 return wrap(List.of());
@@ -163,9 +164,9 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
             throw Raised.of(EvaluationFailure.INVALID_ARG, from);
         }
 
-        private Value readSourceToNoughtByte(String source, Maker maker) {
+        private Value readSourceToNoughtByte(String source, Optional<SourceOrigin> origin, Maker maker) {
             int endsAt = source.indexOf('\0');
-            return as(maker.readSource(endsAt < 0 ? source : source.substring(0, endsAt)));
+            return as(maker.readSource(endsAt < 0 ? source : source.substring(0, endsAt), origin));
         }
     }
 

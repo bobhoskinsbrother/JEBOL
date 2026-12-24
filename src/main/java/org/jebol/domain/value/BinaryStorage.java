@@ -1,6 +1,7 @@
 package org.jebol.domain.value;
 
 import java.util.Arrays;
+import java.util.Optional;
 
 /** The mutable buffer behind a {@code binary!} value. Octets, unsigned. */
 public final class BinaryStorage extends ProtectableStorage {
@@ -14,6 +15,9 @@ public final class BinaryStorage extends ProtectableStorage {
     private byte[] bytes;
     private int length;
     private final SeriesMemory.Reservation reserved;
+
+    private SourceOrigin origin;
+    private long changesBeforeOriginWasTold;
 
     public BinaryStorage() {
         this(INITIAL_CAPACITY);
@@ -52,6 +56,29 @@ public final class BinaryStorage extends ProtectableStorage {
             initial[position] = requireOctet(octets[position]);
         }
         return new BinaryStorage(initial, initial.length);
+    }
+
+    public void comesFrom(SourceOrigin told) {
+        this.origin = told;
+        this.changesBeforeOriginWasTold = changesAdmitted();
+    }
+
+    public Optional<SourceOrigin> originAt(int oneBasedIndex) {
+        if (origin == null || changesAdmitted() != changesBeforeOriginWasTold) {
+            return Optional.empty();
+        }
+        return Optional.of(new SourceOrigin(origin.file(), origin.firstLine() + countLinesEndedBefore(oneBasedIndex)));
+    }
+
+    private int countLinesEndedBefore(int oneBasedIndex) {
+        int ended = 0;
+        for (int at = 0; at < oneBasedIndex - 1; at++) {
+            boolean waitsForItsLineFeed = bytes[at] == '\r' && at + 1 < length && bytes[at + 1] == '\n';
+            if (bytes[at] == '\n' || bytes[at] == '\r' && !waitsForItsLineFeed) {
+                ended++;
+            }
+        }
+        return ended;
     }
 
     public int length() {

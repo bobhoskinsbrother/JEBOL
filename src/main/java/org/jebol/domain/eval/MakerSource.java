@@ -9,6 +9,7 @@ import org.jebol.domain.value.FunctionValue;
 import org.jebol.domain.value.Maker;
 import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.Raised;
+import org.jebol.domain.value.SourceOrigin;
 import org.jebol.domain.value.StructSpec;
 import org.jebol.domain.value.StringValue;
 import org.jebol.domain.value.StructValue;
@@ -104,7 +105,7 @@ public interface MakerSource {
         }
 
         @Override
-        public AnyBlockValue readSource(String source) {
+        public AnyBlockValue readSource(String source, Optional<SourceOrigin> origin) {
             throw Raised.cannotUseAction(StringValue.of(source), "to");
         }
     }

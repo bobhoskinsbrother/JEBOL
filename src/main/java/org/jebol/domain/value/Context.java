@@ -56,6 +56,16 @@ public final class Context {
         return frame;
     }
 
+    public Context copySharingSlots() {
+        Context copy = new Context(parent, false, slotsByCanonicalName);
+        copy.selfless = selfless;
+        return copy;
+    }
+
+    public boolean holdsFunctionDeclaration() {
+        return onlyThroughCallThatIsRunning;
+    }
+
     public ContextSlot ownSlotAt(int position) {
         return slotsByCanonicalName.at(position);
     }

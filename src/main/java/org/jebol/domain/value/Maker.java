@@ -33,7 +33,7 @@ public interface Maker {
 
     Optional<List<Value>> readValuesFrom(String source);
 
-    AnyBlockValue readSource(String source);
+    AnyBlockValue readSource(String source, Optional<SourceOrigin> origin);
 
     default Optional<Value> readDate(String written) {
         return Optional.empty();

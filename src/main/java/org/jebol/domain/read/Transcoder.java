@@ -36,7 +36,7 @@ public final class Transcoder {
         if (source == null) {
             throw new IllegalArgumentException("nothing to read: source was null");
         }
-        Transcoder reader = new Transcoder(source, new OnlyFindingWhereValuesAre(), 1);
+        Transcoder reader = new Transcoder(source, new OnlyFindingWhereValuesAre(), 1, Optional.empty());
         try {
             reader.scanner.scanWholeSource();
         } catch (ScanFailure unreadable) {
@@ -58,10 +58,15 @@ public final class Transcoder {
 
     public static Reading read(String source, long firstLine, Extent extent, Construction construction,
             Errors errors) {
+        return read(source, firstLine, extent, construction, errors, Optional.empty());
+    }
+
+    public static Reading read(String source, long firstLine, Extent extent, Construction construction,
+            Errors errors, Optional<SourceOrigin> origin) {
         if (source == null) {
             throw new IllegalArgumentException("nothing to read: source was null");
         }
-        Transcoder reader = new Transcoder(source, construction, (int) firstLine);
+        Transcoder reader = new Transcoder(source, construction, (int) firstLine, origin);
         if (extent != Extent.WHOLE_SOURCE) {
             reader.scanner.stopAfterOneValue();
         }
@@ -90,7 +95,8 @@ public final class Transcoder {
             Optional<TranscodeResult.Failure> whyItStopped,
             int endedAtCodePoint,
             int lineEndedOn,
-            Set<Integer> lineStartPositions) {
+            Set<Integer> lineStartPositions,
+            Optional<SourceLines> sourceLines) {
 
         public AnyBlockValue asBlock() {
             return markWhereLinesStart(BlockValue.of(valuesReadBeforeStopping));
@@ -104,6 +110,7 @@ public final class Transcoder {
             for (int position : lineStartPositions) {
                 block.storage().markFreshlyReadAt(position);
             }
+            sourceLines.ifPresent(block.storage()::keepSourceLines);
             return block;
         }
     }
@@ -116,8 +123,15 @@ public final class Transcoder {
         return transcode(source, 1, construction);
     }
 
+    public static TranscodeResult transcode(String source, Construction construction, Optional<SourceOrigin> origin) {
+        return conclude(read(source, 1, Extent.WHOLE_SOURCE, construction, Errors.STOP_READ, origin));
+    }
+
     public static TranscodeResult transcode(String source, long firstLine, Construction construction) {
-        Reading reading = read(source, firstLine, Extent.WHOLE_SOURCE, construction);
+        return conclude(read(source, firstLine, Extent.WHOLE_SOURCE, construction));
+    }
+
+    private static TranscodeResult conclude(Reading reading) {
         return reading.whyItStopped()
                 .<TranscodeResult>map(failure -> failure)
                 .orElseGet(() -> new TranscodeResult.Success(reading.asBlock()));
@@ -127,9 +141,9 @@ public final class Transcoder {
 
     private final int[] codepointAtByte;
 
-    private Transcoder(String source, Construction construction, int firstLine) {
+    private Transcoder(String source, Construction construction, int firstLine, Optional<SourceOrigin> origin) {
         byte[] encoded = source.getBytes(StandardCharsets.UTF_8);
-        this.scanner = new SourceScanner(encoded, firstLine, construction, MAXIMUM_NESTING);
+        this.scanner = new SourceScanner(encoded, firstLine, construction, MAXIMUM_NESTING, origin);
         this.codepointAtByte = new int[encoded.length + 1];
         int codepoint = 0;
         for (int at = 0; at < encoded.length; at++) {
@@ -149,10 +163,10 @@ public final class Transcoder {
         try {
             SourceScanner.ScannedBlock whole = scanner.scanWholeSource();
             return new Reading(whole.values(), Optional.empty(), readCodepointAt(scanner.end()),
-                    scanner.lineCount(), scanner.topLineStarts());
+                    scanner.lineCount(), scanner.topLineStarts(), whole.sourceLines());
         } catch (ScanFailure malformed) {
             return new Reading(List.copyOf(scanner.topValues()), Optional.of(malformed.asFailure()),
-                    readCodepointAt(scanner.end()), scanner.lineCount(), scanner.topLineStarts());
+                    readCodepointAt(scanner.end()), scanner.lineCount(), scanner.topLineStarts(), Optional.empty());
         }
     }
 

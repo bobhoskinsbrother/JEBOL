@@ -80,7 +80,7 @@ final class SourceScanner {
 
     private static final String REFUSED_IN_QUOTED_FILE = ":;\"";
 
-    record ScannedBlock(List<Value> values, Set<Integer> lineStarts) {
+    record ScannedBlock(List<Value> values, Set<Integer> lineStarts, Optional<SourceLines> sourceLines) {
     }
 
     private final LexicalClasses lex = new LexicalClasses();
@@ -119,7 +119,14 @@ final class SourceScanner {
 
     private final Set<Integer> topLineStarts = new LinkedHashSet<>();
 
-    SourceScanner(byte[] source, int firstLine, Construction construction, int maximumNesting) {
+    private final Optional<SourceOrigin> origin;
+
+    private final int firstLine;
+
+    SourceScanner(byte[] source, int firstLine, Construction construction, int maximumNesting,
+            Optional<SourceOrigin> origin) {
+        this.origin = origin;
+        this.firstLine = firstLine;
         this.in = new byte[source.length + PADDING];
         System.arraycopy(source, 0, in, 0, source.length);
         this.sourceLength = source.length;
@@ -1310,6 +1317,10 @@ final class SourceScanner {
 
         private final Set<Integer> lineStarts;
 
+        private final Optional<SourceLines> sourceLines;
+
+        private int lineOfToken;
+
         private boolean lineWaiting;
 
         BlockInProgress(int modeChar, boolean outermost, boolean justOnce) {
@@ -1319,10 +1330,12 @@ final class SourceScanner {
             this.startLine = lineCount;
             this.startHead = headLine;
             this.lineStarts = outermost ? topLineStarts : new LinkedHashSet<>();
+            this.sourceLines = origin.map(from -> new SourceLines(from.file()));
         }
 
         void emit(Value value, int startedAt) {
             emitted.add(value);
+            sourceLines.ifPresent(lines -> lines.add(lineInFile(lineOfToken)));
             if (lineWaiting) {
                 lineWaiting = false;
                 lineStarts.add(emitted.size());
@@ -1335,8 +1348,12 @@ final class SourceScanner {
         }
 
         ScannedBlock scanned() {
-            return new ScannedBlock(emitted, lineStarts);
+            return new ScannedBlock(emitted, lineStarts, sourceLines);
         }
+    }
+
+    private int lineInFile(int line) {
+        return origin.orElseThrow().firstLine() + line - firstLine;
     }
 
     private enum AfterToken { CARRY_ON, END_BLOCK }
@@ -1359,8 +1376,12 @@ final class SourceScanner {
             next = false;
         }
         BlockInProgress block = new BlockInProgress(modeChar, modeChar == NO_MODE && depth == 1, justOnce);
-        int token;
-        while ((token = scanToken()) != TOKEN_EOF) {
+        while (true) {
+            block.lineOfToken = lineCount;
+            int token = scanToken();
+            if (token == TOKEN_EOF) {
+                break;
+            }
             int startedAt = begin;
             try {
                 if (takeToken(token, block) == AfterToken.END_BLOCK) {
@@ -1538,6 +1559,7 @@ final class SourceScanner {
                 AnyBlockValue block = token == TOKEN_BLOCK
                         ? BlockValue.of(inner.values())
                         : ParenValue.of(inner.values());
+                inner.sourceLines().ifPresent(block.storage()::keepSourceLines);
                 return withItsLineStarts(block, inner.lineStarts());
             }
             case TOKEN_INTEGER -> {
