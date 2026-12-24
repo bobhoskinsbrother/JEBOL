@@ -76,19 +76,8 @@ public final class MapActions implements Actions {
     }
 
     static List<Value> pickWantedPairsFrom(AnyBlockValue block, Asked asked) {
-        List<Value> whole = block.head().remaining();
-        int here = block.index() - 1;
-        long asking = asked.howMuchOfIt().orElse((long) (whole.size() - here));
-        int from = here;
-        int count;
-        if (asking >= 0) {
-            count = (int) Math.min(asking, whole.size() - here);
-        } else {
-            count = (int) Math.min(-asking, here);
-            from = here - count;
-        }
-        count -= count % 2;
-        return whole.subList(from, from + count);
+        List<Value> wanted = asked.pickWantedItemsFrom(block);
+        return wanted.subList(0, wanted.size() - wanted.size() % 2);
     }
 
     public Value takeWanted(List<Value> wanted) {
@@ -132,14 +121,6 @@ public final class MapActions implements Actions {
             built.add(compose.apply(pairs.select(key)));
         }
         return MapValue.of(built);
-    }
-
-    public static void refuseMoreNamesThanPairHas(Value series, List<AnyWordValue> names) {
-        if (names.size() > PAIR_WIDTH
-                && (series instanceof MapValue || series instanceof ObjectValue)
-                && series.listItems().size() > PAIR_WIDTH) {
-            throw Raised.of(EvaluationFailure.INVALID_ARG, names.get(PAIR_WIDTH));
-        }
     }
 
     private static final int PAIR_WIDTH = 2;

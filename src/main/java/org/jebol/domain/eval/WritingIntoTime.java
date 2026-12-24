@@ -1,13 +1,13 @@
 package org.jebol.domain.eval;
 
-import org.jebol.domain.value.AnyDecimalValue;
+import org.jebol.domain.value.DecimalValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.TimeValue;
 import org.jebol.domain.value.Value;
-import org.jebol.domain.value.AnyWordValue;
+import org.jebol.domain.value.WordValue;
 
 final class WritingIntoTime {
 
@@ -35,7 +35,7 @@ final class WritingIntoTime {
             case HOUR -> hours = whole;
             case MINUTE -> minutes = whole;
             case SECOND -> {
-                if (written instanceof AnyDecimalValue fractional) {
+                if (written instanceof DecimalValue fractional) {
                     seconds = (long) fractional.quantity();
                     fraction = (long) ((fractional.quantity() - seconds) * NANOSECONDS_IN_SECOND);
                 } else {
@@ -52,9 +52,9 @@ final class WritingIntoTime {
 
     private int findPartNamedBy(Value selector) {
         return switch (selector) {
-            case AnyWordValue name when name.canonical().equals("hour") -> HOUR;
-            case AnyWordValue name when name.canonical().equals("minute") -> MINUTE;
-            case AnyWordValue name when name.canonical().equals("second") -> SECOND;
+            case WordValue name when name.canonical().equals("hour") -> HOUR;
+            case WordValue name when name.canonical().equals("minute") -> MINUTE;
+            case WordValue name when name.canonical().equals("second") -> SECOND;
             case IntegerValue(long position) -> (int) position - 1;
             default -> throw Raised.of(EvaluationFailure.INVALID_PATH);
         };
@@ -63,7 +63,7 @@ final class WritingIntoTime {
     private long readWholeNumberIn(Value written) {
         return switch (written) {
             case IntegerValue(long magnitude) -> checkWithinThirtyTwoBits(magnitude, written);
-            case AnyDecimalValue fractional -> checkWithinThirtyTwoBits(
+            case DecimalValue fractional -> checkWithinThirtyTwoBits(
                     withinThirtyTwoBits(fractional.quantity(), written), written);
             case NoneValue none -> 0;
             default -> throw Raised.of(EvaluationFailure.BAD_PATH_SET);

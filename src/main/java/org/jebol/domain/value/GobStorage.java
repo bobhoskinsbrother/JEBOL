@@ -77,6 +77,7 @@ public final class GobStorage {
     private PairValue offset = PairValue.of(0, 0);
     private PairValue size = PairValue.of(FRESH_SIDE, FRESH_SIDE);
     private int alpha = OPAQUE;
+    private boolean opaqueContent;
     private Content contentKind = Content.NONE;
     private Value content = NoneValue.none();
     private Held dataKind = Held.NONE;
@@ -129,6 +130,10 @@ public final class GobStorage {
     public void setContent(Content kind, Value given) {
         this.contentKind = kind;
         this.content = given;
+    }
+
+    public void setOpaqueContent(boolean opaque) {
+        this.opaqueContent = opaque;
     }
 
     public Held dataKind() {
@@ -221,17 +226,50 @@ public final class GobStorage {
      * {@code Trap_Temp()} is what waits for the code that forgets.
      */
     public void insertChild(int oneBasedIndex, GobValue child) {
-        GobStorage had = child.storage().parent;
-        int goesAt = oneBasedIndex;
-        if (had != null) {
-            int wasAt = had.pane.indexOf(child) + 1;
-            had.pane.remove(child);
-            if (had == this && wasAt > 0 && goesAt > wasAt) {
+        insertChildren(oneBasedIndex, List.of(child));
+    }
+
+    public void insertChildren(int oneBasedIndex, List<Value> offered) {
+        int goesAt = Math.max(1, oneBasedIndex);
+        List<GobValue> children = new ArrayList<>();
+        for (Value item : offered) {
+            GobValue child = requireGob(item);
+            int wasAt = panePosition(child.storage());
+            if (wasAt > 1 && wasAt == goesAt - 1) {
+                return;
+            }
+            child.storage().detachFromParent();
+            if (wasAt > 0 && goesAt > wasAt) {
                 goesAt--;
             }
+            children.add(child);
         }
-        pane.add(Math.min(Math.max(1, goesAt), pane.size() + 1) - 1, child);
-        child.storage().parent = this;
+        addDetachedChildren(Math.min(goesAt, pane.size() + 1), children);
+    }
+
+    private static GobValue requireGob(Value item) {
+        Value held = item instanceof WordValue word ? word.findBoundSlot().value() : item;
+        if (!(held instanceof GobValue gob)) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, held);
+        }
+        return gob;
+    }
+
+    private void addDetachedChildren(int oneBasedIndex, List<GobValue> children) {
+        int goesAt = oneBasedIndex;
+        for (GobValue child : children) {
+            if (child.storage().parent != null) {
+                throw Raised.of(EvaluationFailure.NOT_OPEN);
+            }
+            pane.add(goesAt - 1, child.head());
+            child.storage().parent = this;
+            goesAt++;
+        }
+    }
+
+    public void replaceChildren(List<Value> offered) {
+        pane.clear();
+        insertChildren(1, offered);
     }
 
     /** Takes children out, and forgets it was their parent. */
@@ -262,9 +300,10 @@ public final class GobStorage {
     /**
      * The spec block a gob molds as: {@code Gob_To_Block}.
      *
-     * <p>Offset and size always, then the alpha when the gob is see-through, then
-     * the one content field it has. Which fields appear is not "the ones a script
-     * set" -- a gob that was never given a size still molds one.
+     * <p>Offset and size always, then the alpha when the gob is see-through and its
+     * content is not an opaque colour, then the one content field it has. Which
+     * fields appear is not "the ones a script set" -- a gob that was never given a
+     * size still molds one.
      *
      * <p>The alpha is written as {@code 255 - alpha}, so molding a gob does not
      * read back as the gob it molded. That is {@code SET_INTEGER(val, 255 -
@@ -276,7 +315,7 @@ public final class GobStorage {
         spec.add(offset);
         spec.add(SetWordValue.of("size"));
         spec.add(size);
-        if (alpha < OPAQUE) {
+        if (!opaqueContent && alpha < OPAQUE) {
             spec.add(SetWordValue.of("alpha"));
             spec.add(IntegerValue.of(OPAQUE - alpha));
         }
@@ -310,6 +349,7 @@ public final class GobStorage {
         made.offset = offset;
         made.size = size;
         made.alpha = alpha;
+        made.opaqueContent = opaqueContent;
         made.contentKind = contentKind;
         made.content = content;
         made.dataKind = dataKind;

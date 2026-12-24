@@ -22,9 +22,8 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
         if (storage == null) {
             throw new IllegalArgumentException("an image value needs storage");
         }
-        if (index < 1 || index > storage.length() + 1) {
-            throw new IllegalArgumentException(
-                    "index " + index + " is outside 1.." + (storage.length() + 1));
+        if (index < 1) {
+            throw new IllegalArgumentException("index " + index + " is before the first pixel");
         }
     }
 
@@ -38,11 +37,11 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
     }
 
     @Override
-    public long findPositionNamedBy(Value given, boolean countingFromOne) {
-        if (!(given instanceof PairValue(double x, double y))) {
-            return RebolSeries.super.findPositionNamedBy(given, countingFromOne);
+    public long countStepsTo(Value place, boolean countingRowsFromOne) {
+        if (!(place instanceof PairValue(double x, double y))) {
+            return RebolSeries.super.countStepsTo(place, countingRowsFromOne);
         }
-        return (roundHalfUp(y) - (countingFromOne ? 1 : 0)) * storage.wide() + roundHalfUp(x);
+        return (roundHalfUp(y) - (countingRowsFromOne ? 1 : 0)) * storage.wide() + roundHalfUp(x);
     }
 
     private static long roundHalfUp(double coordinate) {
@@ -50,11 +49,17 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
     }
 
     @Override
-    public Value pickBy(Value selector) {
-        return switch (selector) {
-            case PairValue pair -> pick((int) findPositionNamedBy(pair, true));
-            case PercentValue ignored -> throw Raised.cannotUseAction(this, "pick");
-            default -> RebolSeries.super.pickBy(selector);
+    public SeriesPart partUpTo(Value limit) {
+        return new SeriesPart(this,
+                (int) Math.max(0, Math.min(countStepsUpTo(limit), lengthFromHere())));
+    }
+
+    @Override
+    public long countStepsUpTo(Value limit) {
+        return switch (limit) {
+            case IntegerValue whole -> Int32.read(whole);
+            case ImageValue end -> (long) end.index - index;
+            default -> throw Raised.of(EvaluationFailure.INVALID_TYPE, limit.datatype());
         };
     }
 
@@ -69,33 +74,12 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
         return copyFirstWholeRows(howMany);
     }
 
-    @Override
-    public RebolSeries reverseFront(int howMany) {
-        for (int at = 0; at < howMany / 2; at++) {
-            int[] near = readPixelAt(at + 1);
-            int[] far = readPixelAt(howMany - at);
-            writePixel(at + 1, far);
-            writePixel(howMany - at, near);
-        }
-        return this;
-    }
-
-    @Override
-    public RebolSeries reversedFromHere() {
-        throw Raised.cannotUseAction(this, "reverse");
-    }
-
-    public void writePixel(int pixel, int[] channels) {
-        storage.setColourAt(pixel, channels[0], channels[1], channels[2]);
-        storage.setAlphaAt(pixel, channels[3]);
-    }
-
     public Value findWhereItStands(int countingFrom) {
         int across = storage.wide();
+        int stepsIn = Math.min(index - 1, storage.length());
         if (across <= 0) {
-            return IntegerValue.of(index - 1 + countingFrom);
+            return IntegerValue.of(stepsIn + countingFrom);
         }
-        int stepsIn = index - 1;
         return PairValue.of(stepsIn % across + countingFrom, stepsIn / across + countingFrom);
     }
 
@@ -116,6 +100,13 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
 
     public static final Datatype TYPE = new ImageDatatype();
 
+    @Override
+    public Value make(Value spec, Maker maker) {
+        return spec instanceof NoneValue || spec instanceof BlockValue block && block.atTail()
+                ? copyFirstWholeRows(lengthFromHere())
+                : TYPE.makeFrom(spec, maker);
+    }
+
     private static final class ImageDatatype extends SeriesDatatype {
 
         private static final int WIDEST_ROW_OF_ITS_OWN_LENGTH = 100;
@@ -135,7 +126,7 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
         @Override
         public Value makeFrom(Value spec, Maker maker) {
             if (spec instanceof ImageValue original) {
-                return new ImageValue(original.storage().copy(), 1);
+                return original.copyFirstWholeRows(original.lengthFromHere());
             }
             if (spec instanceof PairValue(double x, double y)) {
                 return ImageValue.of(clampSide(x),
@@ -150,7 +141,7 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
         @Override
         public Value convert(Value value, Maker maker) {
             if (value instanceof ImageValue already) {
-                return new ImageValue(already.storage().copy(), 1);
+                return already.copyFirstWholeRows(already.lengthFromHere());
             }
             if (value instanceof GobValue gob) {
                 return maker.paintGob(gob).orElseThrow(() -> refuse(value));
@@ -316,8 +307,8 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
         return new ImageValue(storage, oneBasedIndex);
     }
 
-    public ImageValue standAt(int oneBasedIndex) {
-        return atIndex(Math.min(oneBasedIndex, storage.length() + 1));
+    public ImageValue standAt(long oneBasedIndex) {
+        return atIndex((int) Math.min(oneBasedIndex, storage.length() + 1L));
     }
 
     @Override
@@ -380,9 +371,6 @@ public record ImageValue(ImageStorage storage, int index) implements RebolSeries
 
     public Value findPixel(Value wanted, boolean onlyWhereItStands, boolean colourOnly,
                            boolean landingPastIt) {
-        if (!(wanted instanceof TupleValue || wanted instanceof IntegerValue)) {
-            return NoneValue.none();
-        }
         int at = findPixelPosition(wanted, onlyWhereItStands, colourOnly);
         if (at == 0) {
             return NoneValue.none();

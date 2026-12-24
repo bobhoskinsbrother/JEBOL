@@ -110,7 +110,7 @@ class AFiringReachesTheAppOrRunsItsScriptTest {
                 heard: none
                 system/ports/event/awake: func [event] [heard: event true]
                 wait [system/ports/event 5]
-                write %ran.txt mold reduce [heard/type heard/data]
+                write %ran.txt mold reduce [to word! heard/type heard/data]
                 """);
         AKeptSchedule background = scheduling(new AKeptSchedule(), "sync", "/sync.reb");
 

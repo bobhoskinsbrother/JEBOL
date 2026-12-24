@@ -73,24 +73,10 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
 
     @Override
     public RebolSeries reverseFront(int howMany) {
-        int[] front = new int[howMany];
-        for (int at = 0; at < howMany; at++) {
-            front[at] = storage.at(index + howMany - 1 - at);
-        }
-        for (int at = 0; at < howMany; at++) {
-            storage.set(index + at, front[at]);
-        }
-        return this;
-    }
-
-    @Override
-    public RebolSeries reversedFromHere() {
-        List<Integer> forwards = new ArrayList<>();
-        for (int at = index; at <= storageLength(); at++) {
-            forwards.add(storage.at(at));
-        }
-        for (int at = 0; at < forwards.size(); at++) {
-            storage.set(index + at, forwards.get(forwards.size() - 1 - at));
+        for (int near = index, far = index + howMany - 1; near < far; near++, far--) {
+            int held = storage.at(near);
+            storage.set(near, storage.at(far));
+            storage.set(far, held);
         }
         return this;
     }
@@ -176,8 +162,8 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
 
     @Override
     public Value trim(Trimming trimming) {
-        trimming.refuseWhatOnlyTextServes();
         refuseChangeIfProtected();
+        trimming.refuseWhatOnlyTextServes();
         int first = index;
         int last = storageLength();
         while (trimming.fromHead() && first <= last && storage.at(first) == 0) {
@@ -327,6 +313,18 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
         return Buffers.flip(text).toString();
     }
 
+    public int findFirstZero() {
+        int at = index;
+        while (at <= storage.length() && storage.at(at) != 0) {
+            at++;
+        }
+        return at;
+    }
+
+    public BinaryValue copyUpToFirstZero() {
+        return BinaryValue.ofBytes(copyOctetsUpTo(findFirstZero()));
+    }
+
     public String asStrictTextUpTo(int endIndex) {
         return decodeStrictlyAsUtf8(withNeverUtf8BytesReadAsControls(copyOctetsUpTo(endIndex)));
     }
@@ -370,7 +368,7 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
     @Override
     public Optional<Value> asDecimal(AnyDecimalValue.AnyDecimalDatatype wanted, Conversion asking) {
         return Optional.of(countInHundredths(
-                wanted, Double.longBitsToDouble(trailingBits())));
+                wanted, Double.longBitsToDouble(leadingBits())));
     }
 
     public String decodeAsText() {
@@ -554,10 +552,10 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
         }
     }
 
-    public long trailingBits() {
-        int howMany = lengthFromHere();
+    public long leadingBits() {
+        int howMany = Math.min(lengthFromHere(), Long.BYTES);
         long bits = 0;
-        for (int at = Math.max(0, howMany - Long.BYTES); at < howMany; at++) {
+        for (int at = 0; at < howMany; at++) {
             bits = (bits << 8) | (storage().at(index() + at) & 0xFFL);
         }
         return bits;

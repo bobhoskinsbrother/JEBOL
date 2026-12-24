@@ -20,29 +20,25 @@ public final class VectorPath {
     }
 
     public static Value read(VectorValue vector, Value selector) {
-        if (selector instanceof AnyWordValue asked) {
+        if (selector instanceof WordValue asked) {
             return VectorQuery.readField(vector, asked.canonical())
                     .orElseThrow(() -> Raised.cannotSelect(asked));
         }
-        Integer chosen = findPositionChosenBy(vector, selector);
-        if (chosen == null) {
-            throw Raised.cannotSelect(selector);
+        if (!isPosition(selector)) {
+            throw Raised.of(EvaluationFailure.INVALID_PATH, vector, selector);
         }
-        if (chosen < 1 || chosen > vector.storageLength()) {
-            return NoneValue.none();
-        }
-        return vector.readItemAt(chosen);
+        return vector.pick(Int32.read(selector));
     }
 
     public static void write(VectorValue vector, Value selector, Value written) {
-        if (!(selector instanceof IntegerValue) && !(selector instanceof AnyDecimalValue)) {
-            throw selector instanceof WordValue
-                    ? Raised.cannotSet(selector)
-                    : Raised.of(EvaluationFailure.INVALID_PATH, vector, selector);
+        if (!isPosition(selector)) {
+            throw Raised.of(selector instanceof WordValue
+                    ? EvaluationFailure.BAD_PATH_SET
+                    : EvaluationFailure.INVALID_PATH, vector, selector);
         }
-        Integer chosen = findPositionChosenBy(vector, selector);
-        if (chosen == null || chosen < 1 || chosen > vector.storageLength()) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, selector);
+        int chosen = vector.findPlaceCounted(Int32.read(selector));
+        if (chosen == RebolSeries.NO_PLACE) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE);
         }
         try {
             vector.storage().set(chosen, encodeForStorage(vector.kind(), written));
@@ -60,21 +56,7 @@ public final class VectorPath {
         }
     }
 
-    private static Integer findPositionChosenBy(VectorValue vector, Value selector) {
-        long asked;
-        if (selector instanceof IntegerValue(long magnitude)) {
-            asked = magnitude;
-        } else if (selector instanceof AnyDecimalValue number) {
-            asked = (long) number.quantity();
-        } else {
-            return null;
-        }
-        if (asked == 0) {
-            return 0;
-        }
-        if (asked < 0) {
-            asked++;
-        }
-        return (int) (asked + vector.index() - 1);
+    static boolean isPosition(Value selector) {
+        return selector instanceof IntegerValue || selector instanceof DecimalValue;
     }
 }

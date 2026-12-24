@@ -4,30 +4,55 @@
 # "error" is an error id either side raised.
 # A matching difference is counted, not reported; a line nothing matches is reported.
 source	\bcodecs/(png|jpeg|gif|bmp)/entry\b	The image codecs are script codecs with no native entry
-source	\b(break|continue|return|throw( \d)?)\s*([-><=+*/]|and\b|or\b|xor\b)|\bmake error! \[[^\]]*\bthrow\b	BREAK, CONTINUE and THROW leave as soon as they run
-source	\breduce \[:self\]	SELF outside any object is an object
-source	\bencode '(jpeg|gif)\b	`encode 'jpeg` and `encode 'gif` answer on every system
+source	\b(break|continue|return|throw( \d)?)\s*([-><=+*/]|and\b|or\b|xor\b)|\bmake error! (object )?\[[^\]]*\bthrow\b	BREAK, CONTINUE and THROW leave as soon as they run
+source	\[(break|continue)\][\s\S]*\)\s*([-><=+*/]|and\b|or\b|xor\b)	BREAK, CONTINUE and THROW leave as soon as they run
+source	\breduce \(?\[:self\b	SELF outside any object is an object
+source	\bencode \(?'(jpeg|gif)\b	`encode 'jpeg` and `encode 'gif` answer on every system
 source	\bset-user\b	The mutation sweep's JEBOL keeps its files in memory
 source	\bmake ("[^"]*"|%\w+|#\{\}) \d{10}\b	MAKE of a string or a binary too large for the heap is `no-memory` at once
 source	\bpick s 0\.0	PICK of place 0 is none in every string
 source	\w+: (<|<>|=|>) (\[\]|query\b)|\breform (<|<>|=|>) 	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
 source	\b(what-dir|pwd|to-real-file)\b|get-env "PWD"|exists\? %units/	The mutation sweep's JEBOL keeps its files in memory
-source	[^\x00-\x7f].*[\"%].*(find|=|equal\?|greater\?|part)|(find|=|equal\?|greater\?).*[^\x00-\x7f]	Text with letters past ASCII is compared by its characters
+source	[^\x00-\x7f].*[\"%].*(find|[<>=]|equal\?|greater\?|part)|(find|[<>=]|equal\?|greater\?).*[^\x00-\x7f]	Text with letters past ASCII is compared by its characters
 source	\biconv\b	Text with letters past ASCII is compared by its characters
-source	to integer! "3\.02961E\+11"	TO INTEGER! of text reads the whole number
-source	\brepeat n (\[\]|"")	REPEAT over nothing is none
+source	\bto (integer!|\d+) "(3\.02961E\+11|\d{10}\.\d+)"	TO INTEGER! of text reads the whole number
 source	exists\? \(?%/	EXISTS? of the root folder is `dir`
 source	\bimage/load\b	JEBOL loads images on every system
 source	\b(to-string|to-word|to-real-file|remold/flat|if|either|all \[res:|tag|\"\^M\") (=|<>) |a: <= b	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
-source	\btry/all \[attempt \[exit\b	EXIT leaves as soon as it runs
-source	make struct! \[[:'/#]	A struct layout is checked every time
-source	\b(delta-time|stack|query %\. 'date)	The mutation sweep cannot compare clocks and call stacks
-source	\bfull (%f|0) join|\bfull \"\" join|wildcard %units/files/	The mutation sweep's JEBOL keeps its files in memory
+source	\bexit ([-+*/]|=|<>|<|>|and\b|or\b|xor\b)	EXIT leaves as soon as it runs
+source	make struct! \[(.*\w: \[|[:'/#]|\w+ \[[:'/#])	A struct layout is checked every time
+source	\(hash [a-z]\)|\bhash '	HASH of a word is one R3's number for it
+source	\b(delta-time|stack|query %\. \[?'|encode 'ZIP)|binary/init \d{9,}	The mutation sweep cannot compare clocks, call stacks and memory
+source	\bfull (%f|0) join|\bfull \"\" join|\bwildcard %	The mutation sweep's JEBOL keeps its files in memory
 error	no-codec	JEBOL loads images on every system
-source	\b(to-[\w-]+[!?]?|to|thru|tail|not|catch|index\?|first) (<>|=|<|>)[ \)]|\w+: ?[-+*/]\s|\w+: ?(or|and|xor|<|>)\s	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
-source	\bparse\b[\s\S]*\b(to|thru) (true|false|none|<|>)	PARSE names the rule TO and THRU refuse
-source	(reword|sort/compare).*[\[ ]("?\w"?|\$?\w+:?) (\+|-|\*|/|<|>|<>|and|or|xor) ?("|\d|\w)	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
+source	\b(to-[\w-]+[!?]?|to|thru|tail|not|catch|index\?|first|type\?|double) (<>|=|<|>)[ \)]|[\w=<>]+: ?[-+*/]\s|[\w=<>]+: ?(or|and|xor|<|>|=|<>)\s	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
+source	\bparse\b[\s\S]*\b(to|thru)\s+((true|false|none|and|or|xor)\b|[a-z][a-z0-9-]*!|[-+*/<>=])	PARSE names the rule TO and THRU refuse
+source	(reword|sort/compare).*[\[ ]("?\w"?|#\{\}|['$]?\w+:?) (\+|-|\*|/|<|>|<>|and|or|xor) ?["\[\w]	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
 source	\bdecode 'utc-time\b	DECODE of `utc-time` leaves its input alone
 source	sort/compare \[1 2 #\(unset\)\]	SORT leaves its series alone when its comparator raises
 source	\bdo \{"\}	DO reads its text itself
 source	\blist-env\b	The mutation sweep's JEBOL keeps its files in memory
+source	\b(gcd|lcm)\b.*\d{10}	A number is not cut to 32 bits
+source	"" = dehex/escape	Text with letters past ASCII is compared by its characters
+source	\bmake image! \[\d+x\d+ \[	`make image!` reads a block of tuples, where R3 refuses every block, on purpose
+source	\bshow\b	SHOW takes a gob, a block or none
+source	\bremove-each\b.*\beven\? x\b	EXIT, RETURN and THROW leave MAP-EACH and REMOVE-EACH as soon as they run
+source	units/files/test3\.swf	Octets that are not text are refused
+source	\$8379\d+(e\d+)? - |-\d+ \+ \$8379	Money is counted right
+source	\brepeat x 2147483648 \[keep	A loop of two thousand million rounds is not waited for
+source	\bprint? (first )?\[*\[?(break|continue|return|exit|throw)\b|\bprin first color\b|sort/compare .*\[(break|continue|throw|return|exit)\b|\bdeep [-*+/=<>]	BREAK, CONTINUE and THROW leave as soon as they run
+source	\bclamp\b.*-?\d{10}|#"." ?[<>]=? -?\d{10}|\d+x\d+ (xor|and|or) -?\d{10}	A number is not cut to 32 bits
+source	\b(\d+ = (make|to) char!|(make|to) char! \S+ = \d)	A character equals the number it is
+source	/part\b.*-2147483648	A count of -2147483648 goes back to the head
+source	collect-words (collect-words|x)\b	COLLECT-WORDS of a block with nothing in it is a block with nothing in it
+source	\bfactorial 10\b|\baverage( \[\])?\] sum\b	A stack overflow says where it happened
+source	\bcollect\b.*\bcollect\b|\bkeep \(|\bcollect (\[[^\[\]]*\]|\w+) \[*keep copy\b	COLLECT keeps its place
+source	\buse \[c\] compose/only\b	A word before a nested block's position is bound like the rest
+source	\bto \S+ "3\.02961E\+11"	TO INTEGER! of text reads the whole number
+source	"" = (form load|to-string) #\{	Text with letters past ASCII is compared by its characters
+source	: ?:(make|copy)\b[\s\S]*\b\w+/\w+:	A path of one part, or into a function, is not written
+source	\b(reform|remold|zero\?|//|sum|factorial|did) (==?|<>|//|>|<|=)|any-string!: (and|or|xor)\b|\bparse "" \[to word!\]|\bdo mold 'complement	An operator with nothing on its left takes NONE here where R3 reads a cell it does not own
+source	\bconstruct ""	CONSTRUCT of an empty string is an empty object
+source	\d-\w{3}-\d{4}\S* [-+] .*\d{6,}	A date moves no further than a clock counts
+source	\bsort/\S*all\S*reverse\b.*[^\x00-\x7f]|\bsort/\S*reverse\S*all\b.*[^\x00-\x7f]	SORT/CASE of characters puts them in order
+source	find/any\S* #\{[^}]*(00|[89A-F][0-9A-F])	`find` and `select` in a binary find every byte

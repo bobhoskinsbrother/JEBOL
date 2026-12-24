@@ -60,7 +60,8 @@ public final class Comparison {
             TypesetValue.ANY_OBJECT, TypesetValue.ANY_FUNCTION,
             UnsetValue.TYPE, EndValue.TYPE, NoneValue.TYPE, LogicValue.TYPE,
             BitsetValue.TYPE, GobValue.TYPE, MapValue.TYPE, TypesetValue.TYPE,
-            FrameValue.TYPE, ImageValue.TYPE, JavaObjectValue.TYPE);
+            FrameValue.TYPE, ImageValue.TYPE, JavaObjectValue.TYPE,
+            EventValue.TYPE, StructValue.TYPE);
 
     private static Set<Datatype> collectEverythingIn(
             TypesetValue first, TypesetValue second, Datatype... alsoRefusing) {
@@ -152,6 +153,12 @@ public final class Comparison {
         return areEqualValues(left, right, stepsAllowed, IT_DID_NOT);
     }
 
+    public static boolean areAlikeInText(Value left, Value right) {
+        return left instanceof CharacterValue(int one) && right instanceof CharacterValue(int other)
+                ? UnicodeCases.TABLES.areAlike(one, other)
+                : areLooselyEqual(left, right);
+    }
+
     private static boolean areEqualValues(
             Value left, Value right, long stepsAllowed, boolean approved) {
 
@@ -199,6 +206,9 @@ public final class Comparison {
         }
         if (left instanceof ObjectValue first && right instanceof ObjectValue second) {
             return haveStrictlyEqualFields(first, second);
+        }
+        if (left instanceof ErrorValue first && right instanceof ErrorValue second) {
+            return first.isEqualAs(second, Comparison::haveStrictlyEqualFields);
         }
         if (left instanceof AnyBlockValue first && right instanceof AnyBlockValue second) {
             List<Value> ours = first.remaining();
@@ -330,12 +340,18 @@ public final class Comparison {
             }
             return Double.compare(first, second);
         }
+        if (left instanceof AnyStringValue first && right instanceof AnyStringValue second) {
+            return TextOrder.compare(first.text(), second.text(), false);
+        }
         return compareForSorting(left, right, false);
     }
 
     private static final MoneyCoercion MONEY = new MoneyCoercion();
 
     private static int compareBlocks(AnyBlockValue left, AnyBlockValue right) {
+        if (left.isSamePositionAs(right)) {
+            return 0;
+        }
         List<Value> ours = left.remaining();
         List<Value> theirs = right.remaining();
         for (int at = 0; at < ours.size(); at++) {
@@ -448,9 +464,16 @@ public final class Comparison {
         if (isNumeric(left) && isNumeric(right)) {
             return compareNumbersForSorting(left, right);
         }
-        return mindingCase
-                ? Molder.form(left).compareTo(Molder.form(right))
-                : Molder.form(left).compareToIgnoreCase(Molder.form(right));
+        if (left instanceof CharacterValue(int first) && right instanceof CharacterValue(int second)) {
+            return mindingCase
+                    ? Integer.compare(first, second)
+                    : Integer.compare(UnicodeCases.TABLES.toUpper(first), UnicodeCases.TABLES.toUpper(second));
+        }
+        return TextOrder.compare(textOrderedBy(left), textOrderedBy(right), mindingCase);
+    }
+
+    private static String textOrderedBy(Value value) {
+        return value instanceof AnyStringValue written ? written.text() : Molder.form(value);
     }
 
     private static int compareItems(List<Value> ours, List<Value> theirs, boolean mindingCase) {

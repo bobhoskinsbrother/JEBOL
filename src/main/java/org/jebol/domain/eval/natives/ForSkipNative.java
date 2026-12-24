@@ -1,6 +1,5 @@
 package org.jebol.domain.eval.natives;
 
-import org.jebol.domain.eval.Comparison;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.DecimalValue;
@@ -30,7 +29,7 @@ public class ForSkipNative extends SteppingThroughNative {
         return (arguments, evaluator, context, refinements) -> walkBySteps(
                 evaluator,
                 (AnyWordValue) arguments.get(0),
-                (int) Comparison.asDouble(arguments.get(1)),
+                arguments.get(1),
                 (AnyBlockValue) arguments.get(2));
     }
 }

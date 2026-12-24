@@ -6,6 +6,8 @@ import java.util.Optional;
 
 public final class DateArithmetic {
 
+    private static final double FIRST_BEYOND_CLOCK = 0x1p63;
+
     private final DateValue moment;
 
     public DateArithmetic(DateValue moment) {
@@ -34,10 +36,11 @@ public final class DateArithmetic {
     }
 
     private Value moveBy(Value span, ArithmeticOperation operation) {
+        int days = span instanceof IntegerValue whole ? Int32.read(whole) : 0;
         refuseSpanDateCannotMoveBy(span, operation);
         int sign = operation.signWhenMoving();
-        return span instanceof IntegerValue(long days)
-                ? moveByDays(sign * days)
+        return span instanceof IntegerValue
+                ? moveByDays((long) sign * days)
                 : moveByClock(sign * clockShiftNanoseconds(span));
     }
 
@@ -93,9 +96,14 @@ public final class DateArithmetic {
     }
 
     private static long clockShiftNanoseconds(Value span) {
-        return span instanceof TimeValue(long nanoseconds)
-                ? nanoseconds
-                : (long) (((AnyDecimalValue) span).quantity() * TimeValue.NANOSECONDS_PER_DAY);
+        if (span instanceof TimeValue(long nanoseconds)) {
+            return nanoseconds;
+        }
+        double shift = ((AnyDecimalValue) span).quantity() * TimeValue.NANOSECONDS_PER_DAY;
+        if (!(Math.abs(shift) < FIRST_BEYOND_CLOCK)) {
+            throw typeLimit();
+        }
+        return (long) shift;
     }
 
 }

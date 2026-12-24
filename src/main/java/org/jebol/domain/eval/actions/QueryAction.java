@@ -190,6 +190,11 @@ public class QueryAction extends PortAction {
         }
 
         @Override
+        protected Optional<Value> findFieldAmongSeveral(String asked) {
+            return VectorQuery.readFieldAmongSeveral(vector, asked);
+        }
+
+        @Override
         protected Value answerUnknownAlone(AnyWordValue asked) {
             throw cannotUse(asked, VectorValue.TYPE);
         }

@@ -5,7 +5,6 @@ import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.PairValue;
-import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.PortValue;
 import org.jebol.domain.value.RebolSeries;
@@ -16,9 +15,7 @@ import java.util.Set;
 
 public class AtzAction extends SeriesOrFileAction {
 
-    private static final boolean COUNTING_FROM_NOUGHT = false;
-
-    private static final int HEAD_IS_ONE = 1;
+    private static final boolean ROWS_COUNT_FROM_NOUGHT = false;
 
     public AtzAction(GrantedServices granted) {
         super(granted);
@@ -42,14 +39,9 @@ public class AtzAction extends SeriesOrFileAction {
             return switch (arguments.get(0)) {
                 case PortValue port when port.isAFile() -> findFileBehind(port, evaluator)
                         .moveTo((long) Arithmetic.asMagnitude(position));
-                case RebolSeries series -> series.atClamped(findWhereItStands(series, position));
+                case RebolSeries series -> series.skip(series.countStepsTo(position, ROWS_COUNT_FROM_NOUGHT));
                 case Value anythingElse -> refuseArgument(anythingElse, "series");
             };
         };
-    }
-
-    private long findWhereItStands(RebolSeries series, Value position) {
-        boolean logicCountsAsAtDoes = position instanceof LogicValue;
-        return series.findPositionNamedBy(position, logicCountsAsAtDoes || COUNTING_FROM_NOUGHT) + HEAD_IS_ONE;
     }
 }

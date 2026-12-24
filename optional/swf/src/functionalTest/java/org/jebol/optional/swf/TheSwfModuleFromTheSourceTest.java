@@ -47,8 +47,9 @@ class TheSwfModuleFromTheSourceTest {
     @DisplayName("a zlib-compressed movie decodes: its version, all 25 frames and its 112 tags")
     void decodesCompressedWithZlib() {
         assertThat(answerTo(withMovie("test1-deflate.swf", """
+                recognised: codecs/swf/identify bin
                 movie: decode 'swf bin
-                reduce [codecs/swf/identify bin movie/header/version movie/header/frames length? movie/tags]""")))
+                reduce [recognised movie/header/version movie/header/frames length? movie/tags]""")))
                 .isEqualTo("[#(true) 37 25 112]");
     }
 

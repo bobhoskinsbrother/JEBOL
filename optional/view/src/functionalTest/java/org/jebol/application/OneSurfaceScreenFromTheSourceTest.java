@@ -483,7 +483,7 @@ class OneSurfaceScreenFromTheSourceTest {
                     handle-events [
                         name: 'watcher
                         priority: 90
-                        handler: func [event] [append seen event/type  event]
+                        handler: func [event] [append seen to word! event/type event]
                     ]""";
             interpreter.defineNewWordsIn(setUp);
             interpreter.run(setUp);
@@ -564,7 +564,7 @@ class OneSurfaceScreenFromTheSourceTest {
                         priority: 90
                         handler: func [event] [
                             append seen reduce [
-                                event/type
+                                to word! event/type
                                 case [same? event/window right ['right] same? event/window left ['left] true ['neither]]
                             ]
                             event
@@ -601,7 +601,7 @@ class OneSurfaceScreenFromTheSourceTest {
                         priority: 90
                         handler: func [event] [
                             append seen reduce [
-                                event/type
+                                to word! event/type
                                 case [same? event/window right ['right] same? event/window left ['left] true ['neither]]
                             ]
                             event
@@ -634,7 +634,7 @@ class OneSurfaceScreenFromTheSourceTest {
                     handle-events [
                         name: 'watcher
                         priority: 90
-                        handler: func [event] [append seen event/type event]
+                        handler: func [event] [append seen to word! event/type event]
                     ]""";
             interpreter.defineNewWordsIn(setUp);
             interpreter.run(setUp);
@@ -685,7 +685,7 @@ class OneSurfaceScreenFromTheSourceTest {
                     handle-events [
                         name: 'watcher
                         priority: 90
-                        handler: func [event] [append seen event/type  event]
+                        handler: func [event] [append seen to word! event/type event]
                     ]""";
             interpreter.defineNewWordsIn(setUp);
             interpreter.run(setUp);
@@ -712,7 +712,7 @@ class OneSurfaceScreenFromTheSourceTest {
                         priority: 90
                         handler: func [event] [
                             append seen reduce [
-                                event/type
+                                to word! event/type
                                 case [
                                     same? event/window first-window ['first]
                                     same? event/window second-window ['second]
@@ -746,7 +746,7 @@ class OneSurfaceScreenFromTheSourceTest {
                     handle-events [
                         name: 'watcher
                         priority: 90
-                        handler: func [event] [append seen event/type  event]
+                        handler: func [event] [append seen to word! event/type event]
                     ]""";
             interpreter.defineNewWordsIn(setUp);
             interpreter.run(setUp);

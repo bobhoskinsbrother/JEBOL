@@ -5,6 +5,7 @@ import org.jebol.domain.eval.ports.ActionSentToPort;
 import org.jebol.domain.eval.ports.PortRequest;
 import org.jebol.domain.eval.ports.Ports;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.value.AnyStringValue;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.UrlValue;
@@ -59,7 +60,7 @@ public class WriteAction extends PortAction {
                         .answerOnPort(routed, this, arguments, refinements, evaluator)
                         .orElseGet(() -> ports.writeTo(routed, data, evaluator, asked));
             }
-            return ports.writeFile(destination, data, evaluator, asked);
+            return ports.writeFile((AnyStringValue) destination, data, evaluator, asked);
         };
     }
 }

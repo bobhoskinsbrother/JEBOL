@@ -91,6 +91,10 @@ final class CodepointBuffer {
         length -= zeroBasedTo - zeroBasedFrom;
     }
 
+    void moveCodepoints(int zeroBasedFrom, int zeroBasedTo, int howMany) {
+        System.arraycopy(codepoints, zeroBasedFrom, codepoints, zeroBasedTo, howMany);
+    }
+
     String text(int zeroBasedFrom, int zeroBasedTo) {
         if (zeroBasedFrom >= zeroBasedTo) {
             return "";

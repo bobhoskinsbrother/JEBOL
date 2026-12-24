@@ -59,10 +59,4 @@ class ADecimalKnowsItsOwnKindTest {
         assertThat(PercentValue.of(0.5).combineWithNumber(PercentValue.of(0.25), new Divide()))
                 .isInstanceOf(DecimalValue.class);
     }
-
-    @Test
-    @DisplayName("a decimal repeats as many times as its whole part")
-    void repeatsByItsWholePart() {
-        assertThat(DecimalValue.of(3.9).asCountOfRepetitions()).isEqualTo(3);
-    }
 }

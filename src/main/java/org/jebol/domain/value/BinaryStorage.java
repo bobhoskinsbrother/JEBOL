@@ -7,6 +7,10 @@ public final class BinaryStorage extends ProtectableStorage {
 
     private static final int INITIAL_CAPACITY = 16;
 
+    private static final int LARGEST_LENGTH = Integer.MAX_VALUE - 8;
+
+    private boolean writtenOnlyByItsMaker;
+
     private byte[] bytes;
     private int length;
     private final SeriesMemory.Reservation reserved;
@@ -29,6 +33,17 @@ public final class BinaryStorage extends ProtectableStorage {
         this.bytes = ownBytes;
         this.length = length;
         this.reserved = SeriesMemory.reserve(this, bytes.length);
+    }
+
+    public static BinaryStorage writtenOnlyByItsMaker() {
+        BinaryStorage made = new BinaryStorage();
+        made.writtenOnlyByItsMaker = true;
+        made.changeProtection(Protection.PROTECTED);
+        return made;
+    }
+
+    public boolean isProtectedByScript() {
+        return isProtected() && !writtenOnlyByItsMaker;
     }
 
     public static BinaryStorage of(int... octets) {
@@ -54,12 +69,25 @@ public final class BinaryStorage extends ProtectableStorage {
 
     public void append(int octet) {
         admitChange();
-        if (length == bytes.length) {
-            bytes = Arrays.copyOf(bytes, Math.max(INITIAL_CAPACITY, bytes.length * 2));
-            reserved.growTo(bytes.length);
-        }
+        makeRoomFor(length + 1L);
         bytes[length] = requireOctet(octet);
         length++;
+    }
+
+    private void makeRoomFor(long wanted) {
+        if (wanted <= bytes.length) {
+            return;
+        }
+        if (wanted > LARGEST_LENGTH) {
+            throw Raised.of(EvaluationFailure.NO_MEMORY);
+        }
+        try {
+            long doubled = Math.max(INITIAL_CAPACITY, Math.min(LARGEST_LENGTH, bytes.length * 2L));
+            bytes = Arrays.copyOf(bytes, (int) Math.max(wanted, doubled));
+        } catch (OutOfMemoryError nothingLeftToGive) {
+            throw Raised.of(EvaluationFailure.NO_MEMORY);
+        }
+        reserved.growTo(bytes.length);
     }
 
     /**
@@ -88,10 +116,7 @@ public final class BinaryStorage extends ProtectableStorage {
         for (int at = 0; at < octets.length; at++) {
             incoming[at] = requireOctet(octets[at]);
         }
-        if (length + incoming.length > bytes.length) {
-            bytes = Arrays.copyOf(bytes, Math.max(length + incoming.length, bytes.length * 2));
-            reserved.growTo(bytes.length);
-        }
+        makeRoomFor((long) length + incoming.length);
         System.arraycopy(bytes, oneBasedIndex - 1, bytes, oneBasedIndex - 1 + incoming.length,
                 length - (oneBasedIndex - 1));
         System.arraycopy(incoming, 0, bytes, oneBasedIndex - 1, incoming.length);
@@ -99,13 +124,28 @@ public final class BinaryStorage extends ProtectableStorage {
     }
 
     public void overwriteThoughProtected(int oneBasedIndex, byte[] octets) {
-        int end = oneBasedIndex - 1 + octets.length;
-        if (end > bytes.length) {
-            bytes = Arrays.copyOf(bytes, end);
-            reserved.growTo(bytes.length);
-        }
+        extendThoughProtected(oneBasedIndex - 1L + octets.length);
         System.arraycopy(octets, 0, bytes, oneBasedIndex - 1, octets.length);
-        length = Math.max(length, end);
+        countChange();
+    }
+
+    public void extendThoughProtected(long wantedLength) {
+        if (wantedLength <= length) {
+            return;
+        }
+        makeRoomFor(wantedLength);
+        Arrays.fill(bytes, length, (int) wantedLength, (byte) 0);
+        length = (int) wantedLength;
+        countChange();
+    }
+
+    public void emptyThoughProtected() {
+        length = 0;
+        countChange();
+    }
+
+    public byte[] copyOctets(int oneBasedIndex, int howMany) {
+        return Arrays.copyOfRange(bytes, oneBasedIndex - 1, oneBasedIndex - 1 + howMany);
     }
 
     public int removeAt(int oneBasedIndex) {
@@ -126,6 +166,11 @@ public final class BinaryStorage extends ProtectableStorage {
         int next = oneBasedIndex - 1 + removed;
         System.arraycopy(bytes, next, bytes, oneBasedIndex - 1, length - next);
         length -= removed;
+    }
+
+    public void moveItems(int fromIndex, int toIndex, int howMany) {
+        admitChange();
+        System.arraycopy(bytes, fromIndex - 1, bytes, toIndex - 1, howMany);
     }
 
     public byte[] snapshot() {

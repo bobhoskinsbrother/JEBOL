@@ -6,6 +6,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class WalkPositionFromTheSourceTest {
@@ -180,6 +182,38 @@ class WalkPositionFromTheSourceTest {
         void anythingElseIsRefused() {
             assertThat(answerTo("error? try [foreach [1] [a b] []]")).isEqualTo("#(true)");
             assertThat(answerTo("error? try [foreach [{p}] [a b] []]")).isEqualTo("#(true)");
+        }
+
+        @Test
+        @DisplayName("a word written any other way, by every walk, wherever it stands in the list")
+        void everyOtherKindOfWordIsRefused() {
+            for (String name : List.of("'a", ":a", "/a", "#a")) {
+                for (String walk : List.of("foreach", "map-each", "remove-each", "remove-each/count")) {
+                    assertThat(answerTo("e: try [" + walk + " [b " + name + "] [1 2] [1]] reduce [e/id mold e/arg1]"))
+                            .as(walk + " " + name).isEqualTo(answerTo("reduce ['invalid-arg {" + name + "}]"));
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("over nothing as well, because the names are read first")
+        void refusesNamesOverNothing() {
+            assertThat(answerTo("e: try [map-each ['a] [] [1]] e/id")).isEqualTo("invalid-arg");
+            assertThat(answerTo("e: try [remove-each ['a] [] [true]] e/id")).isEqualTo("invalid-arg");
+        }
+
+        @Test
+        @DisplayName("and before a map is asked whether it has as many values as names")
+        void refusesNamesBeforeCountingThemAgainstAPair() {
+            assertThat(answerTo("e: try [foreach [k v 'w] #[a 1] [1]] reduce [e/id mold e/arg1]"))
+                    .isEqualTo(answerTo("reduce ['invalid-arg {'w}]"));
+            assertThat(answerTo("e: try [remove-each [k 'v] #[a 1] [true]] e/id")).isEqualTo("invalid-arg");
+        }
+
+        @Test
+        @DisplayName("and in a list a get-word was read from")
+        void refusesNamesInAListReadFromAWord() {
+            assertThat(answerTo("names: [a 'b] e: try [foreach :names [1 2] [1]] e/id")).isEqualTo("invalid-arg");
         }
 
         @Test

@@ -632,7 +632,7 @@ class WebScreenServerFromTheSourceTest {
                     handle-events [
                         name: 'watcher
                         priority: 90
-                        handler: func [event] [append seen event/type  event]
+                        handler: func [event] [append seen to word! event/type event]
                     ]""";
             interpreter.defineNewWordsIn(setUp);
             interpreter.run(setUp);

@@ -4,6 +4,7 @@ import org.jebol.domain.value.*;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -23,6 +24,12 @@ public final class Transcoder {
         int[] codepoints = source.codePoints().toArray();
         int begins = spans.get(from).from();
         return new String(codepoints, begins, spans.get(last).to() - begins);
+    }
+
+    public static Optional<Value> readDate(String written) {
+        byte[] octets = written.getBytes(StandardCharsets.UTF_8);
+        byte[] endingInZeros = Arrays.copyOf(octets, octets.length + SourceScanner.PADDING);
+        return new ScannedValues(endingInZeros, new LexicalClasses()).scanDate(0, octets.length);
     }
 
     public static List<SourceSpan> findTopLevelSpans(String source) {

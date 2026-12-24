@@ -16,5 +16,9 @@ public interface ValueOperation {
 
     long onWholeElements(long ours, long theirs);
 
+    default long onUnsignedElements(long ours, long theirs) {
+        return onWholeElements(ours, theirs);
+    }
+
     double onMeasuredElements(double ours, double theirs);
 }

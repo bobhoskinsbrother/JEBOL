@@ -1,7 +1,5 @@
 package org.jebol.domain.eval.actions;
 
-import org.jebol.domain.eval.Arithmetic;
-import org.jebol.domain.eval.Comparison;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.*;
 
@@ -14,6 +12,11 @@ public class ReverseAction extends DefaultNative implements ActionValue {
     @Override
     public String nativeName() {
         return "reverse";
+    }
+
+    @Override
+    public boolean refusesProtectedTarget() {
+        return true;
     }
 
     @Override
@@ -32,30 +35,18 @@ public class ReverseAction extends DefaultNative implements ActionValue {
         return (arguments, evaluator, context, refinements) -> {
             Optional<Value> limit = refinementArgument("part", 0, arguments, refinements);
             return switch (arguments.get(0)) {
-                case RebolSeries series when refinements.contains("part") ->
-                        series.reverseFront(frontLength(series, limit));
-                case TupleValue tuple -> tuple.reverseFront((int) Arithmetic.asMagnitude(
-                        limit.orElseGet(() -> IntegerValue.of(tuple.segmentCount()))));
+                case ImageValue picture -> refuseDatatype(picture);
+                case GobValue gob -> gob.reverseChildren();
+                case RebolSeries series -> reverseFront(series.clampToTail().measurePart(limit));
+                case TupleValue tuple -> tuple.reverseFront(
+                        limit.map(Int32::readPosition).orElseGet(tuple::segmentCount));
                 case PairValue pair -> pair.reversed();
-                case RebolSeries series -> series.reversedFromHere();
                 case Value anythingElse -> refuseArgument(anythingElse, "series");
             };
         };
     }
 
-    private int frontLength(RebolSeries series, Optional<Value> limit) {
-        return limit.map(asked -> Math.clamp(countHowMany(series, asked), 0, series.lengthFromHere()))
-                .orElse(series.lengthFromHere());
-    }
-
-    private long countHowMany(RebolSeries series, Value asked) {
-        return switch (asked) {
-            case IntegerValue(long magnitude) -> magnitude;
-            case DecimalValue fraction ->
-                    (long) Comparison.asDouble(fraction);
-            case RebolSeries upTo when upTo.datatype() == series.datatype()
-                    && upTo.sharesStorageWith(series) -> upTo.index() - series.index();
-            default -> throw Raised.of(EvaluationFailure.INVALID_PART, asked);
-        };
+    private Value reverseFront(SeriesPart part) {
+        return part.start().reverseFront(part.length());
     }
 }

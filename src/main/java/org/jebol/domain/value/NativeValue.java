@@ -50,6 +50,10 @@ public sealed interface NativeValue extends DeclaresParameters
         return false;
     }
 
+    default boolean refusesProtectedTarget() {
+        return false;
+    }
+
     default int countArity() {
         long base = parameters().stream()
                 .filter(parameter -> parameter.owningRefinement().isEmpty())

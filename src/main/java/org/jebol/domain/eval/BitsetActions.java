@@ -2,9 +2,6 @@ package org.jebol.domain.eval;
 
 import org.jebol.domain.value.*;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -24,8 +21,7 @@ public final class BitsetActions implements Actions {
     @Override
     public Value poke(Value position, Value written) {
         members.requireChangeable();
-        holdAllOf(position, readBit(written));
-        return members;
+        return hold(position, readBit(written));
     }
 
     private static boolean readBit(Value written) {
@@ -58,46 +54,36 @@ public final class BitsetActions implements Actions {
 
     @Override
     public Value append(Asked asked) {
-        return addBitsFrom(asked);
+        members.requireChangeable();
+        return hold(asked.given(), true);
     }
 
     @Override
     public Value insert(Asked asked) {
-        return addBitsFrom(asked);
+        return append(asked);
     }
 
-    private Value addBitsFrom(Asked asked) {
-        members.requireChangeable();
-        addAllOf(asked.given());
+    private Value hold(Value named, boolean wanted) {
+        if (!new NamedBits(named).writeInto(members, wanted != members.isComplemented())) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, named);
+        }
         return members;
     }
 
-    public boolean holds(Value asked, boolean anyWillDo, boolean eitherCaseWillDo) {
-        if (asked instanceof CharacterValue(int codepoint)) {
-            return eitherCaseWillDo
-                    ? members.holdsEitherCaseOf(codepoint)
-                    : members.holds(codepoint);
+    public void writeThroughPath(Value selector, Value written) {
+        members.requireChangeable();
+        boolean stored = written.isTruthy() != members.isComplemented();
+        if (!new NamedBits(selector).writeInto(members, stored)) {
+            throw Raised.of(EvaluationFailure.BAD_PATH_SET);
         }
-        if (asked instanceof IntegerValue(long magnitude)) {
-            return members.holds(findBitAsked(magnitude));
-        }
-        return holdsEachOf(collectCodePointsAskedAboutBy(asked), anyWillDo);
     }
 
-    public boolean holds(Value asked) {
-        return holds(asked, false, false);
+    public boolean holds(Value asked, boolean anyWillDo, boolean eitherCaseWillDo) {
+        return new NamedBits(asked).areHeldBy(members, anyWillDo, eitherCaseWillDo);
     }
 
     public Value pickForPath(Value selector) {
-        return LogicValue.of(holds(selector));
-    }
-
-    public void addAllOf(Value asked) {
-        members.holdAll(readWhatIsMeantBy(asked), true);
-    }
-
-    public void holdAllOf(Value asked, boolean wanted) {
-        members.holdAll(readWhatIsMeantBy(asked), wanted);
+        return LogicValue.of(holds(selector, false, false));
     }
 
     public Value remove(Set<String> refinements, Function<String, Value> argumentFor) {
@@ -107,20 +93,25 @@ public final class BitsetActions implements Actions {
             throw Raised.of(EvaluationFailure.BAD_REFINES);
         }
         if (byKey) {
-            members.clearAllDirectly(readWhatIsMeantBy(argumentFor.apply("key")));
-            return members;
+            return remove(argumentFor.apply("key"), NoneValue.none());
         }
         if (byPart) {
             Value range = argumentFor.apply("part");
             refuseWhatNamesNoRange(range);
-            members.clearAllDirectly(readWhatIsMeantBy(range));
-            return members;
+            return remove(range, range);
         }
         throw Raised.of(EvaluationFailure.MISSING_ARG);
     }
 
+    private Value remove(Value named, Value blamed) {
+        if (!new NamedBits(named).writeInto(members, false)) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, blamed);
+        }
+        return members;
+    }
+
     private static void refuseWhatNamesNoRange(Value range) {
-        boolean allowed = range instanceof AnyBlockValue
+        boolean allowed = range instanceof BlockValue
                 || range instanceof BinaryValue
                 || range instanceof CharacterValue
                 || range instanceof StringValue;
@@ -155,186 +146,10 @@ public final class BitsetActions implements Actions {
         return turned;
     }
 
-    private boolean holdsEachOf(int[] wanted, boolean anyWillDo) {
-        for (int point : wanted) {
-            if (members.holds(point) == anyWillDo) {
-                return anyWillDo;
-            }
-        }
-        return !anyWillDo;
-    }
-
     public static Value makeFrom(Value source) {
-        return switch (source) {
-            case AnyStringValue text ->
-                    BitsetValue.ofCharacters(text.text().codePoints().toArray());
-            case CharacterValue character -> BitsetValue.ofCharacters(character.codepoint());
-            case IntegerValue room -> BitsetValue.of(
-                    new byte[(findRoomAsked(room.magnitude()) + 7) / 8]);
-            case BinaryValue octets -> BitsetValue.of(octets.octetsFromHere());
-            case BitsetValue existing -> existing.duplicate();
-            case AnyBlockValue members -> fromBlock(members);
-            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, source);
-        };
-    }
-
-    public static BitsetValue readWhatIsMeantBy(Value source) {
-        if (source instanceof IntegerValue(long magnitude)) {
-            return BitsetValue.of(withBitSet(new byte[0], findBitAsked(magnitude)));
-        }
-        if (!(source instanceof CharacterValue || source instanceof AnyStringValue
-                || source instanceof BinaryValue || source instanceof AnyBlockValue)) {
-            throw Raised.of(EvaluationFailure.INVALID_TYPE, source.datatype());
-        }
-        return (BitsetValue) makeFrom(source);
-    }
-
-    private static Value fromBlock(AnyBlockValue written) {
-        List<Value> items = written.remaining();
-        boolean complemented = !items.isEmpty()
-                && Lists.first(items) instanceof WordValue word
-                && word.canonical().equals("not");
-        AnyBlockValue rest = complemented ? written.atIndex(written.index() + 1) : written;
-        BitsetValue set = BitsetValue.of(collectOctetsNamedBy(rest.remaining(), written));
-        return complemented ? set.complement() : set;
-    }
-
-    private static byte[] collectOctetsNamedBy(List<Value> specs, AnyBlockValue whole) {
-        byte[] octets = new byte[0];
-        for (int at = 0; at < specs.size(); at++) {
-            Value spec = specs.get(at);
-            if (spec instanceof WordValue word && word.canonical().equals("bits")) {
-                if (at + 1 >= specs.size()
-                        || !(specs.get(at + 1) instanceof BinaryValue held)) {
-                    throw Raised.of(EvaluationFailure.INVALID_ARG, whole);
-                }
-                octets = withOctetsSet(octets, held.octetsFromHere());
-                at++;
-            } else if (spec instanceof BinaryValue held) {
-                octets = withOctetsSet(octets, held.octetsFromHere());
-            } else if (spec instanceof AnyStringValue text) {
-                for (int point : text.text().codePoints().toArray()) {
-                    octets = withBitSet(octets, point);
-                }
-            } else if (spec instanceof CharacterValue || spec instanceof IntegerValue) {
-                int from = findBitAsked(codepointFrom(spec));
-                Value closing = spec;
-                if (at + 1 < specs.size()
-                        && specs.get(at + 1) instanceof AnyWordValue dash
-                        && dash.spelling().equals("-")) {
-                    closing = runEndAt(spec, specs, at + 2);
-                    at += 2;
-                }
-                int to = findBitAsked(codepointFrom(closing));
-                if (to < from) {
-                    throw Raised.of(EvaluationFailure.PAST_END, closing);
-                }
-                for (int point = from; point <= to; point++) {
-                    octets = withBitSet(octets, point);
-                }
-            } else {
-                throw Raised.of(EvaluationFailure.INVALID_ARG, whole);
-            }
-        }
-        return octets;
-    }
-
-    private static Value runEndAt(Value opening, List<Value> specs, int at) {
-        Value closing = at < specs.size() ? specs.get(at) : UnsetValue.unset();
-        if (opening.datatype() != closing.datatype()) {
-            throw Raised.of(EvaluationFailure.INVALID_ARG, closing);
-        }
-        return closing;
-    }
-
-    private static int[] collectCodePointsAskedAboutBy(Value asked) {
-        if (asked instanceof AnyStringValue text) {
-            return text.text().codePoints().toArray();
-        }
-        if (asked instanceof BinaryValue octets) {
-            byte[] bytes = octets.octetsFromHere();
-            int[] points = new int[bytes.length];
-            for (int at = 0; at < bytes.length; at++) {
-                points[at] = bytes[at] & 0xFF;
-            }
-            return points;
-        }
-        if (asked instanceof AnyBlockValue specs) {
-            int[] points = collectCodePointsIn(specs);
-            for (int point : points) {
-                findBitAsked(point);
-            }
-            return points;
-        }
-        throw Raised.of(EvaluationFailure.INVALID_TYPE, asked.datatype());
-    }
-
-    private static int[] collectCodePointsIn(AnyBlockValue written) {
-        List<Value> items = written.remaining();
-        List<Integer> points = new ArrayList<>();
-        for (int at = 0; at < items.size(); at++) {
-            boolean isRange = at + 2 < items.size()
-                    && items.get(at + 1) instanceof AnyWordValue dash
-                    && dash.spelling().equals("-");
-            if (isRange) {
-                int from = codepointFrom(items.get(at));
-                int to = codepointFrom(items.get(at + 2));
-                for (int point = from; point <= to; point++) {
-                    points.add(point);
-                }
-                at += 2;
-                continue;
-            }
-            if (items.get(at) instanceof CharacterValue
-                    || items.get(at) instanceof IntegerValue) {
-                points.add(codepointFrom(items.get(at)));
-            } else if (items.get(at) instanceof AnyStringValue text) {
-                text.text().codePoints().forEach(points::add);
-            }
-        }
-        return points.stream().mapToInt(Integer::intValue).toArray();
-    }
-
-    private static int codepointFrom(Value value) {
-        return value instanceof CharacterValue(int codepoint)
-                ? codepoint
-                : (int) Comparison.asDouble(value);
-    }
-
-    private static final int MOST_BITS_ALLOWED = 0x0FFFFFFF;
-
-    static int findBitAsked(long codepoint) {
-        if (codepoint < 0 || codepoint > Integer.MAX_VALUE) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, IntegerValue.of(codepoint));
-        }
-        return (int) codepoint;
-    }
-
-    private static int findRoomAsked(long bits) {
-        int asked = findBitAsked(bits);
-        if (asked > MOST_BITS_ALLOWED) {
-            throw Raised.of(EvaluationFailure.INVALID_ARG, IntegerValue.of(bits));
-        }
-        return asked;
-    }
-
-    private static byte[] withBitSet(byte[] octets, int point) {
-        int reaching = point / 8 + 1;
-        byte[] grown = octets.length >= reaching
-                ? octets
-                : Arrays.copyOf(octets, reaching);
-        grown[point / 8] |= (byte) (0x80 >> (point % 8));
-        return grown;
-    }
-
-    private static byte[] withOctetsSet(byte[] octets, byte[] more) {
-        byte[] grown = octets.length >= more.length
-                ? octets
-                : Arrays.copyOf(octets, more.length);
-        for (int at = 0; at < more.length; at++) {
-            grown[at] |= more[at];
-        }
-        return grown;
+        return source instanceof BitsetValue existing
+                ? existing.duplicate()
+                : new NamedBits(source).makeSet();
     }
 
     public static BitsetValue collectCharactersIn(String characters) {
@@ -342,11 +157,9 @@ public final class BitsetActions implements Actions {
     }
 
     public static BitsetValue characterRange(int from, int to) {
-        int[] codes = new int[to - from + 1];
-        for (int at = 0; at < codes.length; at++) {
-            codes[at] = from + at;
-        }
-        return BitsetValue.ofCharacters(codes);
+        BitsetValue run = BitsetValue.of(new byte[0]);
+        run.storeRun(from, to, true);
+        return run;
     }
 
     public static BitsetValue lettersOfBothCases() {

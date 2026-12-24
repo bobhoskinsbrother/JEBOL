@@ -35,7 +35,7 @@ public class ShiftNative extends ArithmeticNative {
     }
 
     private long shiftBits(long value, long places) {
-        if (Math.abs(places) >= Long.SIZE) {
+        if (places >= Long.SIZE || places <= -Long.SIZE) {
             return 0;
         }
         return places >= 0 ? value << places : value >>> -places;
@@ -43,8 +43,7 @@ public class ShiftNative extends ArithmeticNative {
 
     private long shiftKeepingSign(long value, long places) {
         if (places < 0) {
-            long rightwards = -places;
-            return rightwards >= Long.SIZE ? value >> (Long.SIZE - 1) : value >> rightwards;
+            return places <= -Long.SIZE ? value >> (Long.SIZE - 1) : value >> -places;
         }
         if (places >= Long.SIZE) {
             if (value != 0) {

@@ -45,10 +45,11 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
 
         @Override
         public Value makeFrom(Value spec, Maker maker) {
-            if (!(spec instanceof AnyBlockValue given)) {
+            if (!(spec instanceof BlockValue given)) {
                 throw refuse(spec);
             }
-            return StructValue.of(layOutBy(given, maker));
+            StructSpec laidOut = layOutBy(given, maker);
+            return allocateWithinHost(() -> StructValue.of(laidOut));
         }
 
         @Override
@@ -81,7 +82,7 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
     }
 
     public static StructValue of(StructSpec spec) {
-        return new StructValue(spec, new StructData(spec.size()), 0);
+        return new StructValue(spec, new StructData(spec.countBytesReached()), 0);
     }
 
     /** How many bytes this struct occupies, which is what LENGTH? answers. */
@@ -191,9 +192,6 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
                 data.putLiveValueAt(at, word);
             }
             case StructFieldType.Numeric number -> {
-                if (!(written instanceof IntegerValue) && !(written instanceof AnyDecimalValue)) {
-                    throw refuseType(written);
-                }
                 data.writeNumberAt(at, number.kind(), narrowFor(number.kind(), written));
             }
             case StructFieldType.Nested inside -> writeInnerStruct(inside, at, written);
@@ -201,13 +199,19 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
     }
 
     private static long narrowFor(VectorKind kind, Value written) {
-        return kind.encodeForStorage(written);
+        return switch (written) {
+            case IntegerValue whole -> kind.encodeForStorage(whole);
+            case DecimalValue fraction when !kind.measures() -> kind.encodeForStorage(
+                    IntegerValue.of(VectorKind.cutToUnsignedWholeNumber(fraction.quantity())));
+            case DecimalValue fraction -> kind.encodeForStorage(fraction);
+            default -> throw refuseType(written);
+        };
     }
 
     private void writeInnerStruct(StructFieldType.Nested inside, int at, Value written) {
         StructValue there = new StructValue(inside.spec(), data, at);
-        if (written instanceof AnyBlockValue initial) {
-            there.initialiseFrom(initial);
+        if (written instanceof BlockValue initial) {
+            there.startWith(initial);
             return;
         }
         if (written instanceof StructValue given
@@ -236,31 +240,48 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
             writeElement(field, 0, written);
             return;
         }
+        writeElementsFrom(field, written);
+    }
+
+    public void assignField(StructField field, Value written) {
+        if (!field.isArray()) {
+            writeElement(field, 0, written);
+            return;
+        }
         if (written instanceof VectorValue given) {
             writeWholeArrayFrom(field, given);
             return;
         }
-        if (!(written instanceof AnyBlockValue given)
-                || given.remaining().size() != field.dimension()) {
+        writeElementsFrom(field, written);
+    }
+
+    private void writeElementsFrom(StructField field, Value written) {
+        if (!(written instanceof BlockValue given)
+                || given.lengthFromHere() != field.dimension()) {
             throw StructLayoutRefused.refuseField(written,
                     "the field " + field.name() + " holds " + field.dimension()
                             + " values and takes a block of exactly that many");
         }
-        List<Value> each = given.remaining();
         for (int element = 0; element < field.dimension(); element++) {
-            writeElement(field, element, each.get(element));
+            writeElement(field, element, given.storage().at(element + 1));
         }
     }
 
     private void writeWholeArrayFrom(StructField field, VectorValue given) {
-        if (!(field.type() instanceof StructFieldType.Numeric(VectorKind kind))
+        boolean isHeldAsBytes = switch (field.type()) {
+            case StructFieldType.Numeric ignored -> true;
+            case StructFieldType.Nested inside -> !inside.spec().holdsLiveValue();
+            case StructFieldType.NamedWord ignored -> false;
+            case StructFieldType.LiveValue ignored -> false;
+        };
+        if (!isHeldAsBytes
                 || given.lengthFromHere() != field.dimension()
-                || given.storage().kind().bytes() != kind.bytes()) {
+                || given.storage().kind().bytes() != field.type().size()) {
             throw StructLayoutRefused.refuseField(given,
                     "the field " + field.name() + " takes " + field.dimension()
                             + " values of its own width and this vector is not that");
         }
-        data.write(addressOf(field, 0), given.readOctetsFromHere(), field.width());
+        data.write(addressOf(field, 0), given.readOctetsFromHere(), (int) field.width());
     }
 
     /**
@@ -354,7 +375,7 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
     }
 
     public StructValue changeBy(Value given) {
-        if (given instanceof AnyBlockValue written) {
+        if (given instanceof BlockValue written) {
             startWith(written);
             return this;
         }
@@ -381,7 +402,8 @@ public record StructValue(StructSpec spec, StructData data, int offset) implemen
 
     /** COPY: the same layout over bytes of its own. */
     public StructValue separateCopy() {
-        return new StructValue(spec, data.copyOf(offset, spec.size()), 0);
+        return new StructValue(spec,
+                data.copyOf(offset, spec.size(), spec.countBytesReached()), 0);
     }
 
     /**

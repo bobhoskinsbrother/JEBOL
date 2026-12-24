@@ -3,6 +3,7 @@ package org.jebol.domain.eval.actions;
 import org.jebol.domain.eval.Arithmetic;
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.PortValue;
 import org.jebol.domain.value.RebolSeries;
@@ -12,7 +13,7 @@ import java.util.List;
 
 public class SkipAction extends SeriesOrFileAction {
 
-    private static final boolean COUNTING_FROM_NOUGHT = false;
+    private static final boolean ROWS_COUNT_FROM_NOUGHT = false;
 
     public SkipAction(GrantedServices granted) {
         super(granted);
@@ -36,10 +37,14 @@ public class SkipAction extends SeriesOrFileAction {
             return switch (arguments.get(0)) {
                 case PortValue port when port.isAFile() -> findFileBehind(port, evaluator)
                         .moveBy((long) Arithmetic.asMagnitude(offset));
-                case RebolSeries series -> series.skip(
-                        series.findPositionNamedBy(offset, COUNTING_FROM_NOUGHT));
+                case RebolSeries series -> series.skip(countStepsAlong(series, offset));
                 case Value anythingElse -> refuseDatatype(anythingElse);
             };
         };
+    }
+
+    private long countStepsAlong(RebolSeries series, Value offset) {
+        long steps = series.countStepsTo(offset, ROWS_COUNT_FROM_NOUGHT);
+        return offset instanceof LogicValue ? steps - 1 : steps;
     }
 }

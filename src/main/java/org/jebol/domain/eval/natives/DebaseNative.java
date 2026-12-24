@@ -44,17 +44,18 @@ public class DebaseNative extends BinaryBaseNative {
             if (refinements.contains("part") && text.isEmpty()) {
                 return BinaryValue.ofBytes(new byte[0]);
             }
-            int base = readKnownBase(arguments);
+            int base = readKnownBase(arguments, refinements);
             try {
                 return BinaryValue.ofBytes(encodings.debase(text, base, refinements.contains("url")));
             } catch (IllegalArgumentException malformed) {
-                throw Raised.of(EvaluationFailure.INVALID_DATA, value);
+                throw Raised.of(EvaluationFailure.INVALID_DATA, startOfPart(value, arguments, refinements));
             }
         };
     }
 
     @Override
-    Raised refuseUnknownBase(List<Value> arguments) {
-        return Raised.of(EvaluationFailure.INVALID_DATA, arguments.get(0));
+    Raised refuseUnknownBase(List<Value> arguments, Set<String> refinements) {
+        return Raised.of(EvaluationFailure.INVALID_DATA,
+                startOfPart(arguments.get(0), arguments, refinements));
     }
 }

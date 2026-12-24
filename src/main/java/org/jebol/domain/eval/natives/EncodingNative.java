@@ -154,8 +154,17 @@ public abstract class EncodingNative extends DefaultNative {
         if (!(value instanceof RebolSeries positioned)) {
             return "";
         }
-        int reachedBack = (int) Math.min(count, positioned.index() - 1);
-        String whole = textOf(positioned.atIndex(positioned.index() - reachedBack));
-        return whole.substring(0, Math.min(reachedBack, whole.length()));
+        RebolSeries start = moveBack(positioned, count);
+        String whole = textOf(start);
+        return whole.substring(0, Math.min(positioned.index() - start.index(), whole.length()));
+    }
+
+    private RebolSeries moveBack(RebolSeries positioned, long count) {
+        return positioned.atIndex((int) Math.max(1, positioned.index() - count));
+    }
+
+    protected Value startOfPart(Value value, List<Value> arguments, Set<String> refinements) {
+        long asked = countHowManyWanted(value, arguments, refinements).orElse(0L);
+        return asked < 0 && value instanceof RebolSeries positioned ? moveBack(positioned, -asked) : value;
     }
 }

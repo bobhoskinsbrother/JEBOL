@@ -10,7 +10,7 @@ import java.util.function.Consumer;
 
 public final class SeriesChange {
 
-    private static final int EVERY_ONE = -1;
+    private static final int ONCE = 1;
 
     private final Value replacement;
     private final Set<String> refinements;
@@ -22,7 +22,6 @@ public final class SeriesChange {
         this.replacement = replacement;
         this.refinements = refinements;
         this.part = part;
-        dup.ifPresent(Asked::refuseCountPastInteger);
         this.dup = dup;
     }
 
@@ -40,6 +39,7 @@ public final class SeriesChange {
             gob.storage().insertChild(gob.index(), child);
             return gob.atIndex(gob.index() + 1);
         }
+        dup.ifPresent(Asked::refuseWholeNumberPastInteger);
         if (part.isPresent() && subject instanceof RebolSeries stranded) {
             return replaceAcrossPart(stranded, part.get());
         }
@@ -54,7 +54,7 @@ public final class SeriesChange {
     }
 
     private Contribution contribution() {
-        return Contribution.of(replacement, Optional.empty(), refinements.contains("only"), dup);
+        return Contribution.of(replacement, Optional.empty(), refinements.contains("only"), countRepetitions());
     }
 
     private Value replaceAcrossPart(RebolSeries stranded, Value limit) {
@@ -62,16 +62,11 @@ public final class SeriesChange {
         if (contribution.isRefused()) {
             return stranded.clampToTail();
         }
-        long taking = stranded.countUpTo(limit);
+        SeriesPart replaced = stranded.clampToTail().partUpTo(limit);
         Consumer<RebolSeries> insertion = prepareInsertion(stranded, contribution);
-        RebolSeries series = stranded.clampToTail();
-        if (taking < 0) {
-            long back = Math.min(-taking, series.index() - 1L);
-            series = series.atIndex((int) (series.index() - back));
-            taking = back;
-        }
+        RebolSeries series = replaced.start().clampToTail();
         Actions.of(series).orElseThrow()
-                .takeOutFrom(series.index(), (int) Math.min(taking, series.lengthFromHere()));
+                .takeOutFrom(series.index(), Math.min(replaced.length(), series.lengthFromHere()));
         int before = series.storageLength();
         insertion.accept(series.clampToTail());
         return series.atIndex(series.index() + series.storageLength() - before);
@@ -98,9 +93,7 @@ public final class SeriesChange {
 
     private Value overwrite(VectorValue vector) {
         List<Long> numbers = encodeNumbersAdded(vector);
-        int asked = refinements.contains("part") ? partCount() : numbers.size();
-        int removing = Math.max(0, Math.min(asked, vector.lengthFromHere()));
-        vector.storage().removeFrom(vector.index(), removing);
+        vector.storage().removeFrom(vector.index(), Math.min(numbers.size(), vector.lengthFromHere()));
         vector.storage().insertAllAt(vector.index(), numbers);
         return vector.atIndex(vector.index() + numbers.size());
     }
@@ -148,26 +141,17 @@ public final class SeriesChange {
     }
 
     private List<Value> collectNumbersAdded(VectorValue vector) {
-        List<Value> once = vector.kind().collectNumbersContributedBy(replacement);
-        long rounds = dup.map(Value::asCountOfRepetitions).orElse(1L);
+        List<Value> once = vector.kind().collectNumbersContributedBy(replacement, Optional.empty());
+        int rounds = countRepetitions();
         List<Value> added = new ArrayList<>();
-        for (long round = 0; round < rounds; round++) {
+        for (int round = 0; round < rounds; round++) {
             added.addAll(once);
         }
         return added;
     }
 
-    private int partCount() {
-        Value limit = part.orElseGet(NoneValue::none);
-        if (limit instanceof IntegerValue(long magnitude)) {
-            return (int) magnitude;
-        }
-        if (limit instanceof RebolSeries upTo
-                && replacement instanceof RebolSeries from
-                && from.sharesStorageWith(upTo)) {
-            return Math.abs(upTo.index() - from.index());
-        }
-        return EVERY_ONE;
+    private int countRepetitions() {
+        return dup.map(Int32::read).orElse(ONCE);
     }
 
     private void refuseGobChangeRefinements() {

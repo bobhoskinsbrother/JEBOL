@@ -160,7 +160,7 @@ class AScriptShowsANotificationAndHearsItTest {
         private static final String LISTEN = """
                 heard: copy []
                 n: open notification://
-                n/awake: func [event] [append heard reduce [event/type event/data] false]
+                n/awake: func [event] [append heard reduce [to word! event/type event/data] false]
                 """;
 
         @Test

@@ -55,7 +55,11 @@ public class ApplyNative extends DefaultNative {
             supplied.addAll(asWritten ? unread.remaining() : evaluator.evaluateEachOrRaise(unread, context));
             if (callee instanceof NativeValue builtIn
                     && !builtIn.refinementsDeclaredApart().isEmpty()) {
-                return applyWithRefinements(builtIn, supplied, given, evaluator);
+                Value produced = applyWithRefinements(builtIn, supplied, given, evaluator);
+                if (isDo(builtIn) && !supplied.isEmpty()) {
+                    evaluator.callResultAsDoWould(Lists.first(supplied));
+                }
+                return produced;
             }
             return evaluator.applyFromBlock(callee, takeExactlyAsManyAsItTakes(callee, supplied), given);
         };
@@ -101,7 +105,7 @@ public class ApplyNative extends DefaultNative {
             if (word instanceof RefinementValue marker) {
                 reading = Optional.of(marker.canonical());
                 belongingTo.putIfAbsent(marker.canonical(), new ArrayList<>());
-                if (next.isTruthy()) {
+                if (next.isTruthy() || next instanceof UnsetValue) {
                     asked.add(marker.canonical());
                 }
             } else if (reading.isEmpty()) {

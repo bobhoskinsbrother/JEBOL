@@ -27,4 +27,8 @@ public final class LoopSignal extends RuntimeException {
     public Value answer() {
         return answer;
     }
+
+    public boolean carriesAnswer() {
+        return this != BREAK;
+    }
 }

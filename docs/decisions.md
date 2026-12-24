@@ -1037,11 +1037,6 @@ language. Writing any of the six scheme registrations in Java would be a second
 implementation of a rule REBOL already states once. A missing one is a broken
 build rather than something a script did.
 
-**RESIZE samples the nearest pixel.** The C offers a choice of filters, named in
-`system/catalog/filters`, and defaults to Lanczos. Choosing between them changes
-how a shrunken photograph looks; it does not change what RESIZE is, and nothing
-here can yet ask for one.
-
 **MD4 and RIPEMD-160 are text out, because the catalogue lists them and
 `java.security` has not got them.** The shipped jar takes no dependencies, so the
 alternative to writing them is not offering them, and a name in

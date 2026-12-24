@@ -2,14 +2,14 @@ package org.jebol.domain.value;
 
 public abstract class ProtectableStorage {
 
-    private boolean isProtected;
+    private Protection protection = Protection.OPEN;
 
     public boolean isProtected() {
-        return isProtected;
+        return protection.refusesChange();
     }
 
-    public void protectFromChange(boolean protectedNow) {
-        this.isProtected = protectedNow;
+    public void changeProtection(Protection wanted) {
+        this.protection = protection.changeTo(wanted);
     }
 
     private long changesAdmitted;
@@ -19,9 +19,13 @@ public abstract class ProtectableStorage {
     }
 
     protected void admitChange() {
-        if (isProtected) {
+        if (isProtected()) {
             throw new ProtectedFromChange();
         }
+        countChange();
+    }
+
+    protected void countChange() {
         changesAdmitted++;
     }
 }

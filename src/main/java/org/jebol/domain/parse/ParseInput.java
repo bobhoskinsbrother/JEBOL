@@ -12,6 +12,8 @@ import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.CharacterValue;
 import org.jebol.domain.value.Datatype;
 import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.GobValue;
+import org.jebol.domain.value.ImageValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.LitPathValue;
 import org.jebol.domain.value.LitWordValue;
@@ -22,9 +24,12 @@ import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
 import org.jebol.domain.value.TagValue;
 import org.jebol.domain.value.TypesetValue;
+import org.jebol.domain.value.UnicodeCases;
 import org.jebol.domain.value.Value;
+import org.jebol.domain.value.VectorValue;
 import org.jebol.domain.value.WordValue;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -37,6 +42,9 @@ final class ParseInput {
 
     private static final int LARGEST_OCTET = 0xFF;
 
+    private static final int DESCRIBED_AT_MOST = 60;
+
+    private final RebolSeries given;
     private RebolSeries source;
     private List<Value> items = List.of();
     private int[] codePoints = new int[0];
@@ -44,14 +52,21 @@ final class ParseInput {
     private boolean mindingCase;
 
     ParseInput(Value given, boolean mindingCase) {
+        this.given = canBeWalked(given) ? (RebolSeries) given : BlockValue.of(List.of(given));
         this.mindingCase = mindingCase;
-        moveTo(asWalkable(given));
+        moveTo(this.given);
     }
 
-    private static RebolSeries asWalkable(Value given) {
-        return given instanceof AnyStringValue || given instanceof BinaryValue || given instanceof AnyBlockValue
-                ? (RebolSeries) given
-                : BlockValue.of(List.of(given));
+    static boolean canBeWalked(Value held) {
+        return held instanceof RebolSeries && !(held instanceof GobValue);
+    }
+
+    boolean reachesEndOfGiven(int position) {
+        return position >= given.storageLength();
+    }
+
+    boolean endsGivenAt(int position) {
+        return position == given.storageLength();
     }
 
     int moveTo(RebolSeries series) {
@@ -76,6 +91,10 @@ final class ParseInput {
         return source instanceof BinaryValue;
     }
 
+    boolean isText() {
+        return source instanceof AnyStringValue;
+    }
+
     int length() {
         return isBlock() ? items.size() : codePoints.length;
     }
@@ -88,6 +107,15 @@ final class ParseInput {
         return items.get(index);
     }
 
+    String describeFrom(int index) {
+        if (index >= length()) {
+            return "";
+        }
+        return isBlock()
+                ? Molder.moldFlat(itemAt(index))
+                : new String(codePoints, index, Math.min(length() - index, DESCRIBED_AT_MOST));
+    }
+
     RebolSeries seriesAt(int index) {
         return source.atIndex(index + 1);
     }
@@ -96,7 +124,7 @@ final class ParseInput {
         if (source instanceof AnyBlockValue block) {
             items = new ArrayList<>(block.atIndex(1).remaining());
         } else {
-            codePoints = codepointsFrom(source.atIndex(1));
+            codePoints = SeriesAsCharacters.read(source);
         }
         changesRead = countChangesAdmitted();
     }
@@ -111,6 +139,8 @@ final class ParseInput {
         return switch (source) {
             case AnyBlockValue block -> block.storage().changesAdmitted();
             case AnyStringValue text -> text.storage().changesAdmitted();
+            case VectorValue numbers -> numbers.storage().changesAdmitted();
+            case ImageValue picture -> picture.storage().changesAdmitted();
             default -> ((BinaryValue) source).storage().changesAdmitted();
         };
     }
@@ -200,14 +230,21 @@ final class ParseInput {
         if (!(rule instanceof AnyStringValue || rule instanceof BinaryValue || rule instanceof CharacterValue)) {
             throw Raised.of(EvaluationFailure.PARSE_RULE, rule);
         }
+        if (rule instanceof CharacterValue(int wanted)) {
+            return hasSameCapital(codePoints[index], wanted) ? index + 1 : NO_MATCH;
+        }
         int[] wanted = readCodepoints(rule);
         return wanted.length > 0 && holdsRunAt(wanted, index) ? index + wanted.length : NO_MATCH;
     }
 
+    private boolean hasSameCapital(int one, int other) {
+        return one == other || !mindingCase && UnicodeCases.TABLES.haveSameCapital(one, other);
+    }
+
     private boolean holdsFoldingCase(BitsetValue members, int character) {
         return members.holds(character)
-                || !mindingCase && (members.holds(Character.toLowerCase(character))
-                        || members.holds(Character.toUpperCase(character)));
+                || !mindingCase && (members.holds(UnicodeCases.TABLES.toLower(character))
+                        || members.holds(UnicodeCases.TABLES.toUpper(character)));
     }
 
     private boolean holdsRunAt(int[] wanted, int from) {
@@ -223,7 +260,7 @@ final class ParseInput {
     }
 
     private boolean isSameLetter(int one, int other) {
-        return one == other || !mindingCase && Character.toLowerCase(one) == Character.toLowerCase(other);
+        return one == other || !mindingCase && UnicodeCases.TABLES.areAlike(one, other);
     }
 
     private static int[] readCodepoints(Value value) {
@@ -285,7 +322,15 @@ final class ParseInput {
         if (target instanceof IntegerValue(long wanted)) {
             return Optional.of(codePoints[index] == wanted ? index + 1 : NO_MATCH);
         }
-        return Optional.of(isBinary() ? matchOctetsExactlyAt(index, target) : matchTextAt(index, target));
+        if (isBinary()) {
+            return Optional.of(matchOctetsExactlyAt(index, target));
+        }
+        return Optional.of(startsWithSameCapital(index, target) ? matchTextAt(index, target) : NO_MATCH);
+    }
+
+    private boolean startsWithSameCapital(int index, Value target) {
+        return !(target instanceof AnyStringValue text) || text instanceof TagValue || text.lengthFromHere() == 0
+                || hasSameCapital(codePoints[index], text.storage().at(text.index()));
     }
 
     private int matchOctetsExactlyAt(int index, Value target) {
@@ -317,9 +362,7 @@ final class ParseInput {
         if (source instanceof AnyStringValue text) {
             return text.wrap(new String(codePoints, from, to - from));
         }
-        int[] octets = new int[to - from];
-        System.arraycopy(codePoints, from, octets, 0, octets.length);
-        return BinaryValue.of(octets);
+        return source.atIndex(from + 1).copyFront(to - from, false, Set.of());
     }
 
     Value firstItemBetween(int from, int to) {
@@ -352,15 +395,26 @@ final class ParseInput {
         switch (source) {
             case AnyBlockValue block -> block.storage().removeFrom(from + 1, to - from);
             case AnyStringValue text -> text.storage().removeFrom(from + 1, to - from);
+            case VectorValue numbers -> numbers.storage().removeFrom(from + 1, to - from);
+            case ImageValue picture -> picture.storage().removeFrom(from + 1, to - from);
             default -> ((BinaryValue) source).storage().removeFrom(from + 1, to - from);
         }
         readSource();
     }
 
-    int insertAt(int index, Value added, boolean whole) {
+    int replaceBetween(int from, int to, Value added, boolean whole) {
+        if (source instanceof ImageValue picture) {
+            throw Raised.cannotUseAction(picture, "insert");
+        }
+        removeBetween(from, to);
+        return insertAt(from, added, whole);
+    }
+
+    private int insertAt(int index, Value added, boolean whole) {
         int after = index + switch (source) {
             case AnyBlockValue block -> insertItems(block, index, added, whole);
             case AnyStringValue text -> insertCharacters(text, index, added);
+            case VectorValue numbers -> insertTextAsNumbers(numbers, index, added);
             default -> insertOctets((BinaryValue) source, index, added);
         };
         readSource();
@@ -368,7 +422,7 @@ final class ParseInput {
     }
 
     private static int insertItems(AnyBlockValue block, int index, Value added, boolean whole) {
-        List<Value> putting = !whole && added instanceof BlockValue spread
+        List<Value> putting = !whole && added instanceof AnyBlockValue spread
                 ? List.copyOf(spread.remaining())
                 : List.of(added);
         if (!putting.isEmpty()) {
@@ -378,9 +432,18 @@ final class ParseInput {
     }
 
     private static int insertCharacters(AnyStringValue text, int index, Value added) {
-        int[] characters = SeriesContents.collectCharactersContributedBy(added);
+        int[] characters = SeriesContents.formContribution(added).codePoints().toArray();
         text.storage().insertAllAt(index + 1, characters);
         return characters.length;
+    }
+
+    private static int insertTextAsNumbers(VectorValue numbers, int index, Value added) {
+        List<Long> elements = new ArrayList<>();
+        for (byte octet : SeriesContents.formContribution(added).getBytes(StandardCharsets.UTF_8)) {
+            elements.add(numbers.kind().store(Byte.toUnsignedLong(octet)));
+        }
+        numbers.storage().insertAllAt(index + 1, elements);
+        return elements.size();
     }
 
     private static int insertOctets(BinaryValue bytes, int index, Value added) {

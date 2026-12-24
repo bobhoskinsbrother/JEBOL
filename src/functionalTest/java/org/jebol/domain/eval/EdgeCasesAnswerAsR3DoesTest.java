@@ -24,13 +24,17 @@ class EdgeCasesAnswerAsR3DoesTest {
 
     private static final String R3_ANSWERS = "/org/jebol/edge-cases-as-r3-answers.tsv";
 
-    private static final int EXPECTED_CASES = 3168;
+    private static final int EXPECTED_CASES = 16523;
 
     private record EdgeCase(String title, String source, String answer) {
 
         static EdgeCase read(String line) {
             String[] columns = line.split("\t", 3);
             return new EdgeCase(columns[0], columns[1], columns[2]);
+        }
+
+        boolean protectsWordsLaterCasesUse() {
+            return source.contains("protect");
         }
     }
 
@@ -39,8 +43,8 @@ class EdgeCasesAnswerAsR3DoesTest {
                 molded: func [error field /local text] [
                     either error? try [text: mold/flat get in error field] ["<unmoldable>"] [text]
                 ]
-                case: {%s}
-                set/any 'r try [do case]
+                edge-case: {%s}
+                set/any 'r try [do edge-case]
                 either error? :r [
                     ajoin [
                         r/type "/" r/id " " molded r 'arg1 " " molded r 'arg2 " " molded r 'arg3
@@ -48,7 +52,7 @@ class EdgeCasesAnswerAsR3DoesTest {
                         " in " mold/flat either find r/where 'try [copy/part r/where find r/where 'try] [r/where]
                     ]
                 ] [either unset? :r ["unset"] [mold/flat :r]]
-                """, source);
+                """, source.replace("^", "^^"));
         interpreter.defineNewWordsIn(asked);
         return Molder.form(interpreter.run(asked).value()).replaceAll("#\\(struct! \\d+", "#(struct! ID");
     }
@@ -68,10 +72,15 @@ class EdgeCasesAnswerAsR3DoesTest {
         Map<String, List<EdgeCase>> subjects = readR3Answers();
         assertThat(subjects.values().stream().mapToInt(List::size).sum()).isEqualTo(EXPECTED_CASES);
         return subjects.entrySet().stream().map(subject -> {
-            Interpreter interpreter = AnInterpreter.create();
+            Interpreter shared = AnInterpreter.create();
             return DynamicContainer.dynamicContainer(subject.getKey(), subject.getValue().stream()
                     .map(edge -> DynamicTest.dynamicTest(edge.source(),
-                            () -> assertThat(answerTo(interpreter, edge.source())).isEqualTo(edge.answer()))));
+                            () -> assertThat(answerTo(chooseInterpreter(edge, shared), edge.source()))
+                                    .isEqualTo(edge.answer()))));
         });
+    }
+
+    private static Interpreter chooseInterpreter(EdgeCase edge, Interpreter shared) {
+        return edge.protectsWordsLaterCasesUse() ? AnInterpreter.create() : shared;
     }
 }

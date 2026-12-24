@@ -8,9 +8,6 @@ public final class ContextSlot implements Slot {
 
     private Value value = UnsetValue.unset();
     private boolean protectedFromAssignment;
-
-    private boolean locked;
-
     private boolean hidden;
 
     ContextSlot(Context context, String spelling, String canonical) {
@@ -44,10 +41,7 @@ public final class ContextSlot implements Slot {
 
     @Override
     public void setValue(Value replacement) {
-        if (replacement == null) {
-            throw new IllegalArgumentException(
-                    "a slot holds unset, never null: use UnsetValue.unset()");
-        }
+        requireValue(replacement);
         if (protectedFromAssignment) {
             throw new SlotIsProtected(spelling);
         }
@@ -55,38 +49,29 @@ public final class ContextSlot implements Slot {
     }
 
     public void setBeneathAnyProtection(Value replacement) {
+        requireValue(replacement);
+        this.value = replacement;
+    }
+
+    private static void requireValue(Value replacement) {
         if (replacement == null) {
             throw new IllegalArgumentException(
                     "a slot holds unset, never null: use UnsetValue.unset()");
         }
-        this.value = replacement;
     }
 
     public boolean isProtected() {
         return protectedFromAssignment;
     }
 
-    public void protectFromAssignment() {
-        this.protectedFromAssignment = true;
+    public void requireAssignable() {
+        if (protectedFromAssignment) {
+            throw Raised.of(EvaluationFailure.LOCKED_WORD, SetWordValue.of(spelling));
+        }
     }
 
-    /**
-     * Protects this slot for good, so nothing can release it again.
-     *
-     * <p>PROTECT/LOCK in the C, whose comment on the releasing side is the
-     * whole of the difference: "unprotect series only when not locked (using
-     * protect/permanently)". Rebol's own mezz-logger.reb ends with
-     * {@code protect/words/lock 'log-levels}, so that a script cannot quietly
-     * turn the logging levels back into something writable.
-     */
-    public void protectForGood() {
-        this.protectedFromAssignment = true;
-        this.locked = true;
-    }
-
-    /** Whether protection on this slot can no longer be released. */
-    public boolean isLocked() {
-        return locked;
+    public void protectFromAssignment(boolean refusing) {
+        this.protectedFromAssignment = refusing;
     }
 
     /**
@@ -97,23 +82,13 @@ public final class ContextSlot implements Slot {
         return hidden;
     }
 
-    /** Conceals this field, or reveals it again. */
-    public void hide(boolean concealed) {
-        this.hidden = concealed;
+    public void hide() {
+        this.hidden = true;
     }
 
-    /**
-     * Releases the protection, unless it was locked.
-     *
-     * <p>UNPROTECT on a locked slot changes nothing rather than refusing, and
-     * that is what the C does: it tests {@code IS_LOCK_SERIES} and skips the
-     * release.
-     */
-    public void allowAssignment() {
-        if (locked) {
-            return;
-        }
-        this.protectedFromAssignment = false;
+    public void copyGuards(ContextSlot original) {
+        this.protectedFromAssignment = original.protectedFromAssignment;
+        this.hidden = original.hidden;
     }
 
     public boolean holdsUnset() {

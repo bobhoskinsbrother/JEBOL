@@ -7,6 +7,7 @@ import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.Raised;
+import org.jebol.domain.value.SeriesPart;
 import org.jebol.domain.value.Value;
 
 import java.util.List;
@@ -44,18 +45,22 @@ public class SwapEndianNative extends EncodingNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             BinaryValue bytes = (BinaryValue) arguments.get(0);
-            int width = readWidthItSwaps(refinementArgument("width", 0, arguments, refinements)
-                    .orElse(TWO_BYTES_UNLESS_ASKED));
-            byte[] octets = bytes.octetsFromHere();
-            int reach = refinementArgument("part", 0, arguments, refinements)
-                    .map(asked -> (int) Math.max(0, Math.min(octets.length, bytes.countUpTo(asked))))
-                    .orElse(octets.length);
-            encodings.swapEndian(octets, reach - reach % width, width);
-            for (int at = 0; at < octets.length; at++) {
-                bytes.storage().set(bytes.index() + at, octets[at] & 0xFF);
+            SeriesPart part = bytes.measurePart(refinementArgument("part", 0, arguments, refinements));
+            if (part.length() > 0) {
+                swapFront(bytes, part.length(), readWidthItSwaps(
+                        refinementArgument("width", 0, arguments, refinements).orElse(TWO_BYTES_UNLESS_ASKED)));
             }
-            return bytes;
+            return part.start();
         };
+    }
+
+    private void swapFront(BinaryValue bytes, int howMany, int width) {
+        byte[] octets = bytes.octetsFromHere();
+        int reach = Math.min(howMany, octets.length);
+        encodings.swapEndian(octets, reach - reach % width, width);
+        for (int at = 0; at < reach; at++) {
+            bytes.storage().set(bytes.index() + at, octets[at] & 0xFF);
+        }
     }
 
     private int readWidthItSwaps(Value asked) {

@@ -13,11 +13,16 @@ import java.util.Set;
 
 public class RemoveAction extends DefaultNative implements ActionValue {
 
-    private static final long ONE_ITEM = 1;
+    private static final Value ONE_ITEM = IntegerValue.of(1);
 
     @Override
     public String nativeName() {
         return "remove";
+    }
+
+    @Override
+    public boolean refusesProtectedTarget() {
+        return true;
     }
 
     @Override
@@ -76,23 +81,14 @@ public class RemoveAction extends DefaultNative implements ActionValue {
         if (key.isPresent()) {
             throw Raised.of(EvaluationFailure.FEATURE_NA);
         }
-        long howMany = part.map(count -> countHowMany(series, count)).orElse(ONE_ITEM);
-        return Actions.of(series).orElseThrow().remove(howMany);
-    }
-
-    private long countHowMany(RebolSeries series, Value count) {
-        return switch (count) {
-            case IntegerValue whole
-                    when whole.magnitude() > Integer.MAX_VALUE || whole.magnitude() < Integer.MIN_VALUE ->
-                    throw Raised.of(EvaluationFailure.OUT_OF_RANGE, whole);
-            case IntegerValue whole -> whole.magnitude();
-            case DecimalValue fraction ->
-                    (long) Comparison.asDouble(fraction);
-            case AnyDecimalValue ignored -> throw Raised.of(EvaluationFailure.INVALID_PART, count);
-            case PairValue ignored -> throw Raised.of(EvaluationFailure.INVALID_PART, count);
-            case RebolSeries upTo when series.datatype() == upTo.datatype()
-                    && series.sharesStorageWith(upTo) -> upTo.index() - series.index();
-            default -> throw Raised.of(EvaluationFailure.INVALID_PART, count);
-        };
+        if (series instanceof GobValue gob) {
+            return gob.removeChildren(part);
+        }
+        if (series instanceof ImageValue && part.isPresent()
+                && part.get() instanceof ImageValue end && end.storage().wide() == 0) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, end);
+        }
+        SeriesPart removed = series.partUpTo(part.orElse(ONE_ITEM));
+        return Actions.of(removed.start()).orElseThrow().remove(removed.length());
     }
 }

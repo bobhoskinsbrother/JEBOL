@@ -1,11 +1,9 @@
 package org.jebol.domain.eval.natives;
 
+import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.value.*;
 
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 public abstract class ProtectingNative extends DefaultNative {
@@ -15,167 +13,21 @@ public abstract class ProtectingNative extends DefaultNative {
         return acceptsWhateverComesAlong("target");
     }
 
-    protected void changeProtection(Value target, boolean protectedNow,
-                                    Set<String> refinements) {
+    protected void changeProtection(Value target, Protection wanted, Set<String> refinements,
+            Evaluator evaluator, Context context) {
 
-        if (!protectFieldNamedBy(target, protectedNow, refinements)) {
-            protectNamed(target, protectedNow, refinements);
-            setProtection(target, protectedNow, refinements.contains("deep"),
-                    refinements.contains("words"));
-        }
+        new ProtectionChange(wanted, refinements, name -> readVariable(name, evaluator, context)).applyTo(target);
     }
 
-    private boolean protectFieldNamedBy(
-            Value target, boolean protectedNow, Set<String> refinements) {
-
-        if (!(target instanceof AnyPathValue path)) {
-            return false;
-        }
-        if (refinements.contains("values")) {
-            return false;
-        }
-        Optional<ContextSlot> named = path.fieldPathNames();
-        if (named.isEmpty()) {
-            return true;
-        }
-        ContextSlot field = named.get();
-        if (refinements.contains("hide")) {
-            field.hide(protectedNow);
-            return true;
-        }
-        if (protectedNow) {
-            field.protectFromAssignment();
-        } else {
-            field.allowAssignment();
-        }
-        if (refinements.contains("deep") && carriesProtection(field.value())) {
-            setProtection(field.value(), protectedNow, true, refinements.contains("words"));
-        }
-        return true;
-    }
-
-    private void protectNamed(Value target, boolean protectedNow, Set<String> refinements) {
-        boolean values = refinements.contains("values");
-        boolean words = refinements.contains("words");
-        if (!(values || words)) {
-            return;
-        }
-        List<Value> items = switch (target) {
-            case AnyPathValue path -> List.of();
-            case AnyBlockValue block -> block.remaining();
-            case AnyWordValue only -> List.of(only);
-            default -> List.of();
+    private Value readVariable(Value name, Evaluator evaluator, Context context) {
+        return switch (name) {
+            case WordValue word -> word.findBoundSlot().value();
+            case PathValue path -> readUnlessFunction(path, evaluator.pathValueIn(path, context));
+            default -> name;
         };
-        for (Value item : items) {
-            findSlotNamedInList(item).ifPresent(slot ->
-                    protectOneNamed(slot, protectedNow, values, words, refinements));
-        }
     }
 
-    private void protectOneNamed(ContextSlot slot, boolean protectedNow, boolean values,
-            boolean words, Set<String> refinements) {
-
-        if (values && carriesProtection(slot.value())) {
-            setProtection(slot.value(), protectedNow, refinements.contains("deep"), false);
-        }
-        if (words && refinements.contains("deep") && carriesProtection(slot.value())) {
-            setProtection(slot.value(), protectedNow, true, true);
-        }
-        if (!words) {
-            return;
-        }
-        if (!protectedNow) {
-            slot.allowAssignment();
-        } else if (refinements.contains("lock")) {
-            slot.protectForGood();
-        } else {
-            slot.protectFromAssignment();
-        }
-    }
-
-    private Optional<ContextSlot> findSlotNamedInList(Value item) {
-        if (item instanceof AnyPathValue path) {
-            return path.fieldPathNames();
-        }
-        if (item instanceof AnyWordValue word && word.isBound()
-                && word.binding().contains(word.canonical())) {
-            return Optional.of(word.binding().findSlotFor(word.canonical()));
-        }
-        return Optional.empty();
-    }
-
-    private void setProtection(
-            Value target, boolean protectedNow, boolean deeply, boolean onlyWords) {
-        setProtection(target, protectedNow, deeply, onlyWords,
-                Collections.newSetFromMap(new IdentityHashMap<>()));
-    }
-
-    private void setProtection(Value target, boolean protectedNow, boolean deeply,
-                               boolean onlyWords, Set<Object> reached) {
-
-        switch (target) {
-            case AnyBlockValue block -> {
-                if (!reached.add(block.storage())) {
-                    return;
-                }
-                block.storage().protectFromChange(protectedNow);
-                if (deeply) {
-                    block.remaining().stream()
-                            .filter(this::isReachedByDeepProtection)
-                            .forEach(item -> setProtection(item, protectedNow, true, onlyWords, reached));
-                }
-            }
-            case AnyStringValue text -> text.storage().protectFromChange(protectedNow);
-            case BinaryValue bytes -> bytes.storage().protectFromChange(protectedNow);
-            case MapValue map -> map.protectFromChange(protectedNow);
-            case ObjectValue object -> setProtectionOn(
-                    object, protectedNow, deeply, onlyWords, reached);
-            case AnyWordValue word -> {
-                if (protectedNow) {
-                    word.findBoundSlot().protectFromAssignment();
-                } else {
-                    word.findBoundSlot().allowAssignment();
-                }
-                if (deeply && carriesProtection(word.findBoundSlot().value())) {
-                    setProtection(word.findBoundSlot().value(), protectedNow, true, onlyWords, reached);
-                }
-            }
-            case BitsetValue members -> members.protectFromChange(protectedNow);
-            case VectorValue vector -> vector.storage().protectFromChange(protectedNow);
-            default -> throw Raised.cannotUse(target, "protect");
-        }
-    }
-
-    private void setProtectionOn(ObjectValue object, boolean protectedNow,
-                                 boolean deeply, boolean onlyWords, Set<Object> reached) {
-
-        if (!reached.add(object.context())) {
-            return;
-        }
-        if (!onlyWords) {
-            object.context().closeToNewNames(protectedNow);
-        }
-        object.context().slots().forEach(slot -> {
-            if (protectedNow) {
-                slot.protectFromAssignment();
-            } else {
-                slot.allowAssignment();
-            }
-            if (deeply && isReachedByDeepProtection(slot.value())) {
-                setProtection(slot.value(), protectedNow, true, onlyWords, reached);
-            }
-        });
-    }
-
-    private boolean isReachedByDeepProtection(Value value) {
-        return value instanceof AnyBlockValue || value instanceof AnyStringValue || value instanceof BinaryValue
-                || value instanceof MapValue || value instanceof ObjectValue
-                || value instanceof BitsetValue || value instanceof VectorValue;
-    }
-
-    private boolean carriesProtection(Value value) {
-        return value instanceof RebolSeries
-                || value instanceof ObjectValue
-                || value instanceof MapValue;
+    private Value readUnlessFunction(PathValue path, Value held) {
+        return held instanceof DefinedFunctionValue || held instanceof NativeValue ? path : held;
     }
 }

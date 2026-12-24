@@ -19,6 +19,8 @@ public record Deci(BigInteger significand, int exponent, boolean negative) {
     private static final BigInteger LARGEST_SIGNIFICAND =
             BigInteger.TEN.pow(26).subtract(BigInteger.ONE);
 
+    private static final int BITS_IN_SIGNIFICAND = 87;
+
     private static final BigInteger SMALLEST_LONG_AS_SIGNIFICAND = BigInteger.ONE.shiftLeft(63);
 
     private static final int BELOW_THIS_WHOLE_NUMBER_IS_NOUGHT = -26;
@@ -175,12 +177,23 @@ public record Deci(BigInteger significand, int exponent, boolean negative) {
             signed = otherSign;
             truncation = -truncation;
         }
+        if (difference.bitLength() > BITS_IN_SIGNIFICAND) {
+            return roundDifference(difference, truncation, made.exponent(), signed);
+        }
         if (SIGNIFICANDS.roundsTruncationUp(truncation, difference)) {
             difference = difference.add(BigInteger.ONE);
         } else if (SIGNIFICANDS.roundsTruncationUp(-truncation, difference)) {
             difference = difference.subtract(BigInteger.ONE);
         }
         return new Deci(difference, made.exponent(), signed);
+    }
+
+    private Deci roundDifference(BigInteger difference, int truncation, int shared, boolean signed) {
+        boolean isBelow = truncation < EXACT;
+        Shifted shifted = SIGNIFICANDS.shiftRight(
+                isBelow ? difference.subtract(BigInteger.ONE) : difference, 1,
+                isBelow ? MORE_THAN_HALF + 1 + truncation : truncation);
+        return new Deci(SIGNIFICANDS.truncatedOrRoundedUp(shifted), shared + 1, signed);
     }
 
     public Deci minus(Deci other) {

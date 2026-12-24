@@ -64,6 +64,16 @@ public interface MakerSource {
         }
 
         @Override
+        public Context fillFields(Context fields, AnyBlockValue body) {
+            throw Raised.cannotUseAction(body, "make");
+        }
+
+        @Override
+        public void checkParameters(AnyBlockValue spec) {
+            FunctionSpec.readParametersIn(spec);
+        }
+
+        @Override
         public FunctionValue bindFunction(AnyBlockValue spec, AnyBlockValue body) {
             throw Raised.cannotUseAction(spec, "make");
         }

@@ -42,7 +42,13 @@ public class AssertNative extends DefaultNative {
             if (at + 1 >= items.size()) {
                 throw Raised.of(EvaluationFailure.MISSING_ARG);
             }
-            if (!isOfType(held, items.get(at + 1), context)) {
+            Value type = items.get(at + 1);
+            boolean namesTypes = type instanceof BlockValue || type instanceof WordValue
+                    || type instanceof TypesetValue || type instanceof Datatype;
+            if (!namesTypes) {
+                throw Raised.of(EvaluationFailure.INVALID_ARG, type);
+            }
+            if (!isOfType(held, type)) {
                 throw Raised.of(EvaluationFailure.WRONG_TYPE, subject);
             }
         }
@@ -72,19 +78,31 @@ public class AssertNative extends DefaultNative {
         return LogicValue.of(true);
     }
 
-    private boolean isOfType(Value held, Value type, Context context) {
-        return switch (type) {
+    private static boolean isOfType(Value held, Value type) {
+        return switch (readValueIfWord(type)) {
             case Datatype wanted -> held.datatype() == wanted;
             case TypesetValue set -> set.holds(held.datatype());
-            case AnyWordValue word -> {
-                Value resolved = context.contains(word.canonical())
-                        ? context.findSlotFor(word.canonical()).value()
-                        : NoneValue.none();
-                yield resolved != type && isOfType(held, resolved, context);
-            }
-            case AnyBlockValue any -> any.remaining().stream()
-                    .anyMatch(one -> isOfType(held, one, context));
+            case BlockValue several -> isOfAnyType(held, several.remaining());
             default -> throw Raised.of(EvaluationFailure.INVALID_ARG, type);
         };
+    }
+
+    private static boolean isOfAnyType(Value held, List<Value> types) {
+        for (Value type : types) {
+            Value named = readValueIfWord(type);
+            boolean matches = switch (named) {
+                case Datatype wanted -> held.datatype() == wanted;
+                case TypesetValue set -> set.holds(held.datatype());
+                default -> throw Raised.of(EvaluationFailure.INVALID_TYPE, named.datatype());
+            };
+            if (matches) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Value readValueIfWord(Value type) {
+        return type instanceof WordValue word ? word.findBoundSlot().value() : type;
     }
 }

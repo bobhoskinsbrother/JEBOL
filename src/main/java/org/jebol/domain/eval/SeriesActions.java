@@ -1,6 +1,7 @@
 package org.jebol.domain.eval;
 
 import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.Int32;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
@@ -26,10 +27,11 @@ abstract class SeriesActions implements Actions {
 
     @Override
     public Value remove(long howMany) {
-        RebolSeries removingFrom = held().reachBackIfNegative(howMany);
-        long dropping = howMany < 0 ? held().index() - removingFrom.index() : howMany;
-        takeOutFrom(removingFrom.index(), (int) Math.min(dropping, removingFrom.lengthFromHere()));
-        return removingFrom;
+        int removed = (int) Math.min(howMany, held().lengthFromHere());
+        if (removed > 0) {
+            takeOutFrom(held().index(), removed);
+        }
+        return held();
     }
 
     @Override
@@ -38,13 +40,7 @@ abstract class SeriesActions implements Actions {
     @Override
     public Value takeSeveral(long wanted) {
         int from = Math.min(held().index(), held().storageLength() + 1);
-        int howMany;
-        if (wanted >= 0) {
-            howMany = (int) Math.min(wanted, held().lengthFromHere());
-        } else {
-            howMany = (int) Math.min(-wanted, from - 1L);
-            from -= howMany;
-        }
+        int howMany = (int) Math.min(wanted, held().lengthFromHere());
         List<Value> taken = List.copyOf(
                 held().viewItemsFromHead().subList(from - 1, from - 1 + howMany));
         takeOutFrom(from, howMany);
@@ -62,11 +58,11 @@ abstract class SeriesActions implements Actions {
     }
 
     int findPokedStoragePosition(Value position) {
-        long at = position.asPosition();
-        if (at < 1 || at > held().lengthFromHere()) {
+        int at = held().findPlaceCounted(Int32.readPosition(position));
+        if (at == RebolSeries.NO_PLACE) {
             throw Raised.of(EvaluationFailure.OUT_OF_RANGE, position);
         }
-        return held().index() + (int) at - 1;
+        return at;
     }
 
     Value clearFromHere() {

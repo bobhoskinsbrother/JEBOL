@@ -26,7 +26,9 @@ class AScreenEventCarriesItsPositionOrKeyFromTheSourceTest {
                 priority: 90
                 handler: func [event] [
                     unless event/type = 'close [
-                        append/only seen reduce [event/type event/offset event/key]
+                        key: event/key
+                        if word? key [key: to word! key]
+                        append/only seen reduce [to word! event/type event/offset key]
                     ]
                     event
                 ]
@@ -136,12 +138,14 @@ class AScreenEventCarriesItsPositionOrKeyFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("reading the key of a key event that holds no character is refused, not a host failure")
-    void refusesAKeyThatIsNoCharacter() {
+    @DisplayName("a key event whose number is no character has no key")
+    void readsNoKeyFromANumberThatIsNoCharacter() {
         assertThat(interpreter.display(interpreter.run("""
-                e: try [k: make event! [type: 'key key: 'f12] k/key]
-                e/id""")))
-                .isEqualTo("out-of-range");
+                named: make event! [type: 'key key: 'f12]
+                half: make event! [type: 'key code: 55296]
+                past: make event! [type: 'key code: 1114112]
+                reduce [named/key half/key past/key]""")))
+                .isEqualTo("[_ _ _]");
     }
 
     @Test

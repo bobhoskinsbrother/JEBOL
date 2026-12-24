@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.ToLongFunction;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public abstract sealed class AnyDecimalValue implements Value, RebolNumber, CopiesItsCell, Cloneable
@@ -55,11 +56,6 @@ public abstract sealed class AnyDecimalValue implements Value, RebolNumber, Copi
     @Override
     public long asRandomSeed(ToLongFunction<byte[]> octetChecksum) {
         return Double.doubleToRawLongBits(quantity);
-    }
-
-    @Override
-    public long asPosition() {
-        return (long) quantity;
     }
 
     @Override
@@ -135,6 +131,9 @@ public abstract sealed class AnyDecimalValue implements Value, RebolNumber, Copi
         private static final Pattern WRITTEN_DECIMAL = Pattern.compile(
                 "[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][+-]?[0-9]*)?");
 
+        private static final Pattern WRITTEN_ENDLESS = Pattern.compile(
+                "[+-]?[0-9']*[.,]?#(INF|NAN)", Pattern.CASE_INSENSITIVE);
+
         private static final Pattern EMPTY_EXPONENT = Pattern.compile("[eE][+-]?$");
 
         AnyDecimalDatatype(String spelling) {
@@ -180,15 +179,22 @@ public abstract sealed class AnyDecimalValue implements Value, RebolNumber, Copi
             }
             double scaled = readNumberInBlock(both.get(0));
             double exponent = readNumberInBlock(both.get(1));
-            while (exponent >= 1) {
+            while (exponent >= 1 && scaled != 0.0) {
                 exponent--;
-                scaled *= 10.0;
+                scaled = refuseEndless(scaled * 10.0);
             }
-            while (exponent <= -1) {
+            while (exponent <= -1 && scaled != 0.0 && !Double.isInfinite(scaled) && !Double.isNaN(scaled)) {
                 exponent++;
                 scaled /= 10.0;
             }
             return scaled;
+        }
+
+        private static double refuseEndless(double quantity) {
+            if (Double.isInfinite(quantity) || Double.isNaN(quantity)) {
+                throw Raised.of(EvaluationFailure.OVERFLOW);
+            }
+            return quantity;
         }
 
         private double readNumberInBlock(Value part) {
@@ -201,6 +207,9 @@ public abstract sealed class AnyDecimalValue implements Value, RebolNumber, Copi
         }
 
         private OptionalDouble scanDecimalFrom(String written) {
+            if (written.indexOf('#') >= 0) {
+                return readEndlessNumberIn(written);
+            }
             String body = written;
             if (body.endsWith("%")) {
                 if (!isWrittenWithPercentSign()) {
@@ -208,12 +217,8 @@ public abstract sealed class AnyDecimalValue implements Value, RebolNumber, Copi
                 }
                 body = body.substring(0, body.length() - 1);
             }
-            OptionalDouble endless = readEndlessNumberIn(body.replace("'", ""));
-            if (endless.isPresent()) {
-                return endless;
-            }
             return rewriteNumberForJvm(body)
-                    .map(plain -> OptionalDouble.of(Double.parseDouble(plain)))
+                    .map(plain -> OptionalDouble.of(refuseEndless(Double.parseDouble(plain))))
                     .orElseGet(OptionalDouble::empty);
         }
 
@@ -224,19 +229,17 @@ public abstract sealed class AnyDecimalValue implements Value, RebolNumber, Copi
                     : Optional.empty();
         }
 
-        private OptionalDouble readEndlessNumberIn(String body) {
-            int hash = body.indexOf('#');
-            if (hash < 0) {
+        private OptionalDouble readEndlessNumberIn(String written) {
+            Matcher endless = WRITTEN_ENDLESS.matcher(written);
+            if (!endless.matches()) {
                 return OptionalDouble.empty();
             }
-            boolean negative = body.charAt(0) == '-';
-            String afterHash = body.substring(hash + 1);
-            if (afterHash.equalsIgnoreCase("INF")) {
-                return OptionalDouble.of(negative ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY);
+            if (endless.group(1).equalsIgnoreCase("NAN")) {
+                return OptionalDouble.of(Double.NaN);
             }
-            return afterHash.equalsIgnoreCase("NAN")
-                    ? OptionalDouble.of(Double.NaN)
-                    : OptionalDouble.empty();
+            return OptionalDouble.of(written.charAt(0) == '-'
+                    ? Double.NEGATIVE_INFINITY
+                    : Double.POSITIVE_INFINITY);
         }
     }
 

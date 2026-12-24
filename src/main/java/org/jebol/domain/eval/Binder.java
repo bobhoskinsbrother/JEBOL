@@ -8,7 +8,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 
-
 public final class Binder {
 
     private Binder() {
@@ -17,7 +16,8 @@ public final class Binder {
     public static <Kind extends DefinedFunctionValue> Kind withItsBodyBound(Kind made) {
         made.declaredWords().markAsCallFrameOf(made);
         Set<String> declared = made.declareFrameSlots();
-        bindEachInPlace(made.body(), made.declaredWords(), declared);
+        bindEachInPlace(made.body(), made.declaredWords(), declared, NESTED_FROM_HEAD,
+                Collections.newSetFromMap(new IdentityHashMap<>()));
         return made;
     }
 
@@ -37,26 +37,37 @@ public final class Binder {
             case AnyWordValue word -> word.isBound() && from.contains(word.binding())
                     ? word.bindTo(into)
                     : word;
-            case AnyBlockValue block -> {
-                List<Value> items = new ArrayList<>();
-                for (Value item : block.remaining()) {
-                    items.add(cloneAndRebind(item, from, into));
-                }
-                yield block.wrap(items);
-            }
-            case AnyStringValue text -> text.wrap(text.text());
-            case BinaryValue bytes -> bytes.copyFirst(bytes.lengthFromHere());
+            case AnyBlockValue block -> cloneAndRebindFromPosition(block, from, into);
+            case AnyStringValue text -> text.copyAsMember(true, Copying.CLONE_DATATYPES);
+            case BinaryValue bytes -> bytes.copyAsMember(true, Copying.CLONE_DATATYPES);
             case MapValue map -> {
                 MapValue cloned = map.copy();
-                for (Value key : cloned.keys()) {
-                    cloned.put(key, cloneAndRebind(cloned.select(key), from, into));
-                }
+                cloned.replaceEach(member -> cloneAndRebind(member, from, into));
                 yield cloned;
             }
             case DefinedFunctionValue function -> withItsBodyBound(function.makeSameKindRunning(
                     (AnyBlockValue) cloneAndRebind(function.body(), from, into), into));
             default -> value;
         };
+    }
+
+    private static AnyBlockValue cloneAndRebindFromPosition(
+            AnyBlockValue block, Set<Context> from, Context into) {
+
+        AnyBlockValue whole = block.atIndex(1);
+        List<Value> copied = new ArrayList<>(whole.lengthFromHere());
+        for (Value item : whole.remaining()) {
+            boolean beforePosition = copied.size() < block.index() - 1;
+            copied.add(beforePosition
+                    ? item.copyAsMember(true, Copying.CLONE_DATATYPES)
+                    : cloneAndRebind(item, from, into));
+        }
+        return layOutLike(whole, new BlockStorage(copied)).atIndex(block.index());
+    }
+
+    public static DefinedFunctionValue cloneFunction(DefinedFunctionValue function) {
+        return withItsBodyBound(function.makeSameKindRunning(
+                (AnyBlockValue) function.body().copy(true, Copying.CLONE_DATATYPES), function.closedOver()));
     }
 
     public static AnyBlockValue bind(AnyBlockValue block, Context context) {
@@ -72,39 +83,15 @@ public final class Binder {
         return older.wrap(bound);
     }
 
-    public static AnyBlockValue bindInPlace(AnyBlockValue block, Context context) {
-        for (int at = 0; at < block.lengthFromHere(); at++) {
-            int where = block.index() + at;
-            Value bound = bindValue(block.storage().at(where), context);
-            if (bound instanceof AnyWordValue word) {
-                block.storage().rebindAt(where, word);
-            } else {
-                block.storage().replaceKeepingMark(where, bound);
-            }
-        }
+    public static AnyBlockValue bindFromHead(AnyBlockValue block, Context target, boolean deeply) {
+        bindWordsTargetHolds(block.atIndex(1), target, deeply);
         return block;
-    }
-
-    public static AnyBlockValue bindWhatTargetHoldsItself(
-            AnyBlockValue block, Context target) {
-
-        return bindWordsTargetHolds(block, target, ALL_WAY_DOWN);
     }
 
     public static AnyBlockValue bindWordsTargetHolds(
             AnyBlockValue block, Context target, boolean deeply) {
 
-        for (int at = 0; at < block.lengthFromHere(); at++) {
-            int where = block.index() + at;
-            Value item = block.storage().at(where);
-            if (item instanceof AnyWordValue word) {
-                if (target.bindsWordSpelt(word.canonical())) {
-                    block.storage().rebindAt(where, word.bindTo(target));
-                }
-            } else if (deeply) {
-                bindIfTargetHoldsIt(item, target);
-            }
-        }
+        BindingWalk.toWordsHeldBy(target, deeply).bind(block);
         return block;
     }
 
@@ -121,70 +108,51 @@ public final class Binder {
     public static AnyBlockValue bindWordsTargetHoldsInCopy(
             AnyBlockValue block, Context target, boolean deeply) {
 
-        return bindWordsTargetHolds(copyDeeply(block), target, deeply);
-    }
-
-    private static AnyBlockValue copyDeeply(AnyBlockValue block) {
-        List<Value> copied = new ArrayList<>(block.lengthFromHere());
-        for (Value item : block.remaining()) {
-            copied.add(item instanceof AnyBlockValue nested ? copyDeeply(nested) : item);
-        }
-        return layOutLike(block, new BlockStorage(copied));
-    }
-
-    private static Value bindIfTargetHoldsIt(Value value, Context target) {
-        return switch (value) {
-            case AnyWordValue word when target.bindsWordSpelt(word.canonical()) ->
-                    word.bindTo(target);
-            case AnyWordValue word -> word;
-            case AnyBlockValue nested -> bindWhatTargetHoldsItself(nested, target);
-            case MapValue map -> {
-                for (Value key : map.keys()) {
-                    map.put(key, bindIfTargetHoldsIt(map.select(key), target));
-                }
-                yield map;
-            }
-            default -> value;
-        };
-    }
-
-    public static AnyBlockValue bindOnly(
-            AnyBlockValue block, Context context, Set<String> names) {
-
-        List<Value> bound = new ArrayList<>(block.lengthFromHere());
-        for (Value item : block.remaining()) {
-            bound.add(bindValueOnly(item, context, names));
-        }
-        return layOutLike(block, new BlockStorage(bound));
+        return bindWordsTargetHolds(block.copyAsCode(), target, deeply);
     }
 
     public static void bindEachInPlace(
             AnyBlockValue block, Context context, Set<String> names) {
 
-        bindEachInPlace(block, context, names,
+        bindEachInPlace(block, context, names, NESTED_FROM_POSITION,
                 Collections.newSetFromMap(new IdentityHashMap<>()));
     }
 
-    private static void bindEachInPlace(AnyBlockValue block, Context context,
-                                        Set<String> names, Set<Object> alreadyWalked) {
+    private static final boolean NESTED_FROM_HEAD = true;
+
+    private static final boolean NESTED_FROM_POSITION = false;
+
+    private static void bindEachInPlace(AnyBlockValue block, Context context, Set<String> names,
+                                        boolean nestedFromHead, Set<Object> alreadyWalked) {
 
         if (!alreadyWalked.add(block.storage())) {
             return;
         }
         for (int at = block.index(); at <= block.storageLength(); at++) {
-            switch (block.storage().at(at)) {
-                case AnyWordValue word when names.contains(word.canonical()) ->
-                        block.storage().rebindAt(at, word.bindTo(context));
-                case AnyBlockValue nested ->
-                        bindEachInPlace(nested, context, names, alreadyWalked);
-                case MapValue map -> {
-                    for (Value key : map.keys()) {
-                        map.put(key, bindIfDeclared(
-                                map.select(key), context, names, alreadyWalked));
-                    }
+            Value item = block.storage().at(at);
+            if (item instanceof AnyWordValue word) {
+                if (names.contains(word.canonical())) {
+                    block.storage().rebindAt(at, word.bindTo(context));
                 }
-                default -> { }
+            } else {
+                bindEachInside(item, context, names, nestedFromHead, alreadyWalked);
             }
+        }
+    }
+
+    private static void bindEachInside(Value held, Context context, Set<String> names,
+                                       boolean nestedFromHead, Set<Object> alreadyWalked) {
+        if (held instanceof AnyBlockValue nested) {
+            bindEachInPlace(nestedFromHead ? nested.atIndex(1) : nested,
+                    context, names, nestedFromHead, alreadyWalked);
+        } else if (held instanceof MapValue map && alreadyWalked.add(map)) {
+            map.replaceEach(member -> {
+                if (member instanceof AnyWordValue word) {
+                    return names.contains(word.canonical()) ? word.bindTo(context) : word;
+                }
+                bindEachInside(member, context, names, nestedFromHead, alreadyWalked);
+                return member;
+            });
         }
     }
 
@@ -201,9 +169,10 @@ public final class Binder {
     private static Value rebindOneThatNamedIt(Value value, Context from, Context to) {
         return switch (value) {
             case AnyWordValue word -> rebindWord(word, from, to);
-            case AnyBlockValue nested -> rebindWhatNamedFunction(nested, from, to);
-            case AnyStringValue text -> text.wrap(text.text());
-            case BinaryValue bytes -> bytes.copyFirst(bytes.lengthFromHere());
+            case AnyBlockValue nested ->
+                    rebindWhatNamedFunction(nested.atIndex(1), from, to).atIndex(nested.index());
+            case AnyStringValue text -> text.copyAsMember(true, Copying.CODE_DATATYPES);
+            case BinaryValue bytes -> bytes.copyAsMember(true, Copying.CODE_DATATYPES);
             case MapValue map -> rebindMapValues(map, from, to);
             default -> value;
         };
@@ -214,41 +183,8 @@ public final class Binder {
     }
 
     private static MapValue rebindMapValues(MapValue map, Context from, Context to) {
-        for (Value key : map.keys()) {
-            map.put(key, rebindOneThatNamedIt(map.select(key), from, to));
-        }
+        map.replaceEach(member -> rebindOneThatNamedIt(member, from, to));
         return map;
-    }
-
-    private static Value bindIfDeclared(Value held, Context context,
-                                        Set<String> names, Set<Object> alreadyWalked) {
-
-        if (held instanceof AnyWordValue word && names.contains(word.canonical())) {
-            return word.bindTo(context);
-        }
-        if (held instanceof AnyBlockValue nested) {
-            bindEachInPlace(nested, context, names, alreadyWalked);
-        }
-        return held;
-    }
-
-    private static Value bindValueOnly(
-            Value value, Context context, Set<String> names) {
-
-        return switch (value) {
-            case AnyWordValue word when names.contains(word.canonical()) -> context.contains(word.canonical())
-                    ? bindWhereVisible(word, context)
-                    : word.bindTo(context);
-            case AnyWordValue word -> word;
-            case AnyBlockValue nested -> bindOnly(nested, context, names);
-            case MapValue map -> {
-                for (Value key : map.keys()) {
-                    map.put(key, bindValueOnly(map.select(key), context, names));
-                }
-                yield map;
-            }
-            default -> value;
-        };
     }
 
     private static Value bindValue(Value value, Context context) {
@@ -256,9 +192,7 @@ public final class Binder {
             case AnyWordValue word -> bindWhereVisible(word, context);
             case AnyBlockValue block -> bind(block, context);
             case MapValue map -> {
-                for (Value key : map.keys()) {
-                    map.put(key, bindValue(map.select(key), context));
-                }
+                map.replaceEach(member -> bindValue(member, context));
                 yield map;
             }
             default -> value;

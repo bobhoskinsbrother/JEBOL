@@ -235,6 +235,7 @@ final class RebolLibraryLoader {
 
     private Outcome loadAsModule(Evaluator evaluator, AnyBlockValue body, LibraryFileHeader header) {
         Context own = Context.makeChildOf(systemContext);
+        own.register("lib-local", new ObjectValue(Context.root()));
         for (String exported : header.exportedNames()) {
             if (!own.holds(exported)) {
                 own.register(exported);

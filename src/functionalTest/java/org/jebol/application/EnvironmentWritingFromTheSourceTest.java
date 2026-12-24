@@ -100,6 +100,55 @@ class EnvironmentWritingFromTheSourceTest {
     }
 
     @Test
+    @DisplayName("a name that is empty or has = in it sets nothing, and SET-ENV gives unset")
+    void setsNothingUnderAnImpossibleName() {
+        assertThat(answerTo("""
+                collect [
+                    foreach name ["" "=" "=JB" "JB=I" "JB="] [
+                        keep unset? set-env name "x"
+                        keep unset? set-env name none
+                        keep none? get-env name
+                        keep find to block! list-env name
+                    ]
+                ]""")).isEqualTo("""
+                [#(true) #(true) #(true) _ #(true) #(true) #(true) _ #(true) #(true) #(true) _ \
+                #(true) #(true) #(true) _ #(true) #(true) #(true) _]""");
+    }
+
+    @Test
+    @DisplayName("a zero character ends the name and the value")
+    void endsNameAndValueAtAZeroCharacter() {
+        assertThat(answerTo("""
+                set-env "JB_J^@rest" "one^@two"
+                reduce [get-env "JB_J" get-env "JB_J^@other" find to block! list-env "JB_J^@rest"]"""))
+                .isEqualTo("""
+                        ["one" "one" _]""");
+    }
+
+    @Test
+    @DisplayName("a program still starts after a script has tried names and values no environment can hold")
+    @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+            because = "it starts a program, and an Android app runs none: CALL refuses as a page's does")
+    void startsAProgramAfterImpossibleNames() {
+        Interpreter interpreter = Interpreter.createOn(
+                AnInterpreter.standardPorts()
+                        .withEnvironment(new ProcessEnvironment())
+                        .withProcesses(PlatformUnderTest.current().processes()),
+                OutputPort.discard(),
+                Bounds.standard()
+                        .grant(HostService.ENVIRONMENT)
+                        .grant(HostService.PROCESSES));
+        assertThat(answerTo(interpreter, String.format("""
+                set-env "JB=K" "x"
+                set-env "" "x"
+                set-env "JB_K" "kept^@cut"
+                seen: copy ""
+                call/shell/wait/output {%s} seen
+                reduce [trim/lines seen]""", TheShell.echo("JB_K")))).isEqualTo("""
+                ["kept"]""");
+    }
+
+    @Test
     @DisplayName("a value that is neither text nor nothing is refused")
     void refusesAValueThatIsNeitherTextNorNothing() {
         assertThat(answerTo("""

@@ -1,10 +1,10 @@
 package org.jebol.domain.render;
 
 import org.jebol.domain.eval.Delect;
+import org.jebol.domain.eval.DialectArguments;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BlockValue;
-import org.jebol.domain.value.Context;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.GobStorage;
 import org.jebol.domain.value.GobValue;
@@ -83,7 +83,7 @@ public final class EffectRefusal {
 
     private Value readNextCommand(AnyBlockValue left, AnyBlockValue answer) {
         try {
-            return Delect.read(dialect, left, answer, false, null, Context.unbound());
+            return Delect.read(dialect, left, answer, false, DialectArguments.withoutEvaluation());
         } catch (Raised malformedSoPaintingSkipsItAsBefore) {
             return NoneValue.none();
         }

@@ -28,7 +28,7 @@ public abstract class SteppingNative extends DefaultNative {
         return switch (before) {
             case IntegerValue whole -> IntegerValue.of(whole.magnitude() + step());
             case CharacterValue letter -> letter.calculate(IntegerValue.of(step()), new Add());
-            case RebolSeries series -> series.atClamped(series.index() + step());
+            case RebolSeries series when !(series instanceof GobValue) -> series.atClamped(series.index() + step());
             case DecimalValue number -> DecimalValue.of(number.quantity() + step());
             case BitsetValue members -> members;
             default -> throw Raised.of(EvaluationFailure.INVALID_ARG, word);

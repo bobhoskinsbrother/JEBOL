@@ -6,7 +6,6 @@ import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.*;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 public class TakeAction extends DefaultNative implements ActionValue {
@@ -20,6 +19,11 @@ public class TakeAction extends DefaultNative implements ActionValue {
     @Override
     public String nativeName() {
         return "take";
+    }
+
+    @Override
+    public boolean refusesProtectedTarget() {
+        return true;
     }
 
     @Override
@@ -43,51 +47,35 @@ public class TakeAction extends DefaultNative implements ActionValue {
                 yield cryptPort.read(port);
             }
             case ImageValue picture -> refuseDatatype(picture);
+            case GobValue gob -> gob.takeChildren(refinementArgument("part", 0, arguments, refinements));
             case RebolSeries series -> takeFrom(series, arguments, refinements);
             case Value anythingElse -> refuseDatatype(anythingElse);
         };
     }
 
     private Value takeFrom(RebolSeries series, List<Value> arguments, Set<String> refinements) {
-        if (refinements.contains("all")) {
-            return takeSeveral(series, series.lengthFromHere());
+        if (refinements.contains("all") && !(series instanceof VectorValue)) {
+            return deepenIfAsked(takeSeveral(series, series.lengthFromHere()), refinements);
         }
         if (!refinements.contains("part")) {
             return deepenIfAsked(takeOne(series, refinements.contains("last")), refinements);
         }
-        Optional<Value> howMuch = refinementArgument("part", 0, arguments, refinements);
-        if (howMuch.isPresent() && howMuch.get() instanceof RebolSeries upTo && series.sharesStorageWith(upTo)) {
-            int between = Math.abs(upTo.index() - series.index());
-            return deepenIfAsked(refinements.contains("last")
-                    ? takeCount(series, between, refinements)
-                    : takeSeveral(series.earlierSeries(upTo), between), refinements);
-        }
-        long wanted = howMuch.map(series::countUpTo).orElse(1L);
-        return deepenIfAsked(takeCount(series, wanted, refinements), refinements);
-    }
-
-    private Value takeCount(RebolSeries from, long wanted, Set<String> refinements) {
-        RebolSeries series = from;
-        long howMany;
-        if (wanted < 0) {
-            howMany = Math.min(-wanted, series.index() - 1L);
-            series = series.atIndex((int) (series.index() - howMany));
-        } else {
-            howMany = Math.min(wanted, series.lengthFromHere());
-        }
-        if (refinements.contains("last")) {
-            int tail = series.storageLength() + 1;
-            long start = Math.max(1, tail - howMany);
-            return takeSeveral(series.atIndex((int) start), howMany);
-        }
-        return takeSeveral(series, howMany);
+        SeriesPart part = series.clampToTail()
+                .measurePart(refinementArgument("part", 0, arguments, refinements));
+        RebolSeries start = refinements.contains("last")
+                ? part.start().tail().skip(-part.length())
+                : part.start();
+        return deepenIfAsked(takeSeveral(start, part.length()), refinements);
     }
 
     private Value takeOne(RebolSeries series, boolean fromEnd) {
-        RebolSeries takingFrom = fromEnd && series.lengthFromHere() > 0
-                ? series.atIndex(series.index() + series.lengthFromHere() - 1)
-                : series;
+        RebolSeries takingFrom = fromEnd && hasLastItemToTake(series) ? series.tail().skip(-1) : series;
         return Actions.of(takingFrom).orElseThrow().takeOne();
+    }
+
+    private static boolean hasLastItemToTake(RebolSeries series) {
+        return series.lengthFromHere() > 0
+                || series instanceof VectorValue numbers && numbers.storageLength() > 0;
     }
 
     private Value takeSeveral(RebolSeries series, long wanted) {

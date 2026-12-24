@@ -189,26 +189,6 @@ final class ImageOperations {
 
     private static final int CHANNELS = 4;
 
-    public static ImageValue resize(ImageValue image, int wide, int high) {
-        ImageStorage from = image.storage();
-        ImageStorage into = ImageStorage.of(wide, high);
-        for (int row = 0; row < high; row++) {
-            for (int column = 0; column < wide; column++) {
-                int[] sampled = readNearestPixelFrom(from, row, column, wide, high);
-                int pixel = (row * wide) + column + 1;
-                into.setColourAt(pixel, sampled[0], sampled[1], sampled[2]);
-                into.setAlphaAt(pixel, sampled[3]);
-            }
-        }
-        return new ImageValue(into, 1);
-    }
-
-    private static int[] readNearestPixelFrom(
-            ImageStorage from, int row, int column, int wide, int high) {
-        return from.readPixelAt(((row * from.high() / high) * from.wide())
-                + (column * from.wide() / wide) + 1);
-    }
-
     public static double measureDifferenceBetween(ImageValue first, ImageValue second) {
         ImageStorage left = first.storage();
         ImageStorage right = second.storage();
@@ -259,7 +239,13 @@ final class ImageOperations {
             throw Raised.of(EvaluationFailure.INVALID_DATA,
                     PairValue.of(cornerX, cornerY));
         }
-        return measureHowFarApart(left, right, fromX, fromY, wide, high);
+        return measureHowFarApart(left, right, fromX, fromY,
+                cutToOverlap(fromX, wide, measureOverlap(left.wide(), right.wide())),
+                cutToOverlap(fromY, high, measureOverlap(left.high(), right.high())));
+    }
+
+    private static int cutToOverlap(int from, int size, int overlap) {
+        return Math.min(size, Math.max(0, overlap - from));
     }
 
     private static int clipToFarEdge(int from, int size, int edge) {

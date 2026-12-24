@@ -51,6 +51,11 @@ public final class Remainder implements ArithmeticOperation {
     }
 
     @Override
+    public long onUnsignedElements(long ours, long theirs) {
+        return Long.remainderUnsigned(ours, theirs);
+    }
+
+    @Override
     public double onMeasuredElements(double ours, double theirs) {
         return ours % theirs;
     }

@@ -31,7 +31,7 @@ public class InNative extends DefaultNative {
             }
             Context frame = contextFrom(arguments.get(0));
             if (arguments.get(1) instanceof AnyBlockValue body) {
-                return Binder.bindInPlace(body, frame);
+                return Binder.bindFromHead(body, frame, Binder.ALL_WAY_DOWN);
             }
             AnyWordValue word = (AnyWordValue) arguments.get(1);
             return frame.holds(word.canonical()) ? word.bindTo(frame) : NoneValue.none();
@@ -43,17 +43,9 @@ public class InNative extends DefaultNative {
             case ObjectValue object -> object.context();
             case PortValue port -> port.context();
             case ModuleValue module -> module.context();
-            case ErrorValue raised -> readFieldsErrorHolds(raised);
+            case ErrorValue raised -> raised.fieldsAsContext().orElseThrow();
             default -> throw Raised.of(EvaluationFailure.INVALID_ARG, value);
         };
-    }
-
-    private Context readFieldsErrorHolds(ErrorValue raised) {
-        Context fields = Context.root();
-        for (String name : ErrorValue.FIELDS) {
-            raised.readField(name).ifPresent(value -> fields.register(name, value));
-        }
-        return fields;
     }
 
     private Value findFirstHolderIn(

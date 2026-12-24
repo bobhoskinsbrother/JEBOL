@@ -63,7 +63,7 @@ class GrowingStorageTest {
         for (int i = 0; i < 65; i++) {
             block.insertAt(1, IntegerValue.of(i));
         }
-        block.protectFromChange(true);
+        block.changeProtection(Protection.PROTECTED);
         assertThatThrownBy(() -> block.removeAt(1)).isInstanceOf(ProtectedFromChange.class);
         assertThatThrownBy(() -> block.append(IntegerValue.of(65))).isInstanceOf(ProtectedFromChange.class);
         assertThat(block.length()).isEqualTo(65);

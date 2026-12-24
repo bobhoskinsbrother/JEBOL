@@ -3,6 +3,7 @@ package org.jebol.domain.eval.actions;
 import org.jebol.domain.eval.Arithmetic;
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.value.GobValue;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.PortValue;
 import org.jebol.domain.value.RebolSeries;
@@ -12,7 +13,7 @@ import java.util.List;
 
 public class AtAction extends SeriesOrFileAction {
 
-    private static final boolean COUNTING_FROM_ONE = true;
+    private static final boolean ROWS_COUNT_FROM_ONE = true;
 
     private static final int WHERE_IT_STANDS_IS_ONE = 1;
 
@@ -38,11 +39,14 @@ public class AtAction extends SeriesOrFileAction {
             return switch (arguments.get(0)) {
                 case PortValue port when port.isAFile() -> findFileBehind(port, evaluator)
                         .moveTo((long) Arithmetic.asMagnitude(index) - WHERE_IT_STANDS_IS_ONE);
-                case RebolSeries series -> series.atClamped(series.index()
-                        + series.findPositionNamedBy(index, COUNTING_FROM_ONE)
-                        - WHERE_IT_STANDS_IS_ONE);
+                case RebolSeries series -> series.skip(countStepsAlong(series, index));
                 case Value anythingElse -> refuseDatatype(anythingElse);
             };
         };
+    }
+
+    private long countStepsAlong(RebolSeries series, Value index) {
+        long counted = series.countStepsTo(index, ROWS_COUNT_FROM_ONE);
+        return counted > 0 || series instanceof GobValue ? counted - WHERE_IT_STANDS_IS_ONE : counted;
     }
 }

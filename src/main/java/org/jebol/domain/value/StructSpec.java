@@ -36,13 +36,13 @@ public record StructSpec(AnyBlockValue declaration, List<StructField> fields, in
             boolean isArray, int offset) {
 
         /** How many bytes the whole field takes, all elements together. */
-        public int width() {
-            return type.size() * dimension;
+        public long width() {
+            return type.size() * Integer.toUnsignedLong(dimension);
         }
     }
 
     /** Where a {@code [struct! name]} field finds the layout it names. */
-    public interface LayoutRegistry extends Function<String, Optional<AnyBlockValue>> {
+    public interface LayoutRegistry extends Function<Value, Optional<AnyBlockValue>> {
 
         default void remember(StructSpec layout) {
         }
@@ -60,27 +60,29 @@ public record StructSpec(AnyBlockValue declaration, List<StructField> fields, in
     public static StructSpec of(AnyBlockValue declaration, LayoutRegistry registry) {
         List<Value> written = declaration.remaining();
         int at = 0;
-        while (at < written.size() && written.get(at) instanceof AnyStringValue) {
+        while (at < written.size() && written.get(at) instanceof StringValue) {
             at++;
         }
-        if (at < written.size() && written.get(at) instanceof AnyBlockValue) {
+        if (at < written.size() && written.get(at) instanceof BlockValue) {
             at++;
         }
         requireWordBlockPairs(written.subList(at, written.size()));
         List<StructField> fields = new ArrayList<>();
         List<Value> settled = new ArrayList<>();
-        int offset = 0;
+        written.subList(0, at).forEach(title -> settled.add(copyOfTitle(title)));
+        long offset = 0;
         while (at < written.size()) {
             WordValue name = (WordValue) written.get(at);
             AnyBlockValue declared = (AnyBlockValue) written.get(at + 1);
-            StructField field = layOutFieldNamed(name.spelling(), declared, offset, registry);
+            StructField field = layOutFieldNamed(name.spelling(), declared, (int) offset, registry);
             fields.add(field);
             settled.add(name);
             settled.add(withTypeNameSettledButInnerStructLeftAsWritten(
                     declared, field));
-            offset += field.width();
+            offset = requireWithinLimit(offset + field.width());
             at += 2;
-            while (at < written.size() && written.get(at) instanceof AnyStringValue) {
+            while (at < written.size() && written.get(at) instanceof StringValue) {
+                settled.add(copyOfTitle(written.get(at)));
                 at++;
             }
         }
@@ -88,7 +90,42 @@ public record StructSpec(AnyBlockValue declaration, List<StructField> fields, in
             throw StructLayoutRefused.refuseShape(declaration,
                     "a struct with no fields is not allowed");
         }
-        return new StructSpec(BlockValue.of(settled), List.copyOf(fields), offset);
+        if (offset > MOST_BYTES_ALLOCATED) {
+            throw Raised.of(EvaluationFailure.NO_MEMORY);
+        }
+        return new StructSpec(putFieldsOnLines(BlockValue.of(settled)), List.copyOf(fields), (int) offset);
+    }
+
+    private static final long MOST_BYTES_ALLOCATED = Integer.MAX_VALUE - 47L;
+
+    private static final long MOST_BYTES_COUNTED = 0xFFFF_FFFFL;
+
+    private static long requireWithinLimit(long offset) {
+        if (offset > MOST_BYTES_COUNTED) {
+            throw Raised.of(EvaluationFailure.SIZE_LIMIT, UnsetValue.unset());
+        }
+        return offset;
+    }
+
+    int countBytesReached() {
+        int reached = size;
+        for (StructField field : fields) {
+            reached = Math.max(reached, field.offset() + field.type().countBytesReached());
+        }
+        return reached;
+    }
+
+    private static BlockValue putFieldsOnLines(BlockValue settled) {
+        for (int at = 1; at <= settled.storageLength(); at++) {
+            if (settled.storage().at(at) instanceof WordValue) {
+                settled.storage().setLineBreakAt(at, true);
+            }
+        }
+        return settled;
+    }
+
+    private static Value copyOfTitle(Value title) {
+        return title.copyAsMember(true, Copying.CODE_DATATYPES);
     }
 
     private static void requireWordBlockPairs(List<Value> written) {
@@ -96,12 +133,12 @@ public record StructSpec(AnyBlockValue declaration, List<StructField> fields, in
         while (at < written.size()) {
             if (!(written.get(at) instanceof WordValue)
                     || at + 1 >= written.size()
-                    || !(written.get(at + 1) instanceof AnyBlockValue)) {
+                    || !(written.get(at + 1) instanceof BlockValue)) {
                 throw StructLayoutRefused.refuseShape(written.get(at),
                         "a struct field is a word and then a block");
             }
             at += 2;
-            while (at < written.size() && written.get(at) instanceof AnyStringValue) {
+            while (at < written.size() && written.get(at) instanceof StringValue) {
                 at++;
             }
         }
@@ -120,7 +157,7 @@ public record StructSpec(AnyBlockValue declaration, List<StructField> fields, in
     private static StructField layOutFieldNamed(String name, AnyBlockValue declared,
                                                 int offset, LayoutRegistry registry) {
         List<Value> written = declared.remaining();
-        if (written.isEmpty() || !(Lists.first(written) instanceof AnyWordValue typeWord)) {
+        if (written.isEmpty() || !(Lists.first(written) instanceof WordValue typeWord)) {
             throw StructLayoutRefused.refuseField(declared,
                     "the field " + name + " names no type");
         }
@@ -135,9 +172,9 @@ public record StructSpec(AnyBlockValue declaration, List<StructField> fields, in
         }
         int dimension = 1;
         boolean declaredAsArray = false;
-        if (at < written.size() && written.get(at) instanceof AnyBlockValue howMany) {
+        if (at < written.size() && written.get(at) instanceof BlockValue howMany) {
             List<Value> counted = howMany.remaining();
-            if (counted.size() != 1 || !(Lists.first(counted) instanceof IntegerValue(long magnitude))) {
+            if (counted.isEmpty() || !(Lists.first(counted) instanceof IntegerValue(long magnitude))) {
                 throw StructLayoutRefused.refuseField(declared,
                         "the field " + name + " says how many of itself there are "
                                 + "with something that is not a whole number");
@@ -161,16 +198,15 @@ public record StructSpec(AnyBlockValue declaration, List<StructField> fields, in
                     "the field " + name + " says struct! and then says which one");
         }
         Value which = written.get(1);
-        if (which instanceof AnyBlockValue inline) {
+        if (which instanceof BlockValue inline) {
             return of(inline, registry);
         }
-        if (which instanceof AnyWordValue registered) {
-            return of(registry.apply(registered.spelling())
-                    .orElseThrow(() -> StructLayoutRefused.refuseField(registered,
-                            "no struct is registered as " + registered.spelling())),
+        if (which instanceof WordValue || which instanceof IntegerValue) {
+            return of(registry.apply(which)
+                    .orElseThrow(() -> Raised.of(EvaluationFailure.INVALID_ARG, which)),
                     registry);
         }
-        throw StructLayoutRefused.refuseField(which,
+        throw StructLayoutRefused.refuseField(declared,
                 "the field " + name + " names an inner struct by neither a layout "
                         + "nor a registered name");
     }

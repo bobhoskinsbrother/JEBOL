@@ -8,19 +8,25 @@ public final class ImagePath {
     }
 
     public static Value read(ImageValue image, Value selector) {
-        if (selector instanceof AnyWordValue field) {
+        if (selector instanceof WordValue field) {
             return describeImage(image, field);
         }
-        int pixel = findPixelNamedBy(image, selector);
-        if (pixel < 1 || pixel > image.lengthFromHere()) {
-            return NoneValue.none();
-        }
-        int[] channels = image.readPixelAt(pixel);
-        return makeFourParts(channels);
+        int place = findPlace(image, selector);
+        return place == RebolSeries.NO_PLACE ? NoneValue.none() : image.readItemAt(place);
     }
 
-    private static TupleValue makeFourParts(int[] channels) {
-        return TupleValue.of(channels[0], channels[1], channels[2], channels[3]);
+    static int findPlace(ImageValue image, Value selector) {
+        return switch (selector) {
+            case PairValue coordinate -> findPlaceCounted(image, image.countStepsTo(coordinate, true));
+            case IntegerValue ignored -> image.findPlaceCounted(Int32.read(selector));
+            case DecimalValue ignored -> image.findPlaceCounted(Int32.read(selector));
+            case LogicValue ignored -> image.findPlaceCounted(Int32.readPosition(selector));
+            default -> throw Raised.of(EvaluationFailure.INVALID_PATH, image, selector);
+        };
+    }
+
+    private static int findPlaceCounted(ImageValue image, long steps) {
+        return steps == (int) steps ? image.findPlaceCounted((int) steps) : RebolSeries.NO_PLACE;
     }
 
     static void write(ImageValue image, int pixelFromHead, Value written) {
@@ -40,40 +46,40 @@ public final class ImagePath {
     }
 
     static void writeThroughPath(ImageValue image, Value selector, Value written) {
-        if (selector instanceof AnyWordValue field) {
+        if (selector instanceof WordValue field) {
             writeWholePicture(image, field, written);
             return;
         }
-        int pixel = findPixelNamedBy(image, selector);
-        if (pixel < 1 || pixel > image.lengthFromHere()) {
-            throw Raised.cannotSet(selector);
+        int place = findPlace(image, selector);
+        if (place == RebolSeries.NO_PLACE) {
+            throw Raised.of(EvaluationFailure.BAD_PATH_SET, image, selector);
         }
-        write(image, image.index() + pixel - 1, written);
+        write(image, place, written);
     }
 
     private static void writeWholePicture(
             ImageValue image, AnyWordValue field, Value written) {
 
         switch (field.canonical()) {
-            case "size" -> reshapeTo(image, written);
-            case "rgb", "color" -> fillEveryPixel(image, written, 0, 1, 2);
-            case "rgba", "rgbo" -> fillEveryPixel(image, written, 0, 1, 2, 3);
-            case "bgra", "bgro" -> fillEveryPixel(image, written, 2, 1, 0, 3);
-            case "argb", "orgb" -> fillEveryPixel(image, written, 3, 0, 1, 2);
-            case "abgr", "obgr" -> fillEveryPixel(image, written, 3, 2, 1, 0);
-            case "luminosity", "gray" -> fillSameByteEverywhere(image, written);
-            case "alpha" -> fillOneChannel(image, written, 4);
-            case "opacity" -> fillOpacity(image, written);
-            case "red" -> fillOneChannel(image, written, 1);
-            case "green" -> fillOneChannel(image, written, 2);
-            case "blue" -> fillOneChannel(image, written, 3);
-            default -> throw Raised.cannotSelect(field);
+            case "size" -> reshapeTo(image, field, written);
+            case "rgb", "color" -> fillEveryPixel(image, field, written, 0, 1, 2);
+            case "rgba", "rgbo" -> fillEveryPixel(image, field, written, 0, 1, 2, 3);
+            case "bgra", "bgro" -> fillEveryPixel(image, field, written, 2, 1, 0, 3);
+            case "argb", "orgb" -> fillEveryPixel(image, field, written, 3, 0, 1, 2);
+            case "abgr", "obgr" -> fillEveryPixel(image, field, written, 3, 2, 1, 0);
+            case "luminosity", "gray" -> fillSameByteEverywhere(image, field, written);
+            case "alpha" -> fillOneChannel(image, field, written, 4);
+            case "opacity" -> fillOpacity(image, field, written);
+            case "red" -> fillOneChannel(image, field, written, 1);
+            case "green" -> fillOneChannel(image, field, written, 2);
+            case "blue" -> fillOneChannel(image, field, written, 3);
+            default -> throw Raised.of(EvaluationFailure.INVALID_PATH, image, field);
         }
     }
 
-    private static void reshapeTo(ImageValue image, Value written) {
-        if (!(written instanceof PairValue asked) || (int) asked.x() == 0) {
-            throw Raised.of(EvaluationFailure.BAD_PATH_SET);
+    private static void reshapeTo(ImageValue image, AnyWordValue field, Value written) {
+        if (!(written instanceof PairValue asked) || (int) asked.x() <= 0) {
+            throw Raised.of(EvaluationFailure.BAD_PATH_SET, image, field);
         }
         int across = (int) asked.x();
         image.storage().reshape(across, countWholeRowsPixelsMake(image, asked, across));
@@ -85,22 +91,27 @@ public final class ImagePath {
     }
 
     private static void fillEveryPixel(
-            ImageValue image, Value written, int... order) {
+            ImageValue image, AnyWordValue field, Value written, int... order) {
 
         if (octetsFromValue(written) instanceof int[] laid) {
             layOver(image, laid, order);
             return;
         }
         int[] parts = written instanceof TupleValue colour
-                ? colour.segments()
-                : makeGreyParts(readByteOrRefuse(written), order.length);
+                ? readColourLaidOutBy(order, colour)
+                : makeGreyParts(readByteOrRefuse(image, field, written), order.length);
         for (int pixel = image.index(); pixel <= image.storageLength(); pixel++) {
-            image.storage().setColourAt(pixel,
-                    partOr(parts, 0, 0), partOr(parts, 1, 0), partOr(parts, 2, 0));
-            if (order.length > 3) {
-                image.storage().setAlphaAt(pixel, partOr(parts, 3, 0xFF));
+            for (int which = 0; which < order.length; which++) {
+                image.storage().setChannelAt(pixel, order[which] + 1, partOr(parts, which, 0));
             }
         }
+    }
+
+    private static int[] readColourLaidOutBy(int[] order, TupleValue colour) {
+        if (order.length == EVERY_CHANNEL && colour.segments().length != EVERY_CHANNEL) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, colour);
+        }
+        return colour.segments();
     }
 
     private static int stopAtWhicheverRunsOutFirst(int given, int pixelsLeft) {
@@ -113,7 +124,7 @@ public final class ImagePath {
                 : new int[] {grey, grey, grey};
     }
 
-    private static void fillSameByteEverywhere(ImageValue image, Value written) {
+    private static void fillSameByteEverywhere(ImageValue image, AnyWordValue field, Value written) {
         if (octetsFromValue(written) instanceof int[] greys) {
             int pixels = stopAtWhicheverRunsOutFirst(
                     greys.length, image.lengthFromHere());
@@ -123,14 +134,14 @@ public final class ImagePath {
             }
             return;
         }
-        int grey = readByteOrRefuse(written);
+        int grey = readByteOrRefuse(image, field, written);
         for (int pixel = image.index(); pixel <= image.storageLength(); pixel++) {
             image.storage().setColourAt(pixel, grey, grey, grey);
             image.storage().setAlphaAt(pixel, grey);
         }
     }
 
-    private static void fillOpacity(ImageValue image, Value written) {
+    private static void fillOpacity(ImageValue image, AnyWordValue field, Value written) {
         if (octetsFromValue(written) instanceof int[] laid) {
             int pixels = stopAtWhicheverRunsOutFirst(
                     laid.length, image.lengthFromHere());
@@ -140,13 +151,13 @@ public final class ImagePath {
             }
             return;
         }
-        int octet = readByteOrRefuse(written);
+        int octet = readByteOrRefuse(image, field, written);
         for (int pixel = image.index(); pixel <= image.storageLength(); pixel++) {
             image.storage().setAlphaAt(pixel, convertAlphaToOpacity(octet));
         }
     }
 
-    private static void fillOneChannel(ImageValue image, Value written, int channel) {
+    private static void fillOneChannel(ImageValue image, AnyWordValue field, Value written, int channel) {
         if (octetsFromValue(written) instanceof int[] laid) {
             int pixels = stopAtWhicheverRunsOutFirst(
                     laid.length, image.lengthFromHere());
@@ -155,7 +166,7 @@ public final class ImagePath {
             }
             return;
         }
-        int octet = readByteOrRefuse(written);
+        int octet = readByteOrRefuse(image, field, written);
         for (int pixel = image.index(); pixel <= image.storageLength(); pixel++) {
             image.storage().setChannelAt(pixel, channel, octet);
         }
@@ -193,41 +204,25 @@ public final class ImagePath {
         return null;
     }
 
-    private static int readByteOrRefuse(Value written) {
+    private static int readByteOrRefuse(ImageValue image, AnyWordValue field, Value written) {
         if (!(written instanceof IntegerValue(long magnitude))) {
-            throw Raised.of(EvaluationFailure.BAD_PATH_SET);
+            throw Raised.of(EvaluationFailure.BAD_PATH_SET, image, field);
         }
         if (magnitude < 0 || magnitude > 255) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE);
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, field);
         }
         return (int) magnitude;
     }
 
-    static void writeOneChannel(
-            ImageValue image, Value pixelSegment, int channel, Value written) {
-        if (channel < 1 || channel > 4) {
-            throw Raised.cannotSet(IntegerValue.of(channel));
-        }
+    static void writeOneChannel(ImageValue image, int pixelFromHead, int channel, Value written) {
         if (!(written instanceof IntegerValue(long magnitude))
                 || magnitude < 0 || magnitude > 255) {
-            throw Raised.cannotSet(IntegerValue.of(channel));
+            throw Raised.of(EvaluationFailure.INVALID_ARG, written);
         }
-        int pixel = findPixelNamedBy(image, pixelSegment);
-        if (pixel < 1 || pixel > image.lengthFromHere()) {
-            throw Raised.cannotSet(pixelSegment);
+        if (channel < 1 || channel > EVERY_CHANNEL) {
+            throw Raised.of(EvaluationFailure.BAD_PATH_SET);
         }
-        image.storage().setChannelAt(image.index() + pixel - 1, channel,
-                (int) magnitude);
-    }
-
-    private static int findPixelNamedBy(ImageValue image, Value selector) {
-        return switch (selector) {
-            case PairValue coordinate -> (int) image.findPositionNamedBy(coordinate, true);
-            case IntegerValue number -> (int) number.magnitude();
-            case AnyDecimalValue number -> (int) number.quantity();
-            case LogicValue yesOrNo -> yesOrNo.isTruthy() ? 1 : 2;
-            default -> 0;
-        };
+        image.storage().setChannelAt(pixelFromHead, channel, (int) magnitude);
     }
 
     private static int partOr(int[] parts, int at, int otherwise) {
@@ -288,6 +283,8 @@ public final class ImagePath {
         return TupleValue.of((int) (red / pixels), (int) (green / pixels),
                 (int) (blue / pixels), (int) (alpha / pixels));
     }
+
+    private static final int EVERY_CHANNEL = 4;
 
     private static final int OPAQUE_WHERE_NO_FOURTH_PART = 255;
 

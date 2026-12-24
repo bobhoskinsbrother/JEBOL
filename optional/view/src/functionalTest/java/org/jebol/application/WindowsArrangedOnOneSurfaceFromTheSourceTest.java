@@ -39,7 +39,7 @@ class WindowsArrangedOnOneSurfaceFromTheSourceTest {
                 priority: 90
                 handler: func [event] [
                     append seen reduce [
-                        event/type
+                        to word! event/type
                         case [same? event/window right ['right] same? event/window left ['left] true ['neither]]
                     ]
                     if event/type = 'resize [append seen event/offset]

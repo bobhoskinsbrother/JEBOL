@@ -19,7 +19,8 @@ public final class GobActions extends SeriesActions {
 
     @Override
     public Value poke(Value position, Value written) {
-        GobPath.pokeWhichInsertsRatherThanReplaces(gob, (int) position.asPosition(), written);
+        GobPath.pokeWhichInsertsRatherThanReplaces(
+                gob, gob.index() + Int32.readPosition(position) - 1, written);
         return written;
     }
 
@@ -35,8 +36,7 @@ public final class GobActions extends SeriesActions {
 
     @Override
     public Value clear() {
-        gob.storage().removeChildren(gob.index(),
-                gob.storage().length() - gob.index() + 1);
+        gob.storage().removeChildren(gob.findPositionWithinPane(), gob.lengthFromHere());
         return gob;
     }
 
@@ -55,14 +55,7 @@ public final class GobActions extends SeriesActions {
     }
 
     Value insertChildren(Value value, int at) {
-        int goesAt = at;
-        for (Value child : listChildrenOffered(value)) {
-            if (!(child instanceof GobValue one)) {
-                throw Raised.of(EvaluationFailure.INVALID_ARG, child);
-            }
-            gob.storage().insertChild(goesAt, one);
-            goesAt = Math.min(goesAt + 1, gob.storage().length() + 1);
-        }
+        gob.storage().insertChildren(at, listChildrenOffered(value));
         return gob;
     }
 

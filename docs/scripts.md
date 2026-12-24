@@ -262,11 +262,19 @@ error. Each writes the expected answers a test reads.
 - **`scripts/edge-cases-sweep.py --out src/testFixtures/resources/org/jebol/edge-cases-as-r3-answers.tsv`:**
   the one-line cases in `scripts/edge-cases.txt`, each a title, a tab and the
   source, run in a fresh `./r3-head` apiece. They are the shapes the mutation
-  sweep found the two disagreeing on, and their neighbours.
+  sweep found the two disagreeing on, and their neighbours: for the loops,
+  TAKE, TRIM, positions, images and gobs, one case for each pair of a kind of
+  value, a refinement, a number and a body. `^M` in a case is a carriage
+  return, as it is in a script. A case that means to differ from R3 belongs in
+  `docs/standing.md` and not in the file, and one that does not finish in
+  twenty seconds is left out.
   An error is written with its arguments, its `near` and its `where`, and the
   frames R3's own DO adds are taken off. `EdgeCasesAnswerAsR3DoesTest` reads
   the answers and checks how many there are, so its count changes with the
-  file.
+  file. `--cases FILE` runs the cases of another file. `--reached FILE` records
+  no answers: it runs the cases in the build of R3 that
+  `scripts/build-r3.sh --coverage` makes and marks in that file the code they
+  enter, for `scripts/r3-unreached.py`.
 - **`scripts/what-bulk-adds.py`:** what R3's Bulk product holds and its Core
   product does not. It runs one probe, `what-a-build-holds.r3`, on `./r3-core`
   and `./r3-head` and writes `what-only-r3-bulk-holds.tsv`, both under
@@ -284,6 +292,49 @@ error. Each writes the expected answers a test reads.
   and prints the assertions whose answers differ. Once the probe itself dies,
   everything after the first raise reads as a difference: fix the first and
   sweep again.
+
+## scripts/mutation-sweep.py
+
+    ./gradlew testFixturesClasses :desktop:testFixturesClasses :test-targets:classes \
+        $(ls optional | sed 's/.*/:optional:&:classes/')
+    python3 scripts/mutation-sweep.py [--seeds suite,corpus,library] [--files a,b]
+        [--per-seed 20] [--jobs 3] [--rounds 1] [--shrink 200]
+
+Changes one value at a time in code that is known to work, runs every version in
+`./r3-head` and in JEBOL, and reports where the two disagree. The code comes from
+Rebol's own suite, from `corpus/`, and from the functions of Rebol's library
+(`mutation-library-seeds.r3`), each put in front of a few of the calls the other
+two make to it. `mutate.r3` writes the versions and `mutation-harness.r3` runs
+them. Each round is a folder in `build/mutation-sweep/`:
+
+- `differences.tsv` has every difference, and `shrunk.tsv` the smallest code that
+  still shows it, found by leaving values out (`mutation-shrink.r3`). `--shrink`
+  says how many differences are shrunk.
+- `answers.tsv` has every case with both answers.
+- A difference that is meant to be there is named in
+  `src/testFixtures/resources/org/jebol/mutation-allowlist.txt`, with its entry in
+  `docs/standing.md`, and is counted rather than reported. An entry nothing
+  matched is reported.
+
+`--rounds 4` runs three more rounds whose starting code is the versions that made
+R3 enter code of its own nothing before them had. It needs the build of R3 that
+`scripts/build-r3.sh --coverage` makes in `build/r3/r3-coverage`, on Linux with
+gcc, where `r3-coverage.c` marks each block of code as it is entered. The marks
+are left in the round's folder as `reached`.
+
+A round of `--per-seed 8 --rounds 4 --jobs 2` is about 88,000 cases and takes four
+minutes. Each interpreter may use 1.5 GB, so do not run it beside a test suite.
+
+## scripts/r3-unreached.py
+
+    python3 scripts/r3-unreached.py build/mutation-sweep/<time>/reached [REACHED ...] [--out FILE]
+
+Reads a round's `reached` and prints, for each file of `rebol3-source/src/core/`,
+how many of its blocks of code were entered and which functions never were, then
+the total. Given more than one file of marks, such as a sweep's and the one
+`edge-cases-sweep.py --reached` writes, a block counts if any of them entered it.
+`--out` writes every block that was not entered, with its file, function and
+line. The libraries in folders of their own are left out.
 
 ## scripts/fuzz-bytes.py
 

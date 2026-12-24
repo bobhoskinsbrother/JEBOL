@@ -223,7 +223,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                     priority: 90
                     handler: func [event] [
                         if find [down up alt-down alt-up aux-down aux-up] event/type [
-                            append/only seen reduce [event/type event/offset event/flags]
+                            append/only seen reduce [to word! event/type event/offset event/flags]
                         ]
                         event
                     ]
@@ -267,7 +267,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                         priority: 90
                         handler: func [event] [
                             if find [down up move] event/type [
-                                append/only seen reduce [event/type event/offset event/flags]
+                                append/only seen reduce [to word! event/type event/offset event/flags]
                             ]
                             event
                         ]
@@ -1668,7 +1668,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                         priority: 90
                         handler: func [event] [
                             if find [down up move] event/type [
-                                append/only seen reduce [event/type event/offset event/flags]
+                                append/only seen reduce [to word! event/type event/offset event/flags]
                             ]
                             event
                         ]

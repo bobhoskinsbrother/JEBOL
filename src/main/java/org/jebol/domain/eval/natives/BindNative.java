@@ -1,12 +1,13 @@
 package org.jebol.domain.eval.natives;
 
-import org.jebol.domain.eval.Binder;
+import org.jebol.domain.eval.BindingWalk;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.*;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public class BindNative extends DefaultNative {
 
@@ -31,11 +32,9 @@ public class BindNative extends DefaultNative {
             Value targetGiven = arguments.get(1);
             Context target = findContextFor(targetGiven).orElseThrow(() ->
                     Raised.of(EvaluationFailure.INVALID_ARG, targetGiven));
-            boolean addsWhatIsMissing = refinements.contains("new") || refinements.contains("set");
             return switch (arguments.get(0)) {
-                case AnyWordValue word -> bindWordInto(word, target, addsWhatIsMissing);
-                case AnyBlockValue block -> bindBlockInto(
-                        block, target, refinements, addsWhatIsMissing);
+                case AnyWordValue word -> bindWordInto(word, target, refinements.contains("new"));
+                case AnyBlockValue block -> bindBlockInto(block, target, refinements);
                 default -> refuseArgument(arguments.get(0), "word");
             };
         };
@@ -53,29 +52,31 @@ public class BindNative extends DefaultNative {
 
     private Value bindWordInto(AnyWordValue word, Context target, boolean addsWhatIsMissing) {
         if (addsWhatIsMissing) {
-            target.register(word.canonical());
+            target.register(word.spelling());
         }
         if (target.declaresItRelatively(word.canonical())) {
             return word.bindTo(target);
         }
         if (!target.holdsWhereResolved(word.canonical())) {
-            throw Raised.of(EvaluationFailure.NOT_IN_CONTEXT, WordValue.of(word.spelling()));
+            throw Raised.of(EvaluationFailure.NOT_IN_CONTEXT, word);
         }
         return word.bindTo(target.contextHolding(word.canonical()));
     }
 
-    private Value bindBlockInto(AnyBlockValue block, Context target,
-                                Set<String> refinements, boolean addsWhatIsMissing) {
+    private Value bindBlockInto(AnyBlockValue block, Context target, Set<String> refinements) {
 
         boolean deeply = !refinements.contains("only");
-        if (addsWhatIsMissing) {
-            block.listWordsWritten(deeply, refinements.contains("set")).stream()
-                    .map(word -> ((AnyWordValue) word).canonical())
-                    .filter(canonical -> !target.answersAlreadyTo(canonical))
-                    .forEach(target::register);
+        boolean copies = refinements.contains("copy");
+        AnyBlockValue bound = copies ? block.copyAsCode() : block;
+        BindingWalk.addingWords(target, findWordsToAdd(refinements), deeply)
+                .bind(copies ? bound : bound.atIndex(1));
+        return bound;
+    }
+
+    private static Predicate<AnyWordValue> findWordsToAdd(Set<String> refinements) {
+        if (refinements.contains("new")) {
+            return word -> true;
         }
-        return refinements.contains("copy")
-                ? Binder.bindWordsTargetHoldsInCopy(block, target, deeply)
-                : Binder.bindWordsTargetHolds(block, target, deeply);
+        return refinements.contains("set") ? SetWordValue.class::isInstance : word -> false;
     }
 }

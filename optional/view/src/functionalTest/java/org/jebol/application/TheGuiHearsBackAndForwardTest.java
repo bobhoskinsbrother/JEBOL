@@ -18,7 +18,7 @@ class TheGuiHearsBackAndForwardTest {
                 name: 'watcher
                 priority: 90
                 do-event: func [event] [
-                    if find [back forward] event/type [append seen reduce [event/type event/data]]
+                    if find [back forward] event/type [append seen reduce [to word! event/type event/data]]
                     event
                 ]
             ]

@@ -265,7 +265,7 @@ public record MoneyValue(BigDecimal amount, Optional<String> currency, boolean n
                 case MoneyValue already -> already;
                 case IntegerValue whole -> new MoneyValue(new Deci(whole.magnitude()));
                 case AnyDecimalValue quantity -> new MoneyValue(new Deci(quantity.quantity()));
-                case AnyStringValue text -> readMoney(text);
+                case StringValue text -> readMoney(text);
                 case BinaryValue bytes -> MoneyValue.fromBytes(bytes.readBytesFromHere());
                 case LogicValue truth when asking.builds() ->
                         new MoneyValue(new Deci(truth.truth() ? 1 : 0));
@@ -273,7 +273,7 @@ public record MoneyValue(BigDecimal amount, Optional<String> currency, boolean n
             };
         }
 
-        private MoneyValue readMoney(AnyStringValue text) {
+        private MoneyValue readMoney(StringValue text) {
             String written = new WrittenText(text.text())
                     .findOneNumberIn(MOST_MONEY_CHARACTERS);
             return new DeciReading(written).readWhole()

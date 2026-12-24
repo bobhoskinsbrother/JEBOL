@@ -8,6 +8,7 @@ import org.jebol.domain.host.HostService;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.StringValue;
+import org.jebol.domain.value.Value;
 
 import java.util.List;
 import java.util.Optional;
@@ -32,9 +33,10 @@ public class GetEnvNative extends EnvironmentNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             granted.require(HostService.ENVIRONMENT);
-            evaluator.policies().require(PolicyClass.ENVR, PolicyAccess.READ, Optional.of(arguments.get(0)));
+            Value name = endAtZeroCharacter(arguments.get(0));
+            evaluator.policies().require(PolicyClass.ENVR, PolicyAccess.READ, Optional.of(name));
             return runThroughFileSystem(() -> {
-                String held = evaluator.ports().environment().valueOf(readVariableNamedBy(arguments.get(0)));
+                String held = evaluator.ports().environment().valueOf(readVariableNamedBy(name));
                 return held == null ? NoneValue.none() : StringValue.of(held);
             });
         };

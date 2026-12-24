@@ -95,6 +95,14 @@ public final class EventCatalogue {
         return TYPES.get(index);
     }
 
+    public static Value typeWordAt(int index) {
+        return LineMarks.marked(WordValue.of(readTypeAt(index)));
+    }
+
+    public static Value keyWordAt(int index) {
+        return LineMarks.marked(WordValue.of(KEYS.get(index)));
+    }
+
     /** The blocks {@code system/catalog} publishes, built from the lists above. */
     public static AnyBlockValue typesBlock() {
         return wordsAsBlock(TYPES);

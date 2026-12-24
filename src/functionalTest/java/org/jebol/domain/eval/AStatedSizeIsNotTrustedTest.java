@@ -69,10 +69,12 @@ class AStatedSizeIsNotTrustedTest {
     }
 
     @Test
-    @DisplayName("only the low thirty-two bits of a place are read, as in R3")
-    void readsThirtyTwoBitsOfAPlace() {
-        assertThat(run("binary/read #{030001} [AT 8589934593 UI8]")).isEqualTo("[3]");
-        assertThat(run("binary/read #{030001} [SKIP 4294967296 UI8]")).isEqualTo("[3]");
+    @DisplayName("a place past thirty-two bits is refused by name, where R3 cuts it")
+    void refusesAPlacePastThirtyTwoBits() {
+        assertThat(errorFrom("binary/read #{030001} [AT 8589934593 UI8]"))
+                .isEqualTo("[out-of-range 8589934593]");
+        assertThat(errorFrom("binary/read #{030001} [SKIP 4294967296 UI8]"))
+                .isEqualTo("[out-of-range 4294967296]");
     }
 
     @ParameterizedTest(name = "{0} after a length no input holds")

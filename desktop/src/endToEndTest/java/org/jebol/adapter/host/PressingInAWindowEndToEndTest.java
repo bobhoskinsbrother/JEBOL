@@ -41,7 +41,7 @@ class PressingInAWindowEndToEndTest {
             heard-by-the-gui: :gui-event-port/awake
             gui-event-port/awake: func [event] [
                 if find [down up alt-down alt-up aux-down aux-up] event/type [
-                    append/only seen reduce [event/type any [event/flags []]]
+                    append/only seen reduce [to word! event/type any [event/flags []]]
                 ]
                 heard-by-the-gui event
             ]

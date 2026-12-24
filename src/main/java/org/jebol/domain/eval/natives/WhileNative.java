@@ -1,5 +1,7 @@
 package org.jebol.domain.eval.natives;
 
+import org.jebol.domain.eval.ContinueSignal;
+import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.NoneValue;
@@ -28,12 +30,19 @@ public class WhileNative extends LoopingNative {
             AnyBlockValue body = (AnyBlockValue) arguments.get(1);
             return runLoop(() -> {
                 Value last = NoneValue.none();
-                while (isTrueForLoop(evaluator.evaluateOrRaise(
-                        condition, evaluator.systemContext()))) {
+                while (isMet(condition, evaluator)) {
                     last = runOneRoundCatchingContinue(evaluator, body, evaluator.systemContext());
                 }
                 return last;
             });
         };
+    }
+
+    private boolean isMet(AnyBlockValue condition, Evaluator evaluator) {
+        try {
+            return isTrueForLoop(evaluator.evaluateOrRaise(condition, evaluator.systemContext()));
+        } catch (ContinueSignal skipped) {
+            return true;
+        }
     }
 }

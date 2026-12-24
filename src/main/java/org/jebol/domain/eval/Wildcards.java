@@ -1,6 +1,7 @@
 package org.jebol.domain.eval;
 
 import org.jebol.domain.value.AnyStringValue;
+import org.jebol.domain.value.UnicodeCases;
 import org.jebol.domain.value.Value;
 
 import java.util.Optional;
@@ -59,6 +60,6 @@ public record Wildcards(int anyRun, int oneCharacter) {
     private boolean matchesOne(int character, int wanted, boolean mindingCase) {
         return wanted == oneCharacter
                 || character == wanted
-                || !mindingCase && Character.toLowerCase(character) == Character.toLowerCase(wanted);
+                || !mindingCase && UnicodeCases.TABLES.areAlike(character, wanted);
     }
 }

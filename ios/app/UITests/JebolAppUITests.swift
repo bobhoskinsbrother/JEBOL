@@ -359,7 +359,7 @@ final class JebolAppUITests: XCTestCase {
         expect("3", in: app.staticTexts["result"])
         replaceSource(in: app, with: """
             heard: copy [] n: open notification:// \
-            n/awake: func [event] [append heard reduce [event/type event/data] true] \
+            n/awake: func [event] [append heard reduce [to word! event/type event/data] true] \
             write n [title: {\(title)} body: {from the script} tag: {inbox}] \
             print {shown} wait [n 60] heard
             """)
@@ -379,7 +379,7 @@ final class JebolAppUITests: XCTestCase {
         let title = "Clear me \(UUID().uuidString.prefix(8))"
         let app = runningScript("""
             heard: copy [] n: open notification:// \
-            n/awake: func [event] [append heard reduce [event/type event/data] true] \
+            n/awake: func [event] [append heard reduce [to word! event/type event/data] true] \
             write n [title: {\(title)} body: {from the script} tag: {inbox}] \
             print {shown} wait [n 120] heard
             """)

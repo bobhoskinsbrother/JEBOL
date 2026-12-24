@@ -49,6 +49,11 @@ public record AskedNative(NativeValue asked, Set<String> askedRefinements) imple
     }
 
     @Override
+    public boolean refusesProtectedTarget() {
+        return asked.refusesProtectedTarget();
+    }
+
+    @Override
     public Optional<AnyBlockValue> ownSpec() {
         return asked.ownSpec();
     }

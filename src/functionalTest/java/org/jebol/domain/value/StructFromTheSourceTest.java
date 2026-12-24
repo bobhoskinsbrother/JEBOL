@@ -69,7 +69,7 @@ class StructFromTheSourceTest {
         })
         @DisplayName("an alias is rewritten in the spec, as the C rewrites the symbol")
         void analiasIsRewrittenInTheSpec(String written, String settled) {
-            assertThat(answerTo("mold spec-of make struct! [a [" + written + "]]"))
+            assertThat(answerTo("mold/flat spec-of make struct! [a [" + written + "]]"))
                     .isEqualTo("[a [" + settled + "]]");
         }
     }

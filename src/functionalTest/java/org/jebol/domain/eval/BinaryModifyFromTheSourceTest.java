@@ -6,6 +6,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class BinaryModifyFromTheSourceTest {
@@ -173,6 +175,50 @@ class BinaryModifyFromTheSourceTest {
             assertThat(readTheErrorIdOf("append #{} [none]")).isNotEqualTo("no-error");
             assertThat(readTheErrorIdOf("append #{} [1.5]")).isNotEqualTo("no-error");
             assertThat(readTheErrorIdOf("append #{} [[1]]")).isNotEqualTo("no-error");
+        }
+
+        @Test
+        @DisplayName("a tuple or a ref among them, though either goes in by itself")
+        void refusesATupleOrARefAmongOthers() {
+            for (String modify : List.of("append", "insert", "change")) {
+                assertThat(readTheErrorIdOf(modify + " #{01} [1 1.2.3]")).isEqualTo("invalid-arg");
+                assertThat(readTheErrorIdOf(modify + " #{01} [1 @abc]")).isEqualTo("invalid-arg");
+            }
+            assertThat(answerTo("#{01616263} = append #{01} @abc")).isEqualTo("#(true)");
+        }
+
+        @Test
+        @DisplayName("the whole block is joined before /PART counts its bytes, so a later value is refused too")
+        void joinsAllBeforePartCounts() {
+            assertThat(readTheErrorIdOf("append/part #{} [1 1.2.3] 1")).isEqualTo("invalid-arg");
+            assertThat(answerTo("#{01} = append/part #{} [1 2] 1")).isEqualTo("#(true)");
+        }
+
+        @Test
+        @DisplayName("PARSE's INSERT refuses the same")
+        void parseRefusesTheSame() {
+            assertThat(readTheErrorIdOf("parse #{01} [insert ([1.2.3])]")).isEqualTo("invalid-arg");
+            assertThat(answerTo("b: #{01} parse b [insert (1.2.3)] b = #{01020301}")).isEqualTo("#(true)");
+        }
+    }
+
+    @Nested
+    @DisplayName("the other kinds of block")
+    class FromOtherKindsOfBlock {
+
+        @Test
+        @DisplayName("a paren, a path and a hash are refused whole")
+        void refusesEveryKindButABlock() {
+            for (String several : List.of("quote (1 2)", "as path! [1 2]", "make hash! [1 2]", "quote a/b")) {
+                assertThat(answerTo("v: " + several + " e: try [append #{} :v] reduce [e/id same? v e/arg1]"))
+                        .as(several).isEqualTo("[invalid-arg #(true)]");
+            }
+        }
+
+        @Test
+        @DisplayName("by PARSE's INSERT as well")
+        void parseRefusesAParen() {
+            assertThat(readTheErrorIdOf("parse #{01} [insert (quote (1))]")).isEqualTo("invalid-arg");
         }
     }
 

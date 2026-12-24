@@ -1,6 +1,8 @@
 package org.jebol.domain.date.part;
 
+import org.jebol.domain.date.UnrolledDate;
 import org.jebol.domain.value.DateValue;
+import org.jebol.domain.value.TimeValue;
 import org.jebol.domain.value.Value;
 
 final class Zone implements WritableDateField {
@@ -11,15 +13,22 @@ final class Zone implements WritableDateField {
     }
 
     @Override
+    public boolean takesNegativeNumbers() {
+        return true;
+    }
+
+    @Override
+    public boolean takes(Value given) {
+        return given instanceof TimeValue;
+    }
+
+    @Override
     public Value readFrom(DateValue date) {
         return date.zoneAsTime();
     }
 
     @Override
-    public DateValue writeOn(DateValue date, Assigned given) {
-        return given.isNothing()
-                ? date.withZoneDropped()
-                : date.atMidnightIfItHasNoClock()
-                        .withSameClockIn(given.zoneOffsetInMinutes());
+    public UnrolledDate writeOn(UnrolledDate date, Assigned given) {
+        return date.withClock(date.clock().nanoseconds()).withZone(given.asZoneInMinutes());
     }
 }

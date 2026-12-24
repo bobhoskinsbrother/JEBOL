@@ -1,7 +1,9 @@
 package org.jebol.domain.parse;
 
 import org.jebol.domain.eval.Evaluator;
+import org.jebol.domain.eval.LoopSignal;
 import org.jebol.domain.value.AnyBlockValue;
+import org.jebol.domain.value.AnyFunctionValue;
 import org.jebol.domain.value.AnyStringValue;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BinaryValue;
@@ -11,11 +13,13 @@ import org.jebol.domain.value.ContextSlot;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.LitWordValue;
 import org.jebol.domain.value.LogicValue;
+import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.ParenValue;
 import org.jebol.domain.value.PathValue;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
 import org.jebol.domain.value.SetPathValue;
+import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.UnsetValue;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.WordValue;
@@ -58,6 +62,11 @@ public final class Parser {
             matched = matchesWhole(rule);
         } catch (Returned decided) {
             return decided.answer();
+        } catch (LoopSignal stopped) {
+            return stopped.carriesAnswer() ? stopped.answer() : NoneValue.none();
+        } catch (Raised failed) {
+            evaluator.traceError(failed.error());
+            throw failed;
         }
         return collecting.result().orElseGet(() -> LogicValue.of(matched));
     }
@@ -80,7 +89,7 @@ public final class Parser {
     }
 
     boolean atEnd() {
-        return position >= input.length();
+        return input.reachesEndOfGiven(position);
     }
 
     int matchRules(List<Value> rules, int from) {
@@ -88,7 +97,8 @@ public final class Parser {
     }
 
     boolean matchesNested(Value nested, AnyBlockValue rule) {
-        return parseOver(evaluator, context, nested, input.mindsCase(), collecting).matchesWhole(rule);
+        Parser inside = parseOver(evaluator, context, nested, input.mindsCase(), collecting);
+        return inside.matchSequence(rule.remaining()) && inside.input.endsGivenAt(inside.position);
     }
 
     ParseInput input() {
@@ -121,6 +131,12 @@ public final class Parser {
         return accepted;
     }
 
+    void traceStep(Value rule, int index) {
+        if (evaluator.tracing().isOn()) {
+            evaluator.tracing().showParseStep(rule, input.describeFrom(index), evaluator.countCallsOpen());
+        }
+    }
+
     void printWhereWalkStands(Value nextRule, int index) {
         evaluator.findOutput().writeLine(WalkReport.describe(nextRule, input.seriesAt(index)));
     }
@@ -146,7 +162,12 @@ public final class Parser {
     }
 
     Value evaluatePath(AnyBlockValue path) {
-        return evaluator.evaluateOrRaise(BlockValue.of(List.of(path)), context);
+        Value held = readPath(path);
+        return held instanceof AnyFunctionValue ? path : held;
+    }
+
+    Value readPath(AnyBlockValue path) {
+        return evaluator.pathValueIn(path, context);
     }
 
     void assignPath(SetPathValue path, Value value) {
@@ -164,13 +185,16 @@ public final class Parser {
         ContextSlot slot = holder.contains(word.canonical())
                 ? holder.findSlotFor(word.canonical())
                 : holder.register(word.spelling());
+        if (word instanceof SetWordValue) {
+            slot.requireAssignable();
+        }
         slot.setValue(value);
     }
 
     Value readReplacement(Value written) {
         Value replacement = switch (written) {
             case ParenValue paren -> evaluateParen(paren);
-            case LitWordValue quoted -> quoted.asWord();
+            case LitWordValue quoted when input.isBlock() -> quoted.asWord();
             default -> resolve(written);
         };
         if (replacement instanceof UnsetValue) {
@@ -188,7 +212,7 @@ public final class Parser {
 
     void refuseUnlessCollectable(Value target) {
         boolean suits = target instanceof AnyBlockValue
-                || target instanceof AnyStringValue && !input.isBlock() && !input.isBinary()
+                || target instanceof AnyStringValue && input.isText()
                 || target instanceof BinaryValue && input.isBinary();
         if (!suits) {
             throw Raised.of(EvaluationFailure.PARSE_INTO_TYPE);

@@ -9,12 +9,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 public final class MapValue implements Value, PathTarget {
 
     private final Map<Value, Value> entries;
     private final KeysAlikeApartFromCase keysAlikeApartFromCase;
-    private boolean protectedFromChange;
+    private Protection protection = Protection.OPEN;
+    private int keysAdded;
 
     private MapValue(Map<Value, Value> entries) {
         this.entries = entries;
@@ -25,6 +27,9 @@ public final class MapValue implements Value, PathTarget {
 
     @Override
     public boolean isEqualTo(Value other, Sameness how) {
+        if (other == this) {
+            return true;
+        }
         if (!(other instanceof MapValue theirs) || pairCount() != theirs.pairCount()) {
             return false;
         }
@@ -105,7 +110,7 @@ public final class MapValue implements Value, PathTarget {
             return key;
         }
         AnyStringValue own = text.wrap(text.text());
-        own.storage().protectFromChange(true);
+        own.storage().changeProtection(Protection.PROTECTED);
         return own;
     }
 
@@ -184,6 +189,7 @@ public final class MapValue implements Value, PathTarget {
             Value added = copyAndLockText(storeAnyWordAsSetWord(key));
             entries.put(added, value);
             keysAlikeApartFromCase.add(added);
+            keysAdded++;
         } else {
             entries.put(existing, value);
         }
@@ -204,8 +210,19 @@ public final class MapValue implements Value, PathTarget {
         }
     }
 
+    public void replaceEach(UnaryOperator<Value> replacement) {
+        Map<Value, Value> replaced = new LinkedHashMap<>();
+        entries.forEach((key, value) -> replaced.put(replacement.apply(key), replacement.apply(value)));
+        entries.clear();
+        entries.putAll(replaced);
+    }
+
     public int pairCount() {
         return entries.size();
+    }
+
+    public int countKeysAdded() {
+        return keysAdded;
     }
 
     public List<Value> keys() {
@@ -254,11 +271,15 @@ public final class MapValue implements Value, PathTarget {
 
     @Override
     public boolean isProtected() {
-        return protectedFromChange;
+        return protection.refusesChange();
     }
 
-    public void protectFromChange(boolean refusing) {
-        protectedFromChange = refusing;
+    public Protection protection() {
+        return protection;
+    }
+
+    public void changeProtection(Protection wanted) {
+        protection = protection.changeTo(wanted);
     }
 
     @Override
@@ -306,8 +327,8 @@ public final class MapValue implements Value, PathTarget {
         @Override
         public Value makeFrom(Value spec, Maker maker) {
             return switch (spec) {
-                case IntegerValue(long magnitude) -> withRoomFor(spec, magnitude);
-                case DecimalValue number -> withRoomFor(spec, number.quantity());
+                case IntegerValue ignored -> withRoomFor(spec);
+                case DecimalValue ignored -> withRoomFor(spec);
                 default -> makeFromPairsIn(spec);
             };
         }
@@ -333,11 +354,8 @@ public final class MapValue implements Value, PathTarget {
             return makeFromPairsIn(from);
         }
 
-        private Value withRoomFor(Value spec, double asked) {
-            if (Double.isNaN(asked) || asked < 0) {
-                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, spec);
-            }
-            refuseMoreRoomThanFits(asked, BYTES_SLOT_TAKES);
+        private Value withRoomFor(Value howMany) {
+            refuseMoreRoomThanFits(Int32.readAtLeast(0, howMany), BYTES_SLOT_TAKES);
             return MapValue.empty();
         }
 

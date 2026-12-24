@@ -1,5 +1,6 @@
 package org.jebol.domain.value;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -80,7 +81,7 @@ public final class VectorSpec {
             return Optional.of(makeEmpty(WHEN_NOTHING_SAYS_OTHERWISE));
         }
         Value leading = Lists.first(parts);
-        if (leading instanceof IntegerValue || leading instanceof AnyDecimalValue) {
+        if (leading instanceof IntegerValue || leading instanceof DecimalValue) {
             return fillLeavingZeros(
                     leading instanceof IntegerValue
                     ? WIDEST_WHOLE_NUMBER
@@ -110,26 +111,20 @@ public final class VectorSpec {
                 at++;
             }
         }
-        if (at >= parts.size() || !(parts.get(at) instanceof WordValue word)) {
-            return Optional.empty();
-        }
-        boolean wantsDecimals;
-        if ("integer!".equals(word.canonical())) {
-            wantsDecimals = false;
-        } else if ("decimal!".equals(word.canonical())) {
-            wantsDecimals = true;
-            if (Boolean.TRUE.equals(unsigned)) {
+        boolean wantsDecimals = false;
+        if (at < parts.size() && parts.get(at) instanceof WordValue word) {
+            wantsDecimals = "decimal!".equals(word.canonical());
+            boolean namesNumbers = wantsDecimals || "integer!".equals(word.canonical());
+            if (!namesNumbers || (wantsDecimals && Boolean.TRUE.equals(unsigned))) {
                 return Optional.empty();
             }
-        } else {
-            return Optional.empty();
+            at++;
         }
-        at++;
-        if (at >= parts.size() || !(parts.get(at) instanceof IntegerValue(long magnitude))) {
+        if (at >= parts.size() || !(parts.get(at) instanceof IntegerValue bits)) {
             return Optional.empty();
         }
         Optional<VectorKind> kind = VectorKind.of(
-                wantsDecimals, Boolean.TRUE.equals(unsigned), (int) magnitude);
+                wantsDecimals, Boolean.TRUE.equals(unsigned), Int32.read(bits));
         if (kind.isEmpty()) {
             return Optional.empty();
         }
@@ -145,11 +140,11 @@ public final class VectorSpec {
         int position = 1;
 
         Value looking = lookUp(parts, at, resolveGetWord);
-        if (looking instanceof IntegerValue(long magnitude1)) {
-            if (magnitude1 < 0) {
+        if (looking instanceof IntegerValue size) {
+            howMany = Int32.read(size);
+            if (howMany < 0) {
                 return Optional.empty();
             }
-            howMany = (int) magnitude1;
             looking = lookUp(parts, ++at, resolveGetWord);
         }
         if (looking instanceof BlockValue || looking instanceof BinaryValue) {
@@ -163,7 +158,7 @@ public final class VectorSpec {
         if (looking instanceof IntegerValue(long magnitude)) {
             position = refusePositionUnderOne(looking, magnitude);
             looking = lookUp(parts, ++at, resolveGetWord);
-        } else if (looking instanceof AnyDecimalValue where) {
+        } else if (looking instanceof DecimalValue where) {
             position = refusePositionUnderOne(looking, (long) where.quantity());
             looking = lookUp(parts, ++at, resolveGetWord);
         }
@@ -182,7 +177,7 @@ public final class VectorSpec {
 
     private static void refuseWhatIsNotNumber(List<Value> numbers) {
         for (Value number : numbers) {
-            if (!(number instanceof IntegerValue || number instanceof AnyDecimalValue
+            if (!(number instanceof IntegerValue || number instanceof DecimalValue
                     || number instanceof CharacterValue)) {
                 throw Raised.of(EvaluationFailure.INVALID_ARG, number);
             }
@@ -224,9 +219,10 @@ public final class VectorSpec {
                 }
             }
         } else if (data instanceof BinaryValue bytes) {
-            byte[] octets = bytes.octetsFromHere();
-            int fitting = Math.min(howMany, octets.length / kind.bytes());
-            for (int at = 0; at < fitting; at++) {
+            int reached = Math.min(howMany,
+                    (bytes.lengthFromHere() + kind.bytes() - 1) / kind.bytes());
+            byte[] octets = Arrays.copyOf(bytes.octetsFromHere(), reached * kind.bytes());
+            for (int at = 0; at < reached; at++) {
                 storage.set(at + 1, kind.fromOctets(octets, at * kind.bytes()));
             }
         }

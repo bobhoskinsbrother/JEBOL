@@ -4,15 +4,11 @@ import org.jebol.domain.eval.Comparison;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.*;
 
-import java.math.BigDecimal;
-import java.math.MathContext;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 public class RoundAction extends DefaultNative implements ActionValue {
-
-    private static final int DIGITS_DECIMAL_KEEPS = 15;
 
     private static final double PERCENT_STEP = 0.01;
 
@@ -63,13 +59,13 @@ public class RoundAction extends DefaultNative implements ActionValue {
         boolean isPercent = subject instanceof PercentValue;
         if (scale.isEmpty()) {
             double rounded = DecimalRounding.round(value, refinements, isPercent ? PERCENT_STEP : 1.0);
-            return isPercent ? PercentValue.of(toFifteenDigits(rounded)) : DecimalValue.of(rounded);
+            return isPercent ? PercentValue.of(rounded) : DecimalValue.of(rounded);
         }
         double rounded = DecimalRounding.round(value, refinements, Comparison.asDouble(scale.get()));
         return switch (scale.get()) {
             case IntegerValue ignored -> IntegerValue.of((long) rounded);
-            case PercentValue ignored -> PercentValue.of(toFifteenDigits(rounded));
-            default -> isPercent ? PercentValue.of(toFifteenDigits(rounded)) : DecimalValue.of(rounded);
+            case PercentValue ignored -> PercentValue.of(rounded);
+            default -> isPercent ? PercentValue.of(rounded) : DecimalValue.of(rounded);
         };
     }
 
@@ -153,10 +149,5 @@ public class RoundAction extends DefaultNative implements ActionValue {
         }
         return IntegerRounding.round(nanoseconds, Set.of(), wholeSeconds * TimeValue.NANOSECONDS_PER_SECOND)
                 / TimeValue.NANOSECONDS_PER_SECOND;
-    }
-
-    private double toFifteenDigits(double rounded) {
-        return new BigDecimal(rounded).round(new MathContext(DIGITS_DECIMAL_KEEPS))
-                .doubleValue();
     }
 }

@@ -1,6 +1,9 @@
 package org.jebol.domain.date.part;
 
+import org.jebol.domain.date.UnrolledDate;
+import org.jebol.domain.value.Int32;
 import org.jebol.domain.value.Lists;
+import org.jebol.domain.value.SetWordValue;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.DateValue;
 import org.jebol.domain.value.IntegerValue;
@@ -49,11 +52,12 @@ public enum DatePart implements DateField {
                 : field.readFrom(date);
     }
 
-    public DateValue writeOn(DateValue date, Value given) {
+    private DateValue writeOn(DateValue date, Value selector, Value given) {
+        Assigned assigned = Assigned.to(field, given, selector);
         if (field instanceof WritableDateField writable) {
-            return writable.writeOn(date, new Assigned(given, WordValue.of(spelling())));
+            return writable.writeOn(UnrolledDate.copyFrom(date), assigned).roll();
         }
-        throw Raised.cannotSet(WordValue.of(spelling()));
+        throw Raised.cannotSet(selector);
     }
 
     public static Value readFrom(DateValue date, Value selector) {
@@ -62,10 +66,10 @@ public enum DatePart implements DateField {
                 .orElseGet(NoneValue::none);
     }
 
-    public static DateValue writeOn(DateValue date, Value selector, Value given) {
+    public static DateValue writeThrough(DateValue date, Value selector, Value given) {
         return findPartNamed(selector)
                 .orElseThrow(() -> refuseUnknownPart(selector))
-                .writeOn(date, given);
+                .writeOn(date, selector, given);
     }
 
     public static List<String> partNames() {
@@ -73,16 +77,18 @@ public enum DatePart implements DateField {
     }
 
     private static Optional<DatePart> findPartNamed(Value selector) {
-        if (selector instanceof AnyWordValue asked) {
+        if (selector instanceof WordValue || selector instanceof SetWordValue) {
+            String asked = ((AnyWordValue) selector).canonical();
             return Arrays.stream(values())
-                    .filter(part -> part.spelling().equals(asked.canonical()))
+                    .filter(part -> part.spelling().equals(asked))
                     .findFirst();
         }
-        if (!(selector instanceof IntegerValue(long counted))) {
+        if (!(selector instanceof IntegerValue)) {
             return Optional.empty();
         }
+        int counted = Int32.read(selector);
         return counted >= 1 && counted <= values().length
-                ? Optional.of(values()[(int) counted - 1])
+                ? Optional.of(values()[counted - 1])
                 : Optional.empty();
     }
 

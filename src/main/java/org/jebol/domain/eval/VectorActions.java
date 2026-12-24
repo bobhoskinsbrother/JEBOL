@@ -20,6 +20,9 @@ public final class VectorActions extends SeriesActions {
 
     @Override
     public Value poke(Value position, Value written) {
+        if (VectorPath.isPosition(position)) {
+            findPokedStoragePosition(position);
+        }
         VectorPath.write(vector, position, written);
         return written;
     }
@@ -27,6 +30,11 @@ public final class VectorActions extends SeriesActions {
     @Override
     public void takeOutFrom(int oneBasedIndex, int howMany) {
         vector.storage().removeFrom(oneBasedIndex, howMany);
+    }
+
+    @Override
+    public void moveItems(int fromIndex, int toIndex, int howMany) {
+        vector.storage().moveItems(fromIndex, toIndex, howMany);
     }
 
     @Override
@@ -64,11 +72,9 @@ public final class VectorActions extends SeriesActions {
     }
 
     private List<Value> collectNumbersAddedBy(Asked asked) {
-        List<Value> once = asked.refinementsAsked().contains("part")
-                ? vector.kind().collectNumbersOfferedBy(asked.given(), asked.countOctetsWanted())
-                : vector.kind().collectNumbersContributedBy(asked.given());
+        List<Value> once = vector.kind().collectNumbersContributedBy(asked.given(), asked.partAsked());
         List<Value> added = new ArrayList<>();
-        for (long round = 0; round < asked.howManyTimes(); round++) {
+        for (int round = 0; round < asked.howManyTimes(); round++) {
             added.addAll(once);
         }
         return added;

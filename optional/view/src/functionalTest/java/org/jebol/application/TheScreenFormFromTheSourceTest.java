@@ -153,7 +153,7 @@ class TheScreenFormFromTheSourceTest {
 
         assertThat(answer(onTheScreen(new AConsoleTypedOnTheScreen()), """
                 heard: copy []
-                handle-events [name: 'the-scripts-own priority: 90 handler: func [event] [append heard event/type event]]
+                handle-events [name: 'the-scripts-own priority: 90 handler: func [event] [append heard to word! event/type event]]
                 answered: request-password
                 mold reduce [answered length? heard]""")).isEqualTo("""
                 ["x" 0]""");

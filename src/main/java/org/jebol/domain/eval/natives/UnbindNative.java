@@ -33,20 +33,6 @@ public class UnbindNative extends DefaultNative {
         if (value instanceof AnyWordValue word) {
             return word.bindTo(Context.unbound());
         }
-        if (value instanceof AnyBlockValue block) {
-            loosenInPlace(block, deeply);
-        }
-        return value;
-    }
-
-    private void loosenInPlace(AnyBlockValue block, boolean deeply) {
-        for (int at = block.index(); at <= block.storageLength(); at++) {
-            Value item = block.storage().at(at);
-            if (item instanceof AnyWordValue word) {
-                block.storage().rebindAt(at, word.bindTo(Context.unbound()));
-            } else if (deeply && item instanceof AnyBlockValue nested) {
-                loosenInPlace(nested, true);
-            }
-        }
+        return value instanceof AnyBlockValue block ? block.unbindInPlace(deeply) : value;
     }
 }

@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public class ReduceNative extends DefaultNative {
+public class ReduceNative extends BlockBuildingNative {
 
     @Override
     public String nativeName() {
@@ -34,24 +34,23 @@ public class ReduceNative extends DefaultNative {
         return (arguments, evaluator, context, refinements) -> {
             Value source = arguments.get(0);
             Optional<Value> target = refinementArgument("into", 0, arguments, refinements);
-            Optional<AnyBlockValue> reduced = reduceFrom(source, evaluator,
+            Optional<AnyBlockValue> reduced = reduceFrom(source, evaluator, context,
                     refinementArgument("only", 0, arguments, refinements), refinements);
             if (reduced.isEmpty() && target.isEmpty()) {
                 return source;
             }
-            AnyBlockValue results = reduced.orElseGet(() -> BlockValue.of(List.of(source)));
+            AnyBlockValue results = reduced.orElseGet(() ->
+                    BlockValue.of(List.of(readWordOrPath(source, evaluator, context))));
             if (target.isEmpty() || !(target.get() instanceof AnyBlockValue into)) {
                 return source instanceof ParenValue
                         ? ParenValue.of(results.remaining())
                         : results.asBlock();
             }
-            List<Value> items = results.remaining();
-            into.storage().spliceInAt(into.index(), items, results.storage(), results.index());
-            return into.atIndex(into.index() + items.size());
+            return splice(results, into);
         };
     }
 
-    private Optional<AnyBlockValue> reduceFrom(Value source, Evaluator evaluator,
+    private Optional<AnyBlockValue> reduceFrom(Value source, Evaluator evaluator, Context context,
                                                Optional<Value> exceptions, Set<String> refinements) {
         if (!(source instanceof AnyBlockValue toReduce)
                 || !(toReduce instanceof BlockValue || toReduce instanceof ParenValue)) {
@@ -61,13 +60,15 @@ public class ReduceNative extends DefaultNative {
             return Optional.of(BlockValue.of(evaluator.reduceLeavingSetWords(toReduce)));
         }
         if (refinements.contains("only")) {
-            return Optional.of(BlockValue.of(reduceOnlyWords(toReduce, exceptions)));
+            return Optional.of(BlockValue.of(
+                    reduceOnlyWordsAndPaths(toReduce, exceptions, evaluator, context)));
         }
         return Optional.of(evaluator.evaluateEachKeepingLineShape(
                 toReduce, evaluator.systemContext()));
     }
 
-    private List<Value> reduceOnlyWords(AnyBlockValue block, Optional<Value> exceptions) {
+    private List<Value> reduceOnlyWordsAndPaths(
+            AnyBlockValue block, Optional<Value> exceptions, Evaluator evaluator, Context context) {
         Set<String> kept = exceptions
                 .filter(AnyBlockValue.class::isInstance)
                 .map(excepted -> ((AnyBlockValue) excepted).remaining().stream()
@@ -77,17 +78,24 @@ public class ReduceNative extends DefaultNative {
                 .orElse(Set.of());
         List<Value> results = new ArrayList<>();
         for (Value item : block.remaining()) {
-            if (item instanceof WordValue word
-                    && !kept.contains(word.canonical())) {
-                Value held = word.findBoundSlot().value();
-                if (held instanceof UnsetValue) {
-                    throw Raised.wordHasNoValue(word);
-                }
-                results.add(held);
-            } else {
-                results.add(item);
-            }
+            results.add(switch (item) {
+                case WordValue word when !kept.contains(word.canonical()) -> readSetWord(word);
+                case PathValue path when !startsWithAny(kept, path) -> evaluator.pathValueIn(path, context);
+                default -> item;
+            });
         }
         return results;
+    }
+
+    private static Value readSetWord(WordValue word) {
+        Value held = word.findBoundSlot().value();
+        if (held instanceof UnsetValue) {
+            throw Raised.wordHasNoValue(word);
+        }
+        return held;
+    }
+
+    private static boolean startsWithAny(Set<String> kept, PathValue path) {
+        return !path.atTail() && path.pickFirst() instanceof WordValue first && kept.contains(first.canonical());
     }
 }

@@ -26,6 +26,10 @@ public abstract class QueriedFields {
 
     protected abstract Optional<Value> findFieldNamed(String asked);
 
+    protected Optional<Value> findFieldAmongSeveral(String asked) {
+        return findFieldNamed(asked);
+    }
+
     protected abstract Value answerUnknownAlone(AnyWordValue asked);
 
     protected Value answerUnknownInBlock(AnyWordValue asked) {
@@ -66,7 +70,8 @@ public abstract class QueriedFields {
                 answer.add(asked.asSetWord());
                 whereEachLabelStartsLine.add(answer.size());
             }
-            answer.add(findFieldNamed(findFieldItAsksFor(asked)).orElseGet(() -> answerUnknownInBlock(asked)));
+            answer.add(findFieldAmongSeveral(findFieldItAsksFor(asked))
+                    .orElseGet(() -> answerUnknownInBlock(asked)));
         }
         BlockValue answered = BlockValue.of(answer);
         whereEachLabelStartsLine.forEach(position -> answered.storage().setLineBreakAt(position, true));
@@ -87,7 +92,7 @@ public abstract class QueriedFields {
     }
 
     protected Value readFieldInObject(String part) {
-        return findFieldNamed(part).orElseGet(NoneValue::none);
+        return findFieldAmongSeveral(part).orElseGet(NoneValue::none);
     }
 
     protected Raised cannotUse(AnyWordValue asked, Datatype datatype) {

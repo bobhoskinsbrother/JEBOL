@@ -174,6 +174,11 @@ value RepeatCount {
 -- `parse [1] []` is false while `parse [] []` is true. An empty rule
 -- block matches nothing, and matching nothing only uses up an input that
 -- was already empty.
+--
+-- The input is the series PARSE was given, even when a get-word has moved
+-- the walk to another: the place reached there is measured against the
+-- length of the first. `x: "abc" parse "zz" [:x 2 skip]` is true. INTO asks
+-- for exactly the end of its series, and PARSE for the end or past it.
 rule ParseSucceedsOnlyWhenInputIsUsedUp {
     when: attempt: ParseAttempt.rule_exhausted
     requires: attempt.status = null
@@ -530,6 +535,10 @@ rule InsertAndChangeEvaluateAPath {
 -- the letters of its hex. Rebol's own quoted-printable encoder folds long
 -- lines with `insert #{3D0D0A}` inside a PARSE over a binary, and got the six
 -- characters 3D0D0A in the message where the soft line break should be.
+--
+-- A block of any kind put into a block gives its items, a paren, a path and
+-- a hash included, unless ONLY is asked for. A block put into text gives its
+-- items with nothing between them: `insert [1 2]` puts in 12.
 rule WhatIsInsertedFollowsTheSeriesRatherThanTheRule {
     when: MatchRule(rule, input)
     requires: rule.keyword in {insert, change}
@@ -548,7 +557,31 @@ rule ALitWordInsertedBecomesAPlainWord {
     when: MatchRule(rule, input)
     requires: rule.keyword in {insert, change}
     requires: is_lit_word(rule.value)
+    requires: is_block(input)
     ensures: RuleMatched(inserted: as_plain_word(rule.value))
+}
+
+-- A vector and an image are walked an element at a time, and an element is
+-- matched as a character: a byte of the element's memory, as R3 reads it, so
+-- a vector of bytes matches text and a set of characters. COPY and KEEP of
+-- more than one element give a series of the input's own kind.
+--
+-- REMOVE takes elements out. INSERT and CHANGE put a value's text into a
+-- vector, one element to a byte, and are refused for an image, whose pixels
+-- no text stands for.
+rule NumbersAndPixelsAreMatchedAsCharacters {
+    when: MatchRule(rule, input)
+    requires: is_vector(input) or is_image(input)
+
+    ensures: the_element_matched = character_of_the_byte_at(input, the_current_position)
+}
+
+rule TextIsNotPutIntoAnImage {
+    when: MatchRule(rule, input)
+    requires: is_image(input)
+    requires: rule.keyword in {insert, change}
+
+    ensures: ParseFails(failure: cannot_use, about: input)
 }
 
 -- REMOVE and CHANGE take a MARKED POSITION where a rule would go, and then
@@ -615,7 +648,9 @@ rule ChangingToAWordThatHoldsNothingRaises {
 -- === Rules that are not rules ==============================
 
 -- A rule item that is an UNSET or a FUNCTION is no rule at all, and raises
--- parse-rule naming the item as it was written.
+-- parse-rule naming the item as it was written. So is an object, a module, an
+-- error, a task, a port, a gob, an event, a handle or a struct, even where the
+-- input is a block that holds the same one.
 --
 -- `if (VAL_TYPE(item) <= REB_UNSET || VAL_TYPE(item) >= REB_NATIVE) goto
 -- bad_rule;` -- the two ends of the datatype order, and everything between
@@ -634,7 +669,7 @@ rule ChangingToAWordThatHoldsNothingRaises {
 -- told so beats being told the input did not match.
 rule AnUnsetOrAFunctionInARuleIsRefused {
     when: MatchRule(rule, input)
-    requires: rule.item.datatype = unset or is_any_function(rule.item)
+    requires: can_never_match(rule.item)
 
     ensures: ParseFails(failure: parse_rule, about: as_written(rule.item))
 }
@@ -649,9 +684,13 @@ rule AnUnsetOrAFunctionInARuleIsRefused {
 -- Without it a path in a rule is compared as a value, so a rule held in
 -- `rules/digit` fails against every input and looks like a grammar that does
 -- not match.
+--
+-- A path to a function is not run. The path itself is then the rule, which
+-- text refuses and a block compares with its items.
 rule APathInARuleIsEvaluatedAndItsValueIsTheRule {
     when: MatchRule(rule, input)
     requires: is_path(rule.item)
+    requires: not is_any_function(what_the_path_reads(rule.item))
 
     ensures: RuleAppliedIs(result_of(rule.item))
 }
@@ -929,6 +968,11 @@ rule CollectChangesWhatParseAnswers {
 -- nested collect whose rule fails still leaves a block behind:
 -- `parse [] [collect [collect [keep 2 skip]]]` answers `[[]]`.
 --
+-- The outermost COLLECT starts the answer, whatever its rule turns out to be. A
+-- COLLECT that is itself the rule of a COLLECT fills a block inside it, and the
+-- outer one is never closed: `parse "a" [collect collect [keep skip]]` answers
+-- `[[#"a"]]`, and so does `collect opt collect`.
+--
 -- What this means for anyone reading a rule: the collection is a record
 -- of every KEEP that ran, not of the KEEPs on the path that finally
 -- matched. A rule with alternatives collects from the branches it tried
@@ -1200,6 +1244,17 @@ rule ASetOrCopyTargetThatIsACommandRaisesParseCommand {
         attempt.status = raised
         attempt.failure = parse_command
         attempt.failure_about = the_word_written_there
+}
+
+-- BREAK in a paren ends the PARSE and not the loop around it: PARSE is then
+-- none, or the value BREAK/RETURN gave. `parse "ab" [skip (break) skip]` is
+-- none, and `loop 2 [parse "a" [(break)] 7]` is 7. CONTINUE, RETURN, EXIT and
+-- THROW go on to whatever they would have reached without the PARSE.
+rule BreakInAParenEndsTheParse {
+    when: attempt: ParseAttempt.created
+    requires: a_paren_runs_break(attempt.rule)
+
+    ensures: the_parse_gives(attempt, the_value_given_to_break_or_none)
 }
 
 ------------------------------------------------------------

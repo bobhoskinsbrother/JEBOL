@@ -16,21 +16,31 @@ mutation-words-without-value: func [code [block! paren!] found [block!] /local a
     found
 ]
 
-mutation-isolate: func [code [block!] /local spec] [
+mutation-isolate: func [code [block!] /local names spec holder outside] [
+    names: union collect-words/set/deep code mutation-words-without-value code copy []
     spec: copy []
-    foreach word union collect-words/set/deep code mutation-words-without-value code copy [] [
-        append spec to set-word! word
-    ]
+    foreach name names [append spec to set-word! name]
     append spec none
-    bind code construct spec
+    holder: construct spec
+    foreach name names [
+        name: to word! name
+        if all [outside: in system/contexts/lib name any-function? get/any outside] [
+            put holder name get/any outside
+        ]
+    ]
+    bind code holder
     code
 ]
 
 mutation-mold: func [value [any-type!] /local molded] [
-    if any [port? :value handle? :value event? :value] [return ""]
-    molded: try [mold/all/flat/part :value 400]
+    if any [port? :value handle? :value] [return ""]
+    if event? :value [
+        value: reduce [value/type value/gob value/offset value/key value/flags value/code value/data]
+    ]
+    molded: try [mold/all/part :value 600]
     if error? molded [return ajoin ["unmoldable " molded/id]]
-    foreach break-in-line [#"^/" #"^M" #"^-"] [replace/all molded break-in-line " "]
+    replace/all molded #"^/" "\n"
+    foreach break-in-line [#"^M" #"^-"] [replace/all molded break-in-line " "]
     molded
 ]
 
@@ -45,16 +55,20 @@ mutation-calls: func [where [any-type!] /local harness] [
 mutation-describe: func [raised [error!]] [
     ajoin [
         "error " raised/type "/" raised/id
-        " #| " mutation-mold raised/arg1
-        " #| " mutation-mold raised/arg2
-        " #| " mutation-mold raised/arg3
-        " #| " mutation-mold raised/near
+        " #| " mutation-mold :raised/arg1
+        " #| " mutation-mold :raised/arg2
+        " #| " mutation-mold :raised/arg3
+        " #| " mutation-mold :raised/near
         " #| " mutation-mold mutation-calls raised/where
     ]
 ]
 
-mutation-outcome: func [encoded [string!] /local result] [
-    set/any 'result try [mutation-evaluate mutation-isolate load/all to string! debase encoded 64]
+mutation-outcome: func [encoded [string!] /local code result] [
+    set/any 'result try [code: load/all to string! debase encoded 64]
+    unless error? :result [
+        mutation-isolate code
+        set/any 'result try [mutation-evaluate code]
+    ]
     either error? :result [
         mutation-describe result
     ] [
@@ -73,4 +87,18 @@ mutation-case: func [number [integer!] encoded [string!]] [
     mutation-printed: false
     catch [loop 1 [try [mutation-report number mutation-outcome encoded]]]
     unless mutation-printed [mutation-report number "escaped"]
+    foreach left-behind skip words-of system/contexts/user mutation-own-words [mutation-restore left-behind]
 ]
+
+mutation-restore: func [word [word!] /local outside] [
+    try [
+        either outside: in system/contexts/lib word [
+            set/any word get/any outside
+        ] [
+            unset word
+        ]
+    ]
+]
+
+mutation-own-words: 0
+mutation-own-words: length? words-of system/contexts/user

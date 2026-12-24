@@ -10,6 +10,8 @@ import java.util.List;
 
 public class ToRadiansNative extends ArithmeticNative {
 
+    static final double DEGREES_IN_HALF_TURN = 180.0;
+
     @Override
     public String nativeName() {
         return "to-radians";
@@ -23,6 +25,6 @@ public class ToRadiansNative extends ArithmeticNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> DecimalValue.of(
-                Math.toRadians(Comparison.asDouble(arguments.get(0))));
+                Comparison.asDouble(arguments.get(0)) * Math.PI / DEGREES_IN_HALF_TURN);
     }
 }

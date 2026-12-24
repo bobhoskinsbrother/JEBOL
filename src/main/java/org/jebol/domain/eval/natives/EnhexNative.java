@@ -44,7 +44,7 @@ public class EnhexNative extends PercentEncodingNative {
             return asSameKindAs(value, encodings.percentEncode(
                     value.asOctets(),
                     chooseWhatIsLeftUnescaped(value, arguments, refinements),
-                    escapeCharacterIn(arguments, refinements),
+                    escapeIn(arguments, refinements),
                     refinements.contains("uri")));
         };
     }

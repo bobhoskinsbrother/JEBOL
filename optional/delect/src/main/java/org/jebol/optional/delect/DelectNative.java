@@ -1,6 +1,7 @@
 package org.jebol.optional.delect;
 
 import org.jebol.domain.eval.Delect;
+import org.jebol.domain.eval.DialectArguments;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.*;
 
@@ -8,6 +9,8 @@ import java.util.List;
 import java.util.Set;
 
 final class DelectNative extends DefaultNative {
+
+    private static final int WHERE_SEARCHED_OBJECTS_ARRIVE = 3;
 
     @Override
     public String nativeName() {
@@ -36,7 +39,9 @@ final class DelectNative extends DefaultNative {
                     (AnyBlockValue) arguments.get(1),
                     (AnyBlockValue) arguments.get(2),
                     refinements.contains("all"),
-                    evaluator, context);
+                    DialectArguments.evaluatedBy(evaluator, context, refinements.contains("in")
+                            ? ((AnyBlockValue) arguments.get(WHERE_SEARCHED_OBJECTS_ARRIVE)).remaining()
+                            : List.of()));
         };
     }
 }

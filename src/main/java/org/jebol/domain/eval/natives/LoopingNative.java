@@ -7,6 +7,7 @@ import org.jebol.domain.value.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -14,7 +15,7 @@ public abstract class LoopingNative extends DefaultNative {
 
     protected static final Set<Datatype> BLOCK = Set.of(BlockValue.TYPE);
 
-    protected Value runLoop(Supplier<Value> rounds) {
+    protected static Value runLoop(Supplier<Value> rounds) {
         try {
             return rounds.get();
         } catch (LoopSignal stopped) {
@@ -22,23 +23,38 @@ public abstract class LoopingNative extends DefaultNative {
         }
     }
 
-    protected Value runOneRoundCatchingContinue(
+    protected static Value runOneRoundCatchingContinue(
             Evaluator evaluator, AnyBlockValue body, Context where) {
         try {
             return evaluator.evaluateOrRaise(body, where);
         } catch (ContinueSignal skipped) {
-            return NoneValue.none();
+            return UnsetValue.unset();
         }
     }
 
-    protected boolean isTrueForLoop(Value tested) {
+    protected static boolean isTrueForLoop(Value tested) {
         if (tested instanceof UnsetValue) {
             throw Raised.of(EvaluationFailure.NO_RETURN);
         }
         return tested.isTruthy();
     }
 
-    protected List<AnyWordValue> loopNamesIn(Value target) {
+    protected static Optional<RebolSeries> findSteppedSeries(Value value) {
+        return value instanceof RebolSeries series
+                && !(value instanceof HashValue) && !(value instanceof GobValue)
+                ? Optional.of(series)
+                : Optional.empty();
+    }
+
+    protected static long readWholeNumber(Value count) {
+        return switch (count) {
+            case IntegerValue(long whole) -> whole;
+            case AnyDecimalValue number -> (long) number.quantity();
+            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, count);
+        };
+    }
+
+    protected static List<AnyWordValue> loopNamesIn(Value target) {
         if (!(target instanceof AnyBlockValue block)) {
             if (target instanceof AnyWordValue single) {
                 return List.of(single);
@@ -50,40 +66,16 @@ public abstract class LoopingNative extends DefaultNative {
         }
         List<AnyWordValue> names = new ArrayList<>(block.lengthFromHere());
         for (Value item : block.remaining()) {
-            if (!(item instanceof AnyWordValue name)) {
-                throw Raised.of(EvaluationFailure.INVALID_ARG, item);
-            }
-            names.add(name);
+            names.add(requireLoopName(item));
         }
         return List.copyOf(names);
     }
 
-    protected List<AnyWordValue> keepNamesThatTakeValue(List<AnyWordValue> names) {
-        return names.stream()
-                .filter(name -> !(name instanceof SetWordValue)).collect(Lists.snapshot());
-    }
-
-    protected int setLoopNamesFillingWithNonePastEnd(
-            Context locals, List<AnyWordValue> names, List<Value> items,
-            int at, Value walked) {
-
-        int reached = at;
-        for (AnyWordValue name : names) {
-            if (name instanceof SetWordValue) {
-                locals.register(name.spelling(), markPositionWithin(walked, reached));
-                continue;
-            }
-            Value value = reached < items.size() ? items.get(reached++) : NoneValue.none();
-            locals.register(name.spelling(), value);
-        }
-        return reached == at ? at + 1 : reached;
-    }
-
-    private Value markPositionWithin(Value walked, int reached) {
-        if (!(walked instanceof RebolSeries series)) {
-            return walked;
-        }
-        return series.atIndex(Math.min(
-                series.index() + reached, series.storageLength() + 1));
+    private static AnyWordValue requireLoopName(Value item) {
+        return switch (item) {
+            case WordValue takesValue -> takesValue;
+            case SetWordValue standsAtPosition -> standsAtPosition;
+            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, item);
+        };
     }
 }

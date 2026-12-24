@@ -2,25 +2,44 @@ package org.jebol.domain.eval;
 
 import org.jebol.domain.value.*;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 public final class EventPath {
 
+    private static final List<String> MOLDED_FIELDS =
+            List.of("type", "port", "gob", "offset", "key", "flags", "code", "data");
+
     private EventPath() {
     }
 
-    static Value read(EventValue event, Value selector, Value guiPort,
-            Value callbackPort, Value consolePort) {
+    public static boolean isFirstField(String field) {
+        return field.equals(Lists.first(MOLDED_FIELDS));
+    }
 
-        if (!(selector instanceof AnyWordValue asked)) {
+    public static Map<String, Value> readFields(EventValue event, Function<String, Value> systemPorts) {
+        Map<String, Value> held = new LinkedHashMap<>();
+        for (String field : MOLDED_FIELDS) {
+            Value value = read(event, WordValue.of(field), systemPorts);
+            if (!(value instanceof NoneValue)) {
+                held.put(field, value);
+            }
+        }
+        return held;
+    }
+
+    static Value read(EventValue event, Value selector, Function<String, Value> systemPorts) {
+        if (!(selector instanceof WordValue asked)) {
             throw Raised.cannotSelect(selector);
         }
         return switch (asked.canonical()) {
             case "type" -> event.typeIndex() == 0
                     ? NoneValue.none()
-                    : WordValue.of(EventCatalogue.readTypeAt(event.typeIndex()));
-            case "port" -> findPortFor(event, guiPort, callbackPort, consolePort);
+                    : EventCatalogue.typeWordAt(event.typeIndex());
+            case "port" -> findPortFor(event, systemPorts);
             case "window", "gob" -> attachedGob(event);
             case "offset" -> event.has(EventValue.Flag.HAS_XY)
                     ? PairValue.of(event.offsetX(), event.offsetY())
@@ -30,22 +49,19 @@ public final class EventPath {
                     ? NoneValue.none()
                     : BlockValue.of(event.listRaisedFlagWords());
             case "code" -> event.has(EventValue.Flag.HAS_CODE)
-                    ? IntegerValue.of(event.data())
+                    ? event.readCode()
                     : NoneValue.none();
             case "data" -> heldData(event);
             default -> throw Raised.cannotSelect(asked);
         };
     }
 
-    private static Value findPortFor(EventValue event, Value guiPort,
-                                     Value callbackPort, Value consolePort) {
-
+    private static Value findPortFor(EventValue event, Function<String, Value> systemPorts) {
         return switch (event.model()) {
-            case GUI -> guiPort;
-            case PORT, MIDI -> event.attached();
-            case OBJECT -> event.attached();
-            case CALLBACK -> callbackPort;
-            case CONSOLE -> consolePort;
+            case GUI -> systemPorts.apply("event");
+            case PORT, MIDI, OBJECT -> event.attached();
+            case CALLBACK -> systemPorts.apply("callback");
+            case CONSOLE -> systemPorts.apply("input");
             case DEVICE -> refuseIoRequest();
         };
     }
@@ -173,9 +189,8 @@ public final class EventPath {
             java.util.Optional<Integer> at =
                     EventCatalogue.findKeyIndexOf(keyWord.canonical());
             return at.map(position ->
-                    modelAndTypeChangeBeforeValueIsLookedAt.withData(
-                            keepNamedKeyApartFromCharacters(position),
-                            EventValue.Flag.HAS_CODE));
+                    modelAndTypeChangeBeforeValueIsLookedAt.withDataKeepingFlags(
+                            keepNamedKeyApartFromCharacters(position)));
         }
         return java.util.Optional.empty();
     }

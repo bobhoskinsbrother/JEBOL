@@ -138,22 +138,16 @@ class WhatEachObjectNativeDeclaresTest {
         }
 
         @Test
-        @DisplayName("selfless? is true of an object with no self, and of anything not an object")
+        @DisplayName("selfless? is true of the frame of a call and false of an object")
         void selfless() {
-            Context withSelf = Context.root();
-            withSelf.pointItsOwnSelfAt(NoneValue.none());
-            Context withAFieldSpeltSelf = Context.root();
-            withAFieldSpeltSelf.register("self", NoneValue.none());
+            Context frame = Context.makeCallFrame(Context.root(), List.of("a"), List.of("a"));
 
             assertThat(answerOf(new IsSelflessNative(), NOTHING,
                     new ObjectValue(holding("a", IntegerValue.of(1)))))
-                    .isEqualTo(LogicValue.of(true));
-            assertThat(answerOf(new IsSelflessNative(), NOTHING, new ObjectValue(withSelf)))
                     .isEqualTo(LogicValue.of(false));
-            assertThat(answerOf(new IsSelflessNative(), NOTHING, new ObjectValue(withAFieldSpeltSelf)))
-                    .as("a field that is merely spelt self is not the object's own self")
+            assertThat(answerOf(new IsSelflessNative(), NOTHING, new ObjectValue(frame)))
                     .isEqualTo(LogicValue.of(true));
-            assertThat(answerOf(new IsSelflessNative(), NOTHING, IntegerValue.of(1)))
+            assertThat(answerOf(new IsSelflessNative(), NOTHING, WordValue.of("a").bindTo(frame)))
                     .isEqualTo(LogicValue.of(true));
         }
 

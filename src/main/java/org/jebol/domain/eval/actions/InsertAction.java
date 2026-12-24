@@ -20,6 +20,11 @@ public class InsertAction extends AddingAction {
     }
 
     @Override
+    public boolean refusesProtectedTarget() {
+        return true;
+    }
+
+    @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case PortValue queue when queue.findEventQueue().isPresent() ->

@@ -179,18 +179,12 @@ public record TupleValue(int[] segments) implements Value, PathTarget {
 
     @Override
     public Value stepIntoBy(Value selector) {
-        if (!(selector instanceof IntegerValue(long at))) {
-            throw Raised.of(EvaluationFailure.INVALID_ARG, selector);
-        }
-        return at < 1 || at > shownCount() ? NoneValue.none() : pick((int) at);
+        return pick(Int32.readPosition(selector));
     }
 
     @Override
     public void writeThrough(Slot place, Value selector, Value written) {
-        if (!(selector instanceof IntegerValue(long magnitude))) {
-            throw Raised.of(EvaluationFailure.INVALID_ARG, selector);
-        }
-        place.setValue(withOctetWritten((int) magnitude, written));
+        place.setValue(withOctetWritten(Int32.readPosition(selector), written));
     }
 
     private TupleValue withOctetWritten(int position, Value written) {
@@ -200,13 +194,13 @@ public record TupleValue(int[] segments) implements Value, PathTarget {
         if (written instanceof NoneValue) {
             return TupleValue.of(Arrays.copyOf(segments, position - 1));
         }
-        long amount = switch (written) {
-            case IntegerValue(long magnitude) -> magnitude;
-            case AnyDecimalValue quantity -> (long) quantity.quantity();
+        int amount = switch (written) {
+            case IntegerValue whole -> Int32.read(whole);
+            case DecimalValue quantity -> Int32.read(quantity);
             default -> throw Raised.of(EvaluationFailure.BAD_PATH_SET);
         };
         int[] octets = padOctetsToTwelve();
-        octets[position - 1] = (int) Math.max(0, Math.min(TupleDatatype.LARGEST_OCTET, amount));
+        octets[position - 1] = Math.max(0, Math.min(TupleDatatype.LARGEST_OCTET, amount));
         int kept = position > shownCount() ? position : segmentCount();
         return TupleValue.of(Arrays.copyOf(octets, kept));
     }
@@ -289,7 +283,7 @@ public record TupleValue(int[] segments) implements Value, PathTarget {
         protected Value build(Conversion asking, Value from, Maker maker) {
             return switch (from) {
                 case TupleValue already -> already;
-                case AnyStringValue text -> scanTupleFrom(text.text(), from);
+                case StringValue text -> scanTupleFrom(text.text(), from);
                 case AnyBlockValue segments -> tupleFromSegments(segments);
                 case BinaryValue octets -> tupleFromOctets(octets);
                 case IssueValue issue -> tupleFromHexPairs(issue.spelling(), from);
@@ -311,7 +305,7 @@ public record TupleValue(int[] segments) implements Value, PathTarget {
 
         private int octetFrom(Value item, Value whole) {
             long number = switch (item) {
-                case IntegerValue wholeNumber -> wholeNumber.magnitude();
+                case IntegerValue wholeNumber -> Int32.read(wholeNumber);
                 case CharacterValue letter -> letter.codepoint();
                 case AnyDecimalValue fractional -> Math.round(Math.abs(fractional.quantity()))
                         * (fractional.quantity() < 0 ? -1 : 1);
@@ -357,8 +351,8 @@ public record TupleValue(int[] segments) implements Value, PathTarget {
             int width = Math.max(parts.length, MINIMUM_SHOWN_SEGMENTS);
             int[] octets = new int[width];
             for (int at = 0; at < parts.length; at++) {
-                if (parts[at].isEmpty() && at == parts.length - 1) {
-                    break;
+                if (parts[at].isEmpty()) {
+                    continue;
                 }
                 int written;
                 try {

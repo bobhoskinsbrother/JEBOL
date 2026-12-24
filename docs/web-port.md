@@ -130,13 +130,11 @@ targets:
 | 2 | `java.security.KeyFactory` | a classlib stand-in that throws |
 | 1 each | `Math.fma`, `Long.parseUnsignedLong(String,int)`, `Float.floatToFloat16`, `Float.float16ToFloat`, `File.setExecutable`, `NamedParameterSpec.X25519`, `javax.crypto.spec.IvParameterSpec`, `javax.crypto.spec.ChaCha20ParameterSpec`, `javax.crypto.Mac`, `javax.crypto.KeyAgreement`, `java.security.spec.NamedParameterSpec`, `java.security.spec.ECPoint`, `java.security.AlgorithmParameters` | `ExactProduct`, which gives what a product loses to rounding in plain arithmetic, `BigInteger` behind the same length check (with a sign refused, because `parseUnsignedLong` refuses one), `HalfFloats`, `File.setExecutable` behind `ExecutableFile`, and classlib stand-ins that throw for the crypto left over |
 
-Three of those answers exist only because the JDK's own behaviour is not what
-its source says. `Float.floatToFloat16` and `Float.float16ToFloat` are
-intrinsics: on this machine they quiet a NaN and shift its payload simply,
-where the JDK's Java body scrambles it differently. `HalfFloats` matches the
-intrinsic, and its tests compare all 65,536 half values, every half's four
-neighbours, and a quarter of a million random float bit patterns against the
-JDK. `TextLines.of` matches `String.lines` over every text of six characters or
+`HalfFloats.asFloat` matches `Float.float16ToFloat` on all 65,536 half values.
+The other way, `HalfFloats.cutToHalf` cuts a float towards zero as R3 does, where
+`Float.floatToFloat16` rounds to the nearest half. Its tests work out the expected
+half from the JDK's, for the four floats around every half and a quarter of a
+million random ones. `TextLines.of` matches `String.lines` over every text of six characters or
 fewer built from `a`, newline and carriage return. `UnsignedProducts.highOf`
 matches `Math.unsignedMultiplyHigh` on random pairs and on the patterns either
 side of every 32-bit boundary.

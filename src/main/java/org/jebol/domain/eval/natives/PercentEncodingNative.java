@@ -12,16 +12,21 @@ import java.util.Set;
 
 public abstract class PercentEncodingNative extends EncodingNative {
 
-    private static final char ESCAPE_UNLESS_ASKED = '%';
+    private static final int ESCAPE_UNLESS_ASKED = '%';
+
+    private static final int HIGHEST_OCTET = 0xFF;
 
     protected PercentEncodingNative(Encodings encodings) {
         super(encodings);
     }
 
-    protected char escapeCharacterIn(List<Value> arguments, Set<String> refinements) {
-        return refinementArgument("escape", 0, arguments, refinements)
-                .map(asked -> (char) ((CharacterValue) asked).codepoint())
+    protected byte[] escapeIn(List<Value> arguments, Set<String> refinements) {
+        int codepoint = refinementArgument("escape", 0, arguments, refinements)
+                .map(asked -> ((CharacterValue) asked).codepoint())
                 .orElse(ESCAPE_UNLESS_ASKED);
+        return arguments.get(0) instanceof BinaryValue && codepoint <= HIGHEST_OCTET
+                ? new byte[] {(byte) codepoint}
+                : new String(Character.toChars(codepoint)).getBytes(StandardCharsets.UTF_8);
     }
 
     protected Value asSameKindAs(Value original, byte[] octets) {

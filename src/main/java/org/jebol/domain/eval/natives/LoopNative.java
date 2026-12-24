@@ -2,7 +2,6 @@ package org.jebol.domain.eval.natives;
 
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.AnyBlockValue;
-import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.TypesetValue;
@@ -26,7 +25,7 @@ public class LoopNative extends LoopingNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
-            long passes = ((IntegerValue) arguments.get(0)).magnitude();
+            long passes = readWholeNumber(arguments.get(0));
             AnyBlockValue body = (AnyBlockValue) arguments.get(1);
             return runLoop(() -> {
                 Value last = NoneValue.none();

@@ -1,10 +1,13 @@
 package org.jebol.domain.value;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 public sealed interface RebolSeries extends Value
         permits AnyStringValue, BinaryValue, AnyBlockValue, ImageValue, GobValue, VectorValue {
+
+    int NO_PLACE = 0;
 
     int index();
 
@@ -16,7 +19,9 @@ public sealed interface RebolSeries extends Value
 
     Value readItemAt(int positionFromHead);
 
-    RebolSeries reverseFront(int howMany);
+    default RebolSeries reverseFront(int howMany) {
+        throw Raised.cannotUseAction(this, "reverse");
+    }
 
     Value copyFront(int howMany, boolean deeply, Set<Datatype> kinds);
 
@@ -31,10 +36,6 @@ public sealed interface RebolSeries extends Value
 
     default List<Value> viewItemsFromHead() {
         return SeriesView.of(storageLength(), at -> readItemAt(at + 1));
-    }
-
-    default RebolSeries reversedFromHere() {
-        return reverseFront(lengthFromHere());
     }
 
     default RebolSeries swapFirstItemWith(RebolSeries there) {
@@ -55,25 +56,15 @@ public sealed interface RebolSeries extends Value
         return index() > tail ? atIndex(tail) : this;
     }
 
-    default RebolSeries reachBackIfNegative(long wanted) {
-        if (wanted >= 0) {
-            return this;
-        }
-        int reaching = (int) Math.min(-wanted, index() - 1L);
-        return atIndex(index() - reaching);
-    }
-
     @Override
     default Value pick(int oneBasedPosition) {
-        if (oneBasedPosition == 0) {
-            return NoneValue.none();
-        }
-        int counted = oneBasedPosition < 0 ? oneBasedPosition + 1 : oneBasedPosition;
-        int at = index() + counted - 1;
-        if (at < 1 || at > storageLength()) {
-            return NoneValue.none();
-        }
-        return readItemAt(at);
+        int at = findPlaceCounted(oneBasedPosition);
+        return at == NO_PLACE ? NoneValue.none() : readItemAt(at);
+    }
+
+    default int findPlaceCounted(int fromOneOrBackwards) {
+        long at = (long) index() + (fromOneOrBackwards < 0 ? fromOneOrBackwards : fromOneOrBackwards - 1);
+        return fromOneOrBackwards == 0 || at < 1 || at > storageLength() ? NO_PLACE : (int) at;
     }
 
     default int lengthFromHere() {
@@ -101,14 +92,8 @@ public sealed interface RebolSeries extends Value
         return atClamped(index() + steps);
     }
 
-    default long findPositionNamedBy(Value given, boolean countingFromOne) {
-        return switch (given) {
-            case PairValue ignored -> throw Raised.of(EvaluationFailure.INVALID_ARG, given);
-            case IntegerValue number -> number.magnitude();
-            case AnyDecimalValue number -> (long) number.quantity();
-            case LogicValue yesOrNo -> (yesOrNo.isTruthy() ? 1 : 2) - (countingFromOne ? 0 : 1);
-            default -> 1;
-        };
+    default long countStepsTo(Value place, boolean countingRowsFromOne) {
+        return Int32.readPosition(place);
     }
 
     @Override
@@ -133,24 +118,33 @@ public sealed interface RebolSeries extends Value
     default void refuseNeedleItCannotHold(Value needle, String nativeName) {
     }
 
-    default RebolSeries earlierSeries(RebolSeries other) {
-        return other.index() < index() ? other : this;
+    default SeriesPart measurePart(Optional<Value> limit) {
+        return limit.filter(given -> !(given instanceof NoneValue))
+                .map(this::partUpTo)
+                .orElseGet(this::partToTail);
     }
 
-    default long countUpTo(Value howMuch) {
-        if (howMuch instanceof IntegerValue count) {
-            if (count.magnitude() < Integer.MIN_VALUE
-                    || count.magnitude() > Integer.MAX_VALUE) {
-                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, count);
-            }
-            return count.magnitude();
+    default SeriesPart partToTail() {
+        return new SeriesPart(this, lengthFromHere());
+    }
+
+    default SeriesPart partUpTo(Value limit) {
+        long steps = countStepsUpTo(limit);
+        if (steps >= 0) {
+            return new SeriesPart(this, (int) Math.min(steps, lengthFromHere()));
         }
-        if (howMuch instanceof DecimalValue count) {
-            return (long) count.quantity();
-        }
-        if (!(howMuch instanceof RebolSeries upTo) || !sharesStorageWith(upTo)) {
-            throw Raised.of(EvaluationFailure.INVALID_PART, howMuch);
-        }
-        return Math.abs(upTo.index() - index());
+        int reaching = (int) Math.min(-steps, index() - 1L);
+        RebolSeries start = atIndex(Math.min(index() - reaching, storageLength() + 1));
+        return new SeriesPart(start, Math.min(reaching, start.lengthFromHere()));
+    }
+
+    default long countStepsUpTo(Value limit) {
+        return switch (limit) {
+            case IntegerValue whole -> Int32.read(whole);
+            case DecimalValue fraction -> Int32.read(fraction);
+            case RebolSeries upTo when upTo.datatype() == datatype() && sharesStorageWith(upTo) ->
+                    (long) upTo.index() - index();
+            default -> throw Raised.of(EvaluationFailure.INVALID_PART, limit);
+        };
     }
 }

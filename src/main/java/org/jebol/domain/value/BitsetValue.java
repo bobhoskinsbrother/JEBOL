@@ -58,19 +58,23 @@ public final class BitsetValue implements Value {
 
     private boolean complemented;
 
-    private boolean protectedFromChange;
+    private Protection protection = Protection.OPEN;
 
     private BitsetValue(byte[] octets) {
         this.octets = octets;
     }
 
-    public void protectFromChange(boolean wanted) {
-        this.protectedFromChange = wanted;
+    public Protection protection() {
+        return protection;
+    }
+
+    public void changeProtection(Protection wanted) {
+        this.protection = protection.changeTo(wanted);
     }
 
     @Override
     public boolean isProtected() {
-        return protectedFromChange;
+        return protection.refusesChange();
     }
 
     @Override
@@ -102,33 +106,20 @@ public final class BitsetValue implements Value {
         return complement();
     }
 
-    public void addAll(BitsetValue others) {
-        byte[] theirs = others.octets;
-        if (theirs.length > octets.length) {
-            byte[] wider = new byte[theirs.length];
-            System.arraycopy(octets, 0, wider, 0, octets.length);
-            octets = wider;
-        }
-        for (int at = 0; at < theirs.length; at++) {
-            octets[at] = (byte) (octets[at] | theirs[at]);
+    public void turnComplemented() {
+        complemented = true;
+    }
+
+    public void mergeOctets(byte[] others) {
+        growToHold(others.length);
+        for (int at = 0; at < others.length; at++) {
+            octets[at] |= others[at];
         }
     }
 
-    public void holdAll(BitsetValue members, boolean wanted) {
-        byte[] theirs = members.octets;
-        for (int code = 0; code < theirs.length * BITS_PER_OCTET; code++) {
-            if (members.namesDirectly(code)) {
-                hold(code, wanted);
-            }
-        }
-    }
-
-    public void clearAllDirectly(BitsetValue members) {
-        byte[] theirs = members.octets;
-        for (int code = 0; code < theirs.length * BITS_PER_OCTET; code++) {
-            if (members.namesDirectly(code)) {
-                clearDirectly(code);
-            }
+    private void growToHold(int howManyOctets) {
+        if (howManyOctets > octets.length) {
+            octets = Arrays.copyOf(octets, howManyOctets);
         }
     }
 
@@ -146,17 +137,33 @@ public final class BitsetValue implements Value {
         }
         BitsetValue built = new BitsetValue(new byte[widest / BITS_PER_OCTET + 1]);
         for (int code : codes) {
-            built.add(code);
+            built.store(code, true);
         }
         return built;
     }
 
-    public void add(int code) {
+    public void store(int code, boolean stored) {
         int octet = code / BITS_PER_OCTET;
-        if (octet >= octets.length) {
-            octets = Arrays.copyOf(octets, octet + 1);
+        if (stored) {
+            growToHold(octet + 1);
+            octets[octet] |= readMask(code);
+        } else if (octet < octets.length) {
+            octets[octet] &= (byte) ~readMask(code);
         }
-        octets[octet] |= (byte) (1 << (7 - code % BITS_PER_OCTET));
+    }
+
+    public void storeRun(int from, int to, boolean stored) {
+        if (stored) {
+            growToHold(to / BITS_PER_OCTET + 1);
+        }
+        long last = Math.min(to, octets.length * (long) BITS_PER_OCTET - 1);
+        for (long code = from; code <= last; code++) {
+            store((int) code, stored);
+        }
+    }
+
+    private static byte readMask(int code) {
+        return (byte) (1 << (7 - code % BITS_PER_OCTET));
     }
 
     public boolean holds(int code) {
@@ -171,25 +178,9 @@ public final class BitsetValue implements Value {
         return complemented != held;
     }
 
-    public void hold(int code, boolean wanted) {
-        if (complemented == wanted) {
-            clearDirectly(code);
-        } else {
-            add(code);
-        }
-    }
-
-    private void clearDirectly(int code) {
-        int octet = code / BITS_PER_OCTET;
-        if (octet < octets.length) {
-            octets[octet] &= (byte) ~(1 << (7 - code % BITS_PER_OCTET));
-        }
-    }
-
     private boolean namesDirectly(int code) {
         int octet = code / BITS_PER_OCTET;
-        return octet < octets.length
-                && (octets[octet] & (1 << (7 - code % BITS_PER_OCTET))) != 0;
+        return octet < octets.length && (octets[octet] & readMask(code)) != 0;
     }
 
     public void clear() {

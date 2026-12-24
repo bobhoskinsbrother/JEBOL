@@ -9,7 +9,9 @@ foreach line read/lines to file! arguments/2 [
 per-seed: to integer! arguments/3
 written-to: to file! arguments/4
 
-boundaries: load/all {none true false 0 -1 1 "" [] #{} 0.0 1x1 'a #"a" %f +}
+boundaries: load/all {
+    none true false 0 -1 1 -2 2147483648 -2147483649 "" [] #{} 0.0 1x1 'a #"a" %f + [continue] [break]
+}
 operators: [+ - * / = <> < > and or]
 
 encode: func [text [string!]] [trim/all enbase to binary! text 64]

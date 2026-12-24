@@ -4,7 +4,10 @@ import org.jebol.domain.eval.Encodings;
 import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.BinaryValue;
+import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.Context;
+import org.jebol.domain.value.DefinedFunctionValue;
+import org.jebol.domain.value.LitWordValue;
 import org.jebol.domain.value.StringValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.FileValue;
@@ -120,10 +123,15 @@ public class ChecksumNative extends EncodingNative {
             throw Raised.of(EvaluationFailure.BAD_REFINES);
         }
         Context library = evaluator.systemContext();
-        if (!library.contains(FILE_CHECKSUM)) {
-            throw Raised.of(EvaluationFailure.FEATURE_NA);
+        return evaluator.evaluateOrRaise(BlockValue.of(
+                findFileChecksum(library), file, LitWordValue.of(method.spelling())), library);
+    }
+
+    private static Value findFileChecksum(Context library) {
+        if (library.contains(FILE_CHECKSUM)
+                && library.findSlotFor(FILE_CHECKSUM).value() instanceof DefinedFunctionValue defined) {
+            return defined;
         }
-        return evaluator.applyFunction(library.findSlotFor(FILE_CHECKSUM).value(),
-                List.of(file, WordValue.of(method.canonical())));
+        throw Raised.of(EvaluationFailure.FEATURE_NA);
     }
 }

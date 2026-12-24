@@ -6,7 +6,11 @@ import org.jebol.domain.eval.RebolRandom;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.eval.SecureDrawing;
 import org.jebol.domain.value.ActionValue;
+import org.jebol.domain.value.AnyBlockValue;
+import org.jebol.domain.value.AnyStringValue;
+import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.DefaultNative;
+import org.jebol.domain.value.HashValue;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.UnsetValue;
 import org.jebol.domain.value.Value;
@@ -43,6 +47,9 @@ public class RandomAction extends DefaultNative implements ActionValue {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             Value given = arguments.get(0);
+            if (isShuffledInPlace(given)) {
+                given.requireChangeable();
+            }
             if (refinements.contains("seed")) {
                 return seedWith(given);
             }
@@ -50,6 +57,16 @@ public class RandomAction extends DefaultNative implements ActionValue {
             return refinements.contains("only")
                     ? given.pickAtRandom(drawing)
                     : given.randomise(drawing);
+        };
+    }
+
+    private boolean isShuffledInPlace(Value given) {
+        return switch (given) {
+            case HashValue ignored -> false;
+            case AnyBlockValue ignored -> true;
+            case AnyStringValue ignored -> true;
+            case BinaryValue ignored -> true;
+            default -> false;
         };
     }
 

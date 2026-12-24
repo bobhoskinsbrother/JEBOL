@@ -144,8 +144,20 @@ public enum VectorKind {
         return switch (this) {
             case FLOAT32 -> Float.floatToRawIntBits((float) number) & 0xFFFFFFFFL;
             case FLOAT64 -> Double.doubleToRawLongBits(number);
-            default -> store((long) number);
+            default -> store(cutToWholeNumber(number));
         };
+    }
+
+    static long cutToUnsignedWholeNumber(double number) {
+        double firstPastSigned = -(double) Long.MIN_VALUE;
+        return number < firstPastSigned
+                ? cutToWholeNumber(number)
+                : cutToWholeNumber(number - firstPastSigned) ^ Long.MIN_VALUE;
+    }
+
+    static long cutToWholeNumber(double number) {
+        boolean fits = number >= Long.MIN_VALUE && number < -(double) Long.MIN_VALUE;
+        return fits ? (long) number : Long.MIN_VALUE;
     }
 
     /**
@@ -160,7 +172,7 @@ public enum VectorKind {
         return switch (written) {
             case IntegerValue number -> store(number.magnitude());
             case CharacterValue letter -> store(letter.codepoint());
-            case AnyDecimalValue number -> storeMeasured(number.quantity());
+            case DecimalValue number -> storeMeasured(number.quantity());
             default -> throw new IllegalArgumentException(
                     "a vector holds numbers, not " + written.datatype().literalSpelling());
         };
@@ -214,30 +226,23 @@ public enum VectorKind {
         return measuring ? gathered : store(gathered);
     }
 
-    public List<Value> collectNumbersContributedBy(Value value) {
-        return switch (value) {
-            case VectorValue source -> source.listRemaining();
-            case AnyBlockValue block -> block.remaining();
-            case BinaryValue bytes -> readNumbersSpeltBy(bytes, bytes.lengthFromHere());
-            default -> List.of(value);
+    public List<Value> collectNumbersContributedBy(Value value, Optional<Value> part) {
+        return value instanceof RebolSeries source
+                ? collectNumbersWithin(source.measurePart(part))
+                : List.of(value);
+    }
+
+    private List<Value> collectNumbersWithin(SeriesPart part) {
+        return switch (part.start()) {
+            case VectorValue source -> source.listRemaining().subList(0, part.length());
+            case AnyBlockValue block -> block.remaining().subList(0, part.length());
+            case BinaryValue bytes -> readNumbersSpeltBy(bytes, part.length());
+            default -> List.of(part.start());
         };
     }
 
-    public List<Value> collectNumbersOfferedBy(Value value, int limit) {
-        if (!(value instanceof RebolSeries source)) {
-            return collectNumbersContributedBy(value);
-        }
-        RebolSeries run = source.reachBackIfNegative(limit);
-        long wanted = limit >= 0 ? limit : source.index() - run.index();
-        if (run instanceof BinaryValue bytes) {
-            return readNumbersSpeltBy(bytes, (int) Math.min(wanted, bytes.lengthFromHere()));
-        }
-        List<Value> offered = collectNumbersContributedBy(run);
-        return offered.subList(0, (int) Math.min(wanted, offered.size()));
-    }
-
     private List<Value> readNumbersSpeltBy(BinaryValue bytes, int taking) {
-        int wholeNumbers = Math.max(0, taking) / bytes();
+        int wholeNumbers = taking / bytes();
         if (wholeNumbers == 0) {
             throw Raised.of(EvaluationFailure.INVALID_DATA, bytes);
         }

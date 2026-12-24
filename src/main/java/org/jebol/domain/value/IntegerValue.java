@@ -22,11 +22,6 @@ public record IntegerValue(long magnitude) implements Value, RebolNumber {
     }
 
     @Override
-    public long asCountOfRepetitions() {
-        return magnitude;
-    }
-
-    @Override
     public long asRandomSeed(ToLongFunction<byte[]> octetChecksum) {
         return magnitude;
     }
@@ -36,11 +31,6 @@ public record IntegerValue(long magnitude) implements Value, RebolNumber {
     @Override
     public String writeInHex(HexWidth width) {
         return width.keepSixteenDigitsToRight(magnitude, ALL_SIXTEEN_HEX_DIGITS);
-    }
-
-    @Override
-    public long asPosition() {
-        return magnitude;
     }
 
     @Override
@@ -193,7 +183,7 @@ public record IntegerValue(long magnitude) implements Value, RebolNumber {
                 case IssueValue issue -> readHexNumberIn(issue);
                 case AnyStringValue text -> readWholeNumberFromText(text);
                 case CharacterValue character -> IntegerValue.of(character.codepoint());
-                case BinaryValue bytes -> IntegerValue.of(bytes.trailingBits());
+                case BinaryValue bytes -> IntegerValue.of(bytes.leadingBits());
                 case DateValue moment -> IntegerValue.of(moment.wholeSecondsSinceEpoch());
                 case AnyDecimalValue number -> makeWholeNumberWithinRange(number.quantity());
                 case MoneyValue amount -> IntegerValue.of(amount.asDeci().toLong());

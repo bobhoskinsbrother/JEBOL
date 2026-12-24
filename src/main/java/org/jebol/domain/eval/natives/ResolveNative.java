@@ -3,9 +3,7 @@ package org.jebol.domain.eval.natives;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.value.*;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -60,36 +58,26 @@ public class ResolveNative extends DefaultNative {
 
         List<ContextSlot> targetSlots = into.slots();
         WordsToResolve writable = chooseWordsToResolve(targetSlots, refinements, onlyThese);
-        Map<String, Value> available = collectFieldsOtherThanSelfIn(from);
+        List<ContextSlot> available = from.slots();
         for (int at = writable.startAt(); at <= targetSlots.size(); at++) {
             ContextSlot slot = targetSlots.get(at - 1);
             if (slot.isProtected()) {
                 continue;
             }
-            boolean known = available.containsKey(slot.canonical());
+            boolean known = from.holds(slot.canonical());
             if (!writable.allows(slot.canonical()) || (!known && !writable.limited())) {
                 continue;
             }
             if (!refinements.contains("all") && !(slot.value() instanceof UnsetValue)) {
                 continue;
             }
-            slot.setValue(known ? available.get(slot.canonical()) : UnsetValue.unset());
+            slot.setValue(known ? from.ownSlotFor(slot.canonical()).value() : UnsetValue.unset());
         }
         if (refinements.contains("extend")) {
-            available.forEach((name, value) -> {
-                if (!into.holds(name) && writable.allows(name)) {
-                    into.register(name, value);
-                }
-            });
+            available.stream()
+                    .filter(slot -> !into.hasItsOwnSlotFor(slot.canonical()) && writable.allows(slot.canonical()))
+                    .forEach(slot -> into.register(slot.spelling(), slot.value()));
         }
-    }
-
-    private Map<String, Value> collectFieldsOtherThanSelfIn(Context from) {
-        Map<String, Value> available = new LinkedHashMap<>();
-        for (ContextSlot slot : from.slots()) {
-            available.put(slot.canonical(), slot.value());
-        }
-        return available;
     }
 
     private WordsToResolve chooseWordsToResolve(

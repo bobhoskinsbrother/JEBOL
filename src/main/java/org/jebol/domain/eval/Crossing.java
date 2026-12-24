@@ -272,12 +272,12 @@ public final class Crossing {
             made = Context.makeChildOf(receiverUser);
             copies.put(fields, made);
             for (ContextSlot slot : fields.listEverySlot()) {
-                made.register(slot.spelling(), copy(slot.value())).hide(slot.isHidden());
+                made.registerCopy(slot, copy(slot.value()));
             }
             if (fields.hasItsOwnSelf()) {
                 made.pointItsOwnSelfAt(copy(fields.findSlotFor(WORD_OBJECT_ANSWERS_TO_FOR_ITSELF).value()));
             }
-            made.closeToNewNames(fields.isClosedToNewNames());
+            made.changeProtection(fields.protection());
             return made;
         }
 

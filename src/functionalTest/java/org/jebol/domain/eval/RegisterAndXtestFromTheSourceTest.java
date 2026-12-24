@@ -43,7 +43,7 @@ class RegisterAndXtestFromTheSourceTest {
             assertThat(answerTo("""
                     s: #(struct! [a [uint8!]])
                     register my-struct s
-                    mold select system/catalog/structs 'my-struct"""))
+                    mold/flat select system/catalog/structs 'my-struct"""))
                     .isEqualTo("\"[a [uint8!]]\"");
         }
 

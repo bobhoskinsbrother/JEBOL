@@ -325,9 +325,10 @@ class HandleFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("and a tag that never closes is treated as text")
+        @DisplayName("and a tag that never closes is text without its bracket")
         void treatsAnUnclosedTagAsText() {
-            assertThat(decode("a<b")).isEqualTo("{[\"a\" \"<b\"]}");
+            assertThat(decode("a<b")).isEqualTo("""
+                    {["a" "b"]}""");
         }
     }
 }

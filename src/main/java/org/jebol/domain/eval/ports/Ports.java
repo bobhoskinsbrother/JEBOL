@@ -76,6 +76,9 @@ public final class Ports {
     private static final Set<String> UPDATABLE_SCHEMES = Set.of(
             "console", "dns", "clipboard", "tcp", "udp", "event", "system", "callback");
 
+    private static final Set<String> SCHEMES_UPDATED_BEFORE_WAKING = Set.of(
+            "file", "dir", "checksum", "crypt");
+
     private final GrantedServices granted;
 
     private final ChecksumPort checksumPort;
@@ -513,17 +516,18 @@ public final class Ports {
         }
     }
 
-    public Value readFile(String path, Evaluator evaluator, PortRequest asked) {
+    public Value readFile(AnyStringValue file, Evaluator evaluator, PortRequest asked) {
         granted.require(HostService.FILES);
-        requireFilePolicy(path, evaluator, Set.of(PolicyAccess.READ));
-        return runThroughFileSystem(() -> new FileReading(path, asked).answerThrough(evaluator.ports().files()));
+        requireFilePolicy(file.text(), evaluator, Set.of(PolicyAccess.READ));
+        return fileSystem.answerOrRaiseNaming(file, () ->
+                new FileReading(file.text(), asked).answerThrough(evaluator.ports().files()));
     }
 
-    public Value writeFile(Value destination, Value data, Evaluator evaluator, PortRequest asked) {
+    public Value writeFile(AnyStringValue destination, Value data, Evaluator evaluator, PortRequest asked) {
         granted.require(HostService.FILES);
-        requireFilePolicy(((AnyStringValue) destination).text(), evaluator, Set.of(PolicyAccess.WRITE));
-        return runThroughFileSystem(() -> {
-            String path = ((AnyStringValue) destination).text();
+        String path = destination.text();
+        requireFilePolicy(path, evaluator, Set.of(PolicyAccess.WRITE));
+        return fileSystem.answerOrRaiseNaming(destination, () -> {
             new FileWriting(path, data, asked).performThrough(evaluator.ports().files());
             evaluator.ports().files().finishWriting(path);
             return destination;
@@ -700,6 +704,9 @@ public final class Ports {
         }
         OpeningFile asked = new OpeningFile(refinements);
         asked.refuseNewFileNobodyMayWriteTo(path);
+        if (path.isEmpty()) {
+            throw refuseToOpen(port);
+        }
         requireFilePolicy(path, evaluator, asked.listAccessesItAsksFor());
         boolean alreadyThere = runThroughFileSystem(() ->
                 LogicValue.of(evaluator.ports().files().exists(path))).isTruthy();
@@ -787,10 +794,15 @@ public final class Ports {
         cryptPort.start(port, spec);
     }
 
+    public void updateBeforeWaking(PortValue port) {
+        if (SCHEMES_UPDATED_BEFORE_WAKING.contains(port.schemeName())) {
+            update(port);
+        }
+    }
+
     public Value update(PortValue port) {
         if (port.schemeName().equals("checksum")) {
-            checksumPort.digestSoFarLeftInDataFieldAsWell(port);
-            return port;
+            return checksumPort.digestSoFarLeftInDataFieldAsWell(port) instanceof NoneValue none ? none : port;
         }
         if (port.schemeName().equals("crypt")) {
             cryptPort.refuseWhenClosed(port);

@@ -45,13 +45,15 @@ public final class Base85 implements OptionalBase {
         Octets decoded = new Octets();
         long group = 0;
         int held = 0;
+        boolean groupBegun = false;
         for (int at = 0; at < text.length(); at++) {
             char letter = text.charAt(at);
-            if (isSkipped(letter)) {
+            if (letter == ZERO_GROUP && !groupBegun) {
+                writeTopBytes(decoded, 0, BYTES_IN_GROUP);
                 continue;
             }
-            if (letter == ZERO_GROUP && held == 0) {
-                writeTopBytes(decoded, 0, BYTES_IN_GROUP);
+            groupBegun = true;
+            if (isSkipped(letter)) {
                 continue;
             }
             if (letter < FIRST || letter > LAST) {
@@ -62,14 +64,13 @@ public final class Base85 implements OptionalBase {
                 writeTopBytes(decoded, group, BYTES_IN_GROUP);
                 group = 0;
                 held = 0;
+                groupBegun = false;
             }
         }
-        if (held == 1) {
-            throw new IllegalArgumentException("an ascii85 group of one");
-        }
-        if (held > 1) {
+        if (groupBegun) {
+            group++;
             for (int padding = held; padding < DIGITS_IN_GROUP; padding++) {
-                group = group * BASE + (BASE - 1);
+                group = group * BASE;
             }
             writeTopBytes(decoded, group, held - 1);
         }

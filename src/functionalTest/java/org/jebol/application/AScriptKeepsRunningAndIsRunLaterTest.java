@@ -302,7 +302,7 @@ class AScriptKeepsRunningAndIsRunLaterTest {
                     heard: none
                     system/ports/event/awake: func [event] [heard: event true]
                     wait [system/ports/event 5]
-                    reduce [heard/type heard/data]""")).isEqualTo("[" + type + " sync]");
+                    reduce [to word! heard/type heard/data]""")).isEqualTo("[" + type + " sync]");
         }
 
         @Test

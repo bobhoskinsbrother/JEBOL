@@ -5,8 +5,15 @@ jebol=${here:h}
 rebol=$jebol/rebol3-source
 bootstrap=$jebol/r3-head
 
+shows_coverage=
+default_out=$jebol/r3-head
+if [[ $1 == --coverage ]]; then
+  shows_coverage=yes
+  default_out=$jebol/build/r3/r3-coverage
+  shift
+fi
 product=${1:-bulk}
-out=${${2:-$jebol/r3-head}:a}
+out=${${2:-$default_out}:a}
 spec=$jebol/build/r3/spec-$product.reb
 part_built=$out.part
 
@@ -53,7 +60,16 @@ common_defines=(-DENDIAN_LITTLE -DREB_EXE -DUNICODE
   -DREBOL_OPTIONS_FILE='"gen-config.h"')
 includes=(-Isrc/include -Isrc/core/lz4 -Isrc/include/brotli)
 
-if [[ $os == macos ]]; then
+if [[ -n $shows_coverage && $os != linux ]]; then
+  echo "$0 --coverage builds on Linux alone, with gcc" >&2
+  exit 1
+elif [[ -n $shows_coverage ]]; then
+  gcc -O1 -g -w -no-pie -fsanitize-coverage=trace-pc -Wl,--wrap=write \
+    -DTO_LINUX $common_defines $includes \
+    ${=sources} src/os/host-main.c $here/r3-coverage.c \
+    -lm -ldl -lpthread \
+    -o $part_built
+elif [[ $os == macos ]]; then
   clang -O2 -w \
     -arch $arch -mmacosx-version-min=10.9 \
     -DTO_MACOS -DUSE_OLD_PIPE $common_defines $includes \

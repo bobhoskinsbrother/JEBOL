@@ -1,6 +1,7 @@
 package org.jebol.domain.value;
 
 import java.util.*;
+import java.util.function.BiPredicate;
 import java.util.stream.Stream;
 
 /**
@@ -101,8 +102,10 @@ public record ErrorValue(
             return switch (spec) {
                 case ObjectValue(Context fields) ->
                         makeErrorSpeltOutBy(BlockValue.of(fields.setWordsAndValues()), true, spec, maker);
+                case ErrorValue already -> makeErrorSpeltOutBy(BlockValue.of(
+                        already.fieldsAsContext().orElseThrow().setWordsAndValues()), true, spec, maker);
                 case BlockValue body -> makeErrorSpeltOutBy(BlockValue.of(
-                        maker.evaluateObject(body).context().setWordsAndValues()), false, spec, maker);
+                        maker.fillFields(makeUnfilledFields(), body).setWordsAndValues()), false, spec, maker);
                 case StringValue written -> maker.speakHere(new ErrorValue(ErrorCategory.USER, "message",
                         written.text(), Optional.of(spec),
                         Optional.empty(), Optional.empty(),
@@ -112,8 +115,25 @@ public record ErrorValue(
             };
         }
 
+        private static Context makeUnfilledFields() {
+            Context unfilled = Context.root();
+            FIELDS.forEach(name -> unfilled.register(name, NoneValue.none()));
+            unfilled.register("code", IntegerValue.of(0));
+            unfilled.register("type", WordValue.of("user"));
+            return unfilled;
+        }
+
         private Value makeErrorSpeltOutBy(
                 AnyBlockValue fields, boolean fromObject, Value specAsWritten, Maker maker) {
+
+            Map<String, Value> carried = new LinkedHashMap<>();
+            ErrorValue built = makeErrorOfKindIn(fields, carried, fromObject, specAsWritten, maker);
+            carried.forEach(built::addField);
+            return built;
+        }
+
+        private ErrorValue makeErrorOfKindIn(AnyBlockValue fields, Map<String, Value> carried,
+                boolean fromObject, Value specAsWritten, Maker maker) {
 
             List<Value> items = fields.remaining();
             Value type = WordValue.of("user");
@@ -125,14 +145,22 @@ public record ErrorValue(
                 if (!(items.get(at) instanceof SetWordValue name)) {
                     continue;
                 }
-                Value asWritten = items.get(at + 1);
+                Value asWritten = fromObject
+                        ? items.get(at + 1).copyAsMember(true, Copying.CLONE_DATATYPES)
+                        : items.get(at + 1);
                 switch (name.canonical()) {
+                    case "code" -> { }
                     case "type" -> type = asWritten;
                     case "id" -> id = asWritten;
                     case "arg1" -> subject = Optional.of(asWritten);
                     case "arg2" -> second = Optional.of(asWritten);
                     case "arg3" -> third = Optional.of(asWritten);
-                    default -> { }
+                    case "near", "where" -> {
+                        if (!(asWritten instanceof NoneValue)) {
+                            carried.put(name.canonical(), asWritten);
+                        }
+                    }
+                    default -> carried.put(name.spelling(), asWritten);
                 }
             }
             if (type instanceof NoneValue || id instanceof NoneValue) {
@@ -158,7 +186,7 @@ public record ErrorValue(
             return maker.speakHere(built);
         }
 
-        private Value makeErrorOfAddedCategory(
+        private ErrorValue makeErrorOfAddedCategory(
                 WordValue type, Value id, List<Optional<Value>> arguments, Maker maker) {
 
             String errorId = id instanceof WordValue named ? named.canonical() : "message";
@@ -206,10 +234,43 @@ public record ErrorValue(
     @Override
     public Optional<Context> fieldsAsContext() {
         Context fields = Context.root();
-        for (String name : FIELDS) {
+        for (String name : fieldNames()) {
             fields.register(name, readField(name).orElseGet(NoneValue::none));
         }
         return Optional.of(fields);
+    }
+
+    @Override
+    public boolean isEqualTo(Value other, Sameness how) {
+        return other instanceof ErrorValue theirs
+                && isEqualAs(theirs, (ours, yours) -> ours.isEqualTo(yours, how));
+    }
+
+    public boolean isEqualAs(ErrorValue other, BiPredicate<ObjectValue, ObjectValue> agree) {
+        return other.writtenFields == writtenFields || agree.test(asObject(), other.asObject());
+    }
+
+    private ObjectValue asObject() {
+        return new ObjectValue(fieldsAsContext().orElseThrow());
+    }
+
+    public List<String> fieldNames() {
+        List<String> names = new ArrayList<>(FIELDS);
+        writtenFields.keySet().stream()
+                .filter(name -> !FIELDS.contains(name))
+                .forEach(names::add);
+        return names;
+    }
+
+    private void addField(String spelling, Value value) {
+        writtenFields.put(spelling, value);
+    }
+
+    private Optional<String> findSpelling(String field) {
+        String asked = WordValue.of(field).canonical();
+        return fieldNames().stream()
+                .filter(name -> WordValue.of(name).canonical().equals(asked))
+                .findFirst();
     }
 
     @Override
@@ -220,16 +281,16 @@ public record ErrorValue(
 
     @Override
     public boolean declaresField(String field) {
-        return FIELDS.contains(field);
+        return findSpelling(field).isPresent();
     }
 
     @Override
     public Value reflect(AnyWordValue field) {
         return switch (field.canonical()) {
             case "body" -> fieldsAsContext().orElseThrow().setWordsAndValuesOnLines();
-            case "words" -> BlockValue.of(FIELDS.stream()
+            case "words" -> BlockValue.of(fieldNames().stream()
                     .<Value>map(WordValue::of).collect(Lists.snapshot()));
-            case "values" -> BlockValue.of(FIELDS.stream()
+            case "values" -> BlockValue.of(fieldNames().stream()
                     .map(name -> readField(name).orElseGet(NoneValue::none)).collect(Lists.snapshot()));
             case "spec", "title" -> NoneValue.none();
             default -> throw Raised.cannotUse(this, field.spelling());
@@ -239,7 +300,7 @@ public record ErrorValue(
     @Override
     public Value copy(boolean deeply, Set<Datatype> kinds) {
         Map<String, Value> fields = new LinkedHashMap<>();
-        for (String name : FIELDS) {
+        for (String name : fieldNames()) {
             readField(name).ifPresent(held ->
                     fields.put(name, held.copyAsMember(deeply, kinds)));
         }
@@ -325,11 +386,8 @@ public record ErrorValue(
      * in {@code PD_Object} and reads as {@code invalid-path} to a script.
      */
     public void write(String name, Value value) {
-        if (!FIELDS.contains(name)) {
-            throw new IllegalArgumentException(
-                    "an error has no field called " + name);
-        }
-        writtenFields.put(name, value);
+        writtenFields.put(findSpelling(name).orElseThrow(() -> new IllegalArgumentException(
+                "an error has no field called " + name)), value);
     }
 
     /**
@@ -362,7 +420,7 @@ public record ErrorValue(
             case "arg3" -> Optional.of(thirdArgument.orElseGet(NoneValue::none));
             case "near" -> Optional.of(near.orElseGet(NoneValue::none));
             case "where" -> Optional.of(whereChain.orElseGet(NoneValue::none));
-            default -> Optional.empty();
+            default -> findSpelling(name).map(writtenFields::get);
         };
     }
 

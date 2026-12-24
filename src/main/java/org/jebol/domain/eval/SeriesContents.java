@@ -63,15 +63,8 @@ public final class SeriesContents {
         return gathered;
     }
 
-    /**
-     * The characters a value contributes to a string, which is what it FORMs
-     * to.
-     *
-     * <p>A block runs its items together with spaces between, the way FORM
-     * does everywhere, so {@code insert [1 2]} into text puts "1 2" in.
-     */
-    public static int[] collectCharactersContributedBy(Value value) {
-        return Molder.form(value).codePoints().toArray();
+    public static String formContribution(Value value) {
+        return value instanceof BlockValue several ? several.formEachItem() : Molder.form(value);
     }
 
     private static void gatherOctets(Value value, int howMany, List<Integer> into) {
@@ -99,17 +92,21 @@ public final class SeriesContents {
                     into.add(tuple.readOctetAt(at));
                 }
             }
-            case AnyBlockValue several -> {
+            case BlockValue several -> {
                 List<Value> items = several.remaining();
                 int taking = howMany < 0 ? items.size() : Math.min(howMany, items.size());
-                for (int at = 0; at < taking; at++) {
-                    if (items.get(at) instanceof AnyBlockValue nested) {
-                        throw Raised.of(EvaluationFailure.INVALID_ARG, nested);
-                    }
-                    gatherOctets(items.get(at), EVERY_ONE, into);
+                for (Value item : items.subList(0, taking)) {
+                    refuseWhatBlockCannotJoin(item);
+                    gatherOctets(item, EVERY_ONE, into);
                 }
             }
             default -> throw Raised.of(EvaluationFailure.INVALID_ARG, value);
+        }
+    }
+
+    private static void refuseWhatBlockCannotJoin(Value item) {
+        if (item instanceof BlockValue || item instanceof TupleValue || item instanceof RefValue) {
+            throw Raised.of(EvaluationFailure.INVALID_ARG, item);
         }
     }
 

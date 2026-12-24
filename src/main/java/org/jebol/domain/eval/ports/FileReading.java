@@ -21,6 +21,8 @@ import java.util.Optional;
 
 final class FileReading {
 
+    private static final int NO_FILE_NAMED = 7;
+
     private final String path;
     private final Optional<Value> bound;
     private final Optional<Value> position;
@@ -47,6 +49,10 @@ final class FileReading {
     }
 
     Value answerThrough(FilePort files) {
+        if (path.isEmpty()) {
+            throw new FilePort.Denied(EvaluationFailure.READ_ERROR.errorId(),
+                    "no file has an empty name", path, Optional.of(NO_FILE_NAMED));
+        }
         Wildcard wildcard = new Wildcard(path);
         if (wildcard.isPresent()) {
             return wildcard.isInDirectory()

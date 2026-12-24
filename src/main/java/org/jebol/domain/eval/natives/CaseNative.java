@@ -46,7 +46,7 @@ public class CaseNative extends DefaultNative {
                 if (branch.metEndMarker()) {
                     return NoneValue.none();
                 }
-                Value taken = branch.value() instanceof AnyBlockValue block
+                Value taken = branch.value() instanceof BlockValue block
                         ? evaluator.evaluateOrRaise(block, context)
                         : branch.value();
                 at = afterCondition.atIndex(branch.nextIndex());

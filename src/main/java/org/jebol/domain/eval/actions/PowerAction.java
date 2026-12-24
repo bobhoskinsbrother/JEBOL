@@ -29,6 +29,10 @@ public class PowerAction extends ArithmeticNative implements ActionValue {
                 case LogicValue ignored -> throw LogicValue.refusePartner(exponent);
                 case TimeValue ignored -> throw Raised.notRelatedToAction(base, nativeName());
                 case PairValue ignored -> throw Raised.notRelatedToAction(base, nativeName());
+                case DateValue day when exponent instanceof IntegerValue number -> {
+                    Int32.read(number);
+                    refuseDatatype(day);
+                }
                 default -> refuseDatatype(base);
             }
             if (!Comparison.isNumeric(exponent)) {

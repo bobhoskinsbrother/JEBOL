@@ -1,7 +1,6 @@
 package org.jebol.domain.parse;
 
 import org.jebol.domain.value.AnyBlockValue;
-import org.jebol.domain.value.AnyFunctionValue;
 import org.jebol.domain.value.AnyStringValue;
 import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.BinaryValue;
@@ -10,6 +9,7 @@ import org.jebol.domain.value.EndValue;
 import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.GetPathValue;
 import org.jebol.domain.value.GetWordValue;
+import org.jebol.domain.value.Int32;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.ParenValue;
 import org.jebol.domain.value.PathValue;
@@ -17,7 +17,6 @@ import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.RebolSeries;
 import org.jebol.domain.value.SetPathValue;
 import org.jebol.domain.value.SetWordValue;
-import org.jebol.domain.value.UnsetValue;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.WordValue;
 
@@ -118,7 +117,7 @@ final class RuleWalk {
                 yield Step.NEXT_ITEM;
             }
             case GetPathValue path -> {
-                Value held = parser.evaluatePath(path);
+                Value held = parser.readPath(path);
                 ParseTargets.requireSeriesInput(path, held);
                 index = input.moveTo((RebolSeries) held);
                 yield Step.NEXT_ITEM;
@@ -165,7 +164,7 @@ final class RuleWalk {
         if (value instanceof IntegerValue count) {
             readCounts(count);
         }
-        if (wanted instanceof UnsetValue || wanted instanceof AnyFunctionValue) {
+        if (ParseTargets.canNeverMatch(wanted)) {
             throw Raised.of(EvaluationFailure.PARSE_RULE, rules.get(at - 1));
         }
         return Step.MATCH;
@@ -386,6 +385,7 @@ final class RuleWalk {
                 parser.evaluateParen(counted);
                 reached = Math.min(index, input.length());
             } else {
+                parser.traceStep(wanted, index);
                 reached = input.matchValueAt(index, wanted);
             }
             if (reached == NO_MATCH) {
@@ -453,8 +453,8 @@ final class RuleWalk {
 
     private int seek(boolean past) {
         Value target = parser.resolve(rules.get(at));
-        if (target instanceof IntegerValue(long place)) {
-            long sought = past ? place : place - 1;
+        if (target instanceof IntegerValue place) {
+            long sought = past ? Int32.read(place) : Int32.read(place) - 1L;
             return sought < 0 || sought > input.length() ? input.length() : (int) sought;
         }
         if (target instanceof WordValue word && word.canonical().equals("end")) {
@@ -509,6 +509,9 @@ final class RuleWalk {
             throw Raised.of(EvaluationFailure.PARSE_RULE, written);
         }
         Value target = quoted ? readQuoted(written) : parser.resolve(written);
+        if (input.isBlock() && !(target instanceof AnyBlockValue)) {
+            parser.traceStep(target, from);
+        }
         return input.matchTargetAt(from, target)
                 .orElseThrow(() -> Raised.of(EvaluationFailure.PARSE_RULE, target));
     }
@@ -587,8 +590,7 @@ final class RuleWalk {
         ValueToPutIn written = ValueToPutIn.readFrom(rules, at);
         at = written.slot() + 1;
         Value replacement = parser.readReplacement(rules.get(written.slot()));
-        input.removeBetween(begin, begin + howMany);
-        index = input.insertAt(begin, replacement, written.whole());
+        index = input.replaceBetween(begin, begin + howMany, replacement, written.whole());
         parser.noteAdvance();
     }
 }

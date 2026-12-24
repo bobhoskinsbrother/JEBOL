@@ -604,6 +604,17 @@ class SecurityPoliciesFromTheSourceTest {
         }
 
         @Test
+        @DisplayName("GET-ENV and SET-ENV are checked on the name they use, which ends at a zero character")
+        void checkTheEnvironmentNameThatIsUsed() {
+            answerTo("secure [envr throw]");
+
+            assertThat(readTheRefusalOf("get-env {JEBOL_READ^@rest}")).isEqualTo("""
+                    [security "JEBOL_READ"]""");
+            assertThat(readTheRefusalOf("set-env {JEBOL_READ^@rest} {1}")).isEqualTo("""
+                    [security "JEBOL_READ"]""");
+        }
+
+        @Test
         @DisplayName("LIST-ENV is refused where reading one variable is")
         void refusesListingVariables() {
             assertThat(answerTo("map? list-env")).isEqualTo("#(true)");

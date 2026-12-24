@@ -27,8 +27,8 @@ public class WithNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> evaluator.evaluateOrRaise(
-                Binder.bindWhatTargetHoldsItself((AnyBlockValue) arguments.get(1),
-                        arguments.get(0).fieldsAsContext().orElseThrow()),
+                Binder.bindFromHead((AnyBlockValue) arguments.get(1),
+                        arguments.get(0).fieldsAsContext().orElseThrow(), Binder.ALL_WAY_DOWN),
                 context);
     }
 }

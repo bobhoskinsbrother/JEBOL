@@ -237,11 +237,14 @@ public interface FilePort {
             if (subject.isEmpty()) {
                 return new Raised(ErrorValue.of(ErrorCategory.ACCESS, errorId, getMessage()));
             }
-            FileValue path = FileValue.of(subject);
+            return raiseNaming(FileValue.of(subject));
+        }
+
+        public Raised raiseNaming(Value file) {
             return new Raised(code
                     .map(number -> ErrorValue.of(ErrorCategory.ACCESS, errorId, getMessage(),
-                            path, IntegerValue.of(number)))
-                    .orElseGet(() -> ErrorValue.of(ErrorCategory.ACCESS, errorId, getMessage(), path)));
+                            file, IntegerValue.of(number)))
+                    .orElseGet(() -> ErrorValue.of(ErrorCategory.ACCESS, errorId, getMessage(), file)));
         }
     }
 

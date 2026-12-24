@@ -1,6 +1,7 @@
 package org.jebol.domain.render;
 
 import org.jebol.domain.eval.Delect;
+import org.jebol.domain.eval.DialectArguments;
 import org.jebol.domain.value.*;
 
 import java.util.ArrayList;
@@ -77,7 +78,7 @@ public final class DrawDialect {
         private void walkCommands(AnyBlockValue block) {
             AnyBlockValue left = block;
             AnyBlockValue answer = BlockValue.of();
-            while (Delect.read(dialect, left, answer, false, null, Context.unbound())
+            while (Delect.read(dialect, left, answer, false, DialectArguments.withoutEvaluation())
                     instanceof AnyBlockValue standing) {
                 List<Value> read = answer.remaining();
                 if (read.isEmpty()) {

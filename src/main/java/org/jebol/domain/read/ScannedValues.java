@@ -1,5 +1,6 @@
 package org.jebol.domain.read;
 
+import org.jebol.domain.date.UnrolledDate;
 import org.jebol.domain.value.DateValue;
 import org.jebol.domain.value.Deci;
 import org.jebol.domain.value.DeciReading;
@@ -589,13 +590,11 @@ final class ScannedValues {
     }
 
     private Value makeDate(int year, int month, int day, Optional<TimeValue> time, int zone) {
-        if (time.isEmpty() && zone == 0) {
-            return DateValue.of(year, month, day);
-        }
-        if (time.isEmpty()) {
-            return new DateValue(year, month, day, Optional.of(TimeValue.ofNanoseconds(0)), Optional.of(0));
-        }
-        return new DateValue(year, month, day, time, Optional.of(zone * ZONE_MINUTES));
+        UnrolledDate withoutClock = UnrolledDate.copyFrom(DateValue.of(year, month, day))
+                .withZone(zone * ZONE_MINUTES);
+        return time.map(clock -> withoutClock.withClock(clock.nanoseconds()))
+                .orElse(withoutClock)
+                .roll();
     }
 
     Optional<Value> scanPair(int from, int length) {

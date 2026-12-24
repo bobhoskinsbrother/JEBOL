@@ -2,6 +2,7 @@ package org.jebol.domain.eval.actions;
 
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.value.GobValue;
 import org.jebol.domain.value.ImageValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Parameter;
@@ -44,6 +45,8 @@ public class IndexzAction extends SeriesOrFileAction {
                     picture.findWhereItStands(COUNTING_FROM_NOUGHT);
             case PortValue port when port.isAFile() ->
                     IntegerValue.of(findFileBehind(port, evaluator).position());
+            case GobValue gob -> IntegerValue.of(Integer.toUnsignedLong(gob.index() - HEAD_IS_ONE));
+            case ImageValue picture -> IntegerValue.of(picture.clampToTail().index() - HEAD_IS_ONE);
             case RebolSeries series -> IntegerValue.of(series.index() - HEAD_IS_ONE);
             case Value anythingElse -> refuseDatatype(anythingElse);
         };

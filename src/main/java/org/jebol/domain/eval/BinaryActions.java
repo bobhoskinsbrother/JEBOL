@@ -36,12 +36,12 @@ public final class BinaryActions extends SeriesActions {
             case CharacterValue letter when letter.codepoint() > 0xFF ->
                     throw Raised.of(EvaluationFailure.OUT_OF_RANGE, letter);
             case CharacterValue(int codepoint) -> codepoint;
-            default -> throw Raised.cannotUseAction(bytes, "poke");
+            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, written);
         };
     }
 
     private int asOctet(IntegerValue wanted) {
-        if (wanted.magnitude() < 0) {
+        if (wanted.magnitude() < 0 || wanted.magnitude() > CharacterValue.MAXIMUM_CODEPOINT) {
             throw Raised.of(EvaluationFailure.INVALID_ARG, wanted);
         }
         if (wanted.magnitude() > 255) {
@@ -53,6 +53,11 @@ public final class BinaryActions extends SeriesActions {
     @Override
     public void takeOutFrom(int oneBasedIndex, int howMany) {
         bytes.storage().removeFrom(oneBasedIndex, howMany);
+    }
+
+    @Override
+    public void moveItems(int fromIndex, int toIndex, int howMany) {
+        bytes.storage().moveItems(fromIndex, toIndex, howMany);
     }
 
     @Override

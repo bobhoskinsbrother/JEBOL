@@ -1,38 +1,41 @@
 package org.jebol.domain.date.part;
 
-import org.jebol.domain.value.EvaluationFailure;
-import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.DateValue;
-import org.jebol.domain.value.AnyDecimalValue;
+import org.jebol.domain.value.DecimalValue;
+import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.Int32;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.NoneValue;
+import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.TimeValue;
 import org.jebol.domain.value.Value;
-import org.jebol.domain.value.AnyWordValue;
 
-record Assigned(Value value, AnyWordValue part) {
+record Assigned(Value value, int wholeNumber, Value selector) {
 
-    boolean isNothing() {
-        return value instanceof NoneValue;
-    }
+    private static final double HALF_NANOSECOND = 5.0e-10;
 
-    int asWholeNumber() {
-        return switch (value) {
-            case IntegerValue number -> Math.toIntExact(number.magnitude());
-            case AnyDecimalValue number -> (int) number.quantity();
-            case NoneValue none -> 0;
-            default -> throw refusal();
+    private static final int MINUTES_IN_QUARTER = 15;
+    private static final int QUARTERS_IN_HOUR = 60 / MINUTES_IN_QUARTER;
+    private static final int FURTHEST_ZONE_QUARTERS = 15 * QUARTERS_IN_HOUR;
+    private static final long NANOSECONDS_IN_QUARTER =
+            MINUTES_IN_QUARTER * 60 * TimeValue.NANOSECONDS_PER_SECOND;
+
+    static Assigned to(DateField field, Value given, Value selector) {
+        return switch (given) {
+            case IntegerValue number -> new Assigned(number, readWholeNumber(field, number), selector);
+            case DecimalValue number -> new Assigned(number, readWholeNumber(field, number), selector);
+            case NoneValue none -> new Assigned(none, 0, selector);
+            case Value other when field.takes(other) -> new Assigned(other, 0, selector);
+            default -> throw refuse(given, selector);
         };
     }
 
-    long asSecondsInNanoseconds() {
-        return value instanceof AnyDecimalValue fraction
-                ? (long) (fraction.quantity() * TimeValue.NANOSECONDS_PER_SECOND)
-                : (long) asWholeNumber() * TimeValue.NANOSECONDS_PER_SECOND;
+    private static int readWholeNumber(DateField field, Value number) {
+        return field.takesNegativeNumbers() ? Int32.read(number) : Int32.readAtLeast(0, number);
     }
 
-    TimeValue asClock() {
-        return TimeValue.ofNanoseconds(asSecondsInNanoseconds());
+    boolean isNothing() {
+        return value instanceof NoneValue;
     }
 
     DateValue asDate() {
@@ -42,35 +45,48 @@ record Assigned(Value value, AnyWordValue part) {
         throw refusal();
     }
 
-    double asJulianDayCount() {
-        if (value instanceof AnyDecimalValue counted) {
+    int asWrittenWholeNumber() {
+        if (value instanceof IntegerValue) {
+            return wholeNumber;
+        }
+        throw refusal();
+    }
+
+    double asDecimal() {
+        if (value instanceof DecimalValue counted) {
             return counted.quantity();
         }
         throw refusal();
     }
 
-    int zoneOffsetInMinutes() {
-        return withinReach(switch (value) {
-            case IntegerValue bareNumberMeansHours ->
-                    Math.toIntExact(bareNumberMeansHours.magnitude()) * 60;
-            case AnyDecimalValue bareNumberMeansHours ->
-                    (int) bareNumberMeansHours.quantity() * 60;
-            case TimeValue clock -> (int) (clock.nanoseconds()
-                    / (60L * TimeValue.NANOSECONDS_PER_SECOND));
-            default -> throw refusal();
-        });
+    long asSecondsOnClock() {
+        return value instanceof DecimalValue fraction
+                ? (long) ((fraction.quantity() + HALF_NANOSECOND) * TimeValue.NANOSECONDS_PER_SECOND)
+                : wholeNumber * TimeValue.NANOSECONDS_PER_SECOND;
     }
 
-    private static final int MOST_ZONE_MAY_BE = 15 * 60 + 45;
+    long asSecondsWithinMinute() {
+        return value instanceof DecimalValue fraction
+                ? wholeNumber * TimeValue.NANOSECONDS_PER_SECOND
+                        + (int) ((fraction.quantity() - wholeNumber) * TimeValue.NANOSECONDS_PER_SECOND)
+                : wholeNumber * TimeValue.NANOSECONDS_PER_SECOND;
+    }
 
-    private int withinReach(int offsetMinutes) {
-        if (Math.abs(offsetMinutes) > MOST_ZONE_MAY_BE) {
-            throw Raised.of(EvaluationFailure.OUT_OF_RANGE, part);
+    int asZoneInMinutes() {
+        int quarters = value instanceof TimeValue(long nanoseconds)
+                ? (int) (nanoseconds / NANOSECONDS_IN_QUARTER)
+                : wholeNumber * QUARTERS_IN_HOUR;
+        if (Math.abs((long) quarters) > FURTHEST_ZONE_QUARTERS) {
+            throw Raised.of(EvaluationFailure.OUT_OF_RANGE);
         }
-        return offsetMinutes;
+        return quarters * MINUTES_IN_QUARTER;
     }
 
     Raised refusal() {
-        return Raised.of(EvaluationFailure.BAD_FIELD_SET, part, value.datatype());
+        return refuse(value, selector);
+    }
+
+    private static Raised refuse(Value given, Value selector) {
+        return Raised.of(EvaluationFailure.BAD_FIELD_SET, selector, given.datatype());
     }
 }

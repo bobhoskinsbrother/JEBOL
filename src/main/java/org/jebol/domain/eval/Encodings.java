@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.IntPredicate;
 import java.util.zip.Adler32;
 import java.util.zip.CRC32;
@@ -41,13 +42,13 @@ public final class Encodings {
         return octet < 128 && URI_COMPONENT_UNESCAPED.indexOf(octet) >= 0;
     }
 
-    char escapedSpaceFor(char escape) {
-        return escape == '=' ? '_' : '+';
+    private static char escapedSpaceFor(byte[] escape) {
+        return escape.length == 1 && escape[0] == '=' ? '_' : '+';
     }
 
     public byte[] percentEncode(
             byte[] octets, IntPredicate keep,
-            char escape, boolean spaceIsSpecial) {
+            byte[] escape, boolean spaceIsSpecial) {
 
         Octets encoded = new Octets();
         for (byte each : octets) {
@@ -69,36 +70,45 @@ public final class Encodings {
         return encoded.toArray();
     }
 
-    private void escapeInto(Octets encoded, char escape, int octet) {
+    private void escapeInto(Octets encoded, byte[] escape, int octet) {
         String digits = String.format("%02X", octet);
-        encoded.write(escape);
+        for (byte each : escape) {
+            encoded.write(each & 0xFF);
+        }
         encoded.write(digits.charAt(0));
         encoded.write(digits.charAt(1));
     }
 
-    public byte[] percentDecode(String text, char escape, boolean spaceIsSpecial) {
-        Octets octets = new Octets();
+    public byte[] percentDecode(byte[] octets, byte[] escape, boolean spaceIsSpecial) {
+        Octets decoded = new Octets();
         char special = escapedSpaceFor(escape);
-        for (int at = 0; at < text.length(); at++) {
-            char here = text.charAt(at);
-            if (spaceIsSpecial && here == special) {
-                octets.write(' ');
+        int at = 0;
+        while (at < octets.length) {
+            OptionalInt escaped = readEscapedOctet(octets, at, escape);
+            if (escaped.isPresent()) {
+                decoded.write(escaped.getAsInt());
+                at += escape.length + 2;
                 continue;
             }
-            if (here == escape && at + 2 < text.length()) {
-                int high = Character.digit(text.charAt(at + 1), 16);
-                int low = Character.digit(text.charAt(at + 2), 16);
-                if (high >= 0 && low >= 0) {
-                    octets.write(high * 16 + low);
-                    at += 2;
-                    continue;
-                }
-            }
-            for (byte each : String.valueOf(here).getBytes(StandardCharsets.UTF_8)) {
-                octets.write(each & 0xFF);
-            }
+            decoded.write(spaceIsSpecial && octets[at] == special ? ' ' : octets[at] & 0xFF);
+            at++;
         }
-        return octets.toArray();
+        return decoded.toArray();
+    }
+
+    private static OptionalInt readEscapedOctet(byte[] octets, int at, byte[] escape) {
+        int digitsFrom = at + escape.length;
+        if (digitsFrom + 2 > octets.length
+                || !Arrays.equals(octets, at, digitsFrom, escape, 0, escape.length)) {
+            return OptionalInt.empty();
+        }
+        int high = readHexDigit(octets[digitsFrom]);
+        int low = readHexDigit(octets[digitsFrom + 1]);
+        return high < 0 || low < 0 ? OptionalInt.empty() : OptionalInt.of(high * 16 + low);
+    }
+
+    private static int readHexDigit(byte octet) {
+        return Character.digit(octet & 0xFF, 16);
     }
 
     public boolean setHolds(BitsetValue set, int octet) {

@@ -1,10 +1,12 @@
 package org.jebol.domain.value;
 
 import org.jebol.domain.date.DateFactory;
+import org.jebol.domain.date.UnrolledDate;
 import org.jebol.domain.date.part.DatePart;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.function.ToLongFunction;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,7 +32,7 @@ public record DateValue(
 
     @Override
     public void writeThrough(Slot place, Value selector, Value written) {
-        place.setValue(DatePart.writeOn(this, selector, written));
+        place.setValue(DatePart.writeThrough(this, selector, written));
     }
 
     @Override
@@ -38,6 +40,13 @@ public record DateValue(
         return new DateArithmetic(this).combineWith(right, operation);
     }
 
+    @Override
+    public Value combineBitwise(Value right, BitwiseOperation operation) {
+        if (right instanceof IntegerValue number) {
+            Int32.read(number);
+        }
+        throw Raised.cannotUseAction(this, operation.actionName());
+    }
 
     @Override
     public boolean isEqualTo(Value other, Sameness how) {
@@ -142,17 +151,13 @@ public record DateValue(
                 case DecimalValue seconds -> DateFactory.fromTimestamp(
                         (long) (seconds.quantity() * MICROSECONDS_SECOND));
                 case AnyBlockValue parts -> DateFactory.fromParts(parts.remaining());
-                case AnyStringValue written -> readDateFrom(written, maker);
+                case StringValue written -> readDateFrom(written, maker);
                 default -> throw refuse(from);
             };
         }
 
-        private Value readDateFrom(AnyStringValue written, Maker maker) {
-            String token = new WrittenText(written.text())
-                    .findOneToken(MOST_DATE_CHARACTERS);
-            return maker.readValuesFrom(token)
-                    .filter(read -> read.size() == 1 && Lists.first(read) instanceof DateValue)
-                    .map(Lists::first)
+        private Value readDateFrom(StringValue written, Maker maker) {
+            return maker.readDate(new WrittenText(written.text()).findOneToken(MOST_DATE_CHARACTERS))
                     .orElseThrow(() -> refuse(written));
         }
     }
@@ -176,9 +181,14 @@ public record DateValue(
         return LocalDate.of(year, month, day).toEpochDay();
     }
 
+    private static final long MOST_DAYS_SPAN_COVERS = Integer.MAX_VALUE / (24L * 60L * 60L);
+
     public TimeValue measureSpanTo(DateValue other) {
         Moment here = moment();
         Moment there = other.moment();
+        if (Math.abs(here.dayNumber() - there.dayNumber()) > MOST_DAYS_SPAN_COVERS) {
+            throw Raised.of(EvaluationFailure.OVERFLOW);
+        }
         return TimeValue.ofNanoseconds(
                 (here.dayNumber() - there.dayNumber()) * NANOSECONDS_DAY
                         + here.nanosecondsIntoDay() - there.nanosecondsIntoDay());
@@ -195,23 +205,26 @@ public record DateValue(
 
     @Override
     public Value randomise(RandomDraw draw) {
-        LocalDate drawn = LocalDate
-                .of((int) draw.upTo(year), 1, 1)
-                .plusMonths(draw.upTo(MONTHS_YEAR))
-                .plusDays(draw.upTo(LONGEST_MONTH));
+        int storedYear = asStoredInUtc().year;
+        if (storedYear == EARLIEST_YEAR) {
+            throw Raised.cannotUseAction(this, "random");
+        }
+        UnrolledDate drawn = new UnrolledDate(draw.upTo(storedYear), 1 + draw.upTo(MONTHS_YEAR),
+                1 + draw.upTo(LONGEST_MONTH), OptionalLong.empty(), 0);
         return timeOfDay.isEmpty()
-                ? DateValue.of(drawn.getYear(), drawn.getMonthValue(), drawn.getDayOfMonth())
-                : new DateValue(drawn.getYear(), drawn.getMonthValue(), drawn.getDayOfMonth(),
-                        Optional.of(TimeValue.ofNanoseconds(
-                                draw.upTo(TimeValue.NANOSECONDS_PER_DAY))),
-                        zoneMinutes);
+                ? drawn.roll()
+                : drawn.withClock(draw.upTo(TimeValue.NANOSECONDS_PER_DAY)
+                                + zoneMinutes.orElse(0) * NANOSECONDS_MINUTE)
+                        .withZone(zoneMinutes.orElse(0))
+                        .roll();
     }
 
     @Override
     public long asRandomSeed(ToLongFunction<byte[]> octetChecksum) {
-        return ((long) year << WHERE_YEAR_IS_PACKED)
-                + ((long) asLocalDate().getDayOfYear() << DAY_OF_YEAR_SHIFT)
-                + nanosecondsOnClock();
+        DateValue stored = asStoredInUtc();
+        return ((long) stored.year << WHERE_YEAR_IS_PACKED)
+                + ((long) stored.asLocalDate().getDayOfYear() << DAY_OF_YEAR_SHIFT)
+                + stored.nanosecondsOnClock();
     }
 
     public TimeValue clock() {
@@ -249,65 +262,8 @@ public record DateValue(
                 zoneMinutes.orElse(0) * NANOSECONDS_MINUTE);
     }
 
-    public DateValue atMidnightIfItHasNoClock() {
-        return timeOfDay.isPresent()
-                ? this
-                : new DateValue(year, month, day,
-                        Optional.of(TimeValue.ofNanoseconds(0)), Optional.empty());
-    }
-
-    public DateValue atTime(TimeValue given) {
-        return new DateValue(year, month, day, Optional.of(given), zoneMinutes);
-    }
-
-    public DateValue onDay(LocalDate given) {
-        return new DateValue(given.getYear(), given.getMonthValue(),
-                given.getDayOfMonth(), timeOfDay, zoneMinutes);
-    }
-
-    public DateValue onDay(int wantedYear, int wantedMonth, int wantedDay) {
-        return onDay(LocalDate.of(wantedYear, 1, 1)
-                .plusMonths(wantedMonth - 1L)
-                .plusDays(wantedDay - 1L));
-    }
-
-    public DateValue onDayOfYear(int dayOfYear) {
-        return onDay(LocalDate.of(year, 1, 1).plusDays(dayOfYear - 1L));
-    }
-
-    public DateValue onDayFrom(DateValue other) {
-        return new DateValue(other.year, other.month, other.day,
-                timeOfDay, other.zoneMinutes);
-    }
-
     public DateValue asJustDay() {
         return DateValue.of(year, month, day);
-    }
-
-    public DateValue withZoneDropped() {
-        return new DateValue(year, month, day, Optional.of(clock()), Optional.empty());
-    }
-
-    public DateValue withZoneForgotten() {
-        return new DateValue(year, month, day, timeOfDay, Optional.empty());
-    }
-
-    public DateValue withSameClockIn(int offsetMinutes) {
-        return new DateValue(year, month, day,
-                Optional.of(clock()), Optional.of(offsetMinutes));
-    }
-
-    public DateValue atSameInstantIn(int offsetMinutes) {
-        DateValue standing = withSameClockIn(zoneMinutes.orElse(0));
-        long sinceMidnight = standing.clock().nanoseconds()
-                + (offsetMinutes - standing.zoneMinutes.orElse(0)) * NANOSECONDS_MINUTE;
-        LocalDate landed = standing.asLocalDate()
-                .plusDays(Math.floorDiv(sinceMidnight, NANOSECONDS_DAY));
-        return new DateValue(landed.getYear(), landed.getMonthValue(),
-                landed.getDayOfMonth(),
-                Optional.of(TimeValue.ofNanoseconds(
-                        Math.floorMod(sinceMidnight, NANOSECONDS_DAY))),
-                Optional.of(offsetMinutes));
     }
 
     private static final long NANOSECONDS_SECOND = 1_000_000_000L;

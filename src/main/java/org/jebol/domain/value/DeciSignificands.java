@@ -33,6 +33,8 @@ final class DeciSignificands {
 
     private static final int AT_THIS_NOTHING_FITS = 153;
 
+    private static final int EXPONENT_READ_FROM_INFINITY = -4;
+
     record Shifted(BigInteger value, int truncation) {
     }
 
@@ -125,7 +127,10 @@ final class DeciSignificands {
 
     Deci decimalWithShortestDigits(double quantity) {
         boolean signed = quantity < 0 || (quantity == 0 && 1 / quantity < 0);
-        if (Double.isNaN(quantity) || Double.isInfinite(quantity) || quantity == 0) {
+        if (Double.isNaN(quantity) || Double.isInfinite(quantity)) {
+            return new Deci(BigInteger.ONE, EXPONENT_READ_FROM_INFINITY, signed);
+        }
+        if (quantity == 0) {
             return new Deci(BigInteger.ZERO, 0, signed);
         }
         BigDecimal stripped = new BigDecimal(Double.toString(Math.abs(quantity))).stripTrailingZeros();

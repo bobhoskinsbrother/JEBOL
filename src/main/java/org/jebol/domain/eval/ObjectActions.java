@@ -32,8 +32,21 @@ public final class ObjectActions implements Actions {
         return gainFields(asked, "insert");
     }
 
+    private void registerEachNamedIn(List<Value> pairs) {
+        for (int at = 0; at + 1 < pairs.size(); at += 2) {
+            if (pairs.get(at) instanceof AnyWordValue field) {
+                object.context().register(field.spelling());
+            }
+        }
+    }
+
+    private static List<Value> takeUpToEndMarker(List<Value> pairs) {
+        int marker = pairs.indexOf(EndValue.end());
+        return marker < 0 ? pairs : pairs.subList(0, marker + 1);
+    }
+
     private static void refuseUnlessNamesField(Value key) {
-        if (!(key instanceof WordValue || key instanceof SetWordValue || key instanceof EndValue)) {
+        if (!(key instanceof WordValue || key instanceof SetWordValue)) {
             throw Raised.of(EvaluationFailure.INVALID_ARG, key);
         }
     }
@@ -49,26 +62,25 @@ public final class ObjectActions implements Actions {
         if (asked.given() instanceof AnyWordValue only) {
             object.context().refuseFieldSpeltLikeItsOwnSelf(only);
             if (!object.context().holds(only.canonical())) {
-                object.context().register(only.canonical(), UnsetValue.unset());
+                object.context().register(only.spelling(), UnsetValue.unset());
             }
             return object;
         }
         if (!(asked.given() instanceof BlockValue block)) {
             throw Raised.of(EvaluationFailure.INVALID_ARG, asked.given());
         }
-        List<Value> pairs = asked.pickWantedItemsFrom(block);
-        for (int at1 = 0; at1 + 1 < pairs.size(); at1 += 2) {
-            refuseUnlessNamesField(pairs.get(at1));
-            object.context().refuseFieldSpeltLikeItsOwnSelf(pairs.get(at1));
+        List<Value> pairs = takeUpToEndMarker(asked.pickWantedItemsFrom(block));
+        for (int at = 0; at + 1 < pairs.size(); at += 2) {
+            refuseUnlessNamesField(pairs.get(at));
+            object.context().refuseFieldSpeltLikeItsOwnSelf(pairs.get(at));
         }
-        for (int at = 0; at + 1 < pairs.size() && !(pairs.get(at) instanceof EndValue); at += 2) {
+        registerEachNamedIn(pairs);
+        for (int at = 0; at + 1 < pairs.size(); at += 2) {
             Value assigned = pairs.get(at + 1);
             if (pairs.get(at) instanceof AnyWordValue field) {
-                object.context().register(field.canonical(),
-                        assigned instanceof EndValue ? UnsetValue.unset() : assigned);
-            }
-            if (assigned instanceof EndValue) {
-                break;
+                ContextSlot slot = object.context().ownSlotFor(field.canonical());
+                slot.requireAssignable();
+                slot.setValue(assigned instanceof EndValue ? UnsetValue.unset() : assigned);
             }
         }
         return object;

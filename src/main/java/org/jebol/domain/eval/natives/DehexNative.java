@@ -38,8 +38,8 @@ public class DehexNative extends PercentEncodingNative {
         return (arguments, evaluator, context, refinements) -> {
             Value value = arguments.get(0);
             return asSameKindAs(value, encodings.percentDecode(
-                    textOf(value),
-                    escapeCharacterIn(arguments, refinements),
+                    value.asOctets(),
+                    escapeIn(arguments, refinements),
                     refinements.contains("uri")));
         };
     }

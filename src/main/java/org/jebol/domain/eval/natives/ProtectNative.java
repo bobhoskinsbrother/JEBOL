@@ -3,20 +3,13 @@ package org.jebol.domain.eval.natives;
 import org.jebol.domain.eval.RefinedCallable;
 import org.jebol.domain.eval.security.PolicyAccess;
 import org.jebol.domain.eval.security.PolicyClass;
-import org.jebol.domain.value.AnyBlockValue;
-import org.jebol.domain.value.AnyPathValue;
-import org.jebol.domain.value.BlockValue;
-import org.jebol.domain.value.EvaluationFailure;
-import org.jebol.domain.value.Raised;
+import org.jebol.domain.value.Protection;
 import org.jebol.domain.value.Value;
-import org.jebol.domain.value.AnyWordValue;
 
 import java.util.Optional;
 import java.util.Set;
 
 public class ProtectNative extends ProtectingNative {
-
-    private static final boolean PROTECTED = true;
 
     @Override
     public String nativeName() {
@@ -33,32 +26,11 @@ public class ProtectNative extends ProtectingNative {
         return (arguments, evaluator, context, refinements) -> {
             Value target = arguments.get(0);
             evaluator.policies().require(PolicyClass.PROTECT, PolicyAccess.WRITE, Optional.of(target));
-            if (refinements.contains("hide") && target instanceof AnyWordValue word) {
-                word.findBoundSlot().hide(true);
-                return target;
-            }
-            if (refinements.contains("hide") && refinements.contains("words")
-                    && target instanceof BlockValue names) {
-                hideEachWordIn(names);
-                return target;
-            }
-            if (refinements.contains("hide") && !namesField(target, refinements)) {
-                throw Raised.of(EvaluationFailure.BAD_REFINES);
-            }
-            changeProtection(target, PROTECTED, refinements);
+            Protection wanted = refinements.contains("lock")
+                    ? Protection.PROTECTED_FOR_GOOD
+                    : Protection.PROTECTED;
+            changeProtection(target, wanted, refinements, evaluator, context);
             return target;
         };
-    }
-
-    private boolean namesField(Value target, Set<String> refinements) {
-        return target instanceof AnyPathValue
-                && !refinements.contains("values");
-    }
-
-    private void hideEachWordIn(AnyBlockValue names) {
-        names.remaining().stream()
-                .filter(AnyWordValue.class::isInstance)
-                .map(AnyWordValue.class::cast)
-                .forEach(word -> word.findBoundSlot().hide(true));
     }
 }

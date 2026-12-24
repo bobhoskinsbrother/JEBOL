@@ -181,7 +181,7 @@ class AScriptReadsWhereItIsTest {
         private static final String LISTEN = """
                 heard: copy []
                 p: open location://fine
-                p/awake: func [event] [append heard reduce [event/type p/data/latitude] false]
+                p/awake: func [event] [append heard reduce [to word! event/type p/data/latitude] false]
                 """;
 
         @Test
@@ -239,7 +239,7 @@ class AScriptReadsWhereItIsTest {
             answer(interpreter, """
                     heard: copy []
                     p: open location://
-                    p/awake: func [event] [append heard event/type false]""");
+                    p/awake: func [event] [append heard to word! event/type false]""");
             platform.watching.orElseThrow().lost("location is off");
             assertThat(answer(interpreter, "wait [p 0.1] reduce [heard open? p]")).isEqualTo("[[error] #(false)]");
         }

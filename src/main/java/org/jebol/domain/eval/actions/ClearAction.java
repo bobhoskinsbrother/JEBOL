@@ -20,6 +20,11 @@ public class ClearAction extends SeriesOrFileAction {
     }
 
     @Override
+    public boolean refusesProtectedTarget() {
+        return true;
+    }
+
+    @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> switch (arguments.get(0)) {
             case NoneValue nothing -> nothing;

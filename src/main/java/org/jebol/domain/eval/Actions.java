@@ -43,6 +43,10 @@ public interface Actions {
         throw Raised.cannotUseAction(subject(), "remove");
     }
 
+    default void moveItems(int fromIndex, int toIndex, int howMany) {
+        throw Raised.cannotUseAction(subject(), "remove");
+    }
+
     default Value remove(long howMany) {
         throw Raised.cannotUseAction(subject(), "remove");
     }
