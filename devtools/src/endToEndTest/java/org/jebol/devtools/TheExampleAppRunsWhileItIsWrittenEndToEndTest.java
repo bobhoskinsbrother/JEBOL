@@ -20,7 +20,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(TheSuitesPageBrowsers.class)
-@Timeout(600)
+@Timeout(180)
 class TheExampleAppRunsWhileItIsWrittenEndToEndTest {
 
     private final PageBrowsers browsers;

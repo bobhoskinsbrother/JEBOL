@@ -31,6 +31,7 @@ class AnAppIsRunOnThePhoneTest {
             + " --ei dev-server 41000";
     private static final String RESTART = LAUNCH + " --activity-clear-top --activity-single-top --ez restart true";
     private static final String PORT_AGAIN = TO_PHONE + "reverse tcp:41000 tcp:4400";
+    private static final int EDITORS_PORT = 4711;
     private static final String DEBUGGER_AGAIN =
             TO_PHONE + "forward tcp:52000 localabstract:jebol-debug-" + NOTES;
     private static final String WAIT = "wait-for-device";
@@ -188,7 +189,7 @@ class AnAppIsRunOnThePhoneTest {
     void carriesADebugger() {
         app.carryPort(SERVED_ON);
 
-        app.carryDebugger(0, List.of("/home/ann's/notes", "/mnt/notes"));
+        assertThat(app.carryDebugger(EDITORS_PORT, List.of("/home/ann's/notes", "/mnt/notes"))).isEqualTo(52000);
         app.open();
         app.startAgain();
 
@@ -203,7 +204,7 @@ class AnAppIsRunOnThePhoneTest {
     @DisplayName("where to connect an editor is said once the app listens for one, in place of what the app said")
     void saysWhereToConnect() {
         app.carryPort(SERVED_ON);
-        app.carryDebugger(0, List.of("/home/ann/notes"));
+        app.carryDebugger(EDITORS_PORT, List.of("/home/ann/notes"));
         app.open();
         adb.logs.add(List.of(
                 printed("1766521801.100", "one note"),
@@ -211,7 +212,7 @@ class AnAppIsRunOnThePhoneTest {
 
         app.runUntilClosed(said::add);
 
-        assertThat(said).containsExactly("one note", "Debugging at 127.0.0.1:52000.");
+        assertThat(said).containsExactly("one note", "Debugging at 127.0.0.1:4711.");
     }
 
     @Test
@@ -226,13 +227,14 @@ class AnAppIsRunOnThePhoneTest {
     }
 
     @Test
-    @DisplayName("a port for the debugger that is taken here is refused by its number")
-    void saysThePortIsTaken() {
+    @DisplayName("a debugger adb cannot carry is said with the phone it was for")
+    void saysTheDebuggerIsNotCarried() {
         app.carryPort(SERVED_ON);
         adb.refused.add("forward");
 
-        assertThatThrownBy(() -> app.carryDebugger(4711, List.of("/home/ann/notes"))).isInstanceOf(ToolRefused.class)
-                .hasMessageContaining("port 4711 cannot be carried to 1A2B3C4D (Pixel 6)")
+        assertThatThrownBy(() -> app.carryDebugger(EDITORS_PORT, List.of("/home/ann/notes")))
+                .isInstanceOf(ToolRefused.class)
+                .hasMessageContaining("the debugger cannot be carried to 1A2B3C4D (Pixel 6)")
                 .hasMessageContaining("adb: refused forward");
     }
 
@@ -240,7 +242,7 @@ class AnAppIsRunOnThePhoneTest {
     @DisplayName("the debugger's port is carried again when the phone is back, and given back at the end")
     void keepsTheDebuggersPort() {
         app.carryPort(SERVED_ON);
-        app.carryDebugger(0, List.of("/home/ann/notes"));
+        app.carryDebugger(EDITORS_PORT, List.of("/home/ann/notes"));
         app.open();
         adb.asked.clear();
         adb.logs.add(List.of());

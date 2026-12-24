@@ -21,6 +21,7 @@ public final class RunElsewhere {
     private static final String NOT_OPEN = "the app is not open";
 
     private final Debugger breakpointsHere;
+    private final EditorsNames names;
     private final Map<List<String>, Message> setUp = new LinkedHashMap<>();
     private final Map<Integer, Message> unanswered = new HashMap<>();
     private Optional<EditorsLine> app = Optional.empty();
@@ -29,7 +30,12 @@ public final class RunElsewhere {
     private int asked;
 
     public RunElsewhere(Debugger breakpointsHere) {
+        this(breakpointsHere, EditorsNames.unchanged());
+    }
+
+    public RunElsewhere(Debugger breakpointsHere, EditorsNames names) {
         this.breakpointsHere = breakpointsHere;
+        this.names = names;
     }
 
     public void opened(EditorsLine line) {
@@ -84,7 +90,7 @@ public final class RunElsewhere {
         if (answer.isSet("success") && GOES_ON.contains(request.text("command").orElse(""))) {
             isHeld = false;
         }
-        editor.get().send(answer.with("request_seq", request.number("seq").orElse(0)));
+        editor.get().send(names.useEditorNames(answer).with("request_seq", request.number("seq").orElse(0)));
     }
 
     static boolean isAskedOfRun(String command) {
@@ -98,7 +104,8 @@ public final class RunElsewhere {
         unanswered.put(sendToApp(request), request);
     }
 
-    synchronized void wasAnsweredHere(DapSession session, Message request) {
+    synchronized void wasAnsweredHere(DapSession session, Message answered) {
+        Message request = names.useAppNames(answered);
         String command = request.text("command").orElse("");
         if (!SETS_UP.contains(command)) {
             return;

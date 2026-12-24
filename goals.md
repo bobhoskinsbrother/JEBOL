@@ -53,11 +53,11 @@ interpreter of its own and no copy of anything.
 | The places | The core: the reader and `BlockStorage` | Each block knows its file and the line of each value. Kept only for a run that is debugged |
 | The watcher | The core: one interface, asked by the evaluator before each value and told of each call, result and error, where `Trace` is told now | Lets something outside the evaluator see a run and hold it. Nothing is there unless a debugger is |
 | The paused run | The core: what the watcher is handed | The open calls, each with its place and its words; sets a word; evaluates code in a call |
-| The debugger | `debugger/`, carried by the dev tools, by an Android app's debug build and by a site's program | Breakpoints by file and line, stepping by the number of open calls, and the decision to stop |
+| The debugger | `debugger/`, carried by the dev tools, by an Android app's debug build, by a site's program and by the iOS engine | Breakpoints by file and line, stepping by the number of open calls, and the decision to stop |
 | The adapter | `debugger/` too | The Debug Adapter Protocol, and nothing else. It is the only protocol JEBOL speaks |
 | The session | The dev tools: `DevSession`, which hot reload has already | Outlives each run. A save starts a new interpreter, and the session gives it the same debugger, so breakpoints are kept |
 
-**Two threads,** but on a page, where there is one and the script's own does both
+**Two threads,** but on a page and in the iOS simulator, where there is one and the script's own does both
 (decision 103). The script runs on its own thread and the adapter on another.
 When the debugger says stop, the script's thread waits, and does what the adapter
 asks of it while it waits: read a word, set one, evaluate. So a script's values are
@@ -112,10 +112,5 @@ Each ends with something that works, its rules in `spec/` and its tests.
 1. **IntelliJ's `xdebug_` tools against the stand-in,** over LSP4IJ, as DebugMCP
    was tried. It needs the LSP4IJ plugin in the owner's IntelliJ, and no later
    step waits for it.
-8. **In the iOS simulator.** As in the browser (decision 103): the script's own thread
-   answers the editor, `RunElsewhere` in `jebol-dev.jar` keeps what the editor set up
-   while a save starts the app again, and the messages pass through the dev server the
-   app is connected to already. What is its own is the wait, on the mailbox its runtime
-   has.
 
 What was decided with the plan is decision 103.

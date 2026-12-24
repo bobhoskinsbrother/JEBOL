@@ -6028,6 +6028,20 @@ only what is asked of the run. The page connects to the dev server it was loaded
 events come down, and answers go up by POST. Each page is given a name nobody can guess,
 and only that name is heard, once. The page opened last is the one debugged.
 
+**The iOS simulator is debugged as the browser is.** Its engine has one Java thread, so
+the script's own thread answers the editor there too, and `RunElsewhere` keeps what the
+editor set up. Each run of the app is a page to the dev server, under a name of its own.
+An app that is closed or crashes says no goodbye, so `jebol-dev.jar` closes its page when
+it sees the app end. The engine carries the debugger, about 450 KB of its machine code
+(under 1 per cent), and only the simulator's build of the app has the Swift that turns it
+on.
+
+**An editor may know the app's folder by another name,** through a link, or `/var/tmp`
+where macOS has `/private/var/tmp`. Only this machine can tell that two names are one
+folder, so it is settled here: `EditorsNames` gives the app the name it knows and the
+editor its own. For a phone that needs the messages to pass through `jebol-dev.jar`, so
+the editor's port is one of its own (`DebugRelay`) and not adb's.
+
 **A published site carries the debugger and nothing turns it on.** It adds 592 KB to the
 program, 175 KB of what a visitor downloads, which is 2.6 per cent. Leaving it out would
 take a second program in every copy of the build tools. It opens nothing: it hears only

@@ -18,6 +18,7 @@ final class DevServer: NSObject, ObservableObject {
         .map { DevServer(port: $0, folder: cachesFolder) }
 
     private static let start = "jebol-dev/start"
+    private static let debugged = "jebol-dev/debugged"
     private static let list = "jebol-dev/files"
     private static let changes = "jebol-dev/changes?start="
     private static let secondsToAnswer: TimeInterval = 20
@@ -77,6 +78,10 @@ final class DevServer: NSObject, ObservableObject {
 
     func readStart() throws -> String {
         try text(at: Self.start)
+    }
+
+    func openEditorsPage() -> EditorsPage? {
+        (try? text(at: Self.debugged)).flatMap { EditorsPage(described: $0, server: address) }
     }
 
     func stand(_ fetched: ServedFiles) throws {
@@ -153,6 +158,7 @@ extension DevServer: URLSessionDataDelegate {
             switch event {
             case .startAgain: startsAgain()
             case .problem(let said): problem = said
+            case .message, .begin: break
             }
         }
     }
@@ -166,6 +172,8 @@ extension DevServer: URLSessionDataDelegate {
 enum DevServerEvent: Equatable {
     case startAgain
     case problem(String)
+    case message(String)
+    case begin
 }
 
 struct DevServerEvents {
@@ -189,7 +197,8 @@ struct DevServerEvents {
         switch lines.first {
         case "event: start-again": return .startAgain
         case "event: problem": return .problem(said.joined(separator: "\n"))
-        default: return nil
+        case "event: begin": return .begin
+        default: return said.isEmpty ? nil : .message(said.joined(separator: "\n"))
         }
     }
 }

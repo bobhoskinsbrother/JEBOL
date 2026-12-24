@@ -37,6 +37,9 @@ val iosPackagingTest = sourceSets.create("iosPackagingTest") {
 configurations.named("iosPackagingTestImplementation") {
     extendsFrom(configurations["functionalTestImplementation"])
 }
+dependencies {
+    "iosPackagingTestImplementation"(testFixtures(project(":debugger")))
+}
 configurations.named("iosPackagingTestRuntimeOnly") {
     extendsFrom(configurations["functionalTestRuntimeOnly"])
 }

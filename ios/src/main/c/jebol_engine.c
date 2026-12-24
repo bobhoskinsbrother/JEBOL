@@ -29,6 +29,12 @@ typedef struct {
     jebol_message *answer;
     uint32_t last_question;
     uint32_t asked_question;
+    jebol_mailbox *debugging;
+    jebol_message *told;
+    uint8_t *debugged;
+    size_t debugged_length;
+    int debugs_next;
+    uint64_t debugged_run;
     jebol_message *source;
     jebol_message *event;
     char *root;
@@ -68,6 +74,7 @@ typedef struct {
 static engine_state engine = {.mutex = PTHREAD_MUTEX_INITIALIZER};
 static atomic_int stop_requested;
 static atomic_int memory_warning;
+static atomic_int debugger_was_told;
 static _Thread_local int runtime_thread;
 static const int64_t MIB = INT64_C(1024) * 1024;
 static const int32_t VIEWPORT_LARGEST = 32767;
@@ -128,6 +135,11 @@ static void release_event(void) {
     engine.event = NULL;
 }
 
+static void release_told(void) {
+    jebol_message_release(engine.told);
+    engine.told = NULL;
+}
+
 static void drop_frame(void) {
     free(engine.frame);
     engine.frame = NULL;
@@ -183,6 +195,12 @@ static void release_storage(void) {
     engine.answer = NULL;
     jebol_mailbox_destroy(engine.answers);
     engine.answers = NULL;
+    jebol_mailbox_destroy(engine.debugging);
+    engine.debugging = NULL;
+    release_told();
+    free(engine.debugged);
+    engine.debugged = NULL;
+    engine.debugged_length = 0;
     drop_frame();
     engine.scripts = NULL;
     engine.events = NULL;
@@ -239,8 +257,9 @@ jebol_engine_status jebol_engine_start(const char *root, int64_t requested_heap,
     engine.inputs = jebol_mailbox_create(mailbox_limit);
     engine.firings = jebol_mailbox_create(mailbox_limit);
     engine.answers = jebol_mailbox_create(mailbox_limit);
+    engine.debugging = jebol_mailbox_create(mailbox_limit);
     if (engine.root == NULL || engine.scripts == NULL || engine.events == NULL || engine.inputs == NULL
-            || engine.firings == NULL || engine.answers == NULL) {
+            || engine.firings == NULL || engine.answers == NULL || engine.debugging == NULL) {
         release_storage();
         pthread_mutex_unlock(&engine.mutex);
         return JEBOL_ENGINE_NO_MEMORY;
@@ -288,10 +307,43 @@ int jebol_engine_submit_at(uint64_t run, const void *source, size_t length, cons
     }
     engine.latest_run = run;
     engine.pending_run = run;
+    engine.debugged_run = engine.debugs_next ? run : 0;
+    engine.debugs_next = 0;
     if (engine.active_run != 0) atomic_store_explicit(&stop_requested, 1, memory_order_release);
     pthread_cond_broadcast(&engine.paused);
     pthread_mutex_unlock(&engine.mutex);
     return 1;
+}
+
+int jebol_engine_debug_next(const void *entry_and_folders, size_t length) {
+    if (entry_and_folders == NULL || length == 0 || length > INPUT_LONGEST) return 0;
+    uint8_t *copy = malloc(length);
+    if (copy == NULL) return 0;
+    memcpy(copy, entry_and_folders, length);
+    pthread_mutex_lock(&engine.mutex);
+    int accepted = engine.started && !engine.stopping;
+    if (accepted) {
+        free(engine.debugged);
+        engine.debugged = copy;
+        engine.debugged_length = length;
+        engine.debugs_next = 1;
+    }
+    pthread_mutex_unlock(&engine.mutex);
+    if (!accepted) free(copy);
+    return accepted;
+}
+
+int jebol_engine_tell_debugger(uint64_t run, const void *message, size_t length) {
+    pthread_mutex_lock(&engine.mutex);
+    int accepted = engine.started && !engine.stopping && run != 0 && run == engine.debugged_run
+        && (length == 0 || message != NULL)
+        && jebol_mailbox_send(engine.debugging, run, 0, message, length) == JEBOL_MESSAGE_ACCEPTED;
+    if (accepted) {
+        atomic_store_explicit(&debugger_was_told, 1, memory_order_release);
+        pthread_cond_broadcast(&engine.paused);
+    }
+    pthread_mutex_unlock(&engine.mutex);
+    return accepted;
 }
 
 int jebol_engine_stop(uint64_t run) {
@@ -453,6 +505,7 @@ void jebol_engine_shutdown(void) {
         jebol_mailbox_close(engine.inputs);
         jebol_mailbox_close(engine.firings);
         jebol_mailbox_close(engine.answers);
+        jebol_mailbox_close(engine.debugging);
         pthread_cond_broadcast(&engine.paused);
     }
     pthread_mutex_unlock(&engine.mutex);
@@ -549,6 +602,38 @@ int32_t jebol_bridge_copy_carried(void *out, int32_t capacity) {
     return (int32_t) length;
 }
 
+int32_t jebol_bridge_copy_debugged(void *out, int32_t capacity) {
+    if (!on_runtime_thread() || capacity < 0 || out == NULL) return -1;
+    pthread_mutex_lock(&engine.mutex);
+    int32_t length = 0;
+    if (engine.active_run != 0 && engine.active_run == engine.debugged_run) {
+        length = engine.debugged_length > (size_t) capacity ? -1 : (int32_t) engine.debugged_length;
+        if (length > 0) memcpy(out, engine.debugged, engine.debugged_length);
+    }
+    pthread_mutex_unlock(&engine.mutex);
+    return length;
+}
+
+int32_t jebol_bridge_told_length(void) {
+    if (!atomic_load_explicit(&debugger_was_told, memory_order_acquire) || !on_runtime_thread()) return -1;
+    pthread_mutex_lock(&engine.mutex);
+    while (engine.told == NULL && (engine.told = jebol_mailbox_try_take(engine.debugging)) != NULL) {
+        if (engine.told->run_id != engine.active_run) release_told();
+    }
+    if (engine.told == NULL) atomic_store_explicit(&debugger_was_told, 0, memory_order_release);
+    int32_t length = engine.told == NULL || engine.told->length > INT32_MAX ? -1 : (int32_t) engine.told->length;
+    pthread_mutex_unlock(&engine.mutex);
+    return length;
+}
+
+int32_t jebol_bridge_take_told(void *out, int32_t capacity) {
+    if (!on_runtime_thread() || engine.told == NULL || capacity < 0
+            || engine.told->length != (size_t) capacity || (capacity != 0 && out == NULL)) return -1;
+    if (capacity != 0) memcpy(out, engine.told->bytes, engine.told->length);
+    release_told();
+    return capacity;
+}
+
 int32_t jebol_bridge_should_stop(void) {
     return atomic_load_explicit(&stop_requested, memory_order_acquire);
 }
@@ -636,6 +721,10 @@ int32_t jebol_bridge_error(const void *bytes, int32_t length) {
 
 int32_t jebol_bridge_draw(const void *bytes, int32_t length) {
     return publish_for_active_run(JEBOL_BRIDGE_DRAW, bytes, length);
+}
+
+int32_t jebol_bridge_to_editor(const void *bytes, int32_t length) {
+    return publish_for_active_run(JEBOL_BRIDGE_TO_EDITOR, bytes, length);
 }
 
 int32_t jebol_bridge_place(const void *bytes, int32_t length) {
@@ -957,7 +1046,9 @@ void jebol_bridge_finish(const void *conclusion, int32_t length) {
         conclusion = "CANCELLED";
         length = 9;
     }
+    if (engine.debugged_run == run) engine.debugged_run = 0;
     engine.active_run = 0;
+    release_told();
     jebol_message_release(engine.source);
     engine.source = NULL;
     discard_events();

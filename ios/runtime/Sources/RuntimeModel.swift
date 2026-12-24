@@ -115,7 +115,7 @@ final class RuntimeModel: ObservableObject {
 
     private func startApp(_ source: String) {
         do {
-            runID = try runtime.submit(source, at: resumePlace)
+            runID = try runtime.submitApp(source, at: resumePlace)
             appSource = source
             place = resumePlace
             resumePlace = ""

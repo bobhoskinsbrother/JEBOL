@@ -38,6 +38,7 @@ final class DebuggedRun implements RunWatcher {
     private final Debugger debugger;
     private final Interpreter interpreter;
     private final Arrivals arrivals = new Arrivals();
+    private final EditorsMessages messages;
     private final WaitingRequests<Request> requests;
     private final Map<String, Optional<String>> filesByAddress = new ConcurrentHashMap<>();
 
@@ -54,12 +55,13 @@ final class DebuggedRun implements RunWatcher {
     DebuggedRun(Debugger debugger, Interpreter interpreter) {
         this.debugger = debugger;
         this.interpreter = interpreter;
-        this.requests = new WaitingRequests<>(debugger.heardOnScriptsThread());
+        this.messages = debugger.openMessages();
+        this.requests = new WaitingRequests<>(messages);
     }
 
     @Override
     public void listen() {
-        debugger.heardOnScriptsThread().ifPresent(EditorsMessages::takeArrived);
+        messages.takeArrived();
     }
 
     @Override

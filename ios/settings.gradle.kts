@@ -24,6 +24,7 @@ val optionalParts = settingsDir.resolve("../optional").listFiles { part -> part.
 includeBuild("..") {
     dependencySubstitution {
         substitute(module("org.jebol:jebol")).using(project(":"))
+        substitute(module("org.jebol:debugger")).using(project(":debugger"))
         optionalParts.forEach { substitute(module("org.jebol.optional:$it")).using(project(":optional:$it")) }
     }
 }

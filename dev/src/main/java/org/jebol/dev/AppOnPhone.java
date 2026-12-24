@@ -20,6 +20,7 @@ final class AppOnPhone implements AutoCloseable {
     private static final String DEBUG_FOLDERS_EXTRA = "debug-folders";
     private static final String DEBUG_SOCKET = "localabstract:jebol-debug-";
     private static final String DEBUGGER_LISTENS = "an editor can debug this app";
+    private static final int ANY_FREE_PORT = 0;
 
     private final DeviceTool adb;
     private final AttachedPhone phone;
@@ -32,7 +33,7 @@ final class AppOnPhone implements AutoCloseable {
     private Optional<PhoneLog> log = Optional.empty();
     private volatile boolean isClosed;
 
-    private record CarriedDebugger(int portHere, List<String> folders) {
+    private record CarriedDebugger(int editorsPort, int portHere, List<String> folders) {
     }
 
     AppOnPhone(DeviceTool adb, AttachedPhone phone, String identity) {
@@ -60,12 +61,13 @@ final class AppOnPhone implements AutoCloseable {
         return given;
     }
 
-    synchronized void carryDebugger(int wanted, List<String> foldersHere) {
+    synchronized int carryDebugger(int editorsPort, List<String> foldersHere) {
         try {
-            int given = Integer.parseInt(forwardDebugger(wanted).strip());
-            debugger = Optional.of(new CarriedDebugger(given, foldersHere));
+            int given = Integer.parseInt(forwardDebugger(ANY_FREE_PORT).strip());
+            debugger = Optional.of(new CarriedDebugger(editorsPort, given, foldersHere));
+            return given;
         } catch (ToolRefused refused) {
-            throw new ToolRefused("port " + wanted + " cannot be carried to " + phone.describe() + ": "
+            throw new ToolRefused("the debugger cannot be carried to " + phone.describe() + ": "
                     + refused.getMessage());
         }
     }
@@ -146,7 +148,7 @@ final class AppOnPhone implements AutoCloseable {
 
     private synchronized String sayWhereToConnect(String printed) {
         return debugger.filter(carried -> printed.equals(DEBUGGER_LISTENS))
-                .map(carried -> "Debugging at 127.0.0.1:" + carried.portHere() + ".")
+                .map(carried -> "Debugging at 127.0.0.1:" + carried.editorsPort() + ".")
                 .orElse(printed);
     }
 

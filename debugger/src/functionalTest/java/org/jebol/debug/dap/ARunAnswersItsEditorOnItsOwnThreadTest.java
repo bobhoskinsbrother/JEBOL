@@ -30,7 +30,8 @@ class ARunAnswersItsEditorOnItsOwnThreadTest {
     private final List<String> heard = new ArrayList<>();
     private final EditorOnTheSameThread editor = new EditorOnTheSameThread();
     private final Debugger debugger = new Debugger(new OneFile(), editor);
-    private final DapSession session = new DapSession(this::note, debugger, new OneFile(), new AppAlreadyRunning());
+    private final DapSession session =
+            new DapSession(this::note, debugger, new OneFile(), new AppRunningAlready(() -> { }));
     private final StringBuilder printed = new StringBuilder();
     private String source = "";
     private Interpreter interpreter;
@@ -70,35 +71,6 @@ class ARunAnswersItsEditorOnItsOwnThreadTest {
         @Override
         public Optional<String> read(String path) {
             return Optional.of(source).filter(found -> path.equals(FILE));
-        }
-    }
-
-    private static final class AppAlreadyRunning implements DebuggedApp {
-
-        @Override
-        public void launch(Launch asked) {
-            throw new IllegalArgumentException("it runs already");
-        }
-
-        @Override
-        public void attach() {
-        }
-
-        @Override
-        public void begin() {
-        }
-
-        @Override
-        public void startAgain() {
-        }
-
-        @Override
-        public void end() {
-        }
-
-        @Override
-        public boolean endsWithItsEditor() {
-            return false;
         }
     }
 

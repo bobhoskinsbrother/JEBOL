@@ -19,7 +19,7 @@ public final class AnAppBeingWritten implements AutoCloseable {
     private static final String THE_END_OF_THE_BUILD = "(the build ended)";
     private static final String JAVA = Path.of(System.getProperty("java.home"), "bin", "java").toString();
     private static final Path GRADLES_CLIENT = Path.of("gradle", "wrapper", "gradle-wrapper.jar").toAbsolutePath();
-    private static final Duration PATIENCE = Duration.ofMinutes(5);
+    private static final Duration PATIENCE = Duration.ofMinutes(2);
 
     private final Path scratch;
     private final Path directory;

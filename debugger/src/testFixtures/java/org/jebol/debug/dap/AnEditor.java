@@ -12,7 +12,10 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 public final class AnEditor {
 
     private static final String CONNECTION_ENDED = "connection ended";
+    private static final int LONGEST_WAIT = 30;
 
     private final MessageStream stream;
     private final OutputStream leaving;
@@ -83,7 +87,7 @@ public final class AnEditor {
     }
 
     Message ask(String command, Message arguments) {
-        Message answer = send(command, arguments).join();
+        Message answer = awaitAnswer(command, arguments);
         assertThat(answer.isSet("success")).as(answer.write()).isTrue();
         return answer.part("body");
     }
@@ -93,7 +97,7 @@ public final class AnEditor {
     }
 
     String refusalOf(String command, Message arguments) {
-        Message answer = send(command, arguments).join();
+        Message answer = awaitAnswer(command, arguments);
         assertThat(answer.isSet("success")).as(answer.write()).isFalse();
         return answer.text("message").orElseThrow();
     }
@@ -111,9 +115,23 @@ public final class AnEditor {
 
     private Message takeEvent() {
         try {
-            return events.take();
+            Message next = events.poll(LONGEST_WAIT, TimeUnit.SECONDS);
+            assertThat(next).as("the debugger said nothing for " + LONGEST_WAIT + " seconds, after " + arrived
+                    + " and printing " + printed).isNotNull();
+            return next;
         } catch (InterruptedException interrupted) {
             throw new IllegalStateException(interrupted);
+        }
+    }
+
+    private Message awaitAnswer(String command, Message arguments) {
+        try {
+            return send(command, arguments).get(LONGEST_WAIT, TimeUnit.SECONDS);
+        } catch (TimeoutException unanswered) {
+            throw new AssertionError(command + " was not answered in " + LONGEST_WAIT + " seconds, after " + arrived,
+                    unanswered);
+        } catch (InterruptedException | ExecutionException ended) {
+            throw new IllegalStateException(ended);
         }
     }
 
@@ -173,7 +191,11 @@ public final class AnEditor {
     }
 
     public String awaitStop() {
-        return awaitEvent("stopped").text("reason").orElseThrow() + " " + describeCalls();
+        return awaitStopReason() + " " + describeCalls();
+    }
+
+    public String awaitStopReason() {
+        return awaitEvent("stopped").text("reason").orElseThrow();
     }
 
     public String describeCalls() {

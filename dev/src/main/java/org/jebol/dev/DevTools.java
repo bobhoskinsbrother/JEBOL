@@ -7,6 +7,7 @@ import org.jebol.adapter.cli.JebolCommandLine;
 import org.jebol.application.PackagedApp;
 import org.jebol.application.ScriptPaths;
 import org.jebol.debug.Debugger;
+import org.jebol.debug.dap.EditorsNames;
 import org.jebol.debug.dap.OneEditorAtATime;
 import org.jebol.debug.dap.RunElsewhere;
 
@@ -78,14 +79,31 @@ public final class DevTools {
             servePage(command, startServer(command), say);
             return;
         }
-        FilesOnThisMachine files = new FilesOnThisMachine(url -> Optional.empty());
-        Debugger breakpoints = new Debugger(files);
-        RunElsewhere run = new RunElsewhere(breakpoints);
-        DevServer server = startServer(command, Optional.of(new EditorsPages(run, command.namesOfFolder())));
-        OneEditorAtATime editors =
-                new OneEditorAtATime(breakpoints, files, run, new AppOnPage(server), say);
+        DebuggedElsewhere debugged = DebuggedElsewhere.open(command);
+        DevServer server = startServer(command, Optional.of(debugged.pages(command)));
         servePage(command, server, say);
-        say.accept("Debugging at " + openDebugPort(command.debugPort().get(), editors, say).address() + ".");
+        debugged.openPort(command, server::startPagesAgain, say);
+    }
+
+    private record DebuggedElsewhere(FilesOnThisMachine files, Debugger breakpoints, RunElsewhere run) {
+
+        private static DebuggedElsewhere open(DevCommand command) {
+            FilesOnThisMachine files = new FilesOnThisMachine(url -> Optional.empty());
+            Debugger breakpoints = new Debugger(files);
+            return new DebuggedElsewhere(files, breakpoints, new RunElsewhere(breakpoints, nameFilesFor(command)));
+        }
+
+        private EditorsPages pages(DevCommand command) throws IOException {
+            return new EditorsPages(run, command.namesOfFolder());
+        }
+
+        private DebugPort openPort(DevCommand command, Runnable startAgain, Consumer<String> say) throws IOException {
+            OneEditorAtATime editors =
+                    new OneEditorAtATime(breakpoints, files, run, new AppElsewhere(startAgain), say);
+            DebugPort open = openDebugPort(command.debugPort().orElseThrow(), editors, say);
+            say.accept("Debugging at " + open.address() + ".");
+            return open;
+        }
     }
 
     private record AppRunHere(DevSession session) implements OneEditorAtATime.RunningApp {
@@ -101,11 +119,11 @@ public final class DevTools {
         }
     }
 
-    private record AppOnPage(DevServer server) implements OneEditorAtATime.RunningApp {
+    private record AppElsewhere(Runnable restart) implements OneEditorAtATime.RunningApp {
 
         @Override
         public void startAgain() {
-            server.startPagesAgain();
+            restart.run();
         }
 
         @Override
@@ -146,7 +164,7 @@ public final class DevTools {
             app.install(made);
             server.allowPhonesPort(app.carryPort(server.port()));
             if (command.debugPort().isPresent()) {
-                app.carryDebugger(command.debugPort().get(), command.namesOfFolder());
+                openRelay(command, say, app);
             }
             announce(command, server.address(), say);
             app.open();
@@ -154,13 +172,31 @@ public final class DevTools {
         }
     }
 
+    private static void openRelay(DevCommand command, Consumer<String> say, AppOnPhone app) throws IOException {
+        int wanted = command.debugPort().orElseThrow();
+        try {
+            DebugRelay relay = DebugRelay.open(wanted, nameFilesFor(command), say);
+            relay.passTo(app.carryDebugger(relay.port(), command.namesOfFolder()));
+        } catch (BindException taken) {
+            throw new IllegalArgumentException("port " + wanted + " is taken", taken);
+        }
+    }
+
+    private static EditorsNames nameFilesFor(DevCommand command) {
+        return new EditorsNames(command.folder().toString(), new FolderOnThisMachine(command.folder())::findNameIn);
+    }
+
     private static void runInSimulator(DevCommand command, Path made, Consumer<String> say) throws IOException {
         String identity = readIdentity(command);
-        try (DevServer server = startServer(command)) {
+        Optional<DebuggedElsewhere> debugged = command.debugPort().map(port -> DebuggedElsewhere.open(command));
+        Optional<EditorsPages> pages =
+                debugged.isPresent() ? Optional.of(debugged.get().pages(command)) : Optional.empty();
+        try (DevServer server = startServer(command, pages)) {
             DeviceTool simctl = InstalledTool.simctl(server.port());
             OpenSimulator simulator = OpenSimulator.choose(
                     simctl.run(List.of("list", "devices", "booted")), command.device());
-            try (AppInSimulator app = new AppInSimulator(simctl, simulator, identity, server::startPagesAgain)) {
+            try (AppInSimulator app = new AppInSimulator(
+                    simctl, simulator, identity, server::startPagesAgain, server::closeDebuggedPages)) {
                 Runtime.getRuntime().addShutdownHook(new Thread(app::close));
                 ChangedScripts scripts = new ChangedScripts(problemsIn(server), say, problem -> {
                     say.accept(problem);
@@ -170,6 +206,9 @@ public final class DevTools {
                 say.accept("Putting the app in " + app.describe() + ".");
                 app.install(made);
                 announce(command, server.address(), say);
+                if (debugged.isPresent()) {
+                    debugged.get().openPort(command, () -> sayIfRefused(app::startAgain, say), say);
+                }
                 app.runUntilClosed(say);
             }
         }
@@ -262,7 +301,7 @@ public final class DevTools {
                 return DevServer.servePage(command.folder(), command.site().get(), editorsPages, command.port());
             }
             if (command.simulatorApp().isPresent()) {
-                return DevServer.serveSimulator(command.folder(), command.port());
+                return DevServer.serveSimulator(command.folder(), editorsPages, command.port());
             }
             return command.androidPackage().isPresent()
                     ? DevServer.servePhone(command.folder(), command.port())

@@ -18,7 +18,7 @@
 #include <TargetConditionals.h>
 #endif
 
-enum { RUNS = 67, TEXT_CAPACITY = 4096 };
+enum { RUNS = 71, TEXT_CAPACITY = 4096, EDITOR_CAPACITY = 65536 };
 
 typedef struct {
     uint64_t run;
@@ -56,6 +56,7 @@ typedef struct {
     char conclusion[RUNS][TEXT_CAPACITY];
     char typing[RUNS][TEXT_CAPACITY];
     char place[RUNS][TEXT_CAPACITY];
+    char to_editor[EDITOR_CAPACITY];
 } observations;
 
 static atomic_uint full_collections;
@@ -150,6 +151,12 @@ static void receive(void *context, uint64_t run, jebol_bridge_kind kind,
         copy_text(seen->typing[run], bytes, length);
     } else if (kind == JEBOL_BRIDGE_PLACE) {
         copy_text(seen->place[run], bytes, length);
+    } else if (kind == JEBOL_BRIDGE_TO_EDITOR) {
+        size_t used = strlen(seen->to_editor);
+        require(used + length + 2 < EDITOR_CAPACITY, "what the editor is told fits");
+        memcpy(seen->to_editor + used, bytes, length);
+        seen->to_editor[used + length] = '\n';
+        seen->to_editor[used + length + 1] = '\0';
     } else if (kind == JEBOL_BRIDGE_STOPPED) {
         seen->stopped = 1;
     } else if (kind == JEBOL_BRIDGE_FIRINGS_HANDLED) {
@@ -457,6 +464,86 @@ static int descriptors_open(void) {
         if (fcntl(descriptor, F_GETFD) != -1) count++;
     }
     return count;
+}
+
+static int tell(uint64_t run, const char *command, const char *arguments) {
+    static int sequence;
+    char message[TEXT_CAPACITY];
+    int length = snprintf(message, sizeof message,
+        "{\"seq\":%d,\"type\":\"request\",\"command\":\"%s\",\"arguments\":%s}", ++sequence, command, arguments);
+    require(length > 0 && (size_t) length < sizeof message, "the editor's message fits");
+    return jebol_engine_tell_debugger(run, message, (size_t) length);
+}
+
+static void await_editor_told(observations *seen, const char *text) {
+    pthread_mutex_lock(&seen->mutex);
+    struct timespec deadline;
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_sec += 30;
+    while (strstr(seen->to_editor, text) == NULL) {
+        if (pthread_cond_timedwait(&seen->changed, &seen->mutex, &deadline) == ETIMEDOUT) {
+            fprintf(stderr, "The editor was never told: %s\nIt was told: %s\n", text, seen->to_editor);
+            require(0, "the editor is told what it was expected to be");
+        }
+    }
+    seen->to_editor[0] = '\0';
+    pthread_mutex_unlock(&seen->mutex);
+}
+
+static void debug(uint64_t run, const char *carried, const char *source, const char *breakpoints) {
+    static const char app[] = "debugged.reb\n/home/a person/app";
+    write_file_in(carried, "debugged.reb", source);
+    require(jebol_engine_debug_next(app, sizeof app - 1), "the next run is to be debugged");
+    submit(run, source);
+    require(tell(run, "initialize", "{\"linesStartAt1\":true}") && tell(run, "attach", "{}"), "an editor attaches");
+    char set[TEXT_CAPACITY];
+    snprintf(set, sizeof set, "{\"source\":{\"path\":\"/home/a person/app/debugged.reb\"},\"breakpoints\":[%s]}",
+        breakpoints);
+    require(tell(run, "setBreakpoints", set) && tell(run, "configurationDone", "{}"), "breakpoints are set");
+}
+
+static void begin(uint64_t run) {
+    require(jebol_engine_tell_debugger(run, NULL, 0), "the run may begin");
+}
+
+static void stop_and_look(observations *seen, const char *carried) {
+    debug(65, carried, "Rebol []\ncount: 3\nprint [{count} count]\ncount\n", "{\"line\":3}");
+    await_editor_told(seen, "\"command\":\"configurationDone\"");
+    require(seen->output[65][0] == '\0', "a run waits for what the editor set up");
+    begin(65);
+    await_editor_told(seen, "\"reason\":\"breakpoint\"");
+    require(tell(65, "stackTrace", "{\"threadId\":1}"), "the calls are asked for");
+    await_editor_told(seen, "/home/a person/app/debugged.reb");
+    require(tell(65, "evaluate", "{\"expression\":\"count: 42\"}"), "a value is changed");
+    await_editor_told(seen, "\"result\":\"42\"");
+    require(seen->output[65][0] == '\0', "a held run does not go on by itself");
+    require(tell(65, "continue", "{}"), "the run is let go on");
+    await_finished(seen, 65);
+    require_text(seen->output[65], "count 42\n", "the script goes on with the value it was given");
+    require_text(seen->result[65], "42", "a debugged run ends as any other");
+    require(!tell(65, "threads", "{}"), "a run that is over takes no message");
+}
+
+static void pause_in_loop(observations *seen, const char *carried) {
+    debug(66, carried, "Rebol []\nprint {looping}\nforever [1 + 1]\n", "");
+    begin(66);
+    await_printed(seen, 66, "looping");
+    require(tell(66, "pause", "{\"threadId\":1}"), "a run in a loop is asked to pause");
+    await_editor_told(seen, "\"reason\":\"pause\"");
+    require(jebol_engine_stop(66), "a held run can be stopped");
+    await_finished(seen, 66);
+    require_text(seen->conclusion[66], "CANCELLED", "stopping a held run ends it");
+}
+
+static void hear_while_waiting(observations *seen, const char *carried) {
+    debug(67, carried, "Rebol []\nprint {waiting}\nwait 60\n", "");
+    begin(67);
+    await_printed(seen, 67, "waiting");
+    require(tell(67, "threads", "{}"), "a run that waits is asked something");
+    await_editor_told(seen, "\"command\":\"threads\"");
+    require(tell(67, "disconnect", "{\"terminateDebuggee\":true}"), "the editor ends the app");
+    await_finished(seen, 67);
+    require_text(seen->conclusion[67], "CANCELLED", "the editor can end a run that waits");
 }
 
 int main(int argc, char **argv) {
@@ -1024,12 +1111,20 @@ int main(int argc, char **argv) {
     char carried_shared[PATH_MAX + 16];
     snprintf(carried_shared, sizeof carried_shared, "%s/shared.txt", carried);
     require_file(carried_shared, "carried", "a write leaves the carried app's own file as it was");
-    submit(65, "print {shutdown} forever []");
-    await_printed(&seen, 65, "shutdown");
+    stop_and_look(&seen, carried);
+    pause_in_loop(&seen, carried);
+    hear_while_waiting(&seen, carried);
+    submit(68, "attempt [breakpoint] 1 + 2");
+    require(!tell(68, "threads", "{}"), "a run nobody asked to debug takes no message");
+    await_finished(&seen, 68);
+    require_text(seen.result[68], "3", "a run after a debugged one is not held");
+    submit(69, "print {shutdown} forever []");
+    await_printed(&seen, 69, "shutdown");
     jebol_engine_shutdown();
     require(jebol_engine_join() == 0 && seen.stopped, "shutdown joins the one runtime thread");
-    require(strcmp(seen.conclusion[65], "CANCELLED") == 0, "shutdown also stops a computing script");
-    require(!jebol_engine_submit(66, "99", 2), "a stopped runtime refuses new work");
+    require(strcmp(seen.conclusion[69], "CANCELLED") == 0, "shutdown also stops a computing script");
+    require(!jebol_engine_submit(70, "99", 2), "a stopped runtime refuses new work");
+    require(!jebol_engine_debug_next("a.reb\n/a", 8), "a stopped runtime debugs nothing");
     require(!jebol_engine_fire(JEBOL_FIRING_WAKE, NULL, 0), "a stopped runtime refuses a firing");
     require(!jebol_engine_viewport(320, 240), "a stopped runtime refuses a view");
     require(!input(64, "key left"), "a stopped runtime refuses input");

@@ -66,6 +66,36 @@ final class NativeBridge {
         requireCopied(place(Address.ofData(bytes), bytes.length), bytes.length);
     }
 
+    static Optional<String> debugged() {
+        byte[] bytes = new byte[INPUT.length];
+        int length = copyDebugged(Address.ofData(bytes), bytes.length);
+        if (length < 0) {
+            throw new IllegalStateException("cannot copy the debugged app's description");
+        }
+        return length == 0 ? Optional.empty() : Optional.of(new String(bytes, 0, length, StandardCharsets.UTF_8));
+    }
+
+    static boolean wasDebuggerTold() {
+        return toldLength() >= 0;
+    }
+
+    static Optional<String> takeTold() {
+        int length = toldLength();
+        if (length < 0) {
+            return Optional.empty();
+        }
+        byte[] message = new byte[length];
+        if (takeTold(Address.ofData(message), length) != length) {
+            throw new IllegalStateException("cannot copy the editor's message");
+        }
+        return Optional.of(new String(message, StandardCharsets.UTF_8));
+    }
+
+    static void sendToEditor(String message) {
+        byte[] bytes = message.getBytes(StandardCharsets.UTF_8);
+        requireCopied(toEditor(Address.ofData(bytes), bytes.length), bytes.length);
+    }
+
     static void print(String text) {
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         requireCopied(print(Address.ofData(bytes), bytes.length), bytes.length);
@@ -137,6 +167,22 @@ final class NativeBridge {
     @Import(name = "jebol_bridge_copy_carried")
     @Include("jebol_engine.h")
     private static native int copyCarried(Address target, int capacity);
+
+    @Import(name = "jebol_bridge_copy_debugged")
+    @Include("jebol_engine.h")
+    private static native int copyDebugged(Address target, int capacity);
+
+    @Import(name = "jebol_bridge_told_length")
+    @Include("jebol_engine.h")
+    private static native int toldLength();
+
+    @Import(name = "jebol_bridge_take_told")
+    @Include("jebol_engine.h")
+    private static native int takeTold(Address target, int capacity);
+
+    @Import(name = "jebol_bridge_to_editor")
+    @Include("jebol_engine.h")
+    private static native int toEditor(Address bytes, int length);
 
     @Import(name = "jebol_bridge_should_stop")
     @Include("jebol_engine.h")

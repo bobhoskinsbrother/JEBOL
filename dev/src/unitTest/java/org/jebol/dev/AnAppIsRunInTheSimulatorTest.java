@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -31,7 +32,9 @@ class AnAppIsRunInTheSimulatorTest {
     private final OpenPages pages = new OpenPages();
     private final String firstStart = pages.currentStart();
     private final BlockingQueue<String> said = new LinkedBlockingQueue<>();
-    private final AppInSimulator app = new AppInSimulator(simctl, SIMULATOR, NOTES, pages::startAgain);
+    private final AtomicInteger quits = new AtomicInteger();
+    private final AppInSimulator app =
+            new AppInSimulator(simctl, SIMULATOR, NOTES, pages::startAgain, quits::incrementAndGet);
 
     private static final class StandInSimulator implements DeviceTool {
 
@@ -122,8 +125,10 @@ class AnAppIsRunInTheSimulatorTest {
     void opensOneThatHasQuit() throws InterruptedException {
         Thread running = run();
         simctl.opened.take();
+        assertThat(quits).hasValue(0);
         simctl.printed.add(END);
         assertThat(said.take()).isEqualTo(HAS_QUIT);
+        assertThat(quits).hasValue(1);
 
         app.startAgain();
 
