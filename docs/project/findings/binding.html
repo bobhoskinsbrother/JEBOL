@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Words, binding, objects and maps · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Words, binding, objects and maps</h1>
+
+<h2 id="finding-1">1. BIND is strict for an object and lenient for a word</h2>
+
+<p>Given an object as the target, <code>bind</code> raises when the word is not in it:</p>
+
+<pre class="language-rebol">b: 10
+o: make object! [a: 1]
+e: try [bind (quote b) o]
+print either error? e [ajoin ["error " e/id]] [mold e]
+; error not-in-context</pre>
+
+<p>Given a <em>word</em> as the target, naming the context that word lives in, the
+same unplaceable word comes back unchanged and no error is raised:</p>
+
+<pre class="language-rebol">print mold bind (quote nope-not-here) (quote append)
+; nope-not-here</pre>
+
+<p>Both are BIND, both are being asked to place a word in a context that has no
+slot for it, and they answer differently. We could find nothing saying which
+is intended.</p>
+
+<p>It matters to a reimplementation because the two answers demand different
+call sites: a caller of the first must be ready to catch, a caller of the
+second must be ready to check whether the word came back bound.</p>
+
+<p><strong>Question for the Rebol team:</strong> is the difference deliberate? If so, what
+is the rule a caller should hold in their head?</p>
+
+<h2 id="finding-2">2. The boot code depends on BIND naming the holder, not the target</h2>
+
+<p><code>base-defs.reb</code> generates the six reflector functions - <code>spec-of</code>,
+<code>body-of</code>, <code>words-of</code>, <code>values-of</code>, <code>types-of</code>, <code>title-of</code> - inside a <code>use</code>
+block. The scope that <code>use</code> creates is discarded the moment it ends, and yet
+the six functions outlive it. They survive because of this line:</p>
+
+<pre class="language-rebol">word: bind/new word 'reflect</pre>
+
+<p>which asks where <code>reflect</code> lives and hangs the new name <em>there</em>, rather than
+in the <code>use</code> scope the code is running in.</p>
+
+<p>This is not stated anywhere near the code, and it is load-bearing. An
+implementation whose contexts nest - ours does, REBOL's do not - will
+naturally bind a word to the scope it was bound <em>through</em>, and then all six
+functions are defined in a scope that is about to vanish. The symptom is
+<code>words-of</code> silently holding <code>none</code>, several files later, with nothing
+pointing back at the cause.</p>
+
+<p>Worth a comment in the original, we think. It cost us most of a day.</p>
+
+<h2 id="finding-7">7. Binding is a snapshot, not a subscription</h2>
+
+<p>Binding a block to an object binds the words the object knows <em>at that
+moment</em>. Extending the object afterwards does not make an already-bound word
+see the new slot. Demonstrated by binding <code>[a b]</code> to an object holding only
+<code>a</code>, extending it with <code>b</code>, and finding the bound <code>b</code> still has no value.</p>
+
+<pre class="language-rebol">o: make object! [a: 1]
+blk: bind [a b] o
+append o [b: 99]
+print mold try [get second blk]
+; raises -- the bound B still has no slot, despite O now having one</pre>
+
+<p>This is the right design and we kept it. It is worth stating explicitly,
+because "bind" reads like a live connection and is not one.</p>
+
+<h2 id="finding-18">18. PROTECT of a path is not PROTECT of the words in it</h2>
+
+<p>A path is a block whose items are words, which makes it very easy to
+write a PROTECT that reads <code>'o/o</code> as the two names <code>o</code> and <code>o</code> and
+protects whatever each is bound to. That protects the enclosing word,
+not the field.</p>
+
+<pre class="language-rebol">o: object [a: 1 o: object [a: 2]]
+protect/words/deep 'o/o
+probe protected? 'o/a         ; false -- the neighbouring field is free
+probe protected? 'o/o         ; true  -- the field the path names
+probe protected? 'o/o/a       ; true  -- and its contents, from /deep
+o: 5                          ; still fine; the word was never protected</pre>
+
+<p>The failure this causes is nowhere near its cause. Every later
+<code>o: something</code> raises locked-word, so the tests after it quietly run
+against an object nobody meant to keep. Six assertions in the suite's
+UNPROTECT group failed on that one line, twenty lines earlier, and each
+of them looked like a bug in UNPROTECT.</p>
+
+<p>A path that names nothing does nothing and raises nothing.
+<code>protect 'o/missing</code> and <code>protect 'o/a/deeper</code>, where <code>o/a</code> is a number
+and cannot be walked into, both answer the path and change no state.</p>
+
+<h2 id="finding-19">19. PUT on an object is a change to the container, not to the word</h2>
+
+<p>PUT goes with APPEND rather than with the assignments, and it asks one
+question: is the object open to new names. Whether the word is already
+there makes no difference.</p>
+
+<pre class="language-rebol">o: unprotect/words protect/deep object [a: 10]
+o/a: 0                          ; fine -- UNPROTECT/WORDS freed the words
+put o to-set-word 'a 0          ; refused: protected</pre>
+
+<p>EXTEND is text in terms of PUT, so a PUT that asks the wrong question
+lets EXTEND straight past a protected object.</p>
+
+<h2 id="finding-61">61. PROTECT/WORDS takes paths too, and skipping them breaks DO</h2>
+
+<p><code>natives.reb</code> says <code>/words "Process list as words (and path words)"</code>, and the
+parenthetical is the part that matters: an entry may be <code>o/a</code> as well as <code>a</code>. A path
+resolves to the <strong>field it names</strong> rather than to the word holding the object, so
+<code>protect/words [o/a]</code> refuses <code>o/a: 11</code> and still allows <code>o: 12</code>.</p>
+
+<p>Skipping paths is silent, because the call answers the block it was given whatever
+it did with it. Rebol's own <code>protect-system</code> protects every word of SYSTEM and then
+hands back the few a script must write with <code>unprotect/words [system/script]</code> - with
+that ignored, <code>sys/do*</code> cannot record the script it is running and DO of a file
+raises <code>locked-word</code>.</p>
+
+<p>/VALUES and /WORDS are complements and neither does the other's job. /VALUES
+protects what each word <em>holds</em>, so changing the series raises <code>protected</code> and
+reassigning the word is fine. /WORDS protects the <em>slots</em>, so reassigning raises
+<code>locked-word</code> and changing the series is fine.</p>
+
+<p>A path that names nothing protects nothing and raises nothing - a missing field, or
+a segment that is a number and so cannot be walked into, both leave the state alone.</p>
+
+<p><strong>A /PART position is a span, not a direction.</strong> The two positions may be given
+either way round and the span runs from whichever comes first, so
+<code>take/part s skip s 1</code> and <code>take/part skip s 1 s</code> are the same request and the same
+position twice is a span of nothing. That is why the count can never be negative
+even when the argument is behind the series.</p>
+
+<h2 id="finding-65">65. SET with an object on both sides is matched by name, and two refinements are two skips</h2>
+
+<p>The only shape of SET where position plays no part. Each word of the target takes
+the value the source holds for that same word; a word the source has not got is
+left as it was, and a word only the source has is ignored.</p>
+
+<pre>tmp = Find_Word_Value(VAL_OBJ_FRAME(val), VAL_WORD_SYM(word));
+if (tmp) {
+    if (IS_UNSET(tmp) &amp;&amp; not_any) goto next_obj_val;
+    if (ref_some &amp;&amp; VAL_TYPE(obj_val) &gt; REB_NONE
+            &amp;&amp; VAL_TYPE(tmp) &lt;= REB_NONE) goto next_obj_val;
+    *obj_val = *tmp;
+}</pre>
+
+<p>Without /ANY an unset in the source is <strong>passed over</strong> rather than copied, so the
+target keeps a real value instead of losing it to nothing. With /SOME a source value
+of none is passed over when the target already holds something more than none -
+which is what makes /SOME "fill in the gaps".</p>
+
+<h2 id="finding-80">80. A spec block's words are resolved, but nothing is called</h2>
+
+<p><code>Get_Simple_Value</code>: "Does easy lookup, else just returns the value as is." A word or
+a get-word becomes what it holds and a path becomes what it reads; everything else is
+left alone. Both spec walkers that build a datatype from set-word pairs call it -
+<code>Set_GOB_Vars</code> and <code>Set_Event_Vars</code> - and without it a spec can only carry values the
+source spelled out. Rebol's own gob test relies on it:
+<code>g2: make gob! [size: g1/size]</code>.</p>
+
+<p><strong>Easy</strong> is the operative word. A function is answered rather than called and a paren
+is left as a paren, so a spec block is data with names in it rather than code.</p>
+
+<p><strong>CHANGE on a struct is two different operations.</strong> A block names or lists fields and
+goes through the same initialiser MAKE uses, so it can write a word or a decimal into
+a field of the right kind. A binary is copied over the bytes as far as the shorter of
+the two reaches - so changing a two-byte struct with three bytes writes two and drops
+the third. A struct carrying a live REBOL value refuses the binary form outright: the
+C keeps such a value in the bytes themselves and will not let arbitrary data land on
+one.</p>
+
+<p><code>A_REFLECT</code> on a struct takes WORDS, VALUES, BODY and SPEC and refuses everything
+else, so KEYS-OF reaches it as WORDS and there is no fifth question. <strong>MAKE STRUCT!
+cannot confuse its two shapes</strong>: one block is a layout on its own, two blocks are a
+layout and its starting values, and a layout can never itself be two blocks because
+after its optional attributes it must be a word and then a block.</p>
+
+<h2 id="finding-103">103. RESOLVE's /ONLY has two shapes and both are marks</h2>
+
+<p>The C keeps this in a bind table both contexts share, and a mark of -1 means "named,
+and the source has not got it". Both shapes are marks, which is why one rule covers
+them: <strong>a marked word the source lacks is unset in the target</strong>, where an unmarked one
+is left as it was.</p>
+
+<p>A block names the words outright. An <strong>integer</strong> is a position in the target - "an
+index to tail" - and marks its words from there on, which is how the C resolves the
+words a binding has just added: it records the context's length, binds, and resolves
+from that length. <code>if (i == 0) i = 1;</code>, and a position past the end is nothing to do
+rather than a failure.</p>
+
+<h2 id="finding-104">104. FIND on an object is narrower than reading a name through it</h2>
+
+<p>Three things make it narrower, each a line of the C. Only a <strong>plain word</strong> asks -
+<code>if (IS_WORD(arg))</code> - so a set-word or a lit-word spelled the same finds nothing. A
+<strong>hidden</strong> field is not there:
+<code>return (!always &amp;&amp; VAL_GET_OPT(word, OPTS_HIDE)) ? 0 : n;</code>. And <strong>SELF</strong> is not
+there either, because the search starts one slot past it:
+<code>word = FRM_WORDS(frame) + 1;</code>.</p>
+
+<p>An object, an error, a port and a module are all one frame of words and values, which
+is why one arm of <code>t-object.c</code> answers for all of them - <code>types.reb</code> puts every one in
+the <code>object</code> typeset, and that is what makes SELECT, FIND and IN work the same way on
+all four.</p>
+
+<p><strong>A sys helper is reached as <code>sys/make-module*</code>, not by a bare name.</strong> MAKE-MODULE*
+and MAKE-PORT* are not standard functions and a script has no business calling either
+directly; loading the sys files into their own context is what makes the qualified
+name the right way to reach them.</p>
+
+<p><strong>Java calls Rebol's own REBOL in four places</strong>, which is the same seam the C uses:
+MAKE PORT!, MAKE MODULE!, DO of a file, and the boot. Building a port needs the scheme
+registry and the URL parser, and both of those are REBOL - so OPEN cannot do its own
+work.</p>
+
+<p><strong><code>/PART</code> accepts a count <em>or</em> a position</strong>, and the position form is the one Rebol's
+own code leans on. Declaring the argument as an integer refuses a string before the
+body ever sees it, so the position form cannot be reached at all. DECOMPRESS and
+SWAP-ENDIAN declare <code>[number! series!]</code> where the REMOVE family also declares a pair -
+a whole datatype's worth of arguments a real Rebol turns away before the body runs.</p>
+
+<h2 id="finding-170">170. A map stores every word as a set-word, and its two ends disagree about case</h2>
+
+<p><strong>Any kind of word is stored as the set-word it names.</strong>
+<code>if (ANY_WORD(key) &amp;&amp; VAL_TYPE(key) != REB_SET_WORD) ... VAL_SET(set, REB_SET_WORD);</code> So
+<code>#[a: 1]</code> and <code>make map! [a 1]</code> hold one key, and so do a lit-word, a get-word and a refinement
+of the same spelling: <strong>a map is keyed by what a word names rather than by how it was
+text.</strong></p>
+
+<p><strong>The direction matters as much as the fact.</strong> Storing the set-word is what makes a molded map
+read back as an equal map - the colon comes from the key and not from the molder, <strong>which is
+why a map keyed by an integer molds as <code>#[1 2]</code> with no colon anywhere</strong>. KEYS-OF turns them
+back, and so does the walk; nothing else does.</p>
+
+<p><strong><code>Find_Entry</code> takes a <code>cased</code> flag and its callers do not agree about it.</strong> A path read,
+SELECT, FIND, PUT and POKE pass false; MAKE and REMOVE/KEY pass true. So the two ends of a map
+behave differently on purpose - <strong>building one keeps <code>"k"</code> and <code>"K"</code> apart, and looking one up
+does not</strong> - which is what lets a caller use whatever case is to hand while the map can still
+hold both.</p>
+
+<p><strong>The answer is whichever was stored first, not the exact one.</strong> A map holding both <code>&lt;a&gt;</code> and
+<code>&lt;A&gt;</code> answers the first of them to either spelling, so <code>select m &lt;A&gt;</code> is the value under <code>&lt;a&gt;</code>.
+Preferring the exact key reads as the friendlier answer, is not what a real 3.22.1 gives, and
+makes an uncased SELECT indistinguishable from SELECT/CASE on exactly the maps where the
+difference matters.</p>
+
+<p><strong>A text key is copied and locked; a block key is not.</strong> A key is what the map is hashed on, so
+a caller who kept hold of it and appended to it would move the entry out from under its own
+hash - hence <code>append first keys-of #["key" 1] "x"</code> is a <code>protected</code> error, while appending to
+the block the keys came from is not, the two no longer being the same series. Rebol's own suite
+says the rest in a comment - "note that keys are not implicitly protected!" - and then shows
+what follows: poking with a block a caller still holds, then emptying it, gives a map with two
+keys that are both <code>[b]</code>. <strong>Copying every key would have been the tidier rule and is not the
+one REBOL has.</strong></p>
+
+<p><strong>A binary key has no case, although it holds the same bytes a string would.</strong> <code>#{61}</code> and
+<code>#{41}</code> are two keys however they are asked for, because a binary is bytes rather than letters
+and nothing says which of them stand for text.</p>
+
+<p><strong><code>TRAP_PROTECT(VAL_SERIES(value))</code> is the first line of every writing branch of <code>MT_Map</code></strong>,
+and the error it raises is <code>protected</code>. Keeping the flag and letting every write through makes
+PROTECT on a map a word that does nothing.</p>
+
+<h2 id="finding-188">188. UNBIND loosens the block it was handed, and MODULE depends on that</h2>
+
+<p><strong><code>Unbind_Block(VAL_BLK_DATA(word), D_REF(2) != 0); return R_ARG1</code></strong> is the whole
+of the UNBIND native. The walk writes the binding fields of the values where they
+stand, and what comes back is the argument. The declaration in <code>natives.reb</code> says
+so out loud: <code>word [block! any-word!] {A word or block (modified) (returned)}</code>.</p>
+
+<p><strong>Answering a copy instead is invisible until a caller keeps the block.</strong> MODULE
+is one line -- <code>make module! unbind/deep reduce pick [[spec body] [spec body words]] not mixin</code> -- and the body inside that REDUCE is the caller's own block.
+Every later step of building the module happens to whatever UNBIND handed back:
+the EXPORT keywords are parsed out of it with <code>remove skip</code>, the hidden names are
+collected, the body is bound to the new context. With a copy in the middle, all
+of that happens to a block nobody outside can reach, and Rebol's own test for it
+fails:</p>
+
+<pre>&gt;&gt; body: [export 'b]  module [] body  body
+== ['b]            ; r3-head 3.22.5, and now JEBOL
+== [export 'b]     ; JEBOL before, because UNBIND copied</pre>
+
+<p><strong>Protection does not stop it.</strong> A protected block unbinds without complaint on
+r3-head, because a word's binding is not part of the series holding it. So the
+in-place write reaches past the protection check that a real change to the series
+would hit.</p>
+
+<h2 id="finding-189">189. BIND/ONLY is the only refinement that takes depth away, and /SET follows it</h2>
+
+<p><strong><code>flags = D_REF(4) ? 0 : BIND_DEEP</code> is the first line of the C's BIND.</strong> Every
+other refinement adds a flag; /ONLY takes the deep flag off. So the loop's
+<code>ANY_BLOCK_OR_MAP</code> arm never runs and a block standing inside the block being
+bound is stepped over rather than walked into.</p>
+
+<p><strong>/SET and /NEW are branches inside that same loop, so they inherit the depth</strong>:</p>
+
+<pre>if ((mode &amp; BIND_ALL) || ((mode &amp; BIND_SET) &amp;&amp; (IS_SET_WORD(value))))
+    Append_Frame(frame, value, 0);</pre>
+
+<p>Which is the whole of what makes a module's private names private.
+<code>make-module*</code> collects the module's variables with one call, and the comment
+beside it is the rule:</p>
+
+<pre>bind/only/set body context
+; Only top level defined words are module variables.</pre>
+
+<p>So a module body writing <code>attempt [z1: 12345] z1</code> gets no Z1 of its own, the
+set-word stays unbound, and the read after it raises not-defined -- which is
+exactly what <code>module-test.r3</code> asserts four times over. Collecting deeply instead
+makes the module quietly answer 12345, and the four assertions were the only
+thing that would ever have said so.</p>
+
+<h2 id="finding-190">190. The user context opens with REBOL and LIB-LOCAL, and a bare LIB-LOCAL reads it</h2>
+
+<p><strong>One line of <code>sys-start.reb</code> puts both there before any user code runs:</strong></p>
+
+<pre>tmp: make object! 320
+append tmp reduce ['REBOL :system 'lib-local :tmp]
+system/contexts/user: tmp</pre>
+
+<p>REBOL holding the system object is a convenience. LIB-LOCAL holding the context
+itself is the interesting half, and naming a context after itself is not a trick.
+Every module gets a LIB-LOCAL holding what that module imported --
+<code>context/lib-local: any [mixins make object! 0]</code> in <code>make-module*</code> -- so
+<code>lib-local</code> inside a module is the module's own import library. Code at the top
+level of a script is not inside a module and what it imported went into the user
+context, so the honest answer to the same question there is the user context.
+That is what lets one piece of code be either a script or a module without the
+word meaning something different.</p>
+
+<pre>&gt;&gt; same? lib-local system/contexts/user
+== true</pre>
+
+<h2 id="finding-200">200. PROTECT-SYSTEM never ran here, because CLEAN-PATH stopped mezz-tail two lines earlier</h2>
+
+<p><code>mezz-tail.reb</code> is the last file Rebol boots and it ends with three lines:</p>
+
+<pre>if system/options/boot [system/options/boot: clean-path system/options/boot]
+protect-system
+unset 'protect-system</pre>
+
+<p>JEBOL set <code>system/options/boot</code> before the library loaded, so the guard was
+true; CLEAN-PATH consults the working directory even for an absolute path, and
+an interpreter whose filesystem is installed <em>after</em> the boot cannot answer
+that. The file stopped on that line, and the two lines it stopped before are
+the ones that seal the system object.</p>
+
+<p>Nothing said so. <code>borrowedLoadFailures()</code> was empty, every word mezz-tail
+defines was defined, and the only visible symptom was that
+<code>system/catalog/errors: none</code> quietly worked -- three assertions in Rebol's own
+error-test, and no other measure in the build.</p>
+
+<p><strong>The launcher is now named after the library has loaded</strong>, which is the only
+ordering that works here: nothing in the library reads the field, and
+CLEAN-PATH cannot run before a filesystem exists.</p>
+
+<p><strong>And BIND had to stop refusing a protected block for it.</strong> Sealing the
+catalogue turned <code>bind system/catalog/errors/(e/type)/(e/id) e</code> from an answer
+into a refusal, where a real Rebol binds it happily. Same reasoning as UNBIND
+in finding <a href="binding.html#finding-188">188</a>: a word's binding is not part of the series holding it, so
+<code>protect</code> on the series does not cover it. APPEND to the same block is refused
+in both.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

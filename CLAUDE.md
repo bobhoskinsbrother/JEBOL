@@ -309,7 +309,7 @@ end-to-end suite, then the desktop's window, one stage at a time:
 | `heapExhaustionTests` | `src/functionalTest` | The core's functional tests tagged `exhausts-the-heap`, which run the JVM out of memory on purpose, in one fork of their own |
 | `endToEndTests` | `src/endToEndTest` | Tests that drive a real interface: the command line, a real Chrome, servers the tests spin up themselves |
 | `:desktop:desktopWindowTests`, `:dev:windowTests`, `:devtools:windowTests` | `desktop/src/endToEndTest`, `dev/src/endToEndTest`, `devtools/src/endToEndTest` | The end-to-end tests tagged `opens-a-real-window`, in one fork that is not headless; they need a display and fail without one (decision 72). The dev one reloads an app in its window, and the devtools one unpacks the example app's `.deb` and opens it |
-| `:extensions:<name>:unitTests`, `:functionalTests`, `:endToEndTests` | `extensions/<name>/src/...` | Each extension jar's own tests, archived as `<name>UnitTests`, `<name>FunctionalTests` and `<name>EndToEndTests`; `docs/writing-an-extension.md` section 11. Twelve extensions: SQLite, Postgres, whose database tests need Docker, Vault, one of whose tests does, and the nine of R3's, which the site carries and either desktop jar finds beside it (decisions 58 and 100) |
+| `:extensions:<name>:unitTests`, `:functionalTests`, `:endToEndTests` | `extensions/<name>/src/...` | Each extension jar's own tests, archived as `<name>UnitTests`, `<name>FunctionalTests` and `<name>EndToEndTests`; `docs/java/writing-an-extension.html` section 11. Twelve extensions: SQLite, Postgres, whose database tests need Docker, Vault, one of whose tests does, and the nine of R3's, which the site carries and either desktop jar finds beside it (decisions 58 and 100) |
 | `:optional:<name>:unitTests`, `:functionalTests` | `optional/<name>/src/...` | What only R3's Bulk product has, which the core leaves out as R3's Core product does (decisions 74 and 99): six compressors, twelve modules, the whois and MIDI schemes, the named colours, the image codecs, fourteen natives, six checksums, two bases, thirty-six ciphers with RC4, six curves, and the window functions with the GUI. Each part's own tests, those of the GUI in `view`'s, and the assertions of Rebol's suite that need it, with the part present. Archived as `optional<Name>UnitTests` and `optional<Name>FunctionalTests` |
 
 `./gradlew unitTests` runs every project's unit suite, and so on for each
@@ -484,7 +484,7 @@ window's size from the page (`window.innerWidth`) rather than assuming one, and
 a test that resizes the window has it maximised again on close. Gradle runs end-to-end tests in several
 processes, and each starts its own -- except on a Mac, where macOS coalesces a
 second launch of `Firefox.app` into the first, so `:web:endToEndTests` runs a
-single fork there (`browsersCollideOn` in `buildSrc`, docs/on-a-mac.md). Each test works in a fresh WebDriver BiDi
+single fork there (`browsersCollideOn` in `buildSrc`, docs/project/build/on-a-mac.html). Each test works in a fresh WebDriver BiDi
 user context, which `AnOperatorAtThePage` removes on close, even when opening
 failed partway: its tabs, storage, cookies, permissions and history go with it,
 and the shared downloads folder is emptied. A browser serves one test at a
@@ -516,7 +516,7 @@ through the same path as a file; `sys-start.reb` is edited for that, and
 The functional tests take about five minutes, and their floor is
 `Interpreter.create()`: about 23ms warm, 29ms with every optional part. Ask `scripts/timing.py boot` for the current
 boot figures, `scripts/timing.py speed` for the interpreter's own speed against
-a real 3.22.5, and `docs/standing.md` for both. It used to be 86ms and twenty-two
+a real 3.22.5, and `docs/project/standing.html` for both. It used to be 86ms and twenty-two
 minutes, and where that went is worth knowing before trying to speed anything
 else up -- reading Rebol's library was most of it, and `LibrarySource` now
 reads each file once for the whole process and hands out a copy. Where the
@@ -534,7 +534,7 @@ about 3,540 KB and 4,430 KB (decision 100). In the full one
 Brotli's static dictionary and the three tables that index it, all carried in
 the source because the domain may not read a file. The dictionary is
 `optional/brotli`'s, which `jebol-full` merges and `jebol-core` leaves out
-(decision 74). The size is in `docs/standing.md` too and that is the copy to
+(decision 74). The size is in `docs/project/standing.html` too and that is the copy to
 correct when it moves.
 
 ## Code comments: never. Javadoc: only on the contract
@@ -544,7 +544,7 @@ explanation instead.** This is absolute and it supersedes the global rule's
 allowance for short "why" comments: the itch to write one is the signal to
 extract a method, rename a variable, or introduce a named constant whose name
 says what the comment would have said. What cannot be said in a name goes in the
-design notes (`docs/`), not beside the code.
+design notes (`docs/project/`), not beside the code.
 
 **Javadoc is the same itch wearing a jacket, and the same rule applies to it with
 one exception.** The exception is a contract a caller outside the package reaches
@@ -564,14 +564,14 @@ Everything else goes, and there are only three kinds:
   name is the sentence, and the javadoc disappears with it.
 - **Carrying a fact about the C.** That one is real and still does not belong
   beside the code. It belongs in `spec/` under the rule it is evidence for, or
-  in `docs/rebol-findings.md` where no rule owns it -- a reader who needs to
+  in `docs/project/findings/` where no rule owns it -- a reader who needs to
   know why `Form_Hex_Pad` pads from the left is not reading a private helper to
   find out.
 
 **One more thing may stay, and only in `src/main`: a one-line signpost where
 tidying the code would break it.** `BrotliDictionaryMatches` keeps the C's shape and indentation on
 purpose, and `BrotliLog2` computes a logarithm the long way for a measured
-reason. A line saying "see `docs/brotli-port.md`, and do not tidy this" is not
+reason. A line saying "see `docs/project/ports/brotli.html`, and do not tidy this" is not
 restating a name -- it is the only thing standing between the file and a
 well-meant cleanup. Nothing longer, and only where the danger is real.
 
@@ -581,8 +581,30 @@ what the file is about; a paragraph above either one is the same sentence a
 third time. This rule once carved out the class doc on a `*FromTheSourceTest`
 on the grounds that it named the C function each expectation was read from --
 and that carve-out kept three hundred and sixty essays in the test tree. The
-evidence is worth having and it belongs in `docs/`, where the next reader looks
+evidence is worth having and it belongs in `docs/project/`, where the next reader looks
 for it, rather than above a class they have to open the file to find.
+
+## Documents: HTML, in the folder of their subject
+
+**Every document in `docs/` is an HTML page; there is no Markdown there.**
+`docs/index.html` is the front page. The guide for people who use JEBOL is in
+`start/`, `language/`, `apps/`, `debugging/`, `java/`, `builds/` and
+`extensions/`, and a distribution carries it. What is for people who change
+JEBOL is in `docs/project/`: the porting guide and where JEBOL stands, then
+`build/`, `specs/`, `decisions/`, `findings/`, `platforms/` and `ports/`.
+
+- **A new page is a copy of the frame of the page beside it,** with its own
+  `<main>`, and a line in `docs/assets/guide-menu.js` or `project-menu.js`,
+  where the order of the menu is the order to read in.
+- **A decision or a finding goes in the page of its subject,** under the next
+  free number, as `<h2 id="decision-105">105. …</h2>`, and in the list of that
+  folder's `index.html`. Numbers never change.
+- **The look is Material 3:** the colours are roles in `material.css`, and
+  `pages.css` uses only those.
+
+`TheDocumentsAreHtmlInOrderTest` checks the links, the menus and the lists.
+Only `README.md`, this file, `goals.md`, `nice-to-have.md` and the READMEs
+beside what they describe are Markdown.
 
 ## Goals and decisions stay in their own files
 
@@ -600,7 +622,7 @@ mention of one left elsewhere becomes a dangling pointer. A decision number
 is not a reason either: the file should say what it does and why in its own
 words, or say nothing.
 
-`goals.md`, `nice-to-have.md` and `docs/decisions.md` may point at each other, and the other
+`goals.md`, `nice-to-have.md` and `docs/project/decisions/` may point at each other, and the other
 notes in `docs/`, `README.md` and this file may point at a decision. Nothing
 else may. A test's display name and its `@RunsOn` reason are code too.
 

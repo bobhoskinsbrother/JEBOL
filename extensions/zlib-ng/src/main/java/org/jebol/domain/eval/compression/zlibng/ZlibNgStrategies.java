@@ -15,7 +15,7 @@ import static org.jebol.domain.eval.compression.zlibng.ZlibNgDeflater.Z_FILTERED
 import static org.jebol.domain.eval.compression.zlibng.ZlibNgDeflater.Z_FINISH;
 import static org.jebol.domain.eval.compression.zlibng.ZlibNgDeflater.Z_NO_FLUSH;
 
-/** The shape below is zlib-ng's deflate_*.c, converted mechanically: see docs/zlib-ng-port.md, and do not tidy it. */
+/** The shape below is zlib-ng's deflate_*.c, converted mechanically: see docs/project/ports/zlib-ng.html, and do not tidy it. */
 final class ZlibNgStrategies {
 
     private static final int EARLY_EXIT_BELOW_LEVEL = 5;

@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What reading Rebol turned up · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>What reading Rebol turned up</h1>
+
+<p>A frozen note, kept while porting REBOL 3 to the JVM.</p>
+
+<p>Each entry is behaviour that is not text down anywhere we could find. Some
+are surprising. A few look like inconsistencies rather than decisions, and those
+are flagged as questions rather than as complaints - a reimplementation is not
+evidence that the original is wrong.</p>
+
+<p><strong>This is a record, not a method.</strong> Every claim below was obtained by asking a
+running Oldes Rebol 3.22.1, and that binary has been deleted on purpose: it
+answered what one build of one fork did on one machine, and it was a fork rather
+than R3-Alpha itself. The commands are left in place so a claim can be traced,
+not so it can be rerun.</p>
+
+<p><strong>A new finding is read out of the C.</strong> <code>rebol3-source/</code> is the
+authority, and the <a href="../porting-guide.html">porting guide</a> says where in it to look. A claim traced to a line of C
+explains itself as well as settling the question, which no probe does.</p>
+
+<p>An entry earns its place by being <em>unobvious</em>: something a careful reader of
+the documentation would get wrong. Behaviour that is merely undocumented but
+obvious once seen is not interesting enough to list.</p>
+
+<h2 id="how-this-list-is-used">How this list is used</h2>
+
+<p>Wherever JEBOL matches, the finding is also a corpus entry under <code>corpus/</code> or a
+test under <code>src/functionalTest/</code>, so the claim is rechecked on every build rather than
+believed. Entries <a href="numbers.html#finding-3">3</a> to <a href="calls.html#finding-16">16</a> are pinned that way. That pinning is what keeps the
+findings useful now the binary is gone: the record cannot be retaken, but the
+tests fail if JEBOL drifts away from it.</p>
+
+<p>Entry <a href="binding.html#finding-1">1</a> is not, because JEBOL does not match yet: its contexts nest, so an
+object reaches its parent and can place a word the object itself has not
+got. That is recorded as an open question in <code>spec/natives.allium</code> rather
+than quietly implemented one way or the other. Entry <a href="binding.html#finding-2">2</a> is pinned by
+<code>BindingNamesTheHolderTest</code> instead of by the corpus, because what it
+asserts is about where a definition lands rather than about a value.
+Entry <a href="reading.html#finding-17">17</a> is pinned by <code>WordCharactersTest</code> and by the corpus. Entries <a href="binding.html#finding-18">18</a>
+and 19 are pinned by <code>ProtectByNameTest</code> and <code>ProtectedObjectTest</code>, and
+entry <a href="converting.html#finding-20">20</a> by <code>ConversionFamilyTest</code>, which carries the list of forty-five names
+taken from Rebol rather than reasoned about. Entries <a href="dates.html#finding-21">21</a> and <a href="dates.html#finding-22">22</a> are pinned by
+<code>MakeAndToFromTheSourceTest</code>, whose date expectations were each run against a
+Rebol built from <code>scripts/build-r3.sh</code> before they were text down. Entry <a href="series.html#finding-23">23</a>
+is pinned by <code>BitsetConstructionFromTheSourceTest</code>, which asserts the copy's
+answer as well as its mold, because the mold alone would not show that the
+copy answers the opposite question.</p>
+
+<p>Both of those came out of running the same seventy-five date expressions
+through JEBOL and through that Rebol and diffing the two lists. Entry <a href="dates.html#finding-22">22</a> was
+not a suspicion anybody had; it was four lines that did not match. A sweep of
+one datatype's whole surface is cheap and finds what reading the C for a
+particular question does not.</p>
+
+<p>An entry with neither should be read as a recollection, not a finding.</p>
+
+
+<h2 id="binding"><a href="binding.html">Words, binding, objects and maps</a></h2>
+
+<ul class="numbered">
+<li><span>1</span><a href="binding.html#finding-1">BIND is strict for an object and lenient for a word</a></li>
+<li><span>2</span><a href="binding.html#finding-2">The boot code depends on BIND naming the holder, not the target</a></li>
+<li><span>7</span><a href="binding.html#finding-7">Binding is a snapshot, not a subscription</a></li>
+<li><span>18</span><a href="binding.html#finding-18">PROTECT of a path is not PROTECT of the words in it</a></li>
+<li><span>19</span><a href="binding.html#finding-19">PUT on an object is a change to the container, not to the word</a></li>
+<li><span>61</span><a href="binding.html#finding-61">PROTECT/WORDS takes paths too, and skipping them breaks DO</a></li>
+<li><span>65</span><a href="binding.html#finding-65">SET with an object on both sides is matched by name, and two refinements are two skips</a></li>
+<li><span>80</span><a href="binding.html#finding-80">A spec block's words are resolved, but nothing is called</a></li>
+<li><span>103</span><a href="binding.html#finding-103">RESOLVE's /ONLY has two shapes and both are marks</a></li>
+<li><span>104</span><a href="binding.html#finding-104">FIND on an object is narrower than reading a name through it</a></li>
+<li><span>170</span><a href="binding.html#finding-170">A map stores every word as a set-word, and its two ends disagree about case</a></li>
+<li><span>188</span><a href="binding.html#finding-188">UNBIND loosens the block it was handed, and MODULE depends on that</a></li>
+<li><span>189</span><a href="binding.html#finding-189">BIND/ONLY is the only refinement that takes depth away, and /SET follows it</a></li>
+<li><span>190</span><a href="binding.html#finding-190">The user context opens with REBOL and LIB-LOCAL, and a bare LIB-LOCAL reads it</a></li>
+<li><span>200</span><a href="binding.html#finding-200">PROTECT-SYSTEM never ran here, because CLEAN-PATH stopped mezz-tail two lines earlier</a></li>
+</ul>
+
+<h2 id="calls"><a href="calls.html">Calls, control flow and errors</a></h2>
+
+<ul class="numbered">
+<li><span>15</span><a href="calls.html#finding-15">An unnamed CATCH is not a catch-all</a></li>
+<li><span>16</span><a href="calls.html#finding-16">A plain BREAK leaves the loop answering unset</a></li>
+<li><span>46</span><a href="calls.html#finding-46">COMPOSE/DEEP copies a path whole, and sharing one is invisible until something binds it</a></li>
+<li><span>52</span><a href="calls.html#finding-52">APPLY reads its block against the function's words in order, not by name</a></li>
+<li><span>53</span><a href="calls.html#finding-53">DO of a file is not text in C either</a></li>
+<li><span>58</span><a href="calls.html#finding-58">IF, UNLESS and EITHER take any value as a branch, and only a block means "do this"</a></li>
+<li><span>75</span><a href="calls.html#finding-75">EVOKE's chants are assembled by the preprocessor, and a release build refuses six</a></li>
+<li><span>77</span><a href="calls.html#finding-77">An operator takes exactly two arguments, counted up to the first refinement</a></li>
+<li><span>98</span><a href="calls.html#finding-98">ASSERT and ASSERT/TYPE are two functions under one name</a></li>
+<li><span>122</span><a href="calls.html#finding-122"><code>do 'f</code> calls F and <code>do [f]</code> answers it</a></li>
+<li><span>124</span><a href="calls.html#finding-124">A closure's body is copied and bound per call; a function's is bound once</a></li>
+<li><span>127</span><a href="calls.html#finding-127">APPLY's refinements hold logic, never the value passed for them</a></li>
+<li><span>150</span><a href="calls.html#finding-150">DELECT places arguments by type, not by order, and four of its rules are the opposite guess</a></li>
+<li><span>156</span><a href="calls.html#finding-156">A call consumes what the path <em>named</em>, not what was granted, and the arguments arrive out of order</a></li>
+<li><span>158</span><a href="calls.html#finding-158">TRACE's level is a limit, and the indentation stops at ten while the count keeps going</a></li>
+<li><span>162</span><a href="calls.html#finding-162">A function spec is read by datatype, and every name in it is counted once</a></li>
+<li><span>176</span><a href="calls.html#finding-176">BREAK is control flow, not an error, and CATCH does not intercept it</a></li>
+<li><span>179</span><a href="calls.html#finding-179">THROW, RETURN and BREAK each stop at a different place, and none of them is an error</a></li>
+<li><span>204</span><a href="calls.html#finding-204">AJOIN evaluated its block twice, and only a side effect could tell</a></li>
+<li><span>208</span><a href="calls.html#finding-208">FORM of an error takes its words from the catalogue, not from the implementation</a></li>
+<li><span>209</span><a href="calls.html#finding-209">WHERE records every call that was entered, across nested walks</a></li>
+<li><span>210</span><a href="calls.html#finding-210">A task is five fields and a block, and DO of one answers the task</a></li>
+<li><span>213</span><a href="calls.html#finding-213">Three definitions of Do_Path, and only one of them is live</a></li>
+<li><span>217</span><a href="calls.html#finding-217">STACK and an error's WHERE name the same calls</a></li>
+<li><span>239</span><a href="calls.html#finding-239">A deep copy keeps a nested series' position, and a function keeps only its body's series</a></li>
+<li><span>240</span><a href="calls.html#finding-240">An operator's left operand is never type-checked</a></li>
+<li><span>241</span><a href="calls.html#finding-241">An error's arguments are values, and where R3 puts each</a></li>
+<li><span>243</span><a href="calls.html#finding-243">Two parse errors carry a cell the error was not about</a></li>
+<li><span>245</span><a href="calls.html#finding-245">The end marker is a value a script can hold, and every block walk stops at it</a></li>
+<li><span>257</span><a href="calls.html#finding-257">An operator as a function's first argument takes the stack's top for its left</a></li>
+</ul>
+
+<h2 id="series"><a href="series.html">Series, searching and bitsets</a></h2>
+
+<ul class="numbered">
+<li><span>11</span><a href="series.html#finding-11">PICK shrugs where POKE refuses</a></li>
+<li><span>12</span><a href="series.html#finding-12">SELECT's record width only says where to look</a></li>
+<li><span>13</span><a href="series.html#finding-13">++ answers the old value, and works on positions</a></li>
+<li><span>23</span><a href="series.html#finding-23">COPY on a bitset carries the bits and drops the "not"</a></li>
+<li><span>25</span><a href="series.html#finding-25">Emptying a series past a second name for it molds differently per type</a></li>
+<li><span>36</span><a href="series.html#finding-36">A bitset literal in sysobj.reb is a hundred and twenty-eight bits, and the bound is the point</a></li>
+<li><span>45</span><a href="series.html#finding-45">FIND's walk, and what a binary is searched for</a></li>
+<li><span>47</span><a href="series.html#finding-47">SORT's comparator is handed its arguments backwards, and the sort cannot be the JVM's</a></li>
+<li><span>48</span><a href="series.html#finding-48">FIND/ANY has two wildcards and /WITH renames them one at a time</a></li>
+<li><span>49</span><a href="series.html#finding-49">A bitset spec says more than a list of characters, and MAKE reads a number differently from APPEND</a></li>
+<li><span>51</span><a href="series.html#finding-51">A binary offered to a vector is truncated, not refused</a></li>
+<li><span>54</span><a href="series.html#finding-54">Three walks that must go forwards, and one that must count code points</a></li>
+<li><span>55</span><a href="series.html#finding-55">COPY's /TYPES and /DEEP are two questions, not one</a></li>
+<li><span>56</span><a href="series.html#finding-56">TAIL? and PARSE each have a text-out typeset, and both lists matter</a></li>
+<li><span>60</span><a href="series.html#finding-60">PICK is not always a question about a position</a></li>
+<li><span>63</span><a href="series.html#finding-63">Set operations keep their order, and DIFFERENCE on typesets is symmetric</a></li>
+<li><span>94</span><a href="series.html#finding-94">/PART takes a position and it must be into the same series</a></li>
+<li><span>123</span><a href="series.html#finding-123">A path index counts back from the position, and there is no nought</a></li>
+<li><span>126</span><a href="series.html#finding-126">A path segment on a file or a string joins rather than selects</a></li>
+<li><span>171</span><a href="series.html#finding-171">A path segment on a block can be a name, and the answer is the item after it</a></li>
+<li><span>175</span><a href="series.html#finding-175">A bitset's complement is a flag, and a line break is a property of a position</a></li>
+<li><span>195</span><a href="series.html#finding-195">FIRST+ moves the word, not the series, and a CSV encoder is where the difference shows</a></li>
+<li><span>199</span><a href="series.html#finding-199">POKE on a bitset answers the set, and on everything else the value</a></li>
+<li><span>201</span><a href="series.html#finding-201">LAST takes a series, a tuple or a gob, and the typeset is where the error comes from</a></li>
+<li><span>234</span><a href="series.html#finding-234">A line mark is in the cell, and LOAD swallows the line feed after a header</a></li>
+<li><span>242</span><a href="series.html#finding-242">A negative REVERSE/PART of a tuple reverses the whole tuple</a></li>
+</ul>
+
+<h2 id="comparing"><a href="comparing.html">Equality and order</a></h2>
+
+<ul class="numbered">
+<li><span>5</span><a href="comparing.html#finding-5">Loose equality ignores case for every string-like type</a></li>
+<li><span>9</span><a href="comparing.html#finding-9">The two equalities disagree about NaN, and the wrong way round</a></li>
+<li><span>142</span><a href="comparing.html#finding-142">Rebol runs two comparison functions, and they approve different pairings</a></li>
+<li><span>143</span><a href="comparing.html#finding-143">The coercion table is not symmetric, and <code>&lt;</code> is worked out as "not &gt;="</a></li>
+<li><span>144</span><a href="comparing.html#finding-144">A pair orders on x first, and its halves are compared by subtracting</a></li>
+<li><span>145</span><a href="comparing.html#finding-145">Objects, maps and dates each compare by something other than their contents</a></li>
+<li><span>168</span><a href="comparing.html#finding-168">Every datatype answers <code>==</code> its own way, and six of them surprise</a></li>
+<li><span>192</span><a href="comparing.html#finding-192">SORT and <code>&lt;</code> are one comparison in the C, and a pair or a tuple sorted by its text is a loop that never ends</a></li>
+<li><span>229</span><a href="comparing.html#finding-229">A utype is a value, and it is not equal to itself</a></li>
+</ul>
+
+<h2 id="numbers"><a href="numbers.html">Numbers and arithmetic</a></h2>
+
+<ul class="numbered">
+<li><span>3</span><a href="numbers.html#finding-3">SIN and SINE are different functions</a></li>
+<li><span>6</span><a href="numbers.html#finding-6">ROUND/TO rounds to a multiple, not to a number of places</a></li>
+<li><span>8</span><a href="numbers.html#finding-8">Five names for a remainder, grouped the wrong way round</a></li>
+<li><span>10</span><a href="numbers.html#finding-10">Dividing by zero raises only for whole numbers</a></li>
+<li><span>35</span><a href="numbers.html#finding-35">The arithmetic natives carry four numeric allowances, and they are different numbers</a></li>
+<li><span>37</span><a href="numbers.html#finding-37">SHIFT is two different operations and the plain one spells out four cases</a></li>
+<li><span>38</span><a href="numbers.html#finding-38">RANDOM is eight different functions wearing one name, and three of them are biased</a></li>
+<li><span>39</span><a href="numbers.html#finding-39">Arithmetic: what each datatype will meet, and what it refuses</a></li>
+<li><span>40</span><a href="numbers.html#finding-40">A tuple clamps where everything else wraps, and LERP casts where everything else rounds</a></li>
+<li><span>44</span><a href="numbers.html#finding-44">ROUND takes its datatype from the scale, not from the subject</a></li>
+<li><span>50</span><a href="numbers.html#finding-50">ZERO? is a range over the datatype table, and a bitset is not a comparison</a></li>
+<li><span>66</span><a href="numbers.html#finding-66">Six rounding modes, and the JVM's default is not REBOL's</a></li>
+<li><span>92</span><a href="numbers.html#finding-92"><code>Scan_Decimal</code> is not <code>Double.parseDouble</code>, and three differences earn the port</a></li>
+<li><span>93</span><a href="numbers.html#finding-93">EVEN? and ODD? disagree between a decimal and a money</a></li>
+<li><span>107</span><a href="numbers.html#finding-107">CLAMP refuses mixed types and answers the lower bound when they are the wrong way round</a></li>
+<li><span>167</span><a href="numbers.html#finding-167"><code>random/seed 1</code> then <code>random "stesti"</code> is <code>"sistte"</code>, and only one generator gives that</a></li>
+<li><span>174</span><a href="numbers.html#finding-174">Vector arithmetic truncates before it starts, and the two divide-by-zero guards differ</a></li>
+<li><span>196</span><a href="numbers.html#finding-196">NUMBER? is the one native whose declaration spells out <code>unset!</code></a></li>
+<li><span>255</span><a href="numbers.html#finding-255">ROUND of a decimal, a percent and a pair is one function, <code>Round_Dec</code></a></li>
+</ul>
+
+<h2 id="dates"><a href="dates.html">Dates and times</a></h2>
+
+<ul class="numbered">
+<li><span>4</span><a href="dates.html#finding-4">A time raises for an unknown path part; a date answers none</a></li>
+<li><span>21</span><a href="dates.html#finding-21">A date is stored in UTC, and the zone is only kept for writing it back</a></li>
+<li><span>22</span><a href="dates.html#finding-22">Three units wear the same plus sign beside a date</a></li>
+<li><span>41</span><a href="dates.html#finding-41">A time is a signed count of nanoseconds, and going through a double loses it</a></li>
+<li><span>42</span><a href="dates.html#finding-42">Time and money meet each other as an hourly rate, and only for two operations</a></li>
+<li><span>43</span><a href="dates.html#finding-43">A date's right-hand side names three different units</a></li>
+<li><span>79</span><a href="dates.html#finding-79">A date's first number is the year when it is over ninety-nine</a></li>
+<li><span>115</span><a href="dates.html#finding-115"><code>12:34.5</code> is twelve minutes, and <code>12:34</code> is twelve hours</a></li>
+<li><span>119</span><a href="dates.html#finding-119">A date's order is decided by digit count, not by what the numbers could mean</a></li>
+<li><span>121</span><a href="dates.html#finding-121">A colonless offset rounds and a colonned one refuses</a></li>
+<li><span>125</span><a href="dates.html#finding-125"><code>t/100</code> is nothing and <code>t/hours</code> is a mistake</a></li>
+<li><span>131</span><a href="dates.html#finding-131">MS-DOS packed a clock into sixteen bits, and ZIP still carries it</a></li>
+<li><span>148</span><a href="dates.html#finding-148">A date has fourteen parts, and three of them are not the datatype you would guess</a></li>
+<li><span>149</span><a href="dates.html#finding-149">ZONE and TIMEZONE name the same offset and mean opposite things</a></li>
+<li><span>193</span><a href="dates.html#finding-193">MAKE TIME! from a string is a scanner of its own, and it takes a leading sign</a></li>
+<li><span>202</span><a href="dates.html#finding-202">A date's parts are text by the same numbers they are read by</a></li>
+<li><span>203</span><a href="dates.html#finding-203">Subtracting a date from something that is not a date is refused</a></li>
+</ul>
+
+<h2 id="converting"><a href="converting.html">MAKE, TO and the datatypes</a></h2>
+
+<ul class="numbered">
+<li><span>14</span><a href="converting.html#finding-14">TO BINARY! of an integer is eight bytes</a></li>
+<li><span>20</span><a href="converting.html#finding-20">The TO-X family is generated, and which datatypes get one is a list</a></li>
+<li><span>78</span><a href="converting.html#finding-78">MAKE BLOCK! and TO BLOCK! are different operations, and <code>hash!</code> is one row out</a></li>
+<li><span>81</span><a href="converting.html#finding-81">MAKE and TO are two operations, and a handful of datatypes tell them apart</a></li>
+<li><span>82</span><a href="converting.html#finding-82">TO BINARY! is a list of datatypes, not a rule</a></li>
+<li><span>83</span><a href="converting.html#finding-83">TO DECIMAL! and TO PERCENT! are one switch, and which group a source is in is not guessable</a></li>
+<li><span>85</span><a href="converting.html#finding-85">TO INTEGER! and TO DECIMAL! read the same binary two different ways</a></li>
+<li><span>87</span><a href="converting.html#finding-87">TO TUPLE! has five sources and no two agree on length</a></li>
+<li><span>88</span><a href="converting.html#finding-88">The 2,048 surrogates are not characters, and the range test must come first</a></li>
+<li><span>89</span><a href="converting.html#finding-89">Qualifying text for a number has four outcomes, in order</a></li>
+<li><span>90</span><a href="converting.html#finding-90">MAKE MONEY! takes seven datatypes, and the eighth was deliberately removed</a></li>
+<li><span>95</span><a href="converting.html#finding-95">TO-HEX cuts a tuple from the left and a number from the right</a></li>
+<li><span>96</span><a href="converting.html#finding-96">TO-STRING is not FORM</a></li>
+<li><span>102</span><a href="converting.html#finding-102">TO-LOCAL-FILE and TO-REBOL-FILE, and one place the C is wrong</a></li>
+<li><span>112</span><a href="converting.html#finding-112">Rebol keeps no list of which datatypes have construction syntax</a></li>
+<li><span>194</span><a href="converting.html#finding-194">A refused MAKE names the datatype, not a word spelling it</a></li>
+<li><span>197</span><a href="converting.html#finding-197">COPY of an error is COPY of an object, and /PART of either is refused</a></li>
+<li><span>211</span><a href="converting.html#finding-211">MAKE on a built-in derives a new specification, and the name is the wrong thing to look one up by</a></li>
+<li><span>225</span><a href="converting.html#finding-225">A percent's block-of-two refusal names <code>decimal!</code>, whatever was asked for</a></li>
+<li><span>226</span><a href="converting.html#finding-226">A url from an empty block names <code>email!</code></a></li>
+<li><span>227</span><a href="converting.html#finding-227">MAKE STRUCT! skips a leading block, and only the construct form takes a layout and values</a></li>
+<li><span>228</span><a href="converting.html#finding-228"><code>Set_Block</code> makes TO PAREN! of a typeset a block</a></li>
+<li><span>230</span><a href="converting.html#finding-230"><code>make event! [[x] [x]]</code> is a segmentation fault in a real 3.22.5</a></li>
+</ul>
+
+<h2 id="molding"><a href="molding.html">MOLD and FORM</a></h2>
+
+<ul class="numbered">
+<li><span>26</span><a href="molding.html#finding-26">A decimal molds to fifteen significant digits, and always keeps its point</a></li>
+<li><span>27</span><a href="molding.html#finding-27">An infinite percent molds without its percent sign</a></li>
+<li><span>28</span><a href="molding.html#finding-28">MOLD/PART cuts the value before deciding how to lay it out</a></li>
+<li><span>29</span><a href="molding.html#finding-29">MOLD/FLAT is a flag on the mold, not a different way of molding</a></li>
+<li><span>30</span><a href="molding.html#finding-30">Which literal form a value molds in, and when it gives up and writes a construct</a></li>
+<li><span>31</span><a href="molding.html#finding-31">Where a mold breaks its lines, and the four places the numbers disagree</a></li>
+<li><span>32</span><a href="molding.html#finding-32">A path molds as a construct under two conditions, and IS_WORD is not the typeset</a></li>
+<li><span>33</span><a href="molding.html#finding-33">Control characters are spelled with a caret and a letter, not with hex</a></li>
+<li><span>34</span><a href="molding.html#finding-34">An object's fields are molded even when the object is formed</a></li>
+<li><span>169</span><a href="molding.html#finding-169">Three molds are not what the value looks like it should print</a></li>
+<li><span>198</span><a href="molding.html#finding-198">A percent is text from its own digits, with the point moved twice</a></li>
+<li><span>224</span><a href="molding.html#finding-224"><code>Mold_Hash</code> is the one series molder that writes from the index</a></li>
+</ul>
+
+<h2 id="reading"><a href="reading.html">Reading source, and text as bytes</a></h2>
+
+<ul class="numbered">
+<li><span>17</span><a href="reading.html#finding-17">An angle bracket ends a number but poisons a word</a></li>
+<li><span>84</span><a href="reading.html#finding-84">Line endings: not a replacement of CRLF with LF</a></li>
+<li><span>86</span><a href="reading.html#finding-86">What counts as a blank differs between the two ends of a word</a></li>
+<li><span>99</span><a href="reading.html#finding-99">A separately-encoded surrogate pair is joined, and a lone one is still an error</a></li>
+<li><span>101</span><a href="reading.html#finding-101">A bad-UTF-8 refusal names the start of the sequence, not the byte that gave it away</a></li>
+<li><span>109</span><a href="reading.html#finding-109">Rebol 3.x replaced construction syntax rather than adding to it</a></li>
+<li><span>110</span><a href="reading.html#finding-110">Two words are spelled out of percent signs, and a raw string is closed by a run of them</a></li>
+<li><span>111</span><a href="reading.html#finding-111">A line-feed mark belongs to the value after it, and the last one is dropped</a></li>
+<li><span>113</span><a href="reading.html#finding-113">A file literal is checked character by character, and the caret is on the list</a></li>
+<li><span>114</span><a href="reading.html#finding-114">A quote ends a lexeme, which cuts a path in two unless three forms are held together</a></li>
+<li><span>116</span><a href="reading.html#finding-116">An angle bracket ends a number and spoils a word, and the last path segment decides which</a></li>
+<li><span>117</span><a href="reading.html#finding-117">An email's escapes are bytes, and it must carry exactly one at-sign</a></li>
+<li><span>118</span><a href="reading.html#finding-118">Nine sigil placements are syntax failures, not lit-words</a></li>
+<li><span>120</span><a href="reading.html#finding-120">A slash inside a file name is not a path separator</a></li>
+<li><span>205</span><a href="reading.html#finding-205">A comma ends nothing, and is the other decimal point</a></li>
+<li><span>206</span><a href="reading.html#finding-206">A colon before a slash settles a lexeme as a url before anything else asks</a></li>
+<li><span>223</span><a href="reading.html#finding-223">A string read as a value is qualified before it is scanned, and the qualification names nothing</a></li>
+<li><span>244</span><a href="reading.html#finding-244">The four bytes UTF-8 never uses scan as a control character</a></li>
+<li><span>249</span><a href="reading.html#finding-249"><code>UTF8_Copy_Surrogates</code> decides what is text, and five things about it are not what it looks like</a></li>
+<li><span>268</span><a href="reading.html#finding-268">Strings reach C as UTF-8</a></li>
+</ul>
+
+<h2 id="images"><a href="images.html">Images, gobs and windows</a></h2>
+
+<ul class="numbered">
+<li><span>59</span><a href="images.html#finding-59">A gob's pane is searched backwards and its rectangle is half-open</a></li>
+<li><span>64</span><a href="images.html#finding-64">An image copy takes whole rows, and DO-CODEC's declaration is wider than any arm</a></li>
+<li><span>76</span><a href="images.html#finding-76">MAKE IMAGE! refuses the same size two ways for two different reasons</a></li>
+<li><span>106</span><a href="images.html#finding-106">LAYOUT is defined nowhere, and <code>view-funcs.reb</code> calls it anyway</a></li>
+<li><span>108</span><a href="images.html#finding-108">The system, event and callback ports are one actor three times over</a></li>
+<li><span>146</span><a href="images.html#finding-146">A pixel always reads back as four parts, and what you write decides which half survives</a></li>
+<li><span>147</span><a href="images.html#finding-147">An image's word fields read from the position and each fill differently</a></li>
+<li><span>151</span><a href="images.html#finding-151">The four whole-image operations ignore the position, and the blur reads past the picture</a></li>
+<li><span>152</span><a href="images.html#finding-152">Image DIFFERENCE ignores alpha, rounds to reach exactly 100%, and answers nought for a rectangle off the edge</a></li>
+<li><span>153</span><a href="images.html#finding-153">Appending an alpha to an image leaves a white pixel, and CHANGE lays an image as a shape</a></li>
+<li><span>155</span><a href="images.html#finding-155">A gob's five content fields share one slot, and three fields read and write asymmetrically</a></li>
+<li><span>157</span><a href="images.html#finding-157">An event is twelve bytes, so reading and writing its fields are not symmetrical</a></li>
+<li><span>165</span><a href="images.html#finding-165">A hue is a byte, not a degree, and a negative one wraps</a></li>
+<li><span>207</span><a href="images.html#finding-207">A gob's position is an unsigned count, and stepping back past the head wraps</a></li>
+<li><span>212</span><a href="images.html#finding-212">DRAW is declared twice and implemented nowhere the build can reach</a></li>
+<li><span>219</span><a href="images.html#finding-219">The screen commands cannot be swept against r3-head, and INIT-TOP-WINDOW answers unset</a></li>
+<li><span>232</span><a href="images.html#finding-232">No R3 has ever painted DRAW's <code>effect</code></a></li>
+<li><span>247</span><a href="images.html#finding-247"><code>change/part</code> on an image with a count changes nothing</a></li>
+<li><span>250</span><a href="images.html#finding-250">R3's window reads only the vertical wheel</a></li>
+</ul>
+
+<h2 id="codecs"><a href="codecs.html">Codecs, compression and the binary dialect</a></h2>
+
+<ul class="numbered">
+<li><span>24</span><a href="codecs.html#finding-24">Fifteen codecs are not there until something asks for them</a></li>
+<li><span>69</span><a href="codecs.html#finding-69">The binary dialect is a mutable thing with two cursors, and a write pokes</a></li>
+<li><span>72</span><a href="codecs.html#finding-72">IMAGE is where four of Rebol's own codecs live</a></li>
+<li><span>128</span><a href="codecs.html#finding-128">The binary dialect's float codes default the other way from its integers</a></li>
+<li><span>129</span><a href="codecs.html#finding-129">A signed dialect field is symmetric, and an unsigned one has no floor</a></li>
+<li><span>130</span><a href="codecs.html#finding-130">The write side and the read side of BINARY report a bad code differently</a></li>
+<li><span>132</span><a href="codecs.html#finding-132">The three power-of-two bases pad differently, and base 64 will not</a></li>
+<li><span>134</span><a href="codecs.html#finding-134"><code>system/catalog/compressions</code> is where the method names come from</a></li>
+<li><span>136</span><a href="codecs.html#finding-136">ICONV takes a Windows codepage number as readily as a name</a></li>
+<li><span>137</span><a href="codecs.html#finding-137">PNG's Paeth tie-breaks are ordered, and the order is observable</a></li>
+<li><span>154</span><a href="codecs.html#finding-154">A codec's error code is the inverted result, and MARKUP's identify can never say yes</a></li>
+<li><span>159</span><a href="codecs.html#finding-159">QOI's run chunk caps at sixty-two, and a short stream is padded rather than refused</a></li>
+<li><span>163</span><a href="codecs.html#finding-163">LZW's codes are adjusted-binary and its dictionary is recycled, not cleared</a></li>
+<li><span>166</span><a href="codecs.html#finding-166">CRUSH is Rebol's own compressor, built with Red's constants rather than the original's</a></li>
+<li><span>178</span><a href="codecs.html#finding-178">Rebol's LZMA frame is not anybody else's, and nine bytes is past-end rather than bad-press</a></li>
+<li><span>216</span><a href="codecs.html#finding-216">The encoding natives, swept against r3-head</a></li>
+<li><span>235</span><a href="codecs.html#finding-235">LZ4 and LZAV say nothing about how long their answer is</a></li>
+<li><span>252</span><a href="codecs.html#finding-252">A build without a compressor answers <code>invalid-arg</code>, and Rebol's own test expects <code>feature-na</code></a></li>
+<li><span>253</span><a href="codecs.html#finding-253">Without LZMA, an LZMA archive stops <code>codecs-test.r3</code>, ZIP's deflate tests with it</a></li>
+<li><span>258</span><a href="codecs.html#finding-258">The XML codec fails on <code>./r3-head</code> or works, depending on what ran before it</a></li>
+<li><span>264</span><a href="codecs.html#finding-264">What damaged bytes do to R3</a></li>
+</ul>
+
+<h2 id="cryptography"><a href="cryptography.html">Checksums and cryptography</a></h2>
+
+<ul class="numbered">
+<li><span>67</span><a href="cryptography.html#finding-67">CLOAK overrides /WITH for an integer key, and a tag's name is its text</a></li>
+<li><span>68</span><a href="cryptography.html#finding-68">CHECKSUM/WITH 'hash is a table index, not a digest</a></li>
+<li><span>70</span><a href="cryptography.html#finding-70">A crypt port checks its algorithm twice, and blanks the key it was given</a></li>
+<li><span>71</span><a href="cryptography.html#finding-71">Two crypto natives in 3.22.1 are unfinished, and one reads uninitialised memory</a></li>
+<li><span>73</span><a href="cryptography.html#finding-73">The crypto natives divide their refusals between raising and answering none</a></li>
+<li><span>74</span><a href="cryptography.html#finding-74">An object identifier's first byte holds two arcs</a></li>
+<li><span>133</span><a href="cryptography.html#finding-133">A string and the binary holding its bytes hash differently</a></li>
+<li><span>135</span><a href="cryptography.html#finding-135">CLOAK is three steps and the order is the whole algorithm</a></li>
+<li><span>138</span><a href="cryptography.html#finding-138">A crypt port pads with noughts and nothing takes them off again</a></li>
+<li><span>139</span><a href="cryptography.html#finding-139">Two crypt fields are set without restarting the cipher, and every other one restarts it</a></li>
+<li><span>140</span><a href="cryptography.html#finding-140">ChaCha20 holds everything below a block and then takes all of it</a></li>
+<li><span>141</span><a href="cryptography.html#finding-141">The three authenticated modes each take their header differently</a></li>
+<li><span>160</span><a href="cryptography.html#finding-160">Two of Rebol's curves publish one coordinate and cannot sign, and TLS asks for one of them first</a></li>
+<li><span>161</span><a href="cryptography.html#finding-161">Reading a checksum port must not end the sum, and opening an open one restarts it</a></li>
+<li><span>164</span><a href="cryptography.html#finding-164">Numbers that are not an RSA key answer none, which the rest of the crypto family does not do</a></li>
+<li><span>172</span><a href="cryptography.html#finding-172">A Diffie-Hellman prime is 64 to 512 bytes, and the published value is padded</a></li>
+<li><span>173</span><a href="cryptography.html#finding-173">xxHash sits in the checksum catalogue and is not a cryptographic digest</a></li>
+<li><span>177</span><a href="cryptography.html#finding-177">RC4 is state, and running ciphertext back through the same context does not undo it</a></li>
+<li><span>183</span><a href="cryptography.html#finding-183">Rebol's checksum port computes xxh32 and xxh64 from an uninitialised context</a></li>
+<li><span>184</span><a href="cryptography.html#finding-184">CHECKSUM hands a file to FILE-CHECKSUM, and only for a digest</a></li>
+<li><span>186</span><a href="cryptography.html#finding-186">ECDH/INIT refills a released handle, and makes a new one over a key in use</a></li>
+<li><span>187</span><a href="cryptography.html#finding-187">Eight of Rebol's thirteen curves are not in a modern JDK, explicit parameters included</a></li>
+<li><span>222</span><a href="cryptography.html#finding-222">A real 3.22.5 trusts every TLS server, and three of its checks are broken</a></li>
+<li><span>233</span><a href="cryptography.html#finding-233">A closed checksum port can report itself open in a real 3.22.5</a></li>
+<li><span>237</span><a href="cryptography.html#finding-237">A real 3.22.5's listening TLS server answers no client</a></li>
+<li><span>248</span><a href="cryptography.html#finding-248">The three authenticated ciphers take a header three different ways, and CCM is one message a write</a></li>
+<li><span>259</span><a href="cryptography.html#finding-259">What a keyed checksum, a checksum port and RSA do with R3's Bulk digests</a></li>
+<li><span>260</span><a href="cryptography.html#finding-260">What a crypt port does when it is changed, taken from or left unread partway</a></li>
+<li><span>261</span><a href="cryptography.html#finding-261">ECDSA/SIGN makes a new key each time, and a bare point can sign</a></li>
+</ul>
+
+<h2 id="ports"><a href="ports.html">Files, ports and the network</a></h2>
+
+<ul class="numbered">
+<li><span>57</span><a href="ports.html#finding-57">A file port is a series, and the line between what its position governs is not obvious</a></li>
+<li><span>62</span><a href="ports.html#finding-62">WAIT is one call into REBOL, and an AWAKE answer must be a logic</a></li>
+<li><span>97</span><a href="ports.html#finding-97">QUERY answers in the shape it was asked, and a field of NONE asks a different question</a></li>
+<li><span>105</span><a href="ports.html#finding-105">A port whose actor is text in REBOL is not a way out of the interpreter</a></li>
+<li><span>191</span><a href="ports.html#finding-191">A child interpreter must be told where the application data is, not only where the root is</a></li>
+<li><span>218</span><a href="ports.html#finding-218">The port natives, swept against r3-head</a></li>
+<li><span>231</span><a href="ports.html#finding-231">A path in the HTTP write dialect is glued to the url's own path</a></li>
+<li><span>236</span><a href="ports.html#finding-236">The console's modes, its terminal, and the flag nobody reads</a></li>
+<li><span>238</span><a href="ports.html#finding-238">R3's SMTP fails once upgraded to TLS if the server offers no AUTH</a></li>
+<li><span>246</span><a href="ports.html#finding-246"><code>open/new</code> on a directory is CREATE, and a real 3.22.5 runs a script in the script's folder</a></li>
+<li><span>251</span><a href="ports.html#finding-251">A small write is <code>wrote</code> before anything can read it</a></li>
+<li><span>254</span><a href="ports.html#finding-254">On Windows, <code>print</code> still ends a line with LF alone</a></li>
+<li><span>262</span><a href="ports.html#finding-262">What R3's mail, lookup and server modules get wrong</a></li>
+<li><span>263</span><a href="ports.html#finding-263">What R3's MySQL client gets wrong</a></li>
+<li><span>265</span><a href="ports.html#finding-265">What SECURE leaves open in R3</a></li>
+<li><span>266</span><a href="ports.html#finding-266">R3 asks a server for another path than the url's</a></li>
+</ul>
+
+<h2 id="several"><a href="several.html">Several subjects at once</a></h2>
+
+<ul class="numbered">
+<li><span>91</span><a href="several.html#finding-91">Three more places where the obvious reading is wrong</a></li>
+<li><span>100</span><a href="several.html#finding-100">Three more shapes of answer</a></li>
+<li><span>180</span><a href="several.html#finding-180">Five smaller rules that each cost a defect</a></li>
+<li><span>181</span><a href="several.html#finding-181">What <code>system/catalog</code> lists, and why each list is the length it is</a></li>
+<li><span>182</span><a href="several.html#finding-182">Eleven natives whose rule is the opposite of the obvious one</a></li>
+<li><span>185</span><a href="several.html#finding-185">r3-head stops early or segfaults on a long base36-and-base85 script</a></li>
+<li><span>214</span><a href="several.html#finding-214">Facts that used to sit beside the value classes</a></li>
+<li><span>215</span><a href="several.html#finding-215">More facts that used to sit beside the code</a></li>
+<li><span>220</span><a href="several.html#finding-220">The output natives, swept against r3-head</a></li>
+<li><span>221</span><a href="several.html#finding-221">The last ten natives, swept against r3-head</a></li>
+<li><span>256</span><a href="several.html#finding-256">Fifty-six one-line expressions crash <code>./r3-head</code>, and six hang it</a></li>
+<li><span>267</span><a href="several.html#finding-267">What changing working code one value at a time showed about R3</a></li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

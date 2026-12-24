@@ -1,6 +1,6 @@
 # Where Android 35's ICU (UTS #46 as of Unicode 15.1) answers Unicode's 16.0.0 conformance
 # file differently from JEBOL's own Uts46, one to a line, as AndroidHostNamesTest reports it.
-# Measured on the Pixel Tablet API 35 emulator, 2026-11-18. docs/android-port.md says why.
+# Measured on the Pixel Tablet API 35 emulator, 2026-11-18. docs/project/platforms/android.html says why.
 line 312: xn--xn--a--gua.pt gave xn--xn--a--gua.pt, the file says (refused)
 line 415: xn--xn---epa gave xn--xn---epa, the file says (refused)
 line 556: 陋㛼当𤎫竮䗗 gave (refused), the file says xn--snl253bgitxhzwu2arn60c

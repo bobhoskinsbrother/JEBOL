@@ -3,7 +3,7 @@ package org.jebol.domain.eval.compression.brotli;
 import java.util.Arrays;
 import java.util.Base64;
 
-/** Carried in the source rather than read from a file: see docs/brotli-port.md. */
+/** Carried in the source rather than read from a file: see docs/project/ports/brotli.html. */
 final class BrotliDictionary {
 
     private BrotliDictionary() {

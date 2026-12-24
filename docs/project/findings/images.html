@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Images, gobs and windows · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Images, gobs and windows</h1>
+
+<h2 id="finding-59">59. A gob's pane is searched backwards and its rectangle is half-open</h2>
+
+<p><code>Map_Gob_Inner</code> walks <code>gop = GOB_HEAD(gob) + len - 1</code> and then <code>gop--</code>, so where two
+children overlap <strong>the one added last wins</strong> - which is what "topmost" means on a
+screen. And the rectangle is half-open: <code>xo &gt;= x + GOB_X</code> together with
+<code>xo &lt; x + GOB_X + GOB_W</code>, so a point on a gob's left edge is inside it and a point
+on its right edge belongs to whatever is next along.</p>
+
+<p>The /REVERSE arm is a plain climb - <code>xo += GOB_X(gob); gob = GOB_PARENT(gob);</code> -
+which also stops at a gob flagged as a window. Nothing a script can do sets that
+flag: <code>GOBF_WINDOW</code> is not one of the nine words <code>Gob_Flag_Words</code> accepts, so only
+a host's windowing code raises it, and until one does the climb always reaches the
+root.</p>
+
+<p>Both directions carry <code>REBINT max_depth = 1000; // avoid infinite loops</code>. A gob
+tree can hold itself - nothing stops a script appending a gob to its own descendant</p>
+
+<ul>
+<li>so the count is the only thing between MAP-GOB-OFFSET and a hang.</li>
+</ul>
+<p>Rewriting an event to name the gob under its point needs two conditions -
+<code>if (gob &amp;&amp; GET_FLAG(VAL_EVENT_FLAGS(val), EVF_HAS_XY))</code> - so an event with no gob
+and a key event with no offset both go straight through. <code>ROUND_TO_INT</code> puts the
+walk's floating result back into an event's two shorts, and a gob's offset is a
+float pair, so a child at 1.6x1.6 moves the point by 2 and not by 1.</p>
+
+<p><strong>A gob spec is checked twice per pair.</strong> The name must be a set-word, and the value
+must be there and must not be another set-word - which is what catches
+<code>[data: size: 10x10]</code>: a spec that reads as two fields is one field with no value.
+APPEND, INSERT and CHANGE on a gob refuse /PART, /ONLY and /DUP with <code>not-done</code>,
+which Rebol glosses as "reserved for future use (or not yet implemented)" - the C
+saying it never got round to them rather than that they mean nothing.</p>
+
+<h2 id="finding-64">64. An image copy takes whole rows, and DO-CODEC's declaration is wider than any arm</h2>
+
+<p><code>h = len / w</code> and then <code>memcpy(..., w * h * 4)</code> - the height is worked out first and
+only that many pixels are taken, so a copy that would come to three rows and a spare
+comes to three rows and the spare pixels are dropped. Fewer pixels than the picture
+is wide makes a single row of exactly that many, so copying three pixels out of a
+picture four wide is a three-wide picture rather than a four-wide one with a gap.</p>
+
+<p><strong>DO-CODEC checks the action word before the data</strong>, and each of the three wants
+something different. IDENTIFY and DECODE both want a binary - they share
+<code>if (!IS_BINARY(val)) Trap1(RE_INVALID_ARG, val);</code> by falling through. ENCODE wants
+an image and nothing else. So a string is on the declared list and is refused by
+every arm: the spec was widened for a codec that could take one, and none of them
+does.</p>
+
+<h2 id="finding-76">76. MAKE IMAGE! refuses the same size two ways for two different reasons</h2>
+
+<p><code>make image! -1x-1</code> gives an empty picture where <code>make image! [-1x-1]</code> is refused. A
+bare pair goes through the code that makes a blank picture of a size and brings an
+impossible one down to the nearest possible (<code>w = MAX(w, 0)</code>); a <em>specification</em> is
+something somebody wrote out and got wrong, so <code>if (w &lt; 0 || h &lt; 0) return 0;</code> and
+the caller turns that into <code>malconstruct</code>.</p>
+
+<p>A side too wide goes the same way and for the same reason. On its own it is
+<code>size-limit</code> - <code>if (w &gt; 0xFFFF || h &gt; 0xFFFF)</code> - because the number is the thing that
+is wrong; in a specification the maker is handed nothing but a no and refuses the
+whole block. Whatever was wrong, the value named in the failure is <strong>the whole
+specification</strong> rather than the part that could not be read.</p>
+
+<p>A pair makes an image that is <strong>opaque white</strong>: <code>CLEAR_IMAGE</code> is a memset of 0xFF and
+the comment beside it says so.</p>
+
+<p><code>Create_Image</code> reads its parts in one fixed order - a binary of RGB triples, then a
+binary of alpha bytes, then a starting index; or a tuple to fill with and an alpha to
+fill with; or a block of tuples - and refuses the whole specification the moment a
+part it cannot read is left over. That is also how <strong>a block of colours comes to be
+refused</strong>: the branch that reads one never steps past it, so the leftover check fires
+on the very block it has just used and the branch is unreachable. Bytes are the only
+way to give a picture a list of colours, and that is what a real 3.22.5 does.</p>
+
+<p>A starting index is <code>Int32s(block, 1)</code> - "a whole number of at least one" - so nought
+and below is <code>out-of-range</code> rather than malconstruct: the shape was right and the
+number was not. Past the end is not refused at all; the picture is still there and
+taking its head gives it back.</p>
+
+<p><strong>TO IMAGE! of a binary is four bytes a pixel at a width the C picks</strong>, not the
+caller: as many pixels as there are up to a hundred, a hundred to a row up to ten
+thousand, five hundred beyond. <code>Trap_Make</code> when there is not one whole pixel there,
+so <code>to image! #{000000}</code> is bad-make-arg rather than an empty picture. The last row
+can be short, and the pixels nobody supplied stay the opaque white.</p>
+
+<p><strong>A colour part rounds where every other decimal-to-integer conversion truncates.</strong>
+<code>arg_to_byte</code> reads an integer as itself, a decimal <em>rounded</em>, and a percent as a
+fraction of 255, then clamps at both ends. Writing through a colour pointer reaches
+the first three octets and stops, so a tuple keeps its length and everything past the
+third octet is handed back untouched - which is what makes these usable on a pixel: a
+fourth octet is an alpha and has no business being read as a hue.</p>
+
+<p><strong>A pair position only means anything to an image.</strong> <code>diff = ((y - 1) * wide + x)</code>
+for AT, and without the 1 for SKIP and ATZ, because one counts from one and the
+others from zero.</p>
+
+<h2 id="finding-106">106. LAYOUT is defined nowhere, and <code>view-funcs.reb</code> calls it anyway</h2>
+
+<p><code>layout</code> appears in neither <code>src/mezz</code> nor <code>src/boot</code>, so a real 3.22.1 has no such
+function - and <code>view-funcs.reb:117</code> calls it. A block handed to VIEW therefore fails
+on a word with no value, in Rebol and in the port alike, until VID is text. A
+native that answers its own argument is worse than the failure it hides: a VID program
+then runs, reports success and draws nothing.</p>
+
+<p><strong>A GUI metric no host serves is refused, not answered none</strong>, because a metric is a
+number the caller is about to compute with. A none reaching
+<code>screen/size - window/size / 2</code> fails somewhere else entirely and blames the
+subtraction rather than the misspelling. <code>virtual-screen-size</code> proves that is not
+hypothetical: it is in the word list <code>boot/window.reb</code> hands the host, so it reads as
+supported, and neither host has a branch for it.</p>
+
+<p>Eleven of the twelve keywords measure and answer a pair. <strong>SCREENS counts and answers
+an integer</strong>, which is why the C writes it into the frame and returns before reaching
+the code that makes a pair.</p>
+
+<p><strong>SHOW answers what it was given</strong>, which is the C returning <code>RXR_VALUE</code> without
+touching the frame slot - and VIEW depends on it. Showing a none does nothing and
+answers none, which UNVIEW depends on under a comment reading "none ok".</p>
+
+<p><strong>INIT-TOP-WINDOW writes the screen's size onto the root gob.</strong> VIEW centres a window
+with <code>screen/size - window/size / 2</code>, so a root of the wrong size puts every centred
+window in the wrong place.</p>
+
+<h2 id="finding-108">108. The system, event and callback ports are one actor three times over</h2>
+
+<p><code>Init_Event_Scheme</code> registers one actor for all of them -
+<code>Register_Scheme(SYM_SYSTEM, 0, Event_Actor)</code> and the same for EVENT and CALLBACK - so
+what they hold and what may be done to them is the same thing three times.</p>
+
+<p><code>Event_Actor</code> serves the block actions by pointing them at the STATE field and running
+them there - <code>*D_ARG(1) = *state; result = T_Block(ds, action);</code> - so INSERT on the
+system port is INSERT on its queue. <strong>The port comes back as the answer, not the
+block</strong>, because the C saves it first and puts it back before returning. The queue is
+made on demand. <code>if (!IS_EVENT(arg)) Trap_Arg(arg);</code> guards INSERT and APPEND both, so
+a protocol cannot leave a note to itself among the events.</p>
+
+<p><strong>What marks a port open is the actor's own storage</strong> - a socket, a cipher, a position
+in a file, a queue of events - so a scheme with none of those needs a plain mark, and a
+scheme that has one must not have it text over. The console and checksum ports are
+the two that need the mark. A <em>directory</em> port looks as though it should and does not:
+opening one writes its position into STATE, so there is already something there.</p>
+
+<p><strong>CLOSE must hand the socket back</strong>, not merely forget it - a socket only forgotten
+stays open at the far end until the process ends. A port that was never opened, or has
+been closed, refuses rather than answering no bytes, which a caller cannot tell from a
+quiet connection.</p>
+
+<p><strong>A host that granted a service and supplied nothing behind it is <code>not_present</code></strong>, and
+the reason goes into ARG1 rather than only into the message: a script that has to read
+the reason out of prose cannot tell the three refusals apart, and telling them apart is
+the whole point of having three. A host that granted the screen and supplied none can
+be fixed by supplying one; a host that granted nothing cannot.</p>
+
+<p><strong>PRINT reduces a block first</strong> and joins the results with spaces, which is why
+<code>print ["count:" count]</code> shows the number rather than the word.</p>
+
+<h2 id="finding-146">146. A pixel always reads back as four parts, and what you write decides which half survives</h2>
+
+<p>An image takes more kinds of selector than any other series. A number or a pair names a
+pixel; a word names either the shape or a channel read out as a binary. The pixel forms are
+the same idea as a block's position and the word forms are not, which is why the image's
+handler runs before the general series one.</p>
+
+<p><strong>Writing an integer to a pixel sets the alpha and keeps the colour</strong>:
+<code>*dp = (*dp &amp; 0xffffff) | (n &lt;&lt; 24)</code>. <strong>Writing a tuple sets the colour, and sets the alpha
+to opaque unless the tuple carried a fourth part</strong> - <code>Set_Pixel_Tuple</code> ends
+<code>if (VAL_TUPLE_LEN(tuple) &gt; 3) dp[C_A] = tup[3]; else dp[C_A] = 0xff;</code>, so a three-part
+colour text over a half-transparent pixel makes it solid. A value that is neither an
+integer nor a character below 256 is <code>invalid-arg</code> rather than a bad path set - the path is
+fine and the value is not.</p>
+
+<p><strong>A pixel always reads back as four parts, alpha included.</strong> <code>Set_Tuple_Pixel</code> writes
+<code>VAL_TUPLE_LEN(tuple) = 4</code> before it writes a byte, so a white pixel is <code>255.255.255.255</code>
+rather than <code>255.255.255</code>, and a script comparing <code>img/1</code> against a three-part colour never
+matches. This looks like a bug and is not.</p>
+
+<p><strong>A pixel's own bytes can be text by number</strong> - <code>img/1/2: 100</code> is the green byte. The C
+added it for one reported issue and guards it tightly:
+<code>if (!IS_END(pvs-&gt;path+1) || n &lt; 1 || n &gt; 4) return PE_BAD_SET;</code> - so a third path segment
+is a bad set too. <strong>The value is checked before the channel is</strong>, and a value that is not a
+byte is <code>PE_BAD_ARGUMENT</code> where a channel outside one to four is <code>PE_BAD_SET</code> - two
+different errors from one line apart. JEBOL raises a bad path set for both, which is a known
+divergence.</p>
+
+<p><strong>A pixel outside the image reads as none and writes as a bad set.</strong>
+<code>if (val) return PE_BAD_SET;</code> is what the C says when the index is out of range and there is
+something to write.</p>
+
+<p><strong>A pair selector is a coordinate</strong>: <code>n = ((y - 1) * wide + (x - 1)) + 1</code>. A decimal is
+truncated and a logic answers the first pixel or the second, the same rule every series
+position follows.</p>
+
+<h2 id="finding-147">147. An image's word fields read from the position and each fill differently</h2>
+
+<p>Twenty-one words, in three groups. <strong>SIZE, WIDTH and HEIGHT describe the whole image</strong>
+rather than what is left from the position. The colour words answer a binary of the
+<strong>remaining</strong> pixels - <code>Color_To_Bin(QUAD_HEAD(nser), src, len, sym)</code> where <code>src</code> is
+<code>VAL_IMAGE_DATA</code>, from the position and not from the head. Anything else is <code>PE_BAD_SELECT</code>,
+which reads as <code>invalid-path</code>.</p>
+
+<p><strong>RGB and COLOR are the same setter and leave the alpha where it was.</strong>
+<code>Fill_Line(..., only)</code> with <code>only</code> true masks it off, so a four-part tuple text to either
+of them loses its fourth part. The four-letter spellings - RGBA, BGRA, ARGB, ABGR and their
+O-spellings - set all four.</p>
+
+<p><strong>A binary or a single-byte vector text to a colour field is a picture's worth of
+colours, not one colour</strong>, laid over the pixels in the order the field names, stopping at
+whichever of the two runs out first. The C tests for the two together:
+<code>(IS_VECTOR(val) &amp;&amp; VAL_VEC_WIDTH(val) == 1) || IS_BINARY(val)</code>.</p>
+
+<p><strong>LUMINOSITY and GRAY from a number write all four channels including the alpha</strong> -
+<code>Fill_Line(..., TO_PIXEL_COLOR(n, n, n, n), FALSE)</code> - where the same field text from a
+run of bytes gives each pixel its own grey and leaves the alpha alone.</p>
+
+<p><strong>Reading them back, LUMINOSITY and GRAY are two different sums</strong>, not two names for one:
+LUMINOSITY weights the channels the way the eye reads them and GRAY simply averages them.
+Both ignore the alpha and both truncate. The C knows a third, LUMA, weighted for the older
+television standard, but only the encoder can reach it and a path saying <code>/luma</code> is an
+invalid path.</p>
+
+<p><strong>OPACITY is the opposite of ALPHA, not another name for it.</strong> <code>*bin++ = 255 - rgba[C_A]</code>
+reading and <code>rgba[C_A] = 255 - *bin++</code> writing. A fully opaque pixel has an alpha of 255 and
+an opacity of nothing, which reads backwards until you notice R3 stores the byte as
+transparency.</p>
+
+<p><strong>COLOR read is every remaining pixel averaged into one.</strong> <code>Average_Image_Color</code> sums each
+channel over the pixels from the position and divides by how many there were - integer
+division, no rounding. <strong>An image with no pixels left answers transparent black</strong>, which the
+C's own comment is unsure about and does anyway.</p>
+
+<p><strong>SIZE set reshapes without moving a byte</strong>, the height being however many whole rows the
+pixels there make.</p>
+
+<h2 id="finding-151">151. The four whole-image operations ignore the position, and the blur reads past the picture</h2>
+
+<p><code>n-image.c</code>. PREMULTIPLY, BLUR, RESIZE and the image DIFFERENCE all work on the whole image
+rather than from its position, which the C flags in a comment of its own: "All pixels are
+modified even when the input image is not at its head!" So an image standing at its third
+pixel is still blurred, premultiplied and compared from its first.</p>
+
+<p><strong>Three of the four change the image they were given and answer it back</strong>, so a caller
+holding the value sees the change. RESIZE is the exception, because the old image is the
+wrong size to hold the answer.</p>
+
+<p><strong>They reach width times height pixels, not however many the image holds.</strong> An image whose
+last row is partly fill has pixels past its final whole row - three in a picture two wide
+is a row and a spare - and the spare is a real pixel that reads back and can be changed.
+None of the four reach it, because each walks the rectangle rather than the run.</p>
+
+<p><strong>A blur radius of zero or less does nothing at all</strong> - <code>if (radius &gt; 0) BlurImage(...)</code> - so
+a caller passing a computed radius that came out negative gets its image back untouched
+rather than an error. <strong>A radius wider than the picture is brought down to half its shorter
+side</strong>, so no radius is ever too large to ask for: a hundred thousand gives the most blurred
+the picture can be.</p>
+
+<p><code>u-image-blur.c</code> is Ivan Kuckir's three-box approximation. A box blur replaces each pixel by
+the plain average of its neighbours in a line, which is cheap and looks wrong; three in a row
+look almost exactly like a Gaussian and cost the same. The three box widths are not all
+equal - the ideal width is rarely a whole odd number, so some boxes take the odd number below
+it and the rest the one above.</p>
+
+<p><strong>The C runs off the end of every row it blurs at the widest radius it allows.</strong> It writes
+one pixel more per row than the row holds, because the radius is brought down to half the
+width rather than to half of one less than the width. On a picture with an even width that is
+one pixel too many, and on the last row it is past the picture altogether. What it reads
+there is whatever the allocator left, which on a picture of any size is zeros - <strong>and the
+blurred pixels near the bottom right are darker for it.</strong> That is part of the answer rather
+than a safety margin.</p>
+
+<h2 id="finding-152">152. Image DIFFERENCE ignores alpha, rounds to reach exactly 100%, and answers nought for a rectangle off the edge</h2>
+
+<p>The measure is the redmean approximation, not a plain distance in red, green and blue: equal
+steps in those numbers do not look equal. Green carries most of what the eye reads as
+brightness, and how much red and blue matter depends on how red the pair already is - so the
+red and blue weights slide with the mean of the two reds while green's stays at four.
+<code>https://www.compuphase.com/cmetric.htm</code>, which the C cites.</p>
+
+<p><strong>Its shifts must be kept rather than turned into division.</strong> <code>((512+rmean)*r*r)&gt;&gt;8</code>
+truncates where a divide by 256 would, and the percentages come out a fraction different if
+it does not.</p>
+
+<p><strong>Alpha takes no part.</strong> Two images differing only in transparency are nought per cent apart,
+checked against a real 3.22.1, and not what a reader of "weighted RGB distance" would assume.</p>
+
+<p><strong>The mean distance is rounded to a whole number of picounits before it is divided</strong>, which
+is the whole reason black against white reads as exactly a hundred per cent. The C says so in
+a comment above the line - "used rounding to have nice 100% when completely different" - and
+without it the answer comes out as 99.9999999999999%, which is true and reads as a mistake.</p>
+
+<p><strong>Only the overlap is compared when the sizes differ</strong>: "If sizes of the input images are not
+same... then only the smaller part is compared!"</p>
+
+<p>For the rectangle form, <strong>the corner is counted from nought</strong> - "Zero based top-left corner",
+says the declaration - because it is a coordinate into a picture rather than a position in a
+series. <strong>A negative size reaches back from the corner</strong>, which is how a caller names a region
+by its far corner: the corner moves by the negative amount and the size becomes positive. A
+corner before the picture starts is brought up to nought and takes that much off the size
+with it.</p>
+
+<p><strong>A rectangle reaching past the right or bottom edge gets a negative width or height rather
+than a clipped one</strong>, because the C subtracts the size a second time where clipping would
+subtract only the corner. Nothing is then compared and the answer is nought per cent - which
+says two pictures are identical when the pixels it was pointed at differ. Rebol's own test
+asserts that nought twice, so it is behaviour rather than an accident to be tidied away.</p>
+
+<p><strong>A rectangle of no pixels at all is a different thing and gets a different answer</strong>:
+dividing nothing by nothing is not a number, and that is what comes back. Nought per cent
+would be tidier and would be a lie, because it claims two pictures were compared and found
+identical when none of them was looked at.</p>
+
+<h2 id="finding-153">153. Appending an alpha to an image leaves a white pixel, and CHANGE lays an image as a shape</h2>
+
+<p><code>t-image.c</code>. <code>QUAD_SKIP</code> turns a pixel index into a byte offset and nothing else about
+navigating an image is special, so APPEND, INSERT, CHANGE and FIND mean on an image what they
+mean on a block.</p>
+
+<p><strong>The height is never set.</strong> It is how many whole rows the pixels make, worked out after
+every change - so three pixels in an image two wide are a row and a spare, and the next pixel
+appended completes the row and lifts the height.</p>
+
+<p><strong>Not every write touches a whole pixel.</strong> A tuple of three is a colour that is wholly
+opaque; a tuple of four carries its own alpha; <strong>a whole number on its own is an alpha and
+reaches nothing else</strong> - <code>Fill_Channel_Line</code> writes that one byte and steps over the other
+three. /ONLY asks for the opposite, a colour with the alpha left as it was.</p>
+
+<p><strong>A run of bytes reads four to a pixel here, which is the other way round from building an
+image.</strong> <code>make image! [1x1 #{FFFFFF}]</code> reads three at a time because the alpha arrives in a
+run of its own; a binary text at an image reads four because there is nowhere else for the
+alpha to come from.</p>
+
+<p><strong>Pixels are refused as a whole if any one of them is not a pixel</strong>, because a half-applied
+APPEND is worse than a refused one. Rebol's own test writes a string at an image and then
+checks the length has not moved.</p>
+
+<p><strong><code>append img 7</code> adds an almost-invisible white pixel, and nothing anywhere decided that.</strong>
+<code>Expand_Series</code>, then <code>CLEAR_IMAGE</code>, then the fill: the C makes room, whitens it, and only
+then writes whichever channels were named. An alpha on its own therefore leaves white behind
+rather than black. It falls out of the order.</p>
+
+<p><strong>CHANGE never lengthens an image.</strong> Its width is fixed, so a longer one would be a different
+shape, and pixels past the end are dropped.</p>
+
+<p><strong>One image text into another is the one thing CHANGE lays down as a shape rather than a
+run.</strong> <code>Copy_Rect_Data</code>: the rectangle's top-left corner goes where the position points and
+each of its rows lands on one row of the target, so what will not fit on a row is dropped
+rather than spilled onto the next.</p>
+
+<ul>
+<li><strong>The step taken afterwards is one pixel, not the size of what was text</strong> -
+<code>index + dup * part</code> with <code>part</code> left at one, because one image is one thing however many
+pixels it carries. <strong>/DUP multiplies that step and nothing else</strong>, so the rectangle goes in
+once however many times it was asked for.</li>
+<li><strong>/PART says how big the rectangle is rather than how many pixels to write</strong>, which is the
+only reading a shape allows: two across and two down is four pixels, and "four" would not
+say which four. <strong>A count given where a shape belongs writes nothing at all</strong> - the C reads
+it into the variable holding how many things were given and leaves the rectangle at nought
+by nought.</li>
+</ul>
+<p><strong>COPY/PART with a shape takes a rectangle out</strong>, clipped to what is left of the row and of
+the picture below it - so a rectangle asked for at the last column comes back one wide, and
+one asked for larger than the picture comes back as the picture.</p>
+
+<p><strong>FIND matches a tuple of three against the colour whatever the alpha</strong>, a tuple of four
+against the alpha too, and a whole number against nothing but the alpha. <strong>/ONLY drops the
+alpha from the comparison even where a tuple of four named one</strong>, which reads oddly until you
+notice what /ONLY means everywhere else: look at the thing itself and not into it. A pixel's
+colour is the thing; its alpha is how much of it shows. <strong>/MATCH asks a different question</strong> -
+whether the pixels <em>at</em> the position are the ones named - so it never looks past where it
+started.</p>
+
+<h2 id="finding-155">155. A gob's five content fields share one slot, and three fields read and write asymmetrically</h2>
+
+<p><code>PD_Gob</code>, <code>Get_GOB_Var</code> and <code>Set_GOB_Var</code>. A word names a field of the gob; a number names a
+child in its pane, counted from where the gob stands.</p>
+
+<p><strong><code>image</code>, <code>draw</code>, <code>text</code>, <code>effect</code> and <code>color</code> share one slot and one type tag</strong>, so writing
+any of them takes away whatever was there, and reading the one it has not got answers none.
+<strong><code>data</code> looks like a sixth and is not</strong> - it has a slot and a tag of its own, which is why a
+gob can carry a draw block and a block of data at the same time. <code>data</code> holds five things,
+each with its own <code>GOBD</code> tag: an object, a binary, an integer, a block or a string.</p>
+
+<p><strong>Three fields break the symmetry between reading and writing.</strong> <code>parent</code> can be read and not
+text, because being in a pane is what sets it. <code>owner</code> can be text and not read, because
+<code>Get_GOB_Var</code> has no case for it. And <code>flags</code> answers a block built from a fixed table, so it
+comes back in the table's order whatever order it was text in.</p>
+
+<p><strong>A gob is the one series where a negative position does not reach behind where it stands.</strong>
+<code>index += Int32(pvs-&gt;select) - 1; if (index &gt;= tail) return PE_NONE;</code> with <code>index</code> unsigned,
+so a zero or a negative count wraps to something enormous and fails that test.</p>
+
+<p><strong>Two arms of <code>Set_GOB_Var</code> have no <code>return FALSE</code> and so accept anything.</strong> A colour that is
+not a tuple, and a flags value that is neither a word nor a block, are quietly ignored - that
+arm ends in a plain <code>break</code> where every other content arm ends in <code>return FALSE</code>. It reads
+like an oversight in the C and it is what a script sees.</p>
+
+<p><strong>A lone number text to <code>offset</code> or <code>size</code> is both halves</strong>:
+<code>pair-&gt;x = pair-&gt;y = (REBD32)VAL_INT64(val)</code>, so <code>size: 7</code> is seven square.</p>
+
+<p><strong>Writing an image also sets the gob's shape</strong>: <code>GOB_W(gob) = VAL_IMAGE_WIDE(val)</code>.</p>
+
+<p><strong>A colour is kept as a pixel, so the alpha a script never wrote is the alpha it reads.</strong>
+<code>Set_Pixel_Tuple</code> writes four bytes and puts 0xFF in the fourth when the tuple was shorter,
+and <code>Set_Tuple_Pixel</code> reads all four back.</p>
+
+<p><strong>Writing <code>pane</code> replaces the children rather than adding to them</strong> -
+<code>if (GOB_PANE(gob)) Clear_Series(GOB_PANE(gob));</code> first. <strong>Writing <code>flags</code> as a block starts
+from nothing</strong> - <code>gob-&gt;flags = 0;</code> before the loop - <strong>where a lone word adds to what is
+there</strong>, and <code>Set_Gob_Flag</code> walks a table of nine and stops at the end, so a word that is not
+a flag does nothing at all.</p>
+
+<p><strong>POKE and CHANGE on a pane insert rather than replace.</strong> The C has the replacing code beside
+it and commented out, so <code>poke g 1 child</code> makes the pane one longer.</p>
+
+<h2 id="finding-157">157. An event is twelve bytes, so reading and writing its fields are not symmetrical</h2>
+
+<p><code>Get_Event_Var</code> and <code>Set_Event_Var</code>. An event is a value cell rather than a container, so
+every field is packed into or unpacked out of twelve bytes, and the places reading and writing
+part company are the interesting ones.</p>
+
+<p><strong><code>e/date</code> is an error and <code>e/data</code> is none.</strong> An unknown name is <code>PE_BAD_SELECT</code>, which is
+<code>invalid-path</code> - so a field the event has not got raises where an empty field it does have
+answers none.</p>
+
+<p><strong><code>port</code> takes a port, an object or none going in, and none means "this belongs to the GUI"
+rather than "nothing".</strong> Coming out it answers whatever the model names: seven models, five
+answers. A GUI event, a callback and a console event each name a field of <code>system/ports</code>; a
+port event and a MIDI event hold the port itself; an object event holds the object; and a
+device event has to reach through an I/O request, which is the host's structure, so it answers
+none.</p>
+
+<p><strong><code>key</code> takes a character or a key word and puts a number in the data field. Coming out, the
+<em>type</em> decides how that number is read</strong> - a character for a key event, a word for a control
+event, and none for anything else - though <strong><code>code</code> hands over the number whatever the type.</strong>
+A character is stored as its codepoint; a key word is stored as its position plus one, shifted
+sixteen bits up, which is what keeps a named key from colliding with a character.</p>
+
+<p><strong>Writing <code>key</code> sets the model and may set the type before it looks at the value.</strong>
+<code>VAL_EVENT_MODEL(value) = EVM_GUI; if(!VAL_EVENT_TYPE(value)) VAL_EVENT_TYPE(value) = EVT_KEY;</code>
+run first, so a key of the wrong datatype is refused <strong>after two fields have already changed</strong> -
+visible to a caller that catches the error and carries on.</p>
+
+<p><strong><code>flags</code> can be read and not text</strong>: nothing in <code>Set_Event_Var</code> touches them, because they
+say what a window system observed. <strong><code>data</code> is the same, and its two guards mean a script
+always reads none for it</strong> - <code>if (!GET_FLAG(..., EVF_HAS_DATA)) goto is_none;</code> and the type
+must be <code>drop-file</code>, and nothing in <code>Set_Event_Var</code> raises HAS_DATA. That is the answer rather
+than a gap.</p>
+
+<p><strong><code>window</code>/<code>gob</code> is guarded three times</strong>: the model must be GUI, the HAS_DATA flag must be
+down (a dropped file uses the same slot for a string), and there must be something in the slot.</p>
+
+<p><strong>An offset out of range raises rather than truncating.</strong>
+<code>if (fabs(f) &gt; (REBD32)(0x7FFF)) { ... Trap_Range(DS_TOP); }</code> - a coordinate a window system
+could not have produced is a mistake in the caller, and a truncated one would be a click in
+the wrong place.</p>
+
+<p><strong>A type word the catalogue has not got is <code>invalid-arg</code>, not <code>bad-field-set</code>.</strong> <code>Trap_Arg(val)</code>
+raises from inside the setter, so it is the same error either way in - where something that is
+not a word at all is a plain <code>return FALSE</code> and becomes the caller's error.</p>
+
+<p><strong><code>make event! [port:]</code> works and <code>make event! [type:]</code> fails.</strong> <code>Set_Event_Vars</code> walks the
+spec in pairs and reads a set-word with nothing after it as none -
+<code>if (IS_END(val)) val = NONE_VALUE;</code> - which is the opposite of what a gob does with the same
+shape. None is a legal port and not a legal type.</p>
+
+<p><strong><code>make some-event [offset: 0x0]</code> is not a copy of that event with an offset.</strong> MAKE and TO are
+one arm: an event alone answers that very event, and anything with a block starts from a
+<strong>cleared</strong> event and fills it. It is the one thing about this the name gets wrong.</p>
+
+<h2 id="finding-165">165. A hue is a byte, not a degree, and a negative one wraps</h2>
+
+<p>The colour arithmetic of <code>n-image.c</code> and <code>t-image.c</code>. Every one of these is a formula over
+three or six bytes, and a formula that is one off is a colour that fails a comparison and
+nothing else - so each has to be the C's arithmetic exactly, including where it truncates
+rather than rounds and where it does the reverse.</p>
+
+<p><strong>Hue, saturation and value live in the same three bytes as red, green and blue.</strong> <code>REBCLR</code>
+aliases them, so <strong>a hue is a byte rather than a degree</strong>. The C's comment says why: "255
+because we have just one byte! Else it should be 360!". Six sectors over 255 values is lossy,
+<strong>and the round trip only survives for colours that land on a sector boundary.</strong></p>
+
+<p><strong>The hue is cast to a byte, so a negative hue wraps rather than clamping.</strong> That wrap is the
+behaviour: red with more blue than green has a hue near 255. The value is the largest part,
+the saturation is how far the smallest falls below it, and the hue is which part is largest
+plus how far the other two lean, at 42.5 a sector.</p>
+
+<p><strong><code>Grayscale</code> is <code>(r + g + b) / 3</code>, integer division and all.</strong> <strong><code>Luminosity</code> is BT.709 by
+default and BT.601 under /LUMA, cast to a byte rather than rounded, so it truncates.</strong></p>
+
+<p><strong><code>weighted_rgb_color_distance</code> is a perception distance, not a Euclidean one.</strong> Green is
+weighted four flat while red and blue are weighted by the mean red of the two colours, which
+is what makes two greens further apart than two blues of the same numeric difference.</p>
+
+<p><strong>TINT is text as two cases rather than one interpolation</strong>, because the C is
+<code>(r1 &gt;= r2) ? r2 + ((r1 - r2) * amount1) : r1 + ((r2 - r1) * amount0)</code>. The two agree at every
+amount; following the C keeps the rounding in the same place.</p>
+
+<p><strong>HSV to RGB takes no arithmetic at all when the saturation is zero</strong> - that is the C's first
+branch, and the answer is a grey.</p>
+
+<h2 id="finding-207">207. A gob's position is an unsigned count, and stepping back past the head wraps</h2>
+
+<p>Every other series stops at its head. <code>VAL_GOB_INDEX</code> is a <code>REBCNT</code> and no arm
+of the C guards the arithmetic, so a gob's position runs off both ends:</p>
+
+<pre>&gt;&gt; g: make gob! []  append g make gob! 1x1   ; three children
+&gt;&gt; index? skip g -2
+== 4294967295
+&gt;&gt; index? skip g -1
+== 0
+&gt;&gt; index? skip g 5
+== 6</pre>
+
+<p>INDEX? adds one in the same width, which is why stepping back one answers zero
+rather than the largest number: the wrap happens twice.</p>
+
+<p><strong>The arms that then read or write a child clamp to the pane, and a wrapped
+position is a huge number rather than a small one, so it clamps to the TAIL.</strong>
+That is the whole of why MOVE works backwards. MOVE is <code>take/part source length</code> and then <code>insert (skip source offset) part</code>, so <code>move g -1</code> takes the
+child off the front and inserts it at a position that resolves to the back.</p>
+
+<p>Reproduced rather than corrected. Rebol's own gob-test asserts the arrangement
+MOVE leaves, and an implementation that clamped at the head -- which is what a
+series does and what JEBOL did -- answers a different pane for the same two
+lines.</p>
+
+<h2 id="finding-212">212. DRAW is declared twice and implemented nowhere the build can reach</h2>
+
+<p><code>src/boot/draw.reb</code> declares 37 command words with their arguments and
+docstrings. <code>src/mezz/dial-draw.reb</code> declares the same commands again as the
+table DELECT actually reads. <strong>The two do not agree, and the second is the one
+that decides.</strong></p>
+
+<p>Three words are documented in the first and absent from the second, so writing
+any of them makes the whole command fail to read -- in a real Rebol as much as
+here:</p>
+
+<table>
+<thead>
+<tr>
+<th>Written</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>spline 20 opened ...</code></td>
+<td><code>opened</code> is in no table; the command is skipped</td>
+</tr>
+<tr>
+<td><code>image-filter nearest resize 1</code></td>
+<td><code>resize</code> likewise</td>
+</tr>
+<tr>
+<td><code>image-options</code>, <code>image-pattern</code></td>
+<td>whole commands with no table entry at all</td>
+</tr>
+</tbody></table>
+<p><code>draw.reb</code> documents "OPENED or CLOSED" for SPLINE and ARC and
+"RESIZE(low, faster) or RESAMPLE(high, slower)" for IMAGE-FILTER. The C only
+ever tests for <code>DW_CLOSED</code> and <code>DW_RESAMPLE</code>, so the other half of each pair
+was decorative from the start.</p>
+
+<p><strong>And there is no implementation to port.</strong> <code>make/rebol3.nest</code> lists
+<code>%core/n-draw.c</code> with the comment <code>;old source</code>, and that file does not exist
+in the checkout. <code>n-graphics.c</code> does exist, is excluded from the build for the
+same reason, and its <code>REBNATIVE(draw)</code> is five lines that call
+<code>OS_DRAW_IMAGE</code>. The only dispatcher in the tree is
+<code>src/os/win32/host-draw.c</code> -- 693 lines, Windows only, reading each command's
+arguments and calling an AGG that is not vendored.</p>
+
+<p>So <code>value? 'draw</code> is <strong>false</strong> on a Rebol built from this checkout, and so is
+<code>value? 'effect</code>. A stock 3.22.5 on macOS or Linux draws nothing at all, no
+assertion in the 10,144 mentions the dialect, and there is no picture anywhere
+to compare a port against. The arguments are recoverable from that Windows C;
+the pixels are recoverable from nothing.</p>
+
+<h2 id="finding-219">219. The screen commands cannot be swept against r3-head, and INIT-TOP-WINDOW answers unset</h2>
+
+<p><strong>r3-head has no view host.</strong> <code>make/rebol3.nest</code> builds <code>host-files-view</code>
+on Windows only (<code>include-view: [ ; currently only on Windows!</code>), so a macOS
+r3-head answers <code>#(unset!)</code> for <code>:show</code>, <code>:gui-metric</code> and
+<code>:init-top-window</code>. The authority for these three is the C instead:
+<code>boot/window.reb</code> for what each takes, and <code>os/win32/host-window.c</code> and
+<code>os/posix/host-window.c</code> for what each does.</p>
+
+<p><strong>The declarations agree.</strong> <code>init-top-window</code> takes <code>gob [gob!]</code>, <code>show</code>
+takes <code>gob [gob! none! block!]</code>, and <code>gui-metric</code> takes <code>keyword [word!]</code>,
+<code>/set val</code> with no type and <code>/display idx [integer!]</code>. The C reads the
+display index from frame slot 5 whether or not <code>/set</code> is also given.</p>
+
+<p><strong>INIT-TOP-WINDOW answers unset.</strong> The Windows host breaks out of the
+command's case and returns <code>RXR_UNSET</code> at the foot of <code>RXD_Window</code>. The posix
+host's copy has that return commented out and falls off the end of the
+function, so it has no defined answer. JEBOL answered <code>none</code>; it now answers
+unset, following the Windows host. Nothing in the library reads the answer.</p>
+
+<p><strong>SHOW answers its argument.</strong> Both hosts return <code>RXR_VALUE</code> without
+touching the slot, so a gob, <code>none</code> and a block all come back unchanged, and
+only a gob reaches <code>OS_Show_Gob</code>.</p>
+
+<p><strong>Neither host handles GUI-METRIC's last four words.</strong> <code>boot/window.reb</code> hands
+both hosts <code>restore</code>, <code>minimize</code>, <code>maximize</code> and <code>activate</code> after the twelve
+metrics, and both <code>CMD_WINDOW_GUI_METRIC</code> switches end in <code>default: return RXR_BAD_ARGS</code>, which is <code>command-fail</code>. Neither ever reads <code>val</code>, with or
+without <code>/set</code>, and nothing in the library calls <code>/set</code>. What a window says
+about its state is in <code>os/win32/host-event.c</code>, <code>WM_SIZE</code>: <code>minimize</code> alone
+when it is minimised (the size is left alone), and <code>resize</code> followed by
+<code>maximize</code> or <code>restore</code> otherwise, after writing <code>gob-&gt;size</code>; <code>WM_MOVE</code>
+writes <code>gob-&gt;offset</code>. Nothing is queued for activation. JEBOL's answer is
+decision <a href="../decisions/screens.html#decision-72">72</a>.</p>
+
+<p><strong>3.22 builds no DRAW and no effect.</strong> <code>host-draw.c</code> and <code>host-effect.c</code> are
+in <code>src/os/</code> and in no list in <code>make/rebol3.nest</code>, and the <code>FX_*</code> routines
+<code>host-effect.c</code> calls are not in the tree at all. So no 3.22 build paints a
+draw block, and nothing in the tree paints an effect. JEBOL refuses DRAW's
+<code>effect</code> with <code>feature-na</code> at SHOW and <code>to image!</code> (decision <a href="../decisions/screens.html#decision-72">72</a>); painting it
+is goal 16, a port from REBOL 2.</p>
+
+<h2 id="finding-232">232. No R3 has ever painted DRAW's <code>effect</code></h2>
+
+<p><code>dial-draw.reb</code> lists <code>effect: [pair! pair! block!]</code> and DELECT reads it, and
+in every R3 that is where it ends. In R3 A110, Carl's host kit of
+1-Nov-2010 (<code>github.com/carls/R3A110</code>), <code>agg_graphics::agg_effect</code> records the
+command as a path attribute, and the case that would apply it, <code>RT_EFFECT</code> in
+<code>agg_graphics.cpp</code>, sits under <code>#ifdef TEMP_REMOVED</code>. The 31 routines it would
+have called, <code>fx_add</code> to <code>fx_tint</code>, are in that tree's <code>agg_effects.cpp</code> and in
+no file of the 3.22 checkout. In 3.22 the win32 host builds <code>sys-d2d.cpp</code> and
+<code>host-compositor.c</code> and neither <code>host-draw.c</code> nor <code>host-effect.c</code>, and the
+compositor's cases for <code>GOBT_DRAW</code> and <code>GOBT_EFFECT</code> are both "not
+implemented". The <code>effect</code> native in <code>n-graphics.c</code> is declared nowhere, so
+<code>value? 'effect</code> is false, and a gob given <code>effect: [...]</code> keeps the block and
+paints nothing. JEBOL does all three the same way, and
+<code>AnEffectPaintsNothingAsInEveryR3FromTheSourceTest</code> pins them.</p>
+
+<h2 id="finding-247">247. <code>change/part</code> on an image with a count changes nothing</h2>
+
+<p><code>change/part target other 2</code> on an image moves the position by two and changes
+no colour. The image arm of <code>CHANGE</code> reads an integer <code>/part</code> into the variable
+that counts what was given and leaves the rectangle's width and height at
+nought, so the copy returns before writing a pixel. Only a pair, a shape, says
+how much to write. JEBOL copies it (owner's answer), as
+<code>PartAsACountOnAnImageWritesNothing</code>. <code>ImageAsASeriesFromTheSourceTest</code>.</p>
+
+<h2 id="finding-250">250. R3's window reads only the vertical wheel</h2>
+
+<p><code>host-event.c</code> handles <code>WM_MOUSEWHEEL</code> and nothing else of the wheel's:
+<code>WM_MOUSEHWHEEL</code>, a sideways scroll or a tilted wheel, falls through to the
+default and posts no event. Shift held over the vertical wheel is a
+<code>scroll-line</code>, because the page test reads only <code>MK_CONTROL</code>. Java hands a
+window a sideways scroll three ways: Windows and macOS as a wheel turn with
+Shift held, and X11 as a press of buttons four and five, since its toolkit
+counts only X's buttons four and five as the wheel and numbers the rest from
+four (<code>XWindow.handleButtonPressRelease</code>), so the mouse's back and forward
+buttons are six and seven there. JEBOL posts nothing for any of them
+(<code>ASidewaysTurnInAWindowPostsNothing</code>), which costs Shift and the wheel its
+line on Windows and macOS (<a href="../standing.html">Where the port stands</a>).
+<code>WheelScrollingTest</code>, <code>TheBrowsersBackAndForwardKeysTest</code>,
+<code>AWindowsHistoryAndItsCloseTest</code>, <code>TurningAWheelSidewaysInAWindowEndToEndTest</code>.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

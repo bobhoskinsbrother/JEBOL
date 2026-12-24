@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reloading as you write · JEBOL</title>
+<link rel="stylesheet" href="../assets/material.css">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Reloading as you write</h1>
+
+<p><code>jebol-dev.jar</code> runs an app and starts it again each time you save one of its files. It is in <code>lib/</code>, beside <code>jebol-full.jar</code>, and needs that jar beside it.</p>
+
+<h2 id="run">Running an app</h2>
+
+<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --screen=window my-app/
+java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --screen=web my-app/
+java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
+
+<p>Give it a folder or a script, and any of <a href="../start/running.html#switches">jebol's switches</a> before it. What follows the folder or script is passed to the script. Some switches are its own, and come first:</p>
+
+<table>
+<tr><td><code>--port number</code></td><td>serves the app on this port, instead of any free one</td></tr>
+<tr><td><code>--serve</code></td><td>serves the app and runs nothing. Run it with <code>jebol</code> and the address printed</td></tr>
+<tr><td><code>--debug-port number</code></td><td>lets an editor connect and <a href="../debugging/index.html">debug the app</a></td></tr>
+</table>
+
+<h2 id="run-app">With the build tools</h2>
+
+<p>An app that is built with the <a href="packaging.html">build tools</a> has a task for it, and needs no jar of its own:</p>
+
+<pre class="language-bash">./gradlew runApp         # in windows
+./gradlew runApp --web   # in the browser
+./gradlew runApp --android   # on a phone</pre>
+
+<p>The app runs with the product and extensions its <code>app.reb</code> names. What it writes goes in <code>build/jebol/run/files</code>, not among its own files. <code>--port 4400</code>, <code>--screen=web</code> and <code>--debug-port 4711</code> do what they do above.</p>
+
+<h2 id="web">In the browser</h2>
+
+<p><code>--screen=web</code> runs the app here and only shows it on a page. To run it in the browser itself, as its website does, use <code>runApp --web</code> and open the address it prints. Without the build tools, name the site <code>packageWeb</code> made:</p>
+
+<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --site build/jebol/web/site my-app/</pre>
+
+<p>To debug it there, add <a href="../debugging/index.html#web"><code>--debug-port</code></a>.</p>
+
+<p>The page is the site's and the files are the ones in the app's folder. On each save the page loads again and the app starts from the beginning.</p>
+
+<ul>
+<li>A script that does not load is shown in the browser's console as well as the terminal, and the page carries on.</li>
+<li>A new file in the app's folder loads the page again too.</li>
+<li>A page with unsaved work loads again without asking.</li>
+<li>Files the app wrote are kept in the browser, and are read instead of the app's own files of the same name. The browser keeps them by address, so give <code>--port</code> to have them the next time you run the command.</li>
+<li>After a change to <code>app.reb</code>, stop and run <code>runApp --web</code> again.</li>
+</ul>
+
+<h2 id="phone">On an Android phone</h2>
+
+<p>Turn on <a href="https://developer.android.com/studio/debug/dev-options">USB debugging</a> on the phone, plug it in, and run:</p>
+
+<pre class="language-bash">./gradlew runApp --android</pre>
+
+<p>This makes the app's debug package, installs it and opens it. An emulator works the same way. With more than one attached, name one with <code>--device</code> and the serial number <code>adb devices</code> lists.</p>
+
+<ul>
+<li>On each save the phone fetches the files that changed and starts the app again, over the copy that is running. What the app has saved on the phone is kept.</li>
+<li>What the app prints is shown in the terminal, and so are its errors.</li>
+<li>A script that does not load is shown on the phone too, and the app carries on.</li>
+<li>The app comes to the front on each save, and is opened if you had closed it.</li>
+<li>Alarms and scheduled jobs that fire while the app is closed run the files it last fetched.</li>
+<li>If the phone is unplugged the app runs on. When it is plugged in again, saves made in between are fetched.</li>
+<li>After a change to <code>app.reb</code>, stop and run <code>runApp --android</code> again.</li>
+</ul>
+
+<p>The app stays installed when you stop. Opened from its icon, it runs the files its package was made with.</p>
+
+<p>If the app on the phone was signed with another key, Android refuses the new package. Uninstalling the app lets it in, and deletes what the app has saved.</p>
+
+<p>Without the build tools, name the debug package <code>packageAndroid</code> made. The Android SDK's <code>adb</code> has to be there: it is looked for in <code>ANDROID_HOME</code>, then where Android Studio puts it.</p>
+
+<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --android notes-debug.apk my-app/</pre>
+
+<h2 id="ios">In the iOS simulator</h2>
+
+<p>On a Mac with Xcode, open a simulator, and run:</p>
+
+<pre class="language-bash">./gradlew runApp --ios</pre>
+
+<p>This makes the app for the simulator, installs it and opens it. With more than one simulator open, name one with <code>--device</code> and its name, such as <code>"iPhone 17"</code>.</p>
+
+<ul>
+<li>On each save the simulator fetches the files that changed and starts the app again, over the copy that is running. What the app has saved is kept.</li>
+<li>What the app prints is shown in the terminal, and so are its errors.</li>
+<li>A script that does not load is shown in the simulator too, and the app carries on.</li>
+<li>The app comes to the front on each save, and is opened if you had closed it.</li>
+<li>After a change to <code>app.reb</code>, stop and run <code>runApp --ios</code> again.</li>
+</ul>
+
+<p>The app closes when you stop, and stays installed. Opened from its icon or a notification, it runs the files it was made with.</p>
+
+<p>To debug it there, add <a href="../debugging/index.html#simulator"><code>--debug-port</code></a>.</p>
+
+<p>Without the build tools, name the app <code>packageIos</code> made:</p>
+
+<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --ios notes-debug.app my-app/</pre>
+
+<h2 id="reload">What a save does</h2>
+
+<ul>
+<li>The app starts from the beginning. Nothing it held in memory is kept. Its files, sockets, tasks and database connections are closed first.</li>
+<li>Its windows stay where they are, and the new run shows in them. With <code>--screen=web</code> the page stays open.</li>
+<li>A script that does not load changes nothing. Its error is printed, and the app you were running carries on until you save a version that loads.</li>
+<li>Every file the app has used is watched: its scripts, and the images, data and other files it read. A file it has not used is not, and neither is one it wrote.</li>
+</ul>
+
+<p>An app that stops at an error, or ends without showing a window, is started again by the next save. Closing the app's last window ends the session, and so does Ctrl-C.</p>
+
+<p>On Linux and Windows a save is noticed at once. On a Mac it takes about two seconds. Linux limits how many folders one person's programs can watch, and an editor with a large project open can use them all: a save is then noticed within about a second.</p>
+
+<p>A run waiting for <code>call/wait</code> ends when that program does, so a save has to wait for it too.</p>
+
+<h2 id="served">What is served</h2>
+
+<p>The app is served over http on <code>127.0.0.1</code>, so other machines cannot read it. Other people logged in to the same machine can, while it runs. Hidden files, <code>.env</code> and signing keys are not served.</p>
+
+<p>A phone reads it through <code>adb</code>, so nothing is opened on your network. Other apps on that phone can read it too while it runs, as they can read any app's package.</p>
+
+<p>The app runs from that address, so it finds its files as <a href="../start/running.html#urls">a script from a url</a> does. What it writes is saved in the folder you ran the command from.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../assets/guide-menu.js"></script>
+<script src="../assets/pages.js"></script>
+</body>
+</html>

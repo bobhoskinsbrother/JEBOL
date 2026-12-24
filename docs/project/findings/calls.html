@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calls, control flow and errors · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Calls, control flow and errors</h1>
+
+<h2 id="finding-15">15. An unnamed CATCH is not a catch-all</h2>
+
+<pre class="language-rebol">print [mold catch [throw/name 5 'foo]]              ; does not catch
+print [mold catch/name [throw/name 5 'foo] 'bar]    ; does not catch
+print [mold catch/all [throw/name 5 'foo]]          ; 5</pre>
+
+<p>Strict in both directions, which is what makes naming worth anything: a
+throw addressed to an outer handler travels past an inner one that was not
+expecting it.</p>
+
+<p><code>try/all</code> is the counterpart on the error side - it widens TRY to catch
+throws, breaks and returns as well, turning each into an error value whose
+type is <code>Throw</code>. That category is the one not numbered in hundreds:
+<code>try/all [throw 5]</code> has code 2.</p>
+
+<h2 id="finding-16">16. A plain BREAK leaves the loop answering unset</h2>
+
+<p>Not none. <code>break/return none</code> is a thing a script can write, and the two
+must stay distinguishable.</p>
+
+<pre class="language-rebol">print [mold repeat i 3 [break]]              ; #(unset)
+print [mold repeat i 3 [break/return none]]  ; _</pre>
+
+<h2 id="finding-46">46. COMPOSE/DEEP copies a path whole, and sharing one is invisible until something binds it</h2>
+
+<p><code>else { DS_PUSH(value); if (ANY_BLOCK(value)) VAL_SERIES(DS_TOP) = Copy_Block(...); }</code>.
+A block and a map are rebuilt, because that is what descending into them means; a
+path and the rest of the any-block family are <em>copied</em>, so two composes of one
+template share nothing.</p>
+
+<p>The sharing shows only once something binds one of the answers, and then it reaches
+into the other. Two functions made from one template through
+<code>compose/deep [print a/1 (c)]</code> shared the path, so binding the second one's body
+unbound the first one's argument.</p>
+
+<p>A paren producing a block has its contents spliced in rather than the block itself,
+which is what makes COMPOSE useful for building a block out of pieces. In a map,
+splicing is always suppressed and keys are pushed raw.</p>
+
+<h2 id="finding-52">52. APPLY reads its block against the function's words in order, not by name</h2>
+
+<p>A word takes the next value as its argument, and a <strong>refinement</strong> takes the next
+value as a <em>logic</em> saying whether it is used. A refinement's arguments are read
+whether or not it was asked for, so nothing after them shifts:
+<code>apply :copy [[1 2 3] false 3]</code> reads the 3 into /part's slot and ignores it.
+Values run out rather than being an error - what is left is none, and a refinement
+nobody mentioned is not asked for.</p>
+
+<p>The matching is <strong>positional</strong>, not by name. Rebol's declared parameter names and a
+port's registered ones are not always the same word - UPPERCASE takes <code>string</code>
+there and <code>text</code> here - so matching on the name hands every one of those a none.
+Taking the first N positionally and ignoring the refinements is the other failure:
+<code>apply :copy [[1 2 3 4 5] true 3]</code> then answers the whole series with no error.</p>
+
+<p>WORDS-OF keeps the words in the order the spec wrote them, which is the whole
+reason the spec is read rather than rebuilt: <code>/part range /only /dup count</code> cannot
+be recovered from a set of refinement names and a list of parameters. A parameter
+keeps the <strong>sigil</strong> it was declared with, because the sigil is how it takes its
+argument - <code>words-of :++</code> is <code>['word]</code>, and a plain <code>word</code> there would say the
+argument is evaluated when it is not.</p>
+
+<p>The datatype tests are generated rather than declared, so they appear in none of
+the declaration files and all read identically:
+<code>["Returns TRUE if it is this type." value [any-type!]]</code>.</p>
+
+<h2 id="finding-53">53. DO of a file is not text in C either</h2>
+
+<p><code>n-control.c</code> sends <code>REB_FILE</code>, <code>REB_URL</code>, <code>REB_STRING</code> and <code>REB_BINARY</code> to
+<code>Do_Sys_Func(SYS_CTX_DO_P, ...)</code>, which is <code>sys/do*</code> in the borrowed
+<code>sys-base.reb</code>. It loads the file with its header, runs its NEEDS, interns it, and
+evaluates it with the working directory moved to the file's own and put back
+afterwards.</p>
+
+<p>Only the two name-like types go there. A string and a binary keep their own routes:
+a string is <em>source</em> rather than a script, and reaching <code>do*</code> with one would give
+it a header and a NEEDS pass it has never had. Without the split a file matches the
+string case - a file <em>is</em> one - and the file's own name is evaluated as source, so
+<code>do %units/files/unset.r3</code> raises <code>no-value</code> on the word <code>units</code>.</p>
+
+<h2 id="finding-58">58. IF, UNLESS and EITHER take any value as a branch, and only a block means "do this"</h2>
+
+<p><code>if (IS_BLOCK(D_ARG(2)) &amp;&amp; !D_REF(3)) { DO_BLK(...); } else return R_ARG2;</code>. That is
+what lets <code>if false "text"</code> stand where a value is wanted, and why
+<code>reduce [{abc} if false {def} {ghi}]</code> is three items rather than an error about a
+string where a block was expected.</p>
+
+<p><strong>REDUCE/NO-SET keeps the set-word and reduces only what follows it</strong>, assigning
+nothing: <code>[x: 1 + 2]</code> becomes <code>[x: 3]</code>. Plain REDUCE performs the assignment and
+drops the set-word, leaving <code>[3]</code>.</p>
+
+<p><strong><code>remove/key</code> only matches an odd place.</strong> <code>remove/key [a b b c] 'c</code> finds nothing -
+the c there is a value; <code>'b</code> finds the pair at the third place and leaves <code>[a b]</code>.
+The key is matched exactly, so <code>'B</code> does not find <code>b</code>, which is the one place a word
+does not fold case.</p>
+
+<p><strong>PROTECT/HIDE/WORDS takes a block of bound words</strong>, not bare ones. The words carry
+their own bindings, so the block says which context as well as which names. That is
+how a module hides the fields its body marked HIDDEN -
+<code>if block? hidden [protect/hide/words hidden]</code> in <code>sys-base.reb</code>. Refusing anything
+but a bare word makes every module with a HIDDEN in it fail to build.</p>
+
+<h2 id="finding-75">75. EVOKE's chants are assembled by the preprocessor, and a release build refuses six</h2>
+
+<p>All six watch chants sit inside <code>#ifdef DEBUG</code>, and the <code>#else</code> gives them one line
+between them: <code>Trap0(RE_FEATURE_NA)</code>. So a released 3.22.1 refuses them by name
+rather than pretending to have done something, and the help text a release build
+prints lists <code>stack-size</code> and the two numbered checks and not the watch chants.</p>
+
+<p><code>stack-size</code> takes the value after it. The C steps over it without counting it, and
+then reads one value past the end of the block - the stepping is the behaviour and
+the overrun is not.</p>
+
+<p><strong>Nine of <code>system/standard/stats</code>' thirteen fields name Rebol's own series pool</strong> -
+series-made, series-freed, series-expanded, series-bytes, series-recycled,
+made-blocks, made-objects, recycles, collisions - and a JVM port has no such pool.
+Zero there is the absence of a figure, and it reads the same as one, which is worth
+knowing before trusting a profile taken from it.</p>
+
+<p><strong><code>system/version</code> is the REBOL version, not the port's own.</strong> A script reads it to
+decide which of the language's features it may use, and <code>struct-test.r3</code> wraps all
+188 of its assertions in <code>if system/version &gt;= 3.19.1</code>. Answering a number below
+every guard in the suite makes those blocks skip, which reads as a passing file that
+ran nothing.</p>
+
+<p><strong>TO OBJECT! is not MAKE OBJECT! and takes only an error.</strong> An error is an object
+with eight fields, and this is how a script reaches them without the error being an
+error any more. Everything else is bad-make-arg - <code>Trap_Make(type, arg)</code> is the line
+the branch falls to, with nothing above it but the error case.</p>
+
+<p><strong>TO MODULE! evaluates neither half</strong>, unlike MAKE MODULE!, which is why the block is
+text with REDUCE at the call site. An empty block or a non-block is bad-make-arg;
+a block whose first two values are not both objects is invalid-arg.</p>
+
+<h2 id="finding-77">77. An operator takes exactly two arguments, counted up to the first refinement</h2>
+
+<p><code>if (IS_REFINEMENT(args)) break;</code> is the C's own loop. What follows a refinement is
+only ever supplied by a call that named it, and an operator has no way to name one -
+so a function of two taking refinements after them can be made into one, and
+<code>(abs a - b) &lt;= (abs a * 0.01)</code> with a <code>/p</code> nobody uses is a fair operator. One
+argument or three is refused.</p>
+
+<p>A function or an action given to MAKE OP! is taken as it stands, <strong>sharing</strong> its
+spec, its body and its arguments rather than being copied. The only thing the
+operator adds is where its first argument comes from.</p>
+
+<p><strong><code>make :f [...]</code> reads up to two things, either of which may be left out.</strong> Four
+shapes and one rule - take what was given, keep what was not:</p>
+
+<ul>
+<li><code>make :f []</code> is a copy, both halves kept.</li>
+<li><code>make :f [[x]]</code> is a new interface over the same body.</li>
+<li><code>make :f [[x] [y]]</code> is a new function that happens to have been text beside an
+old one.</li>
+<li><code>make :f [* [y]]</code> is a new body under the same interface, and the star is what says
+"this half stays".</li>
+</ul>
+<p>The body is bound to whichever arguments the <em>new</em> specification declares, which is
+what the second shape is for. A word that was an argument and no longer is falls back
+to what it meant outside: Rebol's own test makes a function whose body reads <code>a</code>,
+gives it a specification without one, and reads the <code>a</code> that was already there.</p>
+
+<p>The <code>*</code> is the multiplication operator's own word used as a placeholder, which reads
+oddly and is unambiguous - nothing else could be meant by a bare star where a block
+of arguments belongs.</p>
+
+<h2 id="finding-98">98. ASSERT and ASSERT/TYPE are two functions under one name</h2>
+
+<p>Plain ASSERT evaluates the block and refuses a false result; /TYPE reads the block as
+<strong>pairs</strong> and never evaluates it as code. The C splits on the refinement before it
+looks at the block at all. Declaring /TYPE and ignoring it makes
+<code>assert/type [x string!]</code> evaluate <code>x string!</code>, see a datatype at the end and pass -
+and every caller of it is then unguarded, MAKE-MODULE*'s header check among them:
+eight fields it is supposed to reject and does not.</p>
+
+<p><strong>Plain ASSERT checks every expression, not just the last.</strong>
+<code>while (index &lt; SERIES_TAIL(block)) { index = Do_Next(...); if (IS_FALSE(ds)) ... }</code> -
+so <code>assert [true 1 + 3 = 2 true]</code> fails on the middle expression where evaluating the
+whole block and reading its value passes on the last. What it complains with is <strong>the
+block itself</strong>, copied from the position it started at, so a script can read back what
+did not hold.</p>
+
+<p><code>Is_Of_Type</code> accepts four spellings - a datatype, a word, a block of either, or a
+typeset.</p>
+
+<h2 id="finding-122">122. <code>do 'f</code> calls F and <code>do [f]</code> answers it</h2>
+
+<p><code>VAL_SET_OPT(value, OPTS_REVAL)</code> is set on four of DO's arms and not the rest: a
+function value handed over directly, a path, a word, and a get-word. So <code>do 'f</code> calls
+F taking its arguments from after the DO, while <code>do [f]</code> evaluates the block and
+answers whatever came out - even when that is a function value. It is the whole of why
+<code>do 'a</code> where A is a function of no arguments answers "OK" and not the function.</p>
+
+<p><strong>A call no word named clears the name first</strong>: <code>if (!word) word = ROOT_NONAME;</code>, and
+STACK/WORD answers none for such a frame. Left as it was, the frame reports whichever
+word was called before it.</p>
+
+<p><strong>A misspelled refinement must raise, in a REBOL function as much as in a native.</strong>
+Needing no <em>lookup</em> is not needing no <em>check</em>: a refinement that is not one of a
+function's parameters is not a parameter it can fill. Letting those run quietly gives
+<code>f/nope 1</code> answering 1 and <code>pad/left "ab" 5</code> padding on the right - and that is every
+function in the borrowed library and every function a script writes. (A native with
+refinements is genuinely a different native - <code>copy/part</code> takes two arguments where
+<code>copy</code> takes one - so the refined form is looked up by its own name.)</p>
+
+<h2 id="finding-124">124. A closure's body is copied and bound per call; a function's is bound once</h2>
+
+<p>A function's body words are bound to its declared words <strong>once, when the function is
+made</strong>, so the outermost call is what turns them from naming nothing into naming a
+slot. An inner call points the frame above it at its own, which is how a recursion
+reads the innermost values without anything walking the chain at each word - the C
+does walk it, <code>while (frame != VAL_WORD_FRAME(DSF_WORD(dsf))) dsf = PRIOR_DSF(dsf);</code>
+in <code>Get_Var</code>.</p>
+
+<p>A <strong>closure's</strong> frame outlives the call that made it, so its words cannot be bound to
+a context that is lent and handed back. Copying per call is what keeps the names of a
+call alive after it.</p>
+
+<p>A function's locals context is a child of the one the function was <strong>defined</strong> in, so
+a word the function does not name falls through to where it was text rather than to
+where it was called. That is what makes a function mean the same thing wherever it is
+passed.</p>
+
+<p><strong>A call's name is read back out of the block rather than threaded through</strong>, because
+the name is a fact about the call <em>site</em> and not about the function: the same function
+reached through two words is two names, and an anonymous one has none.</p>
+
+<p><strong>MAKE OP! wraps whatever it was given</strong>, so an operator made at runtime dispatches to
+an ordinary REBOL function - the only difference from a native-backed one is where the
+first argument came from, and that is decided before the dispatch.</p>
+
+<h2 id="finding-127">127. APPLY's refinements hold logic, never the value passed for them</h2>
+
+<pre>if (IS_REFINEMENT(args)) {
+    if (IS_FALSE(val)) {
+        SET_NONE(val);
+        while (TRUE) {          // and none out the args that follow
+            val++; args++;
+            if (IS_END(args) || IS_REFINEMENT(args)) break;
+            SET_NONE(val);
+        }
+        continue;
+    }
+    SET_TRUE(val);
+}</pre>
+
+<p>A refinement that is <strong>off makes its own arguments none</strong>. An ordinary argument nobody
+supplied holds <strong>unset</strong>, which is a value the body can test - and giving an unsupplied
+refinement unset instead is what stops Rebol's IMPORT: LOAD opens with
+<code>assert/type [local none!]</code>, and <code>/local</code> then reads unset.</p>
+
+<p><strong>A call rebinds a function's own names and nothing else</strong> - its arguments, its
+refinements and its locals. Every other word in the body keeps the binding it was
+text with.</p>
+
+<h2 id="finding-150">150. DELECT places arguments by type, not by order, and four of its rules are the opposite guess</h2>
+
+<p><code>u-dialect.c</code>. DRAW, EFFECT, TEXT and REBCODE are all read this way, because
+<code>system/dialects</code> holds one object per dialect and each object's fields are its commands.
+Writing a reader for DRAW alone would have been writing the first of four.</p>
+
+<p><strong>A command declares the types of its arguments rather than their order</strong>, and each argument
+goes to whichever slot will take it. <code>cmd 3 a@b</code> answers <code>[cmd a@b 3]</code> - neither argument
+moved to where it was text, both went to where they fit. That is what lets a dialect read
+as a description rather than as a call.</p>
+
+<p>Four rules are the opposite of the obvious guess, and every one was settled against a real
+3.22.1 rather than reasoned about:</p>
+
+<ul>
+<li><strong>The dialect's first field is its default command whatever it is named.</strong> The C reads
+<code>FRM_WORD_SYM(dialect, 1)</code> rather than looking for a word, so <code>system/dialects/draw</code>
+defaults to <code>type-spec</code>.</li>
+<li><strong>A fraction in a whole number's slot is cut down, not rounded.</strong> A slot makes exactly two
+conversions - integer where a decimal was text and decimal where an integer was - and
+no others. They are what make a dialect writable by hand: nobody typing <code>line-width 2</code>
+wants to be told it should have been <code>2.0</code>.</li>
+<li><strong>The answer is padded to whichever is longer, the slot count or the number of arguments
+text.</strong> <code>if (dia-&gt;len &gt; size) size = dia-&gt;len;</code> sizes the output by whichever is bigger
+before any of it is fill in, so writing more than a command takes makes a longer answer
+rather than an error.</li>
+<li><strong>An argument no slot will take stops the command where it stands without raising</strong>,
+leaving the input pointing at it.</li>
+</ul>
+<p><strong>A command runs until the next command, not until its slots are full</strong>, which is why a
+dialect needs no punctuation between commands. <strong>A keyword does not end one</strong> - a keyword is
+a field holding none rather than a block, its index comes back negative, and the sign is what
+stops it ending the command before it. So <code>spline 1x1 2x2 closed</code> finishes with its option
+word.</p>
+
+<p><strong>Three kinds of slot.</strong> A plain slot holds one value of a type. A repeater holds as many of
+its type as were text in a row. A named slot holds one word and only its own word, and
+reaching one moves the search past itself, which is how a dialect's option words are told
+from its ordinary ones. Every other kind moves the search on only when it was the one being
+looked at, which lets an out-of-order argument reach a later slot without closing the ones
+before it.</p>
+
+<p><strong>A word the dialect does not know stands for whatever it holds; a word it does know is left
+alone</strong>, or every option word would have to be a defined variable. A paren is evaluated and a
+path is followed, so a dialect can be text with variables and computed values. <strong>A word
+naming nothing stops the command rather than raising.</strong> The lookup follows the word's own
+binding first - <code>Get_Var_No_Trap(val)</code> - which matters for a draw block, since that is a
+gob's content and may be read long after and far from wherever it was text.</p>
+
+<p><strong>A slot may be declared with a typeset somebody made themselves</strong>, not only with the ones
+the language ships: a word that is neither a datatype nor a typeset literal is looked up,
+because that is what a typeset name is - <code>any-string!</code> is a word bound to a typeset value
+rather than a spelling anybody parses. The C does the same, <code>Get_Var_No_Trap(fargs)</code> then
+<code>IS_TYPESET(temp)</code>. Rebol's own test needs it: its one command takes <code>any-string!</code> and
+expects a string, a tag, a url and an email all to land there.</p>
+
+<h2 id="finding-156">156. A call consumes what the path <em>named</em>, not what was granted, and the arguments arrive out of order</h2>
+
+<p><strong>A declined refinement's argument is still text and still taken.</strong> The C takes each one
+and drops it - <code>if (useArgs) DS_Base[ds] = *DS_POP; else DS_DROP</code> - so what a call consumes
+depends on what was text and not on what was granted. <code>append/:part s v 1</code> with part
+declined appends and swallows the 1.</p>
+
+<p>What counting only the granted ones cost here: REPEND is
+<code>append/:part/:only/:dup :series reduce :value :length :count</code>, and with all three declined
+the two spare words were left standing in the block, evaluated separately, making the last of
+them the function's answer. <code>repend [1 2] [3 4]</code> came back as NONE, and <strong>every port opened by
+URL failed with no-scheme</strong>, because <code>make-port*</code> decodes a URL through REPEND.</p>
+
+<p><strong>The values arrive in the order the path wrote its refinements, not the order the function
+declares them.</strong> <code>sort/compare/skip s 1 3</code> hands over the comparator first and the record size
+second, and SORT declares the size first. <code>Do_Args</code> in <code>c-do.c</code> does the same thing from the
+other end: when the path names a refinement that is not the next one in the spec, it restarts
+the spec walk at that refinement and fills its arguments from the stream, under a comment
+reading "refinement out of sequence, resequence arg order".</p>
+
+<p><strong>Getting that wrong is subtle rather than loud.</strong> A quoted parameter belonging to a
+refinement text out of order was matched against whichever parameter sat at that position
+in the declaration, so <code>f/two/one "a" x y 1</code> evaluated X instead of taking it as text, and
+failed on a word nobody had set.</p>
+
+<p><strong>An argument belonging to a refinement is only counted when that refinement was asked for</strong>,
+so a call's arity depends on the call site rather than on the function. Counting them all
+means <code>f: func [a /into b] [...]</code> demands two arguments from every caller, and Rebol's own
+COLLECT cannot be text.</p>
+
+<p><strong>A soft-quoted parameter is the <code>'word</code> sigil, not <code>:word</code>.</strong> A paren, a get-word or a
+get-path at the call site says "evaluate this one after all", which is what makes it soft: the
+function declares the default and the caller keeps a way out. A hard-quoted parameter always
+takes the next value as text, which is why <code>repeat count 3</code> works - the counter is a word
+the loop is about to bind, so looking it up first would fail on a word nobody has set.</p>
+
+<p><strong>A block that ends where a quoted parameter was wanted has given it unset, not too few
+arguments.</strong> The parameter's own typecheck then accepts or refuses. That is how <code>try [su]</code>
+releases the user: SU's name is quoted and accepts <code>unset!</code>, so a block with nothing after it
+means "no name". An <strong>evaluated</strong> parameter is a different question - there is no expression
+to evaluate and no value to make up, so the block really did end a call short.</p>
+
+<h2 id="finding-158">158. TRACE's level is a limit, and the indentation stops at ten while the count keeps going</h2>
+
+<p><code>c-do.c</code>. Three hooks, each where the thing it reports happens: <code>Trace_Line</code> <strong>before</strong> a value
+is evaluated, <code>Trace_Func</code> as a call is made, <code>Trace_Return</code> as one answers. <strong>So a trace shows
+what the evaluator is about to do rather than what it did.</strong></p>
+
+<p>The output format is Rebol's own, from the <code>trace</code> block of <code>boot/strings.reb</code>:</p>
+
+<pre>"%-02d: %50r"    the position and the value
+" : %50r"        what a word holds
+" : %s %50m"     what a word holds, when it is a function
+" : %s"          anything else a word holds
+"--&gt; %s"         a call being made
+"&lt;-- %s =="      a call answering</pre>
+
+<p><strong>The level is a limit and not a switch.</strong> <code>trace 3</code> shows three levels of nesting and nothing
+deeper, and <strong><code>trace on</code> is the level 100000</strong> rather than a flag of its own:
+<code>Trace_Level = IS_TRUE(arg) ? 100000 : 0;</code>.</p>
+
+<p><strong>The indentation stops growing at ten while the cutoff keeps counting</strong> -
+<code>if (depth &gt; 10) depth = 10;</code> - so deep output stays readable without pretending to be shallow.</p>
+
+<p><strong>The depth TRACE was called at becomes the zero the indentation counts from</strong>, minus one for
+TRACE's own frame: <code>Trace_Depth = Eval_Depth() - 1;</code>, taken at the moment the level is set.
+Without it every line would be indented by however deep the caller happened to be.</p>
+
+<p><strong>/FUNCTION silences the value hook entirely</strong>, and a function value is never reported there
+anyway because the call hook reports it instead:
+<code>if (GET_FLAG(Trace_Flags, 1)) return; // function</code> and <code>if (ANY_FUNC(value)) return;</code>.</p>
+
+<p><strong>Asking for the backtrace is also how tracing is turned off.</strong> <code>trace/back 5</code> prints the last
+five and stops: <code>Trace_Flags = 0; Display_Backtrace(Int32(arg));</code>. A caller that wanted both
+has to ask for the level again afterwards. The buffer is a hundred thousand bytes, and the
+first two thousand are dropped when it is full.</p>
+
+<p><strong>Everything a trace prints goes where errors go</strong>, so a script's own output stays clean when
+the two are sent to different places. ECHO copies both.</p>
+
+<p><strong>The level counts calls, not blocks.</strong> A paren sets nothing in, and the lines of a native's
+block are one level inside the native. <code>--&gt;</code> and <code>&lt;--</code> both stand one level inside the call.</p>
+
+<p><strong>Three more hooks</strong>: <code>Trace_Error</code> in <code>Throw_Error</code>, and <code>Trace_Value</code> and <code>Trace_String</code> where
+PARSE matches one item. An error in a PARSE rule is shown twice, because PARSE catches it to
+tidy up and throws it again.</p>
+
+<p><strong>A traced program does not run as it does untraced in R3.</strong> A RETURN, BREAK, CONTINUE or THROW
+travels as the result of each call it leaves. <code>Trace_Return</code> molds that result, and
+<code>Mold_Error</code> turns such a signal into an ordinary error value (<code>Disarm_Throw_Error</code>), so it
+goes no further:</p>
+
+<pre>f: func [x] [if x [return 5] 7]
+trace on
+f true                                    ; 7 in R3
+loop 3 [n: n + 1 if n = 1 [break]]        ; runs three times in R3</pre>
+
+<p>JEBOL's <code>WhatTraceShowsFromTheSourceTest</code> holds R3's own output for each kind of line, and
+<code>ATracedProgramRunsAsItDoesUntracedTest</code> the parts that are not copied.</p>
+
+<h2 id="finding-162">162. A function spec is read by datatype, and every name in it is counted once</h2>
+
+<p>A spec is itself a block of ordinary values, which is why a function can be built at runtime
+from a block someone assembled. What each value means depends on its <strong>datatype</strong> rather than
+on its position: a word is an argument that gets evaluated, a lit-word is one taken
+unevaluated, a get-word is one fetched without being called, a refinement is a switch and the
+words after it belong to it, a block after any of those restricts the datatypes it accepts,
+and a string is documentation that contributes nothing.</p>
+
+<p><strong><code>/local</code> is a refinement by spelling and not by behaviour</strong>: its words are the function's
+own working names, not arguments a caller supplies.</p>
+
+<p><strong>A word repeated anywhere in the spec is a duplicate</strong>, locals included.
+<code>Collect_Frame(BIND_ALL | BIND_NO_DUP | ...)</code> walks the whole block before anything is
+validated - so between two arguments, between two locals, or <strong>between an argument and a
+local</strong>. Skipping everything after <code>/local</code> lets <code>func [a /local a][]</code> through with two names
+for one slot.</p>
+
+<p><strong>The duplicate failure names the word as it was text rather than as it was spelled</strong>, so
+a repeated refinement reports <code>/x</code> and a repeated argument reports <code>x</code>.
+<code>Trap1(RE_DUP_VARS, value)</code> hands over the value from the block itself.</p>
+
+<p><strong>A malformed spec names the whole block, not the part that was wrong.</strong> "Report full invalid
+function spec block in the error", says the C above the line - and it is the more useful of
+the two, because a stray set-word means little without the specification around it.</p>
+
+<p><strong>One set-word is allowed: <code>return:</code> followed by a block naming what the function answers.</strong>
+Red writes a function that way and the C allows it so the same definition reads in both - "It
+will be ignored while evaluating", says the comment, and it is. <strong>One only</strong>: a second
+<code>return:</code> is a malformed definition like any other set-word.</p>
+
+<p><strong>A type block holds words, not datatypes.</strong> <code>integer!</code> is a word the system context binds to
+a datatype, and the reader hands it over as text, so the name is resolved when the spec is
+read.</p>
+
+<h2 id="finding-176">176. BREAK is control flow, not an error, and CATCH does not intercept it</h2>
+
+<p>BREAK travels out of a loop body through the evaluator's own control flow rather than through
+the error mechanism, and is caught by whichever loop native is nearest.</p>
+
+<p><strong>Keeping the two apart matters.</strong> A loop is not a failure, so <code>try [loop 3 [break]]</code> must not
+hand back an error, and <strong>a BREAK that escapes its loop entirely is a mistake in its own right</strong>
+rather than something a script should be able to catch as though it were one.</p>
+
+<p><strong>BREAK/RETURN carries a value, which the loop then answers.</strong> That is how a search loop reports
+what it found without a variable outside the loop to put it in. <strong>A plain BREAK answers unset,
+not none</strong> - because BREAK/RETURN NONE is a thing a script can write and the two must not look
+the same.</p>
+
+<h2 id="finding-179">179. THROW, RETURN and BREAK each stop at a different place, and none of them is an error</h2>
+
+<ul>
+<li><strong>THROW crosses as many functions and loops as it needs to</strong>, out to the nearest CATCH.</li>
+<li><strong>RETURN and EXIT unwind to the nearest function and no further</strong> - a helper that returns must
+not also return from whatever called it.</li>
+<li><strong>BREAK stops at one loop</strong> (entry <a href="calls.html#finding-176">176</a>), and <strong>CONTINUE stops only the round</strong>, so the two are
+caught in different places: a break around the whole walk, a continue around each turn of it.</li>
+</ul>
+<p><strong>None of them is an error.</strong> A throw is a decision and an error is a failure, so <strong>CATCH must
+not swallow errors and TRY must not swallow throws</strong>, or each would quietly take the other's
+work.</p>
+
+<p><strong>An unnamed CATCH is not a catch-all.</strong> A throw may carry a name, and then only a CATCH
+expecting that name takes it: a throw addressed to an outer handler must travel past an inner
+one that was not expecting it, or the naming would buy nothing.</p>
+
+<h2 id="finding-204">204. AJOIN evaluated its block twice, and only a side effect could tell</h2>
+
+<p>The C reduces into a buffer and then walks the buffer -- one <code>Reduce_Block</code>,
+no second one. JEBOL reduced once to build the pieces and again to read the
+first value's datatype off, and the answer was right every time:</p>
+
+<pre>&gt;&gt; counted: 0
+&gt;&gt; bump: does [counted: counted + 1  ajoin ["#" counted]]
+&gt;&gt; ajoin ["&lt;" bump "&gt;" bump "!"]
+== "&lt;#1&gt;#2!"       ; correct in both
+&gt;&gt; counted
+== 2               ; r3-head.  JEBOL said 4.</pre>
+
+<p>Nothing in the text says so. What noticed was Rebol's own BBCode codec: its
+table emitter writes <code>ajoin [{&lt;} datatag get-col-width {&gt;} data ...]</code>, and
+GET-COL-WIDTH counts the column it is on. The second pass walked the counter
+past the end of the widths, so the second column of a <code>[csv widths='100 20 *']</code>
+table came out with no width -- one wrong attribute in one of sixty test cases,
+and the only visible trace of a function being called twice everywhere.</p>
+
+<h2 id="finding-208">208. FORM of an error takes its words from the catalogue, not from the implementation</h2>
+
+<p><code>Mold_Error</code> writes four things in order, each followed by a newline, and
+leaves out a line whose field is none:</p>
+
+<pre>^/** Math error: attempt to divide by zero^/
+** Where: / try do either either if -apply-^/
+** Near: / 0^/</pre>
+
+<p>The boot strings are <code>" error: "</code>, <code>"** Where: "</code> and <code>"** Near: "</code>, and the
+type is the catalogue's key word -- Math, Script, User, Internal.</p>
+
+<p><strong>The message is looked up rather than stored.</strong> <code>Find_Error_Info</code> reads
+<code>system/catalog/errors/&lt;type&gt;/&lt;id&gt;</code>, so what a script sees is what
+<code>errors.reb</code> says, and changing an argument changes the message:</p>
+
+<pre>&gt;&gt; raised: make error! [type: 'Script id: 'no-value arg1: 'x]
+&gt;&gt; form raised
+== "^/** Script error: x has no value^/"
+&gt;&gt; raised/arg1: 'y  form raised
+== "^/** Script error: y has no value^/"</pre>
+
+<p>An implementation with its own sentence per failure -- which JEBOL had, one per
+<code>EvaluationFailure</code> -- answers something no real Rebol ever says, in a place
+scripts read.</p>
+
+<p><strong>A catalogue entry is a string or a block, and the two items in a block go
+different ways.</strong> <code>Form_Block_Series</code> looks a word or a get-word up among the
+error's own fields and calls <code>Mold_Value(mold, val, wval != 0)</code>, so a
+substituted field is <strong>molded</strong> and everything else is <strong>formed</strong>. That is why
+<code>expect-arg: [:arg1 "does not allow" :arg3 "for its" :arg2 "argument"]</code> shows
+the datatype as <code>#(integer!)</code> with its construct syntax and the prose without
+quotes, and why <code>User: [message: [:arg1]]</code> shows a string message <em>with</em> its
+quotes.</p>
+
+<p><strong>NEAR is molded and cut at sixty characters</strong> with three dots after it;
+<code>Mold_Simple_Block</code> stops as soon as the text passes the limit and then trims
+to exactly it.</p>
+
+<p>An id the catalogue does not name is not the fallback boot string: r3-head
+raises invalid-arg out of the lookup before any forming happens. JEBOL answers
+"(improperly formatted error)" there, which is untested either way and is the
+one thing about this that is not matched.</p>
+
+<h2 id="finding-209">209. WHERE records every call that was entered, across nested walks</h2>
+
+<p>JEBOL built the chain from the frames of the walk the error was leaving, so it
+stopped at the edge of whatever native had started that walk: <code>try [1 / 0]</code>
+answered <code>[/]</code> where a real Rebol answers <code>[/ try ...]</code>. A native that
+evaluates a block -- TRY, DO, IF, ALL, REDUCE -- starts a nested walk, and
+everything above it was invisible.</p>
+
+<p>The chain is now built once, at the innermost raise, from every walk in
+progress rather than from one. Two things had to be true for that to work:</p>
+
+<ul>
+<li><code>evaluateNextOrRaise</code> walks its own frames without going through <code>walk</code>, so
+it had to record itself too. Until it did, <code>all [... try [...] ...]</code> lost the
+whole enclosing frame and answered <code>[/ all probe]</code>.</li>
+<li>A call still gathering its arguments is not a call that has been entered.
+<code>deliver</code> pops a pending call and sets <code>theCallNearAndWhereAreAbout</code> before
+invoking it, so the chain reads that field and not the pending stack.
+Reading both put <code>error?</code> in the chain of
+<code>all [error? e: try [1 / 0] e/where]</code>, where a real Rebol has not entered it.</li>
+</ul>
+<p>Every shape now matches r3-head's head exactly; its tail is its own console's
+frames -- <code>do either either if -apply-</code> -- which an embedded interpreter does
+not have.</p>
+
+<h2 id="finding-210">210. A task is five fields and a block, and DO of one answers the task</h2>
+
+<p><code>make task!</code> reads its block the way MAKE MODULE! reads one.
+<code>Make_Module_Spec</code> builds the header either way, which is why the fields are
+always TITLE, HEADER, PARENT, PATH and ARGS whatever was text:</p>
+
+<pre>&gt;&gt; make task! [title: "x"]      ; a body, not a spec
+== make task! [title: _ header: _ parent: _ path: _ args: _]
+&gt;&gt; (make task! [[title: "x"] []])/title
+== "x"                          ; a first block IS a spec
+&gt;&gt; make task! [[title: "x"]]
+** bad-make-arg                 ; a spec with no body after it</pre>
+
+<p>A task molds as its header whether it is molded or formed -- <code>case REB_TASK: Mold_Object(value, mold);</code> with no <code>if (!molded)</code> beside it, where an object, a
+module and a port each have a formed shape too. So <code>form make task! []</code> is the
+same text as <code>mold</code>, and <code>append "" task</code> writes the whole header.</p>
+
+<p><strong>DO of a task answers the task</strong>: <code>case REB_TASK: Do_Task(value); ret = R_ARG1;</code>. The answer is the argument and not anything the body produced,
+because by then it may not have produced anything -- <code>Do_Task</code> is
+<code>OS_Create_Thread((void*) Launch_Task, task, 50000)</code>. That is what Rebol's own
+test means by "trying to evaluate a task should not crash": <code>do make task! [1 / 0]</code> answers a task rather than raising.</p>
+
+<p><strong>Nothing is started here, and the reason is not effort.</strong> The body is bound to
+the contexts the parent is using, and none of them is safe to touch from two
+threads. Running it on the calling thread instead would raise where a real
+Rebol answers a task, which is both a different behaviour and a worse one. The
+open question beside <code>DoOfATaskAnswersTheTask</code> says what a real answer would
+need: a host service the caller grants, the way the filesystem and the
+processes are, so that the absence is sayable rather than silent.</p>
+
+<h2 id="finding-213">213. Three definitions of Do_Path, and only one of them is live</h2>
+
+<p><code>c-do.c</code> holds three functions called <code>Do_Path</code>. Rebol's build tool collects a
+function by the <code>*/</code> that closes the comment above it, so:</p>
+
+<pre>*/	REBVAL *Do_Path(REBVAL **path_val, REBVAL *val)     &lt;- live
+x*/	REBVAL *Do_Path(REBVAL **ppath, REBSER *block, ...) &lt;- skipped
+xx*/	REBVAL *Do_Path(REBVAL **path_val, REBVAL *val)  &lt;- skipped</pre>
+
+<p>An <code>x</code> before the marker is how the build is told to leave a function out.
+Before spending an afternoon looking for an input that reaches a <code>Trap</code> line,
+check which of the three it is in: <code>bad-path</code> is raised only in the <code>xx*/</code> one
+and therefore never. <code>expect-type</code> is the same shape one file over --
+<code>Trap_Expect</code> in <code>c-error.c</code> has a single caller and it is commented out.</p>
+
+<h2 id="finding-217">217. STACK and an error's WHERE name the same calls</h2>
+
+<p>Both walk the calls that are open, innermost first, and both count natives
+as well as functions: <code>try [stack 0]</code> is <code>[stack try]</code>, and <code>stack/depth 0</code>
+at the top is 1 because STACK is open itself.</p>
+
+<p><strong>A call is named only once it has been entered.</strong> A call whose arguments
+fail the type check never runs, so <code>select try [append/only 1 2] 'where</code> is
+<code>[try]</code> and has no <code>append</code> in it. A call that is entered and then fails
+inside, as <code>/</code> does on a zero, is named: <code>[/ try]</code>.</p>
+
+<p><strong>A call no word made is <code>-unnamed-</code>.</strong> <code>do reduce [:f]</code> reaches F without a
+word, so the chain reads <code>[/ -unnamed- do try]</code>.</p>
+
+<p><strong>A function a native runs is <code>-apply-</code>.</strong> APPLY, and SORT/COMPARE calling
+its comparator, run the function through <code>Apply_Func</code>, which labels the frame
+<code>-apply-</code>: <code>[/ -apply- sort try]</code>.</p>
+
+<p><strong>A path names the function by the word that reached it.</strong> <code>o/f/r</code> is named
+<code>f</code>, <code>o/p/g</code> is named <code>g</code>, and <code>h/r</code> is named <code>h</code>. The word is the path's
+element just before its refinements.</p>
+
+<p><strong>POKEZ goes straight to the datatype's POKE action.</strong> <code>Do_Act</code> skips POKE's
+own type check, so <code>pokez 1.2.3 0 9</code> raises <code>cannot-use</code> from
+<code>Trap_Action</code>. That names the action by its set-word, so ARG1 is <code>poke:</code>.</p>
+
+<p><strong>VERSION answers text in both forms.</strong> The plain form is the build's name
+and date. <code>/data</code> is a loadable line of fifteen words that <code>sys-start.reb</code>
+loads into <code>system/product</code>, <code>system/version</code>, <code>system/platform</code> and the
+eleven <code>system/build</code> fields. JEBOL reports the portable core's compiler,
+target, UTC build date and Git revision when available. The native platform
+fields stay <code>none</code>.</p>
+
+<p><strong>STACK looks into a call through four slots of its frame.</strong> <code>Stack_Frame(n)</code> counts
+frames back from STACK's own, and the refinements are tried in the order <code>/block</code>,
+<code>/word</code>, <code>/func</code>, <code>/args</code>, <code>/size</code>, <code>/depth</code>, <code>/limit</code>, so the first of them wins when
+several are given.</p>
+
+<ul>
+<li><code>/block</code> is the block the call was read from, standing where the call begins. For a
+function a native runs it is the block APPLY was given, or the function's own body.</li>
+<li><code>/func</code> is the function itself, a native included.</li>
+<li><code>/args</code> is a new block with one value for each of the function's words, refinements and
+<code>/local</code> words too. A FUNC's are what the words hold now, because the frame is where they
+live; a CLOSURE's are what it was called with, because its words live in an object. A
+native that changes its own arguments shows that: FOREACH and REPEAT give the object
+their word lives in where the word was. JEBOL gives the word.</li>
+</ul>
+<p><strong><code>--trace</code> stops R3 before the script.</strong> It traces from the first value of <code>start</code>, and
+R3's TRACE breaks RETURN, so LOAD-HEADER goes on past its RETURN and fails with
+<code>expect-arg transcode</code>. JEBOL's TRACE does not break it: the same lines come first, and the
+script is run and traced. The trace goes where errors go, in both.</p>
+
+<p><strong>The STACK figures that measure the C are not reproduced.</strong> <code>stack/limit</code>
+is 16032 and <code>stack/size</code> counts slots on the C data stack. JEBOL answers its
+own evaluation limit and eight values a frame.</p>
+
+<h2 id="finding-239">239. A deep copy keeps a nested series' position, and a function keeps only its body's series</h2>
+
+<p><code>Copy_Deep_Values</code> (<code>f-blocks.c</code>) replaces a nested value's series with
+<code>Copy_Series</code> of the whole of it and leaves the value's index alone. So
+<code>index? first copy/deep reduce [next [5 6]]</code> is 2 and its head is <code>[5 6]</code>, for
+blocks, strings, binaries and paths alike, and inside objects and <code>/part</code>
+copies too. Only the outer series is copied from where it stands.</p>
+
+<p><code>Make_Function</code> (<code>c-function.c</code>) keeps <code>VAL_SERIES</code> of the spec and of the body
+and drops both indexes, and <code>Do_Function</code> runs <code>Do_Blk(body, 0)</code>. So
+<code>func [] next [5 &lt;&gt; 0]</code> runs <code>5 &lt;&gt; 0</code> and answers TRUE, <code>func [] tail [5 6]</code>
+answers 6, and <code>body-of</code> shows <code>[5 6]</code>. <code>function</code>, <code>closure</code> and <code>has</code> copy the
+body from where it stands first, so for them the position is the head.
+<code>Make_Function</code> also reads the definition's two items from its head
+(<code>VAL_BLK(def)</code>) while it counts them from the index, and wants exactly two:
+<code>make function! [[] [1] 3]</code> and <code>make function! next [9 [] [1]]</code> are both
+<code>bad-make-arg</code>. <code>CopyDeepKeepsANestedPositionFromTheSourceTest</code> and
+<code>AFunctionBodyIsItsWholeSeriesFromTheSourceTest</code>.</p>
+
+<h2 id="finding-240">240. An operator's left operand is never type-checked</h2>
+
+<p><code>Do_Args</code> skips the type check for an operator's first argument (the check is
+commented out), so a native reached through an operator meets whatever is on
+the left. <code>integer-divide</code> reads the cell as <code>VAL_DECIMAL</code>: a denormal, so 0,
+for NONE, logic, char, string, block, time and tuple, and the two floats of a
+pair read as one double, so <code>1x2 // 1</code> is 2 and <code>3x9 // 1</code> is 262144.
+<code>modulo</code> hands back a left operand outside its types unchanged, because its
+return slot is that operand's cell: <code>none %% 1</code> is none and <code>{a} %% 1</code> is
+<code>"a"</code>, and a zero divisor is still <code>zero-divide</code>. <code>shift-left</code> and
+<code>shift-right</code> check for themselves and raise <code>expect-val integer!:</code> naming the
+value. The actions dispatch on the left's datatype: <code>power</code> computes for
+integer, decimal and percent, raises <code>not-related</code> for time and pair,
+<code>expect-val logic! &lt;type&gt;</code> for logic, and <code>cannot-use power:</code> for everything
+else, and <code>and~</code>, <code>or~</code> and <code>xor~</code> raise <code>cannot-use</code> for NONE, money and
+block and <code>not-related</code> for time. <code>modulo</code> reads a time in seconds
+(<code>VAL_TIME * NANO</code>) and writes the answer back with <code>DEC_TO_SECS</code>, so
+<code>1:00 %% 7</code> is <code>0:00:02</code>. <code>AnOperatorsUncheckedLeftOperandFromTheSourceTest</code>.</p>
+
+<h2 id="finding-241">241. An error's arguments are values, and where R3 puts each</h2>
+
+<p>Measured on <code>./r3-head</code> and held row by row in
+<code>error-arguments-as-r3-answers.tsv</code> (<code>scripts/error-arguments-sweep.py</code>,
+<code>ErrorArgumentsAnswerAsR3DoesTest</code>); <code>AnErrorsArgumentsAreValuesFromTheSourceTest</code>
+goes past the table. The rules that a reading of the catalogue alone would get
+wrong:</p>
+
+<ul>
+<li><strong><code>not-related</code> is the action and the left operand's datatype</strong>, whichever
+side refused: <code>1x2 + 1.2.3</code> is <code>add: pair!</code>, <code>1.2.3 + 1x2</code> is <code>add: tuple!</code>,
+<code>1 - 1x2</code> is <code>subtract: integer!</code>. The action is a set-word, and the bitwise
+ones are spelt as their actions: <code>and~:</code>, <code>or~:</code>, <code>xor~:</code>. A bit operation on
+a decimal vector names <code>decimal!</code>, not the vector's kind.</li>
+<li><strong>Date arithmetic that cannot be done is <code>cannot-use &lt;action&gt;: date!</code></strong>, and
+a vector beside anything but a number or a vector is <code>cannot-use add: vector!</code>.</li>
+<li><strong><code>Set_Op</code> (<code>n-sets.c</code>) refuses any two datatypes that differ before
+anything else</strong>, as <code>expect-val</code> naming both in order: block with string,
+block with map, map with block, bitset with block. <code>exclude [a] typeset</code> is
+<code>expect-val block! typeset!</code>.</li>
+<li><strong><code>SET</code> and <code>GET</code> of an object refuse the whole object if any field is
+hidden</strong> (<code>Assert_Public_Object</code>, <code>n-data.c</code>), with <code>hidden</code> and no
+arguments.</li>
+<li><strong><code>Loop_Each</code> (<code>n-loop.c</code>) reaches a third word over a map or an object
+only while items remain</strong>: one pair leaves it none, two pairs make it
+<code>invalid-arg</code> naming the word, and an empty map raises nothing.</li>
+<li><strong>A path's <code>PD_</code> function is what <code>pick</code> uses for a pair, tuple, time,
+image and vector</strong>, so <code>pick</code> follows the path's rules: <code>pick 1x2 3</code> is
+<code>out-of-range 3</code>, <code>pick 1x2 'zz</code> is <code>invalid-arg zz</code>, <code>pick 1:00 'zz</code> is
+<code>invalid-path 1:00 zz</code>. An image or a vector picked by an unknown word
+carries <code>none</code> and the word, and by a string carries the series and the
+string.</li>
+<li><strong><code>PD_Gob</code> ignores a value written through an integer</strong>: <code>gob/1: x</code>
+changes nothing and answers <code>x</code>. <code>poke</code> and <code>change</code> are what refuse, in
+the order <code>expect-val</code>, <code>past-end</code>, then <code>not-done</code> for <code>/part</code>, <code>/only</code>
+and <code>/dup</code>; <code>insert</code> and <code>append</code> refuse the refinements first.</li>
+<li><strong>The struct <code>CHANGE</code> (<code>t-struct.c</code>) ignores its refinements</strong> and checks
+protection before the argument's type.</li>
+<li><strong><code>for</code> with a step of zero refuses nothing</strong> (<code>Loop_Integer</code> tests
+<code>start &gt;= end</code> when the step is not positive), so <code>for i 1 3 0</code> runs no
+round and <code>for i 3 1 0</code> runs until a <code>break</code>.</li>
+</ul>
+<h2 id="finding-243">243. Two parse errors carry a cell the error was not about</h2>
+
+<p><strong><code>#(end)</code>.</strong> <code>parse "a" [set]</code>, <code>[copy]</code>, <code>[if]</code>, <code>[insert]</code>, <code>[change "a"]</code>, <code>[collect set]</code> and their kin raise <code>parse-variable</code> and <code>parse-end</code>
+with arg1 the end marker of the rule block. Finding <a href="calls.html#finding-245">245</a> is what a script that
+takes hold of it then meets; JEBOL carries it too.</p>
+
+<p><strong><code>item - 1</code>.</strong> <code>To_Thru</code> (<code>u-parse.c</code>) refuses text input it cannot search
+for with <code>Trap1(RE_PARSE_RULE, item - 1)</code>. By then <code>item</code> has been replaced
+by the word's value in its context, so <code>item - 1</code> is whatever cell sits before
+it there: <code>parse "a" [to none]</code> names the <code>to</code> action, <code>[thru none]</code> names an
+unset value, <code>[to x]</code> with <code>x</code> unset names <code>to</code> again. Which cell it is
+depends on the layout of the context, so it cannot be copied. JEBOL raises
+the same <code>parse-rule</code> from the same sources and names what was found, which is
+what <code>item</code> held. Over block input <code>Find_Block</code> searches for anything, and
+neither raises.</p>
+
+<h2 id="finding-245">245. The end marker is a value a script can hold, and every block walk stops at it</h2>
+
+<p>R3 terminates a block with a cell of type <code>end!</code> (type 0, <code>ET_END</code>), and the
+parse errors of finding <a href="calls.html#finding-243">243</a> copy that cell into arg1. From there a script can
+carry it anywhere <code>e/arg1</code>, <code>get/any in e 'arg1</code>, <code>values-of e</code>, <code>to block! e</code>, <code>compose</code> and <code>reduce</code> take it. <code>./r3-head</code> answers, all in
+<code>error-arguments-as-r3-answers.tsv</code>:</p>
+
+<ul>
+<li><strong>No function takes it.</strong> <code>any-type!</code> leaves out <code>end!</code>, so every native,
+action and function refuses it as an argument with <code>expect-arg</code>, <code>[any-type!]</code>
+and <code>[unset!]</code> specs included: <code>type? e/arg1</code> is <code>expect-arg type? value #(end!)</code>. With it on an operator's left, where nothing is type-checked
+(finding <a href="calls.html#finding-240">240</a>), the action refuses it: <code>cannot-use add: #(end!)</code>.</li>
+<li><strong>Nothing assigns it.</strong> A set-word, a set-path and an object spec refuse it
+with <code>need-value</code> (<code>c-do.c</code> tests <code>VAL_TYPE(DS_TOP) &lt;= REB_UNSET</code>, and end
+is below unset). <code>get 'e/arg1</code> is <code>no-value e/arg1</code>, as <code>get</code> of a path to an
+unset field is.</li>
+<li><strong>Nothing builds it.</strong> <code>make end!</code> and <code>to end!</code> are <code>bad-make-arg</code>, and
+<code>#(end)</code> is <code>malconstruct</code>.</li>
+<li><strong>Mold stops at it.</strong> <code>Mold_Block</code> walks with <code>NOT_END</code>, so <code>compose [a (e/arg1) b]</code> molds as <code>[a]</code> while <code>length?</code> says 3 and <code>foreach</code>, <code>find</code>,
+<code>copy</code> and <code>at</code> see all three. <code>values-of e</code> molds as <code>[356 Script parse-variable]</code>, <code>to block! e</code> and <code>body-of e</code> as <code>[code: 356 ... arg1:]</code>.
+Inside the error itself, <code>Mold_Object</code> writes <code>arg1: #(end)</code>. <code>form</code> writes
+it as nothing and goes on: <code>"a  b"</code>.</li>
+<li><strong>Evaluation stops at it.</strong> <code>Do_Next</code> returns <code>END_FLAG</code> on an end cell
+without pushing a value. <code>Reduce_Block</code> keeps what came before it, so
+<code>reduce</code>, <code>reform</code> and <code>rejoin</code> end there. <code>Do_Blk</code> and
+<code>Do_Block_Value_Throw</code> find the stack one short and raise <code>missing-arg</code>:
+<code>do</code>, <code>if</code>, <code>loop</code>, a function body and an object spec. <code>Try_Block</code> makes no
+such check and answers <code>none</code>. <code>all</code> and <code>any</code> return the block they were
+given; <code>case</code> answers <code>none</code>; <code>do/next</code> answers unset and leaves the
+position at the tail; <code>assert</code> fails naming its block.</li>
+<li><strong>Appending fields stops at it.</strong> <code>append object [y: &lt;end&gt; z: 3]</code> adds <code>y</code>,
+unset, and not <code>z</code>.</li>
+</ul>
+<p>JEBOL carries it as <code>EndValue</code> and does each of these; decision <a href="../decisions/language.html#decision-67">67</a> says why.
+<code>AnErrorsArgumentsAreValuesFromTheSourceTest</code> holds them.</p>
+
+<h2 id="finding-257">257. An operator as a function's first argument takes the stack's top for its left</h2>
+
+<p><code>c-do.c</code>'s operator case checks only that the data stack is not empty
+(<code>DSP &lt;= 0</code>) and then takes its top as the left operand. Inside a call that
+is still reading its arguments, the top is the callee's last frame slot, set
+to none. So with <code>f: func [a b] [...]</code>, the call <code>f = 1 2</code> has <code>a</code> as
+<code>none = 1</code>, which is false, and <code>f + 1 2</code> raises <code>cannot-use add: #(none!)</code>.
+Every argument after that is still read, so <code>f = 1 2 3</code> is 3.</p>
+
+<p>The operator's frame overlaps that slot and leaves the stack pointer one
+lower than the call expects. The callee's last frame word then lies above
+the top of the stack, and whatever the body pushes first overwrites it. It
+is lost whatever its kind: <code>b</code>, a <code>/local</code>, a refinement (<code>f/r = 1 2</code> with
+<code>/r</code> last raises <code>no-value r</code>) or a refinement's argument. <code>f = 1 2</code> with
+<code>[reduce [:a :b]]</code> as the body gives <code>[#(false) #(unset)]</code>. A closure keeps
+all its arguments.</p>
+
+<p>What the body reads in that word depends on what the body pushed before
+reading it, so no rule matches every case. <code>f: func [a] [a] f &lt;&gt; 0</code> is true,
+because the body reads <code>a</code> before pushing anything. <code>f: func [a] [reduce [:a]] f = 1</code> gives <code>[#(unset)]</code> at top level and <code>[#(false)]</code> inside
+a <code>reduce</code>. JEBOL loses the last frame word of a <code>func</code> called this way,
+unless it is the argument the operator filled. That argument keeps the
+operator's result. <code>OperatorWithNothingOnLeftLosesLastFrameWordFromTheSourceTest</code>,
+<code>AnOperatorWithNothingOnItsLeftFromTheSourceTest</code>.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

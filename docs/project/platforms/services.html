@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notifications, location and the camera: what each platform demands · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Notifications, location and the camera: what each platform demands</h1>
+
+<p>Research for decision <a href="../decisions/devices.html#decision-78">78</a>, done on 2026-11-18 from web
+searches. The sources are developer forums, vendor pages and manuals as well
+as first-party documentation, and each finding says which kind it rests on.
+<strong>Each stage's plan re-checks the findings it depends on against the
+platform's own current documentation, or a probe, before building on them.</strong>
+A finding a plan proves or disproves is corrected here, with the date.</p>
+
+<h2 id="rebol">Rebol</h2>
+
+<p>Searched in <code>rebol3-source/</code> (the C, the mezz, the boot files, the modules)
+and Rebol's suite on 2026-11-18 for <code>camera</code>, <code>webcam</code>, <code>geoloc</code> and
+<code>notif</code>. Nothing: the only <code>camera</code> hits are JEBOL's own example of an
+extension (<a href="../../java/writing-an-extension.html">Writing an extension</a>, <code>ExtensionsFromTheSourceTest</code>,
+<code>CommandsFromTheSourceTest</code>), and <code>notif</code> finds only TLS's <code>close_notify</code> and
+a comment in <code>webdriver.reb</code>. So the REBOL for all three is JEBOL's own.</p>
+
+<p>What R3 does fix:</p>
+
+<ul>
+<li><strong>The event types.</strong> <code>rebol3-source/src/include/reb-evtypes.h</code> lists them:
+<code>ignore</code>, <code>interrupt</code>, <code>device</code>, <code>callback</code>, <code>custom</code>, <code>error</code>, <code>init</code>,
+<code>open</code>, <code>close</code>, <code>connect</code>, <code>accept</code>, <code>read</code>, <code>write</code>, <code>wrote</code>, <code>lookup</code>,
+<code>ready</code>, <code>done</code>, <code>time</code>, <code>show</code>, <code>hide</code>, <code>offset</code>, <code>resize</code>, <code>active</code>,
+<code>inactive</code>, <code>minimize</code>, <code>maximize</code>, <code>restore</code>, <code>move</code>, <code>down</code>, <code>up</code>, and the
+keys and scrolls after them. There is no <code>click</code>.</li>
+<li><strong>The access errors.</strong> <code>rebol3-source/src/boot/errors.reb</code> has
+<code>cannot-open: [{cannot open:} :arg1 {reason:} :arg2]</code>, <code>not-open</code>,
+<code>timeout</code>, <code>security</code> and the rest. JEBOL adds <code>no-service</code> for a host
+service not granted or not present (<code>spec/natives.allium</code>, rule
+<code>AnIdOnlyJebolRaisesIsWordedByItsOwnSentence</code>; <code>spec/nav.allium</code> tells the
+two reasons apart).</li>
+</ul>
+<h2 id="macos">macOS</h2>
+
+<p><strong>Notifications need an app bundle.</strong> <code>UNUserNotificationCenter.current()</code>
+from a plain command-line binary throws at once: <code>bundleProxyForCurrentProcess is nil</code>, because the process has no bundle identifier. <em>Forums, several
+reports.</em></p>
+
+<ul>
+<li>An Apple forums thread: a plain Swift CLI hits the exception immediately,
+and a reply suggests the older <code>CFUserNotificationDisplayNotice</code> instead,
+which is an alert, not a notification.
+<a href="https://developer.apple.com/forums/thread/724249">https://developer.apple.com/forums/thread/724249</a></li>
+<li>A Stack Overflow answer: an <code>Info.plist</code> can be embedded in the binary with
+<code>CREATE_INFOPLIST_SECTION_IN_BINARY</code> to give it an identifier, and signing
+was not needed; or a helper app posts the notifications for the CLI over
+<code>NSDistributedNotificationCenter</code>.
+<a href="https://kaweah.freedombox.rocks/kiwix/stackoverflow.com_en_all_2023-11/a/36663079">https://kaweah.freedombox.rocks/kiwix/stackoverflow.com_en_all_2023-11/a/36663079</a></li>
+<li>Apple DTS (Quinn) advises packaging a command-line tool in an app-like
+bundle, so the system treats it coherently.
+<a href="https://developer.apple.com/forums/thread/666105">https://developer.apple.com/forums/thread/666105</a></li>
+<li>A Java-specific question about the same thing.
+<a href="https://kiwix.lema.org/stackoverflow.com_en_all_2023-11/questions/66144844/accessing-unusernotificationcenter-from-java-application">https://kiwix.lema.org/stackoverflow.com_en_all_2023-11/questions/66144844/accessing-unusernotificationcenter-from-java-application</a></li>
+<li>Without an <code>NSRunLoop</code> a CLI may not get its notifications delivered at
+all (a commenter's view).
+<a href="https://kiwix.lema.org/stackoverflow.com_en_all_2023-11/questions/24460372/nsusernotificationcenter-defaultnotificationcenter-returns-nil">https://kiwix.lema.org/stackoverflow.com_en_all_2023-11/questions/24460372/nsusernotificationcenter-defaultnotificationcenter-returns-nil</a></li>
+</ul>
+<p>For JEBOL: a <code>java</code> process has the JDK's identity or none, never the app's,
+so notifications on macOS come from a packaged <code>.app</code>. An embedded
+<code>Info.plist</code> cannot be given to the JDK's own <code>java</code> binary.</p>
+
+<p><strong>Location needs a bundle with <code>NSLocationUsageDescription</code>.</strong> <em>First-party
+for the key, forums for the CLI case.</em></p>
+
+<ul>
+<li>Apple: macOS apps that use location must have <code>NSLocationUsageDescription</code>
+in their <code>Info.plist</code>.
+<a href="https://developer.apple.com/tutorials/data/documentation/bundleresources/information-property-list/nslocationusagedescription.md">https://developer.apple.com/tutorials/data/documentation/bundleresources/information-property-list/nslocationusagedescription.md</a></li>
+<li>A CLI tool wrapped in an app bundle could get authorisation and print a
+position, after Apple DTS suggested trying it from an app template.
+<a href="https://developer.apple.com/forums/thread/769950">https://developer.apple.com/forums/thread/769950</a></li>
+<li>A command-line tool is given an identifier generated from its path, which
+the location check does not recognise.
+<a href="https://developer.apple.com/forums/thread/124189">https://developer.apple.com/forums/thread/124189</a></li>
+<li>Even a signed, notarised LaunchAgent with the keys in its bundle stayed at
+<code>notDetermined</code> on macOS 14.
+<a href="https://developer.apple.com/forums/thread/840513">https://developer.apple.com/forums/thread/840513</a></li>
+<li>One Rust crate claims CoreLocation works from a CLI with no <code>Info.plist</code>,
+with the prompt going to the parent terminal: a single unverified source,
+against the threads above.
+<a href="https://docs.rs/crate/axterminator/0.9.1/source/src/context/location.rs">https://docs.rs/crate/axterminator/0.9.1/source/src/context/location.rs</a></li>
+<li>How location services work on macOS, for background.
+<a href="https://eclecticlight.co/2026/06/01/what-location-services-do-in-macos/">https://eclecticlight.co/2026/06/01/what-location-services-do-in-macos/</a></li>
+<li><code>CoreLocationCLI</code>, a third-party tool built with Xcode, as a reference for
+how others package it. <a href="https://github.com/craiga/corelocationcli">https://github.com/craiga/corelocationcli</a></li>
+</ul>
+<p><strong>Camera consent goes to the "responsible process".</strong> <em>Bug reports and
+blogs; Apple's documentation for the API.</em></p>
+
+<ul>
+<li>Apple: call <code>AVCaptureDevice authorizationStatus(for:)</code>, then
+<code>requestAccess(for:completionHandler:)</code> to prompt.
+<a href="https://developer.apple.com/tutorials/data/documentation/avfoundation/requesting-authorization-to-capture-and-save-media.md">https://developer.apple.com/tutorials/data/documentation/avfoundation/requesting-authorization-to-capture-and-save-media.md</a></li>
+<li>TCC attributes a subprocess's camera request to the nearest signed ancestor
+with a bundle identity. If that app lacks <code>NSCameraUsageDescription</code>, no
+prompt appears and the status stays <code>notDetermined</code>.
+<a href="https://github.com/anthropics/claude-code/issues/82543">https://github.com/anthropics/claude-code/issues/82543</a></li>
+<li>Terminal asks for camera access on behalf of what it launches.
+<a href="https://cipherlog.blogspot.com/2020/12/macos-microphonecamera-permissions-and.html">https://cipherlog.blogspot.com/2020/12/macos-microphonecamera-permissions-and.html</a></li>
+<li>An app with camera access crashes when launched from Finder but works from
+Terminal: launched from Finder, it is itself responsible, and it needs the
+key. <a href="https://developer.apple.com/forums/thread/700714">https://developer.apple.com/forums/thread/700714</a></li>
+<li>Apple's <code>tccutil reset</code> to prompt again.
+<a href="https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos.md">https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos.md</a></li>
+<li><code>NSCameraUsageDescription</code>.
+<a href="https://developer.apple.com/tutorials/data/documentation/bundleresources/information-property-list/nscamerausagedescription.md">https://developer.apple.com/tutorials/data/documentation/bundleresources/information-property-list/nscamerausagedescription.md</a></li>
+<li>Briefcase pairs the camera's usage string with the entitlement
+<code>com.apple.security.device.camera</code>, which a sandboxed or hardened-runtime
+app may also need, unchecked for an ad-hoc-signed jpackage app.
+<a href="https://briefcase.beeware.org/en/v0.3.19/reference/platforms/macOS/xcode.html">https://briefcase.beeware.org/en/v0.3.19/reference/platforms/macOS/xcode.html</a></li>
+</ul>
+<p><strong>FFM and Objective-C.</strong> <em>Mailing list and other languages' bindings; no Java
+example found.</em></p>
+
+<ul>
+<li>A Panama developer, December 2022: many macOS APIs need classes of one's
+own (a delegate), which <code>objc_allocateClassPair</code> and
+<code>objc_registerClassPair</code> make at run time, but there was no good way to
+link the Objective-C object to its Java one.
+<a href="https://mail.openjdk.org/pipermail/panama-dev/2022-December/018130.html">https://mail.openjdk.org/pipermail/panama-dev/2022-December/018130.html</a></li>
+<li>LWJGL: <code>objc_msgSend</code> must be cast to the function type of each call shape,
+which in FFM is one downcall handle for each.
+<a href="https://javadoc.io/static/org.lwjgl/lwjgl/3.3.2/org/lwjgl/system/macosx/ObjCRuntime.html">https://javadoc.io/static/org.lwjgl/lwjgl/3.3.2/org/lwjgl/system/macosx/ObjCRuntime.html</a></li>
+<li>Dart passes a block pointer through to <code>objc_msgSend</code> for a completion
+handler. <a href="https://github.1485827954.workers.dev/dart-lang/native/issues/2904">https://github.1485827954.workers.dev/dart-lang/native/issues/2904</a></li>
+<li>Racket wraps a host function as a block.
+<a href="https://docs.racket-lang.org/foreign/Objective-C_FFI.html">https://docs.racket-lang.org/foreign/Objective-C_FFI.html</a></li>
+<li>JNA calling macOS APIs from Java, without blocks.
+<a href="https://dev.to/franzwong/using-java-native-access-jna-to-call-macos-api-2pi0">https://dev.to/franzwong/using-java-native-access-jna-to-call-macos-api-2pi0</a></li>
+</ul>
+<p>For JEBOL: a block is a struct (<code>isa</code>, flags, <code>invoke</code>, descriptor) whose
+<code>invoke</code> would be an FFM upcall stub. Nothing found shows Java doing it,
+which is why the first step on the Mac was a probe.</p>
+
+<h2 id="windows">Windows</h2>
+
+<p><strong>A toast needs a Start-menu shortcut that carries the AppUserModelID.</strong>
+<em>First-party.</em></p>
+
+<ul>
+<li>A shortcut carrying <code>System.AppUserModel.ID</code> must be installed in the
+Start screen, though not pinned. Without one, a desktop app cannot raise a
+toast, and <code>CreateToastNotifier</code> must be given the same ID each time.
+<a href="https://learn.microsoft.com/en-ie/windows/win32/shell/quickstart-sending-desktop-toast">https://learn.microsoft.com/en-ie/windows/win32/shell/quickstart-sending-desktop-toast</a>
+<a href="https://msdn.microsoft.com/en-US/library/hh802762">https://msdn.microsoft.com/en-US/library/hh802762</a></li>
+<li>Windows finds the shortcut by that property and takes the toast's name and
+icon from it. Microsoft advises creating it in the installer rather than in
+the app.
+<a href="https://learn.microsoft.com/en-us/windows/apps/design/shell/tiles-and-notifications/send-local-toast-desktop-cpp-wrl">https://learn.microsoft.com/en-us/windows/apps/design/shell/tiles-and-notifications/send-local-toast-desktop-cpp-wrl</a></li>
+<li>An unpackaged app also declares a toast activator CLSID on the shortcut,
+to be started by a click when it is not running.
+<a href="https://learn.microsoft.com/en-us/windows/apps/design/shell/tiles-and-notifications/send-local-toast-other-apps">https://learn.microsoft.com/en-us/windows/apps/design/shell/tiles-and-notifications/send-local-toast-other-apps</a></li>
+<li>The property itself, and how an installer's <code>MsiShortcutProperty</code> table
+sets it. <a href="https://learn.microsoft.com/windows/win32/properties/props-system-appusermodel-id">https://learn.microsoft.com/windows/win32/properties/props-system-appusermodel-id</a>
+<a href="https://learn.microsoft.com/en-us/archive/blogs/windows_installer_team/windows-7-taskbar-support-with-the-msishortcutproperty-table">https://learn.microsoft.com/en-us/archive/blogs/windows_installer_team/windows-7-taskbar-support-with-the-msishortcutproperty-table</a></li>
+<li>AppUserModelIDs in general. <a href="https://learn.microsoft.com/windows/win32/shell/appids">https://learn.microsoft.com/windows/win32/shell/appids</a></li>
+<li>Chrome's own handling of shortcuts and IDs.
+<a href="https://chromium.googlesource.com/chromium/src/+/8d69b4b268f524e37ca262d25f72239184fcb9f4/docs/windows_shortcut_and_taskbar_handling.md">https://chromium.googlesource.com/chromium/src/+/8d69b4b268f524e37ca262d25f72239184fcb9f4/docs/windows_shortcut_and_taskbar_handling.md</a></li>
+</ul>
+<p><strong>How other frameworks give an app its ID.</strong> <em>Framework docs, Microsoft, and
+Firefox's tracker; searched 2026-11-18.</em></p>
+
+<ul>
+<li>Electron: a Windows app needs a Start-menu shortcut with an AppUserModelID
+and a <code>ToastActivatorCLSID</code>. Electron's installers (Squirrel.Windows,
+through <code>electron-winstaller</code>) set the shortcut correctly by themselves.
+In development the app calls <code>app.setAppUserModelId()</code>.
+<a href="https://www.electronjs.org/docs/latest/tutorial/notifications">https://www.electronjs.org/docs/latest/tutorial/notifications</a></li>
+<li>The Windows App SDK: for an unpackaged WinForms, WPF or console app,
+<code>AppNotificationManager.Register()</code> sets up the COM registration that lets
+Windows start the app when a notification is clicked, and no AUMID needs
+configuring by hand. Register the <code>NotificationInvoked</code> handler before
+calling <code>Register()</code>, and unregister when the app ends.
+<a href="https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.windows.appnotifications.appnotificationmanager.register">https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.windows.appnotifications.appnotificationmanager.register</a>
+<a href="https://learn.microsoft.com/da-dk/windows/apps/develop/notifications/app-notifications/app-notifications-winforms">https://learn.microsoft.com/da-dk/windows/apps/develop/notifications/app-notifications/app-notifications-winforms</a>
+<a href="https://learn.microsoft.com/windows/apps/develop/notifications/app-notifications/app-notifications-quickstart?tabs=cs">https://learn.microsoft.com/windows/apps/develop/notifications/app-notifications/app-notifications-quickstart?tabs=cs</a></li>
+<li>Other unpackaged apps register in the registry, under
+<code>Software\Classes\AppUserModelId\&lt;AUMID&gt;</code>, with a display name, an icon and
+a COM activator's GUID. The page seen shows <code>HKEY_LOCAL_MACHINE</code>; whether a
+per-user app may use <code>HKEY_CURRENT_USER</code> was not confirmed. Without a
+shortcut, the icon comes from the shortcut, then the process's resources,
+then Windows's default. An AUMID over 129 characters breaks scheduled
+toasts.
+<a href="https://learn.microsoft.com/en-us/windows/apps/design/shell/tiles-and-notifications/send-local-toast-other-apps">https://learn.microsoft.com/en-us/windows/apps/design/shell/tiles-and-notifications/send-local-toast-other-apps</a></li>
+<li>Firefox, for its installed and portable builds, writes the registry at run
+time with the icon, the display name and the COM server, so its
+notifications no longer depend on a shortcut.
+<a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1774082">https://bugzilla.mozilla.org/show_bug.cgi?id=1774082</a></li>
+<li>Flutter has no notifications of its own on the desktop. Packages such as
+<code>flutter_desktop_notifications</code> give an unpackaged app a call that
+registers an AUMID with a display name.
+<a href="https://pub.dev/packages/flutter_desktop_notifications">https://pub.dev/packages/flutter_desktop_notifications</a></li>
+</ul>
+<p><strong>Location outside an app container.</strong> <em>First-party API docs; forums and
+vendors for the unpackaged case, since no Microsoft page covers it.</em></p>
+
+<ul>
+<li><code>Geolocator</code>, <code>RequestAccessAsync</code> and <code>GetGeopositionAsync</code>; the app must
+be in the foreground and declare the Location capability, which only a
+packaged app has.
+<a href="https://learn.microsoft.com/en-us/uwp/api/Windows.Devices.Geolocation.Geolocator">https://learn.microsoft.com/en-us/uwp/api/Windows.Devices.Geolocation.Geolocator</a></li>
+<li>From a Win32 app, <code>RequestAccessAsync</code> threw <code>0x8007109A</code>: it must be
+called in the context of an app container.
+<a href="https://windows-hexerror.linestarve.com/q/so39039797-using-uwp-geolocation-api-with-win32-application-on-windows-10">https://windows-hexerror.linestarve.com/q/so39039797-using-uwp-geolocation-api-with-win32-application-on-windows-10</a>
+<a href="https://windows-hexerror.linestarve.com/q/so52023123-how-to-use-geolocatorrequestaccessasync-in-wpf-desktop-app">https://windows-hexerror.linestarve.com/q/so52023123-how-to-use-geolocatorrequestaccessasync-in-wpf-desktop-app</a></li>
+<li>Windows 11 24H2: unpackaged apps have no per-app location permission. They
+share one switch, "let desktop apps access your location", and the system
+prompts the first time an app asks.
+<a href="https://www.barco.com/en/support/knowledge-base/clickshare-issue-0005-351">https://www.barco.com/en/support/knowledge-base/clickshare-issue-0005-351</a>
+<a href="https://www.barco.com/en/support/knowledge-base/can-i-use-app-id-to-manage-location-services-for-the-clickshare-app-on-windows-11-24h2-or-later">https://www.barco.com/en/support/knowledge-base/can-i-use-app-id-to-manage-location-services-for-the-clickshare-app-on-windows-11-24h2-or-later</a>
+<a href="https://yomotherboard.com/?p=92508">https://yomotherboard.com/?p=92508</a></li>
+</ul>
+<p><strong>The camera</strong> (Media Foundation) was not searched on 2026-11-18; decision
+85 has what building it found.</p>
+
+<h2 id="linux">Linux</h2>
+
+<p><strong>GeoClue authorises by desktop ID.</strong> <em>Its manual.</em></p>
+
+<ul>
+<li><code>geoclue.conf</code>: <code>[agent] whitelist=</code> names the agents it trusts
+(<code>gnome-shell</code> among them). An <code>[app-id]</code> section, keyed by the desktop ID
+without <code>.desktop</code>, with <code>allowed=true</code> lets an app skip the agent; <code>system</code>
+and <code>users</code> say whether it is a system component and which UIDs it serves.
+The samples have <code>[firefox]</code> and <code>[epiphany]</code>.
+<a href="https://man.archlinux.org/man/geoclue.5">https://man.archlinux.org/man/geoclue.5</a>
+<a href="https://manpages.ubuntu.com/manpages/noble/man5/geoclue.5.html">https://manpages.ubuntu.com/manpages/noble/man5/geoclue.5.html</a></li>
+<li>A fixed position for GeoClue through <code>gpsfake</code> and <code>gpsd</code>.
+<a href="https://discourse.gnome.org/t/use-gpsfake-and-gpsd-to-create-a-fixed-geographical-location-for-geoclue/6535">https://discourse.gnome.org/t/use-gpsfake-and-gpsd-to-create-a-fixed-geographical-location-for-geoclue/6535</a></li>
+</ul>
+<p><strong>Mozilla's location service is gone.</strong> <em>Mozilla, distributions.</em></p>
+
+<ul>
+<li>Mozilla retired the Mozilla Location Service, with lookups ending on 12 June
+2024. <a href="https://discourse.mozilla.org/t/retiring-the-mozilla-location-service/128693">https://discourse.mozilla.org/t/retiring-the-mozilla-location-service/128693</a></li>
+<li>Fedora's and GNOME's tracking.
+<a href="https://bugzilla.redhat.com/show_bug.cgi?id=2284621">https://bugzilla.redhat.com/show_bug.cgi?id=2284621</a>
+<a href="https://gitlab.gnome.org/GNOME/gnome-control-center/-/issues/2959">https://gitlab.gnome.org/GNOME/gnome-control-center/-/issues/2959</a></li>
+<li>On Ubuntu, GeoClue lookups then fail, and the workaround offered is a
+fixed position.
+<a href="https://wikipedia.jakami.de/content/askubuntu.com_en_all_2025-12/questions/1537682/geoclue-3863-failed-to-query-location-query-location-soup-error-not-found">https://wikipedia.jakami.de/content/askubuntu.com_en_all_2025-12/questions/1537682/geoclue-3863-failed-to-query-location-query-location-soup-error-not-found</a></li>
+<li>BeaconDB is a drop-in replacement for the same request format, and Debian's
+packages use it; upstream supports only Google's service otherwise.
+<a href="https://alternativeto.net/software/beacondb/about">https://alternativeto.net/software/beacondb/about</a>
+<a href="https://www.linuxfromscratch.org/blfs/view/12.4/basicnet/geoclue2.html">https://www.linuxfromscratch.org/blfs/view/12.4/basicnet/geoclue2.html</a>
+<a href="https://lists.opensuse.org/archives/list/bugs@lists.opensuse.org/message/NNVHDT3F3XILDHZ2LQXYM6ZNCCMPRXNV/attachment/2/attachment.html">https://lists.opensuse.org/archives/list/bugs@lists.opensuse.org/message/NNVHDT3F3XILDHZ2LQXYM6ZNCCMPRXNV/attachment/2/attachment.html</a>
+<a href="https://gitlab.archlinux.org/archlinux/packaging/packages/geoclue/-/issues/1">https://gitlab.archlinux.org/archlinux/packaging/packages/geoclue/-/issues/1</a></li>
+</ul>
+<p>For JEBOL: a desktop with no GPS and no Wi-Fi database may get no fix at all.</p>
+
+<p><strong>Notifications</strong> go through <code>org.freedesktop.Notifications</code> on the session
+bus, which shows what any client sends and needs no identity. <strong>V4L2</strong>, for
+the camera, is the kernel's interface; <code>v4l2loopback</code> gives tests a device to
+write into. Neither was searched on 2026-11-18, since neither was in doubt.</p>
+
+<h2 id="the-browser">The browser</h2>
+
+<p><strong>Notifications.</strong> <em>MDN and the WHATWG list.</em></p>
+
+<ul>
+<li>Ask for permission in response to a user gesture.
+<a href="https://ligm.univ-eiffel.fr/~forax/MDN/developer.mozilla.org/en-US/docs/Web/API/Notification/requestPermission_static.html">https://ligm.univ-eiffel.fr/~forax/MDN/developer.mozilla.org/en-US/docs/Web/API/Notification/requestPermission_static.html</a>
+<a href="https://ligm.univ-eiffel.fr/~forax/MDN/developer.mozilla.org/en-US/docs/Web/API/Notifications_API.html">https://ligm.univ-eiffel.fr/~forax/MDN/developer.mozilla.org/en-US/docs/Web/API/Notifications_API.html</a></li>
+<li>In 2013, Chrome was unlikely to support <code>requestPermission()</code> in workers,
+since it allows the call only in response to user input.
+<a href="https://lists.whatwg.org/pipermail/whatwg-whatwg.org/2013-October/083546.html">https://lists.whatwg.org/pipermail/whatwg-whatwg.org/2013-October/083546.html</a>
+<a href="https://lists.w3.org/Archives/Public/public-whatwg-archive/2013Oct/0339.html">https://lists.w3.org/Archives/Public/public-whatwg-archive/2013Oct/0339.html</a></li>
+<li>Firefox 41 gave workers notifications, but <code>requestPermission</code> from a
+worker will not prompt. <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=916893">https://bugzilla.mozilla.org/show_bug.cgi?id=916893</a></li>
+</ul>
+<p>For JEBOL, whose interpreter runs in a worker: the page asks and shows,
+through <code>PageRoundTrip</code>. Whether geolocation and <code>getUserMedia</code> exist in a
+worker was not found, and does not matter, since the permission prompts are
+the window's anyway.</p>
+
+<p><strong>Test support over WebDriver.</strong> <em>Firefox's release notes; Chrome
+unconfirmed.</em></p>
+
+<ul>
+<li>Firefox 127 has BiDi <code>permissions.setPermission</code>, and Firefox 139 has
+<code>emulation.setGeolocationOverride</code>, whose reset Firefox 148 aligned with the
+specification.
+<a href="https://fxdx.dev/firefox-webdriver-newsletter-127/">https://fxdx.dev/firefox-webdriver-newsletter-127/</a>
+<a href="https://fxdx.dev/firefox-webdriver-newsletter-139/">https://fxdx.dev/firefox-webdriver-newsletter-139/</a>
+<a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1875065">https://bugzilla.mozilla.org/show_bug.cgi?id=1875065</a></li>
+<li>No Chrome version for either BiDi command was found. CDP has
+<code>Emulation.setGeolocationOverride</code> and <code>Browser.grantPermissions</code>, which
+Selenium reaches through <code>executeCdpCommand</code>.
+<a href="https://webscraping.ai/faq/selenium-webdriver/how-can-i-handle-geolocation-and-permissions-with-selenium-webdriver">https://webscraping.ai/faq/selenium-webdriver/how-can-i-handle-geolocation-and-permissions-with-selenium-webdriver</a>
+<a href="https://www.selenium.dev/ja/documentation/webdriver/bidi/cdp/">https://www.selenium.dev/ja/documentation/webdriver/bidi/cdp/</a>
+<a href="https://cdn.jsdelivr.net/npm/chromium-bidi@15.0.0/README.md">https://cdn.jsdelivr.net/npm/chromium-bidi@15.0.0/README.md</a></li>
+<li>WebKit has open bugs for both.
+<a href="https://www2.webkit.org/show_bug.cgi?id=265621">https://www2.webkit.org/show_bug.cgi?id=265621</a>
+<a href="https://113070-bug-28966-attachments.webkit.org/show_bug.cgi?id=292558">https://113070-bug-28966-attachments.webkit.org/show_bug.cgi?id=292558</a></li>
+</ul>
+<p><strong>Fake cameras</strong> in the browsers (<code>--use-fake-device-for-media-stream</code>,
+<code>--use-fake-ui-for-media-stream</code> in Chrome; <code>media.navigator.streams.fake</code>,
+<code>media.navigator.permission.disabled</code> in Firefox) are known flags, not
+searched on 2026-11-18.</p>
+
+<h2 id="android">Android</h2>
+
+<p>Not searched: the APIs were not in doubt. <code>POST_NOTIFICATIONS</code> is a runtime
+permission from API 33; <code>LocationManager.getCurrentLocation</code> is from API 30
+and needs no Google Play services; Camera2 needs no <code>androidx</code> dependency;
+the emulator has <code>adb emu geo fix</code> and virtual cameras. Each plan reads
+Android's own documentation.</p>
+
+<h2 id="packaging-android-s-signing-as-flutter-does-it">Packaging: Android's signing, as Flutter does it</h2>
+
+<p><em>Flutter's own guide, with CI vendors' docs; searched 2026-11-18.</em></p>
+
+<ul>
+<li>The developer makes an upload keystore with <code>keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload</code>, and writes <code>android/key.properties</code> naming its <code>storeFile</code>,
+<code>storePassword</code>, <code>keyAlias</code> and <code>keyPassword</code>. The app's Gradle build loads
+that file into a <code>release</code> signing config. <code>flutter build appbundle</code> makes
+the bundle for the Play Store, and <code>flutter build apk --release</code> an APK.
+<a href="https://docs.flutter.dev/deployment/android">https://docs.flutter.dev/deployment/android</a></li>
+<li>The keystore and <code>key.properties</code> stay out of version control. CI decodes
+the keystore from a secret and writes <code>key.properties</code> at build time.
+<a href="https://docs.codemagic.io/flutter-code-signing/android-code-signing/">https://docs.codemagic.io/flutter-code-signing/android-code-signing/</a>
+<a href="https://docs.shorebird.dev/flutter-concepts/releasing-flutter-apps/android/">https://docs.shorebird.dev/flutter-concepts/releasing-flutter-apps/android/</a></li>
+<li>Without Play App Signing, the same key is needed for every update, so it
+must be backed up. A <code>keyAlias</code> that does not match the keystore's is the
+common mistake. <em>Community guides.</em>
+<a href="https://www.desarrollolibre.net/blog/flutter/steps-to-generate-an-apk-and-abb-signed-in-release-mode-in-flutter-using-vsc">https://www.desarrollolibre.net/blog/flutter/steps-to-generate-an-apk-and-abb-signed-in-release-mode-in-flutter-using-vsc</a></li>
+<li>Older guides left release builds on the debug key as a placeholder; the
+sources disagree on whether today's template still does.</li>
+</ul>
+<h2 id="packaging-jpackage">Packaging: jpackage</h2>
+
+<ul>
+<li>jpackage builds only on the platform it targets: there is no cross-platform
+support. <em>Oracle's guide and the manual.</em>
+<a href="https://docs.oracle.com/en/java/javase/25/jpackage/packaging-overview.html">https://docs.oracle.com/en/java/javase/25/jpackage/packaging-overview.html</a>
+<a href="https://man.archlinux.org/man/jpackage-openjdk26.1.en.raw">https://man.archlinux.org/man/jpackage-openjdk26.1.en.raw</a></li>
+<li>Neither jpackage's Windows options (<code>--win-menu</code>, <code>--win-shortcut</code>, ...)
+nor anything found sets <code>System.AppUserModel.ID</code> on its shortcut. The
+JDK's own launchers had the same gap. <em>The JDK's bug tracker.</em>
+<a href="https://bugs.openjdk.org/browse/JDK-8188247">https://bugs.openjdk.org/browse/JDK-8188247</a></li>
+<li>A jpackage app image has a <code>Contents/Info.plist</code> that can hold further
+keys. In two-phase packaging, a signed image keeps its signature only if
+what jpackage adds does not break it, so the usage strings go in before
+signing. <a href="https://bugs.openjdk.org/browse/JDK-8351192">https://bugs.openjdk.org/browse/JDK-8351192</a></li>
+<li>pinpit packages for other platforms from Linux without jpackage.
+<a href="https://github.com/mobanisto/pinpit-gradle-plugin">https://github.com/mobanisto/pinpit-gradle-plugin</a></li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

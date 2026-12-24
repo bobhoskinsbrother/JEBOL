@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOLD and FORM · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>MOLD and FORM</h1>
+
+<h2 id="finding-26">26. A decimal molds to fifteen significant digits, and always keeps its point</h2>
+
+<p>Not the shortest form that reads back. <code>0.1 + 0.2</code> molds as <code>0.3</code>, and <code>10 / 3</code>
+as <code>3.33333333333333</code>. Java's <code>Double.toString</code> gives seventeen digits, and the
+extra two are precisely the ones that make floating point look broken to whoever
+is reading the output.</p>
+
+<p>A pair's halves print to seven - <code>mold-&gt;digits / 2</code> in <code>s-mold.c</code>, where
+<code>mold-&gt;digits</code> is fifteen. That is also about what a single-precision half can
+carry, so the two agree by design rather than by accident. A half that is a
+whole number drops its point, which is why <code>1x2</code> reads back as <code>1x2</code> and not as
+<code>1.0x2.0</code>, and why the halves being decimals at all is invisible until you take
+one out.</p>
+
+<h2 id="finding-27">27. An infinite percent molds without its percent sign</h2>
+
+<p><code>Emit_Decimal</code> writes the four characters of <code>#INF</code> or <code>#NaN</code> and then jumps past
+the end of the function, so the per-cent sign at the bottom of it is never
+reached. An infinite percent molds as <code>1.#INF</code>. A hundredth of infinity is still
+infinity, and there is nothing for the sign to mean.</p>
+
+<h2 id="finding-28">28. MOLD/PART cuts the value before deciding how to lay it out</h2>
+
+<p><code>CHECK_MOLD_LIMIT</code> reduces the count of bytes or pixels to what the limit could
+possibly need, and it does so <em>before</em> the code that decides whether to break
+lines. So <code>mold/part</code> of a huge binary with a limit of eight is <code>#{FFFFFF</code> and
+not <code>#{</code> followed by a newline: the limit made it a short binary, and a short
+binary stays on one line. Cutting the finished text instead leaves the newline
+in, which is the one character a caller asking for eight characters is least
+likely to want.</p>
+
+<p>The pixel count is cut against the characters left rather than the pixels left -
+a generous cut, since a pixel costs six characters, but the one the C makes. What
+is already text comes off first: <code>mold/part/all img 30</code> has spent twenty-one
+characters on <code>#(image! 3840x2160 #{</code> before a pixel is reached, so nine are
+left, so nine pixels at most, so fewer than ten and no line break at all.</p>
+
+<h2 id="finding-29">29. MOLD/FLAT is a flag on the mold, not a different way of molding</h2>
+
+<p><code>MOPT_INDENT</code> is set on the mold state and read by a binary and an image before
+each decides how to lay its digits out. It therefore combines with the other
+refinements rather than competing with them: <code>mold/flat/all</code> is the construct
+form on one line.</p>
+
+<p>It cannot be done by flattening the finished text. The line breaks a binary
+writes carry no indent to strip, so replacing every newline with a space turns
+<code>#{AAAA\nBBBB}</code> into a binary with spaces through the middle of it, which is not
+a binary at all.</p>
+
+<p><code>MOPT_MOLD_ALL</code> works the same way - every value below reads it and writes itself
+differently for it. A date writes ISO, a typeset writes its construct form, and a
+path that has to fall back to a construct sets the flag for its own contents
+whether or not the caller asked for it.</p>
+
+<h2 id="finding-30">30. Which literal form a value molds in, and when it gives up and writes a construct</h2>
+
+<p>A mold is only correct if LOAD reads it back as the same value, so each of these
+types has a rule for when its literal form cannot carry the value and the
+construct form is text instead.</p>
+
+<p><strong>A plain string</strong> uses quotes only when the text holds no quote, fewer than
+three newlines, and no more than fifty characters. Otherwise braces, where a
+quote and a newline stand for themselves and only an unbalanced brace is
+escaped. MOLD/PART decides the form from the part that will be shown, not from
+the whole - so a string with a quote at its end is text in braces, but its
+first three characters are not.</p>
+
+<p><strong>A file</strong> escapes the lexer's delimiters, the control range and space, and the
+percent and colon, as <code>%XX</code>. Without that a space truncates the path and a
+control character vanishes. A file with no name at all is text <code>%""</code>, because
+a bare percent sign is the modulo operator and would read back as a word.</p>
+
+<p><strong>A ref</strong> keeps only letters and digits. Anything below decimal twenty-one, any
+space, any lexer delimiter and a second at-sign send the whole thing to
+<code>#(ref! "...")</code>. Twenty-one is the C's own number and not a rounding of the
+control range - <code>if (c &lt; 21 || ...)</code> lets the four characters from twenty-one to
+twenty-four through where the word class would not. Nothing spells a ref with
+one, and JEBOL writes the same boundary rather than a tidier one that would
+disagree.</p>
+
+<p><strong>A url or an email</strong> is emitted bare only when the lexer would read it back as
+the same value, so an empty one, one missing its colon or at-sign, one holding a
+delimiter, and the other shapes the scanner refuses all fall back to
+<code>#(url! "...")</code>.</p>
+
+<p><strong>A map</strong> is the one thing whose construct form is not the plain form with a
+datatype name added: <code>#[a: 1]</code> plainly and <code>#(map! [a: 1])</code> under MOLD/ALL, so
+the brackets change shape as well as gaining a name. FORM of a map skips the
+brackets and the indent and puts a bare newline between pairs, with none after
+the last - so an empty map forms as nothing at all. Each key and each value is
+still <em>molded</em> either way, so a text key keeps its quotes where FORM of a string
+would have dropped them.</p>
+
+<p><strong>A struct</strong> plainly writes the identifier Rebol filed the layout under -
+<code>#(struct! 749277710 [a: 0.0])</code>. That number is a hash of the layout block and
+every struct built from the same layout shares it, so a reader that has seen one
+can recognise the rest. Under MOLD/ALL the layout itself is text instead,
+which is the form that reads back.</p>
+
+<p><strong>MOLD/ALL prints a decimal to seventeen digits</strong>, which is every one a double
+has - <code>if (GET_MOPT(mold, MOPT_MOLD_ALL)) len = MAX_DIGITS</code>. So <code>mold/all 0.1</code> is
+<code>0.10000000000000001</code> where <code>mold 0.1</code> is <code>0.1</code>: the first is the number and the
+second is what a person meant by it.</p>
+
+<p><strong>A pair's half is molded minimally</strong>, which drops the point rather than putting
+a zero after it - a decimal keeps its point or it would read back as an integer,
+and a pair half has the <code>x</code> to say what it is. With seven digits rather than
+fifteen, <code>2147483647x1</code> molds as <code>2.147484e9x1</code>. A negative zero keeps its sign,
+because the sign is text from the value rather than from the digits, which is
+how <code>-32767x-32767 % -32767</code> molds as <code>-0x-0</code> while still equalling <code>0x0</code>.</p>
+
+<h2 id="finding-31">31. Where a mold breaks its lines, and the four places the numbers disagree</h2>
+
+<p><strong>A block breaks before a flagged value, not after one.</strong> The flag says "this
+value begins a line". The indent goes up once, at the first break, and comes
+down once, before the closing bracket - so a block laid out over ten lines is
+indented by one level, not by ten. The closing bracket goes on its own line
+exactly when the indent went up.</p>
+
+<p>The first value is the exception: the line flag is false until one value has
+been text, so a break for a flagged first value needs either that flag or a
+bracket to write against. A block therefore breaks before its first value and
+MOLD/ONLY, which writes no brackets, does not - <code>mold/only load "[1^/2]"</code> is
+<code>1^/2</code> with nothing in front of the one.</p>
+
+<p>A newline before the closing bracket in the source does not put one in the mold:
+<code>mold load "[1 2^/]"</code> is <code>[1 2]</code>, because the scanner drops a line feed with no
+value after it.</p>
+
+<p><strong>A path has nowhere to put a break</strong> - its items are between slashes, not
+brackets - so a path carrying one still molds on a single line.</p>
+
+<p><strong>An image's ten is doing two jobs.</strong> <code>if (size &lt; 10) indented = FALSE</code>, with the
+C's comment saying why: "use <code>flat</code> result for images with less than 10 pixels
+(looks better in console)". So the same number sets the width of a line and the
+point at which lines start. The break is text before each tenth pixel rather
+than after, so the digits start on the line below the opening brace and the
+closing one stands alone. The alpha binary appears only when some pixel needs it,
+and that is decided by walking the pixels rather than by reading a flag.</p>
+
+<p><strong>A vector fits ten numbers to a line and only bothers when there are more than
+ten</strong>, so a vector of exactly ten stays on its line.</p>
+
+<p><strong>Each binary base has its own two numbers and they do not agree.</strong> Base sixteen
+breaks at thirty-two bytes, base two at eight, base sixty-four at sixty-four -
+but base sixty-four's <em>runs</em> are forty-eight bytes long. The two come from
+different places in <code>Mold_Binary</code>, and a binary of between forty-nine and
+sixty-four bytes is where they disagree.</p>
+
+<p>Base sixty-four is also the one base whose breaks are text as it goes rather
+than counted over the finished digits: <code>Encode_Base64</code> breaks on a byte boundary
+inside the loop over whole groups, and the two or three leftover bytes are
+text after the loop has stopped breaking. A run that ends exactly where the
+leftovers begin therefore carries no newline.</p>
+
+<p><strong>Base two drops its last digit at exactly eight bytes.</strong> <code>if (len == 8) --p</code> in
+<code>Encode_Base2</code> was text to remove the newline a run of eight would have left -
+but at exactly eight bytes there is no newline to remove, because the break is
+only text above eight. So what it removes is a digit. <code>mold #{FFAAFFAAFFAAFFAA}</code>
+comes back a bit short on a real 3.22, and JEBOL does it too rather than disagree.</p>
+
+<p><strong><code>system/options/binary-base</code> is read at the moment of writing</strong>, so which
+notation a binary molds in is a property of the interpreter's state and not of
+the call. FORM does not read it - <code>form #{FFAA}</code> is <code>FFAA</code> whatever the option
+says - and FORM writes the digits bare and unbroken, because FIND forms its
+needle before looking for it and a newline in the middle would stop it matching.</p>
+
+<p><strong>MOLD/PART decides a string's form from the part that will be shown</strong>, and the
+cut is one less than the limit because the opening delimiter is the first
+character of the output. A seven-character string ending in a quote still molds
+quoted at a limit of seven, and turns to braces at eight.</p>
+
+<h2 id="finding-32">32. A path molds as a construct under two conditions, and IS_WORD is not the typeset</h2>
+
+<p><code>if (VAL_TAIL &lt;= 1 || !IS_WORD(VAL_BLK_DATA(value)))</code>.</p>
+
+<p>A path of one item cannot be text with slashes at all, because a slash needs
+something either side of it - so <code>a</code> on its own is <code>#(path! [a])</code> even though it
+is the very word a path may start with.</p>
+
+<p>The first item must be a <strong>plain</strong> word, and the strictness is the whole point. A
+set-word, a get-word, a lit-word, a refinement and an issue are all any-word! and
+none of them may open a path: <code>a:/b</code> would read back as a set-path, <code>/a/b</code> as a
+refinement, <code>#a/b</code> as an issue. <code>IS_WORD</code> is one datatype, not the typeset, and
+reading it as the typeset puts five kinds of path into a form that does not read
+back. What comes after the first item may be anything - <code>a/1</code> and <code>a/b/c</code> both
+write plainly.</p>
+
+<p>The two conditions ask about different things. The length is the whole series
+(<code>VAL_TAIL</code>), while the first item is <code>VAL_BLK_DATA</code>, the one at the index. Using
+the remaining count for both makes <code>mold next 'a/b</code> a construct where it is the
+plain <code>"b"</code>: a path standing at its second of two is not a path of one.</p>
+
+<p>An empty path writes <strong>nothing at all</strong> - not even the colon a set-path would
+carry - from the line above: <code>if (!MOLD_ALL &amp;&amp; VAL_TAIL == VAL_INDEX) return;</code>.
+So <code>make set-path! 4</code> molds as the empty string, where writing the colon alone
+would read back as something else. Under MOLD/ALL that line does not fire and it
+falls to <code>#(path! [])</code>, the only writing of it LOAD reads back. Nothing is not a
+path.</p>
+
+<h2 id="finding-33">33. Control characters are spelled with a caret and a letter, not with hex</h2>
+
+<p>Below a space, a code point molds as a caret and the letter sixty-four above it:
+0 is <code>^@</code>, 1 is <code>^A</code>, 31 is <code>^_</code>. That is an escape a reader has to know, not a
+decoration - it is how REBOL has always text control characters, and the hex
+form is only for what has no letter. From a space to 126 the character stands for
+itself, and from 127 up it is <code>^(7F)</code> with upper-case hex. Tab and newline have
+their own spellings, <code>^-</code> and <code>^/</code>.</p>
+
+<h2 id="finding-34">34. An object's fields are molded even when the object is formed</h2>
+
+<p><code>Form_Object</code> emits <code>"N: V\n"</code> for each field and then takes the last newline
+off, so there is no <code>make object!</code> and no brackets - <code>form make object! [a: 1 b: 2]</code>
+is the two lines and nothing else. But the value is <em>molded</em>, which is the part
+that cannot be guessed: <code>form make object! [a: "x"]</code> keeps the quotes around the
+x. A map forms the same way, molding each key and each value.</p>
+
+<p>Molded, <code>Mold_Object</code> writes an indented line before every field and once more at
+the end, so an object with no fields at all is still two lines. <code>self</code> is left
+out - it refers to the object being molded, so writing it would recurse for ever.
+A word field is quoted, because the body is read back as a spec and a bare word
+there would be evaluated: without the quote an object holding the word NONE molds
+as <code>b: none</code> and reads back holding the none value, which is a different object.</p>
+
+<p>A port and a module are text the same way but <strong>name themselves</strong> rather than
+saying object, because <code>Mold_Object</code> writes <code>VAL_TYPE(value)</code> and not a fixed
+word. Writing <code>make object!</code> for all three means a molded port does not read back
+as a port.</p>
+
+<p><code>Pre_Mold</code> writes <code>#(type! </code> under MOLD/ALL and <code>make type! </code> without it, and
+<code>End_Mold</code> closes the bracket only in the first case. That pair is what makes
+<code>mold/all</code> of an object something LOAD reads back, where the MAKE form needs
+evaluating.</p>
+
+<p><strong>An error molds as its eight fields, not as its summary.</strong> <code>Mold_Error</code> hands
+straight over to <code>Mold_Object</code> when molding rather than forming. The one-line
+summary is what FORM gives, and the two are different jobs: one is for reading
+back and one is for reading.</p>
+
+<p><strong>A typeset formed is bare names.</strong> <code>Mold_Typeset</code> writes the brackets and the
+<code>#(typeset!</code> only when molding; formed, it emits each name followed by a space and
+trims the last off, so an empty typeset forms as nothing at all.</p>
+
+<p><strong>A function molds as one pair of brackets holding both blocks</strong> - <code>func [a][print a]</code>
+molds as <code>make function! [[a][print a]]</code> - and FORM gives the same thing, because
+there is no shorter way to say what a function is. Both blocks are molded
+whichever way the function is text, since <code>Mold_Block_Series</code> always writes its
+brackets; forming them drops the brackets and leaves <code>make function! [a print a]</code>,
+which is a spec of three words and no body. A closure names itself, because the
+two are separate datatypes to the reader.</p>
+
+<p><strong>A gob molds as the spec block that would remake it</strong>, and which fields appear is
+not "the ones that were set": offset and size always, the alpha only when the gob
+is see-through, and the one content field it has.</p>
+
+<p><strong>An event's word fields are quoted</strong> - <code>if (IS_WORD(&amp;val)) Append_Byte(mold-&gt;series, '\'')</code> -
+so the mold reads back as the event it molded, which is not true of every datatype.</p>
+
+<h2 id="finding-169">169. Three molds are not what the value looks like it should print</h2>
+
+<p><strong>A typeset molds its members, never its name.</strong> <code>Mold_Typeset</code> walks the bits and writes what
+it finds, and it has no way to know a set was asked for by name - a typeset is its members and
+nothing else. So <code>mold number!</code> is <code>make typeset! [integer! decimal! percent!]</code> and not the
+word that fetched it.</p>
+
+<p><strong>A tuple's mold pads out to three.</strong> <code>Emit_Tuple</code> writes each kept octet and then keeps
+writing "0." until it has text three, so a tuple keeping one octet shows as <code>1.0.0</code> and one
+keeping none shows as <code>0.0.0</code>.</p>
+
+<p><strong>A date's offset of zero is text as nothing at all.</strong> <code>1-Jan-2000/12:00+0:00</code> molds as
+<code>1-Jan-2000/12:00</code>, so <strong>the text form does not distinguish an offset of zero from a date
+that never carried one</strong>, and reading either back gives a zone of 0:00.</p>
+
+<p><strong>A time writes its fraction to as many digits as it has and no more</strong>: a tenth is <code>0:00:00.1</code>
+and a nanosecond is <code>0:00:00.000000001</code>. Dropping the fraction makes a time that had one mold
+as a time that had not - <strong>and a molded value that does not read back as itself is a value that
+cannot be saved.</strong></p>
+
+<p><strong>A closure is its own datatype, not a function with a flag set.</strong> <code>types.reb</code> gives <code>closure!</code>
+a row of its own, so <code>type? :c</code> is <code>closure!</code> and <code>function? :c</code> is false where
+<code>any-function? :c</code> is true. Answering <code>function!</code> for both kinds makes <code>closure?</code> false for
+every closure ever text - while MOLD still says <code>make closure!</code>, because the molder reads
+the flag and nothing else does.</p>
+
+<p><strong>An action and a native look identical from every angle but their name.</strong> Both are
+host-language functions; the sixty Rebol declares in <code>actions.reb</code> are actions and the rest are
+natives, and the name is the only thing that carries it.</p>
+
+<h2 id="finding-198">198. A percent is text from its own digits, with the point moved twice</h2>
+
+<p><code>Emit_Decimal</code> writes both decimals and percents, and the percent flag changes
+exactly two things. The digits come from the stored value and then <code>e += 2</code>
+moves where the point goes, which is exact. And a radix point with nothing
+after it is dropped rather than given a zero:</p>
+
+<pre>if (*(cp - 1) == point) { if (trim) cp--; else *cp++ = '0'; }</pre>
+
+<p>So <code>mold 3e34%</code> is "3e34%" where a decimal of the same size is "3.0e34".</p>
+
+<p><strong>Multiplying by a hundred first is a rounding step the C does not take</strong>, and
+it moves the last digit either way:</p>
+
+<pre>&gt;&gt; mold/all 12.345%
+== "12.345%"                 ; r3-head; multiplying gives 12.345000000000001%
+&gt;&gt; mold/all 1.5%
+== "1.4999999999999999%"     ; r3-head; multiplying gives the tidier 1.5%</pre>
+
+<p>Neither is more correct in the abstract. One of them is what a real Rebol
+writes.</p>
+
+<h2 id="finding-224">224. <code>Mold_Hash</code> is the one series molder that writes from the index</h2>
+
+<p>Every block shape under MOLD/ALL writes its whole series and then the
+position: <code>mold/all next [1 2 3]</code> is <code>#(block! [1 2 3] 2)</code>. A hash does not:</p>
+
+<pre class="language-rebol">h: make hash! [1 2 3]
+probe mold/all h          ; #(hash! [1 2 3])
+probe mold/all next h     ; #(hash! [2 3] 2)
+probe mold/all tail h     ; #(hash! [] 4)</pre>
+
+<p><code>Mold_Hash</code> is <code>Mold_Block_Series(mold, VAL_SERIES(value), VAL_INDEX(value), 0)</code> where every other block molder passes zero for the index, and under /ALL
+it is always the construct form - <code>make hash! [...]</code> is what plain MOLD
+writes. A positioned hash is therefore not <code>#(hash! [1 2 3] 2)</code> as a block
+would write it, and the items are written from where the hash stands.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

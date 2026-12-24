@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Working on JEBOL · JEBOL</title>
+<link rel="stylesheet" href="../assets/material.css">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Working on JEBOL</h1>
+
+<p>These pages are for people who change JEBOL. <a href="../index.html">The guide</a> is for people who use it.</p>
+
+<p>What is to be done is in <code>goals.md</code>, what can wait is in <code>nice-to-have.md</code>, and the rules for working here are in <code>CLAUDE.md</code>, all in the root of the source.</p>
+
+<h2 id="start">Start</h2>
+
+<ul class="cards">
+<li><a href="porting-guide.html"><strong>Porting from Rebol</strong>where the C is, how to port one function, and how to work on a goal</a></li>
+<li><a href="standing.html"><strong>Where the port stands</strong>the counts and measures, and every deliberate difference from Rebol 3.22.5</a></li>
+</ul>
+
+<h2 id="building">Building and testing</h2>
+
+<ul class="cards">
+<li><a href="build/files.html"><strong>The build files</strong>what each Gradle file does and why</a></li>
+<li><a href="build/scripts.html"><strong>The scripts</strong>what they do, and how to run them</a></li>
+<li><a href="build/rebols-suite.html"><strong>Rebol’s own test suite</strong>how JEBOL runs it, and what it leaves out</a></li>
+<li><a href="build/on-a-mac.html"><strong>On a Mac</strong>what failed the first time, and what to look out for</a></li>
+</ul>
+
+<h2 id="specifications">Specifications</h2>
+
+<ul class="cards">
+<li><a href="specs/obligations.html"><strong>Test obligations</strong>each obligation of the specs, with the test that meets it</a></li>
+<li><a href="specs/checker-notes.html"><strong>Notes on the checker</strong>what Allium’s checker does and does not catch</a></li>
+</ul>
+
+<h2 id="why">Why it is the way it is</h2>
+
+<ul class="cards">
+<li><a href="decisions/index.html"><strong>Decisions</strong>what was decided, when, and what it rules out</a></li>
+<li><a href="findings/index.html"><strong>What reading Rebol turned up</strong>behaviour of Rebol 3 that is written down nowhere else</a></li>
+</ul>
+
+<h2 id="platforms">Platforms</h2>
+
+<ul class="cards">
+<li><a href="platforms/web.html"><strong>The web</strong>the browser build, made with TeaVM</a></li>
+<li><a href="platforms/android.html"><strong>Android</strong>the app, its ports, and what the device showed</a></li>
+<li><a href="platforms/ios.html"><strong>iOS</strong>the experimental port, in the simulator</a></li>
+<li><a href="platforms/services.html"><strong>Research on device services</strong>how each platform does background work, location and the camera</a></li>
+</ul>
+
+<h2 id="ported-code">Ported code</h2>
+
+<ul class="cards">
+<li><a href="ports/blend2d.html"><strong>blend2d</strong>vector drawing</a></li>
+<li><a href="ports/blurhash.html"><strong>blurhash</strong>a picture as a short string</a></li>
+<li><a href="ports/brotli.html"><strong>brotli</strong>compression</a></li>
+<li><a href="ports/bzip2.html"><strong>bzip2</strong>compression</a></li>
+<li><a href="ports/easing.html"><strong>easing</strong>curves for animation</a></li>
+<li><a href="ports/lz4-and-lzav.html"><strong>lz4 and lzav</strong>compression</a></li>
+<li><a href="ports/lzma.html"><strong>lzma</strong>compression</a></li>
+<li><a href="ports/mathpresso.html"><strong>mathpresso</strong>compiled expressions</a></li>
+<li><a href="ports/sqlite.html"><strong>sqlite</strong>the database</a></li>
+<li><a href="ports/zlib-ng.html"><strong>zlib-ng</strong>compression</a></li>
+<li><a href="ports/zstd.html"><strong>zstd</strong>compression</a></li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../assets/project-menu.js"></script>
+<script src="../assets/pages.js"></script>
+</body>
+</html>

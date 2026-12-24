@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The blend2d port · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The blend2d port</h1>
+
+<p>R3's <code>system/modules/blend2d</code> names the 0.12.0 release of
+Siskin-framework/Rebol-Blend2D. JEBOL serves it in Java as decision <a href="../decisions/java-and-extensions.html#decision-58">58</a> says. This
+note carries what the code cannot: what the extension does, which Blend2D it
+builds, how the port is checked, and how the pixels are split between the domain
+and the platform.</p>
+
+<p>Served in full: the module, the whole <code>draw</code> walk, the compositing,
+<code>fill-all</code>, <code>clear-all</code>, <code>clear</code>, boxes and clips under any transform, and the
+rasteriser with its curves -- <code>polygon</code>, <code>triangle</code>, <code>circle</code>, <code>ellipse</code>,
+<code>arc</code> with <code>pie</code> and <code>chord</code>, rounded boxes, <code>cubic</code>, and any of them under a
+rotation -- each filled byte for byte against the release's C, and the
+stroker, which draws <code>line</code> and every one of those outlines under <code>pen</code>,
+<code>line-width</code>, <code>line-join</code> and <code>line-cap</code>, and <code>shape</code> and <code>path</code> with their
+dialect, <code>point</code> at any <code>point-size</code>, and <code>image</code> blits at whole pixels, from R3 images and from PNG, BMP
+and QOI files, and <code>font</code> and <code>text</code> in TrueType and CFF fonts. Gradients,
+image patterns, blits between pixels and JPEG files are drawn too, but not
+byte for byte: see below.</p>
+
+<h2 id="the-rasteriser">The rasteriser</h2>
+
+<p>Blend2D fills a shape in three steps, and JEBOL ports each:</p>
+
+<ul>
+<li><strong><code>EdgeBuilder</code></strong> (<code>raster/edgebuilder_p.h</code>) maps the points through the
+fixed-point transform -- <code>x * sx + tx</code> when the transform only scales, the
+full affine map otherwise -- clips each line to the clip box in doubles, and
+truncates the ends to 24.8 fixed point. A line outside the clip on the left
+or right is not dropped: its rows are gathered into a vertical edge along
+that side, so the coverage it would have carried still reaches the pixels
+inside. Its <code>goto</code>s are a state machine whose states are the C's labels.</li>
+<li><strong><code>AnalyticRasterizer</code></strong> (<code>raster/analyticrasterizer_p.h</code>) is AGG's cell
+and area method with exact integer error stepping. It writes a cover and an
+area into each cell an edge crosses and marks the 4-pixel group the cell is
+in. JEBOL ports the paths the C takes without banding.</li>
+<li><strong><code>AnalyticFill</code></strong> is the JIT's <code>FillAnalyticPart</code>. Along each row it sums
+the cells from the first marked group, turns the running sum into a mask,
+and composites marked groups pixel by pixel with that mask through the
+variable-mask path, and the gap between two marked runs at one constant mask
+-- the mask of the gap's first pixel -- through the constant-mask path,
+skipping it when the mask is 0. The mask is the JIT's: shift the sum by 8,
+apply the fill rule, take <code>|m - 0x200|</code> capped at 0x200 by an unsigned
+minimum, and multiply by the global alpha shifted left 7, keeping the high
+16 bits. That is exactly twice the reference pipeline's mask over twice its
+divisor, so the two agree byte for byte.</li>
+</ul>
+<p>Polygons, triangles and paths fill non-zero, as the extension never sets a
+fill rule; a box under a rotation becomes a four-point polygon filled even-odd,
+Blend2D's preferred rule, as <code>fillUnclippedBoxD</code> does.</p>
+
+<p>What the port leaves out, and why the pixels are still the same:</p>
+
+<ul>
+<li><strong>Bands.</strong> Blend2D rasterises one band of rows at a time, saving each edge's
+state between bands. JEBOL rasterises the whole image at once. The probe
+gives the same bytes with no worker threads, one, and four, which rasterise
+with bands of different heights.</li>
+<li><strong>Edge vectors split when an arena block fills.</strong> Each segment is rasterised
+on its own and cells are integer sums, so where a vector splits, and the
+order edges arrive in, cannot change a cell.</li>
+<li><strong>Asynchronous rendering.</strong> The extension asks for one thread, which makes
+Blend2D queue its commands; the probe draws the same bytes synchronously.</li>
+</ul>
+<p><code>blend2d-draw.tsv</code> holds 139 rows for this, at the rasteriser's boundaries:
+lines steeper and shallower than 45 degrees in both directions, edges crossing
+4-pixel groups, points on pixel and sub-pixel boundaries, polygons clipped on
+each side and wholly outside, self-crossing ones, rows past the 64-row band
+height, and rotations through 90 degrees, under alpha and thirteen operators.
+Changing one rasteriser error term by one fails rows; skipping the constant-mask
+gaps fails 106.</p>
+
+<h2 id="curves">Curves</h2>
+
+<p>Every curve the extension's <code>draw</code> makes is a cubic. <code>Blend2DPath</code> builds the
+path Blend2D's <code>PathAppender</code> does: a circle or an ellipse is four cubics from
+its rightmost point with <code>kKAPPA</code> = 0.55228474983, a rounded box is lines and
+four cubics with the radii capped at half the sides (a box when either radius
+is not above 1e-14), and an arc is <code>arcToCubicSpline</code>'s quarter-turn cubics
+and a last conic. That conic reaches the path as a cubic, because the release's
+<code>PathAppender::conicTo</code> turns a conic into one with <code>k = 4w / (3(1 + w))</code>; its
+conic form is commented out. So the edge builder needs only its cubic half:</p>
+
+<ul>
+<li><strong>Fast rejection.</strong> A run of cubics wholly above, below, or to one side of
+the clip is skipped; to a side it still adds a border edge for the rows it
+spans.</li>
+<li><strong><code>CubicSpline</code></strong> is <code>splitCubicToSpline</code>: it cuts a cubic at its cusp, its
+inflections and its extrema in x and y -- roots from <code>quadRoots</code> between
+1e-40 and 0.999999999999999889, insertion-sorted -- into pieces monotonic in
+both directions, ending exactly on the cubic's end.</li>
+<li><strong><code>MonoCubic</code></strong> is <code>FlattenMonoCubic</code>: subdivision in halves on a stack 32
+deep until the larger of the two control points' squared distances from
+the chord is within the tolerance -- 0.2 pixel, 51.2 in fixed point,
+squared -- times the chord's squared length.</li>
+<li><strong>Clipped flattening</strong> is <code>flattenUnsafeMonoCurve</code>, which subdivides only to
+find where a piece enters and leaves the clip and adds border edges for the
+rows it spends outside. Its <code>goto</code>s between its three loops -- above the
+clip, before its near side, and visible -- are returns naming which loop to
+enter and where.</li>
+</ul>
+<p>The arcs call glibc's <code>sin</code> and <code>cos</code>, and the port calls <code>StrictMath</code>'s; the
+two agree on every angle in the table. 177 rows cover circles from a radius of
+0 to one far past the image, negative radii, ellipses from a corner and as a
+circle with two radii, rounded boxes whose radii are capped, zero, negative or
+past the sides, arcs open, pie and chord through every quadrant and past a
+full turn, cubics with loops, cusps and inflections, curves clipped on each
+side and under rotations, and two curves under thirteen operators. A
+tolerance of 0.21 in place of 0.2 fails 13 rows; dropping the border edges a
+clipped curve adds fails 17.</p>
+
+<h2 id="the-stroker">The stroker</h2>
+
+<p><code>PathStroker</code> is <code>pathstroke.cpp</code>. It strokes in user space -- the release
+leaves <code>transformOrder</code> at <code>AFTER</code> -- and hands each figure to the sink as three
+paths: A, the outer offset with its end cap; B, the inner offset; C, the start
+cap. The edge builder adds A and C as open paths and B reversed, as the
+release's <code>strokeGeometrySink</code> does, so the three close into one outline.
+<code>EdgeBuilder.addReversedPath</code> rebuilds the path <code>EdgeSourceReversePathFromStrokeSink</code>
+would read backwards as a forward one, so there is one edge source.</p>
+
+<p>The context's defaults are the stroke's: width 1, miter limit 4, join
+miter-clip, butt caps, simplify tolerance 0.05, offset parameter 0.414213562.
+Curves are offset as Blend2D offsets them: a cubic is approximated by pairs of
+quads in steps from <code>pow(...)</code>, each quad is cut at its offset cusps (from
+<code>cbrt</code>) and by angle, and each piece is offset as one quad. So the edge builder
+now flattens quads too (<code>MonoQuad</code>, <code>QuadSpline</code>).</p>
+
+<p>Two lerps are in the C and both are kept: <code>(a - t*a) + t*b</code> for a general <code>t</code>
+and <code>0.5*a + 0.5*b</code> for a midpoint. The extension's own quirks carry over:
+<code>pen</code> given an image sets the fill style, not the stroke's; <code>line-width 0</code>
+turns stroking off without changing the width; an end cap past 5 sets the
+start cap and then fails the command.</p>
+
+<p><strong>The C library's last bits.</strong> Blend2D calls the platform's <code>sin</code>, <code>cos</code>,
+<code>pow</code> and <code>cbrt</code>; JEBOL calls Java's <code>StrictMath</code>, which gives the same bits
+on the JVM and in the web build. On this machine <code>StrictMath</code> disagrees with
+glibc 2.43 in the last bit for 3.4% of <code>sin</code> and <code>cos</code> inputs, 10% of <code>pow</code>
+and 54% of <code>cbrt</code>, and glibc's <code>cbrt</code> is not correctly rounded, so no
+correctly rounded routine would match it either; glibc's code is LGPL, which
+JEBOL does not take. A last-bit difference changes a pixel only where it moves
+a coordinate across a 1/256-pixel boundary. In 1,095 rows that happens twice,
+both in the stroke of one closed cubic whose quad steps come from <code>pow</code>, and
+the table keeps both rows, checked to draw without error but not pixel for
+pixel. R3 itself differs this way between platforms: on Windows it calls
+Microsoft's library.</p>
+
+<h2 id="gradients-and-patterns-close-rather-than-exact">Gradients and patterns, close rather than exact</h2>
+
+<p>Everything else here is Blend2D's own arithmetic; gradients and patterns are
+not. Porting Blend2D's gradient lookup table, its JIT fetchers and its
+compositing of a source that varies per pixel would follow several thousand
+more lines of C, and the decision was to draw them plainly instead.
+<code>Blend2DGradient</code> and <code>Blend2DPattern</code> give the colour at a point in user
+space. The compositing that follows is Blend2D's own, byte for byte:
+<code>PaintedFill</code> simplifies the operator once, by the source's format, and
+composites every pixel through the variable-mask formulas.</p>
+
+<p>Both halves of that come from the C. Blend2D simplifies a fetched source by
+its format and never by its pixels: a gradient is FRGB32 when every stop is
+opaque and PRGB32 otherwise (<code>gradient.cpp</code>, <code>FLAG_ALPHA_NOT_ONE</code>), a pattern
+or a blit takes its image's format, and a gradient with no stops draws
+nothing. A per-pixel simplification would turn <code>destination-atop</code> into
+<code>destination-over</code> wherever a pixel is opaque, which is right for a solid and
+wrong under a global alpha. And where a solid has formulas of its own for a
+constant mask, a fetched source has none: <code>cMaskProcRGBA32Vec</code> hands any
+source that is not solid to <code>vMaskProcRGBA32Vec</code> with the constant as its
+mask, and without a mask when it is 255. Before that was followed, <code>minus</code>
+under <code>alpha 0.6</code> came out 102 levels away.</p>
+
+<p>What they keep of Blend2D's behaviour:</p>
+
+<ul>
+<li>The geometry of each gradient: linear from one point to another, radial
+with a centre, a focal point and a radius, conic from a centre and a start
+angle in radians with a repeat count. Linear and radial pad past their
+ends, conic repeats, as the extension creates them.</li>
+<li>The stops: an offset outside 0 to 1 is refused rather than clamped, a stop
+goes after every stop at or before its offset, and a third stop at one
+offset replaces the second, so two make a sharp edge.</li>
+<li>The style's transform is the one in force when <code>fill</code> sets the style, not
+when a shape is drawn, because <code>setStyleImpl</code> builds the fetch data then.</li>
+<li>Patterns sample bilinearly, Blend2D's default pattern quality, with the nine
+extend modes the extension's words name, and their pixels are taken as
+premultiplied, as the extension hands R3's memory to Blend2D as PRGB32.</li>
+</ul>
+<p><code>blend2d-paint.tsv</code> holds 65 cases drawn by the extension's C, with every
+pixel kept; <code>Blend2DPaintFromTheSourceTest</code> expects JEBOL within 2 levels a
+channel of each. That holds for every gradient kind, stop list and transform
+in it, and for an opaque pattern under every extend mode, a fractional
+translation, a scale and a rotation.</p>
+
+<p>One thing it does not hold for, and does not try to: a translucent R3 image
+used as a pattern. R3 images are straight alpha and the extension passes them
+as premultiplied, so a colour above its alpha is invalid data to Blend2D,
+which composites it with byte arithmetic that wraps. JEBOL composites the same
+data with the saturating arithmetic it uses everywhere. Both draw something
+odd; they draw different odd things.</p>
+
+<h2 id="images-blits-and-images-read-from-files">Images: blits, and images read from files</h2>
+
+<p><code>image</code> blits as <code>blitImageDImpl</code> and <code>blitScaledImageDImpl</code> do, in
+<code>Blend2DCanvas.blitImage</code> and <code>blitScaledImage</code>. The extension calls its
+second pair the bottom right, but hands it to Blend2D as the width and
+height, so <code>image img 10x10 20x20</code> draws the image 20 pixels square at 10x10.
+It also steps one value past that pair after reading it, so whatever follows
+is skipped.</p>
+
+<ul>
+<li>Under no transform or a translation the blit is worked in 24.8 fixed
+point: the start mapped, clipped to the clip box, and the box filled as a
+box is, aligned or not. The image is sampled from <code>floor(start) / 256</code>, so
+at a whole-pixel start every sample is a pixel's centre and comes through
+unchanged.</li>
+<li>Under any other transform the image is a pattern placed by the transform
+times the translation to the corner, and the box goes through the same
+path as <code>box</code> does.</li>
+<li>A scaled blit is a pattern placed by the scale to the size, then the
+transform, unless the size is the image's own, when it is an ordinary blit
+as the C's shortcut makes it.</li>
+<li>A blit pads past the image's edges, <code>BL_RASTER_CONTEXT_PREFERRED_BLIT_EXTEND</code>.</li>
+</ul>
+<p><code>blend2d-image.tsv</code> holds 154 cases drawn by the extension's C, each marked
+<code>exact</code> or <code>close</code>. The 121 exact ones are every blit at whole pixels: from an
+R3 image, opaque or validly premultiplied, under all 29 operators, global
+alpha, clips aligned or not, a mirror, a handle, and from every lossless file.
+JEBOL draws all of them byte for byte. The 33 close ones sample between pixels
+-- a fractional corner, a scale, a rotation -- or read a JPEG, and land within
+2 levels: the bilinear weights are the patterns' (above), and the JPEG
+decoder is the host's (below).</p>
+
+<p>A difference left on purpose: drawing an image onto itself. Blend2D reads the
+source while it writes the target, so an offset copy smears the rows it has
+already written; JEBOL reads the source once before drawing.</p>
+
+<h3 id="images-read-from-files">Images read from files</h3>
+
+<p><code>b2d/image %file</code> and <code>image %file</code> in <code>draw</code> read the file through JEBOL's
+file port and decode it with the host's image codec, by decision: Blend2D's
+own PNG, JPEG, BMP and QOI decoders would be about four thousand lines more,
+and only JPEG would come out differently. <code>Blend2DImage.decode</code> keeps what
+Blend2D decides around the decoding:</p>
+
+<ul>
+<li>It reads what Blend2D reads, by the bytes rather than the name: PNG, JPEG,
+BMP and QOI. A GIF, anything else, and a file that cannot be read make no
+handle, and in <code>draw</code> end the walk without an error, as
+<code>b2d_init_image_from_arg</code> failing does.</li>
+<li>A BMP is read only with an information header of 12, 40, 52, 56 or 108
+bytes. Blend2D's <code>kHeaderSizeWIN_V5</code> is 12 where it should be 124, so a V5
+bitmap -- which is what JEBOL's own <code>save %file.bmp</code> writes -- is refused.</li>
+<li>The format: a PNG of colour type 2 (RGB) is XRGB32 and every other PNG is
+PRGB32, greyscale ones included; a JPEG is XRGB32; a BMP is PRGB32 when its
+header carries an alpha mask and XRGB32 otherwise; a QOI is PRGB32 with four
+channels and XRGB32 with three. <code>info/of</code> reports 1 or 2 accordingly, and
+an XRGB32 image composites as an opaque one.</li>
+<li>PNG and QOI alpha is premultiplied with rounding, <code>(c * a + 127) / 255</code>.
+A BMP's alpha is not: Blend2D marks a BMP alpha mask
+<code>BL_FORMAT_FLAG_PREMULTIPLIED</code> and takes the bytes as they stand.</li>
+</ul>
+<p>Reading them this way found a fault in JEBOL's desktop codec: <code>getRGB</code> moves
+a greyscale image's levels through a gamma curve, so a grey PNG or JPEG read
+73 levels away from its bytes, and so did <code>image/load</code>. <code>JavaImage</code> now reads
+a grey image's samples as stored, the high byte of a 16-bit one.</p>
+
+<h2 id="fonts-and-text">Fonts and text</h2>
+
+<p><code>font</code> and <code>text</code> follow <code>blend2d-command-draw.c</code>, and everything beneath
+them is Blend2D's own font engine, ported: <code>OpenTypeFace</code> reads the face as
+<code>otcore</code>, <code>otname</code>, <code>otcmap</code>, <code>otmetrics</code> and <code>otlayout</code> do, <code>GlyfOutlines</code>
+and <code>CffOutlines</code> decode outlines, <code>OpenTypeLayout</code> applies GSUB and GPOS,
+<code>OpenTypeKerning</code> the legacy <code>kern</code> table, and <code>Blend2DCanvas.fillText</code>
+gives each glyph's outline to the edge builder as <code>addFilledGlyphRunEdges</code>
+does, filling the run non-zero.</p>
+
+<h3 id="the-walk">The walk</h3>
+
+<p><code>draw</code> keeps three pieces of font state, as the C does: the font, a face
+<code>font</code> loaded from a file or name, and a face borrowed from a handle. <code>font</code>
+resets the font before it reads its argument; a handle sets the borrowed
+face, a file or string loads into the owned one, and a file that cannot be
+read leaves the font reset and the owned face as it was. <code>text</code> with a size
+that is positive and not the current one rebuilds the font from the borrowed
+face if there is one, the owned one otherwise; text in no font draws nothing.
+The size reaches Blend2D as a <code>float</code>, so the scale is <code>(float) size / unitsPerEm</code>.</p>
+
+<p>The extension hands Blend2D the whole string from its head, ignoring its
+index, and hands a byte-wide R3 string as UTF-8 although R3 stores it as
+Latin-1, so <code>é</code> is an invalid byte and draws as U+FFFD; Blend2D steps one
+byte past each invalid one. JEBOL takes a string as byte-wide when every
+character is at most 0xFF, which is how R3 stores a string it read.</p>
+
+<h3 id="shaping-and-blend2d-s-faults-in-it">Shaping, and Blend2D's faults in it</h3>
+
+<p>Blend2D shapes with the <code>latn</code> script (else <code>DFLT</code>), the default language
+system, and only the features its tag table enables by default: <code>calt</code>,
+<code>clig</code>, <code>cpsp</code>, <code>kern</code>, <code>liga</code>, <code>opbd</code> and <code>rvrn</code>. <code>ccmp</code>, <code>mark</code> and
+<code>mkmk</code> never run. Each lookup in the plan runs every one of its subtables
+over the whole buffer in turn, and lookup flags are read and ignored. What
+the C does that the specification does not, and JEBOL keeps:</p>
+
+<ul>
+<li>Extension lookups (GSUB 7, GPOS 9) never apply: <code>validateLookup</code> fails the
+first subtable of every one, testing <code>!extPreviousLookupType</code> where it
+means the opposite.</li>
+<li>Multiple substitution (GSUB 2) never applies to a well-formed font: its
+validator fails a sequence that fits. Its apply also writes past the front
+of the buffer; JEBOL does not port that.</li>
+<li>Contextual and chained lookups (GSUB 5 and 6, GPOS 7 and 8) match and do
+nothing: their nested lookups are a <code>TODO</code>. GPOS 3 does nothing either, and
+GPOS 4 to 6 always fail validation.</li>
+<li>Alternate substitution takes the first alternate; pair positioning tries
+every position and never skips the second glyph; a pair subtable whose
+class definition is empty or truncated is skipped, as its format bits come
+out of range.</li>
+<li>Legacy <code>kern</code> applies only when GPOS has lookups and no <code>kern</code> feature
+anywhere. Every group in it is applied as format 0: <code>makeReferenced</code> packs
+the format at bit 2 and <code>format()</code> reads bit 4, so a format 2 or 3 group is
+binary-searched as pairs, its byte size taken as its pair count, and its
+format bits read as flags -- format 2 as override.</li>
+</ul>
+<h3 id="outlines">Outlines</h3>
+
+<p>The probe runs Blend2D's AVX2 <code>glyf</code> decoder, built with <code>-mavx2</code> and not
+<code>-mfma</code>, so its arithmetic is plain double: each delta transformed as
+<code>x * m00 + y * m10</code>, accumulated, and midpoints as <code>p - d * 0.5</code>.
+<code>GlyfOutlines</code> does the same arithmetic in the SIMD decoder's shape, which
+emits nothing for a one-point contour where the scalar decoder emits a move.</p>
+
+<p><code>CffOutlines</code> is the charstring interpreter with its quirks: it always uses
+the CFF1 operator table, CFF2 included; widths are never parsed, only
+ignored, because every operator reads its operands from the top of the
+stack; flex and <code>roll</code> work from the bottom of the stack; <code>ifelse</code> takes its
+second value when <code>v1 &lt;= v2</code>; a number past an <code>int</code> converts as x86's
+<code>cvttsd2si</code> does. The font matrix is ignored, as Blend2D scales by
+<code>unitsPerEm</code>.</p>
+
+<h3 id="the-checks">The checks</h3>
+
+<p><code>blend2d-text.tsv</code> holds 112 cases drawn by the probe: 111 in a solid colour
+are byte for byte, and the one under a gradient is within 2 levels. The
+carried Noto Sans, Noto Sans as CFF, and four fonts that kern through a
+legacy table are in it. Noto Sans CJK, a CID-keyed CFF collection, was
+checked against the probe by hand, face 0 with Chinese, Japanese and Korean
+text: byte for byte, but at twenty megabytes it is not checked in.</p>
+
+<p>A font whose tables run past the end of its file reads memory in the C;
+JEBOL draws nothing from it.</p>
+
+<h2 id="points">Points</h2>
+
+<p><code>point</code> draws each pair as <code>BL_GEOMETRY_TYPE_CIRCLE</code>, the shape <code>circle</code>
+draws with one radius, at a radius the extension keeps in <code>point[2]</code>: 1 to
+begin with, so a point is two pixels across, and half of whatever
+<code>point-size</code> last gave it for the rest of the <code>draw</code>. After the last pair the
+C asks for one more with <code>RESOLVE_PAIR_ARG</code>, which takes the error path,
+so the walk goes on from the first command word after the pairs, skipping
+any value between. A block of pairs stops quietly at its first value that is
+not one; a vector is read as doubles, two a point, whatever its kind, and
+JEBOL refuses one narrower than 64 bits rather than read past it.</p>
+
+<h2 id="shape-and-path">Shape and path</h2>
+
+<p><code>shape</code> takes a block of the path dialect, or a handle <code>path</code> made from one;
+<code>b2d_init_path_from_block</code> reads both, and <code>Blend2DDrawing.buildPath</code> is it.
+The dialect shares <code>draw</code>'s command words and its recovery -- a word that is
+not a command, or a command whose arguments do not fit, sends the walk back to
+just after the last command and on to the next command word -- but its
+remembered position starts at 0 where <code>draw</code>'s is undefined. Its commands
+call Blend2D's path functions, ported in <code>Blend2DPath</code>:</p>
+
+<ul>
+<li><code>move</code>, <code>line</code> (one resolved pair, then raw pairs), <code>curve</code> (cubics in
+threes), <code>qcurve</code> (quads in twos), and <code>close</code>.</li>
+<li><code>curv</code> and <code>qcurv</code> are <code>smoothCubicTo</code> and <code>smoothQuadTo</code>: they reflect the
+previous control point only when the command before the last point was a
+cubic or a quad, and do nothing on an empty path or after <code>close</code>.</li>
+<li><code>hline</code> and <code>vline</code> read the last vertex as <code>getLastVertex</code> does: after
+<code>close</code> they walk back to the figure's <code>move</code>, and on an empty path they read
+0x0, which the C then uses although the call failed.</li>
+<li><code>arc</code> is <code>ellipticArcTo</code>, SVG's arc: its end point, two radii and a rotation
+in degrees, then <code>sweep</code> and <code>large</code> in that order. Radii too small for the
+chord are scaled up, radii at or below 1e-14 make a line, an arc ending where
+it starts draws nothing, and the arc is quarter-turn cubics and a last conic
+written as a cubic. It calls <code>atan2</code> as well as <code>sin</code> and <code>cos</code>, with the
+last-bit caveat above.</li>
+<li>A <code>line</code> to a path with no <code>move</code> appends a bare point, as Blend2D does;
+filling skips it, and stroking a figure that does not begin with a move
+draws nothing.</li>
+</ul>
+<p>92 rows cover the dialect, each shape filled, stroked, and filled and
+stroked: every command, smooth curves after and not after their own kind, both
+arc flags and their combinations, rotated and degenerate arcs, <code>hline</code> and
+<code>vline</code> after <code>close</code> and on an empty path, words that are not commands, a
+second figure, an empty block, and <code>shape</code> given a number or an unknown word.
+Swapping <code>sweep</code> and <code>large</code> fails 13 rows; nudging the smooth quad's
+reflection by a hundredth fails 3.</p>
+
+<p>269 rows cover strokes: 35 shapes at four widths, each under a join and a cap
+taken in turn, every join on four angles, every cap on an open and a bent
+line, turns from 20 to 40 degrees either side of the miter limit under the
+three miter joins, outlines over fills, under rotations, a non-uniform scale,
+a clip and a translation, <code>pen off</code> and <code>line-width 0</code>, invalid caps, and
+thirteen operators. A miter limit of 3.9 in place of 4 fails 13 rows; a cap
+half a hundredth too wide fails 74.</p>
+
+<h2 id="the-walk-2">The walk</h2>
+
+<p><code>Blend2DDrawing</code> is <code>cmd_draw</code> line for line. Every command reads its
+arguments as the C does, so a block flows the same way through what JEBOL
+cannot draw yet: a shape read with neither a fill nor a pen consumes its
+arguments and draws nothing, as in the C, and only a shape that would put down
+pixels raises.</p>
+
+<p>Things the C does that the walk keeps:</p>
+
+<ul>
+<li><strong>A failure goes back, not forward.</strong> A command whose arguments do not fit
+sets the position back to just after the last command word read (<code>cmd_pos</code>)
+and scans forward from there for the next command word. A block that opens
+with something that is not a command word reads <code>cmd_pos</code> before the C sets
+it; GCC 15.2 at <code>-O2</code> makes it 3, and JEBOL takes 3.</li>
+<li><strong><code>fetch_mode</code> says yes to anything that is not a word or an integer</strong>, and
+past the tail, answering the largest mode. So <code>line-join 5x5</code> takes the pair
+and joins round, and <code>blend</code> as the last word of a block sets <code>exclusion</code>.</li>
+<li><strong>A word is looked up through its binding and a path is evaluated</strong>
+(<code>RL_GET_VALUE_RESOLVED</code>), so <code>fill red</code> works and <code>fill linear</code> reaches the
+gradient only because <code>linear</code> is unset.</li>
+<li><strong><code>pen</code> given an image sets the fill</strong>, not the stroke, and <code>image</code> given
+<code>x</code> or a pair makes Blend2D refuse the image, which ends the whole <code>draw</code>
+quietly (<code>goto end_ctx</code>).</li>
+<li><strong><code>image</code> the command, given a pair, always fails</strong>: the C reads the pair's
+two floats as the integers <code>width</code> and <code>height</code>, and Blend2D refuses the
+size. <code>image 3x2</code> is <code>Blend2D failed to make an image handle!</code> on a real
+3.22.5 too.</li>
+</ul>
+<h2 id="boxes-clips-and-the-whole-image">Boxes, clips and the whole image</h2>
+
+<p>Blend2D maps a box through the transform in 24.8 fixed point, clips it, and
+truncates it (<code>fillUnclippedBoxD</code>). A box on whole pixels is <code>BoxA</code>, the
+constant-mask path at the global alpha. Any other goes through
+<code>initBoxU8bpc24x8</code> (<code>UnalignedBoxFill</code>), which folds the global alpha into
+its masks and lays a scanline out as constant spans and runs of per-pixel
+masks: one constant span when the box is a pixel wide or its sides are on
+whole pixels; otherwise all per-pixel masks when the row, padded left to a
+multiple of four, is at most 20 wide, and four per-pixel masks, a constant
+middle and a per-pixel tail when it is wider. Which pixel takes which path
+matters, because under a global alpha the two paths disagree for the
+operators that do not scale the source by the mask. A row whose mask rounds to
+0 is skipped; a box one row high whose bottom mask rounds to 0 draws nothing.</p>
+
+<p>A transform that rotates or skews makes a box a polygon, for the rasteriser. An
+invalid one (<code>scale 0 0</code>) draws nothing.</p>
+
+<p><code>clip</code> maps its rectangle through the whole transform (<code>mapBox</code>), narrows the
+clip, and is aligned when every coordinate is a whole pixel; <code>fill-all</code> then
+paints the clip as <code>BoxA</code> or as an unaligned box. <code>clip off</code> restores the whole
+image but not the alignment, which Blend2D forgets to reset; the two paint the
+same. <code>clear</code> and <code>clear-all</code> are source-copy of transparent black at full
+alpha, whatever the global alpha.</p>
+
+<p>Every rectangle the extension builds is <code>x</code>, <code>y</code>, <code>x2 - x</code>, <code>y2 - y</code> from the
+pairs' 32-bit floats, and Blend2D adds <code>x + w</code> back: the round trip can move
+the last bit, and JEBOL does it the same way.</p>
+
+<h2 id="which-blend2d-the-release-builds">Which Blend2D the release builds</h2>
+
+<p><strong>The <code>.nest</code> takes Blend2D and asmjit from their default branches</strong>, so the
+release builds whatever they held when its CI ran, 2025-04-04 17:58 UTC: Blend2D
+<code>bae3b6c6</code> (29-Mar-2025) and asmjit <code>e8c8e2e4</code> (30-Mar-2025). The extension's own
+C is the <code>0.12.0</code> tag, <code>53f6ffe9</code>.</p>
+
+<p><strong>The release renders with Blend2D's JIT pipeline</strong>, and its pixels are not the
+reference pipeline's. The reference pipeline implements three compositing
+operators, source-copy, source-over and plus; every other one exists only in the
+JIT's <code>pipeline/jit/compoppart.cpp</code>. Over the 28 <code>blend</code> modes on a
+semi-transparent image, the two pipelines agreed on source-over, source-copy and
+clear and differed by up to 225 in a channel on every other. So the formulas are
+read from the JIT, and checked against the probe running with JIT.</p>
+
+<h2 id="what-the-extension-does">What the extension does</h2>
+
+<p><strong>The module.</strong> Its header says <code>Version: 0.11.5.0</code> though the release is 0.12.0,
+and <code>Exports: [draw]</code>, so only DRAW reaches lib. It holds <code>draw</code>, <code>path</code>, <code>font</code>,
+<code>image</code>, <code>info</code>, <code>set-threads</code> and the hidden <code>init-words</code>, and a <code>words</code> field:
+<code>init-words words: [...] [...]</code> sets it to the block of command words on import.</p>
+
+<p><strong>DRAW onto an image changes that image</strong> and answers it; DRAW onto a pair makes a
+new image, opaque white as R3's <code>Make_Image</code> fills it. A size past 65535 makes
+<code>Make_Image</code> answer null and the C dereferences it.</p>
+
+<p><strong>The image's memory is read as premultiplied.</strong> Blend2D is handed R3's pixels as
+<code>BL_FORMAT_PRGB32</code>, and R3 keeps them straight, so a pixel that is not opaque is
+drawn over as if its colour had already been multiplied by its alpha.</p>
+
+<p><strong>A command it cannot read is skipped, not raised.</strong> Any word that is not a
+command, or a command whose arguments do not fit, sends the walk forward to the
+next word that is a command, and everything between is ignored.</p>
+
+<p><strong><code>box</code>'s second pair is a size, not a corner.</strong> <code>box 2x1 6x4</code> fills six by four
+from 2x1, whatever the C's comment says.</p>
+
+<p><strong>Arguments are resolved.</strong> A word in the block is looked up (<code>fill red</code>); a word
+with no value is <code>unset!</code>, which is how <code>fill linear ...</code> reaches the gradient.</p>
+
+<p><strong>A pair is two 32-bit floats</strong> when it reaches the C, and an image's size two
+16-bit bitfields.</p>
+
+<p><strong><code>set-threads</code> reads argument nought</strong>, the frame's count and type bytes, not its
+count, and answers the count. <strong><code>info/of</code> on an image prints <code>heigth:</code>.</strong></p>
+
+<h2 id="how-the-pixels-are-split">How the pixels are split</h2>
+
+<p>They are not split: the domain does all of it, as decision <a href="../decisions/java-and-extensions.html#decision-59">59</a> says. The first
+plan let the platform answer coverage, and it could not have matched even
+interiors, because which path a covered pixel takes is the rasteriser's.</p>
+
+<h2 id="compositing">Compositing</h2>
+
+<p><strong>The pipeline works on four 16-bit lanes a pixel</strong>, blue, green, red, alpha,
+and the port keeps them in a <code>long</code> (<code>Lanes</code>) with the x86 instructions'
+behaviour exactly: products keep their low 16 bits, sums wrap, <code>div255</code> is
+<code>((x + 128) * 257) &gt;&gt; 16</code> on the wrapped sum, <code>inv255</code> is <code>x ^ 255</code>, a pack is
+signed saturation to a byte, and darken's and lighten's minimum and maximum are
+taken byte by byte across the lane. R3's pixels are not premultiplied, so a
+colour above its alpha is ordinary input and every one of those rules is
+reached.</p>
+
+<p><strong>There are two paths and they round differently.</strong> A constant mask --
+<code>fill-all</code>, a box, the inside of a shape away from its edges -- takes
+<code>cMaskInitRGBA32</code> and <code>cMaskProcRGBA32Vec</code>, which precompute from the solid
+colour (<code>ConstantMaskCompositor</code>). A mask that varies from pixel to pixel takes
+<code>vMaskProcRGBA32Vec</code> (<code>VariableMaskCompositor</code>). Source-over, for one, is
+<code>(d * (255 - Sa) + 255 * S + 128) * 257 &gt;&gt; 16</code> on the first and
+<code>div255(d * (255 - Sa)) + S</code> on the second. Operators the constant path has no
+case for scale the source by the mask and go through the variable path without
+one, as the JIT's <code>_solidPre</code> does.</p>
+
+<p><strong>Through a mask, a fully covered pixel under a global alpha takes the variable
+path</strong> with the alpha as its mask; only full coverage at full alpha takes the
+constant one. The mask is <code>div255(coverage * alpha)</code>.</p>
+
+<p><strong>The float operators are the JIT's float code.</strong> Colour-dodge, colour-burn and
+soft-light compute in single precision with the JIT's order of operations, its
+<code>max(x, 0.001)</code>, and soft-light's fused multiply-add, which the JIT emits on a
+CPU with FMA. TeaVM has no float <code>Math.fma</code>, so <code>FusedMultiplyAdd</code> is musl's
+<code>fmaf</code>: the exact product in double, then one correction for a sum that lands
+exactly halfway between two floats; it agrees with the JVM's <code>fma</code> bit for bit. A float past the range of an int converts to <code>0x80000000</code>, which
+the following unsigned pack makes 0; colour-burn reaches it whenever a
+destination colour is above its alpha and the source channel is 0.</p>
+
+<p><strong>The operator is simplified first</strong>, as <code>compopsimplifyimpl_p.h</code> does for a
+PRGB32 target (<code>SimplifiedOperator</code>): a solid colour is ZERO32 when it is
+<code>0x00000000</code>, FRGB32 when its alpha is 255 and PRGB32 otherwise, so source-over
+of an opaque colour is source-copy, clear is source-copy of transparent black,
+and source-over of transparent black draws nothing. A colour of alpha 0 that is
+not 0 is PRGB32 and is drawn, as 0. A global alpha that scales to 0 draws
+nothing; it scales by <code>alpha * 255</code> rounded half up (<code>roundToInt</code>).</p>
+
+<p><strong>What this is checked against.</strong> <code>table.c</code> under
+<code>extensions/blend2d/src/testFixtures/resources/blend2d/</code> fills noise through the release's JIT,
+and its README lists the boundaries. Before the tables were cut to 64x64, the
+same generator at 256x256 agreed on all 6,264 fills and 1,160 masked fills,
+every pixel.</p>
+
+<h2 id="the-reference">The reference</h2>
+
+<p>The probe (in a scratch directory, not checked in) compiles the extension's own
+<code>blend2d-command-*.c</code> unchanged against a stand-in for R3's <code>RL_</code> table and a
+reader of a small subset of REBOL, linked to Blend2D built with GCC 15.2 at <code>-O3</code>
+as a static library with JIT. <code>-Wl,--wrap=blContextInitAs</code> lets the same probe run
+with JIT disabled, which is how the two pipelines were compared.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 package org.jebol.domain.eval.compression.zlibng;
 
-/** The shape below is zlib-ng's inftrees.c, converted mechanically: see docs/zlib-ng-port.md, and do not tidy it. */
+/** The shape below is zlib-ng's inftrees.c, converted mechanically: see docs/project/ports/zlib-ng.html, and do not tidy it. */
 final class ZlibNgInflateTable {
 
     static final int CODES = 0;

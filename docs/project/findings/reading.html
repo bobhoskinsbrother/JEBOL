@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading source, and text as bytes · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Reading source, and text as bytes</h1>
+
+<h2 id="finding-17">17. An angle bracket ends a number but poisons a word</h2>
+
+<p>Three rules working at once, and dropping any one of them breaks a case
+the other two get right. A word may not contain <code>&lt;</code> or <code>&gt;</code>. A run made
+only of symbols is a word whatever it holds, which is how <code>&lt;</code>, <code>&lt;=</code> and
+<code>--&gt;</code> are all legal names. And a number followed by a symbol run splits
+into two values.</p>
+
+<pre class="language-rebol">probe load "1&lt;"              ; [1 &lt;]
+probe load "19-Jan-2010&lt;"    ; [19-Jan-2010 &lt;]
+probe try [load "a&lt;"]        ; invalid, not the word a and the word &lt;
+probe try [load "1&lt;2"]       ; invalid, not [1 &lt; 2]</pre>
+
+<p>So <code>&lt;</code> does not simply begin a tag, or <code>a&lt;</code> would read. It is not simply
+absorbed into the word either, or <code>1&lt;</code> would not split. The number case
+splits and the letter case refuses, and the only way to get both is to
+classify the lexeme first and then decide.</p>
+
+<p>A real R3 also refuses <code>%</code>, <code>#</code>, <code>$</code>, <code>\</code> and a comma inside a word.
+JEBOL refuses only the angle brackets so far, because a hash is how a
+based number and a based binary are text: <code>2#01</code> and <code>64#{...}</code>.
+Refusing one on the raw text turns <code>64#{</code> into the integer 64 and breaks
+a source file that reads perfectly well, so that rule has to run after
+those forms are recognised. Recorded as an open question in
+<code>spec/load.allium</code> rather than half-done.</p>
+
+<h2 id="finding-84">84. Line endings: not a replacement of CRLF with LF</h2>
+
+<p>Rebol's comment says what it is - "converts any combination of CR and LF line endings
+to the internal REBOL line ending" - and <code>Replace_CRLF_to_LF_Bytes</code> is six lines:</p>
+
+<pre>if ((c = *cp++) == LF) { if (*cp == CR) cp++; }
+else if (c == CR)      { c = LF; if (*cp == LF) cp++; }
+*tp++ = c;</pre>
+
+<p>So a lone carriage return converts; a line feed <em>followed by</em> a return is one ending
+rather than two; and a return, a return and a line feed are <strong>two</strong> endings rather
+than one, because the first return stands alone and the second takes the line feed
+with it. Rebol's own port test asserts all three.</p>
+
+<p><strong>Splitting into lines drops exactly one trailing empty line.</strong> Java's own split does
+one of two wrong things: with no limit it drops every trailing empty line, so two
+blank lines come back as none; with a limit of -1 it keeps the one after the last
+ending, so a file that ends properly gains a line it has not got. Nothing at all is
+no lines rather than one empty one.</p>
+
+<p><strong><code>make email! [aaa bbb cc]</code> is <code>aaa@bbb.cc</code></strong> - the first item is the whole of the
+user and everything after it is a label of the host, so two items give no dot and
+three give one. <strong><code>make url! [http]</code> is <code>http://</code></strong> - the scheme takes the two
+slashes whether or not anything follows, and every item after it is one path segment.</p>
+
+<p><strong><code>#(date! 1)</code> does not read where <code>make date! 1</code> does.</strong> <code>MT_Date</code> takes a date or a
+block of parts and nothing else; the count of seconds since 1970 is in the MAKE arm
+one level above it. Construction syntax goes through <code>Make_Dispatch</code> rather than
+MAKE, and the date is the one place the two differ.</p>
+
+<p><strong>A port specification has six spellings and one reader.</strong> <code>MT_Port</code> hands them all
+to <code>sys/make-port*</code>, which is REBOL rather than C, and the six differ only in where
+the scheme's name is found. What is not one of the six is refused <em>before</em> the call,
+because the borrowed function answers none for anything else and none is not a port -
+and the two refusals say different things: a number is no specification at all, while
+a block naming a scheme nothing serves is a good specification about a doorway that
+is not there.</p>
+
+<p><strong>A struct's second block evaluates nothing.</strong> That is why
+<code>#(struct! [a [uint8!]] [random 10])</code> is a malconstruct rather than a struct holding
+a random number: RANDOM arrives as a word, and a word cannot go in a <code>uint8!</code> field.
+Only MAKE on an existing struct reduces first, with its set-words left standing - so
+<code>make proto! [3 * 10 4 * 10]</code> writes thirty and forty while <code>[b: 3 * 10]</code> still names
+a field.</p>
+
+<h2 id="finding-86">86. What counts as a blank differs between the two ends of a word</h2>
+
+<p><code>Qualify_String</code> in three steps: skip the leading blanks, take the word up to the next
+blank, and require everything after it to be blank as well. Nothing taken is
+<code>too-short</code> - there was no name in it, as opposed to a bad one.</p>
+
+<p><strong>Skipping uses the lexer's own test, which a control character passes</strong> - its default
+class is text <code>LEX_DEFAULT (LEX_DELIMIT|LEX_DELIMIT_SPACE)</code> with the comment
+"control chars = spaces". The trailing check uses <code>IS_SPACE</code>, which only a space and a
+tab pass. So <code>make issue! "^(01)a"</code> is <code>#a</code> and <code>make issue! "a^(01)"</code> is refused,
+from the same two characters in the other order. A line feed and a carriage return are
+blanks at neither end: they have a lexer entry of their own where the other control
+characters have none.</p>
+
+<p>Neither refusal carries the text back - <code>Trap0</code> takes no argument, and a caller handed
+the string would print a control character into whatever it logged with.</p>
+
+<p>A word of another kind is simply <strong>retyped</strong> and keeps its spelling, which is how code
+builds an assignment it did not spell out. Text is run past the reader and refused
+unless the whole of it comes back as a single word; without that, <code>to word! "a b"</code>
+builds a word no reader can load again and the mistake shows up in a file that will
+not read back. An issue takes a laxer rule for what it may hold - <code>Scan_Issue</code> rather
+than <code>Scan_Word</code> - which is what lets one carry a version number with dots and pluses.</p>
+
+<h2 id="finding-99">99. A separately-encoded surrogate pair is joined, and a lone one is still an error</h2>
+
+<p><code>#{EDA0B4EDB4A2}</code> is U+D834 and U+DD22 text as two three-byte sequences, which is
+how a good many systems encode a character above the basic plane and is what Rebol
+reads back as <code>𝄢</code>. Strict UTF-8 refuses it - a surrogate is not a character - so the
+pair is <strong>joined</strong> and the strictness kept for everything else.</p>
+
+<p>Joining rather than decoding loosely, because the two are not the same: <code>#{EDA0B4}</code> on
+its own is still an error, and it would stop being one if the decoder simply allowed
+surrogates through.</p>
+
+<h2 id="finding-101">101. A bad-UTF-8 refusal names the start of the sequence, not the byte that gave it away</h2>
+
+<p><code>UTF8_Check</code> answers <code>acc + 1</code>: one past the last <strong>whole</strong> character it accepted. So
+a two-byte sequence with a bad second byte is reported at its lead. An unfinished
+sequence at the end counts as a failure - the C's loop ends with the decoder part way
+through a character and the line after answers the position regardless.</p>
+
+<p>The refusal carries <strong>what is left from where the decoding stopped</strong>, not the bad
+bytes alone: <code>VAL_INDEX(arg) = err</code> moves the original binary to the offset, so
+<code>to string! #{C5A1C500}</code> says <code>#{C500}</code> - the lead byte and everything after it. That
+needs the decoder driven a buffer at a time, because the one-shot form throws away
+where it stopped.</p>
+
+<p>Bytes that are not text have no text form - <code>if (!ser) Trap1(RE_INVALID_UTF, arg)</code> -
+and answering the replacement character instead makes a round trip through a binary
+lossy without saying so.</p>
+
+<p><strong>A byte order mark says which encoding, and the four-byte marks must be tested
+first.</strong> <code>FF FE 00 00</code> is UTF-32 little-endian and its first two bytes are the UTF-16
+little-endian mark, so the wrong order reads a UTF-32 file as UTF-16 and finds a null
+after every character. Text arriving from a file or a wire is as likely to be UTF-16
+as UTF-8; reading it as UTF-8 regardless turns every such file into a refusal, which
+is what <code>issue-2186</code> in Rebol's own tests is about.</p>
+
+<p>The C's lead-byte table refuses three ranges outright: a continuation byte with
+nothing in front of it; C0 and C1, which could only ever be an overlong spelling of an
+ASCII character; and F5 upwards, which would decode above the last codepoint.</p>
+
+<h2 id="finding-109">109. Rebol 3.x replaced construction syntax rather than adding to it</h2>
+
+<p>R3-Alpha wrote it all with square brackets, as <code>#[none]</code>. Rebol 3.x moved to
+parentheses and now <strong>refuses</strong> the bracket spelling, which is now the map literal.
+Reading both accepts source a real Rebol rejects - and the bracket form is why
+seventeen of the twenty-two vendored test files would not parse.</p>
+
+<p>Three shapes: a word naming a value, a datatype on its own producing the datatype
+value, and a datatype followed by contents to build from. Only self-contained values
+can be read back - something referring to a live thing, such as a native or a host
+object, cannot be reconstructed by a reader with no context to resolve it against, and
+having no context is deliberate.</p>
+
+<p><strong>Fifteen datatypes cannot be text as a construction at all</strong>, straight off the
+Make column of <code>types.reb</code>, whose header says what it is for: "Make -- It can be made
+with #(datatype) method". Handing those to MAKE instead reads things Rebol refuses -
+<code>#(char! 97)</code>, <code>#(money! 1)</code> and <code>#(integer! 5)</code> all become values that way.</p>
+
+<p><strong><code>#(int32! ...)</code> names a kind of element rather than a datatype</strong>, so nothing that
+looks the word up in the datatype table can read one, and a kind name alone is an
+empty vector of that kind. <code>vector!</code> is different in both halves: it <em>is</em> a real
+datatype name, so <code>#(vector!)</code> alone stays the datatype value the way <code>#(integer!)</code>
+does, and it only starts a vector when a kind name follows it.</p>
+
+<h2 id="finding-110">110. Two words are spelled out of percent signs, and a raw string is closed by a run of them</h2>
+
+<p><code>%</code> is the file sigil, so a filename has to follow it. With nothing after it there is
+no filename and it is <strong>the word the modulo operator is bound to</strong> - reading that as an
+empty file makes <code>7 % 0</code> answer 0 rather than dividing by zero, because the operator
+never gets a chance to be one. <code>%%</code> is likewise the word Euclidean modulo is bound to,
+and reading it as a file named "%" makes <code>-7 %% 3</code> answer 3.</p>
+
+<p>Past that the two part company: a name after a lone percent is a file, and a name after
+two is neither - R3 refuses <code>%%a</code> as a malformed file rather than reading a word. Unless
+the two characters after are <strong>hex</strong>, because then the second percent opens an escape:
+<code>%%40b</code> is the file <code>@b</code>. A slash gets no such allowance - <code>%%/x</code> is invalid.</p>
+
+<p><strong>A percent word may be followed by a colon or a slash</strong>, making it a set-word or a
+path segment: <code>o/%</code> and <code>%: 1</code> are both legal, so "does the word end here" is not the
+same question as "can a filename begin here".</p>
+
+<p><code>Scan_Raw_String</code>'s summary is the whole point: "Scan a raw string (without any
+modifications). Eliminates need of double escaping and allowes unmatched braces." A
+caret is a caret, a lone brace is a brace, and a line ending is whatever the source
+had. The <strong>run of percent signs</strong> is what closes it, which is what lets a raw string
+hold the closing sequence of a shorter one: <code>%%{ %{^}% }%%</code> is one string holding
+another. A closing brace followed by a <em>longer</em> run than the one that opened is a
+mistake rather than content - <code>if (n &gt; num) return 0;</code> - so the reader refuses it
+rather than reading to the end of the file looking for its own terminator.</p>
+
+<p><strong><code>@bob</code> is a <code>ref!</code></strong>, a datatype Rebol 3.x added, string-like as file! and email!
+are. Reading it as a word is the quiet kind of reader bug: it parses into the wrong
+thing rather than failing, so nothing notices until something compares a ref against a
+word. An <code>@</code> on its own is an empty ref rather than an error.</p>
+
+<h2 id="finding-111">111. A line-feed mark belongs to the value after it, and the last one is dropped</h2>
+
+<p><code>case TOKEN_LINE: line = TRUE;</code> in <code>Scan_Block</code>, and the <em>next</em> value read carries the
+flag. That is what makes MOLD write a block back the shape its author wrote it.</p>
+
+<p>A line feed with <strong>no value after it is forgotten</strong>. The C sets the flag on the last
+value it emitted and then copies the block without it -
+<code>//!!!! if (value) VAL_OPTS(BLK_TAIL(block)) = VAL_OPTS(value); // save NEWLINE marker</code>,
+commented out and left there. So <code>mold load "[1 2^/]"</code> is <code>[1 2]</code>, and the newline a
+block does write before its closing bracket comes from its <em>first</em> value having started
+a line rather than from its last one ending one.</p>
+
+<p>Each open level keeps its own marks, since a line feed inside a nested block says
+nothing about the block it is nested in. A construct and a map literal read their
+contents through the enclosing block's loop, so they have to save and restore the
+pending line feed - otherwise the line feed before <code>#(none)</code> is spent on the first
+thing inside the construct, which then never begins a line <em>and</em> marks position one of
+the block around it.</p>
+
+<p><strong>The reader keeps open blocks on a stack of its own rather than recursing.</strong> Nesting
+comes from the source, so it is as deep as whoever wrote the source made it; recursing
+turns deeply nested input into a <code>StackOverflowError</code>, which is not something a script
+could catch.</p>
+
+<h2 id="finding-113">113. A file literal is checked character by character, and the caret is on the list</h2>
+
+<p><code>Scan_File</code>'s first line is <code>const REBYTE *invalid = cb_cast(":;()[]\"^");</code> - eight
+characters, and the <strong>caret</strong> is the surprising one, because it is an escape everywhere
+else in the language. A quoted file drops five of the eight - <code>invalid = cb_cast(":;\"");</code></p>
+
+<ul>
+<li>which is the point of the form: a name holding a space or a bracket has to be
+spellable somehow. The caret comes off with them and becomes an escape again.</li>
+</ul>
+<p>Everything else lives in <code>Scan_Item</code>: a control character is refused, a backslash
+quietly becomes a forward slash, a percent sign wants two hex digits after it, and
+anything in the refused set ends the read with a failure rather than a file. The order
+decides the answer - the control check comes first and catches a raw tab before the
+refused set is consulted, and the backslash is rewritten before the escapes are looked
+for.</p>
+
+<p>Taking everything up to the next space instead reads <code>%a^b</code> and <code>%a%2h</code> as files and
+lets a typo become a filename.</p>
+
+<p><strong>A run starting with <code>&lt;</code> that holds nothing but symbol characters is a word however
+it ends</strong>, so <code>&lt;&gt;</code>, <code>&lt;=</code> and <code>&lt;--&gt;</code> are all words. Closing with <code>&gt;</code> is <em>not</em> the test,
+and using it makes <code>&lt;--&gt;</code> a tag - Rebol's own lexer-test.r3 asserts that case on line
+338, and getting it wrong costs the 444 assertions in that file.</p>
+
+<p><strong>A based binary takes only 2, 16 and 64, text plainly</strong> - a sign or a leading zero
+is refused, and a real R3 complains about the <em>integer</em> rather than about the binary
+for all of them, which is the clue that it reads the base as a number before it looks
+at the braces. Whitespace is ignored wherever it falls and a semicolon starts a comment
+to the end of the line. A body that does not fill its last byte is <strong>padded</strong> rather
+than refused, so <code>2#{000}</code> and <code>16#{0}</code> are both one zero byte.</p>
+
+<h2 id="finding-114">114. A quote ends a lexeme, which cuts a path in two unless three forms are held together</h2>
+
+<p>A character literal used as a path segment: <code>b/#"a"</code> reads as the path <code>b/#</code> and a
+string beside it, where Rebol reads one path. <strong>The same number of assertions either
+way</strong>, which is why counting them could never have found it.</p>
+
+<p>A quoted file has the same shape and the same answer: <code>a/%"b"/c</code> otherwise reads as
+the path <code>a/%</code>, a string, and a second path <code>/c</code>. Quoting is what puts a file in the
+<em>middle</em> of a path at all - an unquoted one runs to the end, because a slash is an
+ordinary character in a file name, so <code>a/%b/c</code> is a path of two.</p>
+
+<p>A parenthesised group counts depth rather than stopping at the first close, because a
+segment may hold a paren of its own. Judging its contents by the word's rules
+truncates the lexeme at the offending character and re-reads from there, so <code>m/(&lt;A&gt;)</code>
+becomes the path <code>m/(</code>, then a tag, then a stray close bracket.</p>
+
+<p><strong>A date carrying a time has to be matched before the path reader sees it.</strong> The
+separator between the day and the time is a slash, so <code>1-Jan-2000/12:00</code> otherwise
+reads as a path of a date and a time - and that path <strong>molds identically to the date</strong>,
+which is how it goes unnoticed: the answer looks right, is of the wrong datatype, and
+every date field read off it is none.</p>
+
+<p>The offset needs its colon. A real R3 reads <code>+2</code> and <code>Z</code> as <em>no</em> offset rather than as
+two hours or as Zulu. ISO 8601 is the same thing spelled differently and is a date
+literal rather than a string a codec parses - a T stands where the slash does, so
+<code>2000-01-01T10:00+02:00</code> is the value <code>1-Jan-2000/10:00+2:00</code> is. Its offset has no
+colon and <em>does</em> count, because four digits are an hour and a minute run together.</p>
+
+<p>A negative year has to be matched only to be <strong>refused</strong>: without that the lexeme
+falls through to the path reader and comes back as <code>1/11/0</code> - a path of three numbers
+that looks like the date the writer meant and is not one.</p>
+
+<h2 id="finding-116">116. An angle bracket ends a number and spoils a word, and the last path segment decides which</h2>
+
+<p><strong>A number simply ends.</strong> A path is assembled from separate tokens, so the last segment
+of <code>a/3&lt;</code> is scanned as a number and a number stops at any character that is not a
+digit - which is why <code>a/3&lt;</code> loads as <code>[a/3 &lt;]</code>. The same without a path: <code>1&lt;</code>, <code>1.0&lt;a&gt;</code>
+and <code>1.#INF&lt;</code> all end at the bracket.</p>
+
+<p><strong>A word obeys <code>scanword</code></strong>, whose comment states it outright: "Allow word&amp;lt;tag&amp;gt;
+and word&amp;lt;/tag&amp;gt; but not word&amp;lt; word&amp;lt;= word&amp;lt;&amp;gt; etc."</p>
+
+<pre>if (cp[1] == '&lt;' || cp[1] == '&gt;' || cp[1] == '=' ||
+    IS_LEX_SPACE(cp[1]) || (cp[1] != '/' &amp;&amp; IS_LEX_DELIMIT(cp[1])))
+    return -type;</pre>
+
+<p>So the character <em>after</em> the bracket decides: a name or a slash means a tag or an arrow
+word is beginning and the word is finished; another bracket, an equals, a space or the
+end of input means somebody wrote an operator hard against a name, and that is a
+mistake rather than two values. <code>a/3&lt;</code> and <code>a/b&lt;</code> are the same path shape and the same
+bracket, and the last segment is the whole difference - Rebol's own lexer test asserts
+the pair side by side.</p>
+
+<p><strong>A hash may not be refused inside a word as a general rule</strong>, even though a real R3
+refuses <code>%</code>, <code>#</code>, <code>$</code>, <code>\</code> and a comma there. A hash is how a based number and a based
+binary are text - <code>2#01</code>, <code>64#{...}</code> - so the rule has to run *after* those forms
+have been recognised. Refusing it first turns <code>64#{</code> into the integer 64.</p>
+
+<h2 id="finding-117">117. An email's escapes are bytes, and it must carry exactly one at-sign</h2>
+
+<p><code>Scan_Email</code> writes out the percent rule rather than sharing <code>Scan_Item</code>, and adds one
+of its own: <code>if (*cp == '@') { if (at) return 0; at = TRUE; }</code> on the way through and
+<code>if (!at) return 0;</code> at the end, so <strong>two at-signs are as wrong as none</strong>. Nothing else
+is refused - an email is not a file and shares none of the eight characters a file
+turns away.</p>
+
+<p>The escapes are <strong>bytes</strong>. <code>Scan_Email</code> writes each one into a byte buffer beside the
+unescaped text and reads the whole buffer back as UTF-8 at the end, so <code>a@%C5%A1</code> is
+two bytes spelling one letter. Reading each escape as a character of its own gives
+<code>a@Å¡</code> - that letter's two halves each shown as though it were a letter.</p>
+
+<h2 id="finding-118">118. Nine sigil placements are syntax failures, not lit-words</h2>
+
+<p><code>Scan_Token</code> answers a <strong>negative</strong> token for each, and a negative token is a syntax
+failure:</p>
+
+<pre>case LEX_SPECIAL_TICK:
+    if (IS_LEX_NUMBER(cp[1])) return -TOKEN_LIT;   // no '2nd
+    if (cp[1] == ':') return -TOKEN_LIT;           // no ':X
+    if (cp[1] == '_' &amp;&amp; IS_LEX_DELIMIT(cp[2])) return -TOKEN_LIT;   // no '_
+    if ((*cp == '-' || *cp == '+') &amp;&amp; IS_LEX_NUMBER(cp[1])) return -TOKEN_WORD;
+    if (*cp == '\'') return -TOKEN_LIT;            // no ''foo
+
+case LEX_SPECIAL_COLON:
+    if (cp[1] == '_' &amp;&amp; IS_LEX_DELIMIT(cp[2])) return -TOKEN_GET;   // no :_
+    if (cp[1] == '\'' || cp[1] == ':') return -TOKEN_WORD; // no :'foo ::foo
+
+case LEX_DELIMIT_SLASH:
+    if (*(scan_state-&gt;end - 1) == ':') return -type;   // no /a:</pre>
+
+<p>None is arbitrary. A sigil names a word, and each of these asks for a word that cannot
+exist: one starting with a digit, one that is itself a sigil, one that is the none
+literal, one already carrying a sigil at the other end.</p>
+
+<h2 id="finding-120">120. A slash inside a file name is not a path separator</h2>
+
+<p>A slash is what a directory is made of, so <code>a/%b/c</code> is <strong>two</strong> segments and the second
+is the file <code>%b/c</code> - not three segments with a file called <code>b</code>. Once a segment begins
+with a percent sign the rest of the path belongs to it, unless the file is text in
+quotes: <code>%"b"</code> ends at the closing quote and whatever follows is a segment of its own.
+A paren holds its own the same way.</p>
+
+<p><strong>A percent sign on its own is the remainder operator</strong>, so <code>a/%</code> is a path whose second
+segment is that word and <code>a/%/b</code> is three segments with the word in the middle. A <em>run</em>
+of them is a word too, so the question is what follows the run rather than the first
+sign. Getting this wrong in the generous direction turns <code>'%/</code> from the malformed path
+it is into a file called <code>%/</code> - and a malformed path that quietly reads is worse than
+one that is refused.</p>
+
+<p><strong>A path segment that reads as nothing may fall back to a word only if it could be
+one.</strong> <code>2013/11/08T17:01Z0100</code> otherwise becomes the path <code>[2013 11 08T17:01Z0100]</code> with
+a word on the end, where a real 3.22.1 refuses the whole lexeme - no word may start with
+a digit. The same text with hyphens is already refused; only the slash sends it down
+that road. A segment that reads as <em>several</em> values is a different thing: <code>a/3&lt;</code> is the
+path <code>a/3</code> and then a word.</p>
+
+<p><strong>A based number is read unsigned and then taken as signed</strong>, so sixty-four ones in
+base two is minus one rather than an overflow. A digit the base does not have is refused
+rather than quietly ending the number early.</p>
+
+<h2 id="finding-205">205. A comma ends nothing, and is the other decimal point</h2>
+
+<p><code>Lex_Map</code> gives <code>,</code> LEX_SPECIAL, not LEX_DELIMIT, so it never ends a lexeme.
+What it means depends on what the lexeme turns out to be, and there are three
+answers.</p>
+
+<p><strong>In a number it is the point.</strong> <code>Scan_Decimal</code> steps over one, text either
+way -- <code>if (*cp == ',' || *cp == '.') cp++;</code> -- and the whole lexeme has to be
+consumed, so there is exactly one and it may not be spelt both ways:</p>
+
+<pre>1,2   -&gt; 1.2        1,2,3 -&gt; invalid
+1,    -&gt; 1.0        1.2,3 -&gt; invalid
+,1    -&gt; 0.1        ,.5   -&gt; invalid
+$1,5  -&gt; $1.5       1,5%  -&gt; 1.5%       1:2,5 -&gt; 0:01:02.5</pre>
+
+<p>A tuple is dots only, so <code>1.2.3</code> is a tuple and <code>1,2,3</code> is nothing.</p>
+
+<p><strong>In a file, url, email or issue it is an ordinary character</strong>, because those
+run to the next delimiter.</p>
+
+<p><strong>And in a word it is forbidden.</strong> <code>LEX_SPECIAL_COMMA</code> is in <code>LEX_WORD_FLAGS</code>
+beside at, percent, backslash, pound, dollar and colon, so <code>a,b</code>, <code>a,</code> and a
+comma standing alone are each invalid rather than two values.</p>
+
+<p>JEBOL treated it as a delimiter in three places at once: <code>endsLexeme</code>,
+<code>skipIgnorable</code>, and nowhere in the number patterns. Taking it out of the first
+two without the third turns <code>1,2</code> into a NumberFormatException from
+<code>Double.parseDouble</code>.</p>
+
+<h2 id="finding-206">206. A colon before a slash settles a lexeme as a url before anything else asks</h2>
+
+<p><code>scanword</code> tests the colon flag first and returns TOKEN_URL from inside that
+arm, so the characters a word may not contain never get a say. The body then
+runs past the delimiters that stopped the word:</p>
+
+<pre>cp = scan_state-&gt;end;
+while (*cp == '/') {
+    cp++;
+    while (IS_LEX_AT_LEAST_SPECIAL(*cp) || *cp == '/' || *cp == 0x7F) cp++;
+}</pre>
+
+<p>So <code>a:/x&lt;y</code>, <code>a:/x,y</code> and a url with a control character in it are each one
+value. JEBOL classified the lexeme as a url and then let the angle-bracket
+splitting -- the machinery that makes <code>word&lt;tag&gt;</code> two values -- override it.</p>
+
+<p><strong>And Java's <code>.</code> does not match a line terminator.</strong> The url pattern
+<code>[a-zA-Z][a-zA-Z0-9+.-]*:.+</code> refused <code>a:/</code> followed by U+0085, because NEL is
+one of the five characters Java's regex counts as ending a line. The pattern
+needs DOTALL; nothing else about the character is unusual, and <code>Lex_Map</code> makes
+everything from 0x80 up an ordinary word character.</p>
+
+<h2 id="finding-223">223. A string read as a value is qualified before it is scanned, and the qualification names nothing</h2>
+
+<p><code>Qualify_String</code> is one function shared by every MAKE that reads text as
+something other than text: an integer, a decimal, a percent, a money, a pair,
+a tuple, a date and a time. It steps over the leading blanks, takes the run up
+to the next blank, and requires everything after that run to be blank again.
+Every failure in it is <code>Trap0</code> - no argument at all, because the text is not a
+wrong value, it is not one value:</p>
+
+<table>
+<thead>
+<tr>
+<th>the string</th>
+<th>the failure</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>"1 2"</code>, or any byte above ASCII</td>
+<td><code>invalid-chars</code>, arg1 none</td>
+</tr>
+<tr>
+<td><code>""</code></td>
+<td><code>too-short</code>, arg1 none</td>
+</tr>
+<tr>
+<td>past the datatype's limit</td>
+<td><code>too-long</code>, arg1 none</td>
+</tr>
+</tbody></table>
+<p>The limit is each caller's own: 24 for a decimal, 30 for a time, 36 for a
+money, 45 for a date and a tuple, 255 for a word. A pair passes the length it
+already has, so a pair can never be too long.</p>
+
+<p>A string that qualifies and then will not scan is the one refusal in the
+family that names anything, and it names two: <code>Trap_Make(type, val)</code>, so
+<code>to pair! "abc"</code> is bad-make-arg with arg1 <code>#(pair!)</code> and arg2 <code>"abc"</code>. The
+two are different answers for different mistakes - <code>to decimal! "1 2"</code> and
+<code>to decimal! "abc"</code> - which is why the order the C tests them in is
+observable.</p>
+
+<h2 id="finding-244">244. The four bytes UTF-8 never uses scan as a control character</h2>
+
+<p><code>Lex_Map</code> (<code>l-scan.c</code>) gives <code>C0</code>, <code>C1</code>, <code>F5</code> and <code>FF</code> the class <code>LEX_UTFE</code>,
+which is <code>LEX_DEFAULT</code> when R3 is built with <code>USE_UNICODE</code>, the class of the
+control characters <code>01</code> to <code>08</code>. So the scanner skips them as it skips <code>^A</code>:
+<code>load #{41FF42}</code> is <code>[A B]</code> and <code>load #{FF}</code> is <code>[]</code>. Every other byte that
+cannot start a UTF-8 sequence, and a lead byte with no continuation after it,
+is a word character the decoder then refuses: <code>load #{41F642}</code> and <code>load #{41C342}</code> are <code>invalid-chars</code>. Inside a string the four bytes hang
+<code>./r3-head</code> (<code>load #{2241FF4222}</code> never returns), which JEBOL does not copy:
+it reads each as <code>^A</code> there too. <code>AnErrorsArgumentsAreValuesFromTheSourceTest</code>.</p>
+
+<h2 id="finding-249">249. <code>UTF8_Copy_Surrogates</code> decides what is text, and five things about it are not what it looks like</h2>
+
+<p>Read from <code>s-unicode.c</code> and measured through <code>./r3-head</code> in
+<code>src/testFixtures/resources/r3-bugs/probes.txt</code>. JEBOL matches which bytes are
+text (decision <a href="../decisions/foundations.html#decision-71">71</a>); <code>UtfStringDecoder</code> is the port and
+<code>DecodingAsTheCDecidesFromTheSourceTest</code> its boundaries.</p>
+
+<ul>
+<li><strong>A rejected decode is retried at every byte, and the retry never asks for
+<code>ED</code>.</strong> <code>Decode_Surrogate_Pair</code> masks six bytes into two sixteen-bit halves
+and checks only their ranges, so <code>-a!=p!</code> is U+28421. The DFA goes back to
+accepted. A real pair of <code>ED</code> sequences is joined by the same path: the DFA
+rejects <code>ED A0</code> and the six bytes from the <code>ED</code> are a pair (finding <a href="reading.html#finding-99">99</a>).</li>
+<li><strong>The byte after a pair is not read.</strong> The C steps on five and the loop on
+one more, so the seventh byte is copied unchecked: <code>-a!=p!</code> then <code>C3 z</code> is a
+string holding a lone <code>C3</code>, and <code>-a!=p!</code> then <code>C3 A9</code> fails because the
+<code>A9</code> is read alone.</li>
+<li><strong>The check reads past both ends.</strong> Past the last byte it finds the series'
+terminator, a zero, which can complete a pair as the sixth byte: <code>FF</code> then
+<code>-a!=p</code> ends in U+28400. Before the first byte it reads whatever precedes
+the decode, and if that makes a pair it copies a negative length and
+crashes (<code>to string! next #{2DA1213D7021}</code>). JEBOL reads zero there.</li>
+<li><strong>The failure offset is relative to the last pair.</strong> <code>err</code> is <code>acc - start</code>,
+and <code>start</code> moves past every joined pair while <code>acc</code> does not, so after a
+pair it is negative. TO STRING! lays it on the binary's head as the error's
+index. DO-CODEC raises <code>bad-media</code> for any non-zero offset and takes the
+missing string as a string when it is zero: <code>decode 'text #{80}</code> crashes,
+<code>decode 'text #{4180}</code> is <code>bad-media</code>.</li>
+<li><strong>A UTF-8 byte order mark alone is not text.</strong> After the mark the length is
+zero, and <code>UTF8_Copy_Surrogates</code> answers nothing for zero bytes, which is
+failure: <code>to string! #{EFBBBF}</code> is <code>invalid-utf</code>, <code>read/string</code> of the file
+is the three bytes. A UTF-16 mark alone is the empty string.</li>
+</ul>
+<h2 id="finding-268">268. Strings reach C as UTF-8</h2>
+
+<p><strong>A series holding anything past ASCII is stored as UTF-8 and flagged <code>SER_UTF8</code>,
+and its index is an octet offset.</strong> An extension command reads the raw series
+(<code>BIN_SKIP(data, index)</code> for <code>SERIES_TAIL - index</code> octets), so <code>"é"</code> arrives as
+<code>#{C3A9}</code>, never <code>#{E9}</code>. <code>skip "ěšč" 1</code> starts at the second character, because
+the index already counts its octets. A command's own <code>/part</code> counts octets, so it can
+split a character: <code>b/compress/part "ěšč" 1</code> reads <code>#{C4}</code>. JEBOL's <code>StoredOctets</code>
+used to hand extensions Latin-1 or UTF-16, which no R3 of this age stores.</p>
+
+<p><strong>A native's <code>/part</code> goes through <code>Partial1</code>, which counts characters, with two
+traps on a flagged string, in <code>f-stubs.c</code>.</strong></p>
+
+<ul>
+<li><code>len = UTF8_Skip(series, idx, len) - idx</code> subtracts two unsigned values. A negative
+count therefore wraps to a huge one and is clamped to what remains: <code>/part skip "ěšč" 2 -1</code> reads forwards, <code>#{C48D}</code>, where <code>skip "abc" 2</code> with -1 reaches back to
+<code>#{62}</code>. A position as the part is measured directly and is not caught by this.</li>
+<li><code>UTF8_Skip</code> stops at a zero octet, so <code>/part "ě^@b" 3</code> is <code>#{C49B}</code>, and <code>"a^@b"</code>,
+unflagged, is <code>#{610062}</code>.</li>
+</ul>
+<p>COMPRESS and CHECKSUM show both. <code>APartOfAStringFromTheSourceTest</code> and
+<code>ExtensionsReadStringsAsStoredFromTheSourceTest</code> pin them. Rebol-Bzip2's and the
+natives' expectations were read off <code>./r3-head</code>. Rebol-Zstd, Rebol-Deflate and
+Rebol-Zlib-ng were not run: their <code>*-commands.c</code> take the same
+<code>BIN_SKIP(data, index)</code> for <code>SERIES_TAIL(data) - index</code>, and that is the evidence.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

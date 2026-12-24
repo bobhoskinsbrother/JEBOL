@@ -3,9 +3,10 @@
 What is left to do on this port, in one order. A finished goal, or a finished
 part of one, is deleted; what it said is in the git history.
 
-Nothing else goes here. What has been decided is in `docs/decisions.md`, where
-the port stands and where it differs on purpose is in `docs/standing.md`, and
-how to work on any goal is in `docs/porting-guide.md`. Work that would be good
+Nothing else goes here. What has been decided is in `docs/project/decisions/`,
+where the port stands and where it differs on purpose is in
+`docs/project/standing.html`, and how to work on any goal is in
+`docs/project/porting-guide.html`. Work that would be good
 to have, and that is not started unless the owner asks for it, is in
 `nice-to-have.md`.
 

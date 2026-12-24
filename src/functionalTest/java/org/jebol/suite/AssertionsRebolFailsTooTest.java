@@ -38,7 +38,7 @@ class AssertionsRebolFailsTooTest {
                         + "is a divergence and so a defect, so find out why JEBOL "
                         + "answers differently. Under the last heading JEBOL fails "
                         + "it on purpose: passing means a deliberate fix in "
-                        + "docs/standing.md has been undone.%n  %s",
+                        + "docs/project/standing.html has been undone.%n  %s",
                         entry, assertion.source())
                 .isFalse();
     }

@@ -1,5 +1,5 @@
 # Differences between JEBOL and a real 3.22.5 that are on purpose.
-# A line is: what it matches, a tab, the pattern, a tab, the docs/standing.md entry that says why.
+# A line is: what it matches, a tab, the pattern, a tab, the docs/project/standing.html entry that says why.
 # "source" is a regular expression searched for in the mutant;
 # "error" is an error id either side raised.
 # A matching difference is counted, not reported; a line nothing matches is reported.

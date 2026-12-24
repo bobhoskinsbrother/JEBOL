@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Brotli port · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The Brotli port</h1>
+
+<p>Forty-five files under <code>org.jebol.domain.eval.compression.brotli</code>, four of them
+public: the one-shot <code>Brotli</code>, the two streams the <code>brotli</code> module drives, and the
+error a refused stream carries.
+This note carries what the code cannot: which C file each piece came from, and
+the handful of format facts that a reader would otherwise have to derive.</p>
+
+<p><code>CLAUDE.md</code> carries the method that produced it -- build the canonical reference
+first, list boundaries rather than counting samples, use the reference project's
+own corpus, and check that a fixture is what it says it is. Each of those four
+rules exists because it was broken here and cost something.</p>
+
+<p>The C is in <code>rebol3-source/</code>. Where a name below is a C function,
+<code>ide_search_text</code> with <code>filePattern: "*.c"</code> or <code>"*.h"</code> finds it.</p>
+
+<h2 id="where-each-piece-came-from">Where each piece came from</h2>
+
+<table>
+<thead>
+<tr>
+<th>JEBOL</th>
+<th>C</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>BrotliBits</code></td>
+<td><code>write_bits.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliCodes</code></td>
+<td><code>entropy_encode.c</code>, <code>prefix_code.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliStaticCodes</code></td>
+<td><code>entropy_encode_static.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliHistogram</code>, <code>BrotliHistogramCost</code></td>
+<td><code>histogram.h</code>, <code>bit_cost_inc.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliClustering</code></td>
+<td><code>cluster_inc.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliBlockSplit</code>, <code>BrotliBlockSplitter</code></td>
+<td><code>block_splitter.h</code>, <code>metablock_inc.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliContextBlockSplitter</code></td>
+<td><code>ContextBlockSplitter</code> in <code>metablock.c</code></td>
+</tr>
+<tr>
+<td><code>BrotliMetaBlockSplit</code>, <code>BrotliMetaBlock</code></td>
+<td><code>metablock.h</code>, <code>metablock.c</code></td>
+</tr>
+<tr>
+<td><code>BrotliCommand</code></td>
+<td><code>command.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliMatch</code>, <code>BrotliMatches</code></td>
+<td><code>BackwardMatch</code> in <code>hash.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliDictionarySearch</code></td>
+<td><code>SearchInStaticDictionary</code>, <code>TestStaticDictionaryItem</code> in <code>hash.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliDistances</code></td>
+<td><code>BrotliInitDistanceParams</code> in <code>params.c</code></td>
+</tr>
+<tr>
+<td><code>BrotliQuickHasher</code>, <code>BrotliFullHasher</code></td>
+<td>the <code>H2</code>..<code>H6</code> hashers in <code>hash.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliBinaryTreeHasher</code></td>
+<td><code>hash_to_binary_tree_inc.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliPricedParse</code></td>
+<td><code>backward_references_hq.c</code></td>
+</tr>
+<tr>
+<td><code>BrotliBackwardReferences</code></td>
+<td><code>backward_references.c</code></td>
+</tr>
+<tr>
+<td><code>BrotliRingBuffer</code></td>
+<td><code>ringbuffer.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliLog2</code></td>
+<td><code>fast_log.h</code></td>
+</tr>
+<tr>
+<td><code>BrotliDecoder</code></td>
+<td><code>decode.c</code></td>
+</tr>
+</tbody></table>
+<h2 id="the-format-facts-worth-writing-down">The format facts worth writing down</h2>
+
+<p><strong>The bit stream is least significant bit of each byte first</strong>, and every write
+leaves the byte after the last one it touched at zero, so the next write can OR
+into the partial byte it starts in. Two places go back over what they wrote and
+both depend on that: storing a block plainly after deciding the compressed form
+was not worth it, and widening a meta-block's declared length after deciding to
+carry on into it.</p>
+
+<p><strong>A block split is a run of lengths, not a run of positions.</strong> The reader is
+told the lengths in order and switches code when one runs out. Two stretches far
+apart may share a type, which is the whole point: text alternating between two
+kinds of content pays for two codes rather than one muddled one.</p>
+
+<p><strong>The splitter asks whether merging costs entropy.</strong> It gathers a target number
+of symbols and then asks whether that batch is better off with a code of its
+own: start a new type, hand the batch to the type before last, or fold it into
+the type it just used. If merging into either of the last two would add more
+than the threshold to the total, the batch deserves its own code.</p>
+
+<p><strong>A literal's code depends on the two bytes before it.</strong> One block type then
+owns two or three histograms rather than one -- a letter after a space is
+counted separately from a letter after a letter -- and the split-or-merge
+decision is taken on the total across all of them, so the contexts move together
+and a block type is never half one thing and half another. Because each type
+costs several codes rather than one, the ceiling on types is lower than for the
+other two alphabets.</p>
+
+<p><strong>An empty context map means every context of a block type shares that type's
+one histogram</strong>, which the writer has a shorter form for. Only literals get a
+context map below quality ten; distances can carry one in the format and nothing
+here builds one.</p>
+
+<p><strong>A histogram's cost is a guess used to compare, not a measurement.</strong> Four or
+fewer symbols get a flat answer, because the format has a short form whose cost
+is known without building anything. Anything larger is the entropy of the
+symbols plus a guess at what declaring the code costs -- counting how many
+symbols would sit at each depth if each cost its own surprise rounded to the
+nearest bit, and how long the runs of unused symbols are, since a run of three
+or more is text as a repeat with three extra bits. The final run of unused
+symbols is free, the format taking the code as ending there, so it is not
+counted.</p>
+
+<p><strong>A distance is a code plus extra bits, and two knobs change the split</strong>: how
+many of the smallest distances get a code of their own with no extra bits, and
+how many low bits of the rest move out of the extra bits and into the code. Both
+start at zero; a meta-block may pick better ones once it has seen every distance
+it needs to write, and the commands are then re-coded.</p>
+
+<p><strong>A dictionary word is referred to by a distance beyond the end of everything
+text so far</strong>, so a match there costs nothing to store and saves whatever the
+word is long. Only a prefix need match -- cutting the last few characters off is
+one of the transforms -- so a word that agrees for all but its last three
+letters is still usable, with the transform saying which letters to drop.</p>
+
+<p><strong>A match on a dictionary word carries a third number</strong>: the length its code
+will name, which is the length of the word before the transform rather than the
+length of the bytes it produces. The C packs that into the low five bits of the
+length and spells "same as the length" as zero, and that packing is kept,
+because it is what the priced parse compares.</p>
+
+<p><strong>Quality two writes fixed prefix codes.</strong> A meta-block of a hundred and
+twenty-eight commands or fewer has too few to make measuring worthwhile, so the
+encoder writes a code chosen once for all inputs and spends its bits on the
+literals instead. The two trees are stored as fixed bit patterns rather than
+built.</p>
+
+<h2 id="what-imageio-style-faults-look-like-here">What ImageIO-style faults look like here</h2>
+
+<p>Two defects the canonical-reference harness found within minutes of existing,
+both invisible to every test text before it:</p>
+
+<ul>
+<li><strong>A hash table cleared at every block instead of once.</strong> It needed more than
+one block of input to show, and every test until then was short.</li>
+<li><strong>The encoder is told the input length even though Rebol never sets it</strong>,
+which changes which of four hashers runs. Reading the code had concluded the
+opposite twice; instrumenting the reference with an <code>fprintf</code> settled it in
+one run.</li>
+</ul>
+<p>And one the invented corpus could not reach: <strong>the top two levels divided their
+blocks three times where the C divides them ten</strong>, from a wrong constant. Three
+files from Brotli's own <code>testdata.txz</code> caught it immediately, and its twelve
+megabyte file then caught two more.</p>
+
+<h2 id="four-things-that-cannot-be-derived-from-the-code">Four things that cannot be derived from the code</h2>
+
+<p><strong><code>log2</code> had to be text out, and the reason is measured.</strong> Java has no
+<code>log2</code> and the obvious substitutes are not close enough. Brotli's encoder prices
+every choice in bits and two candidates often cost within a hair of each other,
+so a result differing from the C's in its last bit picks a different match and
+writes different bytes. Over the three million whole numbers from 256 upward,
+<code>log(v) / log(2)</code> disagrees with the C on twenty-three in a hundred, and
+reducing the argument to the range one to two first still disagrees on one in a
+hundred. The C's own <code>log2</code> is correctly rounded on the platforms checked --
+confirmed against exact decimal arithmetic on four thousand values -- so
+<code>BrotliLog2</code> computes the correctly rounded result rather than imitating any
+particular library: split into a power of two and a mantissa, divide the
+mantissa by the nearest sixteenth whose logarithm is tabulated, and put the
+remainder through a short series, all carried in pairs of doubles holding about
+a hundred and six bits. <code>ExactProduct</code> finds what each product loses to rounding
+with Dekker's split, not <code>Math.fma</code>. Where the processor has no such instruction
+<code>Math.fma</code> goes through <code>BigDecimal</code>, and on an Android emulator levels ten and
+eleven took twenty times as long. The split needs each operation rounded on its
+own, so iOS's C is compiled with <code>-ffp-contract=off</code>.</p>
+
+<p><strong>The dictionary hash table is copied from the C, not rebuilt.</strong> Rebuilding it
+would need the same insertion order and the same collision losses to come out
+the same, and a table differing by one slot compresses differently. It is
+carried deflated and base64 encoded in the source for the same reason the
+dictionary itself is -- this package may not read a file -- and ninety-six
+kilobytes of mostly empty slots deflate to twenty-three.</p>
+
+<p><strong>The ring buffer keeps seven spare zero bytes past everything</strong>, because the
+hash of a position reads eight bytes and the last few positions have fewer than
+eight left. Without them the answer would depend on whatever happened to be in
+memory. (The C also keeps a copy of the last two bytes just before the start; it
+is text and never read, so it is not here.)</p>
+
+<p><strong>Only the UTF-8 context tables are text down.</strong> Brotli conditions a literal
+on the two bytes before it, by one of four rules: the low six bits or the high
+six bits of the previous byte, a reading of the pair as UTF-8 asking what kind
+of character each was, or a bucketing by magnitude for data that is really
+numbers. The other three follow from a line of arithmetic each, and a test
+checks that all four still agree with the C's own 2,048 bytes.</p>
+
+<h2 id="where-a-plausible-improvement-would-change-the-bytes">Where a plausible improvement would change the bytes</h2>
+
+<p>Each of these looks like something to tidy up and is not. All of them were
+transcribed from the C deliberately.</p>
+
+<p><strong>Costs are float, not double.</strong> <code>BrotliCostModel</code> and <code>BrotliLiteralCosts</code>
+both work in double and write down float, which is the C's type. The priced
+parse compares costs for less-than, and the two widths disagree about which of
+two nearly equal matches wins.</p>
+
+<p><strong>The running total carries its own lost bits forward.</strong> Adding several
+thousand small floats into one large one loses the low bits of every addition.
+The C carries the lost part into the next addition, which keeps the total close
+to what double arithmetic would give without using double. Those three lines are
+the C's and the order of operations matters.</p>
+
+<p><strong>A command's top seven length bits are read two different ways</strong>, and the two
+disagree for any command whose length was shifted down by a dictionary word. One
+reads them as a signed amount, the other as a plain number; the C reads them the
+plain way in exactly one place, where it re-codes a command it has just
+lengthened. Reproduced as the C has it rather than corrected, because the bytes
+are what is being matched.</p>
+
+<p><strong><code>kInvalidMatch</code> is seven hexadecimal Fs, not eight.</strong> It has to lose to every
+real answer under the comparison that keeps the cheapest, and eight would work
+too -- but it is not what the C says, and this is a file where "it would work
+too" is not the standard.</p>
+
+<p><strong><code>BrotliDictionaryMatches</code> was converted from the C mechanically, not by
+hand.</strong> About eighty of the hundred and twenty-one transforms are a word with a
+fixed suffix, so the search walks a tree of suffixes text out as four hundred
+lines of nested character comparisons. That is exactly where a transcription
+error hides and never shows up except as different bytes.</p>
+
+<p><strong>Both dictionary tables are precomputed and copied, not rebuilt</strong>, because
+rebuilding needs the same insertion order and the same collision losses to come
+out the same. A bucket whose words are in a different order picks a different
+match.</p>
+
+<p><strong>An unused symbol still has to be affordable.</strong> The parse may want one, so it
+is priced as if it had appeared once, plus two bits. For literals the unused
+ones are not counted into the total, which makes the used ones look commoner and
+so cheaper.</p>
+
+<p><strong>One histogram of literal costs, not two.</strong> The C's own comment says the count
+should be two and that one compresses better, which is why it starts at one and
+only ever falls.</p>
+
+<p><strong>The clustering queue is not a heap, despite the C calling it one.</strong> Only the
+first entry is ordered; the rest sit in whatever order they arrived, and a new
+pair either displaces the front or is appended. That is what the C does, and the
+order it leaves behind decides which merges happen — so making it a real heap
+would change the output.</p>
+
+<p><strong>The greedy walk is not purely greedy, in two ways.</strong> It looks one byte ahead
+before committing: if the copy starting at the next byte scores a hundred and
+seventy-five better, the byte here is text as a literal and the better copy
+taken instead. That may repeat, but only four times in a row, so a pathological
+input cannot walk it forward for ever. And it gives up on data that is not
+compressing — after sixty-four bytes with no copy it hashes every second
+position, and after another two hundred and fifty-six every fourth. The point is
+not only speed: hashes of incompressible data would crowd out the hashes of the
+compressible data that may follow.</p>
+
+<p><strong>A copy does not hash every position it skipped.</strong> A copy of a long run of one
+byte would fill the table with hashes of that run and evict everything useful,
+so a copy whose distance is short relative to its length has only its last
+stretch hashed.</p>
+
+<p><strong>The furthest a copy may reach is sixteen short of the window</strong>, so that a
+distance and the window it sits in cannot be confused at the boundary.</p>
+
+<p><strong>Lengths twenty-five to thirty-one have a slot holding zero.</strong> The dictionary
+tables run further than the longest length that has any words in it, so a stream
+asking for one of those is refused for asking about a length nobody has words
+of, rather than for reading off the end of a table.</p>
+
+<p><strong>Two of the twenty-three transform kinds are not here.</strong> The two that shift a
+code point exist for shared dictionaries, which take their shift amount from a
+parameter table; the built-in transforms use neither.</p>
+
+<p><strong>The dictionary is carried in the source, not read from a file</strong>, because the
+domain does nothing a filesystem or a stream is needed for and a dependency-rule
+test holds it to that. Deflated and base 64 rather than a hundred and twenty
+thousand numbers, which would be seven hundred kilobytes of source and would not
+fit in one method. It costs seventy-eight kilobytes of jar against fifty-eight
+for a resource, and a build that only ever writes Brotli never inflates it.</p>
+
+<p><strong><code>BrotliDictionary</code> and <code>BrotliDictionaryWords</code> inflate without
+synchronisation, deliberately.</strong> Two threads racing there build the same bytes
+from the same constant and the later write wins with the same answer; a lock
+would cost every reader to protect nothing. What the records exist for is that a
+reader sees the whole set of tables or none of it.</p>
+
+<p><strong>The shape and the indentation of <code>BrotliDictionaryMatches</code> are the C's</strong>, not
+this project's. It is the one place in the port where reading the two side by
+side is how a difference would be found.</p>
+
+<p><strong>The upper-casing is "an overly simplified uppercasing model for UTF-8",</strong> in
+the C's own words: a two-byte sequence has bit five of its second byte flipped
+and a three-byte one has bit two of its third byte flipped, neither of which is
+upper-casing in any language. It is what the format says happens.</p>
+
+<p><strong>The count of how many positions a hash has seen is sixteen bits and is allowed
+to wrap</strong>, exactly as the C's is. It is a position within a ring, so wrapping
+loses nothing that was not already being overwritten.</p>
+
+<p><strong>The quick hasher is forgetful on purpose.</strong> One slot holds one position and a
+later position overwrites it, so a match findable a moment ago may not be
+findable now. Losing matches is what makes qualities two to four fast. Quality
+three widens it to two slots per hash and quality four to four, chosen by three
+bits of the position so consecutive positions land in different slots rather
+than evicting each other; quality three is the only one of the twelve that never
+consults the dictionary.</p>
+
+<p><strong>A match's score is not a bit count.</strong> It is a rough stand-in: a hundred and
+thirty-five per byte saved, less thirty per bit needed to name how far back it
+starts. That is what lets a nearer short match beat a distant long one without
+pricing either properly.</p>
+
+<p><strong>The distance-parameter search is not exhaustive, and its order matters.</strong> It
+walks the direct-code count upward until the cost stops improving, then halves
+where it restarts for the next postfix width. Which combinations get tried
+therefore depends on the order, and the order is the C's.</p>
+
+<p><strong>An empty branch of the binary tree is spelled as an unsigned position so far
+past the end that the distance to it always fails the too-far test.</strong> Held here
+as the same bits, which read as a negative number — so every comparison against
+it has to be made unsigned, or made to treat a negative distance as too far.</p>
+
+<p><strong>The tree walk rebuilds the tree as it goes</strong>: the new position becomes the
+root and everything it passed hangs underneath on the side it belongs, so the
+tree stays sorted without a second pass. That only happens where there are a
+hundred and twenty-eight bytes left to compare — a position with fewer cannot be
+placed, because where it belongs depends on bytes that have not arrived. Nothing
+is ever removed; a position that has fallen out of the window is recognised by
+being too far back rather than by being deleted.</p>
+
+<p><strong>Matches come from three sources in a fixed order</strong>: a plain scan of the last
+sixteen positions (sixty-four at the top level), which catches the very short
+matches the tree will not and only runs while nothing longer than two bytes has
+been found; then the tree; then the dictionary, for lengths longer than anything
+the tree turned up.</p>
+
+<p><strong>Quality one hashes the same position twice, and it is a slip that is kept.</strong>
+After a match that followed some literals the C hashes offsets nought, one and
+<em>nought again</em>, so the third position is filed under the first one's hash; after
+a match that followed another match it hashes nought, one and two. It reads like
+a slip and it is one — but it decides which candidate the next position finds,
+so it is part of what a real 3.22.5 writes. Only the four-byte case differs; the
+six-byte one is the same at both places.</p>
+
+<p><strong>Leftover bits from the previous meta-block count toward this one's size.</strong> The
+C writes each meta-block into a buffer starting at whatever few bits were left
+over from the one before, and weighs the input against how many whole bytes that
+buffer holds. So a meta-block four bytes larger than its input is kept while one
+five bytes larger is thrown away and the bytes stored plainly.</p>
+
+<p><strong>Qualities zero and one number their commands differently</strong>, so the shuffle
+from their sixty-four working symbols into the format's seven hundred and four
+is not the same in both: here the insert lengths come first and there they come
+last.</p>
+
+<p><strong>The distance parameters a top-level meta-block chooses do not carry forward.</strong>
+The choice is made on a copy of the settings, so the next meta-block's search
+starts from the plainest setting again.</p>
+
+<p><strong>Quality one looks for longer matches on bigger inputs.</strong> Its match table runs
+to a hundred and thirty thousand entries against quality zero's thirty-two
+thousand, and once the table is wider than fifteen bits it indexes six bytes
+rather than four — which is also why it finds none at all on input too short to
+fill a wide table.</p>
+
+<p><strong>The block splitter's random sequence is part of the answer.</strong> Candidate
+histograms are seeded from samples taken at pseudo-random places, and the
+generator is the C's - multiply by sixteen thousand eight hundred and seven,
+starting from seven. A different sequence gives different starting histograms
+and a different division of the symbols, so the constant and the seed are both
+load-bearing.</p>
+
+<p><strong>The splitter redoes its assignment three times at level ten and ten times at
+level eleven.</strong> That count is the only place the two levels' block splitting
+differs, and it matters: with three rounds level eleven settles on a division
+two symbols away from the C's on some inputs and writes different bytes.</p>
+
+<p><strong>A symbol counted nought times is priced at minus two bits.</strong> The C does this
+on purpose in the splitter's cost function, and a sane zero would change which
+histogram a stretch is assigned to.</p>
+
+<p><strong>Level eleven's search prunes in three ways and all three numbers are the
+C's.</strong> Only the eight cheapest starting positions are kept; the first of them is
+tried at level ten and the first five at eleven. A copy longer than a hundred
+and fifty bytes - three hundred and twenty five at eleven - is taken as read
+rather than compared against shorter ones. And a position already reachable more
+cheaply than any command could manage is skipped.</p>
+
+<h3 id="quality-zero-where-the-c-explains-itself-and-the-explanations-are-load-bearing">Quality zero, where the C explains itself and the explanations are load-bearing</h3>
+
+<p><strong>The literal code is built before any matching, and it is deliberately
+flattened.</strong> The first eleven appearances of each byte count triple. The C
+explains this as accounting for the balancing effect of the matching phase:
+bytes that turn out to sit inside matches are never text as literals at all,
+so a flatter histogram is closer to the truth than the raw one. Above
+thirty-two kilobytes only every twenty-ninth byte is counted, and then every
+byte gets one added so that none ends up with no code at all.</p>
+
+<p><strong>The scan gives up gradually.</strong> If thirty-two bytes go by without a match it
+starts looking at every other byte; after thirty-two more, every third, and so
+on, and a match resets the stride. The C puts the price at about a tenth of a
+per cent of density on data that compresses, against a large win on data that
+does not.</p>
+
+<p><strong>Positions inside a copy are fill into the table by hand.</strong> The outer loop
+never scans them, so without that step they could never be candidates for
+anything later. The C says it does this "to improve compression".</p>
+
+<p><strong>Quality zero's match table only comes in odd widths</strong>, and an even one is
+rounded up rather than down. Quality one has no such rule - that is one of the
+two places the two settings' table sizing differs.</p>
+
+<p><strong>Two ratios decide whether to give up on a block.</strong> An insert is left
+uncompressed if what has been text so far is more than one fiftieth of what
+is about to be inserted as literals and the literals were costing more than
+eight bits each. And the next block joins this meta-block rather than starting
+another if one byte in forty-three, priced under this block's literal code,
+comes out cheaper than a fresh code plus two hundred bits of header.</p>
+
+<p><strong>The sixty-four command symbols are shuffled because of the emitting code, not
+the format.</strong> The C says it keeps them in this order "because having the symbols
+in this order in the command bits saves a few branches in the Emit* functions".</p>
+
+<h3 id="two-huffman-comparators-one-line-apart">Two Huffman comparators, one line apart</h3>
+
+<p><strong>The C has two static <code>SortHuffmanTree</code> functions and they are not the same.</strong>
+The one in <code>entropy_encode.c</code>, which the command and distance codes use, breaks
+a tie between two symbols of equal count by putting the later symbol first. The
+one in <code>brotli_bit_stream.c</code>, which the literal codes use, is the whole of
+<code>v0-&gt;total_count_ &lt; v1-&gt;total_count_</code> with no tie-break at all, so two symbols of
+equal count keep whatever order the shell sort left them in.</p>
+
+<p>Use the wrong one and the code that comes out has exactly the same shape with
+two of its symbols swapped. It is valid Brotli, it decodes correctly, and it is
+not the bytes a real 3.22.5 writes - which is why a round trip can never catch
+it and only a byte comparison against the reference can.</p>
+
+<p><strong>The count-smoothing arithmetic is fixed point with eight fractional bits.</strong>
+That is where every multiplication by two hundred and fifty six comes from, and
+it is the C's own description. It gives up early three times over: on fewer than
+sixteen used symbols, on fewer than five once the trailing zeros are dropped, and
+on fewer than twenty eight. A small alphabet is modelled well enough as it
+stands.</p>
+
+<p><strong>One unsigned comparison in that smoothing is doing two jobs.</strong> It reads as a
+test for "too far above the running average", and because subtracting a larger
+limit wraps the difference round to an enormous positive number it is also a test
+for "too far below". Written with signed numbers, as Java must, both halves have
+to be said out loud.</p>
+
+<p><strong>A run of code lengths comes out most significant piece first</strong>, because the C's
+writer builds the pieces backwards and then reverses them. The two pairs of
+generated tables it ships - seven hundred and four numbers each - are just that
+rule worked out ahead of time: a run of zeros is symbol seventeen with three bits
+of count, a run of anything else is symbol sixteen with two.</p>
+
+<p><strong>Runs are not always coded.</strong> Whether to use them is decided by counting them
+first, because for a short code the run markers cost more than the lengths they
+save - so a code of fifty symbols or fewer never uses them.</p>
+
+<h3 id="the-decoder">The decoder</h3>
+
+<p><strong>Two departures from the C, neither of which changes an answer.</strong> The
+multi-level lookup tables the C builds for speed are not here: a prefix code is
+decoded one bit at a time down a canonical table, which is the same code read the
+same way. And there is no ring buffer: a back-reference indexes the answer
+directly, and a stream lets go of what lies further back than its window between
+calls, which no reference can reach.</p>
+
+<p><strong>DECOMPRESS/SIZE stops reading at the limit, and that is the behaviour.</strong> The C
+breaks out of its loop as soon as the answer passes the size asked for and cuts
+it there, so a stream damaged beyond that point is never looked at. It asks for
+the front of something; it does not promise the rest is sound.</p>
+
+<p><strong>Large-window streams are refused, and Rebol is the reason.</strong> Rebol creates the
+decoder without <code>BROTLI_DECODER_PARAM_LARGE_WINDOW</code>, so a stream that asks for a
+large window is one this build will not read either.</p>
+
+<p><strong>A metadata meta-block's length is read before the jump to a byte boundary, not
+after.</strong> <code>DecodeMetaBlockLength</code> reads the reserved bit, the byte count and the
+count itself, and only then does its caller pad.</p>
+
+<p><strong>A dictionary reference has to roll the recent-distance cursor forward itself.</strong>
+The two short codes that reuse the most recent distance roll the cursor back so
+that the copy's own write puts it where it was. A dictionary reference never
+writes, so it undoes the roll by hand - <code>s-&gt;dist_rb_idx += s-&gt;distance_context</code>.</p>
+
+<p><strong>A prefix code with one symbol costs no bits at all.</strong> There is nothing to tell
+apart, so the symbol is the answer whatever comes next. The C says the same thing
+by filling every entry of its table with that symbol at a width of zero. It
+arises for real: a meta-block whose code lengths are all the same names one code
+length and repeats it, and then the code over code lengths has one symbol in it.</p>
+
+<p><strong>Room for one transformed dictionary word is 255 + 32 + 255.</strong> The C reserves
+the widest a prefix or suffix could be, not the widest any of the built-in ones
+is, because the length of a piece is text in a byte.</p>
+
+<p><strong>A refusal carries the C's error number.</strong> <code>BrotliFormatError</code> is the
+<code>IllegalArgumentException</code> every refusal throws, with the
+<code>BROTLI_DECODER_ERROR_*</code> the C would set at the same place: padding is
+<code>PADDING_1</code> before stored or metadata bytes and <code>PADDING_2</code> at the end of the
+stream, a metadata length's spare byte is <code>EXUBERANT_META_NIBBLE</code>, a word length
+with no words and a reach before the dictionary are both <code>DICTIONARY</code>, and a
+stream the one-shot decoder runs off the end of is 2, the <code>NEEDS_MORE_INPUT</code> the
+C stops on. The <code>brotli</code> module's <code>decompress 'br</code> needs it: R3 traps a failing
+registered method as <code>bad-press</code> with that number, and the reference records six
+of them.</p>
+
+<h2 id="streaming">Streaming</h2>
+
+<p>The <code>brotli</code> module (decision <a href="../decisions/java-and-extensions.html#decision-58">58</a>) drives Brotli as a stream:
+<code>BrotliStreamEncoder</code> and <code>BrotliStreamDecoder</code> are the C's
+<code>BrotliEncoderCompressStream</code> and <code>BrotliDecoderDecompressStream</code> with unlimited
+output, which is how Rebol-Brotli calls them. Every call is checked against the
+C in <code>optional/brotli/src/testFixtures/resources/brotli/module/stream-table.tsv</code>, a table
+<code>stream-table.c</code> writes by driving Brotli's own API through the same calls.</p>
+
+<h3 id="the-encoder">The encoder</h3>
+
+<p><strong>One state machine serves the one-shot and the stream.</strong> <code>BrotliGenericEncoder</code>
+copies input into its ring buffer up to the end of the current input block, and
+runs <code>EncodeData</code> when the block is full or the operation is not PROCESS; the
+one-shot <code>encode</code> is that loop with all the input and FINISH. Only whole bytes
+leave a call. The bits of a part byte wait in the writer, as <code>last_bytes_</code> waits
+in the C, and a FLUSH that leaves some pads them with the six-bit empty metadata
+block, <code>InjectBytePaddingBlock</code>.</p>
+
+<p><strong>The size hint is guessed at the first <code>EncodeData</code>, not at the first call.</strong>
+<code>UpdateSizeHint</code> adds what is buffered to what is still to come in the same
+call, caps it at 1 &lt;&lt; 30, and only if no hint was set; the hasher is chosen from
+it then, so a stream fed in small pieces gets the hashers of a small input. A
+setting after the first call is refused, as <code>BrotliEncoderSetParameter</code> refuses
+it once the encoder is initialised. A hint of -1 is 2^32 - 1, since the C takes
+it as a <code>uint32_t</code>, and is a large input.</p>
+
+<p><strong>Qualities 0 and 1 stream block by block,</strong> <code>BrotliEncoderCompressStreamFast</code>:
+each call's input in pieces of up to the window, each piece one fragment.</p>
+
+<p><strong>Quality 0 carries its command code from fragment to fragment.</strong> After every
+fragment that is not the last, <code>BrotliCompressFragmentFast</code> builds a command
+prefix code from that fragment's histogram, and the next fragment's first block
+stores it instead of the default. The port wrote the default every time. No
+one-shot test noticed, because a one-shot input below four megabytes is a single
+fragment; the first streamed table row past one call found it, and with it a
+one-shot <code>compress/level x 'br 0</code> of more than four megabytes that was not the
+C's.</p>
+
+<p><strong>Font mode is distance parameters, and nothing else.</strong> <code>ChooseDistanceParams</code>
+is the only reader of <code>BROTLI_PARAM_MODE</code>: from quality 4, font mode uses one
+postfix bit and twelve direct codes. That reaches the commands at every quality
+from 4, so <code>BrotliBackwardReferences</code> now encodes with the stream's parameters
+where it assumed the plainest. The greedy meta-block's distance splitter still
+measures entropy over 64 symbols, as the C does, but holds the longer alphabet's
+counts. Qualities 10 and 11 choose their own parameters, so font mode writes the
+same bytes there, as the C does.</p>
+
+<h3 id="the-decoder-2">The decoder</h3>
+
+<p><strong>It gives out, each call, everything whose bits have arrived.</strong> With room for
+all of it, the C pushes its whole ring buffer whenever it runs short of input, so
+what a call answers is fixed by the safe decoder's units. A command with its
+extra bits, each literal, a distance with its extra bits, and each block switch
+wait whole for their bits and change nothing until they have them. Stored bytes
+come one at a time. A meta-block's header and trees give out nothing, so they are
+read again from the meta-block's start until they have all arrived, rather than
+resumed partway. The table checks that at a byte at a time.</p>
+
+<p><strong>A meta-block may not be overrun.</strong> The C takes an insert's length from the
+meta-block's as soon as it reads the command, and refuses a meta-block left
+negative, <code>BLOCK_LENGTH_1</code> or <code>_2</code>. The one-shot decoder had let a command or a
+copy run past the end and carried on; both are refused now.</p>
+
+<h3 id="cve-2026-111497">CVE-2026-111497</h3>
+
+<p><strong>The fixed behaviour, not the vulnerable one.</strong> Brotli 1.0.3 to 1.2.0 answer a
+block switch in a category with one block type as "needs more input", and the
+streaming decoder then overflows its eight-byte buffer; 1.2.1 makes it
+<code>BLOCK_SWITCH</code> (Google's commit <code>0ed4268</code>). One block type allows 2^24 symbols,
+<code>BROTLI_BLOCK_SIZE_CAP</code>, and the switch asked for after them is refused. The old
+Java decoder allowed 2^28 and never asked, so it was not affected, but it was not
+the C either.</p>
+
+<p>The streams that reach it are built bit by bit: dictionary words a transform
+leaves empty, each a command and a distance with no output. 2^24 of them decode
+and one more is refused, with one command type (the command switch) and with
+two (the distance switch). <code>stream-table.c</code> builds the same streams and 1.2.1
+gives the same answers. Literals cannot reach their cap, since a meta-block
+holds at most 2^24 bytes.</p>
+
+<h3 id="where-the-module-differs-from-rebol-brotli-s-c">Where the module differs from Rebol-Brotli's C</h3>
+
+<ul>
+<li><strong>A level 0 or 1 encoder finished with <code>none</code> finishes as with <code>#{}</code>.</strong> The
+C passes <code>NULL</code> as the next input and its fast path reads through it.</li>
+<li><strong>The block switch above is refused.</strong> A real 3.22.5 with this extension is
+affected; its <code>write</code> ignores its decoder's result, so the module answers
+<code>#{}</code> there, as it does for any damaged stream, and <code>decompress</code> fails.</li>
+<li><strong>A call that fails gives out nothing from that call.</strong> The C writes into a
+ring buffer and pushes it on to the output when it wraps, so a call that
+decodes more than a ring buffer's worth before it meets damage has pushed some
+of it, and the module's <code>write</code> keeps it. JEBOL decodes into its answer and
+gives out a call's bytes when the call ends. Only a stream damaged after more
+than a window of good data in one <code>write</code> tells the two apart.</li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

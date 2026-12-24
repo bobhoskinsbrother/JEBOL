@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The easing port · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The easing port</h1>
+
+<p>Siskin-framework's Rebol-Easing 1.0.0, the extension R3's <code>system/modules</code>
+names at <code>https://github.com/Siskin-framework/Rebol-Easing/releases/download/1.0.0/</code>.
+JEBOL serves it in Java: <code>import 'easing</code> answers the module from inside the
+build, and nothing is ever fetched (decision <a href="../decisions/java-and-extensions.html#decision-58">58</a>). This note carries what the
+code cannot: what the extension is, how the port was checked, and the one place
+it does not agree to the bit.</p>
+
+<h2 id="what-the-extension-is">What the extension is</h2>
+
+<p><strong>Thirty curves and one function.</strong> <code>src/easing-rebol-extension.r3</code> declares
+the commands, each <code>x [decimal!]</code> with a line of help, and appends <code>tween</code> to
+the module's REBOL. <code>src/easing.c</code> is the arithmetic, from Warren Moore's
+AHEasing. <code>src/easing-commands.c</code> reads the argument as a 64-bit decimal,
+calls one function, and writes the answer back over it.</p>
+
+<p><strong>The C has a thirty-first curve the module does not.</strong> <code>QuinticEaseInOut</code> and
+<code>cmd_in_out_quint</code> are there, but the command list in the <code>.r3</code> file has no
+<code>in-out-quint</code>, and the dispatch table is generated from that list, so no
+script can reach it. JEBOL's module has no <code>in-out-quint</code> either.</p>
+
+<p><strong>Only <code>tween</code> is exported.</strong> The header is
+<code>REBOL [Title: {Rebol Easing Extension} Type: module Exports: [tween]]</code>, so
+after <code>import 'easing</code> the curves are reached through the module
+(<code>m/in-quad 0.5</code>, or <code>tween ... 'in-quad</code>) and <code>:in-quad</code> in a script is unset.
+JEBOL carries the header as it is. The header has no <code>Name:</code>; R3 names a
+downloaded extension through LOAD-MODULE's <code>/as</code>, and JEBOL's delayed entry
+names it the same way when the interpreter is built.</p>
+
+<p><strong>The curves do not check their range.</strong> The <code>.r3</code> file says "no validation!":
+<code>in-quad 2.0</code> is <code>4.0</code> and <code>in-quad -1.0</code> is <code>1.0</code>.</p>
+
+<p><strong>The width of the arithmetic depends on the platform.</strong> <code>easing.h</code> uses
+<code>double</code> when <code>__LP64__</code> is defined and <code>float</code> otherwise, so the 64-bit Linux
+and macOS builds compute in double and a 64-bit Windows build, where <code>long</code> is
+32 bits and <code>__LP64__</code> is not defined, computes in float and widens the answer.
+JEBOL computes in double, as Linux and macOS do.</p>
+
+<h2 id="how-the-port-was-checked">How the port was checked</h2>
+
+<p>The extension's <code>easing.c</code> was fetched as text, read, and compiled in a
+scratch directory beside a <code>main</code> that prints the bits of every curve's answer.
+Nothing else from the extension was built, and no release binary was run.
+<code>extensions/easing/src/testFixtures/resources/easing/</code> holds both generators and the README says
+how to make the table again.</p>
+
+<p>Over 65,588 inputs per curve -- every multiple of 1/65536 from 0 to 1, and 0, 1,
+0.5, 4/11, 8/11, 0.9, 0.25, 0.75, 0.1, 0.2, 0.3, -1, 2, -0.5, 1.5 and 1e-300
+with the double either side of each -- compared against gcc 15.2 and glibc 2.43
+on x86-64:</p>
+
+<table>
+<thead>
+<tr>
+<th>Curves</th>
+<th>Built from</th>
+<th>Inputs that differ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>the other eighteen</td>
+<td><code>+ - * /</code> and <code>sqrt</code></td>
+<td>none</td>
+</tr>
+<tr>
+<td>in-sine, out-sine, in-out-sine</td>
+<td><code>sin</code>, <code>cos</code></td>
+<td>81, 128, 73</td>
+</tr>
+<tr>
+<td>in-expo, out-expo, in-out-expo</td>
+<td><code>pow</code></td>
+<td>65, 17, 31</td>
+</tr>
+<tr>
+<td>in-elastic, out-elastic, in-out-elastic</td>
+<td><code>sin</code> and <code>pow</code></td>
+<td>182, 19, 88</td>
+</tr>
+<tr>
+<td>in-back, out-back, in-out-back</td>
+<td><code>sin</code></td>
+<td>85, 24, 50</td>
+</tr>
+</tbody></table>
+<p>Every difference is at most 2.22e-16 -- one unit in the last place of 1.0 --
+and comes from the maths library, not the port: Java's <code>Math.sin</code>, <code>Math.cos</code>
+and <code>Math.pow</code> round a few answers differently from glibc's. On the raw functions
+over 200,000 arguments <code>Math</code> disagrees with glibc on 0.03% to 0.2%, and
+<code>StrictMath</code> on 3% to 9%, which is why the port uses <code>Math</code>, as JEBOL's own
+<code>sine</code>, <code>cosine</code>, <code>exp</code> and <code>log</code> do.</p>
+
+<p><strong>JEBOL does not close that gap, on purpose.</strong> Matching glibc to the bit would
+mean carrying glibc's <code>sin</code>, <code>cos</code> and <code>pow</code>, which are LGPL, and JEBOL takes no
+LGPL code. A macOS r3 uses Apple's libm and a Windows one computes in float, so
+no single answer is "the" extension's anyway. <code>EasingFromTheSourceTest</code> asks for
+the same double on the eighteen arithmetic curves and accepts two units in the
+last place of 1.0 on the twelve that call the library.</p>
+
+<p>The answers a script sees were read off a real 3.22.5 with the extension
+loaded: <code>[m/in-quad 0.5 m/out-elastic 0.3 m/in-out-bounce 0.7 m/linear 0.25]</code> is
+<code>[0.25 0.876538957425608 0.946 0.25]</code>, and so is JEBOL's. The module's words,
+in their order, and <code>:in-quad</code> being unset outside it came from the same run.
+<code>tween</code> is REBOL, and its answers were read off <code>./r3-head</code> with stand-in curves.</p>
+
+<h2 id="licence">Licence</h2>
+
+<p>Rebol-Easing, its C and its REBOL, are released under the Unlicense.
+<code>Easing.java</code> and the module's specs and <code>tween</code> in <code>EasingExtension.java</code> are
+written from them and stay under it; NOTICE says so.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

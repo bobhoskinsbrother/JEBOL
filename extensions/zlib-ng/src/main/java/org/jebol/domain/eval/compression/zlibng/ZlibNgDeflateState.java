@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.zip.Adler32;
 import java.util.zip.CRC32;
 
-/** The shape below is zlib-ng's deflate_state, converted mechanically: see docs/zlib-ng-port.md, and do not tidy it. */
+/** The shape below is zlib-ng's deflate_state, converted mechanically: see docs/project/ports/zlib-ng.html, and do not tidy it. */
 final class ZlibNgDeflateState {
 
     static final int LENGTH_CODES = 29;

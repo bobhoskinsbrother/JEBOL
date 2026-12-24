@@ -22,8 +22,8 @@ import java.util.Arrays;
  * Rebol's own order is not: {@code include/reb-c.h} picks ARGB on a big-endian
  * host, RGBA on Android and BGRA elsewhere. What a script sees is fixed either
  * way -- molding writes {@code RRGGBB} and a pixel is the tuple {@code r.g.b.a}
- * -- so the fixed order is the language and the varying one is storage. Decision
- * 20 in {@code docs/decisions.md} says why that matters more here than there: the
+ * -- so the fixed order is the language and the varying one is storage.
+ * {@code docs/project/decisions/screens.html} says why that matters more here than there: the
  * plan is desktop, the web and Android, and Android is the platform Rebol treats
  * differently.
  *

@@ -56,7 +56,7 @@ generator above in R3's own memory order, or `pair WxH` for a new image),
 `Blend2DDrawFromTheSourceTest` draws every row in JEBOL and expects the same
 pixels, except two strokes of one closed cubic whose edges hang on the last bit
 of glibc's `pow`, which it expects drawn without error
-(`docs/blend2d-port.md` says why).
+(`docs/project/ports/blend2d.html` says why).
 
 `probe/draw-cases.py` writes the cases. They cover, in order:
 

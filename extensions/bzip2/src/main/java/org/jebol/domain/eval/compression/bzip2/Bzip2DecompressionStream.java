@@ -2,7 +2,7 @@ package org.jebol.domain.eval.compression.bzip2;
 
 import java.util.Arrays;
 
-/** See docs/bzip2-port.md, and do not tidy this. */
+/** See docs/project/ports/bzip2.html, and do not tidy this. */
 public final class Bzip2DecompressionStream {
 
     private static final int IDLE = 1;

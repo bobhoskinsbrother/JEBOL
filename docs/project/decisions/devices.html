@@ -1,0 +1,1480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phones and device services · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Phones and device services</h1>
+
+<h2 id="decision-73">73. Android: API 33, Java 21, the one way of drawing, and a build of its own</h2>
+
+<p>Owner's decisions, 2026-11-14.</p>
+
+<p><strong>Android 13 at the least (goal 19).</strong> The app, its libraries and test APKs,
+and apps packaged with jebol-devtools need API 33. We compile against and
+target API 35. The original minimum, Android 15, gave us Java 21's
+<code>SequencedCollection</code>. On the Pixel 4a the bundled demo failed at
+<code>Stream.toList</code> and the interpreter at <code>SequencedSet</code>. D8 left those calls
+and the new <code>List</code> operations in the APK. The shared core now uses the
+collections API Android 13 has. See <a href="../platforms/android.html">the Android port</a> for
+the checks and the changes at API 34.</p>
+
+<p><strong>The project's level is Java 21.</strong> The core already compiles at <code>release 21</code> for TeaVM, so the language JEBOL is written in is 21's; the project says
+so, and Android's compiler reads it. The toolchain stays 25 (decision <a href="build-and-tests.html#decision-55">55</a>);
+decision <a href="build-and-tests.html#decision-76">76</a> takes it to 21.</p>
+
+<p><strong>One way of drawing, still.</strong> Building Android's screen from its own
+widgets was considered, since Android's toolkit is close to Swing's, and set
+aside: the 2010 GUI draws every widget itself in REBOL, and decision <a href="screens.html#decision-35">35</a>'s
+one executor and one adapter per platform holds. An Android look for the
+app is to be looked at once it builds for the platform.</p>
+
+<p><strong>An <code>android/</code> build in this repo, in Java.</strong> Its own Gradle build, so the
+root build, <code>allTests</code> and the shipped jar need no Android SDK and take no
+dependency. The desktop and the web move into subprojects of their own
+first (the owner's call, 2026-11-14), so the root is the core
+every platform shares and Android takes it whole rather than a jar that
+leaves the desktop out by name. <code>desktop/</code> holds the command line, the window,
+the JVM's own machine and programs and the command line's page server, and
+builds the shipped jar; <code>web/</code> holds the page and the browser's program. Each
+keeps the tests of its own code, and the core's tests compile without either.
+The browser's worker stood on <code>JavaHost</code> for its machine; it now stands on the
+core's <code>PropertiesMachine</code>, which answers the same four things from the
+system properties, makes no launcher (a page never grants programs, so none
+was asked for) and refuses a process number openly where TeaVM had none to
+give. The core's tests find the platform they run on as a <code>PlatformUnderTest</code>
+through <code>ServiceLoader</code>: the desktop's on the JVM, and on a phone Android's.</p>
+
+<p><strong>Android's suites match the other platforms'.</strong> Unit, functional and
+end-to-end, run on an emulator by <code>androidTests</code>, which is a gate of its own
+beside <code>allTests</code>, as <code>networkTests</code> is. Installing the SDK, the emulator and
+its system images is part of setting up a machine.</p>
+
+<p><strong>The emulator is booted by the build, not by Gradle Managed Devices</strong>
+(2026-11-15). AGP 9.5's managed device called the x86_64 API
+35 Google APIs image <code>sdkmanager</code> installs missing while it lay in its proper
+place, used it once it was moved anywhere else, and its own download of the
+same image stalled at 550 MB of 1.36 GB. So <code>android/emulator.sh</code> creates the
+AVD from the installed image, boots it with no window on a port of its own
+and waits for <code>sys.boot_completed</code>, and <code>androidTests</code> runs the device suites
+with <code>connectedDebugAndroidTest</code> between starting and stopping it. A cold boot
+under KVM takes about 19 seconds, and the first interpreter on ART about 1.2.</p>
+
+<p><strong>The device run is split across emulators in shards</strong> (2026-11-15). The
+core's functional suite and Rebol's are 25,800 cases, nearly all
+of which build an interpreter; the JVM gate spends 72 minutes of CPU on them
+across twenty processes, while one instrumentation process on one emulator
+took 2 hours 18 minutes. AGP's connected task runs every test on every device
+it finds, so <code>deviceShards</code> runs them instead: it installs both APKs on each
+emulator and starts <code>am instrument -r</code> with AndroidJUnitRunner's
+<code>numShards</code>/<code>shardIndex</code> and android-junit5's runner builder on all of them at
+once, reads each raw stream as it arrives, and writes <code>TEST-shard-i.xml</code> for
+the archive. <code>emulator.sh start N</code> boots N read-only instances of the one AVD
+on ports two apart, 1.5 GB each. <code>-Pemulators=N</code> (default 3) sets how many and
+<code>-Pclasses=</code> passes the runner's class filter, for a quick device run of a few
+classes.</p>
+
+<ul>
+<li><strong>Measured:</strong> three emulators ran it in 63 minutes, every case passing. Each
+shard ran 47 to 60 minutes, since three emulators sharing the machine make
+each test slower, so three bought 2.2 times rather than 3.</li>
+<li><strong>Four do not fit beside an IDE.</strong> Each emulator holds about 3.6 GB beyond
+what Android is given (the software GPU and the virtual machine), and four at
+2 GB, with IntelliJ and Gradle, filled the 22 GB the machine offers; the
+kernel killed Gradle's daemon.</li>
+<li><strong>Gradle Managed Devices' own sharding was not used,</strong> for the reason above.</li>
+</ul>
+<p><strong>What Android cannot run is named, with why.</strong> Amended 2026-11-27 (goal
+20.4c): a test a device cannot run says so with <code>@RunsOn</code> and its <code>because</code>,
+and Rebol's suite withholds what <code>WhereRebolsSuiteEntriesRun</code> names for
+<code>ANDROID</code>. The two text files that did this, <code>not-on-a-device.txt</code> and its
+twin for Rebol's suite, are gone.
+Withholding a suite test withholds every step of it, its setup included, and
+a step holding several tests is judged by the tests inside it. The causes:
+no programs, and at first no picture codec; the repository's own folders; a TLS
+server that sends its chain out of order, which Android's BoringSSL refuses to
+be; file creation times, which Android's file system does not keep; and jqwik,
+whose engine reads generics through a method ART lacks. Hang guards in the
+tests' interpreters are stretched ten times on the emulator
+(<code>PlatformUnderTest.timeLimitFactor</code>).</p>
+
+<p><strong>The carried library, fonts and fixtures are Java resources in the APK, not
+assets</strong> (owner's decision, 2026-11-14). The Android Gradle Plugin packages a
+jar's resources into the APK and <code>getResourceAsStream</code> reads them on ART, so
+<code>ClasspathFiles</code> and <code>LibrarySource</code> stay as they are and the suites' fixtures
+arrive the same way; assets would need an <code>AssetManager</code> adapter for no gain.</p>
+
+<p><strong>The gaps were closed on the JVM side, not around Android</strong> (2026-11-14).
+Measured from the class files by <code>AndroidApiGaps</code>: Java 9's
+covariant <code>flip</code> on <code>ByteBuffer</code> and <code>CharBuffer</code> (now <code>Buffers.flip</code>, on a
+<code>Buffer</code>), virtual threads and <code>Thread.Builder</code> (now named daemon platform
+threads), the DTLS-only <code>NEED_UNWRAP_AGAIN</code>, and <code>ProcessHandle</code> (the JVM's
+machine moved to <code>adapter.host</code>, Android's answers the process number its
+own way). Everything left was the desktop's and the command line's, which
+moved out of the core. <code>checkCoreForAndroid</code> fails the build on any new gap.
+<a href="../platforms/android.html">The Android port</a> is the record.</p>
+
+<p><strong>The root build takes <code>android/</code> in when it finds an SDK</strong> (2026-11-16).
+IntelliJ imports the root build, and a build nothing
+includes opens as plain folders, so <code>settings.gradle.kts</code> looks for the SDK
+where the Android Gradle Plugin does -- <code>ANDROID_HOME</code>, <code>ANDROID_SDK_ROOT</code>,
+<code>sdk.dir</code> in <code>android/local.properties</code> -- then where Android Studio installs
+it, <code>~/Android/Sdk</code> on Linux and <code>~/Library/Android/sdk</code> on macOS, and takes
+the first holding a <code>platforms</code> folder. Finding one, it <code>includeBuild</code>s
+<code>android/</code> and writes <code>android/local.properties</code> if it is missing, as Android
+Studio would; finding none, it includes nothing and the build is exactly as
+before. The two builds include each other -- <code>android/</code> takes the core with
+<code>includeBuild("..")</code> -- and Gradle 9.6 accepts the pair, so the fallback of
+making <code>android/</code>'s projects subprojects of the root was not needed; the gate
+is still <code>./gradlew -p android androidTests</code>. Checked: with the SDK hidden
+the root writes nothing and plans <code>allTests</code> task for task as it did, and
+with it found it plans the same, so <code>allTests</code> depends on no Android task.
+<code>android/build.gradle.kts</code> finds the SDK in the same order for the emulator
+script.</p>
+
+<ul>
+<li><strong>The IDE needs JetBrains' Android plugin</strong> to read the modules' Android
+model: IntelliJ 2026.3 no longer bundles it, and without it the sync lists
+<code>android.host</code> and <code>android.suites</code> with no source roots.</li>
+<li><strong>A Mac gets an SDK too.</strong> <code>scripts/setup-machine.sh</code> installs it on macOS,
+with the command-line tools for the Mac's processor and the API 35 image it
+runs (<code>arm64-v8a</code> on Apple Silicon, under the Mac's own hypervisor);
+<code>android/emulator.sh</code> picks the image by <code>uname -m</code> and names the AVD after
+it. <code>scripts/check-android-build.sh</code> runs one class on one emulator on any
+machine and writes <code>build/android-check.txt</code>.</li>
+</ul>
+<p><strong>Rejected:</strong> a lower API level with the sequenced calls replaced; native
+widgets; a Kotlin app; the Android build inside the root build unconditionally,
+which would make every machine install the SDK.</p>
+
+<h2 id="decision-75">75. The Android app: one surface, the life Android gives it, and parity painted ahead</h2>
+
+<p>Owner's decisions, 2026-11-16, before the app was built; the rest settled
+building it.</p>
+
+<p><strong>A phone is a page, not a desktop.</strong> Every window is painted on the one view
+the app owns, so the page's one-surface screen moved into the core as
+<code>org.jebol.application.OneSurfaceScreen</code>, with the page's in-memory files as
+<code>MemoryFiles</code>. It takes its <code>NavigationPort</code> rather than building the page's:
+the page passes <code>PageHistory</code> through <code>PageScreen.showTo</code>, Android its own
+<code>AndroidHistory</code>. Its <code>Viewer</code> keeps only what any one-surface platform does;
+the page's <code>PageViewer</code> adds the history calls and the cursor message. A
+viewer answers its own dpi -- the page CSS's 96, Android 160 times the
+density -- and sizes on Android are dp, the view's pixels divided by the
+density, rounded down so a window never reaches past the view. The view sits
+inside the system bars, which an app targeting API 35 is otherwise drawn
+under, and has no action bar: an app owns its whole screen (decision <a href="apps.html#decision-64">64</a>).</p>
+
+<p><strong>A rotation is a resize.</strong> The activity declares the configuration changes a
+turn brings, so it is kept; the view's new size is measured into the screen,
+a maximised window refits as on a resized page, and the script hears
+<code>resize</code>.</p>
+
+<p><strong>The background is <code>minimize</code>, coming back is <code>restore</code>.</strong> <code>onStop</code> asks the
+screen to hide its surface and <code>onStart</code> to show it again, each taken on the
+interpreter's thread as every report is: hiding minimizes every window not
+already minimized, showing restores exactly those, so a window the script had
+minimized stays so and a maximized one comes back maximized with no resize.
+The view stops painting in between, and the keyboard is lowered.</p>
+
+<p><strong>A process Android ends resumes at its place.</strong> The script hears nothing --
+there is nothing left to hear it with -- but the current place's address is
+saved whenever Android asks, and a relaunch starts the history there, as a
+reloaded page starts at its address. Only the place is kept, at index 0: the
+places behind it went with the process, so Back from there leaves the app.</p>
+
+<p><strong>Back is the history's.</strong> The activity takes Back, through
+<code>OnBackInvokedCallback</code> at <code>PRIORITY_DEFAULT</code>, only while the history has a
+place behind the current one or unsaved work is flagged; otherwise Android's
+own Back leaves. Taken, it moves the history -- <code>AndroidHistory</code> follows the
+operator and the script hears <code>back</code> -- and at the first place with unsaved
+work it asks with the app's own dialog, Cancel staying.</p>
+
+<p><strong>Printing is logcat.</strong> One line per finished line under the tag <code>jebol</code>, at
+info, or error for error output; a part line is held until it ends. Whether
+printing also shows on the screen is decision <a href="devices.html#decision-77">77</a>'s.</p>
+
+<p><strong>A debug build runs the script it is given.</strong> The launch intent's <code>script</code>
+extra replaces the carried app, so an end-to-end test starts the app on its
+own few lines; a release build ignores it. The carried app is
+<code>examples/r3-gui</code>, as Java resources under <code>jebol-app/</code> with an <code>app.json</code>
+written as <code>assembleSite</code> writes one, copied into <code>MemoryFiles</code> and run from
+<code>/</code>.</p>
+
+<p><strong>Parity is checked against Java2D's pictures painted ahead.</strong> The two
+renderers cannot paint in one process on a device, so the four shape scenes'
+Java2D pictures are checked in (<code>src/testFixtures/resources/parity/</code>, width,
+height and RGBA), a desktop test keeps them current, and the device compares
+its own against them within decision <a href="screens.html#decision-35">35</a>'s bound. The text scenes are judged by
+where the ink falls, since hinting differs by platform.</p>
+
+<p><strong>The examples are proved on a tablet.</strong> Both windows fit a Pixel Tablet's
+1280 by 800 dp -- laid out, sliders is 330x399 at 20x20 and the survey
+465x431.5 at 620x20 -- so every device suite runs on that AVD; fitting a
+phone's screen is decision <a href="screens.html#decision-79">79</a>'s. The default is two emulators: three left under
+2 GB free beside IntelliJ, the condition that ran the machine out of memory
+on 2026-11-15.</p>
+
+<p><strong>The end-to-end suite drives the app from outside.</strong> A self-instrumenting
+<code>com.android.test</code> APK, since one that instruments the app runs in its process
+and is ended with it; UI Automator taps and drags in the view's own
+coordinates, and the tests read what the script printed from logcat.</p>
+
+<p><strong>Speed is the owner's judgement on their own phone.</strong> <code>AndroidTimingsTest</code>
+measures cold start to the first picture, tap to repaint, and frame times
+while the slider is dragged; <code>scripts/android-on-my-phone.sh</code> runs it on a
+phone over USB and leaves the app installed to be used by hand.</p>
+
+<p><strong>QUIT leaves the app</strong> (added 2026-11-17, found on the owner's phone). The
+app had treated every end but a value as an error. So a script's QUIT left
+its last picture on screen with no interpreter behind it, and logged
+<code>#(unset)</code> as an error. Now:</p>
+
+<ul>
+<li>QUIT finishes the activity, as it ends the command line's process. An
+app has no exit code to give what QUIT carries.</li>
+<li>A script that runs to its end leaves its windows showing.</li>
+<li>The app ending its own interpreter is not logged as an error.</li>
+</ul>
+<p><code>spec/android.allium</code>'s "How a script ends" holds the three rules, and
+<code>AScriptInTheAppEndToEndTest</code> drives the first two.</p>
+
+<p><strong>A debug build restarts in place</strong> (added 2026-11-18, the owner's request
+on watching the suite relaunch the app for every test). An intent that
+carries the extra <code>restart</code> reaches the running activity's <code>onNewIntent</code>.
+The test sends the launcher intent with <code>FLAG_ACTIVITY_SINGLE_TOP</code>. The
+activity then:</p>
+
+<ul>
+<li>cancels the interpreter, and cancels again every 100 ms until its thread
+ends. A restart can come while the last interpreter is still booting, when
+there is no session to cancel yet, and <code>Interpreter.run</code> clears a cancel
+that arrives before it starts;</li>
+<li>drops the session, so the history, Back and the unsaved-work flag go with
+it, and dismisses its dialog and lowers the keyboard;</li>
+<li>clears the view, logs <code>restarted &lt;n&gt;</code> under <code>jebol</code>, and runs the script
+in a fresh interpreter;</li>
+<li>calls <code>setIntent</code>, so a process Android ends comes back running the
+restart's script and not the first launch's.</li>
+</ul>
+<p>The manifest keeps the default launch mode. A release build ignores the
+extra, and a launcher tap delivers no new intent to a running app.</p>
+
+<p><code>TheApp.runningScript</code> restarts whenever the app is in front and launches
+cold when it is not. So the suite launches the app once and again only after
+a test leaves it, not once a class as the goal first proposed. The restart
+leaves nothing of the last script, and
+<code>ARestartInPlaceLeavesNothingBehindEndToEndTest</code> proves that. The GUI is
+not shared between interpreters: each restart of the examples loads <code>r3-gui</code>
+again, about 1.7 s on the emulator. Sharing it would let one test's widgets
+reach the next, which is exactly what the restart is meant to rule out. Only
+<code>TheAppOpensEndToEndTest</code>, <code>AndroidTimingsTest</code> and the restart-while-booting
+test launch cold on purpose.</p>
+
+<p><strong>Rejected:</strong> Android's own widgets (decision <a href="devices.html#decision-73">73</a>); recreating the activity
+on a turn, which would restart the script; keeping the places behind the
+saved one, which would need the whole history in the saved state for a case
+Android rarely reaches; and a <code>com.android.test</code> APK in the app's process.</p>
+
+<h2 id="decision-77">77. Android's ports</h2>
+
+<p>Owner's decisions, from 2026-11-17. Each open question about Android's ports
+is answered here as the owner answered it.</p>
+
+<p><strong>What a script prints goes to the console alone: on Android, logcat.</strong>
+Nothing printed shows on the app's screen. A developer reads the console,
+and an app owns its whole screen (decision <a href="apps.html#decision-64">64</a>). A script that wants text on
+its screen draws it. The owner may come back to this when layout across
+every platform is taken up, as Flutter does layout; until then nothing
+here plans for a console view.</p>
+
+<p><strong>GIF works on Android as on the desktop: every frame decodes, and a picture
+saves as GIF.</strong> Android gives no frame-by-frame GIF decoding, since
+<code>ImageDecoder</code> hands an animated GIF back as a drawable, and it has no GIF
+encoder at all. So JEBOL has a GIF codec of its own (in <code>optional/image-codecs</code>
+since decision <a href="foundations.html#decision-99">99</a>), written from the
+GIF89a specification. Refusing a later frame, or refusing to save, would have
+been a difference from the desktop that a script cannot detect in advance.
+The desktop takes the same codec for GIF, so one quantiser decides a picture
+of more than 256 colours everywhere, where ImageIO's own decided it before.</p>
+
+<p><strong>Host names go through the platform's own IDNA.</strong> On Android that is
+<code>android.icu.text.IDNA</code>, as the phone's other apps use it. <code>Uts46</code>, JEBOL's
+own UTS #46 with its 55 KB of tables, becomes the desktop's alone and leaves
+the core. IDNA becomes a port that <code>JavaSocket</code> is handed, the same split
+decision <a href="trust.html#decision-65">65</a> made for TLS: each platform's own, behind a port the domain
+names. Where ICU answers a case differently from <code>Uts46</code>,
+<a href="../platforms/android.html">The Android port</a> lists the case with both answers.</p>
+
+<p><strong>The environment answers what a standard configuration would, wrapped to the
+app's own places.</strong> An Android app's process environment is the system's
+plumbing (<code>PATH</code>, <code>ANDROID_DATA</code>, <code>BOOTCLASSPATH</code>), which means nothing to a
+script and describes the device. So it is never shown. <code>AndroidEnvironment</code>,
+the app's <code>EnvironmentPort</code>, answers the variables a script on a desktop
+would expect, with values that mean the app's own places:</p>
+
+<ul>
+<li><code>HOME</code> is the root <code>/</code>, by decision <a href="trust.html#decision-69">69</a>'s rule;</li>
+<li><code>TMPDIR</code> is a folder in the app's cache;</li>
+<li><code>LANG</code> is the device's locale.</li>
+</ul>
+<p>A script's <code>set-env</code> is its own.</p>
+
+<p><strong>The APK's files are read in place, beneath the app's storage.</strong> This is how
+Android expects an app to treat what it ships: the APK is read-only, and an
+app's data goes in <code>Context.getFilesDir()</code>. A layered <code>FilePort</code> in the core
+lays the writable store over the carried files. A read finds the script's
+own file first, a write always lands in the store, and a directory lists
+both. Copying the APK's files into storage on the first run was rejected:
+after an update the old copies stay unless versions are tracked and copied
+again.</p>
+
+<p><strong>Plain http is refused in the port where Android's policy refuses it.</strong>
+Since API 28 Android allows no cleartext traffic unless the app's manifest
+says so. Its own HTTP stacks enforce that, but a raw socket is not checked,
+and JEBOL's <code>http://</code> runs over a raw socket. So the network port answers
+whether a host may be reached in the clear. Android's answer is
+<code>NetworkSecurityPolicy.isCleartextTrafficPermitted(host)</code>, and the http
+scheme asks before it opens, so a script gets a REBOL error that names the
+policy. Letting <code>http://</code> through as the desktop does was rejected: it
+would quietly break the rule every other app on the phone keeps. A raw
+<code>tcp://</code> is not HTTP, and is not asked.</p>
+
+<p><strong>A release app trusts the system's certificate authorities alone; a debug
+build adds the user's.</strong> This is Android's own default for apps since API
+24. The debug build's <code>&lt;debug-overrides&gt;</code> lets a developer watch the app's
+HTTPS through a proxy of their own, with its root installed on the phone,
+and a shipped app keeps the strict default. The desktop's <code>--cafile</code> has no
+Android equivalent.</p>
+
+<p><strong>A GIF's frame is composed by the disposal methods, on every platform</strong> (the
+owner, 2026-11-18). <code>JavaImage</code> built frame N by drawing every earlier frame
+over the last and ignored each frame's disposal method, so a frame that
+restores the background or the previous picture came out as no viewer shows
+it. JEBOL's codec follows GIF89a's four methods, and the desktop decodes
+GIF with it too: a frame that disposes by 2 or 3 now answers differently on
+the desktop, and correctly. Matching <code>JavaImage</code> was rejected, as it would
+carry a known wrong answer onto a second platform.</p>
+
+<p><strong>A picture of more than 256 colours is quantised by median cut with
+Floyd-Steinberg dithering</strong> (the owner, 2026-11-18). The owner chose it on
+the phone from sheets <code>scripts/GifQuantiserComparison.java</code> draws: a
+photograph, a hue sweep and soft shading, each through ImageIO's own,
+octree and median cut, with and without dithering. Undithered palettes
+banded every gradient; median cut fits its palette to the picture's own
+colours where an octree divides a fixed cube.</p>
+
+<p><strong>USER and LOGNAME are the app's identifier</strong> (the owner, 2026-11-18), the
+<code>applicationId</code> the app was built with, so a script can tell which app it
+runs in, and nothing about the device or its user is told.</p>
+
+<p><strong>TMPDIR is <code>/tmp</code> in the store, emptied as the app starts.</strong> The goal asked
+for a folder in the app's cache. The cache sits outside the store, which is
+the script's whole world, so a path there would name a place the script
+cannot reach. A folder in the store that the app empties at each start is
+what a temporary folder promises, and the script can use it.</p>
+
+<p><strong>The app's bounds hold a memory ceiling.</strong> The evaluator already turns an
+<code>OutOfMemoryError</code> on its own thread into REBOL's <code>no-memory</code>. On Android the
+danger is another thread meeting the full heap first, since Android ends the
+process on any uncaught one. So <code>Bounds</code> gains a ceiling below the heap: every
+so many steps the evaluator compares the heap in use with it, collects once
+when it is over, and raises <code>no-memory</code> when it is still over. The desktop's
+bounds hold none and behave as before.</p>
+
+<p><strong>Plain http is asked in <code>TcpPort</code>, not in <code>prot-http.reb</code>.</strong> The http scheme
+opens a <code>tcp://</code> port whose parent is the http port, before it opens it. The
+tcp scheme's open asks the network port whether the host may be reached in
+the clear only when that parent's scheme is <code>http</code>, so Rebol's file is not
+edited and a <code>tcp://</code> a script opens itself is never asked. A refusal is R3's
+own <code>access no-connect</code>, with Android's policy as its reason.</p>
+
+<h2 id="decision-78">78. The camera, location and notifications are ports on every platform</h2>
+
+<p>Owner's decisions, 2026-11-18.</p>
+
+<p><strong>Every platform, not Android alone.</strong> Each of the three -- notifications,
+location and the camera, in that order -- is a feature of the
+web, of the desktop on Linux, macOS and Windows, and of Android, and of iOS
+when goal 3 arrives. The goal had planned one extension jar each, led by
+Android.</p>
+
+<p><strong>A port scheme in the core: <code>camera://</code>, <code>location://</code> and
+<code>notification://</code>.</strong> Each is a <code>HostPorts</code> port that every platform answers
+with an adapter of its own, behind a <code>HostService</code> grant, as the clipboard
+is. Rebol has nothing for any of the three -- its C, its mezz and its suite
+were searched on 2026-11-18 -- so the REBOL is JEBOL's own, written in
+<code>spec/</code> before any code.</p>
+
+<p><strong>The desktop reaches each operating system through the Foreign Function and
+Memory API, and so needs Java 25.</strong> The JDK has none of the three, and FFM is
+final only from Java 22, so <code>desktop/</code> compiles at 25, the LTS, and the
+shipped jar requires 25 to run. The core stays at 21, Android's level. Nothing
+is compiled in C, and no native binary is shipped or fetched. This changes
+decision <a href="build-and-tests.html#decision-76">76</a>: the build uses 21 for the core and Android and 25 for the
+desktop, and <code>LaunchingOnAJavaTooOldEndToEndTest</code> moves its line from 21 to
+25.</p>
+
+<p><strong>The camera gives stills and a frame stream.</strong> <code>read camera://</code> is one
+<code>image!</code>; an opened port delivers frames as events, which a script draws in a
+gob for a live preview. Recording video is out.</p>
+
+<p><strong>The command line keeps what each system gives an unpackaged program.</strong>
+On Linux that is notifications and the camera; on Windows, location behind
+the desktop-apps switch. Where a system serves only an app it can name,
+<code>java -jar</code> refuses with <code>no-service</code> and says a packaged app is needed.</p>
+
+<p><strong>Location comes coarse and fine,</strong> in a scheme whose form leaves room for
+both and for what follows (decision <a href="devices.html#decision-83">83</a>).</p>
+
+<p><strong>One kind of notification, for now.</strong> Android has several flavours (heads-up,
+ongoing, progress, messaging, big picture, actions, groups). JEBOL does the
+plain one alone: a title and a body, on one channel, with a click and a
+dismissal heard. The other platforms match that and nothing more.</p>
+
+<p><strong>JEBOL provides a packager, not an app.</strong> Each operating system gives the
+three only to an app it can name: a bundle identifier with usage strings on
+macOS, a Start-menu shortcut carrying an AppUserModelID on Windows, a desktop
+ID on Linux. So someone writing REBOL packages a directory of it as an app of
+their own, for the web, Android, Linux, macOS and Windows. The app's name,
+identity, icons and the services it uses are declared once. The packager is
+widened from Android alone, and the move to Java 25 is its first step. JEBOL
+builds an example app with it to prove it works, and ships no app of its own.</p>
+
+<p><strong>Each platform follows the convention other frameworks use.</strong> On Windows
+the developer declares the app's ID once. The packager's installer sets it on
+the Start-menu shortcut, as Electron's installers do, and the app declares the
+same ID when it starts. A portable app, run without installing, registers its
+ID in the registry on first start, as the Windows App SDK and Firefox do, and
+this is in the packager rather than later. A bare <code>java -jar</code> never
+registers. On Android the example app is signed with the debug key. A developer's release
+build is signed with their own key, through <code>android-signing.properties</code> with
+Gradle's four field names, or the <code>JEBOL_ANDROID_*</code> variables in CI, kept out
+of version control as Flutter's <code>key.properties</code> is, and the packager makes an
+app bundle for the Play Store as well as an APK.
+Store registration and signing with the store stay the developer's own.</p>
+
+<p><strong>The example app on macOS is signed ad hoc,</strong> which is enough to prove the
+packager on the owner's Mac. Signing with a Developer ID and notarising, so
+an app can go to anyone, is left to a later goal.</p>
+
+<p><strong>macOS and Windows are checked by scripts the owner runs</strong> on the owner's
+own machines, which paste their results back. The build gains nothing for either,
+because jpackage only builds for the system it runs on.</p>
+
+<p><strong>Rejected:</strong> an extension jar each, since a feature every platform carries
+belongs in the ports the core names; a C shim built from source for each
+operating system through JNI, which needs a C toolchain on every build
+machine; calling system tools such as <code>gdbus</code> or <code>ffmpeg</code>, which ties a
+script's reach to what a machine happens to have installed; a multi-release
+jar that keeps 21 users running with the three answering not-present, which
+needs both JDKs in the build again; stills only; recording; a JEBOL app of
+its own for each desktop; a Windows virtual machine or a CI runner, which
+would add to the build.</p>
+
+<p><strong>The app declares itself in <code>app.reb</code>, at the top of its directory</strong> (owner,
+2026-11-21). Most of what one platform needs, every platform needs, so it is
+said once, in REBOL: the point of the language is that data, its types and
+its structure are not split. The file is a block the packager loads and never
+evaluates, read by JEBOL's own <code>load</code> through the core the build includes, so
+there is no second parser. A value's type is part of its meaning:</p>
+
+<pre class="language-rebol">title:     "Notes"
+id:        com.example.notes
+version:   1.2.3
+build:     7
+icon:      %icon.png
+summary:   "Quick notes that sync nowhere"
+publisher: "Example Ltd"
+contact:   dev@example.com
+website:   https://example.com/notes
+category:  productivity
+colour:    0.120.215
+uses: [
+    notifications "Notes reminds you of a note at the time you set"
+    camera        "Notes attaches a photo to a note"
+]</pre>
+
+<ul>
+<li><code>title</code>, <code>id</code> (a word of two or more dotted parts), <code>version</code> (a tuple),
+<code>build</code>, <code>icon</code>, <code>summary</code>, <code>publisher</code> and <code>contact</code> are required, each
+because some platform refuses without it: a <code>.deb</code> needs a Description
+and a Maintainer, built from <code>publisher</code> and <code>contact</code>; Android and macOS
+need a number that only goes up.</li>
+<li><code>version</code> and <code>build</code> are two fields, as Flutter keeps a name and a build
+number. Flutter's <code>1.2.3+7</code> is not one value in REBOL (<code>invalid "tuple"</code>),
+and deriving the build from the version breaks at 1.100.0.</li>
+<li><code>category</code> is one word from a fixed list -- utility, productivity, game,
+education, graphics, audio, video, developer, network -- which the packager
+maps to each platform's own words; free text cannot meet macOS's fixed list.
+Absent, it is utility.</li>
+<li><code>colour</code> is the web manifest's theme and the adaptive icon's background;
+absent, white. <code>website</code> is optional.</li>
+<li><code>requires</code> names the extensions the app uses, <code>requires: [sqlite]</code>, and
+the packager carries each (below). The owner chose the word over
+<code>needs</code>, which says it less exactly. Absent, the app uses none.</li>
+<li><code>entry</code> chooses another script to start from, for an app that does not
+follow the <code>main.reb</code> convention: a <code>file!</code> relative to the app's
+directory, inside it, naming a script that is there. Absent, it is
+<code>%main.reb</code>. Every platform starts the app from it.</li>
+<li><code>icon</code> is a square PNG of at least 1024 pixels. An optional
+<code>icon-foreground</code>, a PNG of the same kind, gives Android's adaptive icon
+its foreground; without one the icon is shrunk into the safe zone over
+<code>colour</code>. SVG was asked for and dropped (owner, 2026-11-21): nothing in
+JEBOL reads it, and drawing it would need a library or a renderer of
+JEBOL's own.</li>
+<li><code>uses</code> names <code>notifications</code>, <code>location</code> and <code>camera</code>, each with the
+sentence the system shows. The packager reads it, checks it and writes it
+into Android's manifest and macOS's <code>Info.plist</code>; notifications, location
+and the camera (decisions <a href="devices.html#decision-82">82</a>, <a href="devices.html#decision-83">83</a> and <a href="devices.html#decision-85">85</a>) each turn their own entry into the
+<code>HostService</code> grant the app's interpreter is given.</li>
+<li>A wrong file is reported whole: every fault at once, each naming the field
+and what was expected, and nothing is made until the file is clean.</li>
+<li>Signing stays out of it. <code>app.reb</code> is committed; keys and passwords are in
+<code>android-signing.properties</code> or the environment, as above.</li>
+<li>No block of any one platform's own settings: they are made in that
+platform's generated project (below).</li>
+</ul>
+<p><strong>The packager is Gradle, and so is the app's Android build</strong> (owner,
+2026-11-21). An Android app is built with Gradle and the Android Gradle
+plugin, which is what Android developers do, so the packager builds the
+APK and the bundle that way rather than repacking a prebuilt APK, and needs
+the Android SDK on the machine that builds for Android. The other platforms
+are kept as simple: jpackage for the desktops and <code>assembleSite</code>'s work for
+the web, each run from a Gradle task over the same <code>app.reb</code>. Dependencies
+are kept to the least: Gradle and the platforms' own tools, nothing more.
+How iOS joins, since Xcode builds it, is decision <a href="devices.html#decision-92">92</a>.</p>
+
+<p><strong>The packager is <code>jebol-devtools.jar</code>, a Gradle plugin a developer applies
+to their own app's build, as Flutter's tool is</strong> (owner, 2026-11-21). It is
+a project of its own in this repository, outside the core, so the core
+carries none of it; it is released at the core's version, and the two are
+kept in step. The build makes it and publishes it locally; the example app under
+<code>examples/</code> applies it exactly as a developer outside JEBOL would, which is
+the proof that it works.</p>
+
+<ul>
+<li><strong>It generates a project a platform, once.</strong> A task writes <code>android/</code>,
+<code>linux/</code>, <code>macos/</code>, <code>windows/</code> and <code>web/</code> into the app's directory, each
+only if it is not there already, and never overwrites one. They are the
+developer's from then on: committed, and edited where an app needs
+something of its own. Android's is a whole Gradle project; each desktop's
+is the files jpackage takes to change what it makes (the <code>Info.plist</code>
+template, the WiX files, the <code>.desktop</code> file, the icons) with the build
+that runs jpackage over them; the web's is the page and its manifest.</li>
+<li><strong><code>app.reb</code> still rules after generation.</strong> What every platform shares --
+the title, the identity, the version and build, the uses -- is read from
+<code>app.reb</code> at build time, never copied into a generated project, so an edit
+to <code>app.reb</code> reaches every platform. Only what a developer may change for
+one platform is written into its project.</li>
+<li><strong>The REBOL source is shared, and a platform overlays it.</strong> The app's
+scripts stay at the top of its directory and no project copies them. Each
+generated project has an optional folder of its own files, and at build
+time a file there wins over the shared file of the same name, as JEBOL's
+own <code>LayeredFiles</code> lays the store over the carried app. So one platform
+gets code of its own by adding a file, with no link. Symlinks were
+proposed and set aside: on Windows making one needs Developer Mode or an
+administrator, and git checks them out as text files unless
+<code>core.symlinks</code> is set.</li>
+<li><strong>A dev release is built from the generated projects:</strong> Android signed
+with the debug key, macOS signed ad hoc. A release build signs with the
+developer's own key, as above.</li>
+<li><strong>One task a platform, and <code>packageAll</code>,</strong> which runs every one this
+machine can build: on Linux the web, Android and the <code>.deb</code>; on a Mac the
+web, Android and the <code>.app</code>; on Windows the web, Android and the
+installer.</li>
+<li><strong>Each platform's own settings belong in its generated project,</strong> so the
+per-platform blocks once proposed for <code>app.reb</code> are not needed.</li>
+<li>Java 25 for the desktop is the packager's first step, ahead of
+notifications, and is committed on its own once <code>allTests</code> passes.</li>
+</ul>
+<p><strong>What the packaging takes from JEBOL</strong> (owner, 2026-11-21).</p>
+
+<ul>
+<li><strong>JEBOL's Android runtime becomes a library.</strong> The activity, the view and
+the session move out of <code>android/app</code> into <code>android/runtime</code>, an Android
+library with the adapters, published as <code>org.jebol:jebol-android</code>; a
+generated <code>android/</code> depends on it as any app would. <code>android/app</code> stays
+as JEBOL's own app over it and keeps the Android suites' test APK. No
+other way lets an app of someone else's use them.</li>
+<li><strong>A packaged desktop app keeps its files as Android does.</strong> The app's
+files are carried read-only in the package, with a store of its own over
+them in the user's data folder, named by the identity
+(<code>~/.local/share/&lt;id&gt;</code>, <code>~/Library/Application Support/&lt;id&gt;</code>,
+<code>%APPDATA%\&lt;id&gt;</code>), so an app installed under <code>/opt</code> or Program Files can
+still write. <code>java -jar</code> with a script is unchanged.</li>
+<li><strong><code>requires</code> resolves to JEBOL's own extension jars at the same version.</strong>
+The desktop package carries each beside the jar and the APK through its
+<code>android</code> setup. A site's extension has to be compiled into
+<code>jebol-web.wasm</code> by TeaVM, so the web runtime is published prebuilt twice,
+plain and with every JEBOL extension, and a site takes the second only
+when <code>requires</code> is not empty; the plugin carries no TeaVM. An extension
+that is not JEBOL's own is a later goal's.</li>
+<li><strong><code>publishDevtools</code> publishes into a Maven repository in
+<code>build/devtools-repo</code></strong>: the plugin, the core, the shipped jar, the web
+runtimes, <code>jebol-android</code> and the extensions. The example app takes them
+from there, as a developer would from a published repository. Publishing
+for the world is a later goal's.</li>
+<li><strong>Build machines.</strong> The owner means to add two more machines later. A
+Windows build could then run in a virtual machine on Linux; a Mac one
+cannot, since macOS runs only on Apple's hardware. Until then the Mac and
+Windows packages are checked by the owner's scripts, as above.</li>
+</ul>
+<p><strong>What building the packager settled</strong> (2026-11-21).</p>
+
+<ul>
+<li><strong><code>jebol-devtools.jar</code> carries the runtime an app is made from</strong>, rather
+than each piece being published beside it: the shipped jar, the web
+runtime, SQLite's jars and page files, and Android's runtime (its two AARs
+and the core jar), listed in the jar's <code>carried.txt</code>. Its versions match
+the plugin's by construction, and an app's build needs no repository but
+the plugin's. <code>publishDevtools</code> publishes the plugin and the core it reads
+<code>app.reb</code> with, and nothing else; this replaces the bullet above that
+publishes every piece. The jar is about 15.8 MB.</li>
+<li><strong>One web runtime.</strong> The build with every JEBOL extension is 215 KB bigger
+than the plain one in eighteen megabytes, so every site takes it, and an
+extension's page files only when <code>app.reb</code> requires it.</li>
+<li><strong>Android's runtime is carried only by a build that includes <code>android/</code>,</strong>
+which the root build does when it finds an SDK. An included build cannot
+depend on the root build's tasks, so <code>android/</code>'s own Android tests run the
+core build as a separate invocation to publish the plugin and to run its
+Android packaging tests, after building every Android module themselves.</li>
+<li><strong>Android's runtime is the library <code>android/runtime</code>,</strong> namespace
+<code>org.jebol.android.runtime</code>, since an app and a library may not share one;
+a generated manifest names <code>org.jebol.android.JebolActivity</code>.</li>
+<li><strong>A packaged desktop app's launcher sets <code>jebol.packaged</code>, <code>jebol.carried</code>,
+<code>jebol.icon</code> and <code>jebol.entry</code> as Java options,</strong> and JEBOL turns them into
+<code>--packaged &lt;id&gt; --carried $APPDIR/jebol-app --icon … --screen=window &lt;entry&gt;</code>, followed by whatever the launcher was given. They are not
+jpackage's <code>--arguments</code>, which a launcher uses only when it is given no
+arguments: <code>Notes.exe --uninstall</code> then started a plain console (found by
+<code>ci try-windows --app</code>, 2026-11-28). Its store is the script's root, as
+<code>--root</code> makes a folder one, with the carried files beneath it through
+<code>LayeredFiles</code>; R3's data folder, <code>.rebol/</code>, lands in the store. jpackage
+expands <code>$APPDIR</code> in Java options.</li>
+<li><strong>A <code>.deb</code> installs its desktop entry as <code>&lt;identity&gt;.desktop</code>,</strong> with
+install scripts of its own calling <code>xdg-desktop-menu --novendor</code>, since
+jpackage's would name it <code>&lt;package&gt;-&lt;launcher&gt;.desktop</code> and the desktop ID
+must be the identity.</li>
+<li><strong>The trimmed runtime</strong> is <code>java.base</code>, <code>java.desktop</code>,
+<code>java.datatransfer</code>, <code>jdk.httpserver</code>, <code>jdk.charsets</code> and <code>jdk.crypto.ec</code>,
+with <code>java.sql</code> when SQLite or Postgres is required: <code>jdeps</code> on the shipped
+jar and on sqlite4j, the Postgres extension's tests run on those modules, and the example's <code>.deb</code> running on it.</li>
+<li><strong>SQLite on Android runs over <code>android.database.sqlite</code></strong> (step 3a),
+emulating SQLite's statement interface: typed parameters bound on the
+<code>SQLiteQuery</code> through a cursor factory; a statement with no columns run as
+a compiled statement, which raises SQLite's errors; a finished statement
+starting again when stepped, as <code>sqlite3_step</code> does; the database held in a
+file in the app's temporary folder, so serializing is reading it. It is
+opened with <code>NO_LOCALIZED_COLLATORS</code>, so Android adds no <code>android_metadata</code>
+table, and a new one with <code>auto_vacuum = NONE</code>, since Android builds SQLite
+with automatic vacuum on and Rebol-SQLite's SQLite has it off. Its
+statement splitter, parameter count, expanded SQL, read-only test and
+result-code messages (<code>SqlText</code>, <code>ResultCodes</code>) are checked against real
+SQLite through sqlite4j. The version is the phone's, 3.44 on API 35, and
+none of SQLite's 131 tests that run on a device needs newer, so requery's
+bundled SQLite is not taken. <code>memoryUsed</code> answers 0, as Android tells
+nothing of SQLite's allocator. A descriptor names an <code>android</code> setup, and
+an Android app reads those.</li>
+<li><strong>Android's signing, as Flutter's.</strong> A dev build is signed with the
+machine's debug key and says so. A release build (<code>-Pjebol.release=true</code>)
+is signed with the developer's key, named in <code>android-signing.properties</code>
+beside <code>app.reb</code> with Gradle's four field names -- <code>storeFile</code>,
+<code>storePassword</code>, <code>keyAlias</code>, <code>keyPassword</code> -- each overridden by
+<code>JEBOL_ANDROID_STORE_FILE</code>, <code>JEBOL_ANDROID_STORE_PASSWORD</code>,
+<code>JEBOL_ANDROID_KEY_ALIAS</code> or <code>JEBOL_ANDROID_KEY_PASSWORD</code>, so a CI machine
+writes no password to disk; with neither, it refuses, giving the <code>keytool</code>
+command. It warns when the signing file or the keystore is tracked by git.
+A bundle (<code>.aab</code>) is made beside the APK, since the Play Store takes
+bundles. A PKCS12 keystore, <code>keytool</code>'s default, keeps one password for
+the store and its key.</li>
+<li><strong>Driving the <code>.deb</code>'s window.</strong> On this machine's GNOME Wayland session
+Xwayland lets no client inject input or read the screen: <code>java.awt.Robot</code>
+can click and capture nothing, even in its own JVM. So the <code>.deb</code>'s
+end-to-end test proves its window from outside -- mapped with its title,
+the app saying it is open, its store made -- and the example's button is
+clicked in Chrome and on the emulators.</li>
+<li><strong>Windows' shortcut carries the AppUserModelID</strong>, through a WiX fragment of
+JEBOL's own (<code>devtools/src/templates/windows/os-condition.wxf</code>), and CI's
+Windows app stage reads it back. The same stage's probe answered that a
+registration under <code>HKEY_CURRENT_USER</code> alone lets an app no installer placed
+raise a toast.</li>
+<li><strong>Every packaged app on Windows registers itself as it starts, installed and
+portable alike, and removes itself with <code>--uninstall</code></strong> (owner, 2026-11-28).
+The registration is the AppUserModelID's display name, icon and activator,
+with the activator's COM server pointing at the app's own launcher. The
+installed app's uninstaller removes the same keys. A simply deleted app
+leaves them, which costs nothing worse than its name in Windows'
+notification settings.</li>
+<li><strong>A notification's click reaches its app even when the app is not running,
+on every platform</strong> (owner, 2026-11-28): the click starts the app, and its
+script hears the click on the <code>notification://</code> port it opens. The packager
+registers Windows' activator; the receiving end, everywhere, is decision <a href="devices.html#decision-82">82</a>.</li>
+</ul>
+<h2 id="decision-80">80. The user's own files on Android, and the dialogs a script asks for</h2>
+
+<p>Owner's decisions, 2026-11-20.</p>
+
+<p><strong>A picked file is the user's file, not a copy.</strong> <code>request-file</code> and
+<code>request-dir</code> open Android's own picker (<code>ACTION_OPEN_DOCUMENT</code>,
+<code>ACTION_CREATE_DOCUMENT</code>, <code>ACTION_OPEN_DOCUMENT_TREE</code>), and the <code>content://</code>
+reference it answers is read and written in place through
+<code>ContentResolver</code>. An edit reaches the user's document, and a folder on a
+cloud drive is walked rather than copied whole. The page copies each pick
+only because a browser lends bytes and never a live file.</p>
+
+<p><strong>The path is the page's.</strong> A pick is mounted at <code>%/picked/N/name</code>, N one
+past the highest used, and the name the document's own <code>DISPLAY_NAME</code>; a
+folder at <code>%/picked/N/&lt;its name&gt;/</code>. A script that picks a file and reads it
+runs unchanged on the page and on a phone. Exposing the <code>content://</code>
+reference as a <code>url!</code> was rejected: honest about what it is, and unlike
+every other platform.</p>
+
+<p><strong>A pick survives a restart.</strong> The grant is taken with
+<code>takePersistableUriPermission</code>, and the table from N to reference is kept
+in the app's store, so a path a script saved names the same file the next
+day, as on the page.</p>
+
+<p><strong>Every dialog answers on a phone.</strong> Android granted <code>WINDOWS</code> and gave no
+window port, so all five dialogs refused as if there were no screen.</p>
+
+<ul>
+<li><code>browse</code> opens its target with <code>ACTION_VIEW</code>.</li>
+<li><code>request-password</code> is a platform <code>AlertDialog</code> with a password field, so
+the keyboard suggests nothing and learns nothing.</li>
+<li><code>request-color</code> is an <code>AlertDialog</code> of JEBOL's own, built from platform
+widgets: hue, saturation and value sliders, a swatch and a hex field.
+Android has no system colour picker. Drawing it with r3-gui, or taking a
+library for it, was rejected.</li>
+</ul>
+<p><strong><code>browse</code> of a file opens it in the user's viewer</strong>, whichever file the
+script can read (owner, 2026-11-20). A picked file is offered by its own
+reference. A file in the store or carried in the APK is copied into the
+app's cache and offered through a small <code>ContentProvider</code> of the app's own,
+read-only and granted per intent, as the page sends the file's bytes. Offering
+only picked files and URLs was rejected. So was AndroidX's <code>FileProvider</code>,
+since the app takes no library.</p>
+
+<p><strong>A save the script never writes leaves an empty file</strong> (owner, 2026-11-20).
+<code>ACTION_CREATE_DOCUMENT</code> makes the document when the user taps Save, as it
+does for every Android app. Deleting it again if nothing was written was
+rejected.</p>
+
+<p><strong><code>%/picked/</code> is a mount, not a layer of <code>LayeredFiles</code>.</strong> A core
+<code>MountedFiles</code> sends every path under one folder to another <code>FilePort</code> and
+everything else to the one beneath. It keeps the working directory itself,
+so <code>change-dir</code> into a picked folder works. Putting the routing inside
+<code>LayeredFiles</code> would have mixed a third concern into a class about carried
+files.</p>
+
+<p><strong>The provider the functional tests read is the debug build's.</strong> A
+<code>DocumentsProvider</code> must be protected by <code>MANAGE_DOCUMENTS</code>, which only the
+system holds, so the test APK's process could never call one of its own. A
+provider in the app's debug source set shares the app's identity, and the
+app may always reach its own provider. A release build carries none.</p>
+
+<p><strong>The table of picks is outside the store.</strong> It is kept beside the store
+folder rather than in it, so a script can neither read the references nor
+break the table by deleting a file.</p>
+
+<p><strong>The platform's own password dialog comes before the screen form.</strong> The
+plan said all five dialogs refused on a phone. <code>request-password</code> did not:
+wherever the screen has a display, the core asks through the form it draws
+itself, and the keyboard was not told that field held a password.
+<code>WindowPort.hasOwnPasswordDialog</code>, false unless a platform says otherwise,
+lets Android's dialog answer instead. The desktop and the page keep the
+form.</p>
+
+<p><strong>Commits:</strong> the plan, then one commit after <code>allTests</code>, <code>androidTests</code> and
+the owner's phone all pass.</p>
+
+<h2 id="decision-81">81. foreground-service, scheduled-job and alarm, on every platform</h2>
+
+<p>Owner, 2026-11-28. Three words of JEBOL's own, in the
+core, not an extension: <code>foreground-service</code> keeps a running script going
+while its app is off screen; <code>scheduled-job</code> runs a script every so often;
+<code>alarm</code> runs one at a set time; <code>cancel</code> and <code>scheduled</code> take them back and
+list them. Each is gated by a <code>HostService</code> grant and gives <code>no-service</code> where
+the platform, the bounds or the port has none. A firing reaches the script as
+a <code>job</code> or <code>alarm</code> event on <code>system/ports/event</code>, its name in <code>event/data</code>;
+WAIT runs the firing's script in the running app, asking the background for
+it (<code>BackgroundPort.scriptOf</code>), since a one-off alarm is off the schedule once
+heard. A firing that starts the app runs its script in place of the entry.
+A running app hears a firing through a socket of its own, which the launcher
+the platform starts hands it to.</p>
+
+<p>As built:</p>
+
+<table>
+<thead>
+<tr>
+<th></th>
+<th>foreground-service</th>
+<th>scheduled-job</th>
+<th>alarm</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Android</td>
+<td>a special-use foreground service, its notification shown at once</td>
+<td>a persisted <code>JobScheduler</code> job, 15 minutes at least</td>
+<td><code>AlarmManager</code>, exact where the app may, inexact otherwise; set again at boot</td>
+</tr>
+<tr>
+<td>Web</td>
+<td><code>no-service</code></td>
+<td>Periodic Background Sync through JEBOL's service worker; with no page open, the service worker boots JEBOL and runs the script</td>
+<td><code>no-service</code></td>
+</tr>
+<tr>
+<td>Linux desktop</td>
+<td>a tray icon</td>
+<td>a systemd user timer</td>
+<td>a systemd user timer</td>
+</tr>
+<tr>
+<td>Linux server</td>
+<td></td>
+<td>a systemd timer of the system unit <code>packageService</code>'s <code>.deb</code> installs</td>
+<td>the same</td>
+</tr>
+<tr>
+<td>Windows desktop</td>
+<td>a notification-area icon; sleep and EcoQoS held off</td>
+<td>a Task Scheduler task made from its XML by <code>schtasks</code>: any task of its name is deleted first, as <code>/Create /F</code> keeps the old task's security, and the XML's <code>SecurityDescriptor</code> gives the user full access, as a task an elevated app registers is otherwise the Administrators' and the user's limited run of it may only read it</td>
+<td>a Task Scheduler time trigger that wakes the computer; the app it starts deletes a one-off's task, and runs its script even if Windows refuses</td>
+</tr>
+<tr>
+<td>Windows server</td>
+<td>the launcher is the Windows service, answering the service control manager through <code>advapi32</code> over FFM; the installer runs <code>sc.exe</code></td>
+<td>a Task Scheduler task</td>
+<td>the same</td>
+</tr>
+<tr>
+<td>macOS desktop</td>
+<td>a menu-bar item; <code>caffeinate</code> holds off sleep</td>
+<td>a launchd agent, <code>StartInterval</code></td>
+<td>a launchd agent: a one-off counts the exact seconds to its time, as launchd's calendar never fires the minute it is loaded in, and is set again for what is left if launchd fires it early after a sign-in; a daily one is a calendar interval. The agent opens the app with <code>open -n</code>, so cancelling the alarm cannot stop the app</td>
+</tr>
+<tr>
+<td>macOS server</td>
+<td>a launchd daemon, which <code>packageService</code>'s <code>.pkg</code> installs and loads</td>
+<td></td>
+<td></td>
+</tr>
+</tbody></table>
+<p>Settled with the owner, 2026-11-28:</p>
+
+<ul>
+<li>The timing block is the part of Rebol's <code>scheduler</code> dialect every platform
+keeps: <code>every n unit</code> for a job; <code>at time</code>, <code>at date/time</code>, <code>in n unit</code> and
+<code>every day|weekday at time</code> for an alarm. The rest is refused, naming the
+word, so no script sets a timing one platform drops. <code>scheduler</code> itself is
+unchanged.</li>
+<li>A job is "at least this often", a floor the platform may stretch; an alarm
+is exact where allowed, and <code>scheduled</code> says <code>inexact</code> where it is not.</li>
+<li>What runs is a script of the app's, named by file, since it runs while the
+app may not be running. The name is required, and setting it again replaces
+it.</li>
+<li>On a server <code>foreground-service</code> does nothing and answers true: the service
+manager keeps it running.</li>
+<li><code>app.reb</code> declares <code>foreground-service</code> and <code>alarm</code> under <code>uses</code>, with the
+sentence Android shows; a job needs no entry.</li>
+<li>A job or alarm needs a packaged app's or service's identity: a bare
+<code>jebol script.reb</code> gets <code>no-service</code>, and its foreground-service only keeps
+the process running.</li>
+<li>A firing that finds the app running runs there, never in a second copy, so
+two copies never write the same files; a notification's click reaches the
+app the same way.</li>
+</ul>
+<p>A Mac with no window server, over SSH or as a daemon, runs headless: JEBOL
+asks the Security framework's <code>SessionGetInfo</code> for graphic access, as the
+JDK does before AWT starts. iOS's three are goal 3's.</p>
+
+<p><strong>Proved by</strong> a test on each platform: systemd and Task Scheduler alarms
+starting the packaged app, and the Windows service, on CI's machines; the
+Mac's alarms, service package and headless start through <code>ci try-mac</code>; the
+foreground service under forced Doze on a phone; the page's job in Chrome,
+with a page open and with none.</p>
+
+<h2 id="decision-82">82. notification://, as each platform shows and answers it</h2>
+
+<p>Settled with the owner and by spikes on CI's machines, 2026-12-06.
+The rules are <code>spec/notification.allium</code>.</p>
+
+<ul>
+<li><strong>The REBOL.</strong> <code>write notification:// [title: .. body: .. tag: ..]</code> shows
+one; an open port shows more, and its <code>close</code> takes back what it showed. A
+click is an <code>active</code> event and a dismissal a <code>close</code> event on the port,
+with the tag in <code>event/data</code>, as an alarm's name is; an untagged
+notification is never replaced and is heard with <code>none</code>. A click with no
+port open is held until the script opens one, which is how a click that
+started the app is heard.</li>
+<li><strong>The grant</strong> is <code>HostService.NOTIFICATIONS</code>. A packaged app is given it
+when its <code>app.reb</code> lists <code>notifications</code> under <code>uses</code>; the command line is
+given every service, as decision <a href="apps.html#decision-42">42</a> gives it the machine. On macOS and
+Windows a bare script answers <code>no-service</code>, saying a packaged app is
+needed; Linux shows its notifications through the freedesktop service.</li>
+<li><strong>Linux: GNOME's own service for a packaged app, freedesktop elsewhere</strong>
+(owner). Linux here is Ubuntu (GNOME), where it is built and tested
+(owner, 2026-12-07); other desktops are untested. GNOME 50's <code>notificationDaemon.js</code> was read for what a click does:
+only <code>org.gtk.Notifications</code> reaches a stopped app with the notification's
+identity, by D-Bus activation and <code>org.freedesktop.Application.ActivateAction</code>
+on the app's own bus name. It reports no dismissal, so on GNOME <code>close</code> is
+never heard. A packaged app owns its identity as a bus name, its desktop
+entry is <code>DBusActivatable</code>, and the <code>.deb</code> installs a D-Bus service file
+that starts its launcher. A bare script, or a desktop without GNOME's
+service, uses <code>org.freedesktop.Notifications</code>, hearing a click and a
+dismissal while it runs. Proved on CI's machine: a real click on GNOME's
+banner started an app that was not running, which heard
+<code>ActivateAction("notification-clicked", ["&lt;tag&gt;"])</code>.</li>
+<li><strong>An app started while its last copy is quitting queues for its bus name.</strong>
+Asking for the name with <code>DO_NOT_QUEUE</code> was answered "exists" while the copy
+D-Bus had just started for a click was still letting it go, so the next click
+started a third copy, which heard nothing. The app now asks to queue
+(<code>RequestName</code> flags 0, answered 1 or 2) and is given the name when the
+quitting copy's connection closes; <code>TheLinuxNotificationsTest</code> holds both
+copies on one bus and sees the owner pass from one to the other.</li>
+<li><strong>Clicking on GNOME is Mutter's remote desktop.</strong> GNOME 50 has no X11
+session, so CI's desktop is Wayland and <code>java.awt.Robot</code> reaches nothing of
+the shell's. The end-to-end test opens a <code>org.gnome.Mutter.RemoteDesktop</code>
+session with a <code>ScreenCast</code> stream of the monitor, which gives absolute
+pointer motion in the stream's logical pixels and a picture of the screen
+through PipeWire, and clicks the banner at the top centre. A locked session
+shows no banner and takes no input, so CI's desktop never locks
+(jebol-ci 2a21668).</li>
+<li><strong>The test reads the banner from gnome-shell's accessibility tree, and
+clicks until it is gone.</strong> <code>GetItems</code> on gnome-shell's AT-SPI cache gives
+every item's parent, name and role; the test finds the item saying the body,
+climbs to the <code>notification</code> role (101) above it and reads every name under
+that, so it asserts the title and body the banner shows, not only that one
+appeared. A banner's extents are never on screen in AT-SPI, so the place is
+the top centre, and a click during the banner's entrance is taken by
+nothing: the test clicks every 100 milliseconds until the notification
+leaves the tree, which a clicked one does. It fails if either takes longer
+than three seconds.</li>
+<li><strong>macOS: Objective-C blocks over FFM work, and ad-hoc signing is enough
+from an Applications folder.</strong> A probe built with jpackage and signed ad hoc
+passed <code>getNotificationSettingsWithCompletionHandler:</code>,
+<code>requestAuthorizationWithOptions:completionHandler:</code> and
+<code>addNotificationRequest:withCompletionHandler:</code> global blocks made in Java
+(<code>_NSConcreteGlobalBlock</code>, <code>BLOCK_IS_GLOBAL</code>, the invoke function an upcall
+stub), and a delegate class made at run time with <code>objc_allocateClassPair</code>
+and <code>class_addMethod</code>; each block was called back. Run from <code>/tmp</code> the
+system answered "Notifications are not allowed for this application"
+without asking; copied to <code>~/Applications</code> it asked. A packaged app is
+installed into <code>/Applications</code>, so no Developer ID is needed for 2f.</li>
+<li><strong>The Mac's real presses are a Swift program in a launchd job of its own.</strong>
+macOS charges an Accessibility grant to the responsible program, and the
+privacy database holds the test's own <code>java</code> refused, so the test does not
+press from the JVM. It writes <code>press-in-a-process.swift</code> and a job plist to
+a folder, and <code>launchctl bootstrap</code>s it into the signed-in session: the job
+is <code>/bin/bash</code> running <code>xcrun swift</code>, and <code>/bin/bash</code> holds Accessibility,
+Screen Recording and Full Disk Access. SIP is on, so no play can give them:
+the owner gave them once at the Mac (macOS 27 calls Accessibility "Device
+Control and Data Access"), and the Mac play reads them from the privacy
+database and stops, listing the steps, if one is missing. The presser walks
+the <code>NotificationCenter</code> process's accessibility tree and presses the
+element whose text holds the body, the prompt's Allow by name, and says
+what it pressed, which the test asserts holds the title and the body. A
+process in no bundle never touches <code>UNUserNotificationCenter</code>, which raises
+an Objective-C exception there that ends the JVM: it answers <code>no-service</code>
+first.</li>
+<li><strong>An app in front asks macOS to show its banner.</strong> macOS shows no banner
+for the app in front unless the delegate's
+<code>willPresentNotification:withCompletionHandler:</code> answers banner, list and
+sound, so the adapter answers that, and a write from the app in front
+waits until macOS has asked.</li>
+<li><strong>Windows: WinRT over FFM, and the activator the packager registers.</strong> A
+toast is shown with <code>CreateToastNotifierWithId</code>, tagged with the key (hashed to 64
+characters past that) in the group <code>jebol</code>, and taken back from the
+history. <code>Setting</code> answers <code>ERROR_NOT_FOUND</code> for an app registered only
+under <code>HKCU\Software\Classes\AppUserModelId</code> until Windows has recorded it;
+then the user's switch is read from
+<code>…\Notifications\Settings\&lt;id&gt;\Enabled</code>, and an unregistered id is
+<code>no-service</code>. Once Windows' notification platform has recorded the switch
+off, writing <code>Enabled=1</code> does not turn it on again (seen on CI's machine), so
+the refusal test uses a fresh identity each run. A click reaches the app
+through the <code>CustomActivator</code> class the app registers with
+<code>CoRegisterClassObject</code> at launch: a running app is called, and a stopped one
+is started with <code>-Embedding</code>, which the launch drops. The functional test
+makes that call from PowerShell as the shell makes it; dismissals come from
+the toast's <code>Dismissed</code> event, <code>UserCanceled</code> alone.</li>
+<li><strong>Windows' app stage presses the toast on screen.</strong> The toast is a
+<code>Windows.UI.Core.CoreWindow</code> titled "New notification" belonging to the
+shell, which neither UI Automation's root nor <code>EnumWindows</code> lists, so the
+stage finds it with <code>FindWindowEx</code> by its class. UI Automation reads the
+toast's text, "New notification from &lt;app&gt;, &lt;title&gt;, &lt;body&gt;", and invokes
+it. A press during the toast's entrance does nothing, so the stage presses
+every 100 milliseconds until the toast leaves the screen, and asserts the
+text it read. A running app started from the desktop hears the press
+through its activator, and a stopped one is started and hears it. Windows
+holds the next toast back about seven seconds after one is pressed
+(6.9 and 7.2 measured), so the stage waits ten for a toast, not three.</li>
+<li><strong>Android:</strong> a <code>PendingIntent</code> to the activity that showed it, whose flags
+are set rather than added to, since the launch intent carries
+<code>CLEAR_TASK</code>, which would rebuild a running activity instead of reaching
+<code>onNewIntent</code>. <code>POST_NOTIFICATIONS</code> comes from <code>uses</code>; an app without it is
+<code>no-service</code>, rather than the silent denial Android gives.</li>
+<li><strong>The web:</strong> the page's prompt asks before the browser's, and the service
+worker shows, clicks and closes, posting the answer to the page, or opening
+it when none is open.</li>
+<li><strong>WAIT on the window and a notification port together</strong> delivered nothing
+from the notification port: with <code>system/ports/event</code> among the ports, WAIT
+listened to the screen alone. It now also delivers what the other ports
+were posted.</li>
+<li><strong>CI runs the GNOME test in the signed-in session</strong> (owner: CI runs every
+test). CI's Linux suites run under Xvfb as <code>laminar</code>, where GNOME's banner
+does not exist, so the test needs <code>GNOME_DESKTOP</code> and is left out there; a
+job of its own, <code>desktopSessionTests-linux</code>, runs <code>:devtools:windowTests</code>
+with <code>-PrequirementsMustBeMet=true</code> in the desktop user's GNOME session
+(jebol-ci 6fde303). The Mac's tests run in CI's Mac job. A try and a CI job
+never share a machine's desktop: each holds it while it runs, and CI's Mac
+job has an agent and a folder of its own, since run 13 read a try's result
+as its own.</li>
+</ul>
+<h2 id="decision-83">83. location://, as each platform finds and asks for it</h2>
+
+<p>Settled with the owner and by spikes on CI's machines, 2026-12-07.
+The rules are <code>spec/location.allium</code>.</p>
+
+<ul>
+<li><strong>A scheme, as R3's own services are</strong> (owner). <code>read location://</code> answers
+one position and an open port hears each move as a <code>read</code> event with the
+newest position in <code>port/data</code>, as <code>midi://</code> and <code>notification://</code> serve
+theirs. Both spellings load: <code>location://fine</code> and <code>location:fine</code>, as R3
+writes <code>checksum:md5</code> and <code>midi:1</code>. The words are a precision, <code>coarse</code>
+(the default) or <code>fine</code>, then <code>always</code>, which is optional and so comes last
+(owner): <code>location://fine/always</code>, <code>location:always</code>. Any other word is
+<code>invalid-spec</code>. <code>write</code> is <code>no-port-action</code>.</li>
+<li><strong>The position is an object</strong>: <code>latitude</code>, <code>longitude</code>, <code>accuracy</code> in
+metres, <code>altitude</code> in metres above the WGS84 ellipsoid or <code>none</code>, <code>time</code> a
+<code>date!</code> in the machine's zone, and <code>precision</code>, the word for what the user
+allowed (owner). Altitude is the ellipsoid's height because the web gives
+only that and every platform can give it: Android's <code>getAltitude</code>,
+CoreLocation's <code>ellipsoidalAltitude</code>, Windows' point when its reference is
+the ellipsoid. Android's <code>getMslAltitudeMeters</code> put 34 m above the
+ellipsoid in Berlin at -5.6 m above the sea.</li>
+<li><strong>A read waits for the port's <code>timeout</code>, 30 seconds by default</strong> (owner),
+read from <code>port/spec/timeout</code> as an integer, a decimal or a <code>time!</code>, and no
+fix in that time is <code>access timeout</code>, R3's own "port action timed out".</li>
+<li><strong>The grants.</strong> <code>HostService.LOCATION</code> for <code>coarse</code> and <code>fine</code>, and
+<code>HostService.LOCATION_ALWAYS</code> for <code>always</code>, each refused <code>no-service</code> with
+its name when not granted. In <code>app.reb</code>, <code>location "why"</code> declares both
+precisions and <code>location always "why"</code> declares the background too (owner),
+which <code>jebol-devtools</code> turns into each platform's declaration: Android's
+coarse, fine and background permissions; the Mac's when-in-use and always
+usage strings, with <code>JebolFineLocation</code> as the purpose key a request for
+full accuracy names; the <code>.deb</code> entry's <code>X-Geoclue-Reason</code>.</li>
+<li><strong>Off is <code>no-service</code>, refused <code>cannot-open</code></strong> (owner). Location switched
+off, or no source, is <code>no-service</code>, "location is off", and nothing is asked.
+The user's refusal is <code>cannot-open</code>, "the user refused". A platform asks at
+the first read, and asks again when a script wants more than it has (owner):
+Android asks for fine when only coarse is held and for the background when
+<code>always</code> is wanted; the Mac asks for always and for temporary full accuracy.
+What the user would not give is not an error: fine with only coarse allowed
+answers coarse, and <code>always</code> with only in-use allowed hears while in front.
+GNOME's agent asks once and never again, so there more is never asked for.
+Windows has one precision and no prompt for desktop apps, so it says <code>fine</code>.</li>
+<li><strong>The web has no <code>always</code></strong> (owner): a hidden page stops hearing moves, so
+<code>LOCATION_ALWAYS</code> is unavailable on the page. Chrome's
+<code>Emulation.setGeolocationOverride</code> reaches a page's <code>watchPosition</code>, which
+hears <code>POSITION_UNAVAILABLE</code> before each new position and alone for an empty
+override, so a watch ends only on <code>PERMISSION_DENIED</code>, and code 2 in a read
+is "location is off".</li>
+<li><strong>Linux is Ubuntu (GNOME): GeoClue, through GNOME's agent</strong> (owner). The
+<code>.deb</code>, GNOME Shell's agent, its switch and its permission store are what
+is built and tested; KDE's agent and other desktops are untested, and a
+desktop with no agent refuses an app GeoClue does not whitelist. GNOME's switch
+(<code>org.gnome.system.location enabled</code>) off leaves the manager's
+<code>AvailableAccuracyLevel</code> 0 and refuses <code>Start</code> with "Geolocation disabled
+for UID 1000", which is off. GNOME Shell's agent finds the app by
+<code>&lt;DesktopId&gt;.desktop</code>, so a bare script, with no desktop ID, is <code>no-service</code>,
+a packaged app being needed. GNOME never asks the user about a <code>.deb</code>
+app. GeoClue 2.7.2 (<code>gclue-service-client.c</code>) counts any client outside a
+Flatpak sandbox as a system app and starts it without calling the agent's
+<code>AuthorizeApp</code>, so GNOME's "Allow location access" dialog and its
+permission store are for Flatpaks alone. This was seen on an Ubuntu desktop,
+where a fresh desktop ID is given a position at once and gnome-shell makes
+no <code>Lookup</code>. GNOME's switch is the user's only control, so a packaged app
+gets a position or <code>no-service</code>. GeoClue caps the level asked for at
+<code>AvailableAccuracyLevel</code>, the agent's maximum from
+<code>org.gnome.system.location max-accuracy-level</code>, so <code>fine</code> reads as <code>coarse</code>
+when that is below exact. CI's machine reads its place from GeoClue's static
+source, <code>/etc/geolocation</code>, with the Wi-Fi source off, so no test depends on
+a lookup on the internet (jebol-ci 1b52a3d). The end-to-end test switches
+GNOME's setting with <code>gsettings</code> and puts it back as it found it.</li>
+<li><strong>Windows: the Geolocator over WinRT and FFM.</strong> A desktop JVM in the
+signed-in session reads a position with no prompt; over SSH the call is
+refused. The read's <code>IAsyncOperation&lt;Geoposition&gt;</code> and the event delegates
+are named by IIDs derived from their signatures by WinRT's UUIDv5 rule,
+checked against the SDK's IID for <code>IIterable&lt;String&gt;</code> and proved by the
+operation answering <code>QueryInterface</code> for its own. The three delegates are
+made once and route each call by the operation's or the geolocator's
+address. Any of Settings' three switches off fails with <code>0x80070005</code> at
+once, so the adapter reads the registry they write to tell why: the
+machine's or the user's switch off (<code>ConsentStore\location</code>) is off, the
+desktop apps' (<code>...\NonPackaged</code>) the user's refusal. Writing the registry
+does not move a switch, and a write of the spike's own left HKLM stale until
+it was written back. The tests flip the user's and the desktop apps'
+switches through UI Automation; an unelevated session cannot flip the
+machine's, which springs back, so it rests on.</li>
+<li><strong>macOS: CLLocationManager on a run loop of its own.</strong> CoreLocation calls a
+manager's delegate on the run loop of the thread that made it, so the
+adapter keeps one daemon thread in <code>CFRunLoopRun</code> and gives it work with
+<code>CFRunLoopPerformBlock</code>, one global block draining a queue. A run loop with
+no source returns from <code>CFRunLoopRun</code> at once and its thread ends, so the
+thread adds an <code>NSMachPort</code> to it first. The <code>CLLocation</code> handed to
+<code>didUpdateLocations</code> is autoreleased, so the position is read inside the
+callback and never after it. A process in no bundle is <code>no-service</code>, a
+packaged app being needed. On macOS 27 no script can switch Location
+Services: root's write to locationd's preferences fails with "Operation
+not permitted", over SSH and in the signed-in session alike (2026-12-07).
+So the end-to-end test reads a position once the prompt is allowed, and
+<code>no-service</code> for Location Services off is not tested on the Mac (owner,
+2026-12-07). The test clears the app's saved window state and sets
+<code>ApplePersistenceIgnoreState</code>, since after a killed run the "reopen
+windows" alert otherwise holds the app at launch.</li>
+<li><strong>Android: LocationManager, the fused provider first.</strong> A runtime grant
+leaves the location app-op at <code>foreground</code>, so an instrumented process with
+no activity in front is not permitted (its registration is <code>{na}</code> and
+<code>getCurrentLocation</code> answers null at once) until it holds the background
+permission too. A request's minimum update interval defaults to its
+interval and a position sooner than that is dropped, so it is 0 and every
+move is heard. Tests set positions through test providers for fused, gps
+and network, and switch location with <code>cmd location set-location-enabled</code>.
+A refusal leaves <code>USER_SET</code> on the permission, which <code>pm revoke</code> keeps, and
+a second refusal stops Android asking, so the example app's test clears its
+own package's flags with <code>pm clear-permission-flags</code> beside each revoke.</li>
+</ul>
+<h2 id="decision-84">84. Windows calls back on one thread of JEBOL's own</h2>
+
+<p>CI run 24, 2026-12-07: one of Windows' four desktop functional forks froze in
+<code>HostMachineTest</code> and Gradle waited until the job was killed. Measured with
+<code>scripts/probes/upcall-thread-exit.sh</code>, whose transcript is beside it.</p>
+
+<ul>
+<li><strong>What freezes.</strong> On Windows a JVM freezes for good when a native thread
+that made a Java upcall exits while Java starts a thread. The upcall
+attached the thread to the JVM, its exit detaches it while Windows holds
+the loader lock, and the detach needs the JVM's <code>Threads_lock</code>. The probe
+freezes JDK 25 within a second, three runs in three, with <code>Threads_lock</code>
+held by a thread the JVM does not list; with no threads started beside it,
+or with allocating or loading a library instead, it runs thirty seconds.
+No OpenJDK bug names it (JDK-8391662 is the same detach after the VM has
+exited).</li>
+<li><strong>How CI met it.</strong> The frozen fork ran <code>WindowsLocationTest</code>, whose WinRT
+callbacks ran as upcalls on Windows' thread pool, and a minute later
+<code>HostMachineTest</code>, which starts threads with each interpreter: Windows
+retired an idle pool thread while it ran. The fork's GC log stopped at the
+same second, and its results stopped mid-class. A packaged app reading
+location, showing a notification or running as a service could freeze the
+same way.</li>
+<li><strong>So no Java upcall runs on a thread Windows made and will end.</strong>
+<code>SingleThreadCallback</code> is one daemon thread in a single-threaded COM
+apartment pumping messages. A callback object is built there and marshalled
+from there, and WinRT, in the multithreaded apartment, is handed the proxy:
+Windows' pool threads call the proxy, and COM delivers the call to that
+thread. Windows registers a marshalling stub for each interface handed over
+(<code>HKCR\Interface\{iid}\ProxyStubClsid32</code>, read on the CI machine): the
+location's completion, move and status handlers, the toast's dismissal
+handler and its activation callback. The objects no longer answer
+<code>IAgileObject</code>, which would let COM skip the proxy.</li>
+<li><strong>An object carries an id, not an address.</strong> Through a proxy, the sender and
+the operation a callback is given are proxies too, with addresses of their
+own, so a read or a watch is found by the id its callback object carries
+after its method table. A toast's class factory carries the address of its
+activation callback the same way.</li>
+<li><strong>The toast activator is registered from that thread</strong>, so COM delivers an
+activation from another process there rather than on its RPC threads.</li>
+<li><strong>A Windows service's <code>ServiceMain</code> never returns.</strong> Its thread is made by
+the service dispatcher and attached by its upcall; it reports
+<code>SERVICE_STOPPED</code> and parks, <code>StartServiceCtrlDispatcher</code> returns on that
+report, and the process ends with the thread still attached.</li>
+<li><strong>Held by tests.</strong> <code>AWindowsCallbackIsBuiltOnlyBySingleThreadCallbackTest</code>
+allows a callback object to be built only by <code>SingleThreadCallback</code> and an
+upcall stub to be made only by <code>WinRt</code>, <code>ObjC</code> (the Mac, where a thread's
+exit takes no such lock) and the service host; <code>SingleThreadCallbackTest</code>
+calls a handed-over object from other threads and finds the call on its
+thread; the location and toast tests record the thread each callback
+arrives on; the app stage checks that a service whose script ends stops and
+leaves no process.</li>
+</ul>
+<h2 id="decision-85">85. camera://, as each platform opens and asks for it</h2>
+
+<p>Settled with the owner and by spikes on CI's machines, 2026-12-07 and
+2026-12-08. The rules are <code>spec/camera.allium</code>.</p>
+
+<ul>
+<li><strong>The URL chooses the camera, the spec block its picture</strong> (owner).
+<code>camera://2</code> is the second in <code>query</code>'s list, <code>camera://front</code> and
+<code>camera://back</code> the first facing each way, and
+<code>open [scheme: 'camera size: 1280x720 rate: 30]</code> asks for a size and a
+rate, of which the camera's nearest mode is given.</li>
+<li><strong>Production code uses each system's own camera interface and nothing
+else.</strong> No adapter knows a make of camera. What a test reads from is an
+emulated camera, never the machine's own: a camera on the owner's USB switch
+follows the owner between machines, so CI cannot count on one.</li>
+<li><strong>Windows is tested against an ONVIF camera served by the test itself.</strong>
+Windows takes network cameras that conform to ONVIF Profile S into Media
+Foundation's list once they are paired, so <code>AnOnvifCamera</code> answers
+WS-Discovery, the device and media services and RTSP from inside the test
+JVM, on the address the machine reaches the discovery group from, and
+<code>NetworkCameraPairing</code> pairs it through WinRT with no click:
+<code>DeviceInformation.CreateFromIdAsync</code> for <code>NetworkCamera#urn:uuid:...</code> as
+an association endpoint, then the custom pairing for <code>ConfirmOnly</code>, whose
+<code>PairingRequested</code> handler calls <code>Accept</code>. The basic <code>PairAsync</code> fails for
+a network camera, from SSH and from the signed-in session alike.</li>
+<li><strong>Windows reads the stream once, when it pairs.</strong> Pairing ends in an RTSP
+<code>DESCRIBE</code> and Windows keeps the media types it found. A camera whose
+stream changes after pairing fails to open with <code>MF_E_NOT_FOUND</code>
+(<code>0xC00D36D5</code>) straight after its next <code>DESCRIBE</code>, never reaching <code>SETUP</code>,
+while Media Foundation's own RTSP source, given the same URL, reads it.
+Microsoft says the same in its own words: a camera another ONVIF client
+reconfigured stops working until it is paired again. So the test unpairs
+and pairs before its tests and unpairs after them, and no machine keeps a
+camera that is not there. Windows also keeps the camera's service address
+from discovery, so the camera serves on fixed ports, 8902 and 8903.</li>
+<li><strong>The stream is uncompressed H.264.</strong> The camera's first stream was RFC 2435
+JPEG, which failed the same way, but only under a stale pairing, so whether
+Windows reads it is not known; H.264 is what every ONVIF client reads. <code>ColourBarsInH264</code>
+writes each picture as an instantaneous-refresh slice of <code>I_PCM</code>
+macroblocks, raw samples with no transform, so the encoder is a page of
+bit-writing rather than a codec, at 320x240 and ten pictures a second, the
+parameter sets in the SDP and before every picture, sent as FU-A
+fragments. GStreamer's <code>rtspsrc ! rtph264depay ! avdec_h264</code> decodes it to
+the eight bars exactly, and its parameter-set bytes are pinned by
+<code>AnOnvifCameraStreamsUncompressedH264Test</code>.</li>
+<li><strong>Windows' pairing calls back on <code>SingleThreadCallback</code></strong> (decision <a href="devices.html#decision-84">84</a>).
+The pairing's completion and <code>PairingRequested</code> handlers are handed over as
+proxies, as location's and the toasts' are, so no Windows pool thread that
+ran a Java upcall is left to exit.</li>
+<li><strong>Windows is switched off through Settings, as location is.</strong> The tests
+and the app stage flip the two camera switches on <code>ms-settings:privacy-webcam</code>
+through UI Automation, <code>WindowsPrivacySwitches</code> serving both pages, and the
+app stage serves and pairs the ONVIF camera from a Gradle task,
+<code>:desktop:pairAnOnvifCamera</code>, until its input closes.</li>
+<li><strong>Linux reads V4L2 over FFM,</strong> YUYV first and MJPEG or JPEG where that is
+all a camera has, and asks nobody: the device file's permissions decide. The
+tests write colour bars into a <code>v4l2loopback</code> camera at <code>/dev/video42</code>,
+and a <code>.deb</code> of the example app reads them.</li>
+<li><strong>The web draws the newest frame of <code>getUserMedia</code>'s stream into a canvas</strong>
+and hands the worker its pixels when asked. Chrome's test camera plays a
+file of the bars; Firefox's own fake is read for its size.</li>
+<li><strong>Android reads Camera2 through an <code>ImageReader</code> in <code>YUV_420_888</code>,</strong> with
+no <code>androidx.camera</code>, under the <code>CAMERA</code> permission <code>app.reb</code> declares.
+The emulator's back and front cameras are what the tests read.</li>
+<li><strong>CI's Mac has no camera and gets no virtual one.</strong> From macOS 14 a virtual
+camera is a camera extension that a person approves in System Settings,
+which nothing unattended can do. So the Mac's end-to-end test presses
+AVFoundation's prompt through accessibility and accepts a still or
+<code>no-service</code> after Allow, and <code>cannot-open</code> after Don't Allow.</li>
+</ul>
+<h2 id="decision-89">89. iOS runs the core through TeaVM's C backend, without coroutines</h2>
+
+<p>Settled with the owner, 2026-12-13, after two spikes. What they measured,
+and every flag and workaround, is in <a href="../platforms/ios.html">iOS: compiling the core to native code</a>. What is left to do
+is goal 3.</p>
+
+<ul>
+<li><strong>TeaVM 0.17.1's C backend, compiled by Xcode's clang.</strong> iOS forbids JIT
+compilation, so the core has to arrive as machine code. TeaVM's C runs the
+core natively and in the iOS simulator, where 66 of Rebol's 68 suite files
+give the same output as native Linux. It boots in 0.27 s and runs 15 to 33
+times faster than a JVM without a JIT. Its collector moves objects, frees
+cycles and has a ceiling.</li>
+<li><strong>Not J2ObjC.</strong> It ran the core too, but 4 to 5 times slower than TeaVM,
+peaking at 4 to 9 GB on scripts TeaVM runs in 86 to 270 MB. It frees memory
+by reference counting, so every cycle a script makes leaks, and iOS kills
+an app over its memory limit without warning.</li>
+<li><strong>Not GraalVM.</strong> It reaches iOS only through Gluon's builds of GraalVM 23,
+frozen since about 2024.</li>
+<li><strong>Not OpenJDK Mobile.</strong> It runs an interpreter under JEBOL's own interpreter.</li>
+<li><strong>Not a web view.</strong> It pauses JEBOL in the background, and every call to
+iOS becomes an asynchronous message.</li>
+<li><strong>Coroutines off: one interpreter runs at a time.</strong> TeaVM's C runtime has
+one heap and lets one operating system thread run Java. Coroutines would
+have made <code>java.lang.Thread</code> into green threads on that thread, so that two
+interpreters could interleave, and this decision first chose them for that.
+Turned on, they miscompile: TeaVM's C for a loop that swaps two variables
+after an inner loop holding a call that can suspend reads the wrong one, so
+<code>Arrays.sort</code> with a comparator returns its array unsorted, and 54 of
+Rebol's vector and series assertions fail. The answers are wrong with no
+error, any of the core's loops of that shape could be hit, and TeaVM's
+master of 2026-12-09 still does it. Coroutines also cost about 37% on the
+additions and make the binary 61 MB rather than 22 MB. So the owner chose,
+2026-12-14, a single interpreter at a time over a fork of TeaVM with a fix
+in its coroutine transformation. What follows from it:<ul>
+<li>A firing goes to the running app's interpreter when there is one, so
+the only interpreter that ever runs without the app is a headless job's.
+One still running when the user opens the app is stopped through the
+stop flag, as an escape halts a script; Swift tells iOS the task did not
+finish, and the app's script starts at once rather than after up to
+30 s of the job (owner, 2026-12-14). The app starts a fresh interpreter:
+the stopped job's variables are discarded and its resources closed.
+External effects, including partial file writes, remain as they were
+made; the bridge promises no rollback. A script that needs atomic
+persistence must arrange it explicitly, for example by writing a
+temporary file and renaming it (owner, 2026-12-16).</li>
+<li>The core's three blocking calls (<code>Object.wait</code>, <code>ReferenceQueue.remove</code>
+with a timeout, and the pause's sleep) are rewritten by the build's
+TeaVM plugin, as the spike did, and the pause drains the queue from
+Swift between the slices it sleeps.</li>
+<li>Rebol's <code>task!</code> has no thread to run on, so the tasks port is refused
+on iOS, as the processes port is.</li>
+</ul>
+</li>
+<li><strong>TeaVM's defects are worked around from outside.</strong> TeaVM does not accept
+pull requests written by Claude. Every defect so far yielded to its plugin
+interface, to C that JEBOL links in, or to a compiler flag, and none needed
+a fork. A fork, pinned and with tested patches, is the fallback.</li>
+</ul>
+<h2 id="decision-90">90. iOS validation is simulator-only</h2>
+
+<p>The owner, 2026-12-17: no iPhone will ever be available. Use only the iOS
+simulator for execution and validation, and do not ask for a phone, pairing
+or a signing identity again.</p>
+
+<p>The simulator is the iOS test target for the app, its lifecycle, rendering,
+input and ports. An unsigned device-SDK build may check compilation, but it
+is not a physical-device test. Phone memory limits, jetsam behaviour and
+hardware-only features must be described as unverified, never as a deferred
+request for the owner to supply hardware.</p>
+
+<h2 id="decision-91">91. iOS's TLS is Network.framework's, opened as a whole connection</h2>
+
+<p>The owner, 2026-12-17. Decision <a href="trust.html#decision-65">65</a> makes TLS the host's, shaped like
+<code>SSLEngine</code>: bytes from the network in, bytes to send out. Apple's current
+TLS, Network.framework, takes no such shape: it does TLS only on connections
+it opens itself and cannot upgrade one already open. The one Apple API with
+that shape, Security.framework's SecureTransport, is deprecated and stops at
+TLS 1.2. Carrying a TLS of JEBOL's own would undo decision <a href="trust.html#decision-65">65</a>.</p>
+
+<p>So on iOS a secure connection is opened by Network.framework as a whole, with
+TLS 1.3, the system's trust and App Transport Security, as the phone's other
+apps have them. The <code>tls</code> scheme keeps what a script sees; beneath it, where
+the host cannot run a <code>SecureSession</code>, the connection is the host's secure one
+rather than a tcp port with a session over it. Upgrading a connection already
+open, as SMTP's STARTTLS and POP3's STLS do, is refused on iOS with an error
+that says so.</p>
+
+<p>How it is built, 2026-12-18:</p>
+
+<ul>
+<li><strong>The core's <code>WholeConnectionTls</code></strong> is the <code>SecureTransport</code> of a host that
+opens TLS itself. <code>tls-client</code> registers its host, port and check; the next
+<code>NetworkPort.connect</code> to that port claims the registration and opens the
+secure connection instead of a socket. The session passes bytes through
+untouched, opens at <code>begin</code>, and at <code>begin</code> reports a mistrust or a failed
+handshake with the reasons the desktop gives. A session nobody claimed is an
+upgrade and is refused. A listening server needs its identity before it
+listens, so <code>prot-tls.reb</code> calls a fifth native, <code>tls-listen</code>, just before
+it opens its tcp port; <code>SecureTransport.prepareServer</code> does nothing on a host
+that runs TLS itself.</li>
+<li><strong>The core carries a certificate authority</strong>, <code>CoreCertificateAuthority</code>: a
+DER and X.509 reader and a path builder, checking RSA (PKCS #1 and PSS) and
+ECDSA on P-256, P-384 and P-521 with the core's own code. It judges every
+case <code>JavaCertificateAuthority</code> judges and must agree with it: both run the
+same tests. iOS cannot list its system's roots, so when no path reaches an
+authority JEBOL was given, it asks <code>SecTrust</code> with the basic X.509 policy.</li>
+<li><strong>A server's identity reaches Apple as a PKCS #12</strong> the core writes: the key
+shrouded with PBES2 (PBKDF2 over HMAC-SHA256, AES-256 in CBC), the
+certificates in plain bags and a SHA-256 MAC. Apple imports nothing from a
+PKCS #12 whose key bag is bare, and a process outside an app has no keychain
+to add a key to.</li>
+<li><strong>On iOS each secure connection is pumped through a socketpair</strong>, so
+<code>NativeSockets</code> polls it as it polls a socket. Network.framework's verify
+block waits for the core's check to run on the script's thread, and its
+ready, verify and failed events reach that thread through one pipe.
+<code>ios/run-tls-checks.sh</code> runs <code>tls/whole-connection/checks.r3</code> in the
+simulator; on the JVM a relay plays Network.framework's part and runs the
+same script.</li>
+</ul>
+<h2 id="decision-92">92. iOS apps are packaged as Android's are, over a runtime framework</h2>
+
+<p>The owner, 2026-12-19: "android generates right? we should follow the same
+approach as there". <code>packageIos</code> makes an app of one's own from the same
+<code>app.reb</code>, the way <code>packageAndroid</code> does (decision <a href="devices.html#decision-78">78</a>):</p>
+
+<ul>
+<li><strong>The runtime is a library.</strong> JEBOL's Swift and <code>jebol.a</code> are
+<code>JebolRuntime</code>, a framework target in <code>ios/app/Jebol.xcodeproj</code>, built
+with library evolution so another project's Xcode can link it, as an app
+links Android's AAR. <code>ios/runtime/</code> holds its sources and xcconfig;
+JEBOL's own app is a thin <code>@main</code> over it, with every hosted and UI test.
+The engine's C header reaches Swift as a module, <code>JebolEngine</code>, imported
+implementation-only, so a framework's interface names nothing of it.
+<code>./gradlew -p ios assembleRuntime</code> archives it for the simulator and a
+device and makes <code>JebolRuntime.xcframework</code>. The root build takes <code>ios/</code>
+in on a Mac with Xcode, as it takes <code>android/</code> in where there is an SDK,
+and <code>jebol-devtools</code> then carries the XCFramework, and only then.</li>
+<li><strong>A packaged app runs its own <code>app.reb</code>.</strong> <code>JebolScene</code> finds
+<code>jebol-app/app.json</code> in the bundle; with it, the scene runs the entry full
+screen with none of JEBOL's controls, and without it, it is JEBOL's own
+screen. The engine is given the folder, the colour and the look before it
+starts (<code>jebol_engine_carry</code>), lays the app's store over the carried files
+(<code>LayeredFiles</code>) and declares the colour and look, as the desktop's
+packaged app does.</li>
+<li><strong><code>generateProjects</code> writes <code>ios/</code> once</strong>, the developer's from then on:
+<code>App.xcodeproj</code>, <code>Sources/App.swift</code>, <code>Info.plist</code> with placeholders, and
+<code>carry-jebol.sh</code>. The project names nothing of the app: <code>packageIos</code>
+fills the <code>Info.plist</code> into <code>build/jebol/ios/</code> and passes that folder to
+<code>xcodebuild</code> as <code>JEBOL_WORK</code>, as <code>packageAndroid</code> passes <code>jebol.work</code>.
+The script copies the framework slice for the platform, the app's files
+and its icons into the bundle.</li>
+<li><strong>Each use becomes its usage string and background mode</strong>: Apple's keys,
+the same ones macOS reads, and the <code>location</code> mode for <code>location always</code>.
+The background refresh and continued-processing identifiers are permitted
+under the app's own identity. The runtime refuses a use the app does not
+declare with <code>no-service</code>, before iOS is asked, as Android refuses an
+undeclared permission: without its string iOS ends an app that films and
+never shows a location prompt, and without its mode it ends one that keeps
+location in the background.</li>
+<li><strong>The icons are loose PNGs named in <code>CFBundleIcons</code></strong>, drawn opaque on
+the app's colour, rather than an asset catalogue, which would need a file
+reference in the generated project to a folder the packager writes.</li>
+<li><strong>A dev build is a simulator <code>.app</code>; a release build is a device <code>.ipa</code></strong>,
+archived and exported with the developer's team from
+<code>ios-signing.properties</code> or <code>JEBOL_IOS_TEAM</code>. Without a team it refuses,
+naming both, as a release Android build with no key does. No release
+build is made here (decision <a href="devices.html#decision-90">90</a>): the refusal is tested, a signed
+archive is not.</li>
+<li><strong>Extensions are not carried yet.</strong> The runtime is compiled once, so an
+app's <code>requires</code> adds nothing on iOS, as on Android for an extension with
+no Android build: a script that imports one fails as it would anywhere the
+extension is absent.</li>
+</ul>
+<p><code>iosTests</code> runs <code>iosPackagingTests</code> over a test app, then packages the
+example app in <code>examples/an-app-of-ones-own</code>, installs it in the simulator,
+and runs Android's three <code>AnAppOfOnesOwn</code> tests against it. The example's
+printing is read from the unified log by <code>ios/script-log-server.py</code> on the
+Mac, which the UI tests ask over http, as Android's read logcat.</p>
+
+<h2 id="decision-93">93. iOS is the most experimental of JEBOL's platforms, and done for now</h2>
+
+<p>The owner, 2026-12-19, after using the packaged example in the simulator:
+"let's just chalk this one up as 'more experimental' than any of the other
+approaches, and consider it done, for now". The core reaches iOS as Java
+compiled to C by TeaVM, a route no other platform takes and that nothing
+outside JEBOL is known to have taken, and it has run only in the simulator
+(decision <a href="devices.html#decision-90">90</a>). So iOS is labelled experimental wherever a platform is
+listed, and no further iOS work is planned until the owner asks: running on
+a phone (a free Apple ID's signing, renewed by each build, is enough for an
+unattended device; the owner will not pay for a developer account),
+carrying extensions, and lowering the floor below iOS 17 are each its own
+goal if it comes.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

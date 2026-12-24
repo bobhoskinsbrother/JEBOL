@@ -3387,7 +3387,7 @@ rule TheClipboardOpensItselfForOneCallAndCloses {
 -- Opening the clipboard when it is already open is refused as already-open.
 --
 -- This is a place JEBOL answers what a real 3.22.5 does not, on purpose
--- (docs/standing.md). A real 3.22.5 on Linux refuses too, but
+-- (docs/project/standing.html). A real 3.22.5 on Linux refuses too, but
 -- as `expect-arg open`, an error about an argument nobody gave -- and it
 -- answers CLOSE and OPEN? the same way once the port is open, so the refusal
 -- is its Linux clipboard device turning every action away, not a check for
@@ -3606,7 +3606,7 @@ rule OpeningMidiConnectsTheDevices {
 -- the host is not asked again.
 --
 -- This is a place JEBOL answers what a real 3.22.5 does not, on purpose
--- (docs/standing.md). The C's `A_OPEN` asks the device to open
+-- (docs/project/standing.html). The C's `A_OPEN` asks the device to open
 -- whatever state the port is in, so a second OPEN connects again and the
 -- first connection is dropped without being closed -- a leak of a device the
 -- operator can see. The refusal comes after the grant is checked and before
@@ -5148,7 +5148,7 @@ rule AfterADiscardedHeaderTheNextWriteSuppliesIt {
 -- READ answers none until the algorithm is set again.
 --
 -- All of this is what a real 3.22.5 does, and JEBOL matches it, byte for
--- byte. docs/rebol-findings.md has the shapes.
+-- byte. docs/project/findings/cryptography.html has the shapes.
 rule CounterWithCbcMacIsOneMessageAWrite {
     when: EvaluateCall(write, target, octets)
     requires: names_a_cipher_port(target)
@@ -5527,7 +5527,7 @@ rule AWrittenImageCarriesNoPosition {
 -- where the block stands.
 --
 -- This is a place JEBOL answers what a real 3.22.5 does not, on purpose
--- (docs/standing.md). The C reads the block with
+-- (docs/project/standing.html). The C reads the block with
 -- `Tuples_To_RGBA` and then never steps past it, so the leftover check above
 -- fires on the block it has just used and `make image! [2x1 [1.1.1 2.2.2]]`
 -- is a malconstruct there, with every block, whatever it holds.
@@ -5881,7 +5881,7 @@ rule PartOnAnImageIsTheSizeOfTheRectangle {
 -- variable that holds how many things were given and leaves the rectangle's
 -- width and height at nought, so the copy returns before writing a pixel:
 -- `change/part target other 2` moves the position by two and changes no
--- colour. JEBOL copies it (owner's answer); docs/rebol-findings.md records
+-- colour. JEBOL copies it (owner's answer); docs/project/findings/images.html records
 -- it as R3's. ImageAsASeriesFromTheSourceTest covers it.
 rule PartAsACountOnAnImageWritesNothing {
     when: EvaluateCall(change, target, value, part)
@@ -6133,7 +6133,7 @@ rule AccessOsReadsTheProcessesIdentityFromTheHost {
 -- r3 on a POSIX machine calls setuid and answers permission-denied unless it
 -- runs as root. A JVM cannot change who it runs as, and changing it would
 -- change it for every interpreter the host holds, so JEBOL answers what r3
--- answers on a host without the call. Recorded in docs/rebol-findings.md.
+-- answers on a host without the call. Recorded in docs/project/findings/index.html.
 rule AccessOsCannotChangeWhoTheProcessRunsAs {
     when: EvaluateCall(access_os, field, given)
     requires: asked_for(set)
@@ -8237,7 +8237,7 @@ rule OpeningADirectoryThatIsNotThereIsRefused {
 -- is already-open. MAKE-DIR asks whether the directory is there before it
 -- creates, which is how it stays quiet about one that is.
 --
--- docs/rebol-findings.md finding 246 once said a real 3.22.5 answered this
+-- docs/project/findings/ports.html, finding 246, once said a real 3.22.5 answered this
 -- two ways on two identical runs. It does not: R3 runs a script in the
 -- script's own folder, so the second run found the first run's directory.
 rule CreatingADirectoryMakesItAndOpensThePort {
@@ -10118,7 +10118,7 @@ rule TrimTakesEverySeriesAndRefusesLater {
 -- much as 0 to 127, under every refinement and in SELECT.
 --
 -- This is a place JEBOL answers what a real 3.22.5 does not, on purpose
--- (docs/standing.md). `Find_Str_Char` gives up on any number
+-- (docs/project/standing.html). `Find_Str_Char` gives up on any number
 -- above 0x7F before it looks at a byte -- a guard written for text, where a
 -- larger number is not one byte -- so `find #{00FF} 255` is none there and
 -- so is `select #{FF01} 255`. A char needle and a binary needle already find
@@ -10818,7 +10818,7 @@ rule PrintReducesOnlyABlockThenFormsIt {
         -- is a real limit and six checkpoints in the molder stop early:
         -- `prin 'a/b` writes nothing and `prin make object! [a: 1 b: [2 3]]`
         -- writes "a: 1 b: [". JEBOL writes the whole FORM, as PRINT does, and
-        -- the difference is recorded in docs/rebol-findings.md.
+        -- the difference is recorded in docs/project/findings/index.html.
 }
 
 -- QUIT carrying none carries unset instead, whether the none came from
@@ -12601,7 +12601,7 @@ rule CheckRaisesOnASeriesCarryingAZero {
 -- language. A JEBOL vector holds numbers rather than bytes, so there is no
 -- corresponding walk, and inventing one would mean modelling the C's
 -- allocator to answer a question no script asks. A byte-exact CHECK over a
--- vector or an image is dropped (owner's answer), and docs/standing.md lists
+-- vector or an image is dropped (owner's answer), and docs/project/standing.html lists
 -- the difference.
 
 -- And it takes a series and nothing else: `val [series!]`.
@@ -18608,7 +18608,7 @@ rule ACornerOutsideBothImagesIsRefused {
 -- A rectangle reaching past the right or bottom edge is clipped to the edge.
 --
 -- This is a place JEBOL answers what a real 3.22.5 does not, on purpose
--- (docs/standing.md). The C subtracts the size a second time --
+-- (docs/project/standing.html). The C subtracts the size a second time --
 -- `wide = maxx - ofsx - wide` where clipping is `maxx - ofsx` -- so a
 -- rectangle one column too wide has a negative width, nothing is compared,
 -- and `image-diff/part i1 i2 0x0 1x3` on two two-by-two images answers
@@ -19859,7 +19859,7 @@ rule EntabTabsOnlyTheSpacesLeadingALine {
 -- Both work from the series' position to its tail. R3 passes its length from
 -- the position as if it were where to stop, so on a series walked into it
 -- loses the tail: `detab next "ab^-c"` is "b   ". Fixed on purpose
--- (docs/standing.md).
+-- (docs/project/standing.html).
 rule TabbingWorksFromThePositionToTheTail {
     when: EvaluateCall(detab_or_entab, text, stop)
     ensures: the_bytes_read = text.from_its_position_to_its_tail
@@ -19867,7 +19867,7 @@ rule TabbingWorksFromThePositionToTheTail {
 
 -- Leading spaces still pending at the end are written out as spaces. R3
 -- writes them only when another character follows, so `entab "  "` is ""
--- there. Fixed on purpose (docs/standing.md).
+-- there. Fixed on purpose (docs/project/standing.html).
 rule EntabKeepsSpacesPendingAtTheEnd {
     when: EvaluateCall(entab, text, stop)
     requires: text.ends_in_leading_spaces_short_of(stop)

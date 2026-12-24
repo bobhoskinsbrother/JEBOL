@@ -1350,7 +1350,7 @@ rule ARepeatIsNeverRetriedAtALowerCount {
 -- Resolved: the target is Rebol 3.22.1, the maintained fork, and not
 -- R3-Alpha. R3-Alpha's last commit was in July 2015. Where the two
 -- disagree the fork decides, which so far means only the splitting form
--- above. See docs/decisions.md item 10.
+-- above. See docs/project/decisions/foundations.html.
 
 -- Resolved against a real R3: two mistakes PARSE refuses that JEBOL used
 -- to let past in silence.

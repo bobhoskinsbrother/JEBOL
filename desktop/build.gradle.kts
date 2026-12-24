@@ -156,7 +156,7 @@ distributions {
             }
             from(core.file("docs")) {
                 into("docs")
-                include("*.html", "guide.css", "guide.js", "extensions/*.html")
+                exclude("project", "assets/project-menu.js")
             }
         }
     }

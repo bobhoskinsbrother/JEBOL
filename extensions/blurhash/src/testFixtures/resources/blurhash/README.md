@@ -18,7 +18,7 @@ same seed and the same linear congruential sequence: noise in all four bytes, a
 gradient, black, white, one colour with zero alpha, and a pattern of x and y.
 The bytes are in the order the C reads them -- the first three of each pixel
 taken as red, green and blue -- which is not the order a script writes them in;
-see `docs/blurhash-port.md`.
+see `docs/project/ports/blurhash.html`.
 
 A 0x0 picture divides by zero and every factor is NaN. It still encodes, to
 `K0TSUA~q~q~q~q~q~q~q~q` at 3x3, because the C's `fmaxf` and `fminf` drop a

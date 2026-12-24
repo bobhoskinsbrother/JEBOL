@@ -188,7 +188,7 @@ database still leaves it on disk, and a second handle on the same file sees it.
 
 ## Where JEBOL differs
 
-`docs/sqlite-port.md` lists every answer JEBOL gives that Rebol-SQLite's C does
+`docs/project/ports/sqlite.html` lists every answer JEBOL gives that Rebol-SQLite's C does
 not, with why. In short: JEBOL asks SECURE, where the C never does; a zero-length
 blob is `#{}`, where the C crashes or repeats another column; `last-insert-id` on
 a closed database is 0, where the C crashes; and `info` reports the SQLite the
@@ -197,5 +197,5 @@ engine runs, 3.54.1, while the module keeps its version, 3.46.0.0.
 ## Licences
 
 Rebol-SQLite is MIT, and its scheme is carried here with three edits that
-`docs/sqlite-port.md` lists. sqlite4j, Endive and ZeroFS are Apache-2.0.
+`docs/project/ports/sqlite.html` lists. sqlite4j, Endive and ZeroFS are Apache-2.0.
 SQLite is in the public domain.

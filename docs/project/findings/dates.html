@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dates and times · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Dates and times</h1>
+
+<h2 id="finding-4">4. A time raises for an unknown path part; a date answers none</h2>
+
+<pre class="language-rebol">d: now/date
+t: now/time
+e: try [d/nonsense]
+print ["date -&gt;" either error? e [ajoin ["error " e/id]] [mold e]]
+; date -&gt; _
+
+f: try [t/nonsense]
+print ["time -&gt;" either error? f [ajoin ["error " f/id]] [mold f]]
+; time -&gt; error invalid-path</pre>
+
+<p>Same shape of expression, same kind of mistake by the caller, two different
+answers: the date shrugs and the time raises <code>invalid-path</code>. We wrote it as
+one rule and it cost four assertions in Rebol's own suite before we
+noticed.</p>
+
+<h2 id="finding-21">21. A date is stored in UTC, and the zone is only kept for writing it back</h2>
+
+<p><code>20-Sep-2021/12:00+2:00</code> prints as it was text and its time and zone read
+back as they were text. <code>/utc</code> is the one that gives the game away:</p>
+
+<pre class="language-rebol">d: 20-Sep-2021/12:00+2:00
+probe reduce [d/time d/zone d/utc]
+; [12:00 2:00 20-Sep-2021/10:00]</pre>
+
+<p>The stored time is the 10:00, not the 12:00. <code>Emit_Date</code> calls
+<code>Adjust_Date_Zone(value, FALSE)</code> before it writes anything out, and the path
+accessor calls it the other way round after it reads, so the zone is added on
+at both edges and the middle of the interpreter never sees it.</p>
+
+<p>That is what makes two dates with different zones compare as one moment.
+<code>Cmp_Date</code> compares the stored times as they are, with no mention of a zone
+anywhere in it, and gets the right answer because the zone has already been
+taken off:</p>
+
+<pre class="language-rebol">probe 20-Sep-2021/12:00+2:00 = 20-Sep-2021/10:00     ; true
+probe 20-Sep-2021/12:00+2:00 == 20-Sep-2021/10:00    ; false</pre>
+
+<p><code>==</code> says false on the same pair, because strict equality reads
+<code>VAL_DATE(a).bits</code>, and the zone is packed into those bits alongside the year,
+month and day. So <code>=</code> asks which moment and <code>==</code> asks which writing of it, and
+a date that never carried a zone is a date whose zone is zero: there is no
+third state, which is why <code>20-Sep-2021/12:00 == 20-Sep-2021/12:00+0:00</code> is
+true.</p>
+
+<p>Subtraction is a third answer again, and does not agree with either. <code>-</code>
+between two dates is <code>Diff_Date</code>, which counts whole days and never looks at
+the time at all:</p>
+
+<pre class="language-rebol">probe 1-Jan-2000/23:00 - 1-Jan-2000/1:00   ; 0
+probe 1-Jan-2000/23:00 &lt; 2-Jan-2000/1:00   ; true
+probe 2-Jan-2000/1:00  - 1-Jan-2000/23:00  ; 1</pre>
+
+<p>Two hours apart is a difference of zero and a comparison of less-than, and
+those are both right: one is counting days and the other is ordering instants.</p>
+
+<p>JEBOL keeps the text time and the zone beside it instead, which is the same
+information stored the other way round. Everything above still has to hold, so
+<code>DateValue.moment</code> takes the zone off at the point of comparison rather than at
+the point of reading, and <code>Comparison.compareForSorting</code> orders on that.</p>
+
+<p>The binary dialect is where storing it the other way round costs something. The
+MS-DOS date and clock are sixteen bits each with no room for an offset, so
+<code>u-bincode.c</code> reads the year, month, day and time straight out of the struct --
+and that struct already holds UTC, so the offset resolves itself with nothing
+text to do it:</p>
+
+<pre class="language-rebol">b: binary 8  binary/write b [msdos-datetime 14-Mar-2019/00:33:18+1:00]
+probe binary/read b 'MSDOS-DATETIME     ; 13-Mar-2019/23:33:18</pre>
+
+<p>Half past midnight an hour ahead goes in as half past eleven the evening
+before, day included. JEBOL has to ask for that explicitly, which is what
+<code>DateValue.asStoredInUtc</code> is for, and any other reader of the raw fields has to
+do the same. It is also the right answer for the format: a ZIP text in
+Berlin and a ZIP text in London at the same moment carry the same two bytes.</p>
+
+<p>Two things about those fields bite either way. The year counts from 1980 in
+seven bits, so it wraps at both ends rather than raising -- 1979 is 127 and
+2108 is nought -- and the offset alone can reach below the epoch, since half
+past midnight on the first day of 1980 an hour ahead is the last evening of
+1979. And <code>MSDOS-DATETIME</code> given a bare time is accepted by the C and then
+reads a year, a month and a day out of a struct holding a time, so what it
+writes is whatever those bits happened to be. JEBOL refuses it; there is
+nothing there worth copying and REBOL's own suite never asks for it.</p>
+
+<h2 id="finding-22">22. Three units wear the same plus sign beside a date</h2>
+
+<p>Adding a number to a date is days. Adding a <em>decimal</em> to the same date is a
+fraction of a day, so the two spellings of what looks like one number mean
+different things:</p>
+
+<pre class="language-rebol">probe 20-Sep-2021/12:00 + 1     ; 21-Sep-2021/12:00 -- one day on, same clock
+probe 20-Sep-2021/12:00 + 1.0   ; 21-Sep-2021/12:00 -- the same, by coincidence
+probe 20-Sep-2021/12:00 + 1.9   ; 22-Sep-2021/9:36  -- one day and 21.6 hours</pre>
+
+<p><code>1.9</code> does not round to two days and it does not truncate to one. It is a
+duration, and <code>T_Date</code> reaches it through its own arm: <code>secs += (REBI64)(dec * TIME_IN_DAY)</code>, where the integer arm two lines above says <code>day += num</code>. The
+third unit is a time, which is also a duration and carries into the day when it
+runs past midnight:</p>
+
+<pre class="language-rebol">probe 20-Sep-2021/23:00 + 2:00  ; 21-Sep-2021/1:00
+probe 20-Sep-2021 + 1:00        ; 20-Sep-2021/1:00 -- a bare day gains a clock</pre>
+
+<p>That last one is <code>if (secs == NO_TIME) secs = 0</code> running before the addition,
+so a date with no time is treated as its midnight and comes back carrying a
+time it did not have.</p>
+
+<p>Every one of these arms ends at <code>Normalize_Date(day, month, year, tz)</code>, and the
+<code>tz</code> is the one read off the original value at the top of the function. So the
+zone survives all three, and so does the clock wherever the arm did not
+deliberately move it.</p>
+
+<p>Subtraction between two dates is a fourth thing again and is covered in entry
+21: it counts whole days and never looks at the clock.</p>
+
+<h2 id="finding-41">41. A time is a signed count of nanoseconds, and going through a double loses it</h2>
+
+<p>A bare number meeting a time is <strong>seconds</strong> - not minutes and not hours. Scaling is
+the exception: <code>1:00 * 2</code> doubles the duration rather than adding two seconds,
+because there is nothing else multiplying by a count could mean. A time may be
+negative; it is a duration rather than a clock reading, so there is no floor at
+midnight.</p>
+
+<p>The C adds two times as sixty-four bit integers. Going through a double loses the
+low digits of any duration past about a hundred days, because a double holds
+fifteen or so significant figures and a duration that long needs nineteen - so
+<code>-1.0 + -596523:14:07.999999999</code> comes back rounded to the second with the nine
+nines gone. The other side is turned into nanoseconds <em>before</em> the sum, which is
+the C's own order: <code>(i64)(dec * SEC_SEC)</code> first, then an integer add.</p>
+
+<p>The same applies to TO TIME!. Nine thousand million seconds is a nineteen-digit
+count of nanoseconds - fine for an integer, five digits past what a double holds,
+which had been answering two and a half thousand hours plus half a microsecond
+nobody asked for. A fractional number is <strong>rounded</strong>, not truncated.</p>
+
+<p><strong>Overflow is refused, not clamped.</strong> <code>Add_Max</code> traps for a time -
+<code>if (type) Trap1(RE_TYPE_LIMIT, ...)</code> - and only clamps where the caller passed no
+type to name. Clamping instead answers the biggest time there is for every number
+above it, so a calculation that went wrong by a factor of a thousand comes back
+looking like an answer; and for a negative one it comes back as <code>--2562047:-47:-16</code>,
+which is not a time at all.</p>
+
+<p>The two limits are different numbers. TO TIME! bounds a count of whole <em>seconds</em>;
+arithmetic bounds whole <em>hours</em> (<code>MAX_HOUR * HR_SEC</code>, rounding down to 2,562,047
+hours). So a duration can be made that arithmetic will then refuse to add to.</p>
+
+<p><strong>A number on the left agrees on less than it looks.</strong> The C dispatches on the left,
+so those are the integer and decimal handlers, not the time one. Adding works either
+way and so does multiplying. Subtracting works from a whole number and not from a
+fraction. Dividing works from neither - there is no reading of "two divided by ten
+hours" that answers a duration.</p>
+
+<h2 id="finding-42">42. Time and money meet each other as an hourly rate, and only for two operations</h2>
+
+<p><strong>Dividing two durations changes the datatype.</strong> Adding, subtracting and the
+remainder of two durations give a duration; dividing answers how many times the
+second goes into the first, which is a plain number the C sets explicitly -
+<code>VAL_SET(DS_RETURN, REB_DECIMAL)</code>. Multiplying two durations means nothing and is
+refused.</p>
+
+<p><strong>A time against a money is an hourly rate.</strong> The time counts as <em>hours</em> -
+<code>secs * NANO / 3600.0</code> - so an hour and a half at five pounds an hour is seven
+pounds fifty, and a hundred pounds over four hours is twenty-five an hour. Reading
+it as seconds gives <code>$5 * 1:30:0</code> = <code>$27000</code>: a wage calculation wrong by a factor
+of 3600, and wrong quietly. Adding a duration to an amount of money means nothing
+and is refused rather than widened.</p>
+
+<p><strong>A time against a percentage is multiplication only</strong>, and the C says why in a
+comment of its own: "support for actions like A_ADD does not make sense, so only
+MULTIPLY is supported". Half of ten hours is five hours; ten hours plus fifty per
+cent of nothing in particular is not a question with an answer.</p>
+
+<p><strong>Money arithmetic always answers money.</strong> <code>REBTYPE(Money)</code> widens the right side
+and does the sum in <code>deci</code>; there is no branch out of the switch that changes the
+datatype. <code>$4 / $4</code> is <code>$1</code>, not the plain <code>1</code> the division suggests. Four
+datatypes widen - integer, decimal, percent, money - and a time is the special
+case, taken by multiplication and refused by the other four
+(<code>IS_TIME(arg) &amp;&amp; action == A_MULTIPLY</code>).</p>
+
+<h2 id="finding-43">43. A date's right-hand side names three different units</h2>
+
+<p>A <strong>whole number</strong> is days and moves the calendar alone, so the clock and the zone
+come through untouched. A <strong>time</strong> is a duration and moves the clock, carrying into
+the day when it runs past midnight. A <strong>decimal</strong> is a fraction of a day and moves
+the clock as well - which is why <code>20-Sep-2021/12:00 + 1.9</code> lands two days later at
+9:36 rather than one day later at noon.</p>
+
+<p>The C reaches each through a separate <code>type ==</code> arm and ends every one at
+<code>Normalize_Date(day, month, year, tz)</code> with the <code>tz</code> it read off the original.
+Losing the time and the zone turns <code>+ 1</code> into a bare day; reading a time as a count
+of days puts <code>20-Sep-2021 + 1:00</code> five years out.</p>
+
+<p>A date with no time counts as its midnight and comes back carrying one -
+<code>if (secs == NO_TIME) secs = 0</code> - so adding an hour to a bare day gives
+<code>20-Sep-2021/1:00</code> rather than the day back unchanged.</p>
+
+<p><strong>Subtracting two dates answers a whole number</strong>, because the difference of two
+moments is a span. <code>Diff_Date</code> counts days and never looks at the clock, so two
+dates two hours apart differ by nothing at all.</p>
+
+<p><strong>DIFFERENCE on two dates is the odd one in the set operations</strong> - not about
+membership at all. It reads the other way round from subtraction
+(<code>difference 1-Jan 2-Jan</code> is minus a day where <code>2-Jan - 1-Jan</code> is one) and it
+answers a <code>time!</code> rather than a count of days.</p>
+
+<h2 id="finding-79">79. A date's first number is the year when it is over ninety-nine</h2>
+
+<p><code>make date! [2000 1 1]</code> and <code>make date! [1 1 2000]</code> are the same day and neither is
+ambiguous. <code>MT_Date</code> reads day, month, year - except for that rule.</p>
+
+<p><strong>A date will not take the twenty-fourth hour even though a <code>time!</code> will.</strong>
+<code>if (hour &gt; 23 || minute &gt;= 60 || second &gt;= 60.0) return FALSE;</code>. That is the whole
+difference between <code>make time! [24 0 0]</code>, a day's worth of hours, and
+<code>make date! [2000 2 1 24 0 0]</code>, which is no date at all. The seconds may be
+fractional; the other two may not.</p>
+
+<p>A block may hold <strong>two</strong> times, and the second is the zone rather than another clock.
+Anything left after it is a refusal - <code>if (!IS_END(arg)) return FALSE;</code> - because a
+part the grammar cannot account for is not something to step over.</p>
+
+<p><strong>A time block's hours carry the sign for the whole span</strong>, so <code>[-1 30 0]</code> is minus
+an hour and a half rather than an hour less thirty minutes.</p>
+
+<p><strong>A Unix timestamp is decoded in microseconds, and the C's comment says why</strong>: a
+decimal count of seconds multiplied out to nanoseconds does not land where it should.
+The remainder is scaled back up, so the time is exact to a microsecond and zero below
+that. The zone is zero - a timestamp names an instant and not a place.</p>
+
+<h2 id="finding-115">115. <code>12:34.5</code> is twelve minutes, and <code>12:34</code> is twelve hours</h2>
+
+<p><code>Scan_Time</code> lists four shapes:</p>
+
+<pre>//    HH:MM       as part1:part2
+//    HH:MM:SS    as part1:part2:part3
+//    HH:MM:SS.DD as part1:part2:part3.part4
+//    MM:SS.DD    as part1:part2.part4</pre>
+
+<p>A two-part time <strong>with a fraction</strong> is the last of those: <code>12:34.5</code> is twelve <em>minutes</em>
+and 34.5 seconds.</p>
+
+<p><strong>A percent is a decimal with a <code>%</code> after it, exponent included.</strong> Rebol scans the
+number and then looks at what follows, so anything that reads as a decimal reads as a
+percent. Spelling the number out instead leaves the exponent off, and <code>1e18%</code> is
+refused while <code>1e18</code> and <code>50%</code> are both fine - line 18 of Rebol's own
+percent-test.r3, hiding the other thirty-four assertions in the file.</p>
+
+<p><strong><code>-$1</code> is one value</strong>, not the word <code>-</code> followed by money, and the sign has to be
+noticed before the lexeme reader runs because the dollar sign ends a lexeme. A money
+failure names the token kind in ARG1 and its <em>text</em> in ARG2, and Rebol's money group
+compares the second: <code>e/arg2 = "$1*$2"</code>. All four spellings it asserts are a money
+literal run into an operator with no space, each one token as far as the reader is
+concerned and none of them a number.</p>
+
+<p><strong><code>%2h</code> is not a file.</strong> <code>Scan_Hex2</code> wants exactly two digits, and anything else is a
+failure rather than a literal percent sign.</p>
+
+<h2 id="finding-119">119. A date's order is decided by digit count, not by what the numbers could mean</h2>
+
+<p><code>if (size &gt;= 4) year = num; else if (size) day = num;</code>. So <code>2000-01-01</code> is the first
+of January and <code>1-1-2000</code> is as well. The <strong>last</strong> part is read by digit count too:
+three or more digits is the year as text, which makes <code>1-Feb-0003</code> the year three
+rather than 2003. Two digits or fewer is a shorthand the C resolves against the year it
+is <em>running in</em>, keeping inside fifty years either way - so the century a bare <code>96</code>
+means is not a constant and cannot be text as one.</p>
+
+<p><strong>A date's time must be a clock of the day.</strong> A time on its own may be any length -
+<code>30:00</code> is thirty hours and a perfectly good duration - but <code>3-Jan-2010/30:00</code> and
+<code>3-Jan-2010/-10:00</code> are invalid lexemes.</p>
+
+<p><strong>An offset text without a time gives midnight and a zone of zero.</strong>
+<code>1-Jan-2000+2:00</code> molds as <code>1-Jan-2000/0:00</code> and reads its zone as 0:00 - the offset is
+consumed and not kept, because there is nothing yet to offset when it arrives.</p>
+
+<p><strong>A zone is stored in quarter-hours, so a minute that is not one is lost, not refused.</strong>
+<code>+20</code> is twenty minutes past the hour and comes back as <code>0:15</code>; <code>+5</code> comes back as
+nothing at all. And the ceiling is on the <strong>digits</strong> rather than on the offset they
+mean: anything above 1500 is refused, so <code>+1545</code> is an invalid lexeme although
+<code>+15:45</code> text with its colon is a real zone. Two spellings, two limits.</p>
+
+<p><strong>A fraction of zero does not make a two-part time minutes and seconds.</strong>
+<code>if (part3 &gt;= 0 || part4 &lt; 0)</code> chooses HH:MM, and <code>Grab_Int_Scale</code> is followed by
+<code>if (part4 == 0) part4 = -1;</code> - so <code>12:34.0</code> is twelve hours and thirty-four minutes.</p>
+
+<h2 id="finding-121">121. A colonless offset rounds and a colonned one refuses</h2>
+
+<p>Where <code>+20</code> is lost down to <code>0:15</code>, <code>+5:50</code> is an <strong>invalid lexeme</strong> rather than five
+and three quarters - because a caller who wrote the minutes out meant them. The
+furthest either way is 15:45, which is what seven signed bits of quarter-hours reach.</p>
+
+<p><strong><code>_</code> is how none is text</strong>, so it is not a word and cannot take a sigil: <code>'_</code>, <code>:_</code>
+and <code>_:</code> are each a mistake rather than a quoted, read or assigned none. A real R3
+reports them as invalid and names <em>which of the three</em> was being read.</p>
+
+<p><strong>A sign and a colon make a token a time</strong>, so <code>--1:23</code> is a malformed time rather than
+the word it looks like - <code>Scan_Time</code> calls it a hole in its own comment:
+<code>if (*cp == '-' || *cp == '+') return 0; // small hole: --1:23</code>.</p>
+
+<p><strong>A carriage return followed by a line feed ends one line, and the line feed is the
+character that ends it</strong> - <code>LEX_DELIMIT_RETURN</code> steps over the line feed with
+<code>if (cp[1] == LF) cp++</code> before letting the count rise once. The order matters only one
+way round: a line feed followed by a carriage return is <strong>two</strong> lines, because only the
+return looks ahead for a partner.</p>
+
+<p><strong>A syntax error carries three fields from three places.</strong> <code>Scan_Error</code> fills ARG1 with
+the token <em>kind</em> ("word-lit", "tag", "end-of-script"), ARG2 with the token's own
+<em>text</em>, and NEAR with the whole <em>line</em> it sat on. A script catching one reads those
+rather than the message, and Rebol's own suite asserts on them - the money group
+compares ARG2. NEAR is the whole line rather than the offending token, because that is
+what a person reading the error needs: <code>(line 2) 1d</code> says where to look.</p>
+
+<h2 id="finding-125">125. <code>t/100</code> is nothing and <code>t/hours</code> is a mistake</h2>
+
+<p><code>PD_Time</code> takes the two kinds of selector down different roads and they end
+differently. A <strong>word</strong> that is not one of the three parts is <code>PE_BAD_SELECT</code>, which
+reads as <code>invalid-path</code>; a <strong>number</strong> outside the three is <code>PE_NONE</code>, which reads as
+none. A time's seconds are a whole number only while they are whole - once there is a
+fraction the answer is a decimal.</p>
+
+<p><strong>Writing a tuple's octet is the one place a value out of range gets in.</strong> The set
+branch of <code>PD_Tuple</code> clamps rather than refusing, so writing 300 stores 255 and writing
+-10 stores 0 - every other way of building a tuple refuses the same numbers. Writing
+past the end <strong>lengthens</strong> the tuple, and the octets skipped over were already zeros,
+so setting the fifth octet of <code>1.2.3</code> gives <code>1.2.3.0.5</code>. Writing NONE cuts the tuple
+short at that position and zeros what followed - the only way to shorten one.</p>
+
+<p><strong>Writing a byte elsewhere refuses twice and on purpose.</strong> A number too big is
+<code>Trap_Range</code> - out of range. A negative one never reaches that line, fails the check
+above it, and comes back <code>PE_BAD_SET</code> - the value is the wrong <em>thing for the place</em>
+rather than a byte that is too large.</p>
+
+<h2 id="finding-131">131. MS-DOS packed a clock into sixteen bits, and ZIP still carries it</h2>
+
+<p>Five bits of hour, six of minute, five of seconds - which is why the seconds are
+<strong>halved</strong>: thirty-two values have to cover sixty. The format has a two-second
+resolution, so 21:23:55 comes back as 21:23:54.</p>
+
+<p>The date is seven bits of year counted from <strong>1980</strong>, four of month, five of day. That
+is the whole of why a ZIP text before 1980 cannot say so, and why 2107 is the last
+year with a spelling of its own - 2108 is text the same as 1980, and there is
+nowhere else for the eighth bit to go.</p>
+
+<p>Neither field has room for an offset, so <strong>a date carrying one is text as the
+instant it names</strong>: half past midnight an hour ahead goes in as half past eleven the
+evening before, day included. Rebol gets there without a line in the dialect because it
+stores a date in UTC already.</p>
+
+<p><code>ENCODEDU32</code> differs from <code>ENCODEDU64</code> in one line - <code>ASSERT_U32_RANGE(next)</code> then
+<code>u = (u64)VAL_UNT32(next)</code> - and the range is <strong>symmetric about nought</strong> rather than a
+32-bit word's, because the second half of the check is against <code>(i64)0xFFFFFFFF00000001</code>,
+which is -4294967295. So -1 is the largest number the code can carry and -4294967295 is
+one.</p>
+
+<h2 id="finding-148">148. A date has fourteen parts, and three of them are not the datatype you would guess</h2>
+
+<p><code>PD_Date</code> in <code>t-date.c</code>. Fourteen names, and a number names one of them by position:
+<code>sym = SYM_YEAR + Int32(arg) - 1</code>, checked against <code>SYM_YEAR .. SYM_JULIAN</code>. The order is
+year, month, day, time, date, zone, hour, minute, second, weekday, yearday, timezone, utc,
+julian. <strong><code>week</code> and <code>isoweek</code> sit between YEARDAY and TIMEZONE in <code>words.reb</code> and are
+commented out there</strong>, so they take no positions and the numbering runs straight past them.</p>
+
+<p><strong>SECOND is a whole number until there is a fraction, and then it is a decimal</strong>:
+<code>if (time.n == 0) num = time.s; else SET_DECIMAL(val, (REBDEC)time.s + (time.n * NANO));</code>.
+Code comparing it against a whole number is right until the first fractional second reaches
+it. (The same is true of a time's own seconds - entry <a href="dates.html#finding-125">125</a>.)</p>
+
+<p><strong>JULIAN is always a decimal and it counts from noon.</strong> <code>Gregorian_To_Julian_Date</code> gives a
+date carrying no time twelve hours before it starts -
+<code>if (secs == NO_TIME) { time.h = 12; // Julian date is counted from noon }</code> - and the
+conversion then adds twelve again, so a bare day comes out a whole number. Where there <strong>is</strong>
+a time it is converted to universal time first, so the answer moves with the offset while
+the date part of the same value does not.</p>
+
+<p><strong>Every clock part of a date that carries no time reads as none rather than zero</strong>, because
+a day names no instant to read a clock off. And <code>return (val) ? PE_BAD_SELECT : PE_NONE;</code> -
+<strong>a read answers none and only a write refuses</strong>, so asking a date for a part it may not have
+is an ordinary question.</p>
+
+<h2 id="finding-149">149. ZONE and TIMEZONE name the same offset and mean opposite things</h2>
+
+<p>A date is a value and not a series, so <code>d/zone: 2</code> replaces what the word holds rather than
+changing a date in place.</p>
+
+<p><strong>ZONE keeps the clock and changes what it is an offset from.</strong> <code>1-Jan-2000</code> becomes
+<code>1-Jan-2000/0:00+2:00</code> - midnight, in a place two hours ahead.</p>
+
+<p><strong>TIMEZONE keeps the instant and moves the clock to suit.</strong> The same date read in a place
+four hours ahead is <code>1-Jan-2000/2:00+4:00</code>. It moves the clock by the <strong>difference</strong> between
+the offsets, so the two agree only where that difference is nothing - setting the offset a
+date already has. On a date with no offset they still differ, because going from none to two
+hours is a change of two.</p>
+
+<p><strong>A number naming an offset has always meant hours</strong>: <code>d/zone: 2</code> is two hours and
+<code>d/zone: 2:30</code> is two and a half. <strong>The ceiling is fifteen hours and three quarters either
+way</strong>, which is what seven signed bits of quarter-hours reach and the same ceiling the lexer
+applies to a text offset - so <code>d/timezone: 16</code> is <code>out-of-range</code> rather than wrapping
+round to the other side of the world.</p>
+
+<p><strong>Writing a clock part to a bare date starts the clock rather than refusing</strong>:
+<code>if (secs == NO_TIME &amp;&amp; ((sym &gt;= SYM_HOUR &amp;&amp; sym &lt;= SYM_SECOND) || sym == SYM_TIME || sym == SYM_ZONE)) { time.h = 0; ... }</code>, so <code>d/hour: 2</code> on a bare date makes it two in the
+morning.</p>
+
+<p><strong><code>d/time: none</code> takes the zone away with it</strong> - <code>if (IS_NONE(val)) { secs = NO_TIME; tz = 0; }</code></p>
+
+<ul>
+<li>a date without a clock naming no instant to offset. <strong><code>d/utc:</code> takes the whole date and
+calls its zone nothing</strong>, and <strong><code>d/date:</code> takes the day from another date and keeps this
+one's clock</strong>.</li>
+</ul>
+<p><strong>A month or a day outside its range rolls into the next one</strong> rather than failing, which is
+<code>Normalize_Time</code> and <code>Date_Of_Days</code> running over the numbers the C has just text - so
+<code>d/month: 13</code> is January of the year after.</p>
+
+<p><strong>A part that exists but cannot be text is <code>bad-field-set</code>; a word that is no part at all
+is <code>invalid-path</code>.</strong> Two errors because they are two different mistakes - one is asking for
+something impossible, the other is a typo.</p>
+
+<h2 id="finding-193">193. MAKE TIME! from a string is a scanner of its own, and it takes a leading sign</h2>
+
+<p><strong><code>Make_Time</code> hands a string straight to <code>Scan_Time</code></strong>, the same function the
+reader calls for a time text in source, and the C's own comment lists what
+it takes:</p>
+
+<pre>HH:MM       as part1:part2
+HH:MM:SS    as part1:part2:part3
+HH:MM:SS.DD as part1:part2:part3.part4
+MM:SS.DD    as part1:part2.part4</pre>
+
+<p>So a two-part time <strong>with a fraction</strong> is minutes and seconds:
+<code>to time! "12:34.5"</code> is <code>0:12:34.5</code> where <code>to time! "12:34"</code> is twelve hours.
+A fraction may be text with a comma. An AM or PM suffix moves the hour, with
+<code>12:00AM</code> midnight and <code>12:00PM</code> noon, and an hour above twelve with a suffix
+is refused.</p>
+
+<p><strong>A leading sign is read before any of that, and the plus is accepted rather
+than merely tolerated</strong>: <code>if (*cp == '-') {cp++; neg = TRUE;} else if (*cp == '+') cp++</code>. Two signs in a row is a mistake, which the C says in a comment
+beside the line that refuses it -- <code>// small hole: --1:23</code>.</p>
+
+<p>That is not a corner. A PDF date carries its offset as <code>+02'00'</code>, and Rebol's
+own PDF codec turns it into a zone with <code>to time! rejoin [z hour ":" minute]</code>,
+sign still on the front. A MAKE that refuses the plus loses the whole object
+the date was in -- here, the document information dictionary of every PDF whose
+dates live in a compressed object stream.</p>
+
+<p><strong>The string is qualified before the scanner sees it</strong>, by <code>Qualify_String</code>
+with a maximum of thirty characters and no UTF-8 allowed, and its three checks
+each have an error id of their own rather than a general refusal. Space and tab
+are the only whitespace it steps over -- <code>IS_LEX_SPACE</code> and <code>IS_SPACE</code> are both
+that pair and nothing else -- so a leading newline is not skipped and
+<code>to time! "^/2:00"</code> is bad-make-arg, while <code>to time! "2:00^/x"</code> is 2:00 because
+the newline never ends the run and the scanner ignores what it has not reached.</p>
+
+<pre>&gt;&gt; to time! "2:00 am"
+** Script error: invalid-chars     ; a second run after the content
+&gt;&gt; to time! "   "
+** Script error: too-short
+&gt;&gt; to time! (30 characters or fewer)   -- fine; thirty-one is too-long</pre>
+
+<p><strong>And nothing guards the arithmetic once the parts are read.</strong> The hour is
+checked against <code>MAX_HOUR</code>, which is <code>MAX_SECONDS / 3600</code> or 2562047, and the
+minutes and seconds are then added to it in signed sixty-four bit nanoseconds
+with no check at all:</p>
+
+<pre>&gt;&gt; to time! "2562047:00"
+== 2562047:00
+&gt;&gt; to time! "2562047:59:59"
+== -2562047:34:34.709551616</pre>
+
+<p>Reproduced rather than corrected, because the same arithmetic in the same width
+gives it for nothing and it is what a script comparing against a real Rebol
+gets.</p>
+
+<p><strong>The block arm is its own small dialect</strong>: up to three numbers fill from the
+left, only the last of which may be fractional and only the first of which may
+be negative, with every prefix sum checked against the widest time as it is
+built. <code>to time! [1]</code> is one hour; <code>to time! [1 -2 3]</code> is refused.</p>
+
+<h2 id="finding-202">202. A date's parts are text by the same numbers they are read by</h2>
+
+<p><code>sym = SYM_YEAR + Int32(arg) - 1</code> runs in <code>PD_Date</code> before the read and the
+write arms part company, so <code>d/1: 2020</code> is <code>d/year: 2020</code> and a number past
+fourteen is invalid-path on both sides. Reading by number worked here and
+writing by number did not, which is the sort of half that nothing notices until
+a caller loops over the parts -- and Rebol's own date-test does exactly that:
+<code>repeat i 15 [try [d/:i: i]]</code>, then asserts on the date that comes out.</p>
+
+<p><strong>Three parts take a value that is not a number, and each takes one kind:</strong></p>
+
+<pre>d/utc: 27-Nov-2020/18:15:57+1:00   -&gt; 27-Nov-2020/17:15:57
+d/julian: 2415020.5                -&gt; 1-Jan-1900/0:00
+d/date: 5-May-2005                 -&gt; the day, and its offset with it</pre>
+
+<p>UTC takes a date and leaves the instant it names with no offset at all, which
+is the same moment text the other way. JULIAN takes a decimal and nothing
+else -- <code>if (!IS_DECIMAL(val)) return PE_BAD_SET_TYPE;</code> -- and a count outside
+what <code>Normalize_Date</code> accepts is type-limit rather than a date in the year
+minus four thousand. DATE assigns the whole packed date field, <code>date = VAL_DATE(val)</code>, and the offset is <em>in</em> that field, so writing a bare day into a
+date that had an offset leaves it with none.</p>
+
+<p><strong>WEEKDAY can be read and not text, and the refusal has an id of its own.</strong>
+It falls to <code>default: return PE_BAD_SET;</code> where the parts that refuse a
+datatype answer PE_BAD_SET_TYPE, so a script can tell "this part is not
+writable" from "this part will not take that".</p>
+
+<h2 id="finding-203">203. Subtracting a date from something that is not a date is refused</h2>
+
+<pre>if (action == A_SUBTRACT) {
+    if (!IS_DATE(val)) Trap_Math_Args(VAL_TYPE(val), A_SUBTRACT);
+    num = Diff_Date(date, VAL_DATE(arg));
+}</pre>
+
+<p>The only subtraction a date on the right takes part in is one where the left is
+a date too, and the answer is the number of days between them. A date on the
+<em>left</em> is a different question and takes an integer, a decimal, a time or a
+date. So <code>1-Jan-2000 - 0</code> is a date and <code>0 - 1-Jan-2000</code> is not a number of
+days in the other direction; it is not-related, naming the datatype that was on
+the left.</p>
+
+<p>Subtraction is not symmetric here because the two sides mean different things:
+a date minus a count is a date, and a count minus a date is nothing.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

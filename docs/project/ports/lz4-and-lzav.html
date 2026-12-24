@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The LZ4 and LZAV ports · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The LZ4 and LZAV ports</h1>
+
+<p>LZ4 1.10 (<code>rebol3-source/src/core/lz4/lz4.c</code> and <code>lz4hc.c</code>) and LZAV 5.5
+(<code>rebol3-source/src/include/sys-lzav.h</code>), as Rebol wires them into
+<code>u-compress.c</code>. This note carries what the code cannot: what Rebol's use of each
+needs, where a plausible simplification changes the bytes or the verdict, and how
+the port was checked.</p>
+
+<p>Both are byte-exact against the C. Every compressed stream either writes is the
+one a real 3.22.5 writes, and every stream either reads -- broken ones included --
+is accepted or refused as the C accepts or refuses it, with the same answer or, for
+LZAV, the same error code.</p>
+
+<h2 id="what-rebol-s-use-of-them-needs">What Rebol's use of them needs</h2>
+
+<p><strong>Both write a bare block.</strong> No frame, no header, no length: LZ4's block format and
+LZAV's raw format. Neither stream says where its answer ends, which is why neither
+is an inverse on its own and the spec says so (<code>LzavReadsBackOnlyGivenItsSize</code>,
+<code>Lz4ReadsBackWhateverFitsItsRoom</code>).</p>
+
+<p><strong>LZ4 always goes through the HC compressor.</strong> <code>CompressLz4</code> calls
+<code>LZ4_compress_HC</code> at <code>MAX(1, MIN(12, (int)level))</code>, so the fast <code>LZ4_compress_default</code>
+is never reached. Level one and level two are the same compressor (<code>lz4mid</code>), three
+to nine are the hash chain with 4 to 256 attempts, and ten to twelve the optimal
+parser. Nobody asking is <code>UNKNOWN</code>, all ones, which the <code>(int)</code> makes minus one and
+the clamp makes level one -- the fastest, where every other method's default is
+somewhere in the middle or at the top.</p>
+
+<p><strong>LZAV takes no level at all.</strong> <code>CompressLzav</code> calls <code>lzav_compress_default</code>, which
+picks its minimal reference length from the input alone: five octets below 256 KB
+and six from there up. <code>compress/level x 'lzav 9</code> is <code>compress x 'lzav</code>.</p>
+
+<p><strong>LZ4 decodes into room, and the room is Rebol's, not the caller's.</strong>
+<code>DecompressLz4</code> makes a binary of /SIZE -- or three times the compressed length --
+and hands <code>LZ4_decompress_safe</code> the series' <code>SERIES_REST</code>, which is the size of the
+memory pool the series came from. So <code>decompress/size x 'lz4 3</code> on six octets
+answers all six: the smallest pool is eight. <code>SeriesRoom</code> is that pool table, read
+off <code>m-pools.c</code> and checked on r3-head by finding the longest literal run each size
+admits:</p>
+
+<table>
+<thead>
+<tr>
+<th>octets asked for, plus one for the terminator</th>
+<th>room</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>up to 8</td>
+<td>8</td>
+</tr>
+<tr>
+<td>up to 512</td>
+<td>the next multiple of 32</td>
+</tr>
+<tr>
+<td>up to 960</td>
+<td>640, 768, 896 or 960</td>
+</tr>
+<tr>
+<td>up to 4096</td>
+<td>the next whole kilobyte</td>
+</tr>
+<tr>
+<td>beyond</td>
+<td>the next whole kilobyte, from the system allocator</td>
+</tr>
+</tbody></table>
+<p><strong>That room is an <code>int</code> to LZ4</strong>, so a /SIZE whose room rounds up to 2^31 is
+refused even though Rebol could make the series: 2147482623 reads back and
+2147482624 does not. One more, 2147483647, never gets that far: its terminator
+takes the series past <code>MAX_I32</code> and <code>Make_Series</code> raises <code>no-memory</code>, for LZAV too.</p>
+
+<p><strong>LZAV refuses without /SIZE before decoding anything</strong>, and reports its own error
+codes through bad-press: -1 bad parameters (an empty stream), -2 the stream ends
+early or is shorter than ten octets, -3 the answer is longer than /SIZE, -4 a
+reference before the start or nearer than eight octets, -5 the answer is shorter
+than /SIZE, -6 a format it does not know. LZ4's refusals all say zero, because
+<code>DecompressLz4</code> never sets the error.</p>
+
+<p><strong>LZAV still reads its older second format</strong>, because Rebol builds it with
+<code>LZAV_FMT_MIN</code> at 2. Nothing writes it.</p>
+
+<h2 id="where-a-plausible-simplification-changes-the-bytes-or-the-verdict">Where a plausible simplification changes the bytes or the verdict</h2>
+
+<p><strong>LZ4's indices start at 64 KB, not at zero.</strong> <code>LZ4HC_init_internal</code> puts the
+first octet at index 65536, so an empty hash slot -- index zero -- is always more
+than a window away and never mistaken for a match at the start. <code>Lz4Block.PREFIX_INDEX</code>
+keeps that, and the chain table is indexed by the low sixteen bits of an index, so
+it wraps as the C's does on any input over 64 KB.</p>
+
+<p><strong>The mid compressor's table fill uses the index from before the catch-back.</strong>
+<code>LZ4MID_compress</code> extends a match backwards and then adds positions <code>ip+1</code> and
+<code>ip+2</code> under <code>ipIndex+1</code> and <code>ipIndex+2</code> -- the new <code>ip</code>, the old index. It reads
+like a slip and it is what writes R3's bytes.</p>
+
+<p><strong>LZ4's decoder has two loops that do not accept the same streams.</strong> The fast loop
+runs while the room is at least 64 octets and copies a short literal run without
+checking that eight octets of input are left after it; the safe loop checks. So a
+block can decode with room to spare and be refused with a little less. The port
+keeps both loops and every jump between them, as <code>Lz4BlockDecoder</code>'s steps.</p>
+
+<p><strong>A match of offset zero is zeros, not an error.</strong> The C writes four zero octets
+first to quiet a sanitiser and then copies the match onto itself, so the copy
+reproduces them. Only an offset reaching before the start is refused.</p>
+
+<p><strong>LZAV carries offset bits into the previous block.</strong> A reference block's last
+offset octet has two, three or five spare bits, and the next block ORs the low bits
+of its own offset into them; a literal block carries two more in its header. The
+encoder's <code>carryAt</code> and <code>carryShift</code> are that, and the decoder's <code>carry</code> and
+<code>carryShift</code> unpick it. The window check grows with the carry: a reference after
+literals may reach four times further, which is how a repeat three million octets
+back is still found with a two megabyte window.</p>
+
+<p><strong>LZAV's second-format decoder copies a fixed number of octets, not the match.</strong>
+For an offset of four to fifteen it copies eight or sixteen octets and then moves
+the length on, so a malformed stream can leave octets of an earlier overshoot in
+the answer. The port performs the same copies of the same widths, overshoot
+included, rather than copying exactly the match.</p>
+
+<p><strong>LZAV reads past the end of a broken stream.</strong> The C reads length octets without
+a bound; the port reads zeros there, which is what a freshly made Rebol series
+holds past its tail.</p>
+
+<h2 id="how-it-was-checked">How it was checked</h2>
+
+<p>The reference is a probe built from the C alone: <code>lz4.c</code>, <code>lz4hc.c</code> and
+<code>sys-lzav.h</code> compiled with r3-head's own flags into a program that compresses or
+decompresses standard input. It agreed with r3-head on every sample before any Java
+existed.</p>
+
+<p>Then every input below through both. LZ4 compressed at every level from minus one
+to thirteen, and its streams from levels one, nine and twelve decoded back with no
+size, the exact size, one less and one more; LZAV compressed, and decoded at the
+exact size, one less and one more:</p>
+
+<ul>
+<li>588 generated inputs: zeros, noise, text, eight periods of repetition and a
+mixture with matches up to 70 000 back, at 49 sizes from nothing to 140 000;</li>
+<li>Brotli's own test corpus, <code>testdata.txz</code>, including its 12 MB file;</li>
+<li>the Silesia corpus, twelve files from 5 MB to 51 MB, at LZ4 levels 1, 2, 3, 9,
+10, 11 and 12, which also takes LZAV past its two megabyte window and its
+256 KB switch to six-octet references;</li>
+<li>some 54 000 decodings of broken streams -- valid ones truncated, extended and
+mutated -- offered to both decoders at random room sizes. Every LZAV code from
+-1 to -6 came up, and the C and the port agreed on every verdict, every code and
+every answer.</li>
+</ul>
+<h3 id="the-boundaries-and-the-test-that-covers-each">The boundaries, and the test that covers each</h3>
+
+<table>
+<thead>
+<tr>
+<th>Boundary</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>LZ4: no input is one zero octet, refused when read</td>
+<td><code>Lz4FromTheSourceTest</code> <code>compressesNothingToOneZeroOctet</code>, <code>refusesNothingAndTheEmptyBlock</code></td>
+</tr>
+<tr>
+<td>LZ4: 12 and 13 octets, below and at the first input searched for matches</td>
+<td><code>startsLookingForMatchesAtThirteenOctets</code></td>
+</tr>
+<tr>
+<td>LZ4: each of the twelve levels, 70 000 octets</td>
+<td><code>writesRebolsBytesAtEveryLevel</code></td>
+</tr>
+<tr>
+<td>LZ4: 140 000 octets, the 64 KB chain table wrapped twice</td>
+<td><code>writesRebolsBytesPastTheChainTable</code></td>
+</tr>
+<tr>
+<td>LZ4: a repeat 65 535 back, and 65 536</td>
+<td><code>reachesBackNoFurtherThanTheLargestOffset</code></td>
+</tr>
+<tr>
+<td>LZ4: a match longer than the optimal parser's 4 095-octet "good enough"</td>
+<td><code>writesALongRunAsOneMatch</code></td>
+</tr>
+<tr>
+<td>LZ4: levels 0, -1, 13 and the low 32 bits</td>
+<td><code>clampsTheLevelAtBothEnds</code>, <code>readsTheLowThirtyTwoBitsOfTheLevel</code></td>
+</tr>
+<tr>
+<td>LZ4: every pool edge of the room</td>
+<td><code>roundsTheRoomUpToRebolsPool</code>, <code>SeriesRoomTest</code></td>
+</tr>
+<tr>
+<td>LZ4: three times the compressed length, 64 octets and 65</td>
+<td><code>givesThreeTimesTheCompressedLengthWithoutASize</code></td>
+</tr>
+<tr>
+<td>LZ4: room of 2^31</td>
+<td><code>refusesRoomThatDoesNotFitAnInt</code></td>
+</tr>
+<tr>
+<td>LZ4: an offset of zero, an offset before the start</td>
+<td><code>copiesZerosForNoOffsetAndRefusesOneBeforeTheStart</code></td>
+</tr>
+<tr>
+<td>LZ4: the fast decoding loop against the safe one</td>
+<td>(none in the suite; the fuzzing above)</td>
+</tr>
+<tr>
+<td>LZAV: nothing, refused</td>
+<td><code>LzavFromTheSourceTest</code> <code>refusesNothing</code></td>
+</tr>
+<tr>
+<td>LZAV: 8 and 9 octets, padded and not</td>
+<td><code>padsAShortInputToNineOctets</code></td>
+</tr>
+<tr>
+<td>LZAV: 15 and 16 octets, written whole and compressed</td>
+<td><code>compressesFromSixteenOctets</code></td>
+</tr>
+<tr>
+<td>LZAV: 512 and 513, the first hash table doubling</td>
+<td><code>writesRebolsBytesEitherSideOfTheFirstTableSize</code></td>
+</tr>
+<tr>
+<td>LZAV: 262 143 and 262 144, five-octet references to six</td>
+<td><code>growsTheShortestReferenceAtTwoHundredAndFiftySixKilobytes</code></td>
+</tr>
+<tr>
+<td>LZAV: offsets 1 023 and 1 024, 32 767 and 32 768</td>
+<td><code>widensTheOffsetAtEachThreshold</code></td>
+</tr>
+<tr>
+<td>LZAV: a repeat beyond the two megabyte window</td>
+<td><code>reachesBeyondTheWindowWhenLiteralsCarryTheOffset</code></td>
+</tr>
+<tr>
+<td>LZAV: /SIZE short, exact, long, zero, and too large to make</td>
+<td><code>needsTheExactSize</code>, <code>refusesASizeOutOfRange</code></td>
+</tr>
+<tr>
+<td>LZAV: each error code</td>
+<td><code>reportsLzavsOwnCodes</code></td>
+</tr>
+<tr>
+<td>LZAV: the second format</td>
+<td><code>readsTheSecondFormat</code></td>
+</tr>
+<tr>
+<td>LZAV: the decoder's 63-octet fast-copy margin</td>
+<td>(none in the suite; the fuzzing above)</td>
+</tr>
+</tbody></table>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

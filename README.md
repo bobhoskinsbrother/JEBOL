@@ -4,9 +4,9 @@ REBOL 3 on the JVM.
 
 **[Read the guide](https://bobhoskinsbrother.github.io/JEBOL/)**: the language, running scripts, apps on
 every platform, servers, embedding in Java, and the extensions. Its source is
-[`docs/index.html`](docs/index.html). **[The REBOL language](https://bobhoskinsbrother.github.io/JEBOL/language.html)**
+[`docs/index.html`](docs/index.html). **[The REBOL language](https://bobhoskinsbrother.github.io/JEBOL/language/index.html)**
 teaches the language and lists where JEBOL differs from Oldes' Rebol, and
-**[Jars and builds](https://bobhoskinsbrother.github.io/JEBOL/builds.html)** says what each
+**[Jars and builds](https://bobhoskinsbrother.github.io/JEBOL/builds/index.html)** says what each
 of the two jars contains, and how to add an extension to either.
 
 REBOL was created by Carl Sassenrath. JEBOL is a port of
@@ -71,7 +71,8 @@ Beside it, and outliving it:
   file against a real Rebol, and `scripts/timing.py` reports boots and speed.
 
 The counts, the jar's size and what each measure last said are in
-[`docs/standing.md`](docs/standing.md) and nowhere else.
+[Where the port stands](https://bobhoskinsbrother.github.io/JEBOL/project/standing.html)
+(`docs/project/standing.html`) and nowhere else.
 
 ## Where it has got to
 
@@ -87,7 +88,8 @@ comes before improving on it: a place where JEBOL answers something a real
 
 [`goals.md`](goals.md) breaks what is left into pieces of work, and
 [`nice-to-have.md`](nice-to-have.md) holds the pieces that can wait.
-[`docs/porting-guide.md`](docs/porting-guide.md) is the working method.
+The [porting guide](https://bobhoskinsbrother.github.io/JEBOL/project/porting-guide.html)
+is the working method.
 
 ## Layout
 
@@ -133,7 +135,7 @@ domain knows nothing of the application or the adapters, and touches no
 `java.io`, `java.nio.file` or `java.net`.
 
 **Editors.** `editors/` holds what IntelliJ, VS Code and an LLM need to debug
-REBOL ([docs/debugging.html](docs/debugging.html)), and REBOL's colours,
+REBOL ([the guide's page](https://bobhoskinsbrother.github.io/JEBOL/debugging/index.html) says how), and REBOL's colours,
 `Rebol.tmbundle`. In IntelliJ: Settings → Editor → TextMate Bundles, `+`, and
 point it at the folder. The VS Code extension carries them:
 `./gradlew :desktop:vsCodeExtension` makes it, in `build/editors/`.
@@ -177,11 +179,14 @@ included. Every run archives its results in `test-history/`.
 
 - [`goals.md`](goals.md): what is to be done, in order; start here to pick something up
 - [`nice-to-have.md`](nice-to-have.md): what would be good to have and can wait
-- [`docs/standing.md`](docs/standing.md): the counts and measures, and where JEBOL differs from a real 3.22.5 on purpose
-- [`docs/security.md`](docs/security.md): what JEBOL protects, what it does not, and what stays your job
-- [`docs/decisions.md`](docs/decisions.md): what has been decided, and why
-- [`docs/porting-guide.md`](docs/porting-guide.md): how to port a function, and what the authorities are
-- [`docs/rebol-findings.md`](docs/rebol-findings.md): what reading Rebol's source turned up about Rebol
-- [`docs/web-port.md`](docs/web-port.md), [`docs/android-port.md`](docs/android-port.md): how those ports are put together
-- [`docs/ios-port.md`](docs/ios-port.md): the experimental iOS port, its native build, simulator suite and TeaVM workarounds
-- [`docs/writing-an-extension.md`](docs/writing-an-extension.md): an extension jar of one's own
+- [The guide](https://bobhoskinsbrother.github.io/JEBOL/): using JEBOL, with
+  [security](https://bobhoskinsbrother.github.io/JEBOL/start/security.html) and
+  [writing an extension](https://bobhoskinsbrother.github.io/JEBOL/java/writing-an-extension.html)
+- [Working on JEBOL](https://bobhoskinsbrother.github.io/JEBOL/project/index.html): changing JEBOL
+  - [Porting from Rebol](https://bobhoskinsbrother.github.io/JEBOL/project/porting-guide.html): how to port a function, and what the authorities are
+  - [Where the port stands](https://bobhoskinsbrother.github.io/JEBOL/project/standing.html): the counts and measures, and where JEBOL differs from a real 3.22.5 on purpose
+  - [Decisions](https://bobhoskinsbrother.github.io/JEBOL/project/decisions/index.html): what has been decided, and why
+  - [What reading Rebol turned up](https://bobhoskinsbrother.github.io/JEBOL/project/findings/index.html): how Rebol behaves where nothing says so
+  - [The web](https://bobhoskinsbrother.github.io/JEBOL/project/platforms/web.html), [Android](https://bobhoskinsbrother.github.io/JEBOL/project/platforms/android.html) and [iOS](https://bobhoskinsbrother.github.io/JEBOL/project/platforms/ios.html): how those ports are put together
+
+The pages are in `docs/`, and open in a browser from there too.

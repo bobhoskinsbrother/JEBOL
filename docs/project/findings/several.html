@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Several subjects at once · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Several subjects at once</h1>
+
+<h2 id="finding-91">91. Three more places where the obvious reading is wrong</h2>
+
+<p><strong><code>make pair! 4%</code> is refused where <code>make pair! 4.0</code> is four by four.</strong> Four per cent
+is a proportion of something, and a coordinate is not a proportion of anything. The
+same goes for a paren, which is a block by shape and a piece of unevaluated code by
+meaning. A single number fills both halves; a block must hold exactly two - one is
+refused rather than fill in, three refused rather than trimmed.</p>
+
+<p><strong><code>make map!</code> takes five things and no others</strong> - a block, a paren, another map, an
+object (turned into a block of its fields first) and a number for room. Everything
+else is <code>Trap_Make</code>, which matters: a string walked one character at a time would make
+<code>make map! "ab"</code> into a map of a to b, and a caller who passed the wrong thing would
+never find out.</p>
+
+<p><strong><code>make typeset! [1 2]</code> is an invalid argument, not an empty typeset.</strong> A block
+literal holds the <em>words</em> <code>integer!</code> and <code>string!</code>, not datatype values - the reader
+gives words and only evaluation turns them into datatypes - so filtering for datatype
+values finds none. And an item that names no datatype has to be refused rather than
+stepped over: stepping over it makes a typeset of nothing that still answers
+<code>typeset?</code>, and an empty typeset is a thing a caller can legitimately ask for.</p>
+
+<p><strong>NOW answers ten questions and only one may be asked.</strong>
+<code>Assert_Max_Refines(ds, D_REF(9) ? 2 : 1); // prevent too many refines like: now/year/month</code>.
+/PRECISE is exempt because it says <em>how</em> to read the clock rather than which part to
+answer. Every part is read from the <strong>local</strong> date rather than from the instant
+underneath - <code>Adjust_Date_Zone(ret, FALSE)</code> - so within an hour of midnight the day it
+answers is the local day and not the UTC one.</p>
+
+<p><strong>A number reaching a binary is refused, not truncated</strong>:
+<code>if (VAL_INT64(arg) &lt; 0 || VAL_INT64(arg) &gt; 255) Trap_Range(arg);</code>. Truncating is the
+silent kind of wrong - writing 300 stores 44 and answers 300, so the caller is told
+the write happened as asked.</p>
+
+<p><strong>A pair half read as a whole number rounds half <em>up</em>, not away from zero.</strong>
+<code>ROUND_TO_INT</code> is <code>(REBINT)(floor(d + 0.5))</code>, so 2.5 becomes 3 and -2.5 becomes -2.
+AND, OR, XOR, EVEN? and ODD? all go through it, so there is one rule and not five.</p>
+
+<p><strong>FIND over an image compares a pixel three ways.</strong> A tuple of three names a colour
+whatever its alpha; a tuple of four matches the alpha too; a whole number matches
+nothing but the alpha. /ONLY drops the alpha from the comparison.</p>
+
+<p><strong>Writing one image into another with a /PART that is not a shape writes nothing.</strong> A
+count cannot say which pixels of a rectangle it meant, and the C does not refuse it -
+which is the one thing here nobody would have guessed.</p>
+
+<p><strong><code>bad-make-arg</code> carries two values</strong>: <code>arg1</code> is the type asked for and <code>arg2</code> is what
+was offered. Rebol's own suite reads the second - <code>e/arg2 = #{C5}</code> after
+<code>to char! #{C5}</code> - so a caller can see the bytes rather than only being told they were
+wrong.</p>
+
+<p><strong>A set-word handed to DO on its own is an invalid argument</strong> - there is nothing after
+it to assign, so the caller has handed over half an expression.</p>
+
+<h2 id="finding-100">100. Three more shapes of answer</h2>
+
+<p><strong>A connection that answers an empty binary has finished and closed</strong> - that is how a
+reader knows to stop rather than waiting for ever. Bytes that arrive are <strong>added</strong> to
+the port's DATA rather than replacing it, because a protocol reads a header and then a
+body out of the same buffer and decides for itself when it has enough.</p>
+
+<p><strong>A name that stands for no address answers none rather than failing.</strong> "There is no
+such host" is a true answer a script has to act on and will meet often; the refusal is
+for the service not being granted, and that has already happened by then.</p>
+
+<p><strong>A line that is not there answers none</strong>, and a script must be able to tell that from
+an empty line.</p>
+
+<p><strong>IN reads an object, an error and a port alike</strong>, because all three are a context
+underneath - <code>IS_ERROR(val) ? VAL_ERR_OBJECT(val) : VAL_OBJ_FRAME(val)</code>, and the C's
+comment on the argument says "object, error, port, block". Given a block it answers
+the first item holding the word, reading each through <code>Get_Simple_Value</code> so that a
+word naming an object counts as the object.</p>
+
+<p><strong>A bundled module's name is the spec's HOST and nothing else.</strong> <code>bundled://github.reb</code>
+decodes to <code>[scheme: 'bundled host: "github.reb"]</code>, where a name with a slash in it
+decodes to a host, a path and a target - so a spec holding either of those is asking
+for something inside a directory, and this scheme has no directories. Refusing them is
+what stops a name climbing out. It is refused the way a missing file is rather than
+answered empty, because a caller that cannot tell "no such module" from "an empty
+module" writes the second to disk, and DOWNLOAD-EXTENSION is exactly that caller.</p>
+
+<h2 id="finding-180">180. Five smaller rules that each cost a defect</h2>
+
+<p><strong>PROTECT/HIDE conceals a field rather than locking it.</strong> The object stops listing it, molding
+it and answering for it, and a path to it fails as though there were no such field - <strong>but code
+text inside the object still reaches it</strong>, which is the whole point: it is how an object
+keeps something to itself. PROTECT/LOCK is the one that makes protection permanent.</p>
+
+<p><strong><code>Reset_Height</code> runs only after something changes the pixel count.</strong>
+<code>VAL_IMAGE_HIGH(value) = w ? (VAL_TAIL(value) / w) : 0</code> - so <strong>a zero-width image made as
+<code>-2x2</code> keeps the height it was given</strong>, because nothing has recomputed it. <code>CLEAR_IMAGE</code> is a
+memset of 0xFF: white, and opaque with it.</p>
+
+<p><strong>A category name is matched without minding its case.</strong> <code>errors.reb</code> writes them capitalised
+and a caller has whatever a script wrote; the C finds the category by symbol in an object, so
+matching the exact letters makes <code>make error! [type: 'Throw id: 'halt]</code> look like a category
+nobody has - and it is the one category whose codes are all below a hundred. R3 numbers its
+failures in hundreds by category, so code 400 for a maths error is what a script compares
+against.</p>
+
+<p><strong>A pair's half is a <code>REBD32</code>: rounded to single precision, and infinite where it was too large
+for one.</strong> Refusing the infinity on the grounds that it would not mold back is wrong twice - it
+molds back perfectly well as <code>1.#INF</code>, and refusing it makes <code>as-pair 1e300 -1e300</code> fail where
+Rebol answers a pair.</p>
+
+<p><strong>A struct's type word is rewritten in the spec block itself.</strong>
+<code>VAL_WORD_SYM(val) = Normalize_Vector_Type_Symbol(...)</code>, so a struct declared with <code>float!</code>
+reports <code>float32!</code> ever after and <code>spec-of</code> shows the settled spelling rather than the one that
+was typed. <strong>An inner struct is left exactly as text</strong>, which is why a field declared
+<code>[struct! pair8!]</code> still names <code>pair8!</code> in the spec while the value that field answers molds its
+whole layout.</p>
+
+<p><strong>A number reaches a struct field the way it reaches a vector.</strong> <code>assign_scalar</code> converts
+through both an integer and a double and then picks: an integer text to a float field goes in
+as the number, and a decimal text to an integer field is truncated towards zero. <strong>A whole
+array field text from a vector is a copy of bytes</strong>, taken only when the vector's element
+width matches the field's and there are exactly as many - <strong>a vector of the right length but the
+wrong width is refused rather than converted.</strong></p>
+
+<p><strong>Binding copies, and a copy that drops the line-break flags molds every script's blocks on one
+line.</strong> The flags shift with the copy, because a bound block starts at its head where the one it
+came from may not. <strong>A map's values are replaced rather than text over</strong>, because a map is
+not a series and cannot be walked by position - <code>compose/deep #[num: (val)]</code> is how a map
+literal inside a body reaches an argument, and leaving it alone leaves VAL with no word to
+resolve.</p>
+
+<p><strong>A count of characters is a count of code points</strong>, the same thing LENGTH? answers - not of
+sixteen-bit units. <strong>Half a surrogate pair is not a character</strong>: encoding it gives a question
+mark, so a count of one over a string beginning with an emoji answers the bytes of <code>?</code>.</p>
+
+<p><strong>SORT/UNSTABLE is Jingchao Chen's Adaptive Symmetry Partition Sort</strong>, and the exact permutation
+it leaves equal keys in is what Rebol's own suite pins - so a faithful port is the only
+implementation that answers it.</p>
+
+<p><strong>Three separate things carry protection</strong>: a word's slot, an object's fields and a series'
+storage. <strong>Protecting the word that holds a block does not protect the block</strong>, which is what
+makes <code>protect b</code> and <code>protect 'b</code> different requests.</p>
+
+<h2 id="finding-181">181. What <code>system/catalog</code> lists, and why each list is the length it is</h2>
+
+<p><strong><code>reflectors</code> comes from <code>sysobj.reb</code> and <code>base-defs.reb</code> generates SPEC-OF, BODY-OF and the
+rest straight from it</strong>, so a datatype left out of that list is a datatype the generated
+function refuses. That is how WORDS-OF came to turn away the handle whose only readable field
+is its type.</p>
+
+<p><strong><code>structs</code> is fill by REGISTER rather than at boot.</strong> <code>sysobj.reb</code> declares it
+<code>make map! []</code> with the comment "fill using <code>register</code> native function", so an empty map is
+the finished state and not a gap.</p>
+
+<p><strong><code>actions</code> and <code>natives</code> are Rebol's declaration rather than a fact about any implementation.</strong>
+Both halves are host-language functions; <code>actions.reb</code> is the authority for which name is
+which.</p>
+
+<p><strong><code>boot-flags</code> is what a boot flag may be, not what was passed.</strong> <code>sysobj.reb</code> says so on the
+line above it: "Official list of system/options/flags that can appear".</p>
+
+<p><strong>A catalogue that lies about what asking for a name does is worse than a short one.</strong> The
+cipher list names only what the build can actually run; the filter list names all fifteen
+sampling filters even where the sampling is the same, because naming them is honest and
+accepting a name that means nothing is not. A catalogue is how a caller checks before asking.</p>
+
+<p><strong><code>system/locale</code> holds the month and weekday words, and the week begins at Monday there</strong>,
+which is what DATE's WEEKDAY counts from.</p>
+
+<p><strong><code>system/console</code> holds the line being edited and the ones already entered</strong>, both staying as
+they are until a console adapter fills them - the state a program with no console is in.</p>
+
+<p><strong><code>system/contexts/root</code> is declared and none</strong>, which is what a real 3.22.1 answers. Worth
+having as a field rather than absent: code walking the contexts finds three names, one of them
+holding nothing, instead of a path that fails.</p>
+
+<h2 id="finding-182">182. Eleven natives whose rule is the opposite of the obvious one</h2>
+
+<p><strong>A tuple takes a tuple or a plain number and nothing else</strong>, and it refuses by naming the two
+datatypes that do not go together - <code>Trap_Math_Args</code> is the same call every datatype makes for
+the same reason. <strong>A time on either side is the one that looks as though it ought to work</strong>: a
+duration is a number everywhere else in the language and is not one here.</p>
+
+<p><strong>REPEAT takes <code>[number! series! pair! none!]</code>.</strong> A number is how many times, <strong>a series is what
+to walk, and the counter is set to the series at each position rather than to what is there</strong> -
+so the body reads <code>x/1</code> for the value and <code>index? x</code> for where it is, exactly as FORSKIP does.
+None runs nothing at all.</p>
+
+<p><strong>/SKIP means the same thing for all four set operations</strong>: the members are records of that
+width rather than single items. A walk that compares item by item makes
+<code>difference/skip "ač" "čbš" 2</code> answer the difference of six characters instead of three records.</p>
+
+<p><strong>A handle publishes its type and nothing else</strong>, so that is the whole of what WORDS-OF and
+VALUES-OF find on one, and <code>PD_Handle</code> serves the same single field through a path.</p>
+
+<p><strong>Every reflector on an operator asks the function it wraps, not the wrapper.</strong>
+<code>type = VAL_GET_EXT(value); goto of_type;</code> - the C reads the datatype the operator was made
+from and starts the same switch again, so <strong>an operator made from an action answers none for its
+body and one made from a function answers the block it was text with.</strong></p>
+
+<p><strong><code>round/to 1 0</code> raises and <code>round/to 1.5 0</code> answers 1.</strong> A whole-number scale of nothing is a
+division by it; a decimal one is a scale too small to move anything.</p>
+
+<p><strong>A needle's length is counted in characters, not in the host language's storage units.</strong> A
+string's position is a character index, so a needle holding anything outside the basic plane -
+an emoji, most of them - makes /TAIL land one place too far for every such character in it. The
+same applies to /PART: cutting by a UTF-16 length takes half of a non-basic-plane character, so
+<code>insert/part s "🙂" 1</code> puts in a lone surrogate that reads back as a question mark.</p>
+
+<p><strong>A REBOL word is case-insensitive, so <code>Domain</code> and <code>domain</code> are one word and one slot.</strong>
+Collecting locals by comparing the spelling gathers both, which gives the borrowed SET-COOKIES
+three locals R3 does not list. <strong>The first spelling seen is the one kept.</strong></p>
+
+<p><strong>In a set operation a key already kept is left as it was rather than text over</strong>, which is
+what decides whose value survives. Without /CASE a map holding both <code>a</code> and <code>A</code> answers the
+first of them for either spelling, so the pair collapses to one and keeps the earlier value -
+and <strong><code>union m1 m2</code> keeps the left's value for every key the two share</strong>, because the left went
+in first.</p>
+
+<p><strong>DIFFERENCE is symmetric</strong> - what is in one or the other and not in both - <strong>so the second
+block contributes as well.</strong> EXCLUDE is the asymmetric one. The two agree whenever the second
+set is contained in the first, which is how a block DIFFERENCE that only ever looked at the
+first block goes unnoticed.</p>
+
+<p><strong><code>make typeset! some-typeset</code> is that typeset.</strong> Every other datatype answers itself for its
+own MAKE, and a typeset that refused was the one value TYPESET! would not take.</p>
+
+<p><strong>A percentage is not room for anything.</strong> It is a number everywhere else and a proportion here,
+and a map cannot be four per cent large - so it is refused where the plain number beside it is
+taken.</p>
+
+<h2 id="finding-185">185. r3-head stops early or segfaults on a long base36-and-base85 script</h2>
+
+<p><strong>A single script doing a lot of base36 and base85 work does not finish.</strong> The
+first run of one such probe exited 139 -- SIGSEGV -- after printing sixteen
+lines; the second run of the same file exited 0 and stopped silently at the same
+place, having never printed the four lines after it.</p>
+
+<p>Every call in it answers correctly on its own, and short scripts that pair the
+suspicious calls survive:</p>
+
+<pre>debase "BE" 85              #{68}          -- alone, fine
+debase "u" 85               invalid-data   -- alone, fine
+debase "z"/"zz"/"!!"/"BE"   all four, one script, fine
+enbase &lt;9 bytes&gt; 36         out-of-range, then base85 still works</pre>
+
+<p>So it is cumulative rather than triggered by one expression, and it is not
+deterministic between runs of the same bytes.</p>
+
+<p><strong>What this costs a porter:</strong> a long probe script comparing the two
+implementations will appear to show JEBOL producing answers where Rebol produces
+none, for every assertion after the point it quietly stopped. That reads as a
+divergence and is not one.</p>
+
+<p><strong>Measure base36 and base85 in small invocations, one or a few expressions at a
+time.</strong> It is slower and it is the only way to trust the answers.</p>
+
+<p>This is the second place the canonical reference has been caught being
+unreliable, after <code>checksum-test.r3</code> failing thirteen assertions in roughly one
+run in eight. It used to say third, counting <code>open/new</code> on a missing directory
+answering differently on consecutive runs; finding <a href="ports.html#finding-246">246</a> says why that one was
+the probe's fault, not R3's.</p>
+
+<h2 id="finding-214">214. Facts that used to sit beside the value classes</h2>
+
+<p>These were javadoc on <code>org.jebol.domain.value</code> until the comments came out of
+the code. Each one is a reading of the C that the code depends on.</p>
+
+<p><strong>Truth.</strong> Only none and a false logic are false. <code>IS_FALSE</code> in <code>sys-value.h</code>
+never asks whether a value is unset, so an unset is true and <code>if () [1]</code>
+answers 1 rather than failing.</p>
+
+<p><strong>String equality ignores the datatype.</strong> <code>Compare_Values</code> sends any string
+against any other string to <code>CT_String</code>, which compares contents and nothing
+else, so <code>equal? "a" %a</code> and <code>equal? "a" &lt;a&gt;</code> are both true. Only <code>==</code> minds
+the datatype, and it does so before <code>CT_String</code> is reached.</p>
+
+<p><strong>A gob's position is unsigned.</strong> <code>VAL_GOB_INDEX</code> is a <code>REBCNT</code> and nothing
+clamps it, so stepping back past the head wraps: <code>index? skip g -2</code> answers
+4294967295. Every arm that then reads or writes a child clamps to the pane,
+and a wrapped position clamps to the tail rather than the head. That is why an
+insert at a wrapped position appends, and why <code>move g -1</code> takes the first
+child and puts it last.</p>
+
+<p><strong>An image position past the end shows as the tail.</strong> Rebol stores a position
+past the end and shows it brought back: an image built to stand at nine on a
+picture of four reads as standing at five. The C's own arithmetic runs past
+the tail -- writing a rectangle at the tail steps one pixel further on. And
+<code>img/size</code> is the whole image: the C reads <code>VAL_IMAGE_WIDE</code> and
+<code>VAL_IMAGE_HIGH</code> off the series and never consults the index.</p>
+
+<p><strong>Vectors refuse to compare counting with measuring.</strong> Width and signedness
+need not match, and a narrower vector holding the same numbers equals a wider
+one, but <code>Compare_Vector</code> refuses an integer vector against a decimal one
+outright rather than converting.</p>
+
+<p><strong>A map hands its keys back three ways.</strong> Word keys are stored as set-words.
+<code>Map_To_Block</code> turns them back into plain words only for KEYS-OF (<code>what &lt; 0</code>),
+so KEYS-OF answers <code>[a]</code> where BODY-OF answers <code>[a: 1]</code>; MOLD, BODY-OF and
+<code>to block!</code> (<code>what == 0</code>) keep the set-word, which is what lets a molded map
+read back equal. FOREACH turns them back too -- <code>if (IS_SET_WORD(vars)) SET_TYPE(vars, REB_WORD);</code> in <code>Loop_Each</code> -- so a walk agrees with KEYS-OF.
+FIND on a map answers the stored key (<code>// find returns the key</code>), which is
+the one thing it can tell a caller that SELECT cannot. A write that matches a
+key without minding case keeps the key already there, because the C sets only
+the slot after the key.</p>
+
+<p><strong>Map protection.</strong> <code>if (ANY_SERIES(value) || IS_MAP(value) || IS_BITSET(value)) Protect_Series(value, flags);</code> -- a map is protected as a
+series is, and PROTECT/DEEP stops at it rather than reaching its values.
+<code>Copy_Map</code> builds a new series, and the protection lives on the series, so a
+copy of a protected map is changeable.</p>
+
+<p><strong>A map is malformed with an odd number of items.</strong> <code>#[none]</code> is a mistake,
+not a map holding none.</p>
+
+<p><strong>OPEN? reads the port's own state.</strong> <code>Awake_System</code> reads STATE and tests
+<code>IS_HANDLE(state)</code>. What a built-in actor leaves there varies by scheme, but
+it is never an object: an actor text in REBOL keeps its own object there
+and answers OPEN? from its own function. So an object in STATE came from
+elsewhere, and reading it as open is how a connection stopped being made:
+Rebol's TLS hands a TCP port the HTTP protocol's object --
+<code>conn/state: port/parent/state</code> -- and then asks
+<code>either open? conn [...] [open conn]</code>.</p>
+
+<p><strong>Why module! exists.</strong> <code>types.reb</code> gives module! its own row whose mold
+typeclass and typeset are both <code>object</code>, so a module molds as an object and
+answers <code>any-object?</code> true and <code>object?</code> false. Its header decides which names
+escape into the library. Rebol's own JSON codec is a module holding parse
+rules named <code>exp</code> and <code>stack</code>; loaded flat, both silently replace the library
+functions of those names. A header with no exports publishes nothing, which is
+right for a codec whose only job is to register itself.</p>
+
+<h2 id="finding-215">215. More facts that used to sit beside the code</h2>
+
+<p>Moved here from <code>PairValue</code>, <code>AnyWordValue</code> and <code>Evaluator</code> when their comments
+came out.</p>
+
+<p><strong>A pair's halves are single-precision decimals.</strong> <code>reb-c.h</code> declares <code>REBD32</code>
+as a C <code>float</code> and <code>sys-value.h</code> stores a pair's halves in two of them, so
+<code>first 1x2</code> is <code>1.0</code> and a half carries about seven significant digits.
+<code>2147483647</code> and <code>2147483648</code> are one pair half, which is why Rebol's suite
+asserts <code>2147483647x2147483647 / 2</code> equals <code>1073741823x1073741823</code>. A half
+above about 3.4e38 becomes infinite, so <code>as-pair 1e300 -1e300</code> molds as
+<code>1.#INFx-1.#INF</code>. A fraction is stored at single precision and read back at
+double, so <code>first 0.1x0.2</code> is 0.100000001490116, which molding hides again.
+JEBOL narrows once, on construction. A pair is not a series: <code>length?</code> refuses
+it and <code>to block!</code> wraps it.</p>
+
+<p><strong>A pair's path answers three names.</strong> <code>PD_Pair</code> knows <code>x</code>, <code>y</code> and <code>area</code>.
+AREA is <code>fabsf(x * y)</code>, so the area of <code>-10x20</code> is 200.0, and it is derived
+rather than stored, so writing it is refused.</p>
+
+<p><strong><code>same?</code> on two words asks about functions, not frames.</strong> <code>VAL_WORD_FRAME</code>
+is the function's parameter list, bound once when the function is made, so a
+word in a body is the same word on every call. JEBOL binds a body to each
+call's frame, so it asks which function the two frames belong to. Rebol's
+ARRAY depends on it: it hands itself <code>'tag</code> as a token and checks
+<code>unless same? :tag 'tag</code>, and comparing frames made <code>array/initial [2 2] func [x y] [...]</code> build every row from the same pair of numbers. A closure's body is
+bound for real on each call, in the C as here, so two closures' words stay
+distinct.</p>
+
+<p><strong>CATCH/WITH type-checks its handler.</strong> The C checks the handler's first
+parameter against the caught value and its second against the name before
+calling, and fills any surplus parameter with none rather than unset.</p>
+
+<p><strong>Run-time words go to <code>system/contexts/user</code>.</strong> Without it, source read at
+run time binds into the library, which works and mixes a script's names with
+the built-in ones.</p>
+
+<p><strong>DO of a word or path answers rather than calls.</strong> <code>*D_RET = *Get_Var(value);</code>
+in DO: a function value is answered, marked <code>OPTS_REVAL</code>, and the evaluator
+takes its arguments from what follows the DO. A path is <code>Do_Path(&amp;value, 0)</code>,
+the same walk a path in a block takes.</p>
+
+<p><strong>One expression at a time lets signals fly on.</strong> When ALL, ANY or CASE
+evaluate one expression of a block, a RETURN, BREAK or THROW from it must reach
+the frame above. Disarming it there made <code>all [return 1]</code> answer "a return
+outside a function" from inside a function, which stopped the borrowed ENCODE
+at its first line.</p>
+
+<p><strong><code>system/ports</code> is read live.</strong> Three of an event's seven models answer
+<code>e/port</code> from <code>*Get_System(SYS_PORTS, PORTS_EVENT)</code> and the same for the
+callback and console ports. All three are none until a window system fills
+them, in a stock 3.22.1 console too, which is why Rebol's event test guards
+its port case with <code>if system/ports/event [...]</code>.</p>
+
+<h2 id="finding-220">220. The output natives, swept against r3-head</h2>
+
+<p>MOLD, FORM, PRINT, PRIN and QUIT were swept against r3-head: about three
+hundred expressions across every refinement, the <code>/part</code> limit at each
+boundary, <code>system/options/binary-base</code>, and the refusals. The declarations
+already agreed. Seven answers did not, and two of them were left different on
+purpose.</p>
+
+<p><strong>PRINT and PRIN reduce a block! and nothing else.</strong> REBNATIVE(print) asks
+<code>IS_BLOCK</code> before <code>Reduce_Block</code>. JEBOL reduced anything stored as a block, so
+<code>print 'a/b</code> evaluated the path and failed on <code>a</code>, <code>print quote (1 + 2)</code>
+wrote <code>3</code>, and a hash was evaluated as code.</p>
+
+<p><strong>FORM drops the parens of a paren, at any depth, as it drops a block's
+brackets.</strong> The form branch of <code>Mold_Value</code> sends a paren to
+<code>Form_Block_Series</code> the way it sends a block, so <code>form [1 ()]</code> is <code>"1 "</code> and
+<code>print [quote (1 2)]</code> writes <code>1 2</code>. A hash forms as its items too.</p>
+
+<p><strong>FORM leaves off a path's colon or quote.</strong> <code>Mold_Block</code> writes them only
+<code>if (molded)</code>, so <code>form first [a/b:]</code> is <code>"a/b"</code> while MOLD keeps <code>a/b:</code>.</p>
+
+<p><strong>MOLD/PART clamps its limit.</strong> Above <code>MAX_U32</code> it becomes <code>MAX_U32</code>, at or
+below zero it becomes zero. JEBOL narrowed the limit to a 32-bit integer
+first, so <code>mold/part "abc" 9223372036854775807</code> became minus one and the JVM
+threw out of <code>substring</code>, ending the console.</p>
+
+<p><strong>QUIT carrying none carries unset.</strong> <code>Halt_Code</code> replaces a none with unset
+(<code>SET_UNSET(TASK_THIS_VALUE); // for (do {quit}) == unset!</code>), so
+<code>catch/quit [quit/return none]</code> is unset, as a bare QUIT is. The exit status
+is still zero.</p>
+
+<p><strong>A refinement's argument is refused at the door.</strong> The arrival check passed
+no asked refinements, so a refinement's own parameter was filtered out and
+checked only once the call had started. That located the error at the call
+being refused: <code>** Near: mold/part "abc" 2.5</code> under an error r3 prints with
+no location, and <code>near: [mold/part ...]</code> inside a TRY where r3 names the TRY.
+The arrival check must still skip a refinement switched off by a word:
+<code>append/:part/:only/:dup</code> in REPEND hands <code>none</code> to <code>/part</code> whenever the
+caller left it off, and checking that <code>none</code> broke every REPEND in the
+library, module loading included, on the first attempt at this fix.</p>
+
+<p><strong>MAKE-ERROR was JEBOL's own word.</strong> Rebol has none, nothing in JEBOL or the
+borrowed library called it, and it is gone.</p>
+
+<p><strong>Left different: PRIN cuts output short in r3.</strong> <code>Prin_Value</code> hands
+<code>Mold_Print_Value</code> a limit of 0, which its comment says means "full size",
+but <code>MOLD_HAS_LIMIT</code> compares against <code>NO_LIMIT</code> ((REBCNT)-1), so zero is a
+real limit. Six checkpoints then stop early: <code>Mold_Block_Series</code> (line 775),
+the object molder (1130), the string molder (302, 340), binary (437), image
+(<code>t-image.c</code> 569) and vector (<code>t-vector.c</code> 1786). So <code>prin 'a/b</code> writes
+nothing, <code>prin make object! [a: 1 b: [2 3]]</code> writes <code>a: 1 b: [</code>, and errors,
+function specs, images, bitsets and vectors are cut. PRINT passes <code>NO_LIMIT</code>
+and is whole. JEBOL's PRIN writes the whole FORM, as PRINT does.</p>
+
+<p><strong>Left different: FORM of a block that holds itself.</strong> <code>Form_Block_Series</code>
+has no recursion check, so r3 forms the block into itself until an internal
+stack-overflow error. JEBOL writes <code>[...]</code> where the block comes round again,
+as MOLD's check in <code>Mold_Block_Series</code> does.</p>
+
+<h2 id="finding-221">221. The last ten natives, swept against r3-head</h2>
+
+<p>NOW, ALSO, COMMENT, TO-VALUE, TRACE, LOAD-EXTENSION, DO-CALLBACK, DO-COMMANDS,
+ACCESS-OS and RANDOM were swept against r3-head: a hundred and seventy
+expressions, every refinement, RANDOM of each datatype after <code>random/seed 1</code>,
+each kind of seed, <code>/secure</code> on each datatype, and the refusals. The
+declarations already agreed, because
+<code>boot/natives.reb</code> governs them at run time, but DO-CALLBACK and DO-COMMANDS
+had been declared in Java with no datatypes. Seven answers differed, and two
+were left different on purpose.</p>
+
+<p><strong>RANDOM of a percent answers a percent.</strong> ACTION(random) in <code>t-decimal.c</code>
+writes the drawn decimal into the value it was handed, so the datatype stays.
+JEBOL answered a decimal: <code>random 1%</code> was 0.00068454436335908277 where r3
+shows 0.068454436335908277%.</p>
+
+<p><strong>RANDOM's refusals carry no argument.</strong> <code>overflow</code> past two to the
+sixty-second, <code>bad-refines</code> for <code>/seed</code> of a block or vector and for <code>/only</code>
+of a vector, all raised by Trap0 in the C. JEBOL put a sentence of its own
+into ARG1. <code>/seed</code> of a value with no seed is <code>cannot-use</code> naming <code>random:</code>
+and the datatype, as RANDOM of it is.</p>
+
+<p><strong>NOW's <code>bad-refines</code> carries no argument</strong> for the same reason:
+<code>Assert_Max_Refines</code> is a Trap0.</p>
+
+<p><strong>ACCESS-OS reads the user and group ids from the host.</strong> UID, EUID, GID and
+EGID were <code>not-here</code> always. The JVM has no call for the effective ids, so
+<code>JavaProcess</code> asks <code>id -ru</code>, <code>id -u</code>, <code>id -rg</code> and <code>id -g</code>; a host given no
+process port, or a machine with no <code>id</code>, still says <code>not-here</code>, which is what
+r3 answers on Windows.</p>
+
+<p><strong>ACCESS-OS checks a pair to end a process element by element.</strong> A block of
+two whose process is not an integer names that element, then the signal; a
+block of any other length names the block. JEBOL named the whole block every
+time. <code>permission-denied</code> names nothing, as Trap0 raises it.</p>
+
+<p><strong>Left different: ACCESS-OS/SET of UID, EUID, GID or EGID is <code>not-here</code>.</strong>
+r3 calls setuid and answers <code>permission-denied</code> unless it runs as root. A JVM
+cannot change who it runs as, and doing it for one interpreter would do it for
+every interpreter in the host, so JEBOL answers what r3 answers on a host
+without the call. A value that is not an integer is still <code>invalid-arg</code> first.</p>
+
+<p><strong>Left different: the three extension points.</strong> LOAD-EXTENSION of a file is
+<code>no-extension</code> in r3 once <code>dlopen</code> fails, of a binary without <code>/dispatch</code> is
+<code>invalid-arg</code>, DO-COMMANDS of a block is <code>expect-val command!</code> at its first
+non-command, and DO-CALLBACK of an event that carries no callback is none.
+JEBOL refuses all three as <code>no-service</code>, never portable, once the declared
+datatypes pass, as <code>spec/embed.allium</code> says. ACCESS-OS was listed there as a
+fourth; it loads no C of its own and the list is three.</p>
+
+<p><strong>RANDOM/SECURE was ignored.</strong> It is not the operating system's randomness.
+<code>Random_Int</code> in <code>f-random.c</code> lays each number the generator draws out as
+eight bytes, low byte first, pads them to twenty with the low byte, and reads
+the first eight bytes of their SHA-1 digest back as the number. So after
+<code>random/seed 1</code>, <code>random/secure 100</code> is 46 every time. The secure number
+spans sixty-four bits and may be negative: <code>Random_Range</code> then skips the
+two-to-the-sixty-second overflow check, <code>Random_Dec</code> scales by two to the
+minus sixty-four, and a tuple's octet is the signed remainder cast to a byte,
+so <code>random/seed 1 random/secure 1.2.3</code> is 1.255.3.</p>
+
+<p><strong>Differs by nature, not by defect:</strong> <code>access-os 'pid</code> is each process's own
+number.</p>
+
+<p><strong>A borrowed module has a syntax error and no interpreter can read it.</strong>
+<code>src/main/resources/org/jebol/modules/unicode-utils.reb</code> never closes the
+<code>make vector! [unsigned integer! 8 [</code> it opens on line 45: the <code>]</code> on line 64
+shuts the data block, and the second one the construction needs is missing.
+The error is in Rebol's own tree, not in the vendoring: JEBOL's copy was
+byte-identical to <code>rebol3-source/src/modules/unicode-utils.reb</code> and to the
+file at its own <code>home:</code> URL, <code>https://src.rebol.tech/modules/unicode-utils.reb</code>
+(fetched 2026-10-13). <code>./r3-head /tmp/unicode-utils.r3</code> answers
+<code>** Syntax error: missing "]" at "end-of-script"</code> near <code>(line 44) ][</code>, and
+JEBOL refused it with the same error and the same id until the bracket was
+put back. Nothing in the build or the library loads this module, which is why
+the gate never noticed it before.</p>
+
+<p><strong>JEBOL repairs it anyway, and that is a knowing divergence.</strong> A <code>]</code> closes
+the construction, <code>UnicodeUtilsModuleLoadsTest</code> proves the module imports and
+that <code>decode-utf8</code> turns <code>#{41 42 43}</code> into <code>ABC</code>, <code>#{C3 A9}</code> into the
+character 233, drops a character above the basic plane unless <code>/html</code> asks
+for an entity, and <code>SuiteSelectionTest</code>'s byte-for-byte module pin excepts
+this one file by name. A script importing unicode-utils therefore runs here
+and cannot run in a real 3.22.5, which is the wrong direction for this
+project to differ in, and it was taken because the file is otherwise dead
+code that only a build error can reach.</p>
+
+<h2 id="finding-256">256. Fifty-six one-line expressions crash <code>./r3-head</code>, and six hang it</h2>
+
+<p>Found by the mutation sweep (<code>scripts/mutation-sweep.py</code>), which changes one
+value at a time in the assertions of Rebol's own suite. Each line below was
+run again by itself, in a fresh <code>./r3-head</code> in a folder holding the suite's
+files. It ended with signal 11 every time, before it printed anything. JEBOL
+answers all fifty-six with a value or an error: 36 <code>not-related</code>, 3
+<code>bad-field-set</code>, 1 <code>stack-overflow</code> and 16 values.</p>
+
+<p>These are proven: each line crashes alone. The groups below are drawn from
+the shape of the lines; nobody has read the C to find each cause.</p>
+
+<ul>
+<li><strong>AND, OR or XOR with a pair, a time, a char or a zone on the left and a
+comparison operator straight after it.</strong> That makes 36 of them:
+<code>1x1 and = 1x1</code>, <code>0:00 or = subtract 1:00 1:00</code>,
+<code>256x256 or = codecs/jpeg/size? %units/files/flower.jpg</code>,
+<code>d/zone or = 5:45</code>, and <code>0:00:01 and = 100%</code>.</li>
+<li><strong>A char compared with a negative integer.</strong> <code>#"a" &lt;&gt; -1</code>,
+<code>not equal? #"e" -1</code>, <code>equal? (first "abcdeè") -1 "abcdeè"</code>.</li>
+<li><strong>MAKE or TO event! from a block that is not an event spec.</strong>
+<code>make event! [1x1 #"B"]</code>, <code>make event! [#{} 'lookup]</code>,
+<code>to event! quote [10:00]</code>, <code>make event! quote ["1 2"]</code>; fifteen in all.</li>
+<li><strong>One each:</strong> <code>transcode/one "0#FFFFFFFFFFFFFFFF"</code>, and a closure that
+calls itself 306 deep with <code>(-)</code> where the suite had <code>-</code>.</li>
+</ul>
+<p>The six hangs were cut off after ten seconds. Four are PARSE inserting an
+operator word: <code>parse s: "abc" [some ["a" insert &lt; "a" | skip]]</code>. Two are FOR
+with a step of <code>0.0</code>: <code>none? for self 1 1 0.0 [context? 'self]</code>. A loop that
+never steps may be meant to run forever. The PARSE ones are more likely a
+fault.</p>
+
+<h2 id="finding-267">267. What changing working code one value at a time showed about R3</h2>
+
+<p>Read from the C and seen in <code>./r3-head</code>, while comparing 88,000 small changes to
+Rebol's suite, JEBOL's corpus and Rebol's library.</p>
+
+<ul>
+<li><strong>An object's block is the object's.</strong> <code>Make_Object</code> fills every field with none, then
+the block given is bound in place and run. So a field read before its turn is none, and
+a block or string written in it is shared by every object the code makes:
+<code>f: does [object [b: []]] x: f append x/b 1 y: f y/b</code> is <code>[1]</code>.</li>
+<li><strong>OBJECT is not MAKE OBJECT!.</strong> The native runs its block from the head whatever the
+position, and ignores what the block ends with, so BREAK, RETURN and THROW in it end the
+block and nothing else. MAKE OBJECT! passes them on.</li>
+<li><strong>SORT's comparator sees pairs in an order that can be told.</strong> Up to 32 records are an
+insertion sort. More are cut into runs of 32 to 64 and merged as Timsort merges, without
+its galloping. A comparator that prints or counts shows it.</li>
+<li><strong>FIND/ANY of a block in a bitset is true when nothing is found.</strong> <code>Check_Bits</code> leaves
+its loop only on a bit that is missing. With a word that is not <code>-</code> in the block the
+search is refused.</li>
+<li><strong>REMOVE/KEY of a block holding a binary adds bits.</strong> <code>Set_Bits</code> treats a binary inside a
+block as the set's own octets and writes them in whatever it was asked to do.</li>
+<li><strong>A vector divided by a number that is 0 in the vector's width ends R3.</strong> The number is
+cut before it is used and checked before it is cut.</li>
+<li><strong>SIGNED and UNSIGNED stand alone in a vector's block.</strong> <code>make vector! [unsigned 8 5]</code> is
+five of uint8!.</li>
+<li><strong>BREAK in a paren of a PARSE rule ends the PARSE.</strong> <code>REBNATIVE(parse)</code> catches it and
+gives none, or BREAK/RETURN's value, so a loop around the PARSE goes on. CONTINUE is not
+caught there.</li>
+<li><strong>A lone operator in a path is refused, and its left side is lost.</strong> <code>1 o/plus 2</code>, where
+<code>plus</code> holds an operator, is <code>invalid-type</code> naming <code>op!</code>.</li>
+<li><strong>BIND starts at the head, whatever the position.</strong> A function's body is bound the same
+way, blocks inside it included. What is read back with SPEC-OF, BODY-OF or WORDS-OF is
+bound to nothing.</li>
+<li><strong>A zero ends the source.</strong> LOAD, TRANSCODE, DO and MAKE BLOCK! stop at the first zero
+of a string or a binary, so what follows it need not be text.</li>
+<li><strong>PRIN, PRINT and SORT's comparator swallow a signal.</strong> BREAK, THROW, RETURN and EXIT
+reach them as a value, and they go on.</li>
+<li><strong>A type's word is looked up.</strong> <code>foo!: integer! func [x [foo!]] [x]</code> takes integers. Only a
+word without a value is read as a type's name, and <code>Typesets[]</code> in <code>t-typeset.c</code> has ten
+of those besides the datatypes: <code>immediate!</code>, <code>internal!</code> and <code>copyable!</code> are not in it.</li>
+<li><strong>MAKE FUNCTION! reads its definition from the head</strong> and counts what is left from the
+position, so <code>make function! next [[x] [y] 5]</code> has the parameter x. The parameters are
+checked before the body.</li>
+<li><strong>CASE runs a block and gives anything else back.</strong> A paren held by a word is returned as
+a paren, which is how REWORD puts one into its text.</li>
+<li><strong>An infinity is a money of $0.0001.</strong> The decimal is written as <code>1#INF</code> and that text is
+read as an amount.</li>
+<li><strong>REDUCE/INTO reads a word or a path it is given.</strong> <code>a: 5 reduce/into 'a b</code> puts 5 in b.
+Without /INTO the word comes back.</li>
+<li><strong>FIND/ANY's star is not the usual one.</strong> At the pattern's end it needs a character to
+stand for, and a pattern that starts with one is found at the head of the series. With
+/CASE, what follows a star is taken as matched after a mismatch, so
+<code>find/any/case "aXYZb" "a*Yb"</code> is found. A binary is searched by pattern too.</li>
+<li><strong>A comparator's number sorts a string the other way from a block.</strong> A negative number
+puts the later value first in a string or a binary, a positive one in a block. A percent
+and a money move nothing.</li>
+<li><strong>A date's part rolls into the date.</strong> <code>Normalize_Time</code> and <code>Normalize_Date</code> run after
+every write, so <code>d/hour: 30</code> is six o'clock the next day. A date is <code>type-limit</code> when its
+year leaves 0 to 16383, as written or in UTC. A zone is kept in quarters of an hour.</li>
+<li><strong>A date written into a date is read in UTC.</strong> <code>d/time: other</code> takes the other's UTC
+clock and <code>d/date: other</code> its UTC day and its zone.</li>
+<li><strong>TO DATE! stops where the date does.</strong> <code>Scan_Date</code> reads the text without the scanner's
+tokens, so <code>to date! "6-Jan-2020x"</code> and <code>to date! "6.1.2020"</code> are dates.</li>
+<li><strong>An error made from an object keeps the object's own fields,</strong> and <code>near</code> and <code>where</code>.
+A block is run bound to the error's eight fields alone, so any other set-word in it sets
+the script's word.</li>
+<li><strong>A script's header is found by lines.</strong> <code>Scan_Head</code> takes a line whose first text is
+REBOL, with a bracket before it or not, and lets a comment, or anything starting with an
+<code>r</code>, stand between it and its block. A script in brackets is what is in the brackets.</li>
+<li><strong>DEHEX and ENHEX work on octets.</strong> An escape character is cut to one octet, and DEHEX
+reads an escape before it looks for the <code>+</code> that stands for a space.</li>
+<li><strong>A gob's children move one at a time.</strong> <code>Insert_Gobs</code> takes each gob out of its pane as
+it reads the block, so a block refused at its third value has already emptied two panes.</li>
+<li><strong>An event has one place for its offset and its key.</strong> <code>make event! [offset: 3x4 key: #"a"]</code> has no offset. A key with a name leaves the offset as it is.</li>
+<li><strong>A struct's array takes a block of its own length, read from the block's head,</strong> and a
+vector of its own width, read from where the vector stands.</li>
+<li><strong>A lone last digit of base 85 adds no octet.</strong> The group is filled up by adding one to
+the last digit, and white space begins a group, so white space after a whole one is
+refused.</li>
+<li><strong>A set-path that goes on past a scalar writes at every segment.</strong> <code>Do_Path</code> hands the
+value to each part's path function while a segment is left, so <code>t/1/2: 9</code> on a tuple sets
+both. A date refuses the second one, after the first is written.</li>
+<li><strong>A path through a file joins the formed text,</strong> so <code>f/(#"b")</code> is <code>%a/b</code>. A word with no
+value in any path is <code>no-value</code> naming the word as written.</li>
+<li><strong>An event is molded with every field that is not none,</strong> its port and data among them.</li>
+<li><strong>A comparison has two tables.</strong> <code>LO_CASE</code> serves characters on their own, texts and the
+word table, and <code>UP_CASE</code> serves values inside a block (<code>Cmp_Value</code>) and a character
+given to PARSE. Several capitals share a small letter, <code>Σ</code> and <code>ς</code> with <code>σ</code>, so the two
+disagree. The word table's hash starts with the word's length in octets and its first
+octet, so <code>'Ω</code> and <code>'ω</code> are two words and <code>'aΩ</code> and <code>'aω</code> are one.</li>
+<li><strong>MAKE of a money, tuple or pair reads a string alone.</strong> A file, tag, url or ref is
+<code>bad-make-arg</code>.</li>
+<li><strong>An unset given to a refinement by APPLY turns it on.</strong> <code>apply</code> reads each argument as
+true unless it is none or false, and an unset is neither.</li>
+<li><strong>PARSE reads a vector and an image as text.</strong> Text, a character or a set of characters
+in a rule is matched against the nth octet of the series' memory, whatever the width of
+its numbers, while a position still counts elements.</li>
+<li><strong>PARSE is at its end when the series it was given is.</strong> A rule that changes or replaces
+its input is judged by the first series' tail, and INTO by the exact tail of what it
+went into.</li>
+<li><strong>A value held by a word in a rule can be refused by the word's name.</strong> An object, a
+function, a port, a gob, an event, a struct or an error there is <code>parse-rule</code> naming the
+word, though the same value written in the rule names the value.</li>
+<li><strong>A name is a plain word.</strong> <code>g/'size</code>, <code>t/(quote /hour)</code> and <code>pick 1x2 first [x:]</code> are
+<code>invalid-path</code>, while an object, a map and a block compare the word whatever its kind.</li>
+<li><strong>UNSET of a block passes over what is not a plain word,</strong> lit-words and get-words
+included.</li>
+</ul>
+<p><code>WhatReduceApplyAndDoTakeFromTheSourceTest</code>, <code>WhatParseWalksFromTheSourceTest</code>,
+<code>WhatParsePutsInFromTheSourceTest</code>, <code>OnlyAPlainWordNamesAFieldFromTheSourceTest</code>,
+<code>UnsetTakesOnlyPlainWordsFromTheSourceTest</code>,
+<code>AnObjectsBlockIsBoundItselfFromTheSourceTest</code>, <code>SortAsksAboutPairsInOneOrderFromTheSourceTest</code>,
+<code>NamingTheBitsOfASetFromTheSourceTest</code>, <code>APathToAnOperatorIsRefusedFromTheSourceTest</code>,
+<code>ACountPastThirtyTwoBitsIsRefusedByNameFromTheSourceTest</code>,
+<code>BreakInAParenEndsTheParseFromTheSourceTest</code>,
+<code>ANumberMadeFromALongBinaryFromTheSourceTest</code>,
+<code>ANumberCombinedWithAVectorIsCutToItsWidthFromTheSourceTest</code>,
+<code>BindingStartsAtTheHeadOfTheBlockFromTheSourceTest</code>, <code>AZeroEndsTheSourceFromTheSourceTest</code>,
+<code>ATypeIsNamedByWhatItsWordHoldsFromTheSourceTest</code>,
+<code>AFunctionsParametersAreReadBeforeItsBodyFromTheSourceTest</code>,
+<code>OnlyABlockRunsAsABranchFromTheSourceTest</code>,
+<code>ADecimalWithNoDigitsIsASmallMoneyFromTheSourceTest</code>,
+<code>ReduceIntoReadsAWordOrAPathFromTheSourceTest</code>, <code>FindAnyReadsAPatternFromTheSourceTest</code>,
+<code>AComparatorsNumberOrdersASeriesFromTheSourceTest</code>,
+<code>ADatesPartsRollIntoItsDayFromTheSourceTest</code>,
+<code>ADateIsReadFromTheStartOfATextFromTheSourceTest</code>,
+<code>AnErrorIsMadeFromAnErrorFromTheSourceTest</code>,
+<code>AScriptsHeaderIsFoundInItsBytesFromTheSourceTest</code>,
+<code>PercentEscapesAreReadAsBytesFromTheSourceTest</code>,
+<code>AGobTakesItsChildrenOneByOneFromTheSourceTest</code>,
+<code>AnEventKeepsWhatItWasGivenFromTheSourceTest</code>,
+<code>AStructsArraysAreWrittenWholeFromTheSourceTest</code>, <code>Base36AndBase85FromTheSourceTest</code>,
+<code>ASetPathWritesEverySegmentPastAPartFromTheSourceTest</code>,
+<code>AFileIsJoinedToWhatAPathNamesFromTheSourceTest</code>,
+<code>AnUnsetWordInAPathIsRefusedByNameFromTheSourceTest</code>,
+<code>AnEventIsWrittenWithEveryFieldItHasFromTheSourceTest</code>,
+<code>TextOfAnyKindIsOrderedByItsCharactersFromTheSourceTest</code>,
+<code>LettersAreAlikeByOneTableFromTheSourceTest</code>,
+<code>OnlyAStringMakesAMoneyATupleOrAPairFromTheSourceTest</code>.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

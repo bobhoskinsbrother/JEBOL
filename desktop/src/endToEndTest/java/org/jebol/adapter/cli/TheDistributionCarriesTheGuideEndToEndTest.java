@@ -28,10 +28,18 @@ class TheDistributionCarriesTheGuideEndToEndTest {
     @DisplayName("the distribution carries the guide with its stylesheet, its script and every extension's page")
     void carriesTheGuide() {
         assertThat(installed.resolve("docs/index.html")).isRegularFile();
-        assertThat(installed.resolve("docs/guide.css")).isRegularFile();
-        assertThat(installed.resolve("docs/guide.js")).isRegularFile();
+        assertThat(installed.resolve("docs/assets/material.css")).isRegularFile();
+        assertThat(installed.resolve("docs/assets/pages.css")).isRegularFile();
+        assertThat(installed.resolve("docs/assets/pages.js")).isRegularFile();
         assertThat(installed.resolve("docs/extensions/sqlite.html")).isRegularFile();
         assertThat(installed.resolve("docs/extensions/postgres.html")).isRegularFile();
+    }
+
+    @Test
+    @DisplayName("the distribution leaves out the pages for people who change JEBOL, and their menu")
+    void leavesOutProjectPages() {
+        assertThat(installed.resolve("docs/project")).doesNotExist();
+        assertThat(installed.resolve("docs/assets/project-menu.js")).doesNotExist();
     }
 
     @Test
@@ -80,7 +88,7 @@ class TheDistributionCarriesTheGuideEndToEndTest {
     @DisplayName("the side navigation lists every page, and nothing that is not there")
     void sideNavigationListsEveryPage() throws IOException {
         Path docs = installed.resolve("docs");
-        Matcher entries = PAGE_IN_SIDE_NAVIGATION.matcher(Files.readString(docs.resolve("guide.js")));
+        Matcher entries = PAGE_IN_SIDE_NAVIGATION.matcher(Files.readString(docs.resolve("assets/guide-menu.js")));
         Set<Path> listed = new TreeSet<>();
         while (entries.find()) {
             Path page = docs.resolve(entries.group(1));

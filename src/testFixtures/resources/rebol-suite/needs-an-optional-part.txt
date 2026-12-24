@@ -19,7 +19,7 @@
 # its groups on `try [compress "test" '<method>]`, so the core takes the branch
 # a build without the method takes, exactly as ./r3-core does: the one
 # assertion in it, `'feature-na = e/id`, fails on both and is in
-# fails-on-rebol-too.txt (docs/rebol-findings.md 252). The codecs' groups are
+# fails-on-rebol-too.txt (docs/project/findings/codecs.html 252). The codecs' groups are
 # guarded on `find codecs '<name>`, so the core skips them.
 #
 # The WAV and ICO codecs have no line: the suite never imports them, so their

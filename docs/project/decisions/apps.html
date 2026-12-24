@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The command line, apps and debugging · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The command line, apps and debugging</h1>
+
+<h2 id="decision-41">41. A directory is an app, and a page is the same app on the web</h2>
+
+<p><strong>A directory given to the command line runs the <code>main.reb</code> inside it.</strong> The C
+has no such form: <code>./r3-head app/</code> answers <code>access error: cannot decode or encode (no codec): unbound</code>, which JEBOL answered too, and a directory is what
+an app is. The entry is <code>main.reb</code>; the app's directory is the working
+directory, which the C already makes of a script file (<code>what-dir</code> inside one is
+the script's own directory, and JEBOL matches); and a directory with no
+<code>main.reb</code> is refused with a sentence that says so rather than that codec
+error. This is a deliberate divergence - an app directory runs here and cannot
+run in a real 3.22.5 - taken because running an app is what a command line is
+for, and the refusal is a divergence in the right direction besides.</p>
+
+<p><strong>The same shape on the web: a directory of REBOL is a web app.</strong> The runner
+page (<code>site/runner.html</code>, the canvas, the replayer and the worker hookup) is
+fill in by the build with the app's file list and its <code>main.reb</code> as the entry;
+every file is fetched into the worker's store before the entry runs. So
+<code>./gradlew assembleSite -PsiteDir=my-app</code> is the whole of making one, a
+directory with an <code>index.html</code> in it keeps that page instead, and the shipped
+demo is the same with <code>examples/r3-gui</code> as the directory: its driver, once the
+page's own script tag, is now just <code>examples/r3-gui/main.reb</code>.</p>
+
+<h2 id="decision-42">42. The bare console runs start, and the command line grants the machine</h2>
+
+<p><strong><code>jebol</code> with nothing on the command line runs <code>sys/start</code> like every other
+run.</strong> It used to skip start and print a banner of its own, so the box, the
+home and data paths, the user context and the colours a real 3.22.5 console
+shows were all missing. R3's host calls <code>RL_Start</code> before it opens the console
+whether or not anything was asked, and <code>host-main.c</code> says so; now JEBOL has
+one path through <code>runCommandLine</code>, and the console is what
+<code>TheHostDecidesAfterStart</code> in <code>spec/repl.allium</code> opens when no script was
+named.</p>
+
+<p><strong>The plain console does not keep its sandbox.</strong> It was built on
+<code>Bounds.standard()</code>, which reaches nothing, and that is why it could not run
+start at all: the first <code>get-env "HOME"</code> in <code>sys-start.reb</code> raised
+<code>no-service</code> before the banner. The console is the same command line with
+nothing to run first, so it takes the same grants a script does, and
+<code>TheCommandLineGrantsEveryService</code> in <code>spec/repl.allium</code> now says so for both.
+A person at a keyboard can already run <code>jebol --do "..."</code> or a script, so the
+sandbox was not a boundary; it was an inconsistency that made <code>read %README.md</code> answer <code>no-service</code> at the prompt. That resolves the loose end
+goal 9 carried.</p>
+
+<p><strong>The title identifies the implementation.</strong> The banner built by start says
+<code>REBOL/Core 3.22.5 (JEBOL port)</code>, or <code>REBOL/Bulk</code> in <code>jebol-full</code>. The short switches <code>-v</code> and <code>-V</code> print the
+same text as <code>print version</code> and exit before start. Both the banner and
+<code>version</code> keep the REBOL Technologies and Rebol Open Source Contributors
+copyright lines. The source link points to JEBOL's repository.</p>
+
+<p><strong>Build information describes the portable core.</strong> Gradle records the Java
+compiler and target, the UTC build date and the Git revision when available.
+<code>SOURCE_DATE_EPOCH</code> can set that date for reproducible builds. The core has
+no fixed native OS, CPU or C library. Those fields stay <code>none</code>.
+<code>system/platform</code> names the running host. Embedded interpreters and the
+command line read the same fields through <code>system/build</code> and <code>version/data</code>.</p>
+
+<p><strong>The console carries QUIT through to the process.</strong> A <code>quit/return 42</code>
+typed at the prompt leaves with 42, as it does in a script or with <code>--do</code>.
+Plain <code>quit</code> and the end of input both leave with zero.</p>
+
+<h2 id="decision-64">64. The command line's console is R3's, and a site prints to the browser's console</h2>
+
+<p><strong>Agreed on 2026-11-08.</strong> The reference is
+<code>src/testFixtures/resources/console/</code>: 134 cases run through <code>./r3-head</code> at a
+terminal of its own and through pipes, and the same cases through the jar.</p>
+
+<p><strong>The command line gives a script the console it was started on.</strong> Before
+this it had none, so <code>ask</code>, <code>input</code> and <code>ask/hide</code> failed and <code>tty?</code> was always
+false. <code>CommandLineConsole</code> is the one reader the prompt and a script share.</p>
+
+<ul>
+<li><strong>Through pipes</strong> a line is what one read gives, a CR kept and a final LF
+taken off, and the end of input is an empty line; a password is read a byte
+at a time to a CR.</li>
+<li><strong>At a terminal</strong> the console does what R3's posix host does: it puts the
+terminal in <code>Init_Terminal</code>'s mode for the whole run, edits each line itself
+with a port of <code>host-readline.c</code>, and reads keys with a port of
+<code>Read_Key_Event</code>. The terminal is driven by <code>stty</code> on <code>/dev/tty</code>, with no
+dependency, and put back as it was found by a shutdown hook. Whether standard
+input is a terminal is asked once with <code>test -t 0</code>, because <code>tty?</code> asks about
+standard input alone and <code>Console.isTerminal</code> asks about output too.</li>
+<li><strong>The modes are the C's.</strong> echo writes the conceal escapes, line goes raw and
+writes the bracketed paste escapes, error moves output to stderr. On Windows
+the three are accepted and do nothing.</li>
+<li><strong>Ctrl-C is the escape, and at a terminal it is always a byte.</strong> The editor's
+settings turn signals off for as long as the console runs, so Ctrl-C arrives
+in order with what was typed around it. While the script runs and nothing
+reads, a daemon thread reads ahead every 40 ms: what it finds is kept for the
+next read, and a Ctrl-C raises the escape at once and drops what came before
+it, as the terminal's flush on a signal does. While CALL/WAIT runs a program
+the console lends it the terminal (<code>TerminalLending</code>): signals are on, so
+Ctrl-C reaches the program, and nothing is read ahead. Signals used to be
+switched off only for each read, so a Ctrl-C typed between <code>prin</code> and
+<code>input</code> -- ASK's prompt and its read -- was a signal, handled on a thread of
+the JVM's own, and lost the race to the Enter typed after it (2026-11-15).
+Away from a terminal a signal still escapes, through <code>CtrlCTrap</code>.</li>
+<li><strong><code>request-password</code> reads the console when it can,</strong> before any screen or
+window, as R3 always reads it, so <code>--screen=web</code> asks on the terminal too.</li>
+</ul>
+<p><strong>A site sends what it prints to the browser's console,</strong> one <code>console.log</code>
+for each finished line, <code>console.error</code> while error is on, a part line held
+until a line ends or the run finishes. The panel over the foot of the screen is
+gone: an app owns its whole screen, and two forms are told apart by their
+headings (decision <a href="screens.html#decision-49">49</a>). The page's start-up timings go to the console too.</p>
+
+<p><strong>Rejected:</strong> a terminal library, which would have been the jar's first
+dependency; letting the terminal echo and edit, which makes every typed line end
+<code>\r\n</code> where R3's ends <code>\r\r\n</code>; reading keys with the terminal in canonical
+mode, which cannot read one key.</p>
+
+<p><strong>Not copied, and why:</strong> a password past ASCII, which R3 makes a string of one
+character per byte and JEBOL, having no such string, reads as UTF-8; bytes that
+are not UTF-8 typed at <code>ask</code>, which R3 fails on inside <code>input</code> and JEBOL
+replaces; end of input at a terminal, which R3 waits on for ever.</p>
+
+<h2 id="decision-101">101. An app is reloaded by running it from its url again</h2>
+
+<p><strong>A dev session serves the app's folder over http to this machine and runs it from
+there.</strong> The files an app asks for are then known, so those are what is watched,
+and nothing about the folder has to be declared. The session needs what a script
+from a url needs anyway: its own files found beside it (<code>AUrlScriptFindsItsOwnFilesAtItsUrl</code>
+in <code>spec/repl.allium</code>). It is <code>jebol-dev.jar</code>, a jar of its own that starts with
+<code>jebol-full.jar</code> beside it, so neither shipped jar carries the server, the watcher
+or the session. What runs an app again in one process, and url files and closing,
+which every host can use, are 31 KB in <code>jebol-full</code>.</p>
+
+<p><strong>A reload starts the script afresh.</strong> Nothing it held is kept. The old
+interpreter is closed, which closes its ports, tasks and connections, and a new one
+runs in the same process with the same terminal and the same windows. Keeping
+values across a reload was left out: which of them still fit the changed code is
+the app's to know, and an app that is slow to get back to where it was can save
+and read its own state.</p>
+
+<p><strong>Every changed script is read before anything is stopped.</strong> A script with a
+missing bracket is the usual state of a file being written, so its error is shown
+and the app that runs is left alone.</p>
+
+<p><strong>A change is known by its contents.</strong> An editor may write a file twice, or replace
+it with the same bytes. A checksum of what the app last read says whether it
+changed, not the file's date. A file the app writes is not watched, or an app that
+saves its settings would start itself again for ever.</p>
+
+<p><strong>A run is stopped where the evaluator already checks whether to stop.</strong> That is the
+check a host's cancel and time limit use, and where a breakpoint will pause. A wait
+for a person, in <code>input</code>, a file chooser or a web page's reply, is given up, and
+its answer never reaches the script (<code>AnAnswerGivenUpNeverReachesTheScript</code> in
+<code>spec/embed.allium</code>). A run inside <code>call/wait</code> ends when that program does.</p>
+
+<p><strong>SECURE judges a file by where it is.</strong> One read from the script's url is not this
+machine's, so the <code>net</code> rule judges it when it is fetched and the <code>file</code> rule is
+not asked. Before this, the default policy refused an https script its own files
+whenever the command was given outside the home folder. This machine's own files,
+and every write, stay under the <code>file</code> rule. A script this machine serves over http
+has the folder the command was given in, as a script file does. One from another
+machine has no folder.</p>
+
+<p><strong>Other users of the machine can read what is served.</strong> It listens on <code>127.0.0.1</code>
+alone and refuses a request whose <code>Host</code> is not this machine's, which keeps out other
+machines and web pages, but another person logged in here can ask for a file by name.
+Hidden files and signing keys are not served.</p>
+
+<p><strong>An app that runs in the browser is reloaded by loading its page again.</strong> With
+<code>--site</code> the server gives the page and the program from a site <code>packageWeb</code> made,
+and the app's files from its folder as they are. The page fetches every file its
+<code>app.json</code> lists before the app starts, so that list is made when the page asks for
+it, and a file that joins it is a change. The page is told by a server-sent event,
+which a script put into the page as it is served listens for; no site carries that
+script. Each page knows which start it was given, so one still loading when a file
+changed is told as soon as it listens, and a page left open while the command is
+started again on the same port shows the app as it is then. What <code>app.reb</code> declares
+went into the site when it was made, so a change to it only says so.</p>
+
+<p><strong>On a phone the app runs from files of its own, fetched at each start.</strong> With
+<code>--android</code> the server gives the list of what a package would carry, each with its
+checksum, and the app fetches those it has not got into the folder Android keeps for
+an app's caches. So it behaves as the packaged app does, and runs on when the phone is
+unplugged. A script that an alarm or a scheduled job starts later is the fetched one
+too. The app opened from its icon forgets what it fetched and is the one its package
+carries. The whole package is not installed again for a change, because installing ends
+the app and takes seconds, and a save shows in under one.</p>
+
+<p><strong>The phone is reached through <code>adb</code>,</strong> which carries one port of the phone's own
+loopback address to the server. It works over USB, over wireless debugging and in an
+emulator, and the server still listens to this machine alone. The app is also told
+through <code>adb</code>: the command that opens an app starts it again, and a problem is
+broadcast to it, which only a sender holding Android's <code>DUMP</code> permission may do, as
+<code>adb</code> does. So the app keeps no connection open that would have to be mended. What it
+prints is read from the phone's log, which the log keeps while the phone is away.</p>
+
+<p><strong>A lost connection is mended before the app is started, not only when it is noticed.</strong>
+<code>adb</code> forgets the port when the connection goes, and a phone can be back before the
+command has seen it leave. A start in between finds no server and runs the package's
+files, so the port is carried again before every start, and an app that says it found no
+server is started once more.</p>
+
+<p><strong>A release build has none of this.</strong> The app looks at whether it was built to be
+debugged, not at whether it was given a port, so nobody can point a released app at
+files of their own.</p>
+
+<p><strong>In the iOS simulator the app is told by the server, as a page is.</strong> The simulator
+shares the Mac's network, so nothing has to be carried, and <code>--ios</code> gives the app the
+server's port as it opens it. The app fetches its files as Android's does and starts
+again in place: ending it and opening it again takes two seconds to its window, and
+this takes well under one. <code>simctl</code> opens the app and stays with it, so what the app
+prints is in the terminal, and stopping the command ends the app. This is compiled for
+the simulator alone. The build for a device has none of it.</p>
+
+<p><strong>What a package leaves out is one rule, in the core</strong> (<code>PackagedApp</code>): the build
+tools and the dev tools share no other jar, and each had a list of its own.</p>
+
+<p><strong><code>runApp</code> in the build tools is the same command</strong> with the product's jar, the
+extensions' jars and the icon laid beside it. It runs in <code>build/jebol/run/files</code>, so
+what the app writes is kept apart from its own files and read before them, as a
+packaged app's is.</p>
+
+<h2 id="decision-103">103. The debugger sits in the script's own process and speaks DAP alone</h2>
+
+<p>The owner, 2026-12-24: a script can be debugged, traced and stepped through at its
+breakpoints.</p>
+
+<p><strong>There is one interpreter, the script's own.</strong> The core has a watcher: the evaluator
+asks it before each value and tells it of each call, result and error. A run that is not
+debugged pays for one check a value, the one TRACE makes already. The debugger and the
+adapter are carried by the dev tools, so an app that is packaged for release has neither,
+but for a website, below.</p>
+
+<p><strong>The script's thread does everything that touches its values.</strong> It waits when the
+debugger stops it, and reads, sets and evaluates what the adapter asks for while it
+waits. Nothing needs a lock.</p>
+
+<p><strong>The Debug Adapter Protocol is the only protocol.</strong> Editors speak it, and bridges from
+MCP to it exist already, so an LLM needs nothing of JEBOL's own.</p>
+
+<p>Tried on 2026-12-24 in the real editors, set up as the guides say: VS Code 1.151.1
+(<code>scripts/check-vscode-extension.sh</code>), and IntelliJ 2026.3 with LSP4IJ 0.31.1, by hand
+and through JetBrains' MCP server. In IntelliJ a script stopped at its breakpoint, was
+stepped into, out and over, had a word changed and ran to its end. JetBrains' tools that
+list a frame's words or set one by its path find none, though the adapter sends them
+and the editor shows them under Local and Script; evaluating reads and sets them.</p>
+
+<p><strong>What a script can count on:</strong></p>
+
+<ul>
+<li>It is paused between two values and goes on from there. A native that is running, such
+as WAIT or a long sort, returns first.</li>
+<li>Time spent stopped does not count towards its time limit.</li>
+<li>What the debugger evaluates has the script's own grants and SECURE policy, and a
+protected word stays protected from it.</li>
+<li>A value already handed to a call stays as it was handed over.</li>
+<li><code>breakpoint</code>, written in the code, stops it when a debugger is attached and does
+nothing when none is. It serves code made while running, which has no line to click
+on. R3 has no such word, so only the dev tools have it.</li>
+<li>Code is changed by saving the file, which starts the app again, stopped or not. The
+breakpoints are placed again from the lines asked for and the file as it is then, and
+the editor is told of those that moved. Changing a function's body while stopped is
+possible, since it is a value, and nothing is promised about it.</li>
+</ul>
+<p><strong>The port is off unless asked for, and is for this machine alone,</strong> because whoever
+connects can run code as the person who started JEBOL. What does not begin with the
+protocol's own header is refused, so a page in a browser cannot use the port.</p>
+
+<p><strong>On an Android phone the debugger is in the app, in a debug build alone.</strong> The debugger
+and the adapter need the core and nothing else, so they are a project of their own that
+<code>jebol-dev.jar</code> and the app's debug library both carry. The computer names the app's
+folder when it starts the app, and the app listens only then.</p>
+
+<p>It listens on a named local socket and not on a port. A port on the phone's own address
+can be connected to by any app on the phone, and whoever connects can run code as the
+app. The system tells the owner of the other end of a local socket, so the app takes a
+connection from <code>adb</code> and closes any other. <code>adb forward</code> leads a port of the computer to
+it, as <code>adb reverse</code> leads the dev server the other way.</p>
+
+<p>An app's own files have no path of the computer's, so the phone puts the app's folder in
+front of their names for the editor and takes it off again. What a breakpoint is placed
+in is the text the phone fetched, which is what it runs.</p>
+
+<p><strong>In the browser it is done the way a browser debugs JavaScript</strong> (the owner,
+2026-12-24). A page's worker has one thread, so the script's own thread answers the
+editor. While the run is held it waits for the next message, as it waits when it asks the
+page something. While it runs it gives the browser a turn every fifty milliseconds, which
+is when a message can arrive. Without that, Pause would do nothing in a loop. Only a page
+opened to be debugged does this.</p>
+
+<p>What the editor set up is kept outside the page, in <code>jebol-dev.jar</code>, because a save ends
+the page's worker and the debugger in it. <code>RunElsewhere</code> answers the editor itself about
+breakpoints, from the files here, and gives them to each page that opens. It passes on
+only what is asked of the run. The page connects to the dev server it was loaded from:
+events come down, and answers go up by POST. Each page is given a name nobody can guess,
+and only that name is heard, once. The page opened last is the one debugged.</p>
+
+<p><strong>The iOS simulator is debugged as the browser is.</strong> Its engine has one Java thread, so
+the script's own thread answers the editor there too, and <code>RunElsewhere</code> keeps what the
+editor set up. Each run of the app is a page to the dev server, under a name of its own.
+An app that is closed or crashes says no goodbye, so <code>jebol-dev.jar</code> closes its page when
+it sees the app end. The engine carries the debugger, about 450 KB of its machine code
+(under 1 per cent), and only the simulator's build of the app has the Swift that turns it
+on.</p>
+
+<p><strong>An editor may know the app's folder by another name,</strong> through a link, or <code>/var/tmp</code>
+where macOS has <code>/private/var/tmp</code>. Only this machine can tell that two names are one
+folder, so it is settled here: <code>EditorsNames</code> gives the app the name it knows and the
+editor its own. For a phone that needs the messages to pass through <code>jebol-dev.jar</code>, so
+the editor's port is one of its own (<code>DebugRelay</code>) and not adb's.</p>
+
+<p><strong>A published site carries the debugger and nothing turns it on.</strong> It adds 592 KB to the
+program, 175 KB of what a visitor downloads, which is 2.6 per cent. Leaving it out would
+take a second program in every copy of the build tools. It opens nothing: it hears only
+the page around it, and a visitor can run any code in their own browser as it is.</p>
+
+<p><strong>A program CALL starts writes to a named pipe when the editor started the script</strong>, on
+Linux and a Mac. Standard output is the protocol's, so the program cannot have it. A
+pipe of Java's is closed when the program ends, and a program its shell had left running
+was killed by that. JEBOL keeps the named pipe open, and writes a mark into it when the
+program ends, so CALL/WAIT returns once everything before the mark has been shown.
+Windows has no such file, so there CALL/WAIT waits for a program left running too.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

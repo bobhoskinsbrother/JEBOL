@@ -77,4 +77,4 @@ randomised block's run overrunning its end (`(none)`, and the Java keeps that to
 Rebol-Bzip2 v1.1.0 and this library compiled from source and loaded into `r3-head`,
 given the `.rebx` as their argument. `.txt` beside each is what it printed.
 `TheBzip2ModuleFromTheSourceTest` holds those answers. `module-chunks.r3` turns
-garbage collection off: see `docs/bzip2-port.md`.
+garbage collection off: see `docs/project/ports/bzip2.html`.

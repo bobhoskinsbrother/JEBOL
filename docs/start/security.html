@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security: what JEBOL protects, and what it does not · JEBOL</title>
+<link rel="stylesheet" href="../assets/material.css">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Security: what JEBOL protects, and what it does not</h1>
+
+<p>This page says who is trusted, what JEBOL does about the rest, and what stays
+your job. A hole is a case where JEBOL does not do what this page says.</p>
+
+<h2 id="who-is-trusted">Who is trusted</h2>
+
+<ul>
+<li><strong>The script you run.</strong> At the command line a script may do what you may do.</li>
+<li><strong>The jar, and its folder.</strong> JEBOL loads every <code>jebol-*.jar</code> beside its own, and
+a <code>rebol.reb</code> there. Keep them in a folder that other people cannot write to.</li>
+<li><strong><code>~/.rebol</code>.</strong> <code>user.reb</code> there runs at every start, and modules are kept there.</li>
+<li><strong>The host,</strong> a program that embeds JEBOL. It decides what a script may reach.</li>
+</ul>
+<p>Everything else is not trusted: a server's reply, a visitor to your server, a file
+or picture from somebody else, a database's answer, and a script run by a host that
+withheld a grant or by a SECURE rule that you locked.</p>
+
+<h2 id="confining-a-script">Confining a script</h2>
+
+<p>There are two tools, and they are not equal.</p>
+
+<p><strong>A host's grants</strong> are the strong one. A service that is not granted, such as
+files, the network or programs, cannot be used by anything the script does.
+<code>--root folder</code> keeps every file name inside that folder, links included.</p>
+
+<p><strong>SECURE</strong> works inside what was granted.</p>
+
+<ul>
+<li><strong>The default policy guards against mistakes, not against a hostile script.</strong> It
+lets a script read your home folder, start programs and read the environment, and
+the script can change it.</li>
+<li><strong>A script from an https url</strong> gets the default policy without a folder of its own.
+To write in the folder the command was given in it asks you, or is refused where
+there is no terminal. Files beside it at its url are read under the <code>net</code> rule,
+not the <code>file</code> rule.</li>
+<li><strong>To lock it,</strong> set your rules and then <code>secure [secure throw]</code>. No later SECURE
+changes anything, and a script cannot reach the rules by any other way.</li>
+<li><strong>CALL allows everything.</strong> A program that a script starts is not confined. Deny
+<code>call</code> whenever you deny anything else.</li>
+<li><strong>Allow, do not deny.</strong> A server has many names and addresses, so a list of
+forbidden hosts can be got round. Write <code>net throw</code> and then the hosts you allow.</li>
+<li><strong>Not checked:</strong> asking whether a file exists, its size and its date; work set
+with <code>scheduled-job</code> and <code>alarm</code>, which runs later under the default policy; and
+the clipboard, camera, location, notifications and windows, which only a host's
+grants cover.</li>
+<li><strong>A port already open stays open</strong> when the rules are tightened, for the file and
+the access it was opened with.</li>
+<li><strong>In a browser</strong> the page cannot see a redirect, so SECURE judges only the first
+address of a request.</li>
+</ul>
+<h2 id="data-from-somebody-else">Data from somebody else</h2>
+
+<ul>
+<li><strong>LOAD runs nothing,</strong> nor do TRANSCODE, CONSTRUCT and DECODE. But LOAD can return
+a live function, written <code>#(function! ...)</code>, and it runs if your script then
+evaluates it. Do not <code>do</code>, <code>reduce</code> or <code>compose</code> what you were given.</li>
+<li><strong>DO, IMPORT and DO-THRU run what they fetch,</strong> and check no checksum unless you
+give one. PREBOL runs <code>#do</code> in its input.</li>
+<li><strong>Names in an archive are not cleaned.</strong> <code>decode 'zip</code> and <code>decode 'tar</code> return
+<code>../../x</code> and absolute names as they stand. Check them before you write a file.</li>
+<li><strong>A damaged zip entry is reported in the log only.</strong> A damaged gzip is an error.</li>
+<li><strong>Set a limit before you unpack.</strong> <code>decompress/size</code> stops at the size you give: an
+error for zlib, gzip and deflate, and data cut at that size for <code>br</code> and <code>lzma</code>.
+<code>codecs/png/size?</code> reads a picture's size without decoding it.</li>
+<li><strong>DER and certificates that are damaged</strong> return what could be read of them.</li>
+<li><strong>An address from somebody else</strong> can lead to <code>localhost</code>, to a private network or
+to a cloud's metadata service. The http client refuses none of these. Check the
+host yourself, or allow only the hosts you need with SECURE.</li>
+</ul>
+<h2 id="the-network">The network</h2>
+
+<ul>
+<li><strong>https:</strong> the certificate's name, dates, chain and authority are checked, and a
+failure is an error that a script can catch. Revocation is not checked. SHA-1 is
+accepted from an authority that you add yourself.</li>
+<li><strong>Redirects:</strong> from https to http is refused. A redirect to another server loses
+the headers your script set.</li>
+<li><strong>Cookies</strong> obey Secure, Path and Domain. There is no list of public suffixes, so
+a server at <code>a.co.uk</code> could set one for <code>co.uk</code>.</li>
+<li><strong>Limits:</strong> a reply stops at 256 MB and its headers at 64 KB, both settings.</li>
+<li><strong><code>serve-http</code> listens on this machine only.</strong> <code>listen: 0.0.0.0</code> opens it to the
+network. It speaks http, not https: put a web server in front of it.</li>
+<li><strong>Mail, Postgres and Vault</strong> do not send a password or a token without encryption,
+except to this machine or when told to. <code>mysql://</code> is not encrypted and somebody listening can
+try to guess the password; <code>mysqls://</code> is.</li>
+<li><strong>On iOS</strong> a reply that is cut short and gives no length cannot be told from a
+whole one.</li>
+</ul>
+<h2 id="settings-for-the-limits">Settings for the limits</h2>
+
+<p>Each goes in the block that opens the port. <code>none</code> for a size means no limit.</p>
+
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Of</th>
+<th>Without it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>listen</code></td>
+<td><code>serve-http</code>, <code>tls</code> servers</td>
+<td>127.0.0.1 for <code>serve-http</code></td>
+</tr>
+<tr>
+<td><code>max-header</code>, <code>max-content</code></td>
+<td><code>serve-http</code></td>
+<td>64 KB and 10 MB</td>
+</tr>
+<tr>
+<td><code>header-time</code>, <code>content-time</code></td>
+<td><code>serve-http</code></td>
+<td>15 seconds and 5 minutes</td>
+</tr>
+<tr>
+<td><code>origins</code></td>
+<td><code>serve-http</code>: the other sites whose pages may open a websocket</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>max-header</code>, <code>max-content</code></td>
+<td>http and the websocket client</td>
+<td>64 KB and 256 MB</td>
+</tr>
+<tr>
+<td><code>max-content</code></td>
+<td>POP3 and MySQL</td>
+<td>256 MB</td>
+</tr>
+<tr>
+<td><code>clear-text: true</code></td>
+<td>SMTP and POP3: send the password without encryption</td>
+<td>refused</td>
+</tr>
+<tr>
+<td><code>auth=cleartext</code></td>
+<td>the address of a Postgres database: the same</td>
+<td>refused</td>
+</tr>
+<tr>
+<td><code>multi-queries: true</code></td>
+<td>MySQL: several statements in one query</td>
+<td>refused</td>
+</tr>
+<tr>
+<td><code>handshake-time</code></td>
+<td>a <code>tls</code> server</td>
+<td>30 seconds, and always that on iOS</td>
+</tr>
+</tbody></table>
+<h2 id="secrets">Secrets</h2>
+
+<ul>
+<li><strong><code>random/secure</code></strong> uses the system's secure numbers. Plain <code>random</code> can be
+predicted and must not make a password, a token or a key.</li>
+<li><strong>An http error</strong> does not contain the password of its address. The port itself
+still holds it, in <code>spec/pass</code>, so do not print a port.</li>
+<li><strong>What you package can be read by anyone,</strong> a site or an app alike. Keep keys out.</li>
+</ul>
+<h2 id="on-a-phone">On a phone</h2>
+
+<ul>
+<li>Other apps cannot read an app's files.</li>
+<li>Android copies them to the user's own backup, and so does iOS, so keep a secret
+encrypted or fetch it again.</li>
+<li>Another Android app can start yours, and can imitate a tap on one of its
+notifications. It cannot hand over a script, a file or an address.</li>
+</ul>
+<h2 id="what-was-checked-and-by-which-test">What was checked, and by which test</h2>
+
+<p>Each path was read for faults, tried with hostile input, and fixed with a test that
+fails without the fix.</p>
+
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Tests</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The http client</td>
+<td><code>TheHttpClientWithstandsAHostileServerTest</code>, <code>ARedirectNeverLeavesHttpsTest</code>, <code>AReplyOverHttpsIsWholeTest</code></td>
+</tr>
+<tr>
+<td>Certificates and TLS</td>
+<td><code>ACertificateAuthorityJudgesChains</code>, <code>ATlsServerLetsGoOfIdleClientsTest</code>, iOS's <code>run-tls-checks.sh</code></td>
+</tr>
+<tr>
+<td><code>serve-http</code></td>
+<td><code>HttpdWithstandsAHostileClientTest</code>, <code>NoRequestIsSmuggledPastNginxToHttpdEndToEndTest</code></td>
+</tr>
+<tr>
+<td>Websocket client</td>
+<td><code>TheWebsocketClientWithstandsAHostileServerTest</code></td>
+</tr>
+<tr>
+<td>Mail</td>
+<td><code>TheMailClientsWithstandAHostileServerTest</code>, <code>UpgradingAConnectionToTlsFromTheSourceTest</code></td>
+</tr>
+<tr>
+<td>Databases</td>
+<td><code>TheMysqlClientWithstandsAHostileServerTest</code>, <code>APasswordIsNotSentInTheClearTest</code></td>
+</tr>
+<tr>
+<td>Whois, rdap, daytime, Spotify, thru-cache</td>
+<td><code>TheWhoisSchemeFromTheSourceTest</code>, <code>ARegistryNamesOnlyItsOwnKindTest</code>, <code>TheDaytimeModuleFromTheSourceTest</code>, <code>TheSpotifySignInTest</code>, <code>TheThruCacheFunctionsFromTheSourceTest</code></td>
+</tr>
+<tr>
+<td>Decoders and the scanner</td>
+<td><code>scripts/fuzz-bytes.py</code>, <code>DeepNestingIsAnErrorTest</code>, <code>ACutZstdFrameEndsInAnErrorTest</code>, <code>APictureStatingAnImpossibleSizeTest</code>, <code>BytesAfterTheValueReadNeedNotBeTextFromTheSourceTest</code></td>
+</tr>
+<tr>
+<td>SECURE and the grants</td>
+<td><code>APolicyCannotBeLiftedByWhatItConfinesTest</code>, <code>SecurityPoliciesFromTheSourceTest</code>, <code>ImageIsHeldToThePolicyTest</code>, <code>WhatAScriptMayTouchEndToEndTest</code></td>
+</tr>
+<tr>
+<td>Arguments of programs</td>
+<td><code>AnArgumentOnWindowsStaysOneArgumentTest</code>, <code>AnArgumentReachesTheChildWholeTest</code>, <code>ALongClassPathKeepsEachArgumentWholeTest</code>, <code>ABatchFileGivenTooMuchRunsNoneOfItTest</code></td>
+</tr>
+<tr>
+<td>What the system is given: notifications, timers, the app's socket</td>
+<td><code>TheLinuxNotificationsTest</code>, <code>AScriptKeepsRunningAndIsRunLaterTest</code>, <code>AFiringReachesTheRunningAppThroughItsSocketTest</code></td>
+</tr>
+<tr>
+<td>Randomness and passwords in errors</td>
+<td><code>RandomSecureCannotBePredictedTest</code>, <code>APasswordInAnAddressStaysOutOfErrorsTest</code></td>
+</tr>
+<tr>
+<td>The C on iOS</td>
+<td><code>nativeRuntimeTests</code>, which runs JEBOL's own C under the address and undefined-behaviour sanitizers on Linux</td>
+</tr>
+<tr>
+<td>Libraries that ship</td>
+<td><code>gradle/verification-metadata.xml</code>: a build stops if one is not the file Maven Central publishes</td>
+</tr>
+</tbody></table>
+<p><strong>The code ported from C</strong> was compared on 23 December 2026 with what its projects had
+changed since the version ported:</p>
+
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Ported</th>
+<th>Compared with</th>
+<th>Found</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Brotli</td>
+<td>1.2.0</td>
+<td>1.2.1</td>
+<td>CVE-2026-111497, which JEBOL already refused</td>
+</tr>
+<tr>
+<td>Zstandard</td>
+<td>1.5.7</td>
+<td>1.6.0</td>
+<td>a frame could show bytes of data unpacked before it, and two kinds of false frame were accepted; fixed (<code>AZstdFrameIsHeldToWhatItStatesTest</code>)</td>
+</tr>
+<tr>
+<td>zlib-ng</td>
+<td>2.3.2</td>
+<td>its <code>stable</code> branch</td>
+<td>nothing in the code ported</td>
+</tr>
+<tr>
+<td>libdeflate</td>
+<td>1.25</td>
+<td>its <code>master</code> branch, by the titles of its changes</td>
+<td>nothing</td>
+</tr>
+<tr>
+<td>LZ4</td>
+<td>1.10.0</td>
+<td>its <code>dev</code> branch, by the titles of its changes</td>
+<td>bounds that Java checks</td>
+</tr>
+<tr>
+<td>bzip2</td>
+<td>1.0.8</td>
+<td>no later release was compared</td>
+<td>-</td>
+</tr>
+<tr>
+<td>LZMA</td>
+<td>the copy R3 has</td>
+<td>public advisories only</td>
+<td>none for this decoder</td>
+</tr>
+<tr>
+<td>R3's image codecs</td>
+<td>the copy R3 has</td>
+<td>R3's own changes to those files</td>
+<td>nothing</td>
+</tr>
+</tbody></table>
+<p><strong>Not covered.</strong></p>
+
+<ul>
+<li>The desktop's calls into the operating system trust the lengths that the system gives.</li>
+<li>Test tools and Gradle plugins are fetched over https with no checksum of ours. They
+never reach what is shipped, and the list would change with every update.</li>
+<li>Nobody outside the project has reviewed any of this.</li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../assets/guide-menu.js"></script>
+<script src="../assets/pages.js"></script>
+</body>
+</html>

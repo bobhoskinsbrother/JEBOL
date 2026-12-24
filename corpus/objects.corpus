@@ -1,8 +1,7 @@
 # Objects: grouping values and the functions over them.
 # Origin: REBOL/Core User Guide 2.3, section 10.
 #
-# Written before objects exist. Milestone 2 in docs/milestones.md, and a
-# dependency of nearly everything after it: a VID face is an object, so
+# Nearly everything after this depends on objects: a VID face is one, so
 # `face/color` in the demo sources is field access on one.
 
 # --- Making --------------------------------------------------

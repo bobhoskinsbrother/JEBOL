@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numbers and arithmetic · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Numbers and arithmetic</h1>
+
+<h2 id="finding-3">3. SIN and SINE are different functions</h2>
+
+<p>Not aliases. <code>sine</code> takes degrees, <code>sin</code> takes radians, and they differ in
+what they accept and return. Comparing <code>body-of</code> tells you nothing, because
+both are natives.</p>
+
+<p>We nearly wrote them as aliases. That would have been wrong by a factor of
+57 for every angle, and no test in Rebol's own suite would have caught it -
+the differential harness did.</p>
+
+<h2 id="finding-6">6. ROUND/TO rounds to a multiple, not to a number of places</h2>
+
+<p><code>round/to 1.234 0.01</code> is <code>1.23</code> and <code>round/to 17 5</code> is <code>15</code>, both confirmed.
+One rule covers both. An implementation that reads <code>/to</code> as "decimal places" gets the first
+right and the second badly wrong.</p>
+
+<h2 id="finding-8">8. Five names for a remainder, grouped the wrong way round</h2>
+
+<p><code>%</code>, <code>mod</code> and <code>remainder</code> are truncated. <code>%%</code> and <code>modulo</code> are Euclidean
+and never negative. With -7 and 3:</p>
+
+<pre class="language-rebol">print ["%        " mold reduce [-7 % 3    7 % -3    -7 % -3    7 % 3]]
+print ["%%       " mold reduce [-7 %% 3   7 %% -3   -7 %% -3   7 %% 3]]
+print ["mod      " mold reduce [mod -7 3  mod 7 -3  mod -7 -3  mod 7 3]]
+print ["modulo   " mold reduce [modulo -7 3 modulo 7 -3 modulo -7 -3 modulo 7 3]]
+print ["remainder" mold reduce [remainder -7 3 remainder 7 -3 remainder -7 -3 remainder 7 3]]
+; %         [-1 1 -1 1]
+; %%        [2 1 2 1]
+; mod       [-1 1 -1 1]
+; modulo    [2 1 2 1]
+; remainder [-1 1 -1 1]</pre>
+
+<p>So the operator called modulo in most other languages is <code>remainder</code> here,
+and <code>mod</code> - the first three letters of <code>modulo</code> - is the other one. Only
+<code>%%</code> and <code>modulo</code> go together.</p>
+
+<p>A second axis crosses the first. <code>mod</code> and <code>modulo</code> keep the dividend's
+datatype, so <code>mod 7 2.5</code> is the integer 2, while <code>remainder 7 2.5</code> is 2.0.</p>
+
+<p>Every one of the five agrees on every pair of positive operands, which is
+most code and nearly every test, so getting it wrong is silent.</p>
+
+<h2 id="finding-10">10. Dividing by zero raises only for whole numbers</h2>
+
+<pre class="language-rebol">print [mold try [1 / 0]]      ; error zero-divide
+print [mold 1.0 / 0]          ; 1.#INF
+print [mold 1 / 0.0]          ; 1.#INF
+print [mold 0.0 / 0.0]        ; 1.#NaN</pre>
+
+<p>The decimal side follows the hardware and the integer side does not, so
+which a caller gets depends on how the operands happen to be text.</p>
+
+<p>Pairs, money and time all still raise, whichever way the zero is text,
+so the exception belongs to plain decimals alone rather than to division.</p>
+
+<h2 id="finding-35">35. The arithmetic natives carry four numeric allowances, and they are different numbers</h2>
+
+<p><strong>A tangent is infinite at a right angle, and "at a right angle" has an
+allowance.</strong> <code>if (Eq_Decimal(fabs(dval), pi1 / 2.0))</code> answers the infinity, and
+<code>Eq_Decimal</code> allows ten steps of the representation. So
+<code>tangent 89.99999999999987</code> is <code>1.#INF</code> and not the very large finite number the
+hardware computes.</p>
+
+<p><strong>MODULO calls a remainder zero when it makes no difference to its own
+operands.</strong> <code>if (almost_equal(a, a - m, 10) || almost_equal(b, b + m, 10)) m = 0.0;</code> -
+the question is not whether the answer is small but whether it is visible at the
+scale of the numbers it came from. So <code>modulo 562949953421311.25 1</code> is <code>0.0</code> even
+though <code>0.25</code> is not small in absolute terms. MOD does not ask, which is how the
+two are told apart: <code>mod 562949953421311.25 1</code> is <code>0.25</code>.</p>
+
+<p>That allowance is ten steps, not the twenty-one EQUAL? allows. The C passes the
+number by hand here rather than taking <code>Eq_Decimal</code>'s default, so the two are
+separate numbers that happen to have been the same once.</p>
+
+<p><strong>SINE and COSINE clamp to zero below one step at 1.0</strong> - <code>if (fabs(dval) &lt; DBL_EPSILON) dval = 0.0;</code>
+in both natives. That is the smallest difference a double can tell from nothing,
+so anything below it is nothing.</p>
+
+<p><strong>The angle conversion uses the C's own pi, not the platform's.</strong> <code>Trig_Value</code>
+converts by hand rather than calling the library, and the range reduction it does
+first has no effect on the answer for an ordinary angle. What matters is the
+constant: <code>pi1</code>.</p>
+
+<h2 id="finding-37">37. SHIFT is two different operations and the plain one spells out four cases</h2>
+
+<p>Without /LOGICAL it keeps the sign and loses no bit off the top. Shifting left, a
+count of sixty-four or more raises unless the value is already zero; below
+sixty-four it raises when the magnitude would not fit. Shifting right, a count of
+sixty-four or more repeats the sign bit - so -1 for a negative value and 0 for
+anything else, not zero for both; below sixty-four it is an ordinary signed shift.</p>
+
+<p>The one exception in the overflow check is the most negative whole number, which
+is reachable: it is the only value with no positive counterpart, so it is the only
+value the exception can be about. ABS has the same edge - the most negative whole
+number overflows rather than wrapping to itself - and leaves a negative zero
+alone, because the sign of a zero is not part of its magnitude.</p>
+
+<p>/LOGICAL answers everywhere the plain form raises, which is why the two
+refinements of one native need separate code. A count of sixty-four or more
+answers zero from either end, because the bits have all gone.</p>
+
+<h2 id="finding-38">38. RANDOM is eight different functions wearing one name, and three of them are biased</h2>
+
+<p><strong>Every datatype that accepts <code>/seed</code> decides for itself what sixty-four bits to
+hand <code>Set_Random</code>, and no two agree.</strong> A number seeds with itself. A decimal seeds
+with its IEEE bit pattern rather than its value, so <code>random/seed 1.5</code> and
+<code>random/seed 1</code> start different sequences. A string, a binary and a tuple seed
+with a twenty-four bit checksum of their bytes. A time seeds with its nanoseconds;
+a date packs its year, its day of the year and its time into one number. A pair
+seeds with the raw bits of its two single-precision halves side by side, which is
+what the C's union makes <code>VAL_INT64</code> read. Logic is the odd one: true seeds from
+the clock and false seeds with one, so <code>random/seed true</code> is how a script asks for
+a sequence nobody can predict. A block and a vector have no arm at all and answer
+<code>bad-refines</code>, which is the C declining rather than failing.</p>
+
+<p><strong><code>random/only</code> on a string is biased towards multi-byte characters.</strong> The pick is
+<code>index += Random_Int(secure) % (tail - index)</code> followed by a step back to a
+character boundary, and both halves are byte offsets into the UTF-8 the string is
+stored as. Every <em>byte</em> is equally likely to be landed on, so a character text
+in three bytes comes up three times as often as a one-byte one. Measured on a real
+Rebol before this was ported: six thousand picks out of <code>"aéb"</code> gave the two
+one-byte letters about fifteen hundred each and the two-byte letter about three
+thousand.</p>
+
+<p><strong><code>random/only</code> on a binary shares that arm and its quirk.</strong> The step back to a
+character boundary is in the same <code>case</code> label with nothing to say a binary is not
+text, so an octet between <code>80</code> and <code>BF</code> is never the answer whenever an octet
+below it could be stepped back to. <code>random/only #{4180}</code> on a real Rebol answers
+65 six thousand times out of six thousand.</p>
+
+<p><strong><code>Random_Range</code> rejects and redraws, and the rejection is load-bearing.</strong> Taking
+the remainder of a number drawn from nought up to two-to-the-sixty-second leans
+towards the low end whenever the limit does not divide that range evenly, and the
+lean is large - over a limit two thirds of the range, the bottom half of the
+answers come up twice as often as the top half. So the C throws away every draw
+above the last exact multiple of the limit and draws again. Rebol's own test asks
+for ten thousand numbers under such a limit and asserts half land in the top half,
+which is a statement that the rejection is there. A limit past
+two-to-the-sixty-second is larger than the generator's whole range, so no rejection
+limit exists and the C answers <code>overflow</code>.</p>
+
+<p><strong>A random date draws its month and day over their whole ranges</strong>, not against the
+date it was asked about: <code>year = Random_Range(year, num); month = Random_Range(12, num); day = Random_Range(31, num);</code>.
+Drawing them against the original's own month and day means an August date can
+never come back in September, and a real Rebol answers February for one readily.
+The C then falls into <code>Normalize_Date</code>, which carries a day past the end of its
+month into the next one - and the month and day it carries are counted from zero
+where the drawn numbers start at one, so the first of January plus that many months
+and that many days is the same walk and can only land on a date that exists. Without
+the carry, a February drawn together with a thirtieth is an out-of-range failure.</p>
+
+<h2 id="finding-39">39. Arithmetic: what each datatype will meet, and what it refuses</h2>
+
+<p><strong>Two binaries combine octet by octet as long as the longer, wrapping the shorter.</strong>
+<code>Xandor_Binary</code> walks the longer and wraps its index into the shorter -
+<code>if (i == mt) i = 0</code> - so one octet against four is that octet four times, not one
+octet and three zeros. Which side was text first makes no difference: the C
+picks the longer to walk before it looks at anything else, so all three operations
+come out the same either way round.</p>
+
+<p><strong>A pair meets a pair or a plain number and nothing else.</strong> <code>REBTYPE(Pair)</code> names
+three datatypes for the other side - pair, integer, and decimal or percent - and
+traps anything else. A money and a time are the two that look like they ought to
+work: both are numbers elsewhere in the language, and neither is a number here.
+Where one side is a single number it applies to <em>both</em> halves, so <code>1x2 + 1</code> is
+<code>2x3</code>. That is the only place in the language where an operand is spread across a
+value rather than widened to meet it.</p>
+
+<p><strong>A number on the left only reaches a vector for ADD and MULTIPLY.</strong> The other
+operations never get there, because a number's own arm is what dispatches and it
+forwards only the two whose answer does not depend on which side is which. <code>10 - v</code>
+is therefore not "v subtracted from ten" but no operation at all.</p>
+
+<p><strong>Character arithmetic converts the right operand first, then refuses an invalid
+result.</strong> A character gives its codepoint, a whole number itself, a decimal its
+truncation, anything else is refused. The answer must be a character, so
+<code>IS_INVALID_CHAR</code> refuses a result past the last codepoint or inside the surrogate
+range rather than wrapping it. <code>random</code> on a character loops for the same reason -
+the surrogate range sits inside the span being picked from.</p>
+
+<p><strong>A failure about a codepoint names the number, not a sentence.</strong> <code>err/arg1 = 55349</code>.
+A script catching it compares against the number it passed, which a sentence will
+never equal.</p>
+
+<h2 id="finding-40">40. A tuple clamps where everything else wraps, and LERP casts where everything else rounds</h2>
+
+<p><code>255.255.255 + 1</code> is unchanged, not <code>0.0.0</code>. An implementation that wraps is right
+for every value except the ones at the edge - which are exactly the ones a colour
+or a version number reaches. Nothing in tuple arithmetic ever raises for range.</p>
+
+<p>A single number applies to every octet, as it does for a pair. Where the other side
+is a tuple, the longer of the two lengths wins and the shorter contributes zeros.
+Two guards in <code>REBTYPE(Tuple)</code> are not obvious: a zero octet is left alone by a
+multiplication whatever the factor, and a factor above 255 saturates <em>before</em> being
+multiplied out rather than after, so no intermediate leaves the range of a machine
+integer.</p>
+
+<p>REVERSE turns round every kept octet, so a tuple made from the string "1" keeps
+<code>1.0.0</code> and reverses to <code>0.0.1</code>. The zeros behind the kept ones take no part, which
+is what stops a short tuple growing when it is reversed.</p>
+
+<p><strong>LERP is not built out of that arithmetic.</strong> <code>REBNATIVE(lerp)</code> casts each octet to
+a byte rather than rounding it, so a walk that lands on 83.5 gives 83. The fraction
+is clamped to nought and one, so LERP never walks past either end however far the
+fraction reaches, and both ends must be the same kind of thing - a tuple against a
+pair is a type mismatch rather than something to widen.</p>
+
+<p><strong><code>random</code> on a pair reads each half as a machine integer first.</strong> An infinite half
+becomes a number that way rather than refusing, which is the only reason
+<code>random as-pair 1e300 -1e300</code> can be a pair at all - and why Rebol's own assertion
+about it asks only that the answer is finite.</p>
+
+<h2 id="finding-44">44. ROUND takes its datatype from the scale, not from the subject</h2>
+
+<p>Plain ROUND with no scale keeps the <em>subject's</em> datatype: <code>round $1.5</code> is a money,
+<code>round 50.5%</code> is a percent. Each datatype's <code>A_ROUND</code> ends at its own <code>setDec</code> or
+<code>SET_TYPE</code>, so that is the rule rather than the exception.</p>
+
+<p>With a scale it is the other way round, and it is the same in all three of
+<code>t-money.c</code>, <code>t-decimal.c</code> and <code>t-integer.c</code>: the answer takes the <strong>scale's</strong>
+datatype. <code>round/to $1.333 .01</code> is the decimal <code>1.33</code>, not a money.
+<code>round/to $0.5 1</code> is the integer <code>1</code>. A money scale pulls it back:
+<code>round/to 0.5 $1</code> is a money. Reading it as "keep the subject's datatype and let
+the scale say how far" is the natural guess and it disagrees on every mixed call.</p>
+
+<p>Dividing by the scale and multiplying back puts noise in the low bits, so
+<code>round/to $1.333 .01</code> computes <code>1.3299999999999999</code> and has to be trimmed to the
+fifteen digits MOLD would show before anything compares it.</p>
+
+<p><strong>A time rounds in nanoseconds and the scale decides the answer's type.</strong>
+<code>round/to 12:34:56 0:1:1</code> lands on a multiple of sixty-one seconds; an integer or
+decimal scale answers a <em>count of seconds</em> (<code>VAL_SET(arg, REB_INTEGER)</code> in the C's
+own branch) where a time scale answers a time. With no scale a time rounds to whole
+seconds, and to the nearest whichever way the refinements point -
+<code>Get_Round_Flags(ds) | 1</code> sets the to-nearest bit over whatever was asked.</p>
+
+<h2 id="finding-50">50. ZERO? is a range over the datatype table, and a bitset is not a comparison</h2>
+
+<p><code>if (type &gt;= REB_INTEGER &amp;&amp; type &lt;= REB_TIME)</code> takes in the char, the pair and the
+tuple as well as the four numbers: a zero pair and a zero tuple are zero, and so is
+the null character. Everything else answers <em>no</em> rather than being refused, which is
+why the declared argument is a bare <code>value</code> and a string simply says false - taking
+numbers only makes ZERO? raise on the datatype the question was text for.</p>
+
+<p>A bitset is the odd one. <code>Is_Zero_Bitset</code> asks whether every byte is what an empty
+set would hold - nought, or <code>0xFF</code> where the set is text as a complement - so
+<code>complement make bitset! #{FF}</code> is zero because it holds nothing, while a
+complemented charset is not.</p>
+
+<h2 id="finding-66">66. Six rounding modes, and the JVM's default is not REBOL's</h2>
+
+<p>Each was measured against a real R3 rather than reasoned about, because they
+disagree in more places than the names suggest. /DOWN and /FLOOR agree on positives
+and part company on negatives; /HALF-DOWN and /HALF-CEILING agree everywhere except
+on a half. The default is <strong>half away from zero</strong>, which is what REBOL does and what
+a JVM does not.</p>
+
+<h2 id="finding-92">92. <code>Scan_Decimal</code> is not <code>Double.parseDouble</code>, and three differences earn the port</h2>
+
+<p>A <strong>comma</strong> is a decimal point, so <code>"1,5"</code> is 1.5. An <strong>apostrophe</strong> is a digit
+separator and is dropped, so <code>"1'000"</code> is a thousand. And a trailing <strong>percent sign</strong>
+is allowed only when a percent is being read - that is the <code>dec_only</code> flag, and it is
+the whole of why <code>to decimal! "50%"</code> is refused while <code>to percent! "50%"</code> is fifty
+per cent. Only the <em>first</em> comma becomes a point; a second is then a second point,
+which the grammar refuses.</p>
+
+<p>An exponent may carry <strong>no digits at all</strong> - <code>"1e"</code> is one, because the C copies the E
+into its buffer and lets <code>strtod</code> stop there.</p>
+
+<p>Rebol's own suite pins the accepted characters exactly: it builds every one-character
+suffix <code>to-decimal</code> will take and asserts the set is tab, space, apostrophe, comma,
+full stop, the ten digits and the two spellings of E. It measures the same set for
+money separately and gets the same answer twice.</p>
+
+<p><strong><code>"1#INF"</code> is infinity rather than a failure.</strong> Whatever came before the hash is
+thrown away - the C has already copied those digits into its buffer and abandons them
+where it meets the hash. Only the sign of the very first character survives.</p>
+
+<p><strong><code>to integer! "1e5"</code> is refused while <code>to integer! "1.5e3"</code> is 1500.</strong> <code>Scan_Integer</code>
+fails on a whole number too large for a machine word, and the decimal scan that
+follows needs a point. Odd, and it is the rule. Refusing a number outside the range
+rather than saturating is the point: saturating gives a result that is a number, is in
+range, and is not the number the text said.</p>
+
+<h2 id="finding-93">93. EVEN? and ODD? disagree between a decimal and a money</h2>
+
+<p>A decimal <strong>rounds half away from zero</strong>, the same rule ROUND uses, so 1.5 is even and
+2.5 is odd. Truncating instead agrees on every whole decimal and disagrees on every
+half, which makes it the dangerous wrong answer rather than the obvious one.</p>
+
+<p>A money <strong>truncates</strong>, because <code>A_EVENQ</code> in <code>t-money.c</code> reads it through <code>deci_to_int</code>
+and that throws the fraction away. The two datatypes disagree on a half, and each
+follows its own C.</p>
+
+<h2 id="finding-107">107. CLAMP refuses mixed types and answers the lower bound when they are the wrong way round</h2>
+
+<p>The bounds must be the same datatype as the value and are <strong>not converted</strong> -
+<code>Trap2(RE_TYPE_MISMATCH, val, vmin)</code> before anything else happens. So
+<code>clamp 5 1.0 3</code> is refused rather than quietly treating 1.0 as 1, which is the choice
+worth having: a caller who mixed them almost certainly meant one type throughout.</p>
+
+<p>Bounds text the wrong way round answer the <strong>lower</strong> one, and that is not a check
+anybody wrote - it falls out of the order the two are applied in: the inner minimum
+pulls the value down to the maximum and the outer maximum pushes it back up to the
+minimum.</p>
+
+<p><strong>A tuple bound shorter than the value clamps the rest to zero</strong>, not leaves it alone:
+<code>REBYTE lo = i &lt; VAL_TUPLE_LEN(vmin) ? b1[i] : 0</code>. A trap for anybody writing
+<code>clamp 200.100.50 0.0.0 128.128</code>.</p>
+
+<p><strong>FACTORIAL has three ranges and the C draws both lines deliberately.</strong> Up to twenty it
+fits a whole number; up to a hundred and seventy it fits a double; the next one is over
+a double's largest and would silently be infinity, so it is refused until there is a
+bignum rather than answered wrongly.</p>
+
+<p><strong>DISTANCE is always a decimal</strong>, even when the answer is whole, because a distance is
+a measurement rather than a count. /TAXICAB is the sum of the two absolute differences.</p>
+
+<h2 id="finding-167">167. <code>random/seed 1</code> then <code>random "stesti"</code> is <code>"sistte"</code>, and only one generator gives that</h2>
+
+<p>Knuth's lagged Fibonacci generator from <code>src/core/f-random.c</code> - his published <code>ran_array</code> with
+one change Rebol carries: <strong>the modulus is 2^62 rather than 2^30</strong>, so the numbers are 62 bits
+wide.</p>
+
+<p>That assertion is in Rebol's own tests, and it is a statement about this exact sequence of
+numbers. <strong>No other generator produces it</strong>, however well distributed it is, so a port that
+uses a different one cannot agree with Rebol about anything a script seeds.</p>
+
+<p><strong>The C seeds with 314159 when a script asks for a number and never seeded.</strong></p>
+
+<p><strong><code>ran_start</code> squares and multiplies its way to a state seventy streams away from the seed</strong>,
+so that two nearby seeds do not give two similar sequences. <strong>The ten warm-up rounds at the
+end are Knuth's too, and leaving them out changes every number that follows.</strong></p>
+
+<p><strong>The end-of-buffer marker is text as a negative number in the buffer</strong>, which is why every
+real value has to be non-negative and why the modulus is what it is.</p>
+
+<p><strong>The shuffles and the pickers narrow to thirty-two bits before taking the remainder.</strong>
+<code>(REBCNT)Random_Int(secure) % n</code>, and the cast is not decoration: the sixty-two-bit number is
+cut down first and the answer is not the one the full number would give. Taking the remainder
+of the whole thing produces a perfectly good shuffle that disagrees with Rebol's on every seed.</p>
+
+<p><strong>A tuple's octets come from different arithmetic.</strong> <code>REBTYPE(Tuple)</code> writes
+<code>Random_Int(...) % (1 + *vp)</code> with no cast in front of it.</p>
+
+<h2 id="finding-174">174. Vector arithmetic truncates before it starts, and the two divide-by-zero guards differ</h2>
+
+<p><strong>A number applied to a whole vector is reduced to the vector's own kind first</strong>, which is why
+multiplying an <code>int8!</code> vector by 2.4 doubles it: the C truncates the decimal to an integer
+before the loop starts, so the four tenths are gone before any element sees them.</p>
+
+<p><strong>"The same kind" is not "the same size".</strong> The C compares the whole four-bit encoding, so an
+<code>int8!</code> and a <code>uint8!</code> vector are as incompatible as an <code>int8!</code> and a <code>float64!</code> one.</p>
+
+<p><strong>Dividing and taking the remainder guard differently, on purpose.</strong> Dividing tests
+<code>i == 0 &amp;&amp; bits &lt;= VTUI64</code>, so <strong>a measuring vector divided by zero is left to the machine and
+answers infinity</strong>. The remainder tests <code>i == 0</code> alone and refuses whatever the vector holds.
+<strong>Both read the divisor already truncated to a whole number, which is why dividing by a half is
+dividing by zero.</strong></p>
+
+<p><strong><code>VEC_OP_LOOP_NO_ZERO</code> tests each element of the divisor at its own type</strong>, so a measuring
+vector <em>is</em> guarded element by element where a plain zero divisor is not - the loop is text
+once and used for every kind.</p>
+
+<p><strong>The widest unsigned kind is compared as unsigned by minimum and maximum and as signed by the
+statistics.</strong> The difference only shows on a <code>uint64!</code> holding more than a signed long can.</p>
+
+<p><strong>Only the sum and the range come back in the vector's own terms.</strong> The C computes every
+statistic as a double and then, at its <code>return_number</code> label, turns the answer back into an
+integer when the vector counts - <strong>a mean is a decimal whatever the vector holds.</strong> The spread
+is Welford's method, one pass, so the sum of squares does not grow until it loses the small
+differences it is measuring.</p>
+
+<p><strong>A vector's older spec spelling is an optional sign word, then a datatype word, then a
+width</strong>, all three in that order, refused outright rather than guessed: <code>unsigned decimal!</code> is
+no kind, and eight or sixteen bits is a width only whole numbers have. What follows the kind is
+a count, then data, then a position, all optional and all in that order.</p>
+
+<p><strong>Data shorter than the stated size leaves zeros behind it and data longer is ignored</strong>,
+because the C writes into a series whose tail was already set from the size: the extra values
+land in slack the vector does not count.</p>
+
+<h2 id="finding-196">196. NUMBER? is the one native whose declaration spells out <code>unset!</code></h2>
+
+<p><code>value [any-type! unset!]</code> -- and both halves are needed, because <code>any-type!</code>
+does not include the unset:</p>
+
+<pre>&gt;&gt; find to block! any-type! #(unset!)
+== none            ; r3-head 3.22.5</pre>
+
+<p>Every other native with an untyped parameter refuses an unset argument, which
+is the right default. NUMBER? is asked <em>whether there is a number there</em>, and a
+word holding nothing is a perfectly good no; refusing turns the question into
+an error the caller then has to guard, which is the guard they were asking
+NUMBER? to be.</p>
+
+<pre>&gt;&gt; number? ()
+== false</pre>
+
+<p>The other false is a NaN, by the same reading -- <code>if (!isnan(VAL_DECIMAL(...))) result = TRUE</code> -- so the one decimal that is not a number answers truthfully.</p>
+
+<h2 id="finding-255">255. ROUND of a decimal, a percent and a pair is one function, <code>Round_Dec</code></h2>
+
+<p><code>f-round.c</code>'s <code>Round_Dec</code> rounds a decimal, and <code>t-decimal.c</code> and
+<code>t-pair.c</code> both call it, a pair once for each part. So every refinement
+holds with <code>/to</code> as without it (<code>round/to/down 7.9 2</code> is 6), a pair takes
+them all (<code>round/floor -1.5x1.5</code> is <code>-2x1</code>), and a scale of 0 returns the
+number untouched (<code>round/to 3.3x7.7 0</code> is <code>3.3x7.7</code>). A percent without
+<code>/to</code> rounds to a scale of 0.01, so <code>round 12.5%</code> is 13%, and a percent
+rounded to a decimal scale stays a percent.</p>
+
+<p>It decides a half by comparing the bits of the number's fraction with the
+bits of a half, and anything within ten units in the last place is a half:
+<code>round 0.49999999999999994</code> is 1.0. A scale below the number's last digit
+returns the number. A scale too small to be normal goes through <code>frexp</code>,
+and the arithmetic there makes <code>round/to 1e-320 1e-321</code> 0.0; JEBOL keeps
+that, as it is what R3 answers. JEBOL had rounded a pair half away from
+zero whatever was asked and ignored the mode once a scale was given.
+<code>DecimalRounding</code> is the port; <code>RoundingModesTest</code>.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running Rebol's own suite · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Running Rebol's own suite</h1>
+
+<p><code>RebolSuitePart1Test</code> to <code>RebolSuitePart12Test</code> run Rebol's own <code>.r3</code> files
+against JEBOL, one JUnit case per <code>--assert</code>. Each part takes whole files, since
+a file's assertions run in order in one interpreter, and the files are dealt
+out largest first to the part with fewest assertions so far, so that a device
+runner, which divides by class, can spread the suite (goal 20.4a);
+<code>RebolSuiteTest</code> checks every assertion is in exactly one part. This note carries what the harness code cannot: why it is shaped the
+way it is, and the handful of ways of building it that looked right and silently
+lost hundreds of assertions.</p>
+
+<p><code>CLAUDE.md</code> carries the rule about what the suite is for - it is scaffolding, it
+will be deleted when it goes green, and every behaviour it drives out gets a
+JEBOL test of its own that outlives it.</p>
+
+<h2 id="why-the-suite-is-here-at-all">Why the suite is here at all</h2>
+
+<p>The corpus in <code>corpus/</code> says what we believe REBOL does, and was text from
+documentation. The suite says what the people who maintain REBOL believe it does,
+and was text from the implementation. <strong>It is the stronger of the two and it is
+not ours</strong>, which is the point: a case here is one nobody on this side thought to
+try.</p>
+
+<p>One JUnit case per <code>--assert</code>, because that is what the suite is already shaped
+like, and because a case that checks one thing says what broke without needing to
+be read.</p>
+
+<p>It is green: the gap list reached empty and was deleted, and every assertion
+the harness grades holds. So the harness has stopped being a backlog and become
+a ratchet against regression -- which is the job it keeps doing now there is
+nothing left to fix, and the reason it runs on every build rather than being
+retired.</p>
+
+<hr>
+<p><strong><code>fails-on-rebol-too.txt</code></strong> Those assertions are wrong about the Rebol
+they came from: JEBOL answers what that Rebol answers. Counting them as work
+to do would say the port owes something when it does not, and deleting them
+would lose the finding, so they sit in a file of their own with the <code>r3-head</code>
+output that settled each one text beside it.</p>
+
+<p><strong>Why nothing owed is kept in a list any more.</strong> A hand-kept list of
+outstanding assertions rots in the one direction nobody looks: a line comes off
+when its assertion starts passing, and an assertion that no longer exists never
+starts passing, so a line whose wording or position has shifted stays on for
+good and is counted as outstanding work for ever. <strong>It had happened to 182 of
+1,016 lines by the time anybody checked</strong> - 95 of them in <code>image-test.r3</code> alone,
+which had 101 lines against 14 assertions. The backlog read as eighteen per cent
+worse than the port was, and the number was quoted in the readme. That list is
+gone now, and nothing has taken its place: what the harness grades, it reads
+from the suite itself.</p>
+
+<p><strong>The findings list carries its own ratchet, in the other direction.</strong> A
+finding on it says a real Rebol does not pass this either, and <strong>if JEBOL starts
+passing it, the finding was wrong or the world moved</strong>, and either way somebody
+has to go and look. Without that check the list was somewhere to lose a failure
+rather than fix it, and that was demonstrated rather than argued: moving
+<code>bitset-test.r3 #139</code>, which a real Rebol passes and JEBOL fails, onto the list
+took the count down by one and broke nothing.</p>
+
+<h2 id="twelve-assertions-run-in-a-gate-of-their-own">Twelve assertions run in a gate of their own</h2>
+
+<p><code>needs-the-network.txt</code>, beside the vendored files, names the assertions that
+reach a host: all of <code>thru-cache-test.r3</code> and the <code>import needs url!</code> test in
+<code>module-test.r3</code>. <code>RebolSuiteTest</code> runs every other assertion, and does not run
+the steps that would fetch; its verdict for one of the twelve says the network
+gate grades it. <code>./gradlew networkTests</code>, from <code>src/networkTest</code>, runs them
+against the hosts they name and grades the three that are not findings while
+re-checking the nine that are. <code>SuiteSelectionTest</code> fails if an entry stops
+naming an assertion, so the list cannot rot; decision <a href="../decisions/build-and-tests.html#decision-46">46</a>
+says why the gate exists rather than a tag.</p>
+
+<h2 id="red-is-not-work-to-do-and-treating-it-as-work-cost-eight-lines"><code>--red--</code> is not work to do, and treating it as work cost eight lines</h2>
+
+<p>Rebol's own runner counts a failing <code>--red--</code> assertion apart from its failures,
+as a difference from Red rather than a defect.</p>
+
+<p>Grading one here anyway is <strong>not merely stricter</strong>, because the strict reading asks
+for behaviour a real Rebol has not got: eight assertions wanted
+<code>integer? power 2 16</code>, which is <code>65536.0</code> in Rebol and therefore false there too.
+The ratchet would have gone green for whoever made JEBOL disagree with a real
+Rebol. <strong>A stricter rule is only safer when the thing it is strict about is true.</strong></p>
+
+<p>The mark is read from the suite's own text rather than from a list, deliberately:
+a list would have to be kept in step with the vendored files by hand, and the mark
+cannot drift from the assertion it is text beside.</p>
+
+<p><code>--assert-er</code> is ASSERT with an error whose id is <code>feature-na</code> let through. It is
+not counted at all - one assertion in ten thousand, spelled differently enough
+that the slicer never sees it. Nineteen <code>--assertf~=</code> assertions are missed the
+same way. Rebol's own runner counts all three spellings.</p>
+
+<h2 id="a-test-file-is-a-script-and-six-ways-of-forgetting-that">A test file is a script, and six ways of forgetting that</h2>
+
+<p><strong>One interpreter per file, steps in order, setup included.</strong> Assertions lean on
+words set up above them, sometimes many lines above. Running each assertion in a
+fresh interpreter loses that, and it showed up as <strong>roughly four hundred failures
+on words called a, b, i and obj</strong> - the shape of a harness bug rather than of a
+language one. The outcome is computed once and cached, because the parameterized
+test asks about assertions one at a time and re-running a file per assertion would
+be quadratic.</p>
+
+<p><strong>The reason a failure happened is recorded when it happens</strong>, not worked out
+later. Working it out later means running the assertion again, and running it again
+on its own loses the setup the file did above it. That mistake produced a work list
+whose top four entries were words called a, s, b and v - none of which was a real
+gap.</p>
+
+<p><strong><code>--assert</code> takes one expression and the suite often puts more on the line.</strong>
+<code>--assert all [...] a: none</code> asserts the ALL and then resets <code>a</code>. Slicing to the
+next dialect word takes the reset with it, so the assertion runs through
+<code>Interpreter#runNext</code> and whatever follows runs after it. Two attempts to do that
+beside the interpreter failed first: REDUCE fails wholesale when a later expression
+does, and a hand-built evaluator did not carry the same bounds or fresh-word
+handling. The seam belonged in <code>Interpreter</code>.</p>
+
+<p><strong>An assertion inside a FOREACH or an IF cannot be sliced out and run on its own</strong></p>
+
+<ul>
+<li>the loop variable it reads only exists while the loop is running. So it is not
+sliced: the enclosing expression runs as it stands and each nested <code>--assert</code>
+reports as it goes, which is how Rebol's own harness works and the only way those
+assertions run at all. <strong>The slicer takes top-level values, so an assertion inside
+a block was never anybody's step</strong>: not sliced, not run, not counted. Thirty-seven
+of Rebol's files put assertions there, and <code>crypt-port-camelia-test.r3</code> puts all
+four of its inside two nested loops, so it reported zero of four while a real Rebol
+ran them two thousand times.</li>
+</ul>
+<p><strong>Every dialect word has to be defined even where doing nothing is its whole job.</strong>
+The slicer already read the group and test names out of the file. Leaving them
+undefined meant a wrapper block holding any of them died on the first one, and
+every assertion after it in that block was never reached: <strong>371 of them</strong>, which
+read as failures of the port and were failures of the harness.</p>
+
+<p><strong>Nested reports are folded per assertion at the end of the file, not step by
+step.</strong> An assertion text inside a function runs when the function is called,
+which is a later step and often a much later one; reading per step throws those
+reports away as belonging to nobody. An assertion in a loop body runs once per
+turn and there is one of it in the file - it holds when every run of it held, so
+the letters fold onto the assertions in order and extra runs fold onto the last
+one. That is the same reading Rebol's own count of thirteen thousand executions
+against ten thousand text implies.</p>
+
+<p><strong>Each nested <code>--assert</code> is told which assertion it is.</strong> Reporting only whether it
+held means matching reports to assertions by counting, and counting is wrong twice
+over: a function defined in one step and called in another reports where it ran
+rather than where it was text, and a loop reports three assertions a hundred
+times.</p>
+
+<p><strong>The number goes into the text, not into a molded copy of the values.</strong> Molding
+would put the port's own MOLD between the suite and what the suite actually runs -
+the measure would depend on a part of the thing being measured, and a mold that
+broke would quietly change the tests rather than fail. The reader is unavoidable
+(nothing can slice the file without reading it); MOLD is not, so it stays out.
+Scanning text for a word is a guess, so the result is checked against the source it
+came from: read both, walk them together, and every value must be the same except
+the numbered ones. A step that fails that check keeps the source it was text
+with.</p>
+
+<h2 id="four-places-where-the-obvious-implementation-is-wrong">Four places where the obvious implementation is wrong</h2>
+
+<p><strong>A run of setup must be cut into the expressions it was text as.</strong> Left whole,
+one raise takes the rest of the run with it - and a run is everything up to the
+next <em>top-level</em> dialect word. <code>codecs-test.r3</code> is a sequence of
+<code>if find codecs 'wav [...]</code>, <code>if find codecs 'der [...]</code>, <code>if find codecs 'crt [...]</code>
+whose dialect words are all nested inside those blocks, so the whole tail of the
+file was one step: the DER codec raising took the WAV, CRT and SWF groups with it,
+and <strong>187 assertions were recorded as failures of the port when they had never been
+asked.</strong></p>
+
+<p>The cut is where a <strong>word</strong> begins a line, because that is how these files are
+text and because nothing here knows REBOL's arity well enough to find an
+expression boundary properly. <strong>Only a word may open one</strong>: cutting at any value
+that begins a line splits <code>switch-fun: func [/local i][</code> from its body block
+whenever the bracket starts a line, and both halves read perfectly well on their
+own - one is a function of one argument, the other is a block. <strong>Reading is not the
+same as meaning the same thing</strong>, and 32 assertions that had been passing said so.
+It is still a guess, so every piece has to read on its own and a run with a piece
+that does not is left exactly as it was.</p>
+
+<p><strong>Positions arrive counted in code points, as every offset the reader hands out
+does.</strong> Indexing the source in sixteen-bit units instead put every position after
+the file's first emoji in the middle of some other line, so the cut never fired
+<strong>and left no trace of not having fired.</strong></p>
+
+<p><strong>Finding how much of a file the reader can take in walks forward rather than
+bisecting.</strong> Bisection needs "does this prefix read" to stay false once it turns
+false, and it does not: a prefix cut in the middle of a multi-line block fails for
+the missing bracket rather than for anything wrong, and a longer prefix that closes
+the block reads again. Bisecting that predicate stops at the first open bracket it
+lands on - it cost <code>error-test.r3</code> thirteen assertions the reader could already
+have had, and it named line 14 of <code>copy-test.r3</code> as the stop when the refusal is on
+line 30.</p>
+
+<p><strong>The source text of a run is taken as text, never molded back.</strong> Molding is
+lossy in REBOL and equally lossy in R3: molding <code>1.7976931348623157e308</code> gives
+fifteen digits, and reading that back gives <code>1.#INF</code>. Sixteen assertions were being
+run in a form the file never contained, and a measuring tool built on this then
+reported that R3 fails its own tests.</p>
+
+<p><strong>A molded string of more than fifty characters comes back in braces, not quotes.</strong>
+The letters the nested assertions wrote are read back out of the interpreter
+molded, so the delimiters have to come off - and which delimiters depends on the
+length. Accepting only quotes and answering an empty string otherwise made a block
+of more than fifty assertions report every one of them as never reached, however
+many had just passed: <code>struct-test.r3</code> lost all 174 of its that way while 172 held,
+and it was invisible because an empty answer reads exactly like a block that ran
+nothing. <strong>An answer that is not a molded string is a fault in the harness rather
+than a verdict about the port</strong>, and it says so.</p>
+
+<h2 id="two-more-things-the-harness-has-to-get-right">Two more things the harness has to get right</h2>
+
+<p><strong>An assertion id must be unique within its file.</strong> The ordinal counts assertions
+across the whole file rather than within a test. Numbering within a test looked
+tidier and produced duplicate ids wherever two tests shared a name, which made
+any list keyed by those ids unusable: one assertion under a shared id passed
+while another failed.</p>
+
+<p><strong>An assertion takes the group and test written above it, however deep it
+sits.</strong> Rebol's files often open a group inside a guard - <code>if find codecs 'der [===start-group=== "DER codec" --test-- "Load DER file" --assert ...]</code> - and the
+reader used to count the assertions inside a block without reading the harness
+words beside them. Every one was filed under the last test written at the top
+level, so every WAV, DER, CRT, ZIP, PNG and plist assertion was
+"loading a binary longer than 32262 bytes", the uni-replacement-char group was
+"integer! repeat", BLUR was "premultiply image 3", and the whole of each crypto
+file was "(no test)". The names now follow the file in the order it is written,
+into and out of blocks; the ordinals did not move. <code>SuiteFileTest</code>'s
+<code>NamingInsideABlock</code> holds both halves.</p>
+
+<p><strong>The <code>Rebol [...]</code> header is data, not code</strong> - evaluating it would call whatever
+REBOL is bound to.</p>
+
+<p><strong>One interpreter is booted before anything reads.</strong> The reader does not build a
+function or a construction on its own: the evaluator hands it a builder at boot,
+because MAKE and spec parsing belong to the evaluator and the reader must not reach
+upward for them. A reader asked a question before any interpreter has existed
+answers for a reader that has not finished being built, and refuses constructs it
+can perfectly well read. That made every count too low, and made a fix to
+construction syntax look like no fix at all.</p>
+
+<p><strong>The suite interpreter gets the host services Rebol's own tests assume.</strong> Those
+tests were text for a full host, so a suite that grants nothing measures the
+grant and not the port. Files are confined to a directory made for the run, so a
+test that writes one cannot reach anything the build did not make.</p>
+
+<h2 id="the-action-parity-measure">The action parity measure</h2>
+
+<p><code>ActionParityTest</code> calls every action Rebol's C implements for a datatype, on that
+datatype. The declared surface says APPEND takes a <code>series!</code>, a <code>port!</code>, a <code>map!</code>,
+a <code>gob!</code>, an <code>object!</code> and a <code>bitset!</code> - it does <strong>not</strong> say which of those the C
+has an arm for, nor which JEBOL has an arm for. <strong>Every gap found by hand in the
+last round was of that shape</strong> - APPEND on a map, CHANGE on a binary, FIND on an
+object, the walk over a map - and each was invisible in the declaration.</p>
+
+<p>So it reads <code>r3/c-surface.txt</code>, which <code>scripts/c-surface.py</code> builds from Rebol's
+own source: the datatype table in <code>types.reb</code> says which typeclass serves each
+datatype, and the <code>REBTYPE</code> blocks say which actions each typeclass implements.
+The product of the two is the list of calls that must do something here.</p>
+
+<p><strong>"Does something" means not <code>cannot-use</code> and not <code>expect-arg.</code></strong> The first is
+what JEBOL answers for an arm it has not got; the second is what it answers when
+the declared spec refuses the datatype before the arm is reached. Any other
+outcome counts - including a different error, because an arm that exists and
+refuses these particular arguments is a question about the arguments and not
+about the arm.</p>
+
+<p><strong>The declared spec has to narrow the product, or the measure asks for things a
+real R3 refuses.</strong> Every scalar with a position has a POKE arm - <code>REBTYPE(Pair)</code>
+has <code>case A_POKE</code> - and POKE declares <code>series! port! map! gob! bitset!</code>, so
+<code>poke 1x2 1 5</code> is an error there as it is here. Those arms are reached by writing
+through a path instead, which is a different question with its own tests.</p>
+
+<p><strong>The product says which <code>case</code> labels exist, not which of them do anything.</strong>
+Where the first line inside a case is a refusal, the product over-counts, and a
+faithful port has to look like a gap or disagree with Rebol. <code>REBTYPE(Block)</code>'s
+RANDOM is the whole of that list: <code>if (!IS_BLOCK(value)) Trap_Action(VAL_TYPE(value), action);</code>
+is its second line, so every block-like datatype that is not a plain block - the
+four paths, a hash and a paren - reaches the arm and is sent away with
+<code>cannot-use</code>. Rebol's own <code>series-test.r3</code> pins it:
+<code>all [error? e: try [random 'a/b/c] e/id = 'cannot-use]</code>. <strong>Nothing goes on that
+allowance without the line of C that refuses and the assertion that wants it.</strong></p>
+
+<p><strong>Datatypes JEBOL has not got are skipped rather than counted</strong> - those are a
+datatype backlog rather than a parity gap, and mixing the two buries the second in
+the first. <strong>MAKE and TO are left out</strong>: both take a datatype rather than a value
+of one, so their matrix row says something different from the rest.</p>
+
+<p>The missing-arm count is <strong>a ratchet, not a target</strong>. Lower it when an arm lands
+and never raise it: going up means an arm that used to answer does not any more.</p>
+
+<h2 id="the-suite-host-and-why-there-is-only-one-of-it">The suite host, and why there is only one of it</h2>
+
+<p><code>SuiteHost</code> exists because there were three definitions of the suite interpreter
+and they disagreed. <code>RebolSuiteTest</code> is the gate; <code>SuiteStops</code> says where a file
+stops and <code>SweepRunner</code> diffs a file against a real Rebol, and both were text
+by copying the gate's setup. Each granted every host service and rooted a
+filesystem, and <strong>neither installed the environment or the process runner - and
+granting a service is not providing one.</strong></p>
+
+<p>So both tools reported stops the gate never sees. Every one reading "given no
+environment to read" or "given no way to start a program" was the tool's own
+doing, and <strong>four entries in <code>goals.md</code> were text from them</strong>: a goal to make
+the environment work that nothing was waiting on, a dependency on it that did not
+exist, three stops in <code>port-test.r3</code> that do not happen, and a shared CALL blocker
+that was neither shared nor a blocker. A capability added in one place now reaches
+all three, which is the only arrangement in which a measuring tool cannot drift
+from the thing it measures.</p>
+
+<p><strong>The environment and the processes are the real ones.</strong> A suite file asks for
+<code>PWD</code> and shells out to the boot image, and answering "not granted" to either is a
+wrong answer rather than a safe one.</p>
+
+<p><strong>A sandbox whose home lies outside the sandbox is an incoherent host, not a
+strict one.</strong> The filesystem is confined to a temporary directory, and
+<code>system/options/home</code> used to be read from the machine, so a suite file asking
+where home is got an answer it was then refused permission to write. Rebol's own
+SAFE tests do exactly that - <code>set-user</code> keeps a user's storage file at
+<code>system/options/home</code> - and every assertion after it was lost to a path the run
+was never allowed to reach. The harness set home to <code>%./</code> to get round it; since
+decision <a href="../decisions/trust.html#decision-69">69</a> the interpreter asks the filesystem port, and a confined run's home
+is the root, so the harness no longer says anything about home.
+<code>system/options/data</code> is set still, because the harness puts it at <code>/data/</code>
+rather than beside home, and <strong>the word <code>~</code> is bound while the library loads</strong>,
+long before any of it, so moving the field alone leaves <code>cd ~</code> pointing at the
+old place. Both are set, which is what <code>mezz-tail.reb</code> does in one line.</p>
+
+<p><strong>The modules a suite file imports are put on disk, so no run fetches one.</strong>
+IMPORT looks in three places - what is loaded, a file in the modules directory,
+and the address in <code>system/modules</code>, which it downloads and saves, except that a
+module the build carries is always read from the build (decision <a href="../decisions/trust.html#decision-51">51</a>). The third
+works, and a gate that used it would reach <code>src.rebol.tech</code> once per file that
+imports anything. That is one host too many: <code>thru-cache-test.r3</code> already names
+<code>raw.githubusercontent.com</code> and <code>httpbin.org</code> in its own assertions, and
+<code>module-test.r3</code> imports one script from <code>github.com</code>, and nothing
+can take those out short of rewriting a vendored file.</p>
+
+<p><strong>The suite's own file names stand in the run directory.</strong> Rebol runs its tests
+from <code>src/tests/</code>, where <code>run-tests.r3</code> sits beside a dozen other scripts, and a
+suite file can see that: <code>port-test.r3</code> asserts <code>port? p: try [open %*.r3]</code>, which
+opens only when the pattern matches something. Without them that assertion passed
+for the wrong reason - every wildcard opened, matching or not. <strong>The names alone,
+not the tree</strong>: the harness reads each suite file from the repository, and these
+are copies standing in a directory so a pattern has something to match.
+<code>run-tests.r3</code> has to be fetched from elsewhere, because <code>port-test.r3</code> asserts
+<code>read %run-tests.?3</code> and the runner itself cannot live beside the suite files -
+this harness runs every <code>.r3</code> it finds there and would try to run it as a test.</p>
+
+<p><strong>Every vendored data file is copied, and the whole tree of it.</strong> Naming them
+individually got six of seventy-two, and every test that read one of the other
+sixty-six answered <code>cannot-open</code> and took the rest of its block with it - <strong>191
+assertions never run, read as failures of the port</strong>. One of Rebol's data
+directories holds a directory of its own - fourteen icons the ICO codec builds an
+icon file out of and the ZIP codec archives whole - so a copy that stops at the
+first level quietly depends on nobody ever nesting anything.</p>
+
+<h2 id="the-porting-backlog-and-a-number-that-was-wrong-three-times">The porting backlog, and a number that was wrong three times</h2>
+
+<p><code>PortingBacklogTest</code> says what is not there at all - the functions a real R3 has
+and JEBOL has not. <strong>That is a different question from whether a port is right,
+and no failing assertion asks it</strong>: a missing function usually shows up as
+nothing rather than as a failure. It exists because the failure report does, and
+the work went where the queue pointed.</p>
+
+<p>The count is asserted rather than only reported, so leaving the list alone breaks
+the build. <strong>It is a ratchet, not a target</strong> - and if it fails by going <em>up</em>, a
+function that used to be reachable is not any more, which has happened silently:
+a borrowed Rebol file can define a name over one of ours.</p>
+
+<p><strong>It has been wrong three times and each was the same mistake: the number was
+believed and the question behind it was not.</strong></p>
+
+<ul>
+<li>It said <strong>134 of 580</strong> while it read a dump of a running binary, which listed
+every top-level word of every loaded file including the modules whose words no
+script can reach - forty in <code>prot-tls.reb</code>, forty more in <code>codec-swf.reb</code>.
+Reading Rebol's source instead took it to <strong>30 of 353</strong>.</li>
+<li>Then it said <strong>24, and the real number was three</strong>. Twenty-one of the
+twenty-four were in <code>system/contexts/sys</code>, where Rebol puts them too, and the
+measure asked the library alone. One was <code>limit-usage</code>, which Rebol deletes on
+purpose. Two were <code>completion!</code> and <code>line-editor!</code>, objects rather than
+functions, collected as though they were.</li>
+<li>And the input was short: <code>c-surface.py</code> read only the boot files, so <strong>the 54
+natives the C declares in its own comments were invisible</strong> - <code>binary</code> among
+them, the word <code>prot-tls.reb</code> stopped on for months while the parity report
+said nothing was missing.</li>
+</ul>
+<p><strong>A dump says what one build had loaded on one machine and cannot be checked
+against anything; the source says what the language is and explains itself.</strong>
+Where the two disagreed the source was right every time.</p>
+
+<p><strong>Three kinds of line in <code>c-surface.txt</code> name a function</strong>: ACTION and NATIVE for
+the third of the library Rebol writes in C, and LIBRARY for the rest, text in
+REBOL in <code>src/mezz/*.reb</code>. The audit has to tell three things apart - a function
+JEBOL has in Java, one it has in REBOL, and one it has not got - so both the
+native registry and the booted interpreter are asked. Without both, a function
+Rebol writes in C and JEBOL writes in its prelude reads as missing.</p>
+
+<p><strong>Names Rebol takes back out are not gaps.</strong> <code>mezz-secure.reb:334</code> is
+<code>unset in lib 'limit-usage</code>, which JEBOL runs faithfully: the word is collected
+because the file that defines it defines it, and unset because the file that
+removes it removes it. Counting the gap between them as work would mean porting a
+function in order to delete it again.</p>
+
+<h2 id="the-vendored-suite-is-the-whole-suite-minus-a-list-that-says-why">The vendored suite is the whole suite, minus a list that says why</h2>
+
+<p>Twenty-two of Rebol's seventy-six unit files were vendored and the other
+fifty-four were not. <strong>Nothing was wrong with any measure</strong>: the suite passed, the
+count was true, and the count was of the files that happened to be there. <strong>A
+number that only describes what it was given cannot report what it was not
+given</strong>, so the absence has to be checked separately or not at all.</p>
+
+<p>Rebol's own <code>run-tests.r3</code> names the files it runs, and that list is the
+authority. Every name on it is either vendored here or text in
+<code>not-vendored.txt</code> with the reason; a file that appears upstream and lands in
+neither place fails the build. That check runs against the Rebol source now
+checked in under <code>rebol3-source/</code>, and it is <strong>skipped rather than silently
+passing</strong> when that tree is absent, so the reason shows in the run.</p>
+
+<p><strong>A vendored file is a copy and nothing else.</strong> Counting whole files cannot report
+a missing line: <strong>thirty-three assertions had been cut out of nine vendored
+files</strong> - fifty-five lines gone and none added - and nothing in the build could
+see it, because the coverage test counts the vendored text against itself and
+reported every assertion present, which was true of the text it was given.</p>
+
+<p>They were cut for reasons text down at the time and kept in a directory beside
+the suite, <strong>and the reasons went stale without anything to notice</strong>: three of the
+thirty-three were live failures of this port, excluded on the grounds that they
+needed files that had since been vendored; twenty-four had been excluded as
+needing functions the Rebol now being measured against has. So a difference of any
+kind now fails, and <strong>an assertion that should not be graded is named in a list
+where the ratchet can reach it, rather than removed from the file where nothing
+can.</strong></p>
+
+<p><strong>The bundled modules are held to the same rule</strong>, for the same reason: IMPORT
+would otherwise fetch each from <code>src.rebol.tech</code> and evaluate what came back.</p>
+
+<p><strong>A weaker check catches the same thirty-three without needing the checkout.</strong>
+Cutting an assertion out leaves its <code>--test--</code> header standing, so <code>pair-test.r3</code>
+carried nine test names and no assertions under any of them. That check reads the
+text rather than the slicer, on purpose: <strong>the slicer gives an assertion the last
+<em>top-level</em> test name</strong>, so an assertion inside an <code>if</code> block is attributed to a
+name text above the block, and asking the slicer which tests own assertions
+calls forty innocent tests empty.</p>
+
+<p><strong>Tests Rebol itself leaves empty are named rather than pattern-matched.</strong> Each
+has its assertions commented out upstream with a note saying why - "Not supported
+anymore!", "need to decide, which result is correct" - so they are Rebol's own
+unfinished business, and a tenth one appearing is a thing somebody has to look at.</p>
+
+<h2 id="where-each-file-stops">Where each file stops</h2>
+
+<p><code>org.jebol.suite.SuiteStops</code> is the counterpart to <code>scripts/sweep.py</code>. The sweep
+says which assertions answer wrongly; this says which raise, and a raise is worth
+more than a wrong answer because everything after it in the file never runs at
+all. A file with one stop near the top can hide a hundred assertions behind one
+fix.</p>
+
+<p>Run it:</p>
+
+<pre>./gradlew compileTestJava
+java -cp build/classes/java/main:build/classes/java/test:build/resources/main:build/resources/test \
+     org.jebol.suite.SuiteStops</pre>
+
+<p>It prints every file that stops, how many of its steps stopped, and the first
+ten of those stops. Give it a file name to see one file. It is a <code>main</code> rather
+than a test on purpose. It runs every
+suite file twice over and takes a minute, and it answers a question about the
+state of the port rather than asserting anything, so it has no business in the
+gate.</p>
+
+<p>It builds its interpreter through <code>SuiteHost</code>, the same one the gate uses. It used
+to build its own, granting every service and installing only a filesystem -
+granting a service is not providing one, so it reported stops on <code>get-env</code>,
+<code>list-env</code> and <code>call/shell</code> that the gate never sees, and four pieces of work in
+<code>goals.md</code> were text from them.</p>
+
+<h2 id="the-borrowed-file-ratchet">The borrowed-file ratchet</h2>
+
+<p><code>BorrowedFilesLoadWholeTest</code> holds a map of vendored file to the word it stopped
+on. A borrowed file that raises halfway defines nothing below the line it stopped
+on, and for a long time said so nowhere - which hid <code>base-defs.reb</code> quietly
+generating its six reflector functions into a scope thrown away immediately
+afterwards, costing five suite assertions and looking for a while like the file
+being a bad borrow.</p>
+
+<p>An entry there is a real gap rather than tolerated noise: each names something the
+borrowed code expects and JEBOL has not got. A new one is a regression and a
+removed one is progress. The list was twelve long and is now empty. <code>mezz-shell.reb</code>
+stopped on LIST-DIR - the first statement of the file - and lost all twelve of its
+definitions; LIST-DIR arrived when <code>mezz-files.reb</code> was imported. APPEND on a map
+took two out, <code>make map! 111</code> two more, NOW's refinements and
+<code>system/standard/file-info</code> one each, a word selector on a block took <code>prot-mysql</code>
+the rest of the way, loading <code>mezz-tail.reb</code> before the on-demand imports took two,
+and filing a loaded module in <code>system/modules</code> took the last. <code>mezz-osx-dialogs.reb</code>
+came off a different way: it is no longer loaded at all, because what it defines is
+what the WINDOWS port serves. See <code>mezz/CHANGES.md</code>.</p>
+
+<p><strong>Read an entry as the first thing in the way, never as the whole of what is
+missing.</strong> <code>prot-tls.reb</code> made the point five times: it stopped on <code>binary</code> until
+the binary dialect was ported, then on <code>system/catalog/ciphers</code> until the
+catalogues were fill, then inside <code>decode-list</code> until a single-word read answered
+a value rather than a block, then on a get-path in a dialect block, and under all of
+it REPEND answered NONE because a declined refinement's argument was not being
+taken. Not one of those five words was the whole of what that file wanted, and the
+last was not a word at all. <code>view-funcs.reb</code> stopped on <code>font</code> for months, which
+read as "waiting on the view dialect"; the truth was that seventeen of
+<code>sysobj.reb</code>'s twenty-nine standard templates had never been copied into the
+prelude, and a set-path cannot make a field. With those declared the file ran a
+hundred lines further, to <code>init-top-window</code>, which read as "waiting on a widget
+toolkit" and was not that either: what it wanted was three commands from
+<code>boot/window.reb</code>, a port behind them, and an event port to exist.</p>
+
+<p>The words are matched as substrings of the failure, so each is the shortest piece
+that names the gap rather than the whole message. Keeping the empty map rather than
+deleting the test is the point of the ratchet: a file that starts stopping again
+fails there and names itself, rather than quietly defining less than it used to.</p>
+
+<h2 id="what-the-assertions-rebol-fails-too-are-and-which-of-them-rebol-knows-about">What the assertions Rebol fails too are, and which of them Rebol knows about</h2>
+
+<p><code>fails-on-rebol-too.txt</code> holds 160 assertions a real 3.22.5 does not pass, each
+with the evidence above it, and under a last heading of its own one that a real
+3.22.5 passes and JEBOL fails on purpose (decision <a href="../decisions/foundations.html#decision-71">71</a>), which this section does
+not count. Read against the suite files on 24 October 2026, they
+fall into three kinds, and the split that matters for anyone reporting upstream is
+whether Rebol's own file links an issue for them. Rebol marks a tracked failure
+with a <code>;@@ https://github.com/Oldes/Rebol-issues/issues/NNN</code> line on the test or
+on the group around it, so an assertion counts as filed when one of those sits
+there.</p>
+
+<p><strong>80 never run anywhere.</strong> <code>aes-test.r3</code>, <code>chacha20-test.r3</code>, <code>poly1305-test.r3</code>
+and <code>handle-test.r3</code> are guarded on natives 3.22.5 has not got. They are not
+failures and nothing upstream is owed for them.</p>
+
+<p><strong>37 carry a link.</strong> A link is not proof of an open bug, and several of these are
+the test falling behind an issue that was settled:</p>
+
+<ul>
+<li><code>make-test.r3</code> #14, <code>to char! #FF</code> (issue 1130), and <code>module-test.r3</code> #18,
+<code>module [type: :print]</code> (1444): the C answers the other way, deliberately.</li>
+<li><code>codecs-test.r3</code> #30-32, SAVE/compress (1466): only the two zlib header bytes
+differ, because libdeflate is given no level.</li>
+<li><code>port-test.r3</code> #135, <code>write/part</code> (445): a stale checksum.</li>
+<li><code>make-test.r3</code> #498 and #533, MAKE and TO of a map from a paren (982, 2451),
+<code>object-test.r3</code> #50 (894), <code>codecs-test.r3</code> #33-36, the UCS loads (2424), and
+<code>lexer-test.r3</code> #418, a comment inside a binary (wish 23): real disagreements,
+already tracked.</li>
+<li>23 more are platform or version arms that cannot run on the measuring machine:
+the Windows arms and <code>/proc</code> reads in <code>port-test.r3</code> (1545, 2031, 2317, 2303,
+2447), <code>file-test.r3</code>'s issue-1115 Windows arm, the uni-replacement-char guard
+in <code>parse-test.r3</code> (2476), and three <code>struct-test.r3</code> assertions behind
+<code>system/version &lt; 3.19.1</code>.</li>
+</ul>
+<p>Three of the links point somewhere other than Rebol-issues: <code>struct-test.r3</code> #175
+and #176 cite <code>zsx/r3</code> issues 50 and 51, and <code>lexer-test.r3</code> #418 cites
+<code>Oldes/Rebol-wishes</code> 23, a wish rather than a bug.</p>
+
+<p><strong>43 carry no link, and 25 of those look like real Rebol bugs nobody has filed.</strong>
+These are the ones worth reporting:</p>
+
+<table>
+<thead>
+<tr>
+<th>Assertions</th>
+<th>What fails on a real 3.22.5</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>codecs-test.r3</code> #62-70, #71-78, #218</td>
+<td>The DER codec at verbosity 2 raises <code>not-defined SEQUENCE</code> while printing its trace. Because it raises before setting the verbosity back, the CRT group and the mobileprovision load raise the same way when the file runs in order.</td>
+</tr>
+<tr>
+<td><code>codecs-test.r3</code> #94</td>
+<td><code>codec-zip.reb</code> reads the stored CRC with <code>SI32LE</code>, signed, and CHECKSUM answers unsigned, so the two disagree whenever the top bit is set.</td>
+</tr>
+<tr>
+<td><code>codecs-test.r3</code> #132, #133</td>
+<td>Rebol's PNG codec reports "CRC check failed!" on <code>png-from-photoshop.png</code>.</td>
+</tr>
+<tr>
+<td><code>parse-test.r3</code> #98-100</td>
+<td>Nested COLLECT leaves an empty block at the tail. The test is named "known issues" and its comment says so, but no issue is linked.</td>
+</tr>
+<tr>
+<td><code>series-test.r3</code> #973</td>
+<td>SWAP leaves an index past the end of a string it has changed. Marked ";@@ Known issue!!!" with no link.</td>
+</tr>
+</tbody></table>
+<p>The other 18 are the test files' own faults, or arms that cannot run:</p>
+
+<ul>
+<li>Stale expectations nobody noticed because the block never runs or the answer
+changed type: the WAV checksums (<code>codecs-test.r3</code> #51, #54, behind a delayed
+module) and the BLUR checksums (<code>image-test.r3</code> #204, #205, still the signed
+numbers CHECKSUM used to answer).</li>
+<li>A typo: <code>unicode-test.r3</code> #381 wraps its assertion in a block after the
+<code>--test--</code> title, so it is data and never runs.</li>
+<li>Guards on names the modern build does not use: <code>codecs-test.r3</code> #4-8 and
+#27-29, on <code>codecs/png/entry</code>, <code>codecs/jpeg/entry</code>, <code>codecs/gif/entry</code> and
+<code>'jpg</code>.</li>
+<li>Arms not taken: the four "algorithm not available" branches of
+<code>compress-test.r3</code> (#62, #83, #102, #121), which cannot run on a build that has
+all four, and the Windows arm of ENLINE (<code>series-test.r3</code> #1229).</li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

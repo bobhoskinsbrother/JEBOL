@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The bzip2 port · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The bzip2 port</h1>
+
+<p>Rebol-Bzip2 1.1.0, wrapping libbzip2. JEBOL serves it in Java as decision <a href="../decisions/java-and-extensions.html#decision-58">58</a>
+says. This note carries what the code cannot. The codec is in
+<code>org.jebol.domain.eval.compression.bzip2</code>, and the module, its seven commands and
+its two handles are <code>Bzip2Extension</code> and <code>Bzip2Stream</code>. The tables in
+<code>extensions/bzip2/src/testFixtures/resources/bzip2/</code> hold the C's own answers, and its README lists
+each boundary with what covers it.</p>
+
+<h2 id="which-bzip2">Which bzip2</h2>
+
+<p><strong>R3's address does not work.</strong> <code>system/modules/bzip2</code> names
+<code>releases/download/1.1.0/</code>, which answers 404: the release's tag is <code>v1.1.0</code>. A
+real 3.22.5 cannot fetch this module from the address it names. JEBOL keeps no
+address, so nothing here depends on it.</p>
+
+<p><strong>The nest does not say which repository.</strong> <code>github: @bzip2</code> resolves to no GitHub
+repository we could find. It builds with CMake and <code>ENABLE_LIB_ONLY</code>, which release
+1.0.8 does not have, so it is the unreleased 1.1.0 line. GitLab's upstream at
+<code>66c46b8</code> and libarchive's mirror hold identical codec files, and both differ from
+1.0.8 only in whitespace, comments, an error message and a <code>fopen</code> mode. So the
+octets are 1.0.8's, and <code>version</code> answers <code>"1.1.0"</code>, which CMake writes.</p>
+
+<p>The extension's <code>Date:</code> is read from its checked-in generated header. The release
+regenerates that header when it builds, so its date is a few days later.</p>
+
+<h2 id="what-is-ported-and-what-is-not">What is ported, and what is not</h2>
+
+<p>The whole of <code>blocksort.c</code>, <code>compress.c</code>, <code>decompress.c</code> and <code>huffman.c</code>, and the
+stream half of <code>bzlib.c</code>. Not ported, because the extension cannot reach them: the
+<code>FILE*</code> API, small mode, verbosity, and a work factor other than 30. <code>AssertH</code> is
+not ported either: each guards an invariant no input can break, and in the C it
+ends the process.</p>
+
+<h2 id="where-the-code-keeps-the-c-s-shape">Where the code keeps the C's shape</h2>
+
+<p><code>Bzip2BlockSort</code> and <code>Bzip2DecompressionStream</code> say not to tidy them, and this is why.</p>
+
+<p><strong>Which sort runs decides the octets.</strong> Rotations of a periodic block tie, so
+where the main sort gives up and the fallback takes over changes <code>origPtr</code>. The
+budget is spent exactly where the C spends it, per eight compares in
+<code>mainGtU</code>, and tested after every third insertion. The fallback uses the same
+<code>ftab</code> as its bit table and clears only <code>2 + nblock/32</code> words of it, as the C does.</p>
+
+<p><strong>The block, the pointers and the output do not share memory in the Java.</strong> The C
+overlays <code>mtfv</code> on <code>ptr</code>, <code>quadrant</code> and <code>zbits</code> on <code>block</code>, and the fallback's
+<code>eclass</code> on <code>block</code>, which it then rebuilds. No answer depends on that overlay,
+so the Java keeps separate arrays and has nothing to rebuild.</p>
+
+<p><strong>A state is the C's label, and an error resumes from the last one reached.</strong>
+<code>Bzip2Stream</code> can call the decoder again after an error, and the C then reads on
+from the <code>GET_BITS</code> it last passed, with its counters as they stood. So a loop's
+counter is advanced after its body, and the state changes only on reaching the next
+label: a re-entry at <code>MAPPING_1</code> with <code>i</code> at 16 reads one more bit, as the C's
+<code>case</code> inside its <code>for</code> does.</p>
+
+<p><strong>The fast run copier returns corruption without saving its locals.</strong> The output
+of that call is lost, and the next call starts from where the last save left it.</p>
+
+<h2 id="where-jebol-differs">Where JEBOL differs</h2>
+
+<p>There is no C answer to agree with in any of these.</p>
+
+<ul>
+<li><strong><code>write/flush</code> raises <code>"Bzip2 compression failed."</code>.</strong> The C's loop breaks only
+on <code>BZ_FLUSH_OK</code>, which <code>BZ2_bzCompress</code> answers only when the output did not
+fit. A flush that fits answers <code>BZ_RUN_OK</code>, and the loop calls again for ever, not
+answering SIGTERM (<code>module-flush.txt</code>). The extension's own CI never calls it. A
+flush that does not fit answers with what fitted, as in C.</li>
+<li><strong>A selector error, then another call, is a data error.</strong> <code>j</code> carries on past
+<code>nGroups</code>, and the C runs <code>pos[v]</code> off the end of a stack array. Found because the
+tables differed between <code>-O0</code> and <code>-O2</code>.</li>
+<li><strong>A symbol past the move table is a data error.</strong> A stale <code>perm</code> entry can make
+<code>nn</code> 256, which indexes past <code>mtfbase</code> in the C.</li>
+<li><strong>Re-entering the mapping loops past their end writes nothing stray.</strong> The C
+writes <code>inUse16[16]</code>, and <code>inUse[272]</code> and beyond, into the fields that follow.
+Those fields are recomputed before use. UBSan names these, and an <code>origPtr</code> shift
+that overflows, which Java wraps the same way.</li>
+<li><strong>No crash after collection.</strong> With collection on, a run through several
+encoder handles segfaulted in <code>handle_compress</code> under <code>cmd_write</code>, and did not
+with <code>recycle/off</code>. We did not find the cause. JEBOL's handles share no memory.</li>
+</ul>
+<h2 id="what-the-extension-does">What the extension does</h2>
+
+<ul>
+<li><code>compress</code> reads level 0 as 9 and clamps the rest to 1 to 9, reading a negative
+as 1. <code>make-encoder</code> only clamps, so its level 0 is 1. Both default to 6.
+COMPRESS with <code>'bzip2</code> and no <code>/level</code> passes R3's unknown level, which the C
+reads as -1, so it writes <code>BZh1</code>.</li>
+<li>One-shot <code>decompress</code> starts with room for four times the input, or the limit,
+and quadruples on <code>BZ_OUTBUFF_FULL</code>. No octets ask for no room, so <code>#{}</code> answers
+<code>#{}</code> without reaching the decoder. The room is <code>SERIES_REST</code>, so what it holds
+past the asked size can decide between an answer and an error.</li>
+<li><code>/size</code> keeps what fitted, so it can answer from a stream damaged further on.</li>
+<li><code>/max</code> is a fourth refinement <code>goals.md</code> did not list. <code>/max 0</code> means no cap.</li>
+<li><code>read</code> flushes a block on an encoder, so it ends a block where a script reads,
+and it hands back what fitted in the series' room: a block bigger than that
+splits across reads at exactly the room's end (<code>module-chunks.txt</code>).</li>
+<li>An empty write then a read gives <code>#{425A68}</code>: three octets of the header, the
+fourth still in the bit buffer.</li>
+<li>A handle's mold is <code>#(handle! bzip2-encoder bzip2:enc:0x...)</code>. JEBOL's address is
+the object's identity hash, which is no address but is as stable and as opaque.</li>
+</ul>
+<h2 id="strings">Strings</h2>
+
+<p>Finding this port's module tests fail on <code>"ěšč"</code> found a fault in every bundled
+extension: see "Strings reach C as UTF-8" in <a href="../findings/index.html">What reading Rebol turned up</a>.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

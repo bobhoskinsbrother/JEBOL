@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porting guide · JEBOL</title>
+<link rel="stylesheet" href="../assets/material.css">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Porting guide</h1>
+
+<p>How this port is done, what decides an argument, and what must not move. None
+of it is work to be finished, which is why it is here rather than in <code>goals.md</code>.</p>
+
+<h2 id="the-goal">The goal</h2>
+
+<p><strong>Port every function a real Rebol 3 has into JEBOL.</strong> The imported Rebol test
+suite is how a port is checked, not what is being aimed at.</p>
+
+<h2 id="the-rule-about-layers">The rule about layers</h2>
+
+<p>Rebol writes about a third of its library in C and the rest in REBOL.</p>
+
+<p><strong>A function Rebol writes in C is text in Java here. A function Rebol
+writes in REBOL is imported from its own file and loaded as a resource. It is
+never rewritten and never copied into <code>prelude.reb</code>, not even verbatim.</strong></p>
+
+<p>The test is mechanical: find which R3 file defines it. <code>src/core/*.c</code> means
+Java. <code>src/mezz/*.reb</code> means copy that file into
+<code>src/main/resources/org/jebol/mezz/</code>, add it to <code>ORDER.txt</code>, and fix whatever
+native it turns out to need. Decision <a href="decisions/foundations.html#decision-13">13</a> in <a href="decisions/index.html">Decisions</a> says why a verbatim
+copy is still a fork, and what it cost last time.</p>
+
+<h2 id="the-c-is-the-authority">The C is the authority</h2>
+
+<p>Rebol's C says what the language is, and it explains itself. Every place the
+two disagreed during the port, the C was right. The sources, in order:</p>
+
+<ol>
+<li><code>rebol3-source/src/boot/types.reb</code> -- the datatype table: each datatype's
+typeclass, path handler, MAKE support, and typesets.</li>
+<li><code>src/boot/actions.reb</code> and <code>src/boot/natives.reb</code> -- the declared specs of
+60 actions and 164 natives, with every argument's datatypes and every
+refinement. <strong>They are not the whole C surface.</strong> 54 more natives carry
+their spec in a comment above the function in <code>src/core/*.c</code> --
+<code>//\tclamp: native [...]</code> -- and are mentioned in no boot file, which is
+279 in all. A collector that reads only the boot files cannot see them, and
+that is how <code>binary</code> stayed missing while the parity report said
+MISSING: 0.</li>
+<li><code>src/core/*.c</code> -- the arms themselves. <code>t-*.c</code> for datatypes, <code>n-*.c</code> for
+natives, <code>c-do.c</code> for the evaluator, <code>l-scan.c</code> for the reader, <code>s-mold.c</code>
+for molding, <code>boot/errors.reb</code> for the error catalogue. The host is in
+<code>src/os/</code> and matters for graphics: <code>host-window.c</code>, and <code>host-draw.c</code>,
+which is Windows-only and the only DRAW dispatcher that exists -- the
+renderer it calls is not vendored and <code>n-draw.c</code> is not in the tree at all.</li>
+<li><code>src/tests/units/*.r3</code> -- Rebol's own tests, a third authority and the
+cheapest one: read them before writing a line.</li>
+</ol>
+<p><strong>There is an <code>./r3-head</code> binary, gitignored, and it is a fourth authority.</strong>
+It settles what the C leaves ambiguous and it has killed a wrong reading every
+time it has been used. It is for <em>checking an expectation before writing it
+down</em>, not for deciding what the language is.</p>
+
+<p><strong>Two things it cannot do, and both have cost time.</strong> It cannot answer for
+code the build leaves out -- it has no <code>draw</code> and no <code>effect</code> at all, so
+nothing in the DRAW dialect can be checked against it. And it cannot tell you
+that a line of C is unreachable; only reading the callers does that, and a
+function may be disabled outright by an <code>x</code> before the <code>*/</code> that closes its
+comment.</p>
+
+<h3 id="when-the-question-is-can-a-script-reach-this-line-of-c-at-all">When the question is "can a script reach this line of C at all"</h3>
+
+<p>Stop guessing inputs and watch the line. Copy <code>rebol3-source/</code> into the
+scratchpad, add a print where you want to know, build it with the compiler
+line <code>scripts/build-r3.sh</code> already uses, and run Rebol's own suite under it.
+<strong>Never instrument <code>rebol3-source/</code> itself</strong> -- it is the authority, and it is
+somebody else's checkout, kept here unmodified.</p>
+
+<p><code>Throw_Error</code> in <code>c-error.c</code> is the funnel every <code>Trap</code> passes through, so
+four lines there report every error the interpreter raises:</p>
+
+<pre>if (getenv("R3_TRACE_ERRNUM")) {
+    fprintf(stderr, "ERRNUM %d\n", (int)ERR_NUM(err));
+    fflush(stderr);
+}</pre>
+
+<p>An error's code is the category base plus the id's position within its
+category in <code>errors.reb</code> -- Throw 0, Note 100, Syntax 200, Script 300, Math
+400, Access 500, Command 600, User 800, Internal 900 -- so the numbers map
+back to ids. Rebol's whole suite run that way raises 67 distinct ids, which is
+the measurement that settled which of the catalogue's 142 are reachable at
+all.</p>
+
+<p><strong>"I tried several shapes and could not reach it" is not evidence.</strong> Twice,
+an id text off that way turned out to be one line away: <code>no-memory</code> is
+<code>make block! 500000000</code>, and <code>bad-sys-func</code> needed the callers read rather
+than inputs guessed. A probe that fails early has measured the guard in front
+of the thing, not the thing.</p>
+
+<p><strong>Build it, do not download it, and <code>scripts/build-r3.sh</code> does that.</strong></p>
+
+<pre>./scripts/build-r3.sh            # bulk, to ./r3-head, about a minute
+./scripts/build-r3.sh core</pre>
+
+<p>A downloaded release is always older than the checkout beside it, and the two
+disagree in ways that cost real time: the release here was ten weeks behind
+and four separate wrong readings were traced to it -- empty-vector statistics,
+cross-signedness vector comparison, <code>iconv/to</code> into UTF-8, and CRC-24. The
+last is the clearest. <code>Compute_CRC24</code> in <code>s-crc.c</code> now starts from <code>CRCINIT</code>,
+and the comment beside that line says "originally there was not standard seed:
+len + *str", which is exactly what the older binary still computes. So
+<code>checksum "abc" 'crc24</code> gives 1664899 there and 12196987 in the source, and a
+probe that trusted the binary would have made JEBOL wrong.</p>
+
+<p>The measure that settles it: run Rebol's own tests with both. The release
+fails 72 of them, and a binary built from the checkout fails 59 while running
+a thousand more assertions.</p>
+
+<pre>cd rebol3-source/src/tests &amp;&amp; ../../../r3-head run-tests.r3</pre>
+
+<p><strong><code>r3-head</code> builds its own replacement, and there is no second binary.</strong>
+Rebol's pre-make step is itself a Rebol script, so building a Rebol needs a
+working Rebol. <code>scripts/build-r3.sh</code> bootstraps from <code>r3-head</code> itself and
+compiles to <code>r3-head.part</code>, moving it into place only if the compiler succeeds,
+because a half-text binary there would leave nothing able to build the next
+one.</p>
+
+<p>Rebol's own build tool, Siskin, is a separate download and is not needed --
+<code>scripts/resolve-nest.r3</code> reads <code>make/rebol3.nest</code> far enough to answer the one
+question pre-make asks, and the compiler does the rest: clang on macOS, gcc on
+Linux, each with the defines and libraries the nest gives that platform.</p>
+
+<p><strong>On a fresh clone with no <code>r3-head</code>, JEBOL's jar is the bootstrap.</strong>
+<code>./gradlew jar</code>, then <code>scripts/build-r3.sh</code>: resolve-nest and pre-make run on
+the jar and write what <code>r3-head</code> writes, every byte but the build's
+timestamps, which <code>scripts/compare-pre-make.py</code> checks. No release binary is
+fetched.</p>
+
+<h2 id="the-regression-floors">The regression floors</h2>
+
+<p>All of these stay where they are. A change that moves one is wrong.</p>
+
+<ul>
+<li><p><strong><code>RebolSuitePart1Test</code> to <code>RebolSuitePart12Test</code></strong> -- Rebol's own
+assertions, a whole set of files to each part, about a minute alone. The
+inner loop between changes. <strong>Every assertion its files write is
+run.</strong> <code>fails-on-rebol-too.txt</code> holds the ones that are not run at
+all, each carrying the <code>r3-head</code> session showing a real Rebol does not run it
+either. <strong>For the counts see <a href="standing.html">Where the port stands</a>, which is the only file that
+carries them.</strong></p>
+
+</li>
+<li><p><strong><code>./gradlew networkTests</code></strong> -- the twelve suite assertions that reach a host,
+in a gate of their own and out of <code>allTests</code> on purpose. Run it after a change
+to fetching, TLS, or import from a url.</p>
+
+<p><strong>It fails two different ways and they mean opposite things.</strong> A
+<code>holdsTheAssertion</code> failure is a regression and has to be fixed. A
+<code>keepsNoPassingEntryInTheFindings</code> failure is a finding that needs
+re-checking: the assertions it names now hold here, so either the finding was
+wrong or the world moved. Put them to <code>./r3-head</code> and either take them off
+<code>fails-on-rebol-too.txt</code> or fix the port. Check the message ends in <code>]</code> in
+case AssertJ truncated the list.</p>
+
+<p>Two gates hold the count honest, and neither takes a list. A file the
+reader cannot take to the end fails the build; an assertion the harness
+does not run fails the build. Both were added because the count had been
+true of what it was given and silent about what it was not -- thirteen
+files stopped partway, 125 commented-out assertions were counted as real,
+and an assertion inside a FOREACH was never run at all.</p>
+
+<pre>./gradlew :functionalTests --tests 'org.jebol.suite.RebolSuite*'</pre>
+
+</li>
+<li><p><strong><code>ActionParityTest</code></strong> -- the datatype table times the arms table, ratchet at
+zero, nothing parked behind it.</p>
+
+</li>
+<li><p><strong><code>scripts/c-parity.py</code></strong> -- every C function matched against R3's surface.
+MISSING, WRONG LAYER, REFINEMENTS, ARGUMENTS and TYPES are all empty. The
+only thing it still prints is that JEBOL has a <code>java-object!</code> datatype and
+R3 has nothing like it, which is deliberate.</p>
+
+</li>
+<li><p><strong><code>PortingBacklogTest</code></strong> -- 0 of R3's 404 functions missing, and it asks
+both <code>lib</code> and <code>sys</code>. It has been wrong three times, each because a number
+was believed and the question behind it was not.</p>
+
+</li>
+<li><p><strong><code>scripts/error-parity.py</code></strong> -- how many of Rebol's error ids JEBOL can
+raise. This one is not a floor yet: it is a count that did not exist until
+<code>too-long</code> was found to be missing by needing it. Read the Script and Syntax
+columns first, because those name behaviour JEBOL already has and reports
+under the wrong id or not at all.</p>
+
+</li>
+</ul>
+<p><strong>Every figure these produce is written down in <a href="standing.html">Where the port stands</a> and nowhere
+else.</strong>
+This section deliberately names what each measure asks rather than what it last
+answered: this file carried a count of raisable error ids that was both stale
+and the wrong way round, against a count file that was right, and a reader had
+no way to tell which to believe.</p>
+
+<p><code>./gradlew allTests</code> is the gate before a commit: 0 failed, 0 skipped. It runs
+the spec check and three suites -- <code>unitTests</code>, <code>functionalTests</code> and
+<code>endToEndTests</code> -- each one a source set of its own under <code>src/</code>, in the core,
+<code>desktop/</code> and <code>web/</code> alike, each holding the tests of its own code. The end to
+end suite builds the core for the web with TeaVM, drives a real Chrome, runs a
+script from a page, compares what the renderers paint pixel for pixel, and puts
+the command line's TLS to real servers, so it needs Chrome and the internet.</p>
+
+<p><code>scripts/c-surface.py</code> rebuilds <code>c-surface.txt</code> when Rebol's tree changes.</p>
+
+<h2 id="how-to-port-one-function">How to port one function</h2>
+
+<p>Five steps, in order. Do not begin one before the last is finished.</p>
+
+<ol>
+<li><strong>Read the C.</strong> The whole function, not the part that looks relevant. The C
+carries the rules no probe will show you: which flags are set together, what
+a count of zero means, where a search starts, which <code>case</code> labels share one
+body and which fall through into a refusal.</li>
+<li><strong>Check the surprising readings against <code>./r3-head</code></strong> before writing them down.
+The C is the authority and it is also easy to misread; every reading that
+looked obvious and turned out backwards was caught this way.</li>
+<li><strong>Copy the logic into Java.</strong> Follow the C's structure. Where the C has a
+branch, have a branch. A rewrite that looks tidier is a rewrite whose bugs
+are yours and not Rebol's.</li>
+<li><strong>Write the tests from the C, not from your Java.</strong> Read the C again and
+write a test for every branch, flag combination and boundary it guards.
+Tests text by reading the port only prove the port agrees with itself.</li>
+<li><strong>Run the suite.</strong> A failure there is a rule the C states and the port
+missed.</li>
+</ol>
+<p><strong>A spec is distilled from the Java at the end for a ported function, and
+text first for anything new.</strong> The rule is about where the truth lives: for
+a port the C is the truth and a spec text before reading it disagreed every
+time, but for something JEBOL decides for itself -- the screen, the paint
+list, the renderers -- there is no C to distil and the spec comes first.</p>
+
+<p><strong>Read the declaration and the arm as two different things.</strong> A datatype the
+spec block does not list is refused as <code>expect-arg</code> by the declaration; one
+the spec lists and the arm turns away is <code>cannot-use</code>. A script can tell them
+apart, and the C settles every case.</p>
+
+<p><strong>The C has its own bugs, and copying one is not fidelity.</strong> Where the C is
+plainly wrong rather than surprising, write what it meant and record what it
+does.</p>
+
+<h2 id="how-to-work-on-a-goal">How to work on a goal</h2>
+
+<p>Read <code>CLAUDE.md</code> first.</p>
+
+<ul>
+<li><strong><code>./r3-head</code></strong> is a real Rebol 3.22.5 and the authority. It takes a script
+file with a <code>Rebol []</code> header. Ask it rather than guessing. It is not
+checked in: <code>scripts/build-r3.sh</code> builds it from <code>rebol3-source/</code>, and says
+how to get the one Rebol it needs to do that.</li>
+<li><strong><code>rebol3-source/</code></strong> is the C, searched through the IntelliJ MCP.</li>
+<li><strong><code>scripts/sweep.py &lt;file.r3&gt;</code></strong> shows which suite assertions answer
+differently; <strong><code>org.jebol.suite.SuiteStops</code></strong> shows which raise. Fix a
+raise first: everything after it never runs.</li>
+<li><strong><code>org.jebol.adapter.cli.Repl</code></strong> reads a script from standard input, one
+expression per line, so the same cases can be put to both interpreters and
+diffed.</li>
+<li><strong><code>scripts/serve-example.sh &lt;app directory&gt; [port]</code></strong> builds the web module,
+assembles an app such as <code>examples/blend2d</code> as a site, and serves it to the
+network, printing the addresses to open.</li>
+<li>To learn whether a line of C can be reached, copy <code>rebol3-source/</code> to the
+scratchpad, add a print, build with <code>scripts/build-r3.sh</code> and watch. Never
+instrument <code>rebol3-source/</code> itself.</li>
+<li>An assertion a real Rebol does not pass either goes in
+<code>fails-on-rebol-too.txt</code> with the <code>./r3-head</code> session that settles it. Never
+because it is hard.</li>
+<li>Every fix gets a JEBOL test in <code>src/functionalTest/java</code> (or <code>src/unitTest/java</code>
+where no interpreter is needed) that stands on its own, with
+expectations read off <code>./r3-head</code>.</li>
+<li>Commit to <code>main</code>, never branch, no attribution trailers.</li>
+</ul>
+<h2 id="working-notes">Working notes</h2>
+
+<p>Each of these cost time once.</p>
+
+<ul>
+<li><strong>Multi-line REBOL collapsed onto one line feeds the first call the next
+one's arguments.</strong> Write a probe to a file and run the file. The same is
+true of <code>./r3-head --do</code> with quotes in it.</li>
+<li><strong><code>-Werror</code> with <code>dangling-doc-comments</code></strong> means inserting code between a
+javadoc and its declaration fails the build. It also refuses a
+try-with-resources whose resource the body never mentions.</li>
+<li><strong>zsh <code>no matches found</code> kills a <code>until ls *.xml</code> wait loop.</strong> Use
+<code>find ... | wc -l</code>.</li>
+<li><strong>A <code>make</code> spec block is not evaluated.</strong> <code>make gob! [image: make image! 4x4]</code> puts the MAKE native in the field. Name the value first.</li>
+<li><strong><code>mold none</code> is <code>_</code>, not <code>#(none)</code></strong>, in both JEBOL and the binary. Tests
+that compare molded strings need the underscore.</li>
+<li><strong>A pair's halves are decimals.</strong> <code>first 0x22</code> is <code>0.0</code>, type <code>decimal!</code>.</li>
+<li><strong>A gob colour's fourth octet is opacity, not transparency.</strong> 255 is opaque,
+the same way round as Java's alpha. The guess goes the other way.</li>
+<li><strong>A C spec comment has a <code>return:</code> line and a boot file does not.</strong> Dropping
+the word is not enough: the datatype block behind it then attaches to the
+argument in front. That is what made <code>factorial value [integer!]</code> look as
+though it took a decimal.</li>
+<li><strong><code>any-type!</code> is not in any row's typesets column.</strong> <code>types.reb</code> builds it
+from the table's length, so a collector reading the column alone never sees
+it, and every argument declared that way reads as a difference.</li>
+<li><strong>A suite file that will not read contributes nothing, and a file that is
+not there contributes nothing either.</strong> <code>series-test.r3</code> sat inside a green
+3721 for as long as vector literals would not lex, and 54 of Rebol's 76 unit
+files were never vendored at all. <code>SuiteCoverageTest</code> now fails on the first
+and the measures in <a href="standing.html">Where the port stands</a> count the second, but the habit is the point: before
+trusting a count, ask what it is counting and what it silently is not.</li>
+<li><strong>A borrowed file that loads is not a borrowed file that works.</strong> REWORD,
+SPLIT, PAD and SUM are Rebol's own REBOL and all four were loaded and all
+four gave wrong answers, because each stands on a primitive JEBOL had
+slightly wrong. When one of them misbehaves, ask what it is standing on
+rather than reading its body: PAD is four lines and the answer was in
+<code>insert/dup</code>.</li>
+<li><strong>A word a function body wrote is bound to the function, not to the call.</strong>
+Rebol binds a body once, at MAKE time, and stamps the function into every
+word. Two consequences, both of which JEBOL had to be taught: one word is
+the same word on every call, and <code>Get_Var</code> resolves it against the innermost
+call of that function running at the time it is read. Only a word the
+function <em>names</em> is bound this way -- a free word in a body keeps the
+binding it had where it was text, which is why <code>same? :given 'given</code>
+behaves differently depending on whether <code>given</code> is a parameter.</li>
+<li><strong>A word in a PARSE rule is resolved before its kind is decided.</strong>
+{@code Get_Parse_Value} does it for counts, parens, none, and what TO and
+THRU look for. Reading what was text instead means every rule assembled
+at run time fails while the same rule typed by hand works.</li>
+<li><strong><code>if (IS_NONE(item)) return index;</code> is in <code>Parse_Next_String</code> alone.</strong> A
+none matches nothing in a string parse and is a value to match in a block
+parse. Copying the line into both parsers broke a passing assertion.</li>
+<li><strong>A path text onto a literal is not a path.</strong> <code>#(u8! [1])/size</code> lexes as
+a vector and the refinement <code>/size</code>, and so does <code>(next v)/length</code>. Name the
+value first, in probes as much as in tests -- three expectations here were
+wrong for this reason before the code was.</li>
+<li><strong>Do not <code>rm -rf build/test-results</code></strong> to force a re-run; Gradle then fails
+with <code>NoSuchFileException</code> on its own binary results directory. Use
+<code>./gradlew cleanFunctionalTests</code>, or the same for the other two suites.</li>
+</ul>
+<h2 id="ordering-rules-learned-the-hard-way">Ordering rules learned the hard way</h2>
+
+<ul>
+<li><code>mezz-tail.reb</code> goes last of what Rebol boots: it sets aliases the on-demand
+imports read, and PROTECT-SYSTEM ends by unprotecting what REGISTER-CODEC
+writes to.</li>
+<li><code>codec-der.reb</code> goes before <code>codec-crt.reb</code>.</li>
+<li><code>mezz-osx-dialogs.reb</code> is deliberately not loaded. It shells out to
+<code>osascript</code>; JEBOL serves REQUEST-DIR/FILE/COLOR through the WINDOWS port,
+which works everywhere and asks the host's grant first.</li>
+<li>The schemes are registered and the event port opened <em>partway through</em> the
+library load, just before <code>view-funcs.reb</code>, because that file calls
+INIT-VIEW-SYSTEM on its own last line and needs <code>system/ports/event</code> to
+exist by then.</li>
+</ul>
+<h2 id="jqwik-properties-must-live-in-a-class-of-their-own">jqwik properties must live in a class of their own</h2>
+
+<p><strong>A class holding both jqwik's <code>@Property</code> and Jupiter's <code>@Test</code> is claimed by the
+Jupiter engine, and the properties are reported as skipped without executing.</strong>
+Gradle counts them, names them, says "2 skipped" beside a SUCCESSFUL build, and
+that is the only sign.</p>
+
+<p>It happened here: the two properties in <code>ReaderNeverThrowsProperties</code> once lived in
+<code>ReaderNeverThrowsTest</code> beside its <code>@Test</code> and <code>@ParameterizedTest</code> methods, and
+never ran. It was proved by putting <code>assertThat(false)</code> inside one - the build
+stayed green. A property in a class of its own runs perfectly well, which is the
+whole of the fix.</p>
+
+<p><strong>So no Jupiter annotation belongs in a properties file.</strong> Adding a single <code>@Test</code>
+to <code>ReaderNeverThrowsProperties</code> would silently switch both properties off again,
+and nothing would fail to tell you.</p>
+
+<p>Those properties generate punctuation rather than letters, because that is where a
+reader breaks. The range <code>!</code> to <code>/</code> is fifteen characters and holds most of what the
+scanner treats specially: the quote, the hash, the dollar, the percent, the
+apostrophe, both parentheses, the comma, the full stop and the slash. Random letters
+rarely find anything; random punctuation finds the places two rules meet.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../assets/project-menu.js"></script>
+<script src="../assets/pages.js"></script>
+</body>
+</html>

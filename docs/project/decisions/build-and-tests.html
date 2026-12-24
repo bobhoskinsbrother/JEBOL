@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The build and the tests · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The build and the tests</h1>
+
+<h2 id="decision-45">45. Three test suites, named for what they hold, each a source set</h2>
+
+<p><strong>The tasks used to be named for history rather than content.</strong> <code>test</code> and
+<code>check</code> sounded like everything and ran neither the browser nor the network
+tests; <code>browserCheck</code> and <code>networkCheck</code> were separate gates; only <code>allTests</code>
+ran the lot. A run of <code>test</code> came back green while the browser gate was red,
+and nothing in the name said it would.</p>
+
+<p><strong>Now there are three suites and one gate.</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Source set</th>
+<th>What decides membership</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>unitTests</code></td>
+<td><code>src/unitTest</code></td>
+<td>The test never builds an interpreter</td>
+</tr>
+<tr>
+<td><code>functionalTests</code></td>
+<td><code>src/functionalTest</code></td>
+<td>The test builds one and runs REBOL through it; Rebol's own suite is here</td>
+</tr>
+<tr>
+<td><code>endToEndTests</code></td>
+<td><code>src/endToEndTest</code></td>
+<td>The test drives a real interface: the command line, a real Chrome, servers the tests spin up themselves</td>
+</tr>
+</tbody></table>
+<p><code>allTests</code> runs the spec check and all three. <code>test</code> and <code>check</code> both run
+<code>allTests</code>, so no task runs less than its name suggests -- which means <code>build</code>
+needs Chrome and the internet too, and that is the price of the names being
+true.</p>
+
+<p><strong>A test's kind is where it lives, not an annotation on it.</strong> Each suite is a
+Gradle source set, so a new test is filed by the directory it is text in and
+there is no tag to forget. An untagged class used to fall into whichever task
+excluded nothing; now there is no such task. The browser and network tags went
+with the gates they selected for.</p>
+
+<p><strong>What the three share is a fourth source set, <code>src/testFixtures</code></strong> -- the
+suite host, the corpus runner, the TLS server and its certificates, the timing
+programs, and every test resource. The scripts that run those programs
+(<code>sweep.py</code>, <code>runtime-parity.py</code>, <code>timing.py</code>) put <code>testFixtures</code> on their
+classpath. Three programs that read the suite -- <code>ShowAssertion</code>,
+<code>ShowFailures</code>, <code>SuiteStops</code> -- live with it in <code>functionalTest</code>.</p>
+
+<p><strong>One check had to learn where the suites are.</strong> <code>EveryPropertyIsActuallyRunTest</code>
+found the test classes by asking where its own class was compiled, which after
+the split would have been the unit suite alone, and the rule would have held
+for a third of the tests while reporting green for all of them. It is now
+handed all three directories by the build, and asserts that it was.</p>
+
+<h2 id="decision-46">46. The assertions that need the network have a gate of their own</h2>
+
+<p><strong>Twelve of Rebol's assertions reach a host on the internet.</strong> Ten are
+<code>thru-cache-test.r3</code>, which fetches from <code>raw.githubusercontent.com</code> and reads
+<code>httpbin.org</code>; two are the <code>import needs url!</code> test in <code>module-test.r3</code>, which
+imports a script from <code>github.com</code>. A real 3.22.5 fails them too, so they are
+already findings, but keeping them in <code>functionalTests</code> made every build depend
+on those hosts -- and on whatever answers them, which on a machine behind TLS
+inspection is not github at all.</p>
+
+<p><strong>They run in <code>./gradlew networkTests</code>, from <code>src/networkTest</code>, out of
+<code>allTests</code>.</strong> <code>needs-the-network.txt</code> names them beside the vendored files;
+<code>RebolSuiteTest</code> does not run the step that would fetch, and answers a verdict
+saying the network gate grades it. The network gate grades the three that are
+not findings and re-checks the nine that are, so a finding that starts passing
+still turns a build red. <code>SuiteSelectionTest</code> fails if an entry stops naming an
+assertion.</p>
+
+<p><strong>Why not a tag or a property.</strong> Decision <a href="build-and-tests.html#decision-45">45</a> settled that a test's kind is
+where it lives: a tag would make the same class mean different things on
+different machines, and a property would hide which assertions a green build
+did not run. The list is data beside the Rebol files it is about, so it moves
+with them and is read by both gates.</p>
+
+<p><strong>What the vendored suite still measures.</strong> Everything else runs on every
+build, against local servers or in-process stand-ins. The two files keep their
+network assertions, unmodified, in the gate that can honestly run them.</p>
+
+<h2 id="decision-54">54. The wasm compiler runs in the Gradle daemon, not a JVM of its own</h2>
+
+<p><strong>TeaVM's plugin will compile in a forked JVM and talk to it over RMI, and
+this build no longer asks it to.</strong> <code>outOfProcess</code> is now false, which is the
+plugin's own default, and the heap the fork used to get through
+<code>teavm.processMemory</code> is the daemon's through <code>org.gradle.jvmargs=-Xmx2g</code>.
+<code>generateWasmGC</code> read 59s on a cold daemon after the change; there is no
+before figure from this machine, because out of process is what stopped
+working.</p>
+
+<p><strong>What it stopped doing is worth the entry, because the error named none of
+it.</strong> <code>generateWasmGC</code> failed with</p>
+
+<pre>org.teavm.tooling.builder.BuildException: java.rmi.ConnectIOException:
+  error during JRMP connection establishment; nested exception is:
+  java.io.EOFException</pre>
+
+<p>The fork starts, prints its port, and the registry lookup over loopback
+succeeds. The stub that lookup returns carries the endpoint RMI gives an
+exported object, and that is <code>InetAddress.getLocalHost()</code> -- here
+<code>192.168.86.90</code>, the machine's address on its LAN, not loopback. macOS's
+application firewall holds one entry per <code>java</code> binary, this one said <em>block
+incoming connections</em>, and a blocked connection is accepted and then dropped
+rather than refused, which RMI reports as end of file. Reproduced outside
+Gradle and outside TeaVM in twenty lines: bind a <code>UnicastRemoteObject</code> in one
+JVM, look it up from another, and the first call over the stub fails the same
+way.</p>
+
+<p>It had worked because the firewall's entry is per path and the daemon had
+been running on a Temurin 21 that was never in the list. The fork is the
+daemon's own JVM, which is whatever <code>java</code> launched Gradle and not the
+toolchain's 25; that <code>java</code> became a Homebrew 26, a binary the firewall had
+never been asked about. So pinning the toolchain back to 25 does not prevent
+this, and nothing about the build does: the next machine would meet it on
+whatever JDK it happens to run Gradle with. Compiling in the daemon is what
+prevents it.</p>
+
+<p><strong><code>java.rmi.server.hostname</code> would have fixed it and cannot be set.</strong>
+<code>BuildDaemon.start</code> assembles the fork's whole command itself -- the
+classpath, <code>-Dteavm.daemon.incremental</code>, <code>-Xmx</code>, a heap dump flag -- and
+takes no extra JVM arguments, so a build cannot pin the fork's RMI endpoint
+to <code>127.0.0.1</code>. The alternative was <code>sudo socketfilterfw --unblockapp</code> on
+every JDK the project is ever built with, on every machine. Compiling in the
+daemon opens no socket at all.</p>
+
+<h2 id="decision-55">55. The toolchain is 25 because ArchUnit reads a 26's classes as nothing</h2>
+
+<p><strong>Amended 2026-11-17 (decision <a href="build-and-tests.html#decision-76">76</a>): the toolchain is 21.</strong> The ArchUnit ceiling
+below still holds for anyone raising it.</p>
+
+<p><strong>Amended 2026-11-14 (decision <a href="devices.html#decision-73">73</a>): the project's level is 21, the toolchain
+stays 25.</strong> ArchUnit caps the class files at 25's and puts no floor under
+them, so compiling at <code>release 21</code> costs it nothing. The Foreign Function and
+Memory API reason below is stale: nothing in the tree uses <code>java.lang.foreign</code>.</p>
+
+<p><strong>ArchUnit 1.4.1 carries an ASM that stops at class file 69.</strong> Java 25 writes
+69 and Java 26 writes 70, so a test tree compiled by a 26 is a tree
+<code>ClassFileImporter</code> imports as empty, and every architecture rule over it
+passes having read no class. The toolchain is pinned to 25 for the Foreign
+Function and Memory API as well, but this is the reason that bites a reader
+who sees a newer LTS and raises the number. Decision <a href="build-and-tests.html#decision-54">54</a> says how close the
+build already came: the JDK that launches Gradle had become a Homebrew 26.</p>
+
+<p><strong>Three of <code>EveryPropertyIsActuallyRunTest</code>'s assertions exist for this and
+nothing else.</strong> They check that the importer found classes at all, that some
+of them declare a jqwik check, and that some of them are Jupiter containers --
+each saying "with none of these the rule below holds vacuously". They are the
+guard for the whole architecture tree rather than for their own rule, because
+nothing else in the suite can tell an empty import from a clean one: both are
+a green build.</p>
+
+<p><strong>So a rule whose subject can go missing gets an assertion that it is there.</strong>
+A rule asserting a set is empty holds on a set that was never filled, and
+being wrong that way is silent. A path handed in by a system property, an
+annotation that has to be on the classpath to be seen, a suite's classes --
+assert each is found before asserting anything about it.</p>
+
+<h2 id="decision-76">76. Every JVM the build uses is 21, and AGP is the IDE's newest</h2>
+
+<p>Owner's decisions, 2026-11-17. Decision <a href="devices.html#decision-78">78</a> changes it: the
+desktop and the shipped jar move to 25 for FFM, and the core and Android
+stay at 21.</p>
+
+<p><strong>One Java, 21, for everything the build runs.</strong> The toolchain that compiles
+every source set, the launcher every test runs on (already 21), the launcher
+for <code>checkCoreForAndroid</code>, and Gradle's own daemon, which
+<code>gradle/gradle-daemon-jvm.properties</code> and
+<code>android/gradle/gradle-daemon-jvm.properties</code> pin to 21 (written by
+<code>./gradlew updateDaemonJvm --jvm-version=21</code>), so the JDK on the PATH no
+longer decides it. The IDE's Gradle JVM and project SDK are 21 too. Decision
+73 had made 21 the project's level and kept a 25 toolchain only to write it;
+a second JDK on every machine bought nothing.</p>
+
+<p><strong>What was checked before the switch.</strong> The five TLS probes in
+<code>src/testFixtures/resources/tls/probe/</code> -- the JDK's TLS defaults with and
+without the legacy algorithms disabled, <code>CertPathBuilder</code>'s reasons, JSSE's
+chain order and the resolver's loading -- give the same answers on 21.0.13
+as their transcripts record from 25.0.4, apart from the version line, so the
+transcripts stand.</p>
+
+<p><strong><code>AndroidApiGaps</code> reads class files itself.</strong> It used <code>java.lang.classfile</code>,
+final only in Java 24, so on 21 it no longer compiled and the first Android
+gate after the switch failed at <code>checkCoreForAndroid</code>. It now walks the
+constant pool, fields and methods with a reader of its own, about a hundred
+lines and no dependency. Its report on the core jar and on the shipped jar
+(90 missing classes, 4 missing members) is identical, line for line, to the
+old checker's run on 25.</p>
+
+<p><strong>What stays 25.</strong> <code>LaunchingOnAJavaTooOldEndToEndTest</code> launches the shipped
+jar on 21 and on 25, because a user may run either: that is the product's
+reach, not a JVM the build uses. Its 17 checks the refusal.</p>
+
+<p><strong>AGP is 9.3.0, the newest the IDE's Android plugin reads.</strong> IntelliJ
+2026.3's Android plugin (263.7307.200) refuses to sync AGP 9.5.1 ("Latest
+supported version is AGP 9.3.0"), and the Marketplace has nothing newer, so
+<code>android/build.gradle.kts</code> dropped to 9.3.0 rather than leave the IDE unable
+to read the Android modules. Raise it when the plugin does.</p>
+
+<p><strong>Rejected:</strong> keeping 25 as the toolchain with 21 everywhere else, which is
+where the build stood and what made two JDKs necessary; keeping AGP 9.5.1
+and an IDE that cannot see <code>android/</code>.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

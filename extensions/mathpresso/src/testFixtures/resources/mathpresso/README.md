@@ -55,7 +55,7 @@ The probe must link the library as the extension does: from the archive, after
 its own object, and referring to nothing in AsmJit itself. The linker then takes
 `mpcompiler.cpp.o` from the archive before `cpuinfo.cpp.o`, so MathPresso's
 global runtime is constructed first and AsmJit's CPU table is wiped after it,
-and the JIT rounds with SSE2 (`docs/mathpresso-port.md`). Link it any other way
+and the JIT rounds with SSE2 (`docs/project/ports/mathpresso.html`). Link it any other way
 and check `ceil(x)` of a tiny negative number: SSE2 answers +0.
 
 ## Licence

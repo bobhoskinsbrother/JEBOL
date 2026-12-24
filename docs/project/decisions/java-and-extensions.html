@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Java and extensions · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Java and extensions</h1>
+
+<h2 id="decision-6">6. Two-way Java interop</h2>
+
+<p>REBOL code can call Java and hold Java objects. Java can hold and inspect
+REBOL values.</p>
+
+<p>This is the largest of the four decisions and the one with consequences
+the specs do not yet carry. It puts a new datatype in the value model for
+a Java value, which means every rule that dispatches on datatype has a
+case it did not have, and MOLD has to print something for a thing that has
+no REBOL spelling. The boundary is a surface to be specified, not an
+implementation detail.</p>
+
+<p>Chosen over embedding-only because the ecosystem argument that ruled out
+Truffle cuts the same way here: a language on the JVM that cannot reach
+the JVM's libraries is a language that has to reimplement them.</p>
+
+<h2 id="decision-12">12. Two-way interop: what crosses and how</h2>
+
+<p><strong><code>integer!</code> becomes a <code>long</code>. <code>block!</code> becomes a <code>List</code>.</strong> The obvious
+mappings, taken rather than agonised over. Everything without an obvious
+counterpart stays a REBOL value the host must ask about.</p>
+
+<p><strong>Every host throwable becomes an <code>error!</code>.</strong> No exception crosses into
+REBOL as an exception, which keeps the promise that a script can catch
+anything a script can cause. A host exception caught by REBOL and rethrown
+arrives back at the host as an error value rather than the original
+throwable; that is a real loss and it is the price of the guarantee.</p>
+
+<p><strong>Mutability of host objects is the caller's problem, and must be
+documented as such.</strong> An interpreter instance is single-threaded and owns
+its REBOL values, but a Java object it holds may be shared and mutated by
+anyone. JEBOL makes no promise about it. This is the one place the
+isolation story has a hole, and it is deliberate: closing it would mean
+copying or freezing everything crossing the boundary, which would make
+interop useless for the things people want it for.</p>
+
+<p>That last one is not a footnote, and it is no longer only a note. A script
+calls into the host only through an extension the embedder adds to the
+bounds, and the bounds carry none by default. A host that has not thought
+about what a script may reach has not thereby decided it may reach
+everything. (This was a <code>HostAccess</code> policy until extensions replaced
+<code>defineFunction</code>; the policy gated only that, so it went
+with it.) Mutability of an object
+that does cross remains the caller's, and <code>InteropTest</code> has a test that
+demonstrates it rather than a comment that warns about it.</p>
+
+<h2 id="decision-31">31. A host that lacks a service is a different fact from one that did not grant it</h2>
+
+<p><strong>The browser is the host that forced the distinction.</strong> The service model
+already had three refusals -- <code>not_granted</code>, <code>not_present</code>, <code>never_portable</code>
+-- but nothing could produce the middle one except a window port that was
+absent. A page can offer some of what a machine offers and cannot offer the
+rest at any price: it has no raw connection for TCP, UDP or DNS, no way to
+start a program and no environment it was launched with.</p>
+
+<p>A working directory turned out not to belong in that list. It is the
+interpreter's own -- which directory a relative path counts from -- and costs
+the page nothing, because it lives inside the store the host already has, so
+a browser offers it and grants it. Building the examples with no server is
+what showed it: the examples' layouts are loaded by name, and a page
+without a working directory cannot <code>load %sliders.r</code> at all.</p>
+
+<p><strong>So <code>Bounds</code> carries a second set beside the grants.</strong> <code>markUnavailable(NETWORK)</code>
+says this host has no such service at all, and <code>grant</code> refuses a service
+the same bounds mark unavailable, because a host that could change its mind
+should have left it ungranted. A refusal picks its reason from the two sets:
+in the unavailable set, it
+is <code>not_present</code>; merely ungranted, it stays <code>not_granted</code>. The sentence
+names the host, which names itself once with <code>calls("a browser")</code>, because
+the domain knows nothing about browsers and should not learn.</p>
+
+<p><strong>The two are refused before anything is attempted</strong>, so a script cannot
+learn whether a host exists by timing a name lookup it was never allowed to
+make. The web build's three are <code>NETWORK</code>, <code>PROCESSES</code> and <code>ENVIRONMENT</code>;
+the spec rule is <code>ABrowserOffersWhatItsPageCan</code> in <code>spec/embed.allium</code>, and
+the tests that pin the sentences are <code>ABrowserHostFromTheSourceTest</code>.</p>
+
+<h2 id="decision-58">58. R3's compiled extensions are served from inside the build, and never fetched</h2>
+
+<p><strong>R3 names fourteen compiled extensions in <code>system/modules</code> as release
+addresses, and IMPORT downloads one and loads it.</strong> A real 3.22.5 asks for
+<code>&lt;name&gt;-&lt;platform&gt;-&lt;arch&gt;.rebx.gz</code>, writes it to the modules directory and runs
+it as native code. JEBOL will not do that, at any address: a build that fetches
+and runs code nobody has read is not one anyone can put in production.</p>
+
+<p><strong>So an extension JEBOL serves is ported to Java and carried in the build.</strong> At
+boot each one goes through <code>load-extension/dispatch</code> with a Java dispatcher, as a
+host's own extension does, and is stored in <code>system/modules</code> as R3's
+<code>load-boot-exts</code> stores an extension whose header asks for <code>delay</code>: a block of
+the header and the extension object. IMPORT's LOAD-MODULE already makes a module
+from such a block on first use and puts the module in the table, so nothing in
+<code>sys-load.reb</code> changes. The commands stay in the module, only the header's
+exports reach <code>lib</code>, and a script that never imports it never sees it.</p>
+
+<p><strong>The header is the extension's own, named as IMPORT names it.</strong> R3's extension
+headers carry no <code>Name:</code>; LOAD-MODULE's <code>/as</code> supplies it for a downloaded one.
+The delayed entry sets the same name when it is stored, so <code>spec-of</code> answers
+what it answers after R3 imports the file.</p>
+
+<p><strong>Before import the entry is a block where R3's is a url.</strong> That is the visible
+difference and it is the point: there is no address to fetch.</p>
+
+<p><strong>Easing is the first</strong> (<a href="../ports/easing.html">The easing port</a>). Its boot cost was within the
+noise of <code>scripts/timing.py boot</code>: medians of 58.0 and 51.1 ms without it, 53.4
+and 53.7 ms with it.</p>
+
+<p><strong>Brotli comes by this route too, not as a jar of its own.</strong> Decision
+63's jar is for an extension that needs a library or should not ship in every
+build. Rebol-Brotli 0.1.0 needs neither, since the Brotli port is already in
+the core, so <code>BrotliExtension</code> is bundled as bzip2 and zstd are. It is also the
+one case where serving the extension rather than fetching it changes what a
+script can reach: the C that a real 3.22.5 downloads predates the fix for
+CVE-2026-111497, and JEBOL's decoder ports the fix (<a href="../ports/brotli.html">The Brotli port</a>,
+Streaming).</p>
+
+<p><strong>The work turned up one core defect.</strong> <code>protect/hide 'm/field</code> hid a field of an
+object and ignored a field of a module, so a module made by IMPORT kept
+<code>lib-boot</code> among its words where R3's hides it. A path now hides a field of any
+value that carries a context: an object, a module, a port or a task.</p>
+
+<p><strong>Amended 2026-11-15: the nine are jars of their own, and the
+core carries none.</strong> R3's own build (<code>make/rebol3.nest</code>) puts deflate in its
+base, LZMA, LZ4, LZAV, LZW, Crush and Brotli among the natives of its Bulk
+product, and none of these nine anywhere: each is a native extension IMPORT
+downloads. Carrying all nine in the core put 588 KB (compressed) into every
+build, Android's APK included, and most of a device run's hours went on their
+tests. So each is now a project under <code>extensions/</code>, built by <code>jebol-extension</code>
+as SQLite is (decision <a href="java-and-extensions.html#decision-63">63</a>), with one provider serving both setups because each
+is pure Java. Its codec goes with it where only it uses one (Zstd, Bzip2,
+Zlib-ng, Blend2D, BlurHash, Easing, MathPresso). The Brotli codec stays in the
+core for <code>compress 'br</code>, and the readers the compression commands share are a
+core class, <code>CompressionArguments</code>.</p>
+
+<ul>
+<li><strong>The desktop's shipped jar and the site carry all nine,</strong> so on both a script
+imports them as before. The site compiles them into its WebAssembly. The
+shipped jar stays one file with no dependencies, so it carries their classes,
+not their jars. Their descriptors are under <code>META-INF/jebol/carried/</code> and are
+named in <code>META-INF/jebol/carried.txt</code>, which the command line reads before
+each jar's own <code>extension.reb</code>.</li>
+<li><strong>The core and Android carry none.</strong> Without the jar, <code>system/modules</code> names
+the extension no more than it names SQLite, and IMPORT fails as it does for
+any module it cannot find.</li>
+<li><strong>Each project's tests go with it,</strong> in a unit suite the extension plugin
+gained for them, and its fixtures go in its own <code>src/testFixtures</code>. The one
+exception is the Brotli module's reference answers, which stay in the core's
+fixtures: the one generator that writes them also writes the stream table the
+core's codec tests read.</li>
+</ul>
+<h2 id="decision-59">59. The blend2d extension rasterises in the domain, as Blend2D does</h2>
+
+<p><strong>Decision <a href="screens.html#decision-35">35</a> keeps rasterising out of the domain, and the blend2d extension is
+the exception.</strong> Its DRAW answers an image whose bytes a script can read, hash
+and compare, and a real 3.22.5 answers Blend2D's bytes. Decision <a href="screens.html#decision-35">35</a>'s bound --
+interiors exact, edges within 24 of 255 -- was the plan for it too: the platform
+would answer coverage and the domain would composite.</p>
+
+<p><strong>The plan did not survive the reference.</strong> Which pixels inside a shape Blend2D
+composites one way and which the other depends on its rasteriser's cells and
+bit-words, four pixels a bit, not on coverage: next to a shape's edge, three
+fully covered pixels go through the variable-mask path and the rest through
+the constant-mask path, and for source-in, source-out, minus and the other
+operators that do not scale the source by the mask, the two disagree by one
+under a global alpha. A coverage port cannot know that, so even interior
+pixels would have differed.</p>
+
+<p><strong>So Blend2D's edge builder, analytic rasteriser and fill loops are ported
+too</strong>, under <code>org.jebol.domain.eval.blend2d</code>, with its compositing, and checked
+against the release's own pipeline as every codec here is. Nothing else draws
+through them: the paint list, the GUI and the page keep decision <a href="screens.html#decision-35">35</a>'s one
+executor and the platform's toolkits. The cost decision <a href="screens.html#decision-35">35</a> names is paid for one
+extension, once, and buys the extension's own bytes everywhere, the web
+included, with no platform port at all.</p>
+
+<h2 id="decision-60">60. The mathpresso extension interprets what the JIT emits, as the Linux release emits it</h2>
+
+<p><strong>MathPresso compiles an expression to x86 machine code, and JEBOL does not
+generate code.</strong> A tree-walking evaluator of the same grammar would answer the
+textbook doubles, and the release does not: its optimizer folds constants in C,
+its JIT computes everything else with SSE2 instructions, and the two disagree on
+<code>isfinite</code>, <code>abs(-0)</code>, <code>-0</code>, comparisons with a NaN, <code>%</code>, <code>min</code> and <code>max</code>.</p>
+
+<p><strong>So the port evaluates the instructions the JIT would emit, on the operands it
+would have.</strong> It keeps the JIT's bookkeeping too: which operand is read only,
+because that decides whether <code>+</code>, <code>*</code>, <code>avg</code>, <code>min</code> and <code>max</code> swap; and that a
+variable with itself is one register, because <code>copysign(x, x)</code> and <code>x % x</code>
+overwrite it. Doubles travel as their <code>long</code> bits, so NaN payloads and signs
+come out as a register holds them, on the web as well.</p>
+
+<p><strong>The JIT is the one the Linux release runs, which rounds with SSE2.</strong> AsmJit's
+cached CPU features are zeroed by a static constructor that runs after
+MathPresso has read them, given the order the linker takes the two objects from
+the archive. So the release never uses <code>roundsd</code>, whatever the CPU, and JEBOL
+answers the SSE2 sequence's doubles. A Windows or macOS build links differently
+and may round with SSE4.1. JEBOL follows the Linux build, because that is the
+one that can be built and measured here (<a href="../ports/mathpresso.html">The MathPresso port</a>).</p>
+
+<p><strong>The C library's functions are Java's, and their last bit is not a goal.</strong>
+The release calls the platform's <code>exp</code>, <code>sin</code>, <code>pow</code> and the rest, so its last
+bit already differs between Linux, Windows and macOS, and Java's <code>Math</code> differs
+between JVMs and CPUs. The tests compare those answers closely, never by bits,
+so the build passes on every platform. Every NaN, infinity and domain error
+answers glibc's exact bits, and <code>log2</code> of a power of two is exact.</p>
+
+<h2 id="decision-62">62. bzip2 answers where its C never does, and nowhere else differs</h2>
+
+<p><strong><code>import 'bzip2</code> is libbzip2 1.1.0 in Java, octet for octet</strong> (2026-11-06).
+Every answer the C gives is checked against tables the C wrote, from a
+checked-in generator. <a href="../ports/bzip2.html">The bzip2 port</a> has the detail.</p>
+
+<p><strong>Where the C has no answer, JEBOL gives one:</strong></p>
+
+<ul>
+<li><strong><code>write/flush</code> raises <code>"Bzip2 compression failed."</code>.</strong> When a flush's output
+fits, the C loops for ever.</li>
+<li><strong>Three damaged-stream cases are data errors:</strong> a selector error followed by
+another call, a symbol past the move table, and re-entering the mapping loops
+past their end. In the C each reads or writes past an array.</li>
+<li><strong>Garbage collection never crashes it.</strong> The C segfaulted under <code>cmd_write</code>
+with several encoder handles and collection on. The cause was not found, and
+JEBOL's handles share no memory.</li>
+</ul>
+<p><strong>Two checks no input reaches are kept anyway:</strong> three checks on <code>unzftab</code> and
+<code>cftab</code>, and a randomised block's run overrunning its end. They are marked
+<code>(none)</code> in <code>extensions/bzip2/src/testFixtures/resources/bzip2/README.md</code>.</p>
+
+<p><strong>Not ported, because the extension cannot reach them:</strong> the <code>FILE*</code> API, small
+mode, verbosity, a work factor other than 30, and <code>AssertH</code>.</p>
+
+<h2 id="decision-63">63. An extension is one jar with setups, named in a descriptor</h2>
+
+<p><strong>Agreed on 2026-11-07, for SQLite first and Postgres next.</strong> Both are
+built. Decision <a href="foundations.html#decision-0">0</a> already wanted this: REBOL against a Java Postgres driver,
+rather than reimplementing it.</p>
+
+<p><strong>One jar, with a setup per platform.</strong> The jar carries a descriptor,
+<code>META-INF/jebol/extension.reb</code>, that names each setup, the provider that builds
+its <code>Extension</code>, and what the setup needs: library jars for <code>jvm</code>, assets for
+<code>web</code>.</p>
+
+<ul>
+<li>The command line and the desktop app read every descriptor on the classpath
+and take the <code>jvm</code> setup.</li>
+<li>The site build is given jars with <code>-Pextensions</code>, takes the <code>web</code> setup, and
+compiles it into <code>jebol-web.wasm</code>.</li>
+<li>The manifest's <code>Class-Path</code> is generated from the <code>jvm</code> setup's <code>needs</code>.</li>
+<li>JEBOL's own jar keeps its zero dependencies and names no extension.</li>
+<li>A <code>buildSrc</code> plugin, <code>jebol-extension</code>, builds such a jar from one
+declaration, so every extension repeats the pattern rather than copying it.</li>
+</ul>
+<p><strong>Without the jar, a clear extension's <code>import</code> fails.</strong> That holds for SQLite
+and Postgres. PDF is a core function that needs a library, so its commands
+answer none instead.</p>
+
+<p><strong>An extension may use prebuilt libraries.</strong> Core is one jar that relies on no
+extension, so what an extension loads is its own affair. "No release binary is
+run" is about where reference answers come from, not about extensions.</p>
+
+<p><strong>SQLite: two engines behind one set of commands.</strong></p>
+
+<ul>
+<li><code>jvm</code> runs sqlite4j (Apache-2.0): Xerial's driver with SQLite compiled to
+WebAssembly, then translated to Java bytecode by Endive. It is pure Java and
+unpacks no native library.</li>
+<li><code>web</code> runs sqlite.org's own <code>sqlite3.wasm</code> in the worker, through TeaVM's JS
+interop. Both files are carried in the jar.</li>
+<li>The commands are written once, against a <code>SqliteEngine</code> interface.</li>
+<li><strong>Rejected, Xerial's <code>sqlite-jdbc</code>:</strong> it unpacks a native library and can
+never run on the web.</li>
+<li><strong>Rejected, one driver calling one <code>sqlite3.wasm</code> on both platforms:</strong> far
+too complicated for what it buys.</li>
+<li><strong>Rejected, a pure-Java database that TeaVM compiles:</strong> none is known. H2 and
+HSQLDB rest on <code>java.sql</code>, threads and file channels.</li>
+<li><strong>Rejected, a database over HTTP</strong> (rqlite, libSQL, CouchDB, PostgREST): it
+would work on both platforms, but it is not embedded.</li>
+</ul>
+<p><strong>Every file goes through the host's <code>FilePort</code>.</strong> Both engines hold the database
+in memory. It is read through the port on <code>open</code>, and written back through it
+after a change and on <code>close</code>, so SECURE, the grants and <code>what-dir</code> apply as they
+do to any file. <code>:memory:</code> never touches the port.</p>
+
+<p><strong>SQLite answers as Rebol-SQLite 3.46.0.0's C does,</strong> with these differences:</p>
+
+<ul>
+<li>A bad handle is the C's <code>command-fail</code> string, not <code>invalid-handle</code>.</li>
+<li><code>info</code> and <code>trace</code> are tested by their shape, because pointers, memory and
+nanoseconds vary from run to run.</li>
+<li><code>sqlite-scheme.reb</code> is included as the extension's script.</li>
+<li>Both engines are pinned to the newest SQLite they share. The module keeps
+version 3.46.0.0, and only <code>info</code>'s <code>SQLite-version</code> reports the engine.</li>
+</ul>
+<p><strong>What building SQLite settled, 2026-11-07.</strong> <a href="../ports/sqlite.html">The SQLite extension</a> has the
+detail.</p>
+
+<ul>
+<li><strong>An extension with a header waits for IMPORT.</strong> <code>Extension.withHeader</code>
+stores it as R3 stores a <code>delay</code> extension, so its commands never reach <code>lib</code>
+and may share a native's name. Only its header's exports reach <code>lib</code>, on
+IMPORT, and the seal is checked against them. The eight bundled extensions
+take the same route, and <code>BundledExtension</code> is gone.</li>
+<li><strong>The engines sit below the drivers.</strong> Both expose SQLite's own C API to one
+<code>SqliteEngine</code> interface: sqlite4j's WebAssembly exports called directly,
+under its JDBC layer, and <code>sqlite3.wasm</code>'s exports through a short glue
+script. The commands are then the C, call for call.</li>
+<li><strong>A site finds a web provider through <code>ServiceLoader</code>,</strong> which TeaVM supports
+for WasmGC, not a generated class. The plugin writes
+<code>META-INF/services/org.jebol.application.WebExtensionProvider</code> and the jar's
+resource list, which TeaVM reads beside the core's. <code>-Pextensions</code> unpacks
+each jar first, because TeaVM in the daemon keeps a jar open and reads a stale
+copy when it is rebuilt under it.</li>
+<li><strong>The gate builds the web module twice:</strong> once plain, for the core's tests,
+and once carrying every extension in <code>extensions/</code>, on which Chrome runs the
+extension's reference scripts.</li>
+<li><strong>A file is written after each change outside a transaction, and read again
+when it changed,</strong> by size, modification time, or a write-back from another
+handle in the same JVM.</li>
+<li><strong>Both engines are SQLite 3.54.1.</strong> sqlite.org's zip is pinned by SHA-256.</li>
+</ul>
+<p><strong>Postgres is JVM only.</strong> A browser cannot open a TCP socket, so reaching
+Postgres from the web would need a relay someone runs, and pgjdbc does not
+compile under TeaVM.</p>
+
+<ul>
+<li>A site build that names Postgres is refused.</li>
+<li>pgjdbc's <code>SocketFactory</code> is JEBOL's own, and it checks the NETWORK grant and
+SECURE before it connects.</li>
+<li>The tests run Postgres in a Docker container, the owner's choice on
+2026-12-19, in place of one installed on each machine: nothing is installed
+but Docker, and the database goes with the container. They run on Linux,
+Mac and Windows; on the last two Docker runs in a small Linux virtual
+machine, so the server's port is there a moment after the server is, and
+the tests wait until it answers.</li>
+</ul>
+<p><strong>Postgres has two surfaces, settled 2026-12-19 in <code>spec/postgres.allium</code>.</strong> No C
+decides its answers, but Oldes/Rebol-Postgres, found that day, does for the
+scheme: an MIT <code>postgres://</code> in REBOL that its own tests show working on
+<code>./r3-head</code>.</p>
+
+<ul>
+<li><strong>The core has to be equivalent to R3; an extension does not,</strong> the owner's
+ruling on 2026-12-19. The scheme follows Rebol-Postgres where that is useful
+and differs where it is better, and no transcript of it on <code>./r3-head</code> is
+needed.</li>
+<li><strong>The scheme is Rebol-Postgres's,</strong> so a script written for it runs. It
+replaces this decision's first plan, a scheme like SQLite's.</li>
+<li><strong>The commands are SQLite's,</strong> so a script moves between the two. Parameters
+are <code>$1</code>, which SQLite reads too; <code>?</code> stays free for Postgres's operators.</li>
+<li><strong>Rejected, carrying Rebol-Postgres as it is:</strong> it checks no certificate,
+leaves a timed-out query running, and gives the commands nothing to stand on.</li>
+<li><strong>It differs where following would be unsafe or wrong:</strong> certificates are
+checked by the host's authorities (decision <a href="trust.html#decision-65">65</a>), an unknown <code>sslmode</code> is
+refused rather than sent in the clear, and a timed-out query is cancelled.</li>
+<li><strong>The engine sits below JDBC,</strong> on pgjdbc's <code>QueryExecutor</code>, as SQLite's sits
+below its driver. A trial of 42.7.15 against Postgres 18.7 showed it taking
+<code>$1</code> as written and giving each column's type, the server's own text, notices,
+portals, notifications and cancel. Those classes are not pgjdbc's promised
+interface, so its version is pinned and raising it is a change to test.</li>
+<li>pgjdbc is BSD-2-Clause, and so are the SCRAM classes inside its jar.</li>
+</ul>
+<h2 id="decision-102">102. Vault is an extension, and a script asks for its login to be kept good</h2>
+
+<p><strong>The module is a jar beside JEBOL's, written in REBOL.</strong> R3 has no such module, and
+the core is what R3's is, so it is not carried inside as <code>github.reb</code> is, which R3 has.
+As one of JEBOL's own extensions it can be named in <code>requires</code>, and <code>import</code> says which
+jar is missing. It is on the desktop alone: in a browser or on a phone, whoever holds the
+device could read what it fetched.</p>
+
+<p><strong>Nothing renews a lease by itself.</strong> A script does one thing at a time, so a timer would
+fire only while the script waited, and would fail where nobody could catch the error. A
+session looks at its own token before each request, and <code>refresh-login</code> looks at a login's
+lease when the script calls it. It asks the server nothing until two thirds of the time
+have gone. It returns true when the user and password are new, because only the script
+knows which connections were opened with the old ones.</p>
+
+<p><strong>A login ends with the token it was issued under</strong>, as the server has it, so <code>ends</code> is
+the earlier of the two, and a session that has signed in again replaces the logins of its
+old token.</p>
+
+<p><strong>A redirect is reported and not followed.</strong> Vault's own client follows one, with the
+token. The server it leads to is one the script never named.</p>
+
+<p><strong>The user and password go to Postgres apart from the url</strong>, in <code>postgres/open/with</code>.
+Percent-escaping every byte of a password was easy to get wrong, and a url is what
+errors, logs and SECURE show.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

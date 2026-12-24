@@ -24,4 +24,4 @@ codecs-test.r3   The SWF and ZIP groups are each one `if find codecs [...]`
                  "Load ZIP file" and after "Decode ZIP using info", so an LZMA
                  load stops only its own test. A real Core build stops the
                  whole file there, since R3's --assert does not catch an
-                 error (quick-test-module.r3); docs/rebol-findings.md 253.
+                 error (quick-test-module.r3); docs/project/findings/codecs.html 253.
