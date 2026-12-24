@@ -8,7 +8,7 @@ val fetchSqliteWasm = tasks.register<FetchVerifiedArchive>("fetchSqliteWasm") {
     address = "https://sqlite.org/2026/sqlite-wasm-3540100.zip"
     sha256 = "85ebce90b6d189442b29e11d193337b5e63203aae9b6590dbe89a601b9891da2"
     entries = listOf("sqlite-wasm-3540100/jswasm/sqlite3.js", "sqlite-wasm-3540100/jswasm/sqlite3.wasm")
-    download = layout.buildDirectory.file("downloads/sqlite-wasm-3540100.zip")
+    download = gradle.gradleUserHomeDir.resolve("jebol-downloads/sqlite-wasm-3540100.zip")
     destination = layout.buildDirectory.dir("sqlite-wasm")
 }
 

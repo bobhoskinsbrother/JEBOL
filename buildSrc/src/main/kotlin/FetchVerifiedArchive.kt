@@ -9,8 +9,6 @@ import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
 import java.net.URI
-import java.security.MessageDigest
-import java.util.HexFormat
 import java.util.zip.ZipInputStream
 
 abstract class FetchVerifiedArchive : DefaultTask() {
@@ -33,15 +31,7 @@ abstract class FetchVerifiedArchive : DefaultTask() {
     @TaskAction
     fun fetch() {
         val archive = download.get().asFile
-        if (!archive.isFile || digest(archive.readBytes()) != sha256.get()) {
-            archive.parentFile.mkdirs()
-            URI(address.get()).toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
-        }
-        val found = digest(archive.readBytes())
-        if (found != sha256.get()) {
-            archive.delete()
-            throw GradleException("${address.get()} has SHA-256 $found, not the pinned ${sha256.get()}")
-        }
+        VerifiedDownload(URI(address.get()), sha256.get()).fetchTo(archive)
         val wanted = entries.get().toSet()
         val written = mutableSetOf<String>()
         val folder = destination.get().asFile
@@ -59,7 +49,4 @@ abstract class FetchVerifiedArchive : DefaultTask() {
             throw GradleException("${address.get()} has none of ${wanted - written}")
         }
     }
-
-    private fun digest(bytes: ByteArray): String =
-        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 }
