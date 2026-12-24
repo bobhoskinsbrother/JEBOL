@@ -156,6 +156,22 @@ class AWatchedRunIsHeldAndLookedIntoTest {
     }
 
     @Test
+    @DisplayName("a script's text run by the host is told by the file the host says it is from, and by none without")
+    void textFromTheHostHasTheFileItNames() {
+        String text = """
+                a: 1
+
+                b: 2
+                """;
+
+        interpreter.run(text);
+        assertThat(watcher.linesReached).isEmpty();
+
+        assertThat(interpreter.runScript(text, "/main.reb").value()).isEqualTo(IntegerValue.of(2));
+        assertThat(watcher.linesReached).containsExactly("main.reb:1/0", "main.reb:3/0");
+    }
+
+    @Test
     @DisplayName("a header of any length does not move the lines")
     void aHeaderDoesNotMoveTheLines() {
         runMain("""

@@ -56,8 +56,12 @@ public record CarriedApp(List<String> files, String entry, DeclaredApp declared,
     }
 
     public Optional<String> readEntry() {
-        return files.contains(entry)
-                ? Optional.of(new String(reader.apply(entry), StandardCharsets.UTF_8))
+        return readText(entry);
+    }
+
+    Optional<String> readText(String name) {
+        return files.contains(name)
+                ? Optional.of(new String(reader.apply(name), StandardCharsets.UTF_8))
                 : Optional.empty();
     }
 

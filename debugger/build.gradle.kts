@@ -15,3 +15,11 @@ dependencies {
 tasks.jar {
     archiveBaseName = "jebol-debugger"
 }
+
+tasks.register<Jar>("functionalTestJar") {
+    group = "build"
+    description = "The debugger's functional tests and their fixtures as a jar, for android/ to run on ART"
+    archiveFileName = "jebol-debugger-functional-tests.jar"
+    from(sourceSets["functionalTest"].output)
+    from(sourceSets["testFixtures"].output)
+}

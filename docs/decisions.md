@@ -5969,7 +5969,7 @@ breakpoints.
 **There is one interpreter, the script's own.** The core has a watcher: the evaluator
 asks it before each value and tells it of each call, result and error. A run that is not
 debugged pays for one check a value, the one TRACE makes already. The debugger and the
-adapter are in the dev tools, so an app that is packaged carries neither.
+adapter are carried by the dev tools, so an app that is packaged for release has neither.
 
 **The script's thread does everything that touches its values.** It waits when the
 debugger stops it, and reads, sets and evaluates what the adapter asks for while it
@@ -5997,6 +5997,21 @@ MCP to it exist already, so an LLM needs nothing of JEBOL's own.
 **The port is off unless asked for, and is for this machine alone,** because whoever
 connects can run code as the person who started JEBOL. What does not begin with the
 protocol's own header is refused, so a page in a browser cannot use the port.
+
+**On an Android phone the debugger is in the app, in a debug build alone.** The debugger
+and the adapter need the core and nothing else, so they are a project of their own that
+`jebol-dev.jar` and the app's debug library both carry. The computer names the app's
+folder when it starts the app, and the app listens only then.
+
+It listens on a named local socket and not on a port. A port on the phone's own address
+can be connected to by any app on the phone, and whoever connects can run code as the
+app. The system tells the owner of the other end of a local socket, so the app takes a
+connection from `adb` and closes any other. `adb forward` leads a port of the computer to
+it, as `adb reverse` leads the dev server the other way.
+
+An app's own files have no path of the computer's, so the phone puts the app's folder in
+front of their names for the editor and takes it off again. What a breakpoint is placed
+in is the text the phone fetched, which is what it runs.
 
 **A program CALL starts writes to a named pipe when the editor started the script**, on
 Linux and a Mac. Standard output is the protocol's, so the program cannot have it. A

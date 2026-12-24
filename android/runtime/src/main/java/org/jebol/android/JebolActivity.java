@@ -35,6 +35,7 @@ public final class JebolActivity extends Activity {
     static final String RESTART_EXTRA = "restart";
     static final String TRUST_EXTRA = "trust";
     static final String DEV_SERVER_EXTRA = "dev-server";
+    private static final String ENTRYS_FOLDER = "/";
     private static final int LAST_PORT = 65_535;
     private static final String ROOTS_FOR_THIS_LAUNCH = "roots-for-this-launch.pem";
     static final String RESTART_MARKER = "restarted ";
@@ -50,6 +51,8 @@ public final class JebolActivity extends Activity {
     private volatile boolean inFront;
     private volatile boolean hasFinished;
     private final DevProblems problems = new DevProblems(this);
+    private final AppInUse appInUse = new AppInUse();
+    private final DevDebugger debugger = new DevDebugger(this, appInUse);
     private Thread interpreting;
     private AlertDialog askingToLeave;
     private int restarts;
@@ -65,6 +68,7 @@ public final class JebolActivity extends Activity {
         AndroidNotifications.takeClickFrom(getIntent());
         if (DebugBuild.isRunning(this)) {
             problems.listen();
+            debugger.listenAsAskedBy(getIntent());
         }
         Intent given = getIntent();
         interpreting = startInterpreting(() -> run(given, resumeAt));
@@ -84,7 +88,14 @@ public final class JebolActivity extends Activity {
         }
         if (DebugBuild.isRunning(this) && intent.getBooleanExtra(RESTART_EXTRA, false)) {
             setIntent(intent);
+            debugger.listenAsAskedBy(intent);
             restartInPlace(intent);
+        }
+    }
+
+    void startAgain() {
+        if (!isDestroyed()) {
+            restartInPlace(getIntent());
         }
     }
 
@@ -181,8 +192,9 @@ public final class JebolActivity extends Activity {
     }
 
     private void run(Intent given, Optional<String> resumeAt) {
-        CarriedApp app = appGivenBy(given);
-        Optional<String> source = givenToDebugBuild(given, SCRIPT_EXTRA).or(app::readEntry);
+        CarriedApp app = appInUse.change(() -> appGivenBy(given));
+        Optional<String> script = givenToDebugBuild(given, SCRIPT_EXTRA);
+        Optional<String> source = script.or(app::readEntry);
         if (source.isEmpty()) {
             Log.e(LogcatOutput.TAG, "the app has no " + app.entry() + " to start with");
             return;
@@ -193,7 +205,7 @@ public final class JebolActivity extends Activity {
         LogcatOutput output = LogcatOutput.toLogcat();
         AppSession opened = AppSession.open(view, app.asFiles(), output,
                 wanted -> runOnUiThread(() -> takeBack(wanted)), () -> inFront, rootsGivenBy(given),
-                Optional.of(requests));
+                Optional.of(requests), debugger.addWordTo(AppSession.appBounds()));
         session = opened;
         if (hasFinished) {
             opened.close();
@@ -202,7 +214,10 @@ public final class JebolActivity extends Activity {
         resumeAt.ifPresent(opened::resumeAt);
         try (Interpreter interpreter = opened.interpreter()) {
             interpreter.declareApp(app.declared());
-            ScriptOutcome outcome = interpreter.run(source.get());
+            debugger.watch(interpreter);
+            ScriptOutcome outcome = script.isPresent()
+                    ? interpreter.run(source.get())
+                    : interpreter.runScript(source.get(), ENTRYS_FOLDER + app.entry());
             output.flush();
             switch (outcome.conclusion()) {
                 case QUIT_EARLY -> runOnUiThread(this::finish);
@@ -299,6 +314,7 @@ public final class JebolActivity extends Activity {
         requests.cancelAll();
         if (DebugBuild.isRunning(this)) {
             problems.stopListening();
+            debugger.stop();
         }
         hasFinished = isFinishing();
         AppSession running = session;

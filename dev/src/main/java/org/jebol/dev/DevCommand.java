@@ -3,6 +3,7 @@ package org.jebol.dev;
 import org.jebol.adapter.cli.AppEntry;
 import org.jebol.adapter.cli.JebolCommandLine;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, Optional<Path> androidPackage,
                   Optional<Path> simulatorApp, Optional<String> device, Optional<Integer> debugPort,
@@ -28,7 +30,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
             usage: java -jar jebol-dev.jar [--port number] [--serve] [jebol's switches] script-or-folder [arguments]
                    java -jar jebol-dev.jar --debug-port number [jebol's switches] script-or-folder [arguments]
                    java -jar jebol-dev.jar [--port number] --site site-folder app-folder
-                   java -jar jebol-dev.jar [--port number] --android app.apk [--device serial] app-folder
+                   java -jar jebol-dev.jar [--port number] [--debug-port number] --android app.apk [--device serial] app-folder
                    java -jar jebol-dev.jar [--port number] --ios app.app [--device name] app-folder
                    java -jar jebol-dev.jar --debug
               --port number        serve on this port, where any free one is used
@@ -42,6 +44,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
               --device name        the phone or simulator to run it on, where there is more than one""";
 
     private static final Set<String> PLACES_ELSEWHERE = Set.of(SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH);
+    private static final Set<String> PLACES_NOT_DEBUGGED = Set.of(SITE_SWITCH, IOS_SWITCH);
     private static final Set<String> PLACES_WITH_DEVICES = Set.of(ANDROID_SWITCH, IOS_SWITCH);
     private static final Set<String> SWITCHES_WITH_VALUE =
             Set.of(PORT_SWITCH, SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH, DEVICE_SWITCH, DEBUG_PORT_SWITCH);
@@ -95,6 +98,10 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
         return appFolder().orElseGet(app::getParent);
     }
 
+    List<String> namesOfFolder() throws IOException {
+        return Stream.of(folder(), folder().toRealPath()).map(Path::toString).distinct().toList();
+    }
+
     Optional<Path> appFolder() {
         return Files.isDirectory(app) ? Optional.of(app) : Optional.empty();
     }
@@ -110,7 +117,8 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     private static boolean isContradictory(Set<String> given, boolean servesAlone, JebolCommandLine forJebol) {
         return (runsElsewhere(given) && (servesAlone || forJebol.written().size() > 1))
                 || given.stream().filter(PLACES_ELSEWHERE::contains).count() > 1
-                || (given.contains(DEBUG_PORT_SWITCH) && (servesAlone || runsElsewhere(given)))
+                || (given.contains(DEBUG_PORT_SWITCH)
+                        && (servesAlone || !Collections.disjoint(given, PLACES_NOT_DEBUGGED)))
                 || (given.contains(DEVICE_SWITCH) && Collections.disjoint(given, PLACES_WITH_DEVICES));
     }
 

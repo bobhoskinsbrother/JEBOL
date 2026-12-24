@@ -10,6 +10,7 @@ import org.jebol.domain.eval.watch.Evaluation;
 import org.jebol.domain.eval.watch.PausedRun;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.Molder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -124,7 +126,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
 
     private String write(String name, String source) {
         try {
-            Path written = Files.writeString(folder.resolve(name), source);
+            Path written = Files.write(folder.resolve(name), source.getBytes(StandardCharsets.UTF_8));
             return "/" + folder.relativize(written);
         } catch (IOException unwritable) {
             throw new UncheckedIOException(unwritable);
@@ -133,7 +135,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
 
     private List<Integer> breakAt(String name, String source, Breakpoint... asked) {
         return debugger.setBreakpoints(write(name, source), source, List.of(asked)).stream()
-                .map(StandingBreakpoint::line).toList();
+                .map(StandingBreakpoint::line).collect(Lists.snapshot());
     }
 
     private static Breakpoint at(int line) {
@@ -153,7 +155,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
             ScriptOutcome ended = interpreter.run("do %main.reb");
             seen.add(ENDED);
             return ended;
-        }, work -> Thread.ofPlatform().start(work));
+        }, work -> new Thread(work).start());
     }
 
     private String awaitStop() {

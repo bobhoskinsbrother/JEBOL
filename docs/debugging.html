@@ -52,6 +52,23 @@
 
 <p>The app starts straight away, before the editor connects. To stop at a line that runs at the start, connect and then restart the app from the editor, or save one of its files.</p>
 
+<p>The <a href="apps.html">build tools</a> take the port too:</p>
+
+<pre class="language-bash">./gradlew runApp --debug-port 4711</pre>
+
+<h2 id="phone">On an Android phone</h2>
+
+<p>An app on a phone or an emulator is debugged from the editor on your computer. Set the phone up as for <a href="developing.html#phone">reloading</a>, then start the app with a port and connect the editor to it:</p>
+
+<pre class="language-bash">./gradlew runApp --android --debug-port 4711</pre>
+
+<p>Wait for the line <code>Debugging at 127.0.0.1:4711.</code>, which is printed when the app on the phone is ready. Everything on this page works as it does for an app on your computer: breakpoints are set in the files of your app's folder, and a save starts the app again on the phone with your breakpoints kept.</p>
+
+<ul>
+<li>If the phone is unplugged the editor loses the app, which runs on. Connect again when it is plugged in.</li>
+<li>Only the debug package has a debugger in it, and it listens only when it was started with <code>--debug-port</code>. Other apps on the phone cannot connect to it. A release package has none.</li>
+</ul>
+
 <h2 id="breakpoints">Breakpoints</h2>
 
 <ul>
@@ -65,7 +82,7 @@
 
 <pre class="language-rebol">rule: compose [some digit (quote (breakpoint))]</pre>
 
-<p>It stops the script when an editor is connected, and does nothing when none is. Only <code>jebol-dev.jar</code> has the word, so remove it before you package the app.</p>
+<p>It stops the script when an editor is connected, and does nothing when none is. Only an app started to be debugged has the word, so remove it before you package the app.</p>
 
 <h2 id="stopped">While it is stopped</h2>
 
@@ -104,7 +121,7 @@
 <li>When the editor starts the script, <code>input</code> and <code>ask</code> read an empty line, because the editor is using the script's input. Use <code>--debug-port</code> for a script that asks for something.</li>
 <li>Whoever connects to the port can run any code as you. It is open to this machine only, and only when you give <code>--debug-port</code>. Other people logged in to the same machine can connect to it.</li>
 <li>One editor can be connected at a time.</li>
-<li>Apps run in the browser, on a phone and in the iOS simulator cannot be debugged yet. An app shown on a page with <code>--screen=web</code> can.</li>
+<li>Apps run in the browser and in the iOS simulator cannot be debugged yet. An app shown on a page with <code>--screen=web</code> can.</li>
 </ul>
 
 </main>

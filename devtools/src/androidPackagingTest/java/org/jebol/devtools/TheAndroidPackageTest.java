@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TheAndroidPackageTest {
 
     private static final String APK = "build/jebol/android/package/com.example.notes-1.2.3-debug.apk";
+    private static final String DEBUGGER = "META-INF/services/org.jebol.android.AppDebugger$Maker";
     private static final String BUNDLE = "build/jebol/android/package/com.example.notes-1.2.3-debug.aab";
 
     @TempDir
@@ -117,6 +118,12 @@ class TheAndroidPackageTest {
     }
 
     @Test
+    @DisplayName("a debug package carries the debugger an editor connects to")
+    void aDebugPackageCarriesTheDebugger() throws Exception {
+        assertThat(run("unzip", "-l", complete.directory().resolve(APK).toString())).contains(DEBUGGER);
+    }
+
+    @Test
     @DisplayName("a release build with no key of the developer's own refuses, giving the keytool command")
     void aReleaseWithNoKeyRefuses(@TempDir Path directory) {
         BuildResult refused = AnAppBuild.of(ATestApp.smallestIn(directory)).fail("packageAndroid", "-Pjebol.release=true");
@@ -153,6 +160,9 @@ class TheAndroidPackageTest {
                 .build();
 
         assertThat(signed.getOutput()).contains(SigningKey.FILE + " is tracked by git");
+        assertThat(run("unzip", "-l",
+                build.directory().resolve("build/jebol/android/package/com.example.notes-1.2.3-release.apk").toString()))
+                .contains("jebol-app/main.reb").doesNotContain(DEBUGGER);
         String certificates = run(buildTools().resolve("apksigner").toString(), "verify", "--print-certs",
                 build.directory().resolve("build/jebol/android/package/com.example.notes-1.2.3-release.apk").toString());
         assertThat(certificates).contains("CN=Notes Test Key");

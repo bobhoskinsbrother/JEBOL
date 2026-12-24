@@ -40,12 +40,8 @@ val SUITE_SYSTEM_PROPERTIES = mapOf(
 )
 
 const val SELENIUM = "org.seleniumhq.selenium:selenium-java:4.55.0"
-private const val SECONDS_TO_WAIT_FOR_THE_NETWORK = 30
 
-val SELENIUM_MANAGER_SETTINGS = mapOf(
-    "SE_TIMEOUT" to SECONDS_TO_WAIT_FOR_THE_NETWORK.toString(),
-    "SE_AVOID_STATS" to "true",
-)
+val SELENIUM_MANAGER_SETTINGS = mapOf("SE_AVOID_STATS" to "true")
 
 fun Project.suiteResultsName(task: String): String =
     if (this == rootProject) task else name + task.replaceFirstChar(Char::uppercase)

@@ -7,6 +7,7 @@ import org.jebol.application.PlatformUnderTest;
 import org.jebol.debug.Debugger;
 import org.jebol.debug.SourceFiles;
 import org.jebol.domain.host.HostService;
+import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,8 +17,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -71,7 +74,7 @@ class AnEditorDebugsAScriptTest {
         @Override
         public Optional<String> read(String path) {
             try {
-                return Optional.of(Files.readString(Path.of(path)));
+                return Optional.of(new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8));
             } catch (IOException notThere) {
                 return Optional.empty();
             }
@@ -123,7 +126,7 @@ class AnEditorDebugsAScriptTest {
             run = CompletableFuture.runAsync(() -> {
                 boolean succeeded = interpreter.run("do %main.reb").succeeded();
                 session.tellEnded(succeeded ? 0 : 1);
-            }, work -> Thread.ofPlatform().start(work));
+            }, work -> new Thread(work).start());
         }
 
         @Override
@@ -156,7 +159,7 @@ class AnEditorDebugsAScriptTest {
             } catch (IOException notAnEditor) {
                 throw new IllegalStateException(notAnEditor);
             }
-        }, work -> Thread.ofPlatform().start(work));
+        }, work -> new Thread(work).start());
     }
 
     @AfterEach
@@ -167,7 +170,7 @@ class AnEditorDebugsAScriptTest {
     }
 
     private String write(String source) throws IOException {
-        return Files.writeString(folder.resolve("main.reb"), source).toString();
+        return Files.write(folder.resolve("main.reb"), source.getBytes(StandardCharsets.UTF_8)).toString();
     }
 
     private String start(String source, Integer... lines) throws IOException {
@@ -203,7 +206,7 @@ class AnEditorDebugsAScriptTest {
 
     private static List<String> written(List<Message> parts) {
         return parts.stream()
-                .map(part -> part.text("name").orElseThrow() + "=" + part.text("value").orElseThrow()).toList();
+                .map(part -> part.text("name").orElseThrow() + "=" + part.text("value").orElseThrow()).collect(Lists.snapshot());
     }
 
     private static String quoted(String text) {
@@ -251,7 +254,8 @@ class AnEditorDebugsAScriptTest {
             editor.awaitStop();
         }
 
-        List<String> arrived = editor.listArrivals().stream().filter(each -> !each.contains("stackTrace")).toList();
+        List<String> arrived = editor.listArrivals().stream()
+                .filter(each -> !each.contains("stackTrace")).collect(Lists.snapshot());
         assertThat(arrived.subList(arrived.indexOf("answer to next"), arrived.size()))
                 .containsExactlyElementsOf(alternate("answer to next", "stopped", 40));
     }

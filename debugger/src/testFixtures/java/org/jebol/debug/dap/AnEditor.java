@@ -1,5 +1,7 @@
 package org.jebol.debug.dap;
 
+import org.jebol.domain.value.Lists;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -31,7 +33,9 @@ public final class AnEditor {
     public AnEditor(InputStream arriving, OutputStream leaving) {
         this.stream = new MessageStream(arriving, leaving);
         this.leaving = leaving;
-        Thread.ofVirtual().start(this::receive);
+        Thread receiving = new Thread(this::receive, "an-editor");
+        receiving.setDaemon(true);
+        receiving.start();
     }
 
     private void receive() {
@@ -151,9 +155,9 @@ public final class AnEditor {
     public String setBreakpoints(String path, Integer... lines) {
         List<Message> standing = ask("setBreakpoints", Message.empty()
                 .with("source", Message.empty().with("path", path))
-                .with("breakpoints", List.of(lines).stream().map(line -> Message.empty().with("line", line)).toList()))
+                .with("breakpoints", List.of(lines).stream().map(line -> Message.empty().with("line", line)).collect(Lists.snapshot())))
                 .parts("breakpoints");
-        breakpointIds = standing.stream().map(each -> each.number("id").orElseThrow()).toList();
+        breakpointIds = standing.stream().map(each -> each.number("id").orElseThrow()).collect(Lists.snapshot());
         return standing.stream()
                 .map(each -> each.isSet("verified")
                         ? String.valueOf(each.number("line").orElseThrow())

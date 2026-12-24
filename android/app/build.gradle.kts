@@ -76,6 +76,9 @@ val core = gradle.includedBuilds.single { it.name != "android" }
 val coreFunctionalTests = files(core.projectDir.resolve("build/libs/jebol-interpreter-3.22.5-functional-tests.jar")) {
     builtBy(core.task(":functionalTestJar"))
 }
+val debuggerFunctionalTests = files(core.projectDir.resolve("debugger/build/libs/jebol-debugger-functional-tests.jar")) {
+    builtBy(core.task(":debugger:functionalTestJar"))
+}
 val sqliteFunctionalTests = files(core.projectDir.resolve("extensions/sqlite/build/libs/jebol-sqlite-3.22.5-functional-tests.jar")) {
     builtBy(core.task(":extensions:sqlite:functionalTestJar"))
 }
@@ -89,8 +92,11 @@ val optionalPartsFunctionalTests = optionalParts.map { name ->
 
 dependencies {
     implementation(project(":runtime"))
+    debugImplementation(project(":debugging"))
+    androidTestImplementation(project(":debugging"))
     androidTestImplementation(project(":sqlite"))
     androidTestImplementation(coreFunctionalTests)
+    androidTestImplementation(debuggerFunctionalTests)
     androidTestImplementation(sqliteFunctionalTests)
     optionalPartsFunctionalTests.forEach { androidTestImplementation(it) }
     androidTestCompileOnly("net.jqwik:jqwik-api:1.9.2")

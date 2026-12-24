@@ -31,6 +31,7 @@ public abstract class PackageAndroid extends AppTask {
 
     private static final String RUNTIME = "runtime/android";
     private static final String OPTIONAL_PARTS = "runtime/android-optional";
+    private static final String DEBUGGER = "runtime/android-debug";
     private static final String PACKAGES = "package";
     private static final char QUOTE = '"';
     private static final String BACKSLASH = "\\";
@@ -80,6 +81,9 @@ public abstract class PackageAndroid extends AppTask {
         Carried.copyFolder(RUNTIME, work.resolve("runtime"));
         if (declaration.product() == Product.FULL) {
             Carried.copyFolder(OPTIONAL_PARTS, work.resolve("runtime"));
+        }
+        if (!release) {
+            Carried.copyFolder(DEBUGGER, work.resolve("runtime-debug"));
         }
         for (String extension : declaration.requires()) {
             Carried.copyFolder("runtime/extensions/" + extension + "/android", work.resolve("runtime"));
