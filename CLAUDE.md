@@ -581,7 +581,11 @@ for it, rather than above a class they have to open the file to find.
 
 ## Goals and decisions stay in their own files
 
-**Nothing outside `goals.md`, `docs/`, `README.md` and this file names a goal
+**What is to be done is in `goals.md`; what can wait is in `nice-to-have.md`,
+and nothing there is started unless the owner asks for it.** A piece of work
+moves to `goals.md` before it is begun. The two share one set of numbers.
+
+**Nothing outside those two, `docs/`, `README.md` and this file names a goal
 or a decision.** No
 "goal 3", "decision 78", "stage 2" or "2e" in code, comments, build files,
 scripts, specs, carried REBOL files, test fixtures or their READMEs.
@@ -591,7 +595,7 @@ mention of one left elsewhere becomes a dangling pointer. A decision number
 is not a reason either: the file should say what it does and why in its own
 words, or say nothing.
 
-`goals.md` and `docs/decisions.md` may point at each other, and the other
+`goals.md`, `nice-to-have.md` and `docs/decisions.md` may point at each other, and the other
 notes in `docs/`, `README.md` and this file may point at a decision. Nothing
 else may. A test's display name and its `@RunsOn` reason are code too.
 

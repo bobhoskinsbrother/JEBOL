@@ -85,7 +85,8 @@ instrumented and watched. The rule above the rest is that agreeing with the C
 comes before improving on it: a place where JEBOL answers something a real
 3.22.5 does not is a defect.
 
-[`goals.md`](goals.md) breaks what is left into pieces of work.
+[`goals.md`](goals.md) breaks what is left into pieces of work, and
+[`nice-to-have.md`](nice-to-have.md) holds the pieces that can wait.
 [`docs/porting-guide.md`](docs/porting-guide.md) is the working method.
 
 ## Layout
@@ -123,7 +124,8 @@ src/networkTest/    the suite assertions that need the internet
 src/testFixtures/   what the suites share, Rebol's own test files included
 scripts/         the measures, and the machine setup
 docs/            the guide, decisions, where the port stands, findings
-goals.md         everything left to do
+goals.md         what is to be done
+nice-to-have.md  what can wait
 ```
 
 The dependency rule points inward and is enforced by `DependencyRuleTest`: the
@@ -172,7 +174,8 @@ included. Every run archives its results in `test-history/`.
 
 ## Reading further
 
-- [`goals.md`](goals.md): everything left to do; start here to pick something up
+- [`goals.md`](goals.md): what is to be done, in order; start here to pick something up
+- [`nice-to-have.md`](nice-to-have.md): what would be good to have and can wait
 - [`docs/standing.md`](docs/standing.md): the counts and measures, and where JEBOL differs from a real 3.22.5 on purpose
 - [`docs/security.md`](docs/security.md): what JEBOL protects, what it does not, and what stays your job
 - [`docs/decisions.md`](docs/decisions.md): what has been decided, and why
