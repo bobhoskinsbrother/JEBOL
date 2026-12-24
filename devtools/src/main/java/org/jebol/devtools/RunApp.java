@@ -92,8 +92,8 @@ public abstract class RunApp extends AppTask {
         if (getDevice().isPresent() && !onDevice) {
             throw new GradleException("--device names a phone for --android or a simulator for --ios, and neither was given");
         }
-        if (getDebugPort().isPresent() && (place == Platform.WEB || place == Platform.IOS)) {
-            throw new GradleException("--debug-port is for an app that runs here or on an Android phone");
+        if (getDebugPort().isPresent() && place == Platform.IOS) {
+            throw new GradleException("--debug-port is for an app that runs here, on its page or on an Android phone");
         }
         if (onDevice && getRelease().get()) {
             throw new GradleException("a release build takes no files from here, so "

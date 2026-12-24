@@ -29,7 +29,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     static final String USAGE = """
             usage: java -jar jebol-dev.jar [--port number] [--serve] [jebol's switches] script-or-folder [arguments]
                    java -jar jebol-dev.jar --debug-port number [jebol's switches] script-or-folder [arguments]
-                   java -jar jebol-dev.jar [--port number] --site site-folder app-folder
+                   java -jar jebol-dev.jar [--port number] [--debug-port number] --site site-folder app-folder
                    java -jar jebol-dev.jar [--port number] [--debug-port number] --android app.apk [--device serial] app-folder
                    java -jar jebol-dev.jar [--port number] --ios app.app [--device name] app-folder
                    java -jar jebol-dev.jar --debug
@@ -44,7 +44,6 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
               --device name        the phone or simulator to run it on, where there is more than one""";
 
     private static final Set<String> PLACES_ELSEWHERE = Set.of(SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH);
-    private static final Set<String> PLACES_NOT_DEBUGGED = Set.of(SITE_SWITCH, IOS_SWITCH);
     private static final Set<String> PLACES_WITH_DEVICES = Set.of(ANDROID_SWITCH, IOS_SWITCH);
     private static final Set<String> SWITCHES_WITH_VALUE =
             Set.of(PORT_SWITCH, SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH, DEVICE_SWITCH, DEBUG_PORT_SWITCH);
@@ -117,8 +116,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     private static boolean isContradictory(Set<String> given, boolean servesAlone, JebolCommandLine forJebol) {
         return (runsElsewhere(given) && (servesAlone || forJebol.written().size() > 1))
                 || given.stream().filter(PLACES_ELSEWHERE::contains).count() > 1
-                || (given.contains(DEBUG_PORT_SWITCH)
-                        && (servesAlone || !Collections.disjoint(given, PLACES_NOT_DEBUGGED)))
+                || (given.contains(DEBUG_PORT_SWITCH) && (servesAlone || given.contains(IOS_SWITCH)))
                 || (given.contains(DEVICE_SWITCH) && Collections.disjoint(given, PLACES_WITH_DEVICES));
     }
 

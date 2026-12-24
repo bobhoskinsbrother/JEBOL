@@ -11,14 +11,10 @@ import org.jebol.domain.eval.watch.RunWatcher;
 import org.jebol.domain.value.ErrorValue;
 import org.jebol.domain.value.Molder;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -42,7 +38,7 @@ final class DebuggedRun implements RunWatcher {
     private final Debugger debugger;
     private final Interpreter interpreter;
     private final Arrivals arrivals = new Arrivals();
-    private final BlockingQueue<Request> requests = new LinkedBlockingQueue<>();
+    private final WaitingRequests<Request> requests;
     private final Map<String, Optional<String>> filesByAddress = new ConcurrentHashMap<>();
 
     private volatile Thread scriptsThread;
@@ -58,6 +54,12 @@ final class DebuggedRun implements RunWatcher {
     DebuggedRun(Debugger debugger, Interpreter interpreter) {
         this.debugger = debugger;
         this.interpreter = interpreter;
+        this.requests = new WaitingRequests<>(debugger.heardOnScriptsThread());
+    }
+
+    @Override
+    public void listen() {
+        debugger.heardOnScriptsThread().ifPresent(EditorsMessages::takeArrived);
     }
 
     @Override
@@ -200,13 +202,7 @@ final class DebuggedRun implements RunWatcher {
 
     private synchronized List<Request> endHolding() {
         isHeld = false;
-        return takeRequests();
-    }
-
-    private List<Request> takeRequests() {
-        List<Request> waiting = new ArrayList<>();
-        requests.drainTo(waiting);
-        return waiting;
+        return requests.takeAll();
     }
 
     private boolean carryOutRequests(PausedRun run) {
@@ -223,14 +219,13 @@ final class DebuggedRun implements RunWatcher {
         }
     }
 
-    synchronized <T> CompletableFuture<T> ask(Function<PausedRun, T> question) {
-        Question<T> asked = new Question<>(question);
+    synchronized <T> void ask(Function<PausedRun, T> question, Answer<T> answer) {
+        Question<T> asked = new Question<>(question, answer);
         if (isHeld) {
             requests.add(asked);
         } else {
             asked.refuse();
         }
-        return asked.answer;
     }
 
     boolean goOn(Optional<Step> asked) {
@@ -244,7 +239,7 @@ final class DebuggedRun implements RunWatcher {
                 return false;
             }
             isHeld = false;
-            dropped = takeRequests();
+            dropped = requests.takeAll();
             requests.add(goingOn);
             haltAnswer();
         }
@@ -327,10 +322,11 @@ final class DebuggedRun implements RunWatcher {
     private final class Question<T> implements Request {
 
         private final Function<PausedRun, T> question;
-        private final CompletableFuture<T> answer = new CompletableFuture<>();
+        private final Answer<T> answer;
 
-        private Question(Function<PausedRun, T> question) {
+        private Question(Function<PausedRun, T> question, Answer<T> answer) {
             this.question = question;
+            this.answer = answer;
         }
 
         @Override
@@ -344,7 +340,7 @@ final class DebuggedRun implements RunWatcher {
             try {
                 T given = question.apply(run);
                 endAnswer();
-                answer.complete(given);
+                answer.gave(given);
             } catch (QuitRequested | Stopped | Error ending) {
                 fail(ending);
                 throw ending;
@@ -355,12 +351,12 @@ final class DebuggedRun implements RunWatcher {
 
         private void fail(Throwable why) {
             endAnswer();
-            answer.completeExceptionally(why);
+            answer.refused(why);
         }
 
         @Override
         public void refuse() {
-            answer.completeExceptionally(new IllegalStateException("the script is not stopped"));
+            answer.refused(new IllegalStateException("the script is not stopped"));
         }
     }
 }

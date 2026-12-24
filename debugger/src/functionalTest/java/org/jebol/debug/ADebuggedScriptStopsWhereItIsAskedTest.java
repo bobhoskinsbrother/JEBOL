@@ -178,7 +178,23 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
     }
 
     private <T> T ask(Function<PausedRun, T> question) {
-        return debugger.ask(question).join();
+        return send(question).join();
+    }
+
+    private <T> CompletableFuture<T> send(Function<PausedRun, T> question) {
+        CompletableFuture<T> answered = new CompletableFuture<>();
+        debugger.ask(question, new Answer<>() {
+            @Override
+            public void gave(T value) {
+                answered.complete(value);
+            }
+
+            @Override
+            public void refused(Throwable why) {
+                answered.completeExceptionally(why);
+            }
+        });
+        return answered;
     }
 
     private int lineOfCaller() {
@@ -492,7 +508,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
     @Test
     @DisplayName("a question asked of a run that is not stopped is refused, and so is a step")
     void onlyAStoppedRunIsAsked() {
-        assertThat(debugger.ask(PausedRun::calls)).isCompletedExceptionally();
+        assertThat(send(PausedRun::calls)).isCompletedExceptionally();
         assertThat(debugger.goOn(Optional.of(Step.OVER))).isFalse();
 
         breakAt("main.reb", CALLS, at(11));
@@ -500,7 +516,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
         awaitStop();
         assertThat(debugger.goOn(Optional.empty())).isTrue();
         assertThat(awaitStop()).isEqualTo(ENDED);
-        assertThat(debugger.ask(PausedRun::calls)).isCompletedExceptionally();
+        assertThat(send(PausedRun::calls)).isCompletedExceptionally();
     }
 
     @Test
@@ -510,7 +526,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
         start(CALLS);
         awaitStop();
 
-        CompletableFuture<Evaluation> asked = debugger.ask(run -> run.calls().get(0).evaluate("quit"));
+        CompletableFuture<Evaluation> asked = send(run -> run.calls().get(0).evaluate("quit"));
 
         assertThat(awaitStop()).isEqualTo(WENT_ON);
         assertThat(awaitStop()).isEqualTo(ENDED);
@@ -552,7 +568,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
         awaitStop();
 
         CompletableFuture<Evaluation> endless = evaluateEndlessly();
-        CompletableFuture<Integer> after = debugger.ask(run -> run.calls().get(0).line());
+        CompletableFuture<Integer> after = send(run -> run.calls().get(0).line());
         debugger.pause();
 
         assertThat(endless.join()).isInstanceOf(Evaluation.Halted.class);
@@ -570,7 +586,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
         awaitStop();
 
         CompletableFuture<Evaluation> endless = evaluateEndlessly();
-        CompletableFuture<Integer> after = debugger.ask(run -> run.calls().get(0).line());
+        CompletableFuture<Integer> after = send(run -> run.calls().get(0).line());
 
         assertThat(goOn()).isEqualTo(ENDED);
         assertThat(endless.join()).isInstanceOf(Evaluation.Halted.class);
@@ -580,7 +596,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
 
     private CompletableFuture<Evaluation> evaluateEndlessly() {
         CountDownLatch begun = new CountDownLatch(1);
-        CompletableFuture<Evaluation> endless = debugger.ask(run -> {
+        CompletableFuture<Evaluation> endless = send(run -> {
             begun.countDown();
             return run.calls().get(0).evaluate("forever []");
         });

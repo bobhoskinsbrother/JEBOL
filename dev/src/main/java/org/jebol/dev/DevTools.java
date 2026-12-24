@@ -7,6 +7,8 @@ import org.jebol.adapter.cli.JebolCommandLine;
 import org.jebol.application.PackagedApp;
 import org.jebol.application.ScriptPaths;
 import org.jebol.debug.Debugger;
+import org.jebol.debug.dap.OneEditorAtATime;
+import org.jebol.debug.dap.RunElsewhere;
 
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
@@ -72,7 +74,55 @@ public final class DevTools {
     }
 
     private static void servePage(DevCommand command, Consumer<String> say) throws IOException {
-        DevServer server = startServer(command);
+        if (command.debugPort().isEmpty()) {
+            servePage(command, startServer(command), say);
+            return;
+        }
+        FilesOnThisMachine files = new FilesOnThisMachine(url -> Optional.empty());
+        Debugger breakpoints = new Debugger(files);
+        RunElsewhere run = new RunElsewhere(breakpoints);
+        DevServer server = startServer(command, Optional.of(new EditorsPages(run, command.namesOfFolder())));
+        OneEditorAtATime editors =
+                new OneEditorAtATime(breakpoints, files, run, new AppOnPage(server), say);
+        servePage(command, server, say);
+        say.accept("Debugging at " + openDebugPort(command.debugPort().get(), editors, say).address() + ".");
+    }
+
+    private record AppRunHere(DevSession session) implements OneEditorAtATime.RunningApp {
+
+        @Override
+        public void startAgain() {
+            session.startAgain();
+        }
+
+        @Override
+        public void end() {
+            session.stop();
+        }
+    }
+
+    private record AppOnPage(DevServer server) implements OneEditorAtATime.RunningApp {
+
+        @Override
+        public void startAgain() {
+            server.startPagesAgain();
+        }
+
+        @Override
+        public void end() {
+        }
+    }
+
+    private static DebugPort openDebugPort(int port, OneEditorAtATime editors, Consumer<String> say)
+            throws IOException {
+        try {
+            return DebugPort.open(port, editors, say);
+        } catch (BindException taken) {
+            throw new IllegalArgumentException("port " + port + " is taken", taken);
+        }
+    }
+
+    private static void servePage(DevCommand command, DevServer server, Consumer<String> say) {
         ChangedScripts scripts = new ChangedScripts(problemsIn(server), say, problem -> {
             say.accept(problem);
             server.showProblem(problem);
@@ -170,12 +220,10 @@ public final class DevTools {
         FilesOnThisMachine files = new FilesOnThisMachine(url -> server.findFile(url, command.folder()));
         Debugger debugger = new Debugger(files);
         runner.watchRuns(debugger.breakpointWord(), debugger::watch);
-        int port = command.debugPort().orElseThrow();
-        try (DebugPort open = DebugPort.open(port, debugger, files, session, say)) {
+        OneEditorAtATime editors = new OneEditorAtATime(debugger, files, new AppRunHere(session), say);
+        try (DebugPort open = openDebugPort(command.debugPort().orElseThrow(), editors, say)) {
             say.accept("Debugging at " + open.address() + ".");
             return session.run();
-        } catch (BindException taken) {
-            throw new IllegalArgumentException("port " + port + " is taken", taken);
         }
     }
 
@@ -205,9 +253,13 @@ public final class DevTools {
     }
 
     static DevServer startServer(DevCommand command) throws IOException {
+        return startServer(command, Optional.empty());
+    }
+
+    private static DevServer startServer(DevCommand command, Optional<EditorsPages> editorsPages) throws IOException {
         try {
             if (command.site().isPresent()) {
-                return DevServer.servePage(command.folder(), command.site().get(), command.port());
+                return DevServer.servePage(command.folder(), command.site().get(), editorsPages, command.port());
             }
             if (command.simulatorApp().isPresent()) {
                 return DevServer.serveSimulator(command.folder(), command.port());

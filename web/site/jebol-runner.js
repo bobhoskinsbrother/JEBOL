@@ -19,7 +19,9 @@
     }
   }
 
-  const worker = new Worker('jebol-worker.js?app');
+  const editor = window.jebolEditor || null;
+  const worker = new Worker('jebol-worker.js?app'
+      + (editor ? '&debugged=' + encodeURIComponent(editor.folder) : ''));
 
   function postToWorker(fields) {
     worker.postMessage(fields);
@@ -48,7 +50,12 @@
     } else if (said.type === 'booted') {
       print('booted in ' + Math.round(performance.now() - pageOpenedAt) + ' ms\n');
       loading.say('Starting the app');
-      postToWorker({ type: 'run-app' });
+      const ready = editor
+          ? editor.begin(message => postToWorker({ type: 'editor', message: message }))
+          : Promise.resolve();
+      ready.then(() => postToWorker({ type: 'run-app' }));
+    } else if (said.type === 'to-editor') {
+      editor.take(said.message);
     } else if (said.type === 'loaded') {
       print('worker loaded in ' + said.loadMs + ' ms and started the interpreter in '
           + said.mainMs + ' ms\n');

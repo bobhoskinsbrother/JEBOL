@@ -6,10 +6,14 @@ onmessage = function (event) {
   var said = event.data;
   if (said && said.type === 'run-app') {
     jebolReadEntry().then(function (source) {
-      jebol.runApp(source, jebolApp.colour || null, jebolApp.look || null);
+      jebol.runApp(source, jebolApp.entry, jebolApp.colour || null, jebolApp.look || null);
     }).catch(function (problem) {
       self.postMessage({ type: 'failed', text: problem.message });
     });
+    return;
+  }
+  if (said && said.type === 'editor') {
+    jebol.hearEditor(said.message);
     return;
   }
   if (said && typeof said.run === 'string') {
@@ -87,7 +91,15 @@ self.fetch = function (resource, init) {
   return resource === jebolModule ? fetched.then(jebolCountWhileDownloading) : fetched;
 };
 
-var jebolStartArguments = self.location.search === '?app' ? jebolReadStartArguments() : Promise.resolve([]);
+var jebolAsked = new URLSearchParams(self.location.search);
+
+var jebolStartArguments = jebolAsked.has('app') ? jebolReadStartArguments() : Promise.resolve([]);
+
+if (jebolAsked.has('debugged')) {
+  jebolStartArguments = jebolStartArguments.then(function (read) {
+    return ['debugged=' + jebolAsked.get('debugged')].concat(read);
+  });
+}
 
 Promise.all([TeaVM.wasmGC.load(jebolModule), jebolStartArguments]).then(function (loaded) {
   var teavm = loaded[0];

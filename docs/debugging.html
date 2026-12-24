@@ -56,6 +56,21 @@
 
 <pre class="language-bash">./gradlew runApp --debug-port 4711</pre>
 
+<h2 id="web">In the browser</h2>
+
+<p>An app that <a href="developing.html#web">runs in the browser itself</a> is debugged from the same editor. Start it with a port, connect the editor, and open the address it prints:</p>
+
+<pre class="language-bash">./gradlew runApp --web --debug-port 4711</pre>
+
+<p>You can open the page first or connect the editor first. Connect first to stop at a line that runs at the start. Everything else on this page works as it does for an app on your computer.</p>
+
+<ul>
+<li>When you save, or load the page again, the app starts from the beginning. The editor stays connected and your breakpoints are kept.</li>
+<li>If you open the app in two tabs, the one opened last is debugged, and the other runs on.</li>
+<li>While no page is open you can set breakpoints, and nothing else.</li>
+<li>If <code>jebol-dev.jar</code> is stopped, a page that was held at a breakpoint goes on.</li>
+</ul>
+
 <h2 id="phone">On an Android phone</h2>
 
 <p>An app on a phone or an emulator is debugged from the editor on your computer. Set the phone up as for <a href="developing.html#phone">reloading</a>, then start the app with a port and connect the editor to it:</p>
@@ -121,7 +136,7 @@
 <li>When the editor starts the script, <code>input</code> and <code>ask</code> read an empty line, because the editor is using the script's input. Use <code>--debug-port</code> for a script that asks for something.</li>
 <li>Whoever connects to the port can run any code as you. It is open to this machine only, and only when you give <code>--debug-port</code>. Other people logged in to the same machine can connect to it.</li>
 <li>One editor can be connected at a time.</li>
-<li>Apps run in the browser and in the iOS simulator cannot be debugged yet. An app shown on a page with <code>--screen=web</code> can.</li>
+<li>An app in the iOS simulator cannot be debugged yet.</li>
 </ul>
 
 </main>

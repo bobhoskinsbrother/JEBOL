@@ -78,19 +78,17 @@ class MessagesAreFramedByTheirLengthTest {
     }
 
     @Test
-    @DisplayName("what is sent is numbered and headed by its length in bytes")
-    void whatIsSentIsNumbered() throws IOException {
+    @DisplayName("what is sent is headed by its length in bytes")
+    void whatIsSentIsHeadedByItsLength() throws IOException {
         ByteArrayOutputStream sent = new ByteArrayOutputStream();
         MessageStream stream = new MessageStream(new ByteArrayInputStream(new byte[0]), sent);
 
-        stream.send(Message.empty().with("event", "é"));
-        stream.send(Message.empty().with("event", "two"));
+        stream.send(Message.empty().with("event", "é").write());
+        stream.send(Message.empty().with("event", "two").write());
 
         MessageStream back = reading(sent.toString(StandardCharsets.UTF_8));
-        Message first = back.read().orElseThrow();
-        assertThat(first.text("event")).contains("é");
-        assertThat(first.number("seq")).hasValue(1);
-        assertThat(back.read().orElseThrow().number("seq")).hasValue(2);
+        assertThat(back.read().orElseThrow().text("event")).contains("é");
+        assertThat(back.read().orElseThrow().text("event")).contains("two");
         assertThat(back.read()).isEmpty();
     }
 
@@ -104,7 +102,7 @@ class MessagesAreFramedByTheirLengthTest {
             }
         });
 
-        stream.send(Message.empty());
-        stream.send(Message.empty());
+        stream.send("{}");
+        stream.send("{}");
     }
 }

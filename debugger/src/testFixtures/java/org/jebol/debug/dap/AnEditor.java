@@ -26,6 +26,7 @@ public final class AnEditor {
     private final BlockingQueue<Message> events = new LinkedBlockingQueue<>();
     private final Map<Integer, CompletableFuture<Message>> awaited = new ConcurrentHashMap<>();
     private final List<String> arrived = new CopyOnWriteArrayList<>();
+    private final List<Integer> numbers = new CopyOnWriteArrayList<>();
     private final StringBuffer printed = new StringBuffer();
     private int asked;
     private List<Integer> breakpointIds = List.of();
@@ -50,7 +51,12 @@ public final class AnEditor {
         awaited.values().forEach(answer -> answer.completeExceptionally(new IOException(CONNECTION_ENDED)));
     }
 
+    List<Integer> listNumbers() {
+        return numbers;
+    }
+
     private void receive(Message message) {
+        numbers.add(message.number("seq").orElseThrow());
         if (message.text("type").equals(Optional.of("response"))) {
             arrived.add("answer to " + message.text("command").orElse(""));
             answerTo(message.number("request_seq").orElseThrow()).complete(message);
@@ -71,7 +77,8 @@ public final class AnEditor {
 
     CompletableFuture<Message> send(String command, Message arguments) {
         asked++;
-        stream.send(Message.empty().with("type", "request").with("command", command).with("arguments", arguments));
+        stream.send(Message.empty().with("type", "request").with("seq", asked)
+                .with("command", command).with("arguments", arguments).write());
         return answerTo(asked);
     }
 

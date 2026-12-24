@@ -5969,7 +5969,8 @@ breakpoints.
 **There is one interpreter, the script's own.** The core has a watcher: the evaluator
 asks it before each value and tells it of each call, result and error. A run that is not
 debugged pays for one check a value, the one TRACE makes already. The debugger and the
-adapter are carried by the dev tools, so an app that is packaged for release has neither.
+adapter are carried by the dev tools, so an app that is packaged for release has neither,
+but for a website, below.
 
 **The script's thread does everything that touches its values.** It waits when the
 debugger stops it, and reads, sets and evaluates what the adapter asks for while it
@@ -6012,6 +6013,25 @@ it, as `adb reverse` leads the dev server the other way.
 An app's own files have no path of the computer's, so the phone puts the app's folder in
 front of their names for the editor and takes it off again. What a breakpoint is placed
 in is the text the phone fetched, which is what it runs.
+
+**In the browser it is done the way a browser debugs JavaScript** (the owner,
+2026-12-24). A page's worker has one thread, so the script's own thread answers the
+editor. While the run is held it waits for the next message, as it waits when it asks the
+page something. While it runs it gives the browser a turn every fifty milliseconds, which
+is when a message can arrive. Without that, Pause would do nothing in a loop. Only a page
+opened to be debugged does this.
+
+What the editor set up is kept outside the page, in `jebol-dev.jar`, because a save ends
+the page's worker and the debugger in it. `RunElsewhere` answers the editor itself about
+breakpoints, from the files here, and gives them to each page that opens. It passes on
+only what is asked of the run. The page connects to the dev server it was loaded from:
+events come down, and answers go up by POST. Each page is given a name nobody can guess,
+and only that name is heard, once. The page opened last is the one debugged.
+
+**A published site carries the debugger and nothing turns it on.** It adds 592 KB to the
+program, 175 KB of what a visitor downloads, which is 2.6 per cent. Leaving it out would
+take a second program in every copy of the build tools. It opens nothing: it hears only
+the page around it, and a visitor can run any code in their own browser as it is.
 
 **A program CALL starts writes to a named pipe when the editor started the script**, on
 Linux and a Mac. Standard output is the protocol's, so the program cannot have it. A
