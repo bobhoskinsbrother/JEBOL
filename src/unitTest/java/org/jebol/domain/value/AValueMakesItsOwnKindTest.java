@@ -105,7 +105,7 @@ class AValueMakesItsOwnKindTest {
         }
 
         @Override
-        public AnyBlockValue readSource(String source) {
+        public AnyBlockValue readSource(String source, Optional<SourceOrigin> origin) {
             asked.add("read " + source);
             return BlockValue.of();
         }

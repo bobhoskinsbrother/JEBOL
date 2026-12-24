@@ -1,6 +1,7 @@
 package org.jebol.application;
 
 import org.jebol.domain.eval.*;
+import org.jebol.domain.eval.watch.RunWatcher;
 import org.jebol.domain.host.*;
 import org.jebol.domain.read.TranscodeResult;
 import org.jebol.domain.value.*;
@@ -57,6 +58,7 @@ public final class Interpreter implements AutoCloseable {
     private final AtomicBoolean escapeRequested = new AtomicBoolean();
     private final AtomicReference<Life> life = new AtomicReference<>(Life.IDLE);
     private volatile long deadlineNanos = Long.MAX_VALUE;
+    private volatile Optional<RunWatcher> watcher = Optional.empty();
     private final List<ExtensionReport> extensionReports;
 
     private enum Life { IDLE, RUNNING, CLOSING, CLOSED }
@@ -101,6 +103,11 @@ public final class Interpreter implements AutoCloseable {
                     @Override
                     public boolean isPastMemoryCeiling() {
                         return heapInUse != null && heapInUse.isOver();
+                    }
+
+                    @Override
+                    public void holdLimitDuring(Runnable pause) {
+                        Interpreter.this.holdLimitDuring(pause);
                     }
                 },
                 bounds.checkEvery());
@@ -278,6 +285,7 @@ public final class Interpreter implements AutoCloseable {
                 letGo();
             } else if (now == Life.RUNNING && life.compareAndSet(Life.RUNNING, Life.CLOSING)) {
                 ports.pause().wake();
+                watcher.ifPresent(RunWatcher::endHold);
             }
         }
     }
@@ -344,6 +352,7 @@ public final class Interpreter implements AutoCloseable {
 
     public void cancel() {
         cancellationRequested.set(true);
+        watcher.ifPresent(RunWatcher::endHold);
     }
 
     public void escape() {
@@ -431,6 +440,29 @@ public final class Interpreter implements AutoCloseable {
                     new ScriptOutcome(Conclusion.RAISED,
                             evaluator.speakHere(raised.failure()), elapsed);
         };
+    }
+
+    public void watchWith(RunWatcher watching) {
+        this.watcher = Optional.of(watching);
+        evaluator.watchWith(watching);
+    }
+
+    public void holdHere() {
+        evaluator.holdIfWatched();
+    }
+
+    private void holdLimitDuring(Runnable pause) {
+        if (deadlineNanos == Long.MAX_VALUE) {
+            pause.run();
+            return;
+        }
+        long left = deadlineNanos - System.nanoTime();
+        deadlineNanos = Long.MAX_VALUE;
+        try {
+            pause.run();
+        } finally {
+            deadlineNanos = System.nanoTime() + left;
+        }
     }
 
     private Optional<String> reasonToStop() {

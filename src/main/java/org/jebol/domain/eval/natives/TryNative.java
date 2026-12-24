@@ -36,8 +36,7 @@ public class TryNative extends DefaultNative {
             evaluator.setSystemState("last-error", NoneValue.none());
             Value failure;
             try {
-                return evaluator.evaluateForgivingStrandedOperator(
-                        (AnyBlockValue) arguments.get(0), context);
+                return evaluator.evaluateCatchingErrors((AnyBlockValue) arguments.get(0), context);
             } catch (Raised raised) {
                 failure = raised.error();
             } catch (ThrownSignal | LoopSignal | ContinueSignal | ReturnSignal escaping) {

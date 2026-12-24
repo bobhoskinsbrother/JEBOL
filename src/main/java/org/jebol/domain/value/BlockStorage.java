@@ -18,6 +18,8 @@ public final class BlockStorage extends ProtectableStorage {
 
     private final Set<Integer> lineBreaks = new HashSet<>();
 
+    private SourceLines sourceLines;
+
     public BlockStorage() {
         items = EMPTY;
     }
@@ -78,6 +80,25 @@ public final class BlockStorage extends ProtectableStorage {
         admitChange();
         items[Objects.checkIndex(oneBasedIndex - 1, size)] = value;
         takeMarkOfCell(oneBasedIndex);
+        if (sourceLines != null) {
+            sourceLines.forgetAt(oneBasedIndex);
+        }
+    }
+
+    public void keepSourceLines(SourceLines lines) {
+        this.sourceLines = lines;
+    }
+
+    public boolean knowsItsSource() {
+        return sourceLines != null;
+    }
+
+    public Optional<String> sourceFile() {
+        return sourceLines == null ? Optional.empty() : Optional.of(sourceLines.file());
+    }
+
+    public int lineAt(int oneBasedIndex) {
+        return sourceLines == null ? SourceLines.NO_LINE : sourceLines.lineAt(oneBasedIndex);
     }
 
     public void replaceKeepingMark(int oneBasedIndex, Value value) {
@@ -123,6 +144,9 @@ public final class BlockStorage extends ProtectableStorage {
         System.arraycopy(items, at, items, at + count, size - at);
         size += count;
         moveLineBreaksFrom(oneBasedIndex, count);
+        if (sourceLines != null) {
+            sourceLines.makeRoom(oneBasedIndex, count);
+        }
     }
 
     public void insertAt(int oneBasedIndex, Value value) {
@@ -139,6 +163,9 @@ public final class BlockStorage extends ProtectableStorage {
         items[--size] = null;
         lineBreaks.remove(oneBasedIndex);
         moveLineBreaksFrom(oneBasedIndex + 1, -1);
+        if (sourceLines != null) {
+            sourceLines.remove(oneBasedIndex, 1);
+        }
         return removed;
     }
 
@@ -154,6 +181,9 @@ public final class BlockStorage extends ProtectableStorage {
         size -= removed;
         lineBreaks.removeIf(marked -> marked >= oneBasedIndex && marked < next);
         moveLineBreaksFrom(next, -removed);
+        if (sourceLines != null) {
+            sourceLines.remove(oneBasedIndex, removed);
+        }
     }
 
     public void moveItems(int fromIndex, int toIndex, int howMany) {
@@ -165,6 +195,9 @@ public final class BlockStorage extends ProtectableStorage {
             } else {
                 lineBreaks.remove(toIndex + at);
             }
+        }
+        if (sourceLines != null) {
+            sourceLines.move(fromIndex, toIndex, howMany);
         }
     }
 
@@ -197,6 +230,9 @@ public final class BlockStorage extends ProtectableStorage {
             if (older.breaksLineAt(at)) {
                 setLineBreakAt(at - startingAt + 1, true);
             }
+        }
+        if (older.sourceLines != null) {
+            sourceLines = older.sourceLines.copyFrom(startingAt);
         }
     }
 

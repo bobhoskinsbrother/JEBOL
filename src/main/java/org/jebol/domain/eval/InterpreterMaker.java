@@ -27,6 +27,7 @@ import org.jebol.domain.value.Maker;
 import org.jebol.domain.value.NativeValue;
 import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.OperatorValue;
+import org.jebol.domain.value.SourceOrigin;
 import org.jebol.domain.value.StructSpec;
 import org.jebol.domain.value.StructValue;
 import org.jebol.domain.value.Value;
@@ -101,8 +102,8 @@ public final class InterpreterMaker implements Maker {
     }
 
     @Override
-    public AnyBlockValue readSource(String source) {
-        return withoutEvaluating.readSource(source);
+    public AnyBlockValue readSource(String source, Optional<SourceOrigin> origin) {
+        return withoutEvaluating.readSource(source, origin);
     }
 
     @Override

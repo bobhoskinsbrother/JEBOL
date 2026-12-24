@@ -27,6 +27,10 @@ public interface Interruption {
         return false;
     }
 
+    default void holdLimitDuring(Runnable pause) {
+        pause.run();
+    }
+
     /** An interruption that never fires, for a script nothing is watching. */
     static Interruption never() {
         return Optional::empty;

@@ -1,0 +1,360 @@
+-- allium: 3
+--
+-- JEBOL: debugging a script.
+--
+-- Scope: how a run is stopped between two values and looked into. Where a value
+-- was written, what stops a run, what stepping means, and what can be asked of a
+-- run that is stopped.
+--
+-- The debugger is in the script's own process and uses the script's own
+-- interpreter. It is told of each value before the evaluator runs it, and says
+-- whether to stop there.
+--
+-- Excluded:
+--   - How an editor asks for any of this, which is the Debug Adapter Protocol's
+--     to say.
+--   - What TRACE prints, which is in spec/natives.allium.
+
+use "./values.allium" as values
+
+------------------------------------------------------------
+-- Enumerations
+------------------------------------------------------------
+
+enum StepKind { into | over | out }
+
+enum StopReason { breakpoint | step | pause | error }
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+-- Where a value was written: the file by its full path as a script writes it, or
+-- its url, and a line counted from 1.
+value Place {
+    file: String
+    line: Integer
+}
+
+entity Breakpoint {
+    place: Place
+    condition: String?
+    message: String?
+}
+
+-- A run that a debugger watches. A run without one has no places and is asked
+-- nothing.
+entity DebuggedRun {
+    status: running | stopped | ended
+
+    transitions status {
+        running -> stopped
+        stopped -> running
+        running -> ended
+        stopped -> ended
+        terminal: ended
+    }
+
+    open_calls: Integer                 -- how many of the script's functions are open
+    place: Place?                       -- of the value about to be run
+    last_place: Place?                  -- of the last value that had one
+    step_asked: StepKind?
+    file_when_asked: String?
+    calls_open_when_asked: Integer
+    pause_asked: Boolean
+    stop_reason: StopReason?
+}
+
+------------------------------------------------------------
+-- Where a value was written
+------------------------------------------------------------
+
+-- A run that is debugged reads its scripts so that each value in a block knows
+-- its line. The script's own files are read so, whether run, imported or loaded.
+-- JEBOL's own library is not, so stepping never goes into it.
+rule AValueKnowsWhereItWasWritten {
+    when: ScriptRead(run, file)
+    requires: is_debugged(run)
+
+    ensures: for item in the_values_written_in(file):
+        place_of(item) = place_in(file, the_line_it_starts_on(item))
+}
+
+-- A copy of a block keeps the places, as it keeps the line breaks. A function's
+-- body is a copy, and so is a block that was bound.
+rule ACopiedBlockKeepsItsPlaces {
+    when: BlockCopied(original, copy)
+
+    ensures: for item in the_items_of(copy):
+        place_of(item) = place_of(the_item_it_was_copied_from(original, item))
+}
+
+-- What a script puts into a block has no place, and what was there keeps its own
+-- as it moves along. LOAD puts a script's header in at the head of its block, so a
+-- script that lost its places to that would have none.
+rule WhatIsPutIntoABlockHasNoPlace {
+    when: BlockChanged(block, item)
+
+    ensures: has_no_place(item)
+    ensures: for other in the_items_that_were_in(block):
+        place_of(other) = the_place_it_had(other)
+}
+
+-- A run that is not debugged keeps no places.
+rule WithoutADebuggerNothingIsKept {
+    when: ScriptRead(run, file)
+    requires: not is_debugged(run)
+
+    ensures: for item in the_values_written_in(file):
+        has_no_place(item)
+}
+
+------------------------------------------------------------
+-- Stopping
+------------------------------------------------------------
+
+-- The run comes to a line when, in the call that is running, it was on another
+-- line before, or when a loop brings it back to the value it came to the line at.
+-- The rest of a line that is run after a call on it has returned is not another
+-- arrival, and neither is a block written on the same line.
+--
+-- A breakpoint stops the run once for each time it comes to the line. A line with
+-- no value on it is moved to the next that has one, and the debugger says which
+-- line that is.
+rule ABreakpointStopsTheRunOnItsLine {
+    when: ValueReached(run, breakpoint)
+    requires: run.status = running
+    requires: comes_to_the_line(run, breakpoint.place)
+    requires: breakpoint.condition = null or is_true_in_the_call(run, breakpoint.condition)
+    requires: breakpoint.message = null
+
+    ensures:
+        run.status = stopped
+        run.stop_reason = breakpoint
+}
+
+-- A breakpoint with a message prints it and does not stop. What stands between
+-- braces in the message is evaluated in the call.
+rule ABreakpointWithAMessagePrintsIt {
+    when: ValueReached(run, breakpoint)
+    requires: run.status = running
+    requires: comes_to_the_line(run, breakpoint.place)
+    requires: breakpoint.condition = null or is_true_in_the_call(run, breakpoint.condition)
+    requires: breakpoint.message != null
+
+    ensures: DebuggerPrinted(text: the_message_filled_in(run, breakpoint.message))
+}
+
+-- A condition that raises an error stops the run, and the error is shown. A
+-- mistake in a condition would otherwise look like a breakpoint nothing reaches.
+rule AConditionThatFailsStopsTheRun {
+    when: ValueReached(run, breakpoint)
+    requires: run.status = running
+    requires: comes_to_the_line(run, breakpoint.place)
+    requires: raises_in_the_call(run, breakpoint.condition)
+
+    ensures:
+        run.status = stopped
+        run.stop_reason = breakpoint
+        DebuggerPrinted(text: the_error_it_raised(run, breakpoint.condition))
+}
+
+-- Into stops at the next line, in whatever call. Over stops at the next line of the
+-- same call, or of the one it returns to. Out stops when the call has returned.
+-- A value without a place is gone through.
+--
+-- Only the script's own functions count as calls. IF, FOREACH and COLLECT are calls
+-- too, and a step over the line they start on would otherwise pass over the block
+-- they run. A file that is imported runs with no more calls open than the IMPORT,
+-- so a step over that line stays in the file it was asked in.
+rule AStepStopsAtTheNextLine {
+    when: ValueAboutToRun(run)
+    requires: run.status = running
+    requires: run.step_asked != null
+    requires: run.place != null
+    requires:
+        (run.step_asked = into and comes_to_a_line(run))
+        or (run.step_asked = over and comes_to_a_line(run)
+            and run.open_calls = run.calls_open_when_asked
+            and run.place.file = run.file_when_asked)
+        or (run.step_asked in {over, out} and run.open_calls < run.calls_open_when_asked)
+
+    ensures:
+        run.status = stopped
+        run.stop_reason = step
+        run.step_asked = null
+}
+
+-- Asked to pause, a run stops at the next value that has a place. A native that is
+-- running, such as WAIT or a long sort, returns first.
+rule APauseStopsAtTheNextValueWithAPlace {
+    when: ValueAboutToRun(run)
+    requires: run.status = running
+    requires: run.pause_asked
+    requires: run.place != null
+
+    ensures:
+        run.status = stopped
+        run.stop_reason = pause
+        run.pause_asked = false
+}
+
+-- When it is asked to stop at errors, a run stops where one is raised, before
+-- anything is unwound, so the calls that led to it can still be read. An error
+-- that TRY or ATTEMPT would catch stops it only when every error was asked for.
+-- JEBOL's own library catches errors too. One of its own that it catches counts as
+-- caught, and one from the script's code that it runs, as DO of a file does, does
+-- not: the library raises that again.
+rule AnErrorStopsTheRunBeforeItUnwinds {
+    when: ErrorRaised(run, raised)
+    requires: run.status = running
+    requires: errors_are_asked_for(run, raised)
+
+    ensures:
+        run.status = stopped
+        run.stop_reason = error
+}
+
+------------------------------------------------------------
+-- A run that is stopped
+------------------------------------------------------------
+
+-- The script's functions that are open are listed, the newest first, each with its
+-- name and the line it has come to, and after them the script itself, by the name
+-- of its file. Where one file is running another, as IMPORT does, each is listed.
+-- JEBOL's own functions, and those made while running, have no place and are not
+-- listed: what they run of the script's is on the line of the call they are in.
+-- COLLECT and its like make a function without a name out of the block they are
+-- given, and that block too is in the call it is written in. Any other function
+-- without a name, such as SORT's comparator, is listed as a function.
+rule AStoppedRunListsItsOpenCalls {
+    when: CallsAsked(run)
+    requires: run.status = stopped
+
+    ensures: CallsListed(calls: the_open_calls_newest_first(run))
+}
+
+-- A call's words are its function's own, its parameters and locals, and those of the
+-- loops it is in. The script's own words are listed apart from them: those it set,
+-- and not the ones JEBOL's library gives it. Each call of a function that calls
+-- itself has its own values. A value is given as MOLD writes it, and a block or an
+-- object can be opened to list what is in it.
+rule ACallsWordsAreListed {
+    when: WordsAsked(run, call)
+    requires: run.status = stopped
+
+    ensures: WordsListed(words: the_words_of(call))
+}
+
+-- What is evaluated runs in the call chosen, with the script's own grants, SECURE
+-- policy and limits. It changes the script's real values. An error in it is given
+-- back, and the run stays stopped where it was.
+rule CodeIsEvaluatedInACall {
+    when: EvaluationAsked(run, call, source)
+    requires: run.status = stopped
+
+    ensures:
+        EvaluationAnswered(result: what_it_gives_in(call, source))
+        run.status = stopped
+}
+
+-- A word is set as SET would set it, so one the script protected is refused.
+rule AWordIsSetAsTheScriptWould {
+    when: WordSetAsked(run, call, word, source)
+    requires: run.status = stopped
+
+    ensures:
+        if is_protected(call, word):
+            EvaluationAnswered(result: locked_word)
+        else:
+            value_of(call, word) = what_it_gives_in(call, source)
+}
+
+-- Breakpoints are not looked at while the debugger evaluates, or looking at a
+-- value could stop the run inside itself.
+rule WhatTheDebuggerEvaluatesDoesNotStop {
+    when: EvaluationAsked(run, call, source)
+    requires: run.status = stopped
+
+    ensures: no_breakpoint_stops(source)
+}
+
+-- Time spent stopped is not the script's, so it does not count towards its limit.
+rule TimeSpentStoppedIsNotCounted {
+    when: RunContinued(run)
+    requires: run.status = stopped
+
+    ensures:
+        run.status = running
+        the_time_left(run) = the_time_left_when_it_stopped(run)
+}
+
+-- A run that is cancelled, or started again by a reload, while it is stopped ends
+-- as one that was running would.
+rule AStoppedRunCanBeEnded {
+    when: RunCancelled(run)
+    requires: run.status = stopped
+
+    ensures: run.status = ended
+}
+
+-- When the debugger lets go, every breakpoint and step is forgotten and the
+-- script runs on.
+rule LettingGoLetsTheScriptRunOn {
+    when: DebuggerLetGo(run)
+    requires: run.status in {running, stopped}
+
+    ensures:
+        run.status = running
+        no_breakpoint_is_kept(run)
+        run.step_asked = null
+}
+
+-- BREAKPOINT, written in a script, stops the run where it stands when a debugger
+-- is attached, and does nothing when none is.
+rule BreakpointInTheCodeStopsTheRun {
+    when: BreakpointWordRun(run)
+    requires: run.status = running
+    requires: is_debugged(run)
+
+    ensures:
+        run.status = stopped
+        run.stop_reason = breakpoint
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+-- What the interpreter tells the debugger as the script runs.
+surface TheWatchedRun {
+    facing run: DebuggedRun
+
+    provides:
+        ScriptRead(run, file)
+        BlockCopied(original, copy)
+        BlockChanged(block, item)
+        ValueReached(run, breakpoint)
+        ValueAboutToRun(run)
+        ErrorRaised(run, raised)
+        BreakpointWordRun(run)
+}
+
+-- What whoever is debugging can ask for.
+surface TheDebugger {
+    facing run: DebuggedRun
+
+    provides:
+        CallsAsked(run)
+        WordsAsked(run, call)
+        EvaluationAsked(run, call, source)
+        WordSetAsked(run, call, word, source)
+        RunContinued(run)
+        RunCancelled(run)
+        DebuggerLetGo(run)
+
+    exposes:
+        Breakpoint
+        StepKind
+        StopReason
+}

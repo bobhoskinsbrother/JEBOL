@@ -193,6 +193,7 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
         for (int at = 0; at < howMany; at++) {
             copied.append(storage.at(index + at));
         }
+        storage.originAt(index).ifPresent(copied::comesFrom);
         return new BinaryValue(copied, 1);
     }
 

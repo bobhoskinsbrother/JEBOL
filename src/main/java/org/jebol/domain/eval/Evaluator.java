@@ -4,6 +4,8 @@ import org.jebol.domain.host.*;
 import org.jebol.domain.eval.ports.ActionSentToPort;
 import org.jebol.domain.eval.ports.HttpSchemeActor;
 import org.jebol.domain.eval.security.PolicyEnforcement;
+import org.jebol.domain.eval.watch.OpenBlock;
+import org.jebol.domain.eval.watch.RunWatcher;
 import org.jebol.domain.value.Construction;
 import org.jebol.domain.read.TranscodeResult;
 import org.jebol.domain.read.Transcoder;
@@ -75,7 +77,7 @@ public final class Evaluator {
         return functionsCalled;
     }
 
-    public record OpenCall(String name, DefinedFunctionValue function, Context locals) {
+    public record OpenCall(String name, boolean isCalledByWord, DefinedFunctionValue function, Context locals) {
 
         public List<String> listSlotNames() {
             List<String> names = new ArrayList<>();
@@ -87,7 +89,8 @@ public final class Evaluator {
 
     private record RunningFunction(PendingCall site, DefinedFunctionValue function, Context locals) {
         OpenCall describe() {
-            return new OpenCall(site == null ? "" : site.nameInArgumentError(), function, locals);
+            return new OpenCall(site == null ? "" : site.nameInArgumentError(),
+                    site != null && site.isCalledByWord(), function, locals);
         }
     }
 
@@ -122,6 +125,83 @@ public final class Evaluator {
 
     public List<OpenCall> callsInProgress() {
         return functionsBeingRun.stream().map(RunningFunction::describe).collect(Lists.snapshot());
+    }
+
+    private RunWatch watch;
+    private final Deque<Catcher> catchersOpen = new ArrayDeque<>();
+
+    public void watchWith(RunWatcher watcher) {
+        this.watch = new RunWatch(this, watcher, interruption);
+    }
+
+    public boolean isWatched() {
+        return watch != null;
+    }
+
+    public void holdIfWatched() {
+        if (watch != null) {
+            watch.hold(Optional.empty());
+        }
+    }
+
+    public int countFunctionsOpen() {
+        return functionsBeingRun.size();
+    }
+
+    public Context innermostFunctionsWords() {
+        return functionsBeingRun.isEmpty() ? null : functionsBeingRun.peek().locals();
+    }
+
+    public void visitOpenBlocksInnermostFirst(Predicate<OpenBlock> goesOn) {
+        Iterator<RunningFunction> functions = functionsBeingRun.iterator();
+        RunningFunction next = functions.hasNext() ? functions.next() : null;
+        for (Deque<Frame> walk : walksInProgress) {
+            for (Frame frame : walk) {
+                boolean isBody = next != null && next.locals() == frame.context
+                        && (frame.functionBody || frame.appliedTo != null);
+                if (!goesOn.test(new OpenBlock(frame.code, frame.findPositionReached(), frame.position,
+                        isBody ? Optional.of(next.describe()) : Optional.empty()))) {
+                    return;
+                }
+                if (isBody) {
+                    next = functions.hasNext() ? functions.next() : null;
+                }
+            }
+        }
+    }
+
+    public Value evaluateCatchingErrors(AnyBlockValue code, Context context) {
+        if (watch == null) {
+            return evaluateForgivingStrandedOperator(code, context);
+        }
+        catchersOpen.push(new Catcher(
+                code.storage().knowsItsSource() || isInnermostBlockWrittenInScript(), walksInProgress.size()));
+        try {
+            return evaluateForgivingStrandedOperator(code, context);
+        } finally {
+            catchersOpen.pop();
+        }
+    }
+
+    private boolean isInnermostBlockWrittenInScript() {
+        return !walksInProgress.isEmpty() && !walksInProgress.peek().isEmpty()
+                && walksInProgress.peek().peek().code.storage().knowsItsSource();
+    }
+
+    private boolean willErrorBeCaught() {
+        for (Catcher catcher : catchersOpen) {
+            if (catcher.isWrittenInScript() || !runsScriptsCode(catcher)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean runsScriptsCode(Catcher catcher) {
+        return walksInProgress.stream()
+                .limit(walksInProgress.size() - catcher.walksOpenBefore())
+                .flatMap(Deque::stream)
+                .anyMatch(frame -> frame.code.storage().knowsItsSource());
     }
 
     public List<String> nameEveryCallOpenInnermostFirst() {
@@ -486,7 +566,7 @@ public final class Evaluator {
         try {
             return call.get();
         } catch (Raised raised) {
-            throw sayWhereItCameFrom(raised, frames);
+            throw tellWatcher(raised, sayWhereItCameFrom(raised, frames));
         } finally {
             closeWalksDownTo(walksOpenBefore);
         }
@@ -554,11 +634,11 @@ public final class Evaluator {
         if (!read.succeeded()) {
             throw new Raised(read.error().orElseThrow());
         }
-        Context into = findContextStringIsDoneIn();
+        Context into = findUserContext();
         return walk(Binder.bindAndDefine(read.values().orElseThrow(), into), into, 1);
     }
 
-    private Context findContextStringIsDoneIn() {
+    public Context findUserContext() {
         if (systemContext.readValueAt("system", "contexts", "user") instanceof ObjectValue(Context user)) {
             return user;
         }
@@ -903,9 +983,16 @@ public final class Evaluator {
             } catch (ReturnSignal returning) {
                 unwindToFunction(frames, returning);
             } catch (Raised raised) {
-                throw sayWhereItCameFrom(raised, frames);
+                throw tellWatcher(raised, sayWhereItCameFrom(raised, frames));
             }
         }
+    }
+
+    private Raised tellWatcher(Raised asItCame, Raised located) {
+        if (watch != null) {
+            watch.errorRaised(asItCame.error(), located.error(), willErrorBeCaught());
+        }
+        return located;
     }
 
     private static Value answerAtEndMarker(Frame frame) {
@@ -1016,6 +1103,9 @@ public final class Evaluator {
         frame.callBeingMade = null;
         if (trace.isOn()) {
             trace.showValue(frame.position, input, countCallsOpen());
+        }
+        if (watch != null) {
+            watch.beforeValue(frame.code.storage(), frame.position);
         }
         frame.advance();
 
@@ -2079,6 +2169,12 @@ public final class Evaluator {
 
         void advance() {
             position++;
+        }
+
+        int findPositionReached() {
+            return callBeingMade != null && callBeingMade.startedAt() >= 0
+                    ? callBeingMade.startedAt()
+                    : startedThisValueAt;
         }
 
         private int startedThisValueAt;

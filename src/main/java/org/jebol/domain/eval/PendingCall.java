@@ -133,6 +133,10 @@ final class PendingCall implements CallSite {
         };
     }
 
+    boolean isCalledByWord() {
+        return calledThrough instanceof AnyWordValue;
+    }
+
     private static final String UNNAMED_CALL = "-unnamed-";
 
     private List<Parameter> consuming;
