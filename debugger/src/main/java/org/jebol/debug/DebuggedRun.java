@@ -175,8 +175,14 @@ final class DebuggedRun implements RunWatcher {
     }
 
     private static String fillIn(String message, PausedCall call) {
-        return EVALUATED_IN_MESSAGE.matcher(message).replaceAll(found ->
-                Matcher.quoteReplacement(form(call.evaluate(found.group(1)))));
+        Matcher found = EVALUATED_IN_MESSAGE.matcher(message);
+        StringBuilder filled = new StringBuilder();
+        int written = 0;
+        while (found.find()) {
+            filled.append(message, written, found.start()).append(form(call.evaluate(found.group(1))));
+            written = found.end();
+        }
+        return filled.append(message, written, message.length()).toString();
     }
 
     private static String form(Evaluation evaluation) {

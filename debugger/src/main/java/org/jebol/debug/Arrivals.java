@@ -4,6 +4,7 @@ import org.jebol.domain.eval.watch.PausedCall;
 import org.jebol.domain.eval.watch.RunPoint;
 import org.jebol.domain.value.BlockStorage;
 import org.jebol.domain.value.Context;
+import org.jebol.domain.value.Lists;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -85,7 +86,7 @@ final class Arrivals {
         }
 
         private List<String> listFiles() {
-            return newestFileFirst.stream().map(reached -> reached.file).toList();
+            return newestFileFirst.stream().map(reached -> reached.file).collect(Lists.snapshot());
         }
     }
 

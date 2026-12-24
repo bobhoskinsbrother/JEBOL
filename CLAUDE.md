@@ -289,10 +289,12 @@ is the owner's to choose.
 
 ## Running the suite
 
-**`./gradlew allTests` is the gate.** Five projects hold code and each keeps
+**`./gradlew allTests` is the gate.** Six projects hold code and each keeps
 the tests of its own: the root is the core every platform
 carries, `desktop/` the command line, the window and the JVM's own machine,
-`web/` the page and the browser's program, `dev/` `jebol-dev.jar`, which reloads
+`web/` the page and the browser's program, `debugger/` the debugger and the
+protocol editors speak to it, which needs the core alone (decision 103), `dev/`
+`jebol-dev.jar`, which carries it and reloads
 an app while it is written (decision 101), and `devtools/` `jebol-devtools`, the
 Gradle plugin that packages an app of one's own (decision 78). Each has the same four source sets,
 `src/unitTest`, `src/functionalTest`, `src/endToEndTest` and `src/networkTest`,

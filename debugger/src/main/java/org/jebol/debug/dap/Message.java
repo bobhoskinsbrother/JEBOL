@@ -1,5 +1,7 @@
 package org.jebol.debug.dap;
 
+import org.jebol.domain.value.Lists;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -79,6 +81,6 @@ final class Message {
                 .flatMap(list -> ((List<?>) list).stream())
                 .filter(kind::isInstance)
                 .map(kind::cast)
-                .toList();
+                .collect(Lists.snapshot());
     }
 }

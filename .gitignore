@@ -27,6 +27,7 @@
 /ios/.kotlin/
 /ios/app/**/xcuserdata/
 /dev/build/
+/debugger/build/
 /devtools/build/
 /test-targets/build/
 /examples/*/build/

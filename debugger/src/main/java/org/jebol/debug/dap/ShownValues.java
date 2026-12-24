@@ -8,6 +8,7 @@ import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.Context;
 import org.jebol.domain.value.ErrorValue;
 import org.jebol.domain.value.IntegerValue;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.MapValue;
 import org.jebol.domain.value.Molder;
 import org.jebol.domain.value.PathTargetWithFields;
@@ -158,20 +159,20 @@ final class ShownValues {
     private static List<NamedValue> listFields(ErrorValue error) {
         return error.fieldNames().stream()
                 .flatMap(name -> error.readField(name).stream().map(value -> new NamedValue(name, value)))
-                .toList();
+                .collect(Lists.snapshot());
     }
 
     private static List<NamedValue> listFields(Context context) {
         return context.slots().stream()
                 .filter(slot -> !slot.isHidden() && !context.isItsOwnSelf(slot))
                 .map(slot -> new NamedValue(slot.spelling(), slot.value()))
-                .toList();
+                .collect(Lists.snapshot());
     }
 
     private static List<Part> asParts(List<NamedValue> named) {
         return named.stream()
                 .map(each -> new Part(each.name(), WordValue.of(each.name()), each.value()))
-                .toList();
+                .collect(Lists.snapshot());
     }
 
     private record OpenedScope(PausedCall call, WordScope scope) implements Opened {
@@ -222,7 +223,7 @@ final class ShownValues {
             List<Value> items = block.remaining();
             return IntStream.range(from, to)
                     .mapToObj(at -> new Part(String.valueOf(at + 1), IntegerValue.of(at + 1L), items.get(at)))
-                    .toList();
+                    .collect(Lists.snapshot());
         }
 
         @Override
@@ -245,7 +246,7 @@ final class ShownValues {
             return IntStream.range(from, to)
                     .mapToObj(at -> new Part(
                             writeWithin(LONGEST_IN_LIST, keys.get(at), Molder::moldFlat), keys.get(at), values.get(at)))
-                    .toList();
+                    .collect(Lists.snapshot());
         }
 
         @Override

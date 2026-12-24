@@ -4,6 +4,7 @@ import org.jebol.application.Extension;
 import org.jebol.application.ExtensionCommand;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.eval.watch.PausedRun;
+import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.UnsetValue;
 
 import java.util.ArrayList;
@@ -55,7 +56,7 @@ public final class Debugger {
             Optional<CodeLines> lines = files.read(inFile.getKey()).map(CodeLines::readFrom);
             if (lines.isPresent()) {
                 List<StandingBreakpoint> now = inFile.getValue().stream()
-                        .map(before -> place(before, lines.get())).toList();
+                        .map(before -> place(before, lines.get())).collect(Lists.snapshot());
                 now.stream().filter(Predicate.not(inFile.getValue()::contains)).forEach(moved::add);
                 inFile.setValue(now);
             }
@@ -106,7 +107,7 @@ public final class Debugger {
         List<StandingBreakpoint> inFile = asked.stream()
                 .map(breakpoint -> new StandingBreakpoint(++breakpointsNumbered, breakpoint, Breakpoint.NOWHERE))
                 .map(breakpoint -> place(breakpoint, lines))
-                .toList();
+                .collect(Lists.snapshot());
         standing.put(files.identify(path), inFile);
         publishBreakpoints();
         return inFile;

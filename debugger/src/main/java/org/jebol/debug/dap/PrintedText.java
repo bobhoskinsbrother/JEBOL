@@ -7,6 +7,7 @@ import java.nio.CharBuffer;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.function.Consumer;
 
 public final class PrintedText extends OutputStream {
@@ -32,13 +33,14 @@ public final class PrintedText extends OutputStream {
 
     @Override
     public synchronized void write(byte[] octets, int from, int length) {
-        ByteBuffer arrived = ByteBuffer.allocate(unfinished.length + length)
-                .put(unfinished).put(octets, from, length).flip();
-        CharBuffer text = CharBuffer.allocate(arrived.remaining() + 1);
+        byte[] joined = Arrays.copyOf(unfinished, unfinished.length + length);
+        System.arraycopy(octets, from, joined, unfinished.length, length);
+        ByteBuffer arrived = ByteBuffer.wrap(joined);
+        CharBuffer text = CharBuffer.allocate(joined.length + 1);
         decoder.decode(arrived, text, false);
         unfinished = new byte[arrived.remaining()];
         arrived.get(unfinished);
-        String finished = text.flip().toString();
+        String finished = new String(text.array(), 0, text.position());
         if (!finished.isEmpty()) {
             shown.accept(finished);
         }

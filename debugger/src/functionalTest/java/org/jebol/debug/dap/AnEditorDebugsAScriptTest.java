@@ -1,9 +1,9 @@
 package org.jebol.debug.dap;
 
 import org.jebol.adapter.host.FileSystemPort;
-import org.jebol.adapter.host.JavaHost;
 import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
+import org.jebol.application.PlatformUnderTest;
 import org.jebol.debug.Debugger;
 import org.jebol.debug.SourceFiles;
 import org.jebol.domain.host.HostService;
@@ -113,7 +113,7 @@ class AnEditorDebugsAScriptTest {
         @Override
         public void begin() {
             Interpreter interpreter = Interpreter.createOn(
-                    new JavaHost().ports().withFiles(FileSystemPort.rootFileSystem(folder)),
+                    PlatformUnderTest.current().ports().withFiles(FileSystemPort.rootFileSystem(folder)),
                     printed::add,
                     Bounds.standard().withoutTimeLimit()
                             .grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY)

@@ -221,12 +221,16 @@ public class AndroidApiGaps {
         List<String> given = new ArrayList<>(List.of(arguments));
         boolean failOnGaps = given.remove(FAIL_ON_GAPS);
         Optional<Path> reportFile = takeReportFile(given);
-        if (given.size() != 2) {
+        if (given.size() < 2) {
             System.err.println("usage: java scripts/AndroidApiGaps.java [" + FAIL_ON_GAPS + "] [" + REPORT
-                    + " <file>] <classes directory or jar> <android.jar>");
+                    + " <file>] <classes directories or jars> <android.jar>");
             System.exit(2);
         }
-        Gaps gaps = findGaps(readClasses(Path.of(given.get(0))), readPlatform(Path.of(given.get(1))));
+        List<ClassModel> users = new ArrayList<>();
+        for (String classes : given.subList(0, given.size() - 1)) {
+            users.addAll(readClasses(Path.of(classes)));
+        }
+        Gaps gaps = findGaps(users, readPlatform(Path.of(given.get(given.size() - 1))));
         String written = report(gaps);
         System.out.print(written);
         if (reportFile.isPresent()) {
