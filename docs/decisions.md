@@ -5995,6 +5995,13 @@ waits. Nothing needs a lock.
 **The Debug Adapter Protocol is the only protocol.** Editors speak it, and bridges from
 MCP to it exist already, so an LLM needs nothing of JEBOL's own.
 
+Tried on 2026-12-24 in the real editors, set up as the guides say: VS Code 1.151.1
+(`scripts/check-vscode-extension.sh`), and IntelliJ 2026.3 with LSP4IJ 0.31.1, by hand
+and through JetBrains' MCP server. In IntelliJ a script stopped at its breakpoint, was
+stepped into, out and over, had a word changed and ran to its end. JetBrains' tools that
+list a frame's words or set one by its path find none, though the adapter sends them
+and the editor shows them under Local and Script; evaluating reads and sets them.
+
 **What a script can count on:**
 
 - It is paused between two values and goes on from there. A native that is running, such
