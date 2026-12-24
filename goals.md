@@ -5,529 +5,151 @@ part of one, is deleted; what it said is in the git history.
 
 Nothing else goes here. What has been decided is in `docs/decisions.md`, where
 the port stands and where it differs on purpose is in `docs/standing.md`, and
-how to work on any goal is in `docs/porting-guide.md`.
+how to work on any goal is in `docs/porting-guide.md`. Work that would be good
+to have, and that is not started unless the owner asks for it, is in
+`nice-to-have.md`.
 
 ---
 
 ## The goals
 
-Ordered by importance. The owner, 2026-12-22: the goals above the line get the
-port ready to be used in earnest, so that use finds what is wrong with it. The
-ones below the line wait until those are done.
-Agreeing with the C comes before improving on it: a place where JEBOL answers
-something a real 3.22.5 does not is a defect.
+Ordered by importance. The owner, 2026-12-22: these get the port ready to be
+used in earnest, so that use finds what is wrong with it.
 
-### 24. Stepping and breakpoints
+### 24. Debug, trace and step through breakpoints
 
-R3 does not have them. The owner, 2026-12-23: the debugger and hot reload work
-tightly together. Hot reload is there (decision 101), and the debugger joins the
-session it keeps: a reload stops a run where the evaluator already checks
-whether to stop, which is where a breakpoint pauses it, and a breakpoint is kept
-by file and line so that it outlives a reload.
+The owner, 2026-12-24: a script can be debugged, traced and stepped through at
+its breakpoints, and the plan is agreed. R3 has only TRACE and STACK.
 
-**One debugger, with two ways in.** Editors use the Debug Adapter Protocol:
-IntelliJ IDEA through the LSP4IJ plugin, CLion and PyCharm themselves, and
-VS Code with a small extension. An LLM uses MCP, where one call has one answer,
-so a call there is a whole step such as "run to line 40 and show `total` and
-`items`". Both are JSON, which JEBOL reads and writes already, and both live in
-the dev tools jar with goal 7's session.
+#### The architecture
 
-It is started by the editor, or listens on a port for a script that is already
-running. Whoever connects to that port can run code, so it is off unless asked
-for and takes connections from this machine alone.
+**There is one interpreter, the script's own, and the debugger sits in the same
+process.** It watches the evaluator run, can make it wait between two values,
+and while it waits can read and change the script's real values. It has no
+interpreter of its own and no copy of anything.
 
-**The small try is done** (2026-12-23), LSP4IJ against a stand-in debugger
-(`spikes/debugger`). IntelliJ 2025.3 attached to a running script by address and
-port, stopped at a breakpoint in a `.reb` file, stepped, took a breakpoint added
-while paused, and let go; the script ran on, and a second attach was given the
-breakpoints again. What it showed:
+```
+ an editor                    an LLM
+ IntelliJ (LSP4IJ),           │ MCP
+ VS Code, PyCharm             ▼
+      │                 a bridge that exists already
+      │                 (DebugMCP, or IntelliJ's own)
+      │                       │
+      └────────── DAP ────────┘
+                   │  standard input and output, or a port on this machine
+ ┌─────────────────▼──────────────── one process ──────────────────────────┐
+ │  the adapter    turns DAP messages into requests, and back              │
+ │       │                                                                 │
+ │  the debugger   holds the breakpoints and the step asked for,           │
+ │       │         and decides whether to stop            (dev tools jar)  │
+ │ ──────┼──────────────────────────────────────────────────────────────── │
+ │       │ "about to run this value: stop?"                         (core) │
+ │  the evaluator  runs the script on the script's own thread              │
+ └─────────────────────────────────────────────────────────────────────────┘
+```
 
-- A session sends breakpoints only for files its debug adapter names. JEBOL
-  ships a template for LSP4IJ that names `*.reb`, `*.r3` and `*.r`, with the
-  command to launch and the port to attach to, so nobody fills in a form.
-- It asks for `threads`, `stackTrace`, `scopes` and `variables` at every stop,
-  so the frames on top must be quick to give; the rest can be asked for later.
+| Part | Where it lives | What it does |
+| --- | --- | --- |
+| The places | The core: the reader and `BlockStorage` | Each block knows its file and the line of each value. Kept only for a run that is debugged |
+| The watcher | The core: one interface, asked by the evaluator before each value and told of each call, result and error, where `Trace` is told now | Lets something outside the evaluator see a run and hold it. Nothing is there unless a debugger is |
+| The paused run | The core: what the watcher is handed | The open calls, each with its place and its words; sets a word; evaluates code in a call |
+| The debugger | The dev tools | Breakpoints by file and line, stepping by the number of open calls, and the decision to stop |
+| The adapter | The dev tools | The Debug Adapter Protocol, and nothing else. It is the only protocol JEBOL speaks |
+| The session | The dev tools: `DevSession`, which hot reload has already | Outlives each run. A save starts a new interpreter, and the session gives it the same debugger, so breakpoints are kept |
+
+**Two threads.** The script runs on its own thread and the adapter on another.
+When the debugger says stop, the script's thread waits, and does what the adapter
+asks of it while it waits: read a word, set one, evaluate. So a script's values are
+only ever touched by the script's own thread, and nothing needs a lock.
+
+**What stepping is.** *Into* stops at the next line, whatever is open. *Over* stops
+at the next line with no more calls open than now. *Out* stops when this call has
+returned. A block made while running has no place, so stepping goes through it to
+the next value that has one.
+
+**What it costs a run that is not debugged:** the one check for each value that
+TRACE makes already.
+
+**An LLM needs nothing more.** Bridges from MCP to DAP exist, so JEBOL has no MCP
+server. Their source was read on 2026-12-24, and none has been run yet:
+
+| Where the LLM works | What it uses | What JEBOL needs |
+| --- | --- | --- |
+| Without an editor | Microsoft's DebugMCP command (MIT, npm `debugmcp`), which takes any language | DAP on standard input and output, the only transport it takes, and a `.debugmcp.json` naming the command and the endings `.reb`, `.r3` and `.r` |
+| In VS Code | DebugMCP's extension, over any debugger VS Code has | The small extension of step 4 |
+| In IntelliJ | JetBrains' own MCP server, whose `xdebug_` tools drive the IDE's debug sessions. An LSP4IJ session is one (`DAPDebugProcess` extends `XDebugProcess`) | The LSP4IJ template of step 4 |
+
+Looked at and left: `go-delve/mcp-dap-server` starts Delve and GDB alone;
+`debugmcpdev/mcp-debugger` and `ctagard/dap-mcp` need code of their own for each
+language; `KashunCheng/dap_mcp` is AGPL; `phimage/oh-mcp-dap` takes any adapter,
+over a port too, and calls itself an untested experiment.
+
+**Whoever connects can run code,** so the port is off unless asked for and takes
+connections from this machine alone.
+
+#### What the small try showed
+
+LSP4IJ against a stand-in debugger (`spikes/debugger`, 2026-12-23). IntelliJ
+attached to a running script by port, stopped at a breakpoint in a `.reb` file,
+stepped, took a breakpoint added while paused, and let go; the script ran on, and
+a second attach was given the breakpoints again.
+
+- A session sends breakpoints only for files its debug adapter names, so JEBOL
+  ships a template for LSP4IJ that names `*.reb`, `*.r3` and `*.r`.
+- It asks for `threads`, `stackTrace`, `scopes` and `variables` at every stop, so
+  the calls on top must be quick to give; the rest can be asked for later.
 - It names a file by its full path, and gives lines from 1.
 - It hides what a debugger does not say it can do, so the first version can say
   little and grow.
 
-**What JEBOL has already.** The evaluator keeps every open call as a frame with
-its block, its position and its words, and checks between values whether to stop.
-So it can pause and be looked into as it is. What it lacks is where a block came
-from: a block knows which of its values start a line, and not which line, or of
-which file.
+#### The steps
 
-**The plan, for the owner to agree:**
+Each ends with something that works, its rules in `spec/` and its tests.
 
-1. *Where a value was written.* A run being debugged reads its scripts so that
-   each block knows its file and the line of each value, and a copy of the
-   block, as a function's body is, keeps it. A run that is not debugged keeps
-   nothing and pays nothing. A block made while running has no line, and
-   stepping goes through it to the next that has one.
-2. *Pausing.* At a breakpoint, after a step, when asked, or at an error, before
-   it unwinds. The script's own thread waits; the debugger reads frames and
-   words, sets a word, and evaluates an expression in a frame.
-3. *The Debug Adapter Protocol* in the dev tools jar: `--debug` waits for an
-   editor, and `--debug-port` lets one attach later. The LSP4IJ template and a
-   small VS Code extension go in `editors/`.
-4. *MCP* in the same jar, a whole step to a call.
-5. *With reload:* a save while paused starts the app again, breakpoints kept.
+1. **The bridges against the stand-in.** Give it standard input and output, and
+   run DebugMCP and IntelliJ's `xdebug_` tools on it. This shows what they send
+   before anything is built.
+2. **The places.** A run being debugged reads its scripts with the line of each
+   value, and a copy of a block, as a function's body is, keeps them.
+3. **The watcher, the paused run and the debugger.** At a breakpoint, after a
+   step, when asked, or at an error before it unwinds. Tested in Java, with no
+   protocol.
+4. **The adapter.** `--debug` on standard input and output, for whoever starts
+   JEBOL as the debugger, and `--debug-port` for one that attaches later. On
+   standard output what the script prints goes to the editor as DAP output, and
+   INPUT has no terminal to read, so a script that asks for typing is debugged
+   over the port. The LSP4IJ template, a small VS Code extension and the
+   `.debugmcp.json` go in `editors/`, with a page in the docs for each.
+5. **With hot reload.** A save while paused starts the app again, breakpoints
+   kept.
+6. **Tracing.** TRACE turned on and off from the debugger for a script that is
+   running or paused, with its lines in the editor's debug console. And without a
+   debugger, as R3 does it: `--trace` from before the boot code runs, which JEBOL
+   ignores now, and STACK with its refinements, which are unchecked against R3.
+   For both, a second `./r3-head-debug` from `scripts/build-r3.sh`, with symbols
+   and no optimisation, and a gdb command file under `scripts/` that prints `DSP`,
+   `DSF` and the top cells at each `Do_Next`, `Push_Func` and `Do_Blk` exit; what
+   it shows is checked in beside the test that uses it.
+7. **On a phone.** The interpreter is there, so the debugger and the adapter must
+   be too: they go into the app's debug build, never a release build, and the
+   command on the computer carries the port over `adb` as hot reload does. Android
+   first. The iOS simulator and the browser cannot hold a thread the way the JVM
+   does, so how a run waits there is settled by a try before it is planned.
 
-**Proposed answers to what was still to decide:**
+#### What was decided with the plan
 
 - Time spent paused does not count towards the script's time limit.
 - What the debugger evaluates has the script's own grants and SECURE policy, and
   no more. Memory and depth limits stay.
-- A script cannot debug itself: there is no word for it.
+- A protected word stays protected from the debugger.
+- A value already handed to a call stays as it was handed over: changing the
+  caller's word does not change the argument.
+- A script can say where to stop: `breakpoint`, written in the code, pauses it
+  there when a debugger is attached and does nothing when none is. It serves code
+  made while running, which has no line to click on. R3 has no such word, so it
+  comes with the dev tools and not with the core.
+- Code is changed by saving the file and reloading. Changing a function's body
+  while paused is possible, since it is a value, and nothing is promised about it.
 - JEBOL promises to pause between two values and go on from there, on the same
-  thread. It does not promise to move a run to another thread, and a native that
-  is running, such as WAIT or a long sort, pauses when it returns.
-
----
-
-## Below the line
-
-### 15. Find where JEBOL's answers differ from R3's by mutating real code
-
-The sweeps so far are a grid per feature, answered by `./r3-head`:
-`make-to-sweep.py` (every MAKE and TO), `near-and-where-sweep.py` (every
-native refusing every argument), and `sweep.py` (each suite assertion as a
-probe). They are boundary analysis feature by feature, and they work. But
-they cannot find a difference that only appears when two features combine.
-The proof: `print + 1` raised `cannot-use` in R3 and
-`missing-arg` in JEBOL until it was fixed, and no grid over `print` or over
-`+` would ever write it. A one-token mutation of `print 1 + 1` does.
-
-So this is differential testing: real Rebol code, mutated a token at a time,
-run through both interpreters, with every disagreement made into a test.
-The case that matters most is the one where R3 answers a value and JEBOL
-raises, or the reverse. That is a difference in logic, not in reporting.
-
-**The seeds are real code, not invented code:**
-
-- the `--assert` expressions of Rebol's own suite (10,144 of them;
-  `sweep.py` already turns each into a probe), read from
-  `rebol3-source/src/tests/units/`;
-- the `code` entries of `corpus/*.corpus`;
-- the top-level expressions of the library JEBOL borrows,
-  `rebol3-source/src/mezz/`, run only where they define nothing and have no
-  side effects (the filter comes first, see below).
-
-**The mutations work on values, not text.** Rebol code is a block, so a
-seed is loaded, one value is changed, and the block is molded back. One
-mutation per mutant, so that a difference has one cause. The operators:
-
-- delete a value; duplicate a value (`1 + 1` becomes `1 + + 1`); swap two
-  neighbours;
-- replace a value with one of a fixed set chosen to sit on boundaries:
-  `none`, `true`, `false`, `0`, `-1`, `1`, `""`, `[]`, `#{}`, `0.0`,
-  `1x1`, `'a`, `#"a"`, `%f`, and the word of an operator;
-- wrap a value in a paren, or in a block; unwrap a paren or block of one
-  value;
-- turn a word into its set-word, get-word or lit-word, and back;
-- insert an operator word before or after a value.
-
-**Each case's outcome is put on a ladder,** and a difference is ranked by
-the highest rung where the two disagree:
-
-1. **value against error.** One answers, the other raises. Always a defect
-   unless the allowlist names it.
-2. **different values.** Compared by `mold/all`, after the normalisation
-   below.
-3. **different error id.**
-4. **same id, different arg1, arg2 or arg3.** The datatype is compared as
-   well as the spelling, so `add:` is not `add`.
-5. **same id and arguments, different `near`.**
-
-**The allowlist is what keeps the output readable.** It is a checked-in
-file under `src/testFixtures/resources/org/jebol/`. Each line pairs a
-pattern (an error id, a native's name, or the shape of the source) with
-the entry in `docs/standing.md` ("Where JEBOL differs from a real 3.22.5
-on purpose") or the decision number it is the consequence of. The four
-fixes JEBOL makes to Rebol on purpose (decision 71) are the first entries. A
-difference the allowlist names is counted, not reported. A line the
-allowlist has that no case matches anymore is reported too, so the list
-cannot go stale silently.
-
-**Shrink every difference before reporting it.** Delete values from the
-mutant, from the outside in and from both ends, as long as the two
-interpreters still disagree on the same rung. Stop when one more deletion
-would make them agree. What is reported is that smallest source, its seed
-and the mutation applied to it, and both answers. CLAUDE.md asks for this
-of a codec ("shrink the input until the smallest failing case is one
-line"), and it is what makes a difference fixable rather than just
-counted.
-
-**A probe is never thrown away.** Every shrunken difference becomes a row in
-a checked-in transcript, the same shape as `make-and-to-as-r3-answers.tsv`:
-source, R3's answer, rung. Once it is fixed, the row moves into a
-`*FromTheSourceTest`, standing on its own as CLAUDE.md requires, and the
-transcript row stays as the regression. The generator script is checked in
-under `scripts/` beside the other sweeps and follows their conventions:
-find the repository and the JDK from where the script stands, run
-`./r3-head` (never a release binary), and write the TSV that the test
-reads.
-
-**What has to be settled before the first run:**
-
-- **Answers that change from run to run.** `now`, `random`, `checksum` of
-  anything holding a time, `stats`, molded handles, ports and events, and
-  anything that prints an address are either normalised (a date becomes
-  `<date>`) or excluded by name. A list of excluded natives is checked in,
-  and each entry gives its reason.
-- **Side effects.** Each batch runs in a fresh, empty working directory
-  under `build/`, with a timeout per case. Mutants that would reach `quit`,
-  `halt`, `q`, `wait`, `call`, `browse`, `write`, `delete`, `rename`,
-  `make-dir`, `secure`, or a network scheme are dropped before they run, by
-  checking the mutant's words against that list. Network scheme means
-  `read` or `open` of a url other than a `file:` one. Never test against an
-  external site (see the memory on this).
-- **R3 crashing.** A few cases segfault a real Rebol (`make event! [[x]
-  [x]]` is one; `make-to-sweep.py` says so). The existing sweeps run one
-  process per case, which is too slow for tens of thousands of mutants.
-  Run cases in batches, each case under `try`, with one line of output per
-  case. When a process dies, rerun what is left of the batch from the case
-  after the last line written, and record the crash itself as a finding
-  for `docs/rebol-findings.md`.
-- **JEBOL's boot.** At about 54ms an interpreter, give each batch one
-  interpreter, as `SweepRunner` does. A case runs inside its own
-  `do`-of-a-copy, so a mutant that redefines a word cannot leak into the
-  next. Redefining a word from the library (`print: ...`, `+: ...`) is a
-  mutation in its own right, but it is excluded at first, because it
-  poisons the rest of the batch on both sides.
-
-**Then measure what the cases reach in the C.** Build a second
-`./r3-head` with gcov (`--coverage` on the compile; add it as an option of
-`scripts/build-r3.sh` rather than a copy of the script), run the seeds and
-the mutants through it, and list the branches of
-`rebol3-source/src/core/` that nothing reached. Those branches are the
-boundaries that per-feature boundary analysis wants, read from the C
-instead of guessed. CLAUDE.md says the same for compressors: the
-boundaries that matter are where the implementation changes what it does.
-Keep any mutant that reaches a branch nothing before it reached as a seed
-for the next round. That is coverage-guided fuzzing, the simplest version
-of it, and the uncovered list becomes the stopping rule: a round that adds
-no new branch and no new difference ends the search for that seed set.
-
-**The order:**
-
-All five rungs are built and run over the suite's seeds:
-`scripts/mutation-sweep.py`, with every difference left on them named in
-`mutation-allowlist.txt`. What was found is in `scripts/edge-cases.txt` and
-its transcript, read by a test. What is left:
-
-1. Shrinking.
-2. The corpus and the library as seeds. Each new kind of difference is either
-   fixed under the zero-bug rule or, if it is deliberate, given an allowlist
-   line that names its reason.
-3. gcov on `r3-head`, the list of unreached branches, and coverage-guided
-   seeding.
-
-**Done when** a full round over every seed set has no unexplained
-difference on any rung, every difference found is either fixed with its
-test or named in the allowlist with its reason, the transcript is checked
-in and read by a test in `allTests`, and the list of unreached C branches
-is in `docs/standing.md` beside the other measures.
-
-### 6. Make `trace` agree with R3
-
-**Before anything in JEBOL: a debugger on the reference.** The stack drift
-of decision 66 was found from about forty black-box probes on
-`./r3-head` and a reading of `Push_Func`. A watch on `DSP` across `Do_Next`'s
-operator case would have shown it in one run. Have `scripts/build-r3.sh`
-build a second `./r3-head-debug` with symbols and no optimisation, and check
-in a gdb command file under `scripts/` that runs a one-line script and prints
-`DSP`, `DSF` and the top cells at each `Do_Next`, `Push_Func` and `Do_Blk`
-exit. A probe is never thrown away, so each question it answers is checked in
-as a transcript beside the test that uses it.
-
-**Then `trace`.** For `x: 1 + 2` R3 prints the operator
-(`+ : op! [value1 value2]`), its call (`--> +`) and its result
-(`<-- + == 3`); JEBOL prints none of the three. The two also differ in how
-they space the line numbers and how they write a native. `trace/back`,
-`trace/function` and `stack` with its refinements are unchecked.
-
-**Trace startup with `--trace`.** R3 starts tracing before it runs the boot
-code. Compare `./r3-head -q --trace --do 'print 1'` with JEBOL, which
-currently prints just `1`. Include the boot calls in JEBOL's trace.
-
-### 5. Each value answers its own paths
-
-`Evaluator.writeThroughLastSegment` (cc 48) and `Evaluator.selectWith`
-(cc 38) still chain through time, bitset, error, string, gob, handle, event,
-struct, image, vector and block, and `BlockPath`, `GobPath`, `HandlePath`,
-`ImagePath`, `EventPath`, `StructPath` and `VectorPath` are statics taking the
-value as argument one. Each value should answer through `PathTarget`, as
-objects, maps, dates, pairs and tuples already do. An event's path reads the
-host's ports, which `PathTarget` does not pass, so how it gets them is settled
-first.
-
-**Tooling to fix on the way:** `PortingBacklogTest` reads R3's function list
-from source files and JEBOL's from what is a function at run time, so
-`init-schemes` -- which sets its own name to `'done` once run, in both
-interpreters -- reads as missing.
-
-### 4. A real MIDI device through `javax.sound.midi`
-
-The `midi` scheme is registered and its actor is `MidiSchemeActor`, behind
-the `MidiDevices` host port. The web and iOS have an adapter; the desktop
-starts with `NoMidiDevices`, which lists nothing. What is left is an adapter
-behind `MidiDevices` over
-`javax.sound.midi`, wired by the command line as the clipboard is. Input
-arrives on another thread and reaches the port's `awake` through the
-interpreter's postbox, as a `read` event; the C sends one for each message
-that arrives. Opening a port that is already open raises `already-open`
-rather than connecting twice (decision 71), and the adapter must keep that.
-
-### 10. WebP as an image format
-
-A real 3.22.5 has no WebP codec, so this goal improves on the C rather than
-agreeing with it, and it comes after the agreement work for that reason. Every
-browser reads and writes WebP, phones take pictures in it, and a script that
-loads a picture from the web meets it often.
-
-What it needs:
-
-1. **The codec.** `codec-image.reb` is borrowed and stays as it is, so the
-   `webp` codec -- suffix `.webp`, identified by `RIFF`, four bytes of length
-   and `WEBP` -- is registered by a file of JEBOL's own, loaded after the
-   borrowed one, decoding and encoding through `lib/image/load/as` and
-   `lib/image/save/as` with `'WEBP` like the six beside it.
-2. **The page.** Nothing beyond the page's `BrowserImages` (decision 49): `createImageBitmap`
-   reads it and `OffscreenCanvas.convertToBlob` writes it.
-3. **The desktop.** Java's own image library has no WebP, and the shipped jar
-   takes no dependency, so the desktop needs a port: VP8L, the lossless form,
-   and VP8, the lossy one, decoding first. It is byte-exact work and the rules
-   in `CLAUDE.md` for a codec apply in full -- libwebp compiled into a probe
-   before the port, the boundaries read from its C, and libwebp's own test
-   images as the corpus. Whether the desktop also encodes, and in which form,
-   is to be settled before the spec: the browser's encoder is lossy, and a
-   lossless encoder alone is a much smaller port.
-4. **Android and iOS** already do their side through the system. Android reads
-   and writes it and iOS reads it, through `image/load/as` and
-   `image/save/as`; iOS has no encoder. Only the codec of step 1 is missing
-   there.
-
-A host that cannot do one side refuses it the way a page refuses dds: a
-catchable error naming the format and the host. The spec first, as everywhere:
-the codec and each host's answer go in `spec/web.allium` and its desktop
-counterpart before any test.
-
-### 17. The system's own settings, on every platform
-
-The owner, 2026-11-17: what a user sets for the whole system is to be
-thought about for every platform at once, not for Android alone. Each
-applies to at least two of the three.
-
-- *Text size.* Android's font scale, the desktop's scaling, and a
-  browser's zoom and minimum font size.
-- *Dark mode.* Android's night mode, the desktop's dark theme, and
-  `prefers-color-scheme` in a browser.
-- *Right-to-left languages.* Android's layout direction, the desktop
-  locale's, and a page's `dir`.
-
-The 2010 GUI ignores all three today. This goal decides once what a
-script is told and what the GUI does with each:
-- how a script reads them, for which Rebol's suite and the C are searched
-  first;
-- whether the GUI follows them by itself;
-- how a change while running reaches a script, as a resize does.
-
-It belongs with the owner's later thought of one layout across every
-platform, as Flutter does layout. The layouts that scale to the screen
-(decision 79) are the first piece of that.
-
-**Done when** each setting is read on the desktop, on Android and in the
-page, a script can ask for it, and the GUI's examples follow text size and
-dark mode on all three.
-
-### 21. The camera's live preview
-
-`camera://` already works on every platform (decisions 78 and 85, the rules
-in `spec/camera.allium`). `read camera://` starts the camera and returns the
-first whole frame after it has settled, as an `image!`. An opened port keeps
-only its newest frame: each frame replaces the last, and a `read` event is
-queued only when none for the port is already waiting, so frames never pile
-up. `copy` takes the newest frame as an `image!` of its own. Recording, and
-anything beyond pictures (sound, focus, zoom, the torch), was left out.
-
-Run by hand on Linux on 2026-12-11, a 640x480 stream at 30 a second showed
-how little of the stream had been looked at:
-the window drew one frame, because a camera event is not a GUI event and
-nothing called `show-now`; every frame was turned into a picture one pixel at
-a time, about 600 MB a second of garbage; and stopping the camera ended the
-app, because the frame already queued reached a handler that read the closed
-port. Those three are fixed in the example, the guide and `Java2DSurface`.
-This goal is the rest of it: a live preview at the camera's rate, on every
-platform, without stutter, measured rather than watched. Recording is goal 26.
-
-1. *A measure first.* A test that drives a camera at a known rate -- the
-   emulated cameras CI already reads -- and counts the frames that reach the
-   screen, not the ones that reach the script. Frames drawn a second, and the
-   gap between frames, on Linux, Windows, macOS, the web and Android. Each
-   fix below is judged by it.
-2. *Each frame's cost from camera to screen.* Today a frame is copied from
-   the platform into the port, copied again by `copy`, converted again for
-   the toolkit, and the whole window repainted with every shape
-   antialiased. Find which copies can go, whether the preview can repaint
-   only its own gob, and what each platform's renderer costs for a full
-   frame (XRender's mask uploads were the hottest call on Linux).
-3. *How a script should show a stream.* Whether the image face should take
-   a camera port directly and redraw itself on each frame, so a script never
-   writes the `awake` handler, `open?` check and `show-now` the example
-   needed. The guide teaches whichever is settled.
-4. *Streaming out.* Whether "streaming" also means sending the frames
-   somewhere -- to a server, or between two apps -- is to be settled with
-   the owner before the spec.
-
-**Done when** the preview keeps the camera's rate on every platform by the
-measure in 1, and the guide shows how a script shows a stream.
-
-### 7. Dev tools
-
-JEBOL's side is 1 and 2. The rest is one executable jar taking JEBOL's jar as
-its one dependency, in a project of its own beside `devtools/`, which is the
-Gradle plugin that packages apps (decision 78). That jar is `jebol-dev.jar`,
-which has the dev server (decision 101). Goal 24 comes first and adds the
-debugger to it.
-
-**The manual and an example**
-
-1. **`--manual` prints the guide, `docs/index.html`, to standard output as text.** The file is
-   copied into the jar's resources at build time. Today it prints the usage
-   that `--help` prints.
-2. **One worked dialect with a test**, stating that DELECT matches by type in
-   any order where PARSE matches by position, and written so a rule that does
-   not match raises rather than answering false and being dropped. This is the
-   example an AI author copies.
-
-**The server an editor or an AI tool talks to**
-
-3. **The session.** JSON-RPC over stdio, one long-lived interpreter session, so
-   an editor or an AI tool starts it once and keeps talking to it.
-4. **`run`.** Evaluate a script under a scope the call declares - granted
-   services, file root, limits, nothing granted by default - and report every
-   service the script asked for, so the caller learns everything it wanted
-   rather than where it first failed.
-5. **Every dialect's schema, generated from a booted interpreter.**
-   `system/dialects` holds draw, effect and text, and each is written out with
-   a checked-in file of descriptions beside it. Written for the AI to read: the
-   types say what fits, the descriptions say what it does. The generator is a
-   test in this project in `SurfaceReportTest`'s shape.
-6. **`match`.** Where a block stopped against a dialect's grammar, built on the
-   schema.
-7. **`word`.** What a word takes and whether it is reliable here, meaning it
-   answers as the C does; the declaration parity and the runtime parity's three
-   deliberate differences are where reliable comes from.
-
-### 26. Recording from a camera
-
-Video from a camera into a file, R3 having nothing to follow:
-
-1. *What a script writes.* How a recording starts and stops -- a field in
-   `open`'s spec block, a `write` to the open port, or a scheme of its own --
-   what it records into (a file, or a binary), and whether sound comes with
-   it, which needs the microphone and its own permission on every platform.
-   Settled with the owner, then the spec.
-2. *The format.* One container and codec every platform can write: MP4 with
-   H.264 is what phones and browsers read, though which formats the
-   browser's `MediaRecorder` writes differs between browsers and is to be
-   checked in each. Whether a script may
-   choose, and what a platform that cannot write the choice answers.
-3. *Each platform's encoder.* Android's `MediaRecorder` or CameraX's
-   `VideoCapture`, macOS's `AVAssetWriter`, Windows' Media Foundation sink
-   writer, the browser's `MediaRecorder`. Linux has no encoder of its own;
-   GStreamer and FFmpeg are LGPL, so whether calling a system's copy through
-   FFM is allowed is a licensing question to settle before anything else
-   there, and the shipped jar takes no dependency.
-4. *Tests.* A recording read back: its length, size, rate and a frame's
-   pixels against what the emulated camera gave, on every platform.
-
-**Done when** a script can record a clip on every platform that has an
-encoder and gets a catchable error where none is, the guide shows it, and
-the decision that replaces 78's exclusion is written.
-
-### 12. PDF as an optional extension
-
-**The borrowed `codec-pdf.reb` stays as it is.** It reads a file into its
-objects and writes them back, which is all a real 3.22.5 does, and `load` and
-`save` answer the same with or without this goal's jars. What the codec cannot
-do is say what a document contains: its text, or what a page looks like.
-
-**An extension jar as SQLite's is (decision 63, `docs/writing-an-extension.md` section 11)**, `jebol-pdf`, built here
-over Apache PDFBox, which no script sees by name. JEBOL's own jar never names
-PDFBox.
-
-**Without the jar the commands are still there and answer none,** unlike
-SQLite's (decision 63). `pdf` in `system/modules` is already the codec's module,
-so these commands join that module and the codec stays reachable through it
-either way.
-
-R3 has no such extension, so no C decides these answers and this goal does:
-
-| Command                       | What it does                                        |
-|-------------------------------|-----------------------------------------------------|
-| `version`                     | the implementation's version                        |
-| `open` `/password`            | a handle on a document, from a file or a binary     |
-| `close`                       | releases the handle                                 |
-| `page-count`                  | how many pages                                      |
-| `read-text` `/pages`          | the document's text, or that of a range of pages    |
-| `render-page` `/dpi`          | one page as an `image!`                             |
-| `merge`                       | several documents as one binary                     |
-| `extract-pages`               | a range of pages as one binary                      |
-
-Settle this table in `spec/` before building: it is a proposal until then.
-
-**What the tests compare against.** Rebol's own six fixtures, under
-`src/tests/units/files/`, each checked by length and digest before it is trusted.
-Text is compared with what each file is known to say, read independently of
-PDFBox. A rendered page is compared by size and by chosen pixels, not byte for
-byte, because PDFBox's output depends on the JVM's rasteriser and fonts. The
-boundaries include an empty document, a damaged and a truncated file, a wrong and
-a missing password, a page number either side of the range, and a closed handle.
-
-**Done when** every command in the settled table has a standalone test, the
-codec's answers are shown not to change, and an end-to-end test runs the command
-line with and without the jars on the classpath and gets each answer.
-
-### 16. The effect dialect, ported from REBOL 2
-
-No Rebol 3 paints an effect. 3.22 builds no DRAW at all, the 2010 builds
-compiled DRAW's `effect` out, and the `FX_*` routines `host-effect.c` calls
-are not in the tree. The behaviour lived in REBOL 2's View: `box effect
-[gradient 0x1 ...]`, which `clock.r`, `diagram.r`, `effect-lab.r` and the
-other R2 programs in `corpus/sources/` use. So this is a port from R2, and
-it serves both doors in: DRAW's `effect pair pair block`, which runs a chain
-over what is already painted in that rectangle, and a gob whose content is an
-effect block. Until it lands, DRAW's `effect` refuses, as decision 72 says.
-
-1. **Find the reference before writing anything.** R2 is a closed binary,
-   and running a downloaded one is ruled out. Look for the AGG effect sources
-   in the later Saphirion and Atronix forks of R3, and check their licence
-   against JEBOL's before reading a line. Without them the authority is R2's
-   View documentation, and the claim the tests can make is "as R2's docs
-   describe", not "as the C computes". Say which, in a decision.
-2. **The 31 commands** of `dial-effect.reb`, which `host-effect.c`
-   dispatches with its defaults: per-pixel colour (invert, grayscale, luma,
-   tint, contrast, colorize, colorify, hsv, key, alphamul), two images
-   combined (add, mix, multiply, difference), geometry (flip, crop, extend,
-   rotate, reflect, tile, tile-view), the 3x3 kernels (blur, sharpen,
-   emboss, convolve), the gradients (gradient, gradcol, gradmul),
-   resampling (fit, aspect, with nearest, bilinear, bicubic and gaussian),
-   and shadow.
-3. **Written once, in the domain.** An effect works on pixels already
-   painted, which a paint instruction cannot carry. Each renderer gains two
-   primitives, read back a rectangle and put pixels back, and the domain
-   runs the chain on the pixel array, so the desktop and the browser still
-   decide nothing.
-
-**Done when** all 31 are rules with tests against the reference chosen in
-step 1, DRAW's `effect` and an effect gob both paint, and the renderer
-comparison covers an effect.
-
-### 20. An architecture review in CI
-
-The owner, 2026-11-24: further stages that review a change's design and can
-reject a build that every test passed. The rules already exist, in CLAUDE.md
-and `docs/decisions.md`; they move into a skill the stage runs over the
-change, and a rejection is a failure like any other.
+  thread. A native that is running, such as WAIT or a long sort, pauses when it
+  returns.
