@@ -532,6 +532,19 @@ there is none (`scripts/setup-machine.sh`), checks that the root build takes
 shuts down itself: `TheCoreBootsOnArtTest` unless a class is named. The IDE half
 is by hand; the report ends with it.
 
+## scripts/check-vscode-extension.sh
+
+    scripts/check-vscode-extension.sh path-to-vscode/code
+
+Checks that VS Code debugs REBOL with the extension JEBOL's distribution carries.
+Download VS Code's archive from code.visualstudio.com, unpack it, and give the
+path of the program `code` in the folder it makes. The script installs the
+extension with VS Code's own command, then debugs a script with F5, an app from
+a `launch.json` and an app that is already running, and prints a line for each
+thing it checked. It takes about half a minute, shows no window, and gives VS
+Code a profile of its own, so it changes nothing in yours. Port 4711 must be
+free. What it runs inside VS Code is `scripts/vscode-check/driver.js`.
+
 ## scripts/make-device-host-certificate.sh
 
 Makes the root and the leaf the Android end-to-end suite's TLS server on the
