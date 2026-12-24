@@ -2,7 +2,6 @@ package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.CarriedArchives;
-import org.jebol.application.Interpreter;
 import org.jebol.testing.RunsOn;
 import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
@@ -16,9 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ArchivesWithoutLzmaFromTheSourceTest {
 
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     private static String withArchive(String name, String source) {

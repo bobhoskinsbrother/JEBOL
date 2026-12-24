@@ -1,7 +1,6 @@
 package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.application.PlatformUnderTest;
 import org.jebol.domain.eval.natives.LimitUsageNative;
 import org.jebol.domain.host.JvmDigests;
@@ -18,9 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LimitUsageFromTheSourceTest {
 
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     private static final String TRUE = "#(true)";

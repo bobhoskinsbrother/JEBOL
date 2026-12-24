@@ -11,9 +11,7 @@ class UnknownRefinementIsRefusedFromTheSourceTest {
 
     private static String errorIdFrom(String source) {
         String asking = "e: try [" + source + "] either error? e [e/id] ['no-error]";
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(asking);
-        return interpreter.display(interpreter.run(asking));
+        return AnInterpreter.displayCase(asking);
     }
 
     @Test

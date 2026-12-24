@@ -1,7 +1,6 @@
 package org.jebol.domain.value;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.testing.RunsOn;
 import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
@@ -13,9 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class HandleFromTheSourceTest {
 
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     private static String readTheErrorIdFrom(String source) {

@@ -25,9 +25,7 @@ import static org.jebol.testing.TestTarget.DESKTOP_WINDOWS;
 class InterpreterStateFromTheSourceTest {
 
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     private static String readTheErrorIdFrom(String source) {

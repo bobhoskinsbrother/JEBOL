@@ -1,8 +1,8 @@
 package org.jebol.domain.eval;
 
-import org.jebol.application.InterpreterForManyCases;
+import org.jebol.application.AnInterpreter;
+import org.jebol.domain.value.Molder;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -10,11 +10,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class WhatParseWalksFromTheSourceTest {
 
-    @RegisterExtension
-    static final InterpreterForManyCases CASES = new InterpreterForManyCases();
-
     private static String answerTo(String source) {
-        return CASES.moldAll(source);
+        return Molder.moldAll(AnInterpreter.evaluateCase(source));
     }
 
     @ParameterizedTest(name = "{0} is {1}")

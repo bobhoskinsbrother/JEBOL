@@ -1,11 +1,15 @@
 package org.jebol.application;
 
 import org.jebol.domain.host.OutputPort;
-import org.jebol.domain.value.Molder;
-import org.junit.jupiter.api.extension.AfterAllCallback;
-import org.junit.jupiter.api.extension.ExtensionContext;
+import org.jebol.domain.value.Value;
 
-public final class InterpreterForManyCases implements AfterAllCallback {
+import java.util.regex.Pattern;
+
+public final class InterpreterForManyCases {
+
+    private static final Pattern CHANGES_MORE_THAN_WORDS = Pattern.compile(
+            "protect|system/|secure|random|import|module|export|scheme|codec|trace|echo|recycle|evoke|limit-usage"
+                    + "|set-env|change-dir|halt|quit|hidden|(?<![\\w-])(cd|lib|sys|open|stats)(?![\\w-])");
 
     private static final String FORGET_WORDS = """
             do bind [
@@ -19,6 +23,11 @@ public final class InterpreterForManyCases implements AfterAllCallback {
             ] system/contexts/lib
             """;
 
+    private static final String TEST_CLASS_ENDING = "Test";
+
+    private static String sharingTestClass = "";
+    private static InterpreterForManyCases sharedByTestClass;
+
     private final OutputPort output;
     private Interpreter shared;
 
@@ -30,6 +39,25 @@ public final class InterpreterForManyCases implements AfterAllCallback {
         this.output = output;
     }
 
+    static synchronized InterpreterForManyCases sharedByCallingTestClass() {
+        String calling = callingTestClass();
+        if (!calling.equals(sharingTestClass)) {
+            sharingTestClass = calling;
+            sharedByTestClass = new InterpreterForManyCases();
+        }
+        return sharedByTestClass;
+    }
+
+    private static String callingTestClass() {
+        for (StackTraceElement frame : new Throwable().getStackTrace()) {
+            String outermost = frame.getClassName().split("\\$", 2)[0];
+            if (outermost.endsWith(TEST_CLASS_ENDING)) {
+                return outermost;
+            }
+        }
+        throw new IllegalStateException("only a test class shares an interpreter between its cases");
+    }
+
     public String display(String source) {
         Interpreter interpreter = chooseInterpreter(source);
         String shown = interpreter.display(runCase(interpreter, source));
@@ -37,30 +65,21 @@ public final class InterpreterForManyCases implements AfterAllCallback {
         return shown;
     }
 
-    public String moldAll(String source) {
+    public Value evaluate(String source) {
         Interpreter interpreter = chooseInterpreter(source);
-        String molded = Molder.moldAll(runCase(interpreter, source).value());
+        Value value = runCase(interpreter, source).value();
         forgetCase(interpreter);
-        return molded;
-    }
-
-    @Override
-    public void afterAll(ExtensionContext testClass) {
-        shared = null;
+        return value;
     }
 
     private Interpreter chooseInterpreter(String source) {
-        if (locksWhatLaterCasesUse(source)) {
+        if (CHANGES_MORE_THAN_WORDS.matcher(source).find()) {
             return AnInterpreter.createWithOutput(output);
         }
         if (shared == null) {
             shared = AnInterpreter.createWithOutput(output);
         }
         return shared;
-    }
-
-    private static boolean locksWhatLaterCasesUse(String source) {
-        return source.contains("protect");
     }
 
     private static ScriptOutcome runCase(Interpreter interpreter, String source) {

@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SetOverAnObjectFromTheSourceTest {
 
     private static String answerTo(String source) {
-        return Molder.mold(AnInterpreter.create().run(source).value());
+        return Molder.mold(AnInterpreter.evaluateCase(source));
     }
 
     @ParameterizedTest(name = "set/some of [1 2 3] with {0} leaves {1}")

@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WhatEachOutputNativeDeclaresTest {
 
     private String answerTo(String source) {
-        return Molder.moldFlat(AnInterpreter.create().run(source).value());
+        return Molder.moldFlat(AnInterpreter.evaluateCase(source));
     }
 
     private String argumentsOfTheErrorFrom(String source) {

@@ -1,7 +1,6 @@
 package org.jebol.domain.eval.actions;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.natives.*;
 import org.jebol.domain.eval.ports.Ports;
@@ -29,8 +28,7 @@ class WhatEachSeriesActionDeclaresTest {
     private final GrantedServices granted = new GrantedServices();
 
     private String ran(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     Stream<Arguments> eachNameAndItsRefinements() {

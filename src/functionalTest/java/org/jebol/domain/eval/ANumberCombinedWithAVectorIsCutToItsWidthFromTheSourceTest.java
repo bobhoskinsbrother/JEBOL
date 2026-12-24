@@ -11,13 +11,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ANumberCombinedWithAVectorIsCutToItsWidthFromTheSourceTest {
 
     private static String answerTo(String source) {
-        return Molder.form(AnInterpreter.create().run(String.format("""
+        return Molder.form(AnInterpreter.evaluateCase(String.format("""
                 set/any 'result try [%s]
                 either error? :result [
                     mold/all/flat reduce [result/id :result/arg1]
                 ] [
                     mold/all/flat :result
-                ]""", source)).value());
+                ]""", source)));
     }
 
     @ParameterizedTest(name = "{0} | gives {1}")

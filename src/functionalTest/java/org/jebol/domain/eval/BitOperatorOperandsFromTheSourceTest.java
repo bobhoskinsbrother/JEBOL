@@ -1,10 +1,9 @@
 package org.jebol.domain.eval;
 
-import org.jebol.application.InterpreterForManyCases;
+import org.jebol.application.AnInterpreter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -16,9 +15,6 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class BitOperatorOperandsFromTheSourceTest {
-
-    @RegisterExtension
-    static final InterpreterForManyCases CASES = new InterpreterForManyCases();
 
     private static final String A_WHOLE_NUMBER = "12";
     private static final String ANOTHER_WHOLE_NUMBER = "10";
@@ -53,7 +49,7 @@ class BitOperatorOperandsFromTheSourceTest {
     private static String outcomeOf(String operator, String left, String right) {
         String asked = "e: try [" + operator + " (" + left + ") (" + right + ")] "
                 + "either error? e [rejoin [{!} e/id]] [mold e]";
-        String answered = CASES.display(asked);
+        String answered = AnInterpreter.displayCase(asked);
         return answered.startsWith("\"") && answered.endsWith("\"")
                 ? answered.substring(1, answered.length() - 1)
                 : answered;
@@ -363,7 +359,7 @@ class BitOperatorOperandsFromTheSourceTest {
 
         private static String readTheDatatypeAnsweredFor(String left, String right) {
             String asked = "mold type? and~ (" + left + ") (" + right + ")";
-            return CASES.display(asked).replace("\"", "");
+            return AnInterpreter.displayCase(asked).replace("\"", "");
         }
 
         static Stream<Arguments> listEveryPairThatWorks() {
@@ -427,7 +423,7 @@ class BitOperatorOperandsFromTheSourceTest {
         private static String combineThenRead(String left, String right, String read) {
             String asked = "left: (" + left + ") right: (" + right + ") "
                     + "and~ left right mold " + read;
-            return CASES.display(asked).replace("\"", "");
+            return AnInterpreter.displayCase(asked).replace("\"", "");
         }
 
         @Test
@@ -485,7 +481,7 @@ class BitOperatorOperandsFromTheSourceTest {
         }
 
         private static String moldOf(String source) {
-            return CASES.display("mold (" + source + ")").replace("\"", "");
+            return AnInterpreter.displayCase("mold (" + source + ")").replace("\"", "");
         }
     }
 
@@ -496,7 +492,7 @@ class BitOperatorOperandsFromTheSourceTest {
         @ParameterizedTest(name = "{0} is {1}")
         @MethodSource("listTheDegenerateOnes")
         void answerAsOrdinaryOperandsDo(String source, String expected) {
-            assertThat(CASES.display(source))
+            assertThat(AnInterpreter.displayCase(source))
                     .as(source)
                     .isEqualTo(expected);
         }
@@ -539,7 +535,7 @@ class BitOperatorOperandsFromTheSourceTest {
     class EverySpellingAnswersTheSame {
 
         private static String answerTo(String source) {
-            return CASES.display(source);
+            return AnInterpreter.displayCase(source);
         }
 
         @ParameterizedTest(name = "{0}")

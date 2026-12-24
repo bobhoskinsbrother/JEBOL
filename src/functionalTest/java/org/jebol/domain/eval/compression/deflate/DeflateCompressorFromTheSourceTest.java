@@ -1,8 +1,7 @@
 package org.jebol.domain.eval.compression.deflate;
 
-import org.jebol.application.HexBytes;
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
+import org.jebol.application.HexBytes;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -191,9 +190,7 @@ class DeflateCompressorFromTheSourceTest {
     class ThroughTheInterpreter {
 
         private String answerTo(String source) {
-            Interpreter interpreter = AnInterpreter.create();
-            interpreter.defineNewWordsIn(source);
-            return interpreter.display(interpreter.run(source));
+            return AnInterpreter.displayCase(source);
         }
 
         @ParameterizedTest(name = "{0}")

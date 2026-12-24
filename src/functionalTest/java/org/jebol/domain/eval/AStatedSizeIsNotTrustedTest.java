@@ -1,7 +1,6 @@
 package org.jebol.domain.eval;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,9 +16,7 @@ class AStatedSizeIsNotTrustedTest {
             """;
 
     private static String run(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     private static String errorFrom(String source) {

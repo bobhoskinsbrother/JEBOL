@@ -1,7 +1,6 @@
 package org.jebol.domain.parse;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -11,8 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ParseBacksUpOnlyToTheAlternativeFromTheSourceTest {
 
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     @Nested

@@ -1,7 +1,6 @@
 package org.jebol.domain.eval.natives;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.domain.eval.actions.TrimAction;
 import org.jebol.domain.value.DefaultNative;
 import org.jebol.domain.value.Molder;
@@ -24,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WhatEachStringNativeDeclaresTest {
 
     private String answerTo(String source) {
-        return Molder.moldFlat(AnInterpreter.create().run(source).value());
+        return Molder.moldFlat(AnInterpreter.evaluateCase(source));
     }
 
     private String errorIdOf(String source) {

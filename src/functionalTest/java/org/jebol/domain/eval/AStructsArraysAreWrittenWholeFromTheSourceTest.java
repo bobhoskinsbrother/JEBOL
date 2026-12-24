@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AStructsArraysAreWrittenWholeFromTheSourceTest {
 
     private static String answerTo(String source) {
-        return Molder.form(AnInterpreter.create().run("mold/all/flat do [" + source + "]").value());
+        return Molder.form(AnInterpreter.evaluateCase("mold/all/flat do [" + source + "]"));
     }
 
     @ParameterizedTest(name = "{0} is {1}")

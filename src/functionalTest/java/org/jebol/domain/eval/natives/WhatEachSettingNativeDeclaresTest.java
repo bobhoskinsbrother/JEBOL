@@ -1,10 +1,9 @@
 package org.jebol.domain.eval.natives;
 
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.domain.eval.BootDeclarations;
-import org.jebol.domain.eval.ports.CryptPort;
 import org.jebol.domain.eval.actions.*;
+import org.jebol.domain.eval.ports.CryptPort;
 import org.jebol.domain.value.*;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -41,8 +40,7 @@ class WhatEachSettingNativeDeclaresTest {
     }
 
     private String ran(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     private Set<Datatype> whatSetTakes() {

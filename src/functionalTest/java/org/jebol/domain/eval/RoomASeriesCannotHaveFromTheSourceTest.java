@@ -3,7 +3,6 @@ package org.jebol.domain.eval;
 import org.jebol.application.AnInterpreter;
 import org.jebol.testing.RunsOn;
 import org.jebol.testing.TestTarget;
-import org.jebol.application.Interpreter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -19,9 +18,7 @@ class RoomASeriesCannotHaveFromTheSourceTest {
     private static final String A_COUNT_NO_HEAP_CAN_SERVE = "2000000000";
 
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     private static String failureOf(String source) {

@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class NamingTheBitsOfASetFromTheSourceTest {
 
     private static String answerTo(String source) {
-        return Molder.mold(AnInterpreter.create().run(source).value());
+        return Molder.mold(AnInterpreter.evaluateCase(source));
     }
 
     private static String errorFrom(String source) {

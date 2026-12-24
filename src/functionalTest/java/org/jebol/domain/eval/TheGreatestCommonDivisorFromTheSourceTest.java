@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TheGreatestCommonDivisorFromTheSourceTest {
 
     private static String answerTo(String source) {
-        return Molder.mold(AnInterpreter.create().run(source).value());
+        return Molder.mold(AnInterpreter.evaluateCase(source));
     }
 
     @ParameterizedTest(name = "{0} is {1}")

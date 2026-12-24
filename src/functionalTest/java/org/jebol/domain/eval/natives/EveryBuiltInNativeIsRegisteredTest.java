@@ -1,19 +1,18 @@
 package org.jebol.domain.eval.natives;
 
 import com.tngtech.archunit.core.domain.JavaClass;
-import org.jebol.domain.value.Lists;
-import org.jebol.testing.RunsOn;
-import org.jebol.testing.TestTarget;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
 import org.jebol.domain.eval.actions.AddAction;
 import org.jebol.domain.host.DigestPort;
 import org.jebol.domain.host.JvmDigests;
 import org.jebol.domain.value.Catalogue;
 import org.jebol.domain.value.Datatype;
 import org.jebol.domain.value.DefaultNative;
+import org.jebol.domain.value.Lists;
+import org.jebol.testing.RunsOn;
+import org.jebol.testing.TestTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -21,11 +20,7 @@ import java.io.File;
 import java.lang.reflect.Constructor;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -116,9 +111,7 @@ class EveryBuiltInNativeIsRegisteredTest {
     private String whatTheInterpreterKnows(List<String> names) {
         String asked = "collect [foreach name [" + String.join(" ", names)
                 + "] [unless any [value? name find system/catalog/natives name] [keep mold name]]]";
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(asked);
-        return interpreter.display(interpreter.run(asked));
+        return AnInterpreter.displayCase(asked);
     }
 
     @Test

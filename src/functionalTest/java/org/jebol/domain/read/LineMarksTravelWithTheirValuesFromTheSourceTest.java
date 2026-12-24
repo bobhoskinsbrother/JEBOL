@@ -30,9 +30,7 @@ class LineMarksTravelWithTheirValuesFromTheSourceTest {
     private static final String FALSE = "#(false)";
 
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return AnInterpreter.displayCase(source);
     }
 
     private static String answerWithFilesUnder(Path root, String source) {
