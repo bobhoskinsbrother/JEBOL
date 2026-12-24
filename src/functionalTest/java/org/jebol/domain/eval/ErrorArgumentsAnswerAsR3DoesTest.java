@@ -24,7 +24,6 @@ class ErrorArgumentsAnswerAsR3DoesTest {
         List<RefusalsRecordedFromR3.Refusal> refusals = RECORDED.thoseTheCoreAnswers();
         assertThat(RECORDED.all()).hasSize(RECORDED_CASES);
         assertThat(refusals).hasSize(RECORDED_CASES - CASES_IN_OPTIONAL_PARTS);
-        return refusals.stream().map(refusal -> DynamicTest.dynamicTest(refusal.source(),
-                () -> assertThat(RECORDED.answerTo(refusal.source())).isEqualTo(refusal.answer())));
+        return RECORDED.judgeEach(refusals);
     }
 }

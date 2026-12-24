@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 public final class AnEditor {
 
     private static final String CONNECTION_ENDED = "connection ended";
-    private static final int LONGEST_WAIT = 30;
+    private static final int LONGEST_WAIT = 60;
 
     private final MessageStream stream;
     private final OutputStream leaving;

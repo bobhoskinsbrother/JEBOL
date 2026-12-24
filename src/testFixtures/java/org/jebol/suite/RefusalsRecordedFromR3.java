@@ -1,19 +1,20 @@
 package org.jebol.suite;
 
-import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
-import org.jebol.domain.host.OutputPort;
+import org.jebol.application.InterpreterForManyCases;
 import org.jebol.domain.value.Lists;
+import org.junit.jupiter.api.DynamicTest;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 public enum RefusalsRecordedFromR3 {
 
@@ -84,19 +85,13 @@ public enum RefusalsRecordedFromR3 {
                 .collect(Lists.snapshot());
     }
 
-    public List<String> answerTo(String source) {
-        List<String> lines = new ArrayList<>();
-        StringBuilder pending = new StringBuilder();
-        OutputPort output = text -> {
-            pending.append(text);
-            int newline;
-            while ((newline = pending.indexOf("\n")) >= 0) {
-                lines.add(pending.substring(0, newline));
-                pending.delete(0, newline + 1);
-            }
-        };
-        Interpreter interpreter = AnInterpreter.createWithOutput(output);
-        interpreter.run(String.format(probe, source));
-        return lines;
+    public Stream<DynamicTest> judgeEach(List<Refusal> refusals) {
+        StringBuilder printed = new StringBuilder();
+        InterpreterForManyCases cases = new InterpreterForManyCases(printed::append);
+        return refusals.stream().map(refusal -> DynamicTest.dynamicTest(refusal.source(), () -> {
+            printed.setLength(0);
+            cases.display(String.format(probe, refusal.source()));
+            assertThat(printed.toString()).isEqualTo(String.join("\n", refusal.answer()) + "\n");
+        }));
     }
 }

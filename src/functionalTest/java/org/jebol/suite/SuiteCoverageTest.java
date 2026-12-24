@@ -3,6 +3,7 @@ package org.jebol.suite;
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.CarriedFixtures;
 import org.jebol.application.Interpreter;
+import org.jebol.application.TextFiles;
 import org.jebol.domain.read.TranscodeResult;
 import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.BeforeAll;
@@ -24,12 +25,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class SuiteCoverageTest {
 
-    @BeforeAll
-    static void bootOneInterpreterFirst() {
-        AnInterpreter.create();
-    }
-
     private static final Path SUITE = CarriedFixtures.directory("rebol-suite");
+
+    private static List<Coverage> coverage;
+
+    @BeforeAll
+    static void readSuiteOnce() {
+        coverage = readCoverage(AnInterpreter.create());
+    }
 
     private record Coverage(String file, int assertionsInSource, int assertionsRead, String note) {
 
@@ -38,14 +41,14 @@ class SuiteCoverageTest {
         }
     }
 
-    private static List<Coverage> coverage() {
+    private static List<Coverage> readCoverage(Interpreter reader) {
         List<Coverage> found = new ArrayList<>();
         try (Stream<Path> files = Files.list(SUITE)) {
             for (Path path : files.filter(p -> p.toString().endsWith(".r3"))
                     .sorted(Comparator.comparing(Path::toString)).collect(Lists.snapshot())) {
-                String source = org.jebol.application.TextFiles.read(path, StandardCharsets.UTF_8);
+                String source = TextFiles.read(path, StandardCharsets.UTF_8);
                 long written = countTheAssertionsWrittenIn(source);
-                found.add(coverageOf(path, (int) written, source));
+                found.add(coverageOf(reader, path, (int) written, source));
             }
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
@@ -100,10 +103,9 @@ class SuiteCoverageTest {
         return kept.toString();
     }
 
-    private static Coverage coverageOf(Path path, int written, String source) {
+    private static Coverage coverageOf(Interpreter reader, Path path, int written, String source) {
         String name = path.getFileName().toString();
         try {
-            Interpreter reader = AnInterpreter.create();
             TranscodeResult loaded = reader.read(source);
             String note = loaded.succeeded() ? "read" : findTheFirstLineThatWillNotRead(reader, source);
             return new Coverage(name, written, SuiteFile.read(path).assertions().size(), note);
@@ -134,7 +136,7 @@ class SuiteCoverageTest {
     @Test
     @DisplayName("every suite file is read to the end")
     void readsEveryFileToTheEnd() {
-        List<String> short_ = coverage().stream()
+        List<String> short_ = coverage.stream()
                 .filter(entry -> !entry.note().startsWith("read"))
                 .map(entry -> String.format("  %-26s reaches %4d of %4d   %s", entry.file(), entry.assertionsRead(), entry.assertionsInSource(), entry.note())).collect(Lists.snapshot());
 
@@ -153,7 +155,7 @@ class SuiteCoverageTest {
     @Test
     @DisplayName("every assertion a file writes is one the harness runs")
     void runsEveryAssertionWritten() {
-        List<String> lost = coverage().stream()
+        List<String> lost = coverage.stream()
                 .filter(entry -> entry.missed() > 0)
                 .map(entry -> String.format("  %-26s reaches %4d of %4d", entry.file(), entry.assertionsRead(), entry.assertionsInSource())).collect(Lists.snapshot());
 
@@ -169,9 +171,9 @@ class SuiteCoverageTest {
     @Test
     @DisplayName("what the reader still cannot take in, as a countable backlog")
     void recordsTheRemainingBacklog() {
-        int written = coverage().stream().mapToInt(Coverage::assertionsInSource).sum();
-        int read = coverage().stream().mapToInt(Coverage::assertionsRead).sum();
-        List<Coverage> incomplete = coverage().stream()
+        int written = coverage.stream().mapToInt(Coverage::assertionsInSource).sum();
+        int read = coverage.stream().mapToInt(Coverage::assertionsRead).sum();
+        List<Coverage> incomplete = coverage.stream()
                 .filter(entry -> entry.missed() > 0).collect(Lists.snapshot());
 
         System.out.printf("%nreader reaches %d of %d assertions (%d%%)%n",

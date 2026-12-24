@@ -1,10 +1,10 @@
 package org.jebol.domain.eval;
 
-import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
+import org.jebol.application.InterpreterForManyCases;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -13,10 +13,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class MakeAndToFromTheSourceTest {
 
+    @RegisterExtension
+    static final InterpreterForManyCases CASES = new InterpreterForManyCases();
+
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        String shown = interpreter.display(interpreter.run(source));
+        String shown = CASES.display(source);
         boolean quoted = shown.length() >= 2
                 && ((shown.charAt(0) == '"' && shown.endsWith("\""))
                         || (shown.charAt(0) == '{' && shown.endsWith("}")));

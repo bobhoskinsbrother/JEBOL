@@ -1,10 +1,10 @@
 package org.jebol.domain.eval;
 
-import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
+import org.jebol.application.InterpreterForManyCases;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -16,6 +16,9 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class BitOperatorOperandsFromTheSourceTest {
+
+    @RegisterExtension
+    static final InterpreterForManyCases CASES = new InterpreterForManyCases();
 
     private static final String A_WHOLE_NUMBER = "12";
     private static final String ANOTHER_WHOLE_NUMBER = "10";
@@ -50,9 +53,7 @@ class BitOperatorOperandsFromTheSourceTest {
     private static String outcomeOf(String operator, String left, String right) {
         String asked = "e: try [" + operator + " (" + left + ") (" + right + ")] "
                 + "either error? e [rejoin [{!} e/id]] [mold e]";
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(asked);
-        String answered = interpreter.display(interpreter.run(asked));
+        String answered = CASES.display(asked);
         return answered.startsWith("\"") && answered.endsWith("\"")
                 ? answered.substring(1, answered.length() - 1)
                 : answered;
@@ -362,10 +363,7 @@ class BitOperatorOperandsFromTheSourceTest {
 
         private static String readTheDatatypeAnsweredFor(String left, String right) {
             String asked = "mold type? and~ (" + left + ") (" + right + ")";
-            Interpreter interpreter = AnInterpreter.create();
-            interpreter.defineNewWordsIn(asked);
-            String shown = interpreter.display(interpreter.run(asked));
-            return shown.replace("\"", "");
+            return CASES.display(asked).replace("\"", "");
         }
 
         static Stream<Arguments> listEveryPairThatWorks() {
@@ -429,9 +427,7 @@ class BitOperatorOperandsFromTheSourceTest {
         private static String combineThenRead(String left, String right, String read) {
             String asked = "left: (" + left + ") right: (" + right + ") "
                     + "and~ left right mold " + read;
-            Interpreter interpreter = AnInterpreter.create();
-            interpreter.defineNewWordsIn(asked);
-            return interpreter.display(interpreter.run(asked)).replace("\"", "");
+            return CASES.display(asked).replace("\"", "");
         }
 
         @Test
@@ -489,10 +485,7 @@ class BitOperatorOperandsFromTheSourceTest {
         }
 
         private static String moldOf(String source) {
-            String asked = "mold (" + source + ")";
-            Interpreter interpreter = AnInterpreter.create();
-            interpreter.defineNewWordsIn(asked);
-            return interpreter.display(interpreter.run(asked)).replace("\"", "");
+            return CASES.display("mold (" + source + ")").replace("\"", "");
         }
     }
 
@@ -503,9 +496,7 @@ class BitOperatorOperandsFromTheSourceTest {
         @ParameterizedTest(name = "{0} is {1}")
         @MethodSource("listTheDegenerateOnes")
         void answerAsOrdinaryOperandsDo(String source, String expected) {
-            Interpreter interpreter = AnInterpreter.create();
-            interpreter.defineNewWordsIn(source);
-            assertThat(interpreter.display(interpreter.run(source)))
+            assertThat(CASES.display(source))
                     .as(source)
                     .isEqualTo(expected);
         }
@@ -548,9 +539,7 @@ class BitOperatorOperandsFromTheSourceTest {
     class EverySpellingAnswersTheSame {
 
         private static String answerTo(String source) {
-            Interpreter interpreter = AnInterpreter.create();
-            interpreter.defineNewWordsIn(source);
-            return interpreter.display(interpreter.run(source));
+            return CASES.display(source);
         }
 
         @ParameterizedTest(name = "{0}")

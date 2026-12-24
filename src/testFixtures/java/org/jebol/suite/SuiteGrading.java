@@ -84,6 +84,14 @@ final class SuiteGrading {
     }
 
     static List<String> failingOnRebolToo() {
+        return TheRebolFailuresReadOncePerProcess.NAMES;
+    }
+
+    private static final class TheRebolFailuresReadOncePerProcess {
+        static final List<String> NAMES = readRebolFailures();
+    }
+
+    private static List<String> readRebolFailures() {
         List<String> failing = new ArrayList<>(linesOf(FAILS_ON_REBOL_TOO));
         failing.addAll(linesOf(isOnWindows() ? THE_OTHER_ARM : THE_WINDOWS_ARM));
         return List.copyOf(failing);
