@@ -529,6 +529,16 @@ final class TheApp {
         }
     }
 
+    void waitUntilProcessRuns(Duration patience) {
+        long givenUpAt = System.nanoTime() + patience.toNanos();
+        while (!isProcessAlive()) {
+            if (System.nanoTime() > givenUpAt) {
+                throw new AssertionError("Android did not start " + packageName + " in " + patience);
+            }
+            pause();
+        }
+    }
+
     void fireScheduledJob(String name) {
         shell("cmd jobscheduler run -f " + packageName + " " + (name.hashCode() & Integer.MAX_VALUE));
     }

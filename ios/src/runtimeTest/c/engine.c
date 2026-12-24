@@ -699,7 +699,7 @@ int main(int argc, char **argv) {
         "with no script running the alarm's script runs on its own, and a one-off alarm leaves the schedule");
     submit(33, "write %ring.reb {write %rang.txt {rang}} alarm 'ring [in 1 minutes] %ring.reb "
         "heard: none system/ports/event/awake: func [event] [heard: event true] "
-        "print {listening} wait [system/ports/event 30] reduce [heard/type heard/data attempt [read/string %rang.txt]]");
+        "print {listening} wait [system/ports/event 30] reduce [to word! heard/type heard/data attempt [read/string %rang.txt]]");
     await_printed(&seen, 33, "listening");
     require(jebol_engine_fire(JEBOL_FIRING_ALARM, "ring", 4), "an alarm firing is accepted while a script waits");
     await_finished(&seen, 33);

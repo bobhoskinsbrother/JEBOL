@@ -149,6 +149,7 @@ fun Test.runsTheTestsIn(suite: SourceSet, resultsName: Provider<String>) {
     jvmArgs("-Xss2m")
     takesForksFromMemoryLeft()
     keepsTemporaryFilesOnDisk()
+    findsBrowserDriversWithoutWaitingForTheNetwork()
     systemProperty("java.awt.headless", "true")
     val jqwikDatabase = layout.buildDirectory.file("jqwik-database")
     jvmArgumentProviders.add(PlacesOnThisMachine(jqwikDatabase.map { listOf("-Djqwik.database=${it.asFile.path}") }))
@@ -177,7 +178,7 @@ tasks.register<Test>("functionalTests") {
 
 dependencies {
     add(endToEndTest.implementationConfigurationName, testFixtures(project(":web")))
-    add(endToEndTest.implementationConfigurationName, "org.seleniumhq.selenium:selenium-java:4.27.0")
+    add(endToEndTest.implementationConfigurationName, SELENIUM)
 }
 
 tasks.register<Test>("endToEndTests") {

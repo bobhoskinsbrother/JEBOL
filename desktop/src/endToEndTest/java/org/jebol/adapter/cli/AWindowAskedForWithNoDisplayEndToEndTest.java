@@ -124,6 +124,6 @@ class AWindowAskedForWithNoDisplayEndToEndTest {
                 "b b 3 true",
                 "9.9.9.255 9.9.9.255 9.9.9.255 9.9.9.255",
                 "1.2.3.255",
-                "out-of-range cannot-use");
+                "out-of-range invalid-path");
     }
 }

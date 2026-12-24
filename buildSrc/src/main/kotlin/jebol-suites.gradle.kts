@@ -14,7 +14,7 @@ val testLibraries = listOf(
     "net.jqwik:jqwik:1.9.2",
     "org.assertj:assertj-core:3.26.3",
     "com.tngtech.archunit:archunit-junit5:1.4.1",
-    "org.seleniumhq.selenium:selenium-java:4.27.0",
+    SELENIUM,
 )
 
 val core = rootProject

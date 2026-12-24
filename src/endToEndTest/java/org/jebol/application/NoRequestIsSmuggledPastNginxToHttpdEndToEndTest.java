@@ -14,8 +14,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.net.DatagramSocket;
-import java.net.InetSocketAddress;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,8 +32,6 @@ class NoRequestIsSmuggledPastNginxToHttpdEndToEndTest {
 
     private static final String SMUGGLED = "GET /smuggled.html HTTP/1.1\r\nHost: here\r\n\r\n";
     private static final String VICTIMS = "GET /victim.html HTTP/1.1\r\nHost: here\r\nConnection: close\r\n\r\n";
-    private static final String AN_ADDRESS_NOTHING_IS_SENT_TO = "192.0.2.1";
-    private static final int ANY_PORT = 9;
 
     private final StringBuffer printed = new StringBuffer();
 
@@ -45,10 +44,13 @@ class NoRequestIsSmuggledPastNginxToHttpdEndToEndTest {
     }
 
     private static String findAddressOfThisMachine() throws IOException {
-        try (DatagramSocket unsent = new DatagramSocket()) {
-            unsent.connect(new InetSocketAddress(AN_ADDRESS_NOTHING_IS_SENT_TO, ANY_PORT));
-            return unsent.getLocalAddress().getHostAddress();
-        }
+        return NetworkInterface.networkInterfaces()
+                .flatMap(NetworkInterface::inetAddresses)
+                .filter(Inet4Address.class::isInstance)
+                .filter(address -> !address.isLoopbackAddress())
+                .map(InetAddress::getHostAddress)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("this machine has no address but its loopback one"));
     }
 
     @BeforeEach
