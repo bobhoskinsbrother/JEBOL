@@ -36,6 +36,8 @@ public final class DevServer implements AutoCloseable {
     private static final String TOP = "/";
     private static final String CHANGES = "/jebol-dev/changes";
     private static final String START = "start=";
+    private static final String EDITOR = "/jebol-dev/editor";
+    private static final String PAGE = "page=";
     private static final byte[] LISTENING = ": listening\n\n".getBytes(StandardCharsets.UTF_8);
     private static final String PAGE_CONTENT = "text/html; charset=utf-8";
     private static final String UNKNOWN_CONTENT = "application/octet-stream";
@@ -82,7 +84,13 @@ public final class DevServer implements AutoCloseable {
     }
 
     static DevServer servePage(Path folder, Path site, int port) throws IOException {
-        return start(ServedFolder.packagedFor("web", folder), watched -> Optional.of(DevSite.at(site, watched)), port);
+        return servePage(folder, site, Optional.empty(), port);
+    }
+
+    static DevServer servePage(Path folder, Path site, Optional<EditorsPages> editorsPages, int port)
+            throws IOException {
+        return start(ServedFolder.packagedFor("web", folder),
+                watched -> Optional.of(DevSite.at(site, watched, editorsPages)), port);
     }
 
     static DevServer servePhone(Path folder, int port) throws IOException {
@@ -122,6 +130,10 @@ public final class DevServer implements AutoCloseable {
 
     private Optional<OpenPages> pages() {
         return elsewhere.flatMap(ServedApp::pages);
+    }
+
+    private Optional<EditorsPages> editorsPages() {
+        return elsewhere.flatMap(ServedApp::editorsPages);
     }
 
     void allowPhonesPort(int port) {
@@ -211,6 +223,8 @@ public final class DevServer implements AutoCloseable {
         try (exchange) {
             if (!isFromThisMachinesOwn(exchange.getRequestHeaders())) {
                 refuse(exchange, 403, "this server is for this machine alone");
+            } else if (editorsPages().isPresent() && exchange.getRequestURI().getPath().equals(EDITOR)) {
+                connectToEditor(exchange, editorsPages().get());
             } else if (!READING.contains(exchange.getRequestMethod())) {
                 exchange.getResponseHeaders().set("Allow", String.join(", ", "GET", "HEAD"));
                 refuse(exchange, 405, "this server only hands files over");
@@ -223,16 +237,54 @@ public final class DevServer implements AutoCloseable {
     }
 
     private static void tellOfChanges(HttpExchange exchange, OpenPages pages) throws IOException {
+        String start = readQuery(exchange, START);
+        streamEvents(exchange, page -> pages.tell(start, page));
+    }
+
+    private static String readQuery(HttpExchange exchange, String name) {
         String asked = Optional.ofNullable(exchange.getRequestURI().getQuery()).orElse("");
+        return asked.startsWith(name) ? asked.substring(name.length()) : asked;
+    }
+
+    private interface WritesEvents {
+
+        void writeTo(OutputStream page) throws IOException, InterruptedException;
+    }
+
+    private static void streamEvents(HttpExchange exchange, WritesEvents events) throws IOException {
         exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
         exchange.sendResponseHeaders(200, 0);
         try (OutputStream page = exchange.getResponseBody()) {
             page.write(LISTENING);
             page.flush();
-            pages.tell(asked.startsWith(START) ? asked.substring(START.length()) : asked, page);
+            events.writeTo(page);
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    private static void connectToEditor(HttpExchange exchange, EditorsPages pages) throws IOException {
+        String page = readQuery(exchange, PAGE);
+        if (exchange.getRequestMethod().equals("GET") && pages.awaits(page)) {
+            streamEvents(exchange, stream -> pages.tell(page, stream));
+        } else if (exchange.getRequestMethod().equals("POST")) {
+            hearPage(exchange, pages, page);
+        } else {
+            refuse(exchange, 404, "no such page is open");
+        }
+    }
+
+    private static void hearPage(HttpExchange exchange, EditorsPages pages, String page) throws IOException {
+        String said = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        try {
+            if (pages.hear(page, said)) {
+                exchange.sendResponseHeaders(204, -1);
+            } else {
+                refuse(exchange, 404, "no such page is open");
+            }
+        } catch (IllegalArgumentException unread) {
+            refuse(exchange, 400, unread.getMessage());
         }
     }
 

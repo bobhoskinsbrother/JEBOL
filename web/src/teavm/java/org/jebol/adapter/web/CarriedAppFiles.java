@@ -6,8 +6,10 @@ import org.teavm.jso.core.JSArrayReader;
 import org.teavm.jso.core.JSString;
 import org.teavm.jso.typedarrays.Int8Array;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 final class CarriedAppFiles {
 
@@ -23,9 +25,14 @@ final class CarriedAppFiles {
         return ListedFiles.of(names, name -> BrowserStore.asBytes(readContents(name)));
     }
 
+    static Optional<String> readText(String name) {
+        return Optional.ofNullable(readContents(name))
+                .map(contents -> new String(BrowserStore.asBytes(contents), StandardCharsets.UTF_8));
+    }
+
     @JSBody(script = "return Array.from(jebolAppFiles.keys());")
     private static native JSArrayReader<JSString> listNames();
 
-    @JSBody(params = "name", script = "return jebolAppFiles.get(name);")
+    @JSBody(params = "name", script = "return jebolAppFiles.get(name) || null;")
     private static native Int8Array readContents(String name);
 }

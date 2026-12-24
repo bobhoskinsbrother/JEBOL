@@ -1,7 +1,5 @@
 package org.jebol.dev;
 
-import org.jebol.debug.Debugger;
-import org.jebol.debug.SourceFiles;
 import org.jebol.debug.dap.OneEditorAtATime;
 
 import java.io.IOException;
@@ -27,11 +25,9 @@ final class DebugPort implements AutoCloseable {
         this.say = say;
     }
 
-    static DebugPort open(int port, Debugger debugger, SourceFiles files, DevSession app, Consumer<String> say)
-            throws IOException {
+    static DebugPort open(int port, OneEditorAtATime editors, Consumer<String> say) throws IOException {
         DebugPort opened = new DebugPort(
-                new ServerSocket(port, WAITING_TO_CONNECT, InetAddress.getByAddress(LOOPBACK)),
-                new OneEditorAtATime(debugger, files, new AppRunHere(app), say), say);
+                new ServerSocket(port, WAITING_TO_CONNECT, InetAddress.getByAddress(LOOPBACK)), editors, say);
         Thread.ofPlatform().daemon().name("jebol-debug-port").start(opened::acceptEditors);
         return opened;
     }
@@ -58,19 +54,6 @@ final class DebugPort implements AutoCloseable {
     public void close() throws IOException {
         listening.close();
         editors.close();
-    }
-
-    private record AppRunHere(DevSession session) implements OneEditorAtATime.RunningApp {
-
-        @Override
-        public void startAgain() {
-            session.startAgain();
-        }
-
-        @Override
-        public void end() {
-            session.stop();
-        }
     }
 
     private record SocketLine(Socket socket) implements OneEditorAtATime.Line {

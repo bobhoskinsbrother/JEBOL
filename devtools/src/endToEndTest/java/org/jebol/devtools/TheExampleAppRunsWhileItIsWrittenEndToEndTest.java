@@ -3,6 +3,7 @@ package org.jebol.devtools;
 import org.jebol.adapter.web.AnOperatorAtThePage;
 import org.jebol.adapter.web.PageBrowsers;
 import org.jebol.adapter.web.TheSuitesPageBrowsers;
+import org.jebol.debug.dap.AnEditor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -11,6 +12,8 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.net.InetAddress;
+import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -55,6 +58,41 @@ class TheExampleAppRunsWhileItIsWrittenEndToEndTest {
                     print "edited"
                     """);
             operator.waitUntilOutputContains("edited");
+        }
+
+        app.stopAndSeeThatNothingIsLeft();
+    }
+
+    @Test
+    @DisplayName("runApp --web --debug-port lets an editor here stop the app on its page, in its other files too, and keeps the breakpoint over a save")
+    void isDebuggedOnItsPage() throws Exception {
+        String part = app.directory().resolve("part.reb").toString();
+        app.save("part.reb", "REBOL []\ndouble: func [n] [\n    n * 2\n]\n");
+        app.save("main.reb", "REBOL []\ndo %part.reb\nprint [{doubled} double 4]\n");
+        app.run("--web", "--debug-port", "0");
+        String address = app.waitForLine(line -> line.startsWith("http://127.0.0.1:"));
+        String debugging = app.waitForLine(line -> line.startsWith("Debugging at 127.0.0.1:"));
+        int port = Integer.parseInt(debugging.substring(debugging.lastIndexOf(':') + 1, debugging.length() - 1));
+
+        try (Socket connection = new Socket(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}), port)) {
+            AnEditor editor = new AnEditor(connection.getInputStream(), connection.getOutputStream());
+            editor.initialize();
+            editor.attach();
+            assertThat(editor.setBreakpoints(part, 3)).isEqualTo("3");
+            editor.ask("configurationDone");
+            try (AnOperatorAtThePage operator =
+                         new AnOperatorAtThePage(browsers, "chrome", address).opensThePage()) {
+                assertThat(editor.awaitStop()).isEqualTo("breakpoint double:3 main.reb:3");
+                assertThat(editor.findPathOfNewestCall()).isEqualTo(part);
+                editor.evaluate("n: 21");
+                editor.ask("continue");
+                operator.waitUntilOutputContains("doubled 42");
+
+                app.save("main.reb", "REBOL []\ndo %part.reb\nprint [{doubled} double 5]\n");
+                assertThat(editor.awaitStop()).isEqualTo("breakpoint double:3 main.reb:3");
+                editor.ask("continue");
+                operator.waitUntilOutputContains("doubled 10");
+            }
         }
 
         app.stopAndSeeThatNothingIsLeft();

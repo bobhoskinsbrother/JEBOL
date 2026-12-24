@@ -47,6 +47,10 @@ entity Session {
     is_evaluating: Boolean
 }
 
+entity Page {
+    run: debug/DebuggedRun?
+}
+
 ------------------------------------------------------------
 -- Starting and attaching
 ------------------------------------------------------------
@@ -83,6 +87,53 @@ rule AttachingLeavesTheAppRunning {
     requires: session.transport = port
 
     ensures: session.status = ready
+}
+
+-- An app on a page in the browser itself is debugged through a port of this machine
+-- too. The page asks the dev tools for the editor's messages, and its own script
+-- takes them: one at a time while it is held, and every so often between two values
+-- while it runs. A page loaded while an editor is connected has its breakpoints
+-- before the script starts.
+rule APageStartsWithTheEditorsBreakpoints {
+    when: PageLoaded(page, session)
+
+    ensures:
+        if session.status = ready:
+            BreakpointsGivenToPage(page, session)
+        ScriptStartedOnPage(page)
+}
+
+-- A save loads the page again, which ends the debugger in it. The editor is
+-- not disconnected: a run that was held has gone on, what it had asked and was
+-- not answered is refused, and its breakpoints stand in the next page, moved where
+-- the file has changed.
+rule AnEditorOutlivesThePageItDebugs {
+    when: PageLost(page, session)
+    requires: session.status = ready
+
+    ensures:
+        session.status = ready
+        EditorToldRunWentOn(session)
+        UnansweredRequestsRefused(session)
+}
+
+-- While no page is open there is nothing to stop, to look at or to go on with, and
+-- each is refused. Breakpoints can be set, for the page that is opened next.
+rule WithoutAPageOnlyBreakpointsAreTaken {
+    when: QuestionAskedOfRun(session)
+    requires: not is_any_page_open(session)
+
+    ensures: RequestRefused(session)
+}
+
+-- The page opened last is the one debugged. One opened before it runs on as if no
+-- editor were there.
+rule ThePageOpenedLastIsDebugged {
+    when: AnotherPageOpened(before, after, session)
+
+    ensures:
+        debug/DebuggerLetGo(before.run)
+        BreakpointsGivenToPage(after, session)
 }
 
 -- A script started by the editor ends the session when it ends, and the editor is
@@ -294,6 +345,7 @@ surface TheEditor {
         EvaluationAsked(session, source, evaluated_for)
         GoingOnOrPauseAsked(session)
         SessionLeft(session, asks_to_end)
+        QuestionAskedOfRun(session)
         StartedByEditor()
         ConnectionMade(origin, is_another_connected)
         ConnectionMadeOnPhone(user_of_other_end, is_another_connected)
@@ -312,4 +364,13 @@ surface TheDebuggedApp {
         ScriptEnded(session, status)
         ValueShown(session, item)
         PlaceShown(session, file)
+}
+
+surface ThePageOfTheApp {
+    facing page: Page
+
+    provides:
+        PageLoaded(page, session)
+        PageLost(page, session)
+        AnotherPageOpened(before, after, session)
 }

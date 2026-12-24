@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 
-final class MessageStream {
+public final class MessageStream implements EditorsLine {
 
     private static final String LENGTH = "content-length";
     private static final String TYPE = "content-type";
@@ -20,10 +20,9 @@ final class MessageStream {
 
     private final InputStream arriving;
     private final OutputStream leaving;
-    private int sent;
     private boolean isBroken;
 
-    MessageStream(InputStream arriving, OutputStream leaving) {
+    public MessageStream(InputStream arriving, OutputStream leaving) {
         this.arriving = new BufferedInputStream(arriving);
         this.leaving = leaving;
     }
@@ -94,12 +93,12 @@ final class MessageStream {
         return Optional.of(line.toString(StandardCharsets.UTF_8).strip());
     }
 
-    synchronized void send(Message message) {
+    @Override
+    public synchronized void send(String message) {
         if (isBroken) {
             return;
         }
-        sent++;
-        byte[] body = message.with("seq", sent).write().getBytes(StandardCharsets.UTF_8);
+        byte[] body = message.getBytes(StandardCharsets.UTF_8);
         ByteArrayOutputStream framed = new ByteArrayOutputStream();
         framed.writeBytes(("Content-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         framed.writeBytes(body);

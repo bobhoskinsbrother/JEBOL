@@ -28,12 +28,24 @@ public final class OneEditorAtATime implements AutoCloseable {
 
     private final Debugger debugger;
     private final SourceFiles files;
+    private final Optional<RunElsewhere> elsewhere;
     private final RunningApp app;
     private final Consumer<String> say;
     private Optional<Connection> current = Optional.empty();
     private boolean isClosed;
 
     public OneEditorAtATime(Debugger debugger, SourceFiles files, RunningApp app, Consumer<String> say) {
+        this(debugger, files, Optional.empty(), app, say);
+    }
+
+    public OneEditorAtATime(Debugger debugger, SourceFiles files, RunElsewhere elsewhere, RunningApp app,
+                            Consumer<String> say) {
+        this(debugger, files, Optional.of(elsewhere), app, say);
+    }
+
+    private OneEditorAtATime(Debugger debugger, SourceFiles files, Optional<RunElsewhere> elsewhere, RunningApp app,
+                             Consumer<String> say) {
+        this.elsewhere = elsewhere;
         this.debugger = debugger;
         this.files = files;
         this.app = app;
@@ -88,18 +100,20 @@ public final class OneEditorAtATime implements AutoCloseable {
     private final class Connection implements DebuggedApp {
 
         private final Line line;
+        private final MessageStream messages;
         private final DapSession session;
         private final Thread serving = new Thread(this::serve, "jebol-debugged-by-editor");
 
         private Connection(Line line) throws IOException {
             this.line = line;
-            session = new DapSession(line.arriving(), line.leaving(), debugger, files, this);
+            messages = new MessageStream(line.arriving(), line.leaving());
+            session = new DapSession(messages, debugger, files, this, elsewhere);
             serving.setDaemon(true);
         }
 
         private void serve() {
             try (line) {
-                session.serve();
+                session.serve(messages);
             } catch (IOException lost) {
                 tellLost(lost);
             } finally {

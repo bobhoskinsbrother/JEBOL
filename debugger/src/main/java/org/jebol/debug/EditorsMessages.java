@@ -1,0 +1,8 @@
+package org.jebol.debug;
+
+public interface EditorsMessages {
+
+    void awaitNext() throws InterruptedException;
+
+    void takeArrived();
+}

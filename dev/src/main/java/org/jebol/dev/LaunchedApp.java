@@ -6,6 +6,7 @@ import org.jebol.debug.dap.DapSession;
 import org.jebol.debug.dap.DapSession.Printed;
 import org.jebol.debug.dap.DebuggedApp;
 import org.jebol.debug.dap.Launch;
+import org.jebol.debug.dap.MessageStream;
 import org.jebol.debug.dap.PrintedText;
 
 import java.io.IOException;
@@ -24,6 +25,7 @@ final class LaunchedApp implements DebuggedApp, AutoCloseable {
     }
 
     private final Debugger debugger;
+    private final MessageStream messages;
     private final DapSession session;
     private final PrintStream out;
     private final PrintStream errors;
@@ -32,13 +34,14 @@ final class LaunchedApp implements DebuggedApp, AutoCloseable {
     LaunchedApp(InputStream arriving, OutputStream leaving) {
         FilesOnThisMachine files = new FilesOnThisMachine(this::findServed);
         debugger = new Debugger(files);
-        session = new DapSession(arriving, leaving, debugger, files, this);
+        messages = new MessageStream(arriving, leaving);
+        session = new DapSession(messages, debugger, files, this);
         out = PrintedText.showTo(text -> session.print(Printed.BY_SCRIPT, text));
         errors = PrintedText.showTo(text -> session.print(Printed.AS_ERROR, text));
     }
 
     void serveEditor() throws IOException {
-        session.serve();
+        session.serve(messages);
     }
 
     PrintStream out() {

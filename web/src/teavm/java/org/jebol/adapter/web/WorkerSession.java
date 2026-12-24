@@ -10,6 +10,7 @@ import org.jebol.application.Interpreter;
 import org.jebol.application.LayeredFiles;
 import org.jebol.application.MemoryFiles;
 import org.jebol.application.OneSurfaceScreen;
+import org.jebol.application.ScriptOutcome;
 import org.jebol.application.ThreadPause;
 import org.jebol.application.WebExtensionProvider;
 import org.jebol.domain.host.DeclaredApp;
@@ -31,6 +32,7 @@ import java.util.ServiceLoader;
 
 final class WorkerSession implements PageViewer {
 
+    private static final String TOP_OF_FILES = "/";
     private static final String PICK_FOLDER = "/picked/";
 
     private final PickedFiles files;
@@ -41,14 +43,17 @@ final class WorkerSession implements PageViewer {
     private final PageCamera camera;
     private final OneSurfaceScreen screen;
     private final Interpreter interpreter;
+    private final Optional<PageDebugger> debugger;
     private final HistoryMessage history = new HistoryMessage();
     private final TextMeasurement measuredAsDrawn = new BrowserTextMeasurement();
     private final WebConsole console = new WebConsole();
     private Optional<ScriptHandOver> waitingForScript = Optional.empty();
+    private Optional<String> nameOfApp = Optional.empty();
     private Optional<Fired> firingToHear = Optional.empty();
     private boolean pageHasSpoken;
 
-    WorkerSession(SiteExtensions allowed) {
+    WorkerSession(SiteExtensions allowed, Optional<PageDebugger> debugger) {
+        this.debugger = debugger;
         WorkerRoundTrip page = new WorkerRoundTrip();
         files = new PickedFiles(new LayeredFiles(new MemoryFiles(BrowserStore.openForPage()),
                 CarriedAppFiles.fetchedByWorker()), PICK_FOLDER, page);
@@ -74,8 +79,10 @@ final class WorkerSession implements PageViewer {
                 .withLocation(location)
                 .withCamera(camera);
         screen = PageScreen.showTo(this, ports.carriedFiles());
+        Bounds bounds = addSiteExtensions(new ShippedPageBounds().bounds(), allowed);
         interpreter = Interpreter.createOn(ports.withScreen(screen), this::relayPrinted,
-                addSiteExtensions(new ShippedPageBounds().bounds(), allowed));
+                debugger.map(PageDebugger::breakpointWord).map(bounds::add).orElse(bounds));
+        debugger.ifPresent(watching -> watching.watch(interpreter));
     }
 
     private static Bounds addSiteExtensions(Bounds bounds, SiteExtensions allowed) {
@@ -94,12 +101,24 @@ final class WorkerSession implements PageViewer {
         while (true) {
             String source = awaitScript().await();
             hearHandedFiring();
-            say("finished", interpreter.display(interpreter.run(source)));
+            say("finished", interpreter.display(run(source)));
         }
     }
 
-    void handOverApp(String source, String colour, String look) {
+    private ScriptOutcome run(String source) {
+        Optional<String> name = nameOfApp;
+        nameOfApp = Optional.empty();
+        return name.map(app -> interpreter.runScript(source, TOP_OF_FILES + app))
+                .orElseGet(() -> interpreter.run(source));
+    }
+
+    void hearEditor(String message) {
+        debugger.ifPresent(listening -> listening.take(message));
+    }
+
+    void handOverApp(String source, String name, String colour, String look) {
         interpreter.declareApp(DeclaredApp.fromWritten(colour, look));
+        nameOfApp = Optional.of(name);
         handOver(source);
     }
 

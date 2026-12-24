@@ -12,7 +12,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -32,6 +31,7 @@ public final class Debugger {
     private static final String WORD_HELP = "Stops the script here when a debugger is attached.";
 
     private final SourceFiles files;
+    private final Optional<EditorsMessages> heardOnScriptsThread;
     private volatile Optional<Listener> listener = Optional.empty();
     private volatile Map<String, Map<Integer, Breakpoint>> breakpoints = Map.of();
     private volatile ErrorStops errorStops = ErrorStops.NONE;
@@ -41,12 +41,33 @@ public final class Debugger {
     private boolean stopsAtStart;
 
     public Debugger(SourceFiles files) {
+        this(files, Optional.empty());
+    }
+
+    public Debugger(SourceFiles files, EditorsMessages heardOnScriptsThread) {
+        this(files, Optional.of(heardOnScriptsThread));
+    }
+
+    private Debugger(SourceFiles files, Optional<EditorsMessages> heardOnScriptsThread) {
         this.files = files;
+        this.heardOnScriptsThread = heardOnScriptsThread;
+    }
+
+    Optional<EditorsMessages> heardOnScriptsThread() {
+        return heardOnScriptsThread;
     }
 
     public void watch(Interpreter interpreter) {
         List<StandingBreakpoint> moved = placeAgain();
         startWatching(interpreter);
+        tellMoved(moved);
+    }
+
+    public void placeBreakpointsAgain() {
+        tellMoved(placeAgain());
+    }
+
+    private void tellMoved(List<StandingBreakpoint> moved) {
         listener.ifPresent(told -> moved.forEach(told::moved));
     }
 
@@ -142,8 +163,8 @@ public final class Debugger {
         return underway.isPresent() && underway.get().goOn(step);
     }
 
-    public <T> CompletableFuture<T> ask(Function<PausedRun, T> question) {
-        return underway.map(run -> run.ask(question)).orElseGet(() -> CompletableFuture.failedFuture(
+    public <T> void ask(Function<PausedRun, T> question, Answer<T> answer) {
+        underway.ifPresentOrElse(run -> run.ask(question, answer), () -> answer.refused(
                 new IllegalStateException("no script is being run")));
     }
 

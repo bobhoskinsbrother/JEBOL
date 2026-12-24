@@ -150,12 +150,12 @@ class AnEditorDebugsAScriptTest {
     void connect() throws IOException {
         Wire wire = Wire.connect();
         Socket jebols = wire.jebols();
-        session = new DapSession(
-                jebols.getInputStream(), jebols.getOutputStream(), debugger, new FilesInFolder(), app);
+        MessageStream messages = new MessageStream(jebols.getInputStream(), jebols.getOutputStream());
+        session = new DapSession(messages, debugger, new FilesInFolder(), app);
         editor = wire.editor();
         served = CompletableFuture.runAsync(() -> {
             try (jebols) {
-                session.serve();
+                session.serve(messages);
             } catch (IOException notAnEditor) {
                 throw new IllegalStateException(notAnEditor);
             }

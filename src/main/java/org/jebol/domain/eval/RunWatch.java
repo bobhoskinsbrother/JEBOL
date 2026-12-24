@@ -25,6 +25,7 @@ final class RunWatch {
     }
 
     void beforeValue(BlockStorage running, int position) {
+        watcher.listen();
         if (isHeld || running.lineAt(position) <= 0) {
             return;
         }

@@ -1,5 +1,6 @@
 package org.jebol.debug.dap;
 
+import org.jebol.debug.Answer;
 import org.jebol.debug.Breakpoint;
 import org.jebol.debug.Debugger;
 import org.jebol.debug.ErrorStops;
@@ -14,8 +15,6 @@ import org.jebol.domain.eval.watch.WordScope;
 import org.jebol.domain.value.Lists;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -42,38 +41,57 @@ public final class DapSession implements Debugger.Listener {
     private static final String EVERY_ERROR = "every";
     private static final String NO_CODE_FROM_LINE = "there is no code on this line or below it";
 
-    private final MessageStream stream;
+    private final EditorsLine line;
     private final Debugger debugger;
     private final SourceFiles files;
     private final DebuggedApp app;
+    private final Optional<RunElsewhere> elsewhere;
     private final ShownValues shown = new ShownValues();
+    private int sent;
     private int firstLine = 1;
     private boolean runsUndebugged;
     private boolean hasApp;
     private boolean asksToEnd;
     private volatile boolean hasLeft;
 
-    public DapSession(InputStream arriving, OutputStream leaving, Debugger debugger, SourceFiles files,
-                      DebuggedApp app) {
-        this.stream = new MessageStream(arriving, leaving);
+    public DapSession(EditorsLine line, Debugger debugger, SourceFiles files, DebuggedApp app) {
+        this(line, debugger, files, app, Optional.empty());
+    }
+
+    DapSession(EditorsLine line, Debugger debugger, SourceFiles files, DebuggedApp app,
+               Optional<RunElsewhere> elsewhere) {
+        this.line = line;
         this.debugger = debugger;
         this.files = files;
         this.app = app;
+        this.elsewhere = elsewhere;
     }
 
-    public void serve() throws IOException {
+    public void take(String message) {
+        answer(Message.read(message));
+        if (hasLeft) {
+            end();
+        }
+    }
+
+    public void serve(MessageStream arriving) throws IOException {
         try {
-            Optional<Message> request = stream.read();
+            Optional<Message> request = arriving.read();
             while (request.isPresent()) {
                 answer(request.get());
-                request = hasLeft ? Optional.empty() : stream.read();
+                request = hasLeft ? Optional.empty() : arriving.read();
             }
         } finally {
-            if (asksToEnd || app.endsWithItsEditor()) {
-                app.end();
-            }
-            debugger.letGo();
+            end();
         }
+    }
+
+    public void end() {
+        if (asksToEnd || app.endsWithItsEditor()) {
+            app.end();
+        }
+        elsewhere.ifPresent(run -> run.leave(asksToEnd));
+        debugger.letGo();
     }
 
     public boolean hasLeft() {
@@ -127,15 +145,22 @@ public final class DapSession implements Debugger.Listener {
     }
 
     private void sendEvent(String name, Message body) {
-        stream.send(Message.empty().with("type", "event").with("event", name).with("body", body));
+        send(Message.empty().with("type", "event").with("event", name).with("body", body));
+    }
+
+    void send(Message message) {
+        synchronized (line) {
+            sent++;
+            line.send(message.with("seq", sent).write());
+        }
     }
 
     private void respond(Message request, Message body) {
-        stream.send(answerTo(request).with("success", true).with("body", body));
+        send(answerTo(request).with("success", true).with("body", body));
     }
 
-    private void refuse(Message request, String why) {
-        stream.send(answerTo(request)
+    void refuse(Message request, String why) {
+        send(answerTo(request)
                 .with("success", false)
                 .with("message", why)
                 .with("body", Message.empty().with("error", Message.empty()
@@ -158,33 +183,41 @@ public final class DapSession implements Debugger.Listener {
         if (!request.text("type").equals(Optional.of("request"))) {
             return;
         }
-        Message asked = request.part("arguments");
         try {
-            switch (nameCommand(request)) {
-                case "initialize" -> initialize(request, asked);
-                case "launch" -> launch(request, asked);
-                case "attach" -> attach(request);
-                case "setBreakpoints" -> respond(request, setBreakpoints(asked));
-                case "setExceptionBreakpoints" -> stopAtErrors(request, asked.texts("filters"));
-                case "configurationDone" -> begin(request);
-                case "threads" -> respond(request, Message.empty().with("threads", List.of(
-                        Message.empty().with("id", THE_ONLY_THREAD).with("name", "script"))));
-                case "stackTrace" -> answerWhileStopped(request, run -> describeCalls(run, asked));
-                case "scopes" -> answerWhileStopped(request, run -> describeScopes(findCall(run, asked)));
-                case "variables" -> answerWhileStopped(request, run -> listParts(asked));
-                case "setVariable" -> answerWhileStopped(request, run -> setPart(asked));
-                case "evaluate" -> evaluate(request, asked);
-                case "continue" -> goOn(request, Optional.empty(), Message.empty().with("allThreadsContinued", true));
-                case "next" -> goOn(request, Optional.of(Step.OVER), Message.empty());
-                case "stepIn" -> goOn(request, Optional.of(Step.INTO), Message.empty());
-                case "stepOut" -> goOn(request, Optional.of(Step.OUT), Message.empty());
-                case "pause" -> pause(request);
-                case "restart" -> startAgain(request);
-                case "disconnect" -> leave(request, asked);
-                default -> refuse(request, "JEBOL's debugger has no " + nameCommand(request));
+            if (elsewhere.isPresent() && RunElsewhere.isAskedOfRun(nameCommand(request))) {
+                elsewhere.get().ask(request);
+            } else {
+                answerHere(request, request.part("arguments"));
+                elsewhere.ifPresent(run -> run.wasAnsweredHere(this, request));
             }
         } catch (IllegalArgumentException refused) {
             refuse(request, refused.getMessage());
+        }
+    }
+
+    private void answerHere(Message request, Message asked) {
+        switch (nameCommand(request)) {
+            case "initialize" -> initialize(request, asked);
+            case "launch" -> launch(request, asked);
+            case "attach" -> attach(request);
+            case "setBreakpoints" -> respond(request, setBreakpoints(asked));
+            case "setExceptionBreakpoints" -> stopAtErrors(request, asked.texts("filters"));
+            case "configurationDone" -> begin(request);
+            case "threads" -> respond(request, Message.empty().with("threads", List.of(
+                    Message.empty().with("id", THE_ONLY_THREAD).with("name", "script"))));
+            case "stackTrace" -> answerWhileStopped(request, run -> describeCalls(run, asked));
+            case "scopes" -> answerWhileStopped(request, run -> describeScopes(findCall(run, asked)));
+            case "variables" -> answerWhileStopped(request, run -> listParts(asked));
+            case "setVariable" -> answerWhileStopped(request, run -> setPart(asked));
+            case "evaluate" -> evaluate(request, asked);
+            case "continue" -> goOn(request, Optional.empty(), Message.empty().with("allThreadsContinued", true));
+            case "next" -> goOn(request, Optional.of(Step.OVER), Message.empty());
+            case "stepIn" -> goOn(request, Optional.of(Step.INTO), Message.empty());
+            case "stepOut" -> goOn(request, Optional.of(Step.OUT), Message.empty());
+            case "pause" -> pause(request);
+            case "restart" -> startAgain(request);
+            case "disconnect" -> leave(request, asked);
+            default -> refuse(request, "JEBOL's debugger has no " + nameCommand(request));
         }
     }
 
@@ -240,7 +273,7 @@ public final class DapSession implements Debugger.Listener {
         if (!hasApp) {
             throw new IllegalArgumentException("nothing to debug: use launch or attach first");
         }
-        synchronized (stream) {
+        synchronized (line) {
             if (!runsUndebugged) {
                 debugger.attach(this);
             }
@@ -372,19 +405,23 @@ public final class DapSession implements Debugger.Listener {
     }
 
     private void answerWhileStopped(Message request, Function<PausedRun, Message> question) {
-        debugger.ask(question).whenComplete((body, failure) -> {
-            if (failure == null) {
+        debugger.ask(question, new Answer<>() {
+            @Override
+            public void gave(Message body) {
                 respond(request, body);
-            } else {
-                refuse(request, failure instanceof IllegalArgumentException || failure instanceof IllegalStateException
-                        ? failure.getMessage()
+            }
+
+            @Override
+            public void refused(Throwable why) {
+                refuse(request, why instanceof IllegalArgumentException || why instanceof IllegalStateException
+                        ? why.getMessage()
                         : "the script has ended");
             }
         });
     }
 
     private void goOn(Message request, Optional<Step> step, Message body) {
-        synchronized (stream) {
+        synchronized (line) {
             if (debugger.goOn(step)) {
                 respond(request, body);
             } else {

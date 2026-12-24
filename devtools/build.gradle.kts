@@ -13,6 +13,7 @@ dependencies {
     "endToEndTestImplementation"(testFixtures(project(":web")))
     "endToEndTestImplementation"(project(":desktop"))
     "endToEndTestImplementation"(testFixtures(project(":desktop")))
+    "endToEndTestImplementation"(testFixtures(project(":debugger")))
 }
 
 val androidPackagingTest = sourceSets.create("androidPackagingTest") {
