@@ -3,25 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JEBOL</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="guide.css">
+<title>JEBOL · JEBOL</title>
+<link rel="stylesheet" href="assets/material.css">
+<link rel="stylesheet" href="assets/pages.css">
 </head>
 <body>
-
-<header class="top">
-  <a class="brand" href="index.html">JEBOL</a>
-  <a href="index.html">Guide</a>
-  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
-</header>
-
-<div class="layout">
-
-<nav class="pages"></nav>
 
 <main>
 
@@ -53,11 +39,11 @@ build\install\jebol\bin\jebol.bat</pre>
 <pre class="language-rebol">&gt;&gt; 2 + 3 * 4
 == 20</pre>
 
-<p><a href="running.html">Running scripts</a> has the rest, and <a href="builds.html">Jars and builds</a> the other ways to build it.</p>
+<p><a href="start/running.html">Running scripts</a> has the rest, and <a href="builds/index.html">Jars and builds</a> the other ways to build it.</p>
 
 <h2 id="language">The language</h2>
 
-<p><a href="language.html"><strong>The REBOL language</strong></a> is a guide for people who already program: values, evaluation, series, functions, PARSE, dialects, files and modules, the common mistakes, and <a href="language.html#differences">where JEBOL differs from Oldes' Rebol</a>.</p>
+<p><a href="language/index.html"><strong>The REBOL language</strong></a> is a guide for people who already program: values, evaluation, series, functions, PARSE, dialects, files and modules, the common mistakes, and <a href="language/index.html#differences">where JEBOL differs from Oldes' Rebol</a>.</p>
 
 <p>REBOL has literal syntax for many datatypes:</p>
 
@@ -73,22 +59,59 @@ parse "a,b,c" [some [skip opt ","]]   ; true</pre>
 
 <p>At the console, <code>help word</code> prints a word's usage and <code>source word</code> its definition.</p>
 
-<h2 id="guide">The rest of the guide</h2>
+<h2 id="guide">The guide</h2>
 
-<table>
-<tr><td><a href="interfaces.html">User interfaces</a></td><td>windows, layouts, drawing, touch, navigation and dialogs</td></tr>
-<tr><td><a href="device.html">Device services</a></td><td>background work, notifications, location and the camera</td></tr>
-<tr><td><a href="access.html">What a script can access</a></td><td>files, the network and SECURE, on each platform</td></tr>
-<tr><td><a href="apps.html">Packaging an app</a></td><td>one folder of scripts as an app on each platform, or a service</td></tr>
-<tr><td><a href="java.html">Embedding JEBOL</a></td><td>running scripts inside a Java program</td></tr>
-<tr><td><a href="builds.html">Jars and builds</a></td><td>the two jars, adding an extension, and running a service</td></tr>
-<tr><td><a href="compressors.html">Optional compressors</a></td><td>Brotli, LZMA, LZ4, LZAV, LZW and Crush</td></tr>
-<tr><td><a href="extensions/index.html">Extensions</a></td><td>databases, compression, vector drawing and more, imported by name</td></tr>
-</table>
+<h3 id="start">Start</h3>
+
+<ul class="cards">
+<li><a href="start/running.html"><strong>Running scripts</strong>the console, scripts, folders, switches, and a server</a></li>
+<li><a href="start/access.html"><strong>What a script can access</strong>files, the network and SECURE, on each platform</a></li>
+<li><a href="start/security.html"><strong>Security</strong>who is trusted, what JEBOL protects, and what stays your job</a></li>
+</ul>
+
+<h3 id="the-language">The language</h3>
+
+<ul class="cards">
+<li><a href="language/index.html"><strong>The REBOL language</strong>a guide for people who already program</a></li>
+<li><a href="language/index.html#differences"><strong>Differences from Oldes’ Rebol</strong>different results, what is added and what is missing</a></li>
+</ul>
+
+<h3 id="apps">Writing apps</h3>
+
+<ul class="cards">
+<li><a href="apps/interfaces.html"><strong>User interfaces</strong>windows, layouts, drawing, touch, navigation and dialogs</a></li>
+<li><a href="apps/device.html"><strong>Device services</strong>background work, notifications, location and the camera</a></li>
+<li><a href="apps/reloading.html"><strong>Reloading as you write</strong>see a change in the running app when you save</a></li>
+<li><a href="apps/packaging.html"><strong>Packaging an app</strong>one folder of scripts as an app on each platform, or a service</a></li>
+</ul>
+
+<h3 id="debugging">Debugging</h3>
+
+<ul class="cards">
+<li><a href="debugging/index.html"><strong>Debugging</strong>breakpoints, stepping, values and tracing, on every platform</a></li>
+<li><a href="debugging/intellij.html"><strong>In IntelliJ</strong>setting it up in JetBrains’ editors</a></li>
+<li><a href="debugging/vscode.html"><strong>In VS Code</strong>installing the extension</a></li>
+<li><a href="debugging/llm.html"><strong>With an LLM</strong>letting an assistant drive the debugger</a></li>
+</ul>
+
+<h3 id="in-java">In Java</h3>
+
+<ul class="cards">
+<li><a href="java/embedding.html"><strong>Embedding JEBOL</strong>running scripts inside a Java program</a></li>
+<li><a href="java/writing-an-extension.html"><strong>Writing an extension</strong>adding your own words, written in Java</a></li>
+</ul>
+
+<h3 id="builds">Builds and extensions</h3>
+
+<ul class="cards">
+<li><a href="builds/index.html"><strong>Jars and builds</strong>the two jars, adding an extension, and running a service</a></li>
+<li><a href="builds/compressors.html"><strong>Optional compressors</strong>Brotli, LZMA, LZ4, LZAV, LZW and Crush</a></li>
+<li><a href="extensions/index.html"><strong>Extensions</strong>databases, compression, vector drawing and more, imported by name</a></li>
+</ul>
 
 <h2 id="status">Status</h2>
 
-<p>Rebol's own test suite passes, except where real Rebol 3.22.5 fails too and the few places JEBOL differs on purpose; <code>docs/standing.md</code> lists them. Every Rebol 3 datatype is implemented. Running out of memory raises a <code>no-memory</code> error. Not yet written: worked examples, and a reference of every word.</p>
+<p>Rebol's own test suite passes, except where real Rebol 3.22.5 fails too and the few places JEBOL differs on purpose; <a href="https://bobhoskinsbrother.github.io/JEBOL/project/standing.html">Where the port stands</a> lists them. Every Rebol 3 datatype is implemented. Running out of memory raises a <code>no-memory</code> error. Not yet written: worked examples, and a reference of every word.</p>
 
 <h2 id="reference">Specifications</h2>
 
@@ -108,12 +131,9 @@ parse "a,b,c" [some [skip opt ","]]   ; true</pre>
 
 </main>
 
-<aside class="toc"></aside>
-
-</div>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
-<script src="guide.js"></script>
+<script src="assets/guide-menu.js"></script>
+<script src="assets/pages.js"></script>
 </body>
 </html>

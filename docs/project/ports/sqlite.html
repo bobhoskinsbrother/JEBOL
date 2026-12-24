@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The SQLite extension · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The SQLite extension</h1>
+
+<p>Rebol-SQLite 3.46.0.0, served by <code>jebol-sqlite.jar</code> as decision <a href="../decisions/java-and-extensions.html#decision-63">63</a> says. This
+note carries what the code cannot: what the C does, how JEBOL keeps a database
+in a file, and every place JEBOL answers differently. How to use it is
+<code>extensions/sqlite/README.md</code>; its examples run in a test.</p>
+
+<h2 id="the-sources">The sources</h2>
+
+<p>Rebol-SQLite at tag <code>3.46.0.0</code>, MIT licence:
+<a href="https://github.com/Siskin-framework/Rebol-SQLite">https://github.com/Siskin-framework/Rebol-SQLite</a>.</p>
+
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>src/sqlite-rebol-extension.r3</code></td>
+<td>The 14 commands' specs, and the module header (<code>Name: sqlite Type: module Exports: []</code>, version 3.46.0.0). It writes <code>sqlite-rebol-extension.h</code>; the copy checked in beside it is stale (3.44.2.0, Apache-2.0)</td>
+</tr>
+<tr>
+<td><code>src/sqlite-command-*.c</code></td>
+<td>One file per command</td>
+</tr>
+<tr>
+<td><code>src/sqlite-rebol-extension.c</code></td>
+<td>Registers the handles <code>sqlite-db</code> and <code>sqlite-stmt</code>, and calls <code>sqlite3_initialize</code></td>
+</tr>
+<tr>
+<td><code>sqlite/sqlite3.c</code></td>
+<td>The SQLite 3.46.0 amalgamation, public domain, which the reference build compiles</td>
+</tr>
+<tr>
+<td><code>ci-test.r3</code></td>
+<td>The extension's own test script</td>
+</tr>
+<tr>
+<td><code>sqlite-scheme.reb</code></td>
+<td>The <code>sqlite:</code> scheme</td>
+</tr>
+</tbody></table>
+<p><code>extensions/sqlite/src/functionalTest/resources/reference/</code> holds the C's
+answers: <code>generate.sh</code> fetches the tag, regenerates the header as the
+extension's own build does, compiles it with its amalgamation into a <code>.rebx</code>,
+and runs seven scripts in <code>./r3-head</code>. Its README maps every boundary to the
+line that covers it. <code>TheSqliteModuleFromTheSourceTest</code> runs the same scripts on
+the JVM and <code>TheSqliteExtensionInTheBrowserEndToEndTest</code> runs them in Chrome;
+both must print the transcripts line for line.</p>
+
+<h2 id="how-the-commands-are-built">How the commands are built</h2>
+
+<p><code>SqliteCommands</code> is the C, ported function by function. Below it,
+<code>SqliteEngine</code> is SQLite's own C API -- <code>prepare_v2</code>, <code>step</code>, <code>bind_*</code>,
+<code>column_*</code>, <code>stmt_readonly</code>, <code>expanded_sql</code>, <code>get_autocommit</code>, <code>serialize</code>,
+<code>deserialize</code> -- so the port makes the calls the C makes, in the order it
+makes them.</p>
+
+<ul>
+<li><strong>On the JVM</strong>, <code>Sqlite4jEngine</code> calls the exports of sqlite4j's WebAssembly
+module directly, below its JDBC layer, which hides most of what the commands
+need. Each open database has an instance of its own, so the handles of two
+interpreters on two threads share nothing. The first instance in a JVM costs
+about a second, later ones 30 to 75 ms and 32 MB.</li>
+<li><strong>In the browser</strong>, <code>BrowserSqliteEngine</code> calls the exports of sqlite.org's
+<code>sqlite3.wasm</code> through <code>jebol-sqlite.js</code>, which the worker loads the first
+time a database opens. 64-bit integers cross as text. That build has no
+<code>sqlite3_close</code>, so the engine calls <code>sqlite3_close_v2</code>, which is the same
+thing when, as here, no statement is left.</li>
+</ul>
+<p>Both engines are SQLite 3.54.1, the newest sqlite4j and sqlite.org share on
+2026-11-07. sqlite.org's zip is pinned by SHA-256
+<code>85ebce90b6d189442b29e11d193337b5e63203aae9b6590dbe89a601b9891da2</code>; its
+published SHA3-256, <code>87e24f6a...0050</code>, was checked against the same file once
+by hand.</p>
+
+<p><strong><code>exec</code> is SQLite's own loop.</strong> <code>sqlite3_exec</code> is prepare, step and finalize
+in turn, skipping the whitespace after each statement. JEBOL runs that loop
+itself, so <code>trace</code> sees each statement start, each row and each end as the
+callbacks would have.</p>
+
+<p><strong><code>trace</code> is told by the commands, not by SQLite.</strong> Neither engine lets a
+callback into the JVM's or the worker's code, so the shared code prints what
+SQLite's callbacks print, where SQLite would print it: <code>STMT</code> with the expanded
+SQL when a statement starts a run, <code>ROW</code> for each row, <code>PROFILE</code> when a run
+ends or is reset partway, and <code>CLOSE</code> whenever <code>close</code> is asked for --
+<code>sqlite3Close</code> calls the callback before it looks for live statements, so the
+C prints it even when the connection stays open for one.</p>
+
+<h2 id="how-a-database-lives-in-a-file">How a database lives in a file</h2>
+
+<p>Both engines hold the database in memory, and every file goes through the
+host's <code>FilePort</code>, so SECURE, the files grant and <code>what-dir</code> apply as they do
+to READ and WRITE.</p>
+
+<ul>
+<li><strong><code>open</code></strong> reads the file. A missing file is made empty at once, as
+<code>sqlite3_open</code> makes it. A directory, a missing directory, or a file the port
+cannot read is <code>[SQLITE] unable to open database file</code>. A relative path counts
+from <code>what-dir</code> when the database is opened, and keeps naming that file after
+<code>change-dir</code>. <code>%:memory:</code> and <code>%""</code> never touch a file.</li>
+<li><strong>A new database gets 4096-byte pages</strong>, SQLite's default, set explicitly,
+because sqlite.org's browser build defaults to 8192 and a file would then be
+a different size depending on which engine wrote it.</li>
+<li><strong>After each command that ran a statement that writes</strong>, and only when no
+transaction is open, the database is serialized and written back. So a script
+that never closes still leaves its data on disk, and an uncommitted
+transaction is never written.</li>
+<li><strong>Before each command</strong>, outside a transaction and with no statement
+mid-run, a database whose file changed since it was read or written is read
+again. A process-wide generation for each file, bumped on every write-back,
+tells two handles in one JVM apart from a file's size and modification time,
+which catch a writer in another process. This is what lets a second handle
+see the first one's write before either closes, as SQLite's file locking lets
+it in the C.</li>
+</ul>
+<h2 id="where-jebol-answers-differently">Where JEBOL answers differently</h2>
+
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>The C</th>
+<th>JEBOL</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>a path SECURE refuses</td>
+<td>ignores SECURE: <code>sqlite3_open</code> gets the path</td>
+<td>refuses as READ would, <code>access security</code></td>
+<td>Decision <a href="../decisions/java-and-extensions.html#decision-63">63</a>: every file goes through the host's port</td>
+</tr>
+<tr>
+<td>no files grant</td>
+<td>opens the file</td>
+<td>refuses as READ would</td>
+<td>The same</td>
+</tr>
+<tr>
+<td>a zero-length blob, first column or after an integer</td>
+<td>reads a NULL or an integer as a series pointer and crashes</td>
+<td><code>#{}</code></td>
+<td>The C never answers</td>
+</tr>
+<tr>
+<td>a zero-length blob after a text or blob column</td>
+<td>answers that column's series again (<code>select 'abc', x''</code> is <code>["abc" #{616263}]</code>)</td>
+<td><code>#{}</code></td>
+<td>A defect, not a behaviour a script could want</td>
+</tr>
+<tr>
+<td><code>last-insert-id</code> on a closed database</td>
+<td>crashes</td>
+<td>0, what SQLite's API armour answers for no connection</td>
+<td>The C never answers</td>
+</tr>
+<tr>
+<td><code>info</code>'s <code>SQLite-version</code></td>
+<td>3.46.0</td>
+<td>3.54.1</td>
+<td>The engine's own version; the module keeps 3.46.0.0</td>
+</tr>
+<tr>
+<td><code>info</code>'s memory figures</td>
+<td><code>sqlite3_memory_used</code> and its high-water mark</td>
+<td>the same on the JVM; 0 in the browser, whose build does not export them</td>
+<td>Both are 0 in the C's own build too</td>
+</tr>
+<tr>
+<td><code>info/of</code>'s pointers</td>
+<td>real addresses</td>
+<td>the handle's number and the engine's connection number, as hex</td>
+<td>Pointers vary from run to run in the C as well</td>
+</tr>
+<tr>
+<td>two handles writing one file at once</td>
+<td>SQLite's locks serialize them</td>
+<td>the last write-back wins</td>
+<td>Each handle holds its own copy; reads see the other's writes, as above</td>
+</tr>
+<tr>
+<td>a file that is not a database</td>
+<td>refuses only statements that read its pages</td>
+<td>the same, decided by EXPLAINing the statement for a <code>Transaction</code> opcode</td>
+<td>sqlite4j's in-memory database reads the header on every prepare; the EXPLAIN restores the C's laziness</td>
+</tr>
+</tbody></table>
+<p><code>eval</code> of a query that answers no rows answers <code>sqlite3_changes</code>, which is the
+count the last write left, not 0. That is the C's answer too; the transcript's
+0 is there only because a failed insert had just reset the count.</p>
+
+<h2 id="the-scheme">The scheme</h2>
+
+<p><code>sqlite-scheme.reb</code> is carried as the module's script, so <code>import 'sqlite</code>
+also makes the <code>sqlite:</code> scheme, where Rebol needs it imported apart. It has
+three edits, and nothing else in it changes:</p>
+
+<ul>
+<li>Its <code>Rebol [...]</code> header is removed: the file runs as the module's script, not
+as a module of its own.</li>
+<li><code>sqlite: import sqlite</code> in the scheme's spec, which would import the module
+from inside itself, is <code>sqlite: none</code>, and the script ends
+<code>system/schemes/sqlite/sqlite: self</code>, handing the scheme the module once it
+exists.</li>
+<li>On Windows the path is no longer made a Windows one. The C hands it to SQLite;
+JEBOL's <code>open</code> reads it as any file's, and where a host confines JEBOL to a
+folder, <code>\\cars.db</code> is no name in it.</li>
+</ul>
+<p><code>take</code>, <code>read</code> and <code>pick</code> answer the port's one data block, which the next read
+empties and fills again, as in the C.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

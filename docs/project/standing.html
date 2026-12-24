@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where the port stands · JEBOL</title>
+<link rel="stylesheet" href="../assets/material.css">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Where the port stands</h1>
+
+<p>The counts, the measures and the deliberate differences from a real 3.22.5 live
+here and nowhere else. <code>README.md</code>, the <a href="porting-guide.html">porting guide</a>, <a href="../index.html">the guide</a> and
+<code>CLAUDE.md</code> point here for them. What is left to do is <code>goals.md</code>, and what can
+wait is <code>nice-to-have.md</code>, which holds the goals this file names by number.</p>
+
+<h2 id="the-measures">The measures</h2>
+
+<p>Measured on 2026-10-12 unless dated separately, the APK, ART and phone rows on
+2026-11-18 and the web build row on 2026-11-06. The warm interpreter timings
+on 2026-10-13 came from an arm64 Mac. An Intel Mac took about 122ms median
+and 187ms p95. Compare each change against a baseline from the same machine.</p>
+
+<table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Reads</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>fails-on-rebol-too.txt</code></td>
+<td>160 a real 3.22.5 also fails or never runs, and apart from them 1 JEBOL fails on purpose (<code>image-diff/part</code>, below)</td>
+</tr>
+<tr>
+<td><code>scripts/c-parity.py</code></td>
+<td>279 of 279 C functions match R3's surface</td>
+</tr>
+<tr>
+<td><code>scripts/runtime-parity.py</code></td>
+<td>0 of 582 absent; 3 differ, all deliberate -- see below</td>
+</tr>
+<tr>
+<td><code>scripts/error-parity.py</code></td>
+<td>120 of Rebol's 142 error ids can be raised</td>
+</tr>
+<tr>
+<td><code>PortingBacklogTest</code></td>
+<td>reports <code>init-schemes</code> missing, wrongly -- see goal 5</td>
+</tr>
+<tr>
+<td><code>corpus/</code></td>
+<td>1,136 of 1,136 entries pass</td>
+</tr>
+<tr>
+<td><code>jebol-core</code></td>
+<td>3,537 KiB on 2026-12-23: the interpreter and the command line, with no dependencies and no extension inside (decision <a href="decisions/foundations.html#decision-100">100</a>)</td>
+</tr>
+<tr>
+<td><code>jebol-full</code></td>
+<td>4,429 KiB on 2026-12-23, of which the 2010 GUI is 75 KB before compression and the UTS #46 tables 56 KB. It has no dependencies and no extension inside (decision <a href="decisions/foundations.html#decision-100">100</a>), and carries every optional part: R3's six Bulk compressors (decision <a href="decisions/foundations.html#decision-74">74</a>) and, from its Bulk product, twelve modules, the whois and MIDI schemes, the named colours, the image codecs, fourteen natives, six checksums, two bases, thirty-six ciphers with RC4, six curves, and the window functions with the GUI (decision <a href="decisions/foundations.html#decision-99">99</a>).</td>
+</tr>
+<tr>
+<td><code>jebol-interpreter</code></td>
+<td>2,990 KiB on 2026-12-22. Every platform carries it, with the UTS #46 tables out of it (decision <a href="decisions/devices.html#decision-77">77</a>) and the GIF, BMP and PNG code in <code>image-codecs</code> (decision <a href="decisions/foundations.html#decision-99">99</a>). The nine extensions' jars beside it are 583 KB together, the six optional compressors' 461 KB, Brotli's 373 KB of it, and the other twenty-five optional parts' 374 KB, 139 KB of it <code>view</code>.</td>
+</tr>
+<tr>
+<td>the Android APK</td>
+<td>7,714 KB for the app (debug) on 2026-12-23, which carries <code>examples/r3-gui</code> and every optional part but <code>midi</code>; with three parts, as it was the day before, 7,199 KB</td>
+</tr>
+<tr>
+<td>the iOS runtime</td>
+<td>its engine compiled natively on Linux, 2026-12-23: 54,028 KB with every optional part, 50,076 KB with the three it had, and 47,752 KB for <code>product: core</code>; the debugger added about 450 KB of code on 2026-12-24</td>
+</tr>
+<tr>
+<td>an app of one's own</td>
+<td>2026-12-23: <code>jebol-devtools.jar</code> 29,391 KB, with both desktop jars, both web programs, the eleven extensions and Android's runtime (decision <a href="decisions/foundations.html#decision-100">100</a>). 2026-11-21: <code>jebol-devtools.jar</code> 15,407 KB (18,504 KB on 2026-12-19, with Postgres), carrying the shipped jar, the web runtime, SQLite and Android's runtime; <code>examples/an-app-of-ones-own</code> packaged as a <code>.deb</code> of 25,598 KB that unpacks to 93 MB with its own trimmed Java 25, an APK of 10,516 KB (debug) with its bundle 2,408 KB, and a site of 18,912 KB, nearly all of it <code>jebol-web.wasm</code></td>
+</tr>
+<tr>
+<td>the app on a phone</td>
+<td>Galaxy S24 Ultra, Android 16 (2026-11-20, <code>scripts/android-on-my-phone.sh</code>): <code>am start</code> 213 ms, first picture 3,102 ms after launch, tap to repaint 77 ms, a frame while dragging 49 ms (medians); taps split between 2 to 26 ms and 66 to 94 ms, and the 10 ms median of 2026-11-19 stayed at 70 to 78 ms with each of that day's changes undone in turn, so the split is the phone's rather than the app's; on 2026-11-18, before the touch work, first picture was 2,938 ms; the owner, 2026-11-17: "pretty quick"</td>
+</tr>
+<tr>
+<td>the suites on ART</td>
+<td>25,996 cases on 2026-11-20, none failing, 43 skipped with why: the JVM's functional cases less the corpus, the programs and JDK-only classes <a href="platforms/android.html">The Android port</a> lists, with Android's own 172; the 39 end-to-end tests on each of the tablet and the phone, the site in Chrome skipped on the tablet, whose Chrome predates exnref; 76 minutes on the two emulators, the unit and end-to-end suites included; the end-to-end tests also pass on the owner's S24 Ultra, the two that reach the host through 10.0.2.2 skipped there</td>
+</tr>
+<tr>
+<td>the web build</td>
+<td>2026-12-24: 23.1 MB of WebAssembly (7.0 MB gzipped), 592 KB of it the debugger (175 KB), beside a 38 KB loader, a 12 KB worker and a 556 KB font; the whole site 23.8 MB, 7.3 MB gzipped</td>
+</tr>
+<tr>
+<td>a warm <code>Interpreter.create()</code></td>
+<td>2026-12-24, Linux x86-64, <code>scripts/timing.py boot 400</code>: the core alone 23 ms median, 41 ms p95, the first in a process 653 ms; with every optional part 29 ms median, 43 ms p95, the first 776 ms (decision <a href="decisions/starting-up.html#decision-22">22</a>)</td>
+</tr>
+<tr>
+<td>the interpreter's speed</td>
+<td>2026-12-20, Linux x86-64, JDK 25, <code>scripts/timing.py examples</code> (decision <a href="decisions/language.html#decision-97">97</a>). Indexing the demo sources took 36.30 ms, exporting Material palettes 92.96 ms and building Soundex indexes 49.75 ms per batch, about 4.3 to 6.7 times as long as R3 3.22.5.</td>
+</tr>
+<tr>
+<td>JEBOL's C against R3's own</td>
+<td>2026-12-22, Linux x86-64, <code>scripts/timing.py native</code>: R3 3.22.5 and the C TeaVM makes of JEBOL, both built here by gcc 15.2 at <code>-O2</code>, every result checked against R3's. On whole scripts JEBOL's C takes 17 to 22 times as long as R3, on single kinds of work 20 to 31 times. The same jobs on JDK 25 take 4 to 6.5 times as long. It starts in 536 ms (R3 14 ms, the jar 1,044 ms), holds 107 MB for the example jobs (R3 15 MB) and is 49 MB on disk (R3 2.5 MB). Sampling a counting loop, 28% of the time is allocating and collecting memory, 15% small collections, 12% type tests and most of the rest the evaluator's own methods, each of which also records its references for the collector and checks for nulls. Appending to a block is among the slowest, and about half its time went on collecting memory when sampled. Link-time optimisation takes about 14% off and is not used.</td>
+</tr>
+</tbody></table>
+<h2 id="where-jebol-differs-from-a-real-3-22-5-on-purpose">Where JEBOL differs from a real 3.22.5 on purpose</h2>
+
+<ul>
+<li><strong><code>request-color</code>, <code>request-dir</code> and <code>request-file</code> answer <code>native!</code> where R3
+answers <code>function!</code>, on purpose.</strong> R3 shells out to <code>osascript</code> on macOS
+only; JEBOL serves them through its own port. See <code>mezz/CHANGES.md</code> before
+changing it.</li>
+<li><strong>A TLS server must be trusted, where R3 trusts every one, on purpose.</strong> An
+expired, self-signed, wrong-host or untrusted-root certificate reads in a
+real 3.22.5 and is refused here. The handshake is the host's own TLS, so
+what a platform's other programs read reads here too: TLS 1.2 elliptic
+curves, finite-field Diffie-Hellman, servers asking for a client certificate,
+Ed25519, 8192-bit RSA and Unicode hosts all read here and fail in a real
+3.22.5, and a chain sent out of order or with its leaf twice reads in both.
+A certificate issued for something other than a server is refused, and so is
+an RSA key under 1,024 bits, a chain of more than ten, and any TLS before 1.2.
+Whether a certificate has been revoked is not checked.
+Decisions <a href="decisions/trust.html#decision-43">43</a> and <a href="decisions/trust.html#decision-65">65</a>, finding <a href="findings/cryptography.html#finding-222">222</a>.</li>
+<li><strong><code>random/secure</code> draws from the system's secure randomness, where R3's is
+the same numbers in every run, on purpose.</strong> R3 passes each number of
+<code>random</code>'s own generator through SHA-1, and that generator starts from one
+fixed seed, so anybody can work out the numbers of a program that sets none.
+<code>random/seed</code> has no effect on <code>random/secure</code> here. <code>random</code> alone still
+gives R3's numbers. <code>RandomSecureCannotBePredictedTest</code>.</li>
+<li><strong>SECURE holds a script that tries to undo it, where R3's does not, on
+purpose.</strong> <code>secure [secure throw]</code> stops any later change, which it never did
+in R3. The policies are kept and the question of <code>ask</code> is put outside the
+script's reach, so <code>system/state/policies</code> and
+<code>system/state/confirm-policy</code> do nothing here. DELETE, RENAME (both names),
+ECHO, IMAGE's load and save, LIST-ENV, reading <code>dns://</code> and ending a process
+with <code>access-os/set 'pid</code> are checked, and R3 checks none of them. So by
+default a script can no longer delete a file outside its own folder. A name
+covers what is beneath it and not a longer name that begins the same way.
+The <code>net</code> rule judges the host and port really connected to, not the port's
+<code>ref</code>, each datagram is checked, and in a browser http asks it too. Finding <a href="findings/ports.html#finding-265">265</a>.</li>
+<li><strong>An address in an error of the http client has no password in it, where R3's
+has, on purpose.</strong> Opening the port takes it out of <code>spec/ref</code>; <code>spec/pass</code>
+keeps it. <code>APasswordInAnAddressStaysOutOfErrorsTest</code>.</li>
+<li><strong>On Windows each string of a block given to CALL is one argument, where R3
+joins them with spaces, on purpose.</strong> A string in quotes means what is
+between them, so a script written for R3 still works. A batch file is refused
+an argument with a new line in it. Finding <a href="findings/ports.html#finding-265">265</a>.</li>
+<li><strong>The websocket client believes less of a server than R3's does, on
+purpose.</strong> The answer to the handshake stops at 65,536 bytes and a message, in
+one frame or many, at 256 MB; <code>max-header</code> and <code>max-content</code> in
+<code>system/schemes/ws/spec</code> change that. The address is sent escaped, with its
+query, which R3 leaves out; its key and masks come from <code>random/secure</code>. An
+empty frame, a fragmented message, and one sent along with the handshake's
+answer are read, where R3 raises an error, wakes too early and drops it.
+<code>TheWebsocketClientWithstandsAHostileServerTest</code>.</li>
+<li><strong>The mail clients send a password only where it cannot be read on the way,
+where R3's send it in the clear, on purpose.</strong> Over TLS, to this machine, or
+with <code>clear-text: true</code> in the port's spec; otherwise the port fails with an
+error that says so. POP3 upgrades with STLS whenever the server offers it, and
+<code>smtps</code> and <code>pop3s</code> use TLS on every port. A line break in an address is
+refused. SMTP does not ask ifconfig.me what to greet with. It also sends without
+signing in, and returns when the server has taken the message, where R3 raises
+an error after both; findings <a href="findings/ports.html#finding-238">238</a> and <a href="findings/ports.html#finding-262">262</a>.
+<code>TheMailClientsWithstandAHostileServerTest</code>.</li>
+<li><strong>The lookup clients follow a server only so far, on purpose.</strong> <code>whois</code> goes to
+at most five servers that an answer names, where R3 goes round for ever; <code>rdap</code>
+goes only to https addresses, and to ten for one question.
+<code>TheWhoisSchemeFromTheSourceTest</code>, <code>ARegistryNamesOnlyItsOwnKindTest</code>.</li>
+<li><strong>The MySQL client believes less of a server than R3's does, and can encrypt, on
+purpose.</strong> <code>mysqls://</code> is JEBOL's own and checks the server's certificate;
+<code>mysql://</code> is not encrypted, as in R3. A query that starts with <code>[</code> is sent as
+text, where R3 runs it as REBOL. Every value is quoted for the server it goes to.
+One query holds one statement unless the port's spec has <code>multi-queries: true</code>.
+No file is sent to a server, only <code>mysql_native_password</code> signs in, and an answer
+stops at 256 MB unless <code>max-content</code> says otherwise. The database in the address
+is used, which R3 leaves out. Finding <a href="findings/ports.html#finding-263">263</a>,
+<code>TheMysqlClientWithstandsAHostileServerTest</code>,
+<code>TheMysqlClientWithARealServerEndToEndTest</code>.</li>
+<li><strong>A file's stated size is not believed, on purpose.</strong> Compressed data and
+pictures take memory as their own bytes fill it, so one that states a gigabyte
+and holds ten bytes is refused or read small. <code>decompress/size</code> stops one byte
+past the size. An image past 2,147,483,647 bytes is <code>no-memory</code>. Some of these
+files end a real 3.22.5. The MSDOS dates in <code>binary/read</code> that no calendar has
+read as none, where R3 makes a date with empty fields. A string cut short by a
+byte that is not text raises <code>invalid-chars</code>, where R3 never returns.
+<code>AStatedSizeIsNotTrustedTest</code>, <code>InflatingStopsAtTheSizeAskedForTest</code>,
+<code>APictureStatingAnImpossibleSizeTest</code>, <code>ADamagedPictureIsRefusedQuicklyTest</code>,
+<code>BytesAfterTheValueReadNeedNotBeTextFromTheSourceTest</code>, finding <a href="findings/codecs.html#finding-264">264</a>.</li>
+<li><strong>BINARY never reads past its buffer, on purpose.</strong> R3 gives what the memory there
+held for <code>length</code>, the <code>ui8bytes</code> kind, <code>ub</code> and <code>sb</code>; here it is <code>out-of-range</code>.
+A position stops at the end, where R3's can pass it. Zero, infinity and numbers under
+2 ** -14 keep their value as half floats. Text that is not UTF-8 reads with U+FFFD,
+where R3 never returns. <code>pad 0</code> does nothing, where R3 ends. A number past 32 bits is
+refused where R3 cuts it, and <code>ub 32</code> and wider give the right number. A binary or a
+block the script protected is not written. Finding <a href="findings/codecs.html#finding-130">130</a>,
+<code>BincodeStaysInsideItsBufferWhereR3DoesNotTest</code>.</li>
+<li><strong>A <code>tls</code> server closes a client that has not shaken hands in 30 seconds, when
+the next one arrives, on purpose.</strong> <code>handshake-time</code> in its spec changes that.
+<code>ATlsServerLetsGoOfIdleClientsTest</code>.</li>
+<li><strong><code>do-thru</code> keeps its cache in the data folder, where R3 prefers <code>TEMP</code>, on
+purpose,</strong> since it runs what it finds there.
+<code>TheThruCacheFunctionsFromTheSourceTest</code>.</li>
+<li><strong>R3's listening TLS server answers clients here, and answers none in a real
+3.22.5.</strong> Finding <a href="findings/cryptography.html#finding-237">237</a>.</li>
+<li><strong>The command line trusts the machine's authorities, and a certificate with
+a GeneralizedTime validity reads here, on purpose.</strong> The keychain, the
+Windows root store and the Linux bundle are added to the JDK's, and
+<code>--cafile</code> adds a bundle of its own; the verdicts above still hold. The
+borrowed DER/CRT codecs now decode GeneralizedTime, which X.509 permits, so
+a server behind a company's TLS inspector reads here and stops a real
+3.22.5 at "Missing public key in certifiate". The nine github assertions
+that came off <code>fails-on-rebol-too.txt</code> for that reason are this divergence.
+Decision <a href="decisions/trust.html#decision-47">47</a>.</li>
+<li><strong>A file is judged by where it really leads, where R3 judges the path as
+text, on purpose.</strong> A symbolic link in a script's own folder pointing out
+of it reads in a real 3.22.5 and is a security violation here, naming where
+it leads; a link leaving a host's <code>--root</code> is refused even with every policy
+at allow. Links that stay inside are followed. <code>AFileIsJudgedByWhereItReallyLeads</code>
+in <code>spec/natives.allium</code> and <code>ALinkLeavingTheRootIsRefused</code> in
+<code>spec/embed.allium</code>.</li>
+<li><strong><code>httpd</code> listens on this machine alone and puts limits on a client, where
+R3's listens everywhere and has none, on purpose.</strong> <code>listen: 0.0.0.0</code> in
+<code>serve-http</code>'s spec opens it to the network, which a server for a phone has to
+set. It refuses a request whose length is not sure, is chunked, or passes
+<code>max-header</code> or <code>max-content</code>; closes a client that is too slow; serves no file
+that a link puts outside its root; and refuses a websocket to another site's
+page. The settings are listed under <code>modules/httpd.reb</code> in <code>mezz/CHANGES.md</code>.
+A <code>tcp</code> or <code>tls</code> server takes <code>listen</code> too, and without it listens everywhere,
+as in R3. <code>HttpdWithstandsAHostileClientTest</code>.</li>
+<li><strong>An http or https port believes less of a server than R3's does, on
+purpose.</strong> A reply's header stops at 65,536 bytes and its body, packed or
+unpacked, at 256 MB; <code>max-header</code> and <code>max-content</code> in the port's spec, or in
+<code>system/schemes/http/spec</code> and <code>https/spec</code>, change that, and <code>none</code> is no
+limit. A redirect loop stops at <code>system/options/http-redirects</code> even when the
+server closes each connection. A redirect from https to http is refused, and
+one to another scheme, host or port gets no <code>Authorization</code>, <code>Cookie</code> or other
+header that could be a secret. A line break in a header's value is refused. A
+cookie's <code>Secure</code>, <code>Path</code> and <code>Domain</code> are obeyed. An https reply of no
+declared length ends when the server ends the TLS session, where R3 waits and
+then fails, and is an error if the connection goes without that, where R3 takes
+it as whole; on iOS the two cannot be told apart, so it is taken as whole.
+<code>AReplyOverHttpsIsWholeTest</code>. Rebol's suite asserts none of it. There is no
+list of public suffixes, so a server under <code>co.uk</code> can still set a cookie for
+<code>co.uk</code>, and no limit on a slow reply's whole time, only 15 seconds between two
+arrivals. <code>TheHttpClientWithstandsAHostileServerTest</code>,
+<code>ARedirectNeverLeavesHttpsTest</code>.</li>
+<li><strong>A module the build carries is read from the build at every import, where
+R3 saves a copy at the first and runs that from then on.</strong> So a file of its
+name in <code>system/options/modules</code> is not run in its place; <code>import</code> of a file
+name still takes any version. <code>AModuleTheBuildCarriesIsReadFromItTest</code>,
+decision <a href="decisions/trust.html#decision-51">51</a>.</li>
+<li><strong>A GIF's frame is the frames before it composed by their disposal methods,
+and a GIF of more than 256 colours is dithered, on every platform, on
+purpose.</strong> JEBOL has its own GIF codec (decision <a href="decisions/devices.html#decision-77">77</a>), so frame 2 of
+an animation is what a browser shows of it; R3's Windows and macOS codecs
+hand back each frame on its own. Rebol's suite asserts three frames of an
+animation whose frames all keep what came before, and those agree.</li>
+<li><strong>An Android app's script cannot start a program, reads the clipboard only
+while the app is in front, and cannot send plain http where Android's
+policy forbids it, on purpose.</strong> CALL refuses as a page's does and
+<code>system/options/boot</code> is none; a clipboard read from the background is
+none; <code>read http://</code> to a host the app's network security config does not
+name is <code>access no-connect</code> naming the policy. Decision <a href="decisions/devices.html#decision-77">77</a> and
+<a href="platforms/android.html">The Android port</a>, "Ports".</li>
+<li><strong>An Android app's script reaches the user's files only through Android's
+picker, at <code>%/picked/N/name</code>, on purpose.</strong> R3 has no Android build. The
+path is the page's, so a script that picks and reads runs unchanged on
+both. What it reaches is the user's own document, not a copy. What a
+provider allows limits it: a write at a position is refused where the
+provider hands back a pipe rather than a file, as cloud drives may. A
+rename moves a file between folders only inside one picked folder, and
+only where the provider can move. A save the script never writes leaves
+the empty file Android made when the user tapped Save. <code>request-color</code> is
+a dialog of JEBOL's own, since Android has none. Decision <a href="decisions/devices.html#decision-80">80</a> and
+<a href="platforms/android.html">The Android port</a>, "The user's own files".</li>
+<li><strong>A finger's pointer event says <code>touch</code> in <code>event/flags</code>, and the 2010 GUI
+reflows, scrolls by finger and raises a soft keyboard, on purpose.</strong> <code>touch</code>
+comes after R3's <code>double</code>, <code>control</code> and <code>shift</code>, and MAKE EVENT! sets it no
+more than R3 sets any flag. <code>size-class?</code> is JEBOL's own word, and
+<code>show-soft-keyboard</code>, which R3 declares and neither of its hosts serves,
+raises a keyboard where the screen has one. <code>zoom-window</code> is JEBOL's own
+too: a pinch no face takes zooms the window, as a phone browser does, and
+Ctrl with the wheel is a <code>zoom</code> that is R3's page of the wheel where no
+face takes it. The GUI's <code>layout-panel</code>
+shrinks a column towards its minimum where 2010's only grew it. Decision <a href="decisions/screens.html#decision-79">79</a>
+and the guide's <a href="../apps/interfaces.html#sizes">Screen sizes</a>.</li>
+<li><strong>An app has a history, and <code>system/catalog/event-types</code> has 53 types where
+R3 has 47, on purpose.</strong> <code>back</code>, <code>forward</code>, <code>job</code>, <code>alarm</code>, <code>zoom</code> and
+<code>rotate</code> come after the C's last, so no index the C fixed moves; <code>zoom</code> and
+<code>rotate</code> carry their factor and angle in <code>event/data</code> beside the window,
+where R3 has one slot for both (decision <a href="decisions/screens.html#decision-88">88</a>); <code>go</code>, <code>go-back</code>, <code>go-forward</code>,
+<code>current-place</code> and <code>unsaved-work</code> are JEBOL's own words, and so are
+<code>foreground-service</code>, <code>scheduled-job</code>, <code>alarm</code>, <code>cancel</code> and <code>scheduled</code>
+(decision <a href="decisions/devices.html#decision-81">81</a>). Decision <a href="decisions/screens.html#decision-50">50</a> and <code>spec/nav.allium</code>.</li>
+<li><strong>GUI-METRIC/SET arranges a window, where R3 answers <code>command-fail</code>, on
+purpose.</strong> <code>gui-metric/set 'minimize win</code>, <code>'maximize</code>, <code>'restore</code> and
+<code>'activate</code> act on an open window gob and answer it; without <code>/set</code> the four
+are still <code>command-fail</code>, as in both hosts. In a browser they act on the
+page's surface, and <code>minimize</code>, <code>maximize</code> and <code>restore</code> reach a script
+there as events, as on the desktop. <code>spec/screen.allium</code>, decision <a href="decisions/screens.html#decision-72">72</a>.</li>
+<li><strong>DRAW's <code>effect</code> is <code>feature-na</code> at SHOW and <code>to image!</code>, where R3 paints
+nothing, on purpose.</strong> No Rebol 3 paints an effect; JEBOL says so rather than
+show a picture missing something. An effect gob still shows and paints
+nothing. <code>spec/draw.allium</code>, decision <a href="decisions/screens.html#decision-72">72</a>, goal 16.</li>
+<li><strong>Shift held over the wheel scrolls nothing in a window, where R3 scrolls a
+line, on purpose.</strong> Java on Windows and macOS hands a sideways scroll over
+as a wheel turn with Shift held, and cannot tell the two apart; R3 posts
+nothing for a sideways scroll, so JEBOL posts nothing for either.
+<code>ASidewaysTurnInAWindowPostsNothing</code> in <code>spec/screen.allium</code>, decision <a href="decisions/screens.html#decision-50">50</a>,
+finding <a href="findings/images.html#finding-250">250</a>.</li>
+<li><strong>A task's body runs, where R3 never runs it, on purpose.</strong> R3 makes a
+task and DO answers it, but nothing ever starts the body: an obvious bug.
+JEBOL runs it where a host supplies a way to: on a thread of its own in a
+fresh interpreter on the JVM, which the console and the command line wire.
+The body crosses as a deep copy the child owns, made when DO is called.
+A browser runs none. <code>TheFateOfATasksBodyIsTheHostsToDecide</code> in
+<code>spec/natives.allium</code>, decisions <a href="decisions/language.html#decision-30">30</a> and <a href="decisions/language.html#decision-70">70</a>.</li>
+<li><strong>No Java PDF implementation in the interpreter jar.</strong> The borrowed codec is
+what Rebol has; more than that is a library the caller adds, which is goal 12.</li>
+<li><strong>bzip2 answers where its C never does.</strong> Decision <a href="decisions/java-and-extensions.html#decision-62">62</a>.</li>
+<li><strong>An operator with nothing on its left takes NONE here where R3 reads a
+cell it does not own.</strong> <code>reduce next [5 &lt;&gt; 0 7]</code> is <code>[#(true) 7]</code> here and
+<code>[7]</code> there, <code>print &lt;&gt; 0</code> prints <code>true</code> here and the PRINT native there, and
+<code>reduce/into next [5 + 1] []</code> refuses <code>none!</code> here and <code>block!</code> there.
+An operator value met on its own is the same: <code>do reduce [1 :+ 2]</code> is refused
+in both, but <code>reduce reduce [1 :+ 2]</code> is <code>[3]</code> there.
+Everywhere R3's answer is deterministic, including the <code>missing-arg</code> its
+own suite asserts for <code>do next [1 &lt;&gt; 0]</code>, JEBOL answers the same.
+Decision <a href="decisions/language.html#decision-66">66</a>.</li>
+<li><strong>On Windows the console's modes change nothing, and <code>read-key</code> reads no
+key.</strong> R3's Windows device turns the console's own echo off and reads keys
+through the console API; JEBOL accepts <code>echo</code>, <code>line</code> and <code>error</code> there and
+does nothing, and answers none for a key. Linux and macOS answer as R3's
+posix host does. Decision <a href="decisions/apps.html#decision-64">64</a>.</li>
+<li><strong>A password past ASCII is read as UTF-8, where R3 makes one character per
+byte.</strong> <code>aéb</code> is three characters here and four there. Decision <a href="decisions/apps.html#decision-64">64</a> and
+finding <a href="findings/ports.html#finding-236">236</a>.</li>
+<li><strong>SQLite is a jar beside JEBOL's, not inside it.</strong> <code>jebol-sqlite.jar</code> serves
+Rebol-SQLite 3.46.0.0 on the command line and in a site built with it; without
+it <code>import 'sqlite</code> fails. It asks SECURE where the C never does, and answers
+where the C crashes. Decision <a href="decisions/java-and-extensions.html#decision-63">63</a> and <a href="ports/sqlite.html">The SQLite extension</a>.</li>
+<li><strong>Postgres is a jar beside JEBOL's too.</strong> <code>jebol-postgres.jar</code> has SQLite's
+commands and Rebol-Postgres's <code>postgres://</code> scheme over pgjdbc, on the desktop
+alone. Where it differs from the scheme is in <code>extensions/postgres/README.md</code>.
+Decision <a href="decisions/java-and-extensions.html#decision-63">63</a>.</li>
+<li><strong>Vault is a third.</strong> <code>jebol-vault.jar</code> reads secrets and short-lived database
+logins from HashiCorp Vault or OpenBao, on the desktop alone. It is REBOL and has
+no library. It has been run against a stand-in made from the server's API pages,
+and never against a real one. Decision <a href="decisions/java-and-extensions.html#decision-102">102</a>.</li>
+<li><strong>The brotli module refuses what CVE-2026-111497 lets through.</strong> Rebol-Brotli
+0.1.0 is built from a Brotli before the fix, so a real 3.22.5 that imports it
+waits for more input on a stream it should refuse, and overruns a buffer
+doing so; JEBOL refuses it, as Brotli 1.2.1 does. It also finishes a level 0
+or 1 stream given <code>none</code> where the C crashes. Decision <a href="decisions/java-and-extensions.html#decision-58">58</a> and
+<a href="ports/brotli.html">The Brotli port</a>.</li>
+<li><strong>The zstd module refuses damaged frames that 1.5.7 reads or waits on, on
+purpose.</strong> One cut inside its header is an error, where the C never returns; one
+that reaches past its window is refused, where it could show data unpacked
+before; and one that holds less than it states is refused. The last two are
+zstd 1.6.0's own fixes. <a href="ports/zstd.html">The Zstandard port</a>.</li>
+<li><strong><code>check</code> on a vector or an image answers it, where R3 may raise.</strong> The C
+walks the series' own memory a byte at a time, so <code>check make vector! [1 2 3]</code> raises <code>bad-series</code> on the zero byte inside the first number, and
+<code>check make image! 2x2</code> the same. A JEBOL vector holds numbers, not bytes,
+so there is nothing to walk. CHECK is a debugging native that asks about
+memory rather than data, and the owner dropped a byte-exact one.
+<code>CheckAnswersTheSeriesItWasGiven</code> in <code>spec/natives.allium</code>.</li>
+<li><strong><code>find</code> and <code>select</code> in a binary find every byte, where R3 finds none above
+127, on purpose.</strong> <code>Find_Str_Char</code> gives up on any number above <code>0x7F</code>
+before it looks, so <code>find #{00FF} 255</code> and <code>select #{FF01} 255</code> are none in a
+real 3.22.5, under every refinement. A char or a binary needle finds 255 in
+both. <code>find/any</code> steps through such bytes there as if they began a character,
+so <code>find/any #{FF6263} #{FF2A63}</code> is none in R3 and found here, and it never
+returns when a byte before the match is zero. Decision <a href="decisions/foundations.html#decision-71">71</a>; <code>FindingAByteInABinaryFindsEveryByte</code> in
+<code>spec/natives.allium</code>.</li>
+<li><strong><code>make image!</code> reads a block of tuples, where R3 refuses every block, on
+purpose.</strong> <code>Create_Image</code> reads the block and never steps past it, so
+<code>make image! [2x1 [1.2.3 4.5.6]]</code> is <code>malconstruct</code> there. The block means
+what <code>Tuples_To_RGBA</code> makes it mean in APPEND and CHANGE: one tuple a pixel,
+a fourth byte as transparency (alpha 255 less the byte). A block holding
+anything else is <code>invalid-arg</code> naming that value, where R3's points past the
+block and names nothing. Decision <a href="decisions/foundations.html#decision-71">71</a>; <code>ABlockOfTuplesIsOneTupleAPixel</code> and
+<code>ABlockOfTuplesHoldingAnythingElseNamesIt</code>.</li>
+<li><strong><code>image-diff/part</code> clips a rectangle at the edge, where R3 answers 0%, on
+purpose.</strong> <code>n-image.c</code> subtracts the size twice, so any rectangle running
+past the right or bottom compares nothing. A corner past the far edge is
+refused exactly as R3 refuses it. Rebol's own <code>image-test.r3</code> asserts the
+0%, and that one assertion is under "Assertions JEBOL fails on purpose" in
+<code>fails-on-rebol-too.txt</code>. Decision <a href="decisions/foundations.html#decision-71">71</a>; <code>ARectanglePastTheEdgeIsClippedToIt</code>.</li>
+<li><strong>A second OPEN of MIDI or the clipboard is <code>already-open</code>, on purpose.</strong> R3's
+MIDI actor connects again and drops the first connection without closing
+it; its clipboard on Linux refuses every action after the first OPEN with
+<code>expect-arg</code>. File, directory CREATE and crypt already refuse in both, and
+checksum, dns, console and event answer the port in both. Decision <a href="decisions/foundations.html#decision-71">71</a>;
+<code>OpeningAnOpenMidiPortIsRefused</code> and <code>TheClipboardRefusesToBeOpenedAgain</code>.</li>
+<li><strong>Bytes R3 decodes to a string by its surrogate-pair bug hold U+FFFD for each
+invalid sequence, where R3 holds the raw bytes.</strong> Which bytes are a string
+is R3's decision exactly (decision <a href="decisions/foundations.html#decision-71">71</a>, finding <a href="findings/reading.html#finding-249">249</a>); a JEBOL string is code
+points and cannot hold a byte that is not one. R3's LENGTH?, its walk and
+its MOLD of such a string disagree with each other and are not matched.</li>
+<li><strong>TO STRING!'s <code>invalid-utf</code> names the binary where the accepted run ends,
+counted from the binary's own position.</strong> R3 counts from wherever its last
+joined pair left the decode and lays that on the binary's head: one byte
+early on a binary not at its head, negative after a pair. Rebol's suite
+asserts only the id. <code>BytesThatDoNotDecodeAreInvalidUtfToString</code>.</li>
+<li><strong><code>decode 'text</code> of bytes that do not decode is <code>bad-media</code> wherever they
+fail.</strong> R3 raises it when the failure is past the first byte and crashes when
+it is at the first, or straight after a joined pair. Finding <a href="findings/reading.html#finding-249">249</a>.</li>
+<li><strong>DETAB and ENTAB work from a series' position to its tail, where R3 loses
+the tail, on purpose.</strong> <code>detab next "ab^-c"</code> is "b   c" here and "b   " in a
+real 3.22.5. Decision <a href="decisions/foundations.html#decision-71">71</a>; <code>TabbingWorksFromThePositionToTheTail</code>.</li>
+<li><strong>ENTAB keeps leading spaces pending at the end, where R3 drops them, on
+purpose.</strong> <code>entab "  "</code> is "  " here and "" in a real 3.22.5. Decision <a href="decisions/foundations.html#decision-71">71</a>;
+<code>EntabKeepsSpacesPendingAtTheEnd</code>.</li>
+<li><strong>BREAK, CONTINUE and THROW leave as soon as they run, where R3 can run on
+with the signal as a value.</strong> As an operator's left side or in a <code>make error!</code> block, R3 hands the unwinding signal to what comes next:
+<code>loop 1 [break &gt; 2]</code> is <code>invalid-compare</code> there and ends the loop here.
+PRIN, PRINT and the comparator given to SORT take the signal for an answer
+there and carry on: <code>x: 0 loop 2 [prin [break] x: x + 1]</code> runs both rounds,
+and <code>catch [prin [throw 5] 6]</code> is 6. THROW, RETURN and EXIT are lost the same
+way, and in a paren of a path that is read, <code>b/(return 7)</code>, or inside a block
+that COMPOSE/DEEP goes into. All of them leave at once here. <code>throw/name 5 'A</code>
+is caught by no CATCH there, since the name is compared by its small letters
+on one side only; here <code>catch/name [...] 'a</code> catches it. An error made with the type <code>throw</code> and
+the id <code>break</code> is itself a BREAK there, and an error like any other here.</li>
+<li><strong>SELF outside any object is an object, where R3 hands back a <code>frame!</code>.</strong>
+<code>type? :self</code> is <code>frame!</code> there: R3's own internal type, which has no value
+a script can use, so <code>reduce reduce [:self]</code> is <code>no-value</code>.</li>
+<li><strong>PICK of place 0 is none in every string.</strong> R3 gives none for <code>pick "ab" 0</code>
+but raises <code>out-of-range</code> for <code>pick "áb" 0</code>: which one depends on whether
+the string has ever held a character past ASCII.</li>
+<li><strong><code>encode 'jpeg</code> and <code>encode 'gif</code> answer on every system.</strong> R3 on Linux has
+no encoder for either, so a test of the pair stops at the first step there
+and reaches the picture here.</li>
+<li><strong>MAKE of a string or a binary too large for the heap is <code>no-memory</code> at
+once.</strong> R3 asks the system for the memory and Linux grants it before it is
+used, so <code>make "" 1632142002</code> succeeds there.</li>
+<li><strong>Money is counted right.</strong> R3 cuts a result of 27 digits to its low 87 bits,
+so <code>$2e26 - 1</code> is $45257495089327465637609471 there and
+<code>round/to $99999999999999999999999999 $0.3</code> is $7154497053596479382565682.2.
+Here the first is $20000000000000000000000000e1 and the second does not
+change. Some of R3's divisions are wrong: <code>-$0.75 / -$1297017417.5955751322</code>
+is $0.0000004803316862254957468 there and
+$5.7824975195040794701796867e-10 here. Dividing a small amount by a much
+larger one, or the other way round, can end R3.</li>
+<li><strong>A loop of two thousand million rounds is not waited for.</strong> R3 gives up on
+<code>collect [repeat x 2147483648 [keep x]]</code> when a block's size passes 32 bits,
+and JEBOL when the heap is full, which takes longer than the mutation sweep
+allows a case.</li>
+<li><strong>The mutation sweep's JEBOL keeps its files in memory.</strong> Its SET-USER writes
+a new user's file there, where R3 is refused the home folder with
+<code>security</code>. This is the sweep's set-up, not the language's.</li>
+<li><strong>The mutation sweep cannot compare clocks, call stacks and memory.</strong>
+<code>delta-time</code>, a folder's date and <code>stack</code> give each side's own time, files and
+harness. R3 runs there with a limit on its memory, so <code>binary/init 2147483600 none</code> is <code>no-memory</code>, though it succeeds without the limit as it does here.</li>
+<li><strong>CONSTRUCT of an empty string is an empty object.</strong> R3 reads the text up to a
+zero without asking its length, and in one sweep <code>construct ""</code> was
+<code>invalid-chars</code> there.</li>
+<li><strong>Text with letters past ASCII is compared by its characters.</strong> R3's
+comparison stops at the shorter text or misreads the case of a letter past
+ASCII: <code>"" = "é"</code> and <code>"a" = "aé"</code> are true there, <code>"če" = "Če"</code> is false
+and <code>find [1 "če"] "Če"</code> finds nothing. Rebol's own suite expects accented
+text to be found by its characters, and it is here. So is a letter whose
+capital takes another number of octets: <code>parse "Ω" ["ω"]</code>, with the sign for
+ohm, is false there, <code>split</code> cuts such text in the middle of a character, and
+<code>lowercase</code> leaves broken text or never ends. Past the last letter of R3's
+table, U+2DFF, a comparison of characters reads memory outside it.</li>
+<li><strong>HASH of a word is one R3's number for it.</strong> R3 numbers its words as it
+starts, so the numbers differ from one build of R3 to another. <code>hash 'a</code> is
+917 in the build this project compiles on Linux. It is 914 here, from the
+words of an earlier build for the Mac. In all of them, words that are the
+same apart from case have one number.</li>
+<li><strong>/PART counts characters, not octets.</strong> R3 cuts UTF-8 text at an octet when
+the count is of one character or runs backwards: <code>append/part "" #"é" 1</code>
+is empty there and <code>"é"</code> here, and <code>insert/part "" ["ááá"] 2</code> leaves half a
+character. TAKE, SORT and REVERSE with a <code>/part</code> lose, repeat or cut the
+characters of such text there: <code>reverse/part "éabc" 2</code> leaves <code>"cbabc"</code>. The
+two agree for ASCII. A string construct's position in the
+middle of a character moves to the next whole one here.</li>
+<li><strong>What MOLD writes reads back.</strong> A path that starts with something other than
+a word is written as a construct, <code>#(path! [1 a])</code>, and R3 then writes the
+rest of the same MOLD as <code>/all</code> does. An object it was inside ends in <code>])</code>
+there, which does not load. Here only the path is a construct. A path made
+with AS from a block with line breaks has them after its slashes in R3; here
+it is on one line. An image with see-through pixels, and a multiple of ten
+pixels in all, is written with a zero character near its end in R3.</li>
+<li><strong>TO INTEGER! of text reads the whole number.</strong> <code>to integer! "3.02961E+11"</code>
+overflows thirty-two bits in R3 and is <code>-2147483648</code>; here it is
+<code>302961000000</code>. Text of an infinity, of <code>1.#NaN</code> or of a number past 64 bits
+is <code>-2147483648</code> there too, and <code>bad-make-arg</code> here. So is
+<code>to tuple! "9223372036854775808"</code>, which is <code>0.0.0</code> there.</li>
+<li><strong>EXISTS? of the root folder is <code>dir</code>.</strong> <code>exists? %/</code> is none in R3 on Linux,
+though <code>dir? %/</code> is true there.</li>
+<li><strong>JEBOL loads images on every system.</strong> <code>image/load</code> is <code>feature-na</code> in R3 on
+Linux, and R3's build there has no <code>tiff</code> or <code>dds</code> codec. Bytes that are no
+image are <code>no-codec</code> with a zero, as the C's IMAGE has it; R3's Linux codecs
+say <code>bad-media</code>, and take a GIF that is only a header for an image of no
+size.</li>
+<li><strong>EXIT leaves as soon as it runs.</strong> <code>try/all [attempt [exit and 'x]]</code> hands
+the unwinding signal to AND in R3, as BREAK does.</li>
+<li><strong>A struct layout is checked every time.</strong> R3 files a layout under a hash that
+ignores how its words are written, so <code>make struct! [:a [uint8!]]</code> is
+<code>malconstruct</code> until <code>[a [uint8!]]</code> has been made, and then succeeds. Counts
+that are the same in 32 bits, or next to each other below one, share a layout
+too. A negative count is <code>no-memory</code> here, where R3 also crashes.</li>
+<li><strong>A struct is written where its field is.</strong> In R3 a block given to a struct
+inside a struct inside a struct is written over the wrong bytes, and
+<code>s/a/0: value</code>, for an array of structs, is written before the field. A
+negative whole number put in a decimal field is 1.8446744073709552e19 there
+and keeps its value here. A vector of numbers put in an array of words becomes
+whatever words have those numbers, and is <code>bad-path-set</code> here.</li>
+<li><strong><code>++</code> and <code>--</code> never make a character that cannot exist.</strong> <code>++</code> past the last
+code point and <code>--</code> past the first are <code>invalid-char</code> here, as adding is in
+both; R3 leaves a character no text can hold.</li>
+<li><strong>PARSE names the rule TO and THRU refuse.</strong> <code>parse "&lt;a&gt;" [thru false]</code> is
+<code>parse-rule</code> in both, but R3 gives as its argument a cell it has already
+written over, <code>unset!</code>, where the argument here is <code>false</code>. For a type,
+<code>parse "" [to word!]</code>, it gives the native or number whose place in the
+library is the type's own number, and the argument here is the type.</li>
+<li><strong>DECODE of <code>utc-time</code> leaves its input alone.</strong> R3's codec rewrites the text
+it is given, so the <code>near</code> of a later error shows the rewritten text.</li>
+<li><strong>SORT leaves its series alone when its comparator raises.</strong> R3 has already
+moved some of the values by then.</li>
+<li><strong>DO reads its text itself.</strong> R3's DO calls LOAD, so the <code>where</code> of an error
+in <code>do {"}</code> starts <code>transcode case load either -apply-</code> there; here it starts
+at <code>do</code>. <code>load {"}</code> has the same <code>where</code> in both.</li>
+<li><strong>PARSE keeps a vector and an image whole.</strong> COPY and KEEP of a vector's
+elements give a vector of its own kind here. R3 gives an <code>int8!</code> of the first
+bytes, so <code>copy x 2 skip</code> from <code>[97 98]</code> of <code>int32!</code> is <code>[97 0]</code> there. An
+image's pixels copied are an image with a size here, and <code>0x0</code> with memory it
+does not own there. INSERT and CHANGE into an image are <code>cannot-use</code> here and
+write over its pixels there; into a vector of decimals they write whole
+numbers here and part of one there. A character past ASCII matches the byte
+with its number here in a string rule too, and there only as a <code>char!</code>.</li>
+<li><strong>A get-word in a PARSE rule refuses a set of characters, and <code>:o/p</code> moves the
+whole walk.</strong> R3 walks the set's memory as if it were text. After <code>:o/p</code> it
+goes on reading the series it was in up to the length of the new one, so
+<code>o: object [p: "zz"] parse "abc" [:o/p copy y to end]</code> leaves "ab" in Y there
+and "zz" here.</li>
+<li><strong>COLLECT keeps its place.</strong> R3 loses values, or puts them in another order,
+when one COLLECT is inside another or KEEP takes a paren, PICK or COPY at the
+end of the input, and one such rule crashes it. <code>parse [1 2] [collect [collect [keep skip] keep skip]]</code> is <code>[2 [1]]</code> there and <code>[[1] 2]</code> here. <code>keep copy x skip</code>
+after a COLLECT that has closed adds to it there. It is <code>parse-no-collect</code>
+here, as <code>keep skip</code> is in both.</li>
+<li><strong>Bytes that are not UTF-16 or UTF-32 are named from the bad place.</strong>
+<code>to string! #{FEFFD800}</code> is <code>invalid-utf</code> in both, but R3 works out the place
+wrongly, and it reads past the end of <code>#{FEFF00}</code>.</li>
+<li><strong>SORT/CASE of characters puts them in order.</strong> R3 subtracts one unsigned
+character from another and never sees a negative answer, so
+<code>sort/case [#"b" #"B" #"a"]</code> is <code>[#"a" #"B" #"b"]</code> there and
+<code>[#"B" #"a" #"b"]</code> here. <code>sort/skip/all/reverse</code> of text with a letter past
+ASCII compares with the number 1 where R3 means the other character, so
+<code>sort/skip/all/reverse "č1é2" 2</code> is <code>"é2č1"</code> there and <code>"č1é2"</code> here.</li>
+<li><strong>A date moves no further than a clock counts.</strong> A decimal of more than about
+106,751 days is more nanoseconds than 64 bits hold, and R3 uses whatever the
+machine leaves: <code>20-Sep-2021/12:46 + 200000.0</code> is in 1729 there, and
+<code>20-Sep-2021 + 200000.0</code> is 20-Sep-2021. Both are <code>type-limit</code> here.</li>
+<li><strong>A set operation with <code>/skip</code> reads a short last record as far as it goes.</strong>
+R3 reads past the end of the block, so what <code>union/skip [1 2] [3 4] 3</code> gives
+there depends on what the memory held.</li>
+<li><strong>The image codecs are script codecs with no native <code>entry</code>.</strong> <code>codecs/png</code>,
+<code>jpeg</code>, <code>gif</code> and <code>bmp</code> have <code>decode</code>, <code>encode</code> and <code>identify</code> here, where a
+real 3.22.5 has one <code>entry</code> handle for <code>do-codec</code>, so <code>codecs/png/entry</code> is
+<code>invalid-path</code>. Rebol's own suite allows for both forms: it checks
+<code>select codecs/png 'entry</code> before it calls <code>do-codec</code> on one.</li>
+<li><strong>A count stops at the ends of a series.</strong> With a count that is negative or
+too large, R3 reads, moves or clears memory outside the series, or does
+nothing. That is
+<code>insert/part</code>, <code>append/part</code>, <code>take/part</code> and <code>clear</code> of a vector away from
+its head, <code>copy/part</code> of a vector from past its tail, <code>change/part</code> of an
+image from a binary shorter than the count, <code>sort/part</code> and <code>reverse/part</code>
+with -2147483648, <code>unique/skip</code> with a record longer than the block, CLEAR of
+a vector away from its head, which clears bytes at the head, and a
+<code>/part</code> or <code>/dup</code> of an image past what memory holds, which ends R3 and is
+<code>no-memory</code> here. A negative count means that many before the position in
+both, and stops at the head here.</li>
+<li><strong>A hash is copied, sorted and changed as a block is.</strong> R3 counts a hash as
+one value: <code>copy make hash! [1 2 3]</code> is <code>make hash! [1]</code> there, SORT and
+REVERSE leave a hash as it was, CHANGE replaces one value whatever it puts
+in, a negative <code>/part</code> is <code>no-memory</code>, <code>past-end</code> or a crash, and a <code>/part</code>
+that ends at a position in the hash is <code>invalid-part</code>.</li>
+<li><strong>A string's place is a character's place, whatever its letters.</strong> Where a
+string holds a letter past ASCII, R3 ignores a POKE or a path write outside
+it (<code>out-of-range</code> in both without such a letter), changes the wrong
+characters with a negative <code>change/part</code> or <code>insert/part</code>, leaves SWAP's
+position or a set-word of FOREACH in the middle of a character, and counts
+rounds rather than characters in <code>remove-each/count</code> with several words.</li>
+<li><strong>TAKE copies what it takes from where it takes it.</strong> <code>take/part/deep</code> and
+<code>take/all/deep</code> away from the head copy from the head in R3, and <code>take/part</code>
+of a vector with a negative count takes what follows the position there
+instead of what is before it.</li>
+<li><strong>TRIM changes nothing it refuses.</strong> Given refinements that do not go
+together, R3 has already trimmed the ends of a binary when it raises
+<code>bad-refines</code>.</li>
+<li><strong>DELINE/LINES splits all of the text.</strong> Away from the head R3 stops as many
+characters early as the position is from the head.</li>
+<li><strong>A path of one part, or into a function, is not written.</strong> R3 reads past the
+end of <code>to path! [a]</code>, whatever follows it in memory, and gives the value of
+<code>f/a: 5</code> and <code>set 'f/a 5</code> without writing it anywhere. SET of the first is
+<code>cannot-use</code> here and a write into a function is <code>invalid-path</code>.</li>
+<li><strong>A number is not cut to 32 bits.</strong> <code>lcm 65536 65537</code> is 65536 in R3,
+<code>lcm 9223372036854775807 2</code> is -2, where it is <code>overflow</code> here, and
+<code>gcd 4294967296 6</code> is 6, where it is 2 here. CLAMP, a character compared with
+a whole number and a pair's bits are cut there too: <code>clamp 0 2147483648 10</code> is
+0, <code>#"a" &lt; -2147483649</code> is true and <code>1x2 xor 2147483648</code> is negative.</li>
+<li><strong>A character equals the number it is.</strong> <code>65 = make char! 65</code> is false in R3,
+though <code>65 = #"A"</code> is true: MAKE and TO set half of the cell, and the
+comparison reads all of it.</li>
+<li><strong>A count of -2147483648 goes back to the head.</strong> Turning it round does not fit
+in 32 bits, so in R3 <code>copy/part tail "ab" -2147483648</code> is <code>no-memory</code>,
+<code>remove/part</code> leaves a string standing before its own head and
+<code>uppercase/part</code> crashes. Each works here as any other count past the head.</li>
+<li><strong>A whole number is ENCLOAK's key by its digits.</strong> R3 means to use them, but
+reads the memory cell the number is in, so 0, 1 and 5 are one key there. What
+R3 encloaks with a number as the key cannot be decloaked here. Finding
+216.</li>
+<li><strong>COLLECT-WORDS of a block with nothing in it is a block with nothing in it.</strong>
+<code>collect-words collect-words []</code> is <code>[self]</code> in R3, which reads on past the
+end of the inner answer.</li>
+<li><strong>A stack overflow says where it happened.</strong> The error's <code>near</code> and <code>where</code> are
+none in R3, and a function that calls itself without end crashes it when
+the error is looked at.</li>
+<li><strong>A word before a nested block's position is bound like the rest.</strong>
+<code>use [c] compose/only [c: 5 reduce head (next [c c])]</code> is <code>[_ 5]</code> in R3, where
+the first word reads the closure USE made and not the call of it. Both words
+are the call's here, so it is <code>[5 5]</code>.</li>
+<li><strong>A set is asked about whole numbers and characters.</strong> Where a block is
+looked for in a bitset, R3 cuts each character to 16 bits and finds no number
+past 65535, so <code>find charset [#"^(10001)"] [#"^(10001)"]</code> is false there,
+though the character alone is found. Where a string is looked for, R3 asks
+about its octets, so <code>find charset "é" "é"</code> is false there. R3 reads past the
+end of <code>make bitset! [1 -]</code>.</li>
+<li><strong>A vector is not divided by nothing.</strong> <code>#(uint8! [10]) / 256</code> divides by 256
+cut to 8 bits, which is 0 and ends R3. It is <code>zero-divide</code> here.</li>
+<li><strong>Octets that are not text are refused.</strong> LOAD and TRANSCODE of
+<code>#{2261DA6222}</code> make a string of broken characters in R3 and are
+<code>invalid-chars</code> here, whatever comes before the broken octet. R3 never
+finishes loading <code>#{43575325FF}</code>.</li>
+<li><strong>SHOW takes a gob, a block or none.</strong> The R3 this project compiles has no
+graphics, and its SHOW gives back whatever it is given.</li>
+<li><strong>TRIM/AUTO writes only its own text.</strong> R3 reads the indentation of
+<code>" a^/^-b^/^-^-c"</code> from lines it has already moved.</li>
+<li><strong>EXIT, RETURN and THROW leave MAP-EACH and REMOVE-EACH as soon as they run.</strong>
+R3 keeps the signal of RETURN as the round's value and goes on. When a body
+raises, REMOVE-EACH has closed the gap here, where R3 leaves the values it
+was moving in twice.</li>
+<li><strong>REMOVE-EACH and TRUNCATE of an image keep its height.</strong> R3 leaves the old
+height over fewer pixels.</li>
+<li><strong>FORALL and FORSKIP refuse a bitset.</strong> R3 walks one as if it were a string
+and gives the bits' octets, or nothing.</li>
+<li><strong>A trimmed error is an object.</strong> <code>trim try [1 / 0]</code> ends the script in R3,
+without a message and with exit code 0. Here it is an object with the
+error's fields that hold something.</li>
+<li><strong>A trimmed module keeps its header.</strong> SPEC-OF and TITLE-OF of one are none in
+R3.</li>
+<li><strong>A gob refuses a count that is not a number.</strong> AT, ATZ and SKIP of a gob read
+a pair, a decimal, a percent or a logic value as raw bits in R3. A decimal is
+its whole number here and the others are <code>invalid-arg</code>. A negative <code>/part</code> of
+TAKE and REMOVE takes nothing here, where R3 takes every pane or crashes.
+<code>g/alpha:</code> of a character, a logic value, none, a tuple or money reads those
+bits in R3 too, and is <code>out-of-range</code> here.</li>
+<li><strong>A path writes what it reaches.</strong> <code>g/color/1: 9</code> of a gob, <code>img/1/:c: 5</code> and
+<code>img/1/(c): 5</code> of an image, <code>s/a/1: 5</code> of a tuple in a struct's <code>rebval!</code>
+field change a copy in R3, so the value is lost without an error, and they
+are written here. <code>e/offset/x: 3</code> of an event and <code>i/size/x: 5</code> of an image,
+lost in R3, are <code>invalid-path</code>.</li>
+<li><strong>A comment may stand between REBOL and its block.</strong> R3 finds a script's
+header and then walks back from the block to the nearest <code>r</code>, so
+<code>rebol ;for me</code> with the block on the next line starts at the <code>r</code> of <code>for</code>
+there and does not load. It starts at REBOL here.</li>
+<li><strong>A date's seconds go back.</strong> <code>d/second: -0.5</code> puts a date half a second before
+its minute here. R3 reads the fraction as an unsigned number and adds 3.79
+seconds.</li>
+<li><strong>A port's <code>state</code> is what this host keeps in it.</strong> R3 keeps a handle to its own
+request there, or nothing for the console. Here an open console, DNS or
+checksum port has <code>#(true)</code>.</li>
+<li><strong>An event's key is a character or nothing.</strong> A code past the last character,
+as <code>make event! [type: 'key key: 'f12]</code> has, gives <code>e/key</code> a character no text
+can hold in R3, and none here.
+A <code>control</code> event with the code 0 reads the cell before R3's list of keys, and
+its key is none here.</li>
+<li><strong>A gob is in one place.</strong> After a block that names a gob twice is refused, R3
+leaves the pane holding memory it does not own. Here it holds the gobs it had
+and the one named twice, once.</li>
+<li><strong>A character is made from a whole character.</strong> <code>to char! "é"</code> is <code>#"Ã"</code> in
+R3, the first octet of the text.</li>
+<li><strong>What is put into itself is read first.</strong> <code>insert/part v v 1</code> of a vector
+with elements of more than 8 bits puts a zero in, in R3, which reads the
+element from the place it has just cleared. Here it puts the element in.</li>
+<li><strong>A vector's sum and range stop at the largest number.</strong> Past 64 bits R3 gives
+-9223372036854775808, also for <code>max</code> when several fields are asked at once.
+Here it is the end of the range the result has passed.</li>
+<li><strong>PARSE looks for a character past ASCII by its number.</strong> In the block of a TO
+or THRU, R3 compares such a character and a set of characters with one octet
+of the text: <code>parse "aéb" [to [#"é"] to end]</code> is false there and true here,
+and a set stops at the character after the one it holds.</li>
+<li><strong>RANDOM of text keeps every character.</strong> Where a string holds characters past
+ASCII, R3 loses an emoji, and loses or breaks the characters before the
+string's position.</li>
+<li><strong>A set of characters has no position.</strong> FIRST+ and <code>++</code> of one step into it in
+R3, so that its first byte goes missing when it is written or compared, though
+FIND still sees it. Here the set is left as it was.</li>
+<li><strong>WAIT of a port waits for it to be woken.</strong> R3 returns none at once from
+<code>wait port</code> when nothing is pending on the port, as after opening a tcp port
+to an address it already knows.</li>
+<li><strong>CALL does not hide a failure.</strong> <code>call/wait/info</code> of a program that does not
+start has no <code>exit-code</code> here, and 0 in R3. A file given to <code>/output</code> or
+<code>/error</code> is emptied first, where R3 leaves the end of a longer one after the
+new text. An empty <code>/input</code> is empty here and an error in R3.</li>
+<li><strong>A zero character in a file's name or a command is refused.</strong> R3 ends the name
+there, so <code>read to file! "a^@b"</code> reads <code>%a</code>.</li>
+<li><strong>A traced program runs as it does untraced.</strong> Under <code>trace on</code> R3 loses a
+RETURN, BREAK, CONTINUE or THROW, so a function goes on past its RETURN and a
+loop past its BREAK. A trace also shows a character past ASCII whole, the
+value PARSE stands at in a block, <code>#(unset)</code> for a call that returned nothing
+and dots wherever an argument was cut; R3 cuts a character in half, prints
+bytes of its memory for the next two and sometimes leaves the dots out.</li>
+<li><strong>LATIN1? is false for text past Latin-1.</strong> <code>latin1? "€"</code> is true in R3.</li>
+<li><strong>An empty binary has no octets to combine.</strong> <code>(to binary! "") xor #{F0F1}</code>
+reads past the end of the empty one in R3.</li>
+<li><strong>DECODE of <code>markup</code> ends on octets that are not text.</strong> R3 gives back a
+string of broken characters, and never finishes writing it out.</li>
+<li><strong>DEHEX makes text of what it decodes.</strong> R3 leaves octets that are not UTF-8 in
+the string, so <code>to binary! dehex "a%C3b"</code> is <code>#{61C362}</code> there. A string holds
+characters here, and such an octet becomes U+FFFD. <code>dehex to binary! "a%C3b"</code>
+keeps it in both. An escape character past ASCII, as in
+<code>enhex/escape "a b" #"é"</code>, leaves broken text in R3, and DEHEX does not find
+one in a string there. Both work here.</li>
+<li><strong>An image's numbers are read whole.</strong> R3 cuts a number past 32 bits written
+into an image, and takes a negative width in <code>size</code>; both are refused here.
+CHANGE at an image's tail stays at the tail, where
+R3 stands past it.</li>
+<li><strong>Two images are equal when their sizes are.</strong> R3 means to compare the sizes,
+but its source compares the first image's width and height with themselves,
+so <code>equal? make image! 2x1 make image! 1x2</code> is true there.</li>
+<li><strong>RESIZE to the size an image already has is a copy of it.</strong> R3 returns a
+white image of that size, unless there is a blur other than 1.</li>
+<li><strong>BLUR reads zeros past an image.</strong> With the widest radius an image allows and
+an even width, R3 reads one pixel past its end, whatever that memory holds.</li>
+<li><strong><code>image-diff/part</code> compares only where both images have a pixel.</strong> Where the
+images differ in size, R3 reads past the end of the smaller one. Here a
+rectangle only the larger one reaches is <code>1.#NaN</code>, as two images with no
+pixels are.</li>
+<li><strong>A character written into a binary by a path goes in whole.</strong> Over a byte
+that starts a longer character than the binary holds, R3 cuts the new one
+short: <code>b: #{C3} b/1: #"é"</code> is <code>#{C3}</code> there and <code>#{C3A9}</code> here. After such a
+write R3 also counts that binary in characters, so in
+<code>b: #{6162} b/1: #"é" b/2: 0</code> it writes the third byte. Here a binary is
+always counted in bytes.</li>
+<li><strong>A protected value stays as it was.</strong> PROTECT is passed by in R3 by
+TRUNCATE, RANDOM of a vector, <code>blur</code>, APPEND and SORT of a hash, a path into
+a binary (<code>x/1: 5</code>), an email's <code>user</code> and <code>host</code>, a path to an image's field
+(<code>x/rgb:</code>, <code>x/alpha:</code>,
+<code>x/size:</code>), and <code>x/1: 5</code> or <code>x/x: 5</code> where the protected word holds a tuple
+or a pair. All are refused here. Reading a pixel of a protected image works
+here and is <code>protected</code> in R3.</li>
+<li><strong>A copied object's fields are its own.</strong> An object and its copy share one
+list of names in R3, so <code>protect 'copied/a</code> protects <code>original/a</code> too. A copy
+takes its fields' protection with it here, and a later PROTECT or UNPROTECT
+changes one object. <code>bind/new [a]</code> of a field that is hidden adds a second
+<code>a</code> in R3, and <code>resolve/extend/all</code> writes over a hidden one; neither changes
+the object here.</li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../assets/project-menu.js"></script>
+<script src="../assets/pages.js"></script>
+</body>
+</html>

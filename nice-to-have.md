@@ -18,14 +18,14 @@ both interpreters. **Stopped on 2026-12-24 at the owner's word, with what had
 been found fixed and tested.** It had been started while it stood below the
 line, without being asked for.
 
-**What exists** is described in `docs/scripts.md`: `scripts/mutation-sweep.py`
+**What exists** is described in `docs/project/build/scripts.html`: `scripts/mutation-sweep.py`
 over three sets of seeds (Rebol's suite, `corpus/*.corpus` and the functions of
 the library), which shrinks each difference and sets aside what
 `mutation-allowlist.txt` names; a build of R3 that records which of its code
 ran, read by `scripts/r3-unreached.py`; and `scripts/edge-cases.txt`, 16,523 of
 whose cases `EdgeCasesAnswerAsR3DoesTest` holds JEBOL to. What was found is
-findings 130, 158, 256 and 267 in `docs/rebol-findings.md`, and what JEBOL
-keeps different is in `docs/standing.md`.
+findings 130, 158, 256 and 267 in `docs/project/findings/`, and what JEBOL
+keeps different is in `docs/project/standing.html`.
 
 **What is left:**
 
@@ -49,7 +49,7 @@ keeps different is in `docs/standing.md`.
    commands to the dialect, and leaves them so. JEBOL leaves the input as it was.
 
 **Done when** a round over every set of seeds leaves nothing unexplained, and
-what of R3 is unreached is in `docs/standing.md` beside the other measures.
+what of R3 is unreached is in `docs/project/standing.html` beside the other measures.
 
 ### 5. Each value answers its own paths
 
@@ -254,7 +254,7 @@ objects and writes them back, which is all a real 3.22.5 does, and `load` and
 `save` answer the same with or without this goal's jars. What the codec cannot
 do is say what a document contains: its text, or what a page looks like.
 
-**An extension jar as SQLite's is (decision 63, `docs/writing-an-extension.md` section 11)**, `jebol-pdf`, built here
+**An extension jar as SQLite's is (decision 63, `docs/java/writing-an-extension.html` section 11)**, `jebol-pdf`, built here
 over Apache PDFBox, which no script sees by name. JEBOL's own jar never names
 PDFBox.
 
@@ -329,7 +329,7 @@ comparison covers an effect.
 
 The owner, 2026-11-24: further stages that review a change's design and can
 reject a build that every test passed. The rules already exist, in CLAUDE.md
-and `docs/decisions.md`; they move into a skill the stage runs over the
+and `docs/project/decisions/`; they move into a skill the stage runs over the
 change, and a rejection is a failure like any other.
 
 ### 31. Remove SWF completely
@@ -349,8 +349,8 @@ What goes:
    `AModuleInAnAbsentOptionalPartFromTheSourceTest` and `SuiteSelectionTest`.
 3. **The SWF assertions of Rebol's suite** in `codecs-test.r3`, listed as not run,
    with why, as `needs-an-optional-part.txt` lists them now.
-4. **The docs:** `docs/builds.html`, decisions 74 and 99, and an entry in
-   `docs/standing.md` under what differs from R3 on purpose.
+4. **The docs:** `docs/builds/index.html`, decisions 74 and 99, and an entry in
+   `docs/project/standing.html` under what differs from R3 on purpose.
 
 What stays is what R3's own borrowed files say: the `swf` endings in its MIME types
 and `identify`, and the word in `boot-symbols.txt`.

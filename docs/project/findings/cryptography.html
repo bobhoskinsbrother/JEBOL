@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checksums and cryptography · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Checksums and cryptography</h1>
+
+<h2 id="finding-67">67. CLOAK overrides /WITH for an integer key, and a tag's name is its text</h2>
+
+<p>An integer key is spelled out in decimal and then <strong>always</strong> hashed, whatever /WITH
+said - <code>INT_TO_STR(VAL_INT64(val), dst); ... as_is = FALSE;</code>. The C overrides the
+refinement rather than honouring it, because the digits are not bytes a caller
+chose.</p>
+
+<p>A character set named by a tag uses the tag's own text: <code>&lt;utf8&gt;</code> names utf8, and the
+angle brackets are how it was text rather than part of the name. Going through
+FORM keeps them and refuses every tag.</p>
+
+<p>The same distinction runs through ENBASE and its kin: <code>VAL_BIN_DATA</code> reaches the
+series, and a tag's angle brackets and a file's percent sign are punctuation the
+molder adds rather than content the series has - so <code>enbase &lt;ab&gt; 16</code> is <code>"6162"</code> and
+not the four bytes of <code>&lt;ab&gt;</code>.</p>
+
+<p>An environment variable may be named either way - <code>get-env "HOME"</code> and
+<code>get-env 'HOME</code> are the same question - and a word keeps the spelling it was text
+with rather than its canonical form, since the environment minds case and REBOL
+words do not.</p>
+
+<p><strong>A compression method has two refusals, because they are two answers.</strong> A name
+nobody has heard of is <code>invalid-arg</code>. A method REBOL really has and this build was
+not compiled with is <code>feature-na</code>, which tells a caller to look for another build
+rather than for a typo.</p>
+
+<p><strong>ENHEX's default set follows the datatype</strong>, which the C states in the spec itself:
+"By default it is URI bitset when value is file or url, else URI-Component".</p>
+
+<h2 id="finding-68">68. CHECKSUM/WITH 'hash is a table index, not a digest</h2>
+
+<p>It answers <code>Hash_Value(value) % size</code>. It is the only method /WITH is required for,
+and the only one whose spec must be a number, because that number is the size of the
+table the answer indexes into. A size below one is read as one, so the answer is
+always a slot that exists. The size is counted in <strong>thirty-two bits</strong>, so a bigger
+number wraps before it divides and a table of 4,294,967,296 slots is a table of none</p>
+
+<ul>
+<li>which leaves the hash whole rather than dividing by nothing.</li>
+</ul>
+<p><code>Hash_Value</code> mixes differently by datatype: a binary four bytes at a time and case
+sensitively; a string one byte at a time with each byte's case folded, then carrying
+its own datatype into the answer so that the same letters as a file and as a url
+land in different slots.</p>
+
+<p><strong>A negative /PART count is turned round, not refused.</strong> <code>Partial1</code> moves the
+position back by that many and makes the count positive, so the span always runs
+forwards from wherever it lands, clamped to what is really behind; at the head
+nothing is behind and the answer is empty. The count is in whatever the series holds</p>
+
+<ul>
+<li>characters for a string, not bytes.</li>
+</ul>
+<p><strong><code>index?/xy</code> is ordinary tail arithmetic.</strong> <code>index % VAL_IMAGE_WIDE(value)</code> across
+and <code>index / VAL_IMAGE_WIDE(value)</code> down, both from the zero-based index, with
+INDEX? adding one to each where INDEXZ? does not. So the tail of a picture two
+across and three down is <code>1x4</code> - the first column of a row that is not there. /XY
+means nothing to any other series, and R3 ignores it there rather than refusing.</p>
+
+<h2 id="finding-70">70. A crypt port checks its algorithm twice, and blanks the key it was given</h2>
+
+<p><code>Crypt_Open</code> copies the key and the starting vector into its own context and then
+blanks both fields, with a comment saying why: "as we have a copy, make it invisible
+from the spec". A specification is an ordinary object a script can read, mold or
+pass on, so a key that stayed in it would travel everywhere the port did.</p>
+
+<p>The algorithm is checked in OPEN as well as in the scheme's INIT, for the same
+reason: INIT runs when the port is made, and a specification is an ordinary object a
+script can write to afterwards, so what INIT approved is not what OPEN gets. Without
+the second look the port opens with no cipher behind it and the next write reaches
+for one that is not there.</p>
+
+<p>Every action on a closed cipher port is refused, <strong>asking whether it is open
+included</strong> - which reads as wrong until you see where the check sits: the actor
+looks for its cipher above the switch on what was asked, so a closed port has
+nothing left to answer the question with.</p>
+
+<p><strong>A scheme is a promise.</strong> A script reads <code>system/schemes</code> to find what it can open,
+so registering one that leads nowhere is worse than leaving it out.</p>
+
+<h2 id="finding-71">71. Two crypto natives in 3.22.1 are unfinished, and one reads uninitialised memory</h2>
+
+<p><strong>GENERATE answers a single zero byte, whatever curve was named.</strong> The C shows why
+on its own lines: <code>mbedtls_ecdsa_genkey</code> is commented out, the group is loaded as
+SECP192R1 whichever curve was asked for, and the point text out is one nobody
+set - so a real 3.22.1 answers the point at infinity for every curve in the
+catalogue.</p>
+
+<p>Finishing it would be wrong rather than generous. The declaration answers <strong>one</strong>
+binary, with nowhere in it for a private key, so a GENERATE that really made a pair
+would hand back the public half and discard the private half - an answer nothing can
+use. ECDH/INIT already makes a usable elliptic-curve key. The curve name is still
+checked, which is the part of it that works.</p>
+
+<p><strong>DH neither publishes nor agrees.</strong> The C reaches <code>return R_RET</code> having never
+text the return slot, so a real 3.22.1 hands back whatever that memory held - a
+binary of nothing in particular, and a crash when two contexts were built in one
+expression.</p>
+
+<h2 id="finding-73">73. The crypto natives divide their refusals between raising and answering none</h2>
+
+<p><strong>RSA.</strong> Naming two actions, or a padding refinement with no action, is
+<code>Trap0(RE_BAD_REFINES)</code> and raises before anything is looked at. A handle of another
+type raises too. But a public-only context asked to decrypt or sign <strong>answers none</strong>,
+as RSA-INIT answers none for numbers that are not a key - so a caller has to test the
+answer rather than trust that no error meant success.</p>
+
+<p><strong>ECDSA/VERIFY answers TRUE or NONE</strong>, not TRUE or FALSE, though the declaration says
+"returns true or false". It matters because <code>if ecdsa/verify ...</code> reads the same
+either way and a comparison against FALSE does not. Signing is what a call with
+neither refinement does.</p>
+
+<p>For DH and ECDH, a handle carrying the wrong kind of key answers none rather than
+raising - the C declines and doubts itself in the same line:
+<code>return R_NONE; //or? Trap0(RE_INVALID_HANDLE);</code>. ECDSA raises <code>invalid-handle</code> for
+one, and for a key that was released.</p>
+
+<p><strong>ECDH names exactly one action</strong>, which is why the count is taken before anything
+else is looked at, and /INIT is apart from the other three because it is the only one
+that makes a context. The peer's point sits after the key <em>and</em> after /INIT's curve
+name when that was asked for as well - reading index two unconditionally costs four
+tests that had a perfectly good secret to agree on.</p>
+
+<p><strong>RC4 enciphers in place and answers the same binary.</strong>
+<code>RC4_crypt(ctx, data, data, len)</code> reads and writes one buffer and
+<code>DS_RET_VALUE(val_data)</code> hands back the argument, so a caller holding it sees it
+change and there is no copy to compare against.</p>
+
+<h2 id="finding-74">74. An object identifier's first byte holds two arcs</h2>
+
+<p><code>oid[0] / 40</code> and <code>oid[0] % 40</code> in <code>n-oid.c</code>. That is why every identifier a script
+meets begins 0, 1 or 2: a first arc of 3 would need a byte of 120 or more, and 2 is
+as far as one byte reaches before the division carries past what the registry allots.
+Every byte after is base 128, seven bits at a time, with the high bit set on all but
+the last of its group.</p>
+
+<p>A group whose last byte never arrives contributes nothing - the accumulator is
+text out only when a byte turns up with its high bit clear - so a truncated
+identifier reads as a shorter whole one rather than refusing.</p>
+
+<h2 id="finding-133">133. A string and the binary holding its bytes hash differently</h2>
+
+<p><code>Hash_String_Value</code> mixes <strong>one byte at a time, lowering each byte on its own</strong> as
+though it were a whole character - so only the letters that encode to a single byte fold
+their case at all. That is why a real Rebol answers differently for <code>"é"</code> and <code>"É"</code>
+while answering the same for <code>"a"</code> and <code>"A"</code>, and why <code>"é" = "É"</code> is false there.</p>
+
+<p><code>Hash_Binary</code> goes <strong>four bytes at a time</strong> and is case sensitive, because a binary has
+no cases to fold. So the same bytes mix to different numbers depending on which
+datatype holds them.</p>
+
+<p><strong>Which hashes exist is the host's business</strong>, which is why R3 fills
+<code>system/catalog/checksums</code> from <code>Init_Crypt</code> rather than writing it in <code>sysobj.reb</code>.</p>
+
+<h2 id="finding-135">135. CLOAK is three steps and the order is the whole algorithm</h2>
+
+<p>The C's own summary: "Simple data scrambler. Quality depends on the key length." It is
+not presented as a strong cipher.</p>
+
+<p>Decoding runs the chain <strong>backwards first</strong>; both directions then flip the first byte
+against a sum of all the others; encoding runs the chain <strong>forwards last</strong>. That middle
+step is why a one-byte binary still changes.</p>
+
+<p>The real key is <strong>twenty bytes</strong>: the SHA-1 of the given key, cycled to twenty. So a
+one-byte key and a twenty-byte key are equally long by the time the scrambling starts -
+"quality depends on the key length" is about the entropy, not the byte count.</p>
+
+<h2 id="finding-138">138. A crypt port pads with noughts and nothing takes them off again</h2>
+
+<p><code>Crypt_Actor</code> in <code>p-crypt.c</code>. Bytes go in a write at a time and come out when there are
+enough of them, because a block cipher cannot answer until it has a whole block. What is
+left over waits inside the port for the next write to complete it, so a caller reading a
+stream never has to know the cipher's block size.</p>
+
+<p><strong>UPDATE is how a caller says there is no more input coming</strong>: it completes a
+half-finished block by padding it with noughts. <strong>Noughts and not a counted padding</strong>, so
+the padding cannot be told from data and nothing takes it off again - eight bytes through
+and back are those eight bytes followed by eight noughts.</p>
+
+<p><strong>READ empties the port.</strong> The opposite of the checksum port, which answers the same
+digest every time because a sum has no length. A crypt port is a conveyor: what has been
+read has left.</p>
+
+<p><strong>The catalogue's order is a choice.</strong> <code>codec-safe.reb</code> falls back to
+<code>first system/catalog/ciphers</code> when none of the four it prefers is there, so the first
+name matters. Forty-two ciphers with the <code>ciphers</code> part and six in the core, in the
+order <code>./r3-head</code> and <code>./r3-core</code> list them.</p>
+
+<h2 id="finding-139">139. Two crypt fields are set without restarting the cipher, and every other one restarts it</h2>
+
+<p>The C assigns <code>ctx-&gt;tag_len</code> and <code>ctx-&gt;aad_len</code> and restarts nothing, where every other
+field sets the state back to needing initialisation. So <strong>a tag length set between two
+writes keeps both blocks, and a starting vector set between them throws the first away.</strong></p>
+
+<p>Starting again is the point of it: a chaining mode carries state from block to block, and
+that state has to be thrown away between messages or the second message decrypts to
+nothing. Rebol's own test resets the vector between messages and says why - "must reset
+IV, because it was changed internally".</p>
+
+<p><strong>A value the field cannot hold answers false</strong>, which is what lets a script offer a
+cipher and fall back when the build has not got it. The refusal can still restart the
+cipher: see 260. <strong>A key may be text
+where a starting vector may not</strong>, because the key's arm in the C accepts a string and the
+vector's accepts only a binary.</p>
+
+<p><strong>A cipher that would not run is remembered rather than raised.</strong> <code>A_READ</code> checks
+<code>ctx-&gt;error</code> before it answers anything - <code>if (ctx-&gt;state != CRYPT_PORT_HAS_DATA || ctx-&gt;error) return R_NONE</code>. A caller reading a stream is already looping until something
+comes out, and a cipher that cannot run is a stream that never produces.</p>
+
+<h2 id="finding-140">140. ChaCha20 holds everything below a block and then takes all of it</h2>
+
+<p>A block cipher takes whole blocks and holds the rest. <strong>ChaCha20 is a stream cipher REBOL
+gives a block of sixteen anyway</strong>, and the C returns early while <code>len &lt; blk</code>, then its
+ChaCha20 arm consumes the whole input rather than a whole number of blocks.</p>
+
+<p>So four bytes text and taken come back as sixteen, and <strong>twenty-one bytes come back as
+twenty-one, not as sixteen and a remainder.</strong></p>
+
+<h2 id="finding-141">141. The three authenticated modes each take their header differently</h2>
+
+<p><strong>Galois counter mode and counter with CBC-MAC take the header off the front of one
+write</strong>, told apart by a length the caller set beforehand:
+<code>if (ctx-&gt;state == CRYPT_PORT_NO_DATA &amp;&amp; ctx-&gt;aad_len)</code> acts only while nothing has been
+enciphered yet. <strong>A write shorter than the header is discarded whole</strong>, with no error a
+caller can see. That loses data, and it is what a real 3.22.5 does.</p>
+
+<p><strong>ChaCha20 with Poly1305 takes its header as a whole write of its own.</strong> The first write
+<em>is</em> the header, it produces nothing, and its first eight bytes are folded into the tail of
+the starting vector - which in TLS is a record's sequence number giving that record a nonce
+of its own. <strong>Reading puts the port back to wanting a header</strong>, so a second record can go
+through the same port; taking the tag does not, because a tag belongs to the message that
+has just ended.</p>
+
+<p><strong>Counter with CBC-MAC answers everything at the write, tag included</strong> - "The tag is
+computed immediatelly, so no need to finish CCM", and <code>Crypt_Update</code> returns without doing
+anything. So TAKE and READ answer the same thing here. It also checks the tag while
+deciphering rather than handing it back, so a message whose tag disagrees leaves the port
+with nothing at all instead of plain text nobody vouched for.</p>
+
+<p><strong>A Galois tag is appended, not put in the buffer's place.</strong> <code>Extend_Series(bin, ctx-&gt;tag_len)</code> and then <code>SERIES_TAIL(bin) += ctx-&gt;tag_len</code>. Which only shows when nothing
+read first: Rebol's own test reads and then takes, so the cipher text has already left and
+the take answers a tag alone. A port that replaced the buffer would pass that test and lose
+the message for anybody who only took.</p>
+
+<p><strong>A tag length outside four to sixteen is a port with no answer</strong>, not a shorter or a
+longer tag: <code>mbedtls_gcm_finish</code> refuses it, the failure is remembered, and reading answers
+nothing from then on. <strong>A tag length of nought computes nothing and leaves the port exactly
+as it was</strong>, so a TAKE straight after a READ answers none rather than an empty run of
+bytes - the one place an empty append would be wrong, because a WRITE in this mode marks
+the port as having data whether or not any bytes came of it, and an empty message really
+does read as <code>#{}</code>.</p>
+
+<h2 id="finding-160">160. Two of Rebol's curves publish one coordinate and cannot sign, and TLS asks for one of them first</h2>
+
+<p>Elliptic-curve Diffie-Hellman is the same idea as the modular kind with different arithmetic:
+instead of raising a generator to a private power in a field of integers, each side multiplies
+a point on a curve by a private number. The published value is a point and the secret is one
+coordinate of the point both sides reach. Everything else follows - a curve has to be named, a
+context remembers which one, the secret is one coordinate wide, and two contexts on different
+curves cannot agree on anything.</p>
+
+<p><strong>Two of the curves are built for the exchange and for nothing else.</strong> Their arithmetic never
+needs a point's second coordinate, so they publish the first on its own - one coordinate,
+little-endian, with nothing in front of it - where the others send both coordinates behind an
+uncompressed-point lead byte. <strong>A key on one of those curves is a number to multiply a point
+by and not a signing key</strong>, so it signs nothing.</p>
+
+<p><strong>That is not a detail of the encoding.</strong> Rebol's own TLS asks for curve25519 first - the
+scheme's <code>supported-groups</code> begins with it and the client hello does
+<code>curve: first supported-groups</code> - so a build that serves only the older family cannot write a
+hello at all, and <code>read https://</code> stops before a byte leaves.</p>
+
+<p><strong>The catalogue names thirteen curves and a JDK's default provider has fewer</strong>: the Brainpool
+family is absent, and the narrower NIST and Koblitz curves were withdrawn. Asking for one of
+those answers none, which is the shape the C already uses for a curve a build has not got.</p>
+
+<p><strong>Signing is over a hash the caller has already made.</strong> The argument is named <code>hash</code> in the
+declaration and the C signs it as it stands, so the signature algorithm takes no digest of its
+own. Each signature draws a fresh random number, so two signatures over one hash differ and
+both hold.</p>
+
+<h2 id="finding-161">161. Reading a checksum port must not end the sum, and opening an open one restarts it</h2>
+
+<p><code>Checksum_Actor</code> in <code>p-checksum.c</code>. The digest is built up across writes rather than computed
+in one go, which is the whole point: a file too large to hold in memory can be summed a block
+at a time. The method comes off the spec, which the scheme's own INIT fills from any of three
+places - <code>checksum:md5</code>, <code>checksum://md5</code> or a spec block - and defaults to MD5.</p>
+
+<p><strong>Reading must not end the sum.</strong> The C copies the context onto the stack and finishes the
+copy, with a comment saying why: "using copy so READ will not destroy intermediate context
+state by calling *_Finish". So <code>read port</code> twice running gives the same answer, and writing
+more afterwards carries on from where the writes had got to rather than from nothing.</p>
+
+<p><strong>Opening a port that is already open throws away what has been text to it.</strong>
+<code>Checksum_Open</code> clears the context whether or not one was there. Rebol's own suite says so in
+a comment beside the assertion - "opening already opened port restarts computation" - and
+builds a sum twice from the same port to prove it.</p>
+
+<p><strong>READ and UPDATE both answer none on a closed port rather than raising</strong>:
+<code>if (!IS_OPEN(req)) return R_NONE</code>.</p>
+
+<p><strong>Both READ and UPDATE fill <code>port/data</code>; only READ hands the digest back</strong>, which is why
+<code>update port</code> answers the port and the sum is then found at <code>port/data</code>.</p>
+
+<p><strong>A negative <code>/part</code> reaches backwards</strong>, so <code>write/part port tail bin -2</code> sums the two bytes
+before the tail rather than nothing at all. <code>/seek</code> moves the start and is clamped to the
+series; <code>/part</code> counts from there. <strong>A window that ends up empty is not an error</strong> - the C
+returns the port untouched.</p>
+
+<h2 id="finding-164">164. Numbers that are not an RSA key answer none, which the rest of the crypto family does not do</h2>
+
+<p><code>n-crypt.c</code> builds the key in RSA-INIT and uses it in RSA, and the split is about cost and
+about where a caller learns the numbers were wrong. The key arrives as raw numbers, each a
+binary, and turning those into something that can encipher means checking they really are a
+key: that the modulus and exponent agree, and for a private key that the primes multiply back
+to the modulus. Doing that per operation would repeat the expensive part of every call.</p>
+
+<p><strong><code>mbedtls_rsa_check_pubkey</code> failing is <code>return R_NONE</code></strong>, and the native turns that into
+none - the opposite of what the rest of the family does. An even modulus, a zero modulus and
+an exponent with no relation to it all have to come back as nothing rather than as a key that
+fails later.</p>
+
+<p><strong>The primes are checked against the modulus rather than trusted.</strong>
+<code>mbedtls_rsa_check_privkey</code> is what makes a wrong private exponent answer none instead of
+enciphering nonsense. <strong>They may arrive either way round</strong>, because p times q is q times p and
+the key is the same key.</p>
+
+<p><strong>The C imports five numbers and derives the rest.</strong> The modulus, both primes, the private
+exponent and the public exponent, then <code>mbedtls_rsa_complete</code>. A host library wanting eight
+should derive the other three for the same reason mbedtls does: a caller has the five and
+should not have to supply eight.</p>
+
+<p><strong>The consistency check is against the Carmichael function, not Euler's totient.</strong> A
+generator is free to choose the private exponent modulo either, and a JDK's own chooses the
+smaller - so checking <code>e*d</code> against <code>(p-1)(q-1)</code> turns away perfectly good keys, including
+every key a JDK generates. mbedtls checks the key is <em>consistent</em> rather than assuming which
+was used.</p>
+
+<p><strong>The padding is PKCS#1 v1.5 unless /OAEP</strong>, and <strong>the signature digest is SHA-256 unless
+/HASH named another</strong>. Where a host library offers a bare "OAEPPadding" or a bare PSS, the
+digest, mask function and salt length have to be stated rather than left to a provider
+default - <strong>salt as long as the digest</strong> is what makes a signature interoperable with the
+mbedtls the C uses. A scheme whose parameters depend on which provider answered is not one a
+caller can interoperate with.</p>
+
+<h2 id="finding-172">172. A Diffie-Hellman prime is 64 to 512 bytes, and the published value is padded</h2>
+
+<p>Two parties who have never met need a shared secret over a line anyone can read. Each makes a
+private number, publishes something derived from it, and combines the other's published value
+with their own private one. <strong>An RSA context holds a key the caller supplied; a Diffie-Hellman
+context holds a key the interpreter generated</strong>, and the only things a caller can do with it are
+publish and agree.</p>
+
+<p><strong><code>if (n &lt; 64 || n &gt; 512) goto error;</code></strong> - below the lower bound the exchange is not worth
+performing, and above the upper one it is slower than anything reasonable wants.</p>
+
+<p><strong>The published value is padded to the width of the field prime</strong>, because the peer reads it as
+a fixed-width number: a leading zero byte dropped gives a value one byte short every few
+exchanges and a secret that does not agree.</p>
+
+<h2 id="finding-173">173. xxHash sits in the checksum catalogue and is not a cryptographic digest</h2>
+
+<p><code>system/catalog/checksums</code> lists the thirty-two and sixty-four bit forms beside MD5 and the SHA
+family, <strong>and they are not one of them</strong>: xxHash is built to be fast over a lot of bytes and
+makes no claim to be hard to reverse. A caller reaches for it to tell whether two blocks differ,
+not to keep a secret.</p>
+
+<p><strong>Both forms are the same shape.</strong> Four accumulators, each taking every fourth word of the
+input; the accumulators folded into one; the length added and the tail eaten a word and a byte
+at a time; then a final scramble of shifts and multiplies to spread the bits. Only the
+constants, the word width and the rotations differ.</p>
+
+<p><strong>Little-endian throughout, and the answer is text big-endian</strong>, which is what makes
+<code>checksum "" 'xxh32</code> the four bytes <code>02CC5D05</code> rather than their reverse.</p>
+
+<p><strong>The final scramble is what makes a one-bit change to the input change roughly half the
+answer.</strong> Without it the accumulators leave their high bits barely mixed and two inputs
+differing only near the end come out close together - exactly what a hash is for avoiding. Each
+accumulator is stirred once more before it is folded in, so a lane that happened to end near
+nought does not simply leave the running value alone.</p>
+
+<h2 id="finding-177">177. RC4 is state, and running ciphertext back through the same context does not undo it</h2>
+
+<p><code>RC4_setup</code> mixes a key into a 256-byte permutation once, and <code>RC4_crypt</code> advances that
+permutation for every byte it enciphers. <strong>So the same key applied to two halves of a message
+gives a different answer from the key applied to the whole</strong>, which is exactly what makes it a
+stream cipher and why the native hands a caller a context to hold.</p>
+
+<p><strong>Enciphering and deciphering are one operation</strong>, because the cipher works by exclusive-or
+against a keystream. Running ciphertext back through a <strong>fresh</strong> context made from the same key
+gives the plaintext; <strong>running it through the same context does not</strong>, because the permutation
+has moved on.</p>
+
+<p><strong>An empty key is accepted rather than refused.</strong> The mixing loop reads the key modulo its
+length, and with no bytes to read it leaves the permutation as it found it - which is a
+permutation like any other, and a thing a caller can legitimately ask for.</p>
+
+<h2 id="finding-183">183. Rebol's checksum port computes xxh32 and xxh64 from an uninitialised context</h2>
+
+<p><strong><code>XXH32_Starts</code> and <code>XXH64_Starts</code> in <code>u-xxhash.c</code> never touch the context they
+were given.</strong> Both are text the same way:</p>
+
+<pre class="language-c">void XXH32_Starts( XXH32_state_t *ctx )
+{
+    ctx = XXH32_createState();   /* overwrites the local parameter */
+    XXH32_reset(ctx, 0);         /* resets the new one, then leaks it */
+}</pre>
+
+<p>The assignment rebinds the parameter, so the caller's buffer -- the series
+<code>p-checksum.c</code> allocated for the port -- is left exactly as it was found, and
+every <code>XXH32_Update</code> after it accumulates into that. The freshly created state
+is leaked once per port opened.</p>
+
+<p><strong><code>XXH3_Starts</code> and <code>XXH128_Starts</code>, four lines away, are text correctly</strong> as
+<code>XXH3_64bits_reset(ctx)</code> and <code>XXH3_128bits_reset(ctx)</code>. That is the whole of why
+those two agree between a port and a one-shot and the other two do not.</p>
+
+<p><strong>It is invisible below sixteen bytes, which is why nothing has caught it.</strong> A
+zeroed XXH32 state has the wrong accumulators and the right <code>total_len</code> and
+<code>memsize</code>, and <code>XXH32_digest</code> only reads the accumulators once sixteen bytes have
+arrived; under that it takes the seed path, and the seed field of a zeroed state
+is nought, which is the seed a correct reset would have used. Rebol's own
+<code>checksum-test.r3</code> writes two bytes and four bytes to the port, so its assertion
+that the port and the one-shot agree passes on a real 3.22.5. At forty-three
+bytes the same assertion fails there.</p>
+
+<pre>checksum #{0BAD} 'xxh32         == port answer   -- agree, 2 bytes
+checksum &lt;43 bytes&gt; 'xxh32      #{E85EA4DE}      -- the published vector
+the same bytes through a port    #{A84939F9}     -- a real 3.22.5</pre>
+
+<p><strong>JEBOL keeps the published answer</strong>, so its port and its one-shot agree at every
+length and both match the xxHash vectors. Copying the other answer would mean
+implementing a hash that is XXH32 with its accumulators zeroed, which is not
+XXH32 and which upstream would call broken -- and the reference contradicts
+itself here, so there is no single C answer to agree with. It reaches a script
+through <code>file-checksum</code>, which sums through a port, so <code>checksum %file 'xxh32</code>
+is where the two differ.</p>
+
+<p>Pinned by <code>ChecksumOfAFileFromTheSourceTest</code>, which asserts a port and a one-shot
+agree for all four xxHash methods at forty-three bytes.</p>
+
+<h2 id="finding-184">184. CHECKSUM hands a file to FILE-CHECKSUM, and only for a digest</h2>
+
+<p><strong><code>n-strings.c</code>'s CHECKSUM has a branch nobody would guess from the name.</strong> Its
+declared data type is <code>[binary! string! file!]</code>, and a file is not hashed: it is
+handed to the REBOL function <code>file-checksum</code>, which opens the file and sums it
+through a checksum port in 256 kB chunks.</p>
+
+<pre class="language-c">if (IS_BINARY(data) || IS_STRING(data)) { bin = VAL_BIN_DATA(data); }
+else {
+    REBVAL *func = Find_Word_Value(Lib_Context, SYM_FILE_CHECKSUM);
+    if (func &amp;&amp; IS_FUNCTION(func) &amp;&amp; sym &gt; SYM_CRC32 &amp;&amp; sym &lt;= SYM_SHA3_512) {
+        if (D_REF(ARG_CHECKSUM_WITH) || D_REF(ARG_CHECKSUM_PART))
+            Trap0(RE_BAD_REFINES);
+        /* evaluate [file-checksum data method] */
+    }
+    Trap0(RE_FEATURE_NA);
+}</pre>
+
+<p><strong><code>sym &gt; SYM_CRC32 &amp;&amp; sym &lt;= SYM_SHA3_512</code> is a range over the symbol table and
+not over the catalogue</strong>, and the two are ordered differently. Symbols 217 to
+232 are md4, md5, sha1, sha224, sha256, sha384, sha512, ripemd160, xxh3, xxh32,
+xxh64, xxh128, sha3-224, sha3-256, sha3-384, sha3-512 -- sixteen digests, with
+the xxHash family sitting in the middle of the SHA ones. Below the range are
+hash, adler32, crc24 and crc32; above it is everything else including tcp. So
+<code>checksum %file 'adler32</code> is <code>feature-na</code> although ADLER32 is a catalogue
+method, and <code>checksum %file 'xxh3</code> reads the file although the catalogue lists
+xxh3 after sha3-512.</p>
+
+<p><strong>The refinement check sits inside the range test, so the two refusals cannot be
+reordered.</strong> <code>checksum/part %file 'md5 1</code> is <code>bad-refines</code>; <code>checksum/part %file 'adler32 1</code> is <code>feature-na</code>, though both complaints are true of it.</p>
+
+<pre>checksum %f 'md5        #{6F78...}    -- the file's digest
+checksum/part %f 'md5 1 bad-refines
+checksum %f 'adler32    feature-na
+checksum/part %f 'adler32 1  feature-na
+checksum %nothing 'md5  cannot-open</pre>
+
+<p><strong>Getting this wrong is silent.</strong> JEBOL hashed the file's <em>path</em> as text, so
+every call answered a well-formed digest of the wrong thing, the same width and
+shape as the right one, and a missing file answered a digest rather than
+failing. Pinned by <code>ChecksumOfAFileFromTheSourceTest</code>.</p>
+
+<h2 id="finding-186">186. ECDH/INIT refills a released handle, and makes a new one over a key in use</h2>
+
+<p><strong>After <code>release k</code>, <code>ecdh/init k curve</code> answers the same handle back</strong>, with fresh
+key material in it. Over a handle that was not released it answers a new one and
+leaves the old key as it was. JEBOL used to refill both. Rebol's own <code>dh-test.r3</code>
+depends on the first and never says so:</p>
+
+<pre>--assert true? release k-Alice
+--assert handle? ecdh/init k-Alice ecurve   ;- the answer is thrown away
+--assert binary? pub-Alice: ecdh/public k-Alice</pre>
+
+<p>Nothing assigns the result of the second line, so the third only works if the
+word <code>k-Alice</code> still names a usable key -- which it does because the handle it
+holds was refilled in place. A build that answers a <em>new</em> handle leaves
+<code>k-Alice</code> released, <code>ecdh/public</code> answers none, and the next line raises "ecdh
+does not allow none! for its public-key argument".</p>
+
+<p><strong>RELEASE has to be real for that to be observable.</strong> In JEBOL it answered true
+and freed nothing, so a released key went on publishing. Both halves were hidden
+behind the same stop: the loop over <code>system/catalog/elliptic-curves</code> never
+reached the re-initialisation because it failed on the first curve.</p>
+
+<p>Pinned by <code>EveryCurveInTheCatalogueFromTheSourceTest</code>, which asserts
+<code>same? alice ecdh/init alice 'curve</code> after a release and that a released key
+publishes nothing, and by the <code>init with curve over another</code> and <code>init after release</code> lines of <code>src/testFixtures/resources/crypt/which-curves.r3</code>.</p>
+
+<h2 id="finding-187">187. Eight of Rebol's thirteen curves are not in a modern JDK, explicit parameters included</h2>
+
+<p><strong><code>secp192r1</code>, <code>secp224r1</code>, <code>secp192k1</code>, <code>secp224k1</code>, <code>secp256k1</code> and the three
+Brainpool curves were withdrawn from the JDK's own provider.</strong> What makes it
+awkward is that the refusal is by <em>name</em>, so handing the parameters over
+explicitly does not get round it:</p>
+
+<pre>KeyPairGenerator.getInstance("EC").initialize(explicitSecp192r1Parameters);
+-&gt; InvalidAlgorithmParameterException:
+   Curve not supported: secp192r1 [NIST P-192,X9.62 prime192v1]</pre>
+
+<p>So there are two options and no third: carry the curve parameters and the point
+arithmetic, or answer none for eight of thirteen curves while the catalogue
+names all thirteen. JEBOL carries them, in <code>WeierstrassCurve</code>.</p>
+
+<p><strong>Two checks are worth more than any amount of reading.</strong> The first is that each
+generator is on its own curve and has the order text beside it, which is what
+a mistyped parameter fails and nothing else does. The second is interoperation
+in both directions: a real 3.22.5 verifying an ECDSA signature this build
+produced, and this build verifying one it produced. The second caught a defect
+the first could not -- <code>bp512r1</code> signatures were rejected because its DER
+SEQUENCE runs past 127 bytes and needs the long-form length, <code>30 81 84</code>, which
+is the only curve of the eight where that happens.</p>
+
+<h2 id="finding-222">222. A real 3.22.5 trusts every TLS server, and three of its checks are broken</h2>
+
+<p>Put to <code>./r3-head</code> on 2026-10-15, one <code>read</code> each:</p>
+
+<table>
+<thead>
+<tr>
+<th>url</th>
+<th>r3-head</th>
+<th>JEBOL before the checks</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>https://badssl.com</code></td>
+<td>11625 bytes</td>
+<td>the same</td>
+</tr>
+<tr>
+<td><code>https://expired.badssl.com</code></td>
+<td>494 bytes</td>
+<td>the same</td>
+</tr>
+<tr>
+<td><code>https://self-signed.badssl.com</code></td>
+<td>502 bytes</td>
+<td>the same</td>
+</tr>
+<tr>
+<td><code>https://wrong.host.badssl.com</code></td>
+<td>500 bytes</td>
+<td>the same</td>
+</tr>
+<tr>
+<td><code>https://untrusted-root.badssl.com</code></td>
+<td>600 bytes</td>
+<td>the same</td>
+</tr>
+<tr>
+<td><code>https://ecc256.badssl.com</code></td>
+<td><code>no-connect</code>, after <code>Failed to validate signature</code></td>
+<td>the same</td>
+</tr>
+</tbody></table>
+<p>Four separate defects in <code>prot-tls.reb</code> make that table:</p>
+
+<ol>
+<li><strong>Nothing asks whether the chain is trusted or names the host.</strong>
+<code>decode-certificates</code> decodes each certificate with the <code>CRT</code> codec and
+keeps the first one's public key. No authority is consulted, no date is
+compared and the url's host is never looked at.</li>
+<li><strong>The TLS 1.3 server signature is checked for one scheme and a failure is
+only logged.</strong> <code>decode-certificate-verify</code> verifies only when the scheme is
+2052 (<code>rsa_pss_rsae_sha256</code>) and answers a bad signature with
+<code>log-error "Certificate validation failed!"</code> and nothing else. An elliptic
+curve server's signature is never checked at all. So a server that sends a
+real site's certificates without holding its key is read without
+complaint: <code>TrustingAServerEndToEndTest</code> showed it before the fix.</li>
+<li><strong>The TLS 1.2 ECDSA check can never pass.</strong> <code>decode-server-key-exchange</code>
+reads the signature algorithm byte through <code>*ClientCertificateType</code>, where
+3 is <code>rsa_fixed_dh</code>, instead of RFC 5246's SignatureAlgorithm, where 3 is
+<code>ecdsa</code>. So the <code>ecdsa_sign</code> branch never runs, and the line inside it
+discards its answer anyway (<code>ecdsa/verify/curve ...</code> with no <code>valid?:</code>).
+Every TLS 1.2 elliptic curve server fails with <code>Decode error</code>.</li>
+<li><strong>HTTP hides why a handshake failed.</strong> The TLS port keeps its error in
+<code>port/extra/error</code>, and <code>prot-http.reb</code> looks for it in
+<code>connection/state/error</code>, so every handshake failure reaches the script as
+<code>no-connect</code> with the url. The reason reaches the operator only because
+<code>log-error</code> prints it. JEBOL keeps this: a script sees <code>no-connect</code>, as it
+does in R3, and the printed line names the reason.</li>
+</ol>
+<p>The fixes were decision <a href="../decisions/trust.html#decision-43">43</a>, four edits to the vendored <code>prot-tls.reb</code>; since
+decision <a href="../decisions/trust.html#decision-65">65</a> the handshake is the host's and none of R3's handshake is carried.
+The 2026-11-08 sweep in <code>src/testFixtures/resources/tls/probe/live-sweep.txt</code>
+adds to the list: a real 3.22.5 also fails every server offering only
+finite-field Diffie-Hellman or only RSA key exchange, every server asking for a
+client certificate, and dies with a double free on an 8192-bit RSA server; it
+looks a Unicode host up as written and finds nothing; and it reads an Ed25519
+certificate without checking its signature. One thing the Brotli rule predicted
+held here too: the
+public badssl.com corpus found a fault the project's own fixtures did not. Its expired
+host ends its chain in a cross-signed copy of a root the JDK trusts, and
+judging past that copy reported the wrong reason.</p>
+
+<h2 id="finding-233">233. A closed checksum port can report itself open in a real 3.22.5</h2>
+
+<p><strong>CLOSE frees the port's request handle early, and the port keeps a handle to
+the freed memory.</strong> <code>Checksum_Actor</code>'s <code>A_CLOSE</code> (<code>p-checksum.c:505</code>) clears
+the digest context and calls <code>Release_Port_State(port)</code>, which is <code>Free_Hob</code>
+on the port's state handle (<code>c-port.c:443</code>). The port's <code>state</code> field is left
+holding the same handle value, whose context has been freed.
+<code>Use_Port_State_Handle</code> (<code>c-port.c:57</code>) accepts that handle again on two
+fields alone - the handle's cached type word and the request's <code>device</code> - and
+never checks <code>IS_USED_HOB</code>, so <code>OPEN?</code> reads <code>RRF_OPEN</code> from whatever the
+freed request memory now holds.</p>
+
+<p><strong>When a later checksum port recycles that memory, the closed one answers
+open.</strong> Two ports, p and q:</p>
+
+<pre class="language-rebol">p: open checksum:md5
+write p #{0bad}
+close p
+q: open checksum:md5
+write q #{0bad}
+open? p        ; true - p is closed, and q's request lives where p's did</pre>
+
+<p><code>open? p</code> with no second port made is false: <code>Free_Hob</code> clears the request
+before returning it to the allocator (<code>m-pools.c:782</code>), so the stale <code>device</code>
+reads nought, <code>Use_Port_State_Handle</code> makes a fresh handle, and its flags are
+zero.</p>
+
+<p><strong>Rebol's own suite does not reach it.</strong> <code>checksum-test.r3</code>'s
+<code>--assert not open? close port</code> closes the port and asks in one expression
+with no port made in between, and answers false. The flake reported against
+this file - thirteen assertions failing in roughly one run in eight - did not
+reproduce on the current binary: 24 runs of the file alone and 16 runs of the
+whole suite, every one green.</p>
+
+<p><strong>JEBOL keeps a port's openness in a field, so the shape cannot arise.</strong>
+<code>close</code> sets the port's <code>state</code> field false and clears the running sum
+(<code>Ports.java:654</code>); <code>open?</code> reads that field (<code>Ports.java:647</code>); the sum is
+consulted only while the port is open (<code>ChecksumPort.java:79</code>).
+<code>ChecksumPortFromTheSourceTest</code>'s "CLOSE shuts the port" pins it.</p>
+
+<h2 id="finding-237">237. A real 3.22.5's listening TLS server answers no client</h2>
+
+<p><code>src/testFixtures/resources/tls/listening/</code> holds the transcripts, from
+2026-11-08. Configured as <code>rebol3-source/src/tests/test-tls-server.r3</code>
+configures one, R3's server fails R3's own client (<code>value out of range: UI24BYTES</code> in <code>decode-certificates</code>), fails OpenSSL's over TLS 1.3 (<code>bad extension</code>) and over TLS 1.2 (<code>prf does not allow #(none!)</code> in its own key
+expansion), and stops listening after the first failure. Its private key must
+be given as a <code>.key</code> file: the same bytes named <code>.pem</code> reach the certificate
+codec and load as a block. JEBOL's server, the host's TLS under R3's demo actor,
+answers a JVM client and its own; <code>ListeningForConnectionsFromTheSourceTest</code>.</p>
+
+<h2 id="finding-248">248. The three authenticated ciphers take a header three different ways, and CCM is one message a write</h2>
+
+<p>Read from <code>p-crypt.c</code> and <code>ccm.c</code>, and measured through <code>./r3-head</code> in
+<code>src/testFixtures/resources/r3-bugs/probes.txt</code> and
+<code>AuthenticatedCipherShapesFromTheSourceTest</code>. JEBOL matches all of it
+(decision <a href="../decisions/foundations.html#decision-71">71</a>).</p>
+
+<ul>
+<li><strong>ChaCha20-Poly1305 never reads <code>aad-length</code>.</strong> Its first write after the
+port starts, or after a READ, is the header, whole, and folds its first eight
+bytes into the nonce. Writing a message first makes the message a header:
+READ answers none and TAKE only a tag. A header on the front of a message is
+lost the same way. Write the header as a write of its own, as prot-tls and
+Rebol's suite do.</li>
+<li><strong>GCM takes the header from the front of the first write long enough to hold
+it.</strong> A shorter write returns an error the port remembers and is dropped, and
+the next write's first <code>aad-length</code> bytes become the header. A four-byte
+header, a two-byte write and a thirty-two byte message give twenty-eight bytes
+of cipher text.</li>
+<li><strong>CCM is a whole message to every WRITE.</strong> Each write calls
+<code>mbedtls_ccm_set_lengths</code> with the header length and the rest of the write,
+authenticates its own front, enciphers the rest and finishes with its own tag.
+Finishing calls <code>mbedtls_ccm_clear_state</code>, which zeroes the CBC-MAC state and
+the counter and clears "started", and nothing calls <code>mbedtls_ccm_starts</code>
+again until the key, vector, direction or algorithm is set. So a second
+write is a message whose tag has no nonce block and whose counter runs from
+an all-zero block: two writes of sixteen bytes give sixteen, a tag, sixteen
+unlike the single message's second block, and a second tag. READ between
+them does not restart anything.</li>
+<li><strong>A CCM write shorter than its header stops the port.</strong> The message length
+is the write's length less the header's as an unsigned 32-bit number, which
+wraps; with the usual twelve-byte vector there are three bytes to write it in,
+so <code>ccm_calculate_first_block_if_ready</code> sets the error state. Nothing but
+<code>mbedtls_ccm_init</code> clears that state, and only setting the algorithm calls
+it, so every later write fails too. With a vector of eleven bytes or fewer
+the wrapped length fits and the C reads past the end of the write; JEBOL
+refuses that write instead.</li>
+<li><strong>A failed write hides everything from READ, not from TAKE.</strong> READ answers
+none while the last write's error is set; TAKE calls UPDATE first, which for
+CCM answers success and clears the error, so it hands over whatever was made,
+a message whose tag did not agree included. A later write that works, an
+empty one included, clears it the same way.</li>
+</ul>
+<h2 id="finding-259">259. What a keyed checksum, a checksum port and RSA do with R3's Bulk digests</h2>
+
+<p><strong>A keyed SHA3 is not the published HMAC-SHA3.</strong> HMAC pads its key to the hash's
+block, which for SHA3 is its rate: 144, 136, 104 and 72 bytes. R3's <code>digests[]</code>
+table gives 64 for <code>sha3-224</code> and <code>sha3-256</code> and 128 for <code>sha3-384</code> and
+<code>sha3-512</code>, so <code>checksum/with {abc} 'sha3-256 {key}</code> differs from what other
+software computes. JEBOL copies R3. <code>KeyedDigestsFromTheSourceTest</code> holds thirty
+answers of <code>./r3-head</code>, either side of each block.</p>
+
+<p><strong>A checksum port has one binary and writes every digest into it.</strong> READ gives
+the binary in <code>port/data</code> itself, not a copy, so a later READ or UPDATE changes
+what an earlier READ gave. It writes from that binary's position, leaves any
+bytes past the digest, and writes even if the binary is protected.
+<code>ChecksumPortFromTheSourceTest</code>.</p>
+
+<p><strong>R3's Core product pads another way when RIPEMD-160 is absent.</strong>
+<code>rsa/encrypt/hash/oaep pub msg 'ripemd160</code> in <code>./r3-core</code> gives a message
+that plain <code>rsa/decrypt</code> opens in <code>./r3-head</code>: it was padded with PKCS#1 v1.5,
+and nothing said so. JEBOL without the part returns none instead, on purpose.</p>
+
+<p><strong><code>rsa/sign/hash priv msg 'md4</code> ends <code>./r3-head</code>.</strong> JEBOL returns none.</p>
+
+<h2 id="finding-260">260. What a crypt port does when it is changed, taken from or left unread partway</h2>
+
+<p>Read from <code>p-crypt.c</code> and recorded from <code>./r3-core</code> and <code>./r3-head</code>, over 200 cases,
+in <code>src/testFixtures/resources/crypt/</code>. JEBOL prints the same lines
+(<code>CryptPortAgreesWithRebolsCoreTest</code>, <code>CryptPortAgreesWithRebolsBulkTest</code>).</p>
+
+<p><strong>A change of key, vector, direction or algorithm hides what is ready, and
+nothing is lost until the next WRITE.</strong> READ straight after it returns none. TAKE
+still returns the old message, finished with the old cipher. The next WRITE is
+what throws it away.</p>
+
+<p><strong>A refused change can restart the cipher too.</strong> <code>modify p 'key 5</code>,
+<code>modify p 'iv "abc"</code> and a direction or algorithm word R3 does not know return
+false, and READ then returns none. A direction or algorithm that is not a word
+returns false and changes nothing.</p>
+
+<p><strong>A second TAKE returns a second tag.</strong> GCM and ChaCha20-Poly1305 do not remember
+that they have finished, so each TAKE or UPDATE computes another tag, and it is
+a different one.</p>
+
+<p><strong>GCM with no vector is refused, and TAKE still returns a tag.</strong> The tag is all
+noughts on a port that never started. A tag of nought length is left out, and one
+of 1 to 3 or over 16 bytes makes TAKE return none.</p>
+
+<p><strong>A port that was once CCM never pads.</strong> The C sets <code>cipher_mode</code> for the CCM and
+GCM ciphers and never clears it. After <code>modify p 'algorithm</code> moves a port from CCM
+to a block cipher, UPDATE returns early as it does for CCM, so a part block is never
+padded: it waits for the next WRITE. Changing to GCM ends this and
+ChaCha20-Poly1305 does not. JEBOL copies it. In the same way, a port moved from GCM
+to ChaCha20-Poly1305 takes an empty write as its header, which one opened on that
+cipher ignores.</p>
+
+<p><strong>A port that was once GCM adds a tag to any cipher, and that is not copied.</strong> With
+<code>tag-length</code> set, UPDATE calls <code>mbedtls_gcm_finish</code> on the block cipher's own
+context. <code>./r3-core</code> gives a different tag on every run, so it is reading memory that
+was never set. JEBOL adds no tag.</p>
+
+<h2 id="finding-261">261. ECDSA/SIGN makes a new key each time, and a bare point can sign</h2>
+
+<p><strong><code>ecdsa/sign key hash</code> replaces the key in the handle.</strong> <code>n-crypt.c</code> calls
+<code>mbedtls_ecp_gen_keypair</code> on the handle's own context before it signs. So in R3:</p>
+
+<ul>
+<li>a point published before signing does not verify the signature;</li>
+<li>signing a second time stops the first signature verifying;</li>
+<li>a secret agreed after signing is not the one agreed before.</li>
+</ul>
+<p>Rebol's own suite publishes after signing, so it does not notice. JEBOL used to
+keep the key, and now does as R3 does. A script has to sign first and publish the
+point after, once for each signature.</p>
+
+<p><strong><code>ecdsa/sign/curve point hash 'secp256r1</code> signs with a key made for that call,</strong>
+which nobody holds, so nothing can verify the signature. A point that is not on the
+curve, or a curve the build does not carry, returns none. Without <code>/curve</code> a point
+raises <code>missing-arg</code>, and a word that names no curve raises <code>invalid-arg</code>.</p>
+
+<p><code>CurvesAgreeWithRebolsBulkTest</code>, <code>EllipticCurveFromTheSourceTest</code>.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

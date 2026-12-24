@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the Allium CLI does and doesn't catch · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>What the Allium CLI does and doesn't catch</h1>
+
+<p>Notes from getting <code>spec/</code> to check clean, so nobody has to rediscover
+them. Verified against <code>allium</code> on 2026-08-08 with minimal test specs, not
+guessed from behaviour on the real files.</p>
+
+<h2 id="things-that-look-like-spec-bugs-but-aren-t">Things that look like spec bugs but aren't</h2>
+
+<p><strong>A type used only inside a <code>variant</code> body is reported unused.</strong> The
+checker's usage analysis doesn't walk variant bodies. <code>values.allium</code>
+gets eight of these warnings for <code>StringDatatype</code>, <code>BlockDatatype</code>,
+<code>WordDatatype</code>, <code>ErrorCategory</code>, <code>Parameter</code>, <code>BlockStorage</code>,
+<code>StringStorage</code> and <code>BinaryStorage</code>, all of which are referenced by the
+<code>Value</code> variants. Move the same reference to the base entity and the
+warning disappears, which is how it was confirmed.</p>
+
+<p><code>scripts/check-spec.sh</code> prints these. Filter with
+<code>grep -v "definition.unused\|entity.unused"</code> when you want the real
+output.</p>
+
+<p><strong><code>allium model</code> doesn't export variants at all.</strong> Only <code>allium parse</code>
+shows them. If you're checking whether a sum type parsed, use <code>parse</code>.</p>
+
+<h2 id="things-that-are-real-and-how-to-write-around-them">Things that are real, and how to write around them</h2>
+
+<p><strong>Status assignment is only tracked on the entity the trigger binds.</strong>
+Writing <code>other.status = done</code> where <code>other</code> was reached by navigation, or
+bound with <code>let</code>, leaves the checker reporting the status as never
+assigned and the entity as deadlocked. Retrigger the rule on the entity
+whose status is changing, usually via a derived condition on it. This is
+why <code>LoadRequest</code> has <code>read_succeeded</code> and <code>read_failed</code> rather than the
+load rules firing off the transcode's transition.</p>
+
+<p><strong>Conflict detection ignores <code>requires</code>.</strong> Two rules writing different
+statuses from the same source state are always reported as conflicting,
+even with literally negated guards (<code>requires: x</code> against
+<code>requires: not x</code>). Guards will not fix it.</p>
+
+<p>Two ways out. Enum comparisons on different values are treated as
+disjoint, so one rule per <code>datatype</code> value is fine. Booleans are not, so
+mutually exclusive boolean outcomes must collapse into a single rule with
+an <code>if</code>/<code>else if</code>/<code>else</code> chain. That is why <code>eval.allium</code> has one rule per
+decision point rather than one per outcome — which reads better anyway,
+because the branch order states the precedence.</p>
+
+<p>Black box predicates are treated as unknown rather than overlapping, so
+they are never reported. Don't take that as a clean bill of health.</p>
+
+<p><strong>A derived value used in a <code>requires</code> gets mistaken for a settable
+field.</strong> Declaring <code>input_datatype: input.datatype</code> and then writing
+<code>requires: step.input_datatype = word</code> produces <code>missing_producer</code> and
+<code>dead_transition</code> findings saying nothing establishes it. Navigate
+directly in the requires (<code>step.input.datatype = word</code>) and keep derived
+aliases for <code>ensures</code> bodies only.</p>
+
+<h2 id="checking-a-rule-against-rebol">Checking a rule against Rebol</h2>
+
+<p><strong>Read the C. Do not run a build.</strong> A binary was kept here for a while and has
+been deleted: it answered what one build of one fork did on one machine, and it
+was a fork rather than R3-Alpha itself, so every answer was evidence rather
+than proof. The C says what the language is and explains itself as well.</p>
+
+<p>Where to look is in the <a href="../porting-guide.html">porting guide</a> under "The C is the authority". For a rule in a
+spec, the trace is to a line of <code>rebol3-source/src/core/*.c</code> or
+to a declaration in <code>src/boot/</code>. A rule that cannot be traced there is a guess
+wearing a spec's clothing, and four of ours were -- RECYCLE, STATS, STACK and
+the map's key spelling all agreed with themselves and disagreed with Rebol.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

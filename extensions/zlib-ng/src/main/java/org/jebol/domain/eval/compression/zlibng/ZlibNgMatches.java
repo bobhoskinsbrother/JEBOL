@@ -2,7 +2,7 @@ package org.jebol.domain.eval.compression.zlibng;
 
 import static org.jebol.domain.eval.compression.zlibng.ZlibNgDeflateState.STD_MIN_MATCH;
 
-/** The shape below is zlib-ng's match_tpl.h, converted mechanically: see docs/zlib-ng-port.md, and do not tidy it. */
+/** The shape below is zlib-ng's match_tpl.h, converted mechanically: see docs/project/ports/zlib-ng.html, and do not tidy it. */
 final class ZlibNgMatches {
 
     private static final int EARLY_EXIT_TRIGGER_LEVEL = 5;

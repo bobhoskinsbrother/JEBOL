@@ -1,6 +1,6 @@
 package org.jebol.domain.eval.compression.brotli;
 
-/** The JDK's is not close enough: docs/brotli-port.md has the measurement. */
+/** The JDK's is not close enough: docs/project/ports/brotli.html has the measurement. */
 final class BrotliLog2 {
 
     private BrotliLog2() {

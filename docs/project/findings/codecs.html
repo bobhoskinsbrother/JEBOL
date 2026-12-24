@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codecs, compression and the binary dialect · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Codecs, compression and the binary dialect</h1>
+
+<h2 id="finding-24">24. Fifteen codecs are not there until something asks for them</h2>
+
+<p><code>system/codecs</code> on a real 3.22.5 Bulk holds twenty-three entries. The build
+compiled thirty-eight codec files in, and fifteen of them are not among the
+twenty-three:</p>
+
+<pre class="language-rebol">probe true? find codecs 'wav     ; false
+import 'wav
+probe true? find codecs 'wav     ; true</pre>
+
+<p>The fifteen carry <code>Options: [delay]</code> in their header, and <code>make-boot.reb</code> turns
+that into <code>sys/load-module/delay &lt;the molded source&gt;</code>. The module is registered
+and its body is never evaluated, so the <code>register-codec</code> inside it has not run
+and the catalogue has no entry. Importing it evaluates the body and the entry
+appears. bbcode, braille, csv, html-entities, ico, mime-field, mime-types, pdb,
+pdf, plist, quoted-printable, srt, swf, wav and xml are the fifteen.</p>
+
+<p>JEBOL used to evaluate them at boot, so its catalogue held forty-one entries
+from the start, and <code>find codecs 'wav</code> was true where a real Rebol says
+false. It now stores them as R3's boot does: <code>sys/load-module/delay</code>, with
+the header rebuilt from Version, Title, Name, Date, Author, Exports and
+Needs, so the stored spec's <code>type</code> is none. A delayed module's exports
+(<code>to-csv</code>, <code>mime-type?</code>, <code>send</code>) and its codec appear only once something
+imports it, and <code>decode 'csv</code> before that raises <code>no-codec</code>.
+<code>DelayedModulesWaitForImportFromTheSourceTest</code>.</p>
+
+<p>It is also why one of Rebol's own tests has been wrong for years without
+anybody noticing. <code>codecs-test.r3</code> guards its WAV block on <code>if find codecs 'wav</code> and, unlike every other delayed codec it tests, never imports the module
+first. So the block has not run since version 0.2.0 of the codec changed the
+sound data from a raw binary to a vector, and the two CRC-24 checksums it asks
+for still describe the old shape. A real 3.22.5 with the module imported
+answers 14119576 and 5445824 where the file asks for 3097828 and 4283614 --
+which is what JEBOL answers too, so the two lines sit on
+<code>fails-on-rebol-too.txt</code> and <code>WavCodecFromTheSourceTest</code> carries the real
+numbers.</p>
+
+<h2 id="finding-69">69. The binary dialect is a mutable thing with two cursors, and a write pokes</h2>
+
+<p>A protocol is a sequence of fields of stated widths, and writing one by hand means
+shifting and masking at every field. The dialect says the widths instead, which is
+why <code>prot-tls.reb</code> is built on it. The context can be an object made earlier, a
+binary to work on directly, or a number of bytes to make room for.</p>
+
+<p><strong>The context is a thing, not a value.</strong> Every refinement changes the one it was
+handed rather than answering a new one - a protocol writes a header, works out a
+length, writes that, and reads the reply, all through the same <code>b</code>. Answering a
+fresh context each time means every step after the first is text into something
+nobody is holding, so <code>b/buffer</code> stays empty however much is text to it.</p>
+
+<p><strong>Two cursors over one series</strong>, because reading and writing move independently.
+<code>buffer</code> is where the next read starts and <code>buffer-write</code> is where the next write
+lands, so a context can be fill and then read from the beginning without either
+cursor disturbing the other.</p>
+
+<p><strong>A write pokes rather than appends.</strong> <code>binary #{01020304}</code> leaves the write cursor
+at the head, so writing a byte replaces the first one; the series only grows where
+the cursor has reached the end. That is what makes a header writable twice, once
+with a placeholder length and once with the real one. And a binary given straight to
+BINARY/WRITE is text <em>into</em>: <code>binary/write b: #{} [UI8 255 PAD 4 UI8 255]</code> leaves
+<code>b</code> holding all five bytes, so the caller's own storage has to change.</p>
+
+<p><strong>A get-word is looked up by the dialect, not before it.</strong> The block arrives
+unevaluated, which is what lets a code be named rather than computed; the get sigil
+is how a caller reaches a value it has in hand - <code>[UI16 :length]</code> writes the number
+LENGTH holds, where <code>[UI16 length]</code> is an error because LENGTH is not a code. When
+the word is looked up decides what it holds, so a block that names a length on one
+code and spends it on the next needs the lookup at the second code.</p>
+
+<p>And through <strong>the binding the word already carries</strong>. <code>Get_Var</code> takes the word and
+follows it; rebinding finds a word of the same name wherever this happens to be
+looking instead. That shows only when a caller picks a name the borrowed library
+also uses - it hid until Rebol's own ZIP encoder, which keeps the directory it is
+building in a word called DIR and writes it with <code>BYTES :dir/buffer</code>. Rebound, that
+found the library's directory-listing function and no archive could be text.</p>
+
+<p><strong>A number where a code was expected is a count of bytes</strong>, and it never reaches
+the dialect: <code>if (IS_INTEGER(val_read)) { ... return R_RET; }</code> is the first thing
+<code>Do_Bincode</code>'s read does. So <code>binary/read b 2</code> is two bytes and <code>binary/read b [2]</code>
+is a bad spec. /INTO is refused rather than ignored - <code>Trap0(RE_FEATURE_NA)</code> -
+because there is no list of values for it to insert.</p>
+
+<p><strong>The answer's shape follows the asking.</strong> A block of codes answers a block; a
+single word answers that one value. <code>binary/read ctx 'UI16</code> is a caller saying "one
+number, please", and <code>prot-tls.reb</code> reads a field that way inside a loop and appends
+the answer straight into a list, where a block of one would quietly nest.</p>
+
+<p><strong>/INTO answers the caller's block standing after the values</strong>, not the values:
+<code>Insert_Series(blk, VAL_INDEX(val_into), temp, 1); VAL_INDEX(val_into)++;</code> once per
+value, then <code>if (ref_into) *ret = *val_into;</code>. That is what makes
+<code>binary/read/into bin [BYTES :size] tail data</code> the way a decoder appends - no
+intermediate block, and the next call carries on where this one left off.</p>
+
+<p><strong>CROP moves both cursors.</strong> The bytes that went were in front of both, so the read
+cursor lands at the head and the write cursor moves back by however many left -
+never past the head, which is what <code>MAX(0, ...)</code> says. And the bit position is kept
+on the context between calls, because the bit codes are meant to be used one at a
+time: <code>binary/read bin 'BIT</code> twice running has to give two different bits.</p>
+
+<h2 id="finding-72">72. IMAGE is where four of Rebol's own codecs live</h2>
+
+<p>Rebol's <code>codec-image.reb</code> writes every entry of <code>system/codecs</code> for png, jpeg, gif
+and bmp as a call to the IMAGE native. So refusing there does not leave the codec
+family to supply one - it leaves four codecs in the catalogue that cannot do
+anything. Asked for nothing IMAGE answers unset, because the C's branches are all on
+refinements and it falls out of the bottom; with no platform codec at all it is
+<code>feature-na</code>, which is what the C answers where <code>INCLUDE_IMAGE_OS_CODEC</code> is
+undefined.</p>
+
+<p><code>Trap0(RE_FEATURE_NA)</code> is the <strong>first</strong> thing the native does, so an interpreter
+with no codec has to refuse for that reason rather than for whatever it would trip
+over first - reading a file that is not there, or being handed something that is not
+an image, would otherwise report those and hide the real answer. A word /AS names
+that the codec has not got is <code>Trap1(RE_BAD_FUNC_ARG, val_type)</code>, which is a
+different failure from bytes it cannot make sense of.</p>
+
+<p><strong>/SAVE brings two arguments</strong> - where the bytes go, and which image - so counting
+one apiece puts every argument after it one place early. IMAGE has no required
+arguments at all, so the first refinement's argument is the first there is.</p>
+
+<p>A <strong>binary</strong> handed in as the destination is text into, and it is that very binary
+that comes back: a caller passing one has a hold on it and means to read the bytes
+from there. Handing back a fresh binary and leaving theirs empty looks as though it
+worked and quietly does nothing. From the position, and everything after it goes -
+the bytes are one whole file, and half of a previous one behind them would not be.</p>
+
+<p><strong>RESIZE by a whole number keeps the shape.</strong> "integer value is used as width" says
+the declaration, and the height follows - a resize that squashed a photograph
+because only one number was given would surprise everyone. A pair with one side at
+nought asks the same question and says which side is being given. The derived side
+is not brought up to one: a width so small that the height works out at nothing is a
+tenth of a row, and there is no such picture, so the caller hears about it.</p>
+
+<p><strong>RESIZE resamples as GraphicsMagick does.</strong> <code>u-image-resize.c</code> is its code: each new
+pixel is the mean of the old ones near it, weighted by the filter's curve, across first
+or down first, whichever is less work. With no /FILTER an opaque picture getting smaller
+uses Lanczos, and one getting larger or with transparency Mitchell. /BLUR stretches the
+curve. JEBOL sampled the nearest pixel whatever was asked until 24 December 2026; the 468
+cases in <code>r3-resize/probes.txt</code> are a real 3.22.5's, and
+<code>ResizeResamplesAsR3DoesFromTheSourceTest</code> compares every byte. Asking for the size a
+picture already has returns a white picture in R3, because it returns the new image before
+filling it; here it is a copy.</p>
+
+<h2 id="finding-128">128. The binary dialect's float codes default the other way from its integers</h2>
+
+<p>Integer codes are <strong>big-endian</strong> by default, because that is the order every wire
+protocol uses, and only an explicit <code>LE</code> suffix reverses one. The float codes default
+to <strong>little</strong>-endian: <code>float 0.5</code> is <code>#{0000003F}</code> and <code>f32be 0.5</code> is <code>#{3F000000}</code>, so
+a caller writing a wire protocol has to say <code>f32be</code> for the order the rest of the
+dialect assumes. They also have to be named one at a time rather than by suffix,
+because <code>double</code> ends in the letters that mean little-endian everywhere else and would
+be taken apart as <code>doub</code>.</p>
+
+<p><strong>A code the dialect does not know must raise, not be skipped.</strong> A dialect that
+silently ignores what it does not understand writes a message of the wrong length, and
+the reader at the far end is left to discover it.</p>
+
+<p><strong>The two variable-width schemes are not the same.</strong> The first is seven bits a byte,
+least significant first, with the top bit set on every byte but the last. VINT counts
+the leading noughts of its <em>first</em> byte to say how many follow, most significant first,
+and is what EBML and Matroska carry. A hundred and twenty-eight is two bytes either way
+and a different two.</p>
+
+<p><strong>Five datatypes laid in the dialect on their own mean their own bytes</strong>, and the C
+lists them in one fall-through reaching one <code>memcpy</code>: <code>REB_BINARY</code>, <code>REB_STRING</code>,
+<code>REB_FILE</code>, <code>REB_URL</code>, <code>REB_EMAIL</code>. So <code>binary/write b [ui8 1 #{FFFF} ui8 2]</code> puts the
+two bytes between the two. A <strong>tag</strong> and an <strong>issue</strong> are <em>not</em> among them although
+they are strings, and neither is a char or a number - reading the list as "any string"
+takes four types the C refuses.</p>
+
+<p><strong>The write side resolves get-words in its outer switch</strong>, before it has decided
+whether the item is a code, a number or its own bytes - <code>case REB_GET_WORD: data = Get_Var(value)</code>.
+So <code>:width</code> may name the <strong>code</strong> as well as the value on the write side, which the
+read side does not allow.</p>
+
+<p><strong>A set-word in a write dialect names where the writing has got to and produces
+nothing</strong>, which is how a caller writes a placeholder length, writes the body, and goes
+back to fill the length in.</p>
+
+<p><strong>A read that runs out names the code, not the byte</strong>: <code>ASSERT_READ_SIZE(value, cp, ep, n)</code>
+takes the code as its first argument, so it says <code>out-of-range UI8</code>. Rebol's own tests
+compare <code>e/arg1</code> against the word.</p>
+
+<p><strong>CROP is the only read code that changes the buffer</strong> rather than walking it - a
+protocol reading a stream keeps the buffer from growing without bound by dropping what
+it has finished with.</p>
+
+<h2 id="finding-129">129. A signed dialect field is symmetric, and an unsigned one has no floor</h2>
+
+<p><code>ASSERT_SI_RANGE(next, 0x7F)</code> refuses anything outside <strong>-127 to 127</strong>, so <code>SI8 -128</code>
+is an error although a byte holds it. Rebol's own suite asserts that for all four
+widths.</p>
+
+<p><code>ASSERT_UI_RANGE</code> is a <strong>signed</strong> comparison against the maximum, so a negative passes
+straight through and is text as its two's complement - which is why <code>UI8 -1</code> is 255
+rather than a refusal. Only <code>UI32</code> has a floor, from the second half of
+<code>ASSERT_U32_RANGE</code>, and it is the mirror of its ceiling rather than anything a 32-bit
+word would suggest. The 64-bit codes are checked by neither, having no room left to
+overflow into.</p>
+
+<p>A field of a stated width silently losing its top bits is the worst failure a protocol
+can have, because the message goes out well-formed and wrong - so the check happens
+before the write.</p>
+
+<p><strong>A set-word in a read dialect takes the next value <em>produced</em>, not the next code.</strong>
+<code>[x: AT 1 UI8]</code> puts the byte in <code>x</code>, because AT moves the cursor and produces nothing
+to take. A set-word with nothing produced after it leaves its word exactly as it was.
+The value goes into the <strong>answer as well as</strong> into the word - the set-word is a tap on
+the way past rather than a diversion, which is what lets a caller read a length into a
+word and keep reading in the same call. Several set-words in a row all take the one
+value, because the C pushes them onto the stack and empties it against the value with
+<code>while (DSP &gt; ssp) Set_Var(DS_TOP, temp)</code>.</p>
+
+<p><strong>BYTES takes an optional count and anything else there is a bad spec</strong>, not the next
+code: <code>if (!IS_INTEGER(next)) Trap1(RE_INVALID_SPEC);</code>. Reading BYTES as never taking
+one makes <code>BYTES 2</code> take the whole buffer and then try to read the two as a code.</p>
+
+<p><strong>The same run of bytes reads three ways.</strong> A binary is the bytes; a <strong>string</strong> is the
+bytes up to the first nought, which is how a fixed-width field in a C struct carries a
+shorter name; an <strong>octal</strong> number is those digits in base eight, which is how a tar
+header carries a file size. And ten codes spell out length-prefixed bytes - <code>UI8BYTES</code>,
+<code>UI16LEBYTES</code> and so on through four widths and both orders - because a length-prefixed
+field is the commonest shape in a binary protocol.</p>
+
+<p><strong>A float field writes a float, not the number given</strong>: <code>float 0.1</code> gets the nearest
+single, and reading it back gives that rather than a tenth. That is what the field is.</p>
+
+<p><strong>Signed bits sign-extend from the run's own width</strong>, not the machine's -
+<code>u = (u ^ m) - m</code> with <code>m = 1 &lt;&lt; (nbits - 1)</code> - so three bits of <code>110</code> are -2 rather
+than 6.</p>
+
+<p><strong>FB is a fixed-point number with sixteen bits after the point</strong> - <code>(double)u / 65536.0</code></p>
+
+<ul>
+<li>which is what SWF and a good many other formats store an angle or a scale as.</li>
+</ul>
+<h2 id="finding-130">130. The write side and the read side of BINARY report a bad code differently</h2>
+
+<p>A write reaches <code>Trap_Word(RE_DIALECT, SYM_BINCODE, value)</code> and names <strong>the dialect</strong>;
+a read reaches <code>default: Trap1(RE_INVALID_SPEC, value)</code> and names <strong>only the value</strong>.
+So <code>binary/write b [FOO 1]</code> is <code>dialect</code> and <code>binary/read b [FOO]</code> is <code>invalid-spec</code>,
+for the same word. The same split applies when the block runs out: a write that has no
+value left is <code>dialect</code>, a read is <code>invalid-spec</code> naming the code left hanging - and
+Rebol's own suite pins the read side three times over, checking <code>e/arg1</code> is the word as
+text (<code>AT</code>, <code>ATz</code>, <code>SKIP</code>, unfolded).</p>
+
+<p>A code the dialect has no meaning for is the <em>same</em> error as an unknown one, because
+the C makes no distinction: an unknown code falls off the end of its switch to the same
+<code>goto error</code> a bad type reaches. Answering <code>feature-na</code> instead says the port has not
+got round to it, where the truth is that no REBOL has it.</p>
+
+<p><strong><code>LENGTH</code> and <code>LENGTH?</code> are two different codes.</strong> <code>LENGTH</code> reads a
+certificate-style prefix - a first byte up to and including 128 is the length itself,
+anything above has its low seven bits saying how many bytes carry the number, most
+significant first, so <code>05</code> is five and <code>82 09 18</code> is 2328 and consumes three bytes.
+<code>LENGTH?</code> consumes nothing and answers how many bytes are left. Treating them as one
+code puts every field of every DER structure at the wrong offset.</p>
+
+<p><strong>A read past the end must raise, not pad.</strong> <code>ASSERT_READ_SIZE</code> raises <code>out-of-range</code>
+rather than padding with noughts, because a field that is not all there is not the
+number it would look like. The length-prefixed runs need the same check, and a real
+3.22.1 <strong>does not have it</strong> - <code>binary/read #{02CA} 'UI8BYTES</code> answers <code>#{CA00}</code> there,
+reading whatever the allocator left after the tail. The C's own <code>ep</code> is the tail rather
+than the capacity, so the check is the intent and the missing one is the slip.</p>
+
+<p>A count <strong>below</strong> nothing is past the end too. The C reaches that by arithmetic rather
+than by a test - <code>n</code> is a <code>REBCNT</code>, so minus one arrives as four thousand million and
+fails the same comparison - and the answer is right however it got there.</p>
+
+<p><strong>A negative number has no VINT form, and the C hangs rather than saying so.</strong>
+<code>while (value &gt;= (1ULL &lt;&lt; (7 * count))) count++</code> shifts by seventy once the count
+reaches ten, which is undefined in C and in practice never leaves the loop. Refusing is
+the only answer that terminates.</p>
+
+<p><strong>A negative SKIP steps back</strong>, because the unsigned sum wraps to the right place, and
+one that would pass the head is <code>out-of-range</code>. A negative count for BYTES is not a step
+back but a run of four thousand million bytes, so it is <code>out-of-range</code> too.</p>
+
+<p><strong>AT counts from one and <code>AT 0</code> raises.</strong> <code>ASSERT_INDEX_RANGE</code> refuses rather than
+settling for the head, because a caller who wrote 0 has muddled the two conventions and
+clamping writes their bytes in the wrong place. Past the end is an error when reading.
+When writing the series grows to meet it, with zeros, even with nothing written after.</p>
+
+<p><strong>Reading and writing have a list of codes each.</strong> Seven a reader would expect are in one
+and not the other: <code>SI16LE</code>, <code>SI32LE</code> and their <code>BE</code> forms only read, <code>SI64</code> and the
+three <code>BEBYTES</code> codes only write. <code>SI24LE</code> is in neither.</p>
+
+<p><strong>A write is two passes.</strong> The first checks each item and adds up the bytes, the buffer
+grows by that much, and the second writes. So a wrong kind of value leaves the buffer as
+it was, and a number too large leaves what stood before it. Set-words are set in both,
+which lets <code>[ui8 :end ui8 1 ui8 2 end:]</code> write a length before the bytes it counts. The
+first pass measures <code>encodedu32 -1</code> as ten bytes and the second writes five, so five
+zeros stay behind. <code>BincodeChecksAndMeasuresBeforeItWritesFromTheSourceTest</code>.</p>
+
+<p><strong>The buffer is the binary given, and a buffer BINARY makes is protected from the
+script.</strong> Writing, INIT and CROP change the given binary itself, except that a write
+whose first argument is a protected binary is refused, and so is CROP. A context made on
+a binary that is protected afterwards still writes to it in R3.
+<code>ABincodeContextWorksInTheBinaryItIsGivenFromTheSourceTest</code>.</p>
+
+<p><strong><code>r-mask</code> is the bit to read next, not a count of bits.</strong> UB, SB and FB leave 128 at the
+start of a byte and BIT leaves 0. SKIPBITS moves the local copy and never stores it.
+<code>BincodeReadsItemByItemFromTheSourceTest</code>.</p>
+
+<p><strong>What R3's dialect does wrong.</strong> LENGTH, the length-prefixed runs, UB and SB read the
+memory past the buffer. <code>vint -1</code> and a STRING of bytes that are no UTF-8 never return.
+<code>pad 0</code> ends the program. <code>UB 32</code> is 0. A half float under 2^-14 is written as 0, an
+infinity as 65504, and zero reads back as 0.000030517578125. <code>[x: index]</code> in a write puts
+the position in the script's own word <code>index</code>. A STRING with no zero after it leaves the
+position one past the end. JEBOL does none of these, and
+<code>BincodeStaysInsideItsBufferWhereR3DoesNotTest</code> says what it does instead.</p>
+
+<p><strong>A binary laid in a read dialect is a test, not a field.</strong> <code>[#{0bad} #{F00D}]</code>
+answers true then false and has moved by <strong>two</strong>, not four - the failed match leaves
+the cursor where it was for the next rule to try.</p>
+
+<p><strong>ALIGN on a byte boundary does nothing</strong>, so ALIGN twice running is ALIGN once.</p>
+
+<h2 id="finding-132">132. The three power-of-two bases pad differently, and base 64 will not</h2>
+
+<p><strong>Base sixteen</strong> primes its accumulator on an odd length - <code>if (len &amp; 1) count = 1;</code> -
+so <code>debase "123" 16</code> is <code>#{0123}</code> rather than an error. <strong>Base two</strong> pads with leading
+zero bits - <code>count = len &amp; 7; if (count) count = 8 - count;</code> - so <code>debase "01" 2</code> is
+<code>#{01}</code> and nine bits is <code>#{0002}</code>.</p>
+
+<p>For both, <strong>the length tested is the whole input, spaces included</strong>, and the spaces are
+then stepped over without counting. That is why <code>debase "12 34" 16</code> <em>fails</em>: five
+characters is an odd length and only four are digits, so the last nibble has no
+partner. The skipped characters are exactly four - space, line feed, carriage return
+and the end-of-file byte - which is <code>lex &gt; LEX_DELIMIT_RETURN</code>; anything else that is
+not a digit stops the decode.</p>
+
+<p><strong>Base sixty-four will not decode a partial group.</strong> Four digits are three bytes and
+there is no padding rule that lets three stand for two, so <code>debase "YWJ" 64</code> is an
+error where <code>debase "123" 16</code> is a number. The equals signs are how a short last group
+is text: one after three digits ends with two bytes, two after two digits end with
+one. A single equals after <em>two</em> digits is refused, because the C looks ahead for the
+second.</p>
+
+<p><strong>URL-safe decoding is the exception the C makes for itself.</strong> It is allowed to end a
+group short, and meeting a <code>-</code> or a <code>_</code> while reading the plain alphabet switches to
+the safe alphabet and <strong>starts the whole decode again</strong>.</p>
+
+<p><strong>Base 36 and base 85 are one big number</strong>, not fixed groups - the digits are its
+remainders. A leading zero octet would be lost that way, so the count of them is
+text first as a digit of its own.</p>
+
+<p><strong>A space under /URI becomes a plus, unless the escape character is an equals sign</strong>,
+in which case an underscore.</p>
+
+<p><strong><code>dehex "100%"</code> is <code>"100%"</code>.</strong> Two hexadecimal digits are required, and an escape
+character with anything else after it stands for itself - a URL that was never encoded
+has to survive being decoded.</p>
+
+<p><strong>Percent encoding is octets in and octets out, never codepoints.</strong> A character taking
+two bytes in UTF-8 takes two escapes, because what a URL carries is bytes - and an
+octet the set allows through is text back as itself, which only bytes can hold.
+Building a string instead reads every kept octet as Latin-1, so a set wide enough to
+pass an accented letter turns it into two.</p>
+
+<h2 id="finding-134">134. <code>system/catalog/compressions</code> is where the method names come from</h2>
+
+<p>A method REBOL has and a build has not is <strong><code>feature-na</code></strong>, not <code>invalid-arg</code> - a name
+nobody has heard of is a bad argument, a real method the build was not compiled with is
+a feature that is not available, and REBOL has an id that says exactly that. Rebol's own
+suite is text for both: each group opens with
+<code>either error? e: try [compress "test" 'lzw]</code> and accepts <code>feature-na</code> as the whole
+answer, because a build without the algorithm is an ordinary build rather than a broken
+one.</p>
+
+<p>The names have to be the catalogue's. Brotli is <strong><code>br</code></strong> there, not <code>brotli</code> - getting
+that wrong makes the one method the suite asks about by name answer <code>invalid-arg</code> where
+the suite was waiting to be told the build has not got it.</p>
+
+<p><strong>Three methods take empty input as empty output; the rest refuse.</strong> CRUSH and LZW both
+open with a header - a length, a symbol width - so nothing at all is data that ends
+before it starts, and both say <code>bad-press</code>. The deflate family has no header to be
+missing, and <code>decompress #{} 'zlib</code> is <code>#{}</code>.</p>
+
+<p><strong>DECOMPRESS/SIZE is taken two ways.</strong> CRUSH applies the limit <em>as it decodes</em>, because
+its header says how long the answer will be; the deflate family has no such header, so
+the answer is cut afterwards.</p>
+
+<p><strong>The deflate level clamps rather than refusing</strong>, and a call with no /LEVEL arrives as
+the same out-of-range value: <code>if (level &gt; 12) level = 12;</code> over an <em>unsigned</em> level, so
+a negative one and a huge one both come out as the slowest.</p>
+
+<p><strong>Gzip's ninth header byte is decided by the level</strong>: <code>if (level &lt; 2) xfl |= FASTEST; else if (level &gt;= 8) xfl |= SLOWEST;</code>.</p>
+
+<h2 id="finding-136">136. ICONV takes a Windows codepage number as readily as a name</h2>
+
+<p><code>src/core/u-iconv.c</code> carries a 372-row table because <code>iconv data 28592</code> is ISO 8859-2
+and <code>iconv data 65001</code> is UTF-8. A number is a name the JVM can never resolve on its
+own, and it is the form most of Rebol's own tests use.</p>
+
+<p>Rebol's table lists a hundred and thirty-five character sets no JVM ships, mostly
+EBCDIC and the Mac scripts. Those stay unresolvable: a host that has not got an encoding
+should say so rather than guess a near one.</p>
+
+<p><strong>An encoding named outright keeps a leading <code>FEFF</code>.</strong> Naming the encoding says which
+way round the bytes are, so a mark at the front is a zero-width space rather than
+something to obey and drop. Rebol keeps it and the JVM's UTF-32 decoders throw it away -
+a character's difference in the length of every such string.</p>
+
+<h2 id="finding-137">137. PNG's Paeth tie-breaks are ordered, and the order is observable</h2>
+
+<p><code>if ((pa &lt;= pb) &amp;&amp; (pa &lt;= pc)) return a; else if (pb &lt;= pc) return b; return c;</code> - left
+first, then above, then above-left. <strong>Equal distances are common in flat colour</strong>, so
+reordering the comparisons passes a careless test and corrupts a real image.</p>
+
+<p>The line above the first is treated as zeros, which is what makes the first line encode
+as itself, and every subtraction is modulo 256, which is what makes it reversible
+without carrying a sign.</p>
+
+<p>With a <strong>named</strong> filter the lines are bare. <strong>Without</strong> one, each line opens with a byte
+naming its own filter, which is how a PNG stores it - so the two forms take different
+widths and the type byte is the difference.</p>
+
+<p><strong>SWAP-ENDIAN leaves a short tail alone</strong> rather than partly reversing it, because half
+a swap is not a smaller swap. Two, four or eight and nothing else.</p>
+
+<h2 id="finding-154">154. A codec's error code is the inverted result, and MARKUP's identify can never say yes</h2>
+
+<p><code>Init_Codecs</code> in <code>b-init.c</code> registers two - <code>Register_Codec("text", Codec_Text)</code> and the same
+for markup - and <code>Init_QOI_Codec</code> in <code>u-qoi.c</code> registers a third from the same place. Each
+puts a handle of type <code>codec</code> into <code>system/codecs</code>, and <strong>registering them is what makes the
+handle datatype reachable at all</strong>: nothing else in a build without the crypto family or an
+extension API produces a handle. Every other codec in the C - png, gif, jpeg, bmp, wav - sits
+behind an <code>#ifdef INCLUDE_*_CODEC</code>, so these three are what a stock build always has.</p>
+
+<p><strong>A non-zero error is <code>bad-media</code> unless the answer was CHECK, in which case it is the
+inverted result.</strong> "error code is inverted result", says <code>reb-codec.h</code> - so identify says yes
+by setting no error.</p>
+
+<ul>
+<li><strong>TEXT identifies anything</strong>, because any bytes are text as far as it is concerned:
+<code>if (codi-&gt;action == CODI_IDENTIFY) return CODI_CHECK;</code> with the error left at zero. Its
+encode answers an empty binary, and the C's own comment says why that does not matter -
+"this does not happen as in n-system.c only image is allowed to be encoded!".</li>
+<li><strong>MARKUP identifies nothing.</strong> It sets <code>codi-&gt;error = 1</code> and returns CODI_CHECK, with the
+comment "never identified... would require markup validator". It is the one codec whose
+identify cannot say yes. Its encode is <code>CODI_ERR_NA</code>, which DO-CODEC turns into
+<code>bad-media</code>.</li>
+<li><strong>QOI identifies by the magic and nothing else.</strong></li>
+</ul>
+<p><strong>The QOI encoder writes blue first under the format's heading "red".</strong> The C's image data is
+already in that order, so its encoder copies without looking; the swap is invisible there and
+has to be done deliberately anywhere a pixel is held red first. It happens on the way back
+too, so a picture is itself again and only the file disagrees with the published format.</p>
+
+<p><strong><code>Load_Markup</code> is not a parser.</strong> It looks for a less-than sign and takes what follows as a
+tag only if the next character could start one - a word character, a slash, a question mark
+or an exclamation mark:
+<code>if (!IS_LEX_WORD(cp[1]) &amp;&amp; cp[1] != '/' &amp;&amp; cp[1] != '?' &amp;&amp; cp[1] != '!') { cp++; len--; continue; }</code>.
+Anything else and the sign is ordinary text, <strong>which is what lets <code>a &lt; b</code> through unharmed</strong>.</p>
+
+<p>Past that: <strong>a comment runs to <code>--&gt;</code> rather than to the first <code>&gt;</code></strong>, a quoted attribute value
+can hold a <code>&gt;</code> without ending the tag, and <strong>a tag that never closes is text</strong> - the loop runs
+out and the trailing <code>if (cp != bp)</code> appends what is left as a string.</p>
+
+<h2 id="finding-159">159. QOI's run chunk caps at sixty-two, and a short stream is padded rather than refused</h2>
+
+<p><code>sys-qoi.h</code>, the reference implementation Rebol vendors. Fourteen header bytes, then a chunk
+for every run of pixels, then eight bytes that end it. Five chunk kinds and a sixty-four entry
+table of colours seen before, in about a hundred and fifty lines, which is the point of the
+format.</p>
+
+<p><strong>A run chunk carries sixty-two pixels, not sixty-four.</strong> The two highest counts would spell
+the eight-bit tags, so a longer stretch of one colour breaks into a second chunk.</p>
+
+<p><strong>A stream must be long enough to hold the header and the end marker before anything is read
+out of it</strong> - <code>size &lt; QOI_HEADER_SIZE + sizeof(qoi_padding)</code> - so a header with nothing after
+it is refused rather than answering a picture of whatever the buffer was made with.</p>
+
+<p><strong>A stream that runs out early is not refused.</strong> The C stops when the bytes do and leaves the
+rest of the buffer as it was made, which is opaque white - so a header claiming more than it
+delivers gives a picture of the size it said, padded.</p>
+
+<p><strong>The difference chunks carry a step as the wraparound the format states</strong>: "1 - 2 will result
+in 255, while 255 + 1 will result in 0", so a step of 255 is a step of minus one. Four chunk
+sizes in order: two bits a channel where nothing moved by more than one; six bits for the
+middle channel and four each for the other two where the step is small and mostly shared; all
+three channels whole where it is not; and all four where the alpha moved too.</p>
+
+<p>(The channel order QOI writes is covered in entry <a href="codecs.html#finding-154">154</a>.)</p>
+
+<h2 id="finding-163">163. LZW's codes are adjusted-binary and its dictionary is recycled, not cleared</h2>
+
+<p><code>u-lzw.c</code> carries David Bryant's variant, and two things make it unlike the textbook
+algorithm. Both change the bytes.</p>
+
+<p><strong>The codes are text in adjusted binary.</strong> A dictionary holding 257 strings would normally
+spend nine bits on every code; here the codes below a threshold spend eight and only the ones
+above it spend nine, the threshold moving as the dictionary grows. <strong>So the width of a code
+depends on how many strings exist when it is text</strong>, and a decoder that counted differently
+would read the whole stream wrong from that point on. The extra bit is text after the rest,
+so a reader can take the narrow form first and widen only when it has to.</p>
+
+<p><strong>The dictionary is never simply cleared when it fills.</strong> Entries that nothing longer is built
+on are recycled one at a time, and the encoder keeps a count of how many remain; it starts
+over only when too few are left or when a decaying average of the compression ratio says it
+has stopped paying. That average is why there are two counters seeded at 65536 and shaved by a
+two-hundred-and-fifty-sixth each round.</p>
+
+<p><strong>The first byte of the stream is the maximum symbol width less nine</strong>, so the decoder can
+size its own tables. <strong>COMPRESS/LEVEL picks that width, and it reads backwards</strong>: level one to
+seven give nine to fifteen bits and anything else gives sixteen, so level zero is the
+narrowest and level eight and above the widest - because level zero is spelled as "less than
+one".</p>
+
+<p><code>if (level &gt;= 1 &amp;&amp; level &lt;= 7) maxbits = 8 + level; else if (level &lt; 1) maxbits = 9;</code> and
+sixteen otherwise, <strong>over an unsigned level</strong>. COMPRESS with no /LEVEL passes <code>UNKNOWN</code>, which
+is minus one text into an unsigned, so the comparison sees four thousand million and the
+answer is sixteen. Reading the level as signed makes the default the narrowest width instead
+of the widest, and every byte after the first comes out differently.</p>
+
+<h2 id="finding-166">166. CRUSH is Rebol's own compressor, built with Red's constants rather than the original's</h2>
+
+<p><code>u-crush.c</code>, ported from Ilya Muravyov's public-domain original. LZ77 with the matches text
+out in a bit code of its own: a length in one of six brackets and then a distance in one of
+sixteen slots, packed least significant bit first. <strong>The first four bytes are the uncompressed
+length, little endian</strong>, which is how DECOMPRESS knows how much to make before it starts.</p>
+
+<p><strong>Rebol builds it with the constants Red uses rather than the ones the original shipped
+with</strong> - a smaller window and smaller hash tables, which the comment beside them says give
+better results on Rebol-like data. <strong>The two sets are not compatible</strong>, so anything that does
+not compile with the same ones will not read the bytes back.</p>
+
+<p><strong>The three levels differ in one number</strong>: how far down a hash chain the compressor will look
+for a longer match, and whether it looks ahead one byte to see if waiting would pay. <strong>Level
+two is the only one that looks ahead.</strong></p>
+
+<p><strong>A match twice as far off has to be a byte longer to be preferred</strong>, and so on by eights.
+That penalty is what stops the compressor trading a short near match for a slightly longer one
+on the far side of the window, whose distance costs more bits than the extra length saves.</p>
+
+<p><strong>The writer has to flush seven zero bits at the end</strong>, or the last partial byte never reaches
+the output.</p>
+
+<p><strong><code>if (limit &amp;&amp; size &gt; limit) size = limit</code></strong> - DECOMPRESS/SIZE asks for the first so many
+bytes and stops there, which is how a script reads the front of something without the whole of
+it.</p>
+
+<h2 id="finding-178">178. Rebol's LZMA frame is not anybody else's, and nine bytes is past-end rather than bad-press</h2>
+
+<p><code>CompressLzma</code> in <code>u-compress.c</code> writes the five property bytes the SDK produces, then the
+stream, then <strong>the uncompressed length in four bytes little endian at the end</strong>:</p>
+
+<pre class="language-c">*error = LzmaEncode(dest + headerSize, &amp;size, input, len, &amp;props, dest, &amp;headerSize, 0, ...);
+SERIES_TAIL(*output) = size;
+REBCNT_To_Bytes(out_size, (REBCNT)len); // Tag the size to the end.
+Append_Series(*output, (REBYTE*)out_size, sizeof(REBCNT));</pre>
+
+<p><strong>A file text by 7-Zip has an eight-byte length in the header instead and nothing at the
+end</strong>, so the two are not interchangeable even though the bytes between are the same. The
+trailer is what DECOMPRESS reads to know how much to make, unless DECOMPRESS/SIZE said so first.</p>
+
+<p><strong>Nine bytes is the floor, and a shorter binary is <code>past-end</code> rather than <code>bad-press</code>.</strong>
+<code>if (len &lt; 9) Trap0(RE_PAST_END);</code> comes before anything else in <code>DecompressLzma</code>: five for the
+properties and four for the length leaves nothing for a stream, so it is a question about how
+much data there is rather than about whether it is LZMA.</p>
+
+<h2 id="finding-216">216. The encoding natives, swept against r3-head</h2>
+
+<p><strong>An integer cloak key is hashed from the cell, not the number.</strong> <code>Cloak</code> in
+<code>s-ops.c</code> writes the digits of an integer key into <code>dst</code> and sets <code>klen</code> to
+their count, but never points <code>kp</code> at them, so it hashes the first <code>klen</code>
+bytes of the REBVAL itself. <code>encloak #{616263} 1</code> and <code>encloak #{616263} 5</code>
+both answer <code>#{0B9029}</code>, and 12 and 99 agree with each other too. There is no
+value there to match, so JEBOL hashes the digits, which is what the code
+meant: <code>encloak data 5</code> is <code>encloak data "5"</code>.</p>
+
+<p><strong>The TCP checksum adds a trailing odd byte as the low byte.</strong> RFC 1071 pads
+it to the high byte. <code>Compute_IPC</code> in <code>s-crc.c</code> does <code>hash += *up</code>, so
+<code>checksum #{FF} 'tcp</code> is 65280, not 255. The sum is also a 32-bit REBCNT that
+wraps and is folded exactly twice, which only shows past 131 KB of input.</p>
+
+<p><strong>DECOMPRESS reports a codec's own error number.</strong> <code>Trap1(RE_BAD_PRESS, DS_RETURN)</code> carries the integer the decoder set. For the three zlib formats
+that is libdeflate's result: 1 for bad data, 2 when /size asks for more than
+the stream holds, 3 when it asks for less. Those three must match /size
+exactly. Brotli, LZW, LZMA and Crush cut the output short instead, and fail
+with 2, 1, 6 and 0. Crush shorter than its four-byte length field raises
+<code>bad-press</code> naming the method, and a bad LZMA stream raises <code>past-end</code>.
+/size is read by <code>Int32s(size, 1)</code>, so 0 and below are <code>out-of-range</code>.</p>
+
+<p><strong>COMPRESS for zlib, deflate and gzip is libdeflate, not zlib.</strong> The
+headers agree, and so does level 0, which is all Rebol's own suite pins.
+The deflated bytes differ from java.util.zip in general. libdeflate stores
+<code>"aaaaaaaa"</code> at level 9 where zlib compresses it, and it ends an empty
+stream with a stored block. Byte parity means porting libdeflate's encoder.</p>
+
+<p><strong>FILTER and UNFILTER leave a line of unknown type unwritten.</strong> The switch on
+the filter type has no default, and <code>Make_Binary</code> clears its memory, so type
+0, a clamped negative, and a per-line type byte above 4 all give zeros. So
+does the remainder past the last whole line. An integer type is clamped to
+0..4, so 5 and 9 are Paeth. The words are only <code>sub up average paeth</code>, so
+<code>'none</code> is <code>invalid-arg</code>. UNFILTER without /as answers <code>bytes - rows</code> bytes,
+with rows counted at <code>width + 1</code> each.</p>
+
+<p><strong>SWAP-ENDIAN writes into a protected binary.</strong> It never checks
+<code>IS_PROTECT_SERIES</code>, so <code>swap-endian protect #{0102}</code> answers <code>#{0201}</code>.
+JEBOL's storage refuses the write, and still does.</p>
+
+<h2 id="finding-235">235. LZ4 and LZAV say nothing about how long their answer is</h2>
+
+<p>Both are written as a bare block, so DECOMPRESS has to be told or has to guess,
+and the two methods do it differently. <a href="../ports/lz4-and-lzav.html">The LZ4 and LZAV ports</a> says how the
+port was checked; this is what a script sees.</p>
+
+<p><strong>LZAV is not told, so it refuses.</strong> <code>DecompressLzav</code> returns before decoding when
+there is no /SIZE, and bad-press says 0. Given /SIZE, LZAV insists on it exactly
+and its own codes come through as bad-press's argument: <code>decompress/size (compress "abc" 'lzav) 'lzav 2</code> is -3 and <code>... 5</code> is -5. Nothing at all cannot be
+compressed either -- <code>compress "" 'lzav</code> is bad-press 0, because <code>lzav_compress</code>
+answers no octets for no input and <code>CompressLzav</code> takes that as a failure.</p>
+
+<p><strong>LZ4 guesses, and the guess is the series' memory pool.</strong> Without /SIZE the room
+is three times the compressed length; with it, /SIZE. Either way the room is then
+rounded up to the pool <code>Make_Binary</code> takes it from, because <code>DecompressLz4</code> passes
+<code>SERIES_REST</code> rather than the size it asked for. So:</p>
+
+<ul>
+<li><code>decompress/size (compress "abcabc" 'lz4) 'lz4 3</code> is all six octets, not three:
+the room for three is eight;</li>
+<li>sixty-four <code>a</code>s compress to eleven octets and read back, and sixty-five compress
+to eleven too and are refused, since the room for 33 is 64;</li>
+<li>a /SIZE whose room rounds up to two gigabytes is refused (2147482624 is the first)
+because LZ4 takes the room as an <code>int</code>, and 2147483647 is no-memory before LZ4
+is asked.</li>
+</ul>
+<p><strong>LZ4's level is signed after all.</strong> Every other method takes the level unsigned,
+so a negative one goes to the top (<code>ACompressionLevelOutsideTheMethodsRangeIsClamped</code>).
+<code>CompressLz4</code> casts it back with <code>(int)level</code> before <code>MAX(1, MIN(12, ...))</code>, so -5
+is level one, and 4294967299 is level three. The default is level one too: nobody
+asking is all ones, which the cast makes -1.</p>
+
+<p><strong>The catalogue's order is the order the C registers them</strong>:
+<code>[deflate zlib gzip br crush lz4 lzav lzma lzw]</code>, from <code>Init_Compression</code>. JEBOL's
+used to be its own.</p>
+
+<p><code>Lz4FromTheSourceTest</code> and <code>LzavFromTheSourceTest</code> pin all of it, every expectation
+read off <code>./r3-head</code>.</p>
+
+<h2 id="finding-252">252. A build without a compressor answers <code>invalid-arg</code>, and Rebol's own test expects <code>feature-na</code></h2>
+
+<p>R3 registers every compression at boot (<code>Init_Compression</code>,
+<code>u-compress.c</code>), the Bulk product's six each under <code>#ifdef INCLUDE_&lt;NAME&gt;</code>,
+and COMPRESS and DECOMPRESS fall to <code>Trap1(RE_INVALID_ARG, method)</code> for a
+name nothing registered. So a build without one answers exactly what it
+answers for a word that is no method at all. Built from the checkout
+(<code>scripts/build-r3.sh core r3-core</code>) and asked with
+<code>scripts/core-compressions.r3</code>:</p>
+
+<pre>[deflate zlib gzip]
+compress br [Script invalid-arg br]
+decompress br [Script invalid-arg br]
+...                                   ; the same for crush lz4 lzav lzma lzw
+3.22.5 Core</pre>
+
+<p><code>compress-test.r3</code> opens its Brotli, LZMA, LZW and CRUSH groups with
+<code>either error? e: try [compress "test" '&lt;method&gt;] [--assert 'feature-na = e/id]</code>,
+so on the one build that takes that branch the assertion fails: the Core
+product passes 64 of the file's 68 and fails exactly those four. They are in
+<code>fails-on-rebol-too.txt</code> either way -- a Bulk build never runs them, a Core
+build runs them and they fail -- and JEBOL's core, which carries none of the
+six (decision <a href="../decisions/foundations.html#decision-74">74</a>), answers <code>invalid-arg</code> as the Core product does.
+<code>CompressionCatalogueFromTheSourceTest</code>.</p>
+
+<h2 id="finding-253">253. Without LZMA, an LZMA archive stops <code>codecs-test.r3</code>, ZIP's deflate tests with it</h2>
+
+<p>The SWF codec decompresses a <code>ZWS</code> movie, and the ZIP codec an entry of
+method 14, with <code>decompress ... 'lzma</code> (<code>codec-zip.reb</code>'s <code>decompress-file</code>,
+which falls to "Unsupported compression method" only for a method it does not
+name). Neither guards the call, so on a build without LZMA the load raises
+the same <code>invalid-arg</code> COMPRESS does (252), and one LZMA entry aborts the
+whole archive rather than being skipped as an unknown method is. The ZIP
+codec needs LZMA for nothing else: it writes with deflate or store, and
+<code>decode/info</code> decompresses nothing. Asked with <code>scripts/core-codecs.r3</code>:</p>
+
+<pre>load test1-deflate.swf #(object!)
+load test2-lzma.swf [Script invalid-arg lzma]
+load test-deflate.zip #(block!)
+load test-stored.zip #(block!)
+load test-lzma.zip [Script invalid-arg lzma]
+decode/info test-lzma.zip #(block!)
+a block asserting the LZMA load [Script invalid-arg lzma]
+the line after it ran: false
+3.22.5 Core</pre>
+
+<p>The Bulk build (<code>./r3-head</code>) loads all five, printing the CRC complaint the
+ZIP finding in <code>fails-on-rebol-too.txt</code> explains. R3's own <code>assert</code>
+(<code>quick-test-module.r3</code>) takes the assertion's value and catches nothing, so
+on the Core product <code>--assert object? swf2: load %units/files/test2-lzma.swf</code>
+raises out of <code>codecs-test.r3</code> and <code>run-tests.r3</code> records the file as failed:
+everything after it -- the rest of the SWF group, the whole ZIP group, its
+deflate and store tests included, and every codec group after that -- goes
+unrun. JEBOL's core answers each load as the Core product does, and its copy
+of <code>codecs-test.r3</code> is split so that the LZMA loads stop only their own tests
+(<code>rebol-suite/edited-here.txt</code>). <code>ArchivesWithoutLzmaFromTheSourceTest</code>,
+<code>ArchivesWithLzmaFromTheSourceTest</code>.</p>
+
+<h2 id="finding-258">258. The XML codec fails on <code>./r3-head</code> or works, depending on what ran before it</h2>
+
+<p>This script fails the same way on every run of <code>./r3-head</code>, with
+<code>expect-arg start-element q-name #(none!)</code>:</p>
+
+<pre class="language-rebol">import 'xml
+probe try [decode 'xml {&lt;a&gt;b&lt;/a&gt;}]</pre>
+
+<p><code>codecs/xml/parser/parse-xml "&lt;a&gt;b&lt;/a&gt;"</code> in its place gives the tree. A copy of
+the codec's <code>decode</code> in a function of the script's own fails too. A shorter copy,
+in a script that had made other calls first, worked. <code>{&lt;a/&gt;}</code> decodes every
+way. PARSE has matched the element's name by then, and the word its COPY set
+reads as none inside the paren that follows.</p>
+
+<p>The cause was not found. R3 reading a stack slot it has overwritten, as in 257,
+would fit, but that is a guess.
+JEBOL always gives the tree, <code>[document #[] [["a" _ ["b"]]]]</code>, which is what
+Rebol's own suite asserts of the codec. <code>TheXmlModuleFromTheSourceTest</code>.</p>
+
+<h2 id="finding-264">264. What damaged bytes do to R3</h2>
+
+<p>Seen with <code>./r3-head</code>, on input that a fuzzer or a hand made. JEBOL does otherwise on
+each.</p>
+
+<ul>
+<li><strong>TRANSCODE of a string holding <code>#{FF}</code> never returns,</strong> and the process ignores
+a polite request to stop: <code>transcode/next #{2261FF622220}</code>.</li>
+<li><strong>A GIF that states 65535 by 65535 pixels</strong> ends the process with a segmentation
+fault.</li>
+<li><strong>The zip codec logs "CRC check failed!" for about half of all sound entries.</strong>
+CHECKSUM gives a signed number and the file holds an unsigned one, so every
+checksum above 2^31 differs.</li>
+</ul>
+<p><code>BytesAfterTheValueReadNeedNotBeTextFromTheSourceTest</code>,
+<code>APictureStatingAnImpossibleSizeTest</code>.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

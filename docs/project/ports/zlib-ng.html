@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The zlib-ng and deflate ports · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The zlib-ng and deflate ports</h1>
+
+<p>Two of R3's <code>system/modules</code> entries are DEFLATE: <code>deflate</code> 0.1.0
+(Oldes/Rebol-Deflate, wrapping libdeflate) and <code>zlib-ng</code> 2.3.2
+(Oldes/Rebol-Zlib-ng, wrapping zlib-ng 2.3.2). JEBOL serves both in Java as
+decision <a href="../decisions/java-and-extensions.html#decision-58">58</a> says. This note carries what the code cannot: what each extension
+does, how the ports were checked, and the shape the code keeps on purpose.</p>
+
+<h2 id="which-library-each-extension-builds">Which library each extension builds</h2>
+
+<p><strong>deflate builds libdeflate 1.25.</strong> Its <code>.nest</code> names <code>github: @libdeflate</code>
+with no tag, so Siskin builds whatever libdeflate's default branch held when the
+release was made, 21-Dec-2025. The last commit before that date is the <code>v1.25</code>
+tag of 1-Nov-2025, and the only compressor change since <code>v1.24</code> widens a match
+length and offset to <code>u32</code>. R3 itself vendors libdeflate 1.25 under
+<code>rebol3-source/src/core/deflate/</code>, and JEBOL's <code>DeflateCompressor</code> is already a
+byte-exact port of it. So the deflate extension needs no encoder of its own.</p>
+
+<p><strong>zlib-ng builds zlib-ng 2.3.2</strong>, pinned as <code>github: zlib-ng/zlib-ng /2.3.2</code>, with
+CMake and runtime CPU detection on Linux.</p>
+
+<p><strong>zlib-ng's output does not depend on the CPU.</strong> Built with <code>--without-optimizations</code>
+and with its SIMD paths (AVX2, PCLMULQDQ, VPCLMULQDQ on the machine that checked
+it; AVX-512 was not available to test), 1,690 compressions -- every level 0 to 9,
+all five strategies, windows 9, 12, 15, -15 and 31, memLevels 1, 8 and 9, streams
+flushed every thousand and every 65,536 bytes -- were the same bytes. So
+"zlib-ng's bytes" is one answer, and the port has one target.</p>
+
+<h2 id="what-each-extension-does-on-import">What each extension does on import</h2>
+
+<p><strong>Both re-register the three DEFLATE methods.</strong> <code>RX_Init</code> calls
+<code>RL_REGISTER_COMPRESS_METHOD</code> for <code>deflate</code>, <code>zlib</code> and <code>gzip</code>, and R3's
+<code>Register_Compress_Method</code> replaces the handlers of a method already known. So
+after <code>import 'zlib-ng</code>, <code>compress data 'zlib</code> is zlib-ng's bytes, not libdeflate's,
+and after <code>import 'deflate</code> it is libdeflate's again. The last import wins.</p>
+
+<p><strong>zlib-ng also adds three names</strong>, <code>deflate-ng</code>, <code>zlib-ng</code> and <code>gzip-ng</code>, which
+R3 appends to <code>system/catalog/compressions</code>.</p>
+
+<p><strong>A registered method gets the level as R3 holds it.</strong> The native passes
+<code>VAL_UNT32</code> of <code>/level</code>, or <code>UNKNOWN</code>, <code>(REBLEN)-1</code>, without it. libdeflate clamps
+anything above 12 to 12; zlib-ng's <code>CompressCommon</code> turns <code>NO_LIMIT</code> into
+<code>Z_DEFAULT_COMPRESSION</code> (6) and anything else above 9 into 9. So a negative level
+is 12 for one and 9 for the other.</p>
+
+<p><strong>deflate appends <code>,deflate</code> to the http scheme's <code>Accept-Encoding</code></strong> unless it is
+there, which it always is. zlib-ng's edit is commented out at 2.3.2.</p>
+
+<p><strong>zlib-ng's module holds <code>Z_FILTERED: 1</code>, <code>Z_HUFFMAN_ONLY: 2</code>, <code>Z_RLE: 3</code> and
+<code>Z_FIXED: 4</code>.</strong></p>
+
+<h2 id="what-the-commands-do-that-the-names-do-not-say">What the commands do that the names do not say</h2>
+
+<p><strong>Both modules' <code>compress</code> default to level 0, which stores.</strong> <code>cmd_compress</code>
+reads <code>RXA_REF(frm, 4) ? RXA_INT32(frm, 5) : 0</code>. libdeflate's level 0 and
+zlib-ng's both write stored blocks, so <code>deflate/compress data</code> and
+<code>zlib-ng/compress data</code> do not compress. The native <code>compress</code> asks for the
+default level instead.</p>
+
+<p><strong>deflate's <code>decompress/size</code> must be exact.</strong> It calls libdeflate with
+<code>actual_out</code> NULL, which fails unless the output is exactly that long, as the
+native does for these three methods. A size of 0 answers an empty binary at once.</p>
+
+<p><strong>zlib-ng's <code>decompress/size</code> cuts the output short instead</strong>, and decodes only
+as far as the room R3 gives its binary: <code>Make_Binary(limit)</code> rounded up by R3's
+pools, so damage past that room goes unseen. A size of 0 decodes everything,
+because <code>limit &amp;&amp; ...</code> is false.</p>
+
+<p><strong>Every zlib-ng streaming encoder is level 1.</strong> <code>make_stream_handle</code> computes
+<code>MIN(1, MAX(9, level))</code>, which is 1 whatever was asked, so <code>make-encoder/level 9</code>
+and both wrapped encoders compress as zlib-ng's <code>deflate_quick</code>.</p>
+
+<p><strong><code>make-decoder/window</code> does nothing.</strong> It reads <code>RXA_REF(frm, 3)</code>, but the
+decoder's <code>/window</code> is the first refinement, so every <code>make-decoder</code> is a raw
+decoder with a 15-bit window.</p>
+
+<p><strong><code>write</code> without <code>/flush</code> or <code>/finish</code> answers the codec handle</strong>, because the
+command returns its first argument. Writing twice with nothing new and no flush
+is zlib-ng's <code>Z_BUF_ERROR</code>, which the command reports as a failure.</p>
+
+<p><strong>A decoder cannot <code>/finish</code> past its buffer.</strong> <code>inflate</code> with <code>Z_FINISH</code> answers
+<code>Z_BUF_ERROR</code> whenever it runs out of room before the end, and <code>cmd_write</code> reports
+every negative result as "Failed to compress using the Zlib encoder!", the
+encoder's message, for a decoder too. The buffer starts as large as the first
+write's input, so a decoder finished on a write whose output outgrows that fails,
+where <code>write/flush</code> grows the buffer and succeeds.</p>
+
+<p><strong>The encoder's buffer grows by a guess that can underflow.</strong> When the output
+fills the room, <code>cmd_write</code> grows the buffer by <code>(total_in - total_out) / 3</code>, in
+unsigned arithmetic, and <code>total_out</code> is set back to nought at every flush while
+<code>total_in</code> is not. Output that has caught up with its input makes the guess wrap
+to about 1.4 gigabytes. R3 allocates that, and the encoder then writes a second
+empty stored block where the first flush filled the room exactly. A guess with its
+top bit set is <code>past-end</code>, as <code>Expand_Series</code> traps it.</p>
+
+<h2 id="where-jebol-answers-otherwise-on-purpose">Where JEBOL answers otherwise, on purpose</h2>
+
+<p><strong>Room past 256 megabytes is <code>no-memory</code>.</strong> Where the underflowed guess asks for
+more than that, JEBOL refuses rather than giving a script's buffer a gigabyte of
+heap. R3 gives it.</p>
+
+<p><strong>A buffer's growth after the first is a guess at R3's.</strong> <code>Expand_Series</code> doubles
+a series it expanded recently, judged by a global list of the last sixteen series
+expanded anywhere in the interpreter. JEBOL doubles a stream's buffer from its
+second growth on, as R3 does when nothing else was expanded between. The bytes do
+not depend on the room except where the output fills it exactly at a flush.</p>
+
+<p><strong>A dictionary-asking stream is a failure.</strong> A zlib stream with <code>FDICT</code> makes
+zlib-ng's <code>inflate</code> answer <code>Z_NEED_DICT</code>, which is neither an error nor <code>Z_OK</code>, so
+<code>cmd_write</code>'s loop calls it again for ever. JEBOL reports it as "Failed to
+decompress using the Zlib decoder!".</p>
+
+<p><strong>The headers carry no <code>Date:</code>.</strong> Each extension writes <code>now/utc</code> into its header
+when it is built, and no build's date can be known without running it. The rest of
+each header is the extension's own.</p>
+
+<h2 id="how-the-port-was-checked">How the port was checked</h2>
+
+<p>The C was fetched as source, read, and compiled in a scratch directory twice:
+<code>./configure --static</code> and <code>./configure --static --without-optimizations</code>. No
+release binary was run.</p>
+
+<p><strong>The encoder.</strong> A C driver and a Java driver read the same inputs and the same
+list of 604 cases -- level, window, memLevel, strategy, input chunk, flush mode,
+and output handed out whole or 1, 7 or 100 bytes at a time -- and print each
+output's length and FNV-1a digest and a digest of every return code. Over
+zlib-ng's own corpus (<code>lcet10.txt</code>, <code>paper-100k.pdf</code>, <code>fireworks.jpg</code>), slices of
+<code>lcet10.txt</code> either side of 1 to 5, 257 to 263, 16,384, 32,768 and 65,536 bytes,
+and six megabytes of R3's C, a megabyte of noise and a megabyte of zeros, 17,952
+compressions agreed byte for byte and code for code.</p>
+
+<p><strong>Level 0's bytes depend on the room given.</strong> <code>deflate_stored</code> sizes its blocks by
+<code>avail_out</code>, so handed a byte at a time it writes a block per byte and outgrows
+any buffer. The extension always gives at least <code>deflateBound + 1</code>, where the
+blocks are the same whatever the room.</p>
+
+<p><strong>The decoder.</strong> A generator made 2,140 streams: raw, zlib and gzip at levels
+0 to 9 and every strategy, a gzip header with every optional field, one with a bad
+header CRC, reserved flags and a wrong method, zlib headers asking for a
+dictionary, a 16-bit window and a wrong method, trailing data and two members,
+and each valid stream cut at seven points and with a bit flipped at up to sixty
+places. Decoded under every window, fed whole and 1, 7 and 1,000 bytes at a time,
+with output handed out whole and 1 and 300 bytes at a time, 183,120 decodes agreed
+on every return code, total and byte: 148,416 <code>Z_DATA_ERROR</code>, 15,960
+<code>Z_BUF_ERROR</code>, 18,696 ends and 48 <code>Z_NEED_DICT</code>.</p>
+
+<hr>
+<p><strong>What the gate runs.</strong> <code>extensions/zlib-ng/src/testFixtures/resources/zlib-ng/</code> keeps two tables
+made by the same C over <code>DeflateFixtures</code>' inputs at every boundary its README
+lists, 6,892 compressions and 11,520 decodes, and <code>ZlibNgFromTheSourceTest</code> replays
+them. <code>TheZlibNgModuleFromTheSourceTest</code> and <code>TheDeflateModuleFromTheSourceTest</code>
+check what a script sees, with the bytes read off a C probe of the same calls.</p>
+
+<h2 id="the-shape-the-code-keeps">The shape the code keeps</h2>
+
+<p><code>ZlibNgDeflateState</code>, <code>ZlibNgTrees</code>, <code>ZlibNgMatches</code>, <code>ZlibNgStrategies</code>,
+<code>ZlibNgInflater</code> and <code>ZlibNgInflateTable</code> keep the C's shape and its names, and
+carry a one-line signpost saying so. Four things in them look tidiable and are not:</p>
+
+<ul>
+<li><strong><code>ct_data</code> is two unions</strong>, and the trees lean on them: <code>gen_codes</code> writes a
+code over the frequency it was built from, and <code>gen_bitlen</code> writes a length over
+the parent it was read from. Each tree is two arrays, <code>FreqOrCode</code> and
+<code>DadOrLen</code>, so the overwrites happen as the C's do.</li>
+<li><strong>The bit buffer is 64 bits and flushes as the C's does.</strong> The bytes are the
+same however a bit writer buffers, but <code>deflate_stored</code> sizes a block by
+<code>bi_valid</code> and <code>deflate_quick</code> flushes on the pending count, so both are kept.</li>
+<li><strong><code>longest_match</code> walks the chain inside the filter loops</strong> without the outer
+loop's <code>cur_match &gt;= strstart</code> check, because <code>GOTO_NEXT_CHAIN</code>'s <code>continue</code>
+lands in the inner loop.</li>
+<li><strong>The window outlives <code>deflateReset</code>.</strong> zlib-ng keeps the window, <code>prev</code> and
+<code>high_water</code> across a reset, so an encoder reused after <code>/finish</code> still holds
+the last stream's bytes past the new data, and <code>longest_match</code> can choose a
+different distance by them.</li>
+</ul>
+<p>The decoder ports zlib-ng's slow path only. <code>inffast</code> is a speed-up that answers
+the same output and the same errors, and the slow path decodes as far as the
+input allows, so where a stream stops does not depend on which path ran.</p>
+
+<h2 id="licence">Licence</h2>
+
+<p>zlib-ng is under the zlib licence, "(C) 1995-2024 Jean-loup Gailly and Mark
+Adler". Its second condition is that an altered version be plainly marked as one:
+each <code>ZlibNg*</code> file says in its signpost that it is zlib-ng's C converted, and
+NOTICE says so again. Those files stay under the zlib licence. Rebol-Deflate and
+Rebol-Zlib-ng are MIT (Copyright (c) 2025 Oldes; Rebol-Zlib-ng carries the licence
+as an <code>SPDX-License-Identifier</code> line rather than a file), and the extension
+classes written from their commands stay under MIT.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

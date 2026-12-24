@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The BlurHash port · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The BlurHash port</h1>
+
+<p>Rebol-BlurHash 1.0.0, the extension R3's <code>system/modules</code> names at
+<code>https://github.com/Siskin-framework/Rebol-BlurHash/releases/download/1.0.0/</code>,
+wrapping Wolt's C encoder and decoder. JEBOL serves it in Java as decision <a href="../decisions/java-and-extensions.html#decision-58">58</a>
+says: <code>import 'blurhash</code> answers the module from inside the build, and nothing
+is fetched. This note carries what the code cannot: what the extension does with
+R3's memory, how the port was checked, and the one place JEBOL answers otherwise.</p>
+
+<h2 id="what-the-extension-is">What the extension is</h2>
+
+<p><strong>Two commands and no exports.</strong> <code>encode img [image!]</code> and <code>decode text [any-string! binary!] image [image! pair!] /contrast punch [integer!]</code>. The
+module's header is <code>REBOL [Title: {Rebol BlurHash Extension} Type: module]</code>, so
+after the import both are reached through the module, and <code>lib</code>'s own ENCODE and
+DECODE are untouched.</p>
+
+<p><strong>ENCODE always uses three components each way.</strong> <code>cmd_encode</code> calls
+<code>blurHashForPixels(3, 3, ...)</code>, so every hash the module writes is 28
+characters, and <code>encode</code> cannot be asked for more or fewer.</p>
+
+<p><strong>Both commands work on R3's raw pixel memory, and R3 keeps a pixel blue
+first.</strong> <code>include/reb-c.h</code> stores an image as B, G, R, A on every little-endian
+host but Android. The C was written for R, G, B, A: ENCODE reads the first byte
+as red and DECODE writes red into the first byte. So in R3 a red picture's hash
+is the standard BlurHash of a blue one, <code>K~0036fZfZfZfZfZfZfZfZ</code>, and the
+standard hash of red decodes as blue. A hash R3 writes reads back the right way
+round in R3, and the wrong way round anywhere else. JEBOL stores R, G, B, A
+(decision <a href="../decisions/screens.html#decision-20">20</a>), so <code>BlurHashExtension</code> lays the pixels out as R3's memory has them
+before encoding and swaps them back after decoding, and the codec itself is the
+C's.</p>
+
+<p><strong>DECODE reads the hash as a C string.</strong> <code>SERIES_DATA(hash)</code> is the series'
+first byte, whatever its index, and <code>strlen</code> stops at the first zero. So:</p>
+
+<ul>
+<li><code>decode next hash</code> decodes the whole hash, from its head.</li>
+<li>A binary stops at its first zero byte.</li>
+<li>A string holding any character past 255 is stored two bytes a character, so
+its first character's zero high byte ends it and DECODE answers none. JEBOL
+does not record how R3 would store a string, and takes it as wide exactly when
+it holds such a character. R3 can keep a string wide after its last wide
+character is removed; JEBOL would read that one as narrow.</li>
+</ul>
+<p><strong>DECODE given an image paints into it</strong> and answers it at its head; given a
+pair it makes a new image, rounding each side with <code>floor(d + 0.5)</code>. A punch
+below one is one. A hash that does not read answers none and leaves a given
+image as it was, because the C checks every character before it writes a pixel.</p>
+
+<p><strong>ENCODE reads the whole image from its head</strong>, ignores alpha, and encodes even
+an empty one: dividing by zero makes every factor NaN, and the C's <code>fmaxf</code> and
+<code>fminf</code> drop a NaN operand, so <code>encode make image! 0x0</code> is
+<code>K0TSUA~q~q~q~q~q~q~q~q</code>. Java's <code>Math.max</code> and <code>Math.min</code> keep it, which is why
+<code>CFloats</code> has its own.</p>
+
+<h2 id="where-jebol-answers-otherwise-on-purpose">Where JEBOL answers otherwise, on purpose</h2>
+
+<p><strong>A side past 65535 raises <code>size-limit</code> for <code>image!</code>, where R3 crashes.</strong>
+<code>RL_Make_Image</code> answers null for a side over 0xFFFF -- and a negative side is
+one, read as unsigned -- and <code>cmd_decode</code> writes through that null. JEBOL raises
+the error <code>Make_Image</code> raises when it is asked to.</p>
+
+<h2 id="how-the-port-was-checked">How the port was checked</h2>
+
+<p>The extension's <code>encode.c</code>, <code>decode.c</code> and headers were fetched as text, read,
+and compiled in a scratch directory beside a generator. Nothing else from the
+extension was built, and no release binary was run.</p>
+
+<p>The encoder mixes float and double: it calls <code>cosf</code> and <code>powf</code>, rounds
+<code>a * 166 - 0.5</code> from double to float before taking its floor, and passes <code>1/2.4</code>
+to <code>powf</code> as a float. The port keeps each conversion where the C has it.</p>
+
+<p>Against gcc 15.2 and glibc 2.43 on x86-64, everything agreed byte for byte:</p>
+
+<ul>
+<li>1,986 encodings: eleven sizes from 0x0 to 100x37, six pictures each, at 3x3
+and at every count from 1x1 to 9x9 for four of the sizes;</li>
+<li>24 encodings of large pictures, from 128x128 to 1000x700, where float
+accumulation would show a last-bit difference in <code>cosf</code> or <code>powf</code> if one
+reached a character;</li>
+<li>17,946 decodings of every one of those hashes and eight that barely read, at
+sizes from 0x0 to 64x48 and punches of -1, 0, 1, 2 and 5.</li>
+</ul>
+<p><code>extensions/blurhash/src/testFixtures/resources/blurhash/</code> keeps the part <code>BlurHashFromTheSourceTest</code>
+runs and says how to make it again. The module's answers in
+<code>TheBlurHashModuleFromTheSourceTest</code> were computed by the same C from the same
+pixels laid out as R3's memory holds them.</p>
+
+<h2 id="licence">Licence</h2>
+
+<p>Rebol-BlurHash is MIT, Copyright (c) 2023 Oldes; the encoder and decoder are
+MIT, Copyright (c) 2018 Wolt Enterprises. <code>BlurHashEncoder</code>, <code>BlurHashDecoder</code>,
+<code>CFloats</code> and <code>BlurHashExtension</code> are written from them and stay under MIT;
+NOTICE carries both notices and the licence.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

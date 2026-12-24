@@ -21,7 +21,7 @@ glibc round a few answers of those differently in the last bit, and the test
 accepts a difference of up to two units in the last place of 1.0. Over 65,537
 inputs from 0 to 1 the largest difference measured was one such unit. JEBOL does
 not carry its own libm to close that gap: the libraries that would close it are
-LGPL. `docs/easing-port.md` has the measurements.
+LGPL. `docs/project/ports/easing.html` has the measurements.
 
 ## Making it again
 

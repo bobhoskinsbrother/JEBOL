@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Zstandard port · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The Zstandard port</h1>
+
+<p>Rebol-Zstd 0.1.0, the extension R3's <code>system/modules</code> names at
+<code>https://github.com/Oldes/Rebol-Zstd/releases/download/0.1.0/</code>, wrapping
+Zstandard. JEBOL serves it in Java as decision <a href="../decisions/java-and-extensions.html#decision-58">58</a> says. This note carries what
+the code cannot. The decoder, the encoder at every level and both streams are in
+<code>org.jebol.domain.eval.compression.zstd</code>, and the module, its seven commands and
+its two handles are <code>ZstdExtension</code> and <code>ZstdStream</code>. The tables in
+<code>extensions/zstd/src/testFixtures/resources/zstd/</code> hold zstd's own answers, and the Java gives
+every one of them octet for octet.</p>
+
+<h2 id="which-zstandard">Which Zstandard</h2>
+
+<p><strong>The release does not pin Zstandard.</strong> Its <code>Rebol-Zstd.nest</code> says
+<code>github: facebook/zstd</code>, and Siskin clones the repository's default branch,
+which is <code>dev</code>, not a release. The newest <code>dev</code> commit before the 0.1.0 assets
+were uploaded on 22 December 2025 is <code>ae9f20ca2</code>, which calls itself 1.6.0.</p>
+
+<p><strong>JEBOL follows the v1.5.7 tag instead</strong>, by the project's choice on
+2026-11-06: a tagged release, 39 library commits short of what the binaries
+probably hold. Where <code>dev</code> differs from 1.5.7 and a script can see it, <code>version</code>
+first, the difference is JEBOL's and is recorded here when it is ported.</p>
+
+<p>Zstandard is dual-licensed, BSD or GPLv2. JEBOL takes the BSD licence alone, and
+the ported files stay under it (<code>NOTICE</code>).</p>
+
+<h2 id="what-the-decoder-does-that-a-clean-decoder-would-not">What the decoder does that a clean decoder would not</h2>
+
+<p><strong>Huffman decoding depends on the CPU.</strong> <code>ZSTD_decodeLiteralsBlock</code> passes
+<code>HUF_flags_bmi2</code> where the CPU has BMI2, and only then does a four-stream
+decode try the fast loop (<code>HUF_decompress4X1_usingDTable_internal_fast</code> and its
+X2 twin), falling back to the slow one where it cannot apply. Without BMI2 the
+fast loop is never tried. The fast loop's last check is that each output segment
+is exactly full; it never asks whether the stream's bits ran out, which the slow
+loop does. JEBOL follows a machine with BMI2, as the release on any x86-64 since
+2013 does.</p>
+
+<p><strong>The fast loop applies only at table log 11.</strong> A single-symbol table is rescaled
+up to log 11 when its own log is smaller, and left at 12; a double-symbol table
+is built at 11 when the weights allow it. Each of the four streams must also be
+at least eight octets long, and the fourth output segment must start before the
+end.</p>
+
+<p><strong>The four slow loops write two octets per double symbol</strong> and can write one
+octet into the next stream's segment, which that stream has already written.
+JEBOL keeps the same writes in the same order.</p>
+
+<p><strong>The double-symbol decoder's last symbol clamps the bits consumed at 64</strong>
+(<code>HUF_decodeLastSymbolX2</code>), so it can accept a stream the single-symbol decoder
+refuses. Which decoder runs is <code>HUF_selectDecoder</code>'s guess at which is faster,
+from the sizes alone.</p>
+
+<p><strong>The weights of a Huffman table are FSE-decoded in a workspace sized for weights
+up to 11</strong> (<code>HUF_READ_STATS_WORKSPACE_SIZE_U32</code>). A weight header naming more
+symbols at FSE table log 6 is refused as <code>tableLog_tooLarge</code>, though log 6 is
+allowed.</p>
+
+<p><strong>The default sequence tables are hard-coded in the C</strong> as
+<code>LL_defaultDTable</code>, <code>OF_defaultDTable</code> and <code>ML_defaultDTable</code>. JEBOL builds them
+from the default distributions, as the C's comment says they were made, and
+<code>ZstdSequenceTableTest</code> checks every cell against the C's copy.</p>
+
+<h2 id="what-the-decoder-does-that-a-clean-one-would-not">What the decoder does that a clean one would not</h2>
+
+<ul>
+<li><code>ZSTD_decompressStream</code> decodes a whole frame in one pass, into the caller's
+buffer, when the frame's content size is known, the room left is at least that,
+and the whole frame is in the input. That pass never checks the window against
+the 2^27 limit the streaming pass enforces.</li>
+<li>After 16 calls with no progress it fails, with <code>noForwardProgress_destFull</code> or
+<code>noForwardProgress_inputEmpty</code>.</li>
+<li>Its memory is modelled, not its meaning: literals sit in the output buffer,
+in its extra buffer or split between them exactly where the C puts them, and
+the 8-, 16- and 32-octet copies write what the C's wildcopies write, so a
+damaged frame whose matches run over literals not yet copied, or over the
+wrapped window's history, decodes to the same octets as in C.</li>
+</ul>
+<h2 id="fixed-in-zstd-since-1-5-7">Fixed in zstd since 1.5.7</h2>
+
+<p>Read on 23 December 2026: the changes between 1.5.7 and the <code>release</code> branch, 1.6.0.
+JEBOL has the three that matter to it (<code>AZstdFrameIsHeldToWhatItStatesTest</code>):</p>
+
+<ul>
+<li><strong>A stream that ends in an empty block is held to its stated size</strong> (<code>5f919857</code>).
+1.5.7 checks the size at the end of a block with something in it, and in one-pass
+decoding, so a frame that lost data could be read as whole in pieces. Four rows of
+<code>zstd-decode.tsv</code>, all of one empty frame with a false size, are now refused.</li>
+<li><strong>One-pass decoding refuses a block larger than the frame allows</strong> (<code>75aeac48</code>), as
+the streaming pass did. That also covers a block that overwrites its own literals
+before it reads them.</li>
+<li><strong>A match cannot reach past the window after the output buffer wraps, and the bytes
+after the literals are cleared</strong> (<code>0c9d2975</code>). The decoder is kept for the whole
+session, so a made-up frame of 30 bytes could show 15 bytes at a time of what was
+unpacked before it.</li>
+</ul>
+<p>1.6.0 also refuses an empty block that is not a raw one; JEBOL reads it as empty, as
+1.5.7 does.</p>
+
+<p>The rest are out-of-bounds reads and writes in C, which Java refuses by itself, or are
+in what is not ported: dictionaries, external sequences, the seekable format and the
+older versions' decoders.</p>
+
+<h2 id="what-the-encoder-does-that-a-clean-one-would-not">What the encoder does that a clean one would not</h2>
+
+<ul>
+<li><strong>A reused context keeps its tables.</strong> When a stream starts its next frame
+with the same workspace, zstd continues its indexes rather than clearing its
+tables, and the row matchfinder moves its hash salt on, mixing in every hash
+it looked up. A second frame from one encoder handle can therefore differ from
+the same input through a fresh one. JEBOL models the workspace's table region
+as one array, as the C lays it out, and the salt as the C computes it.
+Whether the workspace is resized, which resets everything, follows
+<code>ZSTD_estimateCCtxSize_usingCCtxParams_internal</code> to the octet.</li>
+<li><strong><code>ZSTD_ldm_gear_reset</code> does nothing.</strong> It rolls the hash into a local and
+never stores it, so long-distance matching starts every chunk, and restarts
+after every match, from the hash it already had.</li>
+<li><strong>The optimal parser's shortest path has <code>} {</code> where <code>} else {</code> was meant</strong>,
+so the last literals' bookkeeping is always overwritten. Ported as written.</li>
+<li><strong>A literal or sequence header cost of an error is still a number.</strong> Where
+<code>HUF_writeCTable</code> fails inside the block splitter's estimate, the C adds the
+error code to sizes as an unsigned number before noticing; JEBOL does the same
+sums.</li>
+</ul>
+<h2 id="what-the-extension-does">What the extension does</h2>
+
+<ul>
+<li><code>compress</code> defaults to level 6. COMPRESS with <code>'zstd</code> and no <code>/level</code> passes
+R3's unknown level, 0xFFFFFFFF, which the C clamps to 22.</li>
+<li><code>version</code> packs <code>ZSTD_versionNumber()</code> 10507 into a tuple's octets as
+<code>(n &gt;&gt; 24)</code>, <code>(n &gt;&gt; 12)</code> and <code>n</code>, each truncated to a byte, so it answers
+0.2.11.</li>
+<li>The one-shot <code>decompress</code> and the registered method share one decoder for the
+whole session, re-initialised each call, so its buffers carry over. It stops
+at the end of the first frame and starts with room for twice the input, or the
+limit given. When the room fills it expands the binary by its whole rest and
+gives zstd <code>SERIES_AVAIL</code> as the buffer's size, which is the room after the
+tail rather than the room in all; JEBOL grows the series as <code>Expand_Series</code>
+does (<code>ExpandingBinary</code>) and passes the same size.</li>
+<li><strong>Where JEBOL differs:</strong> <code>decompress</code> of a frame cut inside its header, such as
+<code>#{28B52FFD}</code>, never returns in C: the decoder asks for more input without counting
+the call as one with no progress. JEBOL raises the error a frame cut later gives, -82
+(<code>ACutZstdFrameEndsInAnErrorTest</code>).</li>
+<li><strong>Where JEBOL differs:</strong> WRITE on an encoder calls <code>ZSTD_compressStream</code> until
+the input is consumed without ever growing the output, so a write whose
+compressed form outgrows the binary's rest spins forever in C. JEBOL raises
+the extension's own compress error instead of hanging.</li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

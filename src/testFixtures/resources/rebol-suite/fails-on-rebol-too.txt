@@ -161,7 +161,7 @@ poly1305-test.r3 / Poly1305 test vectors / Poly1305 with failed verification #9
 # fails: ./r3-core passes 64 of the file's 68 and fails exactly these four.
 # JEBOL's core carries none of the six and takes the branch as ./r3-core
 # does; each optional part's run has its method and does not.
-# docs/rebol-findings.md 252, and scripts/core-compressions.r3.
+# docs/project/findings/codecs.html 252, and scripts/core-compressions.r3.
 #
 #   >> e: try [compress "test" 'crush]  mold reduce [e/id e/arg1]
 #   == [invalid-arg crush]      ; r3-core 3.22.5, and JEBOL's core
@@ -573,20 +573,20 @@ struct-test.r3 / Invalid struct construction / Invalid array type initialisation
 # Every line above is one a real 3.22.5 fails too. The lines below are the
 # other way round: a real 3.22.5 PASSES each of them, and JEBOL fails it on
 # purpose, because the assertion holds R3 to one of its own bugs. Each names
-# the entry in docs/standing.md that says what JEBOL answers instead, and the
+# the entry in docs/project/standing.html that says what JEBOL answers instead, and the
 # ./r3-head session below it shows the answer the assertion wants.
 #
 # They sit in this file so the same ratchet holds them: AssertionsRebolFailsTooTest
 # expects every line here to fail, so JEBOL going back to R3's answer is as
 # loud as an assertion starting to pass. Their count is kept apart from the
-# 160 above in docs/standing.md.
+# 160 above in docs/project/standing.html.
 #
 # ---------------------------------------------------------------------------
 #
 # image-test.r3 asks for nought per cent from a rectangle that runs off the
 # bottom of two two-by-two images whose top rows differ. n-image.c subtracts
 # the size twice, so the height goes negative and nothing is compared. JEBOL
-# clips the rectangle to the edge and answers 50%. docs/standing.md,
+# clips the rectangle to the edge and answers 50%. docs/project/standing.html,
 # "image-diff/part clips at the edge".
 #
 #   >> i1: make image! [2x2 0.0.0]  i2: make image! [2x2 255.255.255]

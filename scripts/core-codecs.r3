@@ -8,7 +8,7 @@ Rebol [
 	Purpose: {
 		Settles what the SWF and ZIP codecs answer for an LZMA-compressed file
 		on a build that lacks LZMA, and that the error is not caught on its way
-		out of an assertion (docs/rebol-findings.md 253). Run
+		out of an assertion (docs/project/findings/codecs.html 253). Run
 		it on ./r3-core and on ./r3-head.
 	}
 ]

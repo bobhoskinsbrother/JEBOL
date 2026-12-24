@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAKE, TO and the datatypes · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>MAKE, TO and the datatypes</h1>
+
+<h2 id="finding-14">14. TO BINARY! of an integer is eight bytes</h2>
+
+<pre class="language-rebol">print [mold to binary! 65]        ; #{0000000000000041}
+print [mold to binary! [1 2 3]]   ; #{010203}
+print [mold to binary! "ab"]      ; #{6162}</pre>
+
+<p>The whole machine width, not the fewest bytes that hold the number. The
+block form gives one byte per number, so the two agree for anything under
+256 text as a block.</p>
+
+<p><code>to file!</code> inserts nothing between a block's parts: <code>to file! [a b]</code> is
+<code>%ab</code>, not <code>%a/b</code>.</p>
+
+<h2 id="finding-20">20. The TO-X family is generated, and which datatypes get one is a list</h2>
+
+<p>Forty-five of R3's fifty-eight datatypes have a TO-X function and thirteen
+do not, each one exactly <code>to &lt;type&gt;! :value</code>. The thirteen without are
+END, UNSET and NONE, which hold a single value each and so have nothing to
+convert to, and the ten the interpreter keeps to itself: NATIVE, ACTION,
+REBCODE, OP, FRAME, TASK, HANDLE, STRUCT, LIBRARY and UTYPE.</p>
+
+<p>Eleven further TO-X names exist and are not conversions in this sense at
+all -- TO-DEGREES, TO-RADIANS, TO-HEX, TO-IDATE, TO-ITIME, TO-JSON,
+TO-LOCAL-FILE, TO-REAL-FILE, TO-REBOL-FILE, TO-RELATIVE-FILE and TO-VALUE
+-- so the family is not simply every word beginning "to-".</p>
+
+<p>Some of the conversions are worth knowing on their own:</p>
+
+<pre class="language-rebol">probe to integer! 1-Jan-2000    ; 946684800 -- seconds from 1970
+probe to integer! #{01}         ; 1 -- a binary read as one whole number
+probe to decimal! #{...}        ; the raw bits of a double, the other way
+probe to logic! 0               ; true -- truthiness, not zero-ness
+probe to tuple! []              ; 0.0.0 -- shown as three, keeping none
+probe to tuple! [1 2]           ; 1.2.0 -- shown as three, keeping two
+probe to block! none            ; [_] -- a block holding none
+probe to word! ""               ; error: invalid-chars</pre>
+
+<p>Two of those were text down wrongly here for a while, and both were
+corrected by reading the C rather than by probing again.</p>
+
+<p>A tuple keeps a length of its own and shows a minimum of three, so
+<code>to tuple! []</code> and <code>to tuple! [1 2]</code> are different values that print the
+same as <code>0.0.0</code> and <code>1.2.0</code> would if text out. The difference shows
+only under <code>==</code>, which asks about the kept length, and under REVERSE,
+which turns round the kept octets and leaves the shown zeros alone.</p>
+
+<p><code>to word! ""</code> raises <strong>invalid-chars</strong> and not too-short. <code>Scan_Word</code> runs
+the scanner over the text and refuses it unless the whole of it comes back
+as one word; an empty string does not, so it fails the same way <code>"a b"</code>
+does rather than having a shortness of its own. The earlier note recorded
+JEBOL's own answer as though it were R3's.</p>
+
+<h2 id="finding-78">78. MAKE BLOCK! and TO BLOCK! are different operations, and <code>hash!</code> is one row out</h2>
+
+<p>TO <strong>wraps</strong> whatever it is given: <code>to block! #"a"</code> is <code>[#"a"]</code> and <code>to block! "1 2"</code>
+is a one-item block holding that string. MAKE takes a list of shapes and refuses the
+rest: <code>make block! #"a"</code> is an error, <code>make block! 4.0</code> is an <em>empty</em> block because a
+number is room rather than a value, and <code>make block! "1 2"</code> reads the text as source
+and answers <code>[1 2]</code>.</p>
+
+<p>Four shapes answer the same to both, because a block is what they already are
+underneath: another block, a map, an object and a vector.</p>
+
+<p><code>ANY_BLOCK_TYPE</code> is a <strong>range test</strong> over the datatype table - block to lit-path -
+and hash sits one past the end of it. So hash is an any-block! for the typeset and is
+not one here, and that single row of the table is the whole of the difference:
+<code>to hash! 4</code> falls through every arm and is refused, where only MAKE reaches the
+room, source-text and pair arms.</p>
+
+<p><strong>A nought byte ends source text.</strong> <code>Scan_Source</code> is handed bytes and stops at one,
+which is the C's own convention for where a string finishes. So
+<code>make block! #{31 00 32}</code> is <code>[1]</code> and not <code>[1 2]</code>, and it holds for text as much as
+for bytes because both reach the scanner the same way. Reading past it makes the
+nought a character in its own right, so an empty source comes back as a block holding
+one of them.</p>
+
+<p><strong>A block carries a line break per item and MOLD honours it.</strong> <code>Make_Object_Block</code>
+sets the line flag on every set-word it writes, so <code>to block! make object! [a: 1]</code>
+molds over three lines where the same block text by hand is one. That is a
+property of the block, not of how it is later printed - and it is why <code>to block!</code> of
+a map reads as a list of pairs. SELF is slot zero and the C starts counting at one,
+so it is left out of BODY-OF, the block a conversion answers, and the spec an error
+is built from.</p>
+
+<h2 id="finding-81">81. MAKE and TO are two operations, and a handful of datatypes tell them apart</h2>
+
+<p>MAKE <strong>builds</strong>, so it reads a number as room for values and a logic as one or zero.
+TO <strong>converts</strong>, so it wraps whatever it is given and refuses a logic outright -
+<code>T_Integer</code> says why in as many words: no integer is uniquely representative of true.
+The C carries the distinction as the <code>make</code> flag it hands <code>Make_Block_Type</code> and as
+the <code>action != A_MAKE</code> it tests in the scalar arms.</p>
+
+<p>The C leaves a note where it decides truth, and it is the clearest statement anywhere
+of what separates them. TO falls in line with the rest of the interpreter, where
+everything not none and not false is true, so <code>to logic! 0</code> is <strong>true</strong>. MAKE takes
+more liberties with the meaning of its argument and lets a zero be false, so
+<code>make logic! 0</code> is <strong>false</strong>.</p>
+
+<p><strong>Nothing is not an empty something.</strong> <code>make string! none</code> is an error where
+<code>make string! 0</code> is an empty string, and Rebol's own suite asserts that for all
+fifty-seven datatypes in one go. Three answer rather than refuse: UNSET and NONE
+answer their own single value, and LOGIC reads none as false. The block shapes are
+their own case - MAKE refuses none there as <code>invalid-arg</code> rather than
+<code>bad-make-arg</code>, and TO does not refuse it at all: <code>to block! none</code> is <code>[#(none)]</code>.</p>
+
+<p><strong>A series cannot be made with room for less than nothing.</strong> Clamping with
+<code>max(0, ...)</code> makes <code>make block! -1</code> an empty block and the caller never learns it
+asked for something impossible. R3 raises <code>out-of-range</code>.</p>
+
+<p><strong>The first argument is "the datatype or example value"</strong>, and MAKE says the same. So
+<code>to "" #{6162}</code> is <code>to string!</code> and <code>to 1x1 [2 3]</code> is <code>to pair!</code> - the example is
+read for its type and thrown away. Rebol's own quoted-printable codec ends on
+<code>to data output</code> where DATA is whatever the caller passed in, which is the whole
+point of the form: it hands back the kind of thing it was given.</p>
+
+<h2 id="finding-82">82. TO BINARY! is a list of datatypes, not a rule</h2>
+
+<p>Reading it as a rule is the trap. Anything with bytes underneath looks convertible,
+and four datatypes that <em>have</em> bytes are not on the list: a <strong>percent</strong>, a <strong>paren</strong>,
+a <strong>path</strong> and an <strong>issue</strong> are all refused where the decimal, block, string and word
+they resemble are taken. The C says so by naming its cases and giving everything else
+<code>ser = 0</code>, which becomes <code>Trap_Arg</code>.</p>
+
+<p>A tuple keeps its <strong>own</strong> length rather than the three it shows, so <code>to binary! 1.1.1</code>
+is three bytes and <code>1.2.3.4.5</code> is five. A bitset text as a complement answers the
+complement of its bytes - it keeps the bytes of what it leaves out plus a flag saying
+to read them the other way round, so the turning has to happen at conversion or
+<code>to binary! complement charset "a"</code> answers the set it is the complement of. An image
+answers four bytes a pixel.</p>
+
+<p><strong>A binary read as a double is right-aligned.</strong> Shorter than eight is padded at the
+front, so <code>#{01}</code> is the smallest subnormal rather than the number one; of a longer one
+the first eight bytes are read, as TO INTEGER! reads them.</p>
+
+<h2 id="finding-83">83. TO DECIMAL! and TO PERCENT! are one switch, and which group a source is in is not guessable</h2>
+
+<p>The two part company only at the end, and only for some sources. A number-like one
+reaches <code>setDec</code> and is taken as the value itself, so <code>to percent! 4</code> is <strong>400%</strong>.
+The rest fall through <code>if (type == REB_PERCENT) d1 /= 100.0</code> and are taken as a count
+of hundredths, so ten hours is 36,000 seconds and <strong>36000%</strong> rather than a hundred
+times that. Which group a source belongs to is read off the <code>goto</code> it ends on.</p>
+
+<p>A logic is MAKE's alone. Only a <strong>plain</strong> string is read as text - a file, a tag or a
+url is refused, which is the difference between <code>case REB_STRING</code> and <code>ANY_STR</code>.</p>
+
+<h2 id="finding-85">85. TO INTEGER! and TO DECIMAL! read the same binary two different ways</h2>
+
+<p>A binary is <strong>one big-endian whole number</strong> to TO INTEGER!, so <code>#{01}</code> is 1 - the
+opposite of TO DECIMAL!, which reads the same bytes as the raw bits of a double. A
+time is its seconds and a date is its instant, both from the start of 1970; a date
+with no time of day counts as its midnight, and a fraction of a second <strong>rounds</strong>
+rather than truncating, so <code>12:46:41.7</code> is the second after <code>12:46:41</code>.</p>
+
+<p><strong>A decimal out of range overflows before the cast, not after.</strong>
+<code>if (VAL_DECIMAL(val) &lt; MIN_D64 || VAL_DECIMAL(val) &gt;= MAX_D64 || isnan(...)) Trap0(RE_OVERFLOW);</code></p>
+
+<ul>
+<li>so a not-a-number overflows as surely as an endless one does. Casting first
+saturates in silence, turning an infinity into the largest whole number there is and a
+not-a-number into nothing at all. The two bounds are <strong>not</strong> a mirror image: below the
+floor is out and <em>at</em> the ceiling is out, so the most negative whole number converts
+and the most positive does not.</li>
+</ul>
+<p><strong><code>to integer! #FF</code> is 255.</strong> <code>Scan_Hex</code> scans while the characters are valid and
+fails if there are more than will fit, so seventeen digits is an error rather than the
+first sixteen, and a character that is not a digit fails wherever it appears -
+<code>#-1</code> fails on the minus before it reaches the one. Sixteen digits fill the number and
+run past the top of it: <code>#FFFFFFFFFFFFFFFF</code> is minus one, not an overflow.</p>
+
+<p><strong><code>make decimal! [1 2]</code> is a hundred.</strong> The C multiplies and divides by ten in a loop
+rather than raising a power, and its own comment calls that funky. It is kept because
+the two do not agree in the last bits, and because the loop stops while the exponent
+is still between minus one and one - which quietly truncates a fractional exponent
+toward zero.</p>
+
+<p>Anything with no number in it fails as <strong>bad-make-arg</strong>, not expect-arg. The
+distinction is not cosmetic: expect-arg says the caller passed the wrong kind of thing
+to a function, and a script catching it would be catching a different mistake.</p>
+
+<h2 id="finding-87">87. TO TUPLE! has five sources and no two agree on length</h2>
+
+<p>Another tuple, a string, a block, an issue and a binary. <strong>A number is not one of
+them</strong>, which surprises callers more than anything else here.</p>
+
+<ul>
+<li>A <strong>string</strong> is padded up to three: <code>Scan_Tuple</code> counts the dots to decide the
+length, then raises that length to three whatever it counted.</li>
+<li>A <strong>block</strong> keeps exactly what it holds, so <code>[1]</code> gives a tuple keeping one octet -
+it shows as <code>1.0.0</code> and is not <em>strictly</em> equal to a text <code>1.0.0</code>, which keeps
+three. Each item must be a whole octet already: outside 0 to 255 is refused rather
+than clamped, which is the opposite of what writing through a path does. A decimal
+rounds half away from zero, so <code>[0.5]</code> gives 1.</li>
+<li>A <strong>binary</strong> longer than twelve is <strong>cut short</strong> - the only over-long source that
+does not raise.</li>
+<li>An <strong>issue</strong> longer than twelve <strong>raises</strong>, and is read as pairs of hexadecimal
+digits, so <code>#010203</code> is <code>1.2.3</code> and an odd count of digits raises.</li>
+</ul>
+<p>The last two sit next to each other in the C and still disagree.</p>
+
+<h2 id="finding-88">88. The 2,048 surrogates are not characters, and the range test must come first</h2>
+
+<p><code>D800</code> to <code>DFFF</code> are reserved for writing a large code point as a pair, so a real
+Rebol refuses all of them. The range test has to happen before any narrowing to a
+char, because narrowing truncates: <code>0x1D800</code> would keep only its low half and look
+like a surrogate when it is an ordinary character well past them.</p>
+
+<p>A code point outside what Unicode defines fails as an <strong>ACCESS</strong> error rather than a
+script one, which is not where you would look for it. A string gives its <strong>first</strong>
+character rather than being refused for having more than one, and a decimal truncates.</p>
+
+<p><strong>A lone <code>#{80}</code> is code point 128 and a lone <code>#{81}</code> is refused.</strong> <code>t-char.c</code> tests
+<code>*bp &gt; 0x80</code> rather than <code>&gt;= 0x80</code>, so the first byte falls through to the plain
+reading and the second is treated as a continuation byte with nothing in front of it.</p>
+
+<p><strong>A word has to be called something.</strong> Building one from empty text answers
+<code>too-short</code>.</p>
+
+<p><strong>The word carries its exclamation mark</strong>, so <code>'integer!</code> names a datatype and
+<code>'integer</code> does not.</p>
+
+<h2 id="finding-89">89. Qualifying text for a number has four outcomes, in order</h2>
+
+<p>Nothing at all is <code>too-short</code> rather than a scan that failed. More than the limit is
+<code>too-long</code> <strong>before</strong> anything tries to read it. A letter that needs more than one
+byte is <code>invalid-chars</code>. Only then does the scan run. Four outcomes a script can tell
+apart, decided by the text rather than by the caller.</p>
+
+<p><strong>A number may have a line feed in front of it and not behind it.</strong> What may come
+before is <code>IS_LEX_SPACE</code> - whether the character has no entry in the lexer's map at
+all, which the control characters do not - and what may come after is <code>IS_SPACE</code>,
+which is space and tab alone. A line feed and a carriage return <em>do</em> have a lexer
+entry, so they are the two below space a number may not sit behind. Rebol's own suite
+measures that difference by building every one-character suffix that will go on the
+end of a "1".</p>
+
+<p><strong>The two length limits differ by one.</strong> <code>MAX_INT_LEN</code> is 25 and the decimal arm
+passes a literal 24, so they cannot share a constant - and the odd one out matters:
+<code>"9223372036854775807"</code> with separators is twenty-five characters.</p>
+
+<h2 id="finding-90">90. MAKE MONEY! takes seven datatypes, and the eighth was deliberately removed</h2>
+
+<p>A money is handed straight back. An integer, a decimal and a percent become the amount
+they name - and a percent names its <strong>fraction</strong> rather than its printed number, so
+<code>make money! 100%</code> is <code>$1</code>. A string goes through the reader. A binary is the
+twelve-byte <code>deci</code> form. A logic is <code>$1</code> or <code>$0</code>, and is MAKE's alone.</p>
+
+<p><strong>An issue is refused, and the refusal is a decision rather than a gap</strong>: <code>t-money.c</code>
+carries the case label commented out with the issue number that removed it. Writing a
+money in hexadecimal reads like the obvious use for an issue, and Rebol decided
+against it.</p>
+
+<p><strong>The currency mark may follow a sign and may not precede one</strong>, so <code>"-$1"</code> reads and
+<code>"$-1"</code> does not. <code>Scan_Money</code> allows one mark and strips it, and what is left has to
+be a number - which is why the conversion moves the sign across rather than looking
+for a mark wherever it sits. Putting a mark on unconditionally turns <code>to money! "$1"</code>
+into <code>"$$1"</code>, which lexes as nothing at all. A money's text is qualified the same way
+a decimal's is, and Rebol's own suite measures that character set for both and gets
+the same answer twice.</p>
+
+<p>A <code>deci</code> holds twenty-six significant digits and a power of ten inside a signed byte;
+past that is <code>overflow</code>.</p>
+
+<h2 id="finding-95">95. TO-HEX cuts a tuple from the left and a number from the right</h2>
+
+<p>A tuple is a run of bytes in the order they were text, so the size says how many
+digits to keep <strong>from the left</strong>; a number is right-aligned and keeps its low digits.</p>
+
+<p>The tuple's ceiling is twice its <strong>own</strong> length rather than sixteen:
+<code>if (len &gt; 2 * MAX_TUPLE || len &gt; 2 * VAL_TUPLE_LEN(arg)) len = 2 * VAL_TUPLE_LEN(arg);</code>.
+A size wider than the tuple does not pad it out - there is nothing to pad with that
+would not be a different colour. A number is capped at sixteen digits whatever was
+asked for.</p>
+
+<p>The size is refused <strong>before</strong> the branch on what is being converted -
+<code>if (VAL_INT64(D_ARG(3)) &lt;= 0 || VAL_UNT64(D_ARG(3)) &gt; MAX_U32) Trap_Arg(D_ARG(3));</code>
+is the native's first line - which is why a char and a tuple are refused the same way
+a number is. Nought has to be named rather than assumed: a width of nought leaves an
+issue with no spelling, and there is no such value.</p>
+
+<h2 id="finding-96">96. TO-STRING is not FORM</h2>
+
+<p>The two agree on every value that is not a series, which is how they come to be
+conflated: <code>to-string [1 2 3]</code> is <code>"123"</code> and <code>form [1 2 3]</code> is <code>"1 2 3"</code>. Nesting
+makes no difference to the running together, so <code>to-string [1 [2 3]]</code> is also <code>"123"</code>.</p>
+
+<p>A <strong>path</strong> keeps its slashes, because it is a block underneath and the block arm would
+otherwise run its segments together: <code>a/b</code> is <code>"a/b"</code> and not <code>"ab"</code>.</p>
+
+<h2 id="finding-102">102. TO-LOCAL-FILE and TO-REBOL-FILE, and one place the C is wrong</h2>
+
+<p><code>To_REBOL_Path</code> treats <strong>both</strong> characters as separators and neither test is guarded
+on the platform - <code>if (c == '\\' || c == '/')</code>. So a Windows path converts on a
+machine that has never seen Windows, which is the point of having the function: the
+path came from somewhere else. Replacing only the separator <em>this</em> machine uses is the
+plausible implementation and is wrong everywhere but Windows, where it happens to
+agree. A second separator in a row is dropped, which is what turns the two leading
+backslashes of a Windows share name into the one leading slash meaning "from the root".</p>
+
+<p><code>To_Local_Path</code> always changes the separator and collapses runs of slashes. The dots
+are read <strong>only</strong> when /FULL asked for them: a single dot, alone or with a slash after
+it, is dropped; a double dot backs out of the directory built so far and leaves a
+separator behind it, so the answer ends with one.</p>
+
+<p><strong>One divergence, and it is the C that is wrong.</strong> A segment such as <code>..x</code> falls
+through the double-dot branch into a line that writes the character it looked ahead at
+and then copies the segment anyway, so the C answers <code>x..x</code>. JEBOL copies it as it
+stands.</p>
+
+<h2 id="finding-112">112. Rebol keeps no list of which datatypes have construction syntax</h2>
+
+<p><code>Construct_Value</code> skips the datatype word and calls <code>Make_Dispatch[type]</code> on what is
+left, so <strong>a type has the syntax exactly when it has a maker</strong>. Writing a list instead
+and refusing the default turns away fourteen types a real Rebol reads - which stops ten
+of Rebol's own test files dead, make-test.r3 at 216 of its 1,029 assertions.</p>
+
+<p>Three datatypes need special handling and each for its own reason.</p>
+
+<p><strong>A time reads one loose value where the others read the whole block.</strong> The C hands a
+maker a pointer into the block and lets it decide how far to read, so the difference
+does not need saying there. <code>Make_Time</code> takes a bare integer as a count of seconds and
+only reads hours, minutes and seconds from a block - which makes <code>#(time! 1 2 3)</code> one
+second where <code>make time! [1 2 3]</code> is an hour, two minutes and three seconds.</p>
+
+<p><strong>An image always reads a block</strong>, even for a single value. <code>MT_Image</code> calls
+<code>Create_Image</code> and nothing else, so a text image is always a <em>specification</em> - and
+a specification refuses a size that cannot exist. Handing the maker a bare pair
+instead reaches the code that makes a blank picture of a size and brings an impossible
+one down, so <code>#(image! 1x-1)</code> quietly reads as a picture one wide and none tall. It
+also has to hold off the generic "a series and where it stands" branch, or
+<code>#(image! 2x2 3)</code> reads as a picture with a position where a real Rebol refuses the
+whole construct.</p>
+
+<p><strong>A text or bytes construct takes the value and at most a position</strong>, and <code>MT_String</code>
+says so in one condition before it builds anything:
+<code>if (!(ANY_BINSTR(data) &amp;&amp; (IS_END(data+1) || (IS_INTEGER(data+1) &amp;&amp; IS_END(data+2))))) return FALSE;</code>.
+Reading what it can instead is quiet and plausible and wrong: MAKE STRING! of a block
+joins what it is given, so <code>#(string! "ab" 2 x)</code> comes back as the string <code>"ab2x"</code>.</p>
+
+<p><strong>A construct's position clips at the bottom to the <em>tail</em>, not the head.</strong> The C
+subtracts one and compares the result as a <em>count</em> -
+<code>REBCNT i = Int32(data) - 1; if (i &gt; VAL_TAIL(out)) i = VAL_TAIL(out);</code> - so nought
+becomes minus one, wraps round to something enormous, and is clipped to the tail
+exactly as a number past the end is. Clamping at the head makes <code>#(string! "ab" 0)</code>
+the whole string where a real Rebol gives the empty tail.</p>
+
+<h2 id="finding-194">194. A refused MAKE names the datatype, not a word spelling it</h2>
+
+<p><strong><code>Trap_Make</code> puts the datatype value in ARG1</strong>, so a script reading the error
+gets something it can compare against <code>time!</code> and test with <code>datatype?</code>:</p>
+
+<pre>&gt;&gt; e: try [make module! 10]  reduce [e/arg1  type? e/arg1]
+== [#(module!) #(datatype!)]     ; r3-head 3.22.5
+== [module! #(word!)]            ; JEBOL before</pre>
+
+<p>One helper answered all sixty-eight bad-make-arg refusals in JEBOL and all
+sixty-eight carried a word. Nothing in JEBOL's own tests asserted on it -- they
+check the id -- which is how it survived, and Rebol's own <code>evaluation-test.r3</code>
+turned out to be measuring it after all.</p>
+
+<h2 id="finding-197">197. COPY of an error is COPY of an object, and /PART of either is refused</h2>
+
+<p>An error is an object with eight fixed fields underneath, so the same arm
+answers both and <code>copy try [1 / 0]</code> is a second error carrying the same code,
+type and id. Writing a field of the copy leaves the original alone; the field
+<em>values</em> stay shared until /DEEP says otherwise.</p>
+
+<p>Rebol's own copy-test walks every datatype it calls copyable and asserts
+<code>not same? :c :x</code> of each, and the error is on that list. A copy that is the
+same error is the quiet kind of wrong: a caller who takes one so as to annotate
+it is annotating the one the raiser still holds.</p>
+
+<p><strong>/PART on anything with no order is refused rather than ignored</strong> --
+<code>if (D_REF(2)) Trap0(RE_BAD_REFINES);</code> at the top of the arm. "The first so
+many" of an object names nothing. A bitset and a map are not in that group and
+accept /PART without complaint on r3-head, which is worth knowing before
+widening the refusal.</p>
+
+<h2 id="finding-211">211. MAKE on a built-in derives a new specification, and the name is the wrong thing to look one up by</h2>
+
+<p><code>make :tail? [[{Doc} series [series! none!]]]</code> is how Rebol's own library
+widens a built-in's declared types without rewriting it, and <code>mezz-series.reb</code>
+uses it for exactly that:</p>
+
+<pre>empty?: make :tail? [
+    [
+        {Returns TRUE if empty or NONE, or for series if index is at or beyond its tail.}
+        series [series! object! gob! port! bitset! typeset! map! none!]
+    ]
+]</pre>
+
+<p>So EMPTY? <em>is</em> TAIL?, with <code>object!</code> and <code>none!</code> added and a docstring of its
+own. The derived value is a different value -- <code>same?</code> answers false -- and the
+types are checked as well as documented: a built-in derived with a narrower
+list refuses an argument the original would have taken.</p>
+
+<pre>&gt;&gt; d: make :tail? [[{Doc} series [block!]]]
+&gt;&gt; d "text"
+** expect-arg                 ; where tail? "text" answers false</pre>
+
+<p><strong>Where JEBOL went wrong is worth keeping</strong>, because the shape of the mistake
+will recur. A built-in's declaration is not carried on the value; it is looked
+up by the built-in's name, out of the declarations vendored from Rebol's own
+boot files. A derived built-in carries the <em>original's</em> name, so the lookup
+found the original's declaration, and EMPTY? advertised TAIL?'s narrow types
+while enforcing its own wide ones. Reflection and behaviour disagreed about the
+same function.</p>
+
+<p>Anything else that identifies a value by a key into a side table has the same
+hole in it. The fix is that a derived one carries its own specification and is
+asked for that first.</p>
+
+<p><strong>And the reason it went unnoticed for so long is the better half of the
+lesson.</strong> <code>scripts/runtime-parity.py</code> compared the <em>length</em> of <code>spec-of</code>
+between the two interpreters. Both specifications had the same item count, so a
+widened type list and a rewritten docstring read as agreement. A measure that
+counts instead of comparing will agree with anything; it compares the text now,
+and the total was unmoved, which means the loose form had been hiding exactly
+one thing.</p>
+
+<h2 id="finding-225">225. A percent's block-of-two refusal names <code>decimal!</code>, whatever was asked for</h2>
+
+<p><code>make percent! [a: 1]</code> is <code>bad-make-arg</code> with arg1 <code>#(decimal!)</code> and arg2 the
+offending <code>a:</code>. So is <code>make decimal! [a: 1]</code>, and so is a part that is a
+percent: <code>make decimal! [10% 2]</code> names decimal! and the percent. The C
+hardcodes <code>Trap_Make(REB_DECIMAL, arg)</code> in the arm that reads the mantissa and
+the exponent, twice, and its guard is <code>IS_DECIMAL(arg) || IS_PERCENT(val)</code> -
+testing the <em>block</em> rather than the part, which is never true. So that arm
+can never accept a percent even when a percent is what was asked for.</p>
+
+<p>A block that is not exactly two long is a different refusal and names the
+datatype that was asked for: <code>make percent! [1 2 3]</code> is bad-make-arg with arg1
+percent!.</p>
+
+<h2 id="finding-226">226. A url from an empty block names <code>email!</code></h2>
+
+<p><code>if (VAL_LEN(arg) == 0) Trap_Make(REB_EMAIL, arg);</code> sits above the branch
+that would have used the type the caller asked for, so <code>make url! []</code> and
+<code>to url! []</code> are both <code>bad-make-arg</code> with arg1 <code>#(email!)</code> and arg2 <code>[]</code>. The
+url and the email share one maker in <code>t-string.c</code> and the empty-block refusal
+was written before the branch that tells them apart.</p>
+
+<h2 id="finding-227">227. MAKE STRUCT! skips a leading block, and only the construct form takes a layout and values</h2>
+
+<p><code>Prepare_Struct</code> opens with <code>while (IS_STRING(blk)) ++blk; if (IS_BLOCK(blk)) ++blk;</code> - doc strings, then one block of attributes the C's own comment marks
+as ignored - and only then looks for word-then-block pairs. So the two-block
+shape is not a MAKE shape at all:</p>
+
+<pre class="language-rebol">make struct! [[x] [x]]              ; malconstruct [x]
+make struct! [[a [uint8!]] [1]]     ; malconstruct [1]
+make struct! [[]]                   ; malconstruct [[]]
+make struct! [a]                    ; malconstruct a
+make struct! [a [23]]               ; invalid-arg [23]</pre>
+
+<p>A spec with no field names the whole spec, a position that is not
+word-then-block names that position, and a type block that will not read is
+the second pass failing and names the type block instead.</p>
+
+<p>The <em>construct</em> form is the one place the two-block shape belongs, because
+the reader hands <code>Construct_Value</code>'s first element to the layout reader and
+the element after it to the initialiser: <code>#(struct! [a [uint8!]] [a: 1])</code>
+builds, and that is the shape <code>mold/all/flat</code> writes.</p>
+
+<h2 id="finding-228">228. <code>Set_Block</code> makes TO PAREN! of a typeset a block</h2>
+
+<p><code>if (IS_TYPESET(arg) &amp;&amp; (type == REB_BLOCK || type == REB_PAREN)) Set_Block(value, Typeset_To_Block(arg));</code> - and <code>Set_Block</code> writes REB_BLOCK without looking at
+the type the caller named. So <code>to paren! any-string!</code> is a block:</p>
+
+<pre class="language-rebol">probe type? to paren! any-string!     ; block!
+probe mold to paren! any-string!      ; [#(string!) #(file!) #(email!) ...]</pre>
+
+<p>The path shapes are not caught by it. Their type is inside <code>ANY_BLOCK_TYPE</code>
+but is neither <code>REB_BLOCK</code> nor <code>REB_PAREN</code>, so the same call falls through to
+the ordinary conversion and <code>to set-path! any-string!</code> is a set-path holding
+the typeset.</p>
+
+<h2 id="finding-230">230. <code>make event! [[x] [x]]</code> is a segmentation fault in a real 3.22.5</h2>
+
+<p>Both <code>make event! [[x] [x]]</code> and <code>to event! [[x] [x]]</code> exit <code>./r3-head</code> on
+SIGSEGV, so there is no answer to port and the sweep leaves both out of
+<code>make-and-to-as-r3-answers.tsv</code>. JEBOL refuses them as <code>bad-field-set</code> naming
+<code>[x]</code>, and <code>WhereR3Dies</code> pins that so the refusal cannot drift. Nothing in
+Rebol's own suite asks.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

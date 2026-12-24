@@ -570,7 +570,7 @@ Oldes, licensed under the MIT License, whose text is carried in the jar at
 org/jebol/extension/sqlite/Rebol-SQLite-LICENSE.txt. The commands in
 extensions/sqlite/src/main/java/org/jebol/extension/sqlite/SqliteCommands.java
 are written from its C, and org/jebol/extension/sqlite/sqlite-scheme.reb is
-its sqlite-scheme.reb with the two edits docs/sqlite-port.md lists. They
+its sqlite-scheme.reb with the two edits docs/project/ports/sqlite.html lists. They
 remain under the MIT License; they are not relicensed under the Apache
 License.
 

@@ -11,7 +11,7 @@ import static org.jebol.domain.eval.compression.zlibng.ZlibNgDeflateState.MAX_BI
 import static org.jebol.domain.eval.compression.zlibng.ZlibNgDeflateState.STD_MAX_MATCH;
 import static org.jebol.domain.eval.compression.zlibng.ZlibNgDeflateState.STD_MIN_MATCH;
 
-/** The shape below is zlib-ng's trees.c, converted mechanically: see docs/zlib-ng-port.md, and do not tidy it. */
+/** The shape below is zlib-ng's trees.c, converted mechanically: see docs/project/ports/zlib-ng.html, and do not tidy it. */
 final class ZlibNgTrees {
 
     static final int STORED_BLOCK = 0;

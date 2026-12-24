@@ -1,0 +1,1089 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drawing, layout and dialogs · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Drawing, layout and dialogs</h1>
+
+<h2 id="decision-9">9. Graphics are in scope, and the target is markup</h2>
+
+<p><strong>Reversed in part by decision <a href="screens.html#decision-52">52</a>.</strong> Graphics stay in scope; markup is no
+longer the target. A layout block is read by the 2010 R3 GUI into gobs, and a
+browser is one more screen that paints them.</p>
+
+<p>Reverses an earlier note in this repo that put View and VID permanently
+out of scope. That note assumed the render target had to be a window,
+which would indeed be useless server-side. It does not.</p>
+
+<p>VID is a dialect: a block of data describing a layout, not a sequence of
+draw calls. <code>banner 140x32 effect [gradient 0x1 0.0.150 0.0.50]</code> is a
+declarative description, and rendering it to HTML, CSS and SVG is more
+natural than rendering it to a window. A pair is a width and a height, a
+tuple is an <code>rgb()</code>, and the <code>draw</code> dialect maps almost directly onto SVG
+paths.</p>
+
+<p>This is what makes the language useful in a web context, which was the
+stated goal. It needs the evaluator and objects and nothing exotic beyond
+them, because a dialect is just a block interpreted by a function.</p>
+
+<p>Static rendering and interactive rendering are separated into two
+milestones, because seven of the fourteen demo programs carry no event
+handlers and seven do. The interactive half needs an event model that
+survives a browser round trip, which REBOL's own model never had to.</p>
+
+<h2 id="decision-20">20. An image's bytes are RGBA here, whatever the platform stores</h2>
+
+<p><strong>Rebol's own pixel byte order is per-platform</strong>, and this is the one place so
+far where copying the C byte for byte would be the wrong port.
+<code>include/reb-c.h</code> picks a layout at compile time:</p>
+
+<pre class="language-c">#ifdef ENDIAN_BIG
+#define C_A 0   //ARGB pixelformat used on big endian systems
+#define C_R 1
+#define C_G 2
+#define C_B 3
+#else
+#ifdef TO_ANDROID_ARM
+#define C_R 0   //we use RGBA pixelformat on Android
+#define C_G 1
+#define C_B 2
+#define C_A 3
+#else
+#define C_B 0   //BGRA pixelformat is used on Windows
+#define C_G 1
+#define C_R 2
+#define C_A 3</pre>
+
+<p>So the same image is ARGB, RGBA or BGRA in memory depending on where Rebol was
+built. That matters here more than it does there, because <strong>the plan is desktop,
+the web and Android</strong>, and Android is exactly the platform Rebol treats
+differently. Three builds of JEBOL that stored pixels the way each host prefers
+would be three languages.</p>
+
+<p><strong>JEBOL stores red, green, blue, alpha in that order, everywhere, and translates
+at the edges.</strong> The edges are few and all of them are already fixed by the
+language rather than by the platform:</p>
+
+<ul>
+<li><strong>Molding</strong> writes <code>RRGGBB</code> per pixel and appends a second binary of one alpha
+byte per pixel, and only when some pixel's alpha is not <code>0xFF</code>.
+<code>Mold_Image_Data</code> composes each pixel through <code>TO_RGBA_COLOR(pixel[C_R], pixel[C_G], pixel[C_B], pixel[C_A])</code> -- it reads the platform's order and
+writes a fixed one. That fixed one is the language.</li>
+<li><strong>A pixel as a value</strong> is a tuple, <code>r.g.b</code> or <code>r.g.b.a</code>, in that order.</li>
+<li><strong>MAKE from a binary</strong> reads <code>RRGGBB</code> triples, and the alpha binary one byte a
+pixel.</li>
+</ul>
+<p>Which is to say Rebol's own observable behaviour is RGBA on every platform; only
+its storage moves. Storing what it observes removes a whole class of
+platform-dependent defect and costs nothing, because nothing outside the value
+class sees the bytes.</p>
+
+<p><strong>The shape when a renderer arrives: one port, three adapters, chosen by the
+runtime.</strong> Each surface wants a different native order -- an <code>int[]</code> in
+<code>TYPE_INT_ARGB</code> for <code>BufferedImage</code> on desktop, an RGBA byte buffer for a canvas
+on the web, <code>ARGB_8888</code> for a <code>Bitmap</code> on Android -- so the conversion is exactly
+the kind of thing this codebase already puts behind a port:</p>
+
+<pre>domain/eval/PixelSurfacePort      what the domain asks for, in RGBA
+adapter/host/DesktopPixelSurface  BufferedImage, BGRA/ARGB int[]
+adapter/host/WebPixelSurface      canvas buffer, RGBA bytes
+adapter/host/AndroidPixelSurface  Bitmap, ARGB_8888</pre>
+
+<p>Same arrangement as <code>FilePort</code> and <code>FileSystemPort</code>, <code>WindowPort</code> and
+<code>DesktopWindows</code>. The host chooses the implementation and hands it in, which is
+what it already does for every other service, and <code>Bounds</code> is where a host that
+has no surface says so.</p>
+
+<p>The dependency rule makes this mandatory rather than advisory.
+<code>DependencyRuleTest</code> forbids <code>java.io..</code>, <code>java.nio.file..</code> and <code>java.net..</code>
+inside <code>org.jebol.domain..</code>, and forbids the domain depending on adapters at all.
+<code>java.awt.image.BufferedImage</code> belongs on that forbidden list the day a desktop
+surface exists: reaching for it inside <code>ImageValue</code> is the mistake this decision
+exists to prevent, and the linter should be the thing that says so.</p>
+
+<p><strong>Not built yet, and not to be built speculatively.</strong> There is no renderer and no
+second implementation, so the port is a plan rather than code -- the rule about
+patterns earning their name applies. What is fixed today is the half that costs
+nothing: the value stores RGBA, and nothing above <code>ImageValue</code> ever sees a byte
+order. If that holds, adding the three adapters later is additive. If it does not,
+the language has become three languages.</p>
+
+<h2 id="decision-21">21. What ImageIO gets wrong, and what is text by hand because of it</h2>
+
+<p>The JVM's own image codec arrives with the runtime and reads and writes PNG,
+JPEG, GIF and BMP everywhere Java runs, so the "only on Windows and macOS so
+far" the C says of its own shim is not a limit this platform has. Four of its
+behaviours are wrong for this port, and each cost a real defect before it was
+understood. They are recorded here because <code>JavaImage</code> now reads as ordinary
+code and nothing in it says why.</p>
+
+<p><strong>The BMP writer refuses every thirty-two-bit picture it is offered</strong>, under
+every compression type: "Image can not be encoded with compression type BI_RGB
+and 32 bits per pixel". Going through it means writing twenty-four bits and
+losing the transparency, or not writing a BMP at all. A real 3.22.5 loses
+nothing, so the file is text out directly instead. The fifth version of the
+header is what makes the alpha possible -- <code>BITMAPV5HEADER</code> carries a mask per
+channel, so the file says which bits are which rather than leaving a reader to
+assume. The runtime reads that back perfectly; only writing it is missing.</p>
+
+<p><strong>Left to itself the GIF writer sets the interlace flag</strong>, and its own reader
+then hands back a picture with the rows in the wrong order. A two-by-two of four
+colours came back as three, and JEBOL could not read a GIF it had just text
+even though a real 3.22.5 read it perfectly. A real 3.22.5 writes those flags as
+nought, so the writer is driven directly and progressive mode is disabled.</p>
+
+<p><strong>Handed a full-colour image, the GIF writer picks a palette by quantising</strong>,
+and quantising merges colours that sit close together -- two dark reds a step
+apart came back as one. A picture with no more colours than the table holds
+needs no quantiser: it gets an entry apiece and every colour survives. Past two
+hundred and fifty-six there is no room and something must go, so the picture is
+left as it was and the writer quantises after all. Which colours it loses is its
+own business, and pinning that would pin a version of ImageIO rather than any
+behaviour of the language.</p>
+
+<p><strong>JPEG has no alpha channel</strong>, and handing ImageIO a picture that still has one
+gives back a picture with its colours rotated. The channel comes off before
+writing and a JPEG comes back opaque, which is what it would have been anyway.</p>
+
+<p>One more that is not a fault, only a shape: <code>ImageIO.read</code> takes the first image
+in a stream and an animated GIF holds several, so reading goes through a reader
+that is asked for its own count first. Every frame up to the one wanted is
+drawn, not just that one -- a GIF frame after the first is usually a patch
+rather than a picture, a small rectangle placed at an offset covering only what
+changed, so reading it alone gives that patch on its own. What a viewer shows is
+the patch laid over what was already on the canvas, and that is what the
+checksums a real 3.22.5 answers are taken of.</p>
+
+<h2 id="decision-24">24. Two renderers are held to the paint list exactly, and to each other only where it is physical</h2>
+
+<p><strong>The paint list is the one representation, and it stays that way.</strong> A DRAW
+block is read once into a list of instructions carrying absolute positions;
+Java2D executes it for a window and a canvas executes it for a page. Neither
+decides anything. That is why thirty-four commands cost one reader rather than
+two renderers' worth of dialect.</p>
+
+<p><strong>No SVG.</strong> A DRAW block is a run of orders with state carried between them --
+set the pen, set the transform, draw, push, pop -- and Canvas 2D and Java2D are
+that same model, near enough one to one. SVG is a document you assemble, so
+<code>push</code> and <code>matrix</code> would become nested groups with transforms on them: a
+conversion that can be wrong, kept in step with two renderers that do not need
+it. It would also buy nothing for agreement, because a browser rasterises SVG
+with the engine it rasterises canvas with.</p>
+
+<p><strong>What no toolkit has is worked out in the domain</strong>, and reaches both
+renderers as something they already draw identically. Gouraud shading becomes
+a mesh of flat triangles; a conic gradient becomes a fan of wedges; a diamond
+one becomes rings; a two-colour dash becomes two paths; a keyed image becomes
+a copy with a colour made see-through; a warped or scaled image becomes a
+resampled copy. The alternative -- each renderer approximating separately --
+is two pictures, and no reference anywhere to say which is right.</p>
+
+<p>Scaling is the clearest case. How a rasteriser resizes a picture is its own
+business and the two disagree, so IMAGE-FILTER resamples here and hands both
+the finished pixels.</p>
+
+<p><strong>The renderers share one primitive beyond the instruction list: clipping to a
+path.</strong> Both toolkits have it natively. It is what makes a conic gradient fill
+a circle rather than the square the circle sits in.</p>
+
+<h3 id="the-comparison-is-exact-inside-a-shape-and-tolerant-on-its-edge">The comparison is exact inside a shape and tolerant on its edge</h3>
+
+<p>The browser gate demanded zero differing pixels, and passed for as long as
+every shape in its picture was an axis-aligned box. A box has no part-covered
+edge, so both engines answer the same thing. The first curve, sloped stroke,
+gradient or letter ends that -- two rasterisers disagree about how much of an
+edge pixel a shape covers, and no care in either port removes it.</p>
+
+<p>So the gate was split rather than loosened:</p>
+
+<ul>
+<li>a pixel away from any edge must match exactly, because a difference there is
+one renderer executing the instruction differently;</li>
+<li>a pixel on an edge may differ by up to 24 of 255, and at most a fortieth of
+the picture may be edge that uses the allowance.</li>
+</ul>
+<p>Both numbers live in <code>spec/screen.allium</code>, so widening one is a change to the
+specification rather than a number somebody nudged in a test. "On an edge" is
+decided from the picture and not from the geometry: a pixel is on an edge when
+the eight around it are not all one colour. A deliberate twelve-by-twelve
+patch differing by seven is still caught.</p>
+
+<p><strong>Text is out of the raster comparison on purpose.</strong> Java2D and a browser
+measure and hint glyphs differently, so the same string at the same size lands
+on different pixels. The words, the place, the size, the weight and the colour
+are decided in the domain; the shapes of the letters are the toolkit's.</p>
+
+<h2 id="decision-26">26. The process opens no window unless a window is asked for</h2>
+
+<p><strong>JEBOL runs headless, and <code>--screen=window</code> is what turns the display back
+on.</strong> A page draws its own window, so the JVM serving it has no use for
+macOS's window server - but measuring a letter to answer SIZE-TEXT loads
+<code>java.awt</code>'s fonts, and the moment AWT initialises macOS gives the process a
+Dock icon. Someone who opens the page and sees a stray app appear beside it
+reads that as a fault in the page, and they are nearly right.</p>
+
+<p>So the CLI chooses <code>java.awt.headless</code> from the switch before anything else
+runs: true for a page, and for the bare console, and false only when
+<code>--screen=window</code> was asked for. The launcher script a child is started from,
+and the JDK start scripts the build produces, carry the same flag. Headless
+AWT still measures text, so nothing about layout changes; the Dock entry goes.</p>
+
+<h2 id="decision-27">27. WAIT's pause is a port, and the screen's queue holds no lock</h2>
+
+<p><strong>The two pieces of blocking code the web port named are gone.</strong> They were
+WAIT's <code>Thread.sleep</code> and the <code>synchronized</code> methods on <code>ScreenEventQueue</code>,
+and both are gone: the first is a port and the second is the adapter's job.</p>
+
+<p><strong>The pause is a port.</strong> <code>PausePort</code> (<code>org.jebol.domain.host</code>) has one method,
+<code>pauseFor(long milliseconds)</code>, and answers whether the slice happened. WAIT
+asks for one fifty millisecond slice at a time and checks its own reason to
+stop between them, so the length and the deadline stay the interpreter's and
+only the pause crosses. Every interpreter is built with <code>ThreadPause</code>
+(<code>org.jebol.application</code>), which stops the thread the script runs on, so <code>wait</code>
+works with no host at all; a host with its own supplies it when the interpreter
+is built. The web build
+gets its own when the worker arrives, which is why the seam exists: a worker
+can be stopped outright, and a page's main thread cannot.</p>
+
+<p><strong>The pause is not a grant.</strong> A host that granted nothing still gets a working
+<code>wait 1</code>, because waiting for time is the interpreter's own act rather than a
+service; what a host may refuse is a wait on a screen or a port, and those
+refusals are already there. A platform that will not let the time pass answers
+false, and the wait ends there rather than failing - the same path an
+interrupted thread takes, which <code>isEndedByAnInterrupt</code> in
+<code>BrowserScreenFromTheSourceTest</code> was already pinning.</p>
+
+<p><strong>The queue is plain.</strong> <code>ScreenEventQueue</code> is now an <code>ArrayDeque</code> with no
+<code>synchronized</code>, because only the interpreter's own thread touches it. The
+crossing belongs to the adapter: <code>GobScreen.posted</code> leaves an event in a
+<code>ConcurrentLinkedQueue</code> from whatever thread the toolkit calls on, and
+<code>acceptNextEvent</code> moves what was posted into the interpreter's queue when the
+interpreter asks for one. <code>BrowserScreen</code> already worked this way; a desktop
+window now does too. The cross-thread tests in
+<code>ScreenInvariantsFromTheSourceTest</code> exercise the crossing, including an event
+posted while the interpreter is inside <code>do-events</code>.</p>
+
+<p><strong>Measured while doing this: TeaVM's <code>Thread.sleep</code> works in a browser.</strong> A
+page script that waits prints its later lines once the fiber is resumed by
+<code>setTimeout</code>. But <code>teavm.exports.main</code> returns at the first suspension, so the
+page harness must be told when the script has really finished rather than
+writing its output when <code>main</code> returns; that is the worker's business, text
+down next.</p>
+
+<h2 id="decision-35">35. One way of rendering: one executor in the domain, one adapter per platform, one font</h2>
+
+<p><strong>The paint list is walked once, and that walk lives in the domain.</strong> It
+becomes calls on a surface -- clip, opacity, transform, fill, stroke, image,
+text -- each call carrying its own state so nothing is saved or restored
+between them. An adapter implements those calls on one toolkit and decides
+nothing: <code>Java2DSurface</code> for a desktop window, the page's replayer for a
+canvas, <code>Canvas</code> and CoreGraphics later. The spec's <code>DrawingCommand</code> is that
+list, and the rule is that the same paint list produces the same calls on
+every surface.</p>
+
+<p><strong>The alternative was a rasteriser in the domain, and it is not taken.</strong>
+The web port's plan as first text wanted fills, strokes, curves,
+coverage, gradients, images, clipping and glyphs all scan-converted in
+JEBOL, with every platform copying the finished grid. It buys pixels that
+are identical everywhere. It costs a rasteriser and a TrueType glyph
+rasteriser, built and kept for ever; text without the platform's hinting,
+which is a visible loss on the desktop; full-screen software repaints in a
+worker and later on a phone where the platform would have used a GPU; and
+<code>gamma</code> is the only feature it would add that the toolkits lack. R3 ported
+AGG into every platform because in its day no platform had a vector API;
+today every platform has a good one. What the rasteriser would have
+guaranteed, the spec already bounds: a pixel inside a shape matches exactly,
+an edge pixel may differ by at most 24 of 255 across at most a fortieth of
+the picture, and those two numbers are a change to the specification rather
+than a nudge in a test.</p>
+
+<p><strong>One font supplies the metrics, and it is carried by the build.</strong> Noto Sans
+Regular, under the SIL Open Font License, read at the edge and handed to the
+domain as bytes the way the error catalogue and the borrowed library already
+are, and embedded in the WebAssembly module by the existing resource list.
+A reader in the domain takes its <code>cmap</code>, <code>hmtx</code>, <code>head</code>, <code>hhea</code> and <code>maxp</code>:
+units per em, ascender, descender and advance widths, and no outlines at
+all. That answers <code>SIZE-TEXT</code>, wrapping, line breaks and carets, so those
+are the domain's and the same on every platform -- which the spec already
+claimed and the code did not do, because each renderer measured with its own
+toolkit's font. Each adapter then draws glyphs with the same face, so the
+letters are one design everywhere and only the hinting differs. The page
+stops laying text out: a few hundred lines of JavaScript that duplicated
+<code>TextLines</code> are deleted rather than kept in step.</p>
+
+<p><strong>An adapter draws a stroke where the call puts it.</strong> Comparing stroked
+curves, splines, joins, dashes and arrows between the two adapters found every
+dash end in Java2D smeared across two pixels where the canvas stopped dead.
+That was Java2D's default stroke normalisation moving strokes toward pixel
+centres, which a canvas never does, so <code>Java2DSurface</code> draws strokes pure.
+With that, the stroked pictures match exactly inside every stroke and stay
+within the edge allowance; the allowance was not widened.</p>
+
+<p><strong>Decided while planning the web port</strong>, after the plan's first draft
+proposed the rasteriser. Goals 3 and 4 change with it: a phone app
+implements the surface on its own canvas rather than copying a grid.</p>
+
+<h2 id="decision-36">36. A page is painted between events, not once per show</h2>
+
+<p><strong>The browser adapter coalesced nothing, and a drag showed what that costs.</strong>
+A GUI shows every face that changes, so one move of a slider drag is three
+shows -- the example's scroller, its progress bar and the slider itself --
+and the adapter painted the whole surface for each of the three: 121 paints
+for a 40-move drag, around 24ms of work per move, in three pictures that
+hash identical because the list is the whole surface every time. A toolkit
+adapter never had the problem: <code>DesktopScreen</code> invalidates and Swing decides
+when to draw. The web adapter had no toolkit to lean on and no coalescing of
+its own.</p>
+
+<p><strong>So a show is remembered, and the picture offered is the tree as it stands
+when the interpreter next looks at the screen.</strong> <code>ScreenPort</code> gained
+<code>offerShown</code>: the interpreter calls it before a run, when one ends,
+and <code>BrowserScreen</code> calls it inside a wait once there are no more events to
+take. That is the whole rule, and it is what the spec's browser rule now
+says: nothing but the timing changes, because the list is always the whole
+surface. The tests that counted paints per show were asserting the timing
+rather than the picture, and now assert the picture the page ends up with.</p>
+
+<p><strong>Measured again the same way:</strong> 40 paints for a 40-move drag at a pointer
+posting every 50ms, one per move; at a real mouse's rate -- 200 moves
+posting every 8ms -- 56 paints, one per event batch, at a steady 35 frames
+a second, draining 24ms after the pointer stopped. The first picture after
+a move arrives 10 to 22ms later, which is the wait's ten-millisecond poll
+plus one whole-surface walk. The walk itself is the next thing to shrink if
+it ever needs shrinking: 98KB of JSON for the two example windows.</p>
+
+<h2 id="decision-48">48. The window screen brings this machine's dialogs</h2>
+
+<p><strong><code>--screen=window</code> supplies <code>DesktopWindows</code> along with the desktop screen.</strong>
+The WINDOW service has five requests -- BROWSE, REQUEST-FILE, REQUEST-DIR,
+REQUEST-COLOR and REQUEST-PASSWORD -- and the command line granted every one of
+them while supplying a port for none: all five were reachable and none could
+succeed, from <code>jebol --do "browse http://example.com"</code> to a script asking for a
+colour. The adapter has existed since 2026-08-10 and only tests and embedding
+hosts could reach it, because the command line never handed it over.</p>
+
+<p><strong>A window, and for now only a window.</strong>
+<code>--screen=window</code> is what says a run may use this machine's display; it is the
+same switch that turns the JVM's headless mode off, decision <a href="screens.html#decision-26">26</a>. <code>--screen=web</code>
+draws into a page and a bare run draws nothing, so both keep the refusing port
+they had, and a request there is refused as the host having no screen rather
+than as the service being withheld -- the grant was never the half that was
+missing. <code>TheWindowScreenComesWithTheMachinesDialogs</code> in <code>spec/repl.allium</code>
+says so.</p>
+
+<p><strong>The example is <code>examples/choose-colour/</code>, and it is run by hand.</strong>
+<code>jebol --screen=window examples/choose-colour/</code> opens the machine's own colour
+chooser: the script asks with <code>/default</code> for a blue, prints each colour picked,
+suggests the last pick back to the chooser, and says "no colour chosen" when
+the operator cancels. The mac AppleScript version in <code>mezz-osx-dialogs.reb</code> is
+still not loaded, deliberately; this is what runs instead, on every platform.</p>
+
+<p><strong>No test opens a dialog, on purpose.</strong> A chooser left open hangs the build
+until somebody clicks it, which is exactly what happened when two tests first
+reached one; the test JVMs run headless for that reason. So the tests stop at
+the port boundary: <code>ReplPortsTest</code> pins that the command line hands
+<code>DesktopWindows</code> over with a window and a refusing port otherwise, and
+<code>TheChooseColourExampleEndToEndTest</code> runs the example's real file against a
+recording operator that answers with colours. The real chooser is proved by
+running the example, not by the gate.</p>
+
+<p><strong>What this leaves: the page's own dialogs.</strong> A browser
+has a colour picker, file and directory choosers and a save picker, so a page
+fills four of the five needs with its own controls; the fifth, the password,
+is one Rebol form everywhere, because no environment has a password dialog
+worth taking -- Swing's is a generic box and a browser has none at all. The
+port asks for what it needs and the environment answers with what it has,
+which is what a port is for. The form stays Rebol, and the plumbing to run it
+on a page is the web's to carry. That is a second adapter with a transport of
+its own -- asks down the page's stream, answers posted back -- and when it
+lands this decision's rule becomes "each screen brings its own dialogs": the
+machine's with <code>--screen=window</code>, the page's with <code>--screen=web</code>. Until then a
+page run keeps the refusal, because a port that is not built is honestly
+absent.</p>
+
+<h2 id="decision-49">49. Each screen brings its own dialogs, and a page answers its services itself</h2>
+
+<p><strong>The second half of decision <a href="screens.html#decision-48">48</a> is reversed.</strong> A page now has dialogs of its
+own: <code>--screen=web</code> hands over <code>PageWindows</code>, and so does the shipped page.
+<code>EachCommandLineScreenBringsItsOwnDialogs</code> in <code>spec/repl.allium</code> replaces
+<code>TheWindowScreenComesWithTheMachinesDialogs</code>, and <code>EachScreenBringsItsOwnDialogs</code>
+in <code>spec/screen.allium</code> says it for every screen.</p>
+
+<p><strong>One round trip, two transports.</strong> The interpreter runs in a worker, and a
+worker has no elements, no clipboard and no MIDI, so every service that needs
+the page is an ask: one JSON object numbered from one, answered once with
+given, declined or refused (<code>PageAsk</code>, <code>PageAnswer</code>, <code>PageRoundTrip</code> in
+<code>src/main</code>, tested on the JVM). In a page the worker posts the ask and awaits a
+promise the shell resolves when the page posts the answer (<code>WorkerRoundTrip</code>);
+on the command line the ask rides the picture's event stream and the answer is
+posted to <code>/event</code> while the interpreter waits (<code>WebScreenServer</code>). The page's
+half is one script, <code>jebol-asks.js</code>, served by both. Declining is none,
+refusing is a catchable error naming why, and an answer to no waiting ask is
+dropped.</p>
+
+<p><strong>A picker opens inside the operator's click.</strong> A script cannot click, and a
+picker, a popup and a clipboard read each refuse to open without one, so an
+ask that needs a gesture is shown behind a prompt the page draws, with a
+button that does it and one that declines.</p>
+
+<p><strong>Files picked are copied, never handed over as bytes.</strong> REQUEST-FILE answers a
+path, as a real 3.22.5 does. Each pick gets a fresh folder numbered one past
+the highest already in the store -- <code>%/picked/1/notes.txt</code>, then
+<code>%/picked/2/notes.txt</code> -- because the store outlives a reload and counting from
+one again would overwrite yesterday's pick. On the command line the same
+folders are under <code>picked/</code> in the directory the run started in, because the
+default policy -- a real 3.22.5's as much as JEBOL's -- lets a script read
+nothing outside its own directory, and a copy in the machine's temporary
+folder was refused on the first READ. A save answers a path
+the same way, and <code>PickedFiles</code>, wrapping the file port, sends the bytes out
+when the file is finished with: after a one-shot WRITE, or when a port opened
+on it closes. That moment is new to the core -- <code>FilePort.finishWriting</code> --
+and it is the only change the file port needed. Where the browser has
+<code>showSaveFilePicker</code> the bytes go to the chosen file, and elsewhere they are a
+download.</p>
+
+<p><strong>A save picker Chrome refuses is asked again while the click is live.</strong> The
+page's check that the click happened and the browser process's own can
+disagree: the picker's request reaches the browser process on another channel
+from the news of the click, and when it arrives first Chrome rejects it with
+"User activation required" although <code>navigator.userActivation.isActive</code> is true.
+Measured in headless Chrome 157, one click in a hundred was rejected on an idle
+machine and one in ten on a loaded one; asked again at once, all but one of 63
+went through on the second ask and that one on the third. So the page asks at
+most ten times, only for a <code>NotAllowedError</code> and only while its own check still
+reads true, and then hands the script the refusal.</p>
+
+<p><strong>What the gate cannot reach, and is checked by hand.</strong> Chrome's own save
+dialog cannot be operated by WebDriver, and headless Chrome aborts it, so the
+gate proves the picker opens inside the click and that an aborted picker is
+none; writing to a file chosen there is checked by hand, as decision <a href="screens.html#decision-48">48</a>'s
+chooser is. Firefox's driver cannot hand a folder to a folder chooser, so
+REQUEST-DIR's copy is proved in Chrome and Firefox proves the decline.
+Firefox's clipboard read and its Web MIDI need the operator to confirm in the
+browser's own chrome, which no driver reaches; the gate runs Firefox with its
+testing preferences for both, which leave the API itself as it is and give
+Web MIDI the test devices that echo what they are sent.</p>
+
+<p><strong>The password and the console's line are one Rebol form.</strong>
+<code>org/jebol/forms/screen-form.reb</code>, in <code>optional/view</code>, draws a window with a
+field and runs a modal handler at the front of the event handlers until Enter
+or Escape; REQUEST-PASSWORD uses it wherever the screen has a display, and
+INPUT uses it where the console says it is typed on the screen, which a page's
+is. The screen's adapter carries what a canvas-drawn field needs: on a page a
+hidden text input holds the focus while the form is open, so a phone shows
+its keyboard and an input method composes into it. The port's own
+<code>askForPassword</code> stays for a host with a window port and no screen.
+The line form is headed by whatever was printed since the last line ended,
+as a terminal shows the prompt on the line being typed, so <code>ask "Your name? "</code>
+heads its form "Your name?"; the hidden input carries that heading as its
+accessible name. The first try showed why: two forms in a row with the same
+heading looked like one form that had ignored Enter. The runner once kept what
+a script prints in a panel over the foot of the screen for the same reason; the
+heading already tells two forms apart, and decision <a href="apps.html#decision-64">64</a> sends what a site prints
+to the browser's console instead.</p>
+
+<p><strong>BROWSE answers unset, and a cancelled REQUEST-FILE/MULTI answers none.</strong>
+Both are what the C answers -- <code>R_UNSET</code> from BROWSE, <code>R_NONE</code> from a chooser
+that came back empty whatever the refinements -- and JEBOL answered none and an
+empty block before.</p>
+
+<h2 id="decision-50">50. An app has one history, on every screen, and Back is an event</h2>
+
+<p><strong>A real 3.22.5 has no history, no address and no navigation event, so all of
+this is JEBOL's own.</strong> The rules are <code>spec/nav.allium</code>. One history per app,
+however many windows it has, as a phone keeps. Every screen has one: a window,
+the shipped page and <code>--screen=web</code>, and the phones when they come. A run with
+no screen is refused as not present. Navigation is a host service of its own,
+granted by the shipped page and by the command line.</p>
+
+<p><strong>The words are <code>go</code>, <code>go/replace</code>, <code>go-back</code>, <code>go-forward</code>, <code>current-place</code>
+(with <code>/refused</code>) and <code>unsaved-work</code>.</strong> BACK and FORWARD are series actions,
+and <code>go</code> is defined nowhere in Rebol's library, the 2010 GUI or the examples.
+<code>go-back</code> cannot be <code>go/back</code>: a refinement cannot remove the argument <code>go</code>
+takes.</p>
+
+<p><strong>A place is data a script can write.</strong> It is a word, a string, a number, a
+logic, or a block of them nested to any depth, and <code>go 'survey</code> goes to
+<code>[survey]</code>. None is not a place and is refused. The address is the place
+written as data: each item as MOLD/ALL writes it, then percent-encoded, so
+<code>[survey 3]</code> is <code>#survey%203</code>. MOLD/ALL, because MOLD writes <code>true</code> as a word.
+Reading an address is TRANSCODE and a type check, and nothing is ever
+evaluated, because anyone can write a link. A link that does not read starts
+the app at its start, and <code>current-place/refused</code> says what it was. A place
+the app does not know is the app's own "not found", since a server never sees
+a hash.</p>
+
+<p><strong>The limits are the strictest host's everywhere.</strong> Safari's rate, 100 changes
+the app makes in 30 seconds, and an address of at most 2,048 characters. The
+length is chosen rather than measured: every target keeps far longer, and a
+link is meant to survive being pasted. Going to the place already current adds
+nothing, which Android calls single top.</p>
+
+<p><strong>Back and Forward are two event types appended after <code>char</code>,</strong> so every index
+the C fixed keeps its number. They arrive on <code>system/ports/event</code>, name no
+window, and carry the place in <code>event/data</code>, as a dropped file does. An app
+that has never asked about its history hears none of them, because the 2010
+GUI looks a handler up by the event's type, and an event type it does not know
+would stop it. <code>sysobj.reb</code> carries the two words; it is JEBOL's copy of the
+boot file and now differs from Rebol's there too.</p>
+
+<p><strong>The domain decides and the screen carries out.</strong> <code>History</code> and <code>Navigation</code>
+are the domain's. A screen hands its <code>NavigationPort</code> to the domain:
+<code>WindowHistory</code> for a window, where a move arrives at once, and <code>PageHistory</code>
+for a page, where the browser's own <code>pushState</code>, <code>replaceState</code>, <code>back</code> and
+<code>forward</code> do it and popstate reports the arrival. Each browser entry carries
+its index in <code>history.state</code>, which survives a reload, so Back after a reload
+still names the entry it reached.</p>
+
+<p><strong>Unsaved work is a flag set in advance, and the host asks.</strong> Leaving cannot
+wait on the interpreter: <code>beforeunload</code> is synchronous and the interpreter is
+in a worker. So the page holds the flag and asks through the browser's own
+prompt, and a window asks through Swing's confirmation before the close
+reaches the script. Back between two of the app's own places is never
+guarded. The page's close moved from <code>beforeunload</code> to <code>pagehide</code> for the same
+reason: a leave the operator cancels must not have closed every window
+already. A page brought back from the back-forward cache reloads, because its
+app was closed when it was hidden.</p>
+
+<p><strong>In a window the keys a browser uses move the history too</strong>: Alt+Left and
+Alt+Right on Windows and Linux, Cmd+[, Cmd+], Cmd+Left and Cmd+Right on macOS,
+and the mouse's side buttons. They still reach the app as key presses. Java
+numbers the side buttons four and five on Windows and macOS and six and seven
+on X11, where four and five are a sideways scroll; a sideways scroll posts
+nothing anywhere, as in R3, and so neither does Shift over the wheel, which
+Java on Windows and macOS cannot tell from it (finding <a href="../findings/images.html#finding-250">250</a>, 2026-11-14). The
+trackpad's swipe in a window was an open question, since Java has no public
+way to hear it; decision <a href="screens.html#decision-88">88</a>'s stage 4 hears it on macOS through the JDK's
+own <code>com.apple.eawt.event</code>.</p>
+
+<p><strong>The first window's title is the app's.</strong> On a page it is the tab's title;
+in a window it is the first window's title bar, which now follows its text on
+SHOW where before it was read once.</p>
+
+<p><strong>What the gate cannot reach.</strong> The test JVMs are headless, so a real window
+is checked by hand, as decision <a href="screens.html#decision-48">48</a>'s chooser is: the title following, the
+Back keys, and the confirmation on close.</p>
+
+<h2 id="decision-52">52. VID is the 2010 R3 GUI, carried in the build and loaded by VIEW</h2>
+
+<p><strong>Rebol 3.22 has no VID.</strong> <code>view-funcs.reb</code> calls <code>layout/background</code> when
+VIEW is given a block, and nothing in the mezzanine or the boot files defines
+LAYOUT. The VID that did exist for R3 is the 2010 GUI, version 0.2.1, which
+<code>http://www.rebol.com/r3/gui.r</code> served and Rebol's own LOAD-GUI fetched; its
+guide is at <a href="https://www.rebol.com/r3/docs/gui/gui.html">https://www.rebol.com/r3/docs/gui/gui.html</a>. The rules are under
+"The GUI the build carries" in <code>spec/screen.allium</code>.</p>
+
+<p><strong>It is REBOL from end to end, so it ships as REBOL.</strong> Its styles describe
+themselves in DRAW, its faces are gobs, and its events come off an event
+port: all of that already worked, which is how the examples ran it through a
+loader for weeks. So the file is carried as <code>bundled://r3-gui.reb</code> and no
+Java was added for it. The jar grows by the file and nothing else.</p>
+
+<p><strong>Loaded the first time VIEW is given a block, not at boot.</strong> Seventy-four
+kilobytes of REBOL at every <code>Interpreter.create()</code> would be paid by every
+script and every test, and most never open a window. LOAD-GUI, the name the
+guide gives the step, is back in <code>view-funcs.reb</code>: it loads the file once,
+into the user context as 2010's LOAD-GUI did, and answers the GUI's VIEW.
+Rebol's VIEW hands a block to it with /OPTIONS and /NO-WAIT, which is what
+the guide meant by "later, this line will not be needed". A gob, an image and
+a face object stay on Rebol's VIEW: the GUI's 0.2.1 VIEW accepts a face and
+then does nothing with it.</p>
+
+<p><strong>The GUI's words replace Rebol's for the script, not for the library.</strong>
+Once loaded, the script's VIEW, UNVIEW and DO-EVENTS are the GUI's, because
+that is what the guide's scripts call. <code>system/contexts/lib</code> keeps Rebol's.</p>
+
+<p><strong>The edits 3.22 needs are made in the file, not by a program that rewrites
+it as it loads.</strong> The examples' loader made eight rewrites to the loaded
+block every run; each is now an edit listed in <code>mezz/CHANGES.md</code> and pinned by
+<code>TheGuiTheBuildCarriesFromTheSourceTest</code>. Each was checked against what 3.22
+does, to keep a rewrite from hiding a JEBOL defect: <code>./r3-head</code> refuses a
+trailing set-word in an object and a set-word given to SET, its <code>system/view</code>
+has no event port, and the C's SHOW has a branch for a gob alone. Making the
+key edit an edit found one the loader had missed: the text face acted only on
+KEY events, so arrow keys reached a field and were dropped, and only the
+"nothing raised" assertions of the examples' tests had been watching.</p>
+
+<p><strong>A layout the GUI cannot read halts, as the GUI always has.</strong> Its FAIL-GUI
+prints <code>** GUI ERROR:</code> and calls HALT, which TRY does not catch and which
+ends a command-line run with status 15, as a real 3.22.5's HALT does. That is
+the GUI's behaviour and is kept.</p>
+
+<p><strong>Treated as Apache 2.</strong> The file and its documentation state no licence.
+JEBOL treats it as Apache 2, as Rebol's own source is, and NOTICE says so.</p>
+
+<p><strong>Reverses part of decision <a href="screens.html#decision-9">9</a>.</strong> The target is gobs on any screen rather than
+markup, and the Java that read a layout block straight into HTML is deleted.</p>
+
+<h2 id="decision-72">72. DRAW refuses <code>effect</code> at SHOW, and GUI-METRIC/SET moves a window</h2>
+
+<p>Owner's decisions, 2026-11-14.</p>
+
+<p><strong>No Rebol 3 paints <code>effect</code>.</strong> 3.22 builds no DRAW at all: <code>host-draw.c</code>
+and <code>host-effect.c</code> are in the tree and not in <code>make/rebol3.nest</code>, and the
+<code>FX_*</code> routines the second calls are not in the tree. The 2010 builds
+compiled DRAW's <code>effect</code> out. The behaviour lived in REBOL 2's View, so
+painting it is a port from R2, and that is goal 16. Until then:</p>
+
+<ul>
+<li><strong>The error is <code>feature-na</code></strong>, "feature not available", which is what R3
+raises for something its build left out (<code>request-color</code>, a compression
+method). <code>dialect</code> naming <code>draw</code> and the block at <code>effect</code> was rejected:
+it is the C's shape for a draw block it cannot read, and says the script
+is wrong when the script is right. Rebol's suite asserts neither.</li>
+<li><strong>It is raised by SHOW</strong>, which reads the draw blocks of what it is about
+to show on the interpreter's thread and refuses before anything is queued,
+and by painting a gob into an image. A draw block is otherwise read only
+while painting, on a toolkit's thread or between script steps, where no
+script can hear an error, and the paint-time reading keeps skipping what
+it cannot read so that a window is never taken down.</li>
+<li><strong>A gob whose content is an effect block still paints nothing and keeps
+the block</strong>, as every R3 does. Raising there too was offered and declined.</li>
+</ul>
+<p><strong>GUI-METRIC/SET goes past the C.</strong> Both hosts list <code>restore</code>, <code>minimize</code>,
+<code>maximize</code> and <code>activate</code> in the words <code>window.reb</code> hands them, and neither
+handles them: each reaches <code>RXR_BAD_ARGS</code>, <code>command-fail</code>. Nothing in the
+library calls <code>/set</code>, and the C never reads <code>val</code>. So:</p>
+
+<ul>
+<li><strong><code>val</code> is the window gob</strong>: <code>gui-metric/set 'maximize win</code>. A value that is
+not an open window is <code>invalid-arg</code> naming it; with no display at all the
+answer is <code>no-service</code>, as SHOW's is. A logic acting on the newest window was
+rejected, because a script may have several. It answers the window, as
+SHOW answers its argument. The twelve metrics keep
+ignoring <code>/set</code>, as the C does, and the four words without <code>/set</code> stay
+<code>command-fail</code>.</li>
+<li><strong>On the desktop</strong> each does what its word says to the real window.</li>
+<li><strong>In a browser</strong>, where every window is painted on one page and a page can
+neither minimise its tab nor go full screen unasked, they act on the page's
+surface: <code>maximize</code> makes the window fill the viewport, <code>minimize</code> stops it
+painting and hearing events while it stays open, <code>restore</code> puts back the
+size and offset it had, and <code>activate</code> brings it to the top with the
+keyboard. Refusing them in a browser was rejected.</li>
+<li><strong>The window says what happened.</strong> R3's win32 host queues <code>minimize</code> when a
+window is minimised and <code>resize</code> followed by <code>maximize</code> or <code>restore</code> when it
+is maximised or restored (<code>host-event.c</code>, <code>WM_SIZE</code>). JEBOL queues the same,
+whether the script changed the window or the operator did, on the desktop
+and in a browser. Neither host queues anything for <code>activate</code>, and nor does
+JEBOL.</li>
+<li><strong>A desktop window's gob follows the window</strong>, as <code>WM_SIZE</code> and <code>WM_MOVE</code>
+write <code>gob-&gt;size</code> and <code>gob-&gt;offset</code> in <code>host-event.c</code>. When the interpreter
+takes a desktop <code>resize</code> or <code>offset</code>, it writes the window gob's size or
+offset on its own thread; minimising writes neither. Owner's choice,
+2026-11-14: the plan assumed this already happened, and it did not.</li>
+<li><strong>A browser keeps its own stacking order.</strong> The page paints its windows,
+and addresses events to them, bottom to top in an order <code>BrowserScreen</code>
+keeps: a window opens on top and <code>activate</code> lifts it there. The screen
+gob's pane is never reordered, as no desktop reorders it. Reordering the
+pane was offered and declined, 2026-11-14.</li>
+</ul>
+<p><strong>What a desktop toolkit forced.</strong> Swing reports a window's new state and its
+new size as two events in no promised order, so <code>WindowStateReports</code> holds a
+maximize or a restore until the resize that belongs to it arrives, and says
+<code>resize</code> then the state; a resize that came just before stands for it if
+none follows within half a second. Under GNOME on Wayland the compositor
+ignores a program asking to un-minimise its own window, though it honours
+minimising, maximising and restoring from maximised; so DesktopScreen shows a
+minimised window again by hiding it and showing it, maximising it after if
+asked, and says what it settled as once it has, holding back the state flips
+the compositor makes on the way.</p>
+
+<p><strong>A real window needs its own suite.</strong> Every test JVM runs headless, and AWT
+decides that once. The end-to-end tests tagged <code>opens-a-real-window</code> run in
+<code>desktopWindowTests</code>, one fork with the toolkit on, part of <code>allTests</code>, and
+fail rather than skip on a machine with no display. An operator un-minimising
+from the dock cannot be acted out there, because the compositor refuses it to
+a program; the test acts out the other three and has the script restore.</p>
+
+<p><strong>Held by</strong> <code>ShowRefusesADrawBlockThatUsesEffect</code>,
+<code>AnImageOfAGobRefusesEffectToo</code> and <code>AnEffectGobPaintsNothingAndKeepsItsBlock</code>
+in <code>spec/draw.allium</code>; <code>GuiMetricSetArrangesAnOpenWindow</code>,
+<code>OnlyAnOpenWindowCanBeArranged</code>, <code>TheFourWordsNeedSet</code>,
+<code>ABrowserArrangesAWindowOnItsPage</code>, <code>AWindowSaysWhenItsStateChanges</code> and
+<code>ADesktopWindowsGobFollowsTheWindow</code> in <code>spec/screen.allium</code>. Standing alone:
+<code>DrawRefusesEffectFromTheSourceTest</code>, <code>GuiMetricSetFromTheSourceTest</code>,
+<code>ABrowsersWindowsArrangedOnThePageFromTheSourceTest</code>,
+<code>WindowStateReportsTest</code>, <code>ArrangingAWindowEndToEndTest</code> and
+<code>ArrangingAWindowOnAPageEndToEndTest</code>.</p>
+
+<h2 id="decision-79">79. Touch, and layout for every screen</h2>
+
+<p>Owner's decisions, 2026-11-18.</p>
+
+<p><strong>Layout follows the mobile world's answer, and it is the same on every
+platform.</strong> An app written for the screen lays itself out responsively: it
+reflows to the width it has, within its faces' minimum and maximum sizes,
+and scrolls down when it is taller. Fixed content written for another
+screen gets a compatibility mode, as Android 12L letterboxes such an app and
+a phone browser scales a desktop page. So r3-gui's windows reflow to their
+space, and scroll by drag when they are taller than it. Only a window that
+cannot be made to fit, or a plain gob window bigger than its space, is
+scaled down by one factor until it fits, keeping its proportions, with the
+script still seeing its own size and the pointer mapped back. A window's
+space is the screen on a one-surface screen, and its frame on the desktop.
+So a desktop window narrowed by its user reflows exactly as a phone's width
+does, and a window bigger than the monitor is scaled the same way.</p>
+
+<p><strong>Size classes, as Android names them:</strong> <code>compact</code> under 600 dp wide,
+<code>medium</code> to under 840, <code>expanded</code> from 840, measured on the window's space
+rather than the whole display, as Android's window size classes are. A
+script asks <code>size-class?</code>, which needs no r3-gui.</p>
+
+<p><strong>The examples lay themselves out.</strong> <code>examples/r3-gui</code>, <code>draw</code>, <code>blend2d</code>
+and <code>cursor</code> read their size class and arrange themselves for it, since an
+example is there to show how a script is written for every screen. The
+fallback is for scripts that do not.</p>
+
+<p><strong>A finger is told from a mouse by a <code>touch</code> flag</strong> in <code>event/flags</code>, after
+R3's <code>double</code>, <code>control</code> and <code>shift</code>. It is JEBOL's own addition, since R3's
+events carry nothing about the pointer. r3-gui reads it: a touch drag
+scrolls where a mouse drag would select.</p>
+
+<p><strong>The keyboard is R3's own <code>show-soft-keyboard/attach gob</code>,</strong> found in
+<code>boot/window.reb</code> once the plan was committed. Neither of R3's hosts serves
+it, and JEBOL's answered unset. It now raises the keyboard and keeps the
+attached gob above it. R3 has no command to hide it, so it goes as Android's
+does: on a touch outside the gob, when the gob leaves the screen, or on the
+keyboard's Done. That needs no REBOL of JEBOL's own.</p>
+
+<p><strong>A window's <code>resize</code> flag says which way it fits,</strong> settled while the tests
+were written. R3's own VIEW raises <code>resize</code> for every layout and image
+window, and leaves a plain gob window without it. So a window with the flag
+that does not fit its space is made to fit by the screen and hears RESIZE,
+as a desktop frame its monitor clamps does, and the 2010 GUI reflows it on
+that RESIZE as it always has. A window without the flag is the one shown
+smaller. The GUI needed no new VIEW for this, and the screen needed no way
+to tell the GUI's windows from anyone else's.</p>
+
+<p><strong>The 2010 GUI only ever grew a panel.</strong> <code>layout-panel</code> took
+<code>max 0x0 psize - natural</code>, so a column was never narrower than its faces'
+natural widths and a window narrower than its layout ran its faces off its
+edge. It now shrinks every column but the last towards its minimum width, in
+proportion to how far each can shrink; the last already takes what is left.
+Heights do not shrink: a window shorter than its layout keeps its top panel
+at the layout's height, shows what fits, and scrolls.</p>
+
+<p><strong>A group that names no column count wraps, as CSS's <code>flex-wrap: wrap</code>
+does</strong> (owner, 2026-12-11: "the correct behaviour when no style is specified
+is to flow to the next row"). Shrinking alone squeezed the survey's three
+radios below their labels on a 412-wide phone, as a radio's minimum width is
+the button's 50 it inherits. Now a group whose faces the layout wrote and
+whose column count it did not name takes the most columns whose faces fit at
+their natural widths, the rest wrapping onto further rows; the window lays
+out again so each row makes room, and a window that showed all it held grows
+with them. A group given a count (<code>group 3 [...]</code>) keeps it and shrinks, and
+a style's own parts, as an area's text and scroller, never wrap. Wrapping
+also showed a fault in R3's <code>collect-sizes</code>: a grid whose last row is short
+summed its width from the column the last row stopped at, so it counted only
+the last column.</p>
+
+<p><strong>The page says it is laid out for the phone's width.</strong> <code>runner.html</code> had no
+viewport tag, so a phone's browser laid it out 980 pixels wide and scaled it
+down, and every script measured a screen wider than the phone. It now has
+<code>width=device-width, initial-scale=1, interactive-widget=overlays-content</code>:
+the page is the phone's width, and the keyboard overlays it rather than
+resizing it, which is what the picture's move above the keyboard expects.</p>
+
+<p><strong>The soft keyboard is shown what was typed.</strong> The app's input connection
+is a full editor, <code>BaseInputConnection(view, true)</code>, holding what has been
+typed since the keyboard rose. After every call that edits it the app tells
+the script the difference since it last told it, as deletes and then
+typed characters (<code>KeyboardEdit</code>). A keyboard that can read the word before
+the cursor can replace it with a suggestion and put a space before the next
+word. Gboard, logged on the owner's phone, commits a swiped word whole and
+replaces it with Android 14's <code>replaceText</code> when a suggestion is tapped,
+which the first version did not hear; <code>TheSoftKeyboardsEditsTest</code> replays
+that sequence.</p>
+
+<p><strong>Text is measured by whatever draws it.</strong> The core measured text with the
+carried font for every screen, so that a window and a page would agree. They
+did not agree with themselves. Android rounded each advance, kerned and drew
+emoji from the phone's font; Java2D rounded each advance; a browser kerned
+and drew its own emoji. A caret after a line sat 5 to 7 dp past the text's
+ink, and one after three emoji 20 dp short of it. <code>OneSurfaceScreen.Viewer</code>
+now supplies the measurement, handed the carried font for a viewer that
+draws with it: Android measures with the <code>Paint</code> it draws with, so its
+rounding is in both; the page's worker measures on its own canvas in the
+font the page draws with; Java2D draws with fractional metrics, which makes
+the carried font's measure its own. Lines may break differently on
+different platforms, which is the cost. A test on each platform puts the
+caret after five texts, kerned pairs and emoji among them, and finds it
+where the ink ends.</p>
+
+<p><strong>A second press is the platform's to count.</strong> No screen set <code>double</code>, so a
+double tap on a field placed the caret and selected nothing, though R3's GUI
+selects the word on a <code>down</code> that says it. The screen now reports a press it
+counts as the second as <code>PressedTwice</code>, wrapping the <code>At</code> or <code>Touched</code> it
+would have reported, and WAIT raises <code>double</code> beside whatever that press
+raises. What counts is each platform's, as measuring is: Android's
+<code>DoubleTaps</code> takes <code>ViewConfiguration</code>'s double-tap timeout, touch slop and
+double-tap slop, with the comparisons <code>GestureDetector</code> makes. The desktop
+and the page report no second press yet; there a drag selects, and a
+double click is the next step.</p>
+
+<p><strong>Commits:</strong> the plan, then one commit after <code>allTests</code>, <code>androidTests</code> and
+the owner's phone all pass, as in 2c.</p>
+
+<p><strong>Rejected:</strong> scaling every window that does not fit, which makes text too
+small where a reflow would have kept it; panning the screen as a desktop
+larger than the phone; telling touch apart by a screen-wide metric, which
+would make a mouse on a tablet scroll as a finger does.</p>
+
+<h2 id="decision-86">86. Material 3, the GUI's default look</h2>
+
+<p>Settled with the owner, 2026-11-30 and 2026-12-10. The rules are
+<code>spec/gui-look.allium</code>.</p>
+
+<ul>
+<li><strong>Material 3 is the default on every platform</strong> (owner). The borrowed
+<code>r3-gui.reb</code> keeps its code, and its 2010 stylesheet stays as the second
+look, <code>r3-2010</code>, unchanged.</li>
+<li><strong>The colours come from the app's <code>colour:</code></strong> in <code>app.reb</code>, with Material's
+baseline <code>#6750A4</code> when there is none (owner). Light only for now.</li>
+<li><strong>Tonal Spot, by the 2021 rules</strong> (owner). Google's
+<code>material-color-utilities</code> builds a scheme from a seed two ways: the
+classic fixed-tone <code>Scheme</code>, which Google has deprecated and which has no
+surface-container roles, and the dynamic schemes. Tonal Spot is Android's
+own default and has every role the theme uses. Of its three rule sets, 2021
+is the library's default and what Android 12 to 15 shipped; 2025 and 2026
+(Expressive) are left out. The Java is Apache 2.0 and is carried with
+Google's headers, its licence in <code>NOTICE</code>, and only the files the 2021 Tonal
+Spot path reaches.</li>
+<li><strong>Held to Google's answers exactly.</strong> A checked-in generator fetches
+Google's source at a pinned commit, compiles it here, and writes every role
+for a set of seeds; a unit test holds JEBOL's to that table digit for digit.</li>
+<li><strong>The look is said in VID, at app and panel level</strong> (owner: "rebol vid is
+a dialect. should this not be a variation of that dialect?", then "both").
+<code>look</code> is a keyword of the layout dialect beside <code>default</code>, <code>options</code> and
+<code>debug</code>: <code>view [look r3-2010 button "Go"]</code>. It applies to the faces after
+it in its panel and to the panels inside them; a panel that says none takes
+its parent's, and a window the app's, from <code>app.reb</code>'s <code>look:</code> field, which
+reaches the script as <code>system/options/app-look</code>. A global switch was
+rejected: a second window asking for the other look would get the first
+one's.</li>
+<li><strong>Each look has its own set of styles, and each face records its look.</strong>
+The places in <code>r3-gui.reb</code> that select <code>guie/styles</code> by <code>face/style</code> select
+through the face's look instead; <code>mezz/CHANGES.md</code> lists each edit.</li>
+<li><strong>The app's colour and look reach the script</strong> as
+<code>system/options/app-colour</code> and <code>system/options/app-look</code>: from the
+packaged launcher's <code>-Djebol.colour</code> and <code>-Djebol.look</code>, from <code>app.reb</code> for
+<code>jebol my-app/</code>, from <code>app.json</code> on the web and on Android.</li>
+<li><strong>Spacing is part of the look.</strong> The theme sets each style's layout facets
+so faces sit on Material's 4-point grid, with its heights, paddings and
+gaps, and a test asserts the gaps of a laid-out panel.</li>
+<li><strong>Every control is drawn by the 2021 rules, as the colours are.</strong> The
+mock-up first mixed eras: a 2025 slider (a 16-high track and a bar
+handle), a 2023 progress bar (a gap and a <code>primary-container</code> track),
+and the later 10% pressed layer. The spec holds the 2021 forms: a 4-high
+slider track with a round 20 handle, one progress track in
+<code>surface-variant</code>, a 12% pressed layer, a focus ring in <code>secondary</code>, and
+Google's letter spacing on each type role.</li>
+<li><strong>Letter spacing is <code>font/space</code>'s x, as R2 meant it.</strong> R3 3.22 reads
+<code>font/space</code> into <code>space_x</code> and <code>space_y</code> in its Windows host and uses
+neither; Rebol's suite asserts nothing about it. JEBOL spaces letters by
+its x: the core adds it after each letter when it measures, so wrapping
+and the caret agree on every platform, and each renderer draws with its
+platform's own spacing (Java2D tracking, the canvas's <code>letterSpacing</code>,
+Android's letter spacing). On Android 13 and 14 we subtract the half
+space Canvas adds before the first letter. <code>ParityWithJava2DTest</code>
+checks both the width and the centre of the ink. JEBOL leaves the y
+component of <code>font/space</code>, the space between lines, unused.</li>
+<li><strong>Weight 500 is drawn bold.</strong> JEBOL carries Noto Sans Regular only, and
+synthesises bold; Material's labels at 500 are drawn bold rather than
+carrying Noto Sans Medium, about half a megabyte more in the jar.</li>
+<li><strong>Where Material has no control, the GUI's is restyled rather than
+replaced.</strong> <code>toggle</code> stays a button, <code>secondary-container</code> when on and
+outlined when off, not a Material switch, which means something
+different; the scroller is a rounded <code>outline</code> bar, as Material defines
+none.</li>
+<li><strong>A restyle that changes a facet the parent keeps in <code>faced</code> clears it in
+its own <code>faced</code>.</strong> R3's <code>make-style</code> gives a style with no <code>faced</code> its
+parent's, already filled from the parent's facets, and <code>merge-values</code>
+fills only fields that are none, so 2010's red scroller fills outlived
+Material's. The scroller says <code>faced: [btn-fill:]</code>, as the toggle says
+<code>text-style</code>; no other Material style changes a facet its parent keeps
+there.</li>
+<li><strong>DRAW's <code>text</code> writes with the pen off</strong>, in the font's colour, or black
+when it has none. The 2010 text list draws its rows after <code>pen false</code>,
+and R3 shows them; JEBOL wrote nothing until Material's labels, drawn the
+same way, went missing. R3's <code>agg_text</code> is not in the checked-in source.</li>
+<li><strong>The mouse wheel scrolls a window taller than its space</strong>, as a finger
+drag already did, by 30 a notch and a window's height a page, when
+nothing under the pointer scrolls first. Material's survey is about 600
+high, and a browser page shorter than that left Reset out of reach.</li>
+</ul>
+<h2 id="decision-87">87. Touch targets of 48 by 48</h2>
+
+<p>Settled with the owner, 2026-12-11. The rules are the touch-target
+section of <code>spec/screen.allium</code>.</p>
+
+<ul>
+<li><strong>A face takes a press when its style has an <code>on-click</code> actor.</strong> In
+<code>r3-gui.reb</code> those are <code>clicker</code> (so <code>button</code> and <code>arrow-button</code>),
+<code>toggle</code> (so <code>check</code> and <code>radio</code>), <code>slider</code>, <code>scroller</code>, <code>text-area</code> (so
+<code>field</code>, <code>area</code>, <code>info</code>, <code>code-area</code> and <code>doc</code>), <code>sensor</code> (so <code>image</code>) and
+<code>text-list-box</code>. <code>text</code>, <code>label</code>, <code>panel</code>, <code>group</code> and <code>backdrop</code> have
+none.</li>
+<li><strong>A mobile app lays out for touch</strong> (owner: "mobile approach for
+mobile"), as Compose and Android's own views do. Under
+<code>system/view/touch-target</code> <code>'layout</code> a face that takes a press is given a
+room of at least 48 by 48 in its layout, and is drawn at its own size in
+the middle of it. A 40-high button sits in a 48-high row. A press anywhere
+in the room is the face's, at the place in what it draws.</li>
+<li><strong>The web and the desktop reach</strong> (owner: "web approach for web and
+desktop"), as Material Web's <code>touch-target</code> does: nothing moves, and under
+<code>'reach</code> a press on no face that takes one goes to the nearest face that
+does whose box, grown to 48 by 48 about its centre, holds it. A press on a
+face that takes one is always its own. It applies to any pointer, a mouse
+included (owner).</li>
+<li><strong>Each host says which</strong> (owner): Android's screen says <code>layout</code>, every
+other screen <code>reach</code>, and the interpreter writes it to
+<code>system/view/touch-target</code> when it starts. A script may set it before
+VIEW. iOS will say <code>layout</code>.</li>
+<li><strong>It is the GUI's, not a look's</strong> (owner: "a jebol level feature
+irrespective of look"): both <code>material</code> and <code>r3-2010</code> get it.</li>
+</ul>
+<h2 id="decision-88">88. Gestures, recognised once in the core</h2>
+
+<p>Settled with the owner, 2026-12-12.</p>
+
+<ul>
+<li><strong>Every host reports a press as R3's does.</strong> Planning found
+three gaps: only Android counted a double press, no host sent <code>alt-down</code>
+or <code>aux-down</code>, and no pointer event said <code>control</code> or <code>shift</code>. A pointer
+event's detail is now <code>ScreenEventDetail.Pointer</code> with its flags, in place
+of <code>Touched</code> and <code>PressedTwice</code>. Android and the page report raw pointers
+to <code>OneSurfaceScreen</code>, whose <code>PointerPresses</code> counts the second press of
+the same button within the window and the slop (Android's
+<code>ViewConfiguration</code> numbers in dp; the page 500 ms, 8 dp and 100 dp) and
+ignores any pointer but the first, as <code>DoubleTaps</code> and <code>JebolView</code> did.
+The desktop takes <code>double</code> from AWT's click count on an even count, as
+Windows alternates <code>WM_LBUTTONDBLCLK</code> and <code>WM_LBUTTONDOWN</code>, so the
+system's own double-click time holds. The right button is <code>alt-down</code> and
+the middle <code>aux-down</code> everywhere, as <code>host-event.c</code> sends them, and the
+page no longer shows the browser's menu on a right click.</li>
+<li><strong>A finger held still is a long press.</strong> <code>PointerPresses</code> times
+it on the screen's own clock, stamped as each report arrives, since
+Android's event times and the page's are on clocks of their own; the
+screen passes the time on each poll, and a report that arrives after the
+time hears the long press first, so a quiet poll never loses one. It is
+<code>alt-down</code> where the finger pressed, after the <code>down</code>, then <code>alt-up</code> at the
+lift, both saying <code>touch</code>; it is no tap. Only a finger or a pen's tip, on
+the main button, is timed: a desktop has no long press. Android gives the
+timeout from <code>ViewConfiguration</code>; the page 500 ms. <code>DoublePressRule</code>
+became <code>PressRule</code>, holding the long-press time beside the double
+press's. The GUI's <code>TOUCH-SELECTION</code> takes the <code>alt-down</code> in a face that
+edits text before the face hears it, selects the word, and adds the
+handles and the menu to the window as gobs, the menu above the selection
+or below it at a window's top, kept inside the window. The finger moving
+before it lifts grows the selection from the word, as Android's does: it
+keeps the whole word while the finger is inside it, since a held finger
+trembles and Android reports every tremble as a move. It reads the press
+through <code>GUI-EVENTS/FINGER</code>, so the <code>down</code> that began it is the one that
+chose the face. Building it found that the 2010 GUI's <code>SAVE-CLIP-TEXT</code>
+gave <code>ENLINE</code> a binary, which 3.22 refuses, so no copy or cut had reached
+the clipboard from a field, by key or otherwise; it now gives a copy of
+the text.</li>
+<li><strong>Two fingers scroll.</strong> A second finger touching while a first
+is down begins it, and the point between them moving down or up is a
+<code>scroll-line</code> at that point carrying the dp moved, whole dps only, the rest
+kept for the next move. It is a wheel's event rather than one of its own,
+so every face that takes a wheel takes two fingers, and no script changes.
+The first finger's moves are held back meanwhile, or the GUI would scroll
+by it as well; its lift is still its <code>up</code>. In the GUI a scroll while a
+finger is down starts from the face the finger pressed, since no move told
+the GUI what a finger is over, and undoes the press, as a finger's own
+scroll does. Building it found that a text face with no scroll bar
+answered a scroll with none, so a wheel over a field never scrolled the
+window round it; it now passes the scroll on.</li>
+<li><strong>Zoom and rotate.</strong> Two fingers whose distance changes past the
+touch slop zoom: each move is a <code>zoom</code> carrying the new distance over the
+last, so a face multiplies them, and once zooming no move is a scroll, a
+move of both together being a zoom of one at the new point, which is how
+the window pans. Turned past fifteen degrees they <code>rotate</code>, clockwise. The
+fifteen is wide because the page reports two fingers one at a time, so a
+pair scrolling down is briefly turned. The factor or angle is
+<code>event/data</code>, beside the window: R3 keeps gob and data in one slot, and
+JEBOL's event already carried a value beside it for ports, so
+<code>map-event</code> keeps it. A pinch no face takes calls <code>zoom-window</code>, JEBOL's
+own, and the screen keeps each window's factor and pan, so drawing, hits
+and the soft keyboard all go through the one transform, clipped to the
+window's frame. Ctrl and the wheel, on the desktop and the page, are a
+<code>zoom</code> saying <code>control</code>, 1.25 a notch, because R3 posts Ctrl's wheel as a
+<code>scroll-page</code> with no flag and the GUI could not tell it apart; one no face
+takes is made the page R3 would have sent. Chrome reports a trackpad's
+pinch as a wheel with Ctrl, so on the page it is the same. The Mac's
+trackpad comes through <code>com.apple.eawt.event</code> by reflection, as only a
+Mac's JDK has it: the shipped jar's manifest exports it, harmless where the
+package is not, and the packaged Mac app and the Mac's test runs pass
+<code>--add-exports</code>. Building it found that <code>system/catalog/event-types</code>
+never held <code>job</code> and <code>alarm</code>, though the datatype took them and a test
+said it did: the test looked for "none" where a script shows <code>_</code>.</li>
+<li><strong>Swipe back on the Mac.</strong> The same listener takes the JDK's
+<code>SwipeListener</code>: fingers moving left are Back and right Forward, through
+the history the mouse's side buttons already move. That is the owner's
+choice after trying both on an Intel MacBook, and the reverse of Safari's
+default. The JDK's <code>GestureHandler</code> calls <code>swipedLeft</code> when the swipe's x
+is below nothing, and on that MacBook fingers moving right arrive as
+<code>swipedLeft</code>, so the JDK's names are the reverse of the fingers' way and
+Back is <code>swipedRight</code>. The first try crashed the app
+on Back: the R3 GUI's event port found its handler through
+<code>event/window/data</code>, and Back and Forward carry no window, so every GUI
+app raised an error on either, on every screen. A windowless event now
+goes down <code>handle-events</code>' handlers, as the core's own view does, and
+what they changed is shown then. The check the owner ran by hand is
+<code>examples/gesture-check</code>, and <code>TouchAndLayoutOnEveryScreenFromTheSourceTest</code>
+drives it as fingers and reads what is painted, so the next try by hand
+answers only what the hardware sends. Its laptop run showed the Mac's
+rotation reaching the face, so the image style turns its picture as it
+zooms it. The
+Mac sends it for a three-finger swipe, or a two-finger one where the
+system's "Swipe between pages" is set to it; the default two-finger swipe
+reaches Java as a sideways scroll, which posts nothing, as in R3, and is
+not read as a swipe, since it cannot be told from scrolling sideways.</li>
+<li><strong>One recogniser in the core.</strong> Android and the page report raw pointers
+(each finger's id, down, move, up, place and time); the Mac's trackpad and
+Ctrl plus wheel on Windows and in the page report a ready-made zoom,
+rotation or swipe at a point. The core turns both into taps, double taps,
+long presses, scrolls, zooms and rotations, so the GUI never asks where a
+gesture came from, and every boundary has a unit test on the JVM.</li>
+<li><strong>A long press in text selects</strong>, with a handle at each end and a menu
+of Cut, Copy, Paste and Select all; anywhere else it is <code>alt-down</code> then
+<code>alt-up</code>, R3's right click.</li>
+<li><strong>The long-press menu is drawn by the GUI in REBOL</strong>, the same on Android
+and in the page, rather than Android's floating toolbar, which the page
+would still need a copy of.</li>
+<li><strong>Two fingers are a gesture only.</strong> The first finger stays the pointer and
+events carry no finger number; two fingers scroll, pinch and rotate.</li>
+<li><strong>Zoom and rotate are events a face can take.</strong> <code>zoom</code> and <code>rotate</code> come
+after the C's last event type, as <code>back</code> and the others do: the offset is
+the centre, <code>zoom</code> carries a scale factor and <code>rotate</code> an angle. The face
+under the centre takes one with <code>on-zoom</code> or <code>on-rotate</code>. A finger pinch no
+face takes zooms the whole window, from 1x to 5x, as a phone browser does;
+a desktop Ctrl plus wheel no face takes stays an ordinary wheel, since a
+desktop app zooms its content and not its window.</li>
+<li><strong>The Mac's trackpad through <code>com.apple.eawt.event</code></strong>, which <code>java.desktop</code>
+contains and does not export: the Mac app and its test runs get
+<code>--add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED</code>.</li>
+<li><strong>Left out.</strong> Touchscreens on Windows and Linux desktops, which Java sees as
+a mouse: telling a finger apart needs <code>WM_POINTER</code> or XInput2 in native
+code, and Windows already makes press-and-hold a right click. Pinch and
+rotate on Linux trackpads, and rotate on Windows, which Java never receives.</li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

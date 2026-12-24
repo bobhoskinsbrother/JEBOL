@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Series, searching and bitsets · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Series, searching and bitsets</h1>
+
+<h2 id="finding-11">11. PICK shrugs where POKE refuses</h2>
+
+<p>Given the same out-of-range index, reading has an answer and writing does
+not.</p>
+
+<pre class="language-rebol">print [mold pick [1 2 3] 4]              ; _
+print [mold try [poke b: [1 2 3] 4 9]]   ; error out-of-range</pre>
+
+<p><code>at</code> is a third answer again: it clamps, so <code>at [1 2 3] 4</code> is the empty
+tail. Three natives, the same bad number, three behaviours. Each is right
+for what it is being asked and none of it is guessable.</p>
+
+<h2 id="finding-12">12. SELECT's record width only says where to look</h2>
+
+<p>The value SELECT answers is always the one straight after the match,
+whatever <code>/skip</code> is set to. The width decides only which positions are
+candidates.</p>
+
+<pre class="language-rebol">print [mold select/skip [1 2 3 4 5 6] 4 3]   ; 5, not 6
+print [mold select/skip [1 2 3 4 5 6] 5 2]   ; 6
+print [mold select [1 2 3 4 5 6] 2]          ; 3</pre>
+
+<p>Reading it as "the last field of the matched record" agrees at a width of
+two and disagrees at every other width. Two is the only width most code
+uses.</p>
+
+<p><code>find/skip</code> refuses a width below one, but <code>find/reverse/skip</code> accepts a
+negative one and answers none for zero. A search already heading for the
+head is not contradicted by a negative width.</p>
+
+<h2 id="finding-13">13. ++ answers the old value, and works on positions</h2>
+
+<pre class="language-rebol">a: 1
+print mold reduce [++ a a]     ; [1 2]
+
+s: [1 2 3]
+print mold reduce [++ s s]     ; [[1 2 3] [2 3]]</pre>
+
+<p>It answers what the word held <em>before</em> the change. On a series it steps
+the position rather than the contents, so one operation covers counting
+and walking - which follows from a position being an ordinary value.</p>
+
+<h2 id="finding-23">23. COPY on a bitset carries the bits and drops the "not"</h2>
+
+<p>A complemented set means everything its bits do <em>not</em> name. Copy one and the
+complement is gone, so the copy means the exact opposite of the original:</p>
+
+<pre class="language-rebol">b: complement charset "a"
+probe b                  ; #(bitset! not #{...40})
+probe copy b             ; #(bitset! #{...40})  -- the "not" is gone
+probe find b #"a"        ; false
+probe find copy b #"a"   ; true</pre>
+
+<p>The copy arm in <code>t-bitset.c</code> is one line, <code>VAL_SERIES(value) = Copy_Series_Value(value)</code>, and a fresh series carries no flag. Two arms above
+it, COMPLEMENT sets <code>BITS_NOT(ser)</code> by hand because it has to; the copy arm
+never does. <code>make bitset! &lt;another bitset&gt;</code> is the same line and loses it the
+same way.</p>
+
+<p>This reads as an oversight rather than a decision, and it is what a real
+3.22.1 does either way. It matters more than most oversights because the
+wrong reading is the one that looks right: carrying the flag over is what
+anybody would write, and a script that copies a complemented set then gets
+the opposite answer to every question it asks.</p>
+
+<p>REBOL's own library builds about twenty sets this way, all of them bound to a
+word once when the file loads and then used as parse rules. Dropping the flag
+on copy leaves the whole gate green, so nothing in the library copies one and
+depends on the copy still meaning "everything except". That is presumably why
+nobody has hit it.</p>
+
+<h2 id="finding-25">25. Emptying a series past a second name for it molds differently per type</h2>
+
+<p><code>Mold_Block</code> resets an out-of-range index before writing it, and the C's own
+comment gives the example: <code>a: [1 2] b: tail a clear a mold b</code>. Without the
+reset the mold would be <code>#(path! [] 4)</code> - the fourth of nothing - which LOAD
+cannot read back.</p>
+
+<p>The reset is a line in <code>Mold_Block</code> and text goes nowhere near it, so the same
+emptying done to a string really does mold as <code>#(string! "" 9)</code>. Blocks and
+paths are tidied; strings are not, and the two datatypes disagree in a real
+3.22 exactly as they do in JEBOL.</p>
+
+<h2 id="finding-36">36. A bitset literal in sysobj.reb is a hundred and twenty-eight bits, and the bound is the point</h2>
+
+<p>Every unescaped set in the catalogue is text as sixteen bytes, and that bound
+is what makes percent encoding do its job: a byte the set cannot hold is a byte
+that gets escaped. Building the quoted-printable set to 255 instead sends every
+accented letter into the output as a raw byte - exactly what the encoding exists
+to prevent - and also refuses a colon and a full stop, which Rebol allows.</p>
+
+<h2 id="finding-45">45. FIND's walk, and what a binary is searched for</h2>
+
+<p><code>case A_FIND: case A_SELECT:</code> is one arm in <code>t-block.c</code> and again in
+<code>t-string.c</code>, so the whole search is shared and the two part company only in what
+they do with the answer.</p>
+
+<p>/REVERSE and /LAST both make the step negative. /LAST starts at <code>end - len</code> and
+walks back to the position; /REVERSE starts one <em>before</em> the position and walks
+back to the head, so it is the only search that may answer a place the series has
+already passed. /MATCH breaks out of the loop after the first item, so it asks
+whether the needle is <em>here</em> rather than anywhere ahead. The needle's width is
+computed before the search, because a run of three cannot start in the last two
+places; /ONLY makes any needle one item. A /PART limit is counted from the
+position rather than from the head, so the same range asks for less of a series
+already walked into.</p>
+
+<p><strong>A binary holds bytes and no characters</strong>, so looking for text in one means
+looking for the bytes that spell it. Taking the code point straight - or the
+UTF-16 units of a string - works for ASCII and nothing else:
+<code>find (to binary! "ačb") #"b"</code> works and <code>find (to binary! "ačb") #"č"</code> finds
+nothing at all.</p>
+
+<p>But a char up to 255 is <em>that one byte</em>, not its encoding. <code>find #{00FF} #"^(ff)"</code>
+finds the byte FF and does not go looking for the two bytes UTF-8 would spell it
+with - a binary of arbitrary bytes is the commoner thing to search, and a caller
+writing a char that fits in a byte means the byte. Only above 255, where no single
+byte will do, does the encoding come into it.</p>
+
+<h2 id="finding-47">47. SORT's comparator is handed its arguments backwards, and the sort cannot be the JVM's</h2>
+
+<p><strong>The two values go in the other way round.</strong> <code>Compare_Call</code> hands the comparator
+asking about the pair (first, second) the pair (second, first), so a comparator
+text <code>[a &gt; b]</code> counts <em>down</em>.</p>
+
+<p><strong>The answer starts at -1 and stays there</strong> unless the comparator gave a true logic
+or a number at or above zero. So false means "the one on the left comes first"
+rather than "these two are equal", and only a numeric zero is a tie. That is what
+makes a plain strict predicate stable: two equal items answer false, which says
+leave the pair as it is.</p>
+
+<p><strong><code>stable_sort</code> has to be text out rather than handed to the JVM.</strong> The JVM's
+sort is stable for a comparator that behaves like one, and a REBOL comparator need
+not: a plain predicate such as <code>[a &lt; b]</code> answers "left first" for a pair either way
+round, which is a contradiction as far as a sort is concerned. The C's merge takes
+from the left run whenever the comparison is at or below zero, so a contradiction
+of that shape leaves the order alone. TimSort reads the same contradiction as a
+descending run and turns it round. The whole difference shows up as records with
+equal keys coming back shuffled - not obviously a defect until something sorts
+twice to order by two keys.</p>
+
+<p><strong>The C lends the same two blocks to every comparison and locks them</strong>, because a
+comparator that grew one would corrupt the next call. JEBOL builds a fresh block
+each time and still locks it, so a comparator text against a real R3 fails here
+the same way rather than quietly working.</p>
+
+<p>A whole record is lent in the shape the C lends it: a binary series lends a binary,
+a string a string, anything else a block - so a comparator asking <code>binary? x</code> of a
+sorted binary sees a binary and not a block of byte numbers. Without /ALL a record
+is ordered by its first element alone, so <code>sort/skip [4 3 4 1] 2</code> leaves both
+records where they were. An integer /compare names a <em>column</em> rather than being a
+function, and a block names several to try in turn; without /skip there are no
+records, so a column number means nothing and saying so beats picking one.</p>
+
+<p>A line-break mark belongs to the value it precedes, so a sorted block is laid out
+the way its values were rather than the way its positions were. Which record came
+from where is read off the list objects themselves - sorting reorders them and does
+not replace them - because two equal records hold equal values and cannot be told
+apart by what they hold.</p>
+
+<h2 id="finding-48">48. FIND/ANY has two wildcards and /WITH renames them one at a time</h2>
+
+<p><code>c_some</code> and <code>c_one</code> in <code>Find_Str_Str_Any</code>: the first stands for any run of
+characters including none, the second for exactly one, and /ANY is what turns them
+on at all. /WITH names them itself - the only way to search for a needle holding a
+star of its own, because renaming the run character leaves the star an ordinary
+letter again. The C reads the first character as the run one and the second as the
+single one, each behind its own bounds check, so a one-character /WITH renames the
+star and leaves the question mark standing, and an empty one changes nothing.</p>
+
+<p>A wildcard match may not run past where the search stops - <code>while (n &lt; len &amp;&amp; pos &lt; tail)</code> -
+and a star at the end of the pattern takes exactly as far as it:
+<code>pos = (skip &gt; 0) ? tail : start;</code>. A plain needle is bounded by its own length
+instead, so that one may run past the range and still match. A star tries its
+shortest length first, so the end reported is the earliest that works - and the end
+has to be reported separately, because /tail cannot land a fixed distance along the
+way it can for a plain needle.</p>
+
+<p><strong>/SAME is identity, not equality.</strong> <code>Compare_Values(value, val, 3)</code>, where 3 is
+"same (identical bits)" by the C's own comment. Two objects holding the same fields
+are equal and are not the same object, so /SAME finds the one that was handed in
+and not the copy beside it. On numbers the two part company by datatype: <code>1.0</code>
+equals <code>1</code> and is not the same as it, so in <code>[1.0 3 1 3 1.0 2.0 1 2]</code> a loose search
+for <code>[1 2]</code> finds the decimals at position five and a same search finds the integers
+at seven.</p>
+
+<h2 id="finding-49">49. A bitset spec says more than a list of characters, and MAKE reads a number differently from APPEND</h2>
+
+<p><strong>The word NOT at the head of a block complements the set</strong>, and a binary inside
+the block supplies the octets whole rather than naming code points one at a time.
+Rebol's own JSON codec uses both at once:
+<code>to bitset! [not #{FFFFFFFF2000000000000008}]</code> is every character except the
+control codes, the double quote and the backslash. Drop either and that set comes
+out empty, so every character of a string is escaped as a code point.</p>
+
+<p><code>Set_Bits</code> walks the block turning bits on as it goes, so <strong>every spec adds to what
+came before</strong> rather than replacing it: <code>[1 - 3 #{80}]</code> is the range and the byte
+together. Five shapes are understood - a char or a number names one bit, a dash
+between two of them names the run, a string names one bit per character, a binary
+supplies octets whole, and the word <code>bits</code> in front of a binary says the same thing
+out loud. Anything else is an invalid argument, which is what makes a <em>trailing</em>
+<code>not</code> an error: the word only means the complement at the head.</p>
+
+<p>A run's far end has to be the same kind as its opening. The C asks twice, each time
+about one type, and either failing is <code>Trap_Arg</code> - so <code>[#"a" - 5]</code> is an invalid
+argument rather than the run from <code>a</code> to five, and a dash with nothing after it is
+the same error against the end of the block.</p>
+
+<p><strong>One arm differs between MAKE and APPEND, and only one.</strong> A number given to
+<code>make bitset!</code> asks for <em>room</em> - <code>make bitset! 8</code> is eight bits of nothing - while
+the same number given to <code>append</code> names the bit to turn on. <code>Make_Bitset</code> sizes and
+stops; the C says so in as many words, "nothing more to do". Reading both through
+one helper makes <code>alter bs 1</code> report that it added a bit and leave the set exactly
+as it was.</p>
+
+<p><strong>PICK and FIND on a bitset share one arm and take five shapes.</strong> A char and an
+integer each name one code point - which is why <code>pick charset "a" 97</code> is true. A
+string or a binary asks about every character in it. A block asks about every one it
+names, ranges included, read by the same walk that builds a set. All must be held
+unless /ANY was given. Answering only a char leaves every other form quietly false,
+which reads as "the set does not hold it" rather than as a question never asked.</p>
+
+<p>A char FIND matches either case unless /CASE was given, and a <em>number</em> naming the
+same code point never does - <code>IS_CHAR(arg) &amp;&amp; action == A_FIND &amp;&amp; !D_REF(ARG_FIND_CASE)</code>
+spells out all three conditions at once. So <code>find charset [#"A"] #"a"</code> is true and
+<code>find charset [#"A"] 97</code> is false.</p>
+
+<h2 id="finding-51">51. A binary offered to a vector is truncated, not refused</h2>
+
+<p><code>src_len /= bpv; if (src_len == 0) Trap1(RE_INVALID_DATA, src_val);</code>. The source
+length becomes a count of whole numbers and the remainder goes with it, so three
+bytes offered to a vector of sixteen-bit numbers give one number and drop the odd
+byte - no failure and no warning. Only a run too short to spell a single number is
+refused, and the failure hands back the binary itself so a caller catching it can
+see what was offered. "The binary must divide evenly" is the reading a careful
+implementation arrives at, and it is not what the C does.</p>
+
+<p>/PART counts what the <em>source</em> offers, and for a binary it counts bytes rather than
+elements: <code>append/part v #{0304} 1</code> takes one byte, which is one number in an
+<code>int8!</code> vector and not enough for one in an <code>int16!</code>. CHANGE is the exception - its
+/PART counts what to remove from the <em>target</em>, which the C makes in a single line:
+<code>Partial1((action == A_CHANGE) ? value : arg, ...)</code>.</p>
+
+<p>A count that is not a series takes no limit at all - the C's last branch writes one
+value and never looks at the length - so <code>append/part v 3 0</code> still adds the 3. A
+negative count reaches back from where the source stands, and the refusal then names
+the binary at the position it was moved to.</p>
+
+<h2 id="finding-54">54. Three walks that must go forwards, and one that must count code points</h2>
+
+<p><strong>REMOVE-EACH walks forwards.</strong> Walking backwards so that removing an item cannot
+disturb the indexes still to come works for the removing and is wrong for
+everything else, because the body runs in that order too. Rebol's own test appends
+each character to a string as it goes and then checks what it collected - walked
+backwards, the answer comes back reversed, and nothing about REMOVE-EACH says it
+would. Deciding first and rewriting afterwards keeps the walk forwards and the
+indexes still.</p>
+
+<p><strong>REVERSE on a string turns characters round, not Java's sixteen-bit units.</strong>
+Reversing by those splits anything above the basic plane into its two halves and
+puts them back the wrong way round, which is not a character at all.</p>
+
+<p><strong>RANDOM's shuffle is Rebol's, not the JVM's.</strong> Both are Fisher-Yates and they are
+not the same shuffle: Rebol walks down from the end taking <code>Random_Int % n</code> each
+time, and <code>Collections.shuffle</code> draws differently and consumes a different number
+of values. With the generator matching, this is the other half of making
+<code>random/seed 1</code> reproduce Rebol's own answers. A string is shuffled <em>in place</em> like
+a block - building a new one leaves the caller's string untouched, which is the
+whole point, and skips the refusal a protected string is owed.</p>
+
+<p><strong>A /PART limit may be a number or a position</strong>, and a position means "up to here".
+Reading only the number turns <code>insert/part output a b</code> into an insert of everything
+from <code>a</code> onwards - which is how REWORD over a binary came to answer its whole
+template with the substitutions appended.</p>
+
+<p>A position stranded past the tail is brought back to the tail before every series
+action - <code>if (index &gt; tail) VAL_INDEX(value) = index = tail;</code> - so a change or an
+insert there appends instead of failing.</p>
+
+<h2 id="finding-55">55. COPY's /TYPES and /DEEP are two questions, not one</h2>
+
+<p><code>if (deep) types |= CP_DEEP | (types_given ? types : TS_DEEP_COPIED);</code>. /TYPES says
+which datatypes are <em>duplicated rather than shared</em>; /DEEP says whether to go on
+doing it inside whatever was duplicated. Asking for types alone reaches one level
+down and no further.</p>
+
+<p>So <code>copy/types m string!</code> gives a map whose strings are its own and whose nested
+map is still shared - and every string inside that nested map is untouched, because
+the map was not copied and there was nothing to go into. <code>copy/types m object!</code>
+gives a new object holding the <em>original</em> inner object; <code>copy/deep/types m object!</code>
+gives both new. A plain COPY names no datatypes at all, which is how it stays
+shallow without a separate branch saying so.</p>
+
+<p><strong>Naming any set replaces the standard one rather than adding to it</strong> - that is the
+whole point of the refinement: <code>copy/deep/types b string!</code> reaches every level and
+copies only the strings it finds.</p>
+
+<p>The standard set is <code>TS_DEEP_COPIED</code>: every series and a map, less the four the C
+names as not copied - <code>TYPESET(REB_IMAGE) | TYPESET(REB_VECTOR) | TYPESET(REB_TASK) | TYPESET(REB_PORT)</code>.
+An image is shared because copying one is expensive, and a port because two ports
+on one connection would be two ways to close it.</p>
+
+<h2 id="finding-56">56. TAIL? and PARSE each have a text-out typeset, and both lists matter</h2>
+
+<p><code>tail?</code> admits <code>series [series! gob! port! bitset! typeset! map!]</code>. NONE and OBJECT
+are deliberately absent: EMPTY? is <em>the same action</em> under a wider spec -
+<code>mezz-series.reb</code> writes <code>make :tail? [...]</code> - so the shared body answers for an
+object while the list turns one away at the word TAIL? itself.</p>
+
+<p>PARSE's <code>series!</code> is narrower still. A map, a bitset and a typeset all carry
+contents and hold a position, and none of them is parseable. A real 3.22.5 answers
+<code>make typeset! [binary! string! file! email! ref! url! tag! image! vector! block! paren! path! set-path! get-path! lit-path! hash!]</code>.
+Declaring PARSE's input with no typeset at all lets <code>parse 1 [end]</code> run and answer
+false - and a rule that never matched and a value that could not be matched are
+different facts.</p>
+
+<p><strong>A /SKIP record width below one is <code>out-of-range</code>, not clamped.</strong> Clamping turns
+<code>union/skip [2 1] [2 1] -2</code> into an ordinary call over single items, so a caller who
+worked the number out wrongly is told nothing.</p>
+
+<p><strong>REMOVE-EACH over a map halves its count</strong> - <code>SET_INTEGER(DS_RETURN, IS_MAP(value) ? index / 2 : index);</code> -
+for the same reason APPEND/PART is halved. The keys are gathered before any are
+taken out, because removing while walking reads a map that is changing underneath
+and the result would depend on where in its storage each key happened to sit.</p>
+
+<h2 id="finding-60">60. PICK is not always a question about a position</h2>
+
+<p>Four datatypes read PICK as a question about a <em>field</em>, each in its own dispatcher.
+A <strong>bitset</strong> asks whether it holds the value - <code>case A_PICK: case A_FIND:</code> share one
+arm. A <strong>map</strong> asks what a key holds, and the C comments the case "same as SELECT
+for MAP! datatype". A <strong>date</strong> and a <strong>time</strong> send it to <code>Pick_Path</code>, the same field
+selection a path does - so <code>pick 1-Jan-2000 'year</code> and <code>1-Jan-2000/year</code> are one
+question, and a time's seconds turn decimal once there is a fraction.</p>
+
+<p>A position given to POKE goes through <code>Get_Num_Arg</code>: an integer, a decimal it
+truncates, or a none it reads as zero. Anything else is <code>invalid-arg</code> - the error a
+caller gets for <code>poke gob 'offset 1x1</code>.</p>
+
+<h2 id="finding-63">63. Set operations keep their order, and DIFFERENCE on typesets is symmetric</h2>
+
+<p>The set operations keep the order they found things in rather than sorting, because
+a block is ordered and the answer should be too. The answer keeps the datatype of
+the first argument, so a set operation on two files answers a file, and characters
+are compared without regard to case unless /CASE was asked for.</p>
+
+<p>A map's members are its keys - <code>set1 [block! string! bitset! typeset! map!]</code> - so
+the pairs come back with the keys the operation kept.</p>
+
+<p><strong>On typesets, DIFFERENCE is the symmetric one</strong> (<code>^=</code>): it keeps what is in one set
+or the other but not both. EXCLUDE is the asymmetric one (<code>&amp;= ~</code>). The two agree
+whenever the second set is contained in the first, which is why a test text with
+either passes and the distinction stays hidden.</p>
+
+<p><strong>A binary is not a set operand.</strong> Leaving it in the declaration lets one through to
+a body that casts to a block, so <code>difference #{01} #{02}</code> comes out of the
+interpreter as a Java class-cast rather than an error a script can catch. The
+declaration decides that, not the body.</p>
+
+<p><strong>Complementing a typeset covers every datatype the build knows</strong>, not only the ones
+mentioned so far - <code>VAL_TYPESET(val) = ~VAL_TYPESET(val)</code> is one line. So
+<code>find complement make typeset! [block!] integer!</code> is true.</p>
+
+<p>With /SKIP, <strong>the first field decides whether two records are the same one</strong> and the
+rest are carried along: <code>union/skip [1 2 1 3] [1 2] 2</code> is <code>[1 2]</code>, because <code>[1 3]</code>
+has a key already kept. Comparing whole records instead keeps both, which is the
+answer for a plain UNION and not for this one. A short record at the end is kept
+rather than dropped.</p>
+
+<h2 id="finding-94">94. /PART takes a position and it must be into the same series</h2>
+
+<p><code>Partial1</code> decides it in three lines, and the last one is why the source has to be
+passed in:</p>
+
+<pre>if (is_ser &amp;&amp; VAL_TYPE(sval) == VAL_TYPE(lval) &amp;&amp; VAL_SERIES(sval) == VAL_SERIES(lval))
+    len = (REBINT)VAL_INDEX(lval) - (REBINT)VAL_INDEX(sval);
+else
+    Trap1(RE_INVALID_PART, lval);</pre>
+
+<p>A position into some other series names no length at all and is refused rather than
+guessed at. Rebol's own JSON codec copies a matched run this way -
+<code>mark1: some normal-chars mark2: (append/part output mark1 mark2)</code> - so refusing a
+string where a count was declared stops TO-JSON on every string it is given.</p>
+
+<p><strong>A negative count reaches back from the position</strong>, so <code>remove/part tail s -2</code> takes
+the last two characters and <code>uppercase/part tail s -2</code> raises them. The count is still
+how many; only the direction changed, and the run is clipped at the head. From the
+tail there is nothing ahead, so counting forward answers nothing at all.</p>
+
+<p><strong>The count sits at a different place in each native's argument list</strong> - APPEND takes
+a value before it and REMOVE does not - so the caller says where rather than the
+helper guessing.</p>
+
+<p><strong>A /PART on a series is counted in the series' own units</strong>, so a string is bounded in
+<em>characters</em> and the UTF-8 encoding happens afterwards. Bounding the bytes instead
+takes too little wherever a character needs more than one - eight characters of Czech
+are ten bytes - and a count landing mid-character encodes a lead byte with nothing
+following. Rebol's own MIME header encoder cuts its input into runs of seventeen
+characters for the line limit and loses the last letter of every accented subject line.</p>
+
+<p><strong>A map's /PART counts pairs</strong>, and the halving is one line:
+<code>len &gt;&gt;= 1; // part must be number of key/value pairs</code>. So a /PART of one asks for
+half a pair and gets nothing, and a /PART of three adds as much as a /PART of two. An
+odd count loses its last value for the same reason the loop drops a trailing key:
+<code>NOT_END(val) &amp;&amp; NOT_END(val+1)</code> needs both halves before it will take a step.</p>
+
+<p><strong>A protected map refuses a call before anyone looks at what it was adding.</strong> The C
+says why on the line above: "Check must be in this order (to avoid checking a
+non-series value)".</p>
+
+<h2 id="finding-123">123. A path index counts back from the position, and there is no nought</h2>
+
+<p>A series carries a position and a negative index counts back from <em>it</em>:
+<code>s: tail "ab"</code> makes <code>s/-1</code> the last character and <code>s/-2</code> the one before. Counting runs
+...-2, -1, 1, 2... so the negative side is one shorter than it looks. PICK does this
+too, and a path that does not makes <code>pick s -2</code> and <code>s/-2</code> disagree about the same
+series - with the path being the form a caller reaches for first.</p>
+
+<p><strong>Two path failures live one line apart and say different things.</strong> A value whose
+datatype <em>can</em> be selected from, asked for a part it has not got, is <code>invalid-path</code> -
+the path was a fair question and the answer is no. A value whose datatype has <strong>no</strong>
+parts - a number, a word, a logic - is <code>bad-path-type</code>, because the question could
+never have had an answer. Which datatypes those are is the Path column of <code>types.reb</code>,
+where a dash means no handler at all; answering invalid-path for both makes <code>1/1</code>
+report a missing part of an integer rather than that an integer has no parts.</p>
+
+<p><strong>A map goes the series way, not the object way</strong>: a key it has not got gives none,
+where a name an object does not have raises. A map is asked about keys it may not
+have, which is the whole difference.</p>
+
+<p><strong>Storing under a key of none stores nothing, and the caller is not told.</strong> Two lines
+of the C, one in each layer: <code>if (IS_NONE(pvs-&gt;select)) return PE_NONE;</code> in the path
+handler and <code>if (IS_NONE(key)) return NOT_FOUND;</code> in the lookup underneath. <code>PE_NONE</code>
+is also what a read of a missing key answers, and nothing downstream looks at whether
+the write happened - so the only evidence is that the map is the length it was.</p>
+
+<p><strong>Writing a pair's half refuses twice, both <code>bad-path-set</code>.</strong> The segment has to be a
+half rather than the derived AREA, and the value has to be an integer or a decimal -
+so a pair cannot be text into a pair's half. <code>bad-path-set</code> rather than
+<code>invalid-path</code>, because the path is fine and the write is not.</p>
+
+<p><strong><code>s/field/2: other</code> on an array of structs has to copy bytes.</strong> Reading such a field
+gives a block, because no vector holds structs, and replacing a slot would leave the
+parent unchanged while appearing to have worked. <code>PD_Struct</code> does it in its
+<code>STRUCT_TYPE_STRUCT</code> arm, where it can see both that the block came from a struct field
+and that a struct is being text.</p>
+
+<p><strong>An object, a module, an error and a port share one path handler</strong> in
+<code>boot/types.reb</code>, so all four read and write their fields the same way.</p>
+
+<h2 id="finding-126">126. A path segment on a file or a string joins rather than selects</h2>
+
+<p>The Path column of <code>boot/types.reb</code> names a handler of their own for exactly two
+datatypes: <code>file</code> for a file and a URL, and <code>*</code> - the string typeclass - for a string,
+an email and a tag.</p>
+
+<p><code>PD_File</code> puts a slash in between unless the left side already ends with one, and an
+empty left side gets one too, so joining onto nothing gives a <strong>rooted</strong> path. One
+leading slash or backslash on the segment is dropped, which keeps a double slash out of
+the middle. The answer takes its datatype from the left, so a URL stays a URL. A
+segment that is not text is <strong>molded</strong>, so a number joins as its digits and a word as
+its spelling - which is why <code>%a/length</code> is a file named length: a file has no path form
+that asks about its own text.</p>
+
+<p><strong>Only an email answers <code>/user</code> and <code>/host</code></strong> - <code>if (!IS_EMAIL(pvs-&gt;value)) return PE_BAD_SELECT;</code>.
+A host half that is not there answers none; a user half that is not there is the whole
+string. Writing one rewrites the storage <strong>in place</strong>, so every other name for the same
+address sees the new one - and setting the host of an address with no <code>@</code> adds one,
+which is how <code>e/host: %rebol.tech</code> turns a bare word into an address.</p>
+
+<p><strong>A padded field is measured in terminal columns, not codepoints.</strong> An East Asian wide
+character takes two and a combining mark takes none, which is what makes a field line
+up when the text is not Latin.</p>
+
+<h2 id="finding-171">171. A path segment on a block can be a name, and the answer is the item after it</h2>
+
+<p><code>PD_Block</code> in <code>t-block.c</code>. Three kinds of selector meaning three different things. <strong>A number
+is a position. A word is a name to look up, and the answer is the item <em>after</em> the word</strong> - so
+<code>[a 1 b 2]/a</code> is 1, which makes a block a usable lookup table without being a map or an object.
+Anything else is searched for by value, and again the answer is the item after it.</p>
+
+<p><strong>The word form is the one worth knowing.</strong> Rebol's own code leans on it constantly - a block
+of settings read as <code>defs/types</code> - and a path that refuses it stops <code>prot-mysql.reb</code> and
+Rebol's own URL parser.</p>
+
+<p><strong>A read answers none for anything it cannot find and only a write refuses.</strong>
+<code>if (n &lt; 0 || (REBCNT)n &gt;= VAL_TAIL(pvs-&gt;value)) { if (pvs-&gt;setval) return PE_BAD_SELECT; return PE_NONE; }</code></p>
+
+<ul>
+<li>one line covering a position past the tail, a name the block has not got, and a name sitting
+at the tail with no value after it.</li>
+</ul>
+<p><strong>Position zero is the exception, and it quietly does nothing.</strong>
+<code>if (i == 0) return PE_NONE; // like in case: path/0</code> comes <em>before</em> the write check, so a
+write through position zero is not refused the way a write through a missing name is. Nothing
+downstream looks at whether it happened, so the only evidence is that the block is as it was.</p>
+
+<p><strong>The search starts where the block is rather than at its head</strong>, so a block stepped past its
+first pair finds the second: <code>Find_Word</code> and <code>Find_Block_Simple</code> both take the index as their
+starting point.</p>
+
+<h2 id="finding-175">175. A bitset's complement is a flag, and a line break is a property of a position</h2>
+
+<p><strong>A complemented bitset keeps a flag rather than flipping every bit.</strong> Flipping them gives a
+set that answers the same questions and molds as a wall of FF, and loses the fact that a caller
+asked for a complement - which COMPLEMENT? has to answer and MOLD has to print.</p>
+
+<p><strong>A bitset is protected the way a series is.</strong> <code>IS_BITSET(value)</code> sits in the same line of
+<code>Protect_Value</code> as the series, and every mutation asks first.</p>
+
+<p><strong>A line break is a property of a position rather than a value in the block</strong>, which is why
+NEW-LINE and NEW-LINE? are natives of their own rather than something you could write by
+inserting a value. It survives MOLD and is what makes a molded block keep its shape.</p>
+
+<p><strong>Protection belongs to the storage, not the value.</strong> Two series values sharing storage are two
+views of one thing and cannot disagree about whether it can change: PROTECT of either protects
+both, which is what makes protection worth anything.</p>
+
+<p><strong><code>29-Feb-2001</code> is <code>invalid</code> rather than a date.</strong> <code>Month_Length</code> in <code>t-date.c</code>, leap rule
+included - checking the day against a flat 31 accepts it.</p>
+
+<p><strong>A year below 1000 is text four digits wide</strong>: <code>1-Feb-0003</code> rather than <code>1-Feb-3</code>. The
+padding is not decoration - a molded date has to read back as the same date, and <code>1-Feb-3</code>
+reads back as 2003, because a year of one or two digits is the shorthand form.</p>
+
+<p><strong>A money's significand is capped at ten to the 26th</strong> (what eighty-seven bits will hold) and
+<strong>its exponent is a signed byte</strong>, so it runs from -128 to 127.</p>
+
+<h2 id="finding-195">195. FIRST+ moves the word, not the series, and a CSV encoder is where the difference shows</h2>
+
+<p><strong><code>first+</code> takes a word rather than a value</strong> -- <code>first+: native ['word [word!]]</code>
+-- and the C changes the index held in the variable, leaving the series behind
+it untouched:</p>
+
+<pre>*D_ARG(1) = *value;
+index = VAL_INDEX(value);
+if (index &lt; tail) VAL_INDEX(value) += ...;
+return Do_Ordinal(ds, 1);</pre>
+
+<p>So the answer is the first item of the position the word named a moment ago,
+and the word now names one position further along. At the tail there is nothing
+to answer and nowhere to go: the guard is <code>if (index &lt; tail)</code>, and FIRST asks
+the ordinary question and gets none.</p>
+
+<p><strong>Removing the item instead reads identically at the call site.</strong> Both answer
+the first item; both leave the word naming a series with one fewer item in
+front of it. The difference is the <em>head</em>, and only a caller who kept a name
+for the series ever looks there. Rebol's own CSV encoder is such a caller:</p>
+
+<pre>output: make block! 2 * length? data
+unless empty? data [append output format-field first+ data]
+foreach x data [append append output delimiter format-field :x]</pre>
+
+<p>With a FIRST+ that removes, <code>to-csv ["x x"]</code> empties the caller's block and
+answers the right string, so the only thing that notices is the assertion right
+after it -- which Rebol's suite writes, with the comment "we need to make sure
+original was not modified" beside it.</p>
+
+<h2 id="finding-199">199. POKE on a bitset answers the set, and on everything else the value</h2>
+
+<p>The arm sets the bits and leaves the switch -- <code>if (Set_Bits(...)) break;</code> --
+so the function answers its first argument rather than its third. Every other
+POKE reaches the line that answers the value text.</p>
+
+<p>It reads as an inconsistency and it is the only answer available. A bitset has
+no slot to have text a value into: what went in was a request to turn bits
+on or off, and a character, a string, a block or a range may say so in one
+call. There is no "the value at that position" to hand back.</p>
+
+<h2 id="finding-201">201. LAST takes a series, a tuple or a gob, and the typeset is where the error comes from</h2>
+
+<p><code>value [series! tuple! gob!]</code>, so <code>last 1.2.3</code> is 3 and <code>last 1.2.3.0</code> is the
+nought that was text rather than one of the zeros a shorter tuple is padded
+with.</p>
+
+<p>What the typeset buys is the shape of the refusal. Anything else fails the
+declaration and reports expect-arg naming the function, the <em>parameter</em> and the
+datatype; refusing inside the body reports cannot-use, which names the function
+and the value and leaves ARG2 none. A script reading <code>e/arg2</code> to find out which
+argument it got wrong gets nothing from the second shape, and Rebol's own
+error-test asks exactly that of <code>last :some-function</code>.</p>
+
+<h2 id="finding-234">234. A line mark is in the cell, and LOAD swallows the line feed after a header</h2>
+
+<p>Where the reader puts a mark is <code>EveryBlockRecordsWhichOfItsValuesStartedALine</code>
+in <code>spec/load.allium</code>. This is what happens to it afterwards.</p>
+
+<p>The mark is a flag in the value's own cell, so it travels with the value.
+INSERT pushes it along, REMOVE takes it out with the value, and TRIM
+(<code>Trim_Block</code>, <code>s-trim.c:347</code>) copies whole cells, so what is kept keeps its
+mark. And because every copy of a cell copies the flag, a value read out of a
+block keeps its mark through a variable, an argument, a function's result and
+COPY, and lands marked wherever it is put; POKE and CHANGE over a marked
+position put the new cell's flag there. <code>src/testFixtures/resources/line-marks/</code>
+records 69 such moves off <code>./r3-head</code>. JEBOL keeps the marks by position in
+<code>BlockStorage</code> and stores a marked copy of the value at each marked position,
+which <code>LineMarks</code> remembers, so a value read out is a marked value and putting
+it anywhere marks its new position. Datatypes, functions, maps and bitsets are
+compared by identity and are not copied, so their marks stay where they are and
+do not travel.</p>
+
+<p><strong>A script's first value is never marked by the line its header ends on.</strong>
+<code>load-header</code> steps over one CR and one LF after the header
+(<code>sys-load.reb:253-262</code>) before the body is read, so <code>load "Rebol []^/a^/b"</code>
+is <code>[a^/b]</code>, with <code>a</code> unmarked. A blank line under the header does mark it.
+<code>load/header</code> puts the header object in front with INSERT, so the marks stay
+on <code>a</code> and <code>b</code>. <code>LineMarksTravelWithTheirValuesFromTheSourceTest</code> pins all of
+it, and <code>./r3-head</code> answers each of its cases alike.</p>
+
+<h2 id="finding-242">242. A negative REVERSE/PART of a tuple reverses the whole tuple</h2>
+
+<p><code>T_Tuple</code>'s <code>A_REVERSE</code> (<code>t-tuple.c</code>) guards the count with <code>if (len &lt; 0) Trap_Range(...)</code>, but <code>len</code> is a <code>REBCNT</code>, so the test never fires: a negative
+count becomes a huge one, <code>MIN</code> cuts it to the tuple's length, and
+<code>reverse/part 1.2.3 -1</code> is <code>3.2.1</code>. Rebol's own suite only checks a positive
+count (<code>tuple-test.r3</code>, <code>reverse/part 1.2.3.4.5 3</code>). JEBOL compares the count
+unsigned as the C does. <code>AnErrorsArgumentsAreValuesFromTheSourceTest</code>.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What JEBOL is, and what it is built on · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>What JEBOL is, and what it is built on</h1>
+
+<h2 id="decision-0">0. Why this exists</h2>
+
+<p>To write REBOL against the JVM's libraries, and to run it in an ordinary
+web production environment while doing so: an ordinary jar on any JDK,
+deployed down the pipeline that already exists, watched with the tools
+the operations team already has, in the containers everything else
+already runs in.</p>
+
+<p><strong>Interoperability is the point.</strong> REBOL against a Java postgres driver,
+and the rest of the ecosystem behind it, instead of reimplementing each
+of them again in a language whose own library is small and whose
+maintained ports are few. A language on the JVM that cannot reach the
+JVM's libraries is a language that has to build everything twice.</p>
+
+<p>And REBOL is an unusually easy language to write dialects in, because a
+dialect is a block interpreted by a function rather than a grammar and a
+generator. That makes a light translation from an allium spec to a
+dialect worth aiming at, which is a thing this project wants and no
+other REBOL runtime is placed to give it.</p>
+
+<p>This matters because it decides arguments that otherwise go in circles:</p>
+
+<ul>
+<li><strong>It settles the workload question.</strong> A web production environment
+means many short, request-scoped scripts rather than a few long ones.
+Warmup dominates and per-instance cost is the number that matters, so
+an interpreter wins and a compiler would never amortise.</li>
+<li><strong>It is the real case against Truffle</strong>, and a better one than the
+argument first made here about runtime distribution, which has since
+expired: Truffle languages have been ordinary Maven artifacts on a
+standard JDK since 23.1. The objection that survives is operational.
+A polyglot context is a heavyweight thing to hold per request, and what
+a profiler shows you is the framework's frames rather than yours.</li>
+<li><strong>Embedding and interop are still two things</strong>, and both are wanted.
+Embedding is a Java application creating an interpreter, running a
+script and getting a value back, under a time and memory bound it sets.
+Interop is REBOL code calling Java. Keeping them apart is how the bounds
+stay meaningful; it is no longer a claim that one of them is optional.</li>
+</ul>
+<p><strong>Corrected.</strong> This entry used to say the opposite: that interoperability
+was <em>not</em> the point, that building a whole REBOL implementation so REBOL
+could call Java would be a poor trade, and that two-way interop was in
+scope only because it is useful once you are here. It is the reason for
+coming.</p>
+
+<p>The rest of the entry survived the reversal unchanged, which is worth
+noticing: the workload argument and the Truffle argument never depended
+on the interop question, and decision <a href="java-and-extensions.html#decision-6">6</a> had already reached the opposite
+conclusion by a different route -- "a language on the JVM that cannot
+reach the JVM's libraries is a language that has to reimplement them".
+Two entries in one file disagreeing for months, and neither one wrong on
+its own terms.</p>
+
+<h2 id="decision-1">1. Target R3-Alpha, not REBOL 2 or Red</h2>
+
+<p>Unicode strings natively, which suits the JVM, and it is the version with
+the most surviving reference material.</p>
+
+<p>Rules out matching REBOL 2 output where the two differ.</p>
+
+<p><strong>Corrected.</strong> This entry used to give decimal printing as an example of
+such a difference, claiming R3 molds the shortest form that reads back
+while REBOL 2 gives fifteen digits. That was reasoning, not evidence, and
+it was wrong. Running a real R3 (Oldes 3.22.1, arm64 macOS) shows
+<code>mold 10 / 3</code> giving <code>3.33333333333333</code> and <code>mold 0.1 + 0.2</code> giving <code>0.3</code>.
+The Core guide was right and this repo was wrong for several days.</p>
+
+<p>Worth naming the shape of the mistake, because it was a comfortable one:
+the wrong answer was more interesting than the right one, arrived with a
+JDK probe attached that made it look verified, and the verification was of
+Java rather than of REBOL.</p>
+
+<h2 id="decision-2">2. Gradle, Java 21, no runtime dependencies</h2>
+
+<p><code>./gradlew check</code> runs the spec gate as well as the tests, so the
+specifications are validated by the same command as the code.</p>
+
+<h2 id="decision-104">104. Java 25, not 21</h2>
+
+<p><strong>Back for the desktop, 2026-11-21 (decision <a href="devices.html#decision-78">78</a>): <code>desktop/</code> and the shipped
+jar are 25, for the Foreign Function and Memory API, and every suite runs on
+25; the core, the web, the extensions and Android stay at 21.</strong></p>
+
+<p><strong>Reversed entirely, 2026-11-17 (decision <a href="build-and-tests.html#decision-76">76</a>): every JVM the build uses is
+21.</strong></p>
+
+<p><strong>Reversed for what runs, 2026-11-14 (decision <a href="devices.html#decision-73">73</a>).</strong> Every source set is
+compiled at <code>release 21</code> and the jar runs on any Java from 21; the launcher
+refuses 20 and older. The toolchain stays 25 (decision <a href="build-and-tests.html#decision-55">55</a>). The reason below
+never came to anything: nothing uses <code>java.lang.foreign</code>. Android's ART and
+TeaVM both stop at 21, so holding everything there keeps a newer call from
+creeping into code a phone or a browser runs.</p>
+
+<p>Asked for as "Java 22, for the memory reasons": the Foreign Function and
+Memory API, which <code>struct!</code>, <code>routine!</code> and <code>library!</code> need and which is
+final from 22 onward.</p>
+
+<p>Set to 25 rather than 22 because 22 is not an LTS release and was
+superseded in September 2024, so it has been out of support for nearly two
+years. 25 is the current LTS and carries the same finalised API. One line
+in <code>build.gradle.kts</code> if that judgement is wrong.</p>
+
+<p>Only Java 21 is installed on this machine, so <code>settings.gradle.kts</code> adds
+the foojay toolchain resolver and Gradle downloads what the build asks
+for. Version 0.9.0 of that plugin is incompatible with Gradle 9.6 and
+fails on a missing <code>IBM_SEMERU</code> field; 1.0.0 works. Resolved toolchain is
+25.0.4+7-LTS.</p>
+
+<h2 id="decision-10">10. The target is Rebol 3.22.1, the maintained fork</h2>
+
+<p>The corpus began as claims read from the REBOL/Core User Guide. A guide
+describes an implementation and is not one, so every entry was a belief nobody
+had checked. For a while two scripts checked them by running a real binary, and
+the first sweep found nineteen wrong entries, including nine in PARSE and a pair
+of quoting sigils specified exactly backwards.</p>
+
+<p><strong>That binary and those scripts are gone, on purpose.</strong> A build answers what
+one build of one fork does on one machine; the C says what the language is. Both
+scripts and the binary were deleted, and what replaced them reads Rebol's own
+source instead:</p>
+
+<ul>
+<li><code>scripts/c-surface.py</code> records the C surface -- the datatype table, the
+declared specs of all 224 C functions, and which actions each typeclass
+actually implements -- into <code>src/testFixtures/resources/r3/c-surface.txt</code>.</li>
+<li><code>scripts/c-parity.py</code> compares that against JEBOL's registry.</li>
+<li><code>ActionParityTest</code> multiplies the datatype table by the arms table and calls
+every pair, which is how a missing arm is found at all.</li>
+</ul>
+<p>The corpus entries that were confirmed against the binary stay as evidence. They
+are not authority, and a new entry is traced to a line of C.</p>
+
+<p><strong>Which REBOL.</strong> This said R3-Alpha for most of the project, and briefly
+said so in writing here, before the dates settled it: <code>rebolsource/r3</code>
+last had a commit in <strong>July 2015</strong>, while <code>Oldes/Rebol3</code> is worked on
+weekly. A target nobody maintains is a target whose bugs are permanent and
+whose binary will not build on a current machine, which we had already hit
+once. So the target is Rebol 3.22.1, pinned to that version so a new
+release cannot silently redefine what correct means.</p>
+
+<p>The two agree almost everywhere. Across nineteen checked divergences from
+the documentation, exactly one was a real difference between the fork and
+R3-Alpha: PARSE used to take a string, character or NONE as delimiters and
+return the pieces, with <code>/all</code> to hold whitespace out of that set. 3.22.1
+removed both and <code>split</code> does that job now. Following the fork is also the
+better design, because one name was doing two unrelated things.</p>
+
+<p>R3-Alpha's source stays useful as a reference for <strong>why</strong>, since it is the
+origin of nearly everything the fork still does. It is not the arbiter of
+<strong>what</strong>.</p>
+
+<p><strong>Read the source. There is nothing else to read.</strong> Boundary analysis against
+a black box means guessing where the boundaries are. <code>to-integer</code> on a
+string fails in three distinguishable ways, and the third was found by
+chance rather than by design. The branches are all in the C, and
+<code>src/boot/errors.reb</code> lists all 158 error ids in one file where JEBOL
+reaches 18. A good deal of REBOL is also text in REBOL, in <code>src/mezz/</code>,
+which reads directly as a specification of what those functions do.</p>
+
+<p>The fork also ships <code>src/tests/units/</code>: 77 files, 3,290 named tests and
+11,899 assertions, text by the people who maintain the implementation.
+That is a far better source of cases than boundaries we invent. Sixty-eight of
+those files are now imported under <code>src/testFixtures/resources/rebol-suite/</code> and run on
+every build as <code>RebolSuiteTest</code>: 10,144 assertions, every one run -- 10,132 by
+every build and 12 by <code>./gradlew networkTests</code>.</p>
+
+<p>The C is a reference, not a thing to translate. Its <code>REBVAL</code> is a tagged
+union, its series are pointer arithmetic, its errors are <code>setjmp</code> and its
+memory is a hand-rolled collector; none of that survives the move to the
+JVM, and a transliteration would carry a C runtime's shape into the
+environment this project exists to run well in.</p>
+
+<p><strong>Port from the C, not from the failure report.</strong> Two ways of working
+were tried and they find different things. Working down the failure
+report finds functions that are present and wrong. Working the porting
+list finds functions that are absent, which usually produce no failure at
+all. Only the second is the goal, and the first is how a port gets
+checked.</p>
+
+<p>The method that works, four steps in order: read the whole C function;
+copy its structure into Java, branch for branch; write the tests by
+reading the C again rather than by reading the port; then run Rebol's own
+suite. Step three is the one that is easy to skip and the one that pays.
+Tests text by reading the port only prove that the port agrees with
+itself.</p>
+
+<p>The C carries rules that no amount of probing will show. Four found in a
+single day, each of which had been implemented plausibly and wrongly:</p>
+
+<ul>
+<li>A tuple keeps a length <strong>and</strong> twelve octets, and the octets past the
+length are zeros rather than absent. That one fact decides why <code>1.2.3</code>
+equals <code>1.2.3.0</code> but is not strictly equal to it, why <code>length?</code> never
+answers below three, and why writing NONE through a path is the only
+way to shorten one. Modelled as a plain list of three to twelve
+segments, none of that is reachable.</li>
+<li>Refinement arguments are read in the order the <strong>path</strong> wrote them, not
+the order the function declares them, so <code>sort/compare/skip s 1 3</code>
+gives 1 to the comparator. <code>Do_Args</code> resequences the specification walk
+to whichever refinement the path names next, under a comment saying so.
+Declared order agrees whenever the two happen to match, which is most
+calls, so the defect hides.</li>
+<li>A refinement text as <code>f/:flag</code> and turned down still takes its
+arguments out of the block and drops them. It has to: the values are
+already text down and something must consume them, or everything
+after the call shifts by one.</li>
+<li>A REBOL comparator handed to SORT need not behave like one. A plain
+predicate such as <code>[a &lt; b]</code> answers false for a pair either way round,
+which is a contradiction as far as a sort is concerned. The C's merge
+takes from the left run whenever the comparison is at or below zero, so
+that contradiction leaves the order alone; TimSort reads it as a
+descending run and reverses it. The merge sort is therefore text out
+rather than handed to the JVM, and the difference shows up only as
+equal keys coming back shuffled.</li>
+</ul>
+<p><strong>Do not write JEBOL's own answer down as R3's.</strong> Three corpus entries
+and one unit test asserted behaviour that R3 does not have, each citing
+JEBOL's own specification as its origin -- exactly what <code>corpus/README.md</code>
+warns against. An entry is worth nothing unless it says where the claim
+came from, and "the implementation does this" is not a source.</p>
+
+<h2 id="decision-3">3. An interpreter, with its own evaluation stack on the heap</h2>
+
+<p>Not a compiler to JVM bytecode, and not GraalVM Truffle.</p>
+
+<p><strong>Why.</strong> REBOL resolves arity at evaluation time from a word's current
+binding, so <code>foo 1 2</code> cannot be turned into a call tree until you reach
+it. Blocks are mutable and programs build their own code at runtime;
+<code>corpus/sources/color-names.r</code> appends to a block in a loop and then
+evaluates it. Anything compiled ahead of time is a guess that needs a
+guard and somewhere to fall back to, and that somewhere is an interpreter.
+So the interpreter is needed whichever path is taken. It is the semantic
+reference, the cold path, and the fallback.</p>
+
+<p>Truffle was ruled out on ecosystem grounds rather than technical ones. A
+Truffle implementation only performs on GraalVM; on a stock JVM it
+degrades to a plain interpreter. That hands whoever operates it a runtime
+requirement instead of a jar, in exchange for a performance benefit not
+yet shown to be needed.</p>
+
+<p><strong>The stack is the part that cannot be retrofitted.</strong> Evaluation state
+lives in heap structures the interpreter owns, not in JVM stack frames.
+That is what makes a running script interruptible, bounded in memory, and
+suspendable, and those follow from JEBOL being meant to run server-side.
+An evaluator that recurses on the JVM stack cannot be given any of them
+later without being rewritten.</p>
+
+<p><strong>What this does not settle.</strong> Whether an interpreter instance may be used
+from more than one thread, what may cross between instances, and whether
+interruption is promised to scripts at all. Those are still open questions
+in <code>spec/values.allium</code> and <code>spec/eval.allium</code>, and they are spec
+decisions rather than consequences of this one.</p>
+
+<p><strong>What stays available.</strong> Compiling blocks into a tree of executable
+objects with inline caches, if measurement asks for it. That keeps the
+heap stack and stays plain Java. JVM bytecode generation stays a third
+step, for code proven hot and stable, and is not planned.</p>
+
+<h2 id="decision-4">4. One interpreter instance, one thread</h2>
+
+<p>An instance is single-threaded and owns every value reachable from it.
+Concurrency comes from running many instances, not from sharing one.</p>
+
+<p>This is what makes the value model tractable. Series values share mutable
+storage by design, so aliasing is observable; confine that to one thread
+and it needs no synchronisation at all. Sharing storage across threads
+would mean synchronising nearly every operation, for a gain nobody has
+asked for.</p>
+
+<p>Rules out shared mutable state between concurrently running scripts. Two
+scripts that need to talk do it through whatever the host provides, not by
+holding values into the same series.</p>
+
+<p><strong>Which is what governs every toolkit listener in the adapters.</strong> Swing calls a
+listener on its own event thread, so each one in <code>DesktopScreen</code> does exactly
+one thing: it puts an event on a queue and returns. Nothing there runs a
+handler, evaluates a block or touches a series, because anything more would be
+a second thread inside the interpreter -- and two threads appending to one block
+corrupt it without either of them failing.</p>
+
+<p>The other direction waits: work handed to the toolkit goes through
+<code>invokeAndWait</code>, because SHOW answers when the window is there rather than when
+it has been asked for, and a caller that opened a window and then measured it
+would otherwise measure nothing.</p>
+
+<h2 id="decision-11">11. Five choices the implementation made, now ratified</h2>
+
+<p>These were decided while building milestone 1 and were working before they
+were text down. Recorded here so they are decisions rather than
+accidents, and so reversing one is a visible act.</p>
+
+<p><strong>Incomplete console input is detected by asking the reader, not by
+counting brackets.</strong> The console offers the text to TRANSCODE and treats
+<code>missing-close</code> and <code>unterminated-string</code> as "want more" and everything
+else as a mistake. Counting delimiters gets a brace inside a braced string
+wrong, and a braced string is exactly what spans lines.</p>
+
+<p><strong>The console prints <code>==</code> before a value</strong>, as R3-Alpha does. Presentation
+rather than behaviour; the corpus asserts on the molded value either way.</p>
+
+<p><strong>Arithmetic widens integer to decimal to money.</strong> <code>add 1 1.5</code> is a
+decimal, <code>add $1.00 1</code> is money. Integer division that does not divide
+evenly gives a decimal, so <code>divide 10 3</code> is not 3.</p>
+
+<p><strong><code>=</code> ignores case and <code>==</code> does not</strong>, for strings and for words. Java's
+<code>equals</code> is the strict one, so <code>equals</code> is <code>==</code> and the looser comparison
+is a named method. Whether that extends to <code>file!</code>, <code>url!</code> and <code>tag!</code> is
+still open.</p>
+
+<p><strong>Nesting is bounded twice</strong>: the evaluator refuses more than 10000 nested
+evaluations, and the reader refuses source nested deeper than 1000. The
+reader's limit is the one that actually fires, which is a consequence of
+the evaluator still recursing for nested blocks. See the note in README.</p>
+
+<h2 id="decision-13">13. Only Rebol's C functions may be text in Java</h2>
+
+<p>Rebol implements its library in two layers. About a third is C, in
+<code>src/core/*.c</code>. The rest is REBOL, in <code>src/mezz/*.reb</code>, and it is twenty-five
+thousand lines.</p>
+
+<p><strong>A function Rebol writes in C is text in Java here. A function Rebol
+writes in REBOL is imported from its own file and loaded as a resource. It is
+never rewritten and never copied into <code>prelude.reb</code>, not even verbatim.</strong></p>
+
+<p>The test is mechanical and there is no judgement in it: find which R3 file
+defines the function. <code>src/core/*.c</code> means Java. <code>src/mezz/*.reb</code> means copy
+that file into <code>src/main/resources/org/jebol/mezz/</code>, add it to <code>ORDER.txt</code>,
+and fix whatever native it turns out to need.</p>
+
+<h3 id="why-a-verbatim-copy-is-still-wrong">Why a verbatim copy is still wrong</h3>
+
+<p>A copy is a fork. The moment JEBOL holds its own <code>size?</code>, Rebol's own
+<code>base-files.reb</code> can no longer be loaded over the top without colliding with
+it, and the borrowing this whole design exists for stops being available for
+that file. <code>prelude.reb</code>'s own header says as much about the functions already
+copied into it: they are "something Rebol's own library silently replaces the
+moment that file is borrowed".</p>
+
+<p>The second reason is the one that costs time. A REBOL function that will not
+load is naming a native that is wrong, and that failure is the best work-list
+this project has -- better than any inventory, because it is driven by what
+the language actually needs. Rewriting the function in the prelude throws the
+signal away and leaves the native wrong.</p>
+
+<h3 id="what-this-cost-before-it-was-text-down">What this cost before it was text down</h3>
+
+<p><code>mezz-shell.reb</code> opens with <code>ls: dir: :list-dir</code>. LIST-DIR lives in
+<code>mezz-files.reb</code>, which was not imported. So the file raised <code>not-defined</code> on
+its first statement and every one of its twelve definitions was lost --
+<code>pwd</code>, <code>rm</code>, <code>mkdir</code>, <code>cd</code>, <code>more</code>, <code>su</code>, <code>set-user</code>, <code>wait-key</code>, <code>user's</code> and
+<code>file-checksum</code> among them, all of which had their dependencies present and
+would have worked.</p>
+
+<p>Following the chain down: LIST-DIR is <code>closure/with</code>, CLOSURE with <code>/with</code>
+lives in <code>mezz-func.reb</code>, which was not imported either -- the prelude had
+<code>closure: :func</code>, a copy, and <code>/with</code> was therefore absent. And LIST-DIR's own
+body asks QUERY for three fields at once, and QUERY is a C native
+(<code>p-file.c</code>) that nobody had text.</p>
+
+<p>One unwritten C native hid three unimported REBOL files, which hid nineteen
+functions. <code>PortingBacklogTest</code> counted every one of them as missing and could
+not say why, because it measures <code>Interpreter.create()</code>, which loads none of
+the borrowed library at all.</p>
+
+<h3 id="the-consequence-for-the-prelude">The consequence for the prelude</h3>
+
+<p><code>prelude.reb</code> currently holds JEBOL's own version of several dozen functions
+Rebol writes in REBOL -- <code>empty?</code>, <code>does</code>, <code>rejoin</code>, <code>also</code>, <code>unique</code>,
+<code>forever</code>, <code>comment</code>, <code>join</code>, <code>collect</code>, <code>split-path</code>, <code>funct</code>, <code>clos</code>, the
+<code>-of</code> family and the <code>to-x</code> family among them. Each is a fork by the rule
+above. Replacing them with the R3 files that define them is outstanding work,
+and it is listed in <code>goals.md</code> rather than done here, because each replacement
+needs the natives underneath it to be right first.</p>
+
+<h2 id="decision-18">18. No runtime dependencies. The JDK, or write it out</h2>
+
+<p>A function with no direct equivalent in Java is text in Java. It does not
+acquire a library.</p>
+
+<p><code>build.gradle.kts</code> has four dependencies and all four are <code>testImplementation</code>:
+JUnit, jqwik, AssertJ, ArchUnit. The interpreter itself is compiled against the
+JDK and nothing else, and that is a property to keep rather than a coincidence
+to notice. A REBOL interpreter that needs a jar fetched from a repository to
+read a PNG or hash a string is not portable, and the whole point of putting it
+on the JVM was that it would run wherever the JVM does.</p>
+
+<p>What that has meant in practice, all of it in <code>Encodings.java</code>:</p>
+
+<ul>
+<li><strong>Bundled and used</strong>: <code>java.util.zip</code> for deflate and the CRC-32,
+<code>java.security.MessageDigest</code> and <code>javax.crypto.Mac</code> for the digests and
+their keyed forms, <code>java.nio.charset</code> for ICONV.</li>
+<li><strong>Written out</strong> because the JDK has no equivalent: gzip's ten-byte header and
+eight-byte trailer (the JDK only offers them wrapped in a stream, and a
+stream is <code>java.io</code>, which the dependency rule keeps out of the domain),
+CRC-24 as OpenPGP defines it, the sixteen-bit one's complement TCP sum, base
+36 and base 85, Rebol's own CLOAK scrambler, and the five PNG delta filters
+with their Paeth predictor.</li>
+</ul>
+<p>The rule has a second effect worth naming: writing it out forces the port to be
+read out of the C rather than delegated to a library that is nearly right. The
+Paeth predictor's tie-breaks are ordered -- left, then above, then above-left --
+and a library that broke them differently would corrupt flat colour and pass
+every casual test.</p>
+
+<h2 id="decision-71">71. Which Rebol bugs JEBOL fixes, and which it matches</h2>
+
+<p>Owner's decisions, 2026-10-23, revised 2026-11-14 once
+<code>src/testFixtures/resources/r3-bugs/probes.r3</code> had been run through <code>./r3-head</code> and the
+jar.</p>
+
+<p><strong>Fixed on purpose, each an entry in <a href="../standing.html">Where the port stands</a>:</strong></p>
+
+<ul>
+<li><strong>A binary search finds every byte.</strong> R3's <code>Find_Str_Char</code> gives up on any
+byte above <code>0x7F</code>, under every refinement of FIND and in SELECT.</li>
+<li><strong><code>make image!</code> reads a block of tuples</strong>, which R3 refuses because
+<code>Create_Image</code> never steps past it. The block means what the C's
+<code>Tuples_To_RGBA</code> already makes it mean in APPEND and CHANGE: the fourth byte
+is transparency, stored as alpha <code>255 - byte</code>. Making it alpha, as a pixel
+and a fill read it, was rejected: it would put JEBOL's APPEND and CHANGE
+against R3's for the sake of one reading. A non-tuple in the block is
+<code>invalid-arg</code> naming that value.</li>
+<li><strong><code>image-diff/part</code> clips at the edge</strong>, where R3 subtracts the size twice
+and answers 0%. The suite assertion that asserts the 0% is recorded in
+<code>fails-on-rebol-too.txt</code> under a heading of its own, for lines a real 3.22.5
+passes and JEBOL fails on purpose, so the existing ratchet holds it.</li>
+<li><strong>A second OPEN raises <code>already-open</code> where it would leak, or where R3
+already refuses</strong>: MIDI (which reconnects in R3) and the clipboard (which
+answers <code>expect-arg</code> in R3) join file, directory CREATE and crypt. checksum,
+dns, console and event answer the port, as R3 does, since a second open
+there holds nothing new. Raising on every scheme was rejected for that
+reason.</li>
+<li><strong>DETAB and ENTAB work from the position to the tail</strong> (2026-11-14), where
+R3 passes the length from the position as where to stop and
+loses the tail of a series walked into.</li>
+<li><strong>ENTAB keeps leading spaces still pending at the end</strong> (2026-11-14), where
+R3 writes them only when another character follows.</li>
+</ul>
+<p><strong>Matched rather than fixed:</strong> the authenticated ciphers. With <code>tag-length</code>
+set, the 2026-10-23 measurement of GCM swallowing a message does not
+reproduce. What remains is R3's shape: ChaCha20-Poly1305 takes its whole
+first write as the header and ignores <code>aad-length</code>, GCM drops a header write
+too short to hold the header, and CCM treats each write as a whole message.
+Raising where bytes vanish was offered and declined; JEBOL matches R3,
+including the three CCM shapes it got wrong, and the shapes are rules and a
+finding.</p>
+
+<p><strong>Matched too, owner's decision 2026-11-14: a false surrogate pair
+resets a rejected UTF-8 decode.</strong> <code>UTF8_Copy_Surrogates</code> retries
+<code>Decode_Surrogate_Pair</code> at every byte after a reject, and the pair check only
+masks bits, so six ASCII bytes of the right shape turn bytes that are not
+UTF-8 into a string. Rebol's own pre-make depends on it: <code>u-parse.c</code> is not
+UTF-8 and reads as a string only through this. Fixing it, so such bytes are
+always binary, would leave JEBOL unable to run Rebol's build tools; decoding
+every invalid byte as U+FFFD would differ from R3 on every file R3 answers as
+binary. Where R3 answers a string its characters are the stored bytes with
+U+FFFD for each invalid sequence, which is what its MOLD and <code>to binary!</code>
+show; its <code>length?</code> and its walk over that string disagree with each other
+and are not matched.</p>
+
+<p><strong>Matched too, owner's decision 2026-11-14: DETAB counts a column for
+each UTF-8 byte.</strong> R3 stores strings as UTF-8 and <code>Detab_Bytes</code> counts stored
+bytes, so <code>é</code> takes two columns. Counting characters was offered and
+declined: pre-make detabs the natives' specs, and the file it writes would
+change.</p>
+
+<p><strong>What holds it.</strong> <code>TheRebolBugsTranscriptFromTheSourceTest</code> runs
+<code>r3-bugs/probes.r3</code> through JEBOL and compares it with <code>probes.txt</code>, line by
+line: every line equals R3's except the deliberate ones it names, each of which
+must differ from R3 and equal <code>probes-fixed.txt</code>, the same probes through an R3
+built with <code>r3-bugs/fixes.patch</code>. Standing alone: <code>BinarySearchBoundsTest</code>,
+<code>MakingAnImageFromABlockOfTuplesFromTheSourceTest</code>,
+<code>ImageDiffPartClipsAtTheEdgeFromTheSourceTest</code>,
+<code>AuthenticatedCipherShapesFromTheSourceTest</code>,
+<code>APortsStateGatesItsVerbsFromTheSourceTest</code> and
+<code>TheMidiPortFromTheSourceTest</code>, <code>DecodingAsTheCDecidesFromTheSourceTest</code>,
+<code>EveryDecodeOfBytesToTextFromTheSourceTest</code> and
+<code>DetabAndEntabFromTheSourceTest</code>. The rules are <code>FindingAByteInABinaryFindsEveryByte</code>,
+<code>ABlockOfTuplesIsOneTupleAPixel</code>, <code>ARectanglePastTheEdgeIsClippedToIt</code>,
+<code>OpeningAnOpenMidiPortIsRefused</code>, <code>TheClipboardRefusesToBeOpenedAgain</code>,
+<code>CounterWithCbcMacIsOneMessageAWrite</code>, <code>AFalseSurrogatePairResetsARejectedDecode</code>,
+<code>TabbingWorksFromThePositionToTheTail</code> and <code>EntabKeepsSpacesPendingAtTheEnd</code>;
+finding <a href="../findings/cryptography.html#finding-248">248</a> has the cipher shapes and finding <a href="../findings/reading.html#finding-249">249</a> the decoder's.</p>
+
+<h2 id="decision-61">61. What R3 names and JEBOL leaves out</h2>
+
+<p><strong>Five things R3 names are left out on purpose, and none is a goal.</strong> Each
+answers as a build without it does: <code>system/modules</code> has no entry, or the scheme
+is registered and refuses to open, so <code>import</code> fails with a catchable error.</p>
+
+<p><strong><code>speak</code>.</strong> Rebol-Speak 0.0.1 carries engines for Windows and macOS only, and
+the JDK has no speech API, so there is no Linux behaviour to match and little a
+test could check.</p>
+
+<p><strong><code>triangulate</code>.</strong> Rebol-Triangulate 1.6.0.0 builds a triangle mesh from points
+using Shewchuk's Triangle, which "may not be sold or included in commercial
+products without a license". A port keeps its source's licence, so it cannot go
+in the interpreter jar without changing that jar's Apache licence.</p>
+
+<p><strong>The <code>serial</code> scheme.</strong> The JDK has no serial API, so it would need calls
+specific to each operating system. The scheme stays registered, and opening one
+is refused as on a build with no such device.</p>
+
+<p><strong><code>osx-dialogs</code>.</strong> R3 shells out to <code>osascript</code> on macOS only. JEBOL serves
+<code>request-color</code>, <code>request-dir</code> and <code>request-file</code> through its own port on every
+screen, which <a href="../standing.html">Where the port stands</a> already records, so the module has nothing
+left to do.</p>
+
+<p><strong><code>miniaudio</code>.</strong> Oldes/Rebol-MiniAudio 0.11.23.0 gives devices, playback, fades
+and effect nodes. It was a goal until the owner dropped it on 2026-12-19: it is
+a large port, and sound cannot be compared byte for byte as a codec's output
+can, so there was no settled way to test it.</p>
+
+<h2 id="decision-74">74. R3's Bulk compressors are optional parts of the core</h2>
+
+<p>Owner's call, 2026-11-15.</p>
+
+<p><strong>What R3 does.</strong> Brotli, LZMA, LZ4, LZAV, LZW and Crush are C core code in R3
+behind compile switches (<code>INCLUDE_BROTLI</code>, <code>INCLUDE_LZMA</code>, ...): its Bulk
+product builds them in, its Core product leaves them out. Every method, the
+base three included, is registered at boot by <code>Init_Compression</code> through the
+same <code>Register_Compress_Method</code> an extension uses, so a Bulk build catalogues
+<code>[deflate zlib gzip br crush lz4 lzav lzma lzw]</code> and a Core build
+<code>[deflate zlib gzip]</code>. Nothing in R3's base library needs the six: compressed
+scripts, SAVE, HTTP, zip, PDF and extensions use the base three, and their
+optional uses ask first -- prot-http adds <code>br</code> to Accept-Encoding only when
+the catalogue holds it.</p>
+
+<p><strong>What JEBOL does.</strong> The core is R3's Core product. Each of the six is a
+project of its own under <code>optional/</code>, built by the <code>jebol-optional</code> convention
+plugin, holding its codec, its tests, its fixtures and an <code>OptionalCompression</code>
+provider named in <code>META-INF/services</code>. <code>OptionalCompressions</code> finds the
+providers once per process through <code>ServiceLoader</code>, which the JVM, ART and
+TeaVM all support, and each interpreter registers what it finds in R3's
+order, whatever the classpath order. <code>CompressionMethods</code> holds two layers:
+the optional methods found at boot, and extensions' registrations over them,
+so an extension that registers <code>br</code> and is restored brings the optional one
+back. What a method's decoder answers for data it cannot read -- its
+<code>bad-press</code> code, Crush's length field, LZ4's and LZAV's sizing by their own
+decoder -- lives in its <code>CompressionMethod</code>, not in the natives.</p>
+
+<p><strong>Absent answers <code>invalid-arg</code>, naming the method, to both COMPRESS and
+DECOMPRESS.</strong> Settled from a build, not from reading: R3's Core product built
+from the checkout (<code>scripts/build-r3.sh core r3-core</code>) answers exactly that,
+as <code>u-compress.c</code>'s <code>Trap1(RE_INVALID_ARG, method)</code> reads, though Rebol's own
+<code>compress-test.r3</code> expects <code>feature-na</code> there (finding <a href="../findings/codecs.html#finding-252">252</a>). An LZMA
+movie or zip entry raises the same through the SWF and ZIP codecs (253).</p>
+
+<p><strong>How an optional part differs from an extension (decision <a href="java-and-extensions.html#decision-58">58</a>).</strong> An
+extension is imported: it has a descriptor, a module, commands, and it is in
+the catalogue only once a script asks for it. An optional part is never
+imported and has no descriptor; on the classpath its method is simply there
+from boot, as in a Bulk build, and off it the method is unknown, as in a Core
+build. Both are carried the same way: the shipped jar merges the six as it
+merges the nine extensions, with one services file merged from theirs, and
+the site puts them on TeaVM's classpath. The core and Android carry none.</p>
+
+<p><strong>Rebol's suite runs both ways.</strong> The core's run takes the branch a Core
+build takes; <code>needs-an-optional-part.txt</code> names the assertions that need one
+of the six (by file, group, test or single assertion), the core expects none
+of them, and each optional project grades its own with the method present,
+so every one is still checked against R3 somewhere. <code>codecs-test.r3</code> is split
+in place so an LZMA load stops only its own test (<code>edited-here.txt</code>).</p>
+
+<p><strong>Why.</strong> None of the six is needed to run REBOL, and two of them are large:
+Brotli carries its 122,784-byte static dictionary and the three tables that
+index it, about 190 KB of the jar, and
+its levels 10 and 11 were the slowest thing the device suite ran, 25 of its
+165 emulator-minutes. Android's APK and the core jar every platform carries
+lose them; a build that wants them puts the jar on the classpath.</p>
+
+<p><strong>Rejected:</strong> answering <code>feature-na</code>, as Rebol's test expects, when no build
+of R3 does; making the six extensions, which a script would have to import
+where R3's Bulk product answers them from boot; and leaving them in the core,
+which is what a Bulk product is and not what every platform should carry.</p>
+
+<h2 id="decision-99">99. Everything only R3's Bulk product has is optional</h2>
+
+<p>Owner's call, 2026-12-22: "all bulk should be optional". It extends decision
+74, which moved the six compressors, to everything else R3's Bulk product
+builds in and its Core product leaves out: protocols, codecs, natives,
+checksums, ciphers and devices.</p>
+
+<p>It came from the security review. <code>prot-mysql.reb</code> was in the core jar, so
+every platform carried a database client with known holes, while
+<code>./r3-core</code> holds only the address to download it from.</p>
+
+<p>The PDF codec is included, which replaces the earlier view of it as a core
+function. The separate <code>jebol-pdf</code> jar of goal 12 is unaffected, except that
+its commands join a module the core will no longer carry.</p>
+
+<p><strong>How a part carries one of Rebol's files.</strong> The part keeps the file at the path
+the core would, <code>org/jebol/mezz/</code>, and names an <code>OptionalLibraryFile</code> in
+<code>META-INF/services</code>: the file, and the core's file it loads after.
+<code>LibraryOrder</code> puts it there, two after the same file going by name, so the
+classpath's order does not matter. It may name another part's file instead, as
+<code>codec-image-ext.reb</code> names <code>codec-image.reb</code>. A part stops the boot if this build
+does not load the file it loads after, if the core already loads the file it carries, or if
+that file is missing from its jar. <code>ORDER.txt</code> lists the core's files alone, and
+one of those that is missing stops the boot too. It used to be skipped without a
+word.</p>
+
+<p><strong>How a part carries natives.</strong> It names an <code>OptionalNatives</code> in
+<code>META-INF/services</code>, which gives the part's name, makes its natives, and lists any
+names it adds to a block of <code>system/catalog</code>: <code>resize</code> brings the filters. The
+core registers them as its own, after its own, in the order R3's files declare
+them, so <code>system/catalog/natives</code> lists what R3's does in R3's order, and without the part the word has
+no value, as in <code>./r3-core</code>. Their specs stay in the core's <code>gen-natives.reb</code>,
+which is one of Rebol's files, so a part's native reads its declaration there.</p>
+
+<p><code>form-oid</code>, <code>png-filter</code> (<code>filter</code> and <code>unfilter</code>) and <code>image-natives</code> (ten,
+from <code>hsv-to-rgb</code> to <code>blur</code>) are parts of this kind. <code>image</code> is not among them:
+R3 builds it with the image codecs.</p>
+
+<p><strong>How a part carries a codec written in Java.</strong> It names an <code>OptionalCodec</code>, its
+name and what it does. The core gives it a handle in <code>system/codecs</code> beside
+<code>text</code> and <code>markup</code>. QOI is the one there is.</p>
+
+<p><strong>How a part carries checksums or a base.</strong> <code>checksums</code> names an
+<code>OptionalDigests</code>: MD4, RIPEMD-160 and the four SHA3 sizes, each with the block
+its key is padded to. The core adds them to <code>system/catalog/checksums</code>, to
+CHECKSUM, to the checksum port and to RSA's hashes. <code>bases</code> names an
+<code>OptionalBase</code> for 36 and one for 85. The core still knows all these names, so
+without the part CHECKSUM, ENBASE and DEBASE raise <code>feature-na</code> and a checksum
+port raises <code>invalid-spec</code>, as <code>./r3-core</code> does. RSA asked for RIPEMD-160
+returns none, where <code>./r3-core</code> pads another way (entry 259 of
+<a href="../findings/index.html">What reading Rebol turned up</a>).</p>
+
+<p>The digests are JEBOL's own Java, so the part works on any host. The
+hosts' own SHA3 is no longer used. A host still brings MD5, SHA-1 and SHA-2.</p>
+
+<p><strong>How a part carries ciphers or curves.</strong> <code>ciphers</code> names an <code>OptionalCiphers</code>,
+which lists its ciphers and makes RC4 keys: DES, ARIA, Camellia, ChaCha20,
+ChaCha20-Poly1305, RC4, and AES in the CBC and CCM modes. <code>curves</code> names an
+<code>OptionalCurves</code>, three Koblitz and three Brainpool. The core keeps AES in ECB and
+GCM, the five NIST curves and the two exchange curves, as R3's Core does. Both
+lists in <code>system/catalog</code> name only what is carried. Without the part a crypt port
+raises <code>invalid-spec</code>, RC4 raises <code>feature-na</code> and ECDH/INIT returns none.</p>
+
+<p>PKCS#12 files still open in the core: that reader uses the core's own AES. Two of
+Rebol's codecs do less without <code>ciphers</code>. An encrypted PPK key does not open, since it
+needs AES-256-CBC. The SAFE codec uses ChaCha20 where it is carried, so a <code>.safe</code>
+file saved on a desktop does not open on a phone.</p>
+
+<p>The crypt port was rewritten for this move, because the old one asked each cipher
+for whole messages. It now follows R3's step by step (entry 260 of
+<a href="../findings/index.html">What reading Rebol turned up</a>), and <code>ecdsa/sign</code> puts a new key in its handle as R3's
+does (entry 261).</p>
+
+<p><strong>The image codecs are one part, and Android and iOS carry it.</strong> <code>image-codecs</code>
+holds the <code>image</code> native, QOI, and Rebol's <code>codec-image.reb</code> and
+<code>codec-image-ext.reb</code>. The phones have it because
+<code>examples/an-app-of-ones-own</code> saves the camera's photo with <code>save %photo.png</code> and
+<a href="../../apps/device.html">Device services</a> teaches it. The classes that turn bytes into pixels are behind
+<code>ImagePort</code>, and each host has its own. The GIF, BMP and PNG code that several
+hosts share is in the part too, since nothing calls a host's <code>ImagePort</code> without
+it. The desktop compiles against the part and runs without it. <code>blend2d</code> reads QOI through the part, as <code>extensions/brotli</code> uses
+<code>optional/brotli</code>.</p>
+
+<p><strong>A scheme's Java comes from its part.</strong> <code>midi</code> carries <code>sys-ports-midi.reb</code> and names
+an <code>OptionalSchemeActor</code>, which gives the scheme's name and makes what answers its
+port's actions. <code>sys-ports-midi.reb</code> loads into <code>sys</code>, so a part's file takes the
+group of the file it follows. The core keeps the port spec in <code>system/standard</code>, as
+R3's Core does, and the <code>MidiDevices</code> host port. iOS carries the part and Android
+does not, having no MIDI adapter: <code>open midi://1</code> raises <code>no-scheme</code> there, where it
+said the service was unavailable.</p>
+
+<p><strong>The GUI needs <code>delect</code>, so everything that opens a window carries it.</strong> The
+part holds the word alone. The Java that reads a dialect stays in the core, because
+DRAW and EFFECT read their blocks with it. <code>r3-gui.reb</code>, in the <code>view</code> part, calls the
+word, so a build with <code>view</code> and without <code>delect</code> raises an error for VIEW of a
+layout, while VIEW of a gob or an image works.</p>
+
+<p><strong><code>view</code> is the window functions and the GUI, and every platform carries it.</strong> It
+holds <code>request-color</code>, the six functions of R3's <code>window.reb</code>, <code>zoom-window</code>,
+<code>size-text</code>, <code>caret-to-offset</code>, <code>offset-to-caret</code>, <code>material-scheme</code> with Google's
+colour code, <code>view-funcs.reb</code>, <code>r3-gui.reb</code> and <code>jebol-material.reb</code>. They are
+commands, not natives, so <code>system/catalog/natives</code> does not list them: an
+<code>OptionalNatives</code> makes them in <code>makeCommands</code>, which is given the host's granted
+services. Without the part the words have no value and the <code>font</code> and <code>para</code>
+templates of <code>system/standard</code> are none, as in <code>./r3-core</code>. The form that
+REQUEST-PASSWORD and INPUT draw on a screen is in the part too. Without it they do
+what they do on a host with no display: ask the platform's own dialog, and read the
+console.</p>
+
+<p>These stay in the core. <code>map-event</code>, <code>map-gob-offset</code>, <code>request-file</code>, <code>request-dir</code>,
+<code>request-password</code> and <code>browse</code> are in R3's Core. So are GOB!, EVENT! and
+<code>system/dialects</code>. The screen's host port and the Java that paints a gob stay as
+well, since each platform's own code and <code>to image!</code> of a gob use them.
+The tests of the GUI are in <code>optional/view</code>, and Android runs them from there.</p>
+
+<p><strong>The refusals recorded from R3 stay in one table each.</strong> The core runs the rows
+whose word it has and a part runs those of its own natives. Each side states how
+many it expects, so a row cannot fall between them.</p>
+
+<p><strong>A part may need another.</strong> <code>xml</code> needs <code>html-entities</code>, as its header says, and
+IMPORT raises an error without it. <code>swf</code> reads an LZMA movie only with <code>lzma</code>, and
+<code>pdf</code> reads a filtered stream only with <code>png-filter</code>. <code>ico</code> and <code>bbcode</code> read
+pictures with <code>image-codecs</code>. The assertions of Rebol's suite that need two parts name both in
+<code>needs-an-optional-part.txt</code>, and the first one's project runs them.</p>
+
+<p><strong>What a script sees without the part.</strong> <code>system/modules</code> has no entry for the
+module and IMPORT raises <code>cannot-open</code>, as decision <a href="foundations.html#decision-61">61</a> has it for anything left
+out. This differs from <code>./r3-core</code>, whose table holds the address IMPORT would
+download from. The scheme answers <code>no-scheme</code>, as <code>./r3-core</code> does.</p>
+
+<p><strong>What carries them.</strong> <code>jebol-full</code>, the site and iOS carry every part, and
+Android every part but <code>midi</code>, which nothing there answers. For two days the
+phones carried only <code>image-codecs</code>, <code>delect</code> and <code>view</code>, to stay small; all of
+them add 515 KB to a 7,199 KB debug APK. The Android and iOS builds read the
+folders under <code>optional/</code>, so a new part reaches both. The site gains nothing from <code>mysql</code>, <code>daytime</code> and <code>whois</code>, since a page has
+no TCP, but one rule for the site is simpler than a list.</p>
+
+<p><strong><code>prebol</code> is stored at boot.</strong> It used to be served by address, as <code>httpd</code> is.
+R3's Bulk stores it with the delayed modules, and now so does the part.</p>
+
+<p><strong>The core is held to it by a test.</strong> <code>what-only-r3-bulk-holds.tsv</code> lists the 174
+entries by which <code>./r3-head</code> exceeds <code>./r3-core</code>, written by
+<code>scripts/what-bulk-adds.py</code>, and <code>WhatTheCoreHoldsOfR3sBulkFromTheSourceTest</code> fails
+if the core holds any of them. R3's Linux builds have no view, audio or MIDI, so
+<code>TheCoreHoldsNoViewFromTheSourceTest</code> and
+<code>TheSchemesRebolDeclaresFromTheSourceTest</code> check those two that JEBOL has.</p>
+
+<h2 id="decision-100">100. Two jars, core and full, with the extensions beside them</h2>
+
+<p><strong>The desktop builds <code>jebol-core</code> and <code>jebol-full</code>, as R3 builds Core and Bulk.</strong>
+Core is the interpreter and the command line. Full adds every optional part
+(decision <a href="foundations.html#decision-99">99</a>) and the page <code>--screen=web</code> serves. Each starts with <code>java -jar</code>
+and has no dependencies. There is no jar under the old name, <code>jebol-3.22.5.jar</code>.</p>
+
+<p><strong>Neither has an extension inside.</strong> The one jar before them carried the nine of
+R3's extensions JEBOL ports (decision <a href="java-and-extensions.html#decision-58">58</a>). R3 has none in either product: IMPORT
+downloads them. JEBOL downloads nothing, so each is a jar put beside JEBOL's. This
+replaces what the amendment to decision <a href="java-and-extensions.html#decision-58">58</a> says of the shipped jar. The site keeps
+the nine, since a page has no way to add a jar.</p>
+
+<p><strong>A jar put beside JEBOL's is found with no option.</strong> <code>java -jar</code> ignores <code>-cp</code>, so
+both manifests name JEBOL's own extensions' jars in <code>Class-Path</code>, straight beside
+the jar and in a folder of the extension's name, <code>jebol-sqlite/jebol-sqlite.jar</code>.
+Java passes over a name with no file. The folder form keeps an extension with the
+libraries its own manifest names. Only JEBOL's own names are listed, so any
+other extension still goes on the class path.</p>
+
+<p><strong>IMPORT of one that is absent names its jar.</strong> <code>cannot-open</code> carries "module not
+found: it is an extension, in jebol-brotli.jar". The names are <code>jebol-extensions</code> in
+<code>sys-load.reb</code>, and <code>TheTwoJarsEndToEndTest</code> holds them to the manifests.</p>
+
+<p><strong>An app has the extensions it requires and no others.</strong> <code>requires</code> in <code>app.reb</code>
+is checked against the platform before anything is made: a desktop can have them
+all, the web all but Postgres and Vault, Android SQLite alone and iOS none. A site's
+program still has ten compiled in. Its <code>app.json</code> names those required, and the
+worker reads it before it makes the interpreter and adds only those, so an import
+the app forgot to declare fails on every platform alike. A site built from a plain
+folder with <code>assembleSite</code> says nothing of them and has them all.</p>
+
+<p><strong>An app says which it runs on.</strong> <code>product: core</code> or <code>product: full</code> in <code>app.reb</code>,
+full when it says nothing. A desktop package carries that jar, an Android one
+leaves the parts' jars out for core, and a site takes one of two programs: core's
+is 1,677 KB smaller, 449 KB compressed. The <code>brotli</code> and <code>blend2d</code> extensions call
+the code of the <code>brotli</code> and <code>image-codecs</code> parts, so core's site program has that
+code without the service files that would switch the parts on. On a desktop those
+extensions bring the parts' jars with them, and <code>compress</code> gains <code>br</code>.</p>
+
+<p>An iOS app links one of two finished runtimes, <code>JebolRuntime.xcframework</code> built
+with the parts and without. Core's engine is 6,275 KB smaller out of 54,028 KB.
+Building one for each app instead would add TeaVM and every jar to what a
+packager needs. It would be worth that to give an iOS app an extension with Java
+in it, and none of JEBOL's has an iOS build yet. The two
+runtimes, for the simulator and a device, and the packaging tests take three
+minutes on a Mac together.</p>
+
+<p><strong>An extension that is REBOL alone goes in as a file.</strong> An app keeps the module
+beside its script and imports it by file name, <code>import %lib/greeter.reb</code>, on every
+platform. <code>requires</code> is for JEBOL's own.</p>
+
+<p><strong>The interpreter alone is <code>jebol-interpreter</code>.</strong> It is what Android, iOS and the
+web are built from, and was called the core jar before there was a <code>jebol-core</code> a
+person runs.</p>
+
+<p><strong>What its security review settled,</strong> 2026-12-23:</p>
+
+<ul>
+<li><em>A name in <code>requires</code></em> is a word from JEBOL's own list. A path, a string or an
+address is refused before anything is made (<code>AppRebIsReadTest</code>). The jars come
+out of <code>jebol-devtools</code> itself, so no repository is asked and none can answer
+with another's.</li>
+<li><em>A library that comes with an extension</em> is pinned by SHA-256 in
+<code>libraries.sha256</code>, and a jar that differs stops the build. None of the eight had
+a vulnerability osv.dev knows of on that date (<code>scripts/known-vulnerabilities.py</code>).</li>
+<li><em>A name JEBOL supplies cannot be taken.</em> An extension named like a carried
+module or an earlier extension is <code>already-used</code>. <code>jpackage</code> puts every jar in an
+app's folder on the class path, ahead of <code>jebol-sqlite.jar</code>, but the main jar's
+manifest comes first, so JEBOL's own is the one installed
+(<code>ExtensionsFromTheSourceTest</code>, <code>TheTwoJarsEndToEndTest</code>).</li>
+<li><em>An extension that is absent</em> when the app runs names its jar and nothing is
+fetched (<code>TheTwoJarsEndToEndTest</code>).</li>
+<li><em>A script the app carries cannot be replaced</em> through its store. A file name from
+outside could otherwise have put a <code>main.reb</code> there to run at the next start, and
+an old copy would have outlived the app's update (<code>AStoreOverCarriedFilesTest</code>).
+Other files still can be. An app cannot update its own scripts this way.</li>
+<li><em>An Android app asks for</em> the network, starting again after a restart and what
+<code>uses</code> names; SQLite adds nothing (<code>TheAndroidPackageTest</code>).</li>
+<li><em>A signing key kept in the app's folder</em> was put into every package, a website
+included, and the guide's own command makes one there. Keys and <code>.env</code> files are
+now left out (<code>TheWebPackageTest</code>).</li>
+<li><em>What stays with the person who runs it:</em> either jar loads an extension's jar that
+is beside it, and that jar is Java with the user's own rights. Keep JEBOL in a
+folder that others cannot write to, not a downloads folder.</li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

@@ -1252,7 +1252,7 @@ invariant RefinementArgumentsHaveOwners {
 -- Resolved: an interpreter instance is single-threaded and owns every
 -- value reachable from it. Concurrency comes from running many instances.
 -- Series aliasing therefore needs no synchronisation, because nothing
--- shares storage across a thread boundary. See docs/decisions.md item 4.
+-- shares storage across a thread boundary. See docs/project/decisions/foundations.html.
 -- A value that has to reach another interpreter crosses as a copy the
 -- receiver owns; the rules below say what that copy is.
 
@@ -1360,7 +1360,7 @@ rule WhatStandsOutsideTheInterpreterIsRefusedInTheSender {
 -- Resolved: the lexical types stay lexical, as in R3-Alpha. A tuple may
 -- hold 999.999.999 and an email is a shape rather than a checked address.
 -- The invariants below constrain what the reader can build, not what a
--- caller may construct through conversion. See docs/decisions.md item 7.
+-- caller may construct through conversion. See docs/project/decisions/language.html.
 
 -- Resolved: integer! crosses as a long and block! as a List. Anything
 -- without an obvious counterpart stays a REBOL value the host asks about

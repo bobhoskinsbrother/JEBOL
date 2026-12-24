@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decisions · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Decisions</h1>
+
+<p>What was decided, when, and what it rules out, by subject. A decision keeps its number, and a new one takes the next.</p>
+
+<h2 id="foundations"><a href="foundations.html">What JEBOL is, and what it is built on</a></h2>
+
+<ul class="numbered">
+<li><span>0</span><a href="foundations.html#decision-0">Why this exists</a></li>
+<li><span>1</span><a href="foundations.html#decision-1">Target R3-Alpha, not REBOL 2 or Red</a></li>
+<li><span>2</span><a href="foundations.html#decision-2">Gradle, Java 21, no runtime dependencies</a></li>
+<li><span>104</span><a href="foundations.html#decision-104">Java 25, not 21</a></li>
+<li><span>10</span><a href="foundations.html#decision-10">The target is Rebol 3.22.1, the maintained fork</a></li>
+<li><span>3</span><a href="foundations.html#decision-3">An interpreter, with its own evaluation stack on the heap</a></li>
+<li><span>4</span><a href="foundations.html#decision-4">One interpreter instance, one thread</a></li>
+<li><span>11</span><a href="foundations.html#decision-11">Five choices the implementation made, now ratified</a></li>
+<li><span>13</span><a href="foundations.html#decision-13">Only Rebol's C functions may be text in Java</a></li>
+<li><span>18</span><a href="foundations.html#decision-18">No runtime dependencies. The JDK, or write it out</a></li>
+<li><span>71</span><a href="foundations.html#decision-71">Which Rebol bugs JEBOL fixes, and which it matches</a></li>
+<li><span>61</span><a href="foundations.html#decision-61">What R3 names and JEBOL leaves out</a></li>
+<li><span>74</span><a href="foundations.html#decision-74">R3's Bulk compressors are optional parts of the core</a></li>
+<li><span>99</span><a href="foundations.html#decision-99">Everything only R3's Bulk product has is optional</a></li>
+<li><span>100</span><a href="foundations.html#decision-100">Two jars, core and full, with the extensions beside them</a></li>
+</ul>
+
+<h2 id="language"><a href="language.html">Values and evaluation</a></h2>
+
+<ul class="numbered">
+<li><span>5</span><a href="language.html#decision-5">Infix operators and path evaluation are in milestone 1</a></li>
+<li><span>7</span><a href="language.html#decision-7">The lexical types stay lexical</a></li>
+<li><span>8</span><a href="language.html#decision-8">money! is a BigDecimal with a currency designator</a></li>
+<li><span>14</span><a href="language.html#decision-14">A module's private words never reach the library</a></li>
+<li><span>15</span><a href="language.html#decision-15">MAKE MODULE! and MAKE PORT! both call back into loaded REBOL</a></li>
+<li><span>17</span><a href="language.html#decision-17">A function body is bound to its own words, and to nothing else</a></li>
+<li><span>30</span><a href="language.html#decision-30">A task's body runs where the host gives it a thread, and nowhere else</a></li>
+<li><span>44</span><a href="language.html#decision-44">Running out of memory is <code>no-memory</code>, raised where the work asked for it</a></li>
+<li><span>53</span><a href="language.html#decision-53">A call's frame is an array, and CONTEXT? answers whatever is running</a></li>
+<li><span>56</span><a href="language.html#decision-56">Every action goes to a port's actor, through one dispatch</a></li>
+<li><span>57</span><a href="language.html#decision-57">The construct form is decided where a value is written, not where MOLD was called</a></li>
+<li><span>66</span><a href="language.html#decision-66">An operator with nothing on its left takes NONE, and a block that ran one with no slot open ends in missing-arg</a></li>
+<li><span>67</span><a href="language.html#decision-67">An error's arguments are values, and an argument R3 cannot reach is the value the error is about</a></li>
+<li><span>68</span><a href="language.html#decision-68">No table of spellings: binding hands a word its context's own copy of the name</a></li>
+<li><span>70</span><a href="language.html#decision-70">Values cross between interpreters by deep copy</a></li>
+<li><span>94</span><a href="language.html#decision-94">Bound words remember their slot position</a></li>
+<li><span>95</span><a href="language.html#decision-95">What the evaluator keeps for a call</a></li>
+<li><span>96</span><a href="language.html#decision-96">Where the interpreter spends time after binding words to slots</a></li>
+<li><span>97</span><a href="language.html#decision-97">Avoiding repeated copies in FOREACH, string comparisons, calls and PARSE</a></li>
+</ul>
+
+<h2 id="starting-up"><a href="starting-up.html">Rebol's library, and starting up</a></h2>
+
+<ul class="numbered">
+<li><span>16</span><a href="starting-up.html#decision-16">The load order is Rebol's, and it is text down in Rebol's own build</a></li>
+<li><span>19</span><a href="starting-up.html#decision-19">The library may read the clock while it loads. A script may not, unless the host said so</a></li>
+<li><span>22</span><a href="starting-up.html#decision-22">The library is read once per process, and never shared</a></li>
+<li><span>23</span><a href="starting-up.html#decision-23">The boot order, and why each step sits where it does</a></li>
+<li><span>37</span><a href="starting-up.html#decision-37">What the timings say: the library load, and streams on the per-call path</a></li>
+<li><span>38</span><a href="starting-up.html#decision-38">The per-call plumbing comes out, and the web boot was compared wrongly</a></li>
+<li><span>39</span><a href="starting-up.html#decision-39">The library image, and what it does and does not buy</a></li>
+<li><span>40</span><a href="starting-up.html#decision-40">The library image comes back out, and the cold start is the JVM, not the scan</a></li>
+<li><span>98</span><a href="starting-up.html#decision-98">A booted interpreter is not copied</a></li>
+</ul>
+
+<h2 id="java-and-extensions"><a href="java-and-extensions.html">Java and extensions</a></h2>
+
+<ul class="numbered">
+<li><span>6</span><a href="java-and-extensions.html#decision-6">Two-way Java interop</a></li>
+<li><span>12</span><a href="java-and-extensions.html#decision-12">Two-way interop: what crosses and how</a></li>
+<li><span>31</span><a href="java-and-extensions.html#decision-31">A host that lacks a service is a different fact from one that did not grant it</a></li>
+<li><span>58</span><a href="java-and-extensions.html#decision-58">R3's compiled extensions are served from inside the build, and never fetched</a></li>
+<li><span>59</span><a href="java-and-extensions.html#decision-59">The blend2d extension rasterises in the domain, as Blend2D does</a></li>
+<li><span>60</span><a href="java-and-extensions.html#decision-60">The mathpresso extension interprets what the JIT emits, as the Linux release emits it</a></li>
+<li><span>62</span><a href="java-and-extensions.html#decision-62">bzip2 answers where its C never does, and nowhere else differs</a></li>
+<li><span>63</span><a href="java-and-extensions.html#decision-63">An extension is one jar with setups, named in a descriptor</a></li>
+<li><span>102</span><a href="java-and-extensions.html#decision-102">Vault is an extension, and a script asks for its login to be kept good</a></li>
+</ul>
+
+<h2 id="trust"><a href="trust.html">Files, the network and trust</a></h2>
+
+<ul class="numbered">
+<li><span>32</span><a href="trust.html#decision-32">A host that fetches owns the http and https schemes' actor</a></li>
+<li><span>43</span><a href="trust.html#decision-43">JEBOL checks TLS certificates, and differs from R3 on purpose to do it</a></li>
+<li><span>47</span><a href="trust.html#decision-47">The command line trusts the machine, and runs a script from a url</a></li>
+<li><span>51</span><a href="trust.html#decision-51">A fetched module is checked against a digest its address was given</a></li>
+<li><span>65</span><a href="trust.html#decision-65">TLS is the host's, and a connection is asynchronous as R3's is</a></li>
+<li><span>69</span><a href="trust.html#decision-69">A confined script's home is inside its root, and the environment says so</a></li>
+</ul>
+
+<h2 id="screens"><a href="screens.html">Drawing, layout and dialogs</a></h2>
+
+<ul class="numbered">
+<li><span>9</span><a href="screens.html#decision-9">Graphics are in scope, and the target is markup</a></li>
+<li><span>20</span><a href="screens.html#decision-20">An image's bytes are RGBA here, whatever the platform stores</a></li>
+<li><span>21</span><a href="screens.html#decision-21">What ImageIO gets wrong, and what is text by hand because of it</a></li>
+<li><span>24</span><a href="screens.html#decision-24">Two renderers are held to the paint list exactly, and to each other only where it is physical</a></li>
+<li><span>26</span><a href="screens.html#decision-26">The process opens no window unless a window is asked for</a></li>
+<li><span>27</span><a href="screens.html#decision-27">WAIT's pause is a port, and the screen's queue holds no lock</a></li>
+<li><span>35</span><a href="screens.html#decision-35">One way of rendering: one executor in the domain, one adapter per platform, one font</a></li>
+<li><span>36</span><a href="screens.html#decision-36">A page is painted between events, not once per show</a></li>
+<li><span>48</span><a href="screens.html#decision-48">The window screen brings this machine's dialogs</a></li>
+<li><span>49</span><a href="screens.html#decision-49">Each screen brings its own dialogs, and a page answers its services itself</a></li>
+<li><span>50</span><a href="screens.html#decision-50">An app has one history, on every screen, and Back is an event</a></li>
+<li><span>52</span><a href="screens.html#decision-52">VID is the 2010 R3 GUI, carried in the build and loaded by VIEW</a></li>
+<li><span>72</span><a href="screens.html#decision-72">DRAW refuses <code>effect</code> at SHOW, and GUI-METRIC/SET moves a window</a></li>
+<li><span>79</span><a href="screens.html#decision-79">Touch, and layout for every screen</a></li>
+<li><span>86</span><a href="screens.html#decision-86">Material 3, the GUI's default look</a></li>
+<li><span>87</span><a href="screens.html#decision-87">Touch targets of 48 by 48</a></li>
+<li><span>88</span><a href="screens.html#decision-88">Gestures, recognised once in the core</a></li>
+</ul>
+
+<h2 id="apps"><a href="apps.html">The command line, apps and debugging</a></h2>
+
+<ul class="numbered">
+<li><span>41</span><a href="apps.html#decision-41">A directory is an app, and a page is the same app on the web</a></li>
+<li><span>42</span><a href="apps.html#decision-42">The bare console runs start, and the command line grants the machine</a></li>
+<li><span>64</span><a href="apps.html#decision-64">The command line's console is R3's, and a site prints to the browser's console</a></li>
+<li><span>101</span><a href="apps.html#decision-101">An app is reloaded by running it from its url again</a></li>
+<li><span>103</span><a href="apps.html#decision-103">The debugger sits in the script's own process and speaks DAP alone</a></li>
+</ul>
+
+<h2 id="web"><a href="web.html">The web build</a></h2>
+
+<ul class="numbered">
+<li><span>25</span><a href="web.html#decision-25">The web build compiles the core as it is, and substitutes only what the browser lacks</a></li>
+<li><span>28</span><a href="web.html#decision-28">The interpreter runs in a worker, and the run loop lives on main's fiber</a></li>
+<li><span>29</span><a href="web.html#decision-29">The page's measurement is taken, not applied</a></li>
+<li><span>33</span><a href="web.html#decision-33">The browser's files are the worker's memory, and its console is the page's element</a></li>
+<li><span>34</span><a href="web.html#decision-34">The browser's cryptography comes from WebCrypto, and its refusals are errors</a></li>
+</ul>
+
+<h2 id="devices"><a href="devices.html">Phones and device services</a></h2>
+
+<ul class="numbered">
+<li><span>73</span><a href="devices.html#decision-73">Android: API 33, Java 21, the one way of drawing, and a build of its own</a></li>
+<li><span>75</span><a href="devices.html#decision-75">The Android app: one surface, the life Android gives it, and parity painted ahead</a></li>
+<li><span>77</span><a href="devices.html#decision-77">Android's ports</a></li>
+<li><span>78</span><a href="devices.html#decision-78">The camera, location and notifications are ports on every platform</a></li>
+<li><span>80</span><a href="devices.html#decision-80">The user's own files on Android, and the dialogs a script asks for</a></li>
+<li><span>81</span><a href="devices.html#decision-81">foreground-service, scheduled-job and alarm, on every platform</a></li>
+<li><span>82</span><a href="devices.html#decision-82">notification://, as each platform shows and answers it</a></li>
+<li><span>83</span><a href="devices.html#decision-83">location://, as each platform finds and asks for it</a></li>
+<li><span>84</span><a href="devices.html#decision-84">Windows calls back on one thread of JEBOL's own</a></li>
+<li><span>85</span><a href="devices.html#decision-85">camera://, as each platform opens and asks for it</a></li>
+<li><span>89</span><a href="devices.html#decision-89">iOS runs the core through TeaVM's C backend, without coroutines</a></li>
+<li><span>90</span><a href="devices.html#decision-90">iOS validation is simulator-only</a></li>
+<li><span>91</span><a href="devices.html#decision-91">iOS's TLS is Network.framework's, opened as a whole connection</a></li>
+<li><span>92</span><a href="devices.html#decision-92">iOS apps are packaged as Android's are, over a runtime framework</a></li>
+<li><span>93</span><a href="devices.html#decision-93">iOS is the most experimental of JEBOL's platforms, and done for now</a></li>
+</ul>
+
+<h2 id="build-and-tests"><a href="build-and-tests.html">The build and the tests</a></h2>
+
+<ul class="numbered">
+<li><span>45</span><a href="build-and-tests.html#decision-45">Three test suites, named for what they hold, each a source set</a></li>
+<li><span>46</span><a href="build-and-tests.html#decision-46">The assertions that need the network have a gate of their own</a></li>
+<li><span>54</span><a href="build-and-tests.html#decision-54">The wasm compiler runs in the Gradle daemon, not a JVM of its own</a></li>
+<li><span>55</span><a href="build-and-tests.html#decision-55">The toolchain is 25 because ArchUnit reads a 26's classes as nothing</a></li>
+<li><span>76</span><a href="build-and-tests.html#decision-76">Every JVM the build uses is 21, and AGP is the IDE's newest</a></li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

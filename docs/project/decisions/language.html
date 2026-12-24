@@ -1,0 +1,1230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Values and evaluation · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Values and evaluation</h1>
+
+<h2 id="decision-5">5. Infix operators and path evaluation are in milestone 1</h2>
+
+<p>Without them milestone 1 can read real REBOL and cannot run it. The
+fourteen demo programs use operators 205 times across 10 files and paths
+478 times across all 14. The Core guide's first example is <code>1 + 2</code>.</p>
+
+<p>Makes milestone 1 larger. Makes it able to run the corpus, which was the
+point of gathering one.</p>
+
+<h2 id="decision-7">7. The lexical types stay lexical</h2>
+
+<p><code>email!</code>, <code>url!</code>, <code>tag!</code>, <code>issue!</code> and <code>tuple!</code> are syntactic shapes, as in
+R3-Alpha. A tuple will hold <code>999.999.999</code> and an email is not checked
+against RFC 5322.</p>
+
+<p>Accepts every source R3-Alpha accepts and keeps the reader simple.
+Validation is a library concern.</p>
+
+<p>Worth naming the tension: this is the one decision that runs against the
+no-primitive-obsession rule in the global instructions. The types still
+carry meaning and cannot be confused with each other, which is most of the
+benefit; what they do not do is reject nonsense at construction.</p>
+
+<h2 id="decision-8">8. money! is a BigDecimal with a currency designator</h2>
+
+<p>R3-Alpha's <code>money!</code> is a 128-bit type with 26 significant digits, an
+exponent from -128 to +127, and no normalisation, so <code>$1.50</code> keeps its
+trailing zero. A currency designator of up to three characters sits
+alongside. Earlier notes in this repo said it was a lossy decimal; that
+was REBOL 2 being described, and it was wrong.</p>
+
+<p>BigDecimal maps onto that closely: 26 digits is a <code>MathContext</code> and
+BigDecimal preserves scale, which is what non-normalised means.</p>
+
+<p>Integer minor units, which the global instructions give as the reference
+model for money, would have been wrong here twice over. Twenty-six
+significant digits do not fit in a long, and a bare <code>$1.50</code> names no
+currency whose minor unit could be looked up. That rule is about modelling
+a domain; this is implementing a language whose money type is already
+specified as a wide decimal.</p>
+
+<p>Two consequences are recorded as open questions rather than assumed:
+whether <code>$1.50</code> equals <code>$1.5</code> under <code>=</code> and under <code>==</code>, since BigDecimal
+answers differently for <code>equals</code> and <code>compareTo</code>; and what precision and
+rounding division uses, since <code>$10 / 3</code> does not terminate.</p>
+
+<h2 id="decision-14">14. A module's private words never reach the library</h2>
+
+<p>A file whose header says <code>Type: module</code> loads into a context of its own, and
+only the words its <code>Exports:</code> field names are copied into the library.
+Everything else stays where the file put it.</p>
+
+<p>JEBOL loaded all thirty-six borrowed files into one context. That is not a
+smaller interpreter, it is a wrong answer, and the wrongness is silent.
+Rebol's JSON codec is a module holding a parse rule named <code>exp</code> and another
+named <code>stack</code>. Loaded flat, both replaced the library functions of those
+names, and nothing reported it: the word still answered, it just answered a
+block. <code>PortingBacklogTest</code> counted both as missing and could not say why.</p>
+
+<p>The split follows Rebol's own three lists in <code>make/rebol3.nest</code>, carried in
+<code>ORDER.txt</code> as a mark against each file rather than guessed from the name.
+Guessing from the name is wrong in a way worth recording: <code>sys-codec.reb</code> is
+in Rebol's sys list and its last line is
+<code>export [register-codec decode encode encoding?]</code>. EXPORT is a real function
+in <code>sys-base.reb</code> that copies each named word into the library, so the file
+belongs in sys and four of its words reach lib because the file says so.</p>
+
+<p>The sys files get Rebol's two-pass bind, and both passes are load-bearing.
+Their own top-level set-words go to sys; every other word binds to the
+library; and then sys wins again wherever sys holds the word, which is what
+lets one sys helper call another. Leaving the third pass out bound EXPORT to
+the library, where there is no such word, and stopped all fourteen codec
+files on their first line.</p>
+
+<h3 id="what-it-cost-to-find-out">What it cost to find out</h3>
+
+<p>Nine natives were wrong and had to be fixed before a module would build. They
+are listed in <code>goals.md</code>, and two patterns account for most of them: a
+refinement declared in a native's spec and then never read in its body
+(<code>assert/type</code>, <code>switch/all</code>, <code>construct/with</code>, <code>protect/lock</code>), and a rule
+walked in pairs where the C walks one value at a time (<code>switch</code>).</p>
+
+<p>The largest of them is that <code>bind</code> always copied. The C copies only for
+<code>/copy</code>; without it, BIND binds the caller's own block and answers it.
+MAKE-MODULE* binds one body four times over and then evaluates that body, so
+with every bind answering a copy nobody kept, <code>do body</code> ran an unbound block
+and the module came out holding a slot per word and a value for none of them.
+Changing it moved no suite assertion either way, which says the suite does not
+cover in-place binding rather than that nothing depends on it.</p>
+
+<h2 id="decision-15">15. MAKE MODULE! and MAKE PORT! both call back into loaded REBOL</h2>
+
+<p>Neither builds its value. Each hands its spec to a REBOL function in the
+borrowed library: MAKE-MODULE* in <code>sys-base.reb</code> and MAKE-PORT* in
+<code>sys-ports.reb</code>. Rebol's C does the same in the same place -- <code>Make_Module</code> is
+four lines and one of them is
+<code>Do_Sys_Func(SYS_CTX_MAKE_MODULE_P, spec, 0)</code>.</p>
+
+<p>So the seam runs both ways: Java calls REBOL as readily as REBOL calls Java.
+Writing MAKE-MODULE* in Java instead would fork ninety lines of Rebol's own
+code, and those ninety lines are where the EXPORT and HIDDEN keywords in a
+module body are handled, where the header is checked, and where the choice
+between a shared and an isolated namespace is made. Every one of those is
+behaviour a script can observe, so a second copy of them is a second set of
+answers. See decision <a href="foundations.html#decision-13">13</a>.</p>
+
+<p>The consequence worth knowing: <code>make module!</code> works only after
+<code>sys-base.reb</code> has loaded, and <code>open</code> only after <code>sys-ports.reb</code> has. Both
+answer <code>not-defined</code> on the helper before that, which is the right failure and
+not a graceful one.</p>
+
+<h2 id="decision-17">17. A function body is bound to its own words, and to nothing else</h2>
+
+<p><code>Bind_Relative</code> in the C. A call rebinds the function's arguments,
+refinements and locals; every other word in the body keeps the binding it was
+text with.</p>
+
+<p>JEBOL rebound the whole body through the frame chain at every call, and that is
+wrong in a way that only shows up through one door. FUNC is itself a REBOL
+function, so <code>make function!</code> runs inside FUNC's frame. A body rebound through
+that chain resolves its free words in the library rather than where they were
+text.</p>
+
+<p>Rebol's own COLLECT is exactly that shape. It creates its KEEP function inside
+itself, and KEEP writes to COLLECT's own OUTPUT:</p>
+
+<pre>unless output [output: make block! 16]
+do func [keep] body func [value [any-type!] /only] [
+    output: insert/:only output :value
+    :value
+]</pre>
+
+<p>With the body rebound, KEEP's OUTPUT was a different slot from COLLECT's, and
+it held none. So did SPLIT, which is text on COLLECT, and so did every
+corpus case that uses either.</p>
+
+<p>The fix is <code>Binder.bindOnly</code>, which takes the set of names the function owns.
+It is the smaller operation and the correct one: binding is not something a
+call does to a body, it is something the body already has.</p>
+
+<h3 id="a-word-that-escapes-its-call-still-means-the-innermost-call">A word that escapes its call still means the innermost call</h3>
+
+<p>Rebol binds a function's body once and stamps the <em>function</em> into every word
+there, never a call. So a word in a body has no frame of its own, and <code>Get_Var</code>
+finds one at the moment it is read - the C's comment says it plainly: "a
+negative index indicates that the value is in a frame on the data stack, so now
+we must find it by walking back the stack looking for the function that the word
+is bound to". It walks from the innermost call outwards and stops at the first
+frame of that function, so a word a function wrote always means the innermost
+call's copy.</p>
+
+<p>JEBOL binds a body to the frame of the call running it, which is a different
+object each time and almost always the innermost one anyway. The exception is a
+word that escapes: a function hands a value holding one of its own words to a
+call of <em>itself</em>, and that word is read while the inner call is running. Rebol
+reads the inner call's value; the straightforward port reads the outer call's.</p>
+
+<p>So an outer frame carries a pointer to the call that has superseded it, and
+points back at nothing when that call ends.</p>
+
+<p>Rebol's own ARRAY is built on this. Each level of a multi-dimensional array puts
+the word <code>block</code> into a list of index expressions and passes the list down, and
+every level's copy of that word has to read the level that is running when the
+innermost one finally evaluates it.</p>
+
+<p>Two related facts fall out of the same design. A function's declared words are a
+context that holds nothing when no call is running - a body shared between two
+functions belongs to whichever was made last, and calling the other one has to
+fail rather than read the wrong frame. And the C reuses a returned function's
+stack frame, so a word still bound into one answers whatever call took the frame
+over; under DO, that is DO.</p>
+
+<h3 id="a-declaration-is-a-spec-and-rebol-keeps-them-in-three-places">A declaration <em>is</em> a spec, and Rebol keeps them in three places</h3>
+
+<p>The docstring, the parameters with their types and their own docstrings, and the
+refinements in the order they were text with their arguments after them. That
+is what SPEC-OF and WORDS-OF answer out of - not something rebuilt from the
+native registry, which knows the types and not the order, not the documentation,
+and not which refinements take no argument at all.</p>
+
+<p><code>actions.reb</code> declares the sixty actions and <code>natives.reb</code> the hand-text
+natives. The rest are text as comments beside the C that implements them, and
+Rebol's build collects those into <code>generated/gen-natives.reb</code>. Missing that third
+file left 45 functions - <code>gcd</code>, <code>access-os</code>, <code>compress</code> and the like - still
+answering a rebuilt spec with no refinements in it.</p>
+
+<h3 id="system-platform-names-the-operating-system-not-the-runtime"><code>system/platform</code> names the operating system, not the runtime</h3>
+
+<p>Six files in the borrowed library branch on that word, and every branch is about
+local conventions: which character separates the entries of PATH, how a shell
+argument is quoted, whether a filename comparison minds case, where an
+application keeps its own files. A JVM on Windows has Windows conventions, so the
+answer has to be Windows - and a word true of no operating system at all sends
+all six down the arm meant for something else.</p>
+
+<p>The host supplies it, through the machine it hands the interpreter
+(<code>MachinePort</code>), because only something outside the domain may ask the machine.
+A host that supplies none gets <code>JavaMachine</code>, which reads the JVM's own answer and
+falls back to <code>JVM</code> - the C's own name for a build that knows nothing about where
+it is - only when the JVM reports no operating system at all. The same machine
+answers the home and start directories, the separator TO-LOCAL-FILE writes, the
+process number ACCESS-OS reads, and the launcher behind <code>system/options/boot</code>, so a
+host describing Windows gets a script that sees Windows throughout.</p>
+
+<h3 id="control-flow-signals-stop-being-signals-at-the-outermost-walk">Control-flow signals stop being signals at the outermost walk</h3>
+
+<p>BREAK, CONTINUE, RETURN and THROW travel as Java exceptions, which is how a loop
+catches one without every native in between having to hand it back. When there is
+no loop and no function, the signal arrives at the top - and the C has an error for
+each: <code>break: {no loop to break}</code>, <code>continue:</code>, <code>return:</code> and <code>throw:</code>, the whole
+of the Throw category in <code>boot/errors.reb</code>.</p>
+
+<p>So the outermost walk is where they are turned into those errors. <code>spec/embed.allium</code>
+says nothing a script does may reach the host as a throwable, and <code>do reduce [p 7]</code>
+with a BREAK path in P throws <code>LoopSignal</code> out of the interpreter otherwise.</p>
+
+<p>TRY does <strong>not</strong> do this itself, and that is deliberate: the C's TRY traps errors and
+lets a thrown value past, so <code>try [break]</code> still ends the script. Only TRY/ALL disarms
+one, and it makes the same four errors.</p>
+
+<h3 id="near-and-where-are-fill-in-on-the-way-out-once">NEAR and WHERE are fill in on the way out, once</h3>
+
+<p>Both fields exist because a script reads them, and they cannot be fill in where the
+failure happens - a native raising <code>zero-divide</code> has no idea what block it is in. So
+they are attached at the one place that has the frames: the walk's own catch.</p>
+
+<p>NEAR is the fragment from where the <em>innermost call</em> began, which is why the pending
+call records that - by then the block has moved past it. WHERE is the chain of names
+those calls were reached through, innermost first.</p>
+
+<p>Once, and only if nothing has said already, because that catch sits in a loop every
+enclosing frame also runs: the innermost answer is the true one and the outer passes
+must leave it alone.</p>
+
+<p>It is not R3's answer exactly and cannot be. R3 fills both from its own data stack, so
+WHERE runs on down into the console's frames - <code>[/ try do either either if -apply-]</code> -
+and NEAR points at the <em>caller's</em> block whenever a failure happens before the callee
+gets a frame, which is where its argument checking runs. What matches is the part that
+is about the script rather than about the interpreter.</p>
+
+<h3 id="the-record-of-open-calls-is-a-field-and-the-walk-s-frames-are-not">The record of open calls is a field, and the walk's frames are not</h3>
+
+<p>The frames are local and go when the walk returns, however it returns. The record of
+which calls are open is a field, so a raise that unwinds past the loop leaves every
+call it passed through still recorded - which makes STACK/DEPTH climb by one for every
+error a script catches and never come back down, and those same entries are what DS
+prints. Closing the record in the walk rather than where a frame is popped covers the
+exceptional way out as well as the ordinary one.</p>
+
+<p>A paren and a function body push a frame rather than recursing, so a script that
+recurses a thousand deep costs a thousand small objects on the heap instead of a
+thousand JVM frames. That is what lets the depth limit be a promise rather than a
+hope, and why <code>forever: func [n] [forever n]</code> reports an error instead of killing the
+process.</p>
+
+<h2 id="decision-30">30. A task's body runs where the host gives it a thread, and nowhere else</h2>
+
+<p><strong>In a browser, never.</strong> A worker has one execution context and the script's
+run occupies it; a task's body would be the second thread inside an
+interpreter the domain model says one thread owns. <code>DO</code> of a task there starts
+nothing, which is also what a real 3.22.5 does with it, and the suite's
+assertion (<code>do make task! [1 / 0]</code> answers the task) stays green.</p>
+
+<p><strong>On the JVM, by a fresh interpreter on a thread of its own.</strong> The seam is
+<code>TaskPort</code> (<code>org.jebol.domain.host</code>), wired by the host like the file system
+and the screen; every interpreter starts with the port that starts nothing.
+<code>ThreadTasks</code> (<code>org.jebol.adapter.host</code>) runs the body in a fresh
+interpreter on a daemon thread: the parent's output, none of the parent's
+contexts, no deadline, and what it raises stays at its own edge. The console
+wires it; the web build does not.</p>
+
+<p><strong>Decided while building the web worker</strong>, which is what showed what a
+platform can give the interpreter. The spec rule is
+<code>TheFateOfATasksBodyIsTheHostsToDecide</code> in <code>spec/natives.allium</code>, replacing the
+open question that stood there.</p>
+
+<h2 id="decision-44">44. Running out of memory is <code>no-memory</code>, raised where the work asked for it</h2>
+
+<p><strong>An <code>OutOfMemoryError</code> becomes R3's <code>no-memory</code>, an internal error worded
+"not enough memory", in two places in the evaluator and nowhere else.</strong>
+<code>runNative</code> converts it beside <code>StackOverflowError</code>, so every native and
+action is covered. <code>walkFrames</code> converts it as well, so the walk of a block,
+which is where a function's body runs, raises it too. Both are the innermost
+place the work happens, which is what lets the nearest <code>try</code> around the work
+catch it. <code>ErrorsAreValuesNotHostExceptions</code> in <code>spec/eval.allium</code> now names
+it.</p>
+
+<p><strong>One mechanism rather than a sweep.</strong> The goal asked for a sweep of
+everywhere JEBOL allocates on a script's say-so. That would be hundreds of
+sites, and one forgotten site is a crash on a phone. Every one of them runs
+inside a native or a walk, so converting there covers the ones nobody has
+text yet. TABBING's own catch is gone for that reason. <code>Datatype</code>'s stays,
+because the value layer can be reached without the evaluator, through a host
+building values.</p>
+
+<p><strong>The error gives nothing back.</strong> A series that grew keeps what it got, so a
+script still holding it can meet <code>no-memory</code> again. Recovery is the script's
+part: let go of the series, and the next allocation succeeds. The tests
+release it and then do more work, and that is what makes them a test of
+recovery rather than of reporting.</p>
+
+<p><strong>The tests run out of memory in a child JVM, never in the test JVM.</strong>
+<code>RunningOutOfMemoryEndToEndTest</code> starts the command line with a 48 MB heap
+and the serial collector, which gives up in about two seconds where G1 and
+the parallel collector can take twenty. Exhausting the heap of the shared
+test JVM would make whatever test ran beside it fail, which is a flake by
+construction. Each case is one growth path: appending to a block, string,
+binary or map, joining, rejoining, ajoin, molding, forming, copying, inserting
+many times, expanding a tab, and reading a file larger than the heap. One more
+case leaves the error uncaught and checks that the console reports REBOL's
+error rather than Java's.</p>
+
+<p><strong>The cases run side by side, and they found a slow map.</strong> Each child JVM is
+independent, so the class asks JUnit to run its cases concurrently; <code>test</code>
+switches JUnit's parallel mode on, and every other class still runs one case
+at a time because that stays the default. The class takes about fourteen
+seconds. Before that it took about two hundred, and a hundred and seventy of
+them were filling a map: a lookup that ignores case compared the key with
+every stored key in turn, so filling a map took time in proportion to the
+square of its size. <code>KeysAlikeApartFromCase</code> now indexes each stored key by
+its case-folded form, and <code>MapKeysAlikeApartFromCaseTest</code> holds a hundred
+thousand writes to the interpreter's five-second limit.</p>
+
+<h2 id="decision-53">53. A call's frame is an array, and CONTEXT? answers whatever is running</h2>
+
+<p><strong>Every context keeps its slots in an ordered array, not a <code>LinkedHashMap</code>.</strong>
+<code>SlotTable</code> scans up to eight names in order and builds a hash index only
+past that, which covers every call frame and most objects. A function works
+out its frame's names and their lower-cased forms once, when it is made, and
+each call gets an array already holding none in every slot, in the order the
+spec writes them. Before, each call registered every argument, refinement and
+local into a fresh hash map, lower-casing its name again every time.</p>
+
+<p><strong>What it bought, measured on 2026-10-23.</strong> <code>scripts/timing.py speed</code>, three
+runs each, before and after: function calls 308-331ms to 264-278ms (about
+13x a real 3.22.5 to about 11x); recursion 223-235ms before and 226-243ms
+after, unchanged. A Flight Recorder profile of the calls workload had
+building the frame at about 14% of the time and looking words up at about
+19%; afterwards the frame is about 10% and lookups 6%. Recursion did not move
+because the frame was never its cost: checking each argument's type is 13%
+of it, the largest single piece, and is where the next gain is.</p>
+
+<p>It did not measurably change the gate. <code>./gradlew allTests</code> read 5m22s the
+morning before and 4m46s once after it, but then 5m22s and 5m21s on later
+runs, while a warm <code>Interpreter.create()</code> stayed at 39-40ms median. The gate
+is dominated by booting about 16,300 interpreters and by the corpus and suite
+classes, none of which this touches; one run each side cannot show a change
+smaller than the run-to-run spread.</p>
+
+<p>Checking each argument's type once, against a bit mask, was built the same
+day as the next tier and measured: recursion 226-243ms to 204-213ms, and the
+gate 5m21s without it, 5m22s with it. It was dropped as complexity that
+bought nothing the gate can see.</p>
+
+<p><strong>What it did not do: words still find their slot by name.</strong> Giving each
+word its slot's position, as the C does, would change binding in every place
+that uses a context, for a gain this change had to be measured against
+first. It has been: the remaining frame cost is a tenth of a call.</p>
+
+<p><strong>CONTEXT? of a word bound to a function answers the call that is running
+when it is asked, not the word's function.</strong> The C reads the call one below
+CONTEXT? on the stack (<code>Stack_Frame(1)</code> in <code>n-data.c</code>). Measured: EITHER
+from inside EITHER, the asking function for a word handed to it, TRY from
+inside TRY, and none when nothing at all is running, as at a bare console.
+JEBOL had answered the word's own function, or DO once the call had ended,
+which agreed with r3 only when CONTEXT? was written directly in the body or
+at the top of a script. The frame no longer records whether its call has
+ended, because nothing asks. A call written as a path answers the function
+it calls, not the refined copy the path makes: inside <code>do/next</code> it is the
+value <code>:do</code> is.</p>
+
+<p><strong>The suite harness now runs each step inside DO, as Rebol's runner does.</strong>
+<code>run-tests.r3</code> runs a file as <code>wrap load file</code>, and WRAP calls DO, so DO is
+running under every test; func-test.r3's wish-2440 asserts
+<code>same? :do context? p</code> because of it, and says so in a comment. JEBOL's
+harness ran each step with nothing running, which the old CONTEXT? hid by
+answering DO regardless. <code>SuiteGrading</code> runs a setup step as <code>do [...]</code> and
+an assertion step's first expression through <code>do/next</code>, and <code>SweepRunner</code>
+and <code>SuiteStops</code> wrap the file the same way.</p>
+
+<p><strong>A closure's call copies every series in its body and keeps its frame.</strong>
+r3 clones a closure body with TS_CODE, every series but images and vectors,
+so strings, files, tags and binaries are fresh per call; JEBOL had copied
+only blocks. And a recursive closure call took over the previous call's
+frame the way a function's does, so a block bound in an outer call read the
+inner one. A closure's frame is now never lent to a later call. Goal 12
+first proposed dropping the closure's copy altogether; scripts can see it
+(<code>same? cl cl</code> is false for <code>cl: closure [] [[1]]</code>), so it stays.</p>
+
+<p><strong>Found on the way: a malformed construct names its first item.</strong> For
+<code>#(k: 1)</code> r3's malconstruct names <code>k:</code>, not <code>[k: 1]</code>, because the C reports
+the scanner-buffer slot the first item was scanned into and only overwrites
+it with the block after seeing a word. And <code>#(none 1)</code> is none: a keyword
+construct ignores what follows it.</p>
+
+<h2 id="decision-56">56. Every action goes to a port's actor, through one dispatch</h2>
+
+<p><strong>A port's actor is reached from one place, and no list of verbs decides which
+ones get there.</strong> <code>Evaluator.runNative</code> asks <code>ActionSentToPort.answerFor</code>
+before it calls any native's behaviour: if the first argument is a port and
+the native is an action that reaches an actor, the actor answers and the
+behaviour never runs. That is <code>T_Port</code> in the C, which sends every action to
+<code>Do_Port_Action</code> and names only three exceptions.</p>
+
+<p><strong>The exceptions are a question the native answers about itself</strong>,
+<code>NativeValue.reachesPortActor</code>, false by default and true for every
+<code>ActionValue</code> but four. MAKE and TO build a port rather than act on one,
+REFLECT reads the object a port is rather than the thing it stands for, and a
+datatype test looks at a value instead of sending it anything -- which is the
+C's <code>Do_Action</code> short-circuiting on action number zero, since <code>integer?</code> and
+its forty-nine siblings are <code>REB_ACTION</code> values too. The two wrappers that a
+call puts round a native, <code>AskedNative</code> and <code>RespecifiedNative</code>, forward the
+question; the first of those is why the hand-wired dispatch is worth
+replacing rather than extending, because a call with a refinement arrives
+wrapped and a dispatch keyed on the class of the callee sees the wrapper.</p>
+
+<p><strong>Fifteen verbs were wired by hand and the other forty-two were not.</strong> The
+cost was not the missing fifteen in the abstract: <code>prot-mysql.reb</code> declares
+an INSERT that could never be called, <code>insert port x</code> answered <code>cannot-use</code>
+-- a complaint about the datatype from a port that had the function all along
+-- <code>find port x</code> answered none, and a verb the actor did not declare answered
+<code>cannot-use</code> where R3 answers <code>no-port-action</code>.</p>
+
+<p><strong>The arguments are the ones the caller gave, laid out again against the
+actor's own parameters.</strong> Three paths rebuilt the list instead of passing it
+through -- COPY handed over the port alone, OPEN the port alone, WRITE the
+port and the data -- so <code>copy/part port 10</code> reached the actor with PART true
+and LENGTH none, and limited the copy to nothing without saying so. Laying
+out is by name rather than by position: a refinement of the actor's takes its
+logic from the refinement of that name at the call site, and an argument
+under it takes the value the caller put under the same refinement, so an
+actor declaring <code>/seek</code> before <code>/part</code> gets <code>read/seek/part port 5 10</code> right.
+<code>Redo_Func</code> is where the C does this, and it searches the frame it is handed
+for each refinement by name for the same reason.</p>
+
+<p><strong>A port whose spec is not an object is now refused for every action</strong>, not
+for the five that were wired, because <code>Validate_Port_Value</code> is the first line
+of <code>Do_Port_Action</code> and runs before the actor is read. So <code>length? p</code> and
+<code>head p</code> raise <code>invalid-port</code> where <code>read p</code> always did.</p>
+
+<p><strong>An address that names a port reaches the actor too</strong>, through the same
+dispatch with the port put in the first argument's place, which is <code>As_Port</code>.
+Which verbs can arrive that way is settled by what each one's first argument
+accepts and not by the dispatch: CREATE, DELETE, OPEN, READ, WRITE, QUERY and
+RENAME declare a file, url or block beside the port, and CLOSE, OPEN?, UPDATE
+and FLUSH take a port and nothing else. QUERY was the one missing, and
+answered the names of the scheme's INFO fields while the protocol's own
+QUERY, which <code>prot-http.reb</code> declares, was never called.</p>
+
+<p><strong>A built-in actor declares what it serves, and that is the same answer.</strong>
+<code>SchemeActorNative</code> is now a <code>ServesPortActions</code> that answers nothing and
+refuses what its scheme does not serve. Each list is the <code>case A_</code> list of
+that scheme's actor in the C, which was checked against <code>./r3-head</code> verb by
+verb rather than only read: a file port serves twenty-six verbs, a directory
+port ten, a transport ten, an event queue nine, a checksum six, a cipher
+eight, DNS six, the console nine, the clipboard six. Every scheme JEBOL
+serves itself now answers what a real 3.22.5 answers for all thirty-seven
+verbs, where a file port differed on eleven of them.</p>
+
+<p><strong>Two things the verb list alone got wrong, and both come from the C's
+order.</strong> A closed socket answers <code>not-open</code> to every verb but OPEN, CLOSE,
+OPEN? and UPDATE -- served or not -- because <code>Transport_Actor</code> tests the
+socket before it reaches the verb, so a verb list on its own would have made
+<code>insert closedPort 1</code> say <code>no-port-action</code> where R3 says <code>not-open</code>. And
+<code>A_FIND</code> in <code>p-event.c</code> is a labelled case that falls straight through to
+<code>default</code>, so an event queue does <em>not</em> serve FIND, however much the comment
+beside it (<code>// add it</code>) suggests otherwise. Reading the switch is not enough;
+the fall-through has to be read with it.</p>
+
+<p><strong>COPY of a file port answers the file's bytes</strong>, from where the port stands,
+honouring <code>/part</code>, and leaves the port past what it answered -- which is
+<code>read</code> with a limit, and is what <code>p-file.c</code>'s <code>A_COPY</code> does. It answered the
+port object before. HEAD? and PAST? read the position too, where they refused
+a port outright.</p>
+
+<p><strong>What this rules out</strong> is adding a verb to a list to make it reach an actor.
+A new action reaches one by being an action; one that must not says so on
+itself, beside the three that already do. A built-in scheme still keeps a
+list, because the C's actor is a <code>switch</code> and that list <em>is</em> the actor's
+declaration -- the equivalent of the functions an actor written in REBOL
+holds, not a gate in front of the dispatch.</p>
+
+<h2 id="decision-57">57. The construct form is decided where a value is written, not where MOLD was called</h2>
+
+<p><strong><code>mold/all</code> wrote the positioned construct for the value it was handed and
+for nothing inside it.</strong> <code>mold/all next "abc"</code> was <code>#(string! "abc" 2)</code> and
+<code>mold/all reduce [next "abc"]</code> was <code>["bc"]</code>, which loads back as a different
+string standing at its head. The decision now happens in <code>Molder.render</code>, the
+one place every value goes through, so a series away from its head carries its
+position at any depth -- inside a block, a paren, an object, a map, or inside
+another construct's own body, which is what a real 3.22.5 does:
+<code>mold/all next reduce [next "abc" 1]</code> is <code>#(block! [#(string! "abc" 2) 1] 2)</code>.</p>
+
+<p><strong>Which is where the round trip was actually broken, and the shape of the
+defect is worth remembering.</strong> /ALL exists for saving data and loading it
+back, and data is nested, so writing the construct for the outermost value
+only means every single value a caller tries reads back and the first block of
+them does not. The sweep that found it is 96 rows -- sixteen series datatypes
+at a non-head position, each alone and inside five containers -- and
+sixty-five of them differed. One value at a time would have shown none of it.</p>
+
+<p><strong>The same move fixed three more rules that were also top-level only</strong>: a hash
+is a construct even at its head, an empty tag is a construct, and a series at
+its tail carries the index past its end. All four had been written once in
+<code>moldAll</code> and never consulted again.</p>
+
+<p><strong>A struct molds over lines, and names its layout by a number.</strong> <code>Mold_Struct</code>
+writes <code>#(struct! </code> and then the spec under /ALL or <code>VAL_STRUCT_SPEC</code>'s
+identity without it, then <code>New_Indented_Line</code> before each <code>name: value</code>. JEBOL
+wrote the spec either way, on one line. The number is an identity and not a
+hash of the spec -- two structs built from the same spec text mold with
+different numbers in a real 3.22.5 -- so a test can hold that it is digits and
+that the fields fall on lines, and pinning its value would be pinning an
+address. The indentation is the molder's own, so a struct inside an object
+indents to where it sits.</p>
+
+<p><strong>An event molds its fields even when formed</strong>, as a task molds its header
+either way: <code>Mold_Event</code> calls <code>Mold_Value(mold, &amp;val, TRUE)</code> and the TRUE is
+not the caller's, so <code>form</code> keeps the set-word and the quote. JEBOL passed its
+own <code>forReading</code> down and lost the colon.</p>
+
+<p><strong>And forming a block puts no space after an item that ended a line.</strong>
+<code>Form_Block_Series</code> asks <code>*STR_LAST(mold-&gt;series) != LF</code> first, so
+<code>reform ["a" newline "b"]</code> is <code>"a ^/b"</code>. JEBOL joined with a space always,
+which put one at the start of every line after the first for any value that
+molds over lines -- an event, a struct, an object, an error. It surfaced as a
+leading space in a probe's own output, which is the way a delimiter bug
+usually surfaces: in the tool you were using to look at something else.</p>
+
+<h2 id="decision-66">66. An operator with nothing on its left takes NONE, and a block that ran one with no slot open ends in missing-arg</h2>
+
+<p><strong>Owner's decision, 2026-11-12.</strong> An operator reached with nothing on its left
+raises <code>no-op-arg</code> naming its word at the head of its series. Anywhere else it
+runs with NONE on its left. If no argument slot was open when it ran -- it was
+a step of its own, or a set-word's or set-path's value at the top of its block
+-- the block finishes and then raises <code>missing-arg</code> with no arguments, as R3
+does. <code>AnOperatorAtTheHeadOfItsSeriesFails</code>,
+<code>AnOperatorFurtherInTakesNoneOnItsLeft</code> and <code>EvaluationConcludes</code> in
+<code>spec/eval.allium</code>.</p>
+
+<p><strong>Why, in the C.</strong> <code>Do_Next</code> pushes the operator with <code>Push_Func(TRUE, ...)</code>,
+which takes the cell on top of the data stack as both the left operand and
+the return slot. Inside an argument that cell is the slot <code>Do_Args</code> filled
+with NONE, so the answer lands where it was wanted: <code>1 = &lt;&gt; 0</code> is FALSE and
+<code>f &lt;&gt; 0</code> is TRUE. With no slot open the cell belongs to whoever started the
+block, so an operator that succeeds leaves the stack a cell short, and
+<code>Do_Blk</code>'s balance check raises <code>missing-arg</code> once the block ends. The rest of
+the block still runs first: <code>do [x: &lt;&gt; 0 print 3]</code> prints 3.</p>
+
+<p><strong>Which blocks check.</strong> Every walk that is R3's <code>Do_Blk</code> does: <code>do</code>, <code>if</code>,
+<code>either</code>, <code>case</code>, <code>loop</code>, <code>until</code>, <code>forever</code>, <code>catch</code>, a paren, <code>compose</code>'s
+parens, a function body and a script. <code>try</code> and <code>attempt</code> (<code>Try_Block</code>),
+<code>all</code>, <code>any</code>, <code>do/next</code>, and every walk that collects each value as R3's
+<code>Reduce_Block</code> does -- <code>reduce</code>, <code>ajoin</code>, <code>print</code>, <code>apply</code>, <code>wait</code> -- do not,
+and answer the operator's value: <code>try next [5 &lt;&gt; 0]</code> is TRUE.</p>
+
+<p><strong>This reverses the first reading of the decision</strong>, which let the operator's
+answer stand everywhere. That reading was offered without checking Rebol's own
+suite, which asserts the <code>missing-arg</code> (<code>evaluation-test.r3</code>, issue 903:
+<code>all [error? e: try [do next [1 &lt;&gt; 0]]  e/id = 'missing-arg]</code>). It is also the
+reading that fits the language: a missing operand is an error everywhere else
+in Rebol (<code>1 +</code> is <code>no-arg</code>), and a NONE nobody wrote should not quietly
+become a value.</p>
+
+<p><strong>What still differs, because R3 is reading a cell it does not own:</strong></p>
+
+<ul>
+<li><strong>The left is the caller's last argument.</strong> <code>reduce/into next [5 + 1] []</code>
+gives <code>cannot-use add: block!</code> and <code>do/next [x: + 1] 'p</code> gives <code>word!</code>.
+JEBOL gives <code>none!</code> in both.</li>
+<li><strong>A walker that does not check is corrupted instead.</strong> <code>reduce next [5 &lt;&gt; 0 7]</code> answers <code>[7]</code> and <code>reduce [x: &lt;&gt; 0]</code> answers <code>[]</code>; JEBOL answers
+<code>[#(true) 7]</code> and <code>[#(true)]</code>. <code>print &lt;&gt; 0</code> prints the PRINT native, and
+JEBOL prints <code>true</code>.</li>
+</ul>
+<p>What that corruption does depends on what the caller does next, so it cannot
+be copied. <code>AnOperatorWithNothingOnItsLeftFromTheSourceTest</code> holds R3's answers
+under <code>WithNoArgumentSlotOpen</code> and these under <code>WhereR3ReadsACellItDoesNotOwn</code>.</p>
+
+<p><strong>The operator's actions do meet NONE, and what they do with it is R3's.</strong>
+<code>scripts/operator-none-sweep.py</code> asks <code>./r3-head</code> what every operator in
+<code>boot/ops.reb</code> answers for <code>none &lt;op&gt; 1</code>, <code>none &lt;op&gt; none</code> and
+<code>none &lt;op&gt; {a}</code>, and <code>OperatorWithNoneOnItsLeftAnswersAsR3DoesTest</code> holds
+JEBOL to its transcript. An operator's left operand is never type-checked,
+since the check in <code>Do_Args</code> is commented out. So <code>integer-divide</code> reads
+whatever the cell holds as a decimal, which is 0 for NONE and 2 for <code>1x2</code>.
+<code>modulo</code> hands back a left operand it cannot divide, because its return slot
+is that operand's cell. The actions dispatch on the left's datatype and refuse
+with <code>cannot-use</code> where that datatype has no handler.
+<code>AnOperatorsUncheckedLeftOperandFromTheSourceTest</code> holds those cases.</p>
+
+<h2 id="decision-67">67. An error's arguments are values, and an argument R3 cannot reach is the value the error is about</h2>
+
+<p>An error carries in <code>arg1</code> to <code>arg3</code> what R3 carries there, as values: a word,
+a set-word, a datatype, the offending value. It never carries prose.
+<code>Raised.of(EvaluationFailure, String)</code>, which turned any text into a word, is
+gone, and <code>ErrorValue</code> refuses an any-word argument whose spelling no scanner
+would read as one word (empty, or holding whitespace, a colon, a bracket or a
+quote). R3 cannot make such a word, so the guard is R3's own invariant, and a
+raise that slips back into prose fails in the gate rather than printing the
+catalogue's template around a sentence.</p>
+
+<p>Where R3 raises the same error from the same source, the arguments are read
+from <code>./r3-head</code> (<code>scripts/error-arguments-sweep.py</code>; finding <a href="../findings/calls.html#finding-241">241</a>). Where the
+catalogue entry takes no argument (<code>bad-refines</code>, <code>feature-na</code>, <code>overflow</code>,
+<code>zero-divide</code>, <code>not-done</code>, <code>hidden</code>), none is carried.</p>
+
+<p><strong>Where R3 cannot reach the raise</strong> -- JEBOL's own hosts, displays and ports,
+and checks the type checks before them make unreachable -- the argument is
+the value the error is about, and the id is one whose template reads right
+with it: a value no rule fits is <code>invalid-arg</code> naming it. <code>no-service</code>, which
+the catalogue does not name and which is worded by its own sentence (decision
+in <code>spec/natives.allium</code>, <code>AnIdOnlyJebolRaisesIsWordedByItsOwnSentence</code>),
+keeps the sentence as its message and carries in <code>arg1</code> what was refused: the
+service or the scheme as a word where a grant or a route refused it, or the
+host's own reason as a string where a window or a page did. A clipboard the
+host cannot reach is <code>read-error</code> or <code>write-error</code> carrying <code>clipboard</code> and the
+host's reason as a string. A host's reason, a host name, or the text an http
+server answered stays a string, as R3's own schemes carry it.</p>
+
+<p><strong>The end marker is carried too.</strong> <code>parse "a" [set]</code>, <code>[copy]</code>, <code>[if]</code>,
+<code>[insert]</code>, <code>[change "a"]</code> and their kin carry R3's end marker <code>#(end)</code> in
+<code>arg1</code> (finding <a href="../findings/calls.html#finding-243">243</a>). It was first carried as the keyword, on the grounds that
+a new member of the sealed <code>Value</code> interface was a cost for a value no native
+accepts. That was wrong: the marker is not inert once a script holds it. It
+is refused as every argument, refused by every assignment, stops <code>mold</code>,
+<code>reduce</code> and every evaluation of the block it sits in, and makes <code>do</code> raise
+<code>missing-arg</code> (finding <a href="../findings/calls.html#finding-245">245</a>), so a keyword in its place changes what the
+script does next, not only what <code>e/arg1</code> prints. <code>EndValue</code> is a value of
+<code>end!</code>, outside <code>any-type!</code>, that no <code>make</code>, <code>to</code> or construction syntax
+builds; it costs one case in <code>Molder</code>, which is the only exhaustive switch
+over a value. The evaluator treats an end cell as the end of its block and
+answers there as R3's C does, including the answers that come from its data
+stack being one short (<code>missing-arg</code> from <code>do</code>, the block itself from <code>all</code>
+and <code>any</code>, <code>none</code> from <code>try</code> and <code>case</code>), because those are what a script on
+3.22.5 sees. <code>AnErrorsArgumentsAreValuesFromTheSourceTest</code> holds them.</p>
+
+<h2 id="decision-68">68. No table of spellings: binding hands a word its context's own copy of the name</h2>
+
+<p>Decision <a href="starting-up.html#decision-38">38</a> interned every canonical name in <code>Context.ONE_NAME_PER_SPELLING</code>,
+so that a bound word's lookup in its context found the slot by identity. The
+table was static: every interpreter in the process shared it and nothing
+emptied it, so a script that made words in a loop (<code>to word! join "k" i</code>) grew
+it for as long as the process lived. It is gone, and so is any table in its
+place.</p>
+
+<p><strong>What keeps the identity compare.</strong> The only lookup that profits from it is a
+bound word looking itself up in its own context, and that context already
+holds a copy of the name: the key of its slot. So <code>bindTo(context)</code> hands the
+new word that key (<code>Context.sharedCanonicalName</code>, one probe of that context's
+own slots, not its parents'), and a word bound where it has no slot of its
+own keeps its own name. <code>asWord</code> and <code>asSetWord</code> carry the name across.
+<code>Context.canonicalise</code> is the spelling lower-cased with <code>Locale.ROOT</code>, and the
+spelling itself where nothing changes case, so most words cost no second
+string at all.</p>
+
+<p>A function's call frames are built from one list of names per function, and
+its body is bound to its <code>declaredWords</code> context; the two now hold the same
+strings (<code>DefinedFunctionValue.frameNameFor</code>, and the frame takes
+<code>declaredWords</code>' copy where a closure shares it with the function it was made
+from), so a local's lookup in a running frame is still an identity compare.</p>
+
+<p><strong>What got slower, and what paid for it.</strong> An unbound word looked up by name
+compares characters: a path selector (<code>o/field</code>), <code>in</code>, <code>select</code> on an
+object, <code>get</code> of an unbound word. The path into a context paid it twice,
+because <code>PathTargetWithFields</code> asked <code>holds</code> and then <code>ownSlotFor</code>; it now
+probes once (<code>Context.ownVisibleSlotOrNone</code>). Measured on an idle machine,
+<code>scripts/timing.py speed</code>, the median of three runs each side, ms:</p>
+
+<table>
+<thead>
+<tr>
+<th>workload</th>
+<th>table</th>
+<th>no table, one probe</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>calls</td>
+<td>374</td>
+<td>369</td>
+</tr>
+<tr>
+<td>count-global</td>
+<td>406</td>
+<td>394</td>
+</tr>
+<tr>
+<td>count-local</td>
+<td>407</td>
+<td>398</td>
+</tr>
+<tr>
+<td>fib</td>
+<td>250</td>
+<td>236</td>
+</tr>
+<tr>
+<td>lookup</td>
+<td>239</td>
+<td>238</td>
+</tr>
+<tr>
+<td>series</td>
+<td>515</td>
+<td>454</td>
+</tr>
+<tr>
+<td>strings</td>
+<td>497</td>
+<td>469</td>
+</tr>
+</tbody></table>
+<p><code>lookup</code> alone, five runs each: 228ms with the table, 239 without it while
+the path still probed twice, 228 with one probe. A warm <code>Interpreter.create()</code>
+measured 66ms median before and 59 after in the same session, which is noise
+around the 54ms <a href="../standing.html">Where the port stands</a> records rather than a change.</p>
+
+<p><strong>Nothing a script names outlives its interpreter.</strong> The other static maps in
+<code>src/main</code> are bounded by the classpath and the library (<code>LibrarySource</code>,
+<code>ClasspathFiles</code>, <code>ErrorCatalogue</code>), and the library's cached words are
+shared unbound, so each interpreter's binding gives them its own names.
+<code>NothingAScriptNamesOutlivesItsInterpreterTest</code> makes a thousand words, binds
+them in an object, drops the interpreter and asks that a name it made be
+collected; <code>ABoundWordSharesItsContextsNameTest</code> and
+<code>ACallFrameSharesItsBodysNamesTest</code> pin the identity property so the speed
+cannot quietly go.</p>
+
+<h2 id="decision-70">70. Values cross between interpreters by deep copy</h2>
+
+<p>Owner's decision, 2026-11-14.</p>
+
+<p>A task's body used to cross to its child interpreter as molded text, so
+anything that MOLD and LOAD do not preserve was lost on the way. R3 offers no
+model to follow: <code>INCLUDE_TASK</code> is off in <code>rebol3.nest</code>, so <code>./r3-head</code> never
+runs a body, and where it is on, <code>Launch_Task</code> takes a shallow <code>Clone_Block</code>
+whose words stay bound to the sender's contexts. JEBOL cannot share contexts
+between threads. So the receiver gets a copy that it owns:</p>
+
+<ul>
+<li><strong>Data copies, deeply.</strong> Scalars, every series (each nested series keeps its
+position, finding <a href="../findings/calls.html#finding-239">239</a>), maps, bitsets, images, vectors, objects (as new
+objects the receiver owns), errors and tasks. A series reached twice in the
+sender is one series reached twice in the copy, and a cycle copies as a
+cycle.</li>
+<li><strong>Functions and closures copy</strong> their spec and body, rebound as below.
+Natives and actions cross as the receiver's own of the same name.</li>
+<li><strong>What stands for something outside the interpreter is refused</strong>: ports,
+handles, libraries, events, gobs, commands and java objects. The sender gets a
+catchable error naming the datatype, raised before anything starts. Commands
+were added while building it: a command is an extension's code reached
+through a handle, not a native in lib, so there is no receiver's own of the
+same name to hand over.</li>
+<li><strong>Binding.</strong> A word loses the sender's context and is bound in the receiver
+as LOAD would bind it: lib, then the receiver's user context. A word bound to
+a copied object stays bound to that object's copy. A task body that works
+through MOLD and LOAD today answers the same.</li>
+<li><strong>Timing.</strong> The copy is made on the sender's thread when DO is called. After
+that, a change in either interpreter never reaches the other.</li>
+</ul>
+<p>The copier belongs to the domain, because goal 25's copied interpreter is its
+second user.</p>
+
+<p><strong>How it was built.</strong> <code>Crossing</code> (<code>org.jebol.domain.eval</code>) works in two steps,
+both on the sender's thread. <code>Crossing.prepare</code> walks the value when DO is
+called, refuses what cannot cross before any interpreter is made, and notes the
+contexts of the objects, modules and tasks the value reaches. <code>copyInto</code> then
+copies it straight into the receiver -- <code>ThreadTasks</code> builds the child
+interpreter on the sender's thread already -- because a copied object is a
+child context of the receiver's user context, as an object made there would
+be, and a native is looked up in the receiver's lib; neither can be known
+without the receiver. The child's thread starts only after the copy is made.
+Line breaks travel with each copied block's storage, and are written again on
+the child's thread, because the mark a record carries is kept per thread.
+<code>TaskPort.runBody</code> takes the <code>Crossing</code>, and <code>runsBodies</code> lets a port that
+starts nothing -- a page's -- skip the walk, so DO there still answers the task
+whatever the body holds, as R3 does.</p>
+
+<p>What a script cannot build is not tested: a get-path such as <code>:append/only</code>
+answers the plain action in R3 and here, so a refined native never reaches the
+copier from a script, though the copier keeps the refinement if one does.</p>
+
+<p><strong>Held by</strong> <code>AValueCrossesAsACopyTheReceiverOwns</code>,
+<code>DataCopiesDeeplyAndKeepsItsSharing</code>, <code>AWordIsBoundInTheReceiverAsLoadWouldBindIt</code>,
+<code>FunctionsCopyAndNativesAreTheReceiversOwn</code> and
+<code>WhatStandsOutsideTheInterpreterIsRefusedInTheSender</code> in <code>spec/values.allium</code>;
+tested by <code>AValueCrossingToATaskIsACopyTest</code> and <code>DoOfATaskFromTheSourceTest</code>.</p>
+
+<h2 id="decision-94">94. Bound words remember their slot position</h2>
+
+<p>Binding already searched the context to share the canonical spelling. Keep
+the position from that search too. Adding fields only appends slots. Reads,
+assignments and operator lookahead can go straight to the slot and still
+see a replacement value or a change in protection. Rebinding computes a
+fresh position. Implicit <code>self</code>, a name inherited from a parent and a name
+declared later still use lookup by name.</p>
+
+<p>R3's <code>Get_Var</code> in <code>c-frame.c</code> uses the index in the current call. JEBOL's
+binder used to register names in hash order. A function taking <code>z a</code> could
+declare <code>a</code> at position zero and pass <code>z</code> there. The function now registers
+its declarations in the same order used to build the frame. An annotation
+that takes no slot comes last. A recursive call uses the innermost active
+frame and checks that the name at the position matches. On a mismatch it
+looks up the name. A function with no active call still raises <code>not-defined</code>.
+Closures keep their separate frames.</p>
+
+<h3 id="measuring-an-interpreter-change">Measuring an interpreter change</h3>
+
+<p>Build <code>jebol-full</code> with <code>./gradlew :desktop:fullJar</code>, save a copy
+under <code>spikes/</code>, make one change and rebuild. Run
+<code>python3 scripts/timing.py examples spikes/before.jar build/libs/jebol-full-3.22.5.jar</code>.
+The optional last argument is an even number of pairs, eight by default.</p>
+
+<p>Each process loads the data before starting its timers. A batch builds four
+indexes of set-words in the fourteen demo sources, exports the 1,568 Material
+colour rows to JSON once or builds four Soundex indexes of the vocabulary
+in the first chapter of <em>Alice's Adventures in Wonderland</em>. The script
+checks each batch's final output length and SHA-256 against R3 outside
+the timed interval.</p>
+
+<p>Each pair starts two fresh JVMs, alternating which jar runs first. The
+script discards five warmup rounds and takes the median of the next five
+for each job. The saving is the median of the percentage changes within
+pairs, so it can differ from the percentage change between column medians.
+The tests check behaviour. They impose no wall clock limit on a speedup.</p>
+
+<p>On 2026-12-20, two runs of eight pairs and one of sixteen compared the
+previous jar with the slot change and the accompanying simplifications.
+The last run also included a Windows drive fix outside the measured path.
+Times are milliseconds per batch on Linux x86-64, JDK 25. Each output
+matched R3 3.22.5. The R3 column gives the range of the three reference
+medians.</p>
+
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th align="right">R3</th>
+<th align="right">Before</th>
+<th align="right">After</th>
+<th align="right">Median time saved</th>
+<th align="right">Faster pairs</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Index the demo sources</td>
+<td align="right">7.89–8.05</td>
+<td align="right">69.22</td>
+<td align="right">67.35</td>
+<td align="right">2.14%</td>
+<td align="right">27/32</td>
+</tr>
+<tr>
+<td>Export the palettes</td>
+<td align="right">14.12–14.60</td>
+<td align="right">124.90</td>
+<td align="right">121.72</td>
+<td align="right">2.44%</td>
+<td align="right">30/32</td>
+</tr>
+<tr>
+<td>Index the chapter by sound</td>
+<td align="right">9.63–9.67</td>
+<td align="right">76.38</td>
+<td align="right">72.74</td>
+<td align="right">4.12%</td>
+<td align="right">30/32</td>
+</tr>
+</tbody></table>
+<p>An earlier build with just the slot work saved 3.18%, 2.93% and 2.95%
+over eight pairs. Comparing the old jar with itself over sixteen pairs
+gave median savings of −0.28%, −0.42% and −0.36%, with individual pairs
+up to 5.59% apart. We kept every pair in the comparison above, including
+one in which all three jobs took 12% to 23% longer. The repeated wins
+support keeping the change. The size of the gain is less certain.</p>
+
+<h2 id="decision-95">95. What the evaluator keeps for a call</h2>
+
+<p>R3's <code>Push_Func</code> in <code>c-do.c</code> saves the word that selected the function
+before it gathers arguments. An argument can replace the call in the
+running block or change a path in place. Looking up the word by position
+when reporting an error would then name the replacement. Keep the word
+already selected, including the segment before any refinements. Keep the
+position for NEAR and read the spelling only for an error, a trace or a
+stack inspection. Argument checking takes the call itself, which also
+lets it mark the call as entered without allocating a callback.</p>
+
+<p>In <code>n-control.c</code>, DO marks certain function results for evaluation.
+<code>c-do.c</code> gives the new call its datatype as a name. For example, an
+argument error in <code>do :copy</code> names <code>action!</code>. JEBOL used to name <code>copy</code>.
+The evaluator now checks whether the result is a function before asking
+the native whether it can do this. DO retains that behaviour under a
+different name, spec or refinement, including when APPLY dispatches it.
+An ordinary block returning a function still delivers it as data.</p>
+
+<p>Each frame holds its innermost waiting call. Each such call links to
+the one it interrupted, so completing a call restores its caller before
+invocation. Empty frames need no deque or backing array. When an operator
+has no left operand, the evaluator still distinguishes a chain of
+assignments from a waiting function argument.</p>
+
+<p>On 2026-12-20 we compared each change with the preceding build on Linux
+x86-64, JDK 25. Each cell gives the median time saved and the number of
+faster pairs out of twelve, using the jobs and checks in decision <a href="language.html#decision-94">94</a>.</p>
+
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th align="right">Demo sources</th>
+<th align="right">Palette JSON</th>
+<th align="right">Soundex</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Defer reading the call name</td>
+<td align="right">2.20% (8)</td>
+<td align="right">0.84% (9)</td>
+<td align="right">3.42% (9)</td>
+</tr>
+<tr>
+<td>Check DO's behaviour only for function results</td>
+<td align="right">0.37% (8)</td>
+<td align="right">1.14% (9)</td>
+<td align="right">2.74% (10)</td>
+</tr>
+<tr>
+<td>Link waiting calls</td>
+<td align="right">1.80% (10)</td>
+<td align="right">1.11% (9)</td>
+<td align="right">2.75% (8)</td>
+</tr>
+</tbody></table>
+<p>The smallest change, 0.37% on the demo sources, is within the variation
+seen comparing a jar with itself. We kept the DO change for its behaviour
+through wrappers and the gains on the other two jobs.</p>
+
+<p>We also ran sixteen pairs comparing the build from decision <a href="language.html#decision-94">94</a> directly
+with all three changes together. The same workloads ran at different
+speeds at different times of day, so only times from the same comparison
+belong together. All outputs matched R3 3.22.5.</p>
+
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th align="right">R3 ms</th>
+<th align="right">Before ms</th>
+<th align="right">After ms</th>
+<th align="right">Median time saved</th>
+<th align="right">Faster pairs</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Index the demo sources</td>
+<td align="right">7.83</td>
+<td align="right">63.62</td>
+<td align="right">60.36</td>
+<td align="right">4.75%</td>
+<td align="right">15/16</td>
+</tr>
+<tr>
+<td>Export the palettes</td>
+<td align="right">13.73</td>
+<td align="right">116.58</td>
+<td align="right">111.29</td>
+<td align="right">4.70%</td>
+<td align="right">14/16</td>
+</tr>
+<tr>
+<td>Index the chapter by sound</td>
+<td align="right">8.99</td>
+<td align="right">69.84</td>
+<td align="right">65.85</td>
+<td align="right">6.19%</td>
+<td align="right">15/16</td>
+</tr>
+</tbody></table>
+<p>In a separate measurement, four fresh JVMs per build ran
+<code>scripts/examples.r3</code> through <code>Repl.runCommandLine</code>. The median increase
+in <code>ThreadMXBean.getCurrentThreadAllocatedBytes()</code> over the entire run,
+including startup and warmup, was 6,877 MB before these changes, 6,799 MB
+after deferring names, 6,838 MB after changing DO and 6,551 MB after
+linking the calls. Linking alone reduced allocation by 4.2% against its
+immediate predecessor. This counts bytes allocated on the calling thread
+over time. It does not measure peak heap use.</p>
+
+<h2 id="decision-96">96. Where the interpreter spends time after binding words to slots</h2>
+
+<p>We used the three jobs and paired measurements from decision <a href="language.html#decision-94">94</a> on
+2026-12-20, Linux x86-64, JDK 25. Each trial compares two builds differing
+in the named change. The figures follow the order of the jobs in the
+table below. These medians describe these scripts on this JVM. Small
+differences can change sign between runs.</p>
+
+<p>In the last two seconds of a Java Flight Recorder run of the examples,
+the top frame in 148 of 1,594 execution samples was <code>BlockStorage.at</code>.
+Only five ended in <code>SlotTable.findPosition</code>. Samples can attribute inlined
+work to a caller, so we measured each candidate on the examples too.</p>
+
+<p><strong>Name lookup.</strong> We tried a table of integer positions with linear probing
+and full string equality. It saved 2.29%, 1.38% and 2.12% in eight pairs.
+Repeating those eight gave 0.10%, 0.10% and −0.78%. Across all sixteen,
+the table won 10, 10 and 8 pairs. Keep the existing map. The repeat gave
+too little evidence to justify maintaining a second hash table.</p>
+
+<p><strong>Operator lookahead.</strong> A pending call can rewrite the next word or
+turn it into an operator. We tried carrying the slot only when no call,
+result sink, trace or interruption check could intervene. Over eight
+pairs the jobs took 0.02%, 0.94% and 2.62% longer. We dropped the cache.</p>
+
+<p><strong>Argument delivery.</strong> The evaluator passes a value directly. A null
+internal result stops delivery. REBOL's <code>none</code> and <code>unset!</code> are still
+values. Checking a parameter or an operator needs no new Optional or
+capturing lambda. The trial saved 3.50%, 2.07% and 5.77% over eight
+pairs. The slot table experiment was present on both sides of this
+comparison and the block storage comparison.</p>
+
+<p><strong>Block storage.</strong> A <code>Value[]</code> holds the cells and a separate length
+limits access to the live part. A splice shifts the suffix once, removal
+clears the last reference, and snapshots stay immutable even when the
+block grows. In ten pairs this saved 2.51%, 1.39% and 2.82%. Each job
+was faster in eight pairs.</p>
+
+<p><strong>Dispatch.</strong> After those changes and restoring the original slot map,
+only 10 of 1,649 execution samples ended in <code>takeOneStep</code>. The JDK 25
+pattern switch uses type tests. We tried a tag supplied by each value
+and verified with <code>javap</code> that the resulting bytecode used a
+<code>tableswitch</code>. Over eight pairs the jobs took 1.29%, 0.01% and 1.90% longer.
+Keep the pattern switch.</p>
+
+<p><strong>Call arguments.</strong> In that same profile about 473 MB of the 4,423 MB
+of sampled allocations came from building consuming parameter lists,
+compared with 117 MB for evaluator frames. The common call now keeps
+one or two arguments in the call itself. A larger call takes an array
+sized for its arguments. The evaluator reads the parameters once and
+uses them directly when every parameter consumes a positional argument.
+Refined calls still gather in path order and supply in declaration order.
+The immutable list handed to a native can outlive the call. Over ten
+pairs this saved 7.75%, 5.33% and 15.34%, winning 9, 10 and 10 pairs.</p>
+
+<p><strong>Frame reuse.</strong> We separately tried recycling the evaluator's private
+frames, clearing their references and flags before reuse. A function's
+locals still had to be fresh because a closure can keep them alive.
+Over ten pairs the jobs took 2.97%, 3.34% and 2.04% longer. We kept
+allocating frames and letting the JVM reclaim them.</p>
+
+<p><strong>Together.</strong> We compared the build from decision <a href="language.html#decision-95">95</a> (<code>958ca0ea</code>) with
+the build keeping direct delivery, array storage for blocks and smaller
+calls. Every batch matched R3 3.22.5 in length and SHA-256 digest. The
+times are medians in milliseconds per batch. We computed the percentage
+saved within each pair, then took the median of those percentages.</p>
+
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th align="right">R3</th>
+<th align="right">Before</th>
+<th align="right">After</th>
+<th align="right">Saved</th>
+<th align="right">Faster pairs</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Index the demo sources</td>
+<td align="right">7.40</td>
+<td align="right">60.02</td>
+<td align="right">53.07</td>
+<td align="right">12.39%</td>
+<td align="right">16/16</td>
+</tr>
+<tr>
+<td>Export the palettes</td>
+<td align="right">13.46</td>
+<td align="right">111.70</td>
+<td align="right">99.59</td>
+<td align="right">10.04%</td>
+<td align="right">16/16</td>
+</tr>
+<tr>
+<td>Index the chapter by sound</td>
+<td align="right">9.01</td>
+<td align="right">65.53</td>
+<td align="right">52.96</td>
+<td align="right">18.82%</td>
+<td align="right">16/16</td>
+</tr>
+</tbody></table>
+<p>We repeated the allocation measurement from decision <a href="language.html#decision-95">95</a> in four fresh
+JVMs per build. Over the whole script, including startup and warmup,
+the calling thread allocated a median of 6,555 MB before and 4,989 MB
+after, down 23.9%.</p>
+
+<h2 id="decision-97">97. Avoiding repeated copies in FOREACH, string comparisons, calls and PARSE</h2>
+
+<p>The profile after decision <a href="language.html#decision-96">96</a> pointed to repeated work inside loops.
+We used the same three jobs on Linux x86-64 with JDK 25 on 2026-12-20.
+Each trial below compares one change with the preceding build we kept.
+The figures are median percentages of time saved within pairs, in the
+order of the jobs in the table. The allocation estimates for individual
+methods come from the last two seconds of Java Flight Recorder samples
+on the main thread. They show where memory went during that interval.
+The whole-script totals below come from the thread's allocation counter.</p>
+
+<p><strong>FOREACH.</strong> The body can replace a cell, truncate the block or append
+to it. We used to take another snapshot of the whole block after every
+round. Copying a block of n cells n times made the walk quadratic even
+when the body did constant work. A private view now reads the current
+length and the cells it needs from the supplied position.</p>
+
+<p>We also found a difference from R3's <code>Loop_Each</code>. If a row lacks its last
+field, that name gets none and the read position stays at the tail. Moving
+on once for the missing field skipped the first cell the body appended.
+The loop now advances once per cell taken, with one step for a round of
+set-words alone. Over eight pairs the live walk saved 2.25%, 0.09% and
+2.46%. Palette export was faster in only four pairs. In the last two
+seconds of the earlier profile, about 212 MB of sampled allocations
+came from block snapshots in FOREACH. That path is gone.</p>
+
+<p><strong>String comparisons.</strong> Comparing two labels in a set operation built
+two Java strings from their code points. We now compare the remaining
+lengths and read each pair of code points directly. When they differ
+we compare their upper-case forms converted back to lower case, as
+in Java's case-insensitive comparison. The strings can still change
+through aliases between comparisons.</p>
+
+<p>In the first eight pairs source indexing saved 23.80%, while palette
+export and Soundex took 3.25% and 4.33% longer. We repeated the trial.
+Across all sixteen pairs source indexing saved 25.85%, while palette
+export and Soundex took 2.96% and 2.04% longer. Adding one batch of
+each job within a pair gave a median saving of 4.52% and 15 faster
+pairs. We kept the change for the consistent gain on source indexing.</p>
+
+<p><strong>Argument types.</strong> The evaluator now passes the collection of enabled
+refinements to the type check. It looks up each argument by index and
+stops when it has checked the last one. The same test for an enabled
+parameter serves gathering, checking and filling the frame. Calls made
+through APPLY still check arguments supplied directly. Over eight pairs
+this saved 5.20%, 1.78% and 3.66%. The sampled allocations attributed to
+<code>checkArgumentTypes</code> fell from about 180 MB to zero.</p>
+
+<p><strong>Finding the next parameter.</strong> For a call with up to two arguments we
+can look for the parameter directly, first among the positional parameters
+and then under each refinement as written. A longer call still records
+the order once, as does a call that needs to rearrange arguments for
+delivery. The direct lookup saved 2.10%, 1.82% and 0.20% in eight pairs.
+Soundex was faster in four pairs. Sampled allocations for building
+parameter lists fell from about 195 MB to 26 MB.</p>
+
+<p><strong>PARSE.</strong> The parser used to copy every alternative into a separate
+list before trying the first. It now finds the next bar and tries that
+part of the existing rule list. With no bar it uses the list directly.
+On failure each alternative starts at the same input position. When
+the rule following THEN fails, R3 skips one further alternative. A third
+can still match. We corrected the spec to say so.</p>
+
+<p>Over eight pairs this saved 0.04%, 4.24% and 2.87%. Source indexing was
+faster in four pairs and palette export in all eight. Splitting the
+alternatives accounted for about 167 MB in the earlier sample. Taking
+views in <code>matchSequence</code> accounted for about 30 MB afterwards.</p>
+
+<p><strong>Together.</strong> We compared all five changes with <code>386c1d20</code> using
+<code>scripts/timing.py examples</code> as in decision <a href="language.html#decision-94">94</a>. Every batch matched
+R3 3.22.5 in length and SHA-256 digest. The times below are medians
+in milliseconds per batch. The percentages are medians of the savings
+within each pair.</p>
+
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th align="right">R3</th>
+<th align="right">Before</th>
+<th align="right">After</th>
+<th align="right">Saved</th>
+<th align="right">Faster pairs</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Index the demo sources</td>
+<td align="right">8.46</td>
+<td align="right">54.63</td>
+<td align="right">36.30</td>
+<td align="right">33.31%</td>
+<td align="right">16/16</td>
+</tr>
+<tr>
+<td>Export the palettes</td>
+<td align="right">13.93</td>
+<td align="right">104.08</td>
+<td align="right">92.96</td>
+<td align="right">10.03%</td>
+<td align="right">16/16</td>
+</tr>
+<tr>
+<td>Index the chapter by sound</td>
+<td align="right">8.98</td>
+<td align="right">54.84</td>
+<td align="right">49.75</td>
+<td align="right">9.38%</td>
+<td align="right">16/16</td>
+</tr>
+</tbody></table>
+<p>Using four fresh JVMs per build as in decision <a href="language.html#decision-95">95</a>, the calling thread
+allocated a median of 4,986 MB before and 3,387 MB after, down 32.1%
+over the entire script including startup and warmup.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

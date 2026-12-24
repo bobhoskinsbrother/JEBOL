@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files, ports and the network · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Files, ports and the network</h1>
+
+<h2 id="finding-57">57. A file port is a series, and the line between what its position governs is not obvious</h2>
+
+<p>A file port has a position, so <strong>LENGTH? counts what is left</strong> rather than what
+there is, SIZE? counts the whole file whatever the position, INDEX? is one more
+than the position, and EMPTY? and TAIL? both ask whether there is nothing left.
+That is why <code>write p "a"</code> leaves <code>length? p</code> at nothing and <code>size? p</code> at one.</p>
+
+<p><strong>Moving a port moves the port.</strong> A series answers a new value at the new position
+and leaves the old one where it was; a port has one position. So <code>skip p 2</code> and <code>p</code>
+are the same port afterwards, which is what <code>index? head p</code> being one and
+<code>index? skip p 2</code> being three in the same breath depends on.</p>
+
+<p><strong>CLEAR cuts the file off at the position</strong> - it does not empty it. <code>clear</code> on any
+series throws away what is from the position onwards and keeps what is before it,
+and a file port is a series. Clearing at the head empties it; clearing at the tail
+does nothing.</p>
+
+<p><strong>On a closed port, the questions about the position raise and the others do not.</strong>
+INDEX?, LENGTH?, TAIL? and every move raise <code>not-open</code>. SIZE? does not, being about
+the file rather than the port. Neither do READ and WRITE, which open it again for
+the one call - <code>if (!IS_OPEN(port)) ...</code> in <code>File_Actor</code>, which is why the suite can
+read the same closed port three times and get the whole file each time.</p>
+
+<p><strong>Only <code>open/read</code> cannot make a file.</strong> The device carries <code>O_CREAT</code> for anything
+that may write, and a bare OPEN fills in <em>both</em> modes -
+<code>if (!(args &amp; (AM_OPEN_READ | AM_OPEN_WRITE))) args |= (AM_OPEN_READ | AM_OPEN_WRITE);</code>
+is the first line of <code>A_OPEN</code>. So the truncation has to ask the fill-in modes
+rather than what the caller wrote: a bare OPEN reads, so it does not empty the file.
+<code>open/new</code> is the one that creates, truncating whatever was there.</p>
+
+<p><strong>Opening a directory pattern raises where reading it answers empty.</strong> The C reads
+the directory as it opens and raises when that fails -
+<code>if (result &lt; 0) Trap_Port(RE_CANNOT_OPEN, port, dir-&gt;error);</code> - where READ of the
+same pattern answers an empty block. Opening asks for a thing and reading asks a
+question: no matches is an answer to the second and not to the first.</p>
+
+<p><strong>CHANGE-DIR writes PWD.</strong> <code>OS_Set_Current_Dir</code> does both in three lines, and the
+C's comment names the issue it was text for: "directory changed... update PWD".
+So <code>pwd = to-rebol-file get-env "PWD"</code> holds before a move and after one, which is
+what Rebol's own port test asserts on both sides of a <code>change-dir %../</code>. It is
+text <em>after</em> the move, so a refused CHANGE-DIR leaves both where they were - and
+only where the host granted an environment to write to, because moving does not
+depend on the writing.</p>
+
+<h2 id="finding-62">62. WAIT is one call into REBOL, and an AWAKE answer must be a logic</h2>
+
+<p><code>Wait_Ports</code> is a loop over <code>Awake_System</code>, and <code>Awake_System</code> is one call into
+REBOL: the system port's own AWAKE, text in <code>sys-ports.reb</code>. It takes each event
+off the queue, calls WAKE-UP on the port the event names, collects the ports that
+said they were finished, and answers true when one of those is a port the caller
+named. So the loop is <code>if ((result = Awake_System(ports, only)) &gt; 0) return TRUE;</code>
+and nothing else.</p>
+
+<p>Doing the dispatch in Java is a second copy of a decision REBOL already states once,
+and one that can only reach the ports an event arrived on - TLS waits on a port
+whose events come from the TCP port underneath it, and moves itself along by putting
+an event of its own on the queue.</p>
+
+<p><strong>A port's AWAKE answer has to be a logic <em>and</em> be true</strong>:
+<code>if (!(IS_LOGIC(val) &amp;&amp; VAL_LOGIC(val))) return R_FALSE;</code>. A truthy non-logic does
+not count, which a reading of "if the awake function says so" gets wrong. The port's
+UPDATE action runs first, and only when its actor is a native -
+<code>if (IS_NATIVE(val)) Do_Port_Action(D_ARG(1), A_UPDATE);</code> - whose comment says why:
+"makes the port object fully consistent with internal native structures". Every
+actor a scheme installs here is REBOL rather than C, so nothing takes that step, and
+replicating the <em>condition</em> rather than the body is the faithful thing.</p>
+
+<p><strong>The timeout is picked out by datatype, not by position.</strong> <code>wait [connection timeout]</code>
+mixes the two kinds in one block and the C takes the first number:
+<code>if (IS_INTEGER(val) || IS_DECIMAL(val) || IS_TIME(val)) break;</code>. Nothing says it
+comes last.</p>
+
+<p><code>Sieve_Ports</code> does two jobs at once: it strikes out of the waited-on block every port
+not on the wake list, <strong>empties the list</strong>, and WAIT answers the head of what is
+left. Emptying matters as much as answering - a port left on it ends the next wait
+before anything has happened.</p>
+
+<h2 id="finding-97">97. QUERY answers in the shape it was asked, and a field of NONE asks a different question</h2>
+
+<p>Four shapes, and the one that reads as wrong is the one Rebol's suite asks three
+times. A <strong>word</strong> asks for one fact and gets it bare. A <strong>block</strong> asks for several and
+gets a block. <strong><code>object!</code></strong> asks for everything and gets an object. <strong>None</strong> asks
+<em>what may be asked</em> and gets the names rather than the facts.</p>
+
+<p>The C splits the last two before <code>Ret_Query_File</code> is reached -
+<code>if (IS_NONE(D_ARG(ARG_QUERY_FIELD))) { Ret_File_Modes(port, D_RET); return R_RET; }</code> -
+in both the file arm and the directory arm.</p>
+
+<p><strong>Whether a fact is labelled depends on how its word was text, per word rather
+than per block.</strong> A plain word puts itself in the answer as a set-word before its
+value; a get-word contributes the value alone. So <code>query %a [type size]</code> is
+<code>[type: file size: 5]</code> and <code>query %a [:type :size]</code> is <code>[file 5]</code>. Rebol's own
+LIST-DIR asks the second form and reads the answer <strong>by position</strong>, so reading the
+block as a plain list of field names breaks it.</p>
+
+<p>A path with nothing at it answers none for every shape but the names - "there is
+nothing there" is an answer a script acts on - and the names are a fact about the
+<em>port</em> rather than about the file, so they come back either way. They are read off
+<code>system/standard/file-info</code> at the moment of asking, which is what <code>Ret_File_Modes</code>
+does in its one line; a list text out in Java could drift from the object a script
+compares the answer against, and comparing them is exactly what the suite does.</p>
+
+<h2 id="finding-105">105. A port whose actor is text in REBOL is not a way out of the interpreter</h2>
+
+<p><code>Do_Port_Action</code> sorts three cases. <strong>None</strong> means the port does nothing at all. A
+<strong>word</strong> means a built-in actor, which is a way out and needs its service granted
+first. An <strong>object of functions</strong> is a scheme somebody wrote in REBOL, and it reaches
+nothing by itself - whatever it wants, it asks for by calling ordinary words, and each
+of those asks the host for itself. So a REBOL actor never reaches the service check.</p>
+
+<p>Three schemes reach nothing outside and are granted unconditionally. <strong>Checksum</strong> and
+<strong>cipher</strong> sum or transform bytes the script is already holding - there is no service
+to ask for, and refusing them would refuse arithmetic. <strong>Console</strong> is the narrower
+case: <em>opening</em> it reaches nothing and all it answers is how wide a terminal is, which
+it gives as eighty whether or not there is one. Reading and writing through it still
+ask for the grant, in the READ and WRITE natives where the data actually moves -
+refusing to <em>open</em> it refuses HELP, which asks the width on its first line, to every
+interpreter that was not handed a console. The <strong>system</strong> and <strong>callback</strong> ports are
+queues of events inside the interpreter, and whatever put an event on one already asked
+the host; refusing the system port would refuse WAIT itself.</p>
+
+<p><strong><code>Redo_Func</code> hands the actor's function the same arguments the action was called
+with</strong>, so PICK's key and POKE's value arrive as they were text. But the two
+layouts differ in one respect that matters for REMOVE: a native hands over its
+refinement arguments as ordinary positions and says separately which refinements were
+asked for, while a REBOL function has the refinement <em>itself</em> as a parameter with its
+arguments after it. So <code>remove/key store 'greeting</code> arrives as three values and one
+name and has to leave as five.</p>
+
+<p>A refinement nobody asked for brings <strong>no</strong> argument with it, which has to be counted
+rather than assumed: the native hands over one value per refinement that <em>was</em> asked
+for and nothing for the others, so the key is the second value and not the fourth.</p>
+
+<p><strong>A url reaches an action by opening a port on the way.</strong> <code>write checksum:md5 data</code> is
+a port opened, text and left, and the C gets there because WRITE is an action - a
+URL reaches <code>Make_Port</code> on its way to the actor rather than being refused before it
+starts. Refusing it means a URL can never be text at all, and the error says "no
+service" where the real answer is about the data.</p>
+
+<p><strong><code>file://a.txt</code> and <code>%a.txt</code> are the same file</strong>, and the scheme's own INIT is what
+says so: it works the path out of the url and leaves it in the port's spec.</p>
+
+<p><strong>A socket lives in STATE, not EXTRA.</strong> <code>sysobj.reb</code> calls STATE "internal state values
+(private)" - exactly what a socket is - and EXTRA "user-defined storage of local data",
+which belongs to whoever wrote the script. Rebol's own TLS keeps its entire protocol
+context in EXTRA and would overwrite a socket hidden there.</p>
+
+<p><strong>A pattern read of a directory answers bare names, not paths.</strong> <code>Read_Pattern</code> cuts
+the answer back to the last part - <code>dir-&gt;clen = end + 1</code>, "so only files are returned
+and not complete paths" - and Rebol's own ZIP encoder relies on that shape. Matching
+nothing is an empty block, and so is a directory that is not there, because <code>p-dir.c</code>
+will not raise on a failure to open when the path held a wildcard: a caller asking for
+a file by name and not finding it has made a mistake, while a caller asking which files
+match has asked a question, and none of them is an answer.</p>
+
+<p><strong>A failed open reports reason 3.</strong> <code>RFE_OPEN_FAIL</code> is 3 and <code>Trap_Port</code> pushes it, so
+the catalogue's <code>"reason:" :arg2</code> reduces to the number.</p>
+
+<p><strong>COPY names eight datatypes and a gob is not one of them</strong>, so <code>copy make gob! []</code> is
+the wrong argument rather than an operation a gob does not support. <strong>INDEX? names
+<code>series! gob! port! none!</code></strong>, and declaring it matters because the declaration and the
+arm refuse differently: <code>indexz? 5</code> is <code>expect-arg</code> because an integer never reaches an
+arm, while NONE <em>is</em> on the list and the none arm answers for INDEX? and falls through
+to <code>cannot-use</code> for INDEXZ?. GOB has to be named rather than arriving with the series,
+because <code>boot/types.reb</code> gives a gob no typeset - <code>series? make gob! []</code> is false while
+<code>index?</code> still answers.</p>
+
+<p><em><em>MAKE-MODULE</em> answers none for a header it will not accept</em>*, and none is not a
+module - <code>if (IS_NONE(value)) Trap1(RE_INVALID_SPEC, spec);</code>.</p>
+
+<p><strong>RESOLVE walks the target</strong>, not the source, and asks the bind table where each of its
+words sits - which is why a word the source has not got is ordinarily left as it was.
+A protected slot is skipped without complaint and a hidden source word is not a source
+of anything. /EXTEND then adds the source words the target has not got at all, limited
+the same way.</p>
+
+<h2 id="finding-191">191. A child interpreter must be told where the application data is, not only where the root is</h2>
+
+<p><strong>Rebol needs no such arrangement and JEBOL does.</strong> In a real Rebol a parent and
+a child each work the data directory out from the operating system and each get
+the same answer. Here an embedding host is entitled to move <code>system/options/data</code>,
+and a confined host must, because the operator's own hidden folder is outside the
+directory the script was given.</p>
+
+<p>So a child that works it out for itself gets a different answer from its parent.
+The modules directory follows the data directory, so the child then looks for
+modules where its parent did not put them, and <code>import 'whatever</code> fails with
+"module not found" on a module the parent installed a moment earlier. Rebol's own
+<code>module-test.r3</code> does exactly that: it writes two modules into
+<code>system/options/modules</code> and then runs a second interpreter through
+<code>system/options/boot</code> that imports them by name.</p>
+
+<p>Which is the same fact as the root, one level down. Confinement is not only what
+a script may reach; it is what the paths mean. The launcher therefore carries
+<code>--data</code> beside <code>--root</code>, and <code>followApplicationDataDirectory()</code> rewrites it
+whenever the host moves the directory.</p>
+
+<h2 id="finding-218">218. The port natives, swept against r3-head</h2>
+
+<p><strong>The file verbs make a port first and answer with it.</strong> <code>T_Port</code> turns the
+target into a port with <code>As_Port</code> before any actor sees it. So CREATE, DELETE
+and RENAME answer the port, not the file they were given. RENAME answers the
+port of the old name: <code>r/spec/ref</code> is <code>%a.txt</code> after <code>rename %a.txt %b.txt</code>.
+An unknown scheme is <code>no-scheme</code> from <code>make-port*</code>, as in <code>create ftp://a</code>.
+A scheme with no file actor is <code>no-port-action</code> naming the verb as a
+set-word, such as <code>delete:</code>. DELETE answers <code>false</code> when nothing was there.</p>
+
+<p><strong>RENAME refuses a destination that is not a file with <code>no-rename</code>.</strong> It names
+the source, as in <code>rename %a.txt http://a</code>.</p>
+
+<p><strong>There is no READ-DIR.</strong> <code>read %d/</code> lists a directory, with a slash on each
+directory's name.</p>
+
+<p><strong>A negative /PART or /SEEK is <code>out-of-range</code>, naming the number.</strong> That holds
+for READ and WRITE alike.</p>
+
+<p><strong>QUERY answers each kind of target by its own fields, and refuses an
+unknown one differently for each.</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>A word it has not got</th>
+<th>Inside a block</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>a file</td>
+<td><code>invalid-arg</code>, naming the word</td>
+<td><code>invalid-arg</code></td>
+</tr>
+<tr>
+<td>a date</td>
+<td>unset</td>
+<td><code>none</code></td>
+</tr>
+<tr>
+<td>a vector</td>
+<td><code>cannot-use</code>, naming the word and <code>#(vector!)</code></td>
+<td><code>invalid-arg</code></td>
+</tr>
+<tr>
+<td>a handle</td>
+<td><code>cannot-use</code>, naming the word and <code>#(handle!)</code></td>
+<td><code>invalid-arg</code></td>
+</tr>
+<tr>
+<td>the console</td>
+<td><code>invalid-arg</code>, naming the word</td>
+<td><code>invalid-arg</code></td>
+</tr>
+</tbody></table>
+<p>A date, a vector and a handle answer <code>'words</code> with their field names. The
+console does not: <code>words</code> is an unknown field there.</p>
+
+<p><strong>A file's NAME is the whole path, and its dates are local with their
+zone.</strong> <code>Ret_Query_File</code> fills <code>name</code> with the full path. It fills the dates
+from the file system in the machine's own zone, nanoseconds included. The
+object form leaves <code>date</code> as <code>none</code> and fills only <code>modified</code>, <code>accessed</code> and
+<code>created</code>.</p>
+
+<p><strong>The console's width is 80 only when asked for alone.</strong>
+<code>Set_Console_Mode_Value</code> puts in <code>DEFAULT_WINDOW_COLS</code> when the host reports
+zero, but the object form copies the raw request. So <code>query port 'window-cols</code> is 80 while <code>query port object!</code> says 0. The C writes the 80
+back into the request, so a later object form says 80 too. JEBOL does not
+keep that, and its object form always says 0. The console's fields are
+<code>buffer-cols buffer-rows window-cols window-rows length</code>, in that order.</p>
+
+<p><strong>MODIFY on a file takes only the nine permission words, and changes
+nothing.</strong> <code>owner-read</code> through <code>world-execute</code> are accepted and any other
+word is <code>invalid-arg</code>. <code>Set_Mode_Value</code> is a stub, so a <code>file!</code> value answers
+<code>none</code> and an open file port answers <code>true</code>, and nothing on disk changes.</p>
+
+<p><strong>SET-SCHEME reads by position, not by name.</strong> <code>Obj_Value</code> takes the first
+field as the name and the fifth as the actor, whatever they are called. An
+object with fewer than five fields answers <code>none</code>. It answers <code>true</code> for the
+schemes this build registers a native actor for: <code>console tcp dns event checksum file dir crypt clipboard udp midi system callback</code>. <code>serial</code> and
+<code>audio</code> are registered in the source but answer <code>none</code> from r3-head.</p>
+
+<p><strong>The actor SET-SCHEME makes is a <code>native!</code> nothing can call.</strong> Its spec is
+<code>[_ internal]</code>, and <code>internal</code> takes only <code>end!</code>, so a call is <code>no-arg</code> or
+<code>expect-arg</code> and never runs. It is text straight into the frame, so a
+protected <code>actor</code> field is overwritten all the same. Each scheme's actor is
+its own value: the file and dir actors are not equal.</p>
+
+<p><strong><code>Do_Port_Action</code> decides by the actor alone.</strong> A <code>none</code> actor answers
+<code>none</code> for every verb. A native goes to the C. An object goes to the REBOL
+actor. Anything else, a word included, is <code>invalid-actor</code>.</p>
+
+<p><strong>A native molds as the spec Rebol declares for it.</strong> <code>mold :if</code> is
+<code>make native! [</code> plus <code>mold spec-of :if</code> plus <code>]</code>, line breaks and all.
+Actions mold as <code>make action!</code>, operators as <code>make op!</code> with their prefix
+twin's spec, and <code>mold/all</code> writes <code>#(native! [...])</code>.</p>
+
+<p><strong>MOLD/FLAT never touches the inside of a string.</strong> A braced string keeps
+its line breaks, and a vector of more than ten numbers stays on one line.</p>
+
+<p><strong>An argument error names what Rebol's declaration names.</strong> <code>no-arg</code> and
+<code>expect-arg</code> carry the word the call was text with, then the argument as
+Rebol's own <code>natives.reb</code> and <code>actions.reb</code> spell it: <code>if</code>'s second argument
+is <code>true-branch</code>, <code>pick</code>'s first is <code>aggregate</code>. An operator is named by its
+own word, so <code>1 +</code> is <code>no-arg + value2</code>. A set-word with nothing after it is
+<code>need-value</code> naming the set-word alone.</p>
+
+<p><strong>UPDATE belongs to some actors and not others.</strong> Console, dns, clipboard,
+tcp, udp, event, system and callback answer <code>none</code>. Checksum and crypt do
+their own work. A file or directory port is <code>no-port-action</code> naming
+<code>update:</code>.</p>
+
+<p><strong>Opening TCP does not raise when the connection fails.</strong> OPEN answers a port
+that is not open. The failure arrives as an <code>error</code> event, and the HTTP
+scheme's own awake turns that into <code>no-connect</code> naming the URL, with no
+second argument.</p>
+
+<p><strong>CHANGE-DIR's second argument is the negated errno.</strong> <code>-2</code> is for a path
+that is not there, and <code>-20</code> is for a file where a directory was wanted.
+CREATE's <code>no-create</code> has no second argument at all.</p>
+
+<p><strong>CALL's failure is the operating system's own words.</strong> <code>call-fail</code> carries
+"No such file or directory", not the JVM's longer message. An empty command
+block is a bare <code>too-short</code>.</p>
+
+<p><strong>A type error names the call as text.</strong> <code>expect-arg</code> names the word the
+function or native was called through, such as <code>exists?</code>, <code>f</code> for <code>o/f</code>,
+<code>g</code> for <code>g: :exists?</code>, or <code>ap</code> for <code>ap: :append</code>. A call no word made is
+<code>-unnamed-</code>. APPLY is <code>-apply-</code>, and it checks the types too.</p>
+
+<p><strong>A native takes the arguments its spec declares, checked as they arrive.</strong>
+The C builds every native's frame from its boot spec, so the names, the
+types and the quoting all come from <code>natives.reb</code> and <code>actions.reb</code>. JEBOL
+binds each native with those declared parameters, keeping only the order its
+Java behaviour reads them in. Each argument is checked the moment it is
+gathered, as <code>Do_Args</code> does, so <code>register 1</code> is <code>expect-arg register 'name</code>
+before anything notices the missing second argument. A quoted argument is
+named as the spec writes it, <code>'name</code>.</p>
+
+<p><strong>What that let in, and what it answers.</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ascii? 127</code>, <code>ascii? -1</code></td>
+<td><code>true</code>, an integer is a codepoint</td>
+</tr>
+<tr>
+<td><code>ascii? 128</code></td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><code>foreach x none []</code></td>
+<td><code>none</code></td>
+</tr>
+<tr>
+<td><code>atz [1 2 3] true</code> / <code>false</code></td>
+<td><code>[2 3]</code> / <code>[3]</code>, a logic counts as AT's plus one</td>
+</tr>
+<tr>
+<td><code>reverse/part [1 2 3] 2.9</code></td>
+<td><code>[2 1 3]</code>, a decimal is truncated</td>
+</tr>
+<tr>
+<td><code>reverse/part [1 2 3] 50%</code></td>
+<td><code>invalid-part 50%</code></td>
+</tr>
+<tr>
+<td><code>checksum/part ... none</code></td>
+<td>the whole input</td>
+</tr>
+<tr>
+<td><code>with system/ports/output [1]</code></td>
+<td><code>1</code>, a port's fields are its context</td>
+</tr>
+<tr>
+<td><code>reflect () 'spec</code></td>
+<td><code>cannot-use reflect:</code></td>
+</tr>
+</tbody></table>
+<p><strong><code>Trap_Action</code> names an action by its set-word.</strong> <code>first 1</code> is
+<code>cannot-use pick:</code>, because FIRST reaches PICK's action and the action's
+error names it so.</p>
+
+<p><strong><code>invalid-part</code> carries the offending value</strong>, such as <code>"x"</code> or <code>[x]</code>, not
+the refinement's name.</p>
+
+<p><strong>A file port's path is its <code>ref</code>.</strong> The C's file actor reads <code>spec/ref</code>: a
+<code>file!</code> is the path itself, and a <code>url!</code> sends it to <code>spec/path</code>. Anything
+else is <code>invalid-spec</code> naming the ref, so <code>create [scheme: 'file path: %zz.txt]</code> is refused.</p>
+
+<p><strong>Still different: <code>hash</code> and <code>compress</code>.</strong> <code>hash</code> gives different numbers
+from r3 for every value, not only the newly accepted unset. <code>compress/part</code>
+and <code>compress/level</code> produce different bytes from r3 for short inputs. Both
+are ports of their own still to do.</p>
+
+<h2 id="finding-231">231. A path in the HTTP write dialect is glued to the url's own path</h2>
+
+<p><code>write http://host/start [PUT %/other [X-Token: "t"] "body"]</code> sends
+<code>PUT /otherstart</code> from a real 3.22.5: <code>parse-write-dialect</code> in <code>prot-http.reb</code>
+sets <code>spec/path</code> to <code>%/other</code>, and the request line is built from the path
+and the url's target, which is still <code>start</code>. Nothing in Rebol's own suite
+writes with a path, and a script that names one means that path. JEBOL sends
+<code>PUT /other</code>, and <code>PostingOverHttpFromTheSourceTest</code> pins it. The rest of the
+write matches the probe of 2026-10-22 against a local echo server: a string
+posts as <code>application/x-www-form-urlencoded; charset=utf-8</code>, a binary as
+<code>application/octet-stream</code>, a map as JSON, anything else formed as a form; the
+reply to GET, POST and PATCH is decoded and to any other method left binary;
+404 is <code>protocol</code> "Not Found", and <code>/all</code> answers status, headers and body.</p>
+
+<h2 id="finding-236">236. The console's modes, its terminal, and the flag nobody reads</h2>
+
+<p>The transcripts are <code>src/testFixtures/resources/console/transcripts.txt</code>, written
+by its <code>generate.sh</code> from <code>./r3-head</code>; its README says how.</p>
+
+<p><strong><code>call/console</code> changes nothing.</strong> <code>n-io.c</code> sets <code>FLAG_CONSOLE</code>, both host-libs
+copy it into <code>flag_console</code>, and neither ever reads it. A stream nobody redirected
+is inherited with the refinement or without it.</p>
+
+<p><strong>Echo is a conceal escape, not echo.</strong> On Linux and macOS, <code>Modify_IO</code> writes
+<code>ESC[8m</code> for false and <code>ESC[28m</code> for true to <code>Std_Out</code>, wherever that is: a pipe
+gets the bytes, and while <code>error</code> is on they go to stderr with everything else.
+At a terminal the attribute hides what is printed after it, so a script hiding a
+password also hides its own output. On Windows the device turns off the console's
+echo of typed input instead and writes nothing.</p>
+
+<p><strong><code>line</code> is acted on only when it changes, and <code>--cgi</code> does not stop it.</strong> False
+writes <code>ESC[?2004h</code> and true <code>ESC[?2004l</code>, guarded by <code>RDM_CGI</code>, but
+<code>OS_Open_StdIO</code> sets <code>RDM_CGI</code> after the device's <code>Open_IO</code>, on a request the
+console port does not use, so the escapes come under <code>--cgi</code> too. All console
+ports share one request, <code>Std_IO</code>, so a mode set on <code>system/ports/input</code> is set
+for output as well. A run that ends with <code>line</code> false leaves bracketed paste on:
+<code>Quit_Terminal</code> restores the terminal's settings and writes no escape.</p>
+
+<p><strong>At a terminal R3 edits the line.</strong> <code>Init_Terminal</code> turns off <code>ECHO</code>, <code>ICANON</code>,
+<code>ICRNL</code> and <code>INLCR</code> when the console opens and leaves them off all run;
+<code>Read_Line</code> echoes each key and writes <code>\r\n</code> for Enter, which <code>ONLCR</code> makes
+<code>\r\r\n</code>. Ctrl-D is delete, not end of input, and a <code>read</code> of nothing is read
+again, so end of input at a terminal is a wait for ever. <code>settings_original</code>, which
+<code>line true</code> goes back to, is taken after <code>Init_Terminal</code>, so it is the editor's
+mode and not the terminal as found. A lone ESC at the end of a read answers a line
+of LF and NUL, <code>"^/^@"</code>, because <code>Read_Line</code> returns two bytes and the port strips
+only a final LF.</p>
+
+<p><strong>Through a pipe a line is one <code>read</code>.</strong> <code>Read_IO</code> reads once into the port's
+buffer and the port strips a final LF in line mode: a CR stays (<code>"abc^M"</code>), and
+end of input is <code>""</code>, never none.</p>
+
+<p><strong><code>request-password</code> reads standard input itself,</strong> a byte at a time to a CR or
+the end, ESC answering none and DEL backing over a UTF-8 character. A LF through
+a pipe is part of the password, and so is a NUL. It sets no terminal mode; nothing
+typed shows only because the editor's mode is already in force. <code>Copy_Bytes</code> makes
+a string of one character per byte, so <code>aéb</code> is four characters long; JEBOL, with
+no such string, reads the password as UTF-8.</p>
+
+<p><strong><code>read-key</code> through a pipe reads nothing and answers a union.</strong> With no
+<code>Term_IO</code>, <code>Read_IO</code> reads <code>req-&gt;length</code> bytes, which is 0 by then, and
+<code>OS_Read_Key</code> hands back <code>req-&gt;key</code>, which shares its memory with
+<code>req-&gt;modify</code>. So the key is the last mode set: <code>uchar</code> is its number, <code>#"^A"</code>
+after <code>line</code> (which <code>OS_Read_Key</code> itself sets on the way in) and <code>#"^B"</code> after
+<code>error</code>; after <code>echo</code> the number is 0 and <code>virtu</code> is the value, so <code>echo true</code>
+answers <code>page-up</code>, the first of <code>system/catalog/event-keys</code>, and <code>echo false</code>
+none.</p>
+
+<p><strong>At a terminal, <code>Read_Key_Event</code> decodes a key, and its numbering leaks too.</strong>
+An <code>EVT_CONTROL</code> event's data is an <code>EVK_</code> number, so Alt with a control
+character -- <code>ESC ^A</code> -- is control and alt with <code>virtu</code> 1, which is <code>page-up</code>.
+An unknown sequence is consumed and the next key read. Ctrl-C during <code>read-key</code>
+is the key <code>#"^C"</code> with control set, and clears the escape.</p>
+
+<p><strong>Ctrl-C is an escape.</strong> <code>Handle_Signal</code> calls <code>RL_Escape</code>, and the next
+<code>Do_Signals</code> halts: exit code 15. Inside <code>wait</code>, <code>Wait_Ports</code> checks first and
+writes <code>[ESC]</code> to stderr. During <code>ask</code> the terminal flushes what was typed with
+the signal and the halt comes once the line is entered.</p>
+
+<h2 id="finding-238">238. R3's SMTP fails once upgraded to TLS if the server offers no AUTH</h2>
+
+<p><code>sync-smtp-handler</code> answers the EHLO reply with <code>if parse response [... STARTTLS ... | ... AUTH ...]</code> and writes the next line, <code>log-trace ...</code>, where IF expects
+its branch. When neither matches -- a server that, after STARTTLS, offers no
+AUTH -- IF is given LOG-TRACE's unset answer and raises <code>expect-arg if true-branch #(unset!)</code>, as <code>./r3-head</code> does for <code>if false log-trace 'SMTP ["x"]</code>. JEBOL sends the message without signing in when no user is given, and says
+so when one is; <code>TheMailClientsWithstandAHostileServerTest</code>.</p>
+
+<h2 id="finding-246">246. <code>open/new</code> on a directory is CREATE, and a real 3.22.5 runs a script in the script's folder</h2>
+
+<p>This finding first read "<code>open/new</code> on a missing directory answers two ways on
+two identical runs": a port on the first run, <code>no-create</code> on the second. That
+was wrong, and the cause is worth more than the finding was. <strong><code>r3 script.r3</code>
+changes into the folder that holds the script before running it</strong>, so a probe
+kept in one folder and run from a fresh one makes its files beside the script,
+and the second run finds what the first left. The same thing showed in
+<code>r3-bugs/probes.txt</code>, where <code>file there after rename</code> answered differently on
+its first run. Copy the script into the fresh folder; <code>r3-bugs/generate.sh</code>
+does.</p>
+
+<p>What R3 does, every time: <code>A_OPEN</code> with /new jumps to the CREATE arm, so
+<code>open/new %d/</code> makes the directory, one level only, and answers the port open;
+a directory already there, or one whose parent is missing, is <code>no-create</code>
+naming the reference; and an open port is <code>already-open</code>. CREATE does the same
+and also leaves the port open. JEBOL refused <code>open/new</code> as <code>cannot-open</code> and
+made nothing, and CREATE of a directory already there answered the port;
+JEBOL matched both (<code>CreatingADirectoryMakesItAndOpensThePort</code>,
+<code>APortsStateGatesItsVerbsFromTheSourceTest</code>). The <code>checksum-test.r3</code> case this
+finding cited as the first of two is worth re-reading with the same cause in
+mind.</p>
+
+<h2 id="finding-251">251. A small write is <code>wrote</code> before anything can read it</h2>
+
+<p>R3 sends from inside WRITE: <code>dev-net.c</code>'s socket write calls <code>send()</code> on the
+interpreter's own thread, at most <code>MAX_TRANSFER</code> (32,000, <code>sys-net.h</code>) bytes
+at a time, and when everything went it signals <code>EVT_WROTE</code> in that same call.
+So with both ends of a connection in one script, a write of 32,000 bytes or
+fewer is <code>wrote</code> on the sender before the receiver's <code>read</code> can be queued;
+a longer one goes over several polls, and the receiver may read first.
+JEBOL writes on a thread of its own and its bytes are at the peer before that
+thread reports, so the peer's <code>read</code> could be queued first. A read now waits,
+for at most a second, for a write of 32,000 bytes or fewer from its own peer
+in the same process to report. Hidden while JEBOL used virtual threads,
+whose blocked reader woke later; shown by the move to platform threads for
+Android. <code>AWriteIsHeardBeforeItsPeerReadsItTest</code>, <code>WritesInFlightTest</code>.</p>
+
+<h2 id="finding-254">254. On Windows, <code>print</code> still ends a line with LF alone</h2>
+
+<p><code>OS_CRLF</code> is true on Windows (<code>reb-config.h</code>), and it reads as if every
+printed line feed leaves as CR LF. It does not: the only callers that pass it
+are <code>Debug_Uni</code> and its length count (<code>d-print.c</code>), the debug output.
+<code>print</code> goes <code>Print_Value</code> → <code>Prin_String</code> and <code>Print_Line</code>, which writes a
+single <code>"\n"</code>, and the Windows stdio device (<code>win32/dev-stdio.c</code>) writes the
+bytes as they are when stdout is redirected. So a parent's
+<code>call/output</code> reads <code>^/</code>, never <code>^M^/</code>, and Rebol's own <code>unicode-test.r3</code>
+asserts exactly that (<code>out == "á🙂^/"</code>). JEBOL's command line writes what the
+interpreter prints, unchanged, on every system. <code>AStreamWritesLinesAsRebolPrintsThemTest</code>,
+<code>BootProcessFromTheSourceTest</code>.</p>
+
+<h2 id="finding-262">262. What R3's mail, lookup and server modules get wrong</h2>
+
+<p>Each was seen in R3's source or in <code>./r3-head</code> against a local server, and JEBOL
+does otherwise.</p>
+
+<ul>
+<li><strong>SMTP reports a timeout after a message is sent.</strong> The server takes the message
+and ends the session after <code>QUIT</code>, and WRITE waits out its time and raises
+<code>protocol</code> with "SMTP timeout".</li>
+<li><strong>SMTP's log line cuts the reply it logs.</strong> <code>trim/tail</code> changes the server's
+reply in place, so a server whose <code>AUTH</code> line comes last seems to offer none, and
+WRITE raises <code>expect-arg</code> as in finding <a href="ports.html#finding-238">238</a>.</li>
+<li><strong>SEND-EMAIL needs the full build.</strong> It writes the Message-ID in base 36, which
+Core does not have.</li>
+<li><strong><code>length?</code> of a POP3 port is <code>[]</code>,</strong> whatever the mailbox holds: the port's data
+is empty by the time it is loaded.</li>
+<li><strong>The daytime port never closes its connection.</strong> CLOSE begins with
+<code>if open? port [return port]</code>, and READ opens a second connection beside one
+that is still being made.</li>
+<li><strong>SERVE-HTTP does not end when its page sets <code>ctx/done?</code>,</strong> unless the request
+arrives in the same WAIT as its connection. The server is closed by a call to its
+awake function rather than by an event, so WAIT returns nothing.</li>
+<li><strong>Spotify's sign-in cannot start.</strong> SERVE-HTTP is not visible inside the module,
+and its <code>state</code> is a <code>random</code> number, which is the same in every run.</li>
+<li><strong>WHOIS follows servers that name each other for ever.</strong></li>
+</ul>
+<p><code>TheMailClientsWithstandAHostileServerTest</code>, <code>TheDaytimeModuleFromTheSourceTest</code>,
+<code>HttpdWithstandsAHostileClientTest</code>, <code>TheSpotifySignInTest</code>,
+<code>TheWhoisSchemeFromTheSourceTest</code>.</p>
+
+<h2 id="finding-263">263. What R3's MySQL client gets wrong</h2>
+
+<p>Seen with <code>./r3-head</code> against MariaDB 11.8 and a local server that sends what it is
+told to. JEBOL does otherwise on each.</p>
+
+<ul>
+<li><strong>The database in the address is ignored.</strong> DECODE-URL puts it in the spec's
+<code>target</code> and the driver reads <code>path</code>, so every query fails with "No database
+selected" until a <code>use</code>.</li>
+<li><strong>A binary value cannot be sent.</strong> <code>to-sql-binary</code> sets <code>m</code>, a word it does not
+declare, and raises <code>not-defined</code>.</li>
+<li><strong>A query that starts with <code>[</code> is run as REBOL</strong> before it is sent.</li>
+<li><strong>Any sign-in reply but an error is taken as success,</strong> so a server that asks for
+<code>caching_sha2_password</code> is reported as connected.</li>
+<li><strong>A character is written with no quotes,</strong> so <code>#"'"</code> ends the string around it.</li>
+<li><strong>OPEN connects twice when it is called on a port that is still connecting,</strong> which
+CONNECT-SQL does to a port that OPEN returned.</li>
+</ul>
+<p><strong>A module's own error category makes errors in R3.</strong> <code>make error!</code> looks its type up
+in <code>system/catalog/errors</code> as it stands, and the MySQL module adds a category there.
+JEBOL knew only the categories Rebol starts with, so each of the module's errors was
+an <code>invalid-arg</code>. <code>AnErrorOfAScriptsOwnCategoryFromTheSourceTest</code>.</p>
+
+<h2 id="finding-265">265. What SECURE leaves open in R3</h2>
+
+<p>Seen with <code>./r3-head</code> and read from <code>mezz-secure.reb</code>, <code>c-secure</code> and the natives.</p>
+
+<ul>
+<li><strong><code>secure [secure throw]</code> protects nothing.</strong> The refusal is written inside the
+branch for <code>ask</code> (<code>if all [n == 1 not confirm-policy ...][ either n == 2 [...</code>), so
+at <code>throw</code> and at <code>quit</code> it is never reached, and <code>secure [file allow]</code> works.</li>
+<li><strong>DELETE and RENAME of a file, ECHO, IMAGE's load and save, LIST-ENV, a <code>dns://</code>
+read and <code>access-os/set 'pid</code> ask no policy at all.</strong> So a script under
+<code>secure [file throw net throw call throw envr throw]</code> can still delete and write
+files, read every environment variable, send data out in a name it looks up and
+end other processes.</li>
+<li><strong>A name covers any longer name that begins with it.</strong> <code>%/app</code> allows
+<code>%/app-private/</code>, and <code>tcp://example.com</code> allows <code>tcp://example.com.other.test</code>.</li>
+<li><strong>On Windows, CALL of a block joins its strings with spaces,</strong> so a string with a
+space or a quote in it becomes several arguments, and one given to a batch file can
+start another program.</li>
+<li><strong>LAUNCH's quoting for Windows forgets the backslash:</strong> an argument ending in one
+takes in the argument after it.</li>
+<li><strong>The <code>net</code> rule judges <code>spec/ref</code>, which the script writes.</strong> Under
+<code>secure [net throw tcp://allowed.test allow]</code>,
+<code>open [scheme: 'tcp host: "127.0.0.1" port: 9 ref: tcp://allowed.test:80]</code> opens,
+and <code>open tcp://127.0.0.1:9</code> is refused.</li>
+<li><strong>A failed <code>read http://user:password@host</code> gives the password</strong> in the error's
+first argument, and so in anything that logs it.</li>
+</ul>
+<p>An open file port is safe in R3: it reads through the file it holds, whatever its
+<code>spec/ref</code> is changed to.</p>
+
+<p><code>APolicyCannotBeLiftedByWhatItConfinesTest</code>, <code>SecurityPoliciesFromTheSourceTest</code>,
+<code>ImageIsHeldToThePolicyTest</code>, <code>AnArgumentOnWindowsStaysOneArgumentTest</code>,
+<code>AnArgumentReachesTheChildWholeTest</code>, <code>APasswordInAnAddressStaysOutOfErrorsTest</code>.</p>
+
+<h2 id="finding-266">266. R3 asks a server for another path than the url's</h2>
+
+<p>Seen on the wire with <code>./r3-head</code>, against a server that echoes the request line
+(<code>read http://127.0.0.1:port/...</code>).</p>
+
+<table>
+<thead>
+<tr>
+<th>The url's path</th>
+<th>What R3 sends</th>
+<th>What JEBOL sends</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/a%20b</code></td>
+<td><code>/a+b</code></td>
+<td><code>/a%20b</code></td>
+</tr>
+<tr>
+<td><code>/a%3Fb</code></td>
+<td><code>/a?b</code>, so <code>b</code> is a query</td>
+<td><code>/a%3Fb</code></td>
+</tr>
+<tr>
+<td><code>/a%23b</code></td>
+<td><code>/a#b</code></td>
+<td><code>/a%23b</code></td>
+</tr>
+<tr>
+<td><code>/a%2Fb</code></td>
+<td><code>/a/b</code></td>
+<td><code>/a%2Fb</code></td>
+</tr>
+<tr>
+<td><code>/a+b</code></td>
+<td><code>/a%2Bb</code></td>
+<td><code>/a+b</code></td>
+</tr>
+</tbody></table>
+<p><code>decode-url</code> in <code>sys-ports.reb</code> undoes the path's escapes, and <code>make-http-request</code> in
+<code>prot-http.reb</code> escapes it again with <code>enhex/uri</code>, which writes a space as <code>+</code> and
+leaves <code>?</code>, <code>#</code> and <code>/</code>. A <code>+</code> is a space only in a form and a query, so a server looks
+for a file whose name has a plus in it. A name escaped into an address with ENHEX does not
+stay one name. The query is sent as written, by both.</p>
+
+<p><code>enhex/uri</code> itself is as Rebol's suite asserts it, and <code>decode-url</code> still returns the path
+decoded. JEBOL reads the path from the port's <code>spec/ref</code> when <code>spec/path</code> is still what
+that url gave. A port made from a block has no such url: its path is escaped, a space as
+<code>%20</code>, and a <code>?</code> in it starts a query as in R3.</p>
+
+<p><code>APathIsSentAsItsUrlWritesItTest</code>, <code>TheWebsocketClientWithstandsAHostileServerTest</code>.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

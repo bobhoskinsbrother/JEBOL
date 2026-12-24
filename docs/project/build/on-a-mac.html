@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JEBOL on a Mac: what broke the first time, and what to look out for · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>JEBOL on a Mac: what broke the first time, and what to look out for</h1>
+
+<p>On 2026-11-26 the owner ran <code>./gradlew --continue allTests</code> on an Intel Mac,
+at commit 6713da66, before any Mac had been in CI. Of about 36,000 tests,
+129 failed, from eight causes. The functional suites, 26,978 tests, passed
+whole: the predictions written that morning, temporary folders behind the
+<code>/var</code> to <code>/private/var</code> link, a disk that ignores case, names stored
+decomposed, did not show. What did show is below, with what was done.</p>
+
+<h2 id="what-failed-and-what-was-done">What failed, and what was done</h2>
+
+<p><strong>The console's terminal was never "restored" (106 tests, one cause).</strong>
+<code>TheCommandLinesConsoleAnswersAsR3EndToEndTest</code> compared <code>stty -g</code> before
+and after byte for byte. A new macOS pseudo-terminal starts with the
+kernel's PENDIN bit set in <code>lflag</code>, and the kernel clears it itself once
+input is read, so the two never matched whatever JEBOL did. The test now
+leaves out the two local-mode bits only the kernel sets, PENDIN and FLUSHO,
+and a mismatch names the fields that differ. If the Mac still says
+<code>changed</code>, those fields say what JEBOL failed to put back.</p>
+
+<p><strong>Tests that assumed Linux (11).</strong> The devtools tests named "on Linux" ran
+on the Mac and met a Mac's answers: <code>packageDeb</code> refuses there and
+<code>packageMac</code> builds. They run on Linux only now, and macOS has its own:
+<code>packageDeb</code> and <code>packageWindows</code> refuse, and <code>packageAll</code> builds the web
+and the <code>.app</code>. <code>TheLinuxPackageTest</code> and the <code>.deb</code> window test run on
+Linux only. The packaged-app store test looked in Linux's data folder; it
+asks <code>PackagedApp.storeFolder</code> now, and a Mac test checks
+<code>~/Library/Application Support</code>. The no-display tests take X11's <code>DISPLAY</code>
+away, which only Linux has; they run on Linux only. zlib-ng's gzip header
+names the host as zlib-ng's <code>OS_CODE</code> does, 19 on macOS, and the test
+expected Unix's 3; it now checks that byte for each system on its own.</p>
+
+<p><strong>bzip2 streams ran past 5 seconds (8).</strong> Each test made 300,000 bytes of
+noise with a REBOL loop first, about 1.5 seconds on Linux and 5 on the
+Mac, before bzip2 ran at all. The same bytes come from Java now, and the
+tests take a tenth of a second.</p>
+
+<p><strong>The JDK's process reaper ran out of memory (1).</strong> At start JEBOL asked
+<code>sh -c 'test -t 0'</code> whether its input was a terminal, which leaves the
+JDK's process reaper thread waiting 60 seconds. The slower Mac was still
+filling the heap when it woke, and it printed Java's own OutOfMemoryError.
+<code>StandardInput</code> now reads what the input is first: a file, a pipe or
+<code>/dev/null</code> is no terminal, and only a character device is asked about.</p>
+
+<p><strong>Firefox did not start (3 of its starts).</strong> "Process unexpectedly closed
+with status 0", the Mac's sign of two Firefox launches meeting. The test
+processes each start their own browser, so <code>PageBrowsers</code> now starts one
+at a time across them, through a lock file, and tries a start that fails
+up to three times, keeping every reason.</p>
+
+<p><strong>Arranging a window (2): not fixed yet.</strong> An operator's maximise was heard
+as a resize, a restore and a run of resizes, with the frame back in state 0;
+a script's minimise and restore hung until the owner stopped it after eight
+minutes. The class's 120-second limit ran on the stuck thread, so it never
+fired; it runs on a thread of its own now. What macOS reports is to be read
+before any change: the owner runs a probe that maximises, restores,
+minimises and brings back a window and records every state and resize macOS
+reports.</p>
+
+<h2 id="the-second-run">The second run</h2>
+
+<p>The same day, at e75baa6e, everything above passed but two things.</p>
+
+<p><strong><code>checkSpec</code>.</strong> The Mac's <code>allium</code> was a newer one than the 3.6.1 the
+build pins. It refused <code>values.GobStorage</code> for <code>values/GobStorage</code> and
+warned about a field <code>Evaluation</code> declares. The spec now uses the slash
+form, which both read the same. <code>scripts/allium-version</code> holds the pin, and
+<code>checkSpec</code> refuses any other version, with the line that installs the
+right one.</p>
+
+<p><strong>Arranging a window, again.</strong> The operator's restore was heard, but the
+window still had its maximised size 50 milliseconds later. macOS animates
+the un-zoom, so the test now waits for the size to come back. The script's
+minimise and restore hung for 36 minutes: the test's time limit fired, then
+its <code>@AfterEach</code> closed the window with no limit, against the same stuck
+toolkit. Opening and closing have limits of their own now. Any timeout writes
+every thread's stack into the result XML, so the next hang says where it
+stuck.</p>
+
+<p><strong>What the probe showed.</strong> The owner's probe of a plain <code>JFrame</code> on macOS
+26 answered three things:</p>
+
+<ul>
+<li>Maximise and restore are animated. The restore's state change comes at the
+start, and the resizes go on for a third of a second after it, which is the
+operator test's late size.</li>
+<li>Minimising, and coming back from the dock to normal, work as asked. There is
+no need for the hide and show that X11 needs.</li>
+<li>Asking a minimised window to maximise never returns. The toolkit thread is
+stuck for good, and every later request sticks behind it: the JDK's own
+deadlock, and the script test's hang.</li>
+</ul>
+<p>So on macOS (<code>DesktopSystem.bringsMinimisedWindowBackInPlace</code>), a script's
+restore brings the window back in place. Its maximise first restores, waits
+for the state to leave the dock, and only then maximises, while the reports
+are held as the X11 remap holds them. The script still hears
+<code>resize maximize</code>. Windows and X11 keep the remap.</p>
+
+<h2 id="the-third-run">The third run</h2>
+
+<p>At 9e149fdf the run took 23 minutes, nothing hung, and <code>checkSpec</code> passed
+on the pinned allium. Two tests failed.</p>
+
+<p><strong>Restoring a maximised window from a script.</strong> It worked, and the script
+heard <code>restore</code>. The test then waited for <code>seen</code> to end with <code>restore</code>, but
+macOS's un-zoom animation keeps sending resizes after it, so it never did.
+The restore steps now wait until <code>restore</code> has been heard at all.</p>
+
+<p>The fourth run showed the same for maximising: the zoom animation sends one more
+<code>resize</code> after <code>maximize</code> (<code>[… resize maximize resize]</code>), so a step waiting for
+the events to end with <code>maximize</code> waited forever. Each maximise step now waits
+until <code>maximize</code> has been heard and the window's size matches its maximised
+content pane, and it accepts either order of events. Its polling waits on the
+event port itself, and the <code>Thread.sleep</code> it used is gone.</p>
+
+<p><strong>A TLS conversation waited out its 30 seconds.</strong> This was JEBOL's own bug,
+which the Mac's timing showed. The server's page and its <code>close_notify</code>
+reached the client in separate TCP reads. Once the session had closed,
+<code>prot-tls.reb</code> read no further, so the TCP close was never read and the
+script never heard <code>close</code>. On Linux the two usually arrived together. The
+session now keeps reading after it closes until the connection's own close
+comes. <code>LocalTlsServer</code> can hold its close until it is released, and
+<code>ReleasingAfterPage</code> releases it at the moment the client asks for its next
+read after the page has arrived. That makes the two reads separate every time,
+on any machine, with no timing in the test. Without the fix the test waits out
+its 30 seconds as the Mac did; with it, the test takes about a tenth of a second.</p>
+
+<h2 id="running-the-suites-directly-on-the-ci-mac">Running the suites directly on the CI Mac</h2>
+
+<p>Run on the CI Mac in the signed-in session, the unit and
+functional suites were green (31,887 tests), and so were the window suites
+(the desktop host, the page window, and the devtools launchd-alarm app). The
+only failures were in <code>:web:endToEndTests</code>, and every one was Firefox: 27 tests
+died at <code>newSession</code> with "Process unexpectedly closed with status 1", while
+their Chrome siblings passed.</p>
+
+<p><strong>macOS runs one Firefox of a bundle at a time.</strong> <code>:web:endToEndTests</code> starts
+one browser per fork, and on this machine memory afforded three forks, so three
+Firefoxes started at once. macOS treats <code>/Applications/Firefox.app</code> as a single
+instance: the second and third launches, each with its own fresh profile and
+<code>-no-remote</code>, are coalesced into the first running one, so only the first gets
+a session and the rest exit. Reproduced every way — fresh profiles, the unique
+Marionette ports geckodriver assigns, serialized startup, <code>-new-instance</code> — the
+collision held; it is not defeatable from the Selenium side, and the symptom
+varies with timing ("status 1", "Session is already started", "Could not bind
+to port 2828"). Chrome is unaffected and runs three up.</p>
+
+<p>The fix is <code>browsersCollideOn(os.name)</code> in <code>buildSrc</code>: on a Mac the web suite
+runs a single fork (<code>web/build.gradle.kts</code>), so one Firefox is alive at a time,
+as the desktop window suites already run one fork. Linux and Windows keep a
+browser per fork. The alternative — a separate <code>Firefox.app</code> copy per fork,
+chosen by Gradle worker id — keeps the parallelism but makes the Mac role carry
+and re-sync N bundle copies; for one mini it was not worth it.</p>
+
+<h2 id="the-packaged-app-tests-run-one-fork">The packaged-app tests run one fork</h2>
+
+<p>The location and notification tests each copy the example app to
+<code>~/Applications</code>, under one title and bundle id, and remove it afterwards. Both
+keep their marker files in that app's one <code>Application Support</code> folder. In two
+forks at once, one replaced and then removed the app the other was driving: the
+notification test's first launch wrote no <code>shown.txt</code>, and its next two <code>open</code>
+calls exited 1. <code>installedAppsCollideOn(os.name)</code> in <code>buildSrc</code> gives
+<code>:devtools:endToEndTests</code> a single fork on a Mac.</p>
+
+<h2 id="still-to-look-out-for">Still to look out for</h2>
+
+<ul>
+<li><strong>Retina and Mac font smoothing in picture tests.</strong> None failed on this
+Mac's run, which may have been on a screen at one pixel per point.</li>
+<li><strong>Full Disk Access and Screen Recording for <code>/bin/bash</code>.</strong> The signed-in
+session's jobs cannot read the external drive at <code>~/Code</code> without Full Disk
+Access, and cannot capture the screen without Screen Recording; both are
+granted by hand at the Mac and the Mac play stops until the drive is
+readable. Accessibility was not needed: the window suites passed with only
+these two. Grant it only if a window test that types is later shown to need
+it; a blank capture is the sign Screen Recording is missing.</li>
+<li><strong>Cmd where Linux has Ctrl.</strong> <code>DesktopSystem.MACOS</code> already chooses the
+chords; no test failed on it.</li>
+<li><strong>The packaged <code>.app</code>.</strong> The menu bar names the app from
+<code>apple.awt.application.name</code>, which <code>DesktopScreen</code> sets to "JEBOL" even
+for a packaged app. Gatekeeper quarantines a downloaded ad-hoc signed
+<code>.app</code>, which a locally built one never meets. A Mac app does not quit
+when its last window closes.</li>
+</ul>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

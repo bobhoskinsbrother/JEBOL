@@ -3,25 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Extensions</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="../guide.css">
+<title>Extensions · JEBOL</title>
+<link rel="stylesheet" href="../assets/material.css">
+<link rel="stylesheet" href="../assets/pages.css">
 </head>
 <body>
-
-<header class="top">
-  <a class="brand" href="../index.html">JEBOL</a>
-  <a href="../index.html">Guide</a>
-  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
-</header>
-
-<div class="layout">
-
-<nav class="pages"></nav>
 
 <main>
 
@@ -51,13 +37,13 @@ packed: zstd/compress "some text"</pre>
 
 <h2 id="where">Where they are available</h2>
 
-<p>On Linux, Mac and Windows each is a separate jar, <a href="../builds.html#extensions">put beside JEBOL's</a>. The web has all but <a href="postgres.html">postgres</a>, <a href="sqlite.html">sqlite</a> and <a href="vault.html">vault</a> built in. On Android only sqlite is available, and on iOS none.</p>
+<p>On Linux, Mac and Windows each is a separate jar, <a href="../builds/index.html#extensions">put beside JEBOL's</a>. The web has all but <a href="postgres.html">postgres</a>, <a href="sqlite.html">sqlite</a> and <a href="vault.html">vault</a> built in. On Android only sqlite is available, and on iOS none.</p>
 
-<p>A <a href="../apps.html#declaration">packaged app</a> lists the extensions it uses in <code>requires</code>, and has only those. Where one is missing, <code>import</code> raises <code>cannot-open</code> and names the jar it is in.</p>
+<p>A <a href="../apps/packaging.html#declaration">packaged app</a> lists the extensions it uses in <code>requires</code>, and has only those. Where one is missing, <code>import</code> raises <code>cannot-open</code> and names the jar it is in.</p>
 
 <h2 id="checksums">Modules from the web</h2>
 
-<p>Extensions come with JEBOL. A <a href="../language.html#modules">module written in REBOL</a> can be imported from a web address too. A module from outside the build is fetched only if its SHA-256 is recorded first. Bytes that do not match fail with <code>invalid checksum (tampered file)</code>.</p>
+<p>Extensions come with JEBOL. A <a href="../language/index.html#modules">module written in REBOL</a> can be imported from a web address too. A module from outside the build is fetched only if its SHA-256 is recorded first. Bytes that do not match fail with <code>invalid checksum (tampered file)</code>.</p>
 
 <pre class="language-rebol">extend system/modules 'greeting https://example.com/modules/greeting.reb
 put system/options/module-digests https://example.com/modules/greeting.reb #{CAF0557DBCFBF943E17F4B7840B5E1E43CC7A05D0BE45BDBABF9189C25D13E6B}
@@ -65,16 +51,13 @@ import 'greeting</pre>
 
 <h2 id="write">Writing one</h2>
 
-<p><a href="https://github.com/bobhoskinsbrother/JEBOL/blob/main/docs/writing-an-extension.md">docs/writing-an-extension.md</a> shows how to write an extension. <a href="../java.html#commands">Embedding JEBOL</a> shows the short form, for a Java program's own commands.</p>
+<p><a href="../java/writing-an-extension.html">Writing an extension</a> goes through it a step at a time. <a href="../java/embedding.html#commands">Embedding JEBOL</a> shows the short form, for a Java program's own commands.</p>
 
 </main>
 
-<aside class="toc"></aside>
-
-</div>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
-<script src="../guide.js"></script>
+<script src="../assets/guide-menu.js"></script>
+<script src="../assets/pages.js"></script>
 </body>
 </html>

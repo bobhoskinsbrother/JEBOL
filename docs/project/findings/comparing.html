@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equality and order · JEBOL</title>
+<link rel="stylesheet" href="../../assets/material.css">
+<link rel="stylesheet" href="../../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Equality and order</h1>
+
+<h2 id="finding-5">5. Loose equality ignores case for every string-like type</h2>
+
+<p>Not only <code>string!</code>. <code>%A.txt = %a.txt</code> is true and <code>&lt;A&gt; = &lt;a&gt;</code> is true, while
+<code>%A.txt == %a.txt</code> is false. Confirmed for files and tags together:
+<code>print [%A.txt = %a.txt  &lt;A&gt; = &lt;a&gt;  %A.txt == %a.txt]</code> gives
+<code>true true false</code>. Easy to implement as a special case for
+<code>string!</code> and be quietly wrong for files, tags, URLs and emails.</p>
+
+<h2 id="finding-9">9. The two equalities disagree about NaN, and the wrong way round</h2>
+
+<pre class="language-rebol">print [mold 1.#NaN =  1.#NaN   mold 1.#NaN == 1.#NaN   mold same? 1.#NaN 1.#NaN]
+; #(true) #(false) #(true)</pre>
+
+<p>Everywhere else the loose <code>=</code> is the forgiving comparison and <code>==</code> the
+strict one. Here loose means "the same value" and strict means "whatever
+IEEE 754 says". <code>same?</code> sides with loose.</p>
+
+<p>Ordering is stranger still: a comparison against NaN is true rather than
+false, on either side.</p>
+
+<pre class="language-rebol">print [mold 1.#NaN &lt; 1   mold 1 &lt; 1.#NaN   mold 1.#NaN &gt; 1]
+; #(true) #(true) #(false)</pre>
+
+<p>So the ordering answers "less than" whenever it cannot order. A JVM's own
+compare sorts NaN above everything instead, which is a silent divergence
+for any implementation that reaches for it.</p>
+
+<h2 id="finding-142">142. Rebol runs two comparison functions, and they approve different pairings</h2>
+
+<p><code>Compare_Values</code> in <code>n-math.c</code> is what the ten comparison natives reach. <code>Cmp_Value</code> in
+<code>f-series.c</code> is what FIND, SELECT, SWITCH, SORT, UNIQUE and the object field walk reach.
+<strong>They do not agree, in both directions.</strong></p>
+
+<p><code>Compare_Values</code> approves five pairings before it compares anything: the numbers with each
+other, a time with the non-money numbers, a character with an integer, any word with any
+word, any string with any string. <code>Cmp_Value</code> approves two, on one line:
+<code>if ((ANY_NUMBER(s) &amp;&amp; ANY_NUMBER(t)) || (ANY_WORD(s) &amp;&amp; ANY_WORD(t)))</code>.</p>
+
+<p>So the same two values get different answers depending on which one asked:</p>
+
+<pre class="language-rebol">print [mold equal? "a" %a      mold equal? ["a"] [%a]]    ; #(true) #(false)
+print [mold equal? 0:0:1 1     mold equal? [0:0:1] [1]]   ; #(true) #(false)</pre>
+
+<p>Both confirmed by running them. <strong>A time is a number to <code>Compare_Values</code> and not to
+<code>Cmp_Value</code></strong>, which is the whole of the second line.</p>
+
+<p><strong>The decimal allowances differ too, and there are three of them.</strong> <code>CT_Decimal</code> allows
+<code>=</code> twenty-one steps of the floating point representation, with the C's own comment beside
+it: "there was 10, but 21 is the minimum to have: (100% // 3% = 1%) == true". An allowance
+of ten passes every other decimal assertion in Rebol's suite and fails that one, which is
+how the wrong number survives being tested. <code>Cmp_Value</code> sends both decimals to
+<code>Eq_Decimal</code>, which is <code>almost_equal(a, b, 10)</code>, <strong>on every path</strong> - its decimal branch does
+not read the one flag it is told.</p>
+
+<p>So ten steps is what a decimal inside a block gets whether EQUAL?, EQUIV? or <code>==</code> asked,
+and it is also what FIND is looking for. <strong>The nested answer disagrees with the plain one in
+both directions</strong>: <code>[1.0] == [1.0000000000000022]</code> is true where
+<code>1.0 == 1.0000000000000022</code> is false, and <code>=</code> is tighter inside a block than outside it.
+Deriving either from the other is wrong whichever way round it is derived.</p>
+
+<h2 id="finding-143">143. The coercion table is not symmetric, and <code>&lt;</code> is worked out as "not &gt;="</h2>
+
+<p>The C's switch is on the <strong>left</strong> value's datatype. A character against an integer takes the
+character's branch and folds both sides' case; an integer against a character takes the
+integer's branch and folds nothing.</p>
+
+<pre class="language-rebol">print [mold #"A" = 97    mold 97 = #"A"]    ; #(true) #(false)</pre>
+
+<p>Both confirmed by running them. Making the table symmetric breaks this.</p>
+
+<p><strong>Only two of the four ordering natives ask a question of their own.</strong> <code>&gt;</code> asks strictness
+-2 and <code>&lt;=</code> negates the same answer; <code>&gt;=</code> asks strictness -1 and <code>&lt;</code> negates it. So <code>a &lt; b</code>
+is worked out as "not (a &gt;= b)", <strong>which is why <code>&lt;</code> raises on the pairings <code>&gt;</code> raises on.</strong></p>
+
+<p><strong>A failed coercion parts company on one line.</strong> Asking whether a character equals a string
+answers false; asking whether it is below one raises <code>invalid-compare</code>. The C tests
+<code>strictness &gt; 1</code> to decide whether to coerce at all and <code>strictness &lt; 0</code> to decide whether a
+failed coercion raises, so the numbering of the six strictnesses is the behaviour rather
+than decoration.</p>
+
+<p><strong>The second way into <code>invalid-compare</code> needs no coercion at all</strong>: a datatype whose <code>CT_</code>
+function ends in <code>return -1</code> refuses the ordering question. Read from the typeclass column
+of <code>src/boot/types.reb</code> and then from those functions: unset, end, none, logic, bitset,
+map, typeset, object, module, error, port, task, frame, image, and every function-like
+datatype. An error is an object as far as that table is concerned, and so is a module and a
+port. <strong>Two logic values reach it</strong>, which surprises people.</p>
+
+<p><strong>A number meeting a money takes the money's currency.</strong> Rebol's <code>deci</code> holds no currency
+at all, so a comparison cannot see one, and <code>USD$1 = 1</code> is true.</p>
+
+<h2 id="finding-144">144. A pair orders on x first, and its halves are compared by subtracting</h2>
+
+<p><code>Cmp_Pair</code> does it in two lines: order on the first half, break the tie on the second. So
+<code>&lt;</code> is a total order over pairs after all - <strong><code>1x2 &lt; 2x1</code> is true because the x halves
+decide it before the y halves are looked at.</strong> Comparing both halves and requiring both to
+agree gives false, and was what JEBOL did until the C was read.</p>
+
+<p><strong>Each half is compared by subtracting and taking the sign</strong>, not by an IEEE compare, and
+the difference is not academic:</p>
+
+<ul>
+<li>Subtracting makes a negative zero equal to a zero, so <code>-32767x-32767 % -32767</code> equals
+<code>0x0</code> although it molds as <code>-0x-0</code>. An IEEE compare puts -0.0 below 0.0 and answers that
+they are two different pairs.</li>
+<li>It makes two infinite halves equal, because the difference is a NaN and a NaN is neither
+above nor below zero. That is what lets <code>p = p</code> hold for a pair built out of 1e300.</li>
+</ul>
+<p><strong>A block is ordered by its items, not by its text.</strong> <code>Cmp_Block</code> walks the pairs with
+<code>Cmp_Value</code> and returns the first difference; the block that runs out first is the lesser
+one. Molding both and comparing the strings looks like the same thing and is not: a decimal
+molds to fifteen significant figures, so <code>[1.0]</code> and <code>[1.0000000000000024]</code> come out as the
+same text and neither one is above the other.</p>
+
+<p><strong><code>[1] &gt;= [1.0]</code> holds</strong>, because the ten-step allowance sits in front of the ordering
+inside a series: two numbers either of which is a decimal are in no order at all while they
+sit within ten steps of each other.</p>
+
+<p><strong>A counting vector against a measuring one is refused rather than answered false.</strong> There
+is no reading of <code>#(i64! [1]) = #(f64! [1.0])</code> that is not a guess, so <code>Compare_Vector</code>
+makes the caller choose.</p>
+
+<h2 id="finding-145">145. Objects, maps and dates each compare by something other than their contents</h2>
+
+<p><strong>Two objects are equal when they declare the same fields holding equal values, and the
+hidden fields are counted rather than compared.</strong> A hidden field has no name and no value to
+compare and is still there, so two objects with the same visible fields and different hidden
+ones are not equal.</p>
+
+<p><code>Equal_Object</code> compares each field with <code>Cmp_Value</code> and not with <code>Compare_Values</code> - the C
+carries a comment saying it ought to. The difference shows on exactly one case, because
+<code>Cmp_Value</code> reads a money's first eight bytes as a whole number and gets the right answer
+for <code>$1</code> by luck rather than by rule. Above mode one, <code>Equal_Object</code> is handed <code>mode &gt; 1</code> as
+its case flag and <code>Cmp_Value</code> reads that flag as "stop coercing".</p>
+
+<p><strong>Two maps are equal by keys and values, and order does not count</strong>, because a map is not a
+series and the pairs came out of a hash. The keys are already the same whichever sigil they
+were text with - a map stores <code>c:</code>, <code>c</code> and <code>'c</code> as one key. EQUAL? does not mind case,
+so a map holding <code>"a"</code> equals one holding <code>"A"</code>; reaching for the host language's own map
+equality minds it, and made two maps unequal that a real 3.22.1 calls equal.</p>
+
+<p><strong><code>CT_Date</code> above mode one compares the packed date word and the time, and the packed word
+carries the zone.</strong> So the zone counts for <code>==</code> where it does not for ordinary equality, and
+a date text without one is at zero rather than at no zone at all.</p>
+
+<p><strong>SAME? answers by where, not by what.</strong> <code>VAL_SERIES(a) == VAL_SERIES(b)</code> is the whole of
+mode three for a series, and a map and a bitset are series underneath. An equality that
+reads the contents instead makes a map the same value as its own copy.</p>
+
+<p><strong>Three comparisons disagree about decimals and no two of them agree on both cases</strong>, all
+read from <code>CT_Decimal</code>: loose <code>=</code> asks whether two values are the same number, so both zeroes
+are equal and so are two NaNs; <code>==</code> compares the bits and excludes a NaN by name, so the
+zeroes are not equal and neither are the NaNs; SAME? compares the bits with no exclusion,
+which makes two NaNs the same value and the two zeroes different ones.</p>
+
+<p><strong>SORT's default order is numbers by size, dates by the instant they name, everything else
+by its text</strong>, with case folded unless <code>/case</code> was asked for. Dates need their own line
+because their text form does not sort into their order at all: as text, <code>9-Jan-2000</code>
+comes after <code>10-Jan-2000</code> and <code>1-Jan-2000</code> comes before <code>2-Feb-1999</code>.</p>
+
+<p><strong><code>VAL_CHAR</code> reads the low bits of whichever value it is handed</strong>, so an integer beside a
+character is simply read as a code point with no conversion and no range check.</p>
+
+<h2 id="finding-168">168. Every datatype answers <code>==</code> its own way, and six of them surprise</h2>
+
+<p><strong>A word's binding is not part of its equality.</strong> From the bindology reference: two words are
+the <em>same</em> if and only if they have strict equal spelling and equal binding, while <em>equal</em>
+words need not have equal binding. So equality asks what a word says and SAME? asks which word
+it is. <strong>This matters beyond pedantry</strong>: MOLD does not print bindings, because a binding is not
+syntax, so if equality counted binding then no bound block could survive a round trip through
+MOLD - and blocks are bound the moment they are about to be evaluated.</p>
+
+<p><strong>A bitset's complement flag counts as much as its octets do.</strong> A set and its complement share
+every byte and mean opposite things, so comparing the octets alone makes <code>b</code> equal
+<code>complement b</code> - which Rebol's own suite asks about four ways over, by EQUIV?, EQUAL?,
+STRICT-EQUAL? and SAME?, and expects false from all four. <strong>Length counts too</strong>:
+<code>make bitset! 1</code> and <code>make bitset! 9</code> hold no bits between them and are still not equal,
+because one has room for eight and the other for sixteen.</p>
+
+<p><strong>A tuple is equal when the octets agree out to twelve, whatever the lengths.</strong> <code>Cmp_Tuple</code>
+compares over the longer of the two and the octets behind each are zeros, so it is the same
+question as comparing both padded to twelve. <strong>The length is asked about only by <code>==</code> and by
+SAME?</strong>, which is <code>CT_Tuple</code> mode 2 and above.</p>
+
+<p><strong>Two events are equal when their model, type and data agree</strong> - <code>Cmp_Event</code> compares exactly
+those three. <strong>Not the flags and not the thing in the slot</strong>, so two events holding different
+ports are equal as long as both hold one. That is the C's decision rather than an omission: an
+event is identified by what happened and where, and the port is who is being told.</p>
+
+<p><strong>Two gobs are the same gob or they are not equal.</strong> Identity rather than contents, because a
+gob is a thing on a screen with a parent and a pane: two gobs with the same fields are two
+objects, and comparing their panes would recurse through a tree that can hold itself.</p>
+
+<p><strong><code>$1.50</code> equals <code>$1.5</code>, under the loose and the strict operator alike</strong> - confirmed against a
+real R3, which answers true to both while still molding <code>$1.50</code> with its trailing zero. The
+scale is kept for printing and ignored for comparing.</p>
+
+<p><strong>Two objects are equal when they hold the same fields with equal values, whatever contexts
+they were built in</strong>, and <strong><code>self</code> is left out</strong>, as it is left out of molding: every object
+has one and it points back at the object, so counting it would recurse for ever. Two modules
+are equal when their words and their headers are.</p>
+
+<p><strong>Two typesets are equal when they hold the same datatypes, named or not</strong> -
+<code>(to typeset! [integer!]) = integer-only-set</code> must not depend on how either side was built.</p>
+
+<h2 id="finding-192">192. SORT and <code>&lt;</code> are one comparison in the C, and a pair or a tuple sorted by its text is a loop that never ends</h2>
+
+<p><strong><code>Cmp_Value</code> is reached from <code>Compare_Values</code>, which is what both the sort's
+default comparator and the ordering natives call.</strong> So a datatype cannot be
+ordered one way by <code>&lt;</code> and another way by SORT, and a default that compares the
+text form is wrong for every value whose text does not rise with it:</p>
+
+<pre>&gt;&gt; sort [3x0 20x0 100x0]
+== [3x0 20x0 100x0]        ; r3-head 3.22.5
+== [100x0 20x0 3x0]        ; JEBOL before, because "100" is below "20"
+
+&gt;&gt; sort [255.0.0 16.0.0 2.0.0]
+== [2.0.0 16.0.0 255.0.0]  ; r3-head 3.22.5
+== [16.0.0 2.0.0 255.0.0]  ; JEBOL before</pre>
+
+<p><code>Cmp_Pair</code> settles it on the x halves and looks at the y halves only to break a
+tie. <code>Cmp_Tuple</code> walks the parts to <code>MAX(len1, len2)</code> over a zero-fill byte
+array, so <code>1.2.3</code> is below <code>1.2.3.4</code> and equal to <code>1.2.3.0</code> -- which is what
+<code>=</code> says of them and not what <code>==</code> does, because strict equality compares the
+lengths as well.</p>
+
+<p><strong>What a wrong order costs is not a wrong answer that gets printed.</strong> Rebol's
+own PDF encoder sorts its cross-reference table with <code>sort/skip xref 2</code> and
+then walks it in runs of consecutive object numbers:</p>
+
+<pre>while [not tail? xref][
+    i: to integer! xref/1/1
+    n: get-xref-count xref i
+    ...
+    while [i &lt; n] [ ... xref: skip xref 2 ++ i ]
+]</pre>
+
+<p>With the table out of order, <code>get-xref-count</code> answers a count below the index
+the outer loop is standing on, the inner loop never runs, the cursor never
+advances, and the encoder never finishes. Saving a PDF whose object numbers
+have gaps in them hung for ever where a real Rebol takes a millisecond.</p>
+
+<h2 id="finding-229">229. A utype is a value, and it is not equal to itself</h2>
+
+<p><code>make utype! [[spec] [body]]</code> answers a value of the datatype. The file's
+header says NOT IMPLEMENTED and it means it: the specification is checked for
+being a block and thrown away, the body's set-words are collected into an
+object under <code>system/standard/utype</code> whose fields are never given the values
+written beside them, and so the object is every action still none.</p>
+
+<p>What a script can see is the type, the writing and the comparison:</p>
+
+<pre class="language-rebol">u: make utype! [[x] [x]]
+probe reduce [type? u utype? u]     ; [utype! true]
+probe reduce [mold u mold/all u form u]  ; ["utype!" "#(utype!)" "?utype!?"]
+probe reduce [u = u u == u same? u u]    ; [false false false]</pre>
+
+<p><code>CT_Utype</code> returns FALSE whatever mode it is asked, which makes this the one
+value in REBOL that is not equal to itself. <code>same? u u</code> included. Every
+action traps through the ordinary parameter checks: <code>length? u</code> is
+<code>expect-arg length? series #(utype!)</code> and <code>u + 1</code> is <code>cannot-use add: #(utype!)</code>.</p>
+
+<p>Everything else is refused. <code>make utype! []</code>, <code>make utype! [1 2]</code> and
+<code>make utype! [[x]]</code> are invalid-arg naming the whole offer, <code>[[x] [x] extra]</code>
+builds because the C reads the first two elements and stops, <code>to utype!</code> is
+invalid-type naming utype!, and the construction syntax is malconstruct
+because <code>MT_Utype</code> is <code>return FALSE</code> and the construct never reaches the MAKE
+arm at all.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../../assets/project-menu.js"></script>
+<script src="../../assets/pages.js"></script>
+</body>
+</html>

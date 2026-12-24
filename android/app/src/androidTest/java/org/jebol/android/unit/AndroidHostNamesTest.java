@@ -20,7 +20,7 @@ class AndroidHostNamesTest {
     }
 
     @Test
-    @DisplayName("Unicode's conformance file converts as on the desktop, but for the cases docs/android-port.md lists")
+    @DisplayName("Unicode's conformance file converts as on the desktop, but for the cases docs/project/platforms/android.html lists")
     void convertsTheConformanceFileButForTheListedCases() {
         List<String> disagreements = HostNameCases.conformanceDisagreementsWith(hostNames::toAscii);
 
