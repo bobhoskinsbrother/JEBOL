@@ -332,29 +332,6 @@ reject a build that every test passed. The rules already exist, in CLAUDE.md
 and `docs/decisions.md`; they move into a skill the stage runs over the
 change, and a rejection is a failure like any other.
 
-### 32. Start as fast with the optional parts as without them
-
-The owner noticed on 2026-12-24 that CI's runs had gone from 68 minutes to 90. It
-began at run 132, which first carried the optional parts on Android: the phone
-stage went from 36 minutes to 54. A third of that is their own tests. The rest is
-that every interpreter now runs their REBOL files when it starts.
-
-| Start | Core | With every optional part |
-| --- | --- | --- |
-| The dev machine, warm | 31 ms | 42 ms |
-| The dev machine, the first in a process | 681 ms | 838 ms |
-| A CI phone or emulator, the median test | 216 to 624 ms | 347 to 887 ms |
-
-The largest are `prot-mysql.reb` (3.7 ms warm), `codec-swf.reb`,
-`codec-bbcode.reb` and `codec-pdf.reb` (1.3 to 1.5 ms each).
-
-1. **Run a part's file when it is first used.** An app starts faster everywhere.
-   What a script can see before that has to stay as R3 has it: the names in
-   `system/codecs`, `system/schemes` and `system/modules`.
-2. **Let the largest tables of cases share an interpreter.**
-   `ErrorArgumentsAnswerAsR3DoesTest` starts 1,127 and takes sixteen minutes of the
-   phones' time. This speeds up CI alone.
-
 ### 31. Remove SWF completely
 
 The owner, 2026-12-24: nobody uses Flash movies any more. R3's Bulk product has

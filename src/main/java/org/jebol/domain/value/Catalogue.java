@@ -1,7 +1,9 @@
 package org.jebol.domain.value;
 
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -85,10 +87,14 @@ public final class Catalogue {
 
     private final List<Datatype> entries;
     private final List<TypesetValue> standardTypesets;
+    private final Map<String, Datatype> bySpelling = new HashMap<>();
 
     private Catalogue(List<Datatype> entries, List<TypesetValue> standardTypesets) {
         this.entries = entries;
         this.standardTypesets = standardTypesets;
+        for (Datatype entry : entries) {
+            bySpelling.putIfAbsent(entry.spelling(), entry);
+        }
     }
 
     public List<Datatype> entries() {
@@ -101,6 +107,10 @@ public final class Catalogue {
 
     public Optional<Datatype> findDatatypeNamed(String spelling) {
         String wanted = withoutMark(spelling);
+        Datatype asSpelled = bySpelling.get(wanted);
+        if (asSpelled != null) {
+            return Optional.of(asSpelled);
+        }
         return entries.stream()
                 .filter(datatype -> datatype.spelling().equalsIgnoreCase(wanted))
                 .findFirst();

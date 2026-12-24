@@ -18,7 +18,8 @@ median of the next five in each fresh process. Times are per batch in ms.
 Positive savings mean the second jar took less time.
 
 `boot` builds interpreters on the JVM and prints the first call, then the
-median, p95, min and max of `runs` (default 20) warm `AnInterpreter.create()`.
+median, p95, min and max of `runs` (default 20) warm `AnInterpreter.create()`,
+for the core alone and then with every optional part.
 
 `speed` runs every workload in `src/testFixtures/resources/timing` through a real
 Rebol 3.22.5 (`./r3-head`) and through JEBOL on the JVM, and prints one table:
@@ -26,7 +27,8 @@ the milliseconds each took as each interpreter measures itself (`stats/timer`
 around the timed expression), the values each walked (`stats/evals`), and the
 ratio.
 
-Boot and speed need the test fixtures compiled first: `./gradlew testFixturesClasses`.
+Boot and speed need the test fixtures and the optional parts compiled first:
+`./gradlew :desktop:installDist :desktop:testFixturesClasses`.
 
 What the workload files isolate, one each:
 
@@ -66,7 +68,15 @@ CLASSES = ":".join(os.path.join(REPO, part) for part in [
     "build/classes/java/testFixtures",
     "build/resources/main",
     "build/resources/testFixtures",
+    "desktop/build/classes/java/main",
+    "desktop/build/classes/java/testFixtures",
+    "desktop/build/resources/main",
+    "desktop/build/resources/testFixtures",
+    "test-targets/build/classes/java/main",
 ])
+OPTIONAL_PARTS = ":".join(sorted(
+    glob.glob(os.path.join(REPO, "optional", "*", "build", "classes", "java", "main"))
+    + glob.glob(os.path.join(REPO, "optional", "*", "build", "resources", "main"))))
 WORKLOADS = os.path.join(REPO, "src", "testFixtures", "resources", "timing")
 JOB_LINE = re.compile(r"(\S+) (\d+) (\d+) ([0-9A-F]{64})")
 ANSWER = re.compile(r"workload (\S+) evals (\d+) ms (\d+)")
@@ -84,13 +94,15 @@ def java():
 
 
 def boot(asked_for):
-    command = [java(), "-cp", CLASSES, "org.jebol.timing.BootTime"]
-    if asked_for:
-        command.append(asked_for[0])
-    finished = subprocess.run(command, cwd=REPO, text=True,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    sys.stdout.write(finished.stdout)
-    return finished.returncode
+    failed = 0
+    for carried, path in (("the core alone", CLASSES),
+                          ("with every optional part", CLASSES + ":" + OPTIONAL_PARTS)):
+        finished = subprocess.run([java(), "-cp", path, "org.jebol.timing.BootTime"] + asked_for[:1],
+                                  cwd=REPO, text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        sys.stdout.write(carried + "\n" + finished.stdout)
+        failed = failed or finished.returncode
+    return failed
 
 
 def workload_files(asked_for):
