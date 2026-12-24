@@ -38,6 +38,7 @@ val optionalParts = (gradle as ExtensionAware).extra["optionalParts"] as List<St
 
 dependencies {
     implementation("org.jebol:jebol:3.22.5")
+    implementation("org.jebol:debugger:3.22.5")
     optionalParts.forEach { implementation("org.jebol.optional:$it:3.22.5") }
     compileOnly("org.teavm:teavm-classlib:0.17.1")
     compileOnly("org.teavm:teavm-core:0.17.1")

@@ -11,6 +11,7 @@ final class NativePause implements PausePort {
     private final NativeSockets sockets;
     private final Runnable hearFirings;
     private Runnable escape = () -> { };
+    private Runnable hearEditor = () -> { };
     private boolean escaped;
 
     NativePause(NativeSockets sockets, Runnable hearFirings) {
@@ -22,6 +23,21 @@ final class NativePause implements PausePort {
         escape = action;
     }
 
+    void whenPausing(Runnable hearing) {
+        hearEditor = hearing;
+    }
+
+    boolean awaitTold() {
+        while (!NativeBridge.shouldStop()) {
+            if (NativeBridge.wasDebuggerTold()) {
+                return true;
+            }
+            NativeBridge.pause(SLICE);
+            hearEverything();
+        }
+        return false;
+    }
+
     @Override
     public boolean pauseFor(long milliseconds) {
         long deadline = System.nanoTime() + milliseconds * 1_000_000;
@@ -29,6 +45,7 @@ final class NativePause implements PausePort {
         while (remaining > 0) {
             boolean elapsed = NativeBridge.pause((int) Math.min(SLICE, remaining));
             boolean socketsReported = hearEverything();
+            hearEditor.run();
             if (!elapsed || socketsReported || NativeBridge.shouldStop()) {
                 break;
             }
@@ -46,6 +63,7 @@ final class NativePause implements PausePort {
             }
             NativeBridge.pause(SLICE);
             hearEverything();
+            hearEditor.run();
         }
         NativeBridge.withdrawQuestion();
         return Optional.empty();

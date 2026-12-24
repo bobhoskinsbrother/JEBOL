@@ -173,6 +173,45 @@ final class NativeRuntime {
         return nextRunID
     }
 
+    func submitApp(_ source: String, at place: String) throws -> UInt64 {
+        #if targetEnvironment(simulator)
+        let page = openEditorsPage()
+        let run = try submit(source, at: place)
+        if let page {
+            debugged = (run, page)
+            page.begin { message in
+                _ = message.withUnsafeBytes { jebol_engine_tell_debugger(run, $0.baseAddress, $0.count) }
+            }
+        }
+        return run
+        #else
+        return try submit(source, at: place)
+        #endif
+    }
+
+    #if targetEnvironment(simulator)
+    private var debugged: (run: UInt64, page: EditorsPage)?
+
+    private func openEditorsPage() -> EditorsPage? {
+        guard startupError == nil, let app = CarriedApp.toRun, let page = DevServer.shared?.openEditorsPage() else {
+            return nil
+        }
+        let described = Data("\(app.entry)\n\(page.folders)".utf8)
+        let accepted = described.withUnsafeBytes { jebol_engine_debug_next($0.baseAddress, $0.count) }
+        return accepted != 0 ? page : nil
+    }
+
+    private func tellEditor(of message: NativeMessage) {
+        guard let debugged, debugged.run == message.runID else { return }
+        if message.kind == JEBOL_BRIDGE_TO_EDITOR {
+            debugged.page.take(message.bytes)
+        } else if message.kind == JEBOL_BRIDGE_FINISHED {
+            debugged.page.leave()
+            self.debugged = nil
+        }
+    }
+    #endif
+
     @discardableResult
     func reportViewport(width: Int, height: Int) -> Bool {
         precondition(Thread.isMainThread)
@@ -241,6 +280,9 @@ final class NativeRuntime {
             lastResult = ""
         default: break
         }
+        #if targetEnvironment(simulator)
+        tellEditor(of: message)
+        #endif
         for observer in Array(observers.values) { observer(message) }
     }
 

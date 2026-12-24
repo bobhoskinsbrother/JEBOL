@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 public final class Debugger {
 
@@ -31,7 +32,7 @@ public final class Debugger {
     private static final String WORD_HELP = "Stops the script here when a debugger is attached.";
 
     private final SourceFiles files;
-    private final Optional<EditorsMessages> heardOnScriptsThread;
+    private final Supplier<EditorsMessages> messagesOfRun;
     private volatile Optional<Listener> listener = Optional.empty();
     private volatile Map<String, Map<Integer, Breakpoint>> breakpoints = Map.of();
     private volatile ErrorStops errorStops = ErrorStops.NONE;
@@ -41,20 +42,20 @@ public final class Debugger {
     private boolean stopsAtStart;
 
     public Debugger(SourceFiles files) {
-        this(files, Optional.empty());
+        this(files, MessagesFromAnotherThread::new);
     }
 
     public Debugger(SourceFiles files, EditorsMessages heardOnScriptsThread) {
-        this(files, Optional.of(heardOnScriptsThread));
+        this(files, () -> heardOnScriptsThread);
     }
 
-    private Debugger(SourceFiles files, Optional<EditorsMessages> heardOnScriptsThread) {
+    private Debugger(SourceFiles files, Supplier<EditorsMessages> messagesOfRun) {
         this.files = files;
-        this.heardOnScriptsThread = heardOnScriptsThread;
+        this.messagesOfRun = messagesOfRun;
     }
 
-    Optional<EditorsMessages> heardOnScriptsThread() {
-        return heardOnScriptsThread;
+    EditorsMessages openMessages() {
+        return messagesOfRun.get();
     }
 
     public void watch(Interpreter interpreter) {

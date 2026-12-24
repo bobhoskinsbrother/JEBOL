@@ -118,6 +118,41 @@ final class DevServerTests: XCTestCase {
         wait(for: [startsAgain], timeout: 15)
     }
 
+    func testAnAppNobodyDebugsHasNoEditorsPage() {
+        standIn.give(start: "one-0", list: "", files: [:])
+
+        XCTAssertNil(server.openEditorsPage())
+    }
+
+    func testTheEditorsMessagesAreGivenInOrderAndTheScriptIsLetGoWhenTheServerIsLost() throws {
+        standIn.give(start: "one-0", list: "", files: [
+            "jebol-dev/debugged": "page-1\n/home/ann/notes\n/mnt/notes",
+            "jebol-dev/editor?page=page-1": "data: {\"seq\":1}\n\nevent: begin\ndata: ready\n\ndata: {\"seq\":2}\n\n"])
+        let page = try XCTUnwrap(server.openEditorsPage())
+        XCTAssertEqual(page.folders, "/home/ann/notes\n/mnt/notes")
+        let lost = expectation(description: "the script is let go")
+        var given: [String] = []
+
+        page.begin { message in
+            given.append(String(decoding: message, as: UTF8.self))
+            if given.count == 4 { lost.fulfill() }
+        }
+
+        wait(for: [lost], timeout: 15)
+        XCTAssertEqual(given, [#"{"seq":1}"#, "", #"{"seq":2}"#,
+                               #"{"type":"request","seq":0,"command":"disconnect"}"#])
+    }
+
+    func testAnEditorsPageThatNeverAnswersLetsTheScriptBegin() throws {
+        standIn.give(start: "one-0", list: "", files: ["jebol-dev/debugged": "page-1\n/home/ann/notes"])
+        let page = try XCTUnwrap(server.openEditorsPage())
+        let begun = expectation(description: "the script may begin")
+
+        page.begin { message in if message.isEmpty { begun.fulfill() } }
+
+        wait(for: [begun], timeout: 15)
+    }
+
     func testEventsAreReadHoweverTheirBytesArrive() {
         let written = ": listening\n\nevent: problem\ndata: main.reb does not load:\ndata: ** near: é[\n\nevent: start-again\ndata: changed\n\n"
         var events = DevServerEvents()

@@ -14,13 +14,16 @@ final class AppInSimulator implements AutoCloseable {
     private final OpenSimulator simulator;
     private final String identity;
     private final Runnable tellToStartAgain;
+    private final Runnable whenQuit;
     private final Pattern processLine;
     private boolean isOpen = true;
     private boolean isClosed;
     private String processInFront = UNKNOWN;
     private String processEnded = UNKNOWN;
 
-    AppInSimulator(DeviceTool simctl, OpenSimulator simulator, String identity, Runnable tellToStartAgain) {
+    AppInSimulator(DeviceTool simctl, OpenSimulator simulator, String identity, Runnable tellToStartAgain,
+                   Runnable whenQuit) {
+        this.whenQuit = whenQuit;
         this.simctl = simctl;
         this.simulator = simulator;
         this.identity = identity;
@@ -44,6 +47,7 @@ final class AppInSimulator implements AutoCloseable {
         while (awaitStart()) {
             openAndListen(say);
             if (stopAfterQuit()) {
+                whenQuit.run();
                 say.accept(HAS_QUIT);
             }
         }

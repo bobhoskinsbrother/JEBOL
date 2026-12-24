@@ -84,6 +84,18 @@
 <li>Only the debug package has a debugger in it, and it listens only when it was started with <code>--debug-port</code>. Other apps on the phone cannot connect to it. A release package has none.</li>
 </ul>
 
+<h2 id="simulator">In the iOS simulator</h2>
+
+<p>An app that <a href="developing.html#ios">runs in the iOS simulator</a> is debugged the same way, on a Mac:</p>
+
+<pre class="language-bash">./gradlew runApp --ios --debug-port 4711</pre>
+
+<ul>
+<li>When you save, the app starts again. The editor stays connected and your breakpoints are kept.</li>
+<li>If you close the app, the editor stays connected too. The next save opens the app again with your breakpoints.</li>
+<li>To stop at a line that runs at the start, connect the editor and then save a file.</li>
+</ul>
+
 <h2 id="breakpoints">Breakpoints</h2>
 
 <ul>
@@ -136,7 +148,6 @@
 <li>When the editor starts the script, <code>input</code> and <code>ask</code> read an empty line, because the editor is using the script's input. Use <code>--debug-port</code> for a script that asks for something.</li>
 <li>Whoever connects to the port can run any code as you. It is open to this machine only, and only when you give <code>--debug-port</code>. Other people logged in to the same machine can connect to it.</li>
 <li>One editor can be connected at a time.</li>
-<li>An app in the iOS simulator cannot be debugged yet.</li>
 </ul>
 
 </main>

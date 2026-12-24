@@ -66,10 +66,14 @@ final class BridgeRun {
                 String source = NativeBridge.source(length);
                 OneSurfaceScreen screen = BridgeViewer.showOn(host.carriedFiles(), resumePlace);
                 HostPorts ports = resources.attachTo(host, firings.background()).withScreen(screen);
-                try (Interpreter interpreter = Interpreter.createOn(ports, NativeBridge::print, bounds())) {
+                Optional<RunDebugger> debugger = RunDebugger.forThisRun(carried, resources.pause());
+                Bounds bounds = debugger.map(watching -> bounds().add(watching.breakpointWord())).orElseGet(BridgeRun::bounds);
+                try (Interpreter interpreter = Interpreter.createOn(ports, NativeBridge::print, bounds)) {
                     carried.ifPresent(app -> interpreter.declareApp(app.declared()));
                     resources.pause().whenEscaping(interpreter::escape);
-                    ScriptOutcome outcome = interpreter.run(source);
+                    ScriptOutcome outcome = debugger.isPresent()
+                            ? debugger.get().run(interpreter, source)
+                            : interpreter.run(source);
                     conclusion = outcome.conclusion().name();
                     NativeBridge.result(interpreter.display(outcome));
                 }

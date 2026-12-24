@@ -31,7 +31,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
                    java -jar jebol-dev.jar --debug-port number [jebol's switches] script-or-folder [arguments]
                    java -jar jebol-dev.jar [--port number] [--debug-port number] --site site-folder app-folder
                    java -jar jebol-dev.jar [--port number] [--debug-port number] --android app.apk [--device serial] app-folder
-                   java -jar jebol-dev.jar [--port number] --ios app.app [--device name] app-folder
+                   java -jar jebol-dev.jar [--port number] [--debug-port number] --ios app.app [--device name] app-folder
                    java -jar jebol-dev.jar --debug
               --port number        serve on this port, where any free one is used
               --serve              only serve, and run nothing here
@@ -116,7 +116,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     private static boolean isContradictory(Set<String> given, boolean servesAlone, JebolCommandLine forJebol) {
         return (runsElsewhere(given) && (servesAlone || forJebol.written().size() > 1))
                 || given.stream().filter(PLACES_ELSEWHERE::contains).count() > 1
-                || (given.contains(DEBUG_PORT_SWITCH) && (servesAlone || given.contains(IOS_SWITCH)))
+                || (given.contains(DEBUG_PORT_SWITCH) && servesAlone)
                 || (given.contains(DEVICE_SWITCH) && Collections.disjoint(given, PLACES_WITH_DEVICES));
     }
 

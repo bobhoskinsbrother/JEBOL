@@ -1,5 +1,6 @@
 package org.jebol.devtools;
 
+import org.jebol.debug.dap.AnEditor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -9,6 +10,8 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -21,6 +24,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TheExampleAppRunsInTheSimulatorWhileItIsWrittenTest {
 
     private static final String SIMULATOR = System.getProperty("jebol.simulator");
+    private static final String LOOP = """
+            REBOL []
+            do %greet.reb
+            count: 40
+            forever [
+                count: count + 1
+                greet count
+                wait 0.2
+            ]
+            """;
 
     private AnAppBeingWritten app;
 
@@ -94,5 +107,66 @@ class TheExampleAppRunsInTheSimulatorWhileItIsWrittenTest {
 
         app.stopAndSeeThatNothingIsLeft();
         assertThat(simctl("spawn", "launchctl", "list")).doesNotContain(TheExampleApp.IDENTITY);
+    }
+
+    @Test
+    @DisplayName("runApp --ios --debug-port lets an editor here stop the app in the simulator, look at its words and change them, step into its other files, pause it, keep its breakpoints over a save and after the app was closed, and let it go")
+    void isDebuggedInTheSimulator() throws Exception {
+        String main = app.directory().resolve("main.reb").toString();
+        app.save("greet.reb", """
+                REBOL []
+                greet: func [many] [
+                    print ["hello" many]
+                ]
+                """);
+        app.save("main.reb", LOOP);
+
+        app.run("--ios", "--device", SIMULATOR, "--debug-port", "0");
+        String debugging = app.waitForLine(line -> line.startsWith("Debugging at 127.0.0.1:"));
+        int port = Integer.parseInt(debugging.substring(debugging.lastIndexOf(':') + 1, debugging.length() - 1));
+
+        try (Socket connection = new Socket(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}), port)) {
+            AnEditor editor = new AnEditor(connection.getInputStream(), connection.getOutputStream());
+            editor.initialize();
+            editor.attach();
+            app.waitForLine(line -> line.startsWith("hello "));
+            assertThat(editor.setBreakpoints(main, 5)).isEqualTo("5");
+            editor.ask("configurationDone");
+
+            assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:5");
+            assertThat(editor.findPathOfNewestCall()).isEqualTo(main);
+            assertThat(editor.evaluate("count: 100")).isEqualTo("100");
+            editor.ask("stepIn");
+            assertThat(editor.awaitStop()).isEqualTo("step main.reb:6");
+            editor.ask("stepIn");
+            assertThat(editor.awaitStop()).isEqualTo("step greet:3 main.reb:6");
+            assertThat(editor.findPathOfNewestCall()).isEqualTo(app.directory().resolve("greet.reb").toString());
+            assertThat(editor.evaluate("many")).isEqualTo("101");
+            editor.ask("continue");
+            app.waitForLine("hello 101");
+            assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:5");
+
+            app.save("main.reb", LOOP.replace("count: 40", "count: 60"));
+            editor.awaitWentOn();
+            assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:5");
+            assertThat(editor.evaluate("count")).isEqualTo("60");
+
+            simctl("terminate", TheExampleApp.IDENTITY);
+            app.waitForLine(line -> line.startsWith("The app has quit"));
+            editor.awaitWentOn();
+            app.save("main.reb", LOOP.replace("count: 40", "count: 80"));
+            assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:5");
+            assertThat(editor.evaluate("count")).isEqualTo("80");
+
+            editor.setBreakpoints(main);
+            editor.ask("continue");
+            app.waitForLine("hello 82");
+            editor.ask("pause");
+            assertThat(editor.awaitStop()).startsWith("pause ");
+            editor.leave(false);
+        }
+        app.waitForLine("hello 90");
+
+        app.stopAndSeeThatNothingIsLeft();
     }
 }

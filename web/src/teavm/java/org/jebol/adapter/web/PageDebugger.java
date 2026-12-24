@@ -5,9 +5,8 @@ import org.jebol.application.Interpreter;
 import org.jebol.debug.Debugger;
 import org.jebol.debug.EditorsMessages;
 import org.jebol.debug.FilesOfAppElsewhere;
+import org.jebol.debug.dap.AppRunningAlready;
 import org.jebol.debug.dap.DapSession;
-import org.jebol.debug.dap.DebuggedApp;
-import org.jebol.debug.dap.Launch;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.core.JSPromise;
 import org.teavm.jso.function.JSConsumer;
@@ -83,7 +82,8 @@ final class PageDebugger implements EditorsMessages {
     }
 
     private DapSession openSession() {
-        return new DapSession(PageDebugger::postToEditor, debugger, files, new AppOnThisPage());
+        return new DapSession(PageDebugger::postToEditor, debugger, files,
+                new AppRunningAlready(() -> watched.ifPresent(Interpreter::close)));
     }
 
     @Override
@@ -102,36 +102,6 @@ final class PageDebugger implements EditorsMessages {
         if (now - lastTurn > NANOSECONDS_BETWEEN_TURNS) {
             giveBrowserTurn().await();
             lastTurn = System.nanoTime();
-        }
-    }
-
-    private final class AppOnThisPage implements DebuggedApp {
-
-        @Override
-        public void launch(Launch asked) {
-            throw new IllegalArgumentException("the app is running already: use attach");
-        }
-
-        @Override
-        public void attach() {
-        }
-
-        @Override
-        public void begin() {
-        }
-
-        @Override
-        public void startAgain() {
-        }
-
-        @Override
-        public void end() {
-            watched.ifPresent(Interpreter::close);
-        }
-
-        @Override
-        public boolean endsWithItsEditor() {
-            return false;
         }
     }
 

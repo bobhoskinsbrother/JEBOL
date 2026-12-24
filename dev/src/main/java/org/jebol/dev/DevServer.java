@@ -99,8 +99,16 @@ public final class DevServer implements AutoCloseable {
     }
 
     static DevServer serveSimulator(Path folder, int port) throws IOException {
+        return serveSimulator(folder, Optional.empty(), port);
+    }
+
+    static DevServer serveSimulator(Path folder, Optional<EditorsPages> editorsPages, int port) throws IOException {
         return start(ServedFolder.packagedFor("ios", folder),
-                watched -> Optional.of(new FilesForSimulator(watched)), port);
+                watched -> Optional.of(new FilesForSimulator(watched, editorsPages)), port);
+    }
+
+    void closeDebuggedPages() {
+        editorsPages().ifPresent(EditorsPages::closeAll);
     }
 
     private static DevServer start(ServedFolder served, MakesServedApp app, int port) throws IOException {

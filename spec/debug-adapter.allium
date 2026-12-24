@@ -89,8 +89,9 @@ rule AttachingLeavesTheAppRunning {
     ensures: session.status = ready
 }
 
--- An app on a page in the browser itself is debugged through a port of this machine
--- too. The page asks the dev tools for the editor's messages, and its own script
+-- An app on a page in the browser itself, or in the iOS simulator, is debugged
+-- through a port of this machine too. Each run of an app in the simulator is a page
+-- here. The page asks the dev tools for the editor's messages, and its own script
 -- takes them: one at a time while it is held, and every so often between two values
 -- while it runs. A page loaded while an editor is connected has its breakpoints
 -- before the script starts.
@@ -115,6 +116,14 @@ rule AnEditorOutlivesThePageItDebugs {
         session.status = ready
         EditorToldRunWentOn(session)
         UnansweredRequestsRefused(session)
+}
+
+-- An app in the simulator that is closed or crashes sends no goodbye. The dev tools
+-- see it end, and its page is lost.
+rule AnAppThatHasQuitIsALostPage {
+    when: AppInSimulatorQuit(page, session)
+
+    ensures: PageLost(page, session)
 }
 
 -- While no page is open there is nothing to stop, to look at or to go on with, and
@@ -196,7 +205,9 @@ rule AFileIsOneFileHoweverItIsNamed {
 -- An app on a phone has its files under names of its own, `/main.reb` for the
 -- `main.reb` of its folder on this computer. The editor is shown the path the file
 -- has here, and what is read for a breakpoint is what the phone runs. A script that
--- is not one of the app's files is shown with no path.
+-- is not one of the app's files is shown with no path. An app on a page or in the
+-- simulator names its files the same way. An editor that reached the folder through a
+-- link is shown the path through that link.
 rule AnAppOnAPhoneHasItsFilesNamedAsHere {
     when: PlaceShown(session, file)
     requires: is_on_phone(session)
@@ -372,5 +383,6 @@ surface ThePageOfTheApp {
     provides:
         PageLoaded(page, session)
         PageLost(page, session)
+        AppInSimulatorQuit(page, session)
         AnotherPageOpened(before, after, session)
 }

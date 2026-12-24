@@ -22,18 +22,28 @@ final class EditorsPages {
     private static final String BEGIN = "event: begin\ndata: ready\n\n";
     private static final String END = "\n\n";
 
+    private static final String GONE = "gone";
+
     private final RunElsewhere run;
-    private final String folder;
+    private final List<String> namesOfFolder;
     private final Set<String> given = ConcurrentHashMap.newKeySet();
     private final Map<String, OpenPage> open = new ConcurrentHashMap<>();
 
     EditorsPages(RunElsewhere run, List<String> namesOfFolder) {
         this.run = run;
-        this.folder = URLEncoder.encode(String.join("\n", namesOfFolder), StandardCharsets.UTF_8).replace("+", "%20");
+        this.namesOfFolder = namesOfFolder;
     }
 
     String folder() {
-        return folder;
+        return URLEncoder.encode(String.join("\n", namesOfFolder), StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    String introduceNextPage() {
+        return identifyNextPage() + "\n" + String.join("\n", namesOfFolder);
+    }
+
+    void closeAll() {
+        List.copyOf(open.keySet()).forEach(this::close);
     }
 
     String identifyNextPage() {
@@ -55,8 +65,8 @@ final class EditorsPages {
         try {
             run.opened(opened);
             opened.waiting.add(BEGIN);
-            while (true) {
-                stream.write(opened.waiting.take().getBytes(StandardCharsets.UTF_8));
+            for (String next = opened.waiting.take(); !next.equals(GONE); next = opened.waiting.take()) {
+                stream.write(next.getBytes(StandardCharsets.UTF_8));
                 stream.flush();
             }
         } finally {
@@ -75,7 +85,10 @@ final class EditorsPages {
     }
 
     private void close(String page) {
-        Optional.ofNullable(open.remove(page)).ifPresent(run::closed);
+        Optional.ofNullable(open.remove(page)).ifPresent(closed -> {
+            run.closed(closed);
+            closed.waiting.add(GONE);
+        });
     }
 
     private static final class OpenPage implements EditorsLine {

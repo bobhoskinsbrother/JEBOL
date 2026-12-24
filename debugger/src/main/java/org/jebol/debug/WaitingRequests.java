@@ -4,20 +4,21 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
-import java.util.Optional;
 
 final class WaitingRequests<R> {
 
-    private final Optional<EditorsMessages> heardOnThisThread;
+    private final EditorsMessages messages;
     private final Deque<R> waiting = new ArrayDeque<>();
 
-    WaitingRequests(Optional<EditorsMessages> heardOnThisThread) {
-        this.heardOnThisThread = heardOnThisThread;
+    WaitingRequests(EditorsMessages messages) {
+        this.messages = messages;
     }
 
-    synchronized void add(R request) {
-        waiting.add(request);
-        notifyAll();
+    void add(R request) {
+        synchronized (this) {
+            waiting.add(request);
+        }
+        messages.noteRequest();
     }
 
     synchronized List<R> takeAll() {
@@ -27,22 +28,12 @@ final class WaitingRequests<R> {
     }
 
     R take() throws InterruptedException {
-        if (heardOnThisThread.isEmpty()) {
-            return awaitOneFromAnotherThread();
-        }
         R next = poll();
         while (next == null) {
-            heardOnThisThread.get().awaitNext();
+            messages.awaitNext();
             next = poll();
         }
         return next;
-    }
-
-    private synchronized R awaitOneFromAnotherThread() throws InterruptedException {
-        while (waiting.isEmpty()) {
-            wait();
-        }
-        return waiting.remove();
     }
 
     private synchronized R poll() {

@@ -26,7 +26,6 @@ class RunAppRefusesWhatDoesNotGoTogetherTest {
             "--ios --android, --android and --ios each name one",
             "--device 1A2B3C4D, --device names a phone for --android or a simulator for --ios",
             "--web --device 1A2B3C4D, --device names a phone for --android or a simulator for --ios",
-            "--ios --debug-port 4711, '--debug-port is for an app that runs here, on its page or on an Android phone'",
             "--android -Pjebol.release=true, so --android goes without jebol.release",
             "--ios -Pjebol.release=true, so --ios goes without jebol.release"})
     void refusesThem(String options, String why) {

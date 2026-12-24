@@ -98,6 +98,21 @@ in its bundle. It listens to `jebol-dev/changes` as a page does. Told to start
 again, it fetches the new files beside the old, ends the script, closes any
 dialog it left open, puts the new files in place and runs the entry.
 
+**Debugging it** (decision 103) is `EditorsPage.swift` in the same build, and
+`RunDebugger` in the engine. Before it runs the entry the app asks the dev server
+for `jebol-dev/debugged`, which is there only when `runApp` was given a debug port:
+the name of this run's page and the app's folder as the computer names it. The app
+passes both to the engine with `jebol_engine_debug_next`, then gives it each message
+from the server's event stream with `jebol_engine_tell_debugger`. The script's own
+thread takes them from the mailbox: while it is held, while it waits, and between two
+values when one has come. Its answers leave as `JEBOL_BRIDGE_TO_EDITOR` messages,
+which the app posts in order. If the server is lost, the app sends a `disconnect` of
+its own, so a script that was held goes on.
+
+TeaVM makes C without `Object.wait` when coroutines are off, so the wait between two
+threads that the desktop and Android use is in a class of its own,
+`MessagesFromAnotherThread`, which the engine never reaches.
+
 ## Memory
 
 On a memory warning the app drops the carried font's faces, the renderer's
