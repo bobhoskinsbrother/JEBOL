@@ -21,16 +21,21 @@ final class ServedFolder {
 
     private static final String SEPARATOR = "/";
     private static final String HIDDEN = ".";
-    private static final String WEBS_OWN = "web/files";
 
     private final Path folder;
+    private final Optional<String> systemsOwn;
 
-    private ServedFolder(Path folder) {
+    private ServedFolder(Path folder, Optional<String> systemsOwn) {
         this.folder = folder;
+        this.systemsOwn = systemsOwn;
     }
 
     static ServedFolder at(Path folder) throws IOException {
-        return new ServedFolder(folder.toRealPath());
+        return new ServedFolder(folder.toRealPath(), Optional.empty());
+    }
+
+    static ServedFolder packagedFor(String system, Path folder) throws IOException {
+        return new ServedFolder(folder.toRealPath(), Optional.of(system + "/files"));
     }
 
     Path folder() {
@@ -73,22 +78,24 @@ final class ServedFolder {
         return nameIn(folder, located);
     }
 
-    Optional<Path> locateForPage(String name) {
+    Optional<Path> locatePackaged(String name) {
         if (isEditorsCopy(name)) {
             return Optional.empty();
         }
-        Optional<Path> websOwn = locate(WEBS_OWN + SEPARATOR + name).filter(this::isServed);
-        return websOwn.isPresent() || !PackagedApp.carries(name) ? websOwn : locate(name);
+        Optional<Path> systemsCopy = systemsOwn.flatMap(own -> locate(own + SEPARATOR + name)).filter(this::isServed);
+        return systemsCopy.isPresent() || !PackagedApp.carries(name) ? systemsCopy : locate(name);
     }
 
-    SortedMap<String, Path> listForPage(Consumer<Path> entering) throws IOException {
+    SortedMap<String, Path> listPackaged(Consumer<Path> entering) throws IOException {
         SortedMap<String, Path> files = new TreeMap<>();
         collect(folder, PackagedApp::carries, entering, files);
-        Path websOwn = folder.resolve(WEBS_OWN);
-        if (Files.isDirectory(websOwn.getParent())) {
-            entering.accept(websOwn.getParent());
+        if (systemsOwn.isPresent()) {
+            Path systemsCopies = folder.resolve(systemsOwn.get());
+            if (Files.isDirectory(systemsCopies.getParent())) {
+                entering.accept(systemsCopies.getParent());
+            }
+            collect(systemsCopies, name -> true, entering, files);
         }
-        collect(websOwn, name -> true, entering, files);
         return files;
     }
 

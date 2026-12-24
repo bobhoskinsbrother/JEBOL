@@ -47,7 +47,8 @@ java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
 <p>An app that is built with the <a href="apps.html">build tools</a> has a task for it, and needs no jar of its own:</p>
 
 <pre class="language-bash">./gradlew runApp         # in windows
-./gradlew runApp --web   # in the browser</pre>
+./gradlew runApp --web   # in the browser
+./gradlew runApp --android   # on a phone</pre>
 
 <p>The app runs with the product and extensions its <code>app.reb</code> names. What it writes goes in <code>build/jebol/run/files</code>, not among its own files. <code>--port 4400</code> and <code>--screen=web</code> do what they do above.</p>
 
@@ -67,6 +68,54 @@ java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
 <li>After a change to <code>app.reb</code>, stop and run <code>runApp --web</code> again.</li>
 </ul>
 
+<h2 id="phone">On an Android phone</h2>
+
+<p>Turn on <a href="https://developer.android.com/studio/debug/dev-options">USB debugging</a> on the phone, plug it in, and run:</p>
+
+<pre class="language-bash">./gradlew runApp --android</pre>
+
+<p>This makes the app's debug package, installs it and opens it. An emulator works the same way. With more than one attached, name one with <code>--device</code> and the serial number <code>adb devices</code> lists.</p>
+
+<ul>
+<li>On each save the phone fetches the files that changed and starts the app again, over the copy that is running. What the app has saved on the phone is kept.</li>
+<li>What the app prints is shown in the terminal, and so are its errors.</li>
+<li>A script that does not load is shown on the phone too, and the app carries on.</li>
+<li>The app comes to the front on each save, and is opened if you had closed it.</li>
+<li>Alarms and scheduled jobs that fire while the app is closed run the files it last fetched.</li>
+<li>If the phone is unplugged the app runs on. When it is plugged in again, saves made in between are fetched.</li>
+<li>After a change to <code>app.reb</code>, stop and run <code>runApp --android</code> again.</li>
+</ul>
+
+<p>The app stays installed when you stop. Opened from its icon, it runs the files its package was made with.</p>
+
+<p>If the app on the phone was signed with another key, Android refuses the new package. Uninstalling the app lets it in, and deletes what the app has saved.</p>
+
+<p>Without the build tools, name the debug package <code>packageAndroid</code> made. The Android SDK's <code>adb</code> has to be there: it is looked for in <code>ANDROID_HOME</code>, then where Android Studio puts it.</p>
+
+<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --android notes-debug.apk my-app/</pre>
+
+<h2 id="ios">In the iOS simulator</h2>
+
+<p>On a Mac with Xcode, open a simulator, and run:</p>
+
+<pre class="language-bash">./gradlew runApp --ios</pre>
+
+<p>This makes the app for the simulator, installs it and opens it. With more than one simulator open, name one with <code>--device</code> and its name, such as <code>"iPhone 17"</code>.</p>
+
+<ul>
+<li>On each save the simulator fetches the files that changed and starts the app again, over the copy that is running. What the app has saved is kept.</li>
+<li>What the app prints is shown in the terminal, and so are its errors.</li>
+<li>A script that does not load is shown in the simulator too, and the app carries on.</li>
+<li>The app comes to the front on each save, and is opened if you had closed it.</li>
+<li>After a change to <code>app.reb</code>, stop and run <code>runApp --ios</code> again.</li>
+</ul>
+
+<p>The app closes when you stop, and stays installed. Opened from its icon or a notification, it runs the files it was made with.</p>
+
+<p>Without the build tools, name the app <code>packageIos</code> made:</p>
+
+<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --ios notes-debug.app my-app/</pre>
+
 <h2 id="reload">What a save does</h2>
 
 <ul>
@@ -85,6 +134,8 @@ java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
 <h2 id="served">What is served</h2>
 
 <p>The app is served over http on <code>127.0.0.1</code>, so other machines cannot read it. Other people logged in to the same machine can, while it runs. Hidden files, <code>.env</code> and signing keys are not served.</p>
+
+<p>A phone reads it through <code>adb</code>, so nothing is opened on your network. Other apps on that phone can read it too while it runs, as they can read any app's package.</p>
 
 <p>The app runs from that address, so it finds its files as <a href="running.html#urls">a script from a url</a> does. What it writes is saved in the folder you ran the command from.</p>
 

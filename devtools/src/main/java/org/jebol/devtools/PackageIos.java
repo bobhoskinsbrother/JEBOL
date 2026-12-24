@@ -26,6 +26,7 @@ import java.util.Set;
 
 public abstract class PackageIos extends AppTask {
 
+    private static final String PACKAGES = "package";
     private static final Map<Product, String> RUNTIMES = Map.of(
             Product.CORE, "runtime/ios-core/JebolRuntime.xcframework",
             Product.FULL, "runtime/ios/JebolRuntime.xcframework");
@@ -85,14 +86,21 @@ public abstract class PackageIos extends AppTask {
         Path project = Projects.folderFor(appDirectory(), Platform.IOS);
         FilledFiles.fill(project.resolve("Info.plist"), work.resolve("Info.plist"), placeholders);
 
-        Path packages = work.resolve("package");
-        String named = declaration.identity() + "-" + declaration.version();
         if (release) {
-            buildRelease(declaration, signing.orElseThrow(), project, work, packages.resolve(named + "-release.ipa"));
+            buildRelease(declaration, signing.orElseThrow(), project, work,
+                    work.resolve(PACKAGES).resolve(packageName(declaration) + "-release.ipa"));
         } else {
             getLogger().lifecycle("built for the simulator, as a dev build is");
-            buildForSimulator(declaration, project, work, packages.resolve(named + "-debug.app"));
+            buildForSimulator(declaration, project, work, simulatorApp(work, declaration));
         }
+    }
+
+    static Path simulatorApp(Path work, AppDeclaration declaration) {
+        return work.resolve(PACKAGES).resolve(packageName(declaration) + "-debug.app");
+    }
+
+    private static String packageName(AppDeclaration declaration) {
+        return declaration.identity() + "-" + declaration.version();
     }
 
     static String usageStrings(Map<Service, String> uses) {

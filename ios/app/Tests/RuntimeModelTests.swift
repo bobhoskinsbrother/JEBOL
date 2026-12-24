@@ -256,23 +256,112 @@ final class RuntimeModelTests: XCTestCase {
 
     @MainActor
     func testWhatAScriptPrintsGoesToTheUnifiedLog() throws {
+        let marker = "logged-\(UUID().uuidString)"
+        let logged = try logOfRunning("print {\(marker)}").map(\.composedMessage)
+        XCTAssertTrue(logged.contains { $0.contains(marker) }, "the unified log held \(logged)")
+    }
+
+    @MainActor
+    func testAnErrorThatEndsAScriptIsAnErrorInTheUnifiedLogAfterWhatItHadPrinted() throws {
+        let logged = try logOfRunning("prin {before} do make error! {it broke}")
+        XCTAssertEqual(logged.first?.composedMessage, "before")
+        let failure = try XCTUnwrap(logged.last)
+        XCTAssertTrue(failure.composedMessage.contains("it broke"), failure.composedMessage)
+        XCTAssertEqual(failure.level, .error)
+        XCTAssertEqual(logged.count, 2)
+    }
+
+    @MainActor
+    func testAScriptThatQuitsOrEndsWithAValueLogsNoError() throws {
+        XCTAssertEqual(try logOfRunning("quit/return 3").count, 0)
+        XCTAssertEqual(try logOfRunning("{a value}").count, 0)
+    }
+
+    @MainActor
+    func testStartingAgainStopsTheScriptClosesWhatItLeftOpenAndOnlyThenReadsTheNewOne() {
         let runtime = NativeRuntime.shared
         let model = RuntimeModel(runtime: runtime)
-        let marker = "logged-\(UUID().uuidString)"
+        let busy = expectation(description: "the first script is running")
+        let finished = expectation(description: "the script read afterwards runs")
+        var order: [String] = []
+        var ending: String?
+        var first: UInt64?
+        let token = runtime.observe { message in
+            if message.kind == JEBOL_BRIDGE_OUTPUT && message.text.contains("busy") { busy.fulfill() }
+            if message.kind == JEBOL_BRIDGE_OUTPUT && message.text.contains("closed") { order.append("closed") }
+            guard message.kind == JEBOL_BRIDGE_FINISHED else { return }
+            if message.runID == first {
+                ending = message.text
+            } else if message.runID == model.runID {
+                finished.fulfill()
+            }
+        }
+        defer { runtime.removeObserver(token) }
+        model.source = """
+            sys/make-scheme [
+                name: 'spoken title: "Says when it closes"
+                actor: [open: func [port][port/state: true port] close: func [port][print {closed} port]]
+            ]
+            port: open spoken://here print {busy} forever [wait 1]
+            """
+        model.resumePlace = "/somewhere"
+        model.foreground()
+        first = model.runID
+        wait(for: [busy], timeout: 15)
+
+        model.startAgain {
+            XCTAssertFalse(model.isRunning)
+            order.append("read")
+            return "6 * 7"
+        }
+
+        XCTAssertEqual(order, [])
+        wait(for: [finished], timeout: 15)
+        XCTAssertEqual(order, ["closed", "read"])
+        XCTAssertEqual(ending, "CANCELLED")
+        XCTAssertEqual(model.result, "42")
+        XCTAssertEqual(model.place, "")
+    }
+
+    @MainActor
+    func testStartingAgainAfterTheScriptHasEndedRunsTheNewOneAtOnce() {
+        let runtime = NativeRuntime.shared
+        let model = RuntimeModel(runtime: runtime)
+        let ended = expectation(description: "the first script ends")
+        let finished = expectation(description: "the second script ends")
+        var first: UInt64?
+        let token = runtime.observe { message in
+            guard message.kind == JEBOL_BRIDGE_FINISHED, message.runID == model.runID else { return }
+            (message.runID == first ? ended : finished).fulfill()
+        }
+        defer { runtime.removeObserver(token) }
+        model.foreground()
+        first = model.runID
+        wait(for: [ended], timeout: 15)
+
+        model.startAgain { "6 * 7" }
+
+        wait(for: [finished], timeout: 15)
+        XCTAssertEqual(model.result, "42")
+    }
+
+    @MainActor
+    private func logOfRunning(_ source: String) throws -> [OSLogEntryLog] {
+        let runtime = NativeRuntime.shared
+        let model = RuntimeModel(runtime: runtime)
         let started = Date()
-        let finished = expectation(description: "the printing script finishes")
+        let finished = expectation(description: "the script finishes")
         let token = runtime.observe { message in
             if message.runID == model.runID && message.kind == JEBOL_BRIDGE_FINISHED { finished.fulfill() }
         }
         defer { runtime.removeObserver(token) }
-        model.source = "print {\(marker)}"
+        model.source = source
         model.foreground()
         wait(for: [finished], timeout: 15)
-
         let store = try OSLogStore(scope: .currentProcessIdentifier)
-        let entries = try store.getEntries(at: store.position(date: started),
-                                           matching: NSPredicate(format: "category == %@", "script"))
-        let logged = entries.compactMap { $0 as? OSLogEntryLog }.map(\.composedMessage)
-        XCTAssertTrue(logged.contains { $0.contains(marker) }, "the unified log held \(logged)")
+        return try store.getEntries(at: store.position(date: started),
+                                    matching: NSPredicate(format: "category == %@", "script"))
+            .compactMap { $0 as? OSLogEntryLog }
+            .filter { $0.date >= started }
     }
 }

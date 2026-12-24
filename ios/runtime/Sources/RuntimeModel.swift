@@ -25,6 +25,7 @@ final class RuntimeModel: ObservableObject {
     private var observation: UUID?
     private var job: Job?
     private var pendingForeground: String?
+    private var pendingStart: (() throws -> String)?
     private var needsRestart = true
     private var isSurfaceHidden = false
 
@@ -58,6 +59,28 @@ final class RuntimeModel: ObservableObject {
             status = "Stopping background job"
         } else {
             startApp(source)
+        }
+    }
+
+    func startAgain(readingSource: @escaping () throws -> String) {
+        precondition(Thread.isMainThread)
+        pendingStart = readingSource
+        pendingForeground = nil
+        if let job { runtime.stop(job.runID) }
+        stop()
+        startAgainOnceStopped()
+    }
+
+    private func startAgainOnceStopped() {
+        guard job == nil, !isRunning, let readSource = pendingStart else { return }
+        pendingStart = nil
+        do {
+            source = try readSource()
+            resumePlace = ""
+            isSurfaceHidden = false
+            foreground()
+        } catch {
+            status = error.localizedDescription
         }
     }
 
@@ -118,6 +141,7 @@ final class RuntimeModel: ObservableObject {
                 self.pendingForeground = nil
                 startApp(pendingForeground)
             }
+            startAgainOnceStopped()
         }
         guard message.runID == runID else { return }
         switch message.kind {
@@ -140,6 +164,7 @@ final class RuntimeModel: ObservableObject {
             status = message.text
             isRunning = false
             wantsTyping = false
+            startAgainOnceStopped()
         default: break
         }
     }

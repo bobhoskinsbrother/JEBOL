@@ -86,8 +86,8 @@ public final class AppSession implements AutoCloseable {
         AndroidBackground.FIRINGS.dispatch(fired, background, () -> {
             Bounds bounds = appBounds();
             return Interpreter.createOn(
-                    AndroidHost.appPorts(context.getApplicationContext(), CarriedApp.read().asFiles(), () -> false, bounds)
-                            .withBackground(background),
+                    AndroidHost.appPorts(context.getApplicationContext(), CarriedApp.lastRun(context).asFiles(),
+                            () -> false, bounds).withBackground(background),
                     LogcatOutput.toLogcat(), bounds);
         });
     }

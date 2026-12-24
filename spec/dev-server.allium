@@ -401,3 +401,236 @@ rule AScriptThatDoesNotLoadIsShownOnThePage {
     ensures: every_open_page_carries_on(session.server)
     ensures: the_browsers_console_shows_the_error_with(path, the_line_it_is_on)
 }
+
+------------------------------------------------------------
+-- Reloading an app on a phone
+------------------------------------------------------------
+
+-- `--android notes-debug.apk my-app` runs the app on an Android phone or an
+-- emulator, from the debug package made of it. The package brings the program,
+-- the icon, the permissions and what else app.reb declares, and the app's own
+-- files are given from the app's folder, as they are now.
+--
+-- The phone reaches this server through adb, over USB or Android's wireless
+-- debugging: one port of the phone's own loopback address is carried to the
+-- port served here. So the server still listens to this machine alone.
+--
+-- Nothing runs on this machine, so jebol's switches and the app's arguments are
+-- refused, as they are with a site.
+rule TheCommandCanRunTheAppOnAPhone {
+    when: the_dev_command_is_given(path, options)
+    requires: is_a_debug_package(options.android)
+    requires: is_a_folder(path)
+    requires: count(phones_named_or_attached(options.device)) = 1
+
+    ensures: DevServer.created(folder: path, port: options.port otherwise any_free_port())
+    ensures: the_package_is_installed(the_phone(options.device), options.android)
+    ensures: the_phones_port_is_carried_here(the_phone(options.device), the_server_created())
+    ensures: the_app_is_opened(the_phone(options.device), the_server_created())
+    ensures: DevSession.created(server: the_server_created(), screen: none)
+}
+
+-- An app is never put on a phone that was not meant. With several attached,
+-- each is named with its model, and `--device` says which one.
+rule TheCommandNeedsOnePhone {
+    when: the_dev_command_is_given(path, options)
+    requires: is_a_debug_package(options.android)
+    requires: count(phones_named_or_attached(options.device)) != 1
+
+    ensures: names_each_phone_attached()
+    ensures: nothing_is_installed()
+    ensures: nothing_is_served()
+    ensures: exits_with(2)
+}
+
+-- The list and the files are those a new package for that system would carry,
+-- with the system's own copy of a file, in `android/files` or `ios/files`,
+-- given in place of the app's. The list has each file's checksum, so that a
+-- phone asks only for those it has not got.
+rule APhoneIsGivenTheAppsFilesAsTheyAre {
+    when: a_file_is_asked_for(server, path)
+    requires: serves_a_phone(server)
+    requires: a_package_would_carry(server.folder, path)
+
+    ensures: gives(contents_now(server.folder, the_systems_own_copy_or_the_apps(path)))
+}
+
+rule APhonesListOfFilesIsMadeWhenItIsAskedFor {
+    when: the_list_is_asked_for(server)
+    requires: serves_a_phone(server)
+
+    ensures: gives(each_name_with_its_checksum_now(the_files_a_package_would_carry_now(server.folder)))
+}
+
+-- The app is told through adb, as it was opened, so it needs no connection of its
+-- own to listen on. It comes to the front of the phone, and one that has quit or
+-- was closed is opened: the developer who saved a file wants to see it.
+rule AReloadStartsTheAppOnThePhoneAfresh {
+    when: a_file_changes(session, path)
+    requires: serves_a_phone(session.server)
+    requires: can_be_loaded(path)
+
+    ensures: the_app_on_the_phone_starts_again(session.server)
+    ensures: the_app_is_in_front(the_phone_of(session))
+    ensures: prints_what_changed(path)
+}
+
+-- An app that is not running is not opened to be shown it.
+rule AScriptThatDoesNotLoadIsShownOnThePhone {
+    when: a_file_changes(session, path)
+    requires: serves_a_phone(session.server)
+    requires: is_a_script(path)
+    requires: not can_be_loaded(path)
+
+    ensures: the_app_on_the_phone_carries_on(session.server)
+    ensures: if is_running(the_phone_of(session)):
+        the_phone_shows_the_error_over_the_app(path, the_line_it_is_on)
+    ensures: prints_the_error_with(path, the_line_it_is_on)
+}
+
+-- What app.reb declares went into the package when that was made.
+rule AChangedDeclarationNeedsANewPackage {
+    when: a_file_changes(session, path)
+    requires: serves_a_phone(session.server)
+    requires: path = "app.reb"
+
+    ensures: says_the_package_is_to_be_made_again()
+    ensures: the_app_on_the_phone_carries_on(session.server)
+}
+
+-- What the app prints, its errors, and Android's own account of a crash are
+-- read from the phone's log, and are the app's alone.
+rule WhatTheAppPrintsOnThePhoneIsShownHere {
+    when: the_app_prints_on_the_phone(session, line)
+
+    ensures: prints(line)
+}
+
+-- A phone unplugged keeps the app running. When the same phone is back its port
+-- is carried here again, what the app printed meanwhile is shown, and the app is
+-- started again if a file changed while the phone was away, and not otherwise.
+rule APhoneThatComesBackCarriesOn {
+    when: the_phone_is_attached_again(session)
+
+    ensures: the_phones_port_is_carried_here(the_phone_of(session), session.server)
+    ensures: prints(what_the_app_printed_while_away(session))
+    ensures: if a_file_changed_while_away(session):
+        the_app_on_the_phone_starts_again(session.server)
+}
+
+-- A connection lost as the app starts leaves it with the files of its package.
+-- It says so, and is started again once its port is carried here. That is done
+-- once for each change, so an app that can never reach the server is not started
+-- again for ever.
+rule AnAppThatMissedTheServerIsStartedAgain {
+    when: the_app_says_it_found_no_server(session)
+    requires: serves_a_phone(session.server)
+    requires: not started_again_for_this_since_a_file_changed(session)
+
+    ensures: the_phones_port_is_carried_here(the_phone_of(session), session.server)
+    ensures: the_app_on_the_phone_starts_again(session.server)
+}
+
+-- The port is given back when the command ends. The app stays installed.
+rule TheCommandLeavesThePhoneAsItFoundIt {
+    when: the_command_ends(session)
+    requires: serves_a_phone(session.server)
+
+    ensures: the_phones_port_is_carried_nowhere(the_phone_of(session))
+}
+
+------------------------------------------------------------
+-- Reloading an app in the iOS simulator
+------------------------------------------------------------
+
+-- `--ios notes-debug.app my-app` runs the app in a simulator that is open on this
+-- Mac, from the simulator app made of it. An app in the simulator shares this
+-- machine's network, so nothing is carried for it: it is told the server's port
+-- as it is opened, and listens there for changes as the browser's page does.
+--
+-- The files it is given, the package they come from, and what a change to
+-- app.reb needs are as on a phone.
+rule TheCommandCanRunTheAppInTheSimulator {
+    when: the_dev_command_is_given(path, options)
+    requires: is_a_simulator_app(options.ios)
+    requires: is_a_folder(path)
+    requires: count(simulators_named_or_open(options.device)) = 1
+
+    ensures: DevServer.created(folder: path, port: options.port otherwise any_free_port())
+    ensures: the_app_is_installed(the_simulator(options.device), options.ios)
+    ensures: the_app_is_opened(the_simulator(options.device), the_server_created())
+    ensures: DevSession.created(server: the_server_created(), screen: none)
+}
+
+-- None is started: which iPhone to try an app on is the developer's to choose.
+rule TheCommandNeedsOneSimulator {
+    when: the_dev_command_is_given(path, options)
+    requires: is_a_simulator_app(options.ios)
+    requires: count(simulators_named_or_open(options.device)) != 1
+
+    ensures: names_each_simulator_open()
+    ensures: nothing_is_installed()
+    ensures: nothing_is_served()
+    ensures: exits_with(2)
+}
+
+-- The app is told which start of the app its files were listed for, so one still
+-- fetching them when a file changed starts again as soon as it listens.
+rule AReloadStartsTheAppInTheSimulatorAfresh {
+    when: a_file_changes(session, path)
+    requires: serves_a_simulator(session.server)
+    requires: can_be_loaded(path)
+
+    ensures: if is_running(the_simulator_of(session)):
+        the_app_that_listens_starts_again(session.server)
+    else:
+        the_app_is_opened(the_simulator_of(session), session.server)
+    ensures: the_app_is_in_front(the_simulator_of(session))
+    ensures: prints_what_changed(path)
+}
+
+rule AScriptThatDoesNotLoadIsShownInTheSimulator {
+    when: a_file_changes(session, path)
+    requires: serves_a_simulator(session.server)
+    requires: is_a_script(path)
+    requires: not can_be_loaded(path)
+
+    ensures: the_app_in_the_simulator_carries_on(session.server)
+    ensures: if is_running(the_simulator_of(session)):
+        the_simulator_shows_the_error_over_the_app(path, the_line_it_is_on)
+    ensures: prints_the_error_with(path, the_line_it_is_on)
+}
+
+-- It is read from the app itself and not from the system's log, which cuts a
+-- line at 1024 characters.
+rule WhatTheAppPrintsInTheSimulatorIsShownHere {
+    when: the_app_prints_in_the_simulator(session, line)
+
+    ensures: prints(line)
+}
+
+-- An app that has quit is said to have. It is opened on the next change.
+rule AnAppThatQuitsInTheSimulatorIsWaitedFor {
+    when: the_app_quits_in_the_simulator(session)
+
+    ensures: says_the_app_has_quit()
+    ensures: the_command_carries_on(session)
+}
+
+-- Bringing the app to the front opens it when it has just quit, and what that one
+-- prints would go nowhere.
+rule AnAppThatQuitAsAFileChangedIsListenedTo {
+    when: the_app_quits_in_the_simulator(session)
+    requires: a_save_has_opened_it_anew(session)
+
+    ensures: the_app_is_opened_again_with_its_printing_heard(session)
+}
+
+-- The command holds the app's output, so the app ends with it. It stays
+-- installed.
+rule TheAppInTheSimulatorEndsWithTheCommand {
+    when: the_command_ends(session)
+    requires: serves_a_simulator(session.server)
+
+    ensures: the_app_is_closed(the_simulator_of(session))
+}

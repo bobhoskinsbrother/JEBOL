@@ -319,6 +319,15 @@ val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
             siteApp.asFile.absolutePath, examplesApp.asFile.absolutePath))
 }
 
+val simulatorReloadTests = tasks.register<Exec>("simulatorReloadTests") {
+    group = "verification"
+    description = "jebol-devtools' runApp --ios in the app tests' simulator, run by the core build"
+    mustRunAfter(iosPackagingTests, simulatorAppTests)
+    outputs.upToDateWhen { false }
+    commandLine(timedStage("simulatorReloadTests", "bash", file("run-dev-tools-in-simulator.sh").absolutePath,
+            gradle.gradleHomeDir!!.resolve("bin/gradle").path))
+}
+
 val drawingExpectation = layout.buildDirectory.file("generated/drawing/drawing-expected.h")
 
 val writeDrawingExpectation = tasks.register<JavaExec>("writeDrawingExpectation") {
@@ -456,18 +465,20 @@ val archiveIosTestResults = tasks.register<Exec>("archiveIosTestResults") {
     description = "Copy the simulator stages' results into test-history/<timestamp>-ios with a summary"
     val iosTestsAsked = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "iosTests" }
     onlyIf("iosTests is running") { iosTestsAsked }
-    mustRunAfter(simulatorSuite, simulatorAppTests, "simulatorTlsTests", iosPackagingTests)
+    mustRunAfter(simulatorSuite, simulatorAppTests, "simulatorTlsTests", iosPackagingTests, simulatorReloadTests)
     commandLine("bash", file("archive-ios-results.sh").absolutePath,
             stageRecords.get().asFile.absolutePath,
             layout.projectDirectory.dir("../build/test-results/iosApp").asFile.absolutePath,
             layout.buildDirectory.dir("simulator-suite").get().asFile.absolutePath,
             layout.projectDirectory.dir("../test-history").asFile.absolutePath,
-            layout.projectDirectory.dir("../build/test-results/devtoolsIosPackagingTests").asFile.absolutePath)
+            layout.projectDirectory.dir("../build/test-results/devtoolsIosPackagingTests").asFile.absolutePath,
+            layout.projectDirectory.dir("../build/test-results/devtoolsIosSimulatorTests").asFile.absolutePath)
 }
 
 simulatorAppTests.configure { mustRunAfter(iosPackagingTests) }
 
-listOf(simulatorAppTests, tasks.named("simulatorTlsTests"), simulatorSuite, iosPackagingTests).forEach { stage ->
+listOf(simulatorAppTests, tasks.named("simulatorTlsTests"), simulatorSuite, iosPackagingTests,
+        simulatorReloadTests).forEach { stage ->
     stage.configure {
         mustRunAfter(forgetIosStages)
         finalizedBy(archiveIosTestResults)
@@ -477,6 +488,6 @@ listOf(simulatorAppTests, tasks.named("simulatorTlsTests"), simulatorSuite, iosP
 tasks.register("iosTests") {
     group = "verification"
     description = "packageIos over a test app, then in fresh simulators: the hosted and UI tests with the packaged " +
-        "example app, the TLS checks, Rebol's suite and the engine checks, then the archive"
-    dependsOn(forgetIosStages, iosPackagingTests, simulatorSuite)
+        "example app, runApp --ios, the TLS checks, Rebol's suite and the engine checks, then the archive"
+    dependsOn(forgetIosStages, iosPackagingTests, simulatorReloadTests, simulatorSuite)
 }

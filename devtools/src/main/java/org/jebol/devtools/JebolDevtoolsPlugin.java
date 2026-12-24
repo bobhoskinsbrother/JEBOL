@@ -11,8 +11,10 @@ import org.gradle.jvm.toolchain.JavaLauncher;
 import org.gradle.jvm.toolchain.JavaToolchainService;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 
 public final class JebolDevtoolsPlugin implements Plugin<Project> {
@@ -33,12 +35,6 @@ public final class JebolDevtoolsPlugin implements Plugin<Project> {
         project.getTasks().register("generateProjects", GenerateProjects.class, task -> {
             describe(task, "Write a project for each platform into the app's directory, only where it is absent");
             task.getAppDirectory().set(extension.getAppDirectory());
-        });
-        project.getTasks().register("runApp", RunApp.class, task -> {
-            describe(task, "Run the app and start it again as its files are saved, in windows, or with --web on its own page");
-            task.getAppDirectory().set(extension.getAppDirectory());
-            task.getWorkDirectory().set(work.map(directory -> directory.dir("run")));
-            task.getJdk().set(jdk);
         });
         TaskProvider<PackageWeb> web = project.getTasks().register("packageWeb", PackageWeb.class, task -> {
             describe(task, "Make the app's site: its scripts, JEBOL's page and runtime, the manifest and its icons");
@@ -74,6 +70,21 @@ public final class JebolDevtoolsPlugin implements Plugin<Project> {
             task.getAppDirectory().set(extension.getAppDirectory());
             task.getWorkDirectory().set(work.map(directory -> directory.dir("ios")));
             task.getRelease().set(extension.getRelease());
+        });
+        project.getTasks().register("runApp", RunApp.class, task -> {
+            describe(task, "Run the app and start it again as its files are saved: in windows, with --web on its own page, "
+                    + "with --android on a phone, or with --ios in the simulator");
+            task.getAppDirectory().set(extension.getAppDirectory());
+            task.getWorkDirectory().set(work.map(directory -> directory.dir("run")));
+            task.getAndroidWorkDirectory().set(work.map(directory -> directory.dir("android")));
+            task.getIosWorkDirectory().set(work.map(directory -> directory.dir("ios")));
+            task.getRelease().set(extension.getRelease());
+            task.getJdk().set(jdk);
+            task.dependsOn((Callable<List<?>>) () -> switch (task.choosePlace()) {
+                case ANDROID -> List.of(android);
+                case IOS -> List.of(ios);
+                default -> List.of();
+            });
         });
 
         Set<String> skipped = Arrays.stream(project.getProviders().gradleProperty("jebol.skip").getOrElse("").split(","))

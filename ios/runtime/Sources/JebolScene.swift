@@ -20,8 +20,12 @@ public struct JebolScene: Scene {
 
     public var body: some Scene {
         WindowGroup {
-            if let app = CarriedApp.inBundle {
+            if let app = CarriedApp.toRun {
+                #if targetEnvironment(simulator)
+                PackagedScreen(app: app, model: model).reloaded(by: DevServer.shared, app: app, model: model)
+                #else
                 PackagedScreen(app: app, model: model)
+                #endif
             } else {
                 DeveloperScreen(model: model)
             }
@@ -40,6 +44,13 @@ struct CarriedApp: Decodable, Equatable {
     private enum CodingKeys: String, CodingKey { case entry, colour, look }
 
     static let inBundle: CarriedApp? = read(from: .main)
+
+    static let toRun: CarriedApp? = {
+        #if targetEnvironment(simulator)
+        if let inBundle, let server = DevServer.shared { return server.serve(inBundle) ?? inBundle }
+        #endif
+        return inBundle
+    }()
 
     static func read(from bundle: Bundle) -> CarriedApp? {
         guard let folder = bundle.url(forResource: folderName, withExtension: nil) else { return nil }
@@ -120,7 +131,7 @@ struct PackagedScreen: View {
         } catch {
             model.source = "do make error! {\(error.localizedDescription)}"
         }
-        if !ResumeFile.isIgnoredForThisLaunch, let point = ResumeFile.read(), point.source == model.source {
+        if app == .inBundle, !ResumeFile.isIgnoredForThisLaunch, let point = ResumeFile.read(), point.source == model.source {
             model.resumePlace = point.place
         }
     }

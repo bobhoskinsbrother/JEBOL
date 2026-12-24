@@ -31,6 +31,7 @@ public abstract class PackageAndroid extends AppTask {
 
     private static final String RUNTIME = "runtime/android";
     private static final String OPTIONAL_PARTS = "runtime/android-optional";
+    private static final String PACKAGES = "package";
     private static final char QUOTE = '"';
     private static final String BACKSLASH = "\\";
 
@@ -93,8 +94,16 @@ public abstract class PackageAndroid extends AppTask {
 
         String variant = release ? "Release" : "Debug";
         runNestedBuild(sdk, work, List.of("assemble" + variant, "bundle" + variant));
-        collectOutputs(work.resolve("package"), variant.toLowerCase(Locale.ROOT),
-                declaration.identity() + "-" + declaration.version() + "-" + variant.toLowerCase(Locale.ROOT));
+        collectOutputs(work.resolve(PACKAGES), variant.toLowerCase(Locale.ROOT),
+                packageName(declaration, variant.toLowerCase(Locale.ROOT)));
+    }
+
+    static Path debugPackage(Path work, AppDeclaration declaration) {
+        return work.resolve(PACKAGES).resolve(packageName(declaration, "debug") + ".apk");
+    }
+
+    private static String packageName(AppDeclaration declaration, String variant) {
+        return declaration.identity() + "-" + declaration.version() + "-" + variant;
     }
 
     static String permissions(Map<Service, String> uses) {

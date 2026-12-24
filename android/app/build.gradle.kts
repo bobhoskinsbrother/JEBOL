@@ -29,6 +29,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
+
+    sourceSets["androidTest"].java.srcDir("../stand-ins")
 }
 
 abstract class BundleTheApp : DefaultTask() {

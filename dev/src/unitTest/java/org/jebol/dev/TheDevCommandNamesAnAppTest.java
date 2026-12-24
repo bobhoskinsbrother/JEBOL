@@ -147,6 +147,91 @@ class TheDevCommandNamesAnAppTest {
         assertThatThrownBy(() -> read("--site", site, "--serve", app)).hasMessage(DevCommand.USAGE);
     }
 
+    private String writePackage() throws IOException {
+        write("notes-debug.apk", "a package");
+        return directory.resolve("notes-debug.apk").toString();
+    }
+
+    @Test
+    @DisplayName("an app is run on an Android phone from the package named, on the one phone attached or the one named")
+    void runsOnAPhone() throws IOException {
+        String made = writePackage();
+        write("app/main.reb", "Rebol []");
+        String app = directory.resolve("app").toString();
+
+        DevCommand command = read("--port", "4400", "--android", made, app);
+
+        assertThat(command.androidPackage()).contains(Path.of(made));
+        assertThat(command.device()).isEmpty();
+        assertThat(command.folder()).isEqualTo(Path.of(app));
+        assertThat(command.port()).isEqualTo(4400);
+        assertThat(read("--android", made, "--device", "1A2B3C4D", app).device()).contains("1A2B3C4D");
+        assertThat(read(app).androidPackage()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a package that is not there, and an app that is a script alone, are refused by name")
+    void refusesWhatCannotGoOnAPhone() throws IOException {
+        String made = writePackage();
+        write("app/main.reb", "Rebol []");
+        String app = directory.resolve("app").toString();
+        String gone = directory.resolve("gone.apk").toString();
+
+        assertThatThrownBy(() -> read("--android", gone, app))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("there is no " + gone);
+        assertThatThrownBy(() -> read("--android", made, app + "/main.reb"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("main.reb is not an app's folder");
+    }
+
+    @Test
+    @DisplayName("nothing runs here with --android, so a switch of jebol's, an argument, --serve and --site are refused, and --device without it")
+    void refusesWhatAPhoneCannotTake() throws IOException {
+        String made = writePackage();
+        String site = writeSite().toString();
+        write("app/main.reb", "Rebol []");
+        String app = directory.resolve("app").toString();
+
+        assertThatThrownBy(() -> read("--android", made, "--screen=web", app)).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--android", made, app, "one")).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--android", made, "--serve", app)).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--android", made, "--site", site, app)).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--device", "1A2B3C4D", app)).hasMessage(DevCommand.USAGE);
+    }
+
+    private String writeSimulatorApp() throws IOException {
+        write("notes-debug.app/Info.plist", "what it is");
+        return directory.resolve("notes-debug.app").toString();
+    }
+
+    @Test
+    @DisplayName("an app is run in the iOS simulator from the simulator app named, in the one open or the one named")
+    void runsInTheSimulator() throws IOException {
+        String made = writeSimulatorApp();
+        write("app/main.reb", "Rebol []");
+        String app = directory.resolve("app").toString();
+
+        assertThat(read("--ios", made, app).simulatorApp()).contains(Path.of(made));
+        assertThat(read("--ios", made, "--device", "iPhone 17 Pro", app).device()).contains("iPhone 17 Pro");
+        assertThat(read(app).simulatorApp()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a folder that is no simulator app, a script alone, and what else a phone cannot take are refused for the simulator")
+    void refusesWhatTheSimulatorCannotTake() throws IOException {
+        String made = writeSimulatorApp();
+        String forAndroid = writePackage();
+        write("app/main.reb", "Rebol []");
+        String app = directory.resolve("app").toString();
+
+        assertThatThrownBy(() -> read("--ios", app, app)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(app + " is not an app for the simulator").hasMessageContaining("packageIos");
+        assertThatThrownBy(() -> read("--ios", made, app + "/main.reb"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("main.reb is not an app's folder");
+        assertThatThrownBy(() -> read("--ios", made, "--screen=web", app)).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--ios", made, "--serve", app)).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--ios", made, "--android", forAndroid, app)).hasMessage(DevCommand.USAGE);
+    }
+
     @Test
     @DisplayName("nothing to run and a switch neither it nor jebol has are told how it is used")
     void saysHowItIsUsed() {

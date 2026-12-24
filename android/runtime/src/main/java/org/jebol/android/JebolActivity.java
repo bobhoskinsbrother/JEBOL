@@ -3,7 +3,6 @@ package org.jebol.android;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.view.WindowInsets;
@@ -35,6 +34,8 @@ public final class JebolActivity extends Activity {
     static final String SCRIPT_EXTRA = "script";
     static final String RESTART_EXTRA = "restart";
     static final String TRUST_EXTRA = "trust";
+    static final String DEV_SERVER_EXTRA = "dev-server";
+    private static final int LAST_PORT = 65_535;
     private static final String ROOTS_FOR_THIS_LAUNCH = "roots-for-this-launch.pem";
     static final String RESTART_MARKER = "restarted ";
 
@@ -47,6 +48,8 @@ public final class JebolActivity extends Activity {
     private JebolView view;
     private volatile AppSession session;
     private volatile boolean inFront;
+    private volatile boolean hasFinished;
+    private final DevProblems problems = new DevProblems(this);
     private Thread interpreting;
     private AlertDialog askingToLeave;
     private int restarts;
@@ -60,8 +63,11 @@ public final class JebolActivity extends Activity {
         setContentView(keepClearOfSystemBars(view));
         Optional<String> resumeAt = Optional.ofNullable(saved).map(state -> state.getString(SAVED_PLACE));
         AndroidNotifications.takeClickFrom(getIntent());
-        String source = scriptGivenBy(getIntent());
-        interpreting = startInterpreting(() -> run(source, resumeAt));
+        if (DebugBuild.isRunning(this)) {
+            problems.listen();
+        }
+        Intent given = getIntent();
+        interpreting = startInterpreting(() -> run(given, resumeAt));
     }
 
     @Override
@@ -76,13 +82,14 @@ public final class JebolActivity extends Activity {
         if (AndroidNotifications.takeClickFrom(intent).isPresent()) {
             return;
         }
-        if (isDebugBuild() && intent.getBooleanExtra(RESTART_EXTRA, false)) {
+        if (DebugBuild.isRunning(this) && intent.getBooleanExtra(RESTART_EXTRA, false)) {
             setIntent(intent);
-            restartInPlace(scriptGivenBy(intent));
+            restartInPlace(intent);
         }
     }
 
-    private void restartInPlace(String source) {
+    private void restartInPlace(Intent given) {
+        problems.dismiss();
         if (askingToLeave != null) {
             askingToLeave.dismiss();
             askingToLeave = null;
@@ -100,7 +107,7 @@ public final class JebolActivity extends Activity {
             runOnUiThread(() -> takeBack(false));
             view.paint(List.of());
             Log.i(LogcatOutput.TAG, RESTART_MARKER + restart);
-            run(source, Optional.empty());
+            run(given, Optional.empty());
         });
     }
 
@@ -140,21 +147,29 @@ public final class JebolActivity extends Activity {
         return frame;
     }
 
-    private boolean isDebugBuild() {
-        return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    private Optional<String> givenToDebugBuild(Intent intent, String extra) {
+        return DebugBuild.isRunning(this) ? Optional.ofNullable(intent.getStringExtra(extra)) : Optional.empty();
     }
 
-    private String scriptGivenBy(Intent intent) {
-        Optional<String> given = isDebugBuild() ? Optional.ofNullable(intent.getStringExtra(SCRIPT_EXTRA))
-                : Optional.empty();
-        return given.orElseGet(() -> CarriedApp.read().readEntry());
+    private CarriedApp appGivenBy(Intent intent) {
+        CarriedApp carried = CarriedApp.read();
+        Path folder = FetchedFiles.folder(this);
+        int port = DebugBuild.isRunning(this) ? intent.getIntExtra(DEV_SERVER_EXTRA, 0) : 0;
+        if (port > 0 && port <= LAST_PORT) {
+            Optional<FetchedFiles> fetched = FetchedFiles.fetch(port, folder);
+            if (fetched.isPresent()) {
+                return carried.withFiles(fetched.get());
+            }
+            Log.i(LogcatOutput.TAG, "no dev server is there, so this is the app that was installed");
+        }
+        FetchedFiles.forget(folder);
+        return carried;
     }
 
     private Optional<Path> rootsGivenBy(Intent intent) {
         File written = new File(getCacheDir(), ROOTS_FOR_THIS_LAUNCH);
         written.delete();
-        Optional<String> given = isDebugBuild() ? Optional.ofNullable(intent.getStringExtra(TRUST_EXTRA))
-                : Optional.empty();
+        Optional<String> given = givenToDebugBuild(intent, TRUST_EXTRA);
         if (given.isEmpty()) {
             return Optional.empty();
         }
@@ -165,16 +180,29 @@ public final class JebolActivity extends Activity {
         }
     }
 
-    private void run(String source, Optional<String> resumeAt) {
+    private void run(Intent given, Optional<String> resumeAt) {
+        CarriedApp app = appGivenBy(given);
+        Optional<String> source = givenToDebugBuild(given, SCRIPT_EXTRA).or(app::readEntry);
+        if (source.isEmpty()) {
+            Log.e(LogcatOutput.TAG, "the app has no " + app.entry() + " to start with");
+            return;
+        }
+        if (hasFinished) {
+            return;
+        }
         LogcatOutput output = LogcatOutput.toLogcat();
-        AppSession opened = AppSession.open(view, CarriedApp.read().asFiles(), output,
-                wanted -> runOnUiThread(() -> takeBack(wanted)), () -> inFront, rootsGivenBy(getIntent()),
+        AppSession opened = AppSession.open(view, app.asFiles(), output,
+                wanted -> runOnUiThread(() -> takeBack(wanted)), () -> inFront, rootsGivenBy(given),
                 Optional.of(requests));
         session = opened;
+        if (hasFinished) {
+            opened.close();
+            return;
+        }
         resumeAt.ifPresent(opened::resumeAt);
         try (Interpreter interpreter = opened.interpreter()) {
-            interpreter.declareApp(CarriedApp.read().declared());
-            ScriptOutcome outcome = interpreter.run(source);
+            interpreter.declareApp(app.declared());
+            ScriptOutcome outcome = interpreter.run(source.get());
             output.flush();
             switch (outcome.conclusion()) {
                 case QUIT_EARLY -> runOnUiThread(this::finish);
@@ -269,8 +297,12 @@ public final class JebolActivity extends Activity {
     @Override
     protected void onDestroy() {
         requests.cancelAll();
+        if (DebugBuild.isRunning(this)) {
+            problems.stopListening();
+        }
+        hasFinished = isFinishing();
         AppSession running = session;
-        if (isFinishing() && running != null) {
+        if (hasFinished && running != null) {
             running.close();
         }
         super.onDestroy();

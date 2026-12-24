@@ -66,12 +66,13 @@ final class BridgeRun {
                 String source = NativeBridge.source(length);
                 OneSurfaceScreen screen = BridgeViewer.showOn(host.carriedFiles(), resumePlace);
                 HostPorts ports = resources.attachTo(host, firings.background()).withScreen(screen);
-                Interpreter interpreter = Interpreter.createOn(ports, NativeBridge::print, bounds());
-                carried.ifPresent(app -> interpreter.declareApp(app.declared()));
-                resources.pause().whenEscaping(interpreter::escape);
-                ScriptOutcome outcome = interpreter.run(source);
-                conclusion = outcome.conclusion().name();
-                NativeBridge.result(interpreter.display(outcome));
+                try (Interpreter interpreter = Interpreter.createOn(ports, NativeBridge::print, bounds())) {
+                    carried.ifPresent(app -> interpreter.declareApp(app.declared()));
+                    resources.pause().whenEscaping(interpreter::escape);
+                    ScriptOutcome outcome = interpreter.run(source);
+                    conclusion = outcome.conclusion().name();
+                    NativeBridge.result(interpreter.display(outcome));
+                }
             } catch (Throwable failure) {
                 conclusion = NativeBridge.shouldStop() ? "CANCELLED" : "FAILED";
                 NativeBridge.error(failure.getClass().getName() + ": " + failure.getMessage());

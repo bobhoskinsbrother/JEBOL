@@ -181,7 +181,19 @@ val androidEndToEndTests = tasks.register<DeviceShards>("androidEndToEndTests") 
     finalizedBy(stopEmulators, "archiveAndroidTestResults")
 }
 
-stopEmulators { mustRunAfter(androidUnitTests, androidFunctionalTests, androidEndToEndTests) }
+val androidPhoneTests = tasks.register<RunInTheCoreBuild>("androidPhoneTests") {
+    group = "verification"
+    description = "jebol-devtools' runApp --android on the first of the end-to-end suite's devices, run by the core build"
+    dependsOn(startEmulators, ":runtime:assembleRelease", ":host:assembleRelease", ":sqlite:assembleRelease")
+    gradleExecutable = gradle.gradleHomeDir!!.resolve("bin/gradle").path
+    coreBuild = layout.projectDirectory.dir("..")
+    tasksToRun = endToEndSerials.map { listOf(":devtools:androidPhoneTests", "-Pphone=${it.first()}") }
+    onlyIf("no classes were named with -Pclasses") { !namedClasses.isPresent }
+    mustRunAfter(androidEndToEndTests)
+    finalizedBy(stopEmulators, "archiveAndroidTestResults")
+}
+
+stopEmulators { mustRunAfter(androidUnitTests, androidFunctionalTests, androidEndToEndTests, androidPhoneTests) }
 
 val archiveAndroidTestResults = tasks.register<Copy>("archiveAndroidTestResults") {
     group = "verification"
@@ -190,12 +202,14 @@ val archiveAndroidTestResults = tasks.register<Copy>("archiveAndroidTestResults"
     from(deviceResults) {
         include("*/*.xml")
     }
-    from(layout.projectDirectory.dir("../build/test-results/devtoolsAndroidPackagingTests")) {
-        include("*.xml")
-        into("devtoolsAndroidPackagingTests")
+    listOf("devtoolsAndroidPackagingTests", "devtoolsAndroidPhoneTests").forEach { suite ->
+        from(layout.projectDirectory.dir("../build/test-results/$suite")) {
+            include("*.xml")
+            into(suite)
+        }
     }
     into(layout.projectDirectory.dir("../test-history/$stamp-android"))
-    mustRunAfter(androidUnitTests, androidFunctionalTests, androidEndToEndTests, "androidPackagingTests")
+    mustRunAfter(androidUnitTests, androidFunctionalTests, androidEndToEndTests, androidPhoneTests, "androidPackagingTests")
 }
 
 val androidPackagingTests = tasks.register<RunInTheCoreBuild>("androidPackagingTests") {
@@ -206,15 +220,16 @@ val androidPackagingTests = tasks.register<RunInTheCoreBuild>("androidPackagingT
     coreBuild = layout.projectDirectory.dir("..")
     tasksToRun = listOf(":devtools:androidPackagingTests")
     onlyIf("no classes were named with -Pclasses") { !namedClasses.isPresent }
-    mustRunAfter(androidEndToEndTests)
+    mustRunAfter(androidEndToEndTests, androidPhoneTests)
     finalizedBy("archiveAndroidTestResults")
 }
 
 tasks.register("androidTests") {
     group = "verification"
     description = "The core's check against Android 13, then the unit, functional and end-to-end device suites, " +
-        "then jebol-devtools' Android packaging, then the archive"
-    dependsOn(coreForAndroid, androidUnitTests, androidFunctionalTests, androidEndToEndTests, androidPackagingTests)
+        "then jebol-devtools' runApp on a phone and its Android packaging, then the archive"
+    dependsOn(coreForAndroid, androidUnitTests, androidFunctionalTests, androidEndToEndTests, androidPhoneTests,
+        androidPackagingTests)
     if (!namedClasses.isPresent) {
         dependsOn(":app:lintDebug", ":sqlite:lintDebug")
     }

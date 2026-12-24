@@ -5897,6 +5897,41 @@ changed is told as soon as it listens, and a page left open while the command is
 started again on the same port shows the app as it is then. What `app.reb` declares
 went into the site when it was made, so a change to it only says so.
 
+**On a phone the app runs from files of its own, fetched at each start.** With
+`--android` the server gives the list of what a package would carry, each with its
+checksum, and the app fetches those it has not got into the folder Android keeps for
+an app's caches. So it behaves as the packaged app does, and runs on when the phone is
+unplugged. A script that an alarm or a scheduled job starts later is the fetched one
+too. The app opened from its icon forgets what it fetched and is the one its package
+carries. The whole package is not installed again for a change, because installing ends
+the app and takes seconds, and a save shows in under one.
+
+**The phone is reached through `adb`,** which carries one port of the phone's own
+loopback address to the server. It works over USB, over wireless debugging and in an
+emulator, and the server still listens to this machine alone. The app is also told
+through `adb`: the command that opens an app starts it again, and a problem is
+broadcast to it, which only a sender holding Android's `DUMP` permission may do, as
+`adb` does. So the app keeps no connection open that would have to be mended. What it
+prints is read from the phone's log, which the log keeps while the phone is away.
+
+**A lost connection is mended before the app is started, not only when it is noticed.**
+`adb` forgets the port when the connection goes, and a phone can be back before the
+command has seen it leave. A start in between finds no server and runs the package's
+files, so the port is carried again before every start, and an app that says it found no
+server is started once more.
+
+**A release build has none of this.** The app looks at whether it was built to be
+debugged, not at whether it was given a port, so nobody can point a released app at
+files of their own.
+
+**In the iOS simulator the app is told by the server, as a page is.** The simulator
+shares the Mac's network, so nothing has to be carried, and `--ios` gives the app the
+server's port as it opens it. The app fetches its files as Android's does and starts
+again in place: ending it and opening it again takes two seconds to its window, and
+this takes well under one. `simctl` opens the app and stays with it, so what the app
+prints is in the terminal, and stopping the command ends the app. This is compiled for
+the simulator alone. The build for a device has none of it.
+
 **What a package leaves out is one rule, in the core** (`PackagedApp`): the build
 tools and the dev tools share no other jar, and each had a list of its own.
 

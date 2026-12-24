@@ -18,6 +18,8 @@ final class HeadlessRun implements AutoCloseable {
 
     @Override
     public void close() {
-        resources.close();
+        try (resources) {
+            interpreter.close();
+        }
     }
 }

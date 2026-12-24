@@ -423,6 +423,79 @@ rule ADebugBuildRestartsInPlace {
     ensures: the_app_runs(script)
 }
 
+-- A debug build opened by the dev tools is told the port of a dev server
+-- (dev-server.allium, TheCommandCanRunTheAppOnAPhone). It asks for the list of
+-- the app's files, fetches those that are not as it has them into a folder
+-- apart from the store, and runs the app from there. Those files stand where
+-- the carried ones do, so the store reads before them, a write lands in the
+-- store, and a script is only ever the fetched one. The entry, the colour and
+-- the look are the package's.
+--
+-- Every file is there before the app starts, so an app whose phone is unplugged
+-- runs on.
+rule ADebugBuildRunsTheAppFromADevServer {
+    when: the_app_is_launched_with_a_dev_server(port)
+    requires: is_a_debug_build()
+    requires: the_dev_server_answers(port)
+
+    ensures: the_fetched_files_are(the_files_the_server_lists_now(port))
+    ensures: the_app_runs_with_carried_files(the_fetched_files())
+}
+
+-- The dev tools restart it in place, as ADebugBuildRestartsInPlace has it, and it
+-- finds what the run before it saved in the store.
+rule TheDevToolsRestartTheApp {
+    when: the_app_is_sent_a_restart_with_a_dev_server(port)
+    requires: is_a_debug_build()
+
+    ensures: the_running_interpreter_is_cancelled_and_has_ended()
+    ensures: the_fetched_files_are(the_files_the_server_lists_now(port))
+    ensures: the_app_runs_with_carried_files(the_fetched_files())
+}
+
+-- A script that cannot be read is shown over the app, which runs on. The next
+-- restart takes the message away with everything else. It is broadcast, so an
+-- app that has quit is not opened by it.
+rule TheDevToolsShowAProblem {
+    when: the_app_is_sent_a_problem(text)
+    requires: is_a_debug_build()
+    requires: the_app_is_open()
+
+    ensures: a_dialog_shows(text)
+    ensures: the_app_keeps_running_what_it_runs()
+}
+
+-- A job, an alarm or a click that starts a script without the app open runs what
+-- the open app last ran, or a script under test would be the old one. Android
+-- empties the folder when a package is installed, and so does opening the app
+-- with no dev server.
+rule AScriptFiredInTheBackgroundIsTheFetchedOne {
+    when: a_script_is_fired(path)
+    requires: is_a_debug_build()
+    requires: not the_app_is_open()
+    requires: there_are_fetched_files()
+
+    ensures: runs_with_carried_files(path, the_fetched_files())
+}
+
+-- With no server there, as when it is opened from its icon after the dev tools
+-- have ended, it is the app that was installed.
+rule WithNoDevServerTheCarriedAppRuns {
+    when: the_app_is_launched_with_a_dev_server(port)
+    requires: is_a_debug_build()
+    requires: not the_dev_server_answers(port)
+
+    ensures: the_app_runs(the_carried_entry_script())
+}
+
+rule AReleaseBuildHasNoDevServer {
+    when: the_app_is_launched_with_a_dev_server(port)
+    requires: not is_a_debug_build()
+
+    ensures: nothing_is_asked_of(port)
+    ensures: the_app_runs_the_app_it_carries()
+}
+
 -- A release build ignores both: a launch runs the app it carries, and an
 -- intent marked restart, or carrying a script, changes nothing it is running.
 rule AReleaseBuildRunsOnlyItsOwnApp {

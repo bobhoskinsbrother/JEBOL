@@ -1,5 +1,7 @@
 package org.jebol.android;
 
+import android.content.Context;
+
 import org.jebol.application.ListedFiles;
 import org.jebol.domain.host.DeclaredApp;
 import org.jebol.domain.host.FilePort;
@@ -13,13 +15,24 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 
-public record CarriedApp(List<String> files, String entry, DeclaredApp declared) {
+public record CarriedApp(List<String> files, String entry, DeclaredApp declared, Function<String, byte[]> reader) {
 
     private static final String FOLDER = "/jebol-app/";
 
     public static CarriedApp read() {
         return parse(new String(readResource("app.json"), StandardCharsets.UTF_8));
+    }
+
+    static CarriedApp lastRun(Context context) {
+        CarriedApp carried = read();
+        return FetchedFiles.lastFetched(context).map(carried::withFiles).orElse(carried);
+    }
+
+    public CarriedApp withFiles(FetchedFiles fetched) {
+        return new CarriedApp(fetched.names(), entry, declared, fetched::read);
     }
 
     public static CarriedApp parse(String described) {
@@ -31,7 +44,7 @@ public record CarriedApp(List<String> files, String entry, DeclaredApp declared)
                 named.add(listed.getString(at));
             }
             return new CarriedApp(List.copyOf(named), app.getString("entry"), DeclaredApp.fromWritten(
-                    app.optString("colour", null), app.optString("look", null)));
+                    app.optString("colour", null), app.optString("look", null)), CarriedApp::readResource);
         } catch (JSONException unreadable) {
             throw new IllegalStateException("the APK's app.json is not one assembleSite would write: " + described,
                     unreadable);
@@ -39,11 +52,13 @@ public record CarriedApp(List<String> files, String entry, DeclaredApp declared)
     }
 
     public FilePort asFiles() {
-        return ListedFiles.of(files, CarriedApp::readResource);
+        return ListedFiles.of(files, reader);
     }
 
-    public String readEntry() {
-        return new String(readResource(entry), StandardCharsets.UTF_8);
+    public Optional<String> readEntry() {
+        return files.contains(entry)
+                ? Optional.of(new String(reader.apply(entry), StandardCharsets.UTF_8))
+                : Optional.empty();
     }
 
     private static byte[] readResource(String name) {

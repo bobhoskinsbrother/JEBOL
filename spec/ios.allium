@@ -163,6 +163,76 @@ rule TheMinimalAppStopsWhenBackgrounded {
     ensures: returning_to_the_foreground_starts_the_current_source_in_a_fresh_interpreter(app)
 }
 
+-- embed.allium, WhatAScriptLeftOpenIsClosed: a port whose scheme is written in
+-- REBOL is closed by its own actor, before the next script starts.
+rule AnEndedRunLeavesNothingOpen {
+    when: a_script_ends(run, conclusion)
+
+    ensures: the_runs_interpreter_is_closed(run)
+    ensures: the_next_script_starts_after_that(run)
+}
+
+-- What a packaged app prints goes to the system's log, under the app's identity
+-- and the category `script`. An error that ended its script is logged there as an
+-- error: the app has nowhere else to show it. A script that quit, was stopped or
+-- came to its end is none.
+rule AnUncaughtErrorIsInTheLog {
+    when: a_script_ends(run, conclusion)
+    requires: conclusion = failed
+
+    ensures: the_log_has_an_error(what_the_console_would_print(run))
+}
+
+-- The simulator's build of the runtime can be told the port of a dev server as it
+-- is opened (dev-server.allium, TheCommandCanRunTheAppInTheSimulator). It fetches
+-- the app's files into a folder of its caches and runs them from there, with the
+-- entry, the colour and the look of the app it carries. It resumes no place: a
+-- start by the dev tools is a clean one.
+rule TheSimulatorsRuntimeRunsTheAppFromADevServer {
+    when: the_app_is_opened_with_a_dev_server(port)
+    requires: is_built_for_the_simulator()
+    requires: the_dev_server_answers(port)
+
+    ensures: the_fetched_files_are(the_files_the_server_lists_now(port))
+    ensures: the_app_runs_with_carried_files(the_fetched_files())
+    ensures: listens_for_changes(port)
+    ensures: what_the_app_prints_goes_to_standard_output_too()
+}
+
+-- The new files are all fetched before the running script is stopped, and stand in
+-- the folder only once it has ended, so neither script sees the other's.
+rule TheDevServerRestartsTheAppInTheSimulator {
+    when: the_dev_server_says_to_start_again(port)
+
+    ensures: the_running_interpreter_is_cancelled_and_has_ended()
+    ensures: whatever_the_app_presented_is_dismissed()
+    ensures: the_fetched_files_are(the_files_the_server_lists_now(port))
+    ensures: the_app_runs_with_carried_files(the_fetched_files())
+}
+
+rule TheDevServerShowsAProblemInTheSimulator {
+    when: the_dev_server_says_there_is_a_problem(text)
+
+    ensures: an_alert_shows(text)
+    ensures: the_app_keeps_running_what_it_runs()
+}
+
+rule WithNoDevServerTheSimulatorRunsTheCarriedApp {
+    when: the_app_is_opened_with_a_dev_server(port)
+    requires: not the_dev_server_answers(port)
+
+    ensures: the_app_runs(the_carried_entry_script())
+}
+
+-- The build for a device has none of this in it.
+rule ADevicesRuntimeHasNoDevServer {
+    when: the_app_is_opened_with_a_dev_server(port)
+    requires: not is_built_for_the_simulator()
+
+    ensures: nothing_is_asked_of(port)
+    ensures: the_app_runs(the_carried_entry_script())
+}
+
 rule OnlyTheUITestsBootTheirTemporarySimulator {
     when: the_ios_test_runner_creates_a_simulator(suite)
     ensures: command_line_and_runtime_checks_use_an_unbooted_device(suite)

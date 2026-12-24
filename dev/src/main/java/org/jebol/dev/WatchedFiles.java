@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -67,14 +68,22 @@ final class WatchedFiles implements AutoCloseable {
         return Optional.of(contents);
     }
 
-    synchronized Set<String> listForPage() throws IOException {
-        SortedMap<String, Path> files = served.listForPage(this::watchFolder);
+    synchronized Set<String> listPackaged() throws IOException {
+        SortedMap<String, Path> files = served.listPackaged(this::watchFolder);
         listed = Optional.of(new HashSet<>(files.values()));
         return files.keySet();
     }
 
-    Optional<byte[]> readForPage(String name) throws IOException {
-        Optional<Path> file = served.locateForPage(name);
+    synchronized SortedMap<String, String> checksumPackaged() throws IOException {
+        SortedMap<String, String> found = new TreeMap<>();
+        for (String name : listPackaged()) {
+            readPackaged(name).ifPresent(contents -> found.put(name, checksum(contents)));
+        }
+        return found;
+    }
+
+    Optional<byte[]> readPackaged(String name) throws IOException {
+        Optional<Path> file = served.locatePackaged(name);
         return file.isPresent() ? read(file.get()) : Optional.empty();
     }
 
@@ -147,7 +156,7 @@ final class WatchedFiles implements AutoCloseable {
 
     private List<String> findAdded(Set<Path> before) {
         try {
-            return served.listForPage(this::watchFolder).values().stream()
+            return served.listPackaged(this::watchFolder).values().stream()
                     .filter(before::add).map(served::name).toList();
         } catch (IOException beingWritten) {
             return List.of();

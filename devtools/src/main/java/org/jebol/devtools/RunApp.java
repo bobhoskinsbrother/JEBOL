@@ -15,7 +15,9 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public abstract class RunApp extends AppTask {
 
@@ -42,14 +44,62 @@ public abstract class RunApp extends AppTask {
     @Option(option = "port", description = "Serve the app on this port, where any free one is used")
     public abstract Property<String> getPort();
 
+    @Internal
+    @Option(option = "android", description = "Run the app on an Android phone or emulator, from the package packageAndroid makes")
+    public abstract Property<Boolean> getAndroid();
+
+    @Internal
+    @Option(option = "ios", description = "Run the app in the iOS simulator, from the app packageIos makes, on a Mac")
+    public abstract Property<Boolean> getIos();
+
+    @Internal
+    @Option(option = "device", description = "The serial number of the phone for --android, or the name of the simulator for --ios")
+    public abstract Property<String> getDevice();
+
+    @Internal
+    public abstract DirectoryProperty getAndroidWorkDirectory();
+
+    @Internal
+    public abstract DirectoryProperty getIosWorkDirectory();
+
+    @Internal
+    public abstract Property<Boolean> getRelease();
+
+    Platform choosePlace() {
+        Map<String, Platform> places = new LinkedHashMap<>();
+        if (getWeb().getOrElse(false)) {
+            places.put("--web", Platform.WEB);
+        }
+        if (getAndroid().getOrElse(false)) {
+            places.put("--android", Platform.ANDROID);
+        }
+        if (getIos().getOrElse(false)) {
+            places.put("--ios", Platform.IOS);
+        }
+        if (getScreen().isPresent()) {
+            places.put("--screen", Platform.runningHere());
+        }
+        if (places.size() > 1) {
+            throw new GradleException("the app runs in one place at a time, and "
+                    + String.join(" and ", places.keySet()) + " each name one");
+        }
+        Platform place = places.values().stream().findFirst().orElseGet(Platform::runningHere);
+        boolean onDevice = place == Platform.ANDROID || place == Platform.IOS;
+        if (getDevice().isPresent() && !onDevice) {
+            throw new GradleException("--device names a phone for --android or a simulator for --ios, and neither was given");
+        }
+        if (onDevice && getRelease().get()) {
+            throw new GradleException("a release build takes no files from here, so "
+                    + String.join("", places.keySet()) + " goes without jebol.release");
+        }
+        return place;
+    }
+
     @TaskAction
     public void run() {
-        boolean onItsPage = getWeb().getOrElse(false);
-        if (onItsPage && getScreen().isPresent()) {
-            throw new GradleException("--screen is for an app that runs here, and --web runs it in the browser");
-        }
+        Platform place = choosePlace();
         Path work = getWorkDirectory().get().getAsFile().toPath();
-        AppDeclaration declaration = declarationFor(onItsPage ? Platform.WEB : Platform.runningHere());
+        AppDeclaration declaration = declarationFor(place);
         Path jars = work.resolve("jars");
         gatherJars(declaration, jars);
         List<String> arguments = new ArrayList<>(List.of("-Djebol.icon=" + declaration.icon(), "-jar",
@@ -57,13 +107,25 @@ public abstract class RunApp extends AppTask {
         if (getPort().isPresent()) {
             arguments.addAll(List.of("--port", getPort().get()));
         }
-        if (onItsPage) {
-            generate(Platform.WEB);
-            Path site = work.resolve("site");
-            warnOfLeftOut(AppSite.make(declaration, site));
-            arguments.addAll(List.of("--site", site.toString()));
-        } else if (getScreen().isPresent()) {
-            arguments.add("--screen=" + getScreen().get());
+        if (getDevice().isPresent()) {
+            arguments.addAll(List.of("--device", getDevice().get()));
+        }
+        switch (place) {
+            case WEB -> {
+                generate(Platform.WEB);
+                Path site = work.resolve("site");
+                warnOfLeftOut(AppSite.make(declaration, site));
+                arguments.addAll(List.of("--site", site.toString()));
+            }
+            case ANDROID -> arguments.addAll(List.of("--android", PackageAndroid.debugPackage(
+                    getAndroidWorkDirectory().get().getAsFile().toPath(), declaration).toString()));
+            case IOS -> arguments.addAll(List.of("--ios", PackageIos.simulatorApp(
+                    getIosWorkDirectory().get().getAsFile().toPath(), declaration).toString()));
+            default -> {
+                if (getScreen().isPresent()) {
+                    arguments.add("--screen=" + getScreen().get());
+                }
+            }
         }
         arguments.add(appDirectory().toString());
         runUntilStopped(arguments, makeFolder(work.resolve("files")));
