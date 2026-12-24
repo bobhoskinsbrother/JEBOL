@@ -1,0 +1,7 @@
+{
+  "name": "Debug this script",
+  "type": "jebol",
+  "request": "launch",
+  "program": "${file}",
+  "cwd": "${workspaceFolder}"
+}

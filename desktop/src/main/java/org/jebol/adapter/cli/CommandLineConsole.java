@@ -1,5 +1,6 @@
 package org.jebol.adapter.cli;
 
+import org.jebol.adapter.host.ShownOutput;
 import org.jebol.adapter.host.TerminalLending;
 import org.jebol.domain.host.ConsoleKey;
 import org.jebol.domain.host.ConsoleMode;
@@ -47,6 +48,7 @@ public final class CommandLineConsole implements ConsolePort, TerminalLending, A
     private final Optional<TerminalSettings> terminal;
     private final boolean honoursModes;
     private final boolean isTerminal;
+    private final Optional<StreamsInstead> streamsInstead;
     private final TerminalLineEditor editor;
     private final TerminalKeyDecoder decoder;
     private final TypeAhead typeAhead;
@@ -67,7 +69,9 @@ public final class CommandLineConsole implements ConsolePort, TerminalLending, A
     private BooleanSupplier escapePending = () -> false;
 
     private CommandLineConsole(InputStream typed, StreamOutput output, OutputStream shown,
-                               Optional<TerminalSettings> terminal, boolean honoursModes, boolean isTerminal) {
+                               Optional<TerminalSettings> terminal, boolean honoursModes, boolean isTerminal,
+                               Optional<StreamsInstead> streamsInstead) {
+        this.streamsInstead = streamsInstead;
         this.output = output;
         this.terminal = terminal;
         this.honoursModes = honoursModes;
@@ -126,6 +130,11 @@ public final class CommandLineConsole implements ConsolePort, TerminalLending, A
     }
 
     @Override
+    public Optional<StreamsInstead> streamsInstead() {
+        return streamsInstead;
+    }
+
+    @Override
     public <T> T lendDuring(Supplier<T> program) {
         if (terminal.isEmpty()) {
             return program.get();
@@ -146,16 +155,21 @@ public final class CommandLineConsole implements ConsolePort, TerminalLending, A
 
     static CommandLineConsole atTerminal(InputStream typed, StreamOutput output, OutputStream shown,
                                          TerminalSettings settings) {
-        return new CommandLineConsole(typed, output, shown, Optional.of(settings), true, true);
+        return new CommandLineConsole(typed, output, shown, Optional.of(settings), true, true, Optional.empty());
     }
 
     static CommandLineConsole throughPipes(InputStream typed, StreamOutput output, OutputStream shown) {
-        return new CommandLineConsole(typed, output, shown, Optional.empty(), true, false);
+        return new CommandLineConsole(typed, output, shown, Optional.empty(), true, false, Optional.empty());
+    }
+
+    static CommandLineConsole withoutInput(StreamOutput output, OutputStream shown, OutputStream errors) {
+        return new CommandLineConsole(InputStream.nullInputStream(), output, shown, Optional.empty(), false, false,
+                Optional.of(new StreamsInstead(new ShownOutput(shown), new ShownOutput(errors))));
     }
 
     static CommandLineConsole onWindows(InputStream typed, StreamOutput output, boolean isTerminal) {
         return new CommandLineConsole(typed, output, OutputStream.nullOutputStream(), Optional.empty(),
-                false, isTerminal);
+                false, isTerminal, Optional.empty());
     }
 
     static CommandLineConsole forThisProcess(InputStream typed, StreamOutput output, PrintStream shown) {
@@ -371,6 +385,7 @@ public final class CommandLineConsole implements ConsolePort, TerminalLending, A
         }
         closed = true;
         terminal.ifPresent(settings -> settings.restore(asFound));
+        streamsInstead.ifPresent(StreamsInstead::close);
     }
 
     private void switchLineMode(boolean on) {

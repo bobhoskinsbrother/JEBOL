@@ -7,7 +7,7 @@ package org.jebol.domain.value;
  * {@link BlockStorage}: two buffers holding the same text are still two
  * buffers.
  */
-public final class StringStorage extends ProtectableStorage {
+public final class StringStorage extends SourceStorage {
 
     private final CodepointBuffer buffer;
 
@@ -39,11 +39,13 @@ public final class StringStorage extends ProtectableStorage {
         return new StringStorage(text);
     }
 
+    @Override
     public int length() {
         return buffer.length();
     }
 
     /** The codepoint at a 1-based position. */
+    @Override
     public int at(int oneBasedIndex) {
         return buffer.at(oneBasedIndex - 1);
     }

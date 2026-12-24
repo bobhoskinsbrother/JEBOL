@@ -32,6 +32,7 @@ public final class PausedRun {
         private final List<PausedCall> calls = new ArrayList<>();
         private List<OpenBlock> blocksOfCall = new ArrayList<>();
         private Optional<OpenBlock> place = Optional.empty();
+        private int blocksInsidePlace;
 
         CallsListed(Evaluator evaluator) {
             this.evaluator = evaluator;
@@ -47,6 +48,7 @@ public final class PausedRun {
                 blocksOfCall.add(block);
                 if (place.isEmpty() && block.hasPlace()) {
                     place = Optional.of(block);
+                    blocksInsidePlace = at;
                 }
                 if (OpenBlock.startsCall(open, at)) {
                     endCall(block.bodyOf());
@@ -58,7 +60,7 @@ public final class PausedRun {
 
         private void endCall(Optional<Evaluator.OpenCall> function) {
             if (place.isPresent()) {
-                calls.add(new PausedCall(evaluator, place.get(), function, blocksOfCall));
+                calls.add(new PausedCall(evaluator, place.get(), blocksInsidePlace, function, blocksOfCall));
                 blocksOfCall = new ArrayList<>();
                 place = Optional.empty();
             }

@@ -11,23 +11,20 @@ import org.jebol.domain.value.ErrorValue;
 import org.jebol.domain.value.EventValue;
 import org.jebol.domain.value.GobValue;
 import org.jebol.domain.value.HandleValue;
-import org.jebol.domain.value.LogicValue;
 import org.jebol.domain.value.ModuleValue;
 import org.jebol.domain.value.Molder;
 import org.jebol.domain.value.NoneValue;
 import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.PortValue;
-import org.jebol.domain.value.RefinementValue;
 import org.jebol.domain.value.StructValue;
 import org.jebol.domain.value.TaskValue;
 import org.jebol.domain.value.UnsetValue;
 import org.jebol.domain.value.Value;
 
-import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 public final class Trace {
@@ -66,6 +63,8 @@ public final class Trace {
     private boolean callsOnly;
     private boolean keeping;
     private int callsOpenAtStart;
+    private boolean suspended;
+    private boolean isSetWhileSuspended;
 
     public void writeTo(Supplier<OutputPort> port) {
         this.output = port;
@@ -76,10 +75,24 @@ public final class Trace {
     }
 
     public boolean isOn() {
-        return level > 0;
+        return level > 0 && !suspended;
+    }
+
+    public <T> T suspendDuring(Supplier<T> evaluation, IntSupplier callsOpenOutside) {
+        suspended = true;
+        isSetWhileSuspended = false;
+        try {
+            return evaluation.get();
+        } finally {
+            suspended = false;
+            if (isSetWhileSuspended) {
+                callsOpenAtStart = callsOpenOutside.getAsInt();
+            }
+        }
     }
 
     public void setLevel(int wanted, boolean functionsOnly, int callsOpen) {
+        this.isSetWhileSuspended = suspended;
         this.level = wanted;
         this.callsOnly = functionsOnly;
         this.callsOpenAtStart = callsOpen;
@@ -177,28 +190,14 @@ public final class Trace {
 
     private String describeArguments(PendingCall call, List<Value> arguments) {
         StringBuilder described = new StringBuilder();
-        for (Value each : fillFrame(call, arguments)) {
+        AnyBlockValue words = functionWords.apply(call.callee());
+        for (Value each : StackedCall.fillFrame(words, call.refinements(), arguments)) {
             boolean isFirst = described.length() == 0;
             described.append(' ').append(!isFirst && isUnsetOrNone(each)
                     ? "."
                     : moldWithoutRepeatedSpaces(each, OCTETS_OF_ARGUMENT));
         }
         return described.toString();
-    }
-
-    private List<Value> fillFrame(PendingCall call, List<Value> arguments) {
-        List<Value> filled = new ArrayList<>();
-        Iterator<Value> given = arguments.iterator();
-        boolean granted = true;
-        for (Value word : functionWords.apply(call.callee()).remaining()) {
-            if (word instanceof RefinementValue refinement) {
-                granted = call.refinements().contains(refinement.canonical());
-                filled.add(granted ? LogicValue.yes() : NoneValue.none());
-            } else {
-                filled.add(granted && given.hasNext() ? given.next() : NoneValue.none());
-            }
-        }
-        return filled;
     }
 
     private static boolean isUnsetOrNone(Value value) {

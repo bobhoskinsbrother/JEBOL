@@ -1,0 +1,23 @@
+{
+  "id": "jebol",
+  "name": "JEBOL",
+  "url": "https://github.com/bobhoskinsbrother/JEBOL/blob/main/docs/debugging-in-intellij.html",
+  "launch": {
+    "default": "java -jar \"$USER_HOME$/jebol/lib/jebol-dev.jar\" --debug"
+  },
+  "attach": {
+    "address": "127.0.0.1",
+    "port": "$port"
+  },
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "patterns": [
+          "*.reb",
+          "*.r3",
+          "*.r"
+        ]
+      }
+    }
+  ]
+}

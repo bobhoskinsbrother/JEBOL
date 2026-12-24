@@ -468,7 +468,7 @@ public record ErrorValue(
         StringBuilder written = new StringBuilder("\n** ")
                 .append(reportTypeWord())
                 .append(" error: ")
-                .append(readCataloguesMessage())
+                .append(describe())
                 .append('\n');
         readField("where").filter(said -> !(said instanceof NoneValue)).ifPresent(chain ->
                 written.append("** Where: ").append(Molder.form(chain)).append('\n'));
@@ -477,7 +477,7 @@ public record ErrorValue(
         return written.toString();
     }
 
-    private String readCataloguesMessage() {
+    public String describe() {
         return wording.wordId(reportTypeWord(), errorId)
                 .map(this::writeMessageFrom)
                 .orElseGet(this::fallBackToPlainWords);

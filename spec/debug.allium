@@ -23,7 +23,7 @@ use "./values.allium" as values
 
 enum StepKind { into | over | out }
 
-enum StopReason { breakpoint | step | pause | error }
+enum StopReason { entry | breakpoint | step | pause | error }
 
 ------------------------------------------------------------
 -- Entities
@@ -80,6 +80,9 @@ rule AValueKnowsWhereItWasWritten {
         place_of(item) = place_in(file, the_line_it_starts_on(item))
 }
 
+-- What is read from a file as text or bytes keeps the file's lines when it is run
+-- from there. Once it has been changed it has none.
+--
 -- A copy of a block keeps the places, as it keeps the line breaks. A function's
 -- body is a copy, and so is a block that was bound.
 rule ACopiedBlockKeepsItsPlaces {
@@ -131,6 +134,19 @@ rule ABreakpointStopsTheRunOnItsLine {
     ensures:
         run.status = stopped
         run.stop_reason = breakpoint
+}
+
+-- Each run is started with the breakpoints placed again, from the lines asked for
+-- and the file as it is then, so a file that was changed has them on lines with
+-- code. The debugger says which have moved, and which have no line left. Those in a
+-- file that cannot be read stay as they were.
+rule BreakpointsArePlacedAgainForEachRun {
+    when: RunStarted(run, stops_on_entry)
+
+    ensures: for breakpoint in breakpoints_asked_for():
+        breakpoint.place = the_first_line_with_code_from(breakpoint.asked_place)
+        if has_moved(breakpoint):
+            BreakpointMoved(breakpoint)
 }
 
 -- A breakpoint with a message prints it and does not stop. What stands between
@@ -185,6 +201,18 @@ rule AStepStopsAtTheNextLine {
         run.step_asked = null
 }
 
+-- Asked to stop on entry, a run stops at its first value that has a place. That is
+-- asked for one run, and one started after it by a reload does not stop there.
+rule ARunStopsOnEntry {
+    when: RunStarted(run, stops_on_entry)
+    requires: run.status = running
+    requires: stops_on_entry
+
+    ensures:
+        run.status = stopped
+        run.stop_reason = entry
+}
+
 -- Asked to pause, a run stops at the next value that has a place. A native that is
 -- running, such as WAIT or a long sort, returns first.
 rule APauseStopsAtTheNextValueWithAPlace {
@@ -235,10 +263,12 @@ rule AStoppedRunListsItsOpenCalls {
 }
 
 -- A call's words are its function's own, its parameters and locals, and those of the
--- loops it is in. The script's own words are listed apart from them: those it set,
--- and not the ones JEBOL's library gives it. Each call of a function that calls
--- itself has its own values. A value is given as MOLD writes it, and a block or an
--- object can be opened to list what is in it.
+-- loops it is in. Where a loop is in another with the same word, the inner one's is
+-- listed, as that is the one the code sees. Listed apart from them are the words of
+-- the object the function belongs to, and the script's own: those it set, and not
+-- the ones JEBOL's library gives it. Each call of a function that calls itself has
+-- its own values. A value is given as MOLD writes it, and a block or an object can
+-- be opened to list what is in it.
 rule ACallsWordsAreListed {
     when: WordsAsked(run, call)
     requires: run.status = stopped
@@ -258,7 +288,20 @@ rule CodeIsEvaluatedInACall {
         run.status = stopped
 }
 
--- A word is set as SET would set it, so one the script protected is refused.
+-- What is evaluated is not traced. TRACE evaluated in a call traces the script from
+-- there on, as if it stood in that call where the run is stopped.
+rule TraceCanBeTurnedOnWhileStopped {
+    when: EvaluationAsked(run, call, source)
+    requires: run.status = stopped
+    requires: turns_tracing_on(source)
+
+    ensures: ScriptTracedFrom(run, call)
+}
+
+-- A word is set as SET would set it, so one the script protected is refused. It is
+-- set where it is listed, so a word of the script can be set from a function that
+-- has one of the same name. What is in a block, a map or an object is set as a path
+-- in the script would set it.
 rule AWordIsSetAsTheScriptWould {
     when: WordSetAsked(run, call, word, source)
     requires: run.status = stopped
@@ -331,6 +374,7 @@ surface TheWatchedRun {
     facing run: DebuggedRun
 
     provides:
+        RunStarted(run, stops_on_entry)
         ScriptRead(run, file)
         BlockCopied(original, copy)
         BlockChanged(block, item)

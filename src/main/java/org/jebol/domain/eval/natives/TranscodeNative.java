@@ -74,9 +74,7 @@ public class TranscodeNative extends DefaultNative {
                 asked.handingBackFailures()
                         ? Transcoder.Errors.STAND_IN_FOR_VALUE
                         : Transcoder.Errors.STOP_READ,
-                asked.source() instanceof BinaryValue bytes
-                        ? bytes.storage().originAt(bytes.index())
-                        : Optional.empty());
+                SourceOrigin.findFor(asked.source()));
         if (asked.endsAtMalformedText() && needsMoreText(asked, reading)) {
             throw Raised.of(EvaluationFailure.INVALID_CHARS);
         }

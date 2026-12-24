@@ -173,6 +173,14 @@ public final class LayeredFiles implements FilePort {
     }
 
     @Override
+    public String sourceAddressFor(String path) {
+        if (!isCarriedScript(path) && (store.exists(path) || !carried.exists(absolute(path)))) {
+            return store.sourceAddressFor(path);
+        }
+        return carried.sourceAddressFor(absolute(path));
+    }
+
+    @Override
     public Optional<FileInformation> describe(String path) {
         Optional<FileInformation> stored = store.describe(path);
         if (stored.isPresent() && !isCarriedScript(path)) {

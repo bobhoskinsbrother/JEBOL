@@ -7,13 +7,19 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -54,5 +60,42 @@ class TheDistributionCarriesTheDevToolsEndToEndTest {
             running.destroy();
             running.waitFor();
         }
+    }
+
+    @Test
+    @DisplayName("the editors' files are in the distribution, VS Code's as the one file it installs")
+    void carriesTheEditorsFiles() throws IOException {
+        Path editors = libraries.resolveSibling("editors");
+
+        assertThat(editors.resolve("intellij-debugger/template.json")).isRegularFile();
+        assertThat(editors.resolve("intellij-debugger/launch.json")).isRegularFile();
+        assertThat(editors.resolve("intellij-debugger/attach.json")).isRegularFile();
+        assertThat(editors.resolve("debugmcp/.debugmcp.json")).isRegularFile();
+        assertThat(editors.resolve("Rebol.tmbundle/Syntaxes/Rebol.tmLanguage")).isRegularFile();
+        assertThat(editors.resolve("vscode-jebol")).doesNotExist();
+        Map<String, String> extension = readVsCodeExtension(editors);
+        assertThat(extension).containsOnlyKeys("extension.vsixmanifest", "[Content_Types].xml",
+                "extension/package.json", "extension/extension.js", "extension/language-configuration.json",
+                "extension/LICENSE", "extension/syntaxes/Rebol.tmLanguage");
+        String version = findDevJar().getFileName().toString().replaceAll("jebol-dev-|\\.jar", "");
+        assertThat(extension.get("extension/package.json")).contains("""
+                "version": "%s",""".formatted(version));
+        assertThat(extension.get("extension.vsixmanifest")).contains("""
+                Version="%s" Publisher""".formatted(version));
+    }
+
+    private static Map<String, String> readVsCodeExtension(Path editors) throws IOException {
+        Map<String, String> files = new HashMap<>();
+        try (Stream<Path> made = Files.list(editors)) {
+            Path packed = made.filter(file -> file.toString().endsWith(".vsix")).findFirst().orElseThrow();
+            try (ZipFile zip = new ZipFile(packed.toFile())) {
+                for (ZipEntry entry : zip.stream().filter(Predicate.not(ZipEntry::isDirectory)).toList()) {
+                    try (InputStream contents = zip.getInputStream(entry)) {
+                        files.put(entry.getName(), new String(contents.readAllBytes(), StandardCharsets.UTF_8));
+                    }
+                }
+            }
+        }
+        return files;
     }
 }

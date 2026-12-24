@@ -87,7 +87,13 @@ public final class Evaluator {
         }
     }
 
-    private record RunningFunction(PendingCall site, DefinedFunctionValue function, Context locals) {
+    private record RunningFunction(PendingCall site, DefinedFunctionValue function, Context locals,
+            List<Value> applied) {
+
+        RunningFunction(PendingCall site, DefinedFunctionValue function, Context locals) {
+            this(site, function, locals, List.of());
+        }
+
         OpenCall describe() {
             return new OpenCall(site == null ? "" : site.nameInArgumentError(),
                     site != null && site.isCalledByWord(), function, locals);
@@ -238,12 +244,57 @@ public final class Evaluator {
     }
 
     private Optional<Value> findFunctionRunningIn(Context locals) {
+        return findRunning(open -> open.locals() == locals).map(RunningFunction::function);
+    }
+
+    private Optional<RunningFunction> findRunning(Predicate<RunningFunction> wanted) {
         for (RunningFunction open : functionsBeingRun) {
-            if (open.locals() == locals) {
-                return Optional.of(open.function());
+            if (wanted.test(open)) {
+                return Optional.of(open);
             }
         }
         return Optional.empty();
+    }
+
+    public Optional<StackedCall> findStackedCall(int offset) {
+        int callsPassed = 0;
+        for (Deque<Frame> walk : walksInProgress) {
+            for (Frame open : walk) {
+                if (open.callBeingMade != null && open.callBeingMade.findNameInBacktrace().isPresent()
+                        && callsPassed++ == offset) {
+                    return Optional.of(describeCall(open, open.callBeingMade));
+                }
+            }
+            if (isApplied(walk) && callsPassed++ == offset) {
+                return describeAppliedCall(walk.peekLast());
+            }
+        }
+        return Optional.empty();
+    }
+
+    private StackedCall describeCall(Frame open, PendingCall call) {
+        AnyBlockValue block = open.code.atIndex(call.startedAt());
+        return findRunning(running -> running.site() == call && running.function() instanceof FunctionValue)
+                .map(running -> StackedCall.withFrame(running.function(), block, running.locals()))
+                .orElseGet(() -> StackedCall.withArguments(withoutAskedRefinements(call.callee()), block,
+                        call.refinements(), call.listArgumentsInDeclaredOrder()));
+    }
+
+    private Optional<StackedCall> describeAppliedCall(Frame applying) {
+        if (applying.appliedNative != null) {
+            return Optional.of(applying.appliedNative);
+        }
+        return findRunning(running -> running.locals() == applying.context)
+                .map(running -> StackedCall.withFrame(running.function(), applying.appliedTo, frameAsApplied(running)));
+    }
+
+    private Context frameAsApplied(RunningFunction running) {
+        if (running.function() instanceof FunctionValue) {
+            return running.locals();
+        }
+        Context asApplied = running.function().makeFreshCallFrame();
+        bindArgumentsPositionally(asApplied, running.function(), running.applied());
+        return asApplied;
     }
 
     private static boolean isApplied(Deque<Frame> walk) {
@@ -277,6 +328,24 @@ public final class Evaluator {
 
     public int countCallsOpen() {
         return walksInProgress.isEmpty() ? 0 : nameEveryCallOpen(walksInProgress.peek()).size();
+    }
+
+    public int countCallsOpenOutside(int blocksInside) {
+        int callsOpen = 0;
+        int blocksPassed = 0;
+        for (Deque<Frame> walk : walksInProgress) {
+            for (Frame open : walk) {
+                if (blocksPassed > blocksInside && open.callBeingMade != null
+                        && open.callBeingMade.findNameInBacktrace().isPresent()) {
+                    callsOpen++;
+                }
+                blocksPassed++;
+            }
+            if (isApplied(walk) && blocksPassed > blocksInside) {
+                callsOpen++;
+            }
+        }
+        return callsOpen;
     }
 
     private List<Deque<Frame>> listEveryWalkInnermostFirst(Deque<Frame> innermostWalk) {
@@ -494,7 +563,8 @@ public final class Evaluator {
             case NativeValue built when given != null -> {
                 checkArgumentTypes(built.parameters(), built.askedRefinements(), arguments, APPLY,
                         EVERY_ARGUMENT_IS_CHECKED);
-                yield runWithin(given, () -> runNative(built, arguments, systemContext));
+                yield runWithin(given, StackedCall.withArguments(withoutAskedRefinements(built), given,
+                        List.copyOf(built.askedRefinements()), arguments), () -> runNative(built, arguments, systemContext));
             }
             case NativeValue built ->
                     runNative(built, fillMissingArguments(built, arguments), systemContext);
@@ -502,7 +572,8 @@ public final class Evaluator {
                     && operator.underlying() instanceof NativeValue built -> {
                 checkArgumentTypes(built.parameters(), built.askedRefinements(), arguments, APPLY,
                         EVERY_ARGUMENT_IS_CHECKED);
-                yield runWithin(given, () -> invokeUnderlying(operator, arguments, systemContext));
+                yield runWithin(given, StackedCall.withArguments(operator, given, List.of(), arguments),
+                        () -> invokeUnderlying(operator, arguments, systemContext));
             }
             case OperatorValue operator -> invokeUnderlying(operator, arguments, systemContext);
             default -> throw Raised.of(EvaluationFailure.INVALID_ARG, callee);
@@ -546,7 +617,7 @@ public final class Evaluator {
         bindArgumentsPositionally(locals, function, arguments);
         AnyBlockValue running = findBodyThisCallRuns(function, locals);
         lendFrameToFunction(function, locals);
-        functionsBeingRun.push(new RunningFunction(null, function, locals));
+        functionsBeingRun.push(new RunningFunction(null, function, locals, arguments));
         try {
             return walk(running, locals, 1, null, given == null ? running : given);
         } catch (ReturnSignal returned) {
@@ -556,10 +627,11 @@ public final class Evaluator {
         }
     }
 
-    private Value runWithin(AnyBlockValue given, Supplier<Value> call) {
+    private Value runWithin(AnyBlockValue given, StackedCall applied, Supplier<Value> call) {
         Deque<Frame> frames = new ArrayDeque<>();
         Frame applying = new Frame(given, systemContext, 1);
         applying.appliedTo = given;
+        applying.appliedNative = applied;
         frames.push(applying);
         int walksOpenBefore = walksInProgress.size();
         walksInProgress.push(frames);
@@ -624,13 +696,21 @@ public final class Evaluator {
     }
 
     public TranscodeResult read(String source) {
-        TranscodeResult read = Transcoder.transcode(source, construction);
+        return read(source, Optional.empty());
+    }
+
+    public TranscodeResult read(String source, Optional<SourceOrigin> origin) {
+        TranscodeResult read = Transcoder.transcode(source, construction, origin);
         read.values().ifPresent(values -> symbols.internWhatWasRead(values.remaining()));
         return read;
     }
 
     public Value evaluateSource(String source) {
-        TranscodeResult read = read(source);
+        return evaluateSource(source, Optional.empty());
+    }
+
+    public Value evaluateSource(String source, Optional<SourceOrigin> origin) {
+        TranscodeResult read = read(source, origin);
         if (!read.succeeded()) {
             throw new Raised(read.error().orElseThrow());
         }
@@ -1101,11 +1181,11 @@ public final class Evaluator {
         Value input = frame.current();
         frame.startedThisValueAt = frame.position;
         frame.callBeingMade = null;
-        if (trace.isOn()) {
-            trace.showValue(frame.position, input, countCallsOpen());
-        }
         if (watch != null) {
             watch.beforeValue(frame.code.storage(), frame.position);
+        }
+        if (trace.isOn()) {
+            trace.showValue(frame.position, input, countCallsOpen());
         }
         frame.advance();
 
@@ -2129,6 +2209,7 @@ public final class Evaluator {
         private boolean stopped;
         private boolean functionBody;
         private AnyBlockValue appliedTo;
+        private StackedCall appliedNative;
         private boolean ranStrandedOperator;
         private boolean forgivesStrandedOperator;
 

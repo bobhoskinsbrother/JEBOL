@@ -7,6 +7,7 @@ import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.Datatype;
 import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.NativeValue;
+import org.jebol.domain.value.OperatorValue;
 import org.jebol.domain.value.Parameter;
 import org.jebol.domain.value.ParameterKind;
 import org.jebol.domain.value.AnyStringValue;
@@ -106,6 +107,14 @@ public final class BootDeclarations {
             return declared;
         }
         return specBlockFor(built.parameters());
+    }
+
+    public AnyBlockValue listFunctionWords(Value function) {
+        return switch (function) {
+            case OperatorValue operator -> listFunctionWords(operator.underlying());
+            case NativeValue built -> specFor(built).declaredParameters();
+            default -> (AnyBlockValue) function.reflect(WordValue.of("words"));
+        };
     }
 
     public int declaredPosition(String nativeName) {

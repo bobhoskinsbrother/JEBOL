@@ -6,8 +6,13 @@ import org.jebol.adapter.cli.AppRunner;
 import org.jebol.adapter.cli.JebolCommandLine;
 import org.jebol.application.PackagedApp;
 import org.jebol.application.ScriptPaths;
+import org.jebol.debug.Debugger;
 
+import java.io.FileDescriptor;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.BindException;
 import java.nio.file.Path;
 import java.util.List;
@@ -26,7 +31,12 @@ public final class DevTools {
 
     public static void main(String[] decodedArguments) {
         try {
-            DevCommand command = DevCommand.readFrom(JebolCommandLine.recoverArguments(decodedArguments));
+            List<String> arguments = JebolCommandLine.recoverArguments(decodedArguments);
+            if (arguments.equals(List.of(DevCommand.STARTED_BY_EDITOR))) {
+                serveEditorThatStartedThis();
+                System.exit(0);
+            }
+            DevCommand command = DevCommand.readFrom(arguments);
             if (command.site().isPresent()) {
                 servePage(command, System.out::println);
             } else if (command.androidPackage().isPresent()) {
@@ -45,6 +55,14 @@ public final class DevTools {
             System.err.println(refused.getMessage());
             System.exit(FAILED);
         }
+    }
+
+    private static void serveEditorThatStartedThis() throws IOException {
+        LaunchedApp app = new LaunchedApp(
+                new FileInputStream(FileDescriptor.in), new FileOutputStream(FileDescriptor.out));
+        System.setIn(InputStream.nullInputStream());
+        System.setOut(app.out());
+        app.serveEditor();
     }
 
     private static void serveAlone(DevCommand command) throws IOException {
@@ -137,11 +155,34 @@ public final class DevTools {
         try (DevServer server = startServer(command);
              AppRunner runner = AppRunner.onThisTerminal(command.forJebol(), server.filesUsedHere())) {
             announce(command, server.addressOf(command.findEntry()), say);
-            DevSession session = new DevSession(() -> prepareRun(command, server, runner), problemsIn(server), say);
-            server.reportChangesTo(session::filesChanged);
-            runner.whenOperatorStops(session::stop);
-            return session.run();
+            DevSession session = openSession(command, server, runner, say, DevSession.WhenAppEnds.AWAIT_CHANGE);
+            return command.debugPort().isPresent()
+                    ? runDebugged(command, server, runner, session, say)
+                    : session.run();
         }
+    }
+
+    private static int runDebugged(DevCommand command, DevServer server, AppRunner runner, DevSession session,
+                                   Consumer<String> say) throws IOException {
+        FilesOnThisMachine files = new FilesOnThisMachine(url -> server.findFile(url, command.folder()));
+        Debugger debugger = new Debugger(files);
+        runner.watchRuns(debugger.breakpointWord(), debugger::watch);
+        int port = command.debugPort().orElseThrow();
+        try (DebugPort open = DebugPort.open(port, debugger, files, session, say)) {
+            say.accept("Debugging at " + open.address() + ".");
+            return session.run();
+        } catch (BindException taken) {
+            throw new IllegalArgumentException("port " + port + " is taken", taken);
+        }
+    }
+
+    static DevSession openSession(DevCommand command, DevServer server, AppRunner runner, Consumer<String> say,
+                                  DevSession.WhenAppEnds whenAppEnds) {
+        DevSession session = new DevSession(() -> prepareRun(command, server, runner), problemsIn(server), say,
+                whenAppEnds);
+        server.reportChangesTo(session::filesChanged);
+        runner.whenOperatorStops(session::stop);
+        return session;
     }
 
     private static Function<String, Optional<String>> problemsIn(DevServer server) {
@@ -160,7 +201,7 @@ public final class DevTools {
         return runner.prepare(server.addressOf(command.findEntry()), command.appFolder());
     }
 
-    private static DevServer startServer(DevCommand command) throws IOException {
+    static DevServer startServer(DevCommand command) throws IOException {
         try {
             if (command.site().isPresent()) {
                 return DevServer.servePage(command.folder(), command.site().get(), command.port());

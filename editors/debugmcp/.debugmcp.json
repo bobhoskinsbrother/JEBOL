@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "adapters": {
+    "jebol": {
+      "type": "jebol",
+      "command": "java",
+      "args": [
+        "-jar",
+        "/home/me/jebol/lib/jebol-dev.jar",
+        "--debug"
+      ],
+      "extensions": [
+        ".reb",
+        ".r3",
+        ".r"
+      ]
+    }
+  }
+}

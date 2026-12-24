@@ -47,6 +47,21 @@ class ABinaryKnowsTheFileItWasReadFromTest {
     }
 
     @Test
+    @DisplayName("text read from a file knows its lines too")
+    void textKnowsItsLines() {
+        StringStorage storage = StringStorage.of("é\nb\r\nc");
+        storage.comesFrom(new SourceOrigin(FILE, 1));
+        StringValue text = new StringValue(storage, 3);
+
+        assertThat(SourceOrigin.findFor(text)).contains(new SourceOrigin(FILE, 2));
+        assertThat(storage.originAt(6)).contains(new SourceOrigin(FILE, 3));
+
+        storage.append('d');
+        assertThat(SourceOrigin.findFor(text)).isEmpty();
+        assertThat(SourceOrigin.findFor(IntegerValue.of(1))).isEmpty();
+    }
+
+    @Test
     @DisplayName("once it is changed it is no longer what the file holds")
     void aChangedOneComesFromNoFile() {
         BinaryStorage storage = readFromFile("a\nb");

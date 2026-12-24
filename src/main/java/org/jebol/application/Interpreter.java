@@ -47,6 +47,10 @@ public final class Interpreter implements AutoCloseable {
 
     private static final String DATA_DIRECTORY_CHILD_WORKS_OUT = "";
 
+    private static final int UNTRACED = 0;
+
+    private static final int LEVEL_TRACED_FROM_START = 9999;
+
     private final Context systemContext;
     private final SystemPaths systemPaths;
     private final Evaluator evaluator;
@@ -111,6 +115,7 @@ public final class Interpreter implements AutoCloseable {
                     }
                 },
                 bounds.checkEvery());
+        boot.connectTracing(evaluator);
         evaluator.putRuntimeWordsIn(userContext);
         this.library = new RebolLibraryLoader(rebolFiles, systemContext, system.internals(), this::run);
         library.supplySymbolsAndModules(evaluator);
@@ -172,8 +177,17 @@ public final class Interpreter implements AutoCloseable {
         evaluator.setSystemOption(option, value);
     }
 
+    public ScriptOutcome startTraced() {
+        return start(LEVEL_TRACED_FROM_START);
+    }
+
     public ScriptOutcome start() {
+        return start(UNTRACED);
+    }
+
+    private ScriptOutcome start(int traceLevel) {
         library.handOverToStart();
+        evaluator.tracing().setLevel(traceLevel, false, 0);
         ScriptOutcome outcome =
                 concludeWithinBounds(() -> evaluator.applyAsHostApplies("start"));
         adoptUserContextStartMade();
@@ -359,6 +373,10 @@ public final class Interpreter implements AutoCloseable {
         escapeRequested.set(true);
     }
 
+    public void forgetEscape() {
+        escapeRequested.set(false);
+    }
+
     public boolean isEscaping() {
         return escapeRequested.get();
     }
@@ -449,6 +467,10 @@ public final class Interpreter implements AutoCloseable {
 
     public void holdHere() {
         evaluator.holdIfWatched();
+    }
+
+    public String hostPath(String scriptsPath) {
+        return evaluator.ports().files().hostPath(scriptsPath);
     }
 
     private void holdLimitDuring(Runnable pause) {

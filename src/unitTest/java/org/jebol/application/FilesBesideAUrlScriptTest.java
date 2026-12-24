@@ -67,6 +67,18 @@ class FilesBesideAUrlScriptTest {
     }
 
     @Test
+    @DisplayName("what is read has its url as its address, and a file of this machine its path")
+    void addressesWhatIsRead() {
+        served.put(AT_URL + "parts/a%20part.reb", "Rebol []");
+        local.write("/work/notes.txt", bytes("mine"));
+
+        assertThat(files.sourceAddressFor("parts/a part.reb")).isEqualTo(AT_URL + "parts/a%20part.reb");
+        files.changeDirectory("parts/");
+        assertThat(files.sourceAddressFor("a part.reb")).isEqualTo(AT_URL + "parts/a%20part.reb");
+        assertThat(files.sourceAddressFor("/work/notes.txt")).isEqualTo("/work/notes.txt");
+    }
+
+    @Test
     @DisplayName("a file is asked for once in a run, whichever way it is named after")
     void asksOnce() {
         served.put(AT_URL + "words.txt", "hello");

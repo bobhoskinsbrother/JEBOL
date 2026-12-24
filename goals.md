@@ -78,8 +78,8 @@ ended (`spikes/debugger/ask-debugmcp.py`). IntelliJ's tools have not been tried:
 | Where the LLM works | What it uses | What JEBOL needs |
 | --- | --- | --- |
 | Without an editor | Microsoft's DebugMCP command (MIT, npm `debugmcp`), which takes any language | DAP on standard input and output, the only transport it takes, and a `.debugmcp.json` naming the command and the endings `.reb`, `.r3` and `.r` |
-| In VS Code | DebugMCP's extension, over any debugger VS Code has | The small extension of step 4 |
-| In IntelliJ | JetBrains' own MCP server, whose `xdebug_` tools drive the IDE's debug sessions. An LSP4IJ session is one (`DAPDebugProcess` extends `XDebugProcess`) | The LSP4IJ template of step 4 |
+| In VS Code | DebugMCP's extension, over any debugger VS Code has | The small extension in `editors/vscode-jebol`, which has run in a stand-in for VS Code alone |
+| In IntelliJ | JetBrains' own MCP server, whose `xdebug_` tools drive the IDE's debug sessions. An LSP4IJ session is one (`DAPDebugProcess` extends `XDebugProcess`) | The LSP4IJ template in `editors/intellij-debugger`, which LSP4IJ has started, stopped, stepped and attached to a real script with (`spikes/debugger/JebolSessionTest.java`) |
 
 Looked at and left: `go-delve/mcp-dap-server` starts Delve and GDB alone;
 `debugmcpdev/mcp-debugger` and `ctagard/dap-mcp` need code of their own for each
@@ -111,47 +111,25 @@ Each ends with something that works, its rules in `spec/` and its tests.
 1. **IntelliJ's `xdebug_` tools against the stand-in,** over LSP4IJ, as DebugMCP
    was tried. It needs the LSP4IJ plugin in the owner's IntelliJ, and no later
    step waits for it.
-2. **The places.** A run being debugged reads its scripts with the line of each
-   value, and a copy of a block, as a function's body is, keeps them.
-3. **The watcher, the paused run and the debugger.** At a breakpoint, after a
-   step, when asked, or at an error before it unwinds. Tested in Java, with no
-   protocol.
-4. **The adapter.** `--debug` on standard input and output, for whoever starts
-   JEBOL as the debugger, and `--debug-port` for one that attaches later. On
-   standard output what the script prints goes to the editor as DAP output, and
-   INPUT has no terminal to read, so a script that asks for typing is debugged
-   over the port. The LSP4IJ template, a small VS Code extension and the
-   `.debugmcp.json` go in `editors/`, with a page in the docs for each.
-5. **With hot reload.** A save while paused starts the app again, breakpoints
-   kept.
-6. **Tracing.** TRACE turned on and off from the debugger for a script that is
-   running or paused, with its lines in the editor's debug console. And without a
-   debugger, as R3 does it: `--trace` from before the boot code runs, which JEBOL
-   ignores now, and STACK with its refinements, which are unchecked against R3.
-   For both, a second `./r3-head-debug` from `scripts/build-r3.sh`, with symbols
-   and no optimisation, and a gdb command file under `scripts/` that prints `DSP`,
-   `DSF` and the top cells at each `Do_Next`, `Push_Func` and `Do_Blk` exit; what
-   it shows is checked in beside the test that uses it.
 7. **On a phone.** The interpreter is there, so the debugger and the adapter must
    be too: they go into the app's debug build, never a release build, and the
    command on the computer carries the port over `adb` as hot reload does. Android
    first. The iOS simulator and the browser cannot hold a thread the way the JVM
    does, so how a run waits there is settled by a try before it is planned.
 
-#### What was decided with the plan
+   Android, in order:
+   - `org.jebol.debug` and its `dap` package need the core alone, so they move out of
+     `dev/` into a project of their own, which `jebol-dev.jar` carries as now and an
+     app's debug build takes with `debugImplementation`.
+   - `--android --debug-port N` asks `adb forward` for a port on the phone and starts the
+     app with two more extras: that port, and the app's folder on this computer. The
+     activity reads them in a debug build only.
+   - The editor names files by their paths on this computer and the phone has the fetched
+     ones, so the phone's `SourceFiles` puts that folder in front of a name and takes it
+     off again. The text it reads is the text the phone runs.
+   - One debugger lives as long as the activity. A save starts the interpreter again in
+     place, and the new one is given the same debugger, so breakpoints stay.
+   - Tested as an editor would use it: the adapter's end-to-end conversation, over `adb`,
+     against the app on a device.
 
-- Time spent paused does not count towards the script's time limit.
-- What the debugger evaluates has the script's own grants and SECURE policy, and
-  no more. Memory and depth limits stay.
-- A protected word stays protected from the debugger.
-- A value already handed to a call stays as it was handed over: changing the
-  caller's word does not change the argument.
-- A script can say where to stop: `breakpoint`, written in the code, pauses it
-  there when a debugger is attached and does nothing when none is. It serves code
-  made while running, which has no line to click on. R3 has no such word, so it
-  comes with the dev tools and not with the core.
-- Code is changed by saving the file and reloading. Changing a function's body
-  while paused is possible, since it is a value, and nothing is promised about it.
-- JEBOL promises to pause between two values and go on from there, on the same
-  thread. A native that is running, such as WAIT or a long sort, pauses when it
-  returns.
+What was decided with the plan is decision 103.

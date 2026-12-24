@@ -9,6 +9,7 @@ import org.jebol.domain.value.BinaryValue;
 import org.jebol.domain.value.BlockValue;
 import org.jebol.domain.value.FileValue;
 import org.jebol.domain.value.SourceOrigin;
+import org.jebol.domain.value.StringValue;
 import org.jebol.domain.value.UrlValue;
 import org.jebol.domain.value.WordValue;
 import org.jebol.domain.value.Parameter;
@@ -70,14 +71,19 @@ public class ReadAction extends PortAction {
                     .orElseGet(() -> (AnyStringValue) source);
             Value read = ports.readFile(file, evaluator, asked);
             return evaluator.isWatched()
-                    ? tellOrigin(read, evaluator.ports().files().locationFor(file.text()), refinements)
+                    ? tellOrigin(read, evaluator.ports().files().sourceAddressFor(file.text()), refinements)
                     : read;
         };
     }
 
     private Value tellOrigin(Value read, String file, Set<String> refinements) {
-        if (read instanceof BinaryValue octets && !refinements.contains("seek")) {
-            octets.storage().comesFrom(new SourceOrigin(file, 1));
+        if (!refinements.contains("seek")) {
+            SourceOrigin origin = new SourceOrigin(file, 1);
+            if (read instanceof BinaryValue octets) {
+                octets.storage().comesFrom(origin);
+            } else if (read instanceof StringValue text) {
+                text.storage().comesFrom(origin);
+            }
         }
         return read;
     }

@@ -196,6 +196,11 @@ public final class MountedFiles implements FilePort {
     }
 
     @Override
+    public String sourceAddressFor(String path) {
+        return isInMount(path) ? mounted.sourceAddressFor(absolute(path)) : beneath.sourceAddressFor(beneathPath(path));
+    }
+
+    @Override
     public Optional<FileInformation> describe(String path) {
         if (!isInMount(path)) {
             return beneath.describe(beneathPath(path));

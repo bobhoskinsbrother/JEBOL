@@ -16554,3 +16554,95 @@ Paths, text, images and dialects under values they rarely meet	split-lines "^/"
 Paths, text, images and dialects under values they rarely meet	split-lines "a^/^/"
 Paths, text, images and dialects under values they rarely meet	split-lines next "a^/b"
 Paths, text, images and dialects under values they rarely meet	split-lines tail "a"
+STACK looks into any call that is open	f: func [n /r m /local x] [x: 5 n: 9 stack/args 1] f 1
+STACK looks into any call that is open	f: func [n /r m /local x] [stack/args 1] f/r 1 2
+STACK looks into any call that is open	c: closure [n /local x] [n: 9 x: 4 stack/args 1] c 1
+STACK looks into any call that is open	f: func [n] [a: stack/args 1 append a 2 n] f 1
+STACK looks into any call that is open	f: func [n] [a: stack/args 1 a/1: 2 n] f 1
+STACK looks into any call that is open	f: func [s] [a: stack/args 1 append a/1 "x" s] f copy "a"
+STACK looks into any call that is open	f: func ['w :g] [stack/args 1] f aa (1 + 2)
+STACK looks into any call that is open	f: func [n] [stack/block 1] reduce [f 1 2]
+STACK looks into any call that is open	f: func [n] [index? stack/block 1] x: [f 1 2] do x
+STACK looks into any call that is open	f: func [n] [same? head stack/block 1 x] x: [f 1 2] do x
+STACK looks into any call that is open	f: func [n] [stack/block 1] f (1) 2
+STACK looks into any call that is open	f: func [n] [stack/block 1] x: f 1 x
+STACK looks into any call that is open	f: func [n] [stack/block 1] apply :f [1]
+STACK looks into any call that is open	f: func [n] [stack/block 2] apply :f [1]
+STACK looks into any call that is open	f: func [n] [stack/args 1] apply :f [1 2]
+STACK looks into any call that is open	f: func [n] [stack/args 2] apply :f [1]
+STACK looks into any call that is open	f: func [n] [stack/args 2] apply/only :f [1]
+STACK looks into any call that is open	f: func [n] [stack/word 1] apply :f [1]
+STACK looks into any call that is open	f: func [n] [type? stack/func 2] apply :f [1]
+STACK looks into any call that is open	either true [stack/args 1] []
+STACK looks into any call that is open	either true [stack/block 1] []
+STACK looks into any call that is open	either true [stack/block 0] []
+STACK looks into any call that is open	either true [stack/func 1] []
+STACK looks into any call that is open	f: func [n] [stack/args 1] 3 + f 1
+STACK looks into any call that is open	f: func [n] [stack/block 1] 3 + f 1
+STACK looks into any call that is open	f: func [n] [stack 0] 3 + f 1
+STACK looks into any call that is open	f: func [n] [stack/args/block/word 1] f 1
+STACK looks into any call that is open	f: func [n] [stack/args/func/word 1] f 1
+STACK looks into any call that is open	f: func [n] [stack/args/func/block 1] f 1
+STACK looks into any call that is open	f: func [n] [stack/size/args 1] f 1
+STACK looks into any call that is open	f: func [n] [same? :f stack/func 1] f 1
+STACK looks into any call that is open	c: closure [n] [same? :c stack/func 1] c 1
+STACK looks into any call that is open	f: func [n] [stack/word 1] g: :f g 1
+STACK looks into any call that is open	f: func [n] [stack/func 1] f 1
+STACK looks into any call that is open	o: make object! [m: func [n] [stack/block 1]] o/m 1
+STACK looks into any call that is open	foreach i [1 2] [stack/block 1]
+STACK looks into any call that is open	foreach i [1 2] [stack/word 1]
+STACK looks into any call that is open	loop 2 [stack/args 1]
+STACK looks into any call that is open	r: none parse [1] [(r: stack/args 1) skip] r
+STACK looks into any call that is open	r: none parse/case [1] [(r: stack/args 1) skip] r
+STACK looks into any call that is open	r: none parse [1] [(r: stack/block 0) skip] r
+STACK looks into any call that is open	do/next [stack/args 1 2] 'q
+STACK looks into any call that is open	try [stack/args 1]
+STACK looks into any call that is open	try/with [stack/args 1] none
+STACK looks into any call that is open	catch/name [stack/args 1] 'a
+STACK looks into any call that is open	case [true [stack/args 1]]
+STACK looks into any call that is open	switch 1 [1 [stack/args 1]]
+STACK looks into any call that is open	reduce [stack/args 1]
+STACK looks into any call that is open	compose [(stack/args 1)]
+STACK looks into any call that is open	sort/compare [2 1] func [a b] [r: stack/args 1 a < b] r
+STACK looks into any call that is open	sort/compare [2 1] func [a b] [r: stack/word 1 a < b] r
+STACK looks into any call that is open	sort/compare [2 1] func [a b] [r: stack/block 1 a < b] r
+STACK looks into any call that is open	f: func [n] [n: none stack/args 1] f 1
+STACK looks into any call that is open	f: func [n] [unset 'n stack/args 1] f 1
+STACK looks into any call that is open	f: func [n] [stack/args 1.5] f 1
+STACK looks into any call that is open	stack/args 99999999999
+STACK looks into any call that is open	stack/args/size 99
+STACK looks into any call that is open	op-args: func [] [stack/args 1] 1 + length? op-args
+STACK looks into any call that is open	f: func [/r /s n] [stack/args 1] f/s 3
+STACK looks into any call that is open	f: func ["title" n [integer!] "note"] [stack/args 1] f 3
+STACK looks into any call that is open	f: func [n] [stack/block -1] f 1
+STACK looks into any call that is open	f: func [n] [do [stack/args 2]] f 1
+STACK looks into any call that is open	f: func [n] [do [stack/block 2]] f 1
+STACK looks into any call that is open	f: func [n] [do [stack/block 1]] f 1
+STACK looks into any call that is open	f: func [a] [if a > 0 [f a - 1] if a = 0 [stack/args 2]] f 1
+STACK looks into any call that is open	m: map [a 1] f: func [n] [stack/args 1] f m
+STACK looks into any call that is open	c: closure [n] [n: 9 stack/args 1] apply :c [1]
+STACK looks into any call that is open	f: func [n] [n: 9 stack/args 1] apply :f [1]
+STACK looks into any call that is open	f: func [n /r m] [stack/args 1] apply :f [1 true 2]
+STACK looks into any call that is open	f: func [n /r m] [stack/args 1] apply :f [1 false 2]
+STACK looks into any call that is open	c: closure [n /r m] [stack/args 1] apply :c [1 false 2]
+STACK looks into any call that is open	apply :do [[stack/word 1]]
+STACK looks into any call that is open	apply :do [[stack/args 1]]
+STACK looks into any call that is open	apply :do [[stack/block 1]]
+STACK looks into any call that is open	apply :do [[type? stack/func 1]]
+STACK looks into any call that is open	apply :reduce [[stack/args 1]]
+STACK looks into any call that is open	f: func [n] [stack/block/args 1] f 1
+STACK looks into any call that is open	f: func [n] [stack/word/func 1] f 1
+STACK looks into any call that is open	f: func [n] [stack/func/args 1] f 1
+STACK looks into any call that is open	b: [either true [stack/block 1] []] same? b head do b
+STACK looks into any call that is open	f: does [stack/args 1] f
+STACK looks into any call that is open	f: does [stack/func 1] f
+STACK looks into any call that is open	f: func [n] [stack/args 1] f 1 + 1
+STACK looks into any call that is open	f: func [n] [stack/block 1] f 1 + 1
+STACK looks into any call that is open	o: make object! [a: 1 m: func [n] [stack/args 1]] o/m 7
+STACK looks into any call that is open	map-each i [1 2] [stack/word 1]
+STACK looks into any call that is open	f: func [n] [until [r: stack/args 2 true] r] f 1
+STACK looks into any call that is open	f: func [n] [while [r: stack/args 2 false] [] r] f 1
+STACK looks into any call that is open	all [stack/word 1]
+STACK looks into any call that is open	any [stack/args 1]
+STACK looks into any call that is open	if true [stack/args 1]
+STACK looks into any call that is open	unless false [stack/args 1]

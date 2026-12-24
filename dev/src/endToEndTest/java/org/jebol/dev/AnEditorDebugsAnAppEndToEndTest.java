@@ -1,0 +1,231 @@
+package org.jebol.dev;
+
+import org.jebol.debug.dap.AnEditor;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.Writer;
+import java.net.InetAddress;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@Timeout(120)
+class AnEditorDebugsAnAppEndToEndTest {
+
+    private static final String JAVA = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+    private static final String DEV_JAR = System.getProperty("jebol.devJar");
+    private static final String GREETING_LINES = """
+            Rebol []
+            count: 0
+            print [{ready} count]
+            while [line: input] [
+                if line = {quit} [quit/return 3]
+                count: count + 1
+                print [{hello} count line]
+            ]
+            """;
+    private static final int LINE_THAT_COUNTS = 6;
+
+    @TempDir
+    Path directory;
+
+    private final List<Socket> connections = new ArrayList<>();
+    private Path app;
+    private String main;
+    private Process session;
+    private BufferedReader said;
+    private Writer typed;
+    private int port;
+
+    @BeforeEach
+    void writeApp() throws IOException {
+        app = Files.createDirectories(directory.resolve("app"));
+        main = save("main.reb", GREETING_LINES);
+    }
+
+    @AfterEach
+    void stop() throws IOException {
+        for (Socket connection : connections) {
+            connection.close();
+        }
+        if (session != null) {
+            session.destroyForcibly();
+        }
+    }
+
+    private String save(String name, String contents) throws IOException {
+        Path beside = Files.writeString(directory.resolve("being-saved"), contents);
+        return Files.move(beside, app.resolve(name),
+                StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE).toString();
+    }
+
+    private Process start(String... arguments) throws IOException {
+        List<String> command = Stream.concat(Stream.of(JAVA, "-jar", DEV_JAR), Stream.of(arguments)).toList();
+        session = new ProcessBuilder(command).directory(directory.toFile()).start();
+        return session;
+    }
+
+    private void startOnAPort() throws IOException {
+        start("--debug-port", "0", "-q", app.toString());
+        said = session.inputReader(StandardCharsets.UTF_8);
+        typed = session.outputWriter(StandardCharsets.UTF_8);
+        assertThat(said.readLine()).startsWith("Serving ");
+        assertThat(said.readLine()).startsWith("http://127.0.0.1:");
+        String debugging = said.readLine();
+        assertThat(debugging).matches("Debugging at 127\\.0\\.0\\.1:\\d+\\.");
+        port = Integer.parseInt(debugging.substring(debugging.lastIndexOf(':') + 1, debugging.length() - 1));
+    }
+
+    private AnEditor connect() throws IOException {
+        Socket connection = new Socket(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}), port);
+        connections.add(connection);
+        return new AnEditor(connection.getInputStream(), connection.getOutputStream());
+    }
+
+    private AnEditor attach(int breakpoint) throws IOException {
+        AnEditor editor = connect();
+        editor.initialize();
+        editor.attach();
+        assertThat(editor.setBreakpoints(main, breakpoint)).isEqualTo(String.valueOf(breakpoint));
+        editor.ask("configurationDone");
+        return editor;
+    }
+
+    private void type(String line) throws IOException {
+        typed.write(line + "\n");
+        typed.flush();
+    }
+
+    private void assertSaid(String... lines) throws IOException {
+        for (String line : lines) {
+            assertThat(said.readLine()).isEqualTo(line);
+        }
+    }
+
+    @Test
+    @DisplayName("an app running in its terminal is stopped, looked into, changed and let go on through the port")
+    void debugsAnAppInItsTerminal() throws Exception {
+        startOnAPort();
+        assertSaid("ready 0");
+        AnEditor editor = attach(LINE_THAT_COUNTS);
+
+        type("one");
+        assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:6");
+        assertThat(editor.evaluate("line")).isEqualTo("""
+                "one"
+                """.strip());
+        editor.evaluate("count: 40");
+        editor.ask("next");
+        assertThat(editor.awaitStop()).isEqualTo("step main.reb:7");
+        editor.ask("continue");
+        assertSaid("hello 41 one");
+
+        type("quit");
+        assertSaid("The app quit with status 3. The next change starts it again.");
+        save("main.reb", GREETING_LINES.replace("count: 0", "count: 10"));
+        assertSaid("changed: main.reb", "ready 10");
+        type("two");
+        assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:6");
+
+        session.destroy();
+        editor.awaitConnectionEnded();
+    }
+
+    @Test
+    @DisplayName("an app saved while it is stopped starts afresh and stops at the same breakpoint")
+    void startsAfreshWhileStopped() throws Exception {
+        startOnAPort();
+        assertSaid("ready 0");
+        AnEditor editor = attach(LINE_THAT_COUNTS);
+        type("one");
+        editor.awaitStop();
+
+        save("main.reb", GREETING_LINES.replace("count: 0", "count: 10"));
+
+        editor.awaitWentOn();
+        assertSaid("changed: main.reb", "ready 10");
+        type("two");
+        assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:6");
+        assertThat(editor.evaluate("count")).isEqualTo("10");
+    }
+
+    @Test
+    @DisplayName("one editor is served at a time, and an app its editor leaves runs on for the next one")
+    void servesOneEditorAtATime() throws Exception {
+        startOnAPort();
+        assertSaid("ready 0");
+        AnEditor first = attach(LINE_THAT_COUNTS);
+        type("one");
+        first.awaitStop();
+
+        connect().awaitConnectionEnded();
+        first.leave(false);
+        assertSaid("hello 1 one");
+        AnEditor next = attach(LINE_THAT_COUNTS);
+        type("two");
+
+        assertThat(next.awaitStop()).isEqualTo("breakpoint main.reb:6");
+        next.vanish();
+        assertSaid("hello 2 two");
+    }
+
+    @Test
+    @DisplayName("an editor starts the dev tools itself, and what the app prints comes to it as the app's")
+    void isStartedByAnEditor() throws Exception {
+        save("main.reb", """
+                Rebol []
+                print {é}
+                call/wait/shell {echo called}
+                quit/return 4
+                """);
+        Process started = start("--debug");
+        AnEditor editor = new AnEditor(started.getInputStream(), started.getOutputStream());
+        editor.initialize();
+        editor.launch("main.reb", app.toString());
+        assertThat(editor.setBreakpoints(main, 3)).isEqualTo("3");
+        editor.ask("configurationDone");
+
+        assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:3");
+        editor.ask("continue");
+        assertThat(editor.awaitEnd()).isEqualTo(4);
+        assertThat(editor.awaitPrinted("called").replace("\r", "")).isEqualTo("é\ncalled\n");
+        editor.leave(true);
+
+        assertThat(started.waitFor()).isZero();
+        assertThat(started.errorReader().readLine()).isNull();
+    }
+
+    @Test
+    @DisplayName("an editor that goes away without a word takes the app it started with it")
+    void endsWithTheEditorThatStartedIt() throws Exception {
+        save("main.reb", """
+                Rebol []
+                print {begun}
+                forever [wait 1]
+                """);
+        Process started = start("--debug");
+        AnEditor editor = new AnEditor(started.getInputStream(), started.getOutputStream());
+        editor.initialize();
+        editor.launch("main.reb", app.toString());
+        editor.ask("configurationDone");
+        editor.awaitPrinted("begun");
+
+        editor.vanish();
+
+        assertThat(started.waitFor()).isZero();
+    }
+}

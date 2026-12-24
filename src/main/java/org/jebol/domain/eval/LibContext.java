@@ -184,7 +184,7 @@ public final class LibContext {
         registerNative(new ReturnNative());
         registerNative(new SwitchNative());
         registerNative(new ThrowNative());
-        registerNative(new TraceNative(declarations));
+        registerNative(new TraceNative());
         registerNative(new TryNative());
         registerNative(new UnlessNative());
         registerNative(new UntilNative());
@@ -265,7 +265,7 @@ public final class LibContext {
         registerNative(new IncrementNative());
         registerNative(new DecrementNative());
         registerNative(new FirstPlusNative());
-        registerNative(new StackNative());
+        registerNative(new StackNative(declarations));
         registerNative(new ResolveNative());
         registerNative(new GetEnvNative(grantedServices));
         registerNative(new SetEnvNative(grantedServices));

@@ -158,6 +158,10 @@ public interface FilePort {
 
     String locationFor(String path);
 
+    default String sourceAddressFor(String path) {
+        return locationFor(path);
+    }
+
     /**
      * What the host knows about one thing on its filesystem, or empty when
      * there is nothing there.

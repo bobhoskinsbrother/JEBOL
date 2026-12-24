@@ -1,0 +1,8 @@
+{
+  "name": "Debug the app",
+  "type": "jebol",
+  "request": "launch",
+  "program": "${workspaceFolder}",
+  "cwd": "${workspaceFolder}",
+  "args": []
+}

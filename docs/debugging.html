@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debugging</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">JEBOL</a>
+  <a href="index.html">Guide</a>
+  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
+</header>
+
+<div class="layout">
+
+<nav class="pages"></nav>
+
+<main>
+
+<h1>Debugging</h1>
+
+<p>Stop a script at a line, look at its values and change them, and step through it. <code>jebol-dev.jar</code> does this for any editor that speaks the <a href="https://microsoft.github.io/debug-adapter-protocol/">Debug Adapter Protocol</a>. It also <a href="developing.html">starts the app again when you save</a>, with your breakpoints kept.</p>
+
+<p>Setting up:</p>
+
+<ul>
+<li><a href="debugging-in-intellij.html">IntelliJ</a>, and the other JetBrains editors</li>
+<li><a href="debugging-in-vscode.html">VS Code</a></li>
+<li><a href="debugging-with-an-llm.html">An LLM</a>, with or without an editor</li>
+</ul>
+
+<h2 id="ways">Two ways to start</h2>
+
+<table>
+<tr><td>The editor starts the script</td><td>Choose this for most scripts. What the script prints is shown in the editor.</td></tr>
+<tr><td>You start the app, and the editor connects to it</td><td>Choose this for a script that reads what is typed, or an app that is running already. The app keeps its terminal.</td></tr>
+</table>
+
+<p>To connect to an app, start it with a port:</p>
+
+<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --debug-port 4711 my-app/</pre>
+
+<p>Give <code>--debug-port</code> before <a href="running.html#switches">jebol's switches</a> and the app. <code>0</code> takes any free port and prints it. Letting go of the app, or closing the editor, leaves it running, and you can connect again.</p>
+
+<p>The app starts straight away, before the editor connects. To stop at a line that runs at the start, connect and then restart the app from the editor, or save one of its files.</p>
+
+<h2 id="breakpoints">Breakpoints</h2>
+
+<ul>
+<li>A breakpoint stops the script before the line runs. On a line with no code it moves to the next line that has some.</li>
+<li>With a condition, it stops only when the condition is true: <code>count &gt; 10</code>. A condition that raises an error stops the script, and the error is printed.</li>
+<li>With a message, it prints the message and does not stop. REBOL between braces is evaluated: <code>count is {count}</code>.</li>
+<li>The script can also stop at errors: at those nothing catches, or at every one. It stops before the error unwinds, so you can see how it got there.</li>
+</ul>
+
+<p>For code made while running, which has no line to click on, write <code>breakpoint</code> in the script:</p>
+
+<pre class="language-rebol">rule: compose [some digit (quote (breakpoint))]</pre>
+
+<p>It stops the script when an editor is connected, and does nothing when none is. Only <code>jebol-dev.jar</code> has the word, so remove it before you package the app.</p>
+
+<h2 id="stopped">While it is stopped</h2>
+
+<ul>
+<li>Each function that is open is listed with the line it is on. Choose one to see its words.</li>
+<li>A block, object or map opens to show what is in it.</li>
+<li>Any value can be changed. A word you protected stays protected.</li>
+<li>Code typed in the editor's console runs in the function you chose, on the script's real values, and may do what the script may.</li>
+</ul>
+
+<table>
+<tr><td>Step over</td><td>goes to the next line of this function</td></tr>
+<tr><td>Step into</td><td>goes to the next line, in whatever function it is</td></tr>
+<tr><td>Step out</td><td>goes on until this function has returned</td></tr>
+</table>
+
+<p>JEBOL's own functions are not stepped into. Pausing waits for a function of JEBOL's to return, so a script in <code>wait 60</code> stops when the wait is over.</p>
+
+<h2 id="trace">Tracing</h2>
+
+<p>To print each value and call as the script runs, stop it, choose a function, and type this in the editor's console:</p>
+
+<pre class="language-rebol">trace on</pre>
+
+<p>Tracing starts in that function when the script goes on, and covers what it calls. <code>trace 1</code> leaves out what it calls, and <code>trace off</code> ends it. What you evaluate in the console is not traced.</p>
+
+<p>Without a debugger, write <code>trace on</code> in the script, or start it with <code>--trace</code>. That traces JEBOL's own start first, some 13,000 lines, so send it to a file: <code>jebol --trace app.reb 2&gt; trace.txt</code></p>
+
+<h2 id="save">Saving while it is stopped</h2>
+
+<p>A save starts the app again from the beginning, as it does when the app is running. Your breakpoints stay, and one whose line has no code any more moves to the next that has.</p>
+
+<h2 id="limits">What to know</h2>
+
+<ul>
+<li>When the editor starts the script, <code>input</code> and <code>ask</code> read an empty line, because the editor is using the script's input. Use <code>--debug-port</code> for a script that asks for something.</li>
+<li>Whoever connects to the port can run any code as you. It is open to this machine only, and only when you give <code>--debug-port</code>. Other people logged in to the same machine can connect to it.</li>
+<li>One editor can be connected at a time.</li>
+<li>Apps run in the browser, on a phone and in the iOS simulator cannot be debugged yet. An app shown on a page with <code>--screen=web</code> can.</li>
+</ul>
+
+</main>
+
+<aside class="toc"></aside>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>
