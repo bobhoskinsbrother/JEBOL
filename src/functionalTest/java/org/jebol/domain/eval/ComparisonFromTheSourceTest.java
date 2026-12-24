@@ -1,19 +1,20 @@
 package org.jebol.domain.eval;
 
-import org.jebol.application.AnInterpreter;
-import org.jebol.application.Interpreter;
+import org.jebol.application.InterpreterForManyCases;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ComparisonFromTheSourceTest {
 
+    @RegisterExtension
+    static final InterpreterForManyCases CASES = new InterpreterForManyCases();
+
     private static String answerTo(String source) {
-        Interpreter interpreter = AnInterpreter.create();
-        interpreter.defineNewWordsIn(source);
-        return interpreter.display(interpreter.run(source));
+        return CASES.display(source);
     }
 
     private static String readTheErrorIdOf(String source) {

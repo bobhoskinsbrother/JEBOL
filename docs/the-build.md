@@ -177,7 +177,18 @@ say. Rebol splits its own library the same way, two thirds of it REBOL.
 
 - **A stage that asks for at least `fewest` forks gets them** even when memory
   affords fewer: two end-to-end forks on a machine with room for one ran the
-  stage, where `coerceIn(fewest, wanted)` refused it outright.
+  stage, where `coerceIn(fewest, wanted)` refused it outright. They wait until
+  nothing else runs.
+- **A task waits for memory for as long as it takes.** It once gave up after
+  five minutes and started anyway. On a machine short of memory a dozen gave up
+  in the same second, the machine went into swap, and a test that waits half a
+  minute for a debugger failed. The rules are in `ForkClaims.kt`.
+- **Small tasks leave the room a larger waiting one needs.** Otherwise they take
+  each gigabyte as it comes free, and the core's suite, which needs the most,
+  runs in one fork for eighteen minutes instead of five forks for seven.
+- **A waiting task gives its worker slot back.** Each test process needs a slot
+  too, so waiting tasks that kept theirs left a large suite fewer processes than
+  it had been given.
 
 ## buildSrc/src/main/kotlin/FixtureIndex.kt
 

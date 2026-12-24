@@ -5,6 +5,8 @@ import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
 import org.gradle.api.tasks.testing.Test
 import org.gradle.build.event.BuildEventsListenerRegistry
+import org.gradle.internal.Factory
+import org.gradle.internal.work.WorkerLeaseService
 import org.gradle.tooling.events.FinishEvent
 import org.gradle.tooling.events.OperationCompletionListener
 import org.gradle.tooling.events.task.TaskOperationDescriptor
@@ -26,46 +28,47 @@ private const val MEMORY_KEPT_FOR_THE_BUILD_ITSELF = 2 * GIBIBYTE
 
 private const val TEST_CLASSES_A_FORK_IS_WORTH = 8
 
-private const val LONGEST_WAIT_FOR_MEMORY_NANOS = 5L * 60 * 1_000_000_000
-
 private const val MEMORY_RECHECK_MILLIS = 10_000L
-
-internal fun forksToRun(affordable: Int, fewest: Int, wanted: Int): Int =
-    affordable.coerceIn(fewest, maxOf(fewest, wanted))
 
 abstract class TestForkMemory : BuildService<BuildServiceParameters.None>, OperationCompletionListener {
 
-    private val claims = LinkedHashMap<String, Long>()
+    private val claims = ForkClaims()
 
-    private var budget = 0L
+    fun claimForks(request: ForkRequest, workerSlots: WorkerSlots): Int =
+        grantNow(request) ?: workerSlots.whileNotHoldingOne { awaitGrant(request) }
 
     @Synchronized
-    fun claimForks(taskPath: String, memoryEachForkNeeds: Long, mostForks: Int, fewestForks: Int): Int {
-        val ceiling = maxOf(1, mostForks)
-        val giveUpWaitingAt = System.nanoTime() + LONGEST_WAIT_FOR_MEMORY_NANOS
-        while (true) {
-            if (claims.isEmpty()) {
-                budget = (readAvailableMemory() ?: readTotalMemory()) - MEMORY_KEPT_FOR_THE_BUILD_ITSELF
+    private fun grantNow(request: ForkRequest): Int? = claims.grant(request, ::readBudget)
+
+    @Synchronized
+    private fun awaitGrant(request: ForkRequest): Int {
+        try {
+            while (true) {
+                claims.grant(request, ::readBudget)?.let { return it }
+                (this as Object).wait(MEMORY_RECHECK_MILLIS)
             }
-            val wanted = (budget / memoryEachForkNeeds).toInt().coerceIn(1, ceiling)
-            val affordable = ((budget - claims.values.sum()) / memoryEachForkNeeds).toInt()
-            val waitedLongEnough = System.nanoTime() >= giveUpWaitingAt
-            if (claims.isEmpty() || affordable * 2 >= wanted || waitedLongEnough) {
-                val forks = forksToRun(affordable, minOf(fewestForks, ceiling), wanted)
-                claims[taskPath] = forks * memoryEachForkNeeds
-                return forks
-            }
-            (this as Object).wait(MEMORY_RECHECK_MILLIS)
+        } finally {
+            claims.forget(request.taskPath)
+            (this as Object).notifyAll()
         }
     }
+
+    private fun readBudget(): Long =
+        (readAvailableMemory() ?: readTotalMemory()) - MEMORY_KEPT_FOR_THE_BUILD_ITSELF
 
     @Synchronized
     override fun onFinish(event: FinishEvent) {
         val finished = event.descriptor as? TaskOperationDescriptor ?: return
-        if (claims.remove(finished.taskPath) != null) {
+        if (claims.release(finished.taskPath)) {
             (this as Object).notifyAll()
         }
     }
+}
+
+abstract class WorkerSlots @Inject constructor(private val leases: WorkerLeaseService) {
+
+    fun <T> whileNotHoldingOne(wait: () -> T): T =
+        leases.withoutLocks(listOf(leases.currentWorkerLease), Factory { wait() })!!
 }
 
 interface BuildEvents {
@@ -83,11 +86,13 @@ fun Test.takesForksFromMemoryLeft(memoryEachForkNeeds: Long? = null, fewestForks
     val memory = project.testForkMemory()
     usesService(memory)
     val taskPath = path
+    val workerSlots = project.objects.newInstance(WorkerSlots::class.java)
     doFirst {
         val test = this as Test
         val need = memoryEachForkNeeds ?: (heapBytes(test.maxHeapSize) + MEMORY_A_FORK_NEEDS_BEYOND_ITS_HEAP)
         val mostForks = minOf(test.maxParallelForks, forksItsClassesCanUse(test))
-        test.maxParallelForks = memory.get().claimForks(taskPath, need, mostForks, fewestForks)
+        test.maxParallelForks = memory.get().claimForks(
+            ForkRequest(taskPath, need, mostForks, fewestForks), workerSlots)
         test.logger.lifecycle("{} runs in {} forks of {} MB", taskPath, test.maxParallelForks, need / MEBIBYTE)
     }
 }
