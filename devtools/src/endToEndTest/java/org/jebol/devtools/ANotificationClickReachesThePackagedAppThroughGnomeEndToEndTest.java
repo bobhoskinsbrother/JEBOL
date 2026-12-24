@@ -54,14 +54,14 @@ class ANotificationClickReachesThePackagedAppThroughGnomeEndToEndTest {
                     n/awake: func [event] [heard: event true]
                     heard: none
                     wait [n 60]
-                    write %heard.txt mold reduce [heard/type heard/data]
+                    write %heard.txt mold reduce [to word! heard/type heard/data]
                 ]
             ][
                 heard: none
                 n: open notification://
                 n/awake: func [event] [heard: event true]
                 wait [n 60]
-                write %heard.txt mold reduce [heard/type heard/data]
+                write %heard.txt mold reduce [to word! heard/type heard/data]
             ]
             quit
             """;

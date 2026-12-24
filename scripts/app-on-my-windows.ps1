@@ -352,7 +352,7 @@ Set-Content "$toastApp\main.reb" (@(
     'heard: none',
     'n/awake: func [event] [heard: event true]',
     'wait [n 60]',
-    'write %heard.txt mold reduce [heard/type heard/data]',
+    'write %heard.txt mold reduce [to word! heard/type heard/data]',
     'quit'
 ) -join "`r`n") -Encoding ASCII
 Push-Location $toastApp

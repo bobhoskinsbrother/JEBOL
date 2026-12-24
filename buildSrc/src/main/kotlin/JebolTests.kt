@@ -39,6 +39,14 @@ val SUITE_SYSTEM_PROPERTIES = mapOf(
     "junit.jupiter.execution.parallel.enabled" to "true",
 )
 
+const val SELENIUM = "org.seleniumhq.selenium:selenium-java:4.55.0"
+private const val SECONDS_TO_WAIT_FOR_THE_NETWORK = 30
+
+val SELENIUM_MANAGER_SETTINGS = mapOf(
+    "SE_TIMEOUT" to SECONDS_TO_WAIT_FOR_THE_NETWORK.toString(),
+    "SE_AVOID_STATS" to "true",
+)
+
 fun Project.suiteResultsName(task: String): String =
     if (this == rootProject) task else name + task.replaceFirstChar(Char::uppercase)
 
@@ -86,6 +94,10 @@ fun temporaryFolderFor(checkout: File, taskPath: String): File {
     val folderName = taskPath.trimStart(':').replace(':', '-')
     val checkoutName = Integer.toHexString(checkout.absolutePath.hashCode() and SIXTEEN_BITS_KEEP_THE_PATH_SHORT)
     return File(diskBackedTemporaryRoot, "jebol-${System.getProperty("user.name")}/$checkoutName/$folderName")
+}
+
+fun Test.findsBrowserDriversWithoutWaitingForTheNetwork() {
+    SELENIUM_MANAGER_SETTINGS.forEach { (name, value) -> environment(name, value) }
 }
 
 fun Test.keepsTemporaryFilesOnDisk() {
@@ -140,6 +152,7 @@ fun Test.runsTheTestsIn(
     jvmArgs(SUITE_JVM_ARGUMENTS)
     leavesJvmEvidenceBesideItsResults(dumpsTheHeapWhenItRunsOut)
     keepsTemporaryFilesOnDisk()
+    findsBrowserDriversWithoutWaitingForTheNetwork()
     maxParallelForks = Runtime.getRuntime().availableProcessors()
     takesForksFromMemoryLeft(memoryEachForkNeeds, fewestForks)
     inputs.dir(root.layout.projectDirectory.dir("corpus"))

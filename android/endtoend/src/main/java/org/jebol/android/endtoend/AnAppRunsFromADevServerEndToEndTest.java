@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AnAppRunsFromADevServerEndToEndTest {
 
     private static final Duration PATIENCE = Duration.ofSeconds(30);
+    private static final Duration TO_START_IN_THE_BACKGROUND = Duration.ofSeconds(90);
     private static final String PROBLEM = "main.reb:does-not-load";
 
     private final StandInDevServer server = new StandInDevServer();
@@ -92,7 +93,8 @@ class AnAppRunsFromADevServerEndToEndTest {
 
         app.fireScheduledJob("sync");
 
-        app.waitForLineStarting("the fetched script ran", PATIENCE);
+        app.waitUntilProcessRuns(PATIENCE);
+        app.waitForLineStarting("the fetched script ran", TO_START_IN_THE_BACKGROUND);
         assertThat(app.printedAsErrors()).isEmpty();
     }
 

@@ -36,6 +36,10 @@ class EdgeCasesAnswerAsR3DoesTest {
         boolean protectsWordsLaterCasesUse() {
             return source.contains("protect");
         }
+
+        boolean endsLinesAsItsPlatformDoes() {
+            return source.contains("enline");
+        }
     }
 
     private static String answerTo(Interpreter interpreter, String source) {
@@ -81,6 +85,9 @@ class EdgeCasesAnswerAsR3DoesTest {
     }
 
     private static Interpreter chooseInterpreter(EdgeCase edge, Interpreter shared) {
+        if (edge.endsLinesAsItsPlatformDoes()) {
+            return AnInterpreter.writingLocalFilesForPosix();
+        }
         return edge.protectsWordsLaterCasesUse() ? AnInterpreter.create() : shared;
     }
 }
