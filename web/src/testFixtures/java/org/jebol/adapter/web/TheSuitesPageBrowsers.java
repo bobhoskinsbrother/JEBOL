@@ -17,6 +17,6 @@ public final class TheSuitesPageBrowsers implements ParameterResolver {
     @Override
     public PageBrowsers resolveParameter(ParameterContext parameter, ExtensionContext context) {
         return context.getRoot().getStore(BROWSERS)
-                .getOrComputeIfAbsent(PageBrowsers.class, absent -> new PageBrowsers(), PageBrowsers.class);
+                .getOrComputeIfAbsent(PageBrowsers.class, absent -> PageBrowsers.withDriversHere(), PageBrowsers.class);
     }
 }

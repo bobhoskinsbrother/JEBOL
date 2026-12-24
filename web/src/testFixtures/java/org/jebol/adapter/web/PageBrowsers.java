@@ -6,10 +6,12 @@ import org.openqa.selenium.SessionNotCreatedException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeDriverService;
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.firefox.FirefoxDriver;
 import org.openqa.selenium.firefox.FirefoxOptions;
 import org.openqa.selenium.firefox.FirefoxProfile;
+import org.openqa.selenium.firefox.GeckoDriverService;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -62,6 +64,12 @@ public final class PageBrowsers implements ExtensionContext.Store.CloseableResou
 
     private final Map<Configuration, AStartedBrowser> started = new LinkedHashMap<>();
 
+    static PageBrowsers withDriversHere() {
+        DriverAlreadyHere.fetchIfMissing("chrome", Optional.empty());
+        DriverAlreadyHere.fetchIfMissing("firefox", firefoxNamedByMachine());
+        return new PageBrowsers();
+    }
+
     synchronized AStartedBrowser browserFor(Configuration wanted) {
         AStartedBrowser known = started.get(wanted);
         if (known != null && known.isAlive()) {
@@ -94,7 +102,8 @@ public final class PageBrowsers implements ExtensionContext.Store.CloseableResou
             try (FileChannel lockFile = FileChannel.open(STARTING_LOCK, StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
                 FileLock held = lockFile.lock();
                 try {
-                    return wanted.isFirefox() ? openFirefox(wanted, downloads) : openChrome(wanted);
+                    Optional<DriverAlreadyHere> here = attempt == 1 ? findDriver(wanted) : Optional.empty();
+                    return wanted.isFirefox() ? openFirefox(wanted, downloads, here) : openChrome(wanted, here);
                 } finally {
                     held.release();
                 }
@@ -109,6 +118,11 @@ public final class PageBrowsers implements ExtensionContext.Store.CloseableResou
             }
         }
         throw refused;
+    }
+
+    private static Optional<DriverAlreadyHere> findDriver(Configuration wanted) {
+        return DriverAlreadyHere.find(wanted.browserName(),
+                wanted.isFirefox() ? firefoxNamedByMachine() : Optional.empty());
     }
 
     private void stopQuietly(AStartedBrowser browser) {
@@ -151,7 +165,7 @@ public final class PageBrowsers implements ExtensionContext.Store.CloseableResou
         }
     }
 
-    private WebDriver openChrome(Configuration wanted) {
+    private WebDriver openChrome(Configuration wanted, Optional<DriverAlreadyHere> here) {
         ChromeOptions asked = new ChromeOptions();
         asked.addArguments("--headless=new", "--no-sandbox", "--window-size=1000,700",
                 "--force-device-scale-factor=1", "--hide-scrollbars",
@@ -159,10 +173,15 @@ public final class PageBrowsers implements ExtensionContext.Store.CloseableResou
                 "--use-file-for-fake-video-capture=" + ChromesFakeCamera.writeBarsVideo());
         asked.setExperimentalOption("prefs", Map.of("download.prompt_for_download", false));
         speakBidi(asked, wanted);
-        return new ChromeDriver(asked);
+        ChromeDriverService.Builder service = new ChromeDriverService.Builder();
+        here.ifPresent(found -> {
+            asked.setBinary(found.browser());
+            service.usingDriverExecutable(found.driver());
+        });
+        return new ChromeDriver(service.build(), asked);
     }
 
-    private WebDriver openFirefox(Configuration wanted, Path downloads) {
+    private WebDriver openFirefox(Configuration wanted, Path downloads, Optional<DriverAlreadyHere> here) {
         FirefoxProfile profile = new FirefoxProfile();
         profile.setPreference("browser.download.folderList", 2);
         profile.setPreference("browser.download.dir", downloads.toString());
@@ -186,7 +205,12 @@ public final class PageBrowsers implements ExtensionContext.Store.CloseableResou
         asked.addArguments("-headless", "-width=1000", "-height=700");
         asked.setProfile(profile);
         speakBidi(asked, wanted);
-        return new FirefoxDriver(asked);
+        GeckoDriverService.Builder service = new GeckoDriverService.Builder();
+        here.ifPresent(found -> {
+            asked.setBinary(found.browser());
+            service.usingDriverExecutable(found.driver());
+        });
+        return new FirefoxDriver(service.build(), asked);
     }
 
     private static Optional<String> firefoxNamedByMachine() {

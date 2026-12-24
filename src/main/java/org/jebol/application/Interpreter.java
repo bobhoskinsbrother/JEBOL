@@ -160,7 +160,18 @@ public final class Interpreter implements AutoCloseable {
     }
 
     public ScriptOutcome run(String source) {
-        return concludeWithinBounds(() -> evaluate(source));
+        return concludeWithinBounds(() -> evaluate(source, Optional.empty()));
+    }
+
+    /**
+     * Runs a script whose text the host has read itself. A debugger knows its
+     * values by the file named here, as it does those of a file DO reads.
+     */
+    public ScriptOutcome runScript(String source, String file) {
+        Optional<SourceOrigin> origin = evaluator.isWatched()
+                ? Optional.of(new SourceOrigin(file, 1))
+                : Optional.empty();
+        return concludeWithinBounds(() -> evaluate(source, origin));
     }
 
     public Crossing.CrossedCopy receive(Crossing crossing) {
@@ -439,8 +450,8 @@ public final class Interpreter implements AutoCloseable {
         }
     }
 
-    private Outcome evaluate(String source) {
-        TranscodeResult read = evaluator.read(source);
+    private Outcome evaluate(String source, Optional<SourceOrigin> origin) {
+        TranscodeResult read = evaluator.read(source, origin);
         if (!read.succeeded()) {
             return new Outcome.Raised(read.error().orElseThrow());
         }

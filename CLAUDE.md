@@ -434,10 +434,11 @@ process rather than holding the run open at the end. Give a new class that
 takes most of a minute an `@Order` too; `test-history/` shows which those are.
 
 `endToEndTests` needs Chrome and Firefox installed, and Selenium fetches both
-browser drivers the first time it runs. After that it asks the internet about
-them once an hour, gives up on a slow network after thirty seconds and takes the
-driver it has (`SELENIUM_MANAGER_SETTINGS` in `buildSrc`): its own limit is five
-minutes, which outlasts a test's.
+browser drivers the first time it runs. After that `PageBrowsers` starts a
+browser with the driver that is here, without asking the internet. Selenium
+fetches one again only when there is none, which is seen to before the first
+test's time limit starts, or when the browser refuses it because it has been
+updated since.
 
 **Firefox must be Mozilla's own build, not the snap Ubuntu installs by
 default.** On Ubuntu `/usr/bin/firefox` is a shell script that launches the

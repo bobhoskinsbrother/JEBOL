@@ -45,6 +45,10 @@ public abstract class RunApp extends AppTask {
     public abstract Property<String> getPort();
 
     @Internal
+    @Option(option = "debug-port", description = "Let an editor on this machine debug the app through this port, 0 for any free one")
+    public abstract Property<String> getDebugPort();
+
+    @Internal
     @Option(option = "android", description = "Run the app on an Android phone or emulator, from the package packageAndroid makes")
     public abstract Property<Boolean> getAndroid();
 
@@ -88,6 +92,9 @@ public abstract class RunApp extends AppTask {
         if (getDevice().isPresent() && !onDevice) {
             throw new GradleException("--device names a phone for --android or a simulator for --ios, and neither was given");
         }
+        if (getDebugPort().isPresent() && (place == Platform.WEB || place == Platform.IOS)) {
+            throw new GradleException("--debug-port is for an app that runs here or on an Android phone");
+        }
         if (onDevice && getRelease().get()) {
             throw new GradleException("a release build takes no files from here, so "
                     + String.join("", places.keySet()) + " goes without jebol.release");
@@ -106,6 +113,9 @@ public abstract class RunApp extends AppTask {
                 jars.resolve(DEV_JAR).toString()));
         if (getPort().isPresent()) {
             arguments.addAll(List.of("--port", getPort().get()));
+        }
+        if (getDebugPort().isPresent()) {
+            arguments.addAll(List.of("--debug-port", getDebugPort().get()));
         }
         if (getDevice().isPresent()) {
             arguments.addAll(List.of("--device", getDevice().get()));

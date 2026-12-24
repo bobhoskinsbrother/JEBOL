@@ -95,6 +95,9 @@ public final class DevTools {
             say.accept("Putting the app on " + app.describe() + ".");
             app.install(made);
             server.allowPhonesPort(app.carryPort(server.port()));
+            if (command.debugPort().isPresent()) {
+                app.carryDebugger(command.debugPort().get(), command.namesOfFolder());
+            }
             announce(command, server.address(), say);
             app.open();
             app.runUntilClosed(say);

@@ -249,17 +249,25 @@ class TheDevCommandNamesAnAppTest {
     }
 
     @Test
-    @DisplayName("an app that does not run here is not debugged here")
+    @DisplayName("an app on an Android phone is debugged through a port of this machine")
+    void isDebuggedOnAPhone() throws IOException {
+        String made = writePackage();
+        write("app/main.reb", "Rebol []");
+        String app = directory.resolve("app").toString();
+
+        assertThat(read("--debug-port", "4711", "--android", made, app).debugPort()).contains(4711);
+    }
+
+    @Test
+    @DisplayName("an app that is only served, or runs in the browser itself or the simulator, is not debugged")
     void refusesToDebugWhatRunsElsewhere() throws IOException {
         String site = writeSite().toString();
-        String forAndroid = writePackage();
         String forTheSimulator = writeSimulatorApp();
         write("app/main.reb", "Rebol []");
         String app = directory.resolve("app").toString();
 
         assertThatThrownBy(() -> read("--debug-port", "0", "--serve", app)).hasMessage(DevCommand.USAGE);
         assertThatThrownBy(() -> read("--debug-port", "0", "--site", site, app)).hasMessage(DevCommand.USAGE);
-        assertThatThrownBy(() -> read("--debug-port", "0", "--android", forAndroid, app)).hasMessage(DevCommand.USAGE);
         assertThatThrownBy(() -> read("--debug-port", "0", "--ios", forTheSimulator, app)).hasMessage(DevCommand.USAGE);
     }
 

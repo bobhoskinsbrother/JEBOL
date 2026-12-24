@@ -53,8 +53,8 @@ interpreter of its own and no copy of anything.
 | The places | The core: the reader and `BlockStorage` | Each block knows its file and the line of each value. Kept only for a run that is debugged |
 | The watcher | The core: one interface, asked by the evaluator before each value and told of each call, result and error, where `Trace` is told now | Lets something outside the evaluator see a run and hold it. Nothing is there unless a debugger is |
 | The paused run | The core: what the watcher is handed | The open calls, each with its place and its words; sets a word; evaluates code in a call |
-| The debugger | The dev tools | Breakpoints by file and line, stepping by the number of open calls, and the decision to stop |
-| The adapter | The dev tools | The Debug Adapter Protocol, and nothing else. It is the only protocol JEBOL speaks |
+| The debugger | `debugger/`, carried by the dev tools and by an Android app's debug build | Breakpoints by file and line, stepping by the number of open calls, and the decision to stop |
+| The adapter | `debugger/` too | The Debug Adapter Protocol, and nothing else. It is the only protocol JEBOL speaks |
 | The session | The dev tools: `DevSession`, which hot reload has already | Outlives each run. A save starts a new interpreter, and the session gives it the same debugger, so breakpoints are kept |
 
 **Two threads.** The script runs on its own thread and the adapter on another.
@@ -111,25 +111,31 @@ Each ends with something that works, its rules in `spec/` and its tests.
 1. **IntelliJ's `xdebug_` tools against the stand-in,** over LSP4IJ, as DebugMCP
    was tried. It needs the LSP4IJ plugin in the owner's IntelliJ, and no later
    step waits for it.
-7. **On a phone.** The interpreter is there, so the debugger and the adapter must
-   be too: they go into the app's debug build, never a release build, and the
-   command on the computer carries the port over `adb` as hot reload does. Android
-   first. The iOS simulator and the browser cannot hold a thread the way the JVM
-   does, so how a run waits there is settled by a try before it is planned.
+7. **In the browser, the way a browser debugs JavaScript** (the owner, 2026-12-24). The
+   script's own thread answers the editor, and what the editor set up is kept outside
+   the page. The iOS simulator then needs nothing of its own but the wait.
 
-   Android, in order:
-   - `org.jebol.debug` and its `dap` package need the core alone, so they move out of
-     `dev/` into a project of their own, which `jebol-dev.jar` carries as now and an
-     app's debug build takes with `debugImplementation`.
-   - `--android --debug-port N` asks `adb forward` for a port on the phone and starts the
-     app with two more extras: that port, and the app's folder on this computer. The
-     activity reads them in a debug build only.
-   - The editor names files by their paths on this computer and the phone has the fetched
-     ones, so the phone's `SourceFiles` puts that folder in front of a name and takes it
-     off again. The text it reads is the text the phone runs.
-   - One debugger lives as long as the activity. A save starts the interpreter again in
-     place, and the new one is given the same debugger, so breakpoints stay.
-   - Tested as an editor would use it: the adapter's end-to-end conversation, over `adb`,
-     against the app on a device.
+   - **While a run is held,** its thread takes the editor's messages one at a time and
+     answers each, until one lets it go on. A page's script waits in the middle of a run
+     already, on a promise, each time it asks the page something (`WorkerRoundTrip`).
+   - **While it runs,** it stops every so often to take what has arrived, if an editor is
+     attached. A browser's engine interrupts the code for this; here the interpreter
+     looks between two values, or Pause and a new breakpoint would do nothing in a loop.
+   - **To try first:** a run on a page held at a value, a word read while it is held,
+     and let go on.
+   - **What has to change for it:** the adapter answers one message when it is given one,
+     besides reading them from a stream on a thread of its own, and a question asked by
+     the script's own thread is answered at once. TeaVM has no `CompletableFuture` and
+     no `LinkedBlockingQueue`, which `DebuggedRun` uses.
+   - **How the editor gets there:** `jebol-dev.jar` listens on this computer, as for
+     Android, and passes the messages on through the dev server the page is connected
+     to already.
+   - **A save ends the page's worker, and the debugger in it.** So `jebol-dev.jar`
+     remembers what the editor set up (its breakpoints, the errors to stop at) and tells
+     it to the page's next debugger, and the editor stays connected.
+   - **What a published site carries of it** is decided by the size it adds. It opens
+     nothing: a visitor can run any code in their own browser as it is.
+8. **In the iOS simulator.** The same, with the wait on the mailbox its runtime has
+   already.
 
 What was decided with the plan is decision 103.

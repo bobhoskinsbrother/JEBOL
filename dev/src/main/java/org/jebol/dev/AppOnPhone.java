@@ -17,16 +17,23 @@ final class AppOnPhone implements AutoCloseable {
     private static final String ANOTHER_KEY = "INSTALL_FAILED_UPDATE_INCOMPATIBLE";
     private static final String SERVER_MISSED = "no dev server is there, so this is the app that was installed";
     private static final String LOGCATS_OWN = "logcat: ";
+    private static final String DEBUG_FOLDERS_EXTRA = "debug-folders";
+    private static final String DEBUG_SOCKET = "localabstract:jebol-debug-";
+    private static final String DEBUGGER_LISTENS = "an editor can debug this app";
 
     private final DeviceTool adb;
     private final AttachedPhone phone;
     private final String identity;
     private OptionalInt portOnPhone = OptionalInt.empty();
     private int portHere;
+    private Optional<CarriedDebugger> debugger = Optional.empty();
     private boolean isStartOwed;
     private boolean hasRetried;
     private Optional<PhoneLog> log = Optional.empty();
     private volatile boolean isClosed;
+
+    private record CarriedDebugger(int portHere, List<String> folders) {
+    }
 
     AppOnPhone(DeviceTool adb, AttachedPhone phone, String identity) {
         this.adb = adb;
@@ -51,6 +58,20 @@ final class AppOnPhone implements AutoCloseable {
         int given = Integer.parseInt(ask("reverse", "tcp:0", "tcp:" + served).strip());
         portOnPhone = OptionalInt.of(given);
         return given;
+    }
+
+    synchronized void carryDebugger(int wanted, List<String> foldersHere) {
+        try {
+            int given = Integer.parseInt(forwardDebugger(wanted).strip());
+            debugger = Optional.of(new CarriedDebugger(given, foldersHere));
+        } catch (ToolRefused refused) {
+            throw new ToolRefused("port " + wanted + " cannot be carried to " + phone.describe() + ": "
+                    + refused.getMessage());
+        }
+    }
+
+    private String forwardDebugger(int port) {
+        return ask("forward", "tcp:" + port, DEBUG_SOCKET + identity);
     }
 
     synchronized void open() {
@@ -112,12 +133,21 @@ final class AppOnPhone implements AutoCloseable {
             if (line.startsWith(LOGCATS_OWN)) {
                 complaints.add(line);
             }
-            followed.hear(line).ifPresent(say.andThen(this::retryIfServerWasMissed));
+            followed.hear(line).ifPresent(printed -> {
+                say.accept(sayWhereToConnect(printed));
+                retryIfServerWasMissed(printed);
+            });
         });
         if (!complaints.isEmpty() && isAttached()) {
             throw new ToolRefused("the log of " + phone.describe() + " cannot be read: "
                     + String.join("\n", complaints));
         }
+    }
+
+    private synchronized String sayWhereToConnect(String printed) {
+        return debugger.filter(carried -> printed.equals(DEBUGGER_LISTENS))
+                .map(carried -> "Debugging at 127.0.0.1:" + carried.portHere() + ".")
+                .orElse(printed);
     }
 
     private boolean isAttached() {
@@ -149,6 +179,7 @@ final class AppOnPhone implements AutoCloseable {
         }
         try {
             ask("reverse", "tcp:" + portOnPhone.getAsInt(), "tcp:" + portHere);
+            debugger.ifPresent(carried -> forwardDebugger(carried.portHere()));
             if (isStartOwed) {
                 launch("--activity-clear-top", "--activity-single-top", "--ez", RESTART_EXTRA, "true");
                 isStartOwed = false;
@@ -165,12 +196,16 @@ final class AppOnPhone implements AutoCloseable {
     private synchronized void givePortBack() {
         portOnPhone.ifPresent(port -> succeeds("reverse", "--remove", "tcp:" + port));
         portOnPhone = OptionalInt.empty();
+        debugger.ifPresent(carried -> succeeds("forward", "--remove", "tcp:" + carried.portHere()));
+        debugger = Optional.empty();
     }
 
     private void launch(String... how) {
         List<String> command = new ArrayList<>(List.of("shell", "am", "start", "-a", "android.intent.action.MAIN",
                 "-c", "android.intent.category.LAUNCHER", "-n", identity + "/" + ACTIVITY,
                 "--ei", SERVER_EXTRA, Integer.toString(portOnPhone.orElseThrow())));
+        debugger.ifPresent(carried -> command.addAll(List.of("--es", DEBUG_FOLDERS_EXTRA,
+                quoteForShell(String.join("\n", carried.folders())))));
         command.addAll(List.of(how));
         ask(command.toArray(String[]::new));
     }

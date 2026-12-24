@@ -27,9 +27,10 @@ includeBuild("..") {
     dependencySubstitution {
         substitute(module("org.jebol:jebol")).using(project(":"))
         optionalParts.forEach { substitute(module("org.jebol.optional:$it")).using(project(":optional:$it")) }
+        substitute(module("org.jebol:debugger")).using(project(":debugger"))
         substitute(module("org.jebol:sqlite")).using(project(":extensions:sqlite"))
         substitute(module("org.jebol:test-targets")).using(project(":test-targets"))
     }
 }
 
-include("host", "runtime", "sqlite", "app", "endtoend")
+include("host", "runtime", "debugging", "sqlite", "app", "endtoend")

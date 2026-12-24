@@ -142,6 +142,18 @@ rule AFileIsOneFileHoweverItIsNamed {
         breakpoint.place.file = the_name_the_script_knows(path)
 }
 
+-- An app on a phone has its files under names of its own, `/main.reb` for the
+-- `main.reb` of its folder on this computer. The editor is shown the path the file
+-- has here, and what is read for a breakpoint is what the phone runs. A script that
+-- is not one of the app's files is shown with no path.
+rule AnAppOnAPhoneHasItsFilesNamedAsHere {
+    when: PlaceShown(session, file)
+    requires: is_on_phone(session)
+    requires: is_carried_by_the_app(file)
+
+    ensures: PathShown(session, path: in_the_apps_folder_here(file))
+}
+
 -- A breakpoint in a file that cannot be read is given back as not set, with the
 -- reason.
 rule ABreakpointInAFileThatIsNotThereIsNotSet {
@@ -243,6 +255,21 @@ rule ThePortIsForOneEditorOnThisMachine {
             ConnectionRefused(origin)
 }
 
+-- An app on a phone is debugged through a port of this machine too, which leads over
+-- the USB cable to the app. Only a debug build has a debugger in it, and it listens
+-- only when it was started from here with a port asked for. What it listens on has no
+-- address on any network, and another app on the phone that connects to it is turned
+-- away.
+rule AnotherAppOnThePhoneIsNotAnEditor {
+    when: ConnectionMadeOnPhone(user_of_other_end, is_another_connected)
+
+    ensures:
+        if user_of_other_end in the_users_adb_runs_as and not is_another_connected:
+            Session.created(transport: port, status: connected, is_evaluating: false)
+        else:
+            ConnectionRefused(user_of_other_end)
+}
+
 -- A page in a browser can send a request to a port on this machine. What it sends
 -- starts with the lines of HTTP, which are none of the protocol's, so the
 -- connection is closed without anything in it being read as a message.
@@ -269,6 +296,7 @@ surface TheEditor {
         SessionLeft(session, asks_to_end)
         StartedByEditor()
         ConnectionMade(origin, is_another_connected)
+        ConnectionMadeOnPhone(user_of_other_end, is_another_connected)
         MessageReceived(session, message)
 
     exposes:
@@ -283,4 +311,5 @@ surface TheDebuggedApp {
         ScriptPrinted(session, text)
         ScriptEnded(session, status)
         ValueShown(session, item)
+        PlaceShown(session, file)
 }

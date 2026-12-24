@@ -22,6 +22,9 @@ val androidPackagingTest = sourceSets.create("androidPackagingTest") {
 configurations.named("androidPackagingTestImplementation") {
     extendsFrom(configurations["functionalTestImplementation"])
 }
+dependencies {
+    "androidPackagingTestImplementation"(testFixtures(project(":debugger")))
+}
 configurations.named("androidPackagingTestRuntimeOnly") {
     extendsFrom(configurations["functionalTestRuntimeOnly"])
 }
@@ -107,7 +110,14 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
     }
     gradle.includedBuilds.firstOrNull { it.name == "android" }?.let { android ->
         dependsOn(android.task(":runtime:assembleRelease"), android.task(":host:assembleRelease"),
-            android.task(":sqlite:assembleRelease"))
+            android.task(":debugging:assembleRelease"), android.task(":sqlite:assembleRelease"))
+        from(android.projectDir.resolve("debugging/build/outputs/aar/debugging-release.aar")) {
+            into("runtime/android-debug")
+            rename { "jebol-android-debugging.aar" }
+        }
+        from(project(":debugger").tasks.named("jar")) {
+            into("runtime/android-debug")
+        }
         from(android.projectDir.resolve("sqlite/build/outputs/aar/sqlite-release.aar")) {
             into("runtime/extensions/sqlite/android")
             rename { "jebol-sqlite-android.aar" }

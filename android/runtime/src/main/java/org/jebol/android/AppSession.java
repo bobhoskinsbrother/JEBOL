@@ -48,18 +48,17 @@ public final class AppSession implements AutoCloseable {
     public static AppSession open(JebolView view, FilePort carriedApp, OutputPort output,
             Consumer<Boolean> backWanted, BooleanSupplier inFront) {
 
-        return open(view, carriedApp, output, backWanted, inFront, Optional.empty(), Optional.empty());
+        return open(view, carriedApp, output, backWanted, inFront, Optional.empty(), Optional.empty(), appBounds());
     }
 
     public static AppSession open(JebolView view, FilePort carriedApp, OutputPort output,
             Consumer<Boolean> backWanted, BooleanSupplier inFront, Optional<Path> rootsForThisLaunch,
-            Optional<ActivityRequests> requests) {
+            Optional<ActivityRequests> requests, Bounds bounds) {
 
         Context context = view.getContext().getApplicationContext();
         AndroidHost.emptyTemporaryFolder(context);
         BrowsedFiles.forgetAll(context);
         AndroidHistory history = new AndroidHistory(backWanted);
-        Bounds bounds = appBounds();
         HostPorts given = AndroidHost.appPorts(context, carriedApp, inFront, bounds, requests);
         HostPorts ports = rootsForThisLaunch
                 .map(roots -> given.withCertificateAuthority(JavaCertificateAuthority.trustingMachineAnd(roots)))

@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 
 final class DebuggedRun implements RunWatcher {
 
-    private static final Pattern EVALUATED_IN_MESSAGE = Pattern.compile("\\{([^{}]*)}");
+    private static final Pattern EVALUATED_IN_MESSAGE = Pattern.compile("\\{([^{}]*)\\}");
 
     private record Due(Optional<Stop.Reason> asked, Optional<Breakpoint> breakpoint, boolean endsStep) {
     }

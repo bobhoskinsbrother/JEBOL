@@ -55,4 +55,5 @@ android {
 
 dependencies {
     implementation(fileTree(jebolWork.resolve("runtime")) { include("*.jar", "*.aar") })
+    debugImplementation(fileTree(jebolWork.resolve("runtime-debug")) { include("*.jar", "*.aar") })
 }
