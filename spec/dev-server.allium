@@ -161,6 +161,15 @@ rule AFileTheAppWritesIsNotWatched {
     ensures: asking_for_it_again_in_this_run_does_not_watch_it(server, path)
 }
 
+-- Linux lets one person have so many watches and no more, and an editor with a
+-- large project open can hold them all. The app still runs and still reloads:
+-- the files are looked at instead of listened to.
+rule AFolderThatCannotBeWatchedIsLookedAt {
+    when: the_system_refuses_to_watch(server, folder)
+
+    ensures: every_file_asked_for_is_compared_with_its_checksum_each_second(server)
+}
+
 ------------------------------------------------------------
 -- The command
 ------------------------------------------------------------

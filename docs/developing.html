@@ -127,7 +127,7 @@ java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
 
 <p>An app that stops at an error, or ends without showing a window, is started again by the next save. Closing the app's last window ends the session, and so does Ctrl-C.</p>
 
-<p>On Linux and Windows a save is noticed at once. On a Mac it takes about two seconds.</p>
+<p>On Linux and Windows a save is noticed at once. On a Mac it takes about two seconds. Linux limits how many folders one person's programs can watch, and an editor with a large project open can use them all: a save is then noticed within about a second.</p>
 
 <p>A run waiting for <code>call/wait</code> ends when that program does, so a save has to wait for it too.</p>
 
