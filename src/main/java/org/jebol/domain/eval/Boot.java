@@ -69,6 +69,11 @@ public final class Boot {
         return ports;
     }
 
+    public void connectTracing(Evaluator evaluator) {
+        evaluator.tracing().writeTo(evaluator::findOutput);
+        evaluator.tracing().readFunctionWordsWith(bootDeclarations::listFunctionWords);
+    }
+
     public Construction construction() {
         return withoutEvaluating;
     }

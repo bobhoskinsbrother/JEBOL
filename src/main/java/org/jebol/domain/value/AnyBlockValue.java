@@ -151,12 +151,12 @@ public abstract sealed class AnyBlockValue implements RebolSeries, CopiesItsCell
                         : wrap(List.of(from));
             }
             if (from instanceof StringValue text) {
-                return readSourceToNoughtByte(text.text(), Optional.empty(), maker);
+                return readSourceToNoughtByte(text.text(), SourceOrigin.findFor(text), maker);
             }
             if (from instanceof BinaryValue octets) {
                 return readSourceToNoughtByte(
                         octets.copyUpToFirstZero().decodeStrictlyJoiningSurrogatePairs(),
-                        octets.storage().originAt(octets.index()), maker);
+                        SourceOrigin.findFor(octets), maker);
             }
             if (from instanceof PairValue) {
                 return wrap(List.of());

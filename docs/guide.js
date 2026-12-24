@@ -13,6 +13,10 @@ const guidePages = [
     ['device.html', 'Device services'],
     ['access.html', 'What a script can access'],
     ['developing.html', 'Reloading as you write'],
+    ['debugging.html', 'Debugging'],
+    ['debugging-in-intellij.html', 'Debugging in IntelliJ'],
+    ['debugging-in-vscode.html', 'Debugging in VS Code'],
+    ['debugging-with-an-llm.html', 'Debugging with an LLM'],
     ['apps.html', 'Packaging an app']
   ]],
   ['In Java', [

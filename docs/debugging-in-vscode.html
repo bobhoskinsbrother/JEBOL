@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debugging in VS Code</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="index.html">JEBOL</a>
+  <a href="index.html">Guide</a>
+  <a href="https://github.com/bobhoskinsbrother/JEBOL">GitHub</a>
+</header>
+
+<div class="layout">
+
+<nav class="pages"></nav>
+
+<main>
+
+<h1>Debugging in VS Code</h1>
+
+<h2 id="set-up">Setting up</h2>
+
+<p>Install JEBOL's extension, which is in the <code>editors/</code> folder of JEBOL. It has the debugger and the colours for REBOL files:</p>
+
+<pre class="language-bash">code --install-extension jebol-3.22.5/editors/jebol-vscode-3.22.5.vsix</pre>
+
+<p>Then say where <code>jebol-dev.jar</code> is, in VS Code's settings:</p>
+
+<pre class="language-json">"jebol.devTools": "/home/me/jebol-3.22.5/lib/jebol-dev-3.22.5.jar"</pre>
+
+<p>If the <code>java</code> on your path is older than Java 25, set <code>jebol.java</code> to the full path of one that is not.</p>
+
+<h2 id="script">Debugging a script</h2>
+
+<p>Click beside a line to set a breakpoint, and press F5.</p>
+
+<p>For anything more, choose <strong>create a launch.json file</strong> in the Run and Debug view, or add to the one you have:</p>
+
+<pre class="language-json">{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug the app",
+      "type": "jebol",
+      "request": "launch",
+      "program": "${workspaceFolder}",
+      "cwd": "${workspaceFolder}",
+      "args": ["one", "two"],
+      "switches": ["--screen=window"],
+      "stopOnEntry": true
+    }
+  ]
+}</pre>
+
+<table>
+<tr><td><code>program</code></td><td>the script, or the app's folder</td></tr>
+<tr><td><code>cwd</code></td><td>the folder it starts in</td></tr>
+<tr><td><code>args</code></td><td>what it finds in <code>system/options/args</code></td></tr>
+<tr><td><code>switches</code></td><td>any of <a href="running.html#switches">jebol's switches</a></td></tr>
+<tr><td><code>stopOnEntry</code></td><td>stops at the first line</td></tr>
+</table>
+
+<h2 id="attach">Connecting to a running app</h2>
+
+<p>Start the app <a href="debugging.html#ways">with a port</a>, and give the same port here:</p>
+
+<pre class="language-json">{
+  "name": "Debug an app that is running",
+  "type": "jebol",
+  "request": "attach",
+  "port": 4711
+}</pre>
+
+</main>
+
+<aside class="toc"></aside>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>

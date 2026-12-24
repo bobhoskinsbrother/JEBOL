@@ -187,6 +187,11 @@ public final class PickedFiles implements FilePort {
     }
 
     @Override
+    public String sourceAddressFor(String path) {
+        return files.sourceAddressFor(path);
+    }
+
+    @Override
     public Optional<FileInformation> describe(String path) {
         return files.describe(path);
     }

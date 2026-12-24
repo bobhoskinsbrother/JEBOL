@@ -1,5 +1,6 @@
 package org.jebol.adapter.host;
 
+import org.jebol.adapter.host.TerminalLending.StreamsInstead;
 import org.jebol.domain.host.MachinePort;
 import org.jebol.domain.host.ProcessPort;
 
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 public final class JavaProcess implements ProcessPort {
@@ -73,10 +75,23 @@ public final class JavaProcess implements ProcessPort {
         Thread feeding = DaemonThreads.start("jebol-feeding-a-program",
                 () -> writeBytesAndCloseStdin(program, child));
         if (!program.isWaitedFor()) {
+            showWhileItRuns(program, child);
             return new ProgramResult(child.pid(), Optional.empty(),
                     Optional.empty(), Optional.empty(), Optional.empty());
         }
         return waitFor(program, child, feeding);
+    }
+
+    private void showWhileItRuns(Program program, Process child) {
+        findStreamInstead(program.standardOutput(), StreamsInstead::output).ifPresent(shown ->
+                DaemonThreads.start("jebol-showing-a-program", () -> shown.show(child.getInputStream())));
+        findStreamInstead(program.standardError(), StreamsInstead::errors).ifPresent(shown ->
+                DaemonThreads.start("jebol-showing-a-program", () -> shown.show(child.getErrorStream())));
+    }
+
+    private Optional<ShownOutput> findStreamInstead(ProgramOutput route,
+                                                    Function<StreamsInstead, ShownOutput> choose) {
+        return route == ProgramOutput.HOSTS_OWN ? lending.streamsInstead().map(choose) : Optional.empty();
     }
 
     private String parseException(IOException exception) {
@@ -87,14 +102,15 @@ public final class JavaProcess implements ProcessPort {
     private ProgramResult waitFor(Program program, Process child, Thread feeding) {
         AtomicReference<byte[]> errors = new AtomicReference<>();
         Thread draining = DaemonThreads.start("jebol-draining-a-program", () -> errors.set(
-                capture(child.getErrorStream(), program.standardError())
+                drain(child.getErrorStream(), program.standardError(), StreamsInstead::errors)
                         .orElse(null)));
-        Optional<byte[]> output = capture(
-                child.getInputStream(), program.standardOutput());
+        Optional<byte[]> output = drain(
+                child.getInputStream(), program.standardOutput(), StreamsInstead::output);
         try {
             int exitCode = child.waitFor();
             feeding.join();
             draining.join();
+            awaitShown();
             return new ProgramResult(child.pid(), Optional.of(exitCode),
                     output, Optional.ofNullable(errors.get()), Optional.empty());
         } catch (InterruptedException stopped) {
@@ -105,13 +121,20 @@ public final class JavaProcess implements ProcessPort {
         }
     }
 
+    private void awaitShown() throws InterruptedException {
+        Optional<StreamsInstead> instead = lending.streamsInstead();
+        if (instead.isPresent()) {
+            instead.get().awaitShown();
+        }
+    }
+
     private ProcessBuilder buildProcess(Program program) {
         ProcessBuilder builder = new ProcessBuilder(asShellCommand(program.command(), program.isReadByShell()));
         builder.redirectInput(chooseInput(program));
         builder.redirectOutput(chooseOutput(
-                program.standardOutput(), program.outputFile()));
+                program.standardOutput(), program.outputFile(), StreamsInstead::output));
         builder.redirectError(chooseOutput(
-                program.standardError(), program.errorFile()));
+                program.standardError(), program.errorFile(), StreamsInstead::errors));
         putAllProgramEnvironment(builder, program);
         startInWorkingDirectory(builder, program);
         return builder;
@@ -134,16 +157,20 @@ public final class JavaProcess implements ProcessPort {
 
     private ProcessBuilder.Redirect chooseInput(Program program) {
         return switch (program.standardInput()) {
-            case HOSTS_OWN -> ProcessBuilder.Redirect.INHERIT;
+            case HOSTS_OWN -> lending.streamsInstead().isPresent()
+                    ? ProcessBuilder.Redirect.PIPE
+                    : ProcessBuilder.Redirect.INHERIT;
             case FILE_CONTENTS -> ProcessBuilder.Redirect.from(
                     new File(program.inputFile().orElseThrow()));
             case SUPPLIED_BYTES, NOTHING_AT_ALL -> ProcessBuilder.Redirect.PIPE;
         };
     }
 
-    private ProcessBuilder.Redirect chooseOutput(ProgramOutput route, Optional<String> file) {
+    private ProcessBuilder.Redirect chooseOutput(ProgramOutput route, Optional<String> file,
+                                                 Function<StreamsInstead, ShownOutput> choose) {
         return switch (route) {
-            case HOSTS_OWN -> ProcessBuilder.Redirect.INHERIT;
+            case HOSTS_OWN -> lending.streamsInstead().map(choose).map(ShownOutput::redirect)
+                    .orElse(ProcessBuilder.Redirect.INHERIT);
             case INTO_FILE -> ProcessBuilder.Redirect.to(
                     new File(file.orElseThrow()));
             case DISCARDED -> ProcessBuilder.Redirect.DISCARD;
@@ -152,8 +179,8 @@ public final class JavaProcess implements ProcessPort {
     }
 
     private void writeBytesAndCloseStdin(Program program, Process child) {
-        if (program.standardInput() != ProgramInput.SUPPLIED_BYTES
-                && program.standardInput() != ProgramInput.NOTHING_AT_ALL) {
+        if (program.standardInput() == ProgramInput.FILE_CONTENTS
+                || program.standardInput() == ProgramInput.HOSTS_OWN && lending.streamsInstead().isEmpty()) {
             return;
         }
         try (OutputStream stdin = child.getOutputStream()) {
@@ -164,8 +191,10 @@ public final class JavaProcess implements ProcessPort {
         }
     }
 
-    private Optional<byte[]> capture(InputStream input, ProgramOutput output) {
+    private Optional<byte[]> drain(InputStream input, ProgramOutput output,
+                                   Function<StreamsInstead, ShownOutput> choose) {
         if (output != ProgramOutput.CAPTURED) {
+            findStreamInstead(output, choose).ifPresent(shown -> shown.show(input));
             return Optional.empty();
         }
         try (input) {

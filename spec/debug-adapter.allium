@@ -1,0 +1,286 @@
+-- allium: 3
+--
+-- JEBOL: what an editor or an LLM asks a debugged script through.
+--
+-- Scope: the Debug Adapter Protocol as JEBOL speaks it. How a script is started
+-- under a debugger or a debugger is attached to one that runs, how the files an
+-- editor names are matched to those the script runs, where printed text goes, and
+-- who may connect.
+--
+-- The protocol's own messages are not repeated here. They are at
+-- https://microsoft.github.io/debug-adapter-protocol/specification.
+--
+-- Excluded:
+--   - What stops a run, what a step is and what can be asked of a stopped run,
+--     which are in spec/debug.allium.
+--   - Starting an app again when a file is saved, which is in
+--     spec/dev-server.allium.
+
+use "./debug.allium" as debug
+
+------------------------------------------------------------
+-- Enumerations
+------------------------------------------------------------
+
+-- Standard streams: the editor starts JEBOL and talks to it over its standard
+-- input and output. Port: JEBOL is running already and listens.
+enum Transport { standard_streams | port }
+
+enum EvaluatedFor { console | watch | hover }
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+entity Session {
+    transport: Transport
+    status: connected | ready | ended
+
+    transitions status {
+        connected -> ready
+        connected -> ended
+        ready -> ended
+        terminal: ended
+    }
+
+    run: debug/DebuggedRun?
+    is_evaluating: Boolean
+}
+
+------------------------------------------------------------
+-- Starting and attaching
+------------------------------------------------------------
+
+-- Over the standard streams the editor says which script to run, in which folder,
+-- with which arguments and with which of JEBOL's switches. The script starts when
+-- the editor has sent its breakpoints, so one on the first line is met. Asked to
+-- stop on entry, it stops at its first value.
+rule ALaunchedScriptStartsWhenTheEditorIsReady {
+    when: EditorIsReady(session, script)
+    requires: session.status = connected
+    requires: session.transport = standard_streams
+    requires: is_there(script)
+
+    ensures:
+        session.status = ready
+        ScriptStarted(session, script)
+}
+
+-- A script or folder that is not there is refused when it is asked for, and
+-- nothing is run.
+rule AScriptThatIsNotThereIsRefused {
+    when: LaunchAsked(session, script)
+    requires: not is_there(script)
+
+    ensures: RequestRefused(session)
+}
+
+-- Over a port the app runs already, whether anyone is connected or not. Nothing
+-- stops it until the editor has sent its breakpoints.
+rule AttachingLeavesTheAppRunning {
+    when: EditorIsReady(session, script)
+    requires: session.status = connected
+    requires: session.transport = port
+
+    ensures: session.status = ready
+}
+
+-- A script started by the editor ends the session when it ends, and the editor is
+-- told what it ended with.
+rule ALaunchedScriptEndsTheSession {
+    when: ScriptEnded(session, status)
+    requires: session.transport = standard_streams
+
+    ensures: EditorToldOfEnd(session, status)
+}
+
+------------------------------------------------------------
+-- Ending
+------------------------------------------------------------
+
+-- An editor that lets go of the port, or whose connection is lost, leaves the app
+-- running as if it had never been there. It can ask for the app to be ended.
+rule LettingGoOfThePortLeavesTheAppRunning {
+    when: SessionLeft(session, asks_to_end)
+    requires: session.status = ready
+    requires: session.transport = port
+
+    ensures:
+        session.status = ended
+        if asks_to_end:
+            AppEnded(session)
+        else:
+            debug/DebuggerLetGo(session.run)
+}
+
+-- A script the editor started ends with its session, however the session ends.
+rule AStartedScriptEndsWithItsSession {
+    when: SessionLeft(session, asks_to_end)
+    requires: session.status = ready
+    requires: session.transport = standard_streams
+
+    ensures:
+        session.status = ended
+        AppEnded(session)
+}
+
+------------------------------------------------------------
+-- Files
+------------------------------------------------------------
+
+-- An editor names a file by its full path. The dev tools serve the app's folder,
+-- so the script knows its own files by url, and a file elsewhere on this machine
+-- by its path. A file is the same one whichever it is known by, and whether or not
+-- it is reached through a link.
+--
+-- A file is shown to the editor by the path the app's folder was given by, so that
+-- it opens the file the editor has open.
+rule AFileIsOneFileHoweverItIsNamed {
+    when: BreakpointsSet(session, path, breakpoints)
+
+    ensures: for breakpoint in breakpoints:
+        breakpoint.place.file = the_name_the_script_knows(path)
+}
+
+-- A breakpoint in a file that cannot be read is given back as not set, with the
+-- reason.
+rule ABreakpointInAFileThatIsNotThereIsNotSet {
+    when: BreakpointsSet(session, path, breakpoints)
+    requires: not is_there(path)
+
+    ensures: for breakpoint in breakpoints:
+        BreakpointNotSet(session, breakpoint)
+}
+
+------------------------------------------------------------
+-- What the script prints and reads
+------------------------------------------------------------
+
+-- The standard streams belong to the protocol, so what the script prints goes to
+-- the editor as output, with errors told apart, and so does what a program it
+-- starts with CALL prints. INPUT and ASK are at the end of their input, and so is a
+-- program that CALL starts. A script that asks for typing is debugged over a port.
+--
+-- What a program printed has reached the editor when CALL/WAIT returns. A program
+-- that a shell leaves running is not waited for: it runs on, and what it prints is
+-- shown until the session ends. On Windows CALL/WAIT waits for that one too.
+rule WhatAScriptPrintsGoesToTheEditor {
+    when: ScriptPrinted(session, text)
+    requires: session.transport = standard_streams
+
+    ensures: OutputShown(session, text)
+}
+
+-- Over a port the app keeps its terminal, and only what the debugger itself says
+-- goes to the editor: a breakpoint's message, and a condition that failed.
+rule OverAPortTheAppKeepsItsTerminal {
+    when: ScriptPrinted(session, text)
+    requires: session.transport = port
+
+    ensures: PrintedToTerminal(text)
+}
+
+------------------------------------------------------------
+-- Values
+------------------------------------------------------------
+
+-- A value is written as MOLD writes it, on one line and cut short where it is long.
+-- One with something in it can be opened: a block by position, a map by key, an
+-- object, error, module or port by field. What is opened can be set too, by the
+-- same rules as a path in the script.
+rule AValueIsWrittenShortAndCanBeOpened {
+    when: ValueShown(session, item)
+
+    ensures: ValueWritten(session, text: the_mold_cut_short(item), can_be_opened: has_parts(item))
+}
+
+-- Pointing at a name shows what it holds and runs nothing, so pointing at the name
+-- of a function does not call it. Anything but a word, or a path of words and
+-- numbers, is refused.
+rule PointingAtANameRunsNothing {
+    when: EvaluationAsked(session, source, evaluated_for)
+    requires: evaluated_for = hover
+
+    ensures:
+        if is_a_plain_name(source):
+            ValueShown(session, what_it_holds(session, source))
+        else:
+            RequestRefused(session)
+}
+
+-- An evaluation that does not end is stopped by asking the script to go on, to
+-- step or to pause. The script itself is not stopped by that.
+rule AnEvaluationCanBeStopped {
+    when: GoingOnOrPauseAsked(session)
+    requires: session.is_evaluating
+
+    ensures:
+        session.is_evaluating = false
+        EvaluationHalted(session)
+}
+
+------------------------------------------------------------
+-- Who may connect
+------------------------------------------------------------
+
+-- An editor that starts JEBOL with --debug has the session of its standard streams.
+rule TheEditorThatStartsJebolHasItsStreams {
+    when: StartedByEditor()
+
+    ensures: Session.created(transport: standard_streams, status: connected, is_evaluating: false)
+}
+
+-- Whoever connects can run code as the person who started JEBOL. The port is off
+-- unless asked for, and only this machine can reach it. One editor is served at a
+-- time, and another is turned away.
+rule ThePortIsForOneEditorOnThisMachine {
+    when: ConnectionMade(origin, is_another_connected)
+
+    ensures:
+        if origin = this_machine and not is_another_connected:
+            Session.created(transport: port, status: connected, is_evaluating: false)
+        else:
+            ConnectionRefused(origin)
+}
+
+-- A page in a browser can send a request to a port on this machine. What it sends
+-- starts with the lines of HTTP, which are none of the protocol's, so the
+-- connection is closed without anything in it being read as a message.
+rule AWebPageIsNotAnEditor {
+    when: MessageReceived(session, message)
+    requires: not is_headed_by_its_length_alone(message)
+
+    ensures: session.status = ended
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+surface TheEditor {
+    facing session: Session
+
+    provides:
+        LaunchAsked(session, script)
+        EditorIsReady(session, script)
+        BreakpointsSet(session, path, breakpoints)
+        EvaluationAsked(session, source, evaluated_for)
+        GoingOnOrPauseAsked(session)
+        SessionLeft(session, asks_to_end)
+        StartedByEditor()
+        ConnectionMade(origin, is_another_connected)
+        MessageReceived(session, message)
+
+    exposes:
+        Transport
+        EvaluatedFor
+}
+
+surface TheDebuggedApp {
+    facing session: Session
+
+    provides:
+        ScriptPrinted(session, text)
+        ScriptEnded(session, status)
+        ValueShown(session, item)
+}

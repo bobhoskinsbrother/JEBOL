@@ -9,7 +9,11 @@ import org.jebol.application.ScriptOutcome;
 import org.jebol.domain.host.HostService;
 import org.jebol.domain.host.OutputPort;
 import org.jebol.domain.value.ErrorValue;
+import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.Molder;
+import org.jebol.domain.value.StringValue;
+import org.jebol.domain.value.Value;
+import org.jebol.domain.value.WordValue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -196,6 +200,32 @@ class AWatchedRunIsHeldAndLookedIntoTest {
     }
 
     @Test
+    @DisplayName("a file read as text and run from that has its own lines, and one that was changed first has none")
+    void aFileReadAsTextHasItsOwnLines() {
+        write("more.reb", """
+                a: "é"
+                REBOL []
+
+                b: 1
+                """);
+        runMain("""
+                REBOL []
+                do read/string %more.reb
+                do to binary! read/string %more.reb
+                do/next read/string %more.reb 'rest
+                do load/all read/string %more.reb
+                do append read/string %more.reb "c: 2"
+                """);
+
+        assertThat(watcher.linesReached).containsExactly(
+                "main.reb:2/0", "more.reb:1/0", "more.reb:2/0", "more.reb:4/0",
+                "main.reb:3/0", "more.reb:4/0",
+                "main.reb:4/0", "more.reb:1/0",
+                "main.reb:5/0", "more.reb:1/0", "more.reb:2/0", "more.reb:4/0",
+                "main.reb:6/0");
+    }
+
+    @Test
     @DisplayName("a function copied, bound or put in an object keeps the lines it was written on")
     void aCopiedBodyKeepsItsLines() {
         runMain("""
@@ -304,8 +334,8 @@ class AWatchedRunIsHeldAndLookedIntoTest {
         List<String> words = new ArrayList<>();
         List<String> scripts = new ArrayList<>();
         watcher.holdAt(6, run -> {
-            words.addAll(described(run.calls().get(0).words()));
-            scripts.addAll(described(run.calls().get(0).scriptWords()));
+            words.addAll(described(run.calls().get(0).words(WordScope.CALL)));
+            scripts.addAll(described(run.calls().get(0).words(WordScope.SCRIPT)));
         });
 
         runMain("""
@@ -330,7 +360,7 @@ class AWatchedRunIsHeldAndLookedIntoTest {
     void eachCallHasItsOwnWords() {
         List<String> words = new ArrayList<>();
         watcher.holdAt(4, run -> run.calls().forEach(call -> {
-            words.addAll(described(call.words()));
+            words.addAll(described(call.words(WordScope.CALL)));
             words.add(answerTo(call.evaluate("n * 10")));
         }));
 
@@ -449,10 +479,11 @@ class AWatchedRunIsHeldAndLookedIntoTest {
         List<String> answers = new ArrayList<>();
         watcher.holdAt(5, run -> {
             PausedCall call = run.calls().get(0);
-            answers.add(answerTo(call.set("n", "2 * 21")));
-            answers.add(answerTo(call.set("kept", "1")));
-            answers.add(answerTo(call.set("n", "1 / 0")));
-            answers.add(answerTo(call.set("no-such-word", "1")));
+            answers.add(answerTo(call.set(WordScope.CALL, "n", "2 * 21")));
+            answers.add(answerTo(call.set(WordScope.SCRIPT, "kept", "1")));
+            answers.add(answerTo(call.set(WordScope.CALL, "n", "1 / 0")));
+            answers.add(answerTo(call.set(WordScope.CALL, "n", "")));
+            answers.add(answerTo(call.set(WordScope.CALL, "kept", "1")));
         });
 
         ScriptOutcome outcome = runMain("""
@@ -465,8 +496,97 @@ class AWatchedRunIsHeldAndLookedIntoTest {
                 f 1
                 """);
 
-        assertThat(answers).containsExactly("42", "error locked-word", "error zero-divide", "error no-value");
+        assertThat(answers).containsExactly("42", "error locked-word", "error zero-divide", "error need-value",
+                "error no-value");
         assertThat(Molder.mold(outcome.value())).isEqualTo("[42 5]");
+    }
+
+    @Test
+    @DisplayName("a word of the same name in the call, its object and the script is listed and set in each")
+    void aNameInEachScopeIsToldApart() {
+        List<String> seen = new ArrayList<>();
+        watcher.holdAt(6, run -> {
+            PausedCall call = run.calls().get(0);
+            for (WordScope scope : WordScope.values()) {
+                described(call.words(scope)).stream().filter(word -> word.startsWith("n=")).forEach(seen::add);
+                call.set(scope, "n", "n + 1 * 10");
+            }
+            seen.add(answerTo(call.evaluate("n")));
+        });
+
+        ScriptOutcome outcome = runMain("""
+                REBOL []
+                n: 1
+                holder: make object! [
+                    n: 2
+                    f: func [n] [
+                        reduce [n self/n]
+                    ]
+                    g: does [n]
+                ]
+                append holder/f 3 n
+                """);
+
+        assertThat(seen).containsExactly("n=3", "n=2", "n=1", "40");
+        assertThat(Molder.mold(outcome.value())).isEqualTo("[40 410 410]");
+    }
+
+    @Test
+    @DisplayName("of two loops with the same word, the inner one's is listed and set")
+    void theInnerLoopsWordIsTheOneListed() {
+        List<String> words = new ArrayList<>();
+        watcher.holdAt(4, run -> {
+            words.addAll(described(run.calls().get(0).words(WordScope.CALL)));
+            words.add(answerTo(run.calls().get(0).set(WordScope.CALL, "i", "7")));
+        });
+
+        ScriptOutcome outcome = runMain("""
+                REBOL []
+                foreach i [1] [
+                    foreach i [2] [
+                        found: i
+                    ]
+                    reduce [i found]
+                ]
+                """);
+
+        assertThat(words).containsExactly("i=2", "7");
+        assertThat(Molder.mold(outcome.value())).isEqualTo("[1 7]");
+    }
+
+    @Test
+    @DisplayName("a part of a value is set as a path in the script would set it")
+    void aPartIsSetAsAPathWould() {
+        List<String> answers = new ArrayList<>();
+        watcher.holdAt(8, run -> {
+            PausedCall call = run.calls().get(0);
+            answers.add(answerTo(call.setPart(valueOf(call, "list"), IntegerValue.of(2), "add 20 2")));
+            answers.add(answerTo(call.setPart(valueOf(call, "table"), StringValue.of("one"), "11")));
+            answers.add(answerTo(call.setPart(valueOf(call, "table"), WordValue.of("two"), "22")));
+            answers.add(answerTo(call.setPart(valueOf(call, "person"), WordValue.of("name"), "'ann")));
+            answers.add(answerTo(call.setPart(valueOf(call, "locked"), IntegerValue.of(1), "0")));
+            answers.add(answerTo(call.setPart(valueOf(call, "list"), IntegerValue.of(9), "0")));
+            answers.add(answerTo(call.setPart(valueOf(call, "list"), IntegerValue.of(1), "1 / 0")));
+        });
+
+        ScriptOutcome outcome = runMain("""
+                REBOL []
+                list: [1 2 3]
+                table: make map! ["one" 1 two 2]
+                person: make object! [name: 'bob]
+                locked: [1]
+                protect locked
+
+                reduce [list table/("one") table/two person/name locked]
+                """);
+
+        assertThat(answers).containsExactly(
+                "22", "11", "22", "ann", "error protected", "error invalid-path", "error zero-divide");
+        assertThat(Molder.mold(outcome.value())).isEqualTo("[[1 22 3] 11 22 ann [1]]");
+    }
+
+    private static Value valueOf(PausedCall call, String word) {
+        return ((Evaluation.Gave) call.evaluate(word)).value();
     }
 
     @Test
@@ -476,7 +596,7 @@ class AWatchedRunIsHeldAndLookedIntoTest {
         watcher.holdAtErrors(run -> {
             seen.add(run.error().orElseThrow().errorId());
             seen.addAll(namesAndPlaces(run));
-            seen.addAll(described(run.calls().get(0).words()));
+            seen.addAll(described(run.calls().get(0).words(WordScope.CALL)));
         });
 
         ScriptOutcome outcome = runMain("""
@@ -603,6 +723,68 @@ class AWatchedRunIsHeldAndLookedIntoTest {
 
         assertThat(counted).containsExactly("6 listed");
         assertThat(watcher.linesReached).contains("main.reb:3/5");
+    }
+
+    private String traceOf(int call, String... evaluated) {
+        StringBuilder shown = new StringBuilder();
+        interpreter = Interpreter.createOn(
+                AnInterpreter.standardPorts().withFiles(FileSystemPort.rootFileSystem(folder)),
+                shown::append,
+                AnInterpreter.stretchForThePlatform(Bounds.standard())
+                        .grant(HostService.FILES).grant(HostService.WORKING_DIRECTORY));
+        interpreter.watchWith(watcher);
+        watcher.holdAt(4, run -> {
+            for (String source : evaluated) {
+                run.calls().get(call).evaluate(source);
+            }
+        });
+        runMain("""
+                REBOL []
+                f: func [n] [
+                    n + 1
+                    n * 2
+                ]
+                a: f 3
+                a
+                """);
+        int endOfBanner = shown.indexOf("\n") + 1;
+        return shown.substring(endOfBanner);
+    }
+
+    @Test
+    @DisplayName("TRACE turned on while the run is held shows the script from the call it was asked in")
+    void traceIsTurnedOnInTheCallAskedIn() {
+        assertThat(traceOf(0, "trace on")).isEqualTo("""
+                 4: n : 3
+                 5: * : op! [value1 value2]
+                 6: 2
+                   --> *
+                   <-- * == 6
+                <-- f == 6
+                """);
+        assertThat(traceOf(1, "trace on")).isEqualTo("""
+                    4: n : 3
+                    5: * : op! [value1 value2]
+                    6: 2
+                      --> *
+                      <-- * == 6
+                   <-- f == 6
+                 9: a : 6
+                <-- catch == 6
+                """);
+        assertThat(traceOf(1, "trace 1")).isEqualTo("""
+                 9: a : 6
+                <-- catch == 6
+                """);
+    }
+
+    @Test
+    @DisplayName("what is evaluated while the run is held is not traced, and leaves tracing as it was")
+    void whatIsEvaluatedIsNotTraced() {
+        String traced = traceOf(0, "trace on");
+
+        assertThat(traceOf(0, "trace on", "f 1", "n")).isEqualTo(traced);
+        assertThat(traceOf(0, "trace on", "f 1", "trace off")).isEmpty();
     }
 
     @Test

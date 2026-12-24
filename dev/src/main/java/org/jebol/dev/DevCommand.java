@@ -13,8 +13,11 @@ import java.util.Optional;
 import java.util.Set;
 
 record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, Optional<Path> androidPackage,
-                  Optional<Path> simulatorApp, Optional<String> device, JebolCommandLine forJebol) {
+                  Optional<Path> simulatorApp, Optional<String> device, Optional<Integer> debugPort,
+                  JebolCommandLine forJebol) {
 
+    static final String STARTED_BY_EDITOR = "--debug";
+    static final String DEBUG_PORT_SWITCH = "--debug-port";
     static final String PORT_SWITCH = "--port";
     static final String SERVE_SWITCH = "--serve";
     static final String SITE_SWITCH = "--site";
@@ -23,11 +26,15 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     static final String DEVICE_SWITCH = "--device";
     static final String USAGE = """
             usage: java -jar jebol-dev.jar [--port number] [--serve] [jebol's switches] script-or-folder [arguments]
+                   java -jar jebol-dev.jar --debug-port number [jebol's switches] script-or-folder [arguments]
                    java -jar jebol-dev.jar [--port number] --site site-folder app-folder
                    java -jar jebol-dev.jar [--port number] --android app.apk [--device serial] app-folder
                    java -jar jebol-dev.jar [--port number] --ios app.app [--device name] app-folder
+                   java -jar jebol-dev.jar --debug
               --port number        serve on this port, where any free one is used
               --serve              only serve, and run nothing here
+              --debug-port number  let an editor on this machine debug the app through this port, 0 for any free one
+              --debug              what an editor starts to debug an app it names itself
               --screen=window|web  one of jebol's: show the app in a window, or on a page in a browser
               --site site-folder   run the app in the browser itself, on the page packageWeb made for it
               --android app.apk    run the app on an Android phone, from the debug package packageAndroid made for it
@@ -37,9 +44,10 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     private static final Set<String> PLACES_ELSEWHERE = Set.of(SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH);
     private static final Set<String> PLACES_WITH_DEVICES = Set.of(ANDROID_SWITCH, IOS_SWITCH);
     private static final Set<String> SWITCHES_WITH_VALUE =
-            Set.of(PORT_SWITCH, SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH, DEVICE_SWITCH);
+            Set.of(PORT_SWITCH, SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH, DEVICE_SWITCH, DEBUG_PORT_SWITCH);
     private static final String INFORMATION = "Info.plist";
     private static final int ANY_FREE_PORT = 0;
+    private static final int SMALLEST_PORT = 1;
     private static final int LARGEST_PORT = 65535;
 
     static DevCommand readFrom(List<String> arguments) {
@@ -62,18 +70,25 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
             throw new IllegalArgumentException(USAGE);
         }
         DevCommand command = new DevCommand(Path.of(forJebol.script().orElseThrow()).toAbsolutePath().normalize(),
-                Optional.ofNullable(given.get(PORT_SWITCH)).map(DevCommand::readPort).orElse(ANY_FREE_PORT),
+                Optional.ofNullable(given.get(PORT_SWITCH)).map(written -> readPort(written, SMALLEST_PORT))
+                        .orElse(ANY_FREE_PORT),
                 servesAlone,
                 Optional.ofNullable(given.get(SITE_SWITCH)).map(DevCommand::readSite),
                 Optional.ofNullable(given.get(ANDROID_SWITCH)).map(DevCommand::readPackage),
                 Optional.ofNullable(given.get(IOS_SWITCH)).map(DevCommand::readSimulatorApp),
-                Optional.ofNullable(given.get(DEVICE_SWITCH)), forJebol);
+                Optional.ofNullable(given.get(DEVICE_SWITCH)),
+                Optional.ofNullable(given.get(DEBUG_PORT_SWITCH)).map(written -> readPort(written, ANY_FREE_PORT)),
+                forJebol);
         command.findEntry();
         if (runsElsewhere(given.keySet()) && command.appFolder().isEmpty()) {
             throw new IllegalArgumentException(command.app() + " is not an app's folder, and "
                     + (command.site().isPresent() ? "a site" : "a package") + " is made of one");
         }
         return command;
+    }
+
+    boolean runsHere() {
+        return !servesAlone && site.isEmpty() && androidPackage.isEmpty() && simulatorApp.isEmpty();
     }
 
     Path folder() {
@@ -95,6 +110,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     private static boolean isContradictory(Set<String> given, boolean servesAlone, JebolCommandLine forJebol) {
         return (runsElsewhere(given) && (servesAlone || forJebol.written().size() > 1))
                 || given.stream().filter(PLACES_ELSEWHERE::contains).count() > 1
+                || (given.contains(DEBUG_PORT_SWITCH) && (servesAlone || runsElsewhere(given)))
                 || (given.contains(DEVICE_SWITCH) && Collections.disjoint(given, PLACES_WITH_DEVICES));
     }
 
@@ -127,10 +143,10 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
         return made;
     }
 
-    private static int readPort(String written) {
+    private static int readPort(String written, int smallest) {
         try {
             int port = Integer.parseInt(written);
-            if (port > ANY_FREE_PORT && port <= LARGEST_PORT) {
+            if (port >= smallest && port <= LARGEST_PORT) {
                 return port;
             }
         } catch (NumberFormatException notANumber) {

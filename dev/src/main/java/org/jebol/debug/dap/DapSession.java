@@ -1,0 +1,409 @@
+package org.jebol.debug.dap;
+
+import org.jebol.debug.Breakpoint;
+import org.jebol.debug.Debugger;
+import org.jebol.debug.ErrorStops;
+import org.jebol.debug.PlainName;
+import org.jebol.debug.SourceFiles;
+import org.jebol.debug.StandingBreakpoint;
+import org.jebol.debug.Step;
+import org.jebol.debug.Stop;
+import org.jebol.domain.eval.watch.PausedCall;
+import org.jebol.domain.eval.watch.PausedRun;
+import org.jebol.domain.eval.watch.WordScope;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Predicate;
+
+public final class DapSession implements Debugger.Listener {
+
+    public enum Printed {
+        BY_SCRIPT("stdout"),
+        AS_ERROR("stderr"),
+        BY_JEBOL("console");
+
+        private final String category;
+
+        Printed(String category) {
+            this.category = category;
+        }
+    }
+
+    private static final int THE_ONLY_THREAD = 1;
+    private static final int ONLY_COLUMN = 1;
+    private static final String UNCAUGHT_ERRORS = "uncaught";
+    private static final String EVERY_ERROR = "every";
+    private static final String NO_CODE_FROM_LINE = "there is no code on this line or below it";
+
+    private final MessageStream stream;
+    private final Debugger debugger;
+    private final SourceFiles files;
+    private final DebuggedApp app;
+    private final ShownValues shown = new ShownValues();
+    private int firstLine = 1;
+    private boolean runsUndebugged;
+    private boolean hasApp;
+    private boolean asksToEnd;
+    private volatile boolean hasLeft;
+
+    public DapSession(InputStream arriving, OutputStream leaving, Debugger debugger, SourceFiles files,
+                      DebuggedApp app) {
+        this.stream = new MessageStream(arriving, leaving);
+        this.debugger = debugger;
+        this.files = files;
+        this.app = app;
+    }
+
+    public void serve() throws IOException {
+        try {
+            Optional<Message> request = stream.read();
+            while (request.isPresent()) {
+                answer(request.get());
+                request = hasLeft ? Optional.empty() : stream.read();
+            }
+        } finally {
+            if (asksToEnd || app.endsWithItsEditor()) {
+                app.end();
+            }
+            debugger.letGo();
+        }
+    }
+
+    public boolean hasLeft() {
+        return hasLeft;
+    }
+
+    public void print(Printed kind, String text) {
+        sendEvent("output", Message.empty().with("category", kind.category).with("output", text));
+    }
+
+    public void tellEnded(int status) {
+        sendEvent("exited", Message.empty().with("exitCode", status));
+        tellOver();
+    }
+
+    public void tellOver() {
+        sendEvent("terminated", Message.empty());
+    }
+
+    @Override
+    public void stopped(Stop stop) {
+        shown.forget();
+        sendEvent("stopped", describeThread()
+                .with("reason", nameReason(stop.reason()))
+                .with("allThreadsStopped", true)
+                .with("text", stop.text()));
+    }
+
+    @Override
+    public void wentOn() {
+        sendEvent("continued", describeThread().with("allThreadsContinued", true));
+    }
+
+    @Override
+    public void printed(String text) {
+        print(Printed.BY_JEBOL, text + "\n");
+    }
+
+    private static String nameReason(Stop.Reason reason) {
+        return switch (reason) {
+            case ENTRY -> "entry";
+            case BREAKPOINT -> "breakpoint";
+            case STEP -> "step";
+            case PAUSE -> "pause";
+            case ERROR -> "exception";
+        };
+    }
+
+    private static Message describeThread() {
+        return Message.empty().with("threadId", THE_ONLY_THREAD);
+    }
+
+    private void sendEvent(String name, Message body) {
+        stream.send(Message.empty().with("type", "event").with("event", name).with("body", body));
+    }
+
+    private void respond(Message request, Message body) {
+        stream.send(answerTo(request).with("success", true).with("body", body));
+    }
+
+    private void refuse(Message request, String why) {
+        stream.send(answerTo(request)
+                .with("success", false)
+                .with("message", why)
+                .with("body", Message.empty().with("error", Message.empty()
+                        .with("id", 1)
+                        .with("format", why))));
+    }
+
+    private static Message answerTo(Message request) {
+        return Message.empty()
+                .with("type", "response")
+                .with("request_seq", request.number("seq").orElse(0))
+                .with("command", nameCommand(request));
+    }
+
+    private static String nameCommand(Message request) {
+        return request.text("command").orElse("");
+    }
+
+    private void answer(Message request) {
+        if (!request.text("type").equals(Optional.of("request"))) {
+            return;
+        }
+        Message asked = request.part("arguments");
+        try {
+            switch (nameCommand(request)) {
+                case "initialize" -> initialize(request, asked);
+                case "launch" -> launch(request, asked);
+                case "attach" -> attach(request);
+                case "setBreakpoints" -> respond(request, setBreakpoints(asked));
+                case "setExceptionBreakpoints" -> stopAtErrors(request, asked.texts("filters"));
+                case "configurationDone" -> begin(request);
+                case "threads" -> respond(request, Message.empty().with("threads", List.of(
+                        Message.empty().with("id", THE_ONLY_THREAD).with("name", "script"))));
+                case "stackTrace" -> answerWhileStopped(request, run -> describeCalls(run, asked));
+                case "scopes" -> answerWhileStopped(request, run -> describeScopes(findCall(run, asked)));
+                case "variables" -> answerWhileStopped(request, run -> listParts(asked));
+                case "setVariable" -> answerWhileStopped(request, run -> setPart(asked));
+                case "evaluate" -> evaluate(request, asked);
+                case "continue" -> goOn(request, Optional.empty(), Message.empty().with("allThreadsContinued", true));
+                case "next" -> goOn(request, Optional.of(Step.OVER), Message.empty());
+                case "stepIn" -> goOn(request, Optional.of(Step.INTO), Message.empty());
+                case "stepOut" -> goOn(request, Optional.of(Step.OUT), Message.empty());
+                case "pause" -> pause(request);
+                case "restart" -> startAgain(request);
+                case "disconnect" -> leave(request, asked);
+                default -> refuse(request, "JEBOL's debugger has no " + nameCommand(request));
+            }
+        } catch (IllegalArgumentException refused) {
+            refuse(request, refused.getMessage());
+        }
+    }
+
+    private void initialize(Message request, Message asked) {
+        firstLine = asked.fields().get("linesStartAt1") == Boolean.FALSE ? 0 : 1;
+        Message able = Message.empty();
+        for (String ability : List.of("supportsConfigurationDoneRequest", "supportsConditionalBreakpoints",
+                "supportsLogPoints", "supportsEvaluateForHovers", "supportsSetVariable", "supportsRestartRequest",
+                "supportTerminateDebuggee")) {
+            able = able.with(ability, true);
+        }
+        respond(request, able.with("exceptionBreakpointFilters", List.of(
+                describeFilter(UNCAUGHT_ERRORS, "Errors that nothing catches", true),
+                describeFilter(EVERY_ERROR, "Every error", false))));
+    }
+
+    private static Message describeFilter(String name, String label, boolean isChosen) {
+        return Message.empty().with("filter", name).with("label", label).with("default", isChosen);
+    }
+
+    private void launch(Message request, Message asked) {
+        requireNoApp();
+        app.launch(new Launch(
+                asked.text("program").orElseThrow(() -> new IllegalArgumentException(
+                        "nothing to run: \"program\" names the script or the app's folder")),
+                asked.text("cwd"), asked.texts("args"), asked.texts("switches")));
+        runsUndebugged = asked.isSet("noDebug");
+        if (asked.isSet("stopOnEntry") && !runsUndebugged) {
+            debugger.stopAtStart();
+        }
+        respondWithApp(request);
+    }
+
+    private void attach(Message request) {
+        requireNoApp();
+        app.attach();
+        respondWithApp(request);
+    }
+
+    private void requireNoApp() {
+        if (hasApp) {
+            throw new IllegalArgumentException("this session has its app already");
+        }
+    }
+
+    private void respondWithApp(Message request) {
+        hasApp = true;
+        respond(request, Message.empty());
+        sendEvent("initialized", Message.empty());
+    }
+
+    private void begin(Message request) {
+        if (!hasApp) {
+            throw new IllegalArgumentException("nothing to debug: use launch or attach first");
+        }
+        synchronized (stream) {
+            if (!runsUndebugged) {
+                debugger.attach(this);
+            }
+            respond(request, Message.empty());
+        }
+        app.begin();
+    }
+
+    private Message setBreakpoints(Message asked) {
+        String path = asked.part("source").text("path").orElseThrow(() ->
+                new IllegalArgumentException("a breakpoint is set in a file, and this names none"));
+        List<Breakpoint> breakpoints = asked.parts("breakpoints").stream().map(this::readBreakpoint).toList();
+        Optional<String> source = files.read(path);
+        String whyNot = source.isPresent() ? NO_CODE_FROM_LINE : "there is no " + path;
+        return Message.empty().with("breakpoints", debugger.setBreakpoints(path, source.orElse(""), breakpoints)
+                .stream().map(standing -> describeBreakpoint(standing, whyNot)).toList());
+    }
+
+    private Message describeBreakpoint(StandingBreakpoint standing, String whyNot) {
+        Message described = Message.empty().with("id", standing.id());
+        return standing.line() == Breakpoint.NOWHERE
+                ? described.with("verified", false).with("message", whyNot)
+                : described.with("verified", true).with("line", asEditorCounts(standing.line()));
+    }
+
+    @Override
+    public void moved(StandingBreakpoint breakpoint) {
+        sendEvent("breakpoint", Message.empty().with("reason", "changed")
+                .with("breakpoint", describeBreakpoint(breakpoint, NO_CODE_FROM_LINE)));
+    }
+
+    private Breakpoint readBreakpoint(Message asked) {
+        Breakpoint plain = Breakpoint.at(asked.number("line").orElse(firstLine) - firstLine + 1);
+        Breakpoint conditional = asked.text("condition").filter(Predicate.not(String::isBlank))
+                .map(plain::onlyIf).orElse(plain);
+        return asked.text("logMessage").filter(Predicate.not(String::isBlank))
+                .map(conditional::printing).orElse(conditional);
+    }
+
+    private int asEditorCounts(int line) {
+        return line - 1 + firstLine;
+    }
+
+    private void stopAtErrors(Message request, List<String> filters) {
+        if (filters.contains(EVERY_ERROR)) {
+            debugger.stopAtErrors(ErrorStops.EVERY);
+        } else {
+            debugger.stopAtErrors(filters.contains(UNCAUGHT_ERRORS) ? ErrorStops.UNCAUGHT : ErrorStops.NONE);
+        }
+        respond(request, Message.empty());
+    }
+
+    private Message describeCalls(PausedRun run, Message asked) {
+        List<PausedCall> calls = run.calls();
+        int from = Math.clamp(asked.number("startFrame").orElse(0), 0, calls.size());
+        int levels = asked.number("levels").orElse(0);
+        int to = levels > 0 ? Math.min(calls.size(), from + levels) : calls.size();
+        List<Message> described = new ArrayList<>();
+        for (int at = from; at < to; at++) {
+            described.add(describeCall(calls.get(at)).with("id", at + 1));
+        }
+        return Message.empty().with("stackFrames", described).with("totalFrames", calls.size());
+    }
+
+    private Message describeCall(PausedCall call) {
+        String name = call.file().substring(call.file().lastIndexOf('/') + 1);
+        return Message.empty()
+                .with("name", call.name())
+                .with("line", asEditorCounts(call.line()))
+                .with("column", ONLY_COLUMN)
+                .with("source", Message.empty()
+                        .with("name", name)
+                        .with("path", debugger.findPath(call.file())));
+    }
+
+    private static PausedCall findCall(PausedRun run, Message asked) {
+        List<PausedCall> calls = run.calls();
+        int frame = asked.number("frameId").orElse(calls.size());
+        if (frame < 1 || frame > calls.size()) {
+            throw new IllegalArgumentException("there is no such call");
+        }
+        return calls.get(frame - 1);
+    }
+
+    private Message describeScopes(PausedCall call) {
+        List<Message> scopes = new ArrayList<>();
+        for (WordScope scope : WordScope.values()) {
+            if (!call.words(scope).isEmpty()) {
+                scopes.add(Message.empty()
+                        .with("name", nameScope(scope))
+                        .with("variablesReference", shown.openScope(call, scope))
+                        .with("expensive", false));
+            }
+        }
+        return Message.empty().with("scopes", scopes);
+    }
+
+    private static String nameScope(WordScope scope) {
+        return switch (scope) {
+            case CALL -> "Local";
+            case OBJECT -> "Object";
+            case SCRIPT -> "Script";
+        };
+    }
+
+    private Message listParts(Message asked) {
+        return Message.empty().with("variables", shown.list(asked.number("variablesReference").orElse(0),
+                asked.number("start").orElse(0), asked.number("count").orElse(0)));
+    }
+
+    private Message setPart(Message asked) {
+        return shown.set(asked.number("variablesReference").orElse(0), asked.text("name").orElse(""),
+                asked.text("value").orElse(""));
+    }
+
+    private void evaluate(Message request, Message asked) {
+        String source = asked.text("expression").orElse("");
+        switch (asked.text("context").orElse("")) {
+            case "hover" -> {
+                String reading = PlainName.findCodeThatReads(source).orElseThrow(() ->
+                        new IllegalArgumentException("only a word or a path is read by pointing at it"));
+                answerWhileStopped(request, run -> shown.pointAt(findCall(run, asked), reading));
+            }
+            case "watch" ->
+                    answerWhileStopped(request, run -> shown.evaluateInShort(findCall(run, asked), source));
+            default -> answerWhileStopped(request, run -> shown.evaluateInConsole(findCall(run, asked), source));
+        }
+    }
+
+    private void answerWhileStopped(Message request, Function<PausedRun, Message> question) {
+        debugger.ask(question).whenComplete((body, failure) -> {
+            if (failure == null) {
+                respond(request, body);
+            } else {
+                refuse(request, failure instanceof IllegalArgumentException || failure instanceof IllegalStateException
+                        ? failure.getMessage()
+                        : "the script has ended");
+            }
+        });
+    }
+
+    private void goOn(Message request, Optional<Step> step, Message body) {
+        synchronized (stream) {
+            if (debugger.goOn(step)) {
+                respond(request, body);
+            } else {
+                refuse(request, "the script is not stopped");
+            }
+        }
+    }
+
+    private void pause(Message request) {
+        debugger.pause();
+        respond(request, Message.empty());
+    }
+
+    private void startAgain(Message request) {
+        respond(request, Message.empty());
+        app.startAgain();
+    }
+
+    private void leave(Message request, Message asked) {
+        asksToEnd = asked.isSet("terminateDebuggee");
+        hasLeft = true;
+        respond(request, Message.empty());
+    }
+}

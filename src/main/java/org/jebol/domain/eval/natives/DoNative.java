@@ -89,7 +89,7 @@ public class DoNative extends DefaultNative {
             case BlockValue block -> Optional.of(block);
             case ParenValue paren -> Optional.of(paren);
             case StringValue text ->
-                    Optional.of(loadForStepping(text.text(), evaluator, context));
+                    Optional.of(loadForStepping(text, evaluator, context));
             default -> Optional.empty();
         };
     }
@@ -100,7 +100,7 @@ public class DoNative extends DefaultNative {
             case ParenValue paren -> evaluator.evaluateOrRaise(paren, context);
             case AnyStringValue address when address.isALocation() ->
                     runAsScript(address, evaluator);
-            case StringValue text -> evaluateSource(text.text(), evaluator);
+            case StringValue text -> evaluateSource(text.text(), SourceOrigin.findFor(text), evaluator);
             case BinaryValue bytes -> doAsScript(bytes, evaluator);
             case ErrorValue built -> {
                 evaluator.traceError(built);
@@ -129,9 +129,9 @@ public class DoNative extends DefaultNative {
         return task;
     }
 
-    private Value evaluateSource(String source, Evaluator evaluator) {
+    private Value evaluateSource(String source, Optional<SourceOrigin> origin, Evaluator evaluator) {
         try {
-            return evaluator.evaluateSource(source);
+            return evaluator.evaluateSource(source, origin);
         } catch (ReturnSignal returned) {
             return returned.value();
         }
@@ -145,7 +145,7 @@ public class DoNative extends DefaultNative {
         }
         List<Value> parts = ((AnyBlockValue) read).remaining();
         requireInterpreterNewEnough(Lists.first(parts), evaluator);
-        return evaluateSource(scriptBody(parts), evaluator);
+        return evaluateSource(scriptBody(parts), SourceOrigin.findFor(parts.get(1)), evaluator);
     }
 
     private void requireInterpreterNewEnough(
@@ -180,9 +180,9 @@ public class DoNative extends DefaultNative {
     }
 
     private AnyBlockValue loadForStepping(
-            String source, Evaluator evaluator, Context context) {
+            StringValue source, Evaluator evaluator, Context context) {
 
-        TranscodeResult read = evaluator.read(source);
+        TranscodeResult read = evaluator.read(source.text(), SourceOrigin.findFor(source));
         if (!read.succeeded()) {
             throw new Raised(read.error().orElseThrow());
         }

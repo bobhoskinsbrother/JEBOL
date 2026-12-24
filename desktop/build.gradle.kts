@@ -113,6 +113,26 @@ tasks.named<CreateStartScripts>("startScripts") {
     classpath = files(fullJar)
 }
 
+val vsCodeExtension = tasks.register<Zip>("vsCodeExtension") {
+    group = "build"
+    description = "The extension that debugs REBOL in VS Code, with its highlighting, as VS Code installs one"
+    archiveFileName = "jebol-vscode-${project.version}.vsix"
+    destinationDirectory = core.layout.buildDirectory.dir("editors")
+    val packaging = setOf("extension.vsixmanifest", "[Content_Types].xml")
+    from(core.file("editors/vscode-jebol")) {
+        include { it.name in packaging }
+    }
+    into("extension") {
+        from(core.file("editors/vscode-jebol")) {
+            exclude { it.name in packaging }
+        }
+        from(core.file("LICENSE"))
+        from(core.file("editors/Rebol.tmbundle/Syntaxes")) {
+            into("syntaxes")
+        }
+    }
+}
+
 distributions {
     named("main") {
         distributionBaseName = "jebol"
@@ -128,6 +148,12 @@ distributions {
                 }
             }
             from(core.files("LICENSE", "NOTICE"))
+            into("editors") {
+                from(vsCodeExtension)
+                from(core.file("editors")) {
+                    exclude("vscode-jebol")
+                }
+            }
             from(core.file("docs")) {
                 into("docs")
                 include("*.html", "guide.css", "guide.js", "extensions/*.html")

@@ -3,7 +3,10 @@ package org.jebol.adapter.cli;
 import com.sun.net.httpserver.HttpServer;
 import org.jebol.adapter.cli.AppRun.Ended;
 import org.jebol.adapter.cli.AppRun.Ending;
+import org.jebol.application.Extension;
+import org.jebol.application.ExtensionCommand;
 import org.jebol.application.FilesBesideUrlScript;
+import org.jebol.domain.value.IntegerValue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -213,5 +216,44 @@ class AnAppIsRunAgainInOneProcessTest {
 
         assertThat(told).containsExactly("read here.txt", "change made.txt");
         assertThat(directory.resolve("made.txt")).hasContent("made");
+    }
+
+    @Test
+    @DisplayName("each run is given the words added to it, and is handed over before it begins")
+    void handsEachRunOver() {
+        List<String> handedOver = new CopyOnWriteArrayList<>();
+        runner.watchRuns(
+                new Extension("counting", "1.0.0", List.of(
+                        new ExtensionCommand("count-runs", "{How many runs there have been}",
+                                call -> IntegerValue.of(handedOver.size())))),
+                interpreter -> handedOver.add(printedSoFar()));
+
+        run("print count-runs");
+        run("print count-runs");
+
+        assertThat(handedOver).containsExactly("", "1\n");
+        assertThat(printedSoFar()).isEqualTo("2\n");
+    }
+
+    @Test
+    @DisplayName("without a terminal an app starts in the folder given, finds its input at its end, and has its errors apart")
+    void runsWithoutATerminal() throws IOException {
+        ByteArrayOutputStream wrong = new ByteArrayOutputStream();
+        Path startedIn = Files.createDirectories(directory.resolve("elsewhere"));
+        runner.close();
+        runner = AppRunner.withoutTerminal(
+                new JebolCommandLine(List.of("-s", "main.reb")), FilesBesideUrlScript.LocalUse.UNWATCHED, startedIn,
+                new PrintStream(printed, true, StandardCharsets.UTF_8),
+                new PrintStream(wrong, true, StandardCharsets.UTF_8));
+
+        Ended ended = run("""
+                print last split-path what-dir
+                print empty? input
+                call/wait/shell {echo called&& echo wrong 1>&2}
+                """);
+
+        assertThat(ended).isEqualTo(new Ended(Ending.FINISHED, 0, false));
+        assertThat(printedSoFar().replace("\r", "")).isEqualTo("elsewhere/\ntrue\ncalled\n");
+        assertThat(wrong.toString(StandardCharsets.UTF_8).strip()).isEqualTo("wrong");
     }
 }

@@ -204,6 +204,13 @@ public final class FilesBesideUrlScript implements FilePort {
     }
 
     @Override
+    public String sourceAddressFor(String path) {
+        return findFromUrl(path).isPresent()
+                ? root.address(relative(absolute(path)))
+                : local.sourceAddressFor(localPath(path));
+    }
+
+    @Override
     public Optional<FileInformation> describe(String path) {
         return findFromUrl(path)
                 .map(contents -> FileInformation.describeFile(

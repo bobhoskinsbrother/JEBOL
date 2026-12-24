@@ -5960,3 +5960,47 @@ token. The server it leads to is one the script never named.
 **The user and password go to Postgres apart from the url**, in `postgres/open/with`.
 Percent-escaping every byte of a password was easy to get wrong, and a url is what
 errors, logs and SECURE show.
+
+## 103. The debugger sits in the script's own process and speaks DAP alone
+
+The owner, 2026-12-24: a script can be debugged, traced and stepped through at its
+breakpoints.
+
+**There is one interpreter, the script's own.** The core has a watcher: the evaluator
+asks it before each value and tells it of each call, result and error. A run that is not
+debugged pays for one check a value, the one TRACE makes already. The debugger and the
+adapter are in the dev tools, so an app that is packaged carries neither.
+
+**The script's thread does everything that touches its values.** It waits when the
+debugger stops it, and reads, sets and evaluates what the adapter asks for while it
+waits. Nothing needs a lock.
+
+**The Debug Adapter Protocol is the only protocol.** Editors speak it, and bridges from
+MCP to it exist already, so an LLM needs nothing of JEBOL's own.
+
+**What a script can count on:**
+
+- It is paused between two values and goes on from there. A native that is running, such
+  as WAIT or a long sort, returns first.
+- Time spent stopped does not count towards its time limit.
+- What the debugger evaluates has the script's own grants and SECURE policy, and a
+  protected word stays protected from it.
+- A value already handed to a call stays as it was handed over.
+- `breakpoint`, written in the code, stops it when a debugger is attached and does
+  nothing when none is. It serves code made while running, which has no line to click
+  on. R3 has no such word, so only the dev tools have it.
+- Code is changed by saving the file, which starts the app again, stopped or not. The
+  breakpoints are placed again from the lines asked for and the file as it is then, and
+  the editor is told of those that moved. Changing a function's body while stopped is
+  possible, since it is a value, and nothing is promised about it.
+
+**The port is off unless asked for, and is for this machine alone,** because whoever
+connects can run code as the person who started JEBOL. What does not begin with the
+protocol's own header is refused, so a page in a browser cannot use the port.
+
+**A program CALL starts writes to a named pipe when the editor started the script**, on
+Linux and a Mac. Standard output is the protocol's, so the program cannot have it. A
+pipe of Java's is closed when the program ends, and a program its shell had left running
+was killed by that. JEBOL keeps the named pipe open, and writes a mark into it when the
+program ends, so CALL/WAIT returns once everything before the mark has been shown.
+Windows has no such file, so there CALL/WAIT waits for a program left running too.

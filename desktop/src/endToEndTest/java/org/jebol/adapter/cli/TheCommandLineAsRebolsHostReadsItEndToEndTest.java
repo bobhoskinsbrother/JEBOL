@@ -342,6 +342,57 @@ class TheCommandLineAsRebolsHostReadsItEndToEndTest {
     }
 
     @Nested
+    @DisplayName("--trace")
+    class Traced {
+
+        @Test
+        @DisplayName("shows each value from the first of start's to the end of the script, where errors go")
+        void tracesFromStart() throws IOException {
+            String script = writeAScript("traced.r3", """
+                    Rebol []
+                    double: func [n] [n * 2]
+                    print double 21
+                    """);
+
+            Ran ran = run("--trace", "-q", script);
+
+            assertThat(ran.exitStatus()).isZero();
+            assertThat(ran.printed()).isEqualTo("42\n");
+            assertThat(ran.reported()).startsWith("""
+                        1: if : native! [condition true-branch /only]
+                        2: any : native! [block]
+                        3: [no-color no-color: get-env 'NO_COLOR]
+                          --> any
+                    """.indent(0));
+            assertThat(ran.reported().replaceAll("(?m)^ +", "")).contains("""
+                    --> double
+                    1: n : 21
+                    2: * : op! [value1 value2]
+                    3: 2
+                    --> *
+                    <-- * == 42
+                    <-- double == 42
+                    --> print
+                    """);
+        }
+
+        @Test
+        @DisplayName("ends where the script turns it off")
+        void endsWhereScriptTurnsItOff() throws IOException {
+            String script = writeAScript("off.r3", """
+                    Rebol []
+                    trace off
+                    print 1
+                    """);
+
+            Ran ran = run("-t", "-q", script);
+
+            assertThat(ran.printed()).isEqualTo("1\n");
+            assertThat(ran.reported()).contains("--> trace").doesNotContain("--> print\n");
+        }
+    }
+
+    @Nested
     @DisplayName("what the host does after start")
     class AfterStart {
 

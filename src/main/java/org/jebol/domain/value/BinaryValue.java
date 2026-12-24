@@ -487,8 +487,7 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
         protected Value build(Conversion asking, Value from, Maker maker) {
             return switch (from) {
                 case BinaryValue already -> already;
-                case AnyStringValue text ->
-                        BinaryValue.ofBytes(text.text().getBytes(StandardCharsets.UTF_8));
+                case AnyStringValue text -> encode(text);
                 case IntegerValue whole -> BinaryValue.ofBytes(
                         ByteBuffer.allocate(Long.BYTES).putLong(whole.magnitude()).array());
                 case DecimalValue fractional -> BinaryValue.ofBytes(ByteBuffer.allocate(Long.BYTES)
@@ -504,6 +503,12 @@ public record BinaryValue(BinaryStorage storage, int index) implements RebolSeri
                         new String(Character.toChars(letter.codepoint())).getBytes(StandardCharsets.UTF_8));
                 default -> throw Raised.of(EvaluationFailure.INVALID_ARG, from);
             };
+        }
+
+        private BinaryValue encode(AnyStringValue text) {
+            BinaryValue octets = BinaryValue.ofBytes(text.text().getBytes(StandardCharsets.UTF_8));
+            SourceOrigin.findFor(text).ifPresent(octets.storage()::comesFrom);
+            return octets;
         }
 
         private Value collectOctets(AnyBlockValue block) {

@@ -30,6 +30,27 @@ Builds a Rebol binary from the vendored source in `rebol3-source/`.
   path. On Linux the flags are `target-linux` and `common` in `rebol3.nest`:
   `TO_LINUX`, `-fPIC`, libm and libdl.
 
+## scripts/r3-stack.gdb
+
+    scripts/build-r3.sh --debug                   ./r3-head-debug, with symbols and no optimisation
+    gdb -q -batch -x scripts/r3-stack.gdb --args ./r3-head-debug -q script.r3
+
+Shows what R3's data stack does while a script runs: each `Do_Blk`, `Do_Next` and
+`Push_Func` as it is entered and left, with `DSP`, `DSF` and the four cells on top.
+Linux alone.
+
+- **It starts where the script says `trace off`,** which changes nothing in a script
+  that is not traced, and stops when the script ends. Without that the start of R3
+  comes first, tens of thousands of lines.
+- **`DSP` and `DSF` are counted from the script's own frame,** so a recording is the
+  same whatever ran before it.
+- **`scripts/probes/r3-stack-of-a-lone-operator.txt` is one,** of the `.r3` beside it. In
+  `do [1 <> 0]` the block's `Do_Next` leaves `DSP` one higher than it found it, the value
+  the block will take. In `do next [1 <> 0]` the operator keeps the top cell, DO's own
+  last argument, as its left side and its result, so `DSP` is where it was, the block
+  takes a cell that is not its own, and `Do_Blk` raises `missing-arg`.
+  `AnOperatorWithNothingOnItsLeftFromTheSourceTest` asserts the outcome.
+
 ## scripts/resolve-nest.r3
 
 Reads Rebol's `make/rebol3.nest` far enough to answer pre-make's one question:

@@ -233,6 +233,45 @@ class TheDevCommandNamesAnAppTest {
     }
 
     @Test
+    @DisplayName("an app that runs here can be debugged through the port named, or any free one")
+    void isDebuggedThroughAPort() throws IOException {
+        write("main.reb", "Rebol []");
+        String app = directory.toString();
+
+        assertThat(read("--debug-port", "4711", app).debugPort()).contains(4711);
+        assertThat(read("--debug-port", "0", "--port", "4400", "--screen=web", app).debugPort()).contains(0);
+        assertThat(read(app).debugPort()).isEmpty();
+        assertThat(read(app, "--debug-port", "4711").debugPort()).isEmpty();
+        assertThatThrownBy(() -> read("--debug-port", "-1", app))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("-1 is not a port");
+        assertThatThrownBy(() -> read("--debug-port", "65536", app))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("65536 is not a port");
+    }
+
+    @Test
+    @DisplayName("an app that does not run here is not debugged here")
+    void refusesToDebugWhatRunsElsewhere() throws IOException {
+        String site = writeSite().toString();
+        String forAndroid = writePackage();
+        String forTheSimulator = writeSimulatorApp();
+        write("app/main.reb", "Rebol []");
+        String app = directory.resolve("app").toString();
+
+        assertThatThrownBy(() -> read("--debug-port", "0", "--serve", app)).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--debug-port", "0", "--site", site, app)).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--debug-port", "0", "--android", forAndroid, app)).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--debug-port", "0", "--ios", forTheSimulator, app)).hasMessage(DevCommand.USAGE);
+    }
+
+    @Test
+    @DisplayName("--debug names no app, since the editor that starts it does")
+    void takesNoAppWithDebug() throws IOException {
+        write("main.reb", "Rebol []");
+
+        assertThatThrownBy(() -> read("--debug", directory.toString())).hasMessage(DevCommand.USAGE);
+    }
+
+    @Test
     @DisplayName("nothing to run and a switch neither it nor jebol has are told how it is used")
     void saysHowItIsUsed() {
         assertThatThrownBy(this::read).hasMessage(DevCommand.USAGE);

@@ -6,10 +6,15 @@ rebol=$jebol/rebol3-source
 bootstrap=$jebol/r3-head
 
 shows_coverage=
+for_gdb=
 default_out=$jebol/r3-head
 if [[ $1 == --coverage ]]; then
   shows_coverage=yes
   default_out=$jebol/build/r3/r3-coverage
+  shift
+elif [[ $1 == --debug ]]; then
+  for_gdb=yes
+  default_out=$jebol/r3-head-debug
   shift
 fi
 product=${1:-bulk}
@@ -60,9 +65,15 @@ common_defines=(-DENDIAN_LITTLE -DREB_EXE -DUNICODE
   -DREBOL_OPTIONS_FILE='"gen-config.h"')
 includes=(-Isrc/include -Isrc/core/lz4 -Isrc/include/brotli)
 
-if [[ -n $shows_coverage && $os != linux ]]; then
-  echo "$0 --coverage builds on Linux alone, with gcc" >&2
+if [[ -n $shows_coverage$for_gdb && $os != linux ]]; then
+  echo "$0 --coverage and --debug build on Linux alone, with gcc" >&2
   exit 1
+elif [[ -n $for_gdb ]]; then
+  gcc -O0 -g3 -w -no-pie \
+    -DTO_LINUX $common_defines $includes \
+    ${=sources} src/os/host-main.c \
+    -lm -ldl -lpthread \
+    -o $part_built
 elif [[ -n $shows_coverage ]]; then
   gcc -O1 -g -w -no-pie -fsanitize-coverage=trace-pc -Wl,--wrap=write \
     -DTO_LINUX $common_defines $includes \

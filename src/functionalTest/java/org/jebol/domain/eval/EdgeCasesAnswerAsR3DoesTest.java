@@ -24,7 +24,7 @@ class EdgeCasesAnswerAsR3DoesTest {
 
     private static final String R3_ANSWERS = "/org/jebol/edge-cases-as-r3-answers.tsv";
 
-    private static final int EXPECTED_CASES = 16523;
+    private static final int EXPECTED_CASES = 16615;
 
     private record EdgeCase(String title, String source, String answer) {
 

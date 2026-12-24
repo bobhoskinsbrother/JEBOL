@@ -20,6 +20,7 @@ import org.jebol.adapter.host.WindowsAppRegistration;
 import org.jebol.application.Bounds;
 import org.jebol.application.Conclusion;
 import org.jebol.application.DriveLetterFiles;
+import org.jebol.application.Extension;
 import org.jebol.application.FilesBesideUrlScript;
 import org.jebol.domain.eval.LocalFileConvention;
 import org.jebol.domain.eval.RebolVersion;
@@ -203,7 +204,7 @@ public final class Repl {
         CommandLine commandLine = new CommandLine(asked, startedIn, root);
         Interpreter interpreter = buildInterpreter(arguments, output, console, root,
                 commandLine.findUrlScript().map(place -> new UrlScript(place, FilesBesideUrlScript.LocalUse.UNWATCHED)),
-                services, ports -> attachChosenScreen(screen, ports, out, anythingWasAsked));
+                services, ports -> attachChosenScreen(screen, ports, out, anythingWasAsked), List.of());
         interpreter.declareApp(declared);
         console.whenEscaped(interpreter::escape);
         console.askWhetherEscaped(interpreter::isEscaping);
@@ -279,8 +280,12 @@ public final class Repl {
 
     static Interpreter buildInterpreter(String[] arguments, StreamOutput output, ConsolePort console, Path root,
                                         Optional<UrlScript> urlScript, LaunchedServices services,
-                                        UnaryOperator<HostPorts> attachScreen) {
-        Bounds bounds = grantEveryHostService().withoutTimeLimit();
+                                        UnaryOperator<HostPorts> attachScreen, List<Extension> added) {
+        Bounds granted = grantEveryHostService().withoutTimeLimit();
+        for (Extension extension : added) {
+            granted = granted.add(extension);
+        }
+        Bounds bounds = granted;
         ProcessEnvironment environment = new ProcessEnvironment();
         Interpreter interpreter = Interpreter.createOn(
                 services.attachTo(attachScreen.apply(
@@ -446,7 +451,7 @@ public final class Repl {
 
         AppRun.Ended runOnce(Interpreter interpreter, CommandLineConsole console, PrintStream out, PrintStream errors) {
             tellItWhatWasAsked(interpreter);
-            ScriptOutcome outcome = interpreter.start();
+            ScriptOutcome outcome = startAsAsked(interpreter);
             if (outcome.conclusion() == Conclusion.QUIT_EARLY) {
                 return new AppRun.Ended(AppRun.Ending.QUIT, readWhatQuitCarries(outcome), false);
             }
@@ -465,7 +470,7 @@ public final class Repl {
             tellItWhatWasAsked(interpreter);
             int reported = REPORT_PRODUCED_VALUE;
             if (!bootStopsShortOfStart()) {
-                ScriptOutcome outcome = interpreter.start();
+                ScriptOutcome outcome = startAsAsked(interpreter);
                 if (outcome.conclusion() == Conclusion.QUIT_EARLY) {
                     return readWhatQuitCarries(outcome);
                 }
@@ -479,6 +484,10 @@ public final class Repl {
                 return -reported;
             }
             return new Repl(interpreter, console::nextPromptLine, out).runUntilExit();
+        }
+
+        private ScriptOutcome startAsAsked(Interpreter interpreter) {
+            return arguments.has(RebolArguments.Flag.TRACE) ? interpreter.startTraced() : interpreter.start();
         }
 
         private boolean bootStopsShortOfStart() {

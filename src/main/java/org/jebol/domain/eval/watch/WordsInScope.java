@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -74,11 +75,8 @@ final class WordsInScope {
         (binding.isSelfless() ? loopsAndFunctions : objects).add(binding);
     }
 
-    Optional<ContextSlot> findSlot(String spelling) {
-        String canonical = Context.canonicalise(spelling);
-        return findContextHolding(canonical)
-                .or(() -> Optional.of(script).filter(words -> words.holds(canonical)))
-                .map(words -> words.findSlotFor(canonical));
+    Optional<ContextSlot> findSlot(WordScope scope, String spelling) {
+        return Optional.ofNullable(findSlots(scope).get(Context.canonicalise(spelling)));
     }
 
     private Optional<Context> findContextHolding(String canonical) {
@@ -106,22 +104,32 @@ final class WordsInScope {
         return code;
     }
 
-    List<NamedValue> listCallsWords() {
+    List<NamedValue> list(WordScope scope) {
         List<NamedValue> words = new ArrayList<>();
-        loopsAndFunctions.forEach(own -> words.addAll(nameEachIn(own)));
-        words.removeIf(word -> word.name().equals(REFINEMENT_BEFORE_LOCALS));
+        findSlots(scope).values().forEach(slot -> words.add(new NamedValue(slot.spelling(), slot.value())));
         return words;
     }
 
-    List<NamedValue> listScriptsWords() {
-        List<NamedValue> words = new ArrayList<>();
-        objects.forEach(object -> words.addAll(nameEachIn(object)));
-        for (ContextSlot slot : script.slots()) {
-            if (isScriptsOwn(slot)) {
-                words.add(new NamedValue(slot.spelling(), slot.value()));
+    private Map<String, ContextSlot> findSlots(WordScope scope) {
+        return switch (scope) {
+            case CALL -> {
+                Map<String, ContextSlot> slots = collectSlots(loopsAndFunctions);
+                slots.remove(REFINEMENT_BEFORE_LOCALS);
+                yield slots;
             }
-        }
-        return words;
+            case OBJECT -> collectSlots(objects);
+            case SCRIPT -> {
+                Map<String, ContextSlot> slots = collectSlots(List.of(script));
+                slots.values().removeIf(slot -> !isScriptsOwn(slot));
+                yield slots;
+            }
+        };
+    }
+
+    private static Map<String, ContextSlot> collectSlots(List<Context> innermostFirst) {
+        Map<String, ContextSlot> slots = new LinkedHashMap<>();
+        innermostFirst.forEach(words -> words.slots().forEach(slot -> slots.putIfAbsent(slot.canonical(), slot)));
+        return slots;
     }
 
     private boolean isScriptsOwn(ContextSlot slot) {
@@ -129,13 +137,5 @@ final class WordsInScope {
                 && !WORDS_JEBOL_GIVES_EVERY_SCRIPT.contains(slot.canonical())
                 && !(library.holds(slot.canonical())
                         && library.findSlotFor(slot.canonical()).value() == slot.value());
-    }
-
-    private static List<NamedValue> nameEachIn(Context words) {
-        List<NamedValue> named = new ArrayList<>();
-        for (ContextSlot slot : words.slots()) {
-            named.add(new NamedValue(slot.spelling(), slot.value()));
-        }
-        return named;
     }
 }

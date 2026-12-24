@@ -2,7 +2,6 @@ package org.jebol.dev;
 
 import org.jebol.adapter.cli.AppRun;
 import org.jebol.adapter.cli.AppRun.Ended;
-import org.jebol.adapter.cli.AppRun.Ending;
 
 import java.util.List;
 import java.util.Optional;
@@ -12,30 +11,46 @@ import java.util.function.Supplier;
 
 final class DevSession {
 
+    enum WhenAppEnds {
+        AWAIT_CHANGE,
+        END_TOO
+    }
+
     private static final String WAITING = " The next change starts it again.";
 
     private final Supplier<AppRun> prepareRun;
     private final Consumer<String> say;
+    private final WhenAppEnds whenAppEnds;
     private final ChangedScripts scripts;
     private Optional<AppRun> underway = Optional.empty();
     private boolean startIsDue = true;
     private boolean stopped;
 
-    DevSession(Supplier<AppRun> prepareRun, Function<String, Optional<String>> findProblem, Consumer<String> say) {
+    DevSession(Supplier<AppRun> prepareRun, Function<String, Optional<String>> findProblem, Consumer<String> say,
+               WhenAppEnds whenAppEnds) {
         this.prepareRun = prepareRun;
         this.say = say;
+        this.whenAppEnds = whenAppEnds;
         this.scripts = new ChangedScripts(findProblem, say, say, this::startAgain);
     }
 
     int run() {
         for (Optional<AppRun> next = awaitNextRun(); next.isPresent(); next = awaitNextRun()) {
             Ended ended = next.get().run();
-            if (ended.showedWindow() && (ended.ending() == Ending.FINISHED || ended.ending() == Ending.QUIT)) {
+            if (endsWith(ended)) {
                 return ended.status();
             }
             describe(ended).ifPresent(how -> say.accept(how + WAITING));
         }
         return 0;
+    }
+
+    private boolean endsWith(Ended ended) {
+        return switch (ended.ending()) {
+            case STOPPED -> false;
+            case FAILED -> whenAppEnds == WhenAppEnds.END_TOO;
+            case FINISHED, QUIT -> whenAppEnds == WhenAppEnds.END_TOO || ended.showedWindow();
+        };
     }
 
     void filesChanged(List<String> names) {
@@ -47,7 +62,7 @@ final class DevSession {
         endUnderway();
     }
 
-    private synchronized void startAgain() {
+    synchronized void startAgain() {
         startIsDue = true;
         endUnderway();
     }

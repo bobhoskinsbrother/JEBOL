@@ -35,11 +35,12 @@
 java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --screen=web my-app/
 java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
 
-<p>Give it a folder or a script, and any of <a href="running.html#switches">jebol's switches</a> before it. What follows the folder or script is passed to the script. Two switches are its own, and come first:</p>
+<p>Give it a folder or a script, and any of <a href="running.html#switches">jebol's switches</a> before it. What follows the folder or script is passed to the script. Some switches are its own, and come first:</p>
 
 <table>
 <tr><td><code>--port number</code></td><td>serves the app on this port, instead of any free one</td></tr>
 <tr><td><code>--serve</code></td><td>serves the app and runs nothing. Run it with <code>jebol</code> and the address printed</td></tr>
+<tr><td><code>--debug-port number</code></td><td>lets an editor connect and <a href="debugging.html">debug the app</a></td></tr>
 </table>
 
 <h2 id="run-app">With the build tools</h2>

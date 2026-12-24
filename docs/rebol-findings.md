@@ -6392,6 +6392,25 @@ eleven `system/build` fields. JEBOL reports the portable core's compiler,
 target, UTC build date and Git revision when available. The native platform
 fields stay `none`.
 
+**STACK looks into a call through four slots of its frame.** `Stack_Frame(n)` counts
+frames back from STACK's own, and the refinements are tried in the order `/block`,
+`/word`, `/func`, `/args`, `/size`, `/depth`, `/limit`, so the first of them wins when
+several are given.
+
+- `/block` is the block the call was read from, standing where the call begins. For a
+  function a native runs it is the block APPLY was given, or the function's own body.
+- `/func` is the function itself, a native included.
+- `/args` is a new block with one value for each of the function's words, refinements and
+  `/local` words too. A FUNC's are what the words hold now, because the frame is where they
+  live; a CLOSURE's are what it was called with, because its words live in an object. A
+  native that changes its own arguments shows that: FOREACH and REPEAT give the object
+  their word lives in where the word was. JEBOL gives the word.
+
+**`--trace` stops R3 before the script.** It traces from the first value of `start`, and
+R3's TRACE breaks RETURN, so LOAD-HEADER goes on past its RETURN and fails with
+`expect-arg transcode`. JEBOL's TRACE does not break it: the same lines come first, and the
+script is run and traced. The trace goes where errors go, in both.
+
 **The STACK figures that measure the C are not reproduced.** `stack/limit`
 is 16032 and `stack/size` counts slots on the C data stack. JEBOL answers its
 own evaluation limit and eight values a frame.

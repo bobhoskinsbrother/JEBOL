@@ -1,0 +1,6 @@
+{
+  "name": "Debug an app that is running",
+  "type": "jebol",
+  "request": "attach",
+  "port": 4711
+}

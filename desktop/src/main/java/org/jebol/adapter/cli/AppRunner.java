@@ -1,5 +1,6 @@
 package org.jebol.adapter.cli;
 
+import org.jebol.application.Extension;
 import org.jebol.application.FilesBesideUrlScript;
 import org.jebol.application.Interpreter;
 import org.jebol.domain.host.DeclaredApp;
@@ -9,7 +10,9 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.PrintStream;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 public final class AppRunner implements AutoCloseable {
 
@@ -22,21 +25,46 @@ public final class AppRunner implements AutoCloseable {
     private final RecallableInput typed;
     private final CommandLineConsole console;
     private final KeptScreen screen;
+    private List<Extension> added = List.of();
+    private Consumer<Interpreter> watching = interpreter -> {
+    };
+
+    private record Terminal(RecallableInput typed, StreamOutput output, CommandLineConsole console,
+                            PrintStream out, PrintStream errors) {
+
+        private static Terminal ofThisProcess(InputStream typed, PrintStream out, PrintStream errors) {
+            StreamOutput output = new StreamOutput(out, errors);
+            RecallableInput recallable = new RecallableInput(typed);
+            return new Terminal(recallable, output, CommandLineConsole.forThisProcess(recallable, output, out),
+                    out, errors);
+        }
+
+        private static Terminal withoutInput(PrintStream out, PrintStream errors) {
+            StreamOutput output = new StreamOutput(out, errors);
+            return new Terminal(new RecallableInput(InputStream.nullInputStream()), output,
+                    CommandLineConsole.withoutInput(output, out, errors), out, errors);
+        }
+    }
 
     AppRunner(JebolCommandLine given, FilesBesideUrlScript.LocalUse localUse, String startedIn,
               InputStream typed, PrintStream out, PrintStream errors) {
+        this(given, localUse, startedIn, Terminal.ofThisProcess(typed, out, errors));
+    }
+
+    private AppRunner(JebolCommandLine given, FilesBesideUrlScript.LocalUse localUse, String startedIn,
+                      Terminal terminal) {
         this.given = given;
         this.localUse = localUse;
         this.startedIn = startedIn;
-        this.out = out;
-        this.errors = errors;
-        this.output = new StreamOutput(out, errors);
-        this.typed = new RecallableInput(typed);
-        this.console = CommandLineConsole.forThisProcess(this.typed, output, out);
+        this.out = terminal.out();
+        this.errors = terminal.errors();
+        this.output = terminal.output();
+        this.typed = terminal.typed();
+        this.console = terminal.console();
         ChosenScreen chosen = new ChosenScreen(given.arguments());
         chosen.chooseHeadlessMode();
         this.screen = chosen.keepBetweenRuns(out);
-        console.askWhetherEscaped(this.typed::isRecalled);
+        console.askWhetherEscaped(typed::isRecalled);
     }
 
     public static AppRunner onThisTerminal(JebolCommandLine given, FilesBesideUrlScript.LocalUse localUse) {
@@ -45,6 +73,16 @@ public final class AppRunner implements AutoCloseable {
                 new FileInputStream(FileDescriptor.in), System.out, System.err);
         Runtime.getRuntime().addShutdownHook(new Thread(runner.console::close));
         return runner;
+    }
+
+    public static AppRunner withoutTerminal(JebolCommandLine given, FilesBesideUrlScript.LocalUse localUse,
+                                            Path startedIn, PrintStream out, PrintStream errors) {
+        return new AppRunner(given, localUse, startedIn.toString(), Terminal.withoutInput(out, errors));
+    }
+
+    public void watchRuns(Extension extension, Consumer<Interpreter> watch) {
+        added = List.of(extension);
+        watching = watch;
     }
 
     public void whenOperatorStops(Runnable stop) {
@@ -83,6 +121,7 @@ public final class AppRunner implements AutoCloseable {
             Path root = Repl.readRoot(given.arguments());
             Repl.CommandLine commandLine = new Repl.CommandLine(asked, startedIn, root);
             Interpreter interpreter = build(commandLine, root);
+            watching.accept(interpreter);
             Ended ended;
             try {
                 begin(interpreter);
@@ -101,7 +140,7 @@ public final class AppRunner implements AutoCloseable {
             Interpreter interpreter = Repl.buildInterpreter(given.arguments(), output, console, root,
                     commandLine.findUrlScript().map(place -> new Repl.UrlScript(place, localUse)),
                     LaunchedServices.forLaunch(Optional.empty(), new BareScriptBackground()),
-                    ports -> screen.attachTo(ports, this::isAskedToEnd));
+                    ports -> screen.attachTo(ports, this::isAskedToEnd), added);
             interpreter.declareApp(declared);
             return interpreter;
         }

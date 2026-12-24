@@ -15,6 +15,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -182,6 +183,16 @@ public final class DevServer implements AutoCloseable {
         server.stop(0);
         serving.shutdownNow();
         watched.close();
+    }
+
+    Optional<Path> findFile(String url, Path folderAsNamed) {
+        try {
+            return url.startsWith(address())
+                    ? Optional.of(folderAsNamed.resolve(new URI(url).getPath().substring(TOP.length())))
+                    : Optional.empty();
+        } catch (URISyntaxException | InvalidPathException unnameable) {
+            return Optional.empty();
+        }
     }
 
     static String encode(String name) {

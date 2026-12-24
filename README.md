@@ -114,7 +114,7 @@ extensions/      the extension jars: SQLite, Postgres and R3's own
 optional/        what only R3's Bulk product has, which the core leaves out
 test-targets/    where a test runs, said with @RunsOn
 examples/        apps: the 2010 R3 GUI demo, an app of one's own
-editors/         Rebol.tmbundle, REBOL highlighting for IntelliJ and VS Code
+editors/         what IntelliJ, VS Code and an LLM need to debug REBOL, and its colours
 corpus/          published REBOL examples with their published results
 rebol3-source/   a checked-in copy of Oldes/Rebol3, the authority
 src/unitTest/       tests that never build an interpreter
@@ -132,10 +132,11 @@ The dependency rule points inward and is enforced by `DependencyRuleTest`: the
 domain knows nothing of the application or the adapters, and touches no
 `java.io`, `java.nio.file` or `java.net`.
 
-**Highlighting.** `editors/Rebol.tmbundle` is a TextMate grammar of REBOL. In
-IntelliJ: Settings → Editor → TextMate Bundles, `+`, and point it at the
-folder. In VS Code: wrap it in an extension whose `package.json` declares the
-grammar.
+**Editors.** `editors/` holds what IntelliJ, VS Code and an LLM need to debug
+REBOL ([docs/debugging.html](docs/debugging.html)), and REBOL's colours,
+`Rebol.tmbundle`. In IntelliJ: Settings → Editor → TextMate Bundles, `+`, and
+point it at the folder. The VS Code extension carries them:
+`./gradlew :desktop:vsCodeExtension` makes it, in `build/editors/`.
 
 ## Building
 

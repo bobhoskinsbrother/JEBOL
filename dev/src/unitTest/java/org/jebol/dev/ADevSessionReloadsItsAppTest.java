@@ -3,6 +3,7 @@ package org.jebol.dev;
 import org.jebol.adapter.cli.AppRun;
 import org.jebol.adapter.cli.AppRun.Ended;
 import org.jebol.adapter.cli.AppRun.Ending;
+import org.jebol.dev.DevSession.WhenAppEnds;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,7 +55,12 @@ class ADevSessionReloadsItsAppTest {
 
     @BeforeEach
     void start() {
-        session = new DevSession(this::prepare, name -> Optional.ofNullable(problems.get(name)), said::add);
+        start(WhenAppEnds.AWAIT_CHANGE);
+    }
+
+    private void start(WhenAppEnds whenAppEnds) {
+        session = new DevSession(this::prepare, name -> Optional.ofNullable(problems.get(name)), said::add,
+                whenAppEnds);
         status = CompletableFuture.supplyAsync(session::run, work -> Thread.ofVirtual().start(work));
     }
 
@@ -140,6 +146,33 @@ class ADevSessionReloadsItsAppTest {
         started.take().endWith(Ending.QUIT, 3, true);
 
         assertThat(status.get()).isEqualTo(3);
+        assertThat(said).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a session that ends with its app ends however the app does, and still starts it again for a change")
+    void endsWithTheApp() throws Exception {
+        started.take();
+        session.stop();
+        for (Ending ending : List.of(Ending.FAILED, Ending.FINISHED, Ending.QUIT)) {
+            start(WhenAppEnds.END_TOO);
+            started.take();
+            session.filesChanged(List.of("a"));
+            started.take().endWith(ending, 4, false);
+            assertThat(status.get()).isEqualTo(4);
+        }
+        assertThat(said).containsExactly("changed: a", "changed: a", "changed: a");
+    }
+
+    @Test
+    @DisplayName("an app asked for again is started again without a change")
+    void startsAgainWhenAsked() throws Exception {
+        StandInRun first = started.take();
+
+        session.startAgain();
+
+        started.take();
+        assertThat(first.isStopped()).isTrue();
         assertThat(said).isEmpty();
     }
 

@@ -1,0 +1,181 @@
+{
+  "name": "vscode-jebol",
+  "displayName": "JEBOL",
+  "description": "Debugs REBOL scripts and apps with JEBOL",
+  "version": "3.22.5",
+  "publisher": "jebol",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bobhoskinsbrother/JEBOL.git"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Debuggers",
+    "Programming Languages"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onDebugResolve:jebol"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "rebol",
+        "aliases": [
+          "REBOL"
+        ],
+        "extensions": [
+          ".reb",
+          ".r3",
+          ".r"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "rebol",
+        "scopeName": "source.rebol",
+        "path": "./syntaxes/Rebol.tmLanguage"
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "rebol"
+      }
+    ],
+    "configuration": {
+      "title": "JEBOL",
+      "properties": {
+        "jebol.devTools": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "The path of `jebol-dev.jar`, which is in the `lib` folder of JEBOL."
+        },
+        "jebol.java": {
+          "type": "string",
+          "default": "java",
+          "scope": "machine-overridable",
+          "markdownDescription": "The command that starts Java 25 or later."
+        }
+      }
+    },
+    "debuggers": [
+      {
+        "type": "jebol",
+        "label": "JEBOL",
+        "languages": [
+          "rebol"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "The script to run, or the folder of an app.",
+                "default": "${file}"
+              },
+              "cwd": {
+                "type": "string",
+                "description": "The folder it starts in.",
+                "default": "${workspaceFolder}"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "What the script finds in system/options/args.",
+                "default": []
+              },
+              "switches": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "JEBOL's own switches, such as --screen=window.",
+                "default": []
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Stop at the first line.",
+                "default": false
+              }
+            }
+          },
+          "attach": {
+            "required": [
+              "port"
+            ],
+            "properties": {
+              "port": {
+                "type": "number",
+                "description": "The port given to --debug-port.",
+                "default": 4711
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "name": "Debug this script",
+            "type": "jebol",
+            "request": "launch",
+            "program": "${file}",
+            "cwd": "${fileDirname}"
+          },
+          {
+            "name": "Debug an app that is running",
+            "type": "jebol",
+            "request": "attach",
+            "port": 4711
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "JEBOL: debug this script",
+            "description": "Runs the script in the editor",
+            "body": {
+              "name": "Debug this script",
+              "type": "jebol",
+              "request": "launch",
+              "program": "^\"\\${file}\"",
+              "cwd": "^\"\\${fileDirname}\""
+            }
+          },
+          {
+            "label": "JEBOL: debug the app",
+            "description": "Runs the app whose folder is open",
+            "body": {
+              "name": "Debug the app",
+              "type": "jebol",
+              "request": "launch",
+              "program": "^\"\\${workspaceFolder}\"",
+              "cwd": "^\"\\${workspaceFolder}\"",
+              "switches": [
+                "--screen=window"
+              ]
+            }
+          },
+          {
+            "label": "JEBOL: debug an app that is running",
+            "description": "Connects to an app started with --debug-port",
+            "body": {
+              "name": "Debug an app that is running",
+              "type": "jebol",
+              "request": "attach",
+              "port": 4711
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

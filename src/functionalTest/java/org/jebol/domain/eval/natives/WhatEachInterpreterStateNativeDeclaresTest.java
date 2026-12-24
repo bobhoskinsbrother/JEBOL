@@ -2,6 +2,7 @@ package org.jebol.domain.eval.natives;
 
 import org.jebol.application.AnInterpreter;
 import org.jebol.application.Interpreter;
+import org.jebol.domain.eval.BootDeclarations;
 import org.jebol.domain.eval.GrantedServices;
 import org.jebol.domain.eval.ports.Ports;
 import org.jebol.domain.host.JvmDigests;
@@ -63,7 +64,7 @@ class WhatEachInterpreterStateNativeDeclaresTest {
                 Arguments.of(new DumpNative(), "dump", Set.of("fmt")),
                 Arguments.of(new CheckNative(), "check", Set.of()),
                 Arguments.of(new EvokeNative(), "evoke", Set.of()),
-                Arguments.of(new StackNative(), "stack",
+                Arguments.of(new StackNative(new BootDeclarations()), "stack",
                         Set.of("block", "word", "func", "args", "size", "depth", "limit")));
     }
 
