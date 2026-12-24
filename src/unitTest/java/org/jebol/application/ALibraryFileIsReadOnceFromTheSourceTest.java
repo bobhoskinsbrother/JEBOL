@@ -2,6 +2,7 @@ package org.jebol.application;
 
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.value.AnyBlockValue;
+import org.jebol.domain.value.AnyWordValue;
 import org.jebol.domain.value.Molder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,32 @@ class ALibraryFileIsReadOnceFromTheSourceTest {
         AnyBlockValue second = file.readTranscoded().values().orElseThrow();
 
         assertThat(second).isNotSameAs(first);
+    }
+
+    @Test
+    @DisplayName("a file's header and the words it sets are listed without a copy of it, from the one read")
+    void theOutlineOfAFileCostsNoCopy() {
+        RebolFile file = fileHolding("Rebol [Name: probe Type: module Exports: [one]] one: 1 two: [three: 3]");
+
+        LibraryOutline outline = file.outline();
+
+        assertThat(outline.header().moduleName()).isEqualTo("probe");
+        assertThat(outline.header().exportedNames()).containsExactly("one");
+        assertThat(outline.wordsSet()).extracting(AnyWordValue::spelling).containsExactly("one", "two");
+        assertThat(file.outline()).isSameAs(outline);
+        assertThat(reads).hasValue(1);
+    }
+
+    @Test
+    @DisplayName("the text of a module that waits to be imported is kept under its own file")
+    void theTextOfAWaitingModuleIsKept() {
+        RebolFile file = fileHolding("Rebol [] four: 4");
+        assertThat(file.waitingText()).isEmpty();
+
+        file.keepWaitingText("four: 4");
+
+        assertThat(file.waitingText()).contains("four: 4");
+        assertThat(new RebolFile(path + ".other", file.filePort()).waitingText()).isEmpty();
     }
 
     @Test

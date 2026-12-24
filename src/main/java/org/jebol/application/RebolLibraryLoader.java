@@ -5,7 +5,6 @@ import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.Outcome;
 import org.jebol.domain.read.LibraryFile;
 import org.jebol.domain.read.LibraryFileHeader;
-import org.jebol.domain.read.TranscodeResult;
 import org.jebol.domain.read.Transcoder;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyWordValue;
@@ -15,6 +14,7 @@ import org.jebol.domain.value.ErrorValue;
 import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.ModuleValue;
 import org.jebol.domain.value.ObjectValue;
+import org.jebol.domain.value.StringValue;
 import org.jebol.domain.value.Value;
 import org.jebol.domain.value.WordValue;
 
@@ -31,8 +31,9 @@ final class RebolLibraryLoader {
     private static final String DECLARATION = "the-declaration";
     private static final String BOOT_MEZZ = "boot-mezz";
     private static final String INTO_SYS = "-> sys";
-    private static final String STORE_DELAYED_MODULE = """
-            sys/load-module/delay do func [header code] [
+    private static final String STORE_WAITING_MODULE = "sys/load-module/delay";
+    private static final String WRITE_WAITING_MODULE = """
+            do func [header code] [
                 append mold/only compose/deep/only [
                     Rebol [
                         Version: (any [select header 'version 0.0.0])
@@ -122,21 +123,18 @@ final class RebolLibraryLoader {
         if (borrowed.equals(rebolFiles.mezzTail())) {
             registerSchemes();
         }
-        TranscodeResult read = borrowed.readTranscoded();
-        if (read.values().isEmpty()) {
-            borrowedLoadFailures.put(name, read.error().orElseThrow().toString());
+        if (!borrowed.isLibraryFile()) {
+            borrowedLoadFailures.put(name, borrowed.readTranscoded().error().orElseThrow().toString());
             return;
         }
-        LibraryFile file = LibraryFile.readFrom(read.values().orElseThrow());
-        LibraryFileHeader header = file.header();
-        AnyBlockValue body = file.body();
+        LibraryFileHeader header = borrowed.outline().header();
         Outcome outcome = header.asksForDelay()
-                ? storeDelayed(evaluator, readHeaderBlockIn(read.values().orElseThrow()), body)
+                ? storeWaitingModule(evaluator, borrowed)
                 : header.declaresModule() || isProtocolAndSoModuleWhateverItsHeaderSays(name)
-                ? loadAsModule(evaluator, body, header)
+                ? loadAsModule(evaluator, borrowed.readLibraryFile().body(), header)
                 : entry.endsWith(INTO_SYS)
-                        ? loadAsSystemFile(evaluator, body)
-                        : loadInto(evaluator, body, systemContext);
+                        ? loadAsSystemFile(evaluator, borrowed.readLibraryFile().body())
+                        : loadInto(evaluator, borrowed.readLibraryFile().body(), systemContext);
         if (outcome instanceof Outcome.Raised(ErrorValue failure)) {
             borrowedLoadFailures.put(name, failure.toString());
         }
@@ -155,7 +153,8 @@ final class RebolLibraryLoader {
     }
 
     private void declareWordsPreludeSets() {
-        declareSetWordsOf(readPrelude(), systemContext, AssignmentMayLand.HERE_OR_IN_WHATEVER_IS_ABOVE);
+        declareWords(rebolFiles.prelude().outline().wordsSet(), systemContext,
+                AssignmentMayLand.HERE_OR_IN_WHATEVER_IS_ABOVE);
     }
 
     private void loadPrelude(Evaluator evaluator) {
@@ -178,8 +177,8 @@ final class RebolLibraryLoader {
                 continue;
             }
             RebolFile borrowed = rebolFiles.mezzDir(name);
-            if (borrowed.isLibraryFile() && !borrowed.readLibraryFile().header().declaresModule()) {
-                declareSetWordsOf(borrowed.readLibraryFile().body(), systemContext,
+            if (borrowed.isLibraryFile() && !borrowed.outline().header().declaresModule()) {
+                declareWords(borrowed.outline().wordsSet(), systemContext,
                         AssignmentMayLand.HERE_OR_IN_WHATEVER_IS_ABOVE);
             }
         }
@@ -192,7 +191,7 @@ final class RebolLibraryLoader {
             }
             RebolFile borrowed = rebolFiles.mezzDir(LibraryOrder.fileNameIn(entry));
             if (borrowed.isLibraryFile()) {
-                declareSetWordsOf(borrowed.readLibraryFile().body(), systemInternals,
+                declareWords(borrowed.outline().wordsSet(), systemInternals,
                         AssignmentMayLand.HERE_ONLY_SHADOWING_WHATEVER_IS_ABOVE);
             }
         }
@@ -204,7 +203,11 @@ final class RebolLibraryLoader {
     }
 
     private void declareSetWordsOf(AnyBlockValue body, Context into, AssignmentMayLand canLand) {
-        for (AnyWordValue word : body.setWordsFromHere()) {
+        declareWords(body.setWordsFromHere(), into, canLand);
+    }
+
+    private void declareWords(List<AnyWordValue> words, Context into, AssignmentMayLand canLand) {
+        for (AnyWordValue word : words) {
             if (!isAlreadyAnswered(into, word.canonical(), canLand)) {
                 into.register(word.spelling());
             }
@@ -222,14 +225,26 @@ final class RebolLibraryLoader {
         return evaluator.evaluate(Binder.bind(body, target), target);
     }
 
-    private static AnyBlockValue readHeaderBlockIn(AnyBlockValue transcoded) {
-        return (AnyBlockValue) transcoded.remaining().get(1);
+    private Outcome storeWaitingModule(Evaluator evaluator, RebolFile file) {
+        if (file.waitingText().isEmpty()) {
+            Outcome written = writeWaitingModule(evaluator, file);
+            if (!(written instanceof Outcome.Completed(StringValue text))) {
+                return written;
+            }
+            file.keepWaitingText(text.text());
+        }
+        return callWith(evaluator, STORE_WAITING_MODULE, StringValue.of(file.waitingText().orElseThrow()));
     }
 
-    private Outcome storeDelayed(Evaluator evaluator, AnyBlockValue headerBlock, AnyBlockValue body) {
-        List<Value> call = new ArrayList<>(Transcoder.transcode(STORE_DELAYED_MODULE).values().orElseThrow().remaining());
-        call.add(headerBlock);
-        call.add(body);
+    private Outcome writeWaitingModule(Evaluator evaluator, RebolFile file) {
+        AnyBlockValue transcoded = file.readTranscoded().values().orElseThrow();
+        return callWith(evaluator, WRITE_WAITING_MODULE,
+                transcoded.remaining().get(1), LibraryFile.readFrom(transcoded).body());
+    }
+
+    private Outcome callWith(Evaluator evaluator, String source, Value... arguments) {
+        List<Value> call = new ArrayList<>(Transcoder.transcode(source).values().orElseThrow().remaining());
+        call.addAll(List.of(arguments));
         return evaluator.evaluate(Binder.bind(BlockValue.of(call), systemContext), systemContext);
     }
 

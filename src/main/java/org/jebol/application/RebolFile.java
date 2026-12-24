@@ -5,6 +5,7 @@ import org.jebol.domain.read.LibraryFile;
 import org.jebol.domain.read.TranscodeResult;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 
 record RebolFile(String path, FilePort filePort) {
 
@@ -30,6 +31,18 @@ record RebolFile(String path, FilePort filePort) {
 
     boolean isLibraryFile() {
         return exists() && LibrarySource.readsAsRebol(path, this::textSource);
+    }
+
+    LibraryOutline outline() {
+        return LibrarySource.outline(path, this::readLibraryFile);
+    }
+
+    Optional<String> waitingText() {
+        return LibrarySource.waitingText(path);
+    }
+
+    void keepWaitingText(String text) {
+        LibrarySource.keepWaitingText(path, text);
     }
 
     LibraryFile readLibraryFile() {

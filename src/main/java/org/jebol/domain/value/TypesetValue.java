@@ -2,6 +2,7 @@ package org.jebol.domain.value;
 
 import org.jebol.domain.value.sets.MembersKept;
 
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -79,6 +80,7 @@ public final class TypesetValue implements Value {
 
     private final Optional<String> spelling;
     private final Predicate<Datatype> membership;
+    private volatile Set<Datatype> members;
 
     private TypesetValue(String spelling, Predicate<Datatype> membership) {
         this.spelling = Optional.of(spelling);
@@ -103,7 +105,10 @@ public final class TypesetValue implements Value {
     }
 
     public Set<Datatype> members() {
-        return Catalogue.DATATYPES.selectWhere(membership);
+        if (members == null) {
+            members = Collections.unmodifiableSet(Catalogue.DATATYPES.selectWhere(membership));
+        }
+        return members;
     }
 
     public Set<Datatype> membersAnd(Datatype... alsoTaken) {

@@ -226,9 +226,9 @@ public final class BlockStorage extends ProtectableStorage {
      * out, which is every block a script runs.
      */
     public void takeLineBreaksFrom(BlockStorage older, int startingAt) {
-        for (int at = startingAt; at <= older.length() + 1; at++) {
-            if (older.breaksLineAt(at)) {
-                setLineBreakAt(at - startingAt + 1, true);
+        for (int marked : older.lineBreaks) {
+            if (marked >= startingAt && marked <= older.length() + 1) {
+                setLineBreakAt(marked - startingAt + 1, true);
             }
         }
         if (older.sourceLines != null) {

@@ -1,5 +1,6 @@
 package org.jebol.application;
 
+import org.jebol.domain.read.LibraryFile;
 import org.jebol.domain.read.TranscodeResult;
 import org.jebol.domain.read.Transcoder;
 import org.jebol.domain.value.*;
@@ -7,6 +8,7 @@ import org.jebol.domain.value.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
@@ -18,8 +20,30 @@ final class LibrarySource {
     private static final Map<String, AnyBlockValue> READ_VALUES = new ConcurrentHashMap<>();
     private static final Map<String, Boolean> CANNOT_BE_COPIED = new ConcurrentHashMap<>();
 
+    private static final Map<String, LibraryOutline> OUTLINES = new ConcurrentHashMap<>();
+    private static final Map<String, String> WAITING_TEXTS = new ConcurrentHashMap<>();
+
     static boolean readsAsRebol(String name, Supplier<String> source) {
-        return READ_VALUES.containsKey(name) || read(name, source).values().isPresent();
+        return READ_VALUES.containsKey(name) || CANNOT_BE_COPIED.containsKey(name)
+                || read(name, source).values().isPresent();
+    }
+
+    static LibraryOutline outline(String name, Supplier<LibraryFile> file) {
+        LibraryOutline known = OUTLINES.get(name);
+        if (known != null) {
+            return known;
+        }
+        LibraryOutline outline = LibraryOutline.of(file.get());
+        OUTLINES.put(name, outline);
+        return outline;
+    }
+
+    static Optional<String> waitingText(String name) {
+        return Optional.ofNullable(WAITING_TEXTS.get(name));
+    }
+
+    static void keepWaitingText(String name, String text) {
+        WAITING_TEXTS.put(name, text);
     }
 
     static TranscodeResult read(String name, Supplier<String> source) {

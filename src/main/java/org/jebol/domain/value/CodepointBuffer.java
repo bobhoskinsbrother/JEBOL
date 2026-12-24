@@ -21,9 +21,19 @@ final class CodepointBuffer {
     }
 
     CodepointBuffer(String text) {
-        this.codepoints = text.codePoints().toArray();
+        this.codepoints = listCodepoints(text);
         this.length = codepoints.length;
         this.reserved = SeriesMemory.reserve(this, bytesInBuffer());
+    }
+
+    private static int[] listCodepoints(String text) {
+        int[] listed = new int[text.length()];
+        int found = 0;
+        for (int at = 0; at < listed.length; found++) {
+            listed[found] = text.codePointAt(at);
+            at += Character.charCount(listed[found]);
+        }
+        return found == listed.length ? listed : Arrays.copyOf(listed, found);
     }
 
     private long bytesInBuffer() {

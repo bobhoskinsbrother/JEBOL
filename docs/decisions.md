@@ -979,6 +979,22 @@ than sharing storage between every interpreter in the process. Refusing to cache
 is slower and always right, where guessing that some other datatype is safe to
 share would be faster and wrong in a way no test would name.
 
+**Two things made from the reading are kept too, because every start made them
+again and always got the same result.** The first is a file's outline: its
+header and the words it sets, which a start asks for before it loads the file.
+The second is the text of a module that waits in `system/modules` until a
+script imports it. The first interpreter writes that text with MOLD, and each
+interpreter after it stores its own copy, so a script that changes one changes
+nothing for the next. Neither the outline nor the text can be changed by a
+script, so sharing them is safe.
+
+This was done on 2026-12-24, when the optional parts had made a start half as slow
+again. A warm start with every part went from 42 ms to 30 ms, which is what the
+core alone took before, and the core alone from 29 ms to 23 ms. The other way,
+running a part's file only when a script first uses it, was not needed: it would
+have had to keep the names in `system/codecs`, `system/schemes` and
+`system/modules` right for files that had not run.
+
 ## 23. The boot order, and why each step sits where it does
 
 `Interpreter`'s constructor runs eight steps and the order of five of them is

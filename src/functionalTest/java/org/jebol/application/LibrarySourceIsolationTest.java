@@ -166,6 +166,28 @@ class LibrarySourceIsolationTest {
         }
 
         @Test
+        @DisplayName("a module one script empties before it is imported still loads in the next")
+        void keepsAModuleNotImportedYetWholeInTheNext() {
+            Interpreter first = AnInterpreter.create();
+            String was = answerTo(first, "length? second system/modules/quoted-printable");
+            assertThat(answerTo(first, "clear second system/modules/quoted-printable"))
+                    .isEqualTo("#{}");
+            Interpreter next = AnInterpreter.create();
+            assertThat(answerTo(next, "length? second system/modules/quoted-printable")).isEqualTo(was);
+            assertThat(answerTo(next, "module? import 'quoted-printable")).isEqualTo("#(true)");
+        }
+
+        @Test
+        @DisplayName("and its header, changed by one script, is what the file says in the next")
+        void keepsAModulesHeaderInTheNext() {
+            Interpreter first = AnInterpreter.create();
+            String was = answerTo(first, "mold first system/modules/quoted-printable");
+            answerTo(first, "h: first system/modules/quoted-printable  h/title: {Mine}  append h/exports 'mine");
+            assertThat(answerTo(first, "mold first system/modules/quoted-printable")).isNotEqualTo(was);
+            assertThat(answerTo(AnInterpreter.create(), "mold first system/modules/quoted-printable")).isEqualTo(was);
+        }
+
+        @Test
         @DisplayName("booting many times leaves the library the size it started")
         void keepsTheLibrarySizeAcrossManyBoots() {
             String was = answerTo(AnInterpreter.create(),
