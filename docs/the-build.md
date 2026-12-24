@@ -190,6 +190,14 @@ say. Rebol splits its own library the same way, two thirds of it REBOL.
   too, so waiting tasks that kept theirs left a large suite fewer processes than
   it had been given.
 
+## buildSrc/src/main/kotlin/VerifiedDownload.kt
+
+- **A download gives up after 30 seconds of silence and is tried three times.**
+  With no limit, a connection to sqlite.org that went quiet held a Windows
+  build for half an hour, until it was stopped by hand.
+- **SQLite's archive is kept in the Gradle user home,** so a fresh checkout does
+  not fetch it again. Its digest is checked each time it is used.
+
 ## buildSrc/src/main/kotlin/FixtureIndex.kt
 
 - **Each project writes a `jebol-fixtures.txt`,** which `CarriedFixtures` reads
