@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -32,6 +33,7 @@ public final class DevServer implements AutoCloseable {
     private static final Set<String> READING = Set.of("GET", "HEAD");
     private static final Set<String> SITES_OF_OUR_OWN = Set.of("same-origin", "none");
     private static final String TOP = "/";
+    private static final String CHANGES = "/jebol-dev/changes";
     private static final String START = "start=";
     private static final byte[] LISTENING = ": listening\n\n".getBytes(StandardCharsets.UTF_8);
     private static final String PAGE_CONTENT = "text/html; charset=utf-8";
@@ -58,33 +60,47 @@ public final class DevServer implements AutoCloseable {
     private final ExecutorService serving = Executors.newVirtualThreadPerTaskExecutor();
     private final ServedFolder folder;
     private final WatchedFiles watched;
-    private final Optional<DevSite> site;
+    private final Optional<ServedApp> elsewhere;
+    private final Set<Integer> portsKnownBy = ConcurrentHashMap.newKeySet();
 
-    private DevServer(HttpServer server, ServedFolder folder, WatchedFiles watched, Optional<DevSite> site) {
+    private interface MakesServedApp {
+
+        Optional<ServedApp> make(WatchedFiles watched) throws IOException;
+    }
+
+    private DevServer(HttpServer server, ServedFolder folder, WatchedFiles watched, Optional<ServedApp> elsewhere) {
         this.server = server;
         this.folder = folder;
         this.watched = watched;
-        this.site = site;
+        this.elsewhere = elsewhere;
+        portsKnownBy.add(port());
     }
 
     public static DevServer serve(Path folder, int port) throws IOException {
-        return start(folder, Optional.empty(), port);
+        return start(ServedFolder.at(folder), watched -> Optional.empty(), port);
     }
 
     static DevServer servePage(Path folder, Path site, int port) throws IOException {
-        return start(folder, Optional.of(site), port);
+        return start(ServedFolder.packagedFor("web", folder), watched -> Optional.of(DevSite.at(site, watched)), port);
     }
 
-    private static DevServer start(Path folder, Optional<Path> siteFolder, int port) throws IOException {
-        ServedFolder served = ServedFolder.at(folder);
+    static DevServer servePhone(Path folder, int port) throws IOException {
+        return start(ServedFolder.packagedFor("android", folder),
+                watched -> Optional.of(new FilesForPhone(watched)), port);
+    }
+
+    static DevServer serveSimulator(Path folder, int port) throws IOException {
+        return start(ServedFolder.packagedFor("ios", folder),
+                watched -> Optional.of(new FilesForSimulator(watched)), port);
+    }
+
+    private static DevServer start(ServedFolder served, MakesServedApp app, int port) throws IOException {
         WatchedFiles watched = new WatchedFiles(served);
         try {
-            Optional<DevSite> site = siteFolder.isPresent()
-                    ? Optional.of(DevSite.at(siteFolder.get(), watched))
-                    : Optional.empty();
+            Optional<ServedApp> elsewhere = app.make(watched);
             HttpServer listening = HttpServer.create(
                     new InetSocketAddress(InetAddress.getByAddress(LOOPBACK_NAME, LOOPBACK), port), 0);
-            DevServer started = new DevServer(listening, served, watched, site);
+            DevServer started = new DevServer(listening, served, watched, elsewhere);
             listening.createContext(TOP, started::answer);
             listening.setExecutor(started.serving);
             listening.start();
@@ -96,11 +112,19 @@ public final class DevServer implements AutoCloseable {
     }
 
     void startPagesAgain() {
-        site.ifPresent(DevSite::startPagesAgain);
+        pages().ifPresent(OpenPages::startAgain);
     }
 
     void showProblem(String problem) {
-        site.ifPresent(shown -> shown.showProblem(problem));
+        pages().ifPresent(open -> open.showProblem(problem));
+    }
+
+    private Optional<OpenPages> pages() {
+        return elsewhere.flatMap(ServedApp::pages);
+    }
+
+    void allowPhonesPort(int port) {
+        portsKnownBy.add(port);
     }
 
     public void reportChangesTo(Consumer<List<String>> report) {
@@ -160,7 +184,7 @@ public final class DevServer implements AutoCloseable {
         watched.close();
     }
 
-    private static String encode(String name) {
+    static String encode(String name) {
         try {
             return new URI(null, null, "/" + name, null).toASCIIString().substring(1);
         } catch (URISyntaxException impossible) {
@@ -168,7 +192,7 @@ public final class DevServer implements AutoCloseable {
         }
     }
 
-    private int port() {
+    int port() {
         return server.getAddress().getPort();
     }
 
@@ -179,15 +203,15 @@ public final class DevServer implements AutoCloseable {
             } else if (!READING.contains(exchange.getRequestMethod())) {
                 exchange.getResponseHeaders().set("Allow", String.join(", ", "GET", "HEAD"));
                 refuse(exchange, 405, "this server only hands files over");
-            } else if (site.isPresent() && exchange.getRequestURI().getPath().equals(DevSite.CHANGES)) {
-                tellOfChanges(exchange, site.get());
+            } else if (pages().isPresent() && exchange.getRequestURI().getPath().equals(CHANGES)) {
+                tellOfChanges(exchange, pages().get());
             } else {
                 giveFile(exchange);
             }
         }
     }
 
-    private static void tellOfChanges(HttpExchange exchange, DevSite site) throws IOException {
+    private static void tellOfChanges(HttpExchange exchange, OpenPages pages) throws IOException {
         String asked = Optional.ofNullable(exchange.getRequestURI().getQuery()).orElse("");
         exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
@@ -195,7 +219,7 @@ public final class DevServer implements AutoCloseable {
         try (OutputStream page = exchange.getResponseBody()) {
             page.write(LISTENING);
             page.flush();
-            site.tell(asked.startsWith(START) ? asked.substring(START.length()) : asked, page);
+            pages.tell(asked.startsWith(START) ? asked.substring(START.length()) : asked, page);
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
         }
@@ -204,7 +228,8 @@ public final class DevServer implements AutoCloseable {
     private boolean isFromThisMachinesOwn(Headers headers) {
         String host = Optional.ofNullable(headers.getFirst("Host")).orElse("").toLowerCase(Locale.ROOT);
         String asker = headers.getFirst("Sec-Fetch-Site");
-        return (host.equals(LOOPBACK_NAME + ":" + port()) || host.equals("localhost:" + port()))
+        return portsKnownBy.stream()
+                .anyMatch(port -> host.equals(LOOPBACK_NAME + ":" + port) || host.equals("localhost:" + port))
                 && (asker == null || SITES_OF_OUR_OWN.contains(asker));
     }
 
@@ -225,8 +250,8 @@ public final class DevServer implements AutoCloseable {
     }
 
     private Optional<byte[]> read(String asked) throws IOException {
-        if (site.isPresent()) {
-            return site.get().read(asked.substring(TOP.length()));
+        if (elsewhere.isPresent()) {
+            return elsewhere.get().read(asked.substring(TOP.length()));
         }
         Optional<Path> file = folder.locate(asked);
         return file.isPresent() ? watched.read(file.get()) : Optional.empty();

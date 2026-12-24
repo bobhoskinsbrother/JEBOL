@@ -85,7 +85,18 @@ The ports, as `RunScript` and `RunResources` give them:
 | `midiDevices` | None | `IosMidiDevices`: CoreMIDI |
 
 A script's printing goes to the unified log, under the app's identity and
-the category `script`.
+the category `script`, and so does the error that ends one, as an error.
+
+When a script ends its interpreter is closed, as Android's is, so a port whose
+scheme is written in REBOL is closed by its own actor before the next starts.
+
+**Reloading while an app is written** (decision 101) is `DevServer.swift`, in the
+simulator's build alone. `runApp --ios` opens the app with the dev server's port
+in `JEBOL_DEV_SERVER`. The app fetches what a package would carry into
+`Library/Caches/jebol-dev-server`, by checksum, and takes that folder for the one
+in its bundle. It listens to `jebol-dev/changes` as a page does. Told to start
+again, it fetches the new files beside the old, ends the script, closes any
+dialog it left open, puts the new files in place and runs the entry.
 
 ## Memory
 
@@ -845,7 +856,8 @@ the installed app through XCUITest. It is also a dependency of
 `simulatorSuite`, so the existing CI simulator stage runs the app checks.
 
 `./gradlew -p ios iosTests` is iOS's gate, as `androidTests` is Android's:
-the hosted and UI tests, the TLS checks, then Rebol's suite and the engine
+the hosted and UI tests, `runApp --ios` over the example app
+(`simulatorReloadTests`), the TLS checks, then Rebol's suite and the engine
 checks, each in a simulator of its own. Each stage runs through
 `timed-stage.sh`, which keeps its console and records its wall time and exit
 status even when it fails, and `archiveIosTestResults` then copies every

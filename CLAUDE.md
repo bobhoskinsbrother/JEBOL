@@ -345,12 +345,16 @@ suites: `androidUnitTests` (Android's adapters alone, package
 `org.jebol.android.unit`) and `androidFunctionalTests` (an interpreter on
 ART, Rebol's suite included), each split across the emulators in shards,
 then `androidEndToEndTests` (the installed app driven by UI Automator from
-`android/endtoend`), sharded the same way. It shuts them down and archives the results into
+`android/endtoend`), sharded the same way, then `androidPhoneTests` (the build
+tools' `runApp --android` on the first of those devices, from
+`devtools/src/androidPackagingTest`, tagged `runs-on-a-phone`). It shuts them down and archives the results into
 `test-history/<timestamp>-android/`, one folder a suite; about an hour and a
 quarter. `-Pemulators=N` sets how many (each holds about 3.6 GB; three leave
 under 2 GB beside IntelliJ), `-Pclasses=a.B,c.D` runs only those classes, each
 in the suite whose package it is in, which is how to try a fix on the device
-in a couple of minutes, and `-Pdevice=<serial>,<serial>` runs on the phones
+in a couple of minutes (`./gradlew :devtools:androidPhoneTests -Pphone=<serial>`
+is `androidPhoneTests` alone, on a device that is already up), and
+`-Pdevice=<serial>,<serial>` runs on the phones
 plugged in over USB instead of starting emulators, sharded across them, the
 end-to-end suite included. Run it at the close of every Android
 stage and after any change to the core. `android/` is a build of its own that

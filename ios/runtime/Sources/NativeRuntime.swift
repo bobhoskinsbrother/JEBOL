@@ -111,6 +111,7 @@ final class NativeRuntime {
     static let shared = NativeRuntime()
 
     private static let scriptLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? "JEBOL", category: "script")
+    private static let conclusionsWithoutFailure: Set = ["PRODUCED_VALUE", "QUIT_EARLY", "CANCELLED"]
 
     static let filesRoot: URL? = try? FileManager.default
         .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
@@ -118,6 +119,7 @@ final class NativeRuntime {
 
     private var nextRunID: UInt64 = 0
     private var unfinishedLine = ""
+    private var lastResult = ""
     private var observers: [UUID: (NativeMessage) -> Void] = [:]
     private var startupError: String?
     private var memoryWarningObserver: NSObjectProtocol?
@@ -131,7 +133,7 @@ final class NativeRuntime {
             }
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             try Self.placeTestsTrust(beside: root)
-            if let app = CarriedApp.inBundle {
+            if let app = CarriedApp.toRun {
                 Self.carry(app)
             }
             jebol_engine_paint_offscreen_with(paintOffscreen, nil)
@@ -227,9 +229,32 @@ final class NativeRuntime {
 
     private func receive(_ message: NativeMessage) {
         precondition(Thread.isMainThread)
-        if message.kind == JEBOL_BRIDGE_OUTPUT { logWholeLines(in: message.text) }
-        if message.kind == JEBOL_BRIDGE_FINISHED { logUnfinishedLine() }
+        switch message.kind {
+        case JEBOL_BRIDGE_OUTPUT:
+            logWholeLines(in: message.text)
+            Self.printForDevTools(message.text)
+        case JEBOL_BRIDGE_RESULT, JEBOL_BRIDGE_ERROR:
+            lastResult = message.text
+        case JEBOL_BRIDGE_FINISHED:
+            logFailure(conclusion: message.text)
+            logUnfinishedLine()
+            lastResult = ""
+        default: break
+        }
         for observer in Array(observers.values) { observer(message) }
+    }
+
+    private func logFailure(conclusion: String) {
+        guard !Self.conclusionsWithoutFailure.contains(conclusion) else { return }
+        Self.printForDevTools((unfinishedLine.isEmpty ? "" : "\n") + lastResult + "\n")
+        logUnfinishedLine()
+        Self.scriptLog.error("\(self.lastResult, privacy: .public)")
+    }
+
+    private static func printForDevTools(_ text: String) {
+        #if targetEnvironment(simulator)
+        DevServer.shared?.say(text)
+        #endif
     }
 
     private static func carry(_ app: CarriedApp) {

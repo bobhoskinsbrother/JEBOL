@@ -23,6 +23,7 @@ public final class AppEntry {
 
     static final String DEFAULT_ENTRY = "main.reb";
     private static final String ENTRY_FIELD = "entry";
+    private static final String IDENTITY_FIELD = "id";
     private static final String COLOUR_FIELD = "colour";
     private static final String LOOK_FIELD = "look";
 
@@ -31,6 +32,11 @@ public final class AppEntry {
 
     public static String named(Path app) {
         return declaredEntry(app.resolve(DECLARATION)).orElse(DEFAULT_ENTRY);
+    }
+
+    public static Optional<String> identity(Path app) {
+        return field(app.resolve(DECLARATION), IDENTITY_FIELD)
+                .map(identity -> identity instanceof WordValue word ? word.spelling() : null);
     }
 
     public static Path find(Path app) {

@@ -5,53 +5,73 @@ import org.jebol.adapter.cli.JebolCommandLine;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
-record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, JebolCommandLine forJebol) {
+record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, Optional<Path> androidPackage,
+                  Optional<Path> simulatorApp, Optional<String> device, JebolCommandLine forJebol) {
 
     static final String PORT_SWITCH = "--port";
     static final String SERVE_SWITCH = "--serve";
     static final String SITE_SWITCH = "--site";
+    static final String ANDROID_SWITCH = "--android";
+    static final String IOS_SWITCH = "--ios";
+    static final String DEVICE_SWITCH = "--device";
     static final String USAGE = """
             usage: java -jar jebol-dev.jar [--port number] [--serve] [jebol's switches] script-or-folder [arguments]
                    java -jar jebol-dev.jar [--port number] --site site-folder app-folder
+                   java -jar jebol-dev.jar [--port number] --android app.apk [--device serial] app-folder
+                   java -jar jebol-dev.jar [--port number] --ios app.app [--device name] app-folder
               --port number        serve on this port, where any free one is used
               --serve              only serve, and run nothing here
               --screen=window|web  one of jebol's: show the app in a window, or on a page in a browser
-              --site site-folder   run the app in the browser itself, on the page packageWeb made for it""";
+              --site site-folder   run the app in the browser itself, on the page packageWeb made for it
+              --android app.apk    run the app on an Android phone, from the debug package packageAndroid made for it
+              --ios app.app        run the app in the iOS simulator, from the app packageIos made for it
+              --device name        the phone or simulator to run it on, where there is more than one""";
 
+    private static final Set<String> PLACES_ELSEWHERE = Set.of(SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH);
+    private static final Set<String> PLACES_WITH_DEVICES = Set.of(ANDROID_SWITCH, IOS_SWITCH);
+    private static final Set<String> SWITCHES_WITH_VALUE =
+            Set.of(PORT_SWITCH, SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH, DEVICE_SWITCH);
+    private static final String INFORMATION = "Info.plist";
     private static final int ANY_FREE_PORT = 0;
     private static final int LARGEST_PORT = 65535;
 
     static DevCommand readFrom(List<String> arguments) {
-        int port = ANY_FREE_PORT;
+        Map<String, String> given = new HashMap<>();
         boolean servesAlone = false;
-        Optional<Path> site = Optional.empty();
         int at = 0;
         while (at < arguments.size()) {
-            if (arguments.get(at).equals(PORT_SWITCH) && at + 1 < arguments.size()) {
-                port = readPort(arguments.get(at + 1));
-                at += 2;
-            } else if (arguments.get(at).equals(SITE_SWITCH) && at + 1 < arguments.size()) {
-                site = Optional.of(readSite(arguments.get(at + 1)));
-                at += 2;
-            } else if (arguments.get(at).equals(SERVE_SWITCH)) {
+            if (arguments.get(at).equals(SERVE_SWITCH)) {
                 servesAlone = true;
                 at++;
+            } else if (SWITCHES_WITH_VALUE.contains(arguments.get(at)) && at + 1 < arguments.size()) {
+                given.put(arguments.get(at), arguments.get(at + 1));
+                at += 2;
             } else {
                 break;
             }
         }
         JebolCommandLine forJebol = new JebolCommandLine(arguments.subList(at, arguments.size()));
-        if (!forJebol.runsAnApp() || (site.isPresent() && (servesAlone || forJebol.written().size() > 1))) {
+        if (!forJebol.runsAnApp() || isContradictory(given.keySet(), servesAlone, forJebol)) {
             throw new IllegalArgumentException(USAGE);
         }
         DevCommand command = new DevCommand(Path.of(forJebol.script().orElseThrow()).toAbsolutePath().normalize(),
-                port, servesAlone, site, forJebol);
+                Optional.ofNullable(given.get(PORT_SWITCH)).map(DevCommand::readPort).orElse(ANY_FREE_PORT),
+                servesAlone,
+                Optional.ofNullable(given.get(SITE_SWITCH)).map(DevCommand::readSite),
+                Optional.ofNullable(given.get(ANDROID_SWITCH)).map(DevCommand::readPackage),
+                Optional.ofNullable(given.get(IOS_SWITCH)).map(DevCommand::readSimulatorApp),
+                Optional.ofNullable(given.get(DEVICE_SWITCH)), forJebol);
         command.findEntry();
-        if (site.isPresent() && command.appFolder().isEmpty()) {
-            throw new IllegalArgumentException(command.app() + " is not an app's folder, and a site is made of one");
+        if (runsElsewhere(given.keySet()) && command.appFolder().isEmpty()) {
+            throw new IllegalArgumentException(command.app() + " is not an app's folder, and "
+                    + (command.site().isPresent() ? "a site" : "a package") + " is made of one");
         }
         return command;
     }
@@ -72,6 +92,16 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
         return folder().relativize(entry).toString().replace('\\', '/');
     }
 
+    private static boolean isContradictory(Set<String> given, boolean servesAlone, JebolCommandLine forJebol) {
+        return (runsElsewhere(given) && (servesAlone || forJebol.written().size() > 1))
+                || given.stream().filter(PLACES_ELSEWHERE::contains).count() > 1
+                || (given.contains(DEVICE_SWITCH) && Collections.disjoint(given, PLACES_WITH_DEVICES));
+    }
+
+    private static boolean runsElsewhere(Set<String> given) {
+        return !Collections.disjoint(given, PLACES_ELSEWHERE);
+    }
+
     private static Path readSite(String written) {
         Path site = Path.of(written).toAbsolutePath().normalize();
         if (!DevSite.isSite(site)) {
@@ -79,6 +109,22 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
                     site + " is not a site that packageWeb made: it has no index.html with an app.json beside it");
         }
         return site;
+    }
+
+    private static Path readPackage(String written) {
+        Path made = Path.of(written).toAbsolutePath().normalize();
+        if (!Files.isRegularFile(made)) {
+            throw new IllegalArgumentException("there is no " + made + ": packageAndroid makes it");
+        }
+        return made;
+    }
+
+    private static Path readSimulatorApp(String written) {
+        Path made = Path.of(written).toAbsolutePath().normalize();
+        if (!Files.isRegularFile(made.resolve(INFORMATION))) {
+            throw new IllegalArgumentException(made + " is not an app for the simulator: packageIos makes it");
+        }
+        return made;
     }
 
     private static int readPort(String written) {

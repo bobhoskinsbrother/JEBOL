@@ -29,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -41,6 +42,7 @@ final class TheApp {
     private static final String SCRIPT_EXTRA = "script";
     private static final String RESTART_EXTRA = "restart";
     private static final String TRUST_EXTRA = "trust";
+    private static final String DEV_SERVER_EXTRA = "dev-server";
     private static final String RESTART_MARKER = "restarted ";
     private static final String LIFTED = "lifted";
     private static final int COLOUR_SAMPLE_STEP = 12;
@@ -123,16 +125,59 @@ final class TheApp {
     }
 
     private void startAfresh(Optional<String> script, Optional<String> roots) {
+        startAfresh(launch -> {
+            script.ifPresent(source -> launch.putExtra(SCRIPT_EXTRA, source));
+            roots.ifPresent(pem -> launch.putExtra(TRUST_EXTRA, pem));
+        });
+    }
+
+    static TheApp launchedAfreshFromDevServer(int port) {
+        TheApp app = new TheApp();
+        app.startAfresh(launch -> launch.putExtra(DEV_SERVER_EXTRA, port));
+        return app;
+    }
+
+    private void startAfresh(Consumer<Intent> given) {
         wakeAndPassSwipeScreen();
         shell("am force-stop " + packageName);
         shell("logcat -c");
         turnUpright();
+        openAnew(given);
+    }
+
+    void openAnewInItsProcess(String script) {
+        openAnew(launch -> launch.putExtra(SCRIPT_EXTRA, script));
+    }
+
+    private void openAnew(Consumer<Intent> given) {
         Intent launch = launchIntent();
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        script.ifPresent(source -> launch.putExtra(SCRIPT_EXTRA, source));
-        roots.ifPresent(pem -> launch.putExtra(TRUST_EXTRA, pem));
+        given.accept(launch);
         context.startActivity(launch);
         waitUntilInFront();
+    }
+
+    void restartFromDevServer(int port) {
+        restartInPlaceTurned(restart -> restart.putExtra(DEV_SERVER_EXTRA, port));
+    }
+
+    void tellOfProblem(String oneWord) {
+        shell("am broadcast -a org.jebol.android.DEV_PROBLEM -p " + packageName + " --es problem " + oneWord);
+    }
+
+    void waitUntilNoInterpreterRuns(Duration patience) {
+        long givenUpAt = System.nanoTime() + patience.toNanos();
+        while (isInterpreterRunning()) {
+            if (System.nanoTime() > givenUpAt) {
+                throw new AssertionError("an interpreter still ran after " + patience + "; printed: "
+                        + printedSinceLaunch());
+            }
+            pause();
+        }
+    }
+
+    private boolean isInterpreterRunning() {
+        return shell("ps -T -p " + shell("pidof " + packageName).trim() + " -o CMD").contains("interpret");
     }
 
     void restartWith(String script) {
@@ -150,11 +195,15 @@ final class TheApp {
     }
 
     private void restartInPlaceTurned(Optional<String> script) {
+        restartInPlaceTurned(restart -> script.ifPresent(source -> restart.putExtra(SCRIPT_EXTRA, source)));
+    }
+
+    private void restartInPlaceTurned(Consumer<Intent> given) {
         long restartsBefore = markers().count();
         Intent restart = launchIntent();
         restart.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         restart.putExtra(RESTART_EXTRA, true);
-        script.ifPresent(source -> restart.putExtra(SCRIPT_EXTRA, source));
+        given.accept(restart);
         context.startActivity(restart);
         long givenUpAt = System.nanoTime() + TO_OPEN.toNanos();
         while (markers().count() == restartsBefore) {
@@ -466,6 +515,22 @@ final class TheApp {
 
     void endTheProcess() {
         shell("am kill " + packageName);
+    }
+
+    void leaveAndEndProcess(Duration patience) {
+        pressHome();
+        long givenUpAt = System.nanoTime() + patience.toNanos();
+        while (isProcessAlive()) {
+            if (System.nanoTime() > givenUpAt) {
+                throw new AssertionError("the process of " + packageName + " did not end in " + patience);
+            }
+            endTheProcess();
+            pause();
+        }
+    }
+
+    void fireScheduledJob(String name) {
+        shell("cmd jobscheduler run -f " + packageName + " " + (name.hashCode() & Integer.MAX_VALUE));
     }
 
     boolean isProcessAlive() {

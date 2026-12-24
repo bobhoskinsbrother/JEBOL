@@ -391,8 +391,6 @@ Gradle plugin that packages apps (decision 78). That jar is `jebol-dev.jar`,
 which has the dev server (decision 101). Goal 24 comes first and adds the
 debugger to it.
 
-A change to an app that runs on a phone does not reload it there yet.
-
 **The manual and an example**
 
 1. **`--manual` prints the guide, `docs/index.html`, to standard output as text.** The file is

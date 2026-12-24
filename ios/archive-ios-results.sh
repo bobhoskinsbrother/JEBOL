@@ -6,11 +6,17 @@ app_results=$2
 suite_results=$3
 history=$4
 packaging_results=$5
+reload_results=$6
+keep_junit() {
+    [ -d "$1" ] || return 0
+    cp "$1"/*.xml "$archive/$stage/" 2>/dev/null
+    counted="$(cat "$1"/*.xml 2>/dev/null | grep -o '<testcase ' | wc -l | tr -d ' ') tests"
+}
 archive=$history/$(date +%Y-%m-%d_%H-%M-%S)-ios
 mkdir -p "$archive"
 summary=$archive/summary.txt
 echo "commit: ${JEBOL_COMMIT:-$(git -C "$here/.." rev-parse HEAD 2>/dev/null || echo unknown)}" > "$summary"
-for stage in iosPackagingTests simulatorSuite simulatorTlsTests simulatorAppTests; do
+for stage in iosPackagingTests simulatorReloadTests simulatorSuite simulatorTlsTests simulatorAppTests; do
     record=$stages/$stage
     if [ ! -f "$record" ]; then
         echo "$stage: did not run" >> "$summary"
@@ -23,11 +29,8 @@ for stage in iosPackagingTests simulatorSuite simulatorTlsTests simulatorAppTest
     cp "$record.log" "$archive/$stage/console.log"
     counted=""
     case $stage in
-        iosPackagingTests)
-            if [ -d "$packaging_results" ]; then
-                cp "$packaging_results"/*.xml "$archive/$stage/" 2>/dev/null
-                counted="$(cat "$packaging_results"/*.xml 2>/dev/null | grep -o '<testcase ' | wc -l | tr -d ' ') tests"
-            fi ;;
+        iosPackagingTests) keep_junit "$packaging_results" ;;
+        simulatorReloadTests) keep_junit "$reload_results" ;;
         simulatorSuite)
             counted=$(grep -E "of Rebol's suite files run natively|^DIFFERS natively" "$record.log" | tr '\n' ' ')
             [ -d "$suite_results" ] && cp -R "$suite_results" "$archive/$stage/results" ;;

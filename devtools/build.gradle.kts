@@ -202,6 +202,18 @@ tasks.named<Test>("endToEndTests") {
 tasks.register<Test>("androidPackagingTests") {
     description = "packageAndroid over a test app, with the Android SDK; run by android/'s androidTests, not allTests"
     runsTheTestsIn(androidPackagingTest, "devtoolsAndroidPackagingTests")
+    useJUnitPlatform { excludeTags(TESTS_THAT_RUN_ON_A_PHONE) }
+    maxParallelForks = 1
+    outputs.upToDateWhen { false }
+}
+
+tasks.register<Test>("androidPhoneTests") {
+    description = "runApp --android on the phone or emulator named by -Pphone; run by android/'s androidTests, not allTests"
+    runsTheTestsIn(androidPackagingTest, "devtoolsAndroidPhoneTests")
+    useJUnitPlatform { includeTags(TESTS_THAT_RUN_ON_A_PHONE) }
+    systemProperty("jebol.exampleApp", core.file("examples/an-app-of-ones-own").path)
+    providers.gradleProperty("phone").orNull?.let { systemProperty("jebol.phone", it) }
+    dependsOn(publishDevtools)
     maxParallelForks = 1
     outputs.upToDateWhen { false }
 }
@@ -209,6 +221,18 @@ tasks.register<Test>("androidPackagingTests") {
 tasks.register<Test>("iosPackagingTests") {
     description = "packageIos over a test app, with Xcode, on a Mac; run by ios/'s iosTests, not allTests"
     runsTheTestsIn(iosPackagingTest, "devtoolsIosPackagingTests")
+    useJUnitPlatform { excludeTags(TESTS_THAT_RUN_IN_THE_SIMULATOR) }
+    maxParallelForks = 1
+    outputs.upToDateWhen { false }
+}
+
+tasks.register<Test>("iosSimulatorTests") {
+    description = "runApp --ios in the open simulator named by -Psimulator; run by ios/'s iosTests, not allTests"
+    runsTheTestsIn(iosPackagingTest, "devtoolsIosSimulatorTests")
+    useJUnitPlatform { includeTags(TESTS_THAT_RUN_IN_THE_SIMULATOR) }
+    systemProperty("jebol.exampleApp", core.file("examples/an-app-of-ones-own").path)
+    providers.gradleProperty("simulator").orNull?.let { systemProperty("jebol.simulator", it) }
+    dependsOn(publishDevtools)
     maxParallelForks = 1
     outputs.upToDateWhen { false }
 }

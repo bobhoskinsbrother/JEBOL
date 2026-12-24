@@ -193,14 +193,25 @@ final class HostQuestions: NSObject {
         presenter.present(picker, animated: true)
     }
 
+    func dismissAll() {
+        colourReply = nil
+        pickReply = nil
+        guard let root = rootController(), root.presentedViewController != nil else { return }
+        root.dismiss(animated: false)
+    }
+
     private func topController() -> UIViewController? {
-        let window = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow)
-        var top = window?.rootViewController
+        var top = rootController()
         while let shown = top?.presentedViewController { top = shown }
         return top
+    }
+
+    private func rootController() -> UIViewController? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)?
+            .rootViewController
     }
 }
 

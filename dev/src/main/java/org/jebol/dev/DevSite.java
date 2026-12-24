@@ -2,7 +2,6 @@ package org.jebol.dev;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -17,9 +16,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-final class DevSite {
-
-    static final String CHANGES = "/jebol-dev/changes";
+final class DevSite implements ServedApp {
 
     private static final String PAGE = "index.html";
     private static final String DECLARATION = "app.json";
@@ -55,25 +52,19 @@ final class DevSite {
         }
     }
 
-    Optional<byte[]> read(String name) throws IOException {
+    @Override
+    public Optional<byte[]> read(String name) throws IOException {
         return switch (name) {
             case "", PAGE -> Optional.of(readPage());
             case DECLARATION -> Optional.of(declaration.writeNaming(listAppFiles()));
             case RELOADER -> Optional.of(readReloader());
-            default -> ownFiles.contains(name) ? readOwn(name) : app.readForPage(name);
+            default -> ownFiles.contains(name) ? readOwn(name) : app.readPackaged(name);
         };
     }
 
-    void tell(String start, OutputStream page) throws IOException, InterruptedException {
-        pages.tell(start, page);
-    }
-
-    void startPagesAgain() {
-        pages.startAgain();
-    }
-
-    void showProblem(String problem) {
-        pages.showProblem(problem);
+    @Override
+    public Optional<OpenPages> pages() {
+        return Optional.of(pages);
     }
 
     private static SiteDeclaration readDeclaration(Path folder) throws IOException {
@@ -86,7 +77,7 @@ final class DevSite {
     }
 
     private List<String> listAppFiles() throws IOException {
-        return app.listForPage().stream()
+        return app.listPackaged().stream()
                 .filter(name -> !MADE_FOR_THE_PAGE.contains(name) && !ownFiles.contains(name))
                 .toList();
     }

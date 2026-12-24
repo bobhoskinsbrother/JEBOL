@@ -17,6 +17,8 @@ import java.io.File
 
 const val TESTS_THAT_EXHAUST_THE_HEAP = "exhausts-the-heap"
 const val TESTS_THAT_OPEN_A_REAL_WINDOW = "opens-a-real-window"
+const val TESTS_THAT_RUN_ON_A_PHONE = "runs-on-a-phone"
+const val TESTS_THAT_RUN_IN_THE_SIMULATOR = "runs-in-the-simulator"
 const val DISK_BACKED_TEMPORARY_ROOT = "/var/tmp"
 private const val SIXTEEN_BITS_KEEP_THE_PATH_SHORT = 0xffff
 

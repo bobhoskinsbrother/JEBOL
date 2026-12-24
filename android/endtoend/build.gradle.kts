@@ -23,6 +23,8 @@ android {
     packaging {
         resources.excludes += "META-INF/LICENSE*.md"
     }
+
+    sourceSets["main"].java.srcDir("../stand-ins")
 }
 
 dependencies {

@@ -1127,6 +1127,54 @@ final class JebolAppUITests: XCTestCase {
         app.terminate()
     }
 
+    func testTheExampleAppRunsWhatADevServerServesShowsItsProblemsAndStartsAgainWithAnyDialogClosed() throws {
+        let log = try ScriptLog()
+        let server = try StandInDevServer()
+        let app = XCUIApplication(bundleIdentifier: Self.examplesIdentity)
+        app.launchEnvironment["JEBOL_DEV_SERVER"] = String(server.begin())
+        defer { server.end() }
+        server.give(start: "one-0", list: "a1 main.reb\n",
+                    files: ["main.reb": "print {served one} request-password do-events"])
+        let from = try log.count()
+
+        app.launch()
+        _ = try log.line(of: Self.examplesIdentity, starting: "served one", from: from)
+        XCTAssertTrue(app.alerts["Password"].waitForExistence(timeout: 15), app.debugDescription)
+
+        server.give(start: "one-1", list: "a2 main.reb\n", files: ["main.reb": "print {served two} do-events"])
+        _ = try log.line(of: Self.examplesIdentity, starting: "served two", from: from)
+        XCTAssertTrue(app.alerts["Password"].waitForNonExistence(timeout: 15), app.debugDescription)
+
+        server.showProblem("main.reb does not load:\n** near: [")
+        let problem = app.alerts["main.reb does not load:"]
+        XCTAssertTrue(problem.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(problem.staticTexts["** near: ["].exists, app.debugDescription)
+
+        server.give(start: "one-2", list: "a3 main.reb\n", files: ["main.reb": "print {served three} do-events"])
+        _ = try log.line(of: Self.examplesIdentity, starting: "served three", from: from)
+        XCTAssertTrue(problem.waitForNonExistence(timeout: 15), app.debugDescription)
+
+        server.showProblem("main.reb does not load:\n** near: (")
+        XCTAssertTrue(problem.staticTexts["** near: ("].waitForExistence(timeout: 15), app.debugDescription)
+        problem.buttons["OK"].tap()
+        XCTAssertTrue(problem.waitForNonExistence(timeout: 15), app.debugDescription)
+        app.terminate()
+    }
+
+    func testTheExampleAppRunsWhatItCarriesWhenTheDevServerItWasOpenedForHasGone() throws {
+        let log = try ScriptLog()
+        let server = try StandInDevServer()
+        let app = XCUIApplication(bundleIdentifier: Self.examplesIdentity)
+        app.launchEnvironment["JEBOL_DEV_SERVER"] = String(server.begin())
+        server.end()
+        let from = try log.count()
+
+        app.launch()
+
+        _ = try log.line(of: Self.examplesIdentity, starting: "open", from: from)
+        app.terminate()
+    }
+
     func testSafariOpensTheShippedSiteAndASwipeFromTheScreensEdgeMovesTheSitesHistory() throws {
         let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["JEBOL_HOST_SITE"],
                                    "the run gives no site to serve")
