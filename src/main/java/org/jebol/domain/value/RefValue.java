@@ -34,7 +34,7 @@ public final class RefValue extends AnyStringValue {
 
     @Override
     public String mold() {
-        return !Molder.WRITING_EVERYTHING_OUT.get() && canBeReadBack()
+        return !Rendering.current().isEverythingOut() && canBeReadBack()
                 ? "@" + text()
                 : constructed();
     }

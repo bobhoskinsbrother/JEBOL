@@ -48,45 +48,21 @@ public final class Molder {
      * refinement lost.
      */
     public static String flatten(Supplier<String> written) {
-        return writeOnOneLine(written);
+        return Rendering.current().writeOnOneLine(written);
     }
-
-    private static final ThreadLocal<Boolean> WRITING_ON_ONE_LINE =
-            ThreadLocal.withInitial(() -> false);
-
-    private static String writeOnOneLine(Supplier<String> written) {
-        boolean was = WRITING_ON_ONE_LINE.get();
-        WRITING_ON_ONE_LINE.set(true);
-        try {
-            return written.get();
-        } finally {
-            WRITING_ON_ONE_LINE.set(was);
-        }
-    }
-
-    private static final int NO_LIMIT = -1;
-
-    private static final ThreadLocal<Integer> AS_MUCH_AS_WAS_ASKED_FOR =
-            ThreadLocal.withInitial(() -> NO_LIMIT);
 
     /** Molds no more than a stated number of characters, which is MOLD/PART. */
     public static String moldWithin(Value value, int characters,
             Function<Value, String> how) {
-        int was = AS_MUCH_AS_WAS_ASKED_FOR.get();
-        AS_MUCH_AS_WAS_ASKED_FOR.set(characters);
-        try {
-            String written = how.apply(value);
-            return written.length() <= characters
-                    ? written
-                    : written.substring(0, characters);
-        } finally {
-            AS_MUCH_AS_WAS_ASKED_FOR.set(was);
-        }
+        String written = Rendering.current().writeWithin(characters, () -> how.apply(value));
+        return written.length() <= characters
+                ? written
+                : written.substring(0, characters);
     }
 
     private static int countPixelsLimitAllows(int pixels, int alreadyWritten) {
-        int limit = AS_MUCH_AS_WAS_ASKED_FOR.get();
-        return limit == NO_LIMIT
+        int limit = Rendering.current().limit();
+        return limit == Rendering.NO_LIMIT
                 ? pixels
                 : Math.min(pixels, Math.max(0, limit - alreadyWritten));
     }
@@ -114,7 +90,7 @@ public final class Molder {
      * that is not a series, molds as it always does.
      */
     public static String moldAll(Value value) {
-        return writeEverythingOut(() -> render(value, true));
+        return Rendering.current().writeEverythingOut(() -> render(value, true));
     }
 
     private static Optional<String> writeAsConstruct(Value value) {
@@ -143,19 +119,6 @@ public final class Molder {
         return "#(hash! [" + items + "]" + (position > 1 ? " " + position : "") + ")";
     }
 
-    static final ThreadLocal<Boolean> WRITING_EVERYTHING_OUT =
-            ThreadLocal.withInitial(() -> false);
-
-    private static String writeEverythingOut(Supplier<String> written) {
-        boolean was = WRITING_EVERYTHING_OUT.get();
-        WRITING_EVERYTHING_OUT.set(true);
-        try {
-            return written.get();
-        } finally {
-            WRITING_EVERYTHING_OUT.set(was);
-        }
-    }
-
     private static String constructBodyOf(RebolSeries series) {
         return switch (series) {
             case AnyStringValue text -> moldText(text.head().text());
@@ -179,43 +142,22 @@ public final class Molder {
      * layer of brackets the source never had.
      */
     public static String moldOnly(AnyBlockValue block) {
-        return IS_RENDERING.get()
-                ? renderLined(block, true, WITH_NO_BRACKETS)
-                : startRendering(() -> renderLined(block, true, WITH_NO_BRACKETS));
+        return Rendering.current().write(() -> renderLined(block, true, WITH_NO_BRACKETS));
     }
 
     private static final boolean BETWEEN_BRACKETS = true;
 
     private static final boolean WITH_NO_BRACKETS = false;
 
-    private static final ThreadLocal<Set<Object>> ALREADY_INSIDE =
-            ThreadLocal.withInitial(() -> Collections.newSetFromMap(
-                    new IdentityHashMap<>()));
-
-    private static final ThreadLocal<Boolean> IS_RENDERING = ThreadLocal.withInitial(() -> false);
-
     private static String render(Value value, boolean forReading) {
-        return IS_RENDERING.get()
+        Rendering rendering = Rendering.current();
+        return rendering.isUnderWay()
                 ? renderNested(value, forReading)
-                : startRendering(() -> renderNested(value, forReading));
-    }
-
-    private static String startRendering(Supplier<String> written) {
-        IS_RENDERING.set(true);
-        try {
-            return written.get();
-        } catch (RuntimeException | Error unfinished) {
-            LINED_DEPTH.set(0);
-            ALREADY_INSIDE.get().clear();
-            BEING_RENDERED.get().clear();
-            throw unfinished;
-        } finally {
-            IS_RENDERING.set(false);
-        }
+                : rendering.write(() -> renderNested(value, forReading));
     }
 
     private static String renderNested(Value value, boolean forReading) {
-        if (forReading && WRITING_EVERYTHING_OUT.get()) {
+        if (forReading && Rendering.current().isEverythingOut()) {
             Optional<String> construct = writeAsConstruct(value);
             if (construct.isPresent()) {
                 return construct.orElseThrow();
@@ -223,11 +165,12 @@ public final class Molder {
         }
         Object nesting = nestingKey(value);
         if (nesting != null) {
-            if (!ALREADY_INSIDE.get().add(nesting)) {
+            Rendering rendering = Rendering.current();
+            if (!rendering.openValue(nesting)) {
                 return markAsAlreadyInsideItself(value);
             }
             String rendered = renderOne(value, forReading);
-            ALREADY_INSIDE.get().remove(nesting);
+            rendering.closeValue(nesting);
             return rendered;
         }
         return renderOne(value, forReading);
@@ -268,7 +211,7 @@ public final class Molder {
             case HandleValue handle -> "#(handle! " + handle.typeName() + moldInside(handle) + ")";
             case TupleValue tuple -> tuple.toString();
             case TimeValue time -> time.toString();
-            case DateValue date -> WRITING_EVERYTHING_OUT.get()
+            case DateValue date -> Rendering.current().isEverythingOut()
                     ? date.writeInIsoForm()
                     : date.toString();
             case AnyStringValue string -> forReading ? string.mold() : string.form();
@@ -316,7 +259,7 @@ public final class Molder {
         if (!forReading) {
             return names;
         }
-        return WRITING_EVERYTHING_OUT.get()
+        return Rendering.current().isEverythingOut()
                 ? "#(typeset! [" + names + "])"
                 : "make typeset! [" + names + "]";
     }
@@ -325,11 +268,11 @@ public final class Molder {
         if (!forReading) {
             return "?utype!?";
         }
-        return WRITING_EVERYTHING_OUT.get() ? "#(utype!)" : "utype!";
+        return Rendering.current().isEverythingOut() ? "#(utype!)" : "utype!";
     }
 
     private static String renderStruct(StructValue struct, boolean forReading) {
-        String layout = WRITING_EVERYTHING_OUT.get()
+        String layout = Rendering.current().isEverythingOut()
                 ? writePairsOverLines(struct.spec().declaration().remaining())
                 : Long.toString(struct.spec().identifier());
         return "#(struct! " + layout + " "
@@ -337,12 +280,12 @@ public final class Molder {
     }
 
     private static String writePairsOverLines(List<Value> pairs) {
-        if (WRITING_ON_ONE_LINE.get()) {
+        if (Rendering.current().isOnOneLine()) {
             return "[" + pairs.stream().map(each -> render(each, true))
                     .collect(Collectors.joining(" ")) + "]";
         }
-        int outer = LINED_DEPTH.get();
-        String lines = stepOneLevelIn(() -> {
+        int outer = Rendering.current().linedDepth();
+        String lines = Rendering.current().writeOneLevelIn(() -> {
             StringBuilder written = new StringBuilder();
             for (int at = 0; at + 1 < pairs.size(); at += 2) {
                 written.append(indentLineAsDeepAsWeAre())
@@ -369,7 +312,7 @@ public final class Molder {
     private static final int PERCENT_MOVES_POINT_THIS_FAR = 2;
 
     private static String renderPercent(double quantity) {
-        int digits = WRITING_EVERYTHING_OUT.get()
+        int digits = Rendering.current().isEverythingOut()
                 ? EVERY_DIGIT_DOUBLE_HAS
                 : SIGNIFICANT_DIGITS;
         if (quantity == 0.0) {
@@ -405,7 +348,7 @@ public final class Molder {
      * being equal to {@code 0x0}.
      */
     public static String moldHalf(double half) {
-        return renderDouble(half, WRITING_EVERYTHING_OUT.get()
+        return renderDouble(half, Rendering.current().isEverythingOut()
                 ? EVERY_DIGIT_FLOAT_HAS
                 : PAIR_HALF_DIGITS, MINIMAL);
     }
@@ -419,7 +362,7 @@ public final class Molder {
     private static final int EVERY_DIGIT_FLOAT_HAS = 8;
 
     private static String renderDouble(double quantity) {
-        return renderDouble(quantity, WRITING_EVERYTHING_OUT.get()
+        return renderDouble(quantity, Rendering.current().isEverythingOut()
                 ? EVERY_DIGIT_DOUBLE_HAS
                 : SIGNIFICANT_DIGITS, KEEPS_ITS_POINT);
     }
@@ -481,15 +424,15 @@ public final class Molder {
         if (!forReading) {
             return formPairs(map);
         }
-        boolean asConstruct = WRITING_EVERYTHING_OUT.get();
+        boolean asConstruct = Rendering.current().isEverythingOut();
         String opens = asConstruct ? "#(map! [" : "#[";
         String shuts = asConstruct ? "])" : "]";
         if (map.pairCount() == 0) {
             return opens + shuts;
         }
-        boolean onSeparateLines = !WRITING_ON_ONE_LINE.get();
+        boolean onSeparateLines = !Rendering.current().isOnOneLine();
         List<Value> flat = map.flatten();
-        String pairs = stepOneLevelIn(() -> {
+        String pairs = Rendering.current().writeOneLevelIn(() -> {
             StringBuilder written = new StringBuilder();
             for (int at = 0; at < flat.size(); at += 2) {
                 if (onSeparateLines) {
@@ -560,8 +503,8 @@ public final class Molder {
     }
 
     private static String asFarAsLimitLooks(String text) {
-        int limit = AS_MUCH_AS_WAS_ASKED_FOR.get();
-        if (limit == NO_LIMIT) {
+        int limit = Rendering.current().limit();
+        if (limit == Rendering.NO_LIMIT) {
             return text;
         }
         int reaching = Math.max(0, limit - 1);
@@ -610,7 +553,7 @@ public final class Molder {
 
     private static String renderImage(ImageValue image, boolean forReading) {
         String size = image.storage().wide() + "x" + image.storage().high();
-        boolean asConstruct = WRITING_EVERYTHING_OUT.get();
+        boolean asConstruct = Rendering.current().isEverythingOut();
         ImageValue shown = asConstruct ? image.head() : image;
         String opens = asConstruct ? "#(image! " : "make image! [";
         String shuts = asConstruct ? moldedPosition(image) + ")" : "]";
@@ -620,7 +563,7 @@ public final class Molder {
             return opens + size + " #{}" + shuts;
         }
         boolean brokenIntoLines =
-                pixels >= PIXELS_TO_LINE && !WRITING_ON_ONE_LINE.get();
+                pixels >= PIXELS_TO_LINE && !Rendering.current().isOnOneLine();
         StringBuilder colours = new StringBuilder();
         StringBuilder alphas = new StringBuilder();
         for (int pixel = 1; pixel <= pixels; pixel++) {
@@ -654,29 +597,20 @@ public final class Molder {
     }
 
     private static int countBytesLimitAllows(int bytes) {
-        int limit = AS_MUCH_AS_WAS_ASKED_FOR.get();
-        return limit == NO_LIMIT ? bytes : Math.min(bytes, Math.max(0, limit));
+        int limit = Rendering.current().limit();
+        return limit == Rendering.NO_LIMIT ? bytes : Math.min(bytes, Math.max(0, limit));
     }
-
-    private static final ThreadLocal<Integer> BINARY_BASE =
-            ThreadLocal.withInitial(() -> 16);
 
     /** Molds binaries in the base the system object currently names. */
     public static String writeBinariesInBase(int base, Supplier<String> written) {
-        int was = BINARY_BASE.get();
-        BINARY_BASE.set(base);
-        try {
-            return written.get();
-        } finally {
-            BINARY_BASE.set(was);
-        }
+        return Rendering.current().writeBinariesInBase(base, written);
     }
 
     private static String moldBytes(byte[] whole) {
         byte[] octets = Arrays.copyOf(whole,
                 countBytesLimitAllows(whole.length));
-        boolean canBreakLines = !WRITING_ON_ONE_LINE.get();
-        return switch (BINARY_BASE.get()) {
+        boolean canBreakLines = !Rendering.current().isOnOneLine();
+        return switch (Rendering.current().binaryBase()) {
             case 2 -> "2#{" + writeBase2Digits(
                     octets, canBreakLines) + "}";
             case 64 -> "64#{" + writeBase64Digits(octets, canBreakLines) + "}";
@@ -764,20 +698,10 @@ public final class Molder {
         }
     }
 
-    private static final ThreadLocal<Integer> LINED_DEPTH =
-            ThreadLocal.withInitial(() -> 0);
-
     private static final String ONE_INDENT = "    ";
 
     private static String indentLineAsDeepAsWeAre() {
-        return "\n" + ONE_INDENT.repeat(LINED_DEPTH.get());
-    }
-
-    private static String stepOneLevelIn(Supplier<String> written) {
-        LINED_DEPTH.set(LINED_DEPTH.get() + 1);
-        String rendered = written.get();
-        LINED_DEPTH.set(LINED_DEPTH.get() - 1);
-        return rendered;
+        return "\n" + ONE_INDENT.repeat(Rendering.current().linedDepth());
     }
 
     private static final int NUMBERS_TO_LINE = 10;
@@ -791,8 +715,8 @@ public final class Molder {
         if (!forReading) {
             return String.join(" ", numbers);
         }
-        int outer = LINED_DEPTH.get();
-        boolean overLine = numbers.size() > NUMBERS_TO_LINE && !WRITING_ON_ONE_LINE.get();
+        int outer = Rendering.current().linedDepth();
+        boolean overLine = numbers.size() > NUMBERS_TO_LINE && !Rendering.current().isOnOneLine();
         StringBuilder out = new StringBuilder("#(")
                 .append(vector.kind().spelling()).append(" [");
         if (overLine) {
@@ -821,10 +745,11 @@ public final class Molder {
 
     private static String renderLined(AnyBlockValue block, boolean forReading,
                                       boolean betweenBrackets) {
-        boolean canBreakLines = !WRITING_ON_ONE_LINE.get();
+        Rendering rendering = Rendering.current();
+        boolean canBreakLines = !rendering.isOnOneLine();
         StringBuilder out = new StringBuilder(
                 betweenBrackets ? block.opensWith() : "");
-        int outer = LINED_DEPTH.get();
+        int outer = rendering.linedDepth();
         boolean steppedIn = false;
         boolean somethingWritten = false;
         List<Value> items = itemsBeforeEnd(block.remaining());
@@ -833,16 +758,16 @@ public final class Molder {
                     && canBreakLines && (betweenBrackets || somethingWritten)) {
                 if (!steppedIn && !somethingWritten) {
                     steppedIn = true;
-                    LINED_DEPTH.set(LINED_DEPTH.get() + 1);
+                    rendering.changeLinedDepth(outer + 1);
                 }
-                out.append('\n').append(ONE_INDENT.repeat(LINED_DEPTH.get()));
+                out.append('\n').append(ONE_INDENT.repeat(rendering.linedDepth()));
             } else if (at > 0) {
                 out.append(' ');
             }
             somethingWritten = true;
             out.append(render(items.get(at), forReading));
         }
-        LINED_DEPTH.set(outer);
+        rendering.changeLinedDepth(outer);
         if (!betweenBrackets) {
             return out.toString();
         }
@@ -888,11 +813,11 @@ public final class Molder {
 
     private static String joinPath(AnyBlockValue path, String prefix, String suffix) {
         List<Value> segments = path.remaining();
-        if (segments.isEmpty() && !WRITING_EVERYTHING_OUT.get()) {
+        if (segments.isEmpty() && !Rendering.current().isEverythingOut()) {
             return "";
         }
         if (cannotReadBackAsPath(path, segments)) {
-            return writeEverythingOut(() -> "#("
+            return Rendering.current().writeEverythingOut(() -> "#("
                     + path.datatype().literalSpelling() + " ["
                     + segments.stream().map(Molder::mold).collect(Collectors.joining(" "))
                     + "])");
@@ -916,9 +841,9 @@ public final class Molder {
     }
 
     private static String renderEvent(EventValue event) {
-        boolean onSeparateLines = !WRITING_ON_ONE_LINE.get();
+        boolean onSeparateLines = !Rendering.current().isOnOneLine();
         List<Value> spec = event.moldSpec();
-        String fields = stepOneLevelIn(() -> {
+        String fields = Rendering.current().writeOneLevelIn(() -> {
             StringBuilder written = new StringBuilder();
             for (int at = 0; at < spec.size(); at++) {
                 boolean opensField = spec.get(at) instanceof SetWordValue;
@@ -974,12 +899,9 @@ public final class Molder {
         return built.append(']').append(closedAfterTypeName()).toString();
     }
 
-    private static final ThreadLocal<Set<Context>> BEING_RENDERED =
-            ThreadLocal.withInitial(LinkedHashSet::new);
-
     private static String renderField(Value value, boolean forReading) {
         return value instanceof WordValue word
-                && !WRITING_EVERYTHING_OUT.get()
+                && !Rendering.current().isEverythingOut()
                 ? "'" + render(value, forReading)
                 : render(value, forReading);
     }
@@ -987,8 +909,8 @@ public final class Molder {
     private static String renderObject(
             ObjectValue object, Datatype naming, boolean forReading) {
 
-        Set<Context> enclosing = BEING_RENDERED.get();
-        if (!enclosing.add(object.context())) {
+        Rendering rendering = Rendering.current();
+        if (!rendering.openObject(object.context())) {
             return openFor(naming) + "[...]";
         }
         String rendered = forReading
@@ -1000,17 +922,17 @@ public final class Molder {
                                         LinkedHashMap::new)))
                         + "]" + closedAfterTypeName()
                 : formFields(object);
-        enclosing.remove(object.context());
+        rendering.closeObject(object.context());
         return rendered;
     }
 
     private static String openFor(Datatype datatype) {
-        return (WRITING_EVERYTHING_OUT.get() ? "#(" : "make ")
+        return (Rendering.current().isEverythingOut() ? "#(" : "make ")
                 + datatype.literalSpelling() + " ";
     }
 
     private static String closedAfterTypeName() {
-        return WRITING_EVERYTHING_OUT.get() ? ")" : "";
+        return Rendering.current().isEverythingOut() ? ")" : "";
     }
 
     private static String renderError(ErrorValue error, boolean forReading) {
@@ -1033,8 +955,8 @@ public final class Molder {
     }
 
     private static String moldFields(Map<String, Value> fields) {
-        boolean onSeparateLines = !WRITING_ON_ONE_LINE.get();
-        String written = stepOneLevelIn(() -> {
+        boolean onSeparateLines = !Rendering.current().isOnOneLine();
+        String written = Rendering.current().writeOneLevelIn(() -> {
             StringBuilder out = new StringBuilder();
             for (Map.Entry<String, Value> field : fields.entrySet()) {
                 if (onSeparateLines) {
