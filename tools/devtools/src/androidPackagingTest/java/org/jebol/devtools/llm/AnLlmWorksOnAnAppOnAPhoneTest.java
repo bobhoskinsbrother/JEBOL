@@ -1,5 +1,8 @@
 package org.jebol.devtools.llm;
 
+import org.jebol.devtools.AndroidSdk;
+import org.jebol.devtools.DeviceCommand;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -7,17 +10,26 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.List;
 
 @Tag("runs-on-a-phone")
 @Timeout(900)
 class AnLlmWorksOnAnAppOnAPhoneTest {
 
+    private static final String PHONE = System.getProperty("jebol.phone");
+    private static final Path ADB = AndroidSdk.find(System.getenv()).orElseThrow().resolve("platform-tools/adb");
+
     @TempDir
     Path scratch;
+
+    @AfterEach
+    void removeApp() throws Exception {
+        DeviceCommand.run(List.of(ADB.toString(), "-s", PHONE, "uninstall", AnAppAnLlmWorksOn.IDENTITY));
+    }
 
     @Test
     @DisplayName("an LLM starts an app on a phone, stops in it, looks into it, changes it, and is told what each save did there")
     void worksOnAnAppOnThePhone() throws Exception {
-        AnLlmWithAnAppOnADevice.changesAndDebugsIt(scratch, "--android", "android", System.getProperty("jebol.phone"));
+        AnLlmWithAnAppOnADevice.changesAndDebugsIt(scratch, "--android", "android", PHONE);
     }
 }

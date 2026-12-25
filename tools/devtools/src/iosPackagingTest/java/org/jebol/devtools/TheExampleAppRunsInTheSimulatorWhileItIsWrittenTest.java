@@ -12,7 +12,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,10 +53,7 @@ class TheExampleAppRunsInTheSimulatorWhileItIsWrittenTest {
     private static String simctl(String command, String... arguments) throws IOException, InterruptedException {
         List<String> whole = new ArrayList<>(List.of("/usr/bin/xcrun", "simctl", command, SIMULATOR));
         whole.addAll(List.of(arguments));
-        Process running = new ProcessBuilder(whole).redirectErrorStream(true).start();
-        String output = new String(running.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        assertThat(running.waitFor()).as(String.join(" ", whole) + "\n" + output).isZero();
-        return output;
+        return DeviceCommand.run(whole);
     }
 
     @Test

@@ -17,6 +17,7 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.jebol.testing.TestTarget.DESKTOP_LINUX;
@@ -37,6 +38,8 @@ class ANewAppRunsAsItIsWrittenEndToEndTest {
             return blue;
             """;
     private static final int LEAST_OF_A_BUTTON = 500;
+    private static final String MADE = "made ";
+    private static final String MADE_THE_SITE = "made the site in ";
 
     private final PageBrowsers browsers;
     private TheDevtoolsJar devtools;
@@ -107,14 +110,22 @@ class ANewAppRunsAsItIsWrittenEndToEndTest {
         String said = devtools.run(folder, "package");
 
         assertThat(folder.resolve("build/jebol/web/site/index.html")).isRegularFile();
-        Path packages = folder.toRealPath().resolve("build/jebol").resolve(Platform.runningHere().folder()).resolve("package");
+        Path packages = folder.resolve("build/jebol").resolve(Platform.runningHere().folder()).resolve("package");
         try (var made = Files.list(packages)) {
-            assertThat(made).isNotEmpty().allSatisfy(each -> assertThat(said).contains("made " + each));
+            assertThat(made).isNotEmpty().allSatisfy(each -> assertThat(filesNamedAsMade(said))
+                    .anySatisfy(named -> assertThat(Files.isSameFile(named, each)).isTrue()));
         }
         for (Platform other : new Platform[]{Platform.LINUX, Platform.MACOS, Platform.WINDOWS}) {
             if (other != Platform.runningHere()) {
                 assertThat(said).contains("left out: a package for " + other.named() + " is made only on");
             }
         }
+    }
+
+    private static List<Path> filesNamedAsMade(String said) {
+        return said.lines()
+                .filter(line -> line.startsWith(MADE) && !line.startsWith(MADE_THE_SITE))
+                .map(line -> Path.of(line.substring(MADE.length()).strip()))
+                .toList();
     }
 }

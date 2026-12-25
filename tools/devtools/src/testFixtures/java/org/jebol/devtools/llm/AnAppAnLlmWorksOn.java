@@ -12,6 +12,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 public final class AnAppAnLlmWorksOn implements AutoCloseable {
 
+    public static final String IDENTITY = "org.jebol.example.counting";
+
     private final Path scratch;
     private final Path folder;
     private final Process server;
@@ -26,8 +28,8 @@ public final class AnAppAnLlmWorksOn implements AutoCloseable {
 
     public static AnAppAnLlmWorksOn madeIn(Path scratch, String platform, String script) throws Exception {
         TheDevtoolsJar devtools = TheDevtoolsJar.aloneIn(scratch.resolve("jar"));
-        devtools.run(scratch, "new", "notes", platform);
-        Path folder = scratch.resolve("notes");
+        devtools.run(scratch, "new", "counting", platform, "--id", IDENTITY);
+        Path folder = scratch.resolve("counting");
         save(scratch, folder.resolve("main.reb"), script);
         return new AnAppAnLlmWorksOn(scratch, folder,
                 new ProcessBuilder(devtools.commandFor("mcp")).directory(folder.toFile())
