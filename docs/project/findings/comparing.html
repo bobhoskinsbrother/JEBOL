@@ -149,13 +149,13 @@ its case flag and <code>Cmp_Value</code> reads that flag as "stop coercing".</p>
 
 <p><strong>Two maps are equal by keys and values, and order does not count</strong>, because a map is not a
 series and the pairs came out of a hash. The keys are already the same whichever sigil they
-were text with - a map stores <code>c:</code>, <code>c</code> and <code>'c</code> as one key. EQUAL? does not mind case,
+were written with - a map stores <code>c:</code>, <code>c</code> and <code>'c</code> as one key. EQUAL? does not mind case,
 so a map holding <code>"a"</code> equals one holding <code>"A"</code>; reaching for the host language's own map
 equality minds it, and made two maps unequal that a real 3.22.1 calls equal.</p>
 
 <p><strong><code>CT_Date</code> above mode one compares the packed date word and the time, and the packed word
 carries the zone.</strong> So the zone counts for <code>==</code> where it does not for ordinary equality, and
-a date text without one is at zero rather than at no zone at all.</p>
+a date written without one is at zero rather than at no zone at all.</p>
 
 <p><strong>SAME? answers by where, not by what.</strong> <code>VAL_SERIES(a) == VAL_SERIES(b)</code> is the whole of
 mode three for a series, and a map and a bitset are series underneath. An equality that
@@ -169,7 +169,7 @@ which makes two NaNs the same value and the two zeroes different ones.</p>
 
 <p><strong>SORT's default order is numbers by size, dates by the instant they name, everything else
 by its text</strong>, with case folded unless <code>/case</code> was asked for. Dates need their own line
-because their text form does not sort into their order at all: as text, <code>9-Jan-2000</code>
+because their written form does not sort into their order at all: as text, <code>9-Jan-2000</code>
 comes after <code>10-Jan-2000</code> and <code>1-Jan-2000</code> comes before <code>2-Feb-1999</code>.</p>
 
 <p><strong><code>VAL_CHAR</code> reads the low bits of whichever value it is handed</strong>, so an integer beside a
@@ -222,7 +222,7 @@ are equal when their words and their headers are.</p>
 <p><strong><code>Cmp_Value</code> is reached from <code>Compare_Values</code>, which is what both the sort's
 default comparator and the ordering natives call.</strong> So a datatype cannot be
 ordered one way by <code>&lt;</code> and another way by SORT, and a default that compares the
-text form is wrong for every value whose text does not rise with it:</p>
+written form is wrong for every value whose text does not rise with it:</p>
 
 <pre>&gt;&gt; sort [3x0 20x0 100x0]
 == [3x0 20x0 100x0]        ; r3-head 3.22.5

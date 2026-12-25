@@ -86,8 +86,8 @@ instrumented and watched. The rule above the rest is that agreeing with the C
 comes before improving on it: a place where JEBOL answers something a real
 3.22.5 does not is a defect.
 
-[`goals.md`](goals.md) breaks what is left into pieces of work, and
-[`nice-to-have.md`](nice-to-have.md) holds the pieces that can wait.
+[`goals.md`](goals.md) holds the work that is to be done next, which today is
+none, and [`nice-to-have.md`](nice-to-have.md) the pieces that can wait.
 The [porting guide](https://bobhoskinsbrother.github.io/JEBOL/project/porting-guide.html)
 is the working method.
 
@@ -164,7 +164,8 @@ later.
 ./gradlew -p ios showInSimulator    # JEBOL and the example app, in a simulator left open
 ```
 
-`allTests` needs three more things, and each names itself when it is missing:
+`allTests` needs a screen, since its last tests open real windows, and three more
+things, each of which names itself when it is missing:
 
 | What | Wanted by | Where it comes from |
 | --- | --- | --- |

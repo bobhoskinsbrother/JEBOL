@@ -116,7 +116,7 @@ nothing: the value stores RGBA, and nothing above <code>ImageValue</code> ever s
 order. If that holds, adding the three adapters later is additive. If it does not,
 the language has become three languages.</p>
 
-<h2 id="decision-21">21. What ImageIO gets wrong, and what is text by hand because of it</h2>
+<h2 id="decision-21">21. What ImageIO gets wrong, and what is written by hand because of it</h2>
 
 <p>The JVM's own image codec arrives with the runtime and reads and writes PNG,
 JPEG, GIF and BMP everywhere Java runs, so the "only on Windows and macOS so
@@ -129,14 +129,14 @@ code and nothing in it says why.</p>
 every compression type: "Image can not be encoded with compression type BI_RGB
 and 32 bits per pixel". Going through it means writing twenty-four bits and
 losing the transparency, or not writing a BMP at all. A real 3.22.5 loses
-nothing, so the file is text out directly instead. The fifth version of the
+nothing, so the file is written out directly instead. The fifth version of the
 header is what makes the alpha possible -- <code>BITMAPV5HEADER</code> carries a mask per
 channel, so the file says which bits are which rather than leaving a reader to
 assume. The runtime reads that back perfectly; only writing it is missing.</p>
 
 <p><strong>Left to itself the GIF writer sets the interlace flag</strong>, and its own reader
 then hands back a picture with the rows in the wrong order. A two-by-two of four
-colours came back as three, and JEBOL could not read a GIF it had just text
+colours came back as three, and JEBOL could not read a GIF it had just written
 even though a real 3.22.5 read it perfectly. A real 3.22.5 writes those flags as
 nought, so the writer is driven directly and progressive mode is disabled.</p>
 
@@ -259,14 +259,14 @@ service; what a host may refuse is a wait on a screen or a port, and those
 refusals are already there. A platform that will not let the time pass answers
 false, and the wait ends there rather than failing - the same path an
 interrupted thread takes, which <code>isEndedByAnInterrupt</code> in
-<code>BrowserScreenFromTheSourceTest</code> was already pinning.</p>
+<code>OneSurfaceScreenFromTheSourceTest</code> was already pinning.</p>
 
 <p><strong>The queue is plain.</strong> <code>ScreenEventQueue</code> is now an <code>ArrayDeque</code> with no
 <code>synchronized</code>, because only the interpreter's own thread touches it. The
 crossing belongs to the adapter: <code>GobScreen.posted</code> leaves an event in a
 <code>ConcurrentLinkedQueue</code> from whatever thread the toolkit calls on, and
 <code>acceptNextEvent</code> moves what was posted into the interpreter's queue when the
-interpreter asks for one. <code>BrowserScreen</code> already worked this way; a desktop
+interpreter asks for one. <code>OneSurfaceScreen</code> already worked this way; a desktop
 window now does too. The cross-thread tests in
 <code>ScreenInvariantsFromTheSourceTest</code> exercise the crossing, including an event
 posted while the interpreter is inside <code>do-events</code>.</p>
@@ -275,7 +275,7 @@ posted while the interpreter is inside <code>do-events</code>.</p>
 page script that waits prints its later lines once the fiber is resumed by
 <code>setTimeout</code>. But <code>teavm.exports.main</code> returns at the first suspension, so the
 page harness must be told when the script has really finished rather than
-writing its output when <code>main</code> returns; that is the worker's business, text
+writing its output when <code>main</code> returns; that is the worker's business, written
 down next.</p>
 
 <h2 id="decision-35">35. One way of rendering: one executor in the domain, one adapter per platform, one font</h2>
@@ -290,7 +290,7 @@ list, and the rule is that the same paint list produces the same calls on
 every surface.</p>
 
 <p><strong>The alternative was a rasteriser in the domain, and it is not taken.</strong>
-The web port's plan as first text wanted fills, strokes, curves,
+The web port's plan as first written wanted fills, strokes, curves,
 coverage, gradients, images, clipping and glyphs all scan-converted in
 JEBOL, with every platform copying the finished grid. It buys pixels that
 are identical everywhere. It costs a rasteriser and a TrueType glyph
@@ -346,7 +346,7 @@ its own.</p>
 <p><strong>So a show is remembered, and the picture offered is the tree as it stands
 when the interpreter next looks at the screen.</strong> <code>ScreenPort</code> gained
 <code>offerShown</code>: the interpreter calls it before a run, when one ends,
-and <code>BrowserScreen</code> calls it inside a wait once there are no more events to
+and <code>OneSurfaceScreen</code> calls it inside a wait once there are no more events to
 take. That is the whole rule, and it is what the spec's browser rule now
 says: nothing but the timing changes, because the list is always the whole
 surface. The tests that counted paints per show were asserting the timing
@@ -680,7 +680,7 @@ takes a desktop <code>resize</code> or <code>offset</code>, it writes the window
 offset on its own thread; minimising writes neither. Owner's choice,
 2026-11-14: the plan assumed this already happened, and it did not.</li>
 <li><strong>A browser keeps its own stacking order.</strong> The page paints its windows,
-and addresses events to them, bottom to top in an order <code>BrowserScreen</code>
+and addresses events to them, bottom to top in an order <code>OneSurfaceScreen</code>
 keeps: a window opens on top and <code>activate</code> lifts it there. The screen
 gob's pane is never reordered, as no desktop reorders it. Reordering the
 pane was offered and declined, 2026-11-14.</li>
@@ -710,7 +710,7 @@ in <code>spec/draw.allium</code>; <code>GuiMetricSetArrangesAnOpenWindow</code>,
 <code>ABrowserArrangesAWindowOnItsPage</code>, <code>AWindowSaysWhenItsStateChanges</code> and
 <code>ADesktopWindowsGobFollowsTheWindow</code> in <code>spec/screen.allium</code>. Standing alone:
 <code>DrawRefusesEffectFromTheSourceTest</code>, <code>GuiMetricSetFromTheSourceTest</code>,
-<code>ABrowsersWindowsArrangedOnThePageFromTheSourceTest</code>,
+<code>WindowsArrangedOnOneSurfaceFromTheSourceTest</code>,
 <code>WindowStateReportsTest</code>, <code>ArrangingAWindowEndToEndTest</code> and
 <code>ArrangingAWindowOnAPageEndToEndTest</code>.</p>
 

@@ -15,7 +15,7 @@ a non-unique or absent match and changes nothing.
 Batch by making several `Edit` calls, not by writing a program that edits.
 
 Scripts are still right for what they are for: `scripts/c-parity.py` and
-`scripts/c-surface.py` are the project's own measures and are run, not text
+`scripts/c-surface.py` are the project's own measures and are run, not written
 inline.
 
 ## Searching this codebase: use the IntelliJ MCP, not grep
@@ -207,7 +207,7 @@ alone into a program that reads a file and writes its compressed form to stdout.
 Then any input can be diffed against the truth in a second. On the Brotli
 encoder that harness found two defects within minutes of existing, and one of
 them -- a hash table cleared at every block instead of once -- was invisible in
-every test text before it, because it needed more than one block of input to
+every test written before it, because it needed more than one block of input to
 show. Building it first also means the port can be bisected: shrink the input
 until the smallest failing case is one line.
 
@@ -221,7 +221,7 @@ had concluded the opposite twice.
 was reported as checked against a hundred and thirty two real streams at all
 twelve levels, and could not read a fifty kilobyte one. All hundred and thirty
 two were short. A number sounds like evidence and is not; what is evidence is a
-text list of the boundaries -- nothing, one, two, three bytes, one under and
+written list of the boundaries -- nothing, one, two, three bytes, one under and
 one over each block size, either side of the megabyte where the code changes --
 with the test that covers each one beside it, or the word `(none)`.
 
@@ -374,8 +374,7 @@ withholds are in `WhereRebolsSuiteEntriesRun`, each with why.
 **Where a test runs is said one way: `@RunsOn` on the test.**
 `@RunsOn(value = {DESKTOP_LINUX, DESKTOP_MAC}, because = "...")` names the
 targets that run it, from `TestTarget`: `DESKTOP_LINUX`, `DESKTOP_MAC`,
-`DESKTOP_WINDOWS`, `WEB_LINUX`, `WEB_MAC`, `WEB_WINDOWS`, `ANDROID`, `IOS`,
-one for each of goal 20.4c's targets. A test with none runs wherever its
+`DESKTOP_WINDOWS`, `WEB_LINUX`, `WEB_MAC`, `WEB_WINDOWS`, `ANDROID`, `IOS`. A test with none runs wherever its
 source set runs. It goes on a class, a nested class or a method, and the
 innermost wins; `because` is required. A test for another target is left
 out of the run before it starts, by `RunsOnFilter`, so it is not reported
@@ -529,7 +528,7 @@ cleanFunctionalTests` (or `cleanUnitTests`, `cleanEndToEndTests`) instead.
 
 Selenium is a test dependency and nothing else. **Neither shipped jar,
 `jebol-core` or `jebol-full`, has dependencies and this does not change that** --
-about 3,540 KB and 4,430 KB (decision 100). In the full one
+about 3,670 KB and 4,580 KB (decision 100). In the full one
 556 KB is the carried font, 228 KB the borrowed REBOL library, and about 190 KB
 Brotli's static dictionary and the three tables that index it, all carried in
 the source because the domain may not read a file. The dictionary is

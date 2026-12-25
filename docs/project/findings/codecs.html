@@ -59,19 +59,19 @@ binary to work on directly, or a number of bytes to make room for.</p>
 <p><strong>The context is a thing, not a value.</strong> Every refinement changes the one it was
 handed rather than answering a new one - a protocol writes a header, works out a
 length, writes that, and reads the reply, all through the same <code>b</code>. Answering a
-fresh context each time means every step after the first is text into something
-nobody is holding, so <code>b/buffer</code> stays empty however much is text to it.</p>
+fresh context each time means every step after the first is written into something
+nobody is holding, so <code>b/buffer</code> stays empty however much is written to it.</p>
 
 <p><strong>Two cursors over one series</strong>, because reading and writing move independently.
 <code>buffer</code> is where the next read starts and <code>buffer-write</code> is where the next write
-lands, so a context can be fill and then read from the beginning without either
+lands, so a context can be filled and then read from the beginning without either
 cursor disturbing the other.</p>
 
 <p><strong>A write pokes rather than appends.</strong> <code>binary #{01020304}</code> leaves the write cursor
 at the head, so writing a byte replaces the first one; the series only grows where
 the cursor has reached the end. That is what makes a header writable twice, once
 with a placeholder length and once with the real one. And a binary given straight to
-BINARY/WRITE is text <em>into</em>: <code>binary/write b: #{} [UI8 255 PAD 4 UI8 255]</code> leaves
+BINARY/WRITE is written <em>into</em>: <code>binary/write b: #{} [UI8 255 PAD 4 UI8 255]</code> leaves
 <code>b</code> holding all five bytes, so the caller's own storage has to change.</p>
 
 <p><strong>A get-word is looked up by the dialect, not before it.</strong> The block arrives
@@ -86,7 +86,7 @@ follows it; rebinding finds a word of the same name wherever this happens to be
 looking instead. That shows only when a caller picks a name the borrowed library
 also uses - it hid until Rebol's own ZIP encoder, which keeps the directory it is
 building in a word called DIR and writes it with <code>BYTES :dir/buffer</code>. Rebound, that
-found the library's directory-listing function and no archive could be text.</p>
+found the library's directory-listing function and no archive could be written.</p>
 
 <p><strong>A number where a code was expected is a count of bytes</strong>, and it never reaches
 the dialect: <code>if (IS_INTEGER(val_read)) { ... return R_RET; }</code> is the first thing
@@ -132,7 +132,7 @@ different failure from bytes it cannot make sense of.</p>
 one apiece puts every argument after it one place early. IMAGE has no required
 arguments at all, so the first refinement's argument is the first there is.</p>
 
-<p>A <strong>binary</strong> handed in as the destination is text into, and it is that very binary
+<p>A <strong>binary</strong> handed in as the destination is written into, and it is that very binary
 that comes back: a caller passing one has a hold on it and means to read the bytes
 from there. Handing back a fresh binary and leaving theirs empty looks as though it
 worked and quietly does nothing. From the position, and everything after it goes -
@@ -206,7 +206,7 @@ is an error although a byte holds it. Rebol's own suite asserts that for all fou
 widths.</p>
 
 <p><code>ASSERT_UI_RANGE</code> is a <strong>signed</strong> comparison against the maximum, so a negative passes
-straight through and is text as its two's complement - which is why <code>UI8 -1</code> is 255
+straight through and is written as its two's complement - which is why <code>UI8 -1</code> is 255
 rather than a refusal. Only <code>UI32</code> has a floor, from the second half of
 <code>ASSERT_U32_RANGE</code>, and it is the mirror of its ceiling rather than anything a 32-bit
 word would suggest. The 64-bit codes are checked by neither, having no room left to
@@ -256,7 +256,7 @@ So <code>binary/write b [FOO 1]</code> is <code>dialect</code> and <code>binary/
 for the same word. The same split applies when the block runs out: a write that has no
 value left is <code>dialect</code>, a read is <code>invalid-spec</code> naming the code left hanging - and
 Rebol's own suite pins the read side three times over, checking <code>e/arg1</code> is the word as
-text (<code>AT</code>, <code>ATz</code>, <code>SKIP</code>, unfolded).</p>
+written (<code>AT</code>, <code>ATz</code>, <code>SKIP</code>, unfolded).</p>
 
 <p>A code the dialect has no meaning for is the <em>same</em> error as an unknown one, because
 the C makes no distinction: an unknown code falls off the end of its switch to the same
@@ -347,7 +347,7 @@ not a digit stops the decode.</p>
 <p><strong>Base sixty-four will not decode a partial group.</strong> Four digits are three bytes and
 there is no padding rule that lets three stand for two, so <code>debase "YWJ" 64</code> is an
 error where <code>debase "123" 16</code> is a number. The equals signs are how a short last group
-is text: one after three digits ends with two bytes, two after two digits end with
+is written: one after three digits ends with two bytes, two after two digits end with
 one. A single equals after <em>two</em> digits is refused, because the C looks ahead for the
 second.</p>
 
@@ -357,7 +357,7 @@ the safe alphabet and <strong>starts the whole decode again</strong>.</p>
 
 <p><strong>Base 36 and base 85 are one big number</strong>, not fixed groups - the digits are its
 remainders. A leading zero octet would be lost that way, so the count of them is
-text first as a digit of its own.</p>
+written first as a digit of its own.</p>
 
 <p><strong>A space under /URI becomes a plus, unless the escape character is an equals sign</strong>,
 in which case an underscore.</p>
@@ -368,7 +368,7 @@ has to survive being decoded.</p>
 
 <p><strong>Percent encoding is octets in and octets out, never codepoints.</strong> A character taking
 two bytes in UTF-8 takes two escapes, because what a URL carries is bytes - and an
-octet the set allows through is text back as itself, which only bytes can hold.
+octet the set allows through is written back as itself, which only bytes can hold.
 Building a string instead reads every kept octet as Latin-1, so a set wide enough to
 pass an accented letter turns it into two.</p>
 
@@ -377,7 +377,7 @@ pass an accented letter turns it into two.</p>
 <p>A method REBOL has and a build has not is <strong><code>feature-na</code></strong>, not <code>invalid-arg</code> - a name
 nobody has heard of is a bad argument, a real method the build was not compiled with is
 a feature that is not available, and REBOL has an id that says exactly that. Rebol's own
-suite is text for both: each group opens with
+suite is written for both: each group opens with
 <code>either error? e: try [compress "test" 'lzw]</code> and accepts <code>feature-na</code> as the whole
 answer, because a build without the algorithm is an ordinary build rather than a broken
 one.</p>
@@ -503,11 +503,11 @@ three channels whole where it is not; and all four where the alpha moved too.</p
 <p><code>u-lzw.c</code> carries David Bryant's variant, and two things make it unlike the textbook
 algorithm. Both change the bytes.</p>
 
-<p><strong>The codes are text in adjusted binary.</strong> A dictionary holding 257 strings would normally
+<p><strong>The codes are written in adjusted binary.</strong> A dictionary holding 257 strings would normally
 spend nine bits on every code; here the codes below a threshold spend eight and only the ones
 above it spend nine, the threshold moving as the dictionary grows. <strong>So the width of a code
-depends on how many strings exist when it is text</strong>, and a decoder that counted differently
-would read the whole stream wrong from that point on. The extra bit is text after the rest,
+depends on how many strings exist when it is written</strong>, and a decoder that counted differently
+would read the whole stream wrong from that point on. The extra bit is written after the rest,
 so a reader can take the narrow form first and widen only when it has to.</p>
 
 <p><strong>The dictionary is never simply cleared when it fills.</strong> Entries that nothing longer is built
@@ -524,13 +524,13 @@ one".</p>
 
 <p><code>if (level &gt;= 1 &amp;&amp; level &lt;= 7) maxbits = 8 + level; else if (level &lt; 1) maxbits = 9;</code> and
 sixteen otherwise, <strong>over an unsigned level</strong>. COMPRESS with no /LEVEL passes <code>UNKNOWN</code>, which
-is minus one text into an unsigned, so the comparison sees four thousand million and the
+is minus one written into an unsigned, so the comparison sees four thousand million and the
 answer is sixteen. Reading the level as signed makes the default the narrowest width instead
 of the widest, and every byte after the first comes out differently.</p>
 
 <h2 id="finding-166">166. CRUSH is Rebol's own compressor, built with Red's constants rather than the original's</h2>
 
-<p><code>u-crush.c</code>, ported from Ilya Muravyov's public-domain original. LZ77 with the matches text
+<p><code>u-crush.c</code>, ported from Ilya Muravyov's public-domain original. LZ77 with the matches written
 out in a bit code of its own: a length in one of six brackets and then a distance in one of
 sixteen slots, packed least significant bit first. <strong>The first four bytes are the uncompressed
 length, little endian</strong>, which is how DECOMPRESS knows how much to make before it starts.</p>
@@ -565,7 +565,7 @@ SERIES_TAIL(*output) = size;
 REBCNT_To_Bytes(out_size, (REBCNT)len); // Tag the size to the end.
 Append_Series(*output, (REBYTE*)out_size, sizeof(REBCNT));</pre>
 
-<p><strong>A file text by 7-Zip has an eight-byte length in the header instead and nothing at the
+<p><strong>A file written by 7-Zip has an eight-byte length in the header instead and nothing at the
 end</strong>, so the two are not interchangeable even though the bytes between are the same. The
 trailer is what DECOMPRESS reads to know how much to make, unless DECOMPRESS/SIZE said so first.</p>
 

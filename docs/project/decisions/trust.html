@@ -48,7 +48,7 @@ an image, no declared type at all -- is answered as the bytes it is, and
 <code>/string</code> and <code>/lines</code> force text whatever the type says. The first probe of
 this was read as saying a 404 answered rather than raised, and turned out to
 be pointing at a file that existed, so its "404" was a 200. The corrected
-probe is what the rule was text from.</p>
+probe is what the rule was written from.</p>
 
 <p><strong>The body crosses decoded.</strong> Undoing a content coding is part of fetching:
 a browser's own <code>fetch</code> has done it before it answers, so the actor does not
@@ -222,8 +222,8 @@ in <code>mezz/CHANGES.md</code>, and one field in <code>sysobj.reb</code>; no Ja
 <h2 id="decision-65">65. TLS is the host's, and a connection is asynchronous as R3's is</h2>
 
 <p><strong>Owner's decision, 2026-11-08: <code>tls://</code> is a host port, done by each
-platform's own TLS</strong> -- JSSE on the JVM, Android's own on Android, Apple's when
-goal 3 reaches it -- because the platforms differ, and an app on a phone should
+platform's own TLS</strong> -- JSSE on the JVM, Android's own on Android, Apple's on
+iOS -- because the platforms differ, and an app on a phone should
 treat a server as that phone's other apps do. It replaces the handshake decision
 43 kept in the borrowed <code>prot-tls.reb</code>, with its four edits.</p>
 

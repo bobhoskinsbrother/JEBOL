@@ -21,7 +21,7 @@ guessed from behaviour on the real files.</p>
 
 <p><strong>A type used only inside a <code>variant</code> body is reported unused.</strong> The
 checker's usage analysis doesn't walk variant bodies. <code>values.allium</code>
-gets eight of these warnings for <code>StringDatatype</code>, <code>BlockDatatype</code>,
+once got eight of these warnings for <code>StringDatatype</code>, <code>BlockDatatype</code>,
 <code>WordDatatype</code>, <code>ErrorCategory</code>, <code>Parameter</code>, <code>BlockStorage</code>,
 <code>StringStorage</code> and <code>BinaryStorage</code>, all of which are referenced by the
 <code>Value</code> variants. Move the same reference to the base entity and the

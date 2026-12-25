@@ -46,7 +46,7 @@ likely to want.</p>
 
 <p>The pixel count is cut against the characters left rather than the pixels left -
 a generous cut, since a pixel costs six characters, but the one the C makes. What
-is already text comes off first: <code>mold/part/all img 30</code> has spent twenty-one
+is already written comes off first: <code>mold/part/all img 30</code> has spent twenty-one
 characters on <code>#(image! 3840x2160 #{</code> before a pixel is reached, so nine are
 left, so nine pixels at most, so fewer than ten and no line break at all.</p>
 
@@ -71,18 +71,18 @@ whether or not the caller asked for it.</p>
 
 <p>A mold is only correct if LOAD reads it back as the same value, so each of these
 types has a rule for when its literal form cannot carry the value and the
-construct form is text instead.</p>
+construct form is written instead.</p>
 
 <p><strong>A plain string</strong> uses quotes only when the text holds no quote, fewer than
 three newlines, and no more than fifty characters. Otherwise braces, where a
 quote and a newline stand for themselves and only an unbalanced brace is
 escaped. MOLD/PART decides the form from the part that will be shown, not from
-the whole - so a string with a quote at its end is text in braces, but its
+the whole - so a string with a quote at its end is written in braces, but its
 first three characters are not.</p>
 
 <p><strong>A file</strong> escapes the lexer's delimiters, the control range and space, and the
 percent and colon, as <code>%XX</code>. Without that a space truncates the path and a
-control character vanishes. A file with no name at all is text <code>%""</code>, because
+control character vanishes. A file with no name at all is written <code>%""</code>, because
 a bare percent sign is the modulo operator and would read back as a word.</p>
 
 <p><strong>A ref</strong> keeps only letters and digits. Anything below decimal twenty-one, any
@@ -109,7 +109,7 @@ would have dropped them.</p>
 <p><strong>A struct</strong> plainly writes the identifier Rebol filed the layout under -
 <code>#(struct! 749277710 [a: 0.0])</code>. That number is a hash of the layout block and
 every struct built from the same layout shares it, so a reader that has seen one
-can recognise the rest. Under MOLD/ALL the layout itself is text instead,
+can recognise the rest. Under MOLD/ALL the layout itself is written instead,
 which is the form that reads back.</p>
 
 <p><strong>MOLD/ALL prints a decimal to seventeen digits</strong>, which is every one a double
@@ -121,7 +121,7 @@ second is what a person meant by it.</p>
 a zero after it - a decimal keeps its point or it would read back as an integer,
 and a pair half has the <code>x</code> to say what it is. With seven digits rather than
 fifteen, <code>2147483647x1</code> molds as <code>2.147484e9x1</code>. A negative zero keeps its sign,
-because the sign is text from the value rather than from the digits, which is
+because the sign is written from the value rather than from the digits, which is
 how <code>-32767x-32767 % -32767</code> molds as <code>-0x-0</code> while still equalling <code>0x0</code>.</p>
 
 <h2 id="finding-31">31. Where a mold breaks its lines, and the four places the numbers disagree</h2>
@@ -133,7 +133,7 @@ indented by one level, not by ten. The closing bracket goes on its own line
 exactly when the indent went up.</p>
 
 <p>The first value is the exception: the line flag is false until one value has
-been text, so a break for a flagged first value needs either that flag or a
+been written, so a break for a flagged first value needs either that flag or a
 bracket to write against. A block therefore breaks before its first value and
 MOLD/ONLY, which writes no brackets, does not - <code>mold/only load "[1^/2]"</code> is
 <code>1^/2</code> with nothing in front of the one.</p>
@@ -148,7 +148,7 @@ brackets - so a path carrying one still molds on a single line.</p>
 <p><strong>An image's ten is doing two jobs.</strong> <code>if (size &lt; 10) indented = FALSE</code>, with the
 C's comment saying why: "use <code>flat</code> result for images with less than 10 pixels
 (looks better in console)". So the same number sets the width of a line and the
-point at which lines start. The break is text before each tenth pixel rather
+point at which lines start. The break is written before each tenth pixel rather
 than after, so the digits start on the line below the opening brace and the
 closing one stands alone. The alpha binary appears only when some pixel needs it,
 and that is decided by walking the pixels rather than by reading a flag.</p>
@@ -162,16 +162,16 @@ but base sixty-four's <em>runs</em> are forty-eight bytes long. The two come fro
 different places in <code>Mold_Binary</code>, and a binary of between forty-nine and
 sixty-four bytes is where they disagree.</p>
 
-<p>Base sixty-four is also the one base whose breaks are text as it goes rather
+<p>Base sixty-four is also the one base whose breaks are written as it goes rather
 than counted over the finished digits: <code>Encode_Base64</code> breaks on a byte boundary
 inside the loop over whole groups, and the two or three leftover bytes are
-text after the loop has stopped breaking. A run that ends exactly where the
+written after the loop has stopped breaking. A run that ends exactly where the
 leftovers begin therefore carries no newline.</p>
 
 <p><strong>Base two drops its last digit at exactly eight bytes.</strong> <code>if (len == 8) --p</code> in
-<code>Encode_Base2</code> was text to remove the newline a run of eight would have left -
+<code>Encode_Base2</code> was written to remove the newline a run of eight would have left -
 but at exactly eight bytes there is no newline to remove, because the break is
-only text above eight. So what it removes is a digit. <code>mold #{FFAAFFAAFFAAFFAA}</code>
+only written above eight. So what it removes is a digit. <code>mold #{FFAAFFAAFFAAFFAA}</code>
 comes back a bit short on a real 3.22, and JEBOL does it too rather than disagree.</p>
 
 <p><strong><code>system/options/binary-base</code> is read at the moment of writing</strong>, so which
@@ -189,7 +189,7 @@ quoted at a limit of seven, and turns to braces at eight.</p>
 
 <p><code>if (VAL_TAIL &lt;= 1 || !IS_WORD(VAL_BLK_DATA(value)))</code>.</p>
 
-<p>A path of one item cannot be text with slashes at all, because a slash needs
+<p>A path of one item cannot be written with slashes at all, because a slash needs
 something either side of it - so <code>a</code> on its own is <code>#(path! [a])</code> even though it
 is the very word a path may start with.</p>
 
@@ -217,7 +217,7 @@ path.</p>
 
 <p>Below a space, a code point molds as a caret and the letter sixty-four above it:
 0 is <code>^@</code>, 1 is <code>^A</code>, 31 is <code>^_</code>. That is an escape a reader has to know, not a
-decoration - it is how REBOL has always text control characters, and the hex
+decoration - it is how REBOL has always written control characters, and the hex
 form is only for what has no letter. From a space to 126 the character stands for
 itself, and from 127 up it is <code>^(7F)</code> with upper-case hex. Tab and newline have
 their own spellings, <code>^-</code> and <code>^/</code>.</p>
@@ -237,7 +237,7 @@ A word field is quoted, because the body is read back as a spec and a bare word
 there would be evaluated: without the quote an object holding the word NONE molds
 as <code>b: none</code> and reads back holding the none value, which is a different object.</p>
 
-<p>A port and a module are text the same way but <strong>name themselves</strong> rather than
+<p>A port and a module are written the same way but <strong>name themselves</strong> rather than
 saying object, because <code>Mold_Object</code> writes <code>VAL_TYPE(value)</code> and not a fixed
 word. Writing <code>make object!</code> for all three means a molded port does not read back
 as a port.</p>
@@ -259,7 +259,7 @@ trims the last off, so an empty typeset forms as nothing at all.</p>
 <p><strong>A function molds as one pair of brackets holding both blocks</strong> - <code>func [a][print a]</code>
 molds as <code>make function! [[a][print a]]</code> - and FORM gives the same thing, because
 there is no shorter way to say what a function is. Both blocks are molded
-whichever way the function is text, since <code>Mold_Block_Series</code> always writes its
+whichever way the function is written, since <code>Mold_Block_Series</code> always writes its
 brackets; forming them drops the brackets and leaves <code>make function! [a print a]</code>,
 which is a spec of three words and no body. A closure names itself, because the
 two are separate datatypes to the reader.</p>
@@ -279,11 +279,11 @@ nothing else. So <code>mold number!</code> is <code>make typeset! [integer! deci
 word that fetched it.</p>
 
 <p><strong>A tuple's mold pads out to three.</strong> <code>Emit_Tuple</code> writes each kept octet and then keeps
-writing "0." until it has text three, so a tuple keeping one octet shows as <code>1.0.0</code> and one
+writing "0." until it has written three, so a tuple keeping one octet shows as <code>1.0.0</code> and one
 keeping none shows as <code>0.0.0</code>.</p>
 
-<p><strong>A date's offset of zero is text as nothing at all.</strong> <code>1-Jan-2000/12:00+0:00</code> molds as
-<code>1-Jan-2000/12:00</code>, so <strong>the text form does not distinguish an offset of zero from a date
+<p><strong>A date's offset of zero is written as nothing at all.</strong> <code>1-Jan-2000/12:00+0:00</code> molds as
+<code>1-Jan-2000/12:00</code>, so <strong>the written form does not distinguish an offset of zero from a date
 that never carried one</strong>, and reading either back gives a zone of 0:00.</p>
 
 <p><strong>A time writes its fraction to as many digits as it has and no more</strong>: a tenth is <code>0:00:00.1</code>
@@ -294,14 +294,14 @@ cannot be saved.</strong></p>
 <p><strong>A closure is its own datatype, not a function with a flag set.</strong> <code>types.reb</code> gives <code>closure!</code>
 a row of its own, so <code>type? :c</code> is <code>closure!</code> and <code>function? :c</code> is false where
 <code>any-function? :c</code> is true. Answering <code>function!</code> for both kinds makes <code>closure?</code> false for
-every closure ever text - while MOLD still says <code>make closure!</code>, because the molder reads
+every closure ever written - while MOLD still says <code>make closure!</code>, because the molder reads
 the flag and nothing else does.</p>
 
 <p><strong>An action and a native look identical from every angle but their name.</strong> Both are
 host-language functions; the sixty Rebol declares in <code>actions.reb</code> are actions and the rest are
 natives, and the name is the only thing that carries it.</p>
 
-<h2 id="finding-198">198. A percent is text from its own digits, with the point moved twice</h2>
+<h2 id="finding-198">198. A percent is written from its own digits, with the point moved twice</h2>
 
 <p><code>Emit_Decimal</code> writes both decimals and percents, and the percent flag changes
 exactly two things. The digits come from the stored value and then <code>e += 2</code>

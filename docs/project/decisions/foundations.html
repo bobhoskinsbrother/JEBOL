@@ -169,11 +169,11 @@ a black box means guessing where the boundaries are. <code>to-integer</code> on 
 string fails in three distinguishable ways, and the third was found by
 chance rather than by design. The branches are all in the C, and
 <code>src/boot/errors.reb</code> lists all 158 error ids in one file where JEBOL
-reaches 18. A good deal of REBOL is also text in REBOL, in <code>src/mezz/</code>,
+reaches 18. A good deal of REBOL is also written in REBOL, in <code>src/mezz/</code>,
 which reads directly as a specification of what those functions do.</p>
 
 <p>The fork also ships <code>src/tests/units/</code>: 77 files, 3,290 named tests and
-11,899 assertions, text by the people who maintain the implementation.
+11,899 assertions, written by the people who maintain the implementation.
 That is a far better source of cases than boundaries we invent. Sixty-eight of
 those files are now imported under <code>src/testFixtures/resources/rebol-suite/</code> and run on
 every build as <code>RebolSuiteTest</code>: 10,144 assertions, every one run -- 10,132 by
@@ -196,7 +196,7 @@ checked.</p>
 copy its structure into Java, branch for branch; write the tests by
 reading the C again rather than by reading the port; then run Rebol's own
 suite. Step three is the one that is easy to skip and the one that pays.
-Tests text by reading the port only prove that the port agrees with
+Tests written by reading the port only prove that the port agrees with
 itself.</p>
 
 <p>The C carries rules that no amount of probing will show. Four found in a
@@ -215,16 +215,16 @@ gives 1 to the comparator. <code>Do_Args</code> resequences the specification wa
 to whichever refinement the path names next, under a comment saying so.
 Declared order agrees whenever the two happen to match, which is most
 calls, so the defect hides.</li>
-<li>A refinement text as <code>f/:flag</code> and turned down still takes its
+<li>A refinement written as <code>f/:flag</code> and turned down still takes its
 arguments out of the block and drops them. It has to: the values are
-already text down and something must consume them, or everything
+already written down and something must consume them, or everything
 after the call shifts by one.</li>
 <li>A REBOL comparator handed to SORT need not behave like one. A plain
 predicate such as <code>[a &lt; b]</code> answers false for a pair either way round,
 which is a contradiction as far as a sort is concerned. The C's merge
 takes from the left run whenever the comparison is at or below zero, so
 that contradiction leaves the order alone; TimSort reads it as a
-descending run and reverses it. The merge sort is therefore text out
+descending run and reverses it. The merge sort is therefore written out
 rather than handed to the JVM, and the difference shows up only as
 equal keys coming back shuffled.</li>
 </ul>
@@ -301,7 +301,7 @@ would otherwise measure nothing.</p>
 <h2 id="decision-11">11. Five choices the implementation made, now ratified</h2>
 
 <p>These were decided while building milestone 1 and were working before they
-were text down. Recorded here so they are decisions rather than
+were written down. Recorded here so they are decisions rather than
 accidents, and so reversing one is a visible act.</p>
 
 <p><strong>Incomplete console input is detected by asking the reader, not by
@@ -327,13 +327,13 @@ evaluations, and the reader refuses source nested deeper than 1000. The
 reader's limit is the one that actually fires, which is a consequence of
 the evaluator still recursing for nested blocks. See the note in README.</p>
 
-<h2 id="decision-13">13. Only Rebol's C functions may be text in Java</h2>
+<h2 id="decision-13">13. Only Rebol's C functions may be written in Java</h2>
 
 <p>Rebol implements its library in two layers. About a third is C, in
 <code>src/core/*.c</code>. The rest is REBOL, in <code>src/mezz/*.reb</code>, and it is twenty-five
 thousand lines.</p>
 
-<p><strong>A function Rebol writes in C is text in Java here. A function Rebol
+<p><strong>A function Rebol writes in C is written in Java here. A function Rebol
 writes in REBOL is imported from its own file and loaded as a resource. It is
 never rewritten and never copied into <code>prelude.reb</code>, not even verbatim.</strong></p>
 
@@ -357,7 +357,7 @@ this project has -- better than any inventory, because it is driven by what
 the language actually needs. Rewriting the function in the prelude throws the
 signal away and leaves the native wrong.</p>
 
-<h3 id="what-this-cost-before-it-was-text-down">What this cost before it was text down</h3>
+<h3 id="what-this-cost-before-it-was-text-down">What this cost before it was written down</h3>
 
 <p><code>mezz-shell.reb</code> opens with <code>ls: dir: :list-dir</code>. LIST-DIR lives in
 <code>mezz-files.reb</code>, which was not imported. So the file raised <code>not-defined</code> on
@@ -370,7 +370,7 @@ would have worked.</p>
 lives in <code>mezz-func.reb</code>, which was not imported either -- the prelude had
 <code>closure: :func</code>, a copy, and <code>/with</code> was therefore absent. And LIST-DIR's own
 body asks QUERY for three fields at once, and QUERY is a C native
-(<code>p-file.c</code>) that nobody had text.</p>
+(<code>p-file.c</code>) that nobody had written.</p>
 
 <p>One unwritten C native hid three unimported REBOL files, which hid nineteen
 functions. <code>PortingBacklogTest</code> counted every one of them as missing and could
@@ -389,7 +389,7 @@ needs the natives underneath it to be right first.</p>
 
 <h2 id="decision-18">18. No runtime dependencies. The JDK, or write it out</h2>
 
-<p>A function with no direct equivalent in Java is text in Java. It does not
+<p>A function with no direct equivalent in Java is written in Java. It does not
 acquire a library.</p>
 
 <p><code>build.gradle.kts</code> has four dependencies and all four are <code>testImplementation</code>:

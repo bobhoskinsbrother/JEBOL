@@ -21,7 +21,7 @@ refinement rather than honouring it, because the digits are not bytes a caller
 chose.</p>
 
 <p>A character set named by a tag uses the tag's own text: <code>&lt;utf8&gt;</code> names utf8, and the
-angle brackets are how it was text rather than part of the name. Going through
+angle brackets are how it was written rather than part of the name. Going through
 FORM keeps them and refuses every tag.</p>
 
 <p>The same distinction runs through ENBASE and its kin: <code>VAL_BIN_DATA</code> reaches the
@@ -30,7 +30,7 @@ molder adds rather than content the series has - so <code>enbase &lt;ab&gt; 16</
 not the four bytes of <code>&lt;ab&gt;</code>.</p>
 
 <p>An environment variable may be named either way - <code>get-env "HOME"</code> and
-<code>get-env 'HOME</code> are the same question - and a word keeps the spelling it was text
+<code>get-env 'HOME</code> are the same question - and a word keeps the spelling it was written
 with rather than its canonical form, since the environment minds case and REBOL
 words do not.</p>
 
@@ -97,7 +97,7 @@ so registering one that leads nowhere is worse than leaving it out.</p>
 
 <p><strong>GENERATE answers a single zero byte, whatever curve was named.</strong> The C shows why
 on its own lines: <code>mbedtls_ecdsa_genkey</code> is commented out, the group is loaded as
-SECP192R1 whichever curve was asked for, and the point text out is one nobody
+SECP192R1 whichever curve was asked for, and the point written out is one nobody
 set - so a real 3.22.1 answers the point at infinity for every curve in the
 catalogue.</p>
 
@@ -108,7 +108,7 @@ use. ECDH/INIT already makes a usable elliptic-curve key. The curve name is stil
 checked, which is the part of it that works.</p>
 
 <p><strong>DH neither publishes nor agrees.</strong> The C reaches <code>return R_RET</code> having never
-text the return slot, so a real 3.22.1 hands back whatever that memory held - a
+written the return slot, so a real 3.22.1 hands back whatever that memory held - a
 binary of nothing in particular, and a crash when two contexts were built in one
 expression.</p>
 
@@ -150,7 +150,7 @@ Every byte after is base 128, seven bits at a time, with the high bit set on all
 the last of its group.</p>
 
 <p>A group whose last byte never arrives contributes nothing - the accumulator is
-text out only when a byte turns up with its high bit clear - so a truncated
+written out only when a byte turns up with its high bit clear - so a truncated
 identifier reads as a shorter whole one rather than refusing.</p>
 
 <h2 id="finding-133">133. A string and the binary holding its bytes hash differently</h2>
@@ -228,7 +228,7 @@ comes out, and a cipher that cannot run is a stream that never produces.</p>
 gives a block of sixteen anyway</strong>, and the C returns early while <code>len &lt; blk</code>, then its
 ChaCha20 arm consumes the whole input rather than a whole number of blocks.</p>
 
-<p>So four bytes text and taken come back as sixteen, and <strong>twenty-one bytes come back as
+<p>So four bytes written and taken come back as sixteen, and <strong>twenty-one bytes come back as
 twenty-one, not as sixteen and a remainder.</strong></p>
 
 <h2 id="finding-141">141. The three authenticated modes each take their header differently</h2>
@@ -306,7 +306,7 @@ copy, with a comment saying why: "using copy so READ will not destroy intermedia
 state by calling *_Finish". So <code>read port</code> twice running gives the same answer, and writing
 more afterwards carries on from where the writes had got to rather than from nothing.</p>
 
-<p><strong>Opening a port that is already open throws away what has been text to it.</strong>
+<p><strong>Opening a port that is already open throws away what has been written to it.</strong>
 <code>Checksum_Open</code> clears the context whether or not one was there. Rebol's own suite says so in
 a comment beside the assertion - "opening already opened port restarts computation" - and
 builds a sum twice from the same port to prove it.</p>
@@ -385,7 +385,7 @@ input; the accumulators folded into one; the length added and the tail eaten a w
 at a time; then a final scramble of shifts and multiplies to spread the bits. Only the
 constants, the word width and the rotations differ.</p>
 
-<p><strong>Little-endian throughout, and the answer is text big-endian</strong>, which is what makes
+<p><strong>Little-endian throughout, and the answer is written big-endian</strong>, which is what makes
 <code>checksum "" 'xxh32</code> the four bytes <code>02CC5D05</code> rather than their reverse.</p>
 
 <p><strong>The final scramble is what makes a one-bit change to the input change roughly half the
@@ -413,7 +413,7 @@ permutation like any other, and a thing a caller can legitimately ask for.</p>
 <h2 id="finding-183">183. Rebol's checksum port computes xxh32 and xxh64 from an uninitialised context</h2>
 
 <p><strong><code>XXH32_Starts</code> and <code>XXH64_Starts</code> in <code>u-xxhash.c</code> never touch the context they
-were given.</strong> Both are text the same way:</p>
+were given.</strong> Both are written the same way:</p>
 
 <pre class="language-c">void XXH32_Starts( XXH32_state_t *ctx )
 {
@@ -426,7 +426,7 @@ were given.</strong> Both are text the same way:</p>
 every <code>XXH32_Update</code> after it accumulates into that. The freshly created state
 is leaked once per port opened.</p>
 
-<p><strong><code>XXH3_Starts</code> and <code>XXH128_Starts</code>, four lines away, are text correctly</strong> as
+<p><strong><code>XXH3_Starts</code> and <code>XXH128_Starts</code>, four lines away, are written correctly</strong> as
 <code>XXH3_64bits_reset(ctx)</code> and <code>XXH3_128bits_reset(ctx)</code>. That is the whole of why
 those two agree between a port and a one-shot and the other two do not.</p>
 
@@ -538,7 +538,7 @@ arithmetic, or answer none for eight of thirteen curves while the catalogue
 names all thirteen. JEBOL carries them, in <code>WeierstrassCurve</code>.</p>
 
 <p><strong>Two checks are worth more than any amount of reading.</strong> The first is that each
-generator is on its own curve and has the order text beside it, which is what
+generator is on its own curve and has the order written beside it, which is what
 a mistyped parameter fails and nothing else does. The second is interoperation
 in both directions: a real 3.22.5 verifying an ECDSA signature this build
 produced, and this build verifying one it produced. The second caught a defect

@@ -128,13 +128,13 @@ not a graceful one.</p>
 
 <p><code>Bind_Relative</code> in the C. A call rebinds the function's arguments,
 refinements and locals; every other word in the body keeps the binding it was
-text with.</p>
+written with.</p>
 
 <p>JEBOL rebound the whole body through the frame chain at every call, and that is
 wrong in a way that only shows up through one door. FUNC is itself a REBOL
 function, so <code>make function!</code> runs inside FUNC's frame. A body rebound through
 that chain resolves its free words in the library rather than where they were
-text.</p>
+written.</p>
 
 <p>Rebol's own COLLECT is exactly that shape. It creates its KEEP function inside
 itself, and KEEP writes to COLLECT's own OUTPUT:</p>
@@ -146,11 +146,11 @@ do func [keep] body func [value [any-type!] /only] [
 ]</pre>
 
 <p>With the body rebound, KEEP's OUTPUT was a different slot from COLLECT's, and
-it held none. So did SPLIT, which is text on COLLECT, and so did every
+it held none. So did SPLIT, which is written on COLLECT, and so did every
 corpus case that uses either.</p>
 
-<p>The fix is <code>Binder.bindOnly</code>, which takes the set of names the function owns.
-It is the smaller operation and the correct one: binding is not something a
+<p>The fix was <code>Binder.bindOnly</code>, which took the set of names the function owns.
+(It is gone since; the rule it kept is not.) It is the smaller operation and the correct one: binding is not something a
 call does to a body, it is something the body already has.</p>
 
 <h3 id="a-word-that-escapes-its-call-still-means-the-innermost-call">A word that escapes its call still means the innermost call</h3>
@@ -188,13 +188,13 @@ over; under DO, that is DO.</p>
 <h3 id="a-declaration-is-a-spec-and-rebol-keeps-them-in-three-places">A declaration <em>is</em> a spec, and Rebol keeps them in three places</h3>
 
 <p>The docstring, the parameters with their types and their own docstrings, and the
-refinements in the order they were text with their arguments after them. That
+refinements in the order they were written with their arguments after them. That
 is what SPEC-OF and WORDS-OF answer out of - not something rebuilt from the
 native registry, which knows the types and not the order, not the documentation,
 and not which refinements take no argument at all.</p>
 
-<p><code>actions.reb</code> declares the sixty actions and <code>natives.reb</code> the hand-text
-natives. The rest are text as comments beside the C that implements them, and
+<p><code>actions.reb</code> declares the sixty actions and <code>natives.reb</code> the hand-written
+natives. The rest are written as comments beside the C that implements them, and
 Rebol's build collects those into <code>generated/gen-natives.reb</code>. Missing that third
 file left 45 functions - <code>gcd</code>, <code>access-os</code>, <code>compress</code> and the like - still
 answering a rebuilt spec with no refinements in it.</p>
@@ -233,9 +233,9 @@ with a BREAK path in P throws <code>LoopSignal</code> out of the interpreter oth
 lets a thrown value past, so <code>try [break]</code> still ends the script. Only TRY/ALL disarms
 one, and it makes the same four errors.</p>
 
-<h3 id="near-and-where-are-fill-in-on-the-way-out-once">NEAR and WHERE are fill in on the way out, once</h3>
+<h3 id="near-and-where-are-fill-in-on-the-way-out-once">NEAR and WHERE are filled in on the way out, once</h3>
 
-<p>Both fields exist because a script reads them, and they cannot be fill in where the
+<p>Both fields exist because a script reads them, and they cannot be filled in where the
 failure happens - a native raising <code>zero-divide</code> has no idea what block it is in. So
 they are attached at the one place that has the frames: the walk's own catch.</p>
 
@@ -304,7 +304,7 @@ it.</p>
 everywhere JEBOL allocates on a script's say-so. That would be hundreds of
 sites, and one forgotten site is a crash on a phone. Every one of them runs
 inside a native or a walk, so converting there covers the ones nobody has
-text yet. TABBING's own catch is gone for that reason. <code>Datatype</code>'s stays,
+written yet. TABBING's own catch is gone for that reason. <code>Datatype</code>'s stays,
 because the value layer can be reached without the evaluator, through a host
 building values.</p>
 
@@ -772,8 +772,8 @@ through MOLD and LOAD today answers the same.</li>
 <li><strong>Timing.</strong> The copy is made on the sender's thread when DO is called. After
 that, a change in either interpreter never reaches the other.</li>
 </ul>
-<p>The copier belongs to the domain, because goal 25's copied interpreter is its
-second user.</p>
+<p>The copier belongs to the domain, because copying a booted interpreter was to be
+its second user; decision <a href="starting-up.html#decision-98">98</a> says why that was not done.</p>
 
 <p><strong>How it was built.</strong> <code>Crossing</code> (<code>org.jebol.domain.eval</code>) works in two steps,
 both on the sender's thread. <code>Crossing.prepare</code> walks the value when DO is

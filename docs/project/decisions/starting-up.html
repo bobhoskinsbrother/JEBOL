@@ -13,7 +13,7 @@
 
 <h1>Rebol's library, and starting up</h1>
 
-<h2 id="decision-16">16. The load order is Rebol's, and it is text down in Rebol's own build</h2>
+<h2 id="decision-16">16. The load order is Rebol's, and it is written down in Rebol's own build</h2>
 
 <p><code>make/rebol3.nest</code> holds three ordered lists -- <code>mezz-base-files</code>,
 <code>mezz-sys-files</code>, <code>mezz-lib-files</code> -- and <code>Do_Global_Block</code> runs them in that
@@ -155,8 +155,8 @@ forced by something. The code now reads as a plain list of calls, so the
 reasons live here.</p>
 
 <p><strong>The prelude before anything else.</strong> The standard function set is two layers:
-natives text in Java because they reach something the language cannot, and
-<code>prelude.reb</code>, text in REBOL because it can be. Loading it in the
+natives written in Java because they reach something the language cannot, and
+<code>prelude.reb</code>, written in REBOL because it can be. Loading it in the
 constructor rather than lazily means its functions see the natives and each
 other, and that nothing can observe an interpreter without it. A failure there
 is a defect in JEBOL rather than something a script did, so it raises rather
@@ -205,12 +205,12 @@ language. Writing any of the six scheme registrations in Java would be a second
 implementation of a rule REBOL already states once. A missing one is a broken
 build rather than something a script did.</p>
 
-<p><strong>MD4 and RIPEMD-160 are text out, because the catalogue lists them and
+<p><strong>MD4 and RIPEMD-160 are written out, because the catalogue lists them and
 <code>java.security</code> has not got them.</strong> The shipped jar takes no dependencies, so the
 alternative to writing them is not offering them, and a name in
 <code>system/catalog/checksums</code> that cannot do anything is the one thing a catalogue
 must not be. MD4 is thoroughly broken as a cryptographic hash and has been since
-the nineties; it is here because file formats and protocols text when it was
+the nineties; it is here because file formats and protocols written when it was
 new still carry MD4 sums, and reading one of those means computing one.</p>
 
 <p><strong>A <code>string!</code> is stored as codepoints, not as the host language's string type.</strong>
@@ -219,8 +219,8 @@ Java's <code>String</code> is immutable and indexed by UTF-16 code unit, so <cod
 is half an emoji. Neither property is negotiable for a <code>string!</code>.</p>
 
 <p><strong>SHAPE is read directly rather than through DELECT</strong>, because its arguments are
-all pairs and numbers in text order - ten commands, each with a relative form
-text as a lit-word. Specified in <code>spec/draw.allium</code>.</p>
+all pairs and numbers in written order - ten commands, each with a relative form
+written as a lit-word. Specified in <code>spec/draw.allium</code>.</p>
 
 <h2 id="decision-37">37. What the timings say: the library load, and streams on the per-call path</h2>
 
@@ -287,7 +287,7 @@ do and do not mean.</p>
 <h2 id="decision-38">38. The per-call plumbing comes out, and the web boot was compared wrongly</h2>
 
 <p><strong>What was done, all of it removing work that was redone per call.</strong> The
-ranked actions of goal 14, in the order decision <a href="starting-up.html#decision-37">37</a> measured them:</p>
+actions of the goal on the interpreter's speed, in the order decision <a href="starting-up.html#decision-37">37</a> measured them:</p>
 
 <ul>
 <li><code>PendingCall</code> no longer filters parameters with streams on every call. It
@@ -296,7 +296,7 @@ this call will fill once, lazily, with a loop; <code>arityOf</code>,
 <code>arrivingParametersOf</code>, <code>declaredParametersOf</code> and their pipelines are
 gone, and with them two or three short-lived lists per operator, native and
 set-word.</li>
-<li><code>PendingCall.argumentsInDeclaredOrder</code> was called up to four times per
+<li><code>PendingCall.listArgumentsInDeclaredOrder</code> was called up to four times per
 invocation, each time copying the argument list; <code>invoke</code> asks once, and an
 assignment asks only for its one value. <code>runFunction</code>'s three streams over
 the parameter list are three loops over the same list, and <code>openFrameOf</code>,
@@ -336,6 +336,8 @@ work already parsed and JITted. What the worker pays on top is the module's
 fetch and compile, 65ms, which is V8's business and not JEBOL's.</p>
 
 <h2 id="decision-39">39. The library image, and what it does and does not buy</h2>
+
+<p><em>Taken out again by decision <a href="starting-up.html#decision-40">40</a>: none of the classes named here exist now.</em></p>
 
 <p><strong>Built: the borrowed library is parsed at build time into one image the
 interpreter boots from.</strong> <code>LibraryImage</code> (<code>org.jebol.domain.read</code>) writes and

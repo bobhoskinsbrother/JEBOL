@@ -16,10 +16,10 @@
 <h2 id="decision-25">25. The web build compiles the core as it is, and substitutes only what the browser lacks</h2>
 
 <p><strong>There is one copy of the interpreter.</strong> The web build compiles <code>src/main</code>
-with TeaVM exactly as the JVM compiles it. <code>src/teavm</code> holds the web's own
+with TeaVM exactly as the JVM compiles it. <code>web/src/teavm</code> holds the web's own
 additions and nothing else: the entry point the page calls, one substitution
 policy, the classlib stand-ins for the JDK classes the browser does not have,
-and the resource list. No core class is forked, and no library file is text
+and the resource list. No core class is forked, and no library file is written
 twice. Where TeaVM cannot compile a construct at all, the construct is rewritten
 in place to one it can, and the rewrite is answer-preserving rather than a
 switch: for example two guarded <code>case Whole(long magnitude) when ...</code> arms of one
@@ -42,12 +42,12 @@ an answer invented in the browser. Digests and HMACs came later, through the
 browser's own WebCrypto -- decision <a href="web.html#decision-34">34</a> -- and how TLS is checked is decision
 43's.</p>
 
-<p><strong>The web compile lives in the second gate.</strong> <code>browserCheck</code> depends on
-<code>buildWasmGC</code> and then runs the page the way a reader would, in a real Chrome;
-<code>check</code> stays a JDK-only gate. The trial's script is now a fixture: the Rebol
+<p><strong>The web compile is part of the end-to-end tests.</strong> <code>:web:endToEndTests</code> depends on
+the WasmGC build and then runs the page the way a reader would, in a real browser. It was
+a task of its own, <code>browserCheck</code>, until decision <a href="build-and-tests.html#decision-46">46</a>. The trial's script is now a fixture: the Rebol
 sits in a <code>&lt;script type="text/rebol"&gt;</code> tag on a real page, one test runs that
-tag's script on the JVM and pins the seven lines it prints, and one drives the
-same page through the WebAssembly build and reads the same seven lines out of
+tag's script on the JVM and pins the lines it prints, and one drives the
+same page through the WebAssembly build and reads the same lines out of
 the DOM. The TeaVM faults met on the way, and the numbers the trial measured,
 are in <a href="../platforms/web.html">The web port</a>.</p>
 
@@ -55,9 +55,9 @@ are in <a href="../platforms/web.html">The web port</a>.</p>
 
 <p><strong>A page's worker runs the WebAssembly interpreter and owns the canvas; the
 page's own thread only paints what arrives and posts what the operator does.</strong>
-The worker's shell (<code>src/teavm/js/jebol-worker.js</code>) loads the module, calls the
+The worker's shell (<code>web/src/teavm/js/jebol-worker.js</code>) loads the module, calls the
 boot, and speaks for the page. Java's side is <code>WorkerInterpreter</code>
-(<code>src/teavm</code>): <code>main</code> boots and then runs the loop - await a script from the
+(<code>web/src/teavm</code>): <code>main</code> boots and then runs the loop - await a script from the
 page, run it, report, repeat. Paint lists cross to the page as the same JSON
 the server arrangement writes, so the page paints with the existing renderer;
 decision <a href="screens.html#decision-35">35</a> replaced that renderer afterwards, and the page now replays the
@@ -85,7 +85,7 @@ the script runs inside main's fiber where suspension is legal. <code>JSPromise.a
 registers where <code>teavm.exports</code> can see it, the second is a raw wasm export
 nobody wraps. JSBody classes substitute by whole class and static method -
 <code>DefaultFont</code> became a factory class because the constructor-call
-substitution of <code>JavaTextMeasure</code> never applied, while the same shape as a
+substitution of <code>JavaTextMeasure</code>, a class since removed, never applied, while the same shape as a
 static call applies fine. And the classlib lacks <code>ConcurrentLinkedQueue</code>, so
 the web build carries <code>TConcurrentLinkedQueue</code> at the classlib's own mapped
 name and the classlib's policy finds it; the JVM keeps the real thing.</p>
@@ -96,6 +96,8 @@ unhandled rejections to the page, and the browser gate treats any <code>failed</
 <code>worker error</code> line as the end of its wait.</p>
 
 <h2 id="decision-29">29. The page's measurement is taken, not applied</h2>
+
+<p><em><code>BrowserScreen</code> is <code>OneSurfaceScreen</code> now, which Android and iOS share.</em></p>
 
 <p><strong><code>BrowserScreen.theBrowserMeasures</code> queues; the interpreter takes.</strong> The
 posting used to write the root gob's size from the thread that carried it,
@@ -109,7 +111,7 @@ new size.</p>
 <p><strong>Events are left where they were.</strong> The run-start take takes measurements
 only. A click posted between two runs is still judged when the interpreter
 takes it inside a wait, which is what
-<code>judgeAClickWhenTaken</code> in <code>BrowserScreenFromTheSourceTest</code> pins - taking
+<code>OneSurfaceScreenFromTheSourceTest</code> pins - taking
 events at run start as well broke that, and the take was narrowed until it
 did not.</p>
 
@@ -120,11 +122,11 @@ be delivered whole is not delivered at all.</p>
 <h2 id="decision-33">33. The browser's files are the worker's memory, and its console is the page's element</h2>
 
 <p><strong>The browser's files are the page's private store for the site.</strong> OPFS,
-reached through <code>WebFiles.Store</code>: the whole tree is loaded once at boot, so
+reached through <code>MemoryFiles.Store</code>: the whole tree is loaded once at boot, so
 every read is answered from memory and never waits, and every change is
 awaited into the store, so a file a script has finished writing is a file a
 reload finds. A host whose browser has no store gets the memory one, which
-keeps nothing. <code>WebFiles</code> keeps the confined filesystem's shape: a root that
+keeps nothing. <code>MemoryFiles</code> keeps the confined filesystem's shape: a root that
 shows as <code>/</code>, a per-port working directory, and <code>..</code> clamping at the root.</p>
 
 <p><strong>The console is the page.</strong> What a script printed the page shows; a line

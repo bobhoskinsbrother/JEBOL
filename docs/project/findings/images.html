@@ -112,7 +112,7 @@ others from zero.</p>
 
 <p><code>layout</code> appears in neither <code>src/mezz</code> nor <code>src/boot</code>, so a real 3.22.1 has no such
 function - and <code>view-funcs.reb:117</code> calls it. A block handed to VIEW therefore fails
-on a word with no value, in Rebol and in the port alike, until VID is text. A
+on a word with no value, in Rebol and in the port alike, until VID is written. A
 native that answers its own argument is worse than the failure it hides: a VID program
 then runs, reports success and draws nothing.</p>
 
@@ -150,7 +150,7 @@ a protocol cannot leave a note to itself among the events.</p>
 
 <p><strong>What marks a port open is the actor's own storage</strong> - a socket, a cipher, a position
 in a file, a queue of events - so a scheme with none of those needs a plain mark, and a
-scheme that has one must not have it text over. The console and checksum ports are
+scheme that has one must not have it written over. The console and checksum ports are
 the two that need the mark. A <em>directory</em> port looks as though it should and does not:
 opening one writes its position into STATE, so there is already something there.</p>
 
@@ -179,7 +179,7 @@ handler runs before the general series one.</p>
 <code>*dp = (*dp &amp; 0xffffff) | (n &lt;&lt; 24)</code>. <strong>Writing a tuple sets the colour, and sets the alpha
 to opaque unless the tuple carried a fourth part</strong> - <code>Set_Pixel_Tuple</code> ends
 <code>if (VAL_TUPLE_LEN(tuple) &gt; 3) dp[C_A] = tup[3]; else dp[C_A] = 0xff;</code>, so a three-part
-colour text over a half-transparent pixel makes it solid. A value that is neither an
+colour written over a half-transparent pixel makes it solid. A value that is neither an
 integer nor a character below 256 is <code>invalid-arg</code> rather than a bad path set - the path is
 fine and the value is not.</p>
 
@@ -188,7 +188,7 @@ fine and the value is not.</p>
 rather than <code>255.255.255</code>, and a script comparing <code>img/1</code> against a three-part colour never
 matches. This looks like a bug and is not.</p>
 
-<p><strong>A pixel's own bytes can be text by number</strong> - <code>img/1/2: 100</code> is the green byte. The C
+<p><strong>A pixel's own bytes can be written by number</strong> - <code>img/1/2: 100</code> is the green byte. The C
 added it for one reported issue and guards it tightly:
 <code>if (!IS_END(pvs-&gt;path+1) || n &lt; 1 || n &gt; 4) return PE_BAD_SET;</code> - so a third path segment
 is a bad set too. <strong>The value is checked before the channel is</strong>, and a value that is not a
@@ -213,17 +213,17 @@ rather than what is left from the position. The colour words answer a binary of 
 which reads as <code>invalid-path</code>.</p>
 
 <p><strong>RGB and COLOR are the same setter and leave the alpha where it was.</strong>
-<code>Fill_Line(..., only)</code> with <code>only</code> true masks it off, so a four-part tuple text to either
+<code>Fill_Line(..., only)</code> with <code>only</code> true masks it off, so a four-part tuple written to either
 of them loses its fourth part. The four-letter spellings - RGBA, BGRA, ARGB, ABGR and their
 O-spellings - set all four.</p>
 
-<p><strong>A binary or a single-byte vector text to a colour field is a picture's worth of
+<p><strong>A binary or a single-byte vector written to a colour field is a picture's worth of
 colours, not one colour</strong>, laid over the pixels in the order the field names, stopping at
 whichever of the two runs out first. The C tests for the two together:
 <code>(IS_VECTOR(val) &amp;&amp; VAL_VEC_WIDTH(val) == 1) || IS_BINARY(val)</code>.</p>
 
 <p><strong>LUMINOSITY and GRAY from a number write all four channels including the alpha</strong> -
-<code>Fill_Line(..., TO_PIXEL_COLOR(n, n, n, n), FALSE)</code> - where the same field text from a
+<code>Fill_Line(..., TO_PIXEL_COLOR(n, n, n, n), FALSE)</code> - where the same field written from a
 run of bytes gives each pixel its own grey and leaves the alpha alone.</p>
 
 <p><strong>Reading them back, LUMINOSITY and GRAY are two different sums</strong>, not two names for one:
@@ -257,7 +257,7 @@ holding the value sees the change. RESIZE is the exception, because the old imag
 wrong size to hold the answer.</p>
 
 <p><strong>They reach width times height pixels, not however many the image holds.</strong> An image whose
-last row is partly fill has pixels past its final whole row - three in a picture two wide
+last row is partly filled has pixels past its final whole row - three in a picture two wide
 is a row and a spare - and the spare is a real pixel that reads back and can be changed.
 None of the four reach it, because each walks the rectangle rather than the run.</p>
 
@@ -339,7 +339,7 @@ three. /ONLY asks for the opposite, a colour with the alpha left as it was.</p>
 
 <p><strong>A run of bytes reads four to a pixel here, which is the other way round from building an
 image.</strong> <code>make image! [1x1 #{FFFFFF}]</code> reads three at a time because the alpha arrives in a
-run of its own; a binary text at an image reads four because there is nowhere else for the
+run of its own; a binary written at an image reads four because there is nowhere else for the
 alpha to come from.</p>
 
 <p><strong>Pixels are refused as a whole if any one of them is not a pixel</strong>, because a half-applied
@@ -354,13 +354,13 @@ rather than black. It falls out of the order.</p>
 <p><strong>CHANGE never lengthens an image.</strong> Its width is fixed, so a longer one would be a different
 shape, and pixels past the end are dropped.</p>
 
-<p><strong>One image text into another is the one thing CHANGE lays down as a shape rather than a
+<p><strong>One image written into another is the one thing CHANGE lays down as a shape rather than a
 run.</strong> <code>Copy_Rect_Data</code>: the rectangle's top-left corner goes where the position points and
 each of its rows lands on one row of the target, so what will not fit on a row is dropped
 rather than spilled onto the next.</p>
 
 <ul>
-<li><strong>The step taken afterwards is one pixel, not the size of what was text</strong> -
+<li><strong>The step taken afterwards is one pixel, not the size of what was written</strong> -
 <code>index + dup * part</code> with <code>part</code> left at one, because one image is one thing however many
 pixels it carries. <strong>/DUP multiplies that step and nothing else</strong>, so the rectangle goes in
 once however many times it was asked for.</li>
@@ -394,9 +394,9 @@ gob can carry a draw block and a block of data at the same time. <code>data</cod
 each with its own <code>GOBD</code> tag: an object, a binary, an integer, a block or a string.</p>
 
 <p><strong>Three fields break the symmetry between reading and writing.</strong> <code>parent</code> can be read and not
-text, because being in a pane is what sets it. <code>owner</code> can be text and not read, because
+written, because being in a pane is what sets it. <code>owner</code> can be written and not read, because
 <code>Get_GOB_Var</code> has no case for it. And <code>flags</code> answers a block built from a fixed table, so it
-comes back in the table's order whatever order it was text in.</p>
+comes back in the table's order whatever order it was written in.</p>
 
 <p><strong>A gob is the one series where a negative position does not reach behind where it stands.</strong>
 <code>index += Int32(pvs-&gt;select) - 1; if (index &gt;= tail) return PE_NONE;</code> with <code>index</code> unsigned,
@@ -407,7 +407,7 @@ not a tuple, and a flags value that is neither a word nor a block, are quietly i
 arm ends in a plain <code>break</code> where every other content arm ends in <code>return FALSE</code>. It reads
 like an oversight in the C and it is what a script sees.</p>
 
-<p><strong>A lone number text to <code>offset</code> or <code>size</code> is both halves</strong>:
+<p><strong>A lone number written to <code>offset</code> or <code>size</code> is both halves</strong>:
 <code>pair-&gt;x = pair-&gt;y = (REBD32)VAL_INT64(val)</code>, so <code>size: 7</code> is seven square.</p>
 
 <p><strong>Writing an image also sets the gob's shape</strong>: <code>GOB_W(gob) = VAL_IMAGE_WIDE(val)</code>.</p>
@@ -453,7 +453,7 @@ sixteen bits up, which is what keeps a named key from colliding with a character
 run first, so a key of the wrong datatype is refused <strong>after two fields have already changed</strong> -
 visible to a caller that catches the error and carries on.</p>
 
-<p><strong><code>flags</code> can be read and not text</strong>: nothing in <code>Set_Event_Var</code> touches them, because they
+<p><strong><code>flags</code> can be read and not written</strong>: nothing in <code>Set_Event_Var</code> touches them, because they
 say what a window system observed. <strong><code>data</code> is the same, and its two guards mean a script
 always reads none for it</strong> - <code>if (!GET_FLAG(..., EVF_HAS_DATA)) goto is_none;</code> and the type
 must be <code>drop-file</code>, and nothing in <code>Set_Event_Var</code> raises HAS_DATA. That is the answer rather
@@ -504,7 +504,7 @@ default and BT.601 under /LUMA, cast to a byte rather than rounded, so it trunca
 weighted four flat while red and blue are weighted by the mean red of the two colours, which
 is what makes two greens further apart than two blues of the same numeric difference.</p>
 
-<p><strong>TINT is text as two cases rather than one interpolation</strong>, because the C is
+<p><strong>TINT is written as two cases rather than one interpolation</strong>, because the C is
 <code>(r1 &gt;= r2) ? r2 + ((r1 - r2) * amount1) : r1 + ((r2 - r1) * amount0)</code>. The two agree at every
 amount; following the C keeps the rounding in the same place.</p>
 

@@ -90,11 +90,11 @@ page in Chrome.</p>
 </tr>
 <tr>
 <td>The unit level</td>
-<td><code>AScriptInAPageTagFromTheSourceTest</code> runs the first tag's script on the JVM and pins its eight printed lines; <code>AFilesystemInMemoryTest</code> (the core's, since the page's files became <code>MemoryFiles</code>) and <code>ThePageConsoleFromTheSourceTest</code> cover the browser's files and console</td>
+<td><code>AScriptInAPageTagFromTheSourceTest</code> runs the first tag's script on the JVM and pins the lines it prints; <code>AFilesystemInMemoryTest</code> (the core's, since the page's files became <code>MemoryFiles</code>) and <code>ThePageConsoleFromTheSourceTest</code> cover the browser's files and console</td>
 </tr>
 <tr>
 <td>The end-to-end level</td>
-<td><code>AScriptInAPageTagRunsInABrowserEndToEndTest</code> serves the build and the page, drives Chrome, and checks the eight lines, the canvas, a click, and a resize; <code>TheBrowserAdaptersEndToEndTest</code> fetches from the test's own server, writes and reads a file, types into the console element, and catches the refusals; <code>TheExamplesWithNoServerEndToEndTest</code> drives the assembled site -- a real drag changes the slider, a real wheel turn changes the scroller, and a real click and real keys put a name in the survey's field</td>
+<td><code>AScriptInAPageTagRunsInABrowserEndToEndTest</code> serves the build and the page, drives Chrome, and checks the same lines, the canvas, a click, and a resize; <code>TheBrowserAdaptersEndToEndTest</code> fetches from the test's own server, writes and reads a file, types into the console element, and catches the refusals; <code>TheExamplesWithNoServerEndToEndTest</code> drives the assembled site -- a real drag changes the slider, a real wheel turn changes the scroller, and a real click and real keys put a name in the survey's field</td>
 </tr>
 </tbody></table>
 <p>Measured on 2026-10-12, <code>gzip -9</code>: the module is 13.7 MB unobfuscated and 4.1 MB
@@ -102,8 +102,8 @@ gzipped, the runtime loader 38 KB and 8.6 KB, the worker's shell 5.5 KB and
 1.7 KB, the carried font 556 KB and 277 KB, the page with its examples 90 KB and
 26 KB -- the whole site 14.3 MB, 4.4 MB gzipped, which is what a page downloads
 to run its first example. Obfuscation is deliberately off: the TeaVM faults
-below are read from the names in a stack trace. <a href="../standing.html">Where the port stands</a> carries these
-figures.</p>
+below are read from the names in a stack trace. <a href="../standing.html">Where the port stands</a> has
+today's figures, which are larger.</p>
 
 <p>The trial below measured a boot in Chrome of 477 ms going cold and 164 to 201 ms
 warm. The shipped page now prints its own boot -- page start to the interpreter
@@ -220,7 +220,7 @@ targets:</p>
 <tr>
 <td>3</td>
 <td><code>java.lang.Math.unsignedMultiplyHigh(long,long)</code></td>
-<td><code>UnsignedProducts.highOf</code>, verified against the JDK</td>
+<td><code>UnsignedProducts.multiplyForHighHalf</code>, verified against the JDK</td>
 </tr>
 <tr>
 <td>3</td>
@@ -258,7 +258,7 @@ The other way, <code>HalfFloats.cutToHalf</code> cuts a float towards zero as R3
 <code>Float.floatToFloat16</code> rounds to the nearest half. Its tests work out the expected
 half from the JDK's, for the four floats around every half and a quarter of a
 million random ones. <code>TextLines.of</code> matches <code>String.lines</code> over every text of six characters or
-fewer built from <code>a</code>, newline and carriage return. <code>UnsignedProducts.highOf</code>
+fewer built from <code>a</code>, newline and carriage return. <code>UnsignedProducts.multiplyForHighHalf</code>
 matches <code>Math.unsignedMultiplyHigh</code> on random pairs and on the patterns either
 side of every 32-bit boundary.</p>
 
@@ -285,7 +285,7 @@ a method:</p>
 <p>The workaround is a bare pattern with the accessor in the guard
 (<code>case Whole whole when whole.magnitude() == 1</code>), and it compiles and runs.
 Five switches in the core needed it: <code>WritingIntoText</code>, <code>TimeValue</code>,
-<code>RemoveAction</code>, <code>EncodingNative</code> and <code>ParityAction</code>, each now text with
+<code>RemoveAction</code>, <code>EncodingNative</code> and <code>ParityAction</code>, each now written with
 <code>case IntegerValue whole</code> and the accessor in the guard. Nobody has reported it
 upstream yet.</p>
 
@@ -338,15 +338,16 @@ start. Found on API 35's emulator image, whose Chrome is 124
 
 <p><strong>A page has less outside it than a machine, and the worker says so once.</strong>
 <code>ShippedPageBounds</code> builds the browser's bounds: console, files, a working
-directory, the clock, windows, the clipboard, MIDI and web are granted,
-because each of those the page can supply; network, processes, environment
-and certificates are <code>unavailable</code>, so a
-script that reaches for a raw connection or another program reads
+directory, the clock, windows, navigation, the clipboard, MIDI, web, scheduled-jobs,
+notifications, location and the camera are granted,
+because each of those the page can supply; network, processes, environment,
+certificates, location in the background, alarms and a foreground-service are
+<code>unavailable</code>, so a script that reaches for a raw connection or another program reads
 <code>not_present</code> with the browser named rather than <code>not_granted</code>. That is
 decision <a href="../decisions/java-and-extensions.html#decision-31">31</a> in <a href="../decisions/index.html">Decisions</a>, and <code>ABrowserHostFromTheSourceTest</code> pins
 the sentences.</p>
 
-<p><strong>HTTP is the browser's own.</strong> <code>WebHttp</code> (<code>src/teavm</code>) answers the <code>HttpPort</code>
+<p><strong>HTTP is the browser's own.</strong> <code>WebHttp</code> (<code>web/src/teavm</code>) answers the <code>HttpPort</code>
 the worker supplies, and <code>read http://...</code> goes through <code>fetch</code> -- names,
 redirects and certificates are the browser's, and the run waits on the
 promise while it is in flight, which is the pause-and-resume decision <a href="../decisions/web.html#decision-28">28</a>

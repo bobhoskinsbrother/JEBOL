@@ -33,7 +33,7 @@ classify the lexeme first and then decide.</p>
 
 <p>A real R3 also refuses <code>%</code>, <code>#</code>, <code>$</code>, <code>\</code> and a comma inside a word.
 JEBOL refuses only the angle brackets so far, because a hash is how a
-based number and a based binary are text: <code>2#01</code> and <code>64#{...}</code>.
+based number and a based binary are written: <code>2#01</code> and <code>64#{...}</code>.
 Refusing one on the raw text turns <code>64#{</code> into the integer 64 and breaks
 a source file that reads perfectly well, so that rule has to run after
 those forms are recognised. Recorded as an open question in
@@ -91,7 +91,7 @@ blank, and require everything after it to be blank as well. Nothing taken is
 <code>too-short</code> - there was no name in it, as opposed to a bad one.</p>
 
 <p><strong>Skipping uses the lexer's own test, which a control character passes</strong> - its default
-class is text <code>LEX_DEFAULT (LEX_DELIMIT|LEX_DELIMIT_SPACE)</code> with the comment
+class is written <code>LEX_DEFAULT (LEX_DELIMIT|LEX_DELIMIT_SPACE)</code> with the comment
 "control chars = spaces". The trailing check uses <code>IS_SPACE</code>, which only a space and a
 tab pass. So <code>make issue! "^(01)a"</code> is <code>#a</code> and <code>make issue! "a^(01)"</code> is refused,
 from the same two characters in the other order. A line feed and a carriage return are
@@ -110,7 +110,7 @@ than <code>Scan_Word</code> - which is what lets one carry a version number with
 
 <h2 id="finding-99">99. A separately-encoded surrogate pair is joined, and a lone one is still an error</h2>
 
-<p><code>#{EDA0B4EDB4A2}</code> is U+D834 and U+DD22 text as two three-byte sequences, which is
+<p><code>#{EDA0B4EDB4A2}</code> is U+D834 and U+DD22 written as two three-byte sequences, which is
 how a good many systems encode a character above the basic plane and is what Rebol
 reads back as <code>𝄢</code>. Strict UTF-8 refuses it - a surrogate is not a character - so the
 pair is <strong>joined</strong> and the strictness kept for everything else.</p>
@@ -160,7 +160,7 @@ can be read back - something referring to a live thing, such as a native or a ho
 object, cannot be reconstructed by a reader with no context to resolve it against, and
 having no context is deliberate.</p>
 
-<p><strong>Fifteen datatypes cannot be text as a construction at all</strong>, straight off the
+<p><strong>Fifteen datatypes cannot be written as a construction at all</strong>, straight off the
 Make column of <code>types.reb</code>, whose header says what it is for: "Make -- It can be made
 with #(datatype) method". Handing those to MAKE instead reads things Rebol refuses -
 <code>#(char! 97)</code>, <code>#(money! 1)</code> and <code>#(integer! 5)</code> all become values that way.</p>
@@ -251,7 +251,7 @@ it ends</strong>, so <code>&lt;&gt;</code>, <code>&lt;=</code> and <code>&lt;--&
 and using it makes <code>&lt;--&gt;</code> a tag - Rebol's own lexer-test.r3 asserts that case on line
 338, and getting it wrong costs the 444 assertions in that file.</p>
 
-<p><strong>A based binary takes only 2, 16 and 64, text plainly</strong> - a sign or a leading zero
+<p><strong>A based binary takes only 2, 16 and 64, written plainly</strong> - a sign or a leading zero
 is refused, and a real R3 complains about the <em>integer</em> rather than about the binary
 for all of them, which is the clue that it reads the base as a number before it looks
 at the braces. Whitespace is ignored wherever it falls and a semicolon starts a comment
@@ -313,7 +313,7 @@ the pair side by side.</p>
 
 <p><strong>A hash may not be refused inside a word as a general rule</strong>, even though a real R3
 refuses <code>%</code>, <code>#</code>, <code>$</code>, <code>\</code> and a comma there. A hash is how a based number and a based
-binary are text - <code>2#01</code>, <code>64#{...}</code> - so the rule has to run *after* those forms
+binary are written - <code>2#01</code>, <code>64#{...}</code> - so the rule has to run *after* those forms
 have been recognised. Refusing it first turns <code>64#{</code> into the integer 64.</p>
 
 <h2 id="finding-117">117. An email's escapes are bytes, and it must carry exactly one at-sign</h2>
@@ -356,7 +356,7 @@ literal, one already carrying a sigil at the other end.</p>
 
 <p>A slash is what a directory is made of, so <code>a/%b/c</code> is <strong>two</strong> segments and the second
 is the file <code>%b/c</code> - not three segments with a file called <code>b</code>. Once a segment begins
-with a percent sign the rest of the path belongs to it, unless the file is text in
+with a percent sign the rest of the path belongs to it, unless the file is written in
 quotes: <code>%"b"</code> ends at the closing quote and whatever follows is a segment of its own.
 A paren holds its own the same way.</p>
 
@@ -384,7 +384,7 @@ rather than quietly ending the number early.</p>
 What it means depends on what the lexeme turns out to be, and there are three
 answers.</p>
 
-<p><strong>In a number it is the point.</strong> <code>Scan_Decimal</code> steps over one, text either
+<p><strong>In a number it is the point.</strong> <code>Scan_Decimal</code> steps over one, written either
 way -- <code>if (*cp == ',' || *cp == '.') cp++;</code> -- and the whole lexeme has to be
 consumed, so there is exactly one and it may not be spelt both ways:</p>
 
@@ -533,8 +533,7 @@ count therefore wraps to a huge one and is clamped to what remains: <code>/part 
 <li><code>UTF8_Skip</code> stops at a zero octet, so <code>/part "ě^@b" 3</code> is <code>#{C49B}</code>, and <code>"a^@b"</code>,
 unflagged, is <code>#{610062}</code>.</li>
 </ul>
-<p>COMPRESS and CHECKSUM show both. <code>APartOfAStringFromTheSourceTest</code> and
-<code>ExtensionsReadStringsAsStoredFromTheSourceTest</code> pin them. Rebol-Bzip2's and the
+<p>COMPRESS and CHECKSUM show both. <code>APartOfAStringFromTheSourceTest</code> pins them. Rebol-Bzip2's and the
 natives' expectations were read off <code>./r3-head</code>. Rebol-Zstd, Rebol-Deflate and
 Rebol-Zlib-ng were not run: their <code>*-commands.c</code> take the same
 <code>BIN_SKIP(data, index)</code> for <code>SERIES_TAIL(data) - index</code>, and that is the evidence.</p>
