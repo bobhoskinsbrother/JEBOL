@@ -535,6 +535,14 @@ rule ARefusalNamesTheServiceAndTheHost {
         run.interpreter.bounds.host_name
 }
 
+-- The host can ask afterwards which services were asked for, granted or not and
+-- caught or not, in the order each was first asked for. What JEBOL's own library
+-- asks for while the interpreter is made is not among them.
+rule ServicesAskedForAreRemembered {
+    when: script_asks_for(run, service)
+    ensures: the_host_can_learn_it_was_asked_for(run.interpreter, service)
+}
+
 
 -- The current directory belongs to the interpreter and not to the process
 -- that holds it. A host runs many interpreters at once and each one must

@@ -43,6 +43,10 @@ public final class DevTools {
                 serveEditorThatStartedThis();
                 System.exit(0);
             }
+            if (arguments.equals(List.of(DevCommand.CONFINED))) {
+                ConfinedScript.answer(System.in, new FileOutputStream(FileDescriptor.out));
+                System.exit(0);
+            }
             DevCommand command = DevCommand.readFrom(arguments);
             if (command.site().isPresent()) {
                 servePage(command, System.out::println);

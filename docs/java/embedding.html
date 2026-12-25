@@ -111,6 +111,8 @@ Interpreter interpreter = Interpreter.createOn(ports, OutputPort.discard(),
 
 <p>Using a service the bounds do not grant raises <code>no-service</code>: "files is not granted", or "this host does not allow files" after <code>markUnavailable</code>. Using a granted service whose port was not supplied raises <code>no-port</code>: "this interpreter was given no filesystem to reach". SECURE cannot enable a service the bounds do not grant.</p>
 
+<p><code>interpreter.servicesAskedFor()</code> returns every service that scripts have asked for, granted or not, in the order they first did. To learn what a script wants, run it with nothing granted and look there.</p>
+
 <h2 id="commands">Adding commands in Java</h2>
 
 <pre class="language-java">Extension shop = new Extension("shop", "1.0.0", List.of(new ExtensionCommand(

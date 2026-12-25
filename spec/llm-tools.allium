@@ -510,6 +510,35 @@ rule ASessionThatDoesNotAnswerIsEnded {
     ensures: the_llm_is_told_the_session_was_ended(session)
 }
 
+-- A script that is not trusted runs in a process of its own, which ends with it,
+-- and has no service but those the call names: reading one folder, writing in it,
+-- the clock, or the network. Other programs and the environment are never given:
+-- nothing confines a program once it is started, and the environment often holds
+-- passwords.
+rule AnUntrustedScriptHasOnlyWhatItIsGiven {
+    when: ScriptAsked(server, source, given, folder, longest)
+    requires: given_can_all_be_given(given)
+
+    ensures: script_runs_in_a_process_of_its_own(source, given, folder)
+    ensures: script_is_stopped_after(source, longest)
+}
+
+rule WhatCannotBeGivenIsRefused {
+    when: ScriptAsked(server, source, given, folder, longest)
+    requires: not given_can_all_be_given(given)
+
+    ensures: the_script_does_not_run(source)
+    ensures: the_llm_is_told_what_can_be_given(server)
+}
+
+-- The LLM learns every service the script asked for, those it was given apart from
+-- those it was refused, and whether a refusal ended it before it could ask for more.
+rule WhatAScriptAskedForIsTold {
+    when: ScriptEnded(server, source)
+
+    ensures: the_services_used_and_refused_are_told(server, source)
+}
+
 -- A word's answer is its kind, what it takes and what its help says, from the
 -- interpreter that would run it.
 rule AWordIsDescribedByTheInterpreter {
@@ -553,6 +582,8 @@ surface TheToolsOfTheApp {
         BreakpointAsked(server, path, line, condition, message)
         CodeAsked(server, source)
         RunningAppAsked(server, source)
+        ScriptAsked(server, source, given, folder, longest)
+        ScriptEnded(server, source)
         WordAsked(server, spelling)
 }
 

@@ -127,9 +127,8 @@ the guide.
    LLM share one running app, and the window lists what the LLM does, runs the
    tests and has a switch for each thing an LLM may do with an app. Decisions 103,
    106 and 108 describe it, and `docs/apps/window.html` explains it.
-4. **Running a script it does not trust.** `run_script` runs one with nothing
-   granted but what the call names (services, a folder, limits), and lists every
-   service the script asked for and not only the first it was refused.
+4. **Running a script it does not trust.** Built: `run_script`, which decision 108
+   describes and `docs/debugging/llm.html` explains.
 5. **Making and packaging.** `new_app` and `package_app`: what the jar does from
    the command line, with a switch of their own beside the others. `new` prints
    the line that connects an LLM to the app it wrote.

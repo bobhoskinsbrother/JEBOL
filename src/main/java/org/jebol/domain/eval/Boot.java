@@ -47,6 +47,10 @@ public final class Boot {
         return boot;
     }
 
+    public GrantedServices grantedServices() {
+        return grantedServices;
+    }
+
     public void grantOnly(Set<HostService> granted) {
         grantedServices.grantOnly(granted);
     }
