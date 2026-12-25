@@ -120,7 +120,7 @@ class TheThreeTextCommandsFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("counts in the para's origin, where the text is text")
+        @DisplayName("counts in the para's origin, where the text is written")
         void countsTheOrigin() {
             assertThat(answerTo(A_PLAIN_GOB + "caret-to-offset plain 1 2")).isEqualTo("8x2");
         }

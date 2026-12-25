@@ -161,19 +161,19 @@ catalog: object [
 	]
 	structs: make map! [] ;; fill using `register` native function
 	compressions: [
-		; will be fill on boot from `Init_Compression` in `u-compress.c`
+		; will be filled on boot from `Init_Compression` in `u-compress.c`
 	]
 	checksums: [
-		; will be fill on boot from `Init_Crypt` in `n-crypt.c
+		; will be filled on boot from `Init_Crypt` in `n-crypt.c
 	]
 	elliptic-curves: [
-		; will be fill on boot from `Init_Crypt` in `n-crypt.c`
+		; will be filled on boot from `Init_Crypt` in `n-crypt.c`
 	]
 	filters: [
-		; image resizing filters fill from u-image-resize.c
+		; image resizing filters filled from u-image-resize.c
 	] 
 	ciphers: [
-		; will be fill on boot from `Init_Crypt` in `n-crypt.c`
+		; will be filled on boot from `Init_Crypt` in `n-crypt.c`
 	]
 	event-types: [
 		; Event types. Order dependent for C and REBOL.

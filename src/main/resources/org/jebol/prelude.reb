@@ -1,7 +1,7 @@
 REBOL [
     Title: "JEBOL prelude"
     Purpose: {
-        The half of the standard library that is text in REBOL.
+        The half of the standard library that is written in REBOL.
 
         A function belongs here when it can be said in REBOL. It belongs
         in Java only when it reaches something the language cannot:

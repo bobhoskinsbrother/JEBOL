@@ -18,7 +18,7 @@ class ObjectFillingAndCloningFromTheSourceTest {
     class FillingFromAnObject {
 
         @Test
-        @DisplayName("only the target's own fields are text, and the extras are ignored")
+        @DisplayName("only the target's own fields are written, and the extras are ignored")
         void onlyTheTargetsFieldsAreWritten() {
             assertThat(answerTo("""
                     target: object [a: 3 b: 4] source: object [z: 0 a: 6 b: 7 c: 9]
@@ -105,7 +105,7 @@ class ObjectFillingAndCloningFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("a method text in the object reads the copy's own field")
+        @DisplayName("a method written in the object reads the copy's own field")
         void aMethodIsRehomed() {
             assertThat(answerTo("""
                     original: make object! [n: 'o f: func [] [n]]
@@ -138,7 +138,7 @@ class ObjectFillingAndCloningFromTheSourceTest {
     class WhatIsLeftAsText {
 
         @Test
-        @DisplayName("a function text outside still reads the outer word")
+        @DisplayName("a function written outside still reads the outer word")
         void aBorrowedFunctionKeepsItsBinding() {
             assertThat(answerTo("""
                     a: 1 outer: func [] [a]
@@ -167,7 +167,7 @@ class ObjectFillingAndCloningFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("a block text outside keeps its words bound outside")
+        @DisplayName("a block written outside keeps its words bound outside")
         void aBorrowedBlockKeepsItsBinding() {
             assertThat(answerTo("""
                     a: 1 text-outside: [a]
@@ -207,7 +207,7 @@ class ObjectFillingAndCloningFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("an absence text after a set-word floors to none as well")
+        @DisplayName("an absence written after a set-word floors to none as well")
         void anAbsenceFloorsToNone() {
             assertThat(answerTo("""
                     none? get/any in construct head insert tail [a:] () 'a"""))

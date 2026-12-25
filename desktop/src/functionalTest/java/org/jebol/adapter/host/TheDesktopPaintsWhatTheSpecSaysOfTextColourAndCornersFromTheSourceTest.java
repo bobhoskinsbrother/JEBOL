@@ -89,7 +89,7 @@ class TheDesktopPaintsWhatTheSpecSaysOfTextColourAndCornersFromTheSourceTest {
                 }
             }
         }
-        assertThat(right).as("some ink was text at all").isGreaterThanOrEqualTo(0);
+        assertThat(right).as("some ink was written at all").isGreaterThanOrEqualTo(0);
         return new Ink(left, top, right, bottom);
     }
 
