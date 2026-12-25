@@ -5,4 +5,4 @@ if [ -z "${JEBOL_SIMULATOR_DEVICE:-}" ]; then
     exec bash "$here/with-simulator.sh" app booted bash "$0" "$@"
 fi
 gradle=$1
-"$gradle" -p "$here/.." :devtools:iosSimulatorTests "-Psimulator=$JEBOL_SIMULATOR_DEVICE" --console=plain
+"$gradle" -p "$here/../tools" :devtools:iosSimulatorTests "-Psimulator=$JEBOL_SIMULATOR_DEVICE" --console=plain

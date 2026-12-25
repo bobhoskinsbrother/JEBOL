@@ -10,8 +10,9 @@ root=$PWD
 code=$(realpath "${1:?the path of VS Code\'s own program, code, in the folder its archive makes}")
 port=4711
 
-./gradlew -q --console=plain :desktop:installDist
-jebol=$root/build/install/jebol
+./gradlew -q --console=plain publishJebol
+./gradlew -q --console=plain -p tools installDist
+jebol=$root/tools/build/install/jebol-tools
 dev_tools=$(ls "$jebol"/lib/jebol-dev-*.jar)
 extension=$(ls "$jebol"/editors/jebol-vscode-*.vsix)
 

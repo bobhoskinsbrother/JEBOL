@@ -617,7 +617,7 @@ plain and with every JEBOL extension, and a site takes the second only
 when <code>requires</code> is not empty; the plugin carries no TeaVM. An extension
 that is not JEBOL's own is a later goal's.</li>
 <li><strong><code>publishDevtools</code> publishes into a Maven repository in
-<code>build/devtools-repo</code></strong>: the plugin, the core, the shipped jar, the web
+<code>tools/build/devtools-repo</code></strong>: the plugin, the core, the shipped jar, the web
 runtimes, <code>jebol-android</code> and the extensions. The example app takes them
 from there, as a developer would from a published repository. Publishing
 for the world is a later goal's.</li>
@@ -1031,7 +1031,7 @@ were posted.</li>
 <li><strong>CI runs the GNOME test in the signed-in session</strong> (owner: CI runs every
 test). CI's Linux suites run under Xvfb as <code>laminar</code>, where GNOME's banner
 does not exist, so the test needs <code>GNOME_DESKTOP</code> and is left out there; a
-job of its own, <code>desktopSessionTests-linux</code>, runs <code>:devtools:windowTests</code>
+job of the dev tools' run, <code>toolsSessionTests-linux</code>, runs <code>:devtools:windowTests</code>
 with <code>-PrequirementsMustBeMet=true</code> in the desktop user's GNOME session
 (jebol-ci 6fde303). The Mac's tests run in CI's Mac job. A try and a CI job
 never share a machine's desktop: each holds it while it runs, and CI's Mac
@@ -1448,9 +1448,10 @@ app's <code>requires</code> adds nothing on iOS, as on Android for an extension 
 no Android build: a script that imports one fails as it would anywhere the
 extension is absent.</li>
 </ul>
-<p><code>iosTests</code> runs <code>iosPackagingTests</code> over a test app, then packages the
-example app in <code>examples/an-app-of-ones-own</code>, installs it in the simulator,
-and runs Android's three <code>AnAppOfOnesOwn</code> tests against it. The example's
+<p>The dev tools' own tests run <code>iosPackagingTests</code> over a test app, then package the
+example app in <code>examples/an-app-of-ones-own</code>, and
+<code>simulatorAppTests -PpackagedApp=its.app</code> installs it in the simulator
+and runs Android's three <code>AnAppOfOnesOwn</code> tests against it (decision <a href="build-and-tests.html#decision-109">109</a>). The example's
 printing is read from the unified log by <code>ios/script-log-server.py</code> on the
 Mac, which the UI tests ask over http, as Android's read logcat.</p>
 

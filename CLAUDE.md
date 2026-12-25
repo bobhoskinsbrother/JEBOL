@@ -289,16 +289,12 @@ is the owner's to choose.
 
 ## Running the suite
 
-**`./gradlew allTests` is the gate.** Seven projects hold code and each keeps
+**`./gradlew allTests` is the gate.** Four projects hold code and each keeps
 the tests of its own: the root is the core every platform
 carries, `desktop/` the command line, the window and the JVM's own machine,
-`web/` the page and the browser's program, `debugger/` the debugger and the
-protocol editors speak to it, which needs the core alone (decision 103), `dev/`
-`jebol-dev.jar`, which carries it and reloads
-an app while it is written (decision 101), `devtools/` `jebol-devtools`, the
-jar that writes, runs and packages an app of one's own (decision 105), and a
-Gradle plugin over the same code (decision 78), and `devtools-app/` that jar's
-window, whose REBOL is in `devtools-app/app` (decision 106). Each has the same four source sets,
+`web/` the page and the browser's program, and `debugger/` the debugger and the
+protocol editors speak to it, which needs the core alone (decision 103).
+Each has the same four source sets,
 `src/unitTest`, `src/functionalTest`, `src/endToEndTest` and `src/networkTest`,
 built by the `jebol-suites` convention in `buildSrc`. The gate runs the spec
 check, then every project's unit suite, then every functional suite, then every
@@ -310,7 +306,7 @@ end-to-end suite, then the desktop's window, one stage at a time:
 | `functionalTests` | `src/functionalTest` | Tests that build an interpreter and run REBOL through it, Rebol's own suite included |
 | `heapExhaustionTests` | `src/functionalTest` | The core's functional tests tagged `exhausts-the-heap`, which run the JVM out of memory on purpose, in one fork of their own |
 | `endToEndTests` | `src/endToEndTest` | Tests that drive a real interface: the command line, a real Chrome, servers the tests spin up themselves |
-| `:desktop:desktopWindowTests`, `:dev:windowTests`, `:devtools:windowTests`, `:devtools-app:windowTests` | `src/endToEndTest` of each | The end-to-end tests tagged `opens-a-real-window`, in one fork that is not headless; they need a display and fail without one (decision 72). The dev one reloads an app in its window, the devtools one unpacks the example app's `.deb` and opens it, and the devtools-app one does so with the dev tools' own window |
+| `:desktop:desktopWindowTests` | `desktop/src/endToEndTest` | The end-to-end tests tagged `opens-a-real-window`, in one fork that is not headless; they need a display and fail without one (decision 72) |
 | `:extensions:<name>:unitTests`, `:functionalTests`, `:endToEndTests` | `extensions/<name>/src/...` | Each extension jar's own tests, archived as `<name>UnitTests`, `<name>FunctionalTests` and `<name>EndToEndTests`; `docs/java/writing-an-extension.html` section 11. Twelve extensions: SQLite, Postgres, whose database tests need Docker, Vault, one of whose tests does, and the nine of R3's, which the site carries and either desktop jar finds beside it (decisions 58 and 100) |
 | `:optional:<name>:unitTests`, `:functionalTests` | `optional/<name>/src/...` | What only R3's Bulk product has, which the core leaves out as R3's Core product does (decisions 74 and 99): six compressors, twelve modules, the whois and MIDI schemes, the named colours, the image codecs, fourteen natives, six checksums, two bases, thirty-six ciphers with RC4, six curves, and the window functions with the GUI. Each part's own tests, those of the GUI in `view`'s, and the assertions of Rebol's suite that need it, with the part present. Archived as `optional<Name>UnitTests` and `optional<Name>FunctionalTests` |
 
@@ -339,6 +335,19 @@ tag a test `exhausts-the-heap` if it runs the heap out on purpose. The archive
 copies the folder with the results, and `summary.txt` names any dump or crash
 log it finds.
 
+**The dev tools are a build of their own, `tools/`** (decision 109), and nothing
+of JEBOL's build names them. `./gradlew publishJebol` writes what JEBOL gives out
+into `build/jebol-repo`, and `./gradlew -p tools allTests` builds the tools from
+that and runs their suites, so publish again after a change to JEBOL. `tools/dev`
+is `jebol-dev.jar`, which carries the debugger and reloads an app while it is
+written (decision 101), `tools/devtools` is `jebol-devtools`, the jar that writes,
+runs and packages an app of one's own (decision 105), and a Gradle plugin over
+the same code (decision 78), and `tools/devtools-app` is that jar's window, whose
+REBOL is in `tools/devtools-app/app` (decision 106). Each has the first three
+source sets, and `windowTests`. Their tests read no path of JEBOL's: what one
+needs is a system property its build file sets, or a published fixture. Results
+go to `tools/build/test-results`, and to `test-history/<timestamp>-tools/`.
+
 **Android has a gate of its own, `./gradlew -p android androidTests`**, outside
 `allTests` because it needs the Android SDK (`scripts/setup-machine.sh`
 installs it, on Ubuntu or a Mac). It runs the core's `checkCoreForAndroid`
@@ -349,18 +358,18 @@ suites: `androidUnitTests` (Android's adapters alone, package
 `org.jebol.android.unit`) and `androidFunctionalTests` (an interpreter on
 ART, Rebol's suite included), each split across the emulators in shards,
 then `androidEndToEndTests` (the installed app driven by UI Automator from
-`android/endtoend`), sharded the same way, then `androidPhoneTests` (the build
-tools' `runApp --android` on the first of those devices, from
-`devtools/src/androidPackagingTest`, tagged `runs-on-a-phone`). It shuts them down and archives the results into
+`android/endtoend`), sharded the same way. It shuts them down and archives the results into
 `test-history/<timestamp>-android/`, one folder a suite; about an hour and a
 quarter. `-Pemulators=N` sets how many (each holds about 3.6 GB; three leave
 under 2 GB beside IntelliJ), `-Pclasses=a.B,c.D` runs only those classes, each
 in the suite whose package it is in, which is how to try a fix on the device
-in a couple of minutes (`./gradlew :devtools:androidPhoneTests -Pphone=<serial>`
-is `androidPhoneTests` alone, on a device that is already up), and
+in a couple of minutes, and
 `-Pdevice=<serial>,<serial>` runs on the phones
 plugged in over USB instead of starting emulators, sharded across them, the
-end-to-end suite included. Run it at the close of every Android
+end-to-end suite included. The tests that drive an app the dev tools packaged are
+left out, and `packagedAppTests -PpackagedApp=its.apk` runs those alone; `run
+--android` is tested by `./gradlew -p tools :devtools:androidPhoneTests
+-Pphone=<serial>`, on a device that is already up. Run it at the close of every Android
 stage and after any change to the core. `android/` is a build of its own that
 takes the core through `includeBuild("..")`, and the root build takes
 `android/` in -- so the IDE sees its modules -- when it finds an SDK in

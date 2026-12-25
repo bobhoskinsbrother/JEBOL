@@ -110,14 +110,17 @@ desktop/         the command line, the desktop's window, and what ships
 web/             the browser's program, its page and its service worker
 android/         the Android runtime and app, a build of its own
 ios/             the iOS runtime and app, experimental: Java compiled to C by TeaVM
-dev/             jebol-dev.jar, which runs an app and reloads it as it is written
-devtools/        jebol-devtools, the jar that writes, runs and packages an app, and a Gradle plugin that does too
-devtools-app/    the dev tools' window, an app written in REBOL, with the debugger in it
+debugger/        the debugger, and the protocol editors speak to it
+publishing/      what JEBOL gives out, written to build/jebol-repo
 extensions/      the extension jars: SQLite, Postgres and R3's own
 optional/        what only R3's Bulk product has, which the core leaves out
 test-targets/    where a test runs, said with @RunsOn
 examples/        apps: the 2010 R3 GUI demo, an app of one's own
-editors/         what IntelliJ, VS Code and an LLM need to debug REBOL, and its colours
+tools/           the tools for writing apps, a build of its own that uses what JEBOL publishes
+  dev            jebol-dev.jar, which runs an app and reloads it as it is written
+  devtools       jebol-devtools, the jar that writes, runs and packages an app, and a Gradle plugin that does too
+  devtools-app   the dev tools' window, an app written in REBOL, with the debugger in it
+  editors        what IntelliJ and VS Code need to debug REBOL, and its colours
 corpus/          published REBOL examples with their published results
 rebol3-source/   a checked-in copy of Oldes/Rebol3, the authority
 src/unitTest/       tests that never build an interpreter
@@ -135,11 +138,11 @@ The dependency rule points inward and is enforced by `DependencyRuleTest`: the
 domain knows nothing of the application or the adapters, and touches no
 `java.io`, `java.nio.file` or `java.net`.
 
-**Editors.** `editors/` holds what IntelliJ, VS Code and an LLM need to debug
+**Editors.** `tools/editors/` holds what IntelliJ and VS Code need to debug
 REBOL ([the guide's page](https://bobhoskinsbrother.github.io/JEBOL/debugging/index.html) says how), and REBOL's colours,
 `Rebol.tmbundle`. In IntelliJ: Settings → Editor → TextMate Bundles, `+`, and
 point it at the folder. The VS Code extension carries them:
-`./gradlew :desktop:vsCodeExtension` makes it, in `build/editors/`.
+`./gradlew -p tools vsCodeExtension` makes it, in `tools/build/editors/`.
 
 ## Building
 
@@ -150,8 +153,9 @@ later.
 ```
 ./gradlew jar              # build/libs/jebol-core-3.22.5.jar and jebol-full-3.22.5.jar
 ./gradlew run              # the console, from source
-./gradlew devtoolsJar      # build/libs/jebol-devtools-3.22.5.jar, which writes, runs and packages apps on its own
-./gradlew devtoolsAppJar   # build/libs/jebol-devtools-app-3.22.5.jar, its window, which needs it alongside
+./gradlew publishJebol     # what JEBOL gives out, in build/jebol-repo, which the tools are built from
+./gradlew -p tools distZip # tools/build/distributions/jebol-tools-3.22.5.zip: JEBOL and the tools for writing apps
+./gradlew -p tools allTests         # the tools' suites, their windows included
 ./gradlew allTests         # the spec check, then every suite of every project
 ./gradlew unitTests        # tests that never build an interpreter
 ./gradlew functionalTests  # tests that run REBOL through an interpreter
@@ -164,7 +168,7 @@ later.
 ./gradlew -p ios simulatorRuntimeTests # those checks alone in an iOS simulator
 ./gradlew -p ios simulatorAppTests  # the Swift bridge and installed app, on a Mac
 ./gradlew -p ios iosTests           # every iOS suite, on a Mac
-./gradlew -p ios showInSimulator    # JEBOL and the example app, in a simulator left open
+./gradlew -p ios showInSimulator    # JEBOL, in a simulator left open
 ```
 
 `allTests` needs a screen, since its last tests open real windows, and three more

@@ -140,34 +140,20 @@ val androidFunctionalTests = tasks.register<DeviceShards>("androidFunctionalTest
     finalizedBy(stopEmulators, "archiveAndroidTestResults")
 }
 
-val examplesApk = layout.projectDirectory.file(
-    "../examples/an-app-of-ones-own/build/jebol/android/package/org.jebol.example.notes-1.0.0-debug.apk")
+val testsOfPackagedApp = listOf(
+    "AnAppOfOnesOwnEndToEndTest", "ACameraReachesTheExampleAppEndToEndTest", "ALocationReachesTheExampleAppEndToEndTest",
+).map { "$endToEndPackage.$it" }
 
-val packageTheExampleApp = tasks.register<PackageTheExampleApp>("packageTheExampleApp") {
-    group = "build"
-    description = "Package examples/an-app-of-ones-own for Android with jebol-devtools, as its own build would"
-    dependsOn(":runtime:assembleRelease", ":host:assembleRelease", ":app:assembleDebug", ":endtoend:assembleDebug")
-    gradleExecutable = gradle.gradleHomeDir!!.resolve("bin/gradle").path
-    coreBuild = layout.projectDirectory.dir("..")
-    exampleApp = layout.projectDirectory.dir("../examples/an-app-of-ones-own")
-    apk = examplesApk
-    outputs.upToDateWhen { false }
-}
-
-val androidEndToEndTests = tasks.register<DeviceShards>("androidEndToEndTests") {
+fun DeviceShards.drivesInstalledApps(suite: String) {
     group = "verification"
-    description = "The installed app driven from outside by UI Automator, its batches shared across the devices"
     dependsOn(forgetLastDeviceResults, startEmulators, ":app:assembleDebug", ":endtoend:assembleDebug")
-    onlyIf { isWanted(endToEndClasses) }
     serials = endToEndSerials
     deviceFingerprints = fingerprintsOf(endToEndSerials)
     outputs.cacheIf("it ran on phones, whose fingerprints are inputs") { !isOnEmulators }
     adb = androidSdk.map { "$it/platform-tools/adb" }
     appApk = theAppsApk
-    otherApks.from(packageTheExampleApp)
     testApk = layout.projectDirectory.file("endtoend/build/outputs/apk/debug/endtoend-debug.apk")
     instrumentation = "org.jebol.android.endtoend/androidx.test.runner.AndroidJUnitRunner"
-    runnerArguments = argumentsFor(endToEndClasses, "package" to endToEndPackage)
     hostServerIdentity = layout.projectDirectory.dir("endtoend/host-server")
     hostServerKey = providers.gradleProperty("deviceHostKey")
         .orElse(providers.systemProperty("user.home").map { "$it/.config/jebol/device-host-key.pem" })
@@ -176,24 +162,28 @@ val androidEndToEndTests = tasks.register<DeviceShards>("androidEndToEndTests") 
     webBuild = layout.projectDirectory.dir("../build/generated/teavm/wasm-gc")
     runnerPage = layout.projectDirectory.file("../web/site/runner.html")
     dependsOn(core.task(":web:buildWasmGC"))
-    results = deviceResults.dir("androidEndToEndTests")
+    results = deviceResults.dir(suite)
     mustRunAfter(androidUnitTests, androidFunctionalTests)
     finalizedBy(stopEmulators, "archiveAndroidTestResults")
 }
 
-val androidPhoneTests = tasks.register<RunInTheCoreBuild>("androidPhoneTests") {
-    group = "verification"
-    description = "jebol-devtools' runApp --android on the first of the end-to-end suite's devices, run by the core build"
-    dependsOn(startEmulators, ":runtime:assembleRelease", ":host:assembleRelease", ":sqlite:assembleRelease")
-    gradleExecutable = gradle.gradleHomeDir!!.resolve("bin/gradle").path
-    coreBuild = layout.projectDirectory.dir("..")
-    tasksToRun = endToEndSerials.map { listOf(":devtools:androidPhoneTests", "-Pphone=${it.first()}") }
-    onlyIf("no classes were named with -Pclasses") { !namedClasses.isPresent }
-    mustRunAfter(androidEndToEndTests)
-    finalizedBy(stopEmulators, "archiveAndroidTestResults")
+val androidEndToEndTests = tasks.register<DeviceShards>("androidEndToEndTests") {
+    description = "The installed app driven from outside by UI Automator, its batches shared across the devices"
+    drivesInstalledApps("androidEndToEndTests")
+    onlyIf { isWanted(endToEndClasses) }
+    runnerArguments = argumentsFor(endToEndClasses, "package" to endToEndPackage)
+        .map { it + ("notClass" to testsOfPackagedApp.joinToString(",")) }
 }
 
-stopEmulators { mustRunAfter(androidUnitTests, androidFunctionalTests, androidEndToEndTests, androidPhoneTests) }
+val packagedAppTests = tasks.register<DeviceShards>("packagedAppTests") {
+    description = "An app made ready by the dev tools and named with -PpackagedApp=its.apk, driven from outside"
+    drivesInstalledApps("packagedAppTests")
+    otherApks.from(providers.gradleProperty("packagedApp"))
+    runnerArguments = argumentsFor(provider { testsOfPackagedApp }, "package" to endToEndPackage)
+    mustRunAfter(androidEndToEndTests)
+}
+
+stopEmulators { mustRunAfter(androidUnitTests, androidFunctionalTests, androidEndToEndTests, packagedAppTests) }
 
 val archiveAndroidTestResults = tasks.register<Copy>("archiveAndroidTestResults") {
     group = "verification"
@@ -202,34 +192,15 @@ val archiveAndroidTestResults = tasks.register<Copy>("archiveAndroidTestResults"
     from(deviceResults) {
         include("*/*.xml")
     }
-    listOf("devtoolsAndroidPackagingTests", "devtoolsAndroidPhoneTests").forEach { suite ->
-        from(layout.projectDirectory.dir("../build/test-results/$suite")) {
-            include("*.xml")
-            into(suite)
-        }
-    }
     into(layout.projectDirectory.dir("../test-history/$stamp-android"))
-    mustRunAfter(androidUnitTests, androidFunctionalTests, androidEndToEndTests, androidPhoneTests, "androidPackagingTests")
-}
-
-val androidPackagingTests = tasks.register<RunInTheCoreBuild>("androidPackagingTests") {
-    group = "verification"
-    description = "jebol-devtools' packageAndroid over a test app, run by the core build, which carries the Android runtime"
-    dependsOn(":runtime:assembleRelease", ":host:assembleRelease", ":sqlite:assembleRelease")
-    gradleExecutable = gradle.gradleHomeDir!!.resolve("bin/gradle").path
-    coreBuild = layout.projectDirectory.dir("..")
-    tasksToRun = listOf(":devtools:androidPackagingTests")
-    onlyIf("no classes were named with -Pclasses") { !namedClasses.isPresent }
-    mustRunAfter(androidEndToEndTests, androidPhoneTests)
-    finalizedBy("archiveAndroidTestResults")
+    mustRunAfter(androidUnitTests, androidFunctionalTests, androidEndToEndTests, packagedAppTests)
 }
 
 tasks.register("androidTests") {
     group = "verification"
     description = "The core's check against Android 13, then the unit, functional and end-to-end device suites, " +
-        "then jebol-devtools' runApp on a phone and its Android packaging, then the archive"
-    dependsOn(coreForAndroid, androidUnitTests, androidFunctionalTests, androidEndToEndTests, androidPhoneTests,
-        androidPackagingTests)
+        "then the archive"
+    dependsOn(coreForAndroid, androidUnitTests, androidFunctionalTests, androidEndToEndTests)
     if (!namedClasses.isPresent) {
         dependsOn(":app:lintDebug", ":sqlite:lintDebug")
     }

@@ -15,13 +15,13 @@
 
 <h2 id="set-up">Setting up</h2>
 
-<p>Install JEBOL's extension, which is in the <code>editors/</code> folder of JEBOL. It has the debugger and the colours for REBOL files:</p>
+<p>Install JEBOL's extension, which is in the <code>editors</code> folder of <a href="../builds/index.html#tools">JEBOL's zip with the tools</a>. It has the debugger and the colours for REBOL files:</p>
 
-<pre class="language-bash">code --install-extension jebol-3.22.5/editors/jebol-vscode-3.22.5.vsix</pre>
+<pre class="language-bash">code --install-extension jebol-tools-3.22.5/editors/jebol-vscode-3.22.5.vsix</pre>
 
 <p>Then say where <code>jebol-dev.jar</code> is, in VS Code's settings:</p>
 
-<pre class="language-json">"jebol.devTools": "/home/me/jebol-3.22.5/lib/jebol-dev-3.22.5.jar"</pre>
+<pre class="language-json">"jebol.devTools": "/home/me/jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar"</pre>
 
 <p>If the <code>java</code> on your path is older than Java 25, set <code>jebol.java</code> to the full path of one that is not.</p>
 

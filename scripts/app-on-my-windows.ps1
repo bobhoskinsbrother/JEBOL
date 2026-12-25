@@ -206,7 +206,8 @@ Say (OutputOf { java -version } | Select-Object -First 1)
 Say "wix $(wix --version)"
 
 Say "--- packaging"
-.\gradlew.bat :devtools:publishDevtools --console=plain -q
+.\gradlew.bat publishJebol --console=plain -q
+.\gradlew.bat -p tools publishDevtools --console=plain -q
 Push-Location $example
 OutputOf { ..\..\gradlew.bat packageWindows --console=plain } | ForEach-Object { Write-Output $_; Add-Content -Path "..\..\$report" -Value $_ -Encoding UTF8 }
 Pop-Location

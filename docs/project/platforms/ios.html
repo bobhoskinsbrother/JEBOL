@@ -20,8 +20,8 @@ spike, on 2026-12-13, took TeaVM's C backend all the way to the iOS simulator.</
 <p>iOS is the most experimental of JEBOL's platforms (decision <a href="../decisions/devices.html#decision-93">93</a>): it has run
 only in the simulator, and it is done for now.</p>
 
-<p><code>./gradlew -p ios showInSimulator</code> installs JEBOL and the packaged example in
-a simulator it leaves open, <code>jebol-look-kept</code>, and opens DeviceHub, Xcode
+<p><code>./gradlew -p ios showInSimulator</code> installs JEBOL, and an app named with
+<code>-PpackagedApp=its.app</code>, in a simulator it leaves open, <code>jebol-look-kept</code>, and opens DeviceHub, Xcode
 27's place for simulators, which no longer has a Simulator app. With
 DeviceHub open, both password dialog tests failed on 2026-12-19 every time:
 the dialog was answered and the script never heard it. They passed once it
@@ -1304,9 +1304,11 @@ the installed app through XCUITest. It is also a dependency of
 <code>simulatorSuite</code>, so the existing CI simulator stage runs the app checks.</p>
 
 <p><code>./gradlew -p ios iosTests</code> runs every iOS suite, as <code>androidTests</code> does Android's:
-the hosted and UI tests, <code>runApp --ios</code> over the example app
-(<code>simulatorReloadTests</code>), the TLS checks, then Rebol's suite and the engine
-checks, each in a simulator of its own. Each stage runs through
+the hosted and UI tests, the TLS checks, then Rebol's suite and the engine
+checks, each in a simulator of its own. The tests that need an app the dev tools
+packaged are left out, and run alone when one is given:
+<code>simulatorAppTests -PpackagedApp=its.app</code>. <code>ios/run-dev-tools-in-simulator.sh</code>
+runs the dev tools' <code>run --ios</code> tests in a simulator. Each stage runs through
 <code>timed-stage.sh</code>, which keeps its console and records its wall time and exit
 status even when it fails, and <code>archiveIosTestResults</code> then copies every
 stage's console into <code>test-history/&lt;timestamp&gt;-ios/</code>, with the app tests'
@@ -1314,12 +1316,6 @@ stage's console into <code>test-history/&lt;timestamp&gt;-ios/</code>, with the 
 out of it, Rebol's suite's outputs, and a <code>summary.txt</code>: the commit, and each
 stage's verdict, wall time and counts, or that it did not run. A stage run
 alone is not archived.</p>
-
-<p>Run iOS's tasks with <code>-p ios</code>, and not in one command with other projects'
-tests. Packaging the example app starts a second Gradle over the whole checkout.
-Within the iOS build it waits until the first has compiled everything both
-write, but nothing holds back another project's tasks, and the two then write
-the same files at once.</p>
 
 <h3 id="what-the-ios-tests-cover-of-android-s-end-to-end-suite">What the iOS tests cover of Android's end-to-end suite</h3>
 

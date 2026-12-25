@@ -107,7 +107,7 @@ entry:     %main.reb</pre>
 <pre class="language-kotlin">// settings.gradle.kts
 pluginManagement {
     repositories {
-        maven(url = uri("path/to/JEBOL/build/devtools-repo"))
+        maven(url = uri("path/to/JEBOL/tools/build/devtools-repo"))
         gradlePluginPortal()
         mavenCentral()
     }
@@ -118,7 +118,7 @@ plugins {
     id("org.jebol.devtools") version "3.22.5"
 }</pre>
 
-<p><code>./gradlew :devtools:publishDevtools</code> in JEBOL's source puts the plugin in <code>build/devtools-repo</code>.</p>
+<p>In JEBOL's source, <code>./gradlew publishJebol</code> and then <code>./gradlew -p tools publishDevtools</code> put the plugin in <code>tools/build/devtools-repo</code>.</p>
 
 <table>
 <tr><th>The jar</th><th>The plugin's task</th></tr>

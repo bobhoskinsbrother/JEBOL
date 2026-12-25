@@ -13,13 +13,13 @@
 
 <h1>Reloading as you write</h1>
 
-<p><code>jebol-dev.jar</code> runs an app and starts it again each time you save one of its files. It is in <code>lib/</code>, beside <code>jebol-full.jar</code>, and needs that jar beside it.</p>
+<p><code>jebol-dev.jar</code> runs an app and starts it again each time you save one of its files. It is in the <code>lib</code> folder of <a href="../builds/index.html#tools">JEBOL's zip with the tools</a>, beside <code>jebol-full.jar</code>, and needs that jar beside it.</p>
 
 <h2 id="run">Running an app</h2>
 
-<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --screen=window my-app/
-java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --screen=web my-app/
-java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
+<pre class="language-bash">java -jar jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar --screen=window my-app/
+java -jar jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar --screen=web my-app/
+java -jar jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
 
 <p>Give it a folder or a script, and any of <a href="../start/running.html#switches">jebol's switches</a> before it. What follows the folder or script is passed to the script. Some switches are its own, and come first:</p>
 
@@ -43,7 +43,7 @@ java -jar jebol-devtools.jar run --android my-app   # on a phone</pre>
 
 <p><code>--screen=web</code> runs the app here and only shows it on a page. To run it in the browser itself, as its website does, use <code>run --web</code> and open the address it prints. With <code>jebol-dev.jar</code>, name the site <code>package --web</code> made:</p>
 
-<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --site build/jebol/web/site my-app/</pre>
+<pre class="language-bash">java -jar jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar --site build/jebol/web/site my-app/</pre>
 
 <p>To debug it there, add <a href="../debugging/index.html#web"><code>--debug-port</code></a>.</p>
 
@@ -81,7 +81,7 @@ java -jar jebol-devtools.jar run --android my-app   # on a phone</pre>
 
 <p>With <code>jebol-dev.jar</code>, name the debug package <code>package --android</code> made. The Android SDK's <code>adb</code> has to be there: it is looked for in <code>ANDROID_HOME</code>, then where Android Studio puts it.</p>
 
-<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --android notes-debug.apk my-app/</pre>
+<pre class="language-bash">java -jar jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar --android notes-debug.apk my-app/</pre>
 
 <h2 id="ios">In the iOS simulator</h2>
 
@@ -105,7 +105,7 @@ java -jar jebol-devtools.jar run --android my-app   # on a phone</pre>
 
 <p>With <code>jebol-dev.jar</code>, name the app <code>package --ios</code> made:</p>
 
-<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --ios notes-debug.app my-app/</pre>
+<pre class="language-bash">java -jar jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar --ios notes-debug.app my-app/</pre>
 
 <h2 id="reload">What a save does</h2>
 

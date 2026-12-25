@@ -17,19 +17,17 @@ import java.io.File
 
 const val TESTS_THAT_EXHAUST_THE_HEAP = "exhausts-the-heap"
 const val TESTS_THAT_OPEN_A_REAL_WINDOW = "opens-a-real-window"
-const val TESTS_THAT_RUN_ON_A_PHONE = "runs-on-a-phone"
-const val TESTS_THAT_RUN_IN_THE_SIMULATOR = "runs-in-the-simulator"
 const val DISK_BACKED_TEMPORARY_ROOT = "/var/tmp"
 private const val SIXTEEN_BITS_KEEP_THE_PATH_SHORT = 0xffff
 
 val diskBackedTemporaryRoot: File =
     if (File.separatorChar == '/') File(DISK_BACKED_TEMPORARY_ROOT) else File(System.getProperty("java.io.tmpdir"))
 
-val PROJECTS_WITH_SUITES = listOf(":", ":desktop", ":web", ":debugger", ":dev", ":devtools", ":devtools-app")
+val PROJECTS_WITH_SUITES = listOf(":", ":desktop", ":web", ":debugger")
 val SUITE_SOURCE_SETS = listOf("unitTest", "functionalTest", "endToEndTest", "networkTest")
 
 val REPOSITORY_FILES_TESTS_READ_BY_PATH = listOf(
-    "rebol3-source/src", "examples", "scripts", "editors", "web/site",
+    "rebol3-source/src", "examples", "scripts", "web/site",
 )
 
 val SUITE_JVM_ARGUMENTS = listOf("-Xss2m")
@@ -121,8 +119,6 @@ fun Project.testTarget(): String {
 }
 
 fun browsersCollideOn(osName: String): Boolean = osName.startsWith("Mac")
-
-fun installedAppsCollideOn(osName: String): Boolean = osName.startsWith("Mac")
 
 fun Test.runsTheTestsIn(
     suite: SourceSet,

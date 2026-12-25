@@ -6,7 +6,8 @@ example=$checkout/examples/an-app-of-ones-own
 identity=org.jebol.example.notes
 
 package() {
-    "$checkout/gradlew" -q :devtools:publishDevtools
+    "$checkout/gradlew" -q publishJebol
+    "$checkout/gradlew" -q -p "$checkout/tools" publishDevtools
     (cd "$example" && "$checkout/gradlew" -q "$@")
 }
 

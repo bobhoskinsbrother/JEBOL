@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TheDocumentsAreHtmlInOrderTest {
 
     private static final Path DOCS = Paths.get("docs");
+    private static final Path DOMAIN = DOCS.resolve("CNAME");
     private static final String PUBLISHED = "https://bobhoskinsbrother.github.io/JEBOL/";
     private static final Pattern REFERENCE = Pattern.compile("(?:href|src)=\"([^\"#]*)(?:#([^\"]+))?\"");
     private static final Pattern PAGE_IN_MENU = Pattern.compile("'([a-z][a-z0-9/-]*\\.html)(?:#([a-z0-9-]+))?'");
@@ -31,16 +32,17 @@ class TheDocumentsAreHtmlInOrderTest {
             "(?:" + Pattern.quote(PUBLISHED) + "|(?<![\\w/])docs/)([a-z0-9/-]+\\.html)");
 
     @Test
-    @DisplayName("docs/ holds HTML pages and what they share, and no Markdown")
+    @DisplayName("docs/ holds HTML pages, what they share and the site's domain, and no Markdown")
     void holdsHtmlOnly() throws IOException {
-        assertThat(filesUnder(DOCS))
+        assertThat(filesUnder(DOCS)).filteredOn(file -> !file.equals(DOMAIN))
                 .allMatch(file -> file.toString().endsWith(".html") || file.startsWith(DOCS.resolve("assets")));
+        assertThat(DOMAIN).hasContent("jebol.dev");
     }
 
     @Test
     @DisplayName("the front page is the only page outside a folder")
     void onlyFrontPageIsAtTop() throws IOException {
-        assertThat(filesUnder(DOCS).stream().filter(file -> file.getParent().equals(DOCS)))
+        assertThat(filesUnder(DOCS).stream().filter(file -> file.getParent().equals(DOCS) && !file.equals(DOMAIN)))
                 .containsExactly(DOCS.resolve("index.html"));
     }
 
@@ -108,7 +110,7 @@ class TheDocumentsAreHtmlInOrderTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"README.md", "CLAUDE.md", "goals.md", "nice-to-have.md", "NOTICE", "gradle.properties",
-            "scripts/obligations.py", "editors/intellij-debugger/template.json", "spec/natives.allium",
+            "scripts/obligations.py", "tools/editors/intellij-debugger/template.json", "spec/natives.allium",
             "spec/parse.allium", "spec/values.allium"})
     @DisplayName("every page this file names is there")
     void pagesNamedElsewhereAreThere(String file) throws IOException {

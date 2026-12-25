@@ -311,6 +311,18 @@ rule AnEditorThatFollowsRunsIsToldOfEach {
         RunTold(session, run: run, ending: how_it_ended(), problems: what_does_not_load())
 }
 
+-- An app with a window never ends by itself. It has done what it does at its start
+-- when it waits with nothing but its user, or a port, to end the wait. An editor that
+-- follows runs is told of that, so it knows when to look: once in a run, and once
+-- more each time the app has been stopped and goes on.
+rule AnEditorThatFollowsRunsIsToldWhenTheAppWaits {
+    when: ScriptWaits(run, is_endless)
+    requires: is_endless and not has_been_told_waiting_since_it_last_went_on(run)
+
+    ensures: for session in Sessions where session.follows_runs:
+        WaitingTold(session)
+}
+
 -- An app that does not run from files being watched has nothing to say.
 rule AnAppThatIsNotWatchedRefusesToSay {
     when: FilesAskedAbout(session)
@@ -440,6 +452,7 @@ surface TheDebuggedApp {
         ScriptPrinted(session, text)
         ScriptEnded(session, status)
         RunBeganOrEnded(run)
+        ScriptWaits(run, is_endless)
         ValueShown(session, item)
         PlaceShown(session, file)
 }

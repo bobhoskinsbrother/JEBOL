@@ -13,7 +13,7 @@
 
 <h1>The dev tools' window</h1>
 
-<p>An app that does everything <code>jebol-devtools.jar</code> does, and debugs. Start it from the <code>lib</code> folder of JEBOL's zip, or double-click it there:</p>
+<p>An app that does everything <code>jebol-devtools.jar</code> does, and debugs. Start it from the <code>lib</code> folder of <a href="../builds/index.html#tools">JEBOL's zip with the tools</a>, or double-click it there:</p>
 
 <pre class="language-bash">java -jar jebol-devtools-app-3.22.5.jar</pre>
 
@@ -65,7 +65,7 @@
 
 <h2 id="installing">Installing it</h2>
 
-<p>From JEBOL's source, <code>./gradlew packageDevtoolsApp</code> makes a package that installs the window as an app, with the dev tools inside it: a <code>.deb</code>, a <code>.dmg</code> or an <code>.msi</code>, for the system it runs on. It is in <code>devtools-app/build/installable/build/jebol/</code>. It still needs a JDK.</p>
+<p>From JEBOL's source, <code>./gradlew -p tools packageDevtoolsApp</code>, after <code>./gradlew publishJebol</code>, makes a package that installs the window as an app, with the dev tools inside it: a <code>.deb</code>, a <code>.dmg</code> or an <code>.msi</code>, for the system it runs on. It is in <code>tools/devtools-app/build/installable/build/jebol/</code>. It still needs a JDK.</p>
 
 </main>
 

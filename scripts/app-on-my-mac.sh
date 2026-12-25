@@ -31,7 +31,8 @@ store="$HOME/Library/Application Support/$identity"
 say "macOS $(sw_vers -productVersion) on $(uname -m), $(date)"
 say "commit $(git rev-parse --short HEAD)"
 
-./gradlew :devtools:publishDevtools --console=plain -q
+./gradlew publishJebol --console=plain -q
+./gradlew -p tools publishDevtools --console=plain -q
 (cd "$example" && ../../gradlew packageMac --console=plain) | tee -a "$report"
 
 check "the .app is there" test -d "$app"
