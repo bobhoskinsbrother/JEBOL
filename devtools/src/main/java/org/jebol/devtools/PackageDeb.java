@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public abstract class PackageDeb extends DesktopPackage {
+public class PackageDeb extends DesktopPackage {
 
     public static final int ICON_SIZE = 256;
     private static final String DESKTOP_TEMPLATE = "app.desktop";
@@ -17,6 +17,10 @@ public abstract class PackageDeb extends DesktopPackage {
     private static final String DBUS_ACTIVATABLE = "DBusActivatable=true";
     private static final String GEOCLUE_REASON = "X-Geoclue-Reason=";
     private static final String DBUS_SERVICES = "/usr/share/dbus-1/services";
+
+    PackageDeb(Workshop workshop) {
+        super(workshop);
+    }
 
     @Override
     protected Platform platform() {
@@ -26,7 +30,7 @@ public abstract class PackageDeb extends DesktopPackage {
     @Override
     protected void fillProject(Placeholders placeholders, Path resources, Path input) {
         super.fillProject(placeholders, resources, input);
-        AppDeclaration declaration = declaration();
+        AppDeclaration declaration = workshop.readDeclaration();
         Path filledDesktopEntry = resources.resolve(DESKTOP_TEMPLATE);
         if (filledDesktopEntry.toFile().isFile()) {
             Path entry = input.resolve(declaration.identity() + ".desktop");
@@ -71,7 +75,7 @@ public abstract class PackageDeb extends DesktopPackage {
 
     static void requireDBusServiceInstalled(String postinst) {
         if (!postinst.contains(DBUS_SERVICES)) {
-            throw new IllegalStateException("linux/postinst was written before JEBOL's apps could notify: an app that "
+            throw new PackagingRefused("linux/postinst was written before JEBOL's apps could notify: an app that "
                     + "uses notifications installs its D-Bus service into " + DBUS_SERVICES
                     + ", as the postinst and prerm JEBOL now generates do. Copy their lines into this project's.");
         }

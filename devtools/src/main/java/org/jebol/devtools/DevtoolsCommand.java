@@ -1,0 +1,187 @@
+package org.jebol.devtools;
+
+import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+public final class DevtoolsCommand {
+
+    static final String USAGE = """
+            usage: java -jar jebol-devtools.jar new folder [--title "My App"] [--id com.example.myapp] [platforms]
+                   java -jar jebol-devtools.jar run [--web | --android | --ios | --screen=web] [--device name]
+                                                    [--port number] [--debug-port number] [folder]
+                   java -jar jebol-devtools.jar package [platforms] [--service] [--release] [folder]
+              new        write an app that runs, in a new or empty folder
+              run        run the app and start it again as its files are saved: in a window, unless told where
+              package    make what is given to other people, in the app's build/jebol
+              platforms  --linux --mac --windows --web --android --ios, and --desktop for the first three
+                         new: those the app is for, or all of them
+                         package: those to make, or each the app has a folder for that this machine can make
+              folder     the app's, or the one this is run in""";
+
+    private static final String ALL_DESKTOPS = "--desktop";
+    private static final String SERVICE = "--service";
+    private static final String RELEASE = "--release";
+    private static final String TITLE = "--title";
+    private static final String IDENTITY = "--id";
+    private static final String WEB = "--web";
+    private static final String ANDROID = "--android";
+    private static final String IOS = "--ios";
+    private static final String SCREEN = "--screen";
+    private static final String PORT = "--port";
+    private static final String DEBUG_PORT = "--debug-port";
+    private static final String DEVICE = "--device";
+    private static final Set<Platform> DESKTOPS = EnumSet.of(Platform.LINUX, Platform.MACOS, Platform.WINDOWS);
+    private static final Map<String, Platform> PLATFORMS = nameEachPlatform();
+    private static final String WRAPPER = "runtime/gradle";
+    private static final int REFUSED = 1;
+
+    private final Path here;
+    private final PrintStream out;
+    private final PrintStream err;
+
+    DevtoolsCommand(Path here, PrintStream out, PrintStream err) {
+        this.here = here;
+        this.out = out;
+        this.err = err;
+    }
+
+    public static void main(String[] arguments) {
+        System.setProperty("java.awt.headless", "true");
+        int status = new DevtoolsCommand(Path.of("").toAbsolutePath(), System.out, System.err).run(List.of(arguments));
+        System.exit(status);
+    }
+
+    private static Map<String, Platform> nameEachPlatform() {
+        Map<String, Platform> named = new LinkedHashMap<>();
+        named.put("--linux", Platform.LINUX);
+        named.put("--mac", Platform.MACOS);
+        named.put("--windows", Platform.WINDOWS);
+        named.put(WEB, Platform.WEB);
+        named.put(ANDROID, Platform.ANDROID);
+        named.put(IOS, Platform.IOS);
+        return named;
+    }
+
+    int run(List<String> arguments) {
+        try {
+            String command = arguments.isEmpty() ? "" : arguments.getFirst();
+            List<String> words = arguments.stream().skip(1).toList();
+            switch (command) {
+                case "new" -> writeNewApp(words);
+                case "run" -> runApp(words);
+                case "package" -> makePackages(words);
+                case "--help", "-h", "help" -> out.println(USAGE);
+                default -> throw new PackagingRefused(USAGE);
+            }
+            return 0;
+        } catch (PackagingRefused refused) {
+            err.println(refused.getMessage());
+            return REFUSED;
+        }
+    }
+
+    private void writeNewApp(List<String> words) {
+        CommandWords given = CommandWords.read(words, platformSwitches(), Set.of(TITLE, IDENTITY));
+        Path folder = here.resolve(given.folder().orElseThrow(() -> new PackagingRefused(
+                "name the folder to write the app in: java -jar jebol-devtools.jar new my-app")));
+        Set<Platform> named = EnumSet.noneOf(Platform.class);
+        PLATFORMS.forEach((name, platform) -> {
+            if (given.has(name) || given.has(ALL_DESKTOPS) && DESKTOPS.contains(platform)) {
+                named.add(platform);
+            }
+        });
+        NewApp app = NewApp.in(folder, given.valueOf(TITLE), given.valueOf(IDENTITY),
+                named.isEmpty() ? EnumSet.allOf(Platform.class) : named);
+        app.write();
+        out.print(app.describeNextSteps(describeThisCommand()));
+    }
+
+    private void runApp(List<String> words) {
+        CommandWords given = CommandWords.read(words, Set.of(WEB, ANDROID, IOS),
+                Set.of(SCREEN, PORT, DEBUG_PORT, DEVICE));
+        PlaceToRun where = new PlaceToRun(given.has(WEB), given.has(ANDROID), given.has(IOS), given.valueOf(SCREEN),
+                given.valueOf(PORT), given.valueOf(DEBUG_PORT), given.valueOf(DEVICE));
+        Workshop workshop = openWorkshop(given, false);
+        Platform place = where.choose(false);
+        if (place == Platform.ANDROID || place == Platform.IOS) {
+            Packaging.forPlatform(place).in(workshop).make();
+        }
+        new AppRun(workshop, where).runUntilStopped();
+    }
+
+    private void makePackages(List<String> words) {
+        Set<String> switches = new LinkedHashSet<>(platformSwitches());
+        switches.addAll(List.of(SERVICE, RELEASE));
+        CommandWords given = CommandWords.read(words, switches, Set.of());
+        Workshop workshop = openWorkshop(given, given.has(RELEASE));
+        workshop.readDeclaration();
+        Set<Packaging> named = EnumSet.noneOf(Packaging.class);
+        PLATFORMS.forEach((name, platform) -> {
+            if (given.has(name)) {
+                named.add(Packaging.forPlatform(platform));
+            }
+        });
+        if (given.has(ALL_DESKTOPS)) {
+            named.add(Packaging.forPlatform(Platform.runningHere()));
+        }
+        if (given.has(SERVICE)) {
+            named.add(Packaging.serviceForThisMachine());
+        }
+        Set<Packaging> wanted = named.isEmpty() ? chooseWhatThisMachineCanMake(workshop.app()) : named;
+        wanted.forEach(packaging -> packaging.in(workshop).make());
+    }
+
+    private Set<Packaging> chooseWhatThisMachineCanMake(Path app) {
+        List<Platform> withFolder = Arrays.stream(Platform.values())
+                .filter(platform -> Files.isDirectory(Projects.folderFor(app, platform))).toList();
+        List<Platform> wanted = withFolder.isEmpty() ? List.of(Platform.values()) : withFolder;
+        Set<Packaging> possible = EnumSet.noneOf(Packaging.class);
+        for (Platform platform : wanted) {
+            Packaging packaging = Packaging.forPlatform(platform);
+            packaging.explainWhyNotHere().ifPresentOrElse(why -> out.println("left out: " + why),
+                    () -> possible.add(packaging));
+        }
+        if (possible.isEmpty()) {
+            throw new PackagingRefused("this machine can make none of the app's packages");
+        }
+        return possible;
+    }
+
+    private static Set<String> platformSwitches() {
+        return Stream.concat(Stream.of(ALL_DESKTOPS), PLATFORMS.keySet().stream()).collect(Collectors.toSet());
+    }
+
+    private Workshop openWorkshop(CommandWords given, boolean release) {
+        Path app = here.resolve(given.folder().orElse("")).normalize();
+        if (!Files.isRegularFile(app.resolve(AppReb.FILE))) {
+            throw new PackagingRefused("there is no " + AppReb.FILE + " in " + app + ", so it is not an app's folder");
+        }
+        Path work = app.resolve("build/jebol");
+        Path jdk = Path.of(System.getProperty("java.home"));
+        return new Workshop(app, work, release, () -> jdk, () -> unpackGradle(work, jdk), new OwnPrograms(),
+                out::println, err::println);
+    }
+
+    private static List<String> unpackGradle(Path work, Path jdk) {
+        Path unpacked = work.resolve("gradle");
+        Carried.copyFolder(WRAPPER, unpacked);
+        return List.of(jdk.resolve("bin").resolve("java").toString(), "-jar",
+                unpacked.resolve("wrapper/gradle-wrapper.jar").toString());
+    }
+
+    private static String describeThisCommand() {
+        String started = System.getProperty("java.class.path", "");
+        Path jar = Path.of(started.endsWith(".jar") ? started : "jebol-devtools.jar").toAbsolutePath();
+        return "java -jar " + (jar.toString().contains(" ") ? '"' + jar.toString() + '"' : jar);
+    }
+}

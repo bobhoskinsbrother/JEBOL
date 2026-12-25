@@ -38,15 +38,15 @@
 
 <p>The app starts straight away, before the editor connects. To stop at a line that runs at the start, connect and then restart the app from the editor, or save one of its files.</p>
 
-<p>The <a href="../apps/packaging.html">build tools</a> take the port too:</p>
+<p>The <a href="../apps/starting.html">build tools</a> take the port too:</p>
 
-<pre class="language-bash">./gradlew runApp --debug-port 4711</pre>
+<pre class="language-bash">java -jar jebol-devtools.jar run --debug-port 4711 my-app</pre>
 
 <h2 id="web">In the browser</h2>
 
 <p>An app that <a href="../apps/reloading.html#web">runs in the browser itself</a> is debugged from the same editor. Start it with a port, connect the editor, and open the address it prints:</p>
 
-<pre class="language-bash">./gradlew runApp --web --debug-port 4711</pre>
+<pre class="language-bash">java -jar jebol-devtools.jar run --web --debug-port 4711 my-app</pre>
 
 <p>You can open the page first or connect the editor first. Connect first to stop at a line that runs at the start. Everything else on this page works as it does for an app on your computer.</p>
 
@@ -61,7 +61,7 @@
 
 <p>An app on a phone or an emulator is debugged from the editor on your computer. Set the phone up as for <a href="../apps/reloading.html#phone">reloading</a>, then start the app with a port and connect the editor to it:</p>
 
-<pre class="language-bash">./gradlew runApp --android --debug-port 4711</pre>
+<pre class="language-bash">java -jar jebol-devtools.jar run --android --debug-port 4711 my-app</pre>
 
 <p>Wait for the line <code>Debugging at 127.0.0.1:4711.</code>, which is printed when the app on the phone is ready. Everything on this page works as it does for an app on your computer: breakpoints are set in the files of your app's folder, and a save starts the app again on the phone with your breakpoints kept.</p>
 
@@ -74,7 +74,7 @@
 
 <p>An app that <a href="../apps/reloading.html#ios">runs in the iOS simulator</a> is debugged the same way, on a Mac:</p>
 
-<pre class="language-bash">./gradlew runApp --ios --debug-port 4711</pre>
+<pre class="language-bash">java -jar jebol-devtools.jar run --ios --debug-port 4711 my-app</pre>
 
 <ul>
 <li>When you save, the app starts again. The editor stays connected and your breakpoints are kept.</li>

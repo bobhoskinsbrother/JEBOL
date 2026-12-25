@@ -38,9 +38,9 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
               --debug-port number  let an editor on this machine debug the app through this port, 0 for any free one
               --debug              what an editor starts to debug an app it names itself
               --screen=window|web  one of jebol's: show the app in a window, or on a page in a browser
-              --site site-folder   run the app in the browser itself, on the page packageWeb made for it
-              --android app.apk    run the app on an Android phone, from the debug package packageAndroid made for it
-              --ios app.app        run the app in the iOS simulator, from the app packageIos made for it
+              --site site-folder   run the app in the browser itself, on the site the build tools made for it
+              --android app.apk    run the app on an Android phone, from the debug package the build tools made for it
+              --ios app.app        run the app in the iOS simulator, from the app the build tools made for it
               --device name        the phone or simulator to run it on, where there is more than one""";
 
     private static final Set<String> PLACES_ELSEWHERE = Set.of(SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH);
@@ -128,7 +128,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
         Path site = Path.of(written).toAbsolutePath().normalize();
         if (!DevSite.isSite(site)) {
             throw new IllegalArgumentException(
-                    site + " is not a site that packageWeb made: it has no index.html with an app.json beside it");
+                    site + " is not a site the build tools made: it has no index.html with an app.json beside it");
         }
         return site;
     }
@@ -136,7 +136,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     private static Path readPackage(String written) {
         Path made = Path.of(written).toAbsolutePath().normalize();
         if (!Files.isRegularFile(made)) {
-            throw new IllegalArgumentException("there is no " + made + ": packageAndroid makes it");
+            throw new IllegalArgumentException("there is no " + made + ": the build tools make it when they package the app for Android");
         }
         return made;
     }
@@ -144,7 +144,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     private static Path readSimulatorApp(String written) {
         Path made = Path.of(written).toAbsolutePath().normalize();
         if (!Files.isRegularFile(made.resolve(INFORMATION))) {
-            throw new IllegalArgumentException(made + " is not an app for the simulator: packageIos makes it");
+            throw new IllegalArgumentException(made + " is not an app for the simulator: the build tools make one when they package the app for iOS");
         }
         return made;
     }

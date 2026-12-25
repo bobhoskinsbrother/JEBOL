@@ -6,7 +6,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-public abstract class PackageWindows extends DesktopPackage {
+public class PackageWindows extends DesktopPackage {
+
+    PackageWindows(Workshop workshop) {
+        super(workshop);
+    }
 
     @Override
     protected Platform platform() {

@@ -38,7 +38,7 @@ class EachPlatformsProjectIsGeneratedOnceTest {
     }
 
     @Test
-    @DisplayName("the iOS project builds JebolRuntime's scene, and reads its Info.plist, runtime and app from the folder packageIos gives it")
+    @DisplayName("the iOS project builds JebolRuntime's scene, and reads its Info.plist, runtime and app from the folder the build tools give it")
     void theIosProjectReadsItsWorkFolder() {
         AnAppBuild build = AnAppBuild.of(ATestApp.smallestIn(directory));
 
@@ -56,7 +56,7 @@ class EachPlatformsProjectIsGeneratedOnceTest {
     }
 
     @Test
-    @DisplayName("the iOS project's carry script is valid bash, and outside packageIos it stops saying what builds it")
+    @DisplayName("the iOS project's carry script is valid bash, and outside the build tools it stops saying what builds it")
     void theCarryScriptIsValidAndNeedsItsWorkFolder() throws Exception {
         AnAppBuild.of(ATestApp.smallestIn(directory)).run("generateProjects");
         Path script = directory.resolve("ios/carry-jebol.sh");
@@ -69,7 +69,7 @@ class EachPlatformsProjectIsGeneratedOnceTest {
         Process ran = outside.start();
         String said = new String(ran.getInputStream().readAllBytes());
         assertThat(ran.waitFor()).isEqualTo(1);
-        assertThat(said).contains("built by the packageIos task");
+        assertThat(said).contains("built by jebol-devtools");
     }
 
     @Test

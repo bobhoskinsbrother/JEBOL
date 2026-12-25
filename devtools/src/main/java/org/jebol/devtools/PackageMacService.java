@@ -4,9 +4,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-public abstract class PackageMacService extends PackageMac {
+public final class PackageMacService extends PackageMac {
 
     private static final String SERVICE_SUFFIX = "-service";
+
+    PackageMacService(Workshop workshop) {
+        super(workshop);
+    }
 
     @Override
     protected String workFolderName() {

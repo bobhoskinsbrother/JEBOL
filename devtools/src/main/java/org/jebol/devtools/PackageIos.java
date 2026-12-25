@@ -1,17 +1,8 @@
 package org.jebol.devtools;
 
-import org.gradle.api.GradleException;
-import org.gradle.api.file.DirectoryProperty;
-import org.gradle.api.provider.Property;
-import org.gradle.api.tasks.Internal;
-import org.gradle.api.tasks.TaskAction;
-import org.gradle.process.ExecOperations;
-
-import javax.inject.Inject;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -24,7 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-public abstract class PackageIos extends AppTask {
+public final class PackageIos implements AppPackage {
 
     private static final String PACKAGES = "package";
     private static final Map<Product, String> RUNTIMES = Map.of(
@@ -39,43 +30,38 @@ public abstract class PackageIos extends AppTask {
             "AppIcon76x76@2x~ipad.png", 152,
             "AppIcon83.5x83.5@2x~ipad.png", 167);
 
-    @Inject
-    protected abstract ExecOperations getExec();
+    private final Workshop workshop;
 
-    @Internal
-    public abstract DirectoryProperty getWorkDirectory();
-
-    @Internal
-    public abstract Property<Boolean> getRelease();
-
-    static boolean canPackage() {
-        return RUNTIMES.values().stream().allMatch(Carried::has);
+    PackageIos(Workshop workshop) {
+        this.workshop = workshop;
     }
 
-    @TaskAction
-    public void makePackage() {
-        Platform.Machine here = Platform.Machine.runningHere(System.getProperty("os.name", ""));
-        if (!Platform.IOS.canBuildOn(here)) {
-            throw new GradleException(getName() + " builds only on " + Platform.IOS.buildsOn().named()
-                    + ", and this is " + here.named());
-        }
-        AppDeclaration declaration = declarationFor(Platform.IOS);
-        if (!canPackage()) {
-            throw new GradleException("this jebol-devtools carries no iOS runtime: it was built on a machine without Xcode");
-        }
-        generate(Platform.IOS);
-        boolean release = getRelease().get();
-        Optional<IosSigning> signing = IosSigning.read(appDirectory(), System.getenv());
+    static Optional<String> explainWhyNotHere() {
+        return Workshop.explainWrongMachineFor(Platform.IOS).or(() ->
+                RUNTIMES.values().stream().allMatch(Carried::has) ? Optional.empty()
+                        : Optional.of("this jebol-devtools carries no iOS runtime: it was built on a machine without Xcode"));
+    }
+
+    @Override
+    public void make() {
+        Workshop.requireMachineFor(Platform.IOS);
+        AppDeclaration declaration = workshop.readDeclarationFor(Platform.IOS);
+        explainWhyNotHere().ifPresent(why -> {
+            throw new PackagingRefused(why);
+        });
+        workshop.generate(Platform.IOS);
+        boolean release = workshop.release();
+        Optional<IosSigning> signing = IosSigning.read(workshop.app(), System.getenv());
         if (release && signing.isEmpty()) {
-            throw new GradleException("a release build is signed by your own Apple developer team, and none is named: "
+            throw new PackagingRefused("a release build is signed by your own Apple developer team, and none is named: "
                     + "put team = <your team ID> in " + IosSigning.FILE + ", or set " + IosSigning.TEAM_VARIABLE);
         }
 
-        Path work = getWorkDirectory().get().getAsFile().toPath();
+        Path work = workFolderIn(workshop);
         AppFiles.deleteRecursively(work);
         AppFiles files = AppFiles.copy(declaration, Platform.IOS, work.resolve("jebol-app"), Set.of(AppFiles.LIST));
         files.writeList(declaration);
-        warnOfLeftOut(files);
+        workshop.warnOfLeftOut(files);
         SLICE_FOR_PLATFORM.forEach((platform, slice) -> Carried.copyFolder(
                 RUNTIMES.get(declaration.product()) + "/" + slice + "/JebolRuntime.framework",
                 work.resolve("runtime/" + platform + "/JebolRuntime.framework")));
@@ -83,20 +69,24 @@ public abstract class PackageIos extends AppTask {
         Placeholders placeholders = Placeholders.of(declaration)
                 .withWritten("iosUsageStrings", usageStrings(declaration.uses()))
                 .withWritten("iosBackgroundModes", backgroundModes(declaration.uses()));
-        Path project = Projects.folderFor(appDirectory(), Platform.IOS);
+        Path project = Projects.folderFor(workshop.app(), Platform.IOS);
         FilledFiles.fill(project.resolve("Info.plist"), work.resolve("Info.plist"), placeholders);
 
         if (release) {
             buildRelease(declaration, signing.orElseThrow(), project, work,
                     work.resolve(PACKAGES).resolve(packageName(declaration) + "-release.ipa"));
         } else {
-            getLogger().lifecycle("built for the simulator, as a dev build is");
-            buildForSimulator(declaration, project, work, simulatorApp(work, declaration));
+            workshop.tell("built for the simulator, as a dev build is");
+            buildForSimulator(declaration, project, work, simulatorApp(workshop, declaration));
         }
     }
 
-    static Path simulatorApp(Path work, AppDeclaration declaration) {
-        return work.resolve(PACKAGES).resolve(packageName(declaration) + "-debug.app");
+    private static Path workFolderIn(Workshop workshop) {
+        return workshop.work().resolve(Platform.IOS.folder());
+    }
+
+    static Path simulatorApp(Workshop workshop, AppDeclaration declaration) {
+        return workFolderIn(workshop).resolve(PACKAGES).resolve(packageName(declaration) + "-debug.app");
     }
 
     private static String packageName(AppDeclaration declaration) {
@@ -166,7 +156,7 @@ public abstract class PackageIos extends AppTask {
         } catch (IOException uncopied) {
             throw new UncheckedIOException(uncopied);
         }
-        getLogger().lifecycle("made " + landed);
+        workshop.tell("made " + landed);
     }
 
     static String exportOptions(IosSigning signing) {
@@ -193,7 +183,7 @@ public abstract class PackageIos extends AppTask {
             throw new UncheckedIOException(unmade);
         }
         run("ditto", List.of(built.toString(), landed.toString()), landed.getParent());
-        getLogger().lifecycle("made " + landed);
+        workshop.tell("made " + landed);
     }
 
     private void xcodebuild(Path project, List<String> arguments) {
@@ -201,19 +191,9 @@ public abstract class PackageIos extends AppTask {
     }
 
     private void run(String program, List<String> arguments, Path in) {
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        var result = getExec().exec(spec -> {
-            spec.setExecutable(program);
-            spec.setWorkingDir(in.toFile());
-            spec.args(arguments);
-            spec.setStandardOutput(output);
-            spec.setErrorOutput(output);
-            spec.setIgnoreExitValue(true);
-        });
-        if (result.getExitValue() != 0) {
-            throw new GradleException("the app's iOS build failed at " + program + ":\n"
-                    + output.toString(StandardCharsets.UTF_8));
-        }
+        List<String> command = new ArrayList<>(List.of(program));
+        command.addAll(arguments);
+        workshop.run(command, in, Map.of(), "the app's iOS build failed at " + program);
     }
 
     private static void write(Path file, String text) {

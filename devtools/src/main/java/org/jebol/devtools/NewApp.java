@@ -15,9 +15,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -30,44 +28,13 @@ public record NewApp(Path folder, String title, String identity, Set<Platform> p
     private static final Colour BLUE = new Colour(0, 120, 215);
     private static final String ICON = "icon.png";
     private static final String NOT_LETTERS_OR_DIGITS = "[^A-Za-z0-9]+";
-    private static final List<String> WRAPPER = List.of("gradlew", "gradlew.bat",
-            "gradle/wrapper/gradle-wrapper.jar", "gradle/wrapper/gradle-wrapper.properties",
-            "gradle/gradle-daemon-jvm.properties");
-
-    public static final class Refused extends RuntimeException {
-
-        private static final long serialVersionUID = 1L;
-
-        public Refused(String because) {
-            super(because);
-        }
-    }
 
     public static NewApp in(Path folder, Optional<String> title, Optional<String> identity, Set<Platform> platforms) {
         Path placed = folder.toAbsolutePath().normalize();
-        List<String> words = Arrays.stream(placed.getFileName().toString().split(NOT_LETTERS_OR_DIGITS))
-                .filter(word -> !word.isEmpty()).toList();
+        String name = Optional.ofNullable(placed.getFileName()).map(Path::toString).orElse("");
+        List<String> words = Arrays.stream(name.split(NOT_LETTERS_OR_DIGITS)).filter(word -> !word.isEmpty()).toList();
         return new NewApp(placed, title.orElseGet(() -> titleFrom(words)),
                 identity.orElseGet(() -> identityFrom(words)), platforms);
-    }
-
-    public static void main(String[] arguments) {
-        Path jebol = Path.of(arguments[0]);
-        Set<Platform> platforms = Arrays.stream(arguments[4].split(","))
-                .map(Platform::inFolder)
-                .collect(Collectors.toCollection(() -> EnumSet.noneOf(Platform.class)));
-        NewApp app = in(Path.of(arguments[1]), given(arguments[2]), given(arguments[3]), platforms);
-        try {
-            app.writeUsing(jebol);
-        } catch (Refused refused) {
-            System.err.println(refused.getMessage());
-            System.exit(1);
-        }
-        System.out.print(app.describeNextSteps());
-    }
-
-    private static Optional<String> given(String argument) {
-        return Optional.of(argument).filter(text -> !text.isBlank());
     }
 
     private static String titleFrom(List<String> words) {
@@ -82,7 +49,7 @@ public record NewApp(Path folder, String title, String identity, Set<Platform> p
         return "com.example." + (startsWithLetter ? name : "app" + name);
     }
 
-    public void writeUsing(Path jebol) {
+    public void write() {
         requireNothingThere();
         try {
             Path draft = Files.createTempDirectory("jebol-new-app");
@@ -93,7 +60,7 @@ public record NewApp(Path folder, String title, String identity, Set<Platform> p
                 AppFiles.deleteRecursively(draft);
             }
             writeAppInto(Files.createDirectories(folder));
-            writeBuild(jebol);
+            Files.writeString(folder.resolve(".gitignore"), whatGitIgnores());
         } catch (IOException unwritten) {
             throw new UncheckedIOException(unwritten);
         }
@@ -105,11 +72,11 @@ public record NewApp(Path folder, String title, String identity, Set<Platform> p
             return;
         }
         if (!Files.isDirectory(folder)) {
-            throw new Refused(folder + " is a file, so no app was written");
+            throw new PackagingRefused(folder + " is a file, so no app was written");
         }
         try (Stream<Path> inside = Files.list(folder)) {
             if (inside.findAny().isPresent()) {
-                throw new Refused(folder + " is not empty, so no app was written");
+                throw new PackagingRefused(folder + " is not empty, so no app was written");
             }
         } catch (IOException unlisted) {
             throw new UncheckedIOException(unlisted);
@@ -118,12 +85,12 @@ public record NewApp(Path folder, String title, String identity, Set<Platform> p
 
     private void requireRightAppReb(Path draft) {
         switch (AppReb.read(draft)) {
-            case AppReb.Refused wrong -> throw new Refused(wrong.faults().stream()
+            case AppReb.Refused wrong -> throw new PackagingRefused(wrong.faults().stream()
                     .map(fault -> "  " + fault.describe())
                     .collect(Collectors.joining("\n", "no app was written:\n", "")));
             case AppReb.Declared right -> {
                 if (!right.declaration().identity().equals(identity) || !right.declaration().uses().isEmpty()) {
-                    throw new Refused("no app was written:\n  id: expected one word, like com.example.notes");
+                    throw new PackagingRefused("no app was written:\n  id: expected one word, like com.example.notes");
                 }
             }
         }
@@ -186,77 +153,36 @@ public record NewApp(Path folder, String title, String identity, Set<Platform> p
         return icon;
     }
 
-    private void writeBuild(Path jebol) throws IOException {
-        Files.writeString(folder.resolve("settings.gradle.kts"), """
-                pluginManagement {
-                    repositories {
-                        maven(url = uri("%s"))
-                        gradlePluginPortal()
-                        mavenCentral()
-                    }
-                }
-
-                rootProject.name = "%s"
-                """.formatted(addressInKotlin(jebol.resolve("build/devtools-repo")), projectName()));
-        Files.writeString(folder.resolve("build.gradle.kts"), """
-                plugins {
-                    id("org.jebol.devtools") version "3.22.5"
-                }
-                """);
-        Files.writeString(folder.resolve(".gitignore"), """
+    private static String whatGitIgnores() {
+        return """
                 /build/
-                /.gradle/
-                /.kotlin/
+                /android/build/
+                /android/.gradle/
+                /android/.kotlin/
                 android-signing.properties
                 ios-signing.properties
                 *.jks
                 *.keystore
                 *.p12
                 .env
-                """);
-        writePlatformsToSkip();
-        for (String file : WRAPPER) {
-            Path landing = folder.resolve(file);
-            Files.createDirectories(landing.getParent());
-            Files.copy(jebol.resolve(file), landing, StandardCopyOption.COPY_ATTRIBUTES);
-        }
+                """;
     }
 
-    private void writePlatformsToSkip() throws IOException {
-        String skipped = Arrays.stream(Platform.values())
-                .filter(platform -> !platforms.contains(platform))
-                .map(Platform::folder)
-                .collect(Collectors.joining(","));
-        if (!skipped.isEmpty()) {
-            Files.writeString(folder.resolve("gradle.properties"), "jebol.skip=" + skipped + "\n");
-        }
-    }
-
-    private static String addressInKotlin(Path repository) {
-        return repository.toUri().toString().replace("$", "%24");
-    }
-
-    private String projectName() {
-        String name = folder.getFileName().toString().replaceAll("[^A-Za-z0-9_-]+", "-");
-        return name.isBlank() ? "app" : name;
-    }
-
-    private String describeNextSteps() {
-        String gradle = Platform.runningHere() == Platform.WINDOWS ? "gradlew" : "./gradlew";
+    String describeNextSteps(String command) {
         StringBuilder steps = new StringBuilder("""
                 Wrote %s in %s. From that folder:
-                  %s runApp            in a window, started again as you save
-                """.formatted(title, folder, gradle));
+                  %s run            in a window, started again as you save
+                """.formatted(title, folder, command));
         if (platforms.contains(Platform.WEB)) {
-            steps.append("  ").append(gradle).append(" runApp --web      in the browser\n");
+            steps.append("  ").append(command).append(" run --web      in the browser\n");
         }
         if (platforms.contains(Platform.ANDROID)) {
-            steps.append("  ").append(gradle).append(" runApp --android  on a phone or an emulator\n");
+            steps.append("  ").append(command).append(" run --android  on a phone or an emulator\n");
         }
         if (platforms.contains(Platform.IOS)) {
-            steps.append("  ").append(gradle).append(" runApp --ios      in the simulator, on a Mac\n");
+            steps.append("  ").append(command).append(" run --ios      in the simulator, on a Mac\n");
         }
-        steps.append("  ").append(gradle).append(" packageAll        every package this machine can make\n")
+        steps.append("  ").append(command).append(" package        every package this machine can make\n")
                 .append("Before you give it to anyone, set its id, publisher and contact in app.reb.\n");
         return steps.toString();
     }

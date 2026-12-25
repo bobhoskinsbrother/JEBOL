@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ -z "${JEBOL_WORK:-}" ]; then
-    echo "this project is built by the packageIos task of jebol-devtools, which says where its app is" >&2
+    echo "this project is built by jebol-devtools, which says where its app is" >&2
     exit 1
 fi
 

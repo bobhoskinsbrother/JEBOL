@@ -16,13 +16,19 @@ public final class PackagedApp {
     private static final List<String> KEY_ENDINGS =
             List.of(".jks", ".keystore", ".p12", ".pfx", ".p8", ".mobileprovision");
     private static final String PASSWORDS = ".env";
+    private static final String BUILD_TOOLS = "jebol-devtools";
 
     private PackagedApp() {
     }
 
     public static boolean carries(String name) {
         int end = name.indexOf(SEPARATOR);
-        return !SAYS_HOW_TO_PACKAGE.contains(end < 0 ? name : name.substring(0, end)) && !isSecret(name);
+        return !SAYS_HOW_TO_PACKAGE.contains(end < 0 ? name : name.substring(0, end)) && !isBuildToolsJar(name)
+                && !isSecret(name);
+    }
+
+    private static boolean isBuildToolsJar(String name) {
+        return name.startsWith(BUILD_TOOLS) && name.endsWith(".jar");
     }
 
     public static boolean isSecret(String name) {

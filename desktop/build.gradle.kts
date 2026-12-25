@@ -176,6 +176,10 @@ listOf("installDist", "distZip", "distTar").forEach { distribution ->
 listOf("distZip", "distTar").forEach { archive ->
     tasks.named<AbstractArchiveTask>(archive) {
         destinationDirectory = core.layout.buildDirectory.dir("distributions")
+        dependsOn(":devtools:devtoolsJar")
+        into("jebol-${project.version}/lib") {
+            from(core.layout.buildDirectory.file("libs/jebol-devtools-${project.version}.jar"))
+        }
     }
 }
 

@@ -296,7 +296,8 @@ carries, `desktop/` the command line, the window and the JVM's own machine,
 protocol editors speak to it, which needs the core alone (decision 103), `dev/`
 `jebol-dev.jar`, which carries it and reloads
 an app while it is written (decision 101), and `devtools/` `jebol-devtools`, the
-Gradle plugin that packages an app of one's own (decision 78). Each has the same four source sets,
+jar that writes, runs and packages an app of one's own (decision 105), and a
+Gradle plugin over the same code (decision 78). Each has the same four source sets,
 `src/unitTest`, `src/functionalTest`, `src/endToEndTest` and `src/networkTest`,
 built by the `jebol-suites` convention in `buildSrc`. The gate runs the spec
 check, then every project's unit suite, then every functional suite, then every

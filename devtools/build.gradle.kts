@@ -50,7 +50,7 @@ gradlePlugin {
     plugins {
         create("jebolDevtools") {
             id = "org.jebol.devtools"
-            implementationClass = "org.jebol.devtools.JebolDevtoolsPlugin"
+            implementationClass = "org.jebol.devtools.gradle.JebolDevtoolsPlugin"
         }
     }
     testSourceSets(sourceSets["functionalTest"], sourceSets["endToEndTest"], androidPackagingTest, iosPackagingTest)
@@ -111,6 +111,9 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
     }
     from(layout.projectDirectory.dir("src/templates")) {
         into("templates")
+    }
+    from(core.file("gradle/wrapper")) {
+        into("runtime/gradle/wrapper")
     }
     gradle.includedBuilds.firstOrNull { it.name == "android" }?.let { android ->
         dependsOn(android.task(":runtime:assembleRelease"), android.task(":host:assembleRelease"),
@@ -205,33 +208,42 @@ val publishDevtools = tasks.register("publishDevtools") {
     dependsOn("publishAllPublicationsToDevtoolsRepository", ":publishCorePublicationToDevtoolsRepository")
 }
 
-tasks.withType<WriteNewApp>().configureEach {
-    classpath(sourceSets.main.map { it.runtimeClasspath })
-    jebol = core.layout.projectDirectory
+val desktopsLauncher = files(project(":desktop").layout.buildDirectory.dir("classes/java/launcher"))
+    .builtBy(":desktop:compileLauncherJava")
+val launcher = sourceSets.create("launcher") {
+    compileClasspath += desktopsLauncher
+}
+tasks.named<JavaCompile>(launcher.compileJavaTaskName) {
+    options.release.set(8)
+    options.compilerArgs.add("-Xlint:-options")
 }
 
-tasks.register<WriteNewApp>("newApp") {
-    group = "jebol"
-    description = "Write a new app, ready to run: --folder ../my-app, and --desktop, --linux, --mac, --windows, " +
-        "--web, --android or --ios for the platforms it is for"
-    dependsOn(publishDevtools)
+val devtoolsJar = tasks.register<Jar>("devtoolsJar") {
+    group = "build"
+    description = "The build tools as a program: one jar that writes, runs and packages an app, and needs no other file"
+    archiveBaseName = "jebol-devtools"
+    destinationDirectory = core.layout.buildDirectory.dir("libs")
+    from(launcher.output)
+    from(desktopsLauncher)
+    from(sourceSets.main.get().output) {
+        exclude("org/jebol/devtools/gradle/**")
+    }
+    from(core.tasks.named<Jar>("jar").map { zipTree(it.archiveFile) }) {
+        exclude("META-INF/MANIFEST.MF")
+    }
+    manifest {
+        attributes("Main-Class" to "org.jebol.devtools.DevtoolsLauncher")
+    }
 }
 
-val newAppUnderTest = layout.buildDirectory.dir("new-app/my-notes")
-val clearNewAppUnderTest = tasks.register<Delete>("clearNewAppUnderTest") {
-    delete(newAppUnderTest)
-}
-val writeNewAppUnderTest = tasks.register<WriteNewApp>("writeNewAppUnderTest") {
-    description = "Write the app the end-to-end tests run, as newApp does"
-    dependsOn(clearNewAppUnderTest)
-    folder = newAppUnderTest.map { it.asFile.path }
-    web = true
-    android = true
+fun Test.runsTheDevtoolsJar() {
+    dependsOn(devtoolsJar)
+    systemProperty("jebol.devtoolsJar", devtoolsJar.get().archiveFile.get().asFile.path)
 }
 
 tasks.named<Test>("endToEndTests") {
-    dependsOn(publishDevtools, writeNewAppUnderTest)
-    systemProperty("jebol.newApp", newAppUnderTest.get().asFile.path)
+    dependsOn(publishDevtools)
+    runsTheDevtoolsJar()
     systemProperty("jebol.exampleApp", core.file("examples/an-app-of-ones-own").path)
     if (installedAppsCollideOn(providers.systemProperty("os.name").get())) {
         maxParallelForks = 1
@@ -242,6 +254,7 @@ tasks.register<Test>("androidPackagingTests") {
     description = "packageAndroid over a test app, with the Android SDK; run by android/'s androidTests, not allTests"
     runsTheTestsIn(androidPackagingTest, "devtoolsAndroidPackagingTests")
     useJUnitPlatform { excludeTags(TESTS_THAT_RUN_ON_A_PHONE) }
+    runsTheDevtoolsJar()
     maxParallelForks = 1
     outputs.upToDateWhen { false }
 }
@@ -261,6 +274,7 @@ tasks.register<Test>("iosPackagingTests") {
     description = "packageIos over a test app, with Xcode, on a Mac; run by ios/'s iosTests, not allTests"
     runsTheTestsIn(iosPackagingTest, "devtoolsIosPackagingTests")
     useJUnitPlatform { excludeTags(TESTS_THAT_RUN_IN_THE_SIMULATOR) }
+    runsTheDevtoolsJar()
     maxParallelForks = 1
     outputs.upToDateWhen { false }
 }

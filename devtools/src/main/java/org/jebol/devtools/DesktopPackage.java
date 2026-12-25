@@ -1,18 +1,7 @@
 package org.jebol.devtools;
 
-import org.gradle.api.GradleException;
-import org.gradle.api.file.DirectoryProperty;
-import org.gradle.api.provider.Property;
-import org.gradle.api.tasks.Internal;
-import org.gradle.api.tasks.TaskAction;
-import org.gradle.jvm.toolchain.JavaLauncher;
-import org.gradle.process.ExecOperations;
-
-import javax.inject.Inject;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -20,10 +9,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
-public abstract class DesktopPackage extends AppTask {
+public abstract class DesktopPackage implements AppPackage {
 
     public static final String CARRIED_FOLDER = "jebol-app";
     public static final String APP_ICON_FILE = "jebol-app-icon.png";
@@ -34,28 +24,21 @@ public abstract class DesktopPackage extends AppTask {
 
     private static final List<String> EXTENSIONS_USING_JDBC = List.of("sqlite", "postgres");
 
+    protected final Workshop workshop;
+
+    protected DesktopPackage(Workshop workshop) {
+        this.workshop = workshop;
+    }
+
     protected abstract Platform platform();
 
-    @Inject
-    protected abstract ExecOperations getExec();
-
-    @Internal
-    public abstract DirectoryProperty getWorkDirectory();
-
-    @Internal
-    public abstract Property<JavaLauncher> getJdk();
-
-    @TaskAction
-    public void makePackage() {
+    @Override
+    public void make() {
         Platform platform = platform();
-        Platform.Machine here = Platform.Machine.runningHere(System.getProperty("os.name", ""));
-        if (!platform.canBuildOn(here)) {
-            throw new GradleException(getName() + " builds only on " + platform.buildsOn().named()
-                    + ", and this is " + here.named());
-        }
-        AppDeclaration declaration = declarationFor(platform);
-        generate(platform);
-        Path work = getWorkDirectory().get().getAsFile().toPath();
+        Workshop.requireMachineFor(platform);
+        AppDeclaration declaration = workshop.readDeclarationFor(platform);
+        workshop.generate(platform);
+        Path work = workshop.work().resolve(workFolderName());
         AppFiles.deleteRecursively(work);
         Path input = work.resolve("input");
         Path resources = work.resolve("resources");
@@ -87,11 +70,11 @@ public abstract class DesktopPackage extends AppTask {
         for (List<String> each : platformArgumentSets(declaration, resources)) {
             List<String> run = new ArrayList<>(arguments);
             run.addAll(each);
-            run(tool("jpackage"), run);
+            run(workshop.findJavaTool("jpackage"), run);
         }
         finishPackages(declaration, packages);
         try (Stream<Path> made = Files.list(packages)) {
-            made.forEach(each -> getLogger().lifecycle("made " + each));
+            made.forEach(each -> workshop.tell("made " + each));
         } catch (IOException unlisted) {
             throw new UncheckedIOException(unlisted);
         }
@@ -120,7 +103,7 @@ public abstract class DesktopPackage extends AppTask {
     protected abstract void writeIcons(AppDeclaration declaration, Path resources);
 
     protected void fillProject(Placeholders placeholders, Path resources, Path input) {
-        Path project = Projects.folderFor(appDirectory(), platform());
+        Path project = Projects.folderFor(workshop.app(), platform());
         try (Stream<Path> walked = Files.walk(project)) {
             for (Path each : walked.filter(Files::isRegularFile).toList()) {
                 Path relative = project.relativize(each);
@@ -169,29 +152,13 @@ public abstract class DesktopPackage extends AppTask {
         if (!Collections.disjoint(declaration.requires(), EXTENSIONS_USING_JDBC)) {
             modules.add("java.sql");
         }
-        run(tool("jlink"), List.of("--add-modules", String.join(",", modules), "--strip-debug", "--no-header-files",
+        run(workshop.findJavaTool("jlink"), List.of("--add-modules", String.join(",", modules), "--strip-debug", "--no-header-files",
                 "--no-man-pages", "--output", runtime.toString()));
         return runtime;
     }
 
-    protected String tool(String name) {
-        Path bin = getJdk().get().getMetadata().getInstallationPath().getAsFile().toPath().resolve("bin");
-        Path windowsTool = bin.resolve(name + ".exe");
-        return (Files.isRegularFile(windowsTool) ? windowsTool : bin.resolve(name)).toString();
-    }
-
     protected void run(String executable, List<String> arguments) {
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        var result = getExec().exec(spec -> {
-            spec.setExecutable(executable);
-            spec.setArgs(arguments);
-            spec.setStandardOutput(output);
-            spec.setErrorOutput(output);
-            spec.setIgnoreExitValue(true);
-        });
-        if (result.getExitValue() != 0) {
-            throw new GradleException(Path.of(executable).getFileName() + " failed:\n"
-                    + output.toString(StandardCharsets.UTF_8));
-        }
+        workshop.run(joined(List.of(executable), arguments), workshop.app(), Map.of(),
+                Path.of(executable).getFileName() + " failed");
     }
 }

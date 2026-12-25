@@ -1,22 +1,21 @@
 package org.jebol.devtools;
 
-import org.gradle.api.file.DirectoryProperty;
-import org.gradle.api.tasks.Internal;
-import org.gradle.api.tasks.TaskAction;
-
 import java.nio.file.Path;
 
-public abstract class PackageWeb extends AppTask {
+final class PackageWeb implements AppPackage {
 
-    @Internal
-    public abstract DirectoryProperty getSite();
+    private final Workshop workshop;
 
-    @TaskAction
-    public void makeSite() {
-        AppDeclaration declaration = declarationFor(Platform.WEB);
-        generate(Platform.WEB);
-        Path site = getSite().get().getAsFile().toPath();
-        warnOfLeftOut(AppSite.make(declaration, site));
-        getLogger().lifecycle("made the site in " + site);
+    PackageWeb(Workshop workshop) {
+        this.workshop = workshop;
+    }
+
+    @Override
+    public void make() {
+        AppDeclaration declaration = workshop.readDeclarationFor(Platform.WEB);
+        workshop.generate(Platform.WEB);
+        Path site = workshop.work().resolve("web/site");
+        workshop.warnOfLeftOut(AppSite.make(declaration, site));
+        workshop.tell("made the site in " + site);
     }
 }

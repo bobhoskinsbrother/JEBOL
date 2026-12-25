@@ -1,4 +1,4 @@
-package org.jebol.devtools;
+package org.jebol.devtools.gradle;
 
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.provider.Property;

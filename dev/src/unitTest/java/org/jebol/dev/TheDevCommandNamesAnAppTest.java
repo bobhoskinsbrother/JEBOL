@@ -224,7 +224,7 @@ class TheDevCommandNamesAnAppTest {
         String app = directory.resolve("app").toString();
 
         assertThatThrownBy(() -> read("--ios", app, app)).isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining(app + " is not an app for the simulator").hasMessageContaining("packageIos");
+                .hasMessageContaining(app + " is not an app for the simulator").hasMessageContaining("the build tools make one");
         assertThatThrownBy(() -> read("--ios", made, app + "/main.reb"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("main.reb is not an app's folder");
         assertThatThrownBy(() -> read("--ios", made, "--screen=web", app)).hasMessage(DevCommand.USAGE);
