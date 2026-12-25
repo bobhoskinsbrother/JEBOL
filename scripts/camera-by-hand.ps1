@@ -3,7 +3,9 @@ $checkout = Split-Path -Parent $PSScriptRoot
 $example = Join-Path $checkout 'examples\an-app-of-ones-own'
 Push-Location $checkout
 try {
-    & (Join-Path $checkout 'gradlew.bat') -q :devtools:publishDevtools
+    & (Join-Path $checkout 'gradlew.bat') -q publishJebol
+    if ($LASTEXITCODE -ne 0) { throw "publishing JEBOL failed" }
+    & (Join-Path $checkout 'gradlew.bat') -q -p tools publishDevtools
     if ($LASTEXITCODE -ne 0) { throw "publishing JEBOL's devtools failed" }
 } finally {
     Pop-Location

@@ -119,7 +119,7 @@ it.</strong> <code>generateWasmGC</code> failed with</p>
 <p>The fork starts, prints its port, and the registry lookup over loopback
 succeeds. The stub that lookup returns carries the endpoint RMI gives an
 exported object, and that is <code>InetAddress.getLocalHost()</code> -- here
-<code>192.168.86.90</code>, the machine's address on its LAN, not loopback. macOS's
+the machine's address on its LAN, not loopback. macOS's
 application firewall holds one entry per <code>java</code> binary, this one said <em>block
 incoming connections</em>, and a blocked connection is accepted and then dropped
 rather than refused, which RMI reports as end of file. Reproduced outside
@@ -220,6 +220,44 @@ to read the Android modules. Raise it when the plugin does.</p>
 <p><strong>Rejected:</strong> keeping 25 as the toolchain with 21 everywhere else, which is
 where the build stood and what made two JDKs necessary; keeping AGP 9.5.1
 and an IDE that cannot see <code>android/</code>.</p>
+
+<h2 id="decision-109">109. The dev tools are a build of their own, made from what JEBOL gives out</h2>
+
+<p>The owner, 2026-12-25: "all of these tools shouldn't be part of the JEBOL
+build … they should have a completely different target on CI, and use the JEBOL
+jar as a dependency". They were three of its projects, which gathered from ten
+of the others, and every change to them ran JEBOL's whole suite.</p>
+
+<p><strong><code>./gradlew publishJebol</code> writes what JEBOL gives out</strong> into
+<code>build/jebol-repo</code>, a Maven repository: the two jars, the interpreter and the
+debugger, the web build, the extensions, the distribution, the Android and iOS
+runtimes where they can be built, and the fixtures the tools' tests share.
+<code>tools/</code> is a build with its own settings, wrapper and <code>buildSrc</code>. It takes
+<code>org.jebol</code> from that folder and from nowhere else, and
+<code>-PjebolRepository=…</code> names another.</p>
+
+<p><strong>The zip people download is the tools'.</strong> JEBOL's own has the
+interpreter, the extensions and the guide. <code>jebol-tools-3.22.5.zip</code> has all of
+that and the tools, and what the editors need, whose files start
+<code>jebol-dev.jar</code> and so moved to <code>tools/editors</code>.</p>
+
+<p><strong>A phone's tests of a packaged app stay with the phone's other
+tests.</strong> They use the same driver. JEBOL's own runs leave them out, and a run
+given a package, <code>-PpackagedApp=…</code>, runs them alone: <code>packagedAppTests</code> on
+Android, <code>simulatorAppTests</code> on iOS. The tools' CI target packages the example
+app and gives it to them.</p>
+
+<p><strong>CI tests them in a run of their own.</strong> When every stage of JEBOL's
+passes, its run starts <code>jebol-tools</code> for the same commit, on Linux, Windows, the
+Mac, the iOS simulator and the phones. A commit reaches GitHub when both have
+passed. One that changes only <code>tools/</code> and the documents runs the tools' alone.
+Each machine publishes JEBOL first, with <code>-PpublishJebolFirst=true</code>, so a run
+never tests the tools with an older JEBOL.</p>
+
+<p><strong>Gradle does not see every change to a jar's recipe.</strong> A pattern given to
+<code>include</code> over a zip's contents, and an <code>eachFile</code> action, are not part of what
+it compares, so the old jar was kept as up to date. The classes taken from
+<code>jebol-full</code> are declared as an input for that reason.</p>
 
 </main>
 

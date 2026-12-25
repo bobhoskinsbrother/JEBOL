@@ -8,7 +8,6 @@ import javax.xml.parsers.DocumentBuilderFactory
 plugins {
     java
     jacoco
-    `maven-publish`
     idea
     id("jebol-suites")
 }
@@ -71,25 +70,6 @@ val writeCoreBuild = tasks.register("writeCoreBuild") {
 
 sourceSets.main {
     java.srcDir(writeCoreBuild)
-}
-
-(components["java"] as AdhocComponentWithVariants).apply {
-    withVariantsFromConfiguration(configurations["testFixturesApiElements"]) { skip() }
-    withVariantsFromConfiguration(configurations["testFixturesRuntimeElements"]) { skip() }
-}
-
-publishing {
-    publications {
-        create<MavenPublication>("core") {
-            from(components["java"])
-        }
-    }
-    repositories {
-        maven {
-            name = "devtools"
-            url = uri(layout.buildDirectory.dir("devtools-repo"))
-        }
-    }
 }
 
 fun extensionsWithSuite(sourceSet: String) =
@@ -298,31 +278,24 @@ abstract class ArchiveTestResults : DefaultTask() {
     }
 }
 
-val unitStage = listOf(":unitTests", ":desktop:unitTests", ":web:unitTests", ":debugger:unitTests", ":dev:unitTests",
-    ":devtools:unitTests") +
+val unitStage = listOf(":unitTests", ":desktop:unitTests", ":web:unitTests", ":debugger:unitTests") +
     extensionsWithSuite("unitTest").map { ":extensions:$it:unitTests" } +
     optionalPartsWithSuite("unitTest").map { ":optional:$it:unitTests" }
 val functionalStage = listOf(":functionalTests", ":heapExhaustionTests", ":desktop:functionalTests",
-    ":web:functionalTests", ":debugger:functionalTests", ":dev:functionalTests", ":devtools:functionalTests",
-    ":devtools-app:functionalTests") +
+    ":web:functionalTests", ":debugger:functionalTests") +
     extensionsWithSuite("functionalTest").map { ":extensions:$it:functionalTests" } +
     optionalPartsWithSuite("functionalTest").map { ":optional:$it:functionalTests" }
-val endToEndStage = listOf(":endToEndTests", ":desktop:endToEndTests", ":web:endToEndTests",
-    ":dev:endToEndTests", ":devtools:endToEndTests", ":devtools-app:endToEndTests") +
+val endToEndStage = listOf(":endToEndTests", ":desktop:endToEndTests", ":web:endToEndTests") +
     extensionsWithSuite("endToEndTest").map { ":extensions:$it:endToEndTests" } +
     optionalPartsWithSuite("endToEndTest").map { ":optional:$it:endToEndTests" }
-val windowStage = listOf(":desktop:desktopWindowTests", ":dev:windowTests", ":devtools:windowTests",
-    ":devtools-app:windowTests")
+val windowStage = listOf(":desktop:desktopWindowTests")
 val gateStages = listOf(unitStage, functionalStage, endToEndStage, windowStage)
 val gateTasks = gateStages.flatten()
 
 val gateSuites = listOf("unitTests", "desktopUnitTests", "webUnitTests",
     "functionalTests", "heapExhaustionTests", "desktopFunctionalTests", "webFunctionalTests",
     "endToEndTests", "desktopEndToEndTests", "webEndToEndTests", "desktopWindowTests",
-    "debuggerUnitTests", "debuggerFunctionalTests",
-    "devUnitTests", "devFunctionalTests", "devEndToEndTests", "devWindowTests",
-    "devtoolsUnitTests", "devtoolsFunctionalTests", "devtoolsEndToEndTests", "devtoolsWindowTests",
-    "devtools-appFunctionalTests", "devtools-appEndToEndTests", "devtools-appWindowTests") +
+    "debuggerUnitTests", "debuggerFunctionalTests") +
     extensionsWithSuite("unitTest").map { "${it}UnitTests" } +
     extensionsWithSuite("functionalTest").map { "${it}FunctionalTests" } +
     extensionsWithSuite("endToEndTest").map { "${it}EndToEndTests" } +

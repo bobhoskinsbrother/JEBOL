@@ -1,0 +1,305 @@
+plugins {
+    id("tools-java")
+    id("tools-suites")
+    `java-gradle-plugin`
+    `maven-publish`
+}
+
+val tools = rootProject
+val exampleApp = tools.file("../examples/an-app-of-ones-own").canonicalPath
+
+fun carried(name: String, notation: String) =
+    configurations.create(name) { isTransitive = false }.also { dependencies.add(it.name, notation) }
+
+val interpreterJar = carried("interpreterJar", jebol("jebol-interpreter"))
+val debuggerJar = carried("debuggerJar", jebol("jebol-debugger"))
+val coreJar = carried("coreJar", jebol("jebol-core"))
+val fullJar = carried("fullJar", jebol("jebol-full"))
+val webBuild = carried("webBuild", jebolArchive("jebol-web-build"))
+val jebolExtensions = carried("extensionsBuild", jebolArchive("jebol-extensions"))
+val androidRuntime = carried("androidRuntime", jebolArchive("jebol-android"))
+val iosRuntime = carried("iosRuntime", jebolArchive("jebol-ios"))
+val published = file(tools.file(providers.gradleProperty("jebolRepository").getOrElse("../build/jebol-repo")))
+val hasAndroidRuntime = published.resolve("org/jebol/jebol-android").isDirectory
+val hasIosRuntime = published.resolve("org/jebol/jebol-ios").isDirectory
+
+dependencies {
+    implementation(jebol("jebol-interpreter"))
+    compileOnly(jebol("jebol-debugger"))
+    "testFixturesImplementation"(gradleTestKit())
+    "testFixturesImplementation"(jebol("jebol-interpreter"))
+    "testFixturesImplementation"(jebol("jebol-debugger"))
+}
+
+val androidPackagingTest = sourceSets.create("androidPackagingTest")
+val iosPackagingTest = sourceSets.create("iosPackagingTest")
+listOf(androidPackagingTest, iosPackagingTest).forEach { suite ->
+    suite.compileClasspath += sourceSets.main.get().output
+    suite.runtimeClasspath += sourceSets.main.get().output
+    configurations.named(suite.implementationConfigurationName) {
+        extendsFrom(configurations["functionalTestImplementation"])
+    }
+    configurations.named(suite.runtimeOnlyConfigurationName) {
+        extendsFrom(configurations["functionalTestRuntimeOnly"])
+    }
+    resolvesForDesktopJava(suite)
+}
+compilesForDesktopJava(sourceSets["endToEndTest"])
+
+dependencies {
+    SUITE_SOURCE_SETS.forEach { suite ->
+        add("${suite}Implementation", jebol("jebol-debugger"))
+        add("${suite}Implementation", jebol("jebol-debugger-test-fixtures"))
+    }
+    "unitTestImplementation"(jebol("jebol-interpreter"))
+    "endToEndTestImplementation"(jebol("jebol-web-test-fixtures"))
+    "endToEndTestImplementation"(jebol("jebol-desktop-test-fixtures"))
+    "endToEndTestImplementation"(jebol("jebol-full"))
+}
+
+gradlePlugin {
+    plugins {
+        create("jebolDevtools") {
+            id = "org.jebol.devtools"
+            implementationClass = "org.jebol.devtools.gradle.JebolDevtoolsPlugin"
+        }
+    }
+    testSourceSets(sourceSets["functionalTest"], sourceSets["endToEndTest"], androidPackagingTest, iosPackagingTest)
+}
+
+val sqliteWebAssets = listOf("jebol-sqlite.js", "sqlite3.js", "sqlite3.wasm")
+val theProgram = "jebol-web.wasm"
+val carriedRoot = layout.buildDirectory.dir("generated/devtools-carried")
+
+val unpackPublished = tasks.register<Sync>("unpackPublished") {
+    description = "What JEBOL publishes as archives, as files"
+    into(layout.buildDirectory.dir("published"))
+    from(contentsOf(webBuild)) { into("web") }
+    from(contentsOf(jebolExtensions)) { into("extensions") }
+    if (hasAndroidRuntime) {
+        from(contentsOf(androidRuntime)) { into("android") }
+    }
+    if (hasIosRuntime) {
+        from(contentsOf(iosRuntime)) { into("ios") }
+    }
+}
+
+val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
+    group = "build"
+    description = "Gather what jebol-devtools carries: JEBOL's jars, its runtime on each system, the extensions and the templates"
+    dependsOn(unpackPublished)
+    val unpacked = layout.buildDirectory.dir("published").get()
+    into(carriedRoot.map { it.dir("org/jebol/devtools") })
+    from(coreJar) {
+        into("runtime/desktop")
+        rename { "jebol-core.jar" }
+    }
+    from(fullJar) {
+        into("runtime/desktop")
+        rename { "jebol-full.jar" }
+    }
+    from(project(":dev").tasks.named("devJar")) {
+        into("runtime/desktop")
+        rename { "jebol-dev.jar" }
+    }
+    from(unpacked.dir("extensions")) {
+        into("runtime/extensions")
+        exclude("known-extensions.txt")
+        eachFile { path = path.replace(Regex("(runtime/extensions/[^/]+)/"), "$1/jvm/") }
+        includeEmptyDirs = false
+    }
+    from(unpacked.file("extensions/known-extensions.txt"))
+    from(unpacked.dir("web/full")) {
+        into("runtime/web")
+        exclude(sqliteWebAssets)
+        exclude(theProgram)
+    }
+    from(unpacked.dir("web/full")) {
+        into("runtime/web-full")
+        include(theProgram)
+    }
+    from(unpacked.dir("web/core")) {
+        into("runtime/web-core")
+        include(theProgram)
+    }
+    from(unpacked.dir("web/full")) {
+        into("runtime/extensions/sqlite/web")
+        include(sqliteWebAssets)
+    }
+    from(unpacked.file("web/NotoSans-OFL.txt")) {
+        into("runtime/web")
+    }
+    from(unpacked.file("web/runner.html")) {
+        into("templates/web")
+        rename { "index.html" }
+        val pageHead = """
+            <title>${'$'}{jebol.title}</title>
+            <link rel="manifest" href="manifest.webmanifest">
+            <meta name="theme-color" content="${'$'}{jebol.colour}">
+            """.trimIndent()
+        filter { line -> if (line.trim() == "<title>JEBOL</title>") pageHead else line }
+    }
+    from(layout.projectDirectory.dir("src/templates")) {
+        into("templates")
+    }
+    from(tools.file("gradle/wrapper")) {
+        into("runtime/gradle/wrapper")
+    }
+    from(unpacked.dir("android/debugging")) { into("runtime/android-debug") }
+    from(unpacked.dir("android/runtime")) { into("runtime/android") }
+    from(unpacked.dir("android/optional")) { into("runtime/android-optional") }
+    from(unpacked.dir("android/sqlite")) {
+        into("runtime/extensions/sqlite/android")
+        rename("jebol-android-sqlite.aar", "jebol-sqlite-android.aar")
+    }
+    from(unpacked.dir("ios/full")) { into("runtime/ios") }
+    from(unpacked.dir("ios/core")) { into("runtime/ios-core") }
+    doLast {
+        val root = destinationDir
+        val listed = root.walkTopDown().filter { it.isFile && it.name != "carried.txt" }
+            .map { it.relativeTo(root).invariantSeparatorsPath }
+            .sorted()
+            .toList()
+        root.resolve("carried.txt").writeText(listed.joinToString("\n", postfix = "\n"))
+    }
+}
+
+sourceSets.main {
+    resources.srcDir(assembleDevtoolsRuntime.map { carriedRoot.get() })
+}
+
+tasks.jar {
+    archiveBaseName = "jebol-devtools"
+}
+
+(components["java"] as AdhocComponentWithVariants).apply {
+    withVariantsFromConfiguration(configurations["testFixturesApiElements"]) { skip() }
+    withVariantsFromConfiguration(configurations["testFixturesRuntimeElements"]) { skip() }
+}
+
+val devtoolsRepository = tools.layout.buildDirectory.dir("devtools-repo")
+
+publishing {
+    publications {
+        create<MavenPublication>("interpreter") {
+            artifactId = "jebol-interpreter"
+            artifact(provider { interpreterJar.singleFile }) { extension = "jar" }
+        }
+    }
+    repositories {
+        maven {
+            name = "devtools"
+            url = uri(devtoolsRepository)
+        }
+    }
+}
+
+afterEvaluate {
+    publishing.publications.withType<MavenPublication>().named("pluginMaven") {
+        artifactId = "jebol-devtools"
+    }
+}
+
+val publishDevtools = tasks.register("publishDevtools") {
+    group = "publishing"
+    description = "Publish the plugin, and the interpreter it reads app.reb with, into build/devtools-repo"
+    dependsOn("publishAllPublicationsToDevtoolsRepository")
+}
+
+val launcher = sourceSets.create("launcher")
+
+dependencies {
+    "launcherCompileOnly"(jebol("jebol-full"))
+}
+
+tasks.named<JavaCompile>(launcher.compileJavaTaskName) {
+    options.release.set(8)
+    options.compilerArgs.add("-Xlint:-options")
+}
+
+val classesOfTheLauncher =
+    listOf("JebolLauncher", "JavaVersionCheck").map { "org/jebol/adapter/cli/$it.class" }
+
+val devtoolsJar = tasks.register<Jar>("devtoolsJar") {
+    group = "build"
+    description = "The dev tools as a program: one jar that writes, runs and packages an app, and needs no other file"
+    archiveBaseName = "jebol-devtools"
+    destinationDirectory = tools.layout.buildDirectory.dir("libs")
+    from(launcher.output)
+    from(contentsOf(fullJar)) {
+        include(classesOfTheLauncher)
+    }
+    inputs.property("classesOfTheLauncher", classesOfTheLauncher)
+    from(sourceSets.main.get().output) {
+        exclude("org/jebol/devtools/gradle/**")
+    }
+    from(contentsOf(interpreterJar)) {
+        exclude("META-INF/MANIFEST.MF")
+    }
+    from(contentsOf(debuggerJar)) {
+        exclude("META-INF/MANIFEST.MF")
+    }
+    manifest {
+        attributes(
+            "Main-Class" to "org.jebol.devtools.DevtoolsLauncher",
+            "Implementation-Version" to project.version,
+        )
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    systemProperty("jebol.gradleClient", tools.file("gradle/wrapper/gradle-wrapper.jar").path)
+    systemProperty("jebol.templates", file("src/templates").path)
+    systemProperty("jebol.exampleApp", exampleApp)
+}
+
+fun Test.runsTheDevtoolsJar() {
+    dependsOn(devtoolsJar)
+    systemProperty("jebol.devtoolsJar", devtoolsJar.get().archiveFile.get().asFile.path)
+}
+
+tasks.named<Test>("endToEndTests") {
+    dependsOn(publishDevtools)
+    runsTheDevtoolsJar()
+    if (installedAppsCollideOn(providers.systemProperty("os.name").get())) {
+        maxParallelForks = 1
+    }
+}
+
+fun packagingSuite(name: String, what: String, suite: SourceSet, choosesTests: Test.() -> Unit) =
+    tasks.register<Test>(name) {
+        description = what
+        runsTheTestsIn(suite)
+        choosesTests()
+        maxParallelForks = 1
+        outputs.upToDateWhen { false }
+    }
+
+packagingSuite("androidPackagingTests", "packageAndroid over a test app, with the Android SDK", androidPackagingTest) {
+    useJUnitPlatform { excludeTags(TESTS_THAT_RUN_ON_A_PHONE) }
+    runsTheDevtoolsJar()
+}
+
+packagingSuite("androidPhoneTests", "runApp --android on the phone or emulator named by -Pphone", androidPackagingTest) {
+    useJUnitPlatform { includeTags(TESTS_THAT_RUN_ON_A_PHONE) }
+    providers.gradleProperty("phone").orNull?.let { systemProperty("jebol.phone", it) }
+    dependsOn(publishDevtools)
+}
+
+packagingSuite("iosPackagingTests", "packageIos over a test app, with Xcode, on a Mac", iosPackagingTest) {
+    useJUnitPlatform { excludeTags(TESTS_THAT_RUN_IN_THE_SIMULATOR) }
+    runsTheDevtoolsJar()
+}
+
+packagingSuite("iosSimulatorTests", "runApp --ios in the open simulator named by -Psimulator", iosPackagingTest) {
+    useJUnitPlatform { includeTags(TESTS_THAT_RUN_IN_THE_SIMULATOR) }
+    providers.gradleProperty("simulator").orNull?.let { systemProperty("jebol.simulator", it) }
+    dependsOn(publishDevtools)
+}
+
+tasks.register<Test>("windowTests") {
+    description = "The end-to-end tests that open a packaged app's real window, in one fork that is not headless"
+    runsTheTestsIn(sourceSets["endToEndTest"])
+    opensRealWindows()
+    dependsOn(publishDevtools)
+}

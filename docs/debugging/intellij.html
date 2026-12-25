@@ -19,11 +19,11 @@
 
 <ol>
 <li>Install LSP4IJ from Settings → Plugins.</li>
-<li>Open Settings → Build, Execution, Deployment → Debugger → Debug Adapter Protocol, click <strong>Import…</strong>, and choose the folder <code>editors/intellij-debugger</code> of JEBOL.</li>
-<li>In <strong>Command</strong>, put the path of your own <code>jebol-dev.jar</code>. It is in JEBOL's <code>lib/</code> folder. Keep <code>--debug</code> at the end:</li>
+<li>Open Settings → Build, Execution, Deployment → Debugger → Debug Adapter Protocol, click <strong>Import…</strong>, and choose the folder <code>editors/intellij-debugger</code> of <a href="../builds/index.html#tools">JEBOL's zip with the tools</a>.</li>
+<li>In <strong>Command</strong>, put the path of your own <code>jebol-dev.jar</code>. It is in the <code>lib</code> folder there. Keep <code>--debug</code> at the end:</li>
 </ol>
 
-<pre class="language-bash">java -jar "/home/me/jebol-3.22.5/lib/jebol-dev-3.22.5.jar" --debug</pre>
+<pre class="language-bash">java -jar "/home/me/jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar" --debug</pre>
 
 <p>The <code>java</code> it names must be Java 25 or later. If yours is older, give the full path of one that is.</p>
 

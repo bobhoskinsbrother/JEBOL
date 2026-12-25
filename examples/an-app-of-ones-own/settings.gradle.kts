@@ -1,6 +1,6 @@
 pluginManagement {
     repositories {
-        maven(url = uri("../../build/devtools-repo"))
+        maven(url = uri("../../tools/build/devtools-repo"))
         gradlePluginPortal()
         mavenCentral()
     }

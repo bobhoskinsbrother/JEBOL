@@ -27,7 +27,7 @@ after the tools have left JEBOL's build (goal 7).
 
 | What | Where |
 | --- | --- |
-| `org.jebol:jebol-core`, `jebol-full`, `jebol-debugger` | Maven Central |
+| `dev.jebol:jebol-core`, `jebol-full`, `jebol-debugger` | Maven Central |
 | The Gradle plugin | the Gradle Plugin Portal |
 | The distribution, `jebol-devtools.jar`, the window and its installers | GitHub Releases |
 
@@ -40,17 +40,19 @@ after the tools have left JEBOL's build (goal 7).
 - **A fourth number in the version.** A version on Central can never be replaced,
   and JEBOL is always 3.22.5. So 3.22.5.1, 3.22.5.2, and `system/version` stays
   R3's.
-- **The name `org.jebol` needs the domain `jebol.org`,** proved with a DNS TXT
-  record. The owner does not have it yet: on 2026-12-25 it is somebody else's
-  registration, expired at Namecheap. Without it the name is
-  `io.github.<account>`, and the plugin's id changes too.
-- **`jebol.org` is also the documentation's address,** if it is had: GitHub Pages
-  serves `docs/` as it is, under a domain of one's own.
+- **The name is `dev.jebol`.** The owner bought `jebol.dev` on 2026-12-25;
+  `jebol.org` is somebody else's. Central asks for a DNS TXT record on the domain.
+  The artifacts' group, the plugin's id and the Java packages, which are all
+  `org.jebol` today, change to it before the first publish, since after that a
+  change breaks every build that uses JEBOL. It is a commit of its own, made when
+  the tools have left JEBOL's build and CI is green: 3,445 files name `org.jebol`.
+- **`jebol.dev` is also the documentation's address.** GitHub Pages serves `docs/`
+  as it is, under a domain of one's own, with the certificate `.dev` requires.
 
 The path:
 
-1. The owner: the domain, an account on Central with the namespace proved, an
-   account on the Plugin Portal, and a signing key.
+1. The owner: an account on Central with the namespace proved, an account on the
+   Plugin Portal, and a signing key. The domain is had.
 2. The build: for each jar its sources, documentation, POM, checksums and
    signature, and a project outside this one that takes JEBOL from a local
    repository made so.

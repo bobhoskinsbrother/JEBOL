@@ -113,26 +113,6 @@ tasks.named<CreateStartScripts>("startScripts") {
     classpath = files(fullJar)
 }
 
-val vsCodeExtension = tasks.register<Zip>("vsCodeExtension") {
-    group = "build"
-    description = "The extension that debugs REBOL in VS Code, with its highlighting, as VS Code installs one"
-    archiveFileName = "jebol-vscode-${project.version}.vsix"
-    destinationDirectory = core.layout.buildDirectory.dir("editors")
-    val packaging = setOf("extension.vsixmanifest", "[Content_Types].xml")
-    from(core.file("editors/vscode-jebol")) {
-        include { it.name in packaging }
-    }
-    into("extension") {
-        from(core.file("editors/vscode-jebol")) {
-            exclude { it.name in packaging }
-        }
-        from(core.file("LICENSE"))
-        from(core.file("editors/Rebol.tmbundle/Syntaxes")) {
-            into("syntaxes")
-        }
-    }
-}
-
 distributions {
     named("main") {
         distributionBaseName = "jebol"
@@ -140,7 +120,6 @@ distributions {
             exclude("jebol-interpreter-*.jar", "jebol-web-*.jar", "jebol-desktop-*.jar")
             into("lib") {
                 from(coreJar, fullJar)
-                from(core.layout.buildDirectory.file("libs/jebol-dev-${project.version}.jar"))
             }
             EXTENSIONS_WITH_NO_OUTSIDE_LIBRARY.forEach { name ->
                 into("extensions/jebol-$name") {
@@ -148,15 +127,9 @@ distributions {
                 }
             }
             from(core.files("LICENSE", "NOTICE"))
-            into("editors") {
-                from(vsCodeExtension)
-                from(core.file("editors")) {
-                    exclude("vscode-jebol")
-                }
-            }
             from(core.file("docs")) {
                 into("docs")
-                exclude("project", "assets/project-menu.js")
+                exclude("project", "assets/project-menu.js", "CNAME")
             }
         }
     }
@@ -168,7 +141,6 @@ tasks.named<Sync>("installDist") {
 
 listOf("installDist", "distZip", "distTar").forEach { distribution ->
     tasks.named(distribution) {
-        dependsOn(":dev:devJar")
         EXTENSIONS_WITH_NO_OUTSIDE_LIBRARY.forEach { dependsOn(":extensions:$it:assembleExtension") }
     }
 }
@@ -176,11 +148,6 @@ listOf("installDist", "distZip", "distTar").forEach { distribution ->
 listOf("distZip", "distTar").forEach { archive ->
     tasks.named<AbstractArchiveTask>(archive) {
         destinationDirectory = core.layout.buildDirectory.dir("distributions")
-        dependsOn(":devtools:devtoolsJar", ":devtools-app:devtoolsAppJar")
-        into("jebol-${project.version}/lib") {
-            from(core.layout.buildDirectory.file("libs/jebol-devtools-${project.version}.jar"))
-            from(core.layout.buildDirectory.file("libs/jebol-devtools-app-${project.version}.jar"))
-        }
     }
 }
 
@@ -293,7 +260,7 @@ val windowsTryJar = tasks.register<Jar>("windowsTryJar") {
 }
 
 val projectsWhoseClassesAreScanned =
-    listOf(core, project(":desktop"), project(":web"), project(":debugger"), project(":dev"), project(":devtools"))
+    listOf(core, project(":desktop"), project(":web"), project(":debugger"))
 
 tasks.register<Sync>("windowsTryBundle") {
     group = "build"

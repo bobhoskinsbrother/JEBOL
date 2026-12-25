@@ -32,7 +32,7 @@
 
 <p>To connect to an app, start it with a port:</p>
 
-<pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --debug-port 4711 my-app/</pre>
+<pre class="language-bash">java -jar jebol-tools-3.22.5/lib/jebol-dev-3.22.5.jar --debug-port 4711 my-app/</pre>
 
 <p>Give <code>--debug-port</code> before <a href="../start/running.html#switches">jebol's switches</a> and the app. <code>0</code> takes any free port and prints it. Letting go of the app, or closing the editor, leaves it running, and you can connect again.</p>
 
@@ -114,7 +114,7 @@
 <tr><td>Step out</td><td>goes on until this function has returned</td></tr>
 </table>
 
-<p>JEBOL's own functions are not stepped into. Pausing waits for a function of JEBOL's to return, so a script in <code>wait 60</code> stops when the wait is over.</p>
+<p>JEBOL's own functions are not stepped into. A script that is in <code>wait</code>, as an app with a window nearly always is, pauses where it waits. In any other function of JEBOL's it pauses when the function returns.</p>
 
 <h2 id="trace">Tracing</h2>
 

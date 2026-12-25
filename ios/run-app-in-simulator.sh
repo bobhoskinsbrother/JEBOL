@@ -15,7 +15,7 @@ certificates=$3
 web_build=$4
 runner_page=$5
 site_app=$6
-example_app=$7
+packaged_app=${7:-}
 uninstalled_any=false
 for installed in org.jebol.ios.app org.jebol.example.notes; do
     if xcrun simctl get_app_container "$JEBOL_SIMULATOR_DEVICE" "$installed" >/dev/null 2>&1; then
@@ -46,7 +46,9 @@ cp "$runner_page" "$host_site/index.html"
 cp "$site_app/main.reb" "$host_site/main.reb"
 printf '%s' '{"files":[],"entry":"main.reb"}' >"$host_site/app.json"
 export TEST_RUNNER_JEBOL_HOST_SITE=$host_site
-xcrun simctl install "$JEBOL_SIMULATOR_DEVICE" "$example_app"
+if [ -n "$packaged_app" ]; then
+    xcrun simctl install "$JEBOL_SIMULATOR_DEVICE" "$packaged_app"
+fi
 script_log_ports=$JEBOL_SIMULATOR_ROOT/script-log-port
 rm -f "$script_log_ports"
 mkfifo "$script_log_ports"
@@ -71,6 +73,13 @@ if [ -n "${JEBOL_ONLY_TESTING:-}" ]; then
     IFS=: read -r -a named <<<"$JEBOL_ONLY_TESTING"
     for test in "${named[@]}"; do only_these+=("-only-testing:${test//.//}"); done
 fi
+choice_of_packaged_app_tests=-skip-testing
+if [ -n "$packaged_app" ]; then
+    choice_of_packaged_app_tests=-only-testing
+fi
+for test in $(sed -nE 's/^ *func (testTheExampleApp[A-Za-z]*)\(.*/\1/p' "$here/app/UITests/JebolAppUITests.swift"); do
+    only_these+=("$choice_of_packaged_app_tests:JebolUITests/JebolAppUITests/$test")
+done
 end_run_that_starts_no_test() {
     local tests_process=$1 process
     sleep 600

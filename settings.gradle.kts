@@ -35,7 +35,7 @@ if (onAMacWithXcode) {
     includeBuild("ios")
 }
 
-include("desktop", "web", "debugger", "dev", "devtools", "devtools-app", "test-targets", "publishing")
+include("desktop", "web", "debugger", "test-targets", "publishing")
 
 include("extensions:sqlite", "extensions:postgres", "extensions:vault")
 

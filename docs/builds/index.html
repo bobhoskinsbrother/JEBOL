@@ -28,12 +28,6 @@ java --enable-native-access=ALL-UNNAMED -jar build/libs/jebol-full-3.22.5.jar sc
 
 <p>Each starts on its own and has no dependencies. Either can be <a href="../java/embedding.html">embedded</a> in a Java program. Use <code>jebol-full</code> if you are not sure.</p>
 
-<p>The build also makes <code>build/libs/jebol-dev-3.22.5.jar</code>, which <a href="../apps/reloading.html">reloads an app as you write it</a> and <a href="../debugging/index.html">debugs it</a>. It needs <code>jebol-full</code> beside it.</p>
-
-<p><code>./gradlew devtoolsJar</code> makes <code>build/libs/jebol-devtools-3.22.5.jar</code>, 35 MB, which <a href="../apps/starting.html">starts, runs and packages an app</a> on its own. It carries every platform's runtime that the machine it is built on can make: Android's needs the Android SDK, and iOS's a Mac with Xcode.</p>
-
-<p><code>./gradlew devtoolsAppJar</code> makes <code>build/libs/jebol-devtools-app-3.22.5.jar</code>, <a href="../apps/window.html">a window for the dev tools</a>. It needs <code>jebol-devtools</code> beside it.</p>
-
 <h2 id="full">What jebol-full adds</h2>
 
 <ul>
@@ -96,9 +90,27 @@ serve-http [
 <h2 id="distribution">A folder or a zip with a launcher</h2>
 
 <pre class="language-bash">./gradlew installDist      # build/install/jebol/, with bin/jebol and bin/jebol.bat
-./gradlew distZip          # build/distributions/jebol-3.22.5.zip, the same folder zipped, with jebol-devtools and its window in lib</pre>
+./gradlew distZip          # build/distributions/jebol-3.22.5.zip, the same folder zipped</pre>
 
 <p>The launcher starts <code>jebol-full</code>. Both jars are in <code>lib</code>, and ten extensions in <code>extensions</code>: move the folder of one you want into <code>lib</code>. sqlite and postgres are left out, because they come with libraries from outside JEBOL. This guide and the licence are there too.</p>
+
+<h2 id="tools">The same with the tools</h2>
+
+<p>The tools for writing apps are a build of their own, in <code>tools/</code>, which uses what JEBOL's build publishes:</p>
+
+<pre class="language-bash">./gradlew publishJebol             # what the tools need of JEBOL, into build/jebol-repo
+./gradlew -p tools installDist     # tools/build/install/jebol-tools/
+./gradlew -p tools distZip         # tools/build/distributions/jebol-tools-3.22.5.zip, the same folder zipped</pre>
+
+<p>It has everything in JEBOL's own zip, and these:</p>
+
+<table>
+<tr><th>In the zip</th><th>What it does</th></tr>
+<tr><td><code>lib/jebol-dev-3.22.5.jar</code></td><td><a href="../apps/reloading.html">reloads an app as you write it</a> and <a href="../debugging/index.html">debugs it</a>. It needs <code>jebol-full</code> beside it</td></tr>
+<tr><td><code>lib/jebol-devtools-3.22.5.jar</code>, 35 MB</td><td><a href="../apps/starting.html">starts, runs and packages an app</a> on its own. It carries every platform's runtime that the machine it is built on can make: Android's needs the Android SDK, and iOS's a Mac with Xcode</td></tr>
+<tr><td><code>lib/jebol-devtools-app-3.22.5.jar</code></td><td><a href="../apps/window.html">a window for the dev tools</a>. It needs <code>jebol-devtools</code> beside it</td></tr>
+<tr><td><code>editors</code></td><td>what <a href="../debugging/intellij.html">IntelliJ</a> and <a href="../debugging/vscode.html">VS Code</a> need to debug REBOL, and its colours</td></tr>
+</table>
 
 <h2 id="platforms">What each platform carries</h2>
 

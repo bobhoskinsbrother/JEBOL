@@ -55,7 +55,7 @@ on ART in shards, and archives the results into
 </tr>
 <tr>
 <td>An app of one's own</td>
-<td><code>examples/an-app-of-ones-own</code>, packaged by <code>jebol-devtools</code> in the end-to-end suite and installed beside JEBOL's own app; <code>androidPackagingTests</code> runs the plugin's Android packaging tests through the core build, and <code>androidPhoneTests</code> its <code>runApp --android</code> on the first of the end-to-end suite's devices</td>
+<td><code>examples/an-app-of-ones-own</code>, packaged by <code>jebol-devtools</code> and installed beside JEBOL's own app by <code>packagedAppTests -PpackagedApp=its.apk</code>. In the tools' build, <code>:devtools:androidPackagingTests</code> tests the packaging and <code>:devtools:androidPhoneTests -Pphone=&lt;serial&gt;</code> tests <code>run --android</code> on a phone</td>
 </tr>
 <tr>
 <td>Reloading while an app is written</td>
