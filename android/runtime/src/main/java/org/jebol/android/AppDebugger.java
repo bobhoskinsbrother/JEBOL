@@ -2,6 +2,7 @@ package org.jebol.android;
 
 import org.jebol.application.Extension;
 import org.jebol.application.Interpreter;
+import org.jebol.application.ScriptOutcome;
 
 import java.io.IOException;
 import java.util.List;
@@ -11,7 +12,11 @@ public interface AppDebugger extends AutoCloseable {
 
     Extension breakpointWord();
 
-    void watch(Interpreter interpreter);
+    void runBegins(Interpreter interpreter, int start);
+
+    void runPrinted(String text);
+
+    void runEnded(ScriptOutcome outcome);
 
     @Override
     void close();
@@ -28,8 +33,6 @@ public interface AppDebugger extends AutoCloseable {
         List<String> namesOfFolderOnComputer();
 
         Optional<String> readText(String name);
-
-        void startAgain();
 
         void end();
 

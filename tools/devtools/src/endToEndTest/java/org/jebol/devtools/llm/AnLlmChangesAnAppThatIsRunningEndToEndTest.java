@@ -1,7 +1,6 @@
 package org.jebol.devtools.llm;
 
 import org.jebol.debug.dap.Message;
-import org.jebol.devtools.TheDevtoolsJar;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -10,10 +9,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.jebol.devtools.llm.AnLlmsProgram.NEWEST_WITH_HANDSHAKE;
@@ -41,37 +37,22 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
     @TempDir
     Path scratch;
 
-    private TheDevtoolsJar devtools;
-    private Path app;
-    private Process server;
+    private AnAppAnLlmWorksOn app;
     private AnLlmsProgram llm;
 
     @BeforeEach
     void connect() throws Exception {
-        devtools = TheDevtoolsJar.aloneIn(scratch.resolve("jar"));
-        devtools.run(scratch, "new", "notes", "--desktop");
-        app = scratch.resolve("notes");
-        save("main.reb", COUNTING);
-        server = new ProcessBuilder(devtools.commandFor("mcp")).directory(app.toFile())
-                .redirectError(scratch.resolve("server.log").toFile()).start();
-        llm = new AnLlmsProgram(server.getOutputStream(), server.getInputStream());
+        app = AnAppAnLlmWorksOn.madeIn(scratch, "--desktop", COUNTING);
+        llm = app.llm();
     }
 
     @AfterEach
     void disconnect() throws IOException {
-        List<ProcessHandle> started = server.descendants().toList();
-        llm.close();
-        server.onExit().join();
-        llm.assertOnlyMessagesWereWritten();
-        assertThat(started).noneMatch(ProcessHandle::isAlive);
-        assertThat(server.exitValue()).isZero();
-        assertThat(scratch.resolve("server.log")).isEmptyFile();
+        app.close();
     }
 
     private void save(String name, String contents) throws IOException {
-        Path beside = Files.writeString(scratch.resolve("being-saved"), contents);
-        Files.move(beside, app.resolve(name),
-                StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        app.save(name, contents);
     }
 
     private static Message given(String name, Object value) {
@@ -201,7 +182,7 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
         llm.shakeHands(NEWEST_WITH_HANDSHAKE);
 
         assertThat(llm.failureOf("run_app", given("folder", scratch.toString()))).contains("app.reb");
-        assertThat(llm.use("run_app", UNTIL_READY.with("folder", app.toString())))
+        assertThat(llm.use("run_app", UNTIL_READY.with("folder", app.folder().toString())))
                 .contains("Run 1 is going on.");
     }
 }

@@ -64,6 +64,12 @@ public final class LlmsTools implements AutoCloseable {
                         It starts again by itself each time one of its files is saved.""")
                         .taking(Argument.text("folder", "The app's folder, with app.reb in it. This one if left out")
                                 .orLeftOut())
+                        .taking(Argument.oneOf("place", "here, on this computer, which it is if left out; page, in a "
+                                + "browser, for which the answer has the address to open; android, on an attached phone "
+                                + "or an open emulator; or ios, in the open simulator of a Mac",
+                                PlaceOfApp.words()).orLeftOut())
+                        .taking(Argument.text("device", "Which phone or simulator, as adb or simctl names it, "
+                                + "where there is more than one").orLeftOut())
                         .taking(Argument.oneOf("stop_at_errors", "Which errors stop the app where they happen: "
                                 + "those nothing catches, which it is if left out, every one, or none",
                                 "uncaught", "every", "none").orLeftOut())
@@ -138,8 +144,11 @@ public final class LlmsTools implements AutoCloseable {
         synchronized (this) {
             closeApp();
             List<String> command = new ArrayList<>(ourselves);
-            command.addAll(List.of("run", "--debug-port", "0", "--with-editor", folder.toString()));
-            begun = new AppInHand(command, folder);
+            command.addAll(List.of("run", "--debug-port", "0"));
+            PlaceOfApp place = PlaceOfApp.named(given.text("place"));
+            command.addAll(place.chooseWith(given.text("device")));
+            command.add(folder.toString());
+            begun = new AppInHand(command, folder, place);
             app = Optional.of(begun);
             asked = List.copyOf(breakpoints);
         }

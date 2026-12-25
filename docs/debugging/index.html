@@ -65,10 +65,10 @@
 
 <pre class="language-bash">java -jar jebol-devtools.jar run --android --debug-port 4711 my-app</pre>
 
-<p>Wait for the line <code>Debugging at 127.0.0.1:4711.</code>, which is printed when the app on the phone is ready. Everything on this page works as it does for an app on your computer: breakpoints are set in the files of your app's folder, and a save starts the app again on the phone with your breakpoints kept.</p>
+<p>Wait for the line <code>Debugging at 127.0.0.1:4711.</code>, which is printed when the app has been put on the phone. An editor that connects at once can stop the app at its first line. Everything on this page works as it does for an app on your computer: breakpoints are set in the files of your app's folder, and a save starts the app again on the phone with your breakpoints kept.</p>
 
 <ul>
-<li>If the phone is unplugged the editor loses the app, which runs on. Connect again when it is plugged in.</li>
+<li>If the phone is unplugged, the app runs on. The editor stays connected, and debugs the app again when the phone is plugged in.</li>
 <li>Only the debug package has a debugger in it, and it listens only when it was started with <code>--debug-port</code>. Other apps on the phone cannot connect to it. A release package has none.</li>
 </ul>
 

@@ -1,5 +1,6 @@
 package org.jebol.debug.dap;
 
+import org.jebol.application.ScriptOutcome;
 import org.jebol.debug.Answer;
 import org.jebol.debug.Breakpoint;
 import org.jebol.debug.Debugger;
@@ -40,6 +41,10 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     private static final String UNCAUGHT_ERRORS = "uncaught";
     private static final String EVERY_ERROR = "every";
     private static final String NO_CODE_FROM_LINE = "there is no code on this line or below it";
+    static final String FOLLOW_RUN = "followRun";
+    static final String RUN_BEGAN = "runBegan";
+    static final String RUN_ENDED = "runEnded";
+    static final String START = "start";
 
     private final EditorsLine line;
     private final Debugger debugger;
@@ -69,7 +74,11 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     }
 
     public void take(String message) {
-        answer(Message.read(message));
+        take(Message.read(message));
+    }
+
+    void take(Message message) {
+        answer(message);
         if (hasLeft) {
             end();
         }
@@ -225,6 +234,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
             case "pause" -> pause(request);
             case "restart" -> startAgain(request);
             case "checkFiles" -> checkFiles(request);
+            case FOLLOW_RUN -> followRun(request);
             case "disconnect" -> leave(request, asked);
             default -> refuse(request, "JEBOL's debugger has no " + nameCommand(request));
         }
@@ -455,19 +465,47 @@ public final class DapSession implements Debugger.Listener, RunFollower {
         respond(request, describe(copy));
     }
 
+    private void followRun(Message request) {
+        followsRuns = true;
+        respond(request, Message.empty());
+    }
+
     private static Message describe(RunningCopy copy) {
         return Message.empty().with("run", copy.run()).with("ending", copy.ending())
-                .with("problems", copy.problems());
+                .with("problems", copy.problems()).with("isOpen", copy.isOpen());
+    }
+
+    public void tellRunPrinted(String text) {
+        if (followsRuns) {
+            appPrinted(text);
+        }
+    }
+
+    void tellRunBegan(int start) {
+        sendEvent(RUN_BEGAN, Message.empty().with(START, start));
+    }
+
+    public void tellRunEnded(ScriptOutcome outcome) {
+        String how = switch (outcome.conclusion()) {
+            case PRODUCED_VALUE -> "The app has ended.";
+            case QUIT_EARLY -> "The app quit.";
+            case CANCELLED -> "The app was stopped.";
+            case RAISED, TIMED_OUT, HALTED -> "The app stopped at an error.";
+        };
+        if (outcome.errorId().isPresent()) {
+            tellRunPrinted(outcome.display() + "\n");
+        }
+        sendEvent(RUN_ENDED, Message.empty().with("ending", how));
     }
 
     @Override
     public void began(int run) {
-        sendEvent("runBegan", Message.empty().with("run", run));
+        sendEvent(RUN_BEGAN, Message.empty().with("run", run));
     }
 
     @Override
     public void ended(int run, String how) {
-        sendEvent("runEnded", Message.empty().with("run", run).with("ending", how));
+        sendEvent(RUN_ENDED, Message.empty().with("run", run).with("ending", how));
     }
 
     @Override

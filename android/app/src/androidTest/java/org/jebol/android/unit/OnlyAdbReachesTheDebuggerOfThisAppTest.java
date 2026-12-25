@@ -42,11 +42,6 @@ class OnlyAdbReachesTheDebuggerOfThisAppTest {
             }
 
             @Override
-            public void startAgain() {
-                said.add("started again");
-            }
-
-            @Override
             public void end() {
                 said.add("ended");
             }

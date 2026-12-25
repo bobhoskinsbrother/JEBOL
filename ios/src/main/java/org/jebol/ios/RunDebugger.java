@@ -69,7 +69,14 @@ final class RunDebugger implements EditorsMessages {
         while (!isSetUp && !NativeBridge.shouldStop()) {
             awaitNext();
         }
-        return interpreter.runScript(source, TOP_OF_FILES + entry);
+        ScriptOutcome outcome = interpreter.runScript(source, TOP_OF_FILES + entry);
+        session.tellRunEnded(outcome);
+        return outcome;
+    }
+
+    void print(String text) {
+        session.tellRunPrinted(text);
+        NativeBridge.print(text);
     }
 
     @Override

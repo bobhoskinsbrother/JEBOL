@@ -2,10 +2,8 @@ package org.jebol.debug.dap;
 
 import org.jebol.domain.value.Lists;
 
-import java.io.IOException;
 import java.util.Optional;
 import java.util.function.Function;
-import java.util.function.UnaryOperator;
 
 public final class EditorsNames {
 
@@ -20,21 +18,6 @@ public final class EditorsNames {
 
     static EditorsNames unchanged() {
         return new EditorsNames("", path -> Optional.empty());
-    }
-
-    public void passOnRequests(MessageStream editor, MessageStream app) throws IOException {
-        passOn(editor, app, this::useAppNames);
-    }
-
-    public void passOnAnswers(MessageStream app, MessageStream editor) throws IOException {
-        passOn(app, editor, this::useEditorNames);
-    }
-
-    private static void passOn(MessageStream from, MessageStream to, UnaryOperator<Message> rename)
-            throws IOException {
-        for (Optional<Message> next = from.read(); next.isPresent(); next = from.read()) {
-            to.send(rename.apply(next.get()).write());
-        }
     }
 
     Message useAppNames(Message request) {

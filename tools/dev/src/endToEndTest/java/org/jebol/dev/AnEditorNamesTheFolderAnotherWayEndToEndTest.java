@@ -2,6 +2,7 @@ package org.jebol.dev;
 
 import org.jebol.debug.Debugger;
 import org.jebol.debug.dap.AnEditor;
+import org.jebol.debug.dap.EditorOnComputer;
 import org.jebol.debug.dap.EditorsNames;
 import org.jebol.debug.dap.OneEditorAtATime;
 import org.jebol.debug.dap.RunElsewhere;
@@ -147,44 +148,47 @@ class AnEditorNamesTheFolderAnotherWayEndToEndTest {
     }
 
     @Test
-    @DisplayName("so is an app on a phone, whose debugger is reached through a port passed on here, and its end closes the editor's connection")
+    @DisplayName("so is an app on a phone, whose debugger is reached through a port carried here")
     void isDebuggedOnAPhone() throws Exception {
         FilesOnThisMachine files = new FilesOnThisMachine(url -> Optional.empty());
         BlockingQueue<String> askedOfPhone = new LinkedBlockingQueue<>();
-        OneEditorAtATime onPhone = new OneEditorAtATime(new Debugger(new NotedFiles(files, askedOfPhone)),
-                new NotedFiles(files, askedOfPhone), new NothingToStart(), said::add);
-        try (DebugPort phone = DebugPort.open(0, onPhone, said::add);
-             DebugRelay relay = DebugRelay.open(0, names, said::add)) {
-            relay.passTo(portIn(phone.address()));
-            try (Socket connection = new Socket(InetAddress.getLoopbackAddress(), relay.port())) {
-                AnEditor editor = connect(connection);
-                editor.initialize();
-                editor.attach();
+        NotedFiles onPhone = new NotedFiles(files, askedOfPhone);
+        Debugger breakpoints = new Debugger(files);
+        RunElsewhere run = new RunElsewhere(breakpoints, names);
+        OneEditorAtATime editors =
+                new OneEditorAtATime(breakpoints, files, run, new NothingToStart(), said::add);
+        PhonesDebugger phone = new PhonesDebugger(run, List.of(folder.toString()), said::add);
+        try (ServerSocket listening = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+             EditorOnComputer computer = new EditorOnComputer(new Debugger(onPhone), onPhone, () -> { }, said::add);
+             DebugPort port = DebugPort.open(0, editors, said::add);
+             Socket connection = new Socket(InetAddress.getLoopbackAddress(), portIn(port.address()))) {
+            AnEditor editor = connect(connection);
+            editor.initialize();
+            editor.attach();
+            assertThat(editor.setBreakpoints(asTheEditorNamesIt, 2)).isEqualTo("2");
+            editor.ask("configurationDone");
 
-                assertThat(editor.setBreakpoints(asTheEditorNamesIt, 2)).isEqualTo("2");
+            phone.connect(listening.getLocalPort());
+            computer.accept(new SocketLine(listening.accept()));
 
-                assertThat(askedOfPhone.take()).isEqualTo(folder.resolve("main.reb").toString());
-                editor.leave(false);
-                editor.awaitConnectionEnded();
-            }
+            assertThat(askedOfPhone.take()).isEqualTo(folder.resolve("main.reb").toString());
+            phone.close();
         }
         assertThat(said).isEmpty();
     }
 
     @Test
-    @DisplayName("an app that cannot be reached closes the editor's connection and is said")
+    @DisplayName("an app on a phone that cannot be reached is said")
     void saysTheAppCannotBeReached() throws Exception {
         int closed;
         try (ServerSocket taken = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             closed = taken.getLocalPort();
         }
-        try (DebugRelay relay = DebugRelay.open(0, names, said::add)) {
-            relay.passTo(closed);
-            try (Socket connection = new Socket(InetAddress.getLoopbackAddress(), relay.port())) {
-                assertThat(connection.getInputStream().read()).isEqualTo(-1);
-            }
-            assertThat(said.take()).startsWith("The app cannot be reached for an editor: ");
-        }
+        RunElsewhere run = new RunElsewhere(new Debugger(new FilesOnThisMachine(url -> Optional.empty())), names);
+
+        new PhonesDebugger(run, List.of(), said::add).connect(closed);
+
+        assertThat(said.take()).startsWith("The app cannot be reached for an editor: ");
     }
 
     @Test

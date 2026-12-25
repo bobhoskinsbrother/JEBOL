@@ -18,6 +18,7 @@ import org.jebol.adapter.android.LogcatOutput;
 import org.jebol.android.runtime.R;
 import org.jebol.application.Interpreter;
 import org.jebol.application.ScriptOutcome;
+import org.jebol.domain.host.OutputPort;
 
 import java.io.File;
 import java.io.IOException;
@@ -90,12 +91,6 @@ public final class JebolActivity extends Activity {
             setIntent(intent);
             debugger.listenAsAskedBy(intent);
             restartInPlace(intent);
-        }
-    }
-
-    void startAgain() {
-        if (!isDestroyed()) {
-            restartInPlace(getIntent());
         }
     }
 
@@ -202,7 +197,7 @@ public final class JebolActivity extends Activity {
         if (hasFinished) {
             return;
         }
-        LogcatOutput output = LogcatOutput.toLogcat();
+        OutputPort output = debugger.addComputerTo(LogcatOutput.toLogcat());
         AppSession opened = AppSession.open(view, app.asFiles(), output,
                 wanted -> runOnUiThread(() -> takeBack(wanted)), () -> inFront, rootsGivenBy(given),
                 Optional.of(requests), debugger.addWordTo(AppSession.appBounds()));
@@ -214,11 +209,12 @@ public final class JebolActivity extends Activity {
         resumeAt.ifPresent(opened::resumeAt);
         try (Interpreter interpreter = opened.interpreter()) {
             interpreter.declareApp(app.declared());
-            debugger.watch(interpreter);
+            debugger.runBegins(interpreter, given);
             ScriptOutcome outcome = script.isPresent()
                     ? interpreter.run(source.get())
                     : interpreter.runScript(source.get(), ENTRYS_FOLDER + app.entry());
             output.flush();
+            debugger.runEnded(outcome);
             switch (outcome.conclusion()) {
                 case QUIT_EARLY -> runOnUiThread(this::finish);
                 case PRODUCED_VALUE, CANCELLED -> {

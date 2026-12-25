@@ -10,7 +10,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,7 +25,7 @@ final class EditorsPages {
 
     private final RunElsewhere run;
     private final List<String> namesOfFolder;
-    private final Set<String> given = ConcurrentHashMap.newKeySet();
+    private final Map<String, Integer> startWhenGiven = new ConcurrentHashMap<>();
     private final Map<String, OpenPage> open = new ConcurrentHashMap<>();
 
     EditorsPages(RunElsewhere run, List<String> namesOfFolder) {
@@ -48,22 +47,23 @@ final class EditorsPages {
 
     String identifyNextPage() {
         String page = UUID.randomUUID().toString();
-        given.add(page);
+        startWhenGiven.put(page, run.newestStart());
         return page;
     }
 
     boolean awaits(String page) {
-        return given.contains(page);
+        return startWhenGiven.containsKey(page);
     }
 
     void tell(String page, OutputStream stream) throws IOException, InterruptedException {
-        if (!given.remove(page)) {
+        Integer start = startWhenGiven.remove(page);
+        if (start == null) {
             return;
         }
         OpenPage opened = new OpenPage();
         open.put(page, opened);
         try {
-            run.opened(opened);
+            run.opened(opened, start);
             opened.waiting.add(BEGIN);
             for (String next = opened.waiting.take(); !next.equals(GONE); next = opened.waiting.take()) {
                 stream.write(next.getBytes(StandardCharsets.UTF_8));

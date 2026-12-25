@@ -101,7 +101,9 @@ final class WorkerSession implements PageViewer {
         while (true) {
             String source = awaitScript().await();
             hearHandedFiring();
-            say("finished", interpreter.display(run(source)));
+            ScriptOutcome outcome = run(source);
+            debugger.ifPresent(watching -> watching.tellEnded(outcome));
+            say("finished", interpreter.display(outcome));
         }
     }
 
@@ -244,6 +246,7 @@ final class WorkerSession implements PageViewer {
     }
 
     private void relayPrinted(String text) {
+        debugger.ifPresent(watching -> watching.tellPrinted(text));
         postToPage("{" + field("type", "printed") + "," + field("text", text) + ","
                 + field("stream", console.printsToErrors() ? "error" : "output") + "}");
     }

@@ -38,7 +38,7 @@
 
 <table>
 <tr><th>Tool</th><th>What it does</th></tr>
-<tr><td><code>run_app</code></td><td>Starts the app in its window, and starts it again each time a file is saved.</td></tr>
+<tr><td><code>run_app</code></td><td>Starts the app here, on a page, on an Android phone or in the iOS simulator, and starts it again each time a file is saved.</td></tr>
 <tr><td><code>check_app</code></td><td>Says what the last save did: whether the files load, what was printed, where the app stopped or how it ended.</td></tr>
 <tr><td><code>stop_app</code></td><td>Ends the app.</td></tr>
 <tr><td><code>set_breakpoint</code></td><td>Stops the app at a line, always or only when some code is true. It can print a message there and go on instead.</td></tr>
@@ -56,8 +56,22 @@
 <li>An error that nothing catches stops the app where it happens, with its values still there to look at.</li>
 <li>Breakpoints are kept when the app starts again.</li>
 <li>Code that does not end is stopped after 10 seconds, unless the LLM asks for longer. In a session of its own, that ends the session, and the words defined in it are gone.</li>
-<li>The app runs on this computer. What it prints goes to the LLM, and there is nothing for it to read from a terminal.</li>
+<li>What the app prints goes to the LLM. An app run on this computer has nothing to read from a terminal.</li>
 </ul>
+
+<h2 id="places">Where the app runs</h2>
+
+<p>Ask for the place you want, such as "run it on my phone". The other tools work the same in each.</p>
+
+<table>
+<tr><th>Place</th><th>What you need</th></tr>
+<tr><td><code>here</code></td><td>Nothing. The app opens in its window.</td></tr>
+<tr><td><code>page</code></td><td>A browser. The LLM gives you the address and you open it. Leave the page open: each saved change shows in it.</td></tr>
+<tr><td><code>android</code></td><td>An attached phone or an open emulator, and the Android SDK. See <a href="../apps/reloading.html#phone">On an Android phone</a>.</td></tr>
+<tr><td><code>ios</code></td><td>A Mac with Xcode, and a simulator that is open. See <a href="../apps/reloading.html#ios">In the iOS simulator</a>.</td></tr>
+</table>
+
+<p>If more than one phone or simulator is there, the LLM is told their names and has to choose one.</p>
 
 <h2 id="editors">In your editor</h2>
 

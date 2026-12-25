@@ -63,7 +63,7 @@ on ART in shards, and archives the results into
 </tr>
 <tr>
 <td>Debugging an app</td>
-<td>In a debug build alone (decision <a href="../decisions/apps.html#decision-103">103</a>): <code>android/debugging</code> holds <code>DebuggerOnPhone</code>, which listens on a named local socket for <code>adb</code> and carries the core's debugger from <code>debugger/</code>. The runtime knows it by the interface <code>AppDebugger</code>, and <code>DevDebugger</code> finds it through <code>ServiceLoader</code>, so a release build has none. <code>AppInUse</code> keeps the text a breakpoint is placed in the text that runs</td>
+<td>In a debug build alone (decision <a href="../decisions/apps.html#decision-103">103</a>): <code>android/debugging</code> holds <code>DebuggerOnPhone</code>, which listens on a named local socket for <code>adb</code> and carries the core's debugger from <code>debugger/</code>. <code>jebol-dev</code>'s <code>PhonesDebugger</code> is what connects to it, each time the app's log says that it listens. The runtime knows it by the interface <code>AppDebugger</code>, and <code>DevDebugger</code> finds it through <code>ServiceLoader</code>, so a release build has none. <code>AppInUse</code> keeps the text a breakpoint is placed in the text that runs</td>
 </tr>
 <tr>
 <td>The device suites</td>

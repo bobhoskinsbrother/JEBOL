@@ -304,6 +304,17 @@ rule AnEditorIsToldWhichRunHasTheFiles {
     ensures: session.follows_runs = true
 }
 
+-- An app on a page or a phone takes a while to start, and another file can be saved
+-- meanwhile. The run that then begins has the files from before that save, so it is
+-- not the one with the files, and the editor is told of the next. The answer says
+-- too whether the app is open at all: nothing here opens a page.
+rule ARunOvertakenByASaveIsNotTheOneWithTheFiles {
+    when: RunBegan(run, start)
+    requires: start < the_newest_start()
+
+    ensures: not is_counted(run)
+}
+
 rule AnEditorThatFollowsRunsIsToldOfEach {
     when: RunBeganOrEnded(run)
 
@@ -398,15 +409,31 @@ rule ThePortIsForOneEditorOnThisMachine {
 -- the USB cable to the app. Only a debug build has a debugger in it, and it listens
 -- only when it was started from here with a port asked for. What it listens on has no
 -- address on any network, and another app on the phone that connects to it is turned
--- away.
+-- away. The dev tools here hold the one connection there is, for whichever editor
+-- comes, and make it again when the phone was lost, so a new one takes the place of
+-- the last.
 rule AnotherAppOnThePhoneIsNotAnEditor {
-    when: ConnectionMadeOnPhone(user_of_other_end, is_another_connected)
+    when: ConnectionMadeOnPhone(user_of_other_end)
 
     ensures:
-        if user_of_other_end in the_users_adb_runs_as and not is_another_connected:
-            Session.created(transport: port, status: connected, is_evaluating: false)
+        if user_of_other_end in the_users_adb_runs_as:
+            ConnectionBeforeClosed()
+            ConnectionKept(user_of_other_end)
         else:
             ConnectionRefused(user_of_other_end)
+}
+
+-- An app on a phone takes its breakpoints as a page does, before its script starts.
+-- It waits for the connection from here that brings them, though not for long: the
+-- computer may have gone.
+rule AnAppOnAPhoneStartsWithTheEditorsBreakpoints {
+    when: AppStartedOnPhone(session)
+
+    ensures: ScriptWaitsForConnection(at_most: 5.seconds)
+    ensures:
+        if session.status = ready:
+            BreakpointsGivenToPhone(session)
+        ScriptStartedOnPhone()
 }
 
 -- A page in a browser can send a request to a port on this machine. What it sends
@@ -437,7 +464,7 @@ surface TheEditor {
         QuestionAskedOfRun(session)
         StartedByEditor()
         ConnectionMade(origin, is_another_connected)
-        ConnectionMadeOnPhone(user_of_other_end, is_another_connected)
+        ConnectionMadeOnPhone(user_of_other_end)
         MessageReceived(session, message)
 
     exposes:
@@ -451,8 +478,10 @@ surface TheDebuggedApp {
     provides:
         ScriptPrinted(session, text)
         ScriptEnded(session, status)
+        RunBegan(run, start)
         RunBeganOrEnded(run)
         ScriptWaits(run, is_endless)
+        AppStartedOnPhone(session)
         ValueShown(session, item)
         PlaceShown(session, file)
 }

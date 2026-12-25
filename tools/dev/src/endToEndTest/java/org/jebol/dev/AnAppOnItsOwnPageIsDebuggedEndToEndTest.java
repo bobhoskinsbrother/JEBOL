@@ -205,6 +205,38 @@ class AnAppOnItsOwnPageIsDebuggedEndToEndTest {
     }
 
     @Test
+    @DisplayName("whoever has just saved a file is told which run has it, what that run printed on its page and how it ended")
+    void saysWhichRunHasTheFiles() throws Exception {
+        save("main.reb", "Rebol []\nprint {first}\n");
+        startServing();
+        AnEditor editor = attach();
+        assertThat(editor.checkFiles()).isEqualTo("run 1, not open");
+        editor.ask("configurationDone");
+
+        try (AnOperatorAtThePage operator = openPage()) {
+            assertThat(editor.awaitRunBegan()).isEqualTo(1);
+            assertThat(editor.awaitRunEnded()).isEqualTo("The app has ended.");
+            assertThat(editor.takePrinted()).isEqualTo("first\n");
+            operator.waitUntilOutputContains("first");
+
+            save("main.reb", "Rebol []\nprint {second}\nwait none\n");
+            assertThat(editor.checkFiles()).isEqualTo("run 2");
+            assertThat(editor.awaitRunBegan()).isEqualTo(2);
+            editor.awaitRunWaits();
+            assertThat(editor.takePrinted()).isEqualTo("second\n");
+
+            save("main.reb", "Rebol []\nprint [\n");
+            assertThat(editor.checkFiles()).startsWith("run 2\nmain.reb does not load:\n");
+
+            save("main.reb", "Rebol []\nprint {third}\n1 / 0\n");
+            assertThat(editor.checkFiles()).isEqualTo("run 3");
+            assertThat(editor.awaitRunBegan()).isEqualTo(3);
+            assertThat(editor.awaitRunEnded()).isEqualTo("The app stopped at an error.");
+            assertThat(editor.takePrinted()).startsWith("third\n** math error:");
+        }
+    }
+
+    @Test
     @DisplayName("a page that is held goes on when the command that served it is stopped")
     void goesOnWithoutTheCommand() throws Exception {
         String main = save("main.reb", "Rebol []\ncount: 1\nprint [{count} count]\n");

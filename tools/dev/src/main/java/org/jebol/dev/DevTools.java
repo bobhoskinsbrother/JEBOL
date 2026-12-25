@@ -79,13 +79,15 @@ public final class DevTools {
 
     private static void servePage(DevCommand command, Consumer<String> say) throws IOException {
         if (command.debugPort().isEmpty()) {
-            servePage(command, startServer(command), say);
+            DevServer server = startServer(command);
+            servePage(command, server, server::startPagesAgain, say);
             return;
         }
         DebuggedElsewhere debugged = DebuggedElsewhere.open(command);
         DevServer server = startServer(command, Optional.of(debugged.pages(command)));
-        servePage(command, server, say);
-        debugged.openPort(command, server::startPagesAgain, say);
+        Runnable startAgain = debugged.countStart(server::startPagesAgain);
+        ChangedScripts scripts = servePage(command, server, startAgain, say);
+        debugged.openPort(command, new AppElsewhere(debugged.run(), server, scripts, startAgain), say);
     }
 
     private record DebuggedElsewhere(FilesOnThisMachine files, Debugger breakpoints, RunElsewhere run) {
@@ -100,9 +102,15 @@ public final class DevTools {
             return new EditorsPages(run, command.namesOfFolder());
         }
 
-        private DebugPort openPort(DevCommand command, Runnable startAgain, Consumer<String> say) throws IOException {
-            OneEditorAtATime editors =
-                    new OneEditorAtATime(breakpoints, files, run, new AppElsewhere(startAgain), say);
+        private Runnable countStart(Runnable startAgain) {
+            return () -> {
+                run.willStartAgain();
+                startAgain.run();
+            };
+        }
+
+        private DebugPort openPort(DevCommand command, AppElsewhere app, Consumer<String> say) throws IOException {
+            OneEditorAtATime editors = new OneEditorAtATime(breakpoints, files, run, app, say);
             DebugPort open = openDebugPort(command.debugPort().orElseThrow(), editors, say);
             say.accept("Debugging at " + open.address() + ".");
             return open;
@@ -136,7 +144,14 @@ public final class DevTools {
         }
     }
 
-    private record AppElsewhere(Runnable restart) implements OneEditorAtATime.RunningApp {
+    private record AppElsewhere(RunElsewhere run, DevServer server, ChangedScripts scripts, Runnable restart)
+            implements OneEditorAtATime.RunningApp {
+
+        @Override
+        public RunningCopy checkFiles(RunFollower follower) {
+            server.lookForChanges();
+            return run.describeRun(follower, scripts.listProblems());
+        }
 
         @Override
         public void startAgain() {
@@ -157,13 +172,15 @@ public final class DevTools {
         }
     }
 
-    private static void servePage(DevCommand command, DevServer server, Consumer<String> say) {
+    private static ChangedScripts servePage(DevCommand command, DevServer server, Runnable startAgain,
+                                            Consumer<String> say) {
         ChangedScripts scripts = new ChangedScripts(problemsIn(server), say, problem -> {
             say.accept(problem);
             server.showProblem(problem);
-        }, server::startPagesAgain);
+        }, startAgain);
         reloadOnChange(server, scripts, "make the site again for the page to have what it declares.", say);
         announce(command, server.address(), say);
+        return scripts;
     }
 
     private static void runOnPhone(DevCommand command, Path made, Consumer<String> say) throws IOException {
@@ -172,30 +189,25 @@ public final class DevTools {
         String identity = readIdentity(command);
         try (DevServer server = startServer(command); AppOnPhone app = new AppOnPhone(adb, phone, identity)) {
             Runtime.getRuntime().addShutdownHook(new Thread(app::close));
+            Optional<DebuggedElsewhere> debugged = command.debugPort().map(port -> DebuggedElsewhere.open(command));
+            Runnable restart = () -> sayIfRefused(app::startAgain, say);
+            Runnable startAgain = debugged.map(followed -> followed.countStart(restart)).orElse(restart);
             ChangedScripts scripts = new ChangedScripts(problemsIn(server), say, problem -> {
                 say.accept(problem);
                 app.showProblem(problem);
-            }, () -> sayIfRefused(app::startAgain, say));
+            }, startAgain);
             reloadOnChange(server, scripts, "start this again for the phone to have what it declares.", say);
             say.accept("Putting the app on " + app.describe() + ".");
             app.install(made);
             server.allowPhonesPort(app.carryPort(server.port()));
-            if (command.debugPort().isPresent()) {
-                openRelay(command, say, app);
+            if (debugged.isPresent()) {
+                RunElsewhere run = debugged.get().run();
+                app.carryDebugger(new PhonesDebugger(run, command.namesOfFolder(), say));
+                debugged.get().openPort(command, new AppElsewhere(run, server, scripts, startAgain), say);
             }
             announce(command, server.address(), say);
             app.open();
             app.runUntilClosed(say);
-        }
-    }
-
-    private static void openRelay(DevCommand command, Consumer<String> say, AppOnPhone app) throws IOException {
-        int wanted = command.debugPort().orElseThrow();
-        try {
-            DebugRelay relay = DebugRelay.open(wanted, nameFilesFor(command), say);
-            relay.passTo(app.carryDebugger(relay.port(), command.namesOfFolder()));
-        } catch (BindException taken) {
-            throw new IllegalArgumentException("port " + wanted + " is taken", taken);
         }
     }
 
@@ -215,16 +227,19 @@ public final class DevTools {
             try (AppInSimulator app = new AppInSimulator(
                     simctl, simulator, identity, server::startPagesAgain, server::closeDebuggedPages)) {
                 Runtime.getRuntime().addShutdownHook(new Thread(app::close));
+                Runnable restart = () -> sayIfRefused(app::startAgain, say);
+                Runnable startAgain = debugged.map(followed -> followed.countStart(restart)).orElse(restart);
                 ChangedScripts scripts = new ChangedScripts(problemsIn(server), say, problem -> {
                     say.accept(problem);
                     server.showProblem(problem);
-                }, () -> sayIfRefused(app::startAgain, say));
+                }, startAgain);
                 reloadOnChange(server, scripts, "start this again for the app to have what it declares.", say);
                 say.accept("Putting the app in " + app.describe() + ".");
                 app.install(made);
                 announce(command, server.address(), say);
                 if (debugged.isPresent()) {
-                    debugged.get().openPort(command, () -> sayIfRefused(app::startAgain, say), say);
+                    debugged.get().openPort(command,
+                            new AppElsewhere(debugged.get().run(), server, scripts, startAgain), say);
                 }
                 app.runUntilClosed(say);
             }

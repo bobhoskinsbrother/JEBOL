@@ -313,8 +313,12 @@ on.</p>
 <p><strong>An editor may know the app's folder by another name,</strong> through a link, or <code>/var/tmp</code>
 where macOS has <code>/private/var/tmp</code>. Only this machine can tell that two names are one
 folder, so it is settled here: <code>EditorsNames</code> gives the app the name it knows and the
-editor its own. For a phone that needs the messages to pass through <code>jebol-dev.jar</code>, so
-the editor's port is one of its own (<code>DebugRelay</code>) and not adb's.</p>
+editor its own.</p>
+
+<p><strong>A phone is debugged as a page is,</strong> with <code>RunElsewhere</code> answering the editor here. One
+connection to the app, over adb, stays while the app starts again and again
+(<code>LineToApp</code> here, <code>EditorOnComputer</code> there). An app that starts waits up to 5 seconds
+for that connection, so a breakpoint on its first line stops it.</p>
 
 <p><strong>A published site carries the debugger and nothing turns it on.</strong> It adds 592 KB to the
 program, 175 KB of what a visitor downloads, which is 2.6 per cent. Leaving it out would
@@ -400,6 +404,14 @@ before the system has reported the change. So the debugger's port takes a reques
 JEBOL's own, <code>checkFiles</code>, which looks at the files then and says which run has them,
 and events say when each run begins and ends. The server waits for that run. Nothing
 printed or stopped at before the save can pass for what happened after it.</p>
+
+<p>An app on a page or a phone takes a moment to start, and a second save can come in
+that time. So each start has a number, which a page is given with its files and a phone
+is given when it is told to start. A run whose number is not the newest is not counted.</p>
+
+<p><strong>The LLM says where the app runs:</strong> on this computer, on a page, on an Android phone or
+in the iOS simulator. No browser is opened for a page. The LLM is given the address,
+because the user may want it in a window they have open already.</p>
 
 <p><strong>An app is run for its editor alone,</strong> with <code>--with-editor</code>. It begins when the
 breakpoints are set, prints to the editor, and ends when the editor goes, so nothing is
