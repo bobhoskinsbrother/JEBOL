@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -16,10 +17,11 @@ import java.util.stream.Stream;
 
 record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, Optional<Path> androidPackage,
                   Optional<Path> simulatorApp, Optional<String> device, Optional<Integer> debugPort,
-                  JebolCommandLine forJebol) {
+                  boolean runsWithEditor, JebolCommandLine forJebol) {
 
     static final String STARTED_BY_EDITOR = "--debug";
     static final String DEBUG_PORT_SWITCH = "--debug-port";
+    static final String WITH_EDITOR_SWITCH = "--with-editor";
     static final String PORT_SWITCH = "--port";
     static final String SERVE_SWITCH = "--serve";
     static final String SITE_SWITCH = "--site";
@@ -28,7 +30,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     static final String DEVICE_SWITCH = "--device";
     static final String USAGE = """
             usage: java -jar jebol-dev.jar [--port number] [--serve] [jebol's switches] script-or-folder [arguments]
-                   java -jar jebol-dev.jar --debug-port number [jebol's switches] script-or-folder [arguments]
+                   java -jar jebol-dev.jar --debug-port number [--with-editor] [jebol's switches] script-or-folder [arguments]
                    java -jar jebol-dev.jar [--port number] [--debug-port number] --site site-folder app-folder
                    java -jar jebol-dev.jar [--port number] [--debug-port number] --android app.apk [--device serial] app-folder
                    java -jar jebol-dev.jar [--port number] [--debug-port number] --ios app.app [--device name] app-folder
@@ -36,6 +38,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
               --port number        serve on this port, where any free one is used
               --serve              only serve, and run nothing here
               --debug-port number  let an editor on this machine debug the app through this port, 0 for any free one
+              --with-editor        run the app for the editor that connects: it starts then, prints there, and ends with it
               --debug              what an editor starts to debug an app it names itself
               --screen=window|web  one of jebol's: show the app in a window, or on a page in a browser
               --site site-folder   run the app in the browser itself, on the site the build tools made for it
@@ -45,6 +48,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
 
     private static final Set<String> PLACES_ELSEWHERE = Set.of(SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH);
     private static final Set<String> PLACES_WITH_DEVICES = Set.of(ANDROID_SWITCH, IOS_SWITCH);
+    private static final Set<String> SWITCHES_ALONE = Set.of(SERVE_SWITCH, WITH_EDITOR_SWITCH);
     private static final Set<String> SWITCHES_WITH_VALUE =
             Set.of(PORT_SWITCH, SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH, DEVICE_SWITCH, DEBUG_PORT_SWITCH);
     private static final String INFORMATION = "Info.plist";
@@ -54,11 +58,11 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
 
     static DevCommand readFrom(List<String> arguments) {
         Map<String, String> given = new HashMap<>();
-        boolean servesAlone = false;
+        Set<String> alone = new HashSet<>();
         int at = 0;
         while (at < arguments.size()) {
-            if (arguments.get(at).equals(SERVE_SWITCH)) {
-                servesAlone = true;
+            if (SWITCHES_ALONE.contains(arguments.get(at))) {
+                alone.add(arguments.get(at));
                 at++;
             } else if (SWITCHES_WITH_VALUE.contains(arguments.get(at)) && at + 1 < arguments.size()) {
                 given.put(arguments.get(at), arguments.get(at + 1));
@@ -68,7 +72,10 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
             }
         }
         JebolCommandLine forJebol = new JebolCommandLine(arguments.subList(at, arguments.size()));
-        if (!forJebol.runsAnApp() || isContradictory(given.keySet(), servesAlone, forJebol)) {
+        boolean servesAlone = alone.contains(SERVE_SWITCH);
+        boolean runsWithEditor = alone.contains(WITH_EDITOR_SWITCH);
+        if (!forJebol.runsAnApp() || isContradictory(given.keySet(), servesAlone, forJebol)
+                || (runsWithEditor && !isDebuggedHere(given.keySet()))) {
             throw new IllegalArgumentException(USAGE);
         }
         DevCommand command = new DevCommand(Path.of(forJebol.script().orElseThrow()).toAbsolutePath().normalize(),
@@ -80,7 +87,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
                 Optional.ofNullable(given.get(IOS_SWITCH)).map(DevCommand::readSimulatorApp),
                 Optional.ofNullable(given.get(DEVICE_SWITCH)),
                 Optional.ofNullable(given.get(DEBUG_PORT_SWITCH)).map(written -> readPort(written, ANY_FREE_PORT)),
-                forJebol);
+                runsWithEditor, forJebol);
         command.findEntry();
         if (runsElsewhere(given.keySet()) && command.appFolder().isEmpty()) {
             throw new IllegalArgumentException(command.app() + " is not an app's folder, and "
@@ -118,6 +125,10 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
                 || given.stream().filter(PLACES_ELSEWHERE::contains).count() > 1
                 || (given.contains(DEBUG_PORT_SWITCH) && servesAlone)
                 || (given.contains(DEVICE_SWITCH) && Collections.disjoint(given, PLACES_WITH_DEVICES));
+    }
+
+    private static boolean isDebuggedHere(Set<String> given) {
+        return given.contains(DEBUG_PORT_SWITCH) && !runsElsewhere(given);
     }
 
     private static boolean runsElsewhere(Set<String> given) {

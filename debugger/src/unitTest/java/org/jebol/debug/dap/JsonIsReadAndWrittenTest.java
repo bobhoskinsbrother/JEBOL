@@ -89,6 +89,16 @@ class JsonIsReadAndWrittenTest {
         assertThat(written.write()).doesNotContain("\n").doesNotContain("\u0007");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"12", "-7", "4102444800000", "1.5", "1.0E300"})
+    @DisplayName("a number of any size is written as it was read")
+    void numbersAreWrittenAsTheyWereRead(String number) {
+        String json = """
+                {"id":%s}""".replace("%s", number);
+
+        assertThat(read(json).write()).isEqualTo(json);
+    }
+
     @Test
     @DisplayName("half of a character is written as an escape, so the bytes are still UTF-8")
     void halfACharacterIsEscaped() {

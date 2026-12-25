@@ -1,5 +1,7 @@
 package org.jebol.devtools;
 
+import org.jebol.devtools.llm.LlmsTools;
+
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
@@ -12,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -21,11 +24,13 @@ public final class DevtoolsCommand {
     static final String USAGE = """
             usage: java -jar jebol-devtools.jar new folder [--title "My App"] [--id com.example.myapp] [platforms]
                    java -jar jebol-devtools.jar run [--web | --android | --ios | --screen=web] [--device name]
-                                                    [--port number] [--debug-port number] [folder]
+                                                    [--port number] [--debug-port number [--with-editor]] [folder]
                    java -jar jebol-devtools.jar package [platforms] [--service] [--release] [folder]
+                   java -jar jebol-devtools.jar mcp
               new        write an app that runs, in a new or empty folder
               run        run the app and start it again as its files are saved: in a window, unless told where
               package    make what is given to other people, in the app's build/jebol
+              mcp        be the tools of an LLM, whose program starts this
               platforms  --linux --mac --windows --web --android --ios, and --desktop for the first three
                          new: those the app is for, or all of them
                          package: those to make, or each the app has a folder for that this machine can make
@@ -42,6 +47,7 @@ public final class DevtoolsCommand {
     private static final String SCREEN = "--screen";
     private static final String PORT = "--port";
     private static final String DEBUG_PORT = "--debug-port";
+    private static final String WITH_EDITOR = "--with-editor";
     private static final String DEVICE = "--device";
     private static final Set<Platform> DESKTOPS = EnumSet.of(Platform.LINUX, Platform.MACOS, Platform.WINDOWS);
     private static final Map<String, Platform> PLATFORMS = nameEachPlatform();
@@ -105,6 +111,7 @@ public final class DevtoolsCommand {
                 case "new" -> writeNewApp(words);
                 case "run" -> runApp(words);
                 case "package" -> makePackages(words);
+                case "mcp" -> serveLlm();
                 case "--help", "-h", "help" -> out.println(USAGE);
                 default -> throw new PackagingRefused(USAGE);
             }
@@ -132,10 +139,10 @@ public final class DevtoolsCommand {
     }
 
     private void runApp(List<String> words) {
-        CommandWords given = CommandWords.read(words, Set.of(WEB, ANDROID, IOS),
+        CommandWords given = CommandWords.read(words, Set.of(WEB, ANDROID, IOS, WITH_EDITOR),
                 Set.of(SCREEN, PORT, DEBUG_PORT, DEVICE));
         PlaceToRun where = new PlaceToRun(given.has(WEB), given.has(ANDROID), given.has(IOS), given.valueOf(SCREEN),
-                given.valueOf(PORT), given.valueOf(DEBUG_PORT), given.valueOf(DEVICE));
+                given.valueOf(PORT), given.valueOf(DEBUG_PORT), given.has(WITH_EDITOR), given.valueOf(DEVICE));
         Workshop workshop = openWorkshop(given, false);
         Platform place = where.choose(false);
         if (place == Platform.ANDROID || place == Platform.IOS) {
@@ -204,9 +211,26 @@ public final class DevtoolsCommand {
                 unpacked.resolve("wrapper/gradle-wrapper.jar").toString());
     }
 
-    private static String describeThisCommand() {
+    private void serveLlm() {
+        PrintStream answers = System.out;
+        System.setOut(System.err);
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        String version = Optional.ofNullable(DevtoolsCommand.class.getPackage().getImplementationVersion())
+                .orElse("unknown");
+        try (LlmsTools tools = new LlmsTools(here, java, List.of(java, "-jar", findThisJar().toString()))) {
+            tools.serve(System.in, answers, version);
+        } catch (IOException gone) {
+            throw new PackagingRefused("the LLM's program has gone: " + gone.getMessage());
+        }
+    }
+
+    private static Path findThisJar() {
         String started = System.getProperty("java.class.path", "");
-        Path jar = Path.of(started.endsWith(".jar") ? started : "jebol-devtools.jar").toAbsolutePath().normalize();
+        return Path.of(started.endsWith(".jar") ? started : "jebol-devtools.jar").toAbsolutePath().normalize();
+    }
+
+    private static String describeThisCommand() {
+        Path jar = findThisJar();
         return "java -jar " + (jar.toString().contains(" ") ? '"' + jar.toString() + '"' : jar);
     }
 }

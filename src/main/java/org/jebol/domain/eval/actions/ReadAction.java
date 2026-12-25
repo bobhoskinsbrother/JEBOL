@@ -24,6 +24,8 @@ import java.util.Set;
 
 public class ReadAction extends PortAction {
 
+    private static final String BUNDLED = "bundled";
+
     public ReadAction(GrantedServices granted, Ports ports) {
         super(granted, ports);
     }
@@ -63,7 +65,7 @@ public class ReadAction extends PortAction {
                 Value fetched = ActionSentToPort
                         .answerOnPort(routed, this, arguments, refinements, evaluator)
                         .orElseGet(() -> ports.readFrom(routed, evaluator, arguments, asked));
-                return source instanceof UrlValue url && evaluator.isWatched()
+                return source instanceof UrlValue url && evaluator.isWatched() && !routed.schemeName().equals(BUNDLED)
                         ? tellOrigin(fetched, url.text(), refinements)
                         : fetched;
             }

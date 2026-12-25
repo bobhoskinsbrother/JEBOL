@@ -9,6 +9,10 @@ public interface RunWatcher {
 
     boolean stopsBefore(RunPoint point);
 
+    default boolean stopsWhileWaiting(boolean isEndless) {
+        return false;
+    }
+
     boolean stopsAtError(ErrorValue raised, boolean isCaught);
 
     void hold(PausedRun run);

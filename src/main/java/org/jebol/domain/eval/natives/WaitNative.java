@@ -111,7 +111,7 @@ public class WaitNative extends PortWakingNative {
             slice = doesScreenStillHaveSomethingToSay(evaluator)
                     ? SCREEN_POLL_MILLISECONDS
                     : PAUSE_SLICE_MILLISECONDS;
-        } while (sleepWithoutBeingInterrupted(slice, evaluator));
+        } while (sleepWithoutBeingInterrupted(slice, true, evaluator));
         return NoneValue.none();
     }
 
@@ -125,7 +125,7 @@ public class WaitNative extends PortWakingNative {
             }
             long slice = untilWoken ? PAUSE_SLICE_MILLISECONDS : Math.min(PAUSE_SLICE_MILLISECONDS, left);
             long started = System.nanoTime();
-            if ((!untilWoken && left <= 0) || !sleepWithoutBeingInterrupted(slice, evaluator)) {
+            if ((!untilWoken && left <= 0) || !sleepWithoutBeingInterrupted(slice, untilWoken, evaluator)) {
                 return NoneValue.none();
             }
             left -= countTimePassedIn(slice, started, evaluator);
@@ -203,7 +203,7 @@ public class WaitNative extends PortWakingNative {
                 return woken;
             }
             if (!isThereSomethingStillToHear(evaluator)
-                    || !sleepWithoutBeingInterrupted(SCREEN_POLL_MILLISECONDS, evaluator)) {
+                    || !sleepWithoutBeingInterrupted(SCREEN_POLL_MILLISECONDS, true, evaluator)) {
                 return NoneValue.none();
             }
         }
@@ -274,7 +274,7 @@ public class WaitNative extends PortWakingNative {
             long remainingNanoseconds = deadline - System.nanoTime();
             if (remainingNanoseconds <= 0
                     || !sleepWithoutBeingInterrupted(Math.min(SCREEN_POLL_MILLISECONDS,
-                            Math.ceilDiv(remainingNanoseconds, NANOSECONDS_IN_MILLISECOND)), evaluator)) {
+                            Math.ceilDiv(remainingNanoseconds, NANOSECONDS_IN_MILLISECOND)), false, evaluator)) {
                 return NoneValue.none();
             }
         }
@@ -346,10 +346,11 @@ public class WaitNative extends PortWakingNative {
         };
     }
 
-    private boolean sleepWithoutBeingInterrupted(long milliseconds, Evaluator evaluator) {
+    private boolean sleepWithoutBeingInterrupted(long milliseconds, boolean isEndless, Evaluator evaluator) {
         long remaining = milliseconds;
         while (remaining > 0) {
             evaluator.stopIfRunHasBeenStopped();
+            evaluator.holdWaitIfWatched(isEndless);
             if (!letHostPassTime(evaluator, Math.min(PAUSE_SLICE_MILLISECONDS, remaining))) {
                 return false;
             }

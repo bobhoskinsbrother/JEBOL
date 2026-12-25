@@ -150,6 +150,12 @@ public final class Evaluator {
         }
     }
 
+    public void holdWaitIfWatched(boolean isEndless) {
+        if (watch != null) {
+            watch.whileWaiting(isEndless);
+        }
+    }
+
     public int countFunctionsOpen() {
         return functionsBeingRun.size();
     }

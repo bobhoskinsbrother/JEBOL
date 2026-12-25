@@ -178,9 +178,10 @@ rule AScriptThatDoesNotLoadIsToldAndStopsNothing {
     ensures: is_going_on_as_before(app)
 }
 
--- An answer waits until the app has stopped, failed or ended, or until the
--- wait that was asked for is over. An app with a window goes on, so its answer
--- is that it does.
+-- An answer waits until the app has stopped, failed or ended, or waits itself for
+-- something to happen, as one with a window does as soon as the window is up. An
+-- LLM can name a text to wait for instead. One that is busy is answered for when
+-- the wait that was asked for is over.
 rule AnAnswerWaitsForSomethingToSay {
     when: AppChecked(app, longest_wait)
 
@@ -189,6 +190,13 @@ rule AnAnswerWaitsForSomethingToSay {
 
 rule WhatTheAppPrintedIsToldOnce {
     when: LlmTold(app)
+
+    ensures: app.unread = ""
+}
+
+-- What a run printed is about the files it had, so it is dropped when another begins.
+rule WhatAnEarlierRunPrintedIsNotTold {
+    when: AppStartedAgain(app)
 
     ensures: app.unread = ""
 }
@@ -257,6 +265,16 @@ rule AQuestionIsAnsweredInTheStoppedApp {
     ensures: the_answer_is_from_the_stopped_app(server, source)
 }
 
+-- Asked to, the server holds an app that is going on for as long as the code takes,
+-- and lets it go on. Nothing has to be stopped first to see what an app has.
+rule AQuestionCanBeAskedOfAnAppThatIsGoingOn {
+    when: RunningAppAsked(server, source)
+    requires: not has_a_stopped_app(server)
+
+    ensures: the_answer_is_from_the_running_app(server, source)
+    ensures: the_app_goes_on(server)
+}
+
 rule AQuestionIsOtherwiseAnsweredInASession {
     when: CodeAsked(server, source)
     requires: not has_a_stopped_app(server)
@@ -312,6 +330,7 @@ surface TheToolsOfTheApp {
         AppAsked(server, folder, place)
         BreakpointAsked(server, path, line, condition, message)
         CodeAsked(server, source)
+        RunningAppAsked(server, source)
         WordAsked(server, spelling)
 }
 
@@ -323,6 +342,7 @@ surface TheAppInHand {
         AppChecked(app, longest_wait)
         LlmTold(app)
         AppPrinted(app, text)
+        AppStartedAgain(app)
         AppFinished(app)
         AppEnded(app)
         AppStopped(app)

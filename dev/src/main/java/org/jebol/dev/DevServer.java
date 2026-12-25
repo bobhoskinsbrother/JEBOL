@@ -152,6 +152,10 @@ public final class DevServer implements AutoCloseable {
         watched.reportTo(report);
     }
 
+    void lookForChanges() {
+        watched.lookNow();
+    }
+
     void beginRun() {
         watched.beginRun();
     }

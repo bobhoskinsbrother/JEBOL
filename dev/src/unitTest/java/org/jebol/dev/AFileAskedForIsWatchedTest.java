@@ -80,6 +80,21 @@ class AFileAskedForIsWatchedTest {
     }
 
     @Test
+    @DisplayName("a look at the files reports what has changed before it returns, and once")
+    void looksWhenAsked() throws Exception {
+        ask("/main.reb");
+        save("main.reb", "two");
+
+        watched.lookNow();
+
+        assertThat(changed).containsExactly("main.reb");
+        changed.clear();
+        watched.lookNow();
+        assertThat(changed).isEmpty();
+        assertNothingElseReported();
+    }
+
+    @Test
     @DisplayName("a file in a folder below is named by its path from the folder served")
     void namesAFileBelow() throws Exception {
         ask("/part/x.reb");

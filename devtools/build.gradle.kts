@@ -7,13 +7,20 @@ plugins {
 
 val core = rootProject
 
+val debugger = project(":debugger")
+
 dependencies {
     implementation(core)
+    compileOnly(debugger)
     "testFixturesImplementation"(gradleTestKit())
+    "testFixturesImplementation"(debugger)
+    listOf("unitTest", "functionalTest", "endToEndTest").forEach { suite ->
+        add("${suite}Implementation", debugger)
+        add("${suite}Implementation", testFixtures(debugger))
+    }
     "endToEndTestImplementation"(testFixtures(project(":web")))
     "endToEndTestImplementation"(project(":desktop"))
     "endToEndTestImplementation"(testFixtures(project(":desktop")))
-    "endToEndTestImplementation"(testFixtures(project(":debugger")))
 }
 
 val androidPackagingTest = sourceSets.create("androidPackagingTest") {
@@ -231,8 +238,12 @@ val devtoolsJar = tasks.register<Jar>("devtoolsJar") {
     from(core.tasks.named<Jar>("jar").map { zipTree(it.archiveFile) }) {
         exclude("META-INF/MANIFEST.MF")
     }
+    from(files(debugger.layout.buildDirectory.dir("classes/java/main")).builtBy(":debugger:classes"))
     manifest {
-        attributes("Main-Class" to "org.jebol.devtools.DevtoolsLauncher")
+        attributes(
+            "Main-Class" to "org.jebol.devtools.DevtoolsLauncher",
+            "Implementation-Version" to project.version,
+        )
     }
 }
 

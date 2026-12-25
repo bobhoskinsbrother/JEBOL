@@ -24,6 +24,8 @@ public final class Debugger {
 
         void wentOn();
 
+        void waits();
+
         void printed(String text);
 
         void moved(StandingBreakpoint breakpoint);
@@ -203,6 +205,10 @@ public final class Debugger {
 
     void tellWentOn() {
         listener.ifPresent(Listener::wentOn);
+    }
+
+    void tellWaits() {
+        listener.ifPresent(Listener::waits);
     }
 
     void tellPrinted(String text) {

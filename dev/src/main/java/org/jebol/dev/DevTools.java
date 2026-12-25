@@ -10,6 +10,8 @@ import org.jebol.debug.Debugger;
 import org.jebol.debug.dap.EditorsNames;
 import org.jebol.debug.dap.OneEditorAtATime;
 import org.jebol.debug.dap.RunElsewhere;
+import org.jebol.debug.dap.RunFollower;
+import org.jebol.debug.dap.RunningCopy;
 
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
@@ -20,6 +22,7 @@ import java.net.BindException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -106,7 +109,20 @@ public final class DevTools {
         }
     }
 
-    private record AppRunHere(DevSession session) implements OneEditorAtATime.RunningApp {
+    private record AppRunHere(DevSession session, DevServer server, EditorsOutput output, CountDownLatch mayBegin,
+                              boolean endsWithItsEditor) implements OneEditorAtATime.RunningApp {
+
+        @Override
+        public void begin() {
+            mayBegin.countDown();
+        }
+
+        @Override
+        public RunningCopy checkFiles(RunFollower follower) {
+            output.showTo(follower);
+            server.lookForChanges();
+            return session.describeRun(follower);
+        }
 
         @Override
         public void startAgain() {
@@ -116,6 +132,7 @@ public final class DevTools {
         @Override
         public void end() {
             session.stop();
+            mayBegin.countDown();
         }
     }
 
@@ -244,25 +261,39 @@ public final class DevTools {
     }
 
     static int runApp(DevCommand command, Consumer<String> say) throws IOException {
+        EditorsOutput output = new EditorsOutput();
         try (DevServer server = startServer(command);
-             AppRunner runner = AppRunner.onThisTerminal(command.forJebol(), server.filesUsedHere())) {
+             AppRunner runner = openRunner(command, server, output)) {
             announce(command, server.addressOf(command.findEntry()), say);
             DevSession session = openSession(command, server, runner, say, DevSession.WhenAppEnds.AWAIT_CHANGE);
             return command.debugPort().isPresent()
-                    ? runDebugged(command, server, runner, session, say)
+                    ? runDebugged(command, server, runner, session, output, say)
                     : session.run();
         }
     }
 
+    private static AppRunner openRunner(DevCommand command, DevServer server, EditorsOutput output) {
+        return command.runsWithEditor()
+                ? AppRunner.withoutTerminal(command.forJebol(), server.filesUsedHere(),
+                        Path.of("").toAbsolutePath(), output.stream(), output.stream())
+                : AppRunner.onThisTerminal(command.forJebol(), server.filesUsedHere());
+    }
+
     private static int runDebugged(DevCommand command, DevServer server, AppRunner runner, DevSession session,
-                                   Consumer<String> say) throws IOException {
+                                   EditorsOutput output, Consumer<String> say) throws IOException {
         FilesOnThisMachine files = new FilesOnThisMachine(url -> server.findFile(url, command.folder()));
         Debugger debugger = new Debugger(files);
         runner.watchRuns(debugger.breakpointWord(), debugger::watch);
-        OneEditorAtATime editors = new OneEditorAtATime(debugger, files, new AppRunHere(session), say);
+        CountDownLatch mayBegin = new CountDownLatch(command.runsWithEditor() ? 1 : 0);
+        OneEditorAtATime editors = new OneEditorAtATime(debugger, files,
+                new AppRunHere(session, server, output, mayBegin, command.runsWithEditor()), say);
         try (DebugPort open = openDebugPort(command.debugPort().orElseThrow(), editors, say)) {
             say.accept("Debugging at " + open.address() + ".");
+            mayBegin.await();
             return session.run();
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            return 0;
         }
     }
 

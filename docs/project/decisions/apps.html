@@ -242,7 +242,8 @@ debugger stops it, and reads, sets and evaluates what the adapter asks for while
 waits. Nothing needs a lock.</p>
 
 <p><strong>The Debug Adapter Protocol is the only protocol.</strong> Editors speak it, and bridges from
-MCP to it exist already, so an LLM needs nothing of JEBOL's own.</p>
+MCP to it exist already. What an LLM uses has changed since:
+<a href="#decision-108">decision 108</a>.</p>
 
 <p>Tried on 2026-12-24 in the real editors, set up as the guides say: VS Code 1.151.1
 (<code>scripts/check-vscode-extension.sh</code>), and IntelliJ 2026.3 with LSP4IJ 0.31.1, by hand
@@ -379,6 +380,35 @@ or the root of the disk.</p>
 
 <p>Rejected: the jar's work done again in REBOL; a window in Swing, which would be no
 proof that JEBOL's own GUI is fit for a tool.</p>
+
+<h2 id="decision-108">108. An LLM works through an MCP server in the dev tools</h2>
+
+<p>The owner, 2026-12-25: the debugger, tools that answer questions about the language,
+and an app that changes as the LLM changes it, all together. This changes what
+<a href="#decision-103">decision 103</a> says of LLMs, which was to send them to another
+project's bridge. The Debug Adapter Protocol is still the only one the debugger speaks.</p>
+
+<p><strong><code>jebol-devtools.jar mcp</code> is the server.</strong> The LLM's program starts it and talks to it
+over its standard input and output, so there is no port, no Node.js and no new
+dependency. It speaks both forms of MCP, with the opening handshake and without.</p>
+
+<p><strong>A script never runs in the server's process.</strong> An app, and the session that code is
+tried in, are processes of their own. One that hangs is ended and the server goes on.</p>
+
+<p><strong>An answer is about the files as they are now.</strong> An LLM saves a file and asks at once,
+before the system has reported the change. So the debugger's port takes a request of
+JEBOL's own, <code>checkFiles</code>, which looks at the files then and says which run has them,
+and events say when each run begins and ends. The server waits for that run. Nothing
+printed or stopped at before the save can pass for what happened after it.</p>
+
+<p><strong>An app is run for its editor alone,</strong> with <code>--with-editor</code>. It begins when the
+breakpoints are set, prints to the editor, and ends when the editor goes, so nothing is
+left running if the LLM's program is killed. What the app prints and where it stops
+arrive in one order, which two streams could not promise.</p>
+
+<p>Rejected: DebugMCP, which needs Node.js and a file in each project; JetBrains' server
+alone, which lists no words for JEBOL and waits for a click in IntelliJ. Neither can
+start an app, look up a word or say what a save did.</p>
 
 </main>
 

@@ -35,6 +35,7 @@ final class WatchedFiles implements AutoCloseable {
     private final ServedFolder served;
     private final FolderRegistration registration;
     private final WatchService folders;
+    private final Object reporting = new Object();
     private volatile boolean isFolderUnwatched;
     private final Map<Path, String> checksums = new LinkedHashMap<>();
     private final Set<Path> writtenByApp = new HashSet<>();
@@ -124,13 +125,19 @@ final class WatchedFiles implements AutoCloseable {
             while (true) {
                 waitUntilDisturbed();
                 waitUntilWritingPauses();
-                List<String> changed = findChanged();
-                if (!changed.isEmpty()) {
-                    reportChanges.accept(changed);
-                }
+                lookNow();
             }
         } catch (InterruptedException | ClosedWatchServiceException stopped) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    void lookNow() {
+        synchronized (reporting) {
+            List<String> changed = findChanged();
+            if (!changed.isEmpty()) {
+                reportChanges.accept(changed);
+            }
         }
     }
 

@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -79,8 +80,9 @@ class AnEditorDebugsAnAppEndToEndTest {
         return session;
     }
 
-    private void startOnAPort() throws IOException {
-        start("--debug-port", "0", "-q", app.toString());
+    private void startOnAPort(String... more) throws IOException {
+        start(Stream.of(Stream.of("--debug-port", "0"), Stream.of(more), Stream.of("-q", app.toString()))
+                .flatMap(Function.identity()).toArray(String[]::new));
         said = session.inputReader(StandardCharsets.UTF_8);
         typed = session.outputWriter(StandardCharsets.UTF_8);
         assertThat(said.readLine()).startsWith("Serving ");
@@ -161,6 +163,66 @@ class AnEditorDebugsAnAppEndToEndTest {
         type("two");
         assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:6");
         assertThat(editor.evaluate("count")).isEqualTo("10");
+    }
+
+    @Test
+    @DisplayName("an editor that asks as soon as a file is saved is told of the run that has it, and never of the one before")
+    void saysWhichRunHasTheFiles() throws Exception {
+        startOnAPort();
+        assertSaid("ready 0");
+        AnEditor editor = attach(LINE_THAT_COUNTS);
+        assertThat(editor.checkFiles()).isEqualTo("run 1");
+
+        for (int run = 2; run < 8; run++) {
+            save("main.reb", GREETING_LINES.replace("count: 0", "count: " + run));
+            assertThat(editor.checkFiles()).isEqualTo("run " + run);
+            assertThat(editor.awaitRunBegan()).isEqualTo(run);
+            assertSaid("changed: main.reb", "ready " + run);
+        }
+
+        save("main.reb", GREETING_LINES + "]");
+        assertThat(editor.checkFiles()).startsWith("run 7\nmain.reb does not load:\n").contains("Syntax");
+        save("main.reb", "Rebol [] quit/return 3");
+        assertThat(editor.checkFiles()).startsWith("run 8");
+        assertThat(editor.awaitRunBegan()).isEqualTo(8);
+        assertThat(editor.awaitMoved()).isEqualTo("first to nowhere");
+        assertThat(editor.awaitRunEnded()).isEqualTo("The app quit with status 3.");
+        assertThat(editor.checkFiles()).isEqualTo("run 8: The app quit with status 3.");
+    }
+
+    @Test
+    @DisplayName("an app run with its editor starts when the editor is ready, prints to it before each stop, and ends with it")
+    void runsWithItsEditor() throws Exception {
+        save("main.reb", """
+                Rebol []
+                print {first}
+                call/wait/shell {echo called}
+                print {last}
+                wait none
+                """);
+        startOnAPort("--with-editor");
+        AnEditor editor = connect();
+        editor.initialize();
+        editor.attach();
+        editor.setBreakpoints(main, 2, 4);
+        assertThat(editor.checkFiles()).isEqualTo("run 1");
+        assertThat(editor.takePrinted()).isEmpty();
+        editor.ask("configurationDone");
+
+        assertThat(editor.awaitRunBegan()).isEqualTo(1);
+        assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:2");
+        assertThat(editor.takePrinted()).isEmpty();
+        editor.ask("continue");
+        assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:4");
+        assertThat(editor.takePrinted().replace("\r", "")).isEqualTo("first\ncalled\n");
+        editor.ask("continue");
+        editor.awaitRunWaits();
+        assertThat(editor.takePrinted().replace("\r", "")).isEqualTo("last\n");
+        editor.ask("pause");
+        assertThat(editor.awaitStop()).isEqualTo("pause main.reb:5");
+        editor.vanish();
+
+        assertThat(session.waitFor()).isZero();
     }
 
     @Test

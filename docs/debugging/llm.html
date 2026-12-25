@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Debugging with an LLM · JEBOL</title>
+<title>Working with an LLM · JEBOL</title>
 <link rel="stylesheet" href="../assets/material.css">
 <link rel="stylesheet" href="../assets/pages.css">
 </head>
@@ -11,32 +11,65 @@
 
 <main>
 
-<h1>Debugging with an LLM</h1>
+<h1>Working with an LLM</h1>
 
-<p>An LLM uses the same debugger you do, through a bridge between MCP, which it speaks, and the Debug Adapter Protocol, which JEBOL speaks. Which bridge depends on where it works.</p>
+<p><code>jebol-devtools.jar</code> gives an LLM the tools to work on your app while it runs. You watch the app. The LLM changes a file, the app starts again at once, and the LLM is told what the change did. It can stop the app at a line, look at its values, and try out code. It uses the <a href="https://modelcontextprotocol.io">Model Context Protocol</a>, MCP, which most LLM programs speak.</p>
 
-<h2 id="no-editor">Without an editor</h2>
+<h2 id="connecting">Connecting it</h2>
 
-<p>Use Microsoft's <a href="https://www.npmjs.com/package/debugmcp">DebugMCP</a>. It needs Node.js. Install it, and connect it to your LLM:</p>
+<p>You need the jar and Java 25, and nothing else. In Claude Code, from your app's folder:</p>
 
-<pre class="language-bash">npm install --global debugmcp
-debugmcp configure</pre>
+<pre class="language-bash">claude mcp add jebol -- java -jar /path/to/jebol-devtools.jar mcp</pre>
 
-<p>Copy <code>editors/debugmcp/.debugmcp.json</code> into the folder of your project, and put the path of your own <code>jebol-dev.jar</code> in it. That is how DebugMCP finds the debugger for <code>.reb</code>, <code>.r3</code> and <code>.r</code> files.</p>
+<p>Other programs take the same command in a file of settings, which often looks like this:</p>
 
-<p>The LLM can then set breakpoints, start a script, step, list words, read their values and run code in the stopped script.</p>
+<pre class="language-json">{
+  "mcpServers": {
+    "jebol": {
+      "command": "java",
+      "args": ["-jar", "/path/to/jebol-devtools.jar", "mcp"]
+    }
+  }
+}</pre>
 
-<h2 id="vscode">In VS Code</h2>
+<p>The program starts the jar itself and ends it when it closes. Everything the jar has started ends with it. The LLM works on the app in the folder it was started in, unless it names another.</p>
 
-<p>Install <a href="vscode.html">JEBOL's extension</a> and DebugMCP's. DebugMCP drives any debugger VS Code has.</p>
+<h2 id="tools">What it can do</h2>
 
-<h2 id="intellij">In IntelliJ</h2>
+<table>
+<tr><th>Tool</th><th>What it does</th></tr>
+<tr><td><code>run_app</code></td><td>Starts the app in its window, and starts it again each time a file is saved.</td></tr>
+<tr><td><code>check_app</code></td><td>Says what the last save did: whether the files load, what was printed, where the app stopped or how it ended.</td></tr>
+<tr><td><code>stop_app</code></td><td>Ends the app.</td></tr>
+<tr><td><code>set_breakpoint</code></td><td>Stops the app at a line, always or only when some code is true. It can print a message there and go on instead.</td></tr>
+<tr><td><code>clear_breakpoints</code></td><td>Takes away one breakpoint, those of a file, or all.</td></tr>
+<tr><td><code>resume</code></td><td>Lets a stopped app go on, or over, into or out of a call. It also pauses one that is running.</td></tr>
+<tr><td><code>look</code></td><td>Shows the lines where the app is stopped, its open calls and their words, or what is inside one value.</td></tr>
+<tr><td><code>evaluate</code></td><td>Runs code, in the app or in a session of its own that keeps its words.</td></tr>
+<tr><td><code>word</code></td><td>Shows the help of a word, with the values and refinements it takes.</td></tr>
+</table>
 
-<p>Set up <a href="intellij.html">the debugger</a>, and turn on JetBrains' own server: Settings → Tools → MCP Server. Its tools whose names start with <code>xdebug_</code> drive the editor's debug sessions. IntelliJ asks you before it starts a script for the LLM, and the LLM waits until you answer. In IntelliJ 2026.3 the tool that lists a stopped script's words returns an empty list for JEBOL, so the LLM reads and sets a word by running code: <code>total</code> or <code>total: 500</code> with <code>xdebug_evaluate_expression</code>.</p>
+<ul>
+<li>The LLM changes files with its own tools. If a saved file does not load, the app you see carries on with the files from before, and the LLM is told the file, the line and why.</li>
+<li>An answer is always about the files as they are now. <code>check_app</code> can be called as soon as a file is saved.</li>
+<li>An app that waits for its user is answered for at once. One that is busy is answered for after 3 seconds, unless the LLM asks for longer.</li>
+<li>An error that nothing catches stops the app where it happens, with its values still there to look at.</li>
+<li>Breakpoints are kept when the app starts again.</li>
+<li>Code that does not end is stopped after 10 seconds, unless the LLM asks for longer. In a session of its own, that ends the session, and the words defined in it are gone.</li>
+<li>The app runs on this computer. What it prints goes to the LLM, and there is nothing for it to read from a terminal.</li>
+</ul>
 
-<h2 id="safety">What it can do</h2>
+<h2 id="editors">In your editor</h2>
 
-<p>Code the LLM runs in a stopped script runs as you, and may do what the script may.</p>
+<p>An LLM can also drive the debugger of an editor you have open, so that you see each step there.</p>
+
+<p>In IntelliJ, set up <a href="intellij.html">the debugger</a>, and turn on JetBrains' own server: Settings → Tools → MCP Server. Its tools whose names start with <code>xdebug_</code> drive the editor's debug sessions. IntelliJ asks you before it starts a script for the LLM, and the LLM waits until you answer. In IntelliJ 2026.3 the tool that lists a stopped script's words returns an empty list for JEBOL, so the LLM reads and sets a word by running code: <code>total</code> or <code>total: 500</code> with <code>xdebug_evaluate_expression</code>.</p>
+
+<p>In VS Code, install <a href="vscode.html">JEBOL's extension</a>, and an extension that lets an LLM drive VS Code's debugger.</p>
+
+<h2 id="safety">What it is allowed</h2>
+
+<p>The app, and code the LLM runs, may do what a script started with <code>jebol</code> may. They read and change files in the app's folder, and <a href="../start/security.html"><code>SECURE</code></a> refuses the files outside it. They can use the network and start programs, and a program they start runs as you, with access to all your files. So this does not hold back an LLM you do not trust.</p>
 
 </main>
 

@@ -21,7 +21,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-public final class DapSession implements Debugger.Listener {
+public final class DapSession implements Debugger.Listener, RunFollower {
 
     public enum Printed {
         BY_SCRIPT("stdout"),
@@ -52,6 +52,7 @@ public final class DapSession implements Debugger.Listener {
     private boolean runsUndebugged;
     private boolean hasApp;
     private boolean asksToEnd;
+    private volatile boolean followsRuns;
     private volatile boolean hasLeft;
 
     public DapSession(EditorsLine line, Debugger debugger, SourceFiles files, DebuggedApp app) {
@@ -123,6 +124,13 @@ public final class DapSession implements Debugger.Listener {
     @Override
     public void wentOn() {
         sendEvent("continued", describeThread().with("allThreadsContinued", true));
+    }
+
+    @Override
+    public void waits() {
+        if (followsRuns) {
+            sendEvent("runWaits", Message.empty());
+        }
     }
 
     @Override
@@ -216,6 +224,7 @@ public final class DapSession implements Debugger.Listener {
             case "stepOut" -> goOn(request, Optional.of(Step.OUT), Message.empty());
             case "pause" -> pause(request);
             case "restart" -> startAgain(request);
+            case "checkFiles" -> checkFiles(request);
             case "disconnect" -> leave(request, asked);
             default -> refuse(request, "JEBOL's debugger has no " + nameCommand(request));
         }
@@ -438,6 +447,32 @@ public final class DapSession implements Debugger.Listener {
     private void startAgain(Message request) {
         respond(request, Message.empty());
         app.startAgain();
+    }
+
+    private void checkFiles(Message request) {
+        RunningCopy copy = app.checkFiles(this);
+        followsRuns = true;
+        respond(request, describe(copy));
+    }
+
+    private static Message describe(RunningCopy copy) {
+        return Message.empty().with("run", copy.run()).with("ending", copy.ending())
+                .with("problems", copy.problems());
+    }
+
+    @Override
+    public void began(int run) {
+        sendEvent("runBegan", Message.empty().with("run", run));
+    }
+
+    @Override
+    public void ended(int run, String how) {
+        sendEvent("runEnded", Message.empty().with("run", run).with("ending", how));
+    }
+
+    @Override
+    public void appPrinted(String text) {
+        print(Printed.BY_SCRIPT, text);
     }
 
     private void leave(Message request, Message asked) {

@@ -2,6 +2,8 @@ package org.jebol.debug.dap;
 
 public interface DebuggedApp {
 
+    String NOT_WATCHED = "the files of this app are not watched";
+
     void launch(Launch asked);
 
     void attach();
@@ -13,4 +15,8 @@ public interface DebuggedApp {
     void end();
 
     boolean endsWithItsEditor();
+
+    default RunningCopy checkFiles(RunFollower follower) {
+        throw new IllegalArgumentException(NOT_WATCHED);
+    }
 }

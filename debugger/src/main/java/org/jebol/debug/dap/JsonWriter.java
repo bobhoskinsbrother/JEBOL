@@ -19,6 +19,8 @@ final class JsonWriter {
             case List<?> items -> writeItems(items);
             case String text -> writeText(text);
             case Integer number -> written.append(number);
+            case Long number -> written.append(number);
+            case Double number when Double.isFinite(number) -> written.append(number);
             case Boolean flag -> written.append(flag);
             default -> throw new IllegalArgumentException("no JSON for " + value.getClass());
         }

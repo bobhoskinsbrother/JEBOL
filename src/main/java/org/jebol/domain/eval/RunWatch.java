@@ -35,6 +35,13 @@ final class RunWatch {
         }
     }
 
+    void whileWaiting(boolean isEndless) {
+        watcher.listen();
+        if (!isHeld && watcher.stopsWhileWaiting(isEndless)) {
+            hold(Optional.empty());
+        }
+    }
+
     void errorRaised(ErrorValue asItCame, ErrorValue located, boolean isCaught) {
         if (isHeld) {
             return;
