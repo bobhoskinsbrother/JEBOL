@@ -32,7 +32,7 @@ public final class DevtoolsCommand {
                    java -jar jebol-devtools.jar test [--web | --android | --ios] [--device name]
                                                      [--file name] [--name "one test"] [--results file] [folder]
                    java -jar jebol-devtools.jar package [platforms] [--service] [--release] [folder]
-                   java -jar jebol-devtools.jar ai [--on [--only run,debug,code,use,test] | --off] [folder]
+                   java -jar jebol-devtools.jar ai [--on [--only run,debug,code,use,test,package] | --off] [folder]
                    java -jar jebol-devtools.jar mcp
               new        write an app that runs, in a new or empty folder
               run        run the app and start it again as its files are saved: in a window, unless told where

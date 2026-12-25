@@ -200,7 +200,8 @@ public record NewApp(Path folder, String title, String identity, Set<Platform> p
             steps.append("  ").append(command).append(" run --ios      in the simulator, on a Mac\n");
         }
         steps.append("  ").append(command).append(" test           its tests, which are in tests/\n");
-        steps.append("  ").append(command).append(" package       every package this machine can make\n")
+        steps.append("  ").append(command).append(" package       every package this machine can make\n");
+        steps.append("  ").append(command).append(" ai --on       lets an LLM such as Claude Code work on it\n")
                 .append("Before you give it to anyone, set its id, publisher and contact in app.reb.\n");
         return steps.toString();
     }

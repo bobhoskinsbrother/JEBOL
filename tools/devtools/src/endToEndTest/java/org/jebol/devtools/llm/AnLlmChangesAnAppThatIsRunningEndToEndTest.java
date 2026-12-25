@@ -210,6 +210,32 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
     }
 
     @Test
+    @DisplayName("an app is made and packaged, never over one that is there, and only where that is allowed")
+    void makesAndPackagesAnApp() throws IOException {
+        llm.shakeHands(NEWEST_WITH_HANDSHAKE);
+        Path made = app.folder().resolve("notes");
+
+        assertThat(llm.use("new_app", given("folder", "notes").with("title", "My Notes").with("platforms", "web")))
+                .contains("Wrote My Notes in", "ai --on");
+        assertThat(made.resolve("app.reb")).content().contains("My Notes");
+        assertThat(made.resolve("web")).isDirectory();
+        assertThat(made.resolve("linux")).doesNotExist();
+        assertThat(llm.failureOf("new_app", given("folder", "notes"))).contains("notes");
+
+        assertThat(llm.use("package_app", given("folder", "notes"))).contains("made the site in");
+        assertThat(llm.failureOf("package_app", given("folder", "notes").with("platforms", "amiga")))
+                .contains("there is no --amiga here");
+
+        save(".jebol-ai", """
+                {"on":true,"allowed":["run"]}""");
+        Files.createDirectories(app.folder().resolve(".jebol"));
+        Files.move(app.folder().resolve(".jebol-ai"), app.folder().resolve(".jebol/ai.json"));
+        assertThat(llm.failureOf("new_app", given("folder", "more")))
+                .contains("making and packaging apps is turned off");
+        assertThat(app.folder().resolve("more")).doesNotExist();
+    }
+
+    @Test
     @DisplayName("a script that is not trusted is run with only what the call gives it, and all it asked for is told")
     void runsAScriptWithOnlyWhatItIsGiven() throws IOException {
         llm.shakeHands(NEWEST_WITH_HANDSHAKE);

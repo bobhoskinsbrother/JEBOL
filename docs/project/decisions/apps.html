@@ -447,6 +447,11 @@ killed cannot take its note away. The server says what it does to the others who
 connected, in an event of JEBOL's own, <code>workNoted</code>. <code>stop_app</code> ends only an app
 that the LLM started.</p>
 
+<p><strong>Making and packaging run the jar's own commands.</strong> <code>new_app</code> and
+<code>package_app</code> start <code>new</code> and <code>package</code> and pass on what they say, so
+there is one way to do each. Neither offers <code>--release</code>: that signs with the
+person's own keys, and what is published is theirs to decide.</p>
+
 <p><strong>Each app has switches for what an LLM may do.</strong> The owner, 2026-12-25: "there needs
 to be an ai section to the app to turn these features on and off for a project". They are
 in <code>.jebol/ai.json</code> in the app's folder, set in the window or with <code>ai --on</code>,

@@ -5,8 +5,8 @@ ai-settings: %.jebol/ai.json
 longest-moment: 0:00:00.3
 most-work: 500
 
-ability-boxes: [let-run let-debug let-code let-use let-test]
-ability-words: ["run" "debug" "code" "use" "test"]
+ability-boxes: [let-run let-debug let-code let-use let-test let-package]
+ability-words: ["run" "debug" "code" "use" "test" "package"]
 
 sharing: make object! [
     joined: none

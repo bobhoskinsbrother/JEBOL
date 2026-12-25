@@ -8,9 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 record UntrustedScript(String source, String name, Path folder, List<String> given, Duration longest) {
@@ -23,7 +20,7 @@ record UntrustedScript(String source, String name, Path folder, List<String> giv
              StartedProcess started = StartedProcess.from(new ProcessBuilder(
                      java, MOST_HEAP, "-jar", runtime.devJar().toString(), "--confined")
                      .directory(runtime.folder().toFile()).redirectError(ProcessBuilder.Redirect.DISCARD))) {
-            Message told = Message.read(exchange(started.process()));
+            Message told = Message.read(exchange(started));
             told.text("failed").ifPresent(why -> {
                 throw new ToolFailed(why);
             });
@@ -31,9 +28,8 @@ record UntrustedScript(String source, String name, Path folder, List<String> giv
         }
     }
 
-    private String exchange(Process process) {
-        CompletableFuture<String> answer = CompletableFuture.supplyAsync(() -> readAll(process));
-        try (OutputStream asking = process.getOutputStream()) {
+    private String exchange(StartedProcess started) {
+        try (OutputStream asking = started.process().getOutputStream()) {
             asking.write(Message.empty().with("source", source).with("name", name).with("folder", folder.toString())
                     .with("given", given).with("seconds", Math.toIntExact(longest.toSeconds()))
                     .write().getBytes(StandardCharsets.UTF_8));
@@ -41,24 +37,14 @@ record UntrustedScript(String source, String name, Path folder, List<String> giv
             throw new ToolFailed("the script's process ended before it could run: " + ended.getMessage());
         }
         try {
-            String told = answer.orTimeout(longest.plus(TO_START_AND_ANSWER).toMillis(), TimeUnit.MILLISECONDS).join();
+            String told = started.readToEnd(longest.plus(TO_START_AND_ANSWER));
             if (told.isEmpty()) {
                 throw new ToolFailed("The script's process ended without an answer: it may have used up its memory.");
             }
             return told;
-        } catch (CompletionException unanswered) {
-            throw new ToolFailed(unanswered.getCause() instanceof TimeoutException
-                    ? "The script could not be stopped after " + AppInHand.describe(longest)
-                            + ", so its process was ended. What it printed is lost."
-                    : "The script's process could not be read: " + unanswered.getCause().getMessage());
-        }
-    }
-
-    private static String readAll(Process process) {
-        try {
-            return new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException unreadable) {
-            return "";
+        } catch (TimeoutException unanswered) {
+            throw new ToolFailed("The script could not be stopped after " + AppInHand.describe(longest)
+                    + ", so its process was ended. What it printed is lost.");
         }
     }
 

@@ -777,14 +777,15 @@ lay-out-tests: does [
 lay-out-llm: does [
     [
         group 2 [
-            group 2 [
+            group 3 [
                 let-llm: check "Allow AI" do [choose-for-llm]
                 let-run: check "Run it" do [choose-for-llm-if-on]
                 let-debug: check "Debug it" do [choose-for-llm-if-on]
                 let-code: check "Run code" do [choose-for-llm-if-on]
                 let-use: check "Use it" do [choose-for-llm-if-on]
                 let-test: check "Test it" do [choose-for-llm-if-on]
-            ] options [max-size: 270x144]
+                let-package: check "Package" do [choose-for-llm-if-on]
+            ] options [max-size: 330x144]
             llm-work: result-list
         ]
     ]
