@@ -112,6 +112,7 @@ android/         the Android runtime and app, a build of its own
 ios/             the iOS runtime and app, experimental: Java compiled to C by TeaVM
 dev/             jebol-dev.jar, which runs an app and reloads it as it is written
 devtools/        jebol-devtools, the jar that writes, runs and packages an app, and a Gradle plugin that does too
+devtools-app/    the dev tools' window, an app written in REBOL, with the debugger in it
 extensions/      the extension jars: SQLite, Postgres and R3's own
 optional/        what only R3's Bulk product has, which the core leaves out
 test-targets/    where a test runs, said with @RunsOn
@@ -150,6 +151,7 @@ later.
 ./gradlew jar              # build/libs/jebol-core-3.22.5.jar and jebol-full-3.22.5.jar
 ./gradlew run              # the console, from source
 ./gradlew devtoolsJar      # build/libs/jebol-devtools-3.22.5.jar, which writes, runs and packages apps on its own
+./gradlew devtoolsAppJar   # build/libs/jebol-devtools-app-3.22.5.jar, its window, which needs it alongside
 ./gradlew allTests         # the spec check, then every suite of every project
 ./gradlew unitTests        # tests that never build an interpreter
 ./gradlew functionalTests  # tests that run REBOL through an interpreter

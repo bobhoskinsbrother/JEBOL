@@ -37,8 +37,8 @@ public final class AppReb {
     public static final int LARGEST_BUILD = 2_100_000_000;
 
     private static final List<String> FIELDS = List.of("title", "id", "version", "build", "icon", "summary",
-            "publisher", "contact", "website", "category", "colour", "look", "uses", "requires", "product", "entry",
-            "icon-foreground");
+            "publisher", "contact", "website", "category", "colour", "look", "uses", "requires", "product", "files",
+            "entry", "icon-foreground");
 
     private static final Pattern IDENTITY_PART = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
     private static final int LONGEST_WINDOWS_APP_USER_MODEL_ID = 129;
@@ -136,11 +136,12 @@ public final class AppReb {
         Map<Service, String> uses = uses();
         List<String> requires = requires();
         Product product = wordFromList("product", Product::named, Product.listed()).orElse(Product.FULL);
+        ReachOfFiles files = wordFromList("files", ReachOfFiles::named, ReachOfFiles.listed()).orElse(ReachOfFiles.OWN);
         String entry = entry();
         Optional<Path> iconForeground = icon("icon-foreground", false);
         return new AppDeclaration(directory, title, identity, version, build, icon, summary, publisher, contact,
-                website, category, declaredColour.orElse(Colour.WHITE), declaredColour, look, uses, requires, product, entry,
-                iconForeground);
+                website, category, declaredColour.orElse(Colour.WHITE), declaredColour, look, uses, requires, product, files,
+                entry, iconForeground);
     }
 
     private <T extends Value> Optional<T> required(String field, String expected, Class<T> type) {

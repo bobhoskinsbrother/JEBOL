@@ -57,9 +57,10 @@ class APackagedAppKeepsAStoreOverItsCarriedFilesEndToEndTest {
         return PackagedApp.storeFolder(IDENTITY, System.getProperty("os.name", ""), storeEnvironment(dataHome), "");
     }
 
-    private Finished launch(Path carried, Path dataHome, String entry) throws IOException, InterruptedException {
+    private Finished launch(Path carried, Path dataHome, String... rest) throws IOException, InterruptedException {
         List<String> command = new ArrayList<>(List.of(javaHome.resolve("bin/java").toString(), "-jar",
-                shippedJar.toString(), "--packaged", IDENTITY, "--carried", carried.toString(), entry));
+                shippedJar.toString(), "--packaged", IDENTITY, "--carried", carried.toString()));
+        command.addAll(List.of(rest));
         ProcessBuilder starting = new ProcessBuilder(command).directory(scratch.toFile());
         starting.environment().putAll(storeEnvironment(dataHome));
         Process running = starting.start();
@@ -87,6 +88,33 @@ class APackagedAppKeepsAStoreOverItsCarriedFilesEndToEndTest {
         Path store = storeOnThisSystem(dataHome);
         assertThat(store.resolve("data.txt")).hasContent("changed");
         assertThat(store.resolve("notes.txt")).hasContent("kept");
+    }
+
+    @Test
+    @DisplayName("an app of the machine's files starts in its carried folder, reads a file elsewhere once SECURE lets it, and keeps its own in its store")
+    void anAppOfTheMachinesFilesFindsThem() throws Exception {
+        Path carried = carried();
+        Path elsewhere = Files.writeString(scratch.resolve("elsewhere.txt"), "found it");
+        Files.writeString(carried.resolve("start/tool.reb"), """
+                REBOL [title: "Tool"]
+                there: to-rebol-file system/options/args/1
+                refused: try [read/string there]
+                print ["at first:" refused/id]
+                secure (compose/deep [file [allow read] (system/options/data) allow])
+                print ["then:" read/string there]
+                print ["beside:" read/string %../data.txt]
+                write system/options/data/kept.txt "kept"
+                """);
+        Path dataHome = scratch.resolve("data");
+
+        Finished finished = launch(carried, dataHome, "--app-files", "machine", "start/tool.reb", elsewhere.toString());
+
+        assertThat(finished.standardError()).isEmpty();
+        assertThat(finished.standardOutput())
+                .contains("at first: security")
+                .contains("then: found it")
+                .contains("beside: carried");
+        assertThat(storeOnThisSystem(dataHome).resolve("kept.txt")).hasContent("kept");
     }
 
     @Test

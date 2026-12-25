@@ -1,0 +1,330 @@
+-- allium: 3
+--
+-- JEBOL: the dev tools as an app, with a window.
+--
+-- Scope: the app that is open; the dev tools' commands the window starts, what
+-- it shows of them, and how it stops them; the JDK it needs; and the debugger
+-- in the window, which is an editor to debug-adapter.allium's session.
+--
+-- Excludes:
+--   - What each command does: packaging.allium for new, run and package, and
+--     dev-server.allium for what a run does as files are saved.
+--   - What the debugger answers: debug-adapter.allium and debug.allium.
+--   - Editing the app's files, which is an editor's.
+--
+-- Rebol has nothing here. Every rule in this file is JEBOL's own.
+
+use "./debug-adapter.allium" as adapter
+
+------------------------------------------------------------
+-- Enumerations
+------------------------------------------------------------
+
+enum CommandKind { making_an_app | running | packaging }
+
+enum DebuggerStatus { away | going_on | stopped }
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+-- One window of the dev tools, with the folder of the app that is open in it.
+entity Workbench {
+    app_folder: String?
+    java_home: String?
+    remembered_folders: List<String>
+}
+
+-- One of the dev tools' commands the window started.
+entity StartedCommand {
+    workbench: Workbench
+    kind: CommandKind
+    status: running | finished | refused | stopped
+    printed: String
+
+    transitions status {
+        running -> finished
+        running -> refused
+        running -> stopped
+        terminal: finished, refused, stopped
+    }
+}
+
+-- The debugger in the window, from the port a run names until the run ends or
+-- the port is lost.
+entity WindowDebugger {
+    command: StartedCommand
+    status: DebuggerStatus
+    chosen_call: Integer?
+}
+
+-- A line the window asks the debugger to stop at. It is kept while no app
+-- runs, and given to each run.
+entity WindowBreakpoint {
+    workbench: Workbench
+    path: String
+    line: Integer
+    condition: String?
+    message: String?
+    stands: Boolean
+}
+
+------------------------------------------------------------
+-- The app that is open
+------------------------------------------------------------
+
+-- An app's folder is one with app.reb in it, as the commands have it.
+rule AnAppIsOpenedByItsFolder {
+    when: FolderChosen(workbench, folder)
+    requires: has_a_declaration(folder)
+
+    ensures: workbench.app_folder = folder
+    ensures: is_remembered_first(workbench, folder)
+}
+
+rule AFolderThatIsNoAppIsNotOpened {
+    when: FolderChosen(workbench, folder)
+    requires: not has_a_declaration(folder)
+
+    ensures: the_window_says_there_is_no_declaration_in(folder)
+}
+
+-- A new app is the one to work on, so it is opened as soon as it is written.
+rule ANewAppIsOpenedOnceWritten {
+    when: command: StartedCommand.status becomes finished
+    requires: command.kind = making_an_app
+
+    ensures: FolderChosen(command.workbench, folder_written_by(command))
+}
+
+------------------------------------------------------------
+-- What the commands need
+------------------------------------------------------------
+
+-- The commands need a JDK of 25 or later. The one that was used last is tried
+-- first, then the one the window itself runs on, then JAVA_HOME, then where
+-- each system keeps them. A home says its version in its `release` file, and
+-- is a JDK when it has jpackage.
+rule AJdkIsLookedFor {
+    when: WindowOpened(workbench)
+    requires: some_home_is_a_new_enough_jdk()
+
+    ensures: workbench.java_home = first_new_enough_jdk(workbench)
+}
+
+rule AWindowWithNoJdkAsksForOne {
+    when: CommandAsked(workbench, kind, words)
+    requires: workbench.java_home = null
+
+    ensures: the_window_asks_where_a_jdk_is(workbench)
+}
+
+------------------------------------------------------------
+-- Starting and stopping a command
+------------------------------------------------------------
+
+-- Every option the command line has is in the window, and what the window
+-- starts is that command line: the first line shown is what would be typed.
+rule ACommandIsTheOneThatWouldBeTyped {
+    when: CommandAsked(workbench, kind, words)
+    requires: workbench.java_home != null
+    requires: not is_running_one(workbench)
+
+    ensures: StartedCommand.created(workbench: workbench, kind: kind, status: running,
+        printed: command_line(workbench, words))
+}
+
+rule OneCommandRunsAtATime {
+    when: CommandAsked(workbench, kind, words)
+    requires: is_running_one(workbench)
+
+    ensures: the_window_says_one_is_running(workbench)
+}
+
+rule WhatACommandPrintsIsShown {
+    when: CommandPrinted(command, text)
+
+    ensures: command.printed = append(command.printed, text)
+}
+
+rule ACommandThatEndsWithZeroIsFinished {
+    when: CommandEnded(command, ended_with)
+    requires: command.status = running
+    requires: ended_with = 0
+
+    ensures: command.status = finished
+}
+
+rule ACommandThatEndsWithAnythingElseIsRefused {
+    when: CommandEnded(command, ended_with)
+    requires: command.status = running
+    requires: ended_with != 0
+
+    ensures: command.status = refused
+    ensures: the_window_says_the_command_failed(command)
+}
+
+-- Stopping a command stops the app it runs too, on every system.
+rule StoppingACommandStopsItsApp {
+    when: StopAsked(command)
+    requires: command.status = running
+
+    ensures: command.status = stopped
+    ensures: nothing_it_started_is_left(command)
+}
+
+rule ClosingTheWindowStopsTheCommand {
+    when: WindowClosed(workbench)
+    requires: is_running_one(workbench)
+
+    ensures: StopAsked(running_command(workbench))
+}
+
+------------------------------------------------------------
+-- Files saved while the window is open
+------------------------------------------------------------
+
+-- A run starts the app again as its files are saved, in every place it can
+-- run: that is dev-server.allium's. The window shows the file as it was saved,
+-- so the lines that are clicked are the ones that run.
+rule ASavedFileIsShownAsItIsNow {
+    when: FileSaved(workbench, path)
+    requires: is_a_script_of(workbench.app_folder, path)
+
+    ensures: the_window_shows_as_it_is_now(workbench, path)
+}
+
+rule AScriptAddedOrTakenAwayIsSeenInTheList {
+    when: ScriptsChanged(workbench)
+
+    ensures: the_list_holds_the_scripts_of(workbench.app_folder)
+}
+
+-- An editor's breakpoints are its own to keep, and the run holds them over a
+-- save, so an app that starts again stops where it did.
+rule ASaveKeepsTheBreakpoints {
+    when: FileSaved(workbench, path)
+
+    ensures: every_breakpoint_is_kept(workbench)
+}
+
+------------------------------------------------------------
+-- The debugger in the window
+------------------------------------------------------------
+
+-- A run that is debugged is started with a free port, and the window connects
+-- to the port the run prints.
+rule ADebuggedRunIsConnectedTo {
+    when: PortPrinted(command, port)
+    requires: command.kind = running
+
+    ensures: WindowDebugger.created(command: command, status: going_on)
+    ensures: every_breakpoint_is_given(command.workbench)
+}
+
+rule ALineIsClickedToStopAtIt {
+    when: LineClicked(workbench, path, line)
+    requires: not exists WindowBreakpoint{workbench: workbench, path: path, line: line}
+
+    ensures: WindowBreakpoint.created(workbench: workbench, path: path, line: line, stands: true)
+    ensures: is_kept_between_windows(workbench)
+}
+
+rule AndClickedAgainToGoPastIt {
+    when: LineClicked(workbench, path, line)
+    requires: exists WindowBreakpoint{workbench: workbench, path: path, line: line}
+
+    ensures: not exists WindowBreakpoint{workbench: workbench, path: path, line: line}
+}
+
+-- The debugger moves a breakpoint to a line with code, or says it has none.
+rule ABreakpointIsShownWhereItStands {
+    when: BreakpointAnswered(breakpoint, stands, line)
+
+    ensures: breakpoint.stands = stands
+    ensures: breakpoint.line = line
+}
+
+rule AStopShowsWhereTheScriptIs {
+    when: ScriptStopped(debugger)
+
+    ensures: debugger.status = stopped
+    ensures: debugger.chosen_call = 1
+    ensures: the_calls_are_shown(debugger)
+    ensures: the_line_and_words_are_shown_of(debugger, 1)
+}
+
+rule ChoosingACallShowsItsLineAndWords {
+    when: CallChosen(debugger, call)
+    requires: debugger.status = stopped
+
+    ensures: debugger.chosen_call = call
+    ensures: the_line_and_words_are_shown_of(debugger, call)
+}
+
+-- What was shown was true of the stop, and is not once the script goes on.
+rule GoingOnClearsWhatWasShown {
+    when: ScriptWentOn(debugger)
+
+    ensures: debugger.status = going_on
+    ensures: no_call_line_or_word_is_shown(debugger)
+}
+
+rule AnEvaluationIsOfTheChosenCall {
+    when: CodeTyped(debugger, source)
+    requires: debugger.status = stopped
+
+    ensures: the_answer_is_shown_of(source, debugger.chosen_call)
+}
+
+rule LosingThePortLetsGoOfTheScript {
+    when: PortLost(debugger)
+
+    ensures: debugger.status = away
+    ensures: no_call_line_or_word_is_shown(debugger)
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+surface TheWindow {
+    facing workbench: Workbench
+
+    provides:
+        WindowOpened(workbench)
+        WindowClosed(workbench)
+        FolderChosen(workbench, folder)
+        CommandAsked(workbench, kind, words)
+        LineClicked(workbench, path, line)
+        FileSaved(workbench, path)
+        ScriptsChanged(workbench)
+}
+
+surface TheRunningCommand {
+    facing command: StartedCommand
+
+    provides:
+        CommandPrinted(command, text)
+        CommandEnded(command, status)
+        PortPrinted(command, port)
+        StopAsked(command)
+}
+
+surface TheDebuggerInTheWindow {
+    facing debugger: WindowDebugger
+
+    provides:
+        ScriptStopped(debugger)
+        ScriptWentOn(debugger)
+        CallChosen(debugger, call)
+        CodeTyped(debugger, source)
+        PortLost(debugger)
+}
+
+surface TheBreakpointsInTheWindow {
+    facing breakpoint: WindowBreakpoint
+
+    provides:
+        BreakpointAnswered(breakpoint, stands, line)
+}

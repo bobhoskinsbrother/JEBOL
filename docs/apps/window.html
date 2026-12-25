@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The dev tools’ window · JEBOL</title>
+<link rel="stylesheet" href="../assets/material.css">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>The dev tools' window</h1>
+
+<p>An app that does everything <code>jebol-devtools.jar</code> does, and debugs. Start it from the <code>lib</code> folder of JEBOL's zip, or double-click it there:</p>
+
+<pre class="language-bash">java -jar jebol-devtools-app-3.22.5.jar</pre>
+
+<p>It needs <code>jebol-devtools-3.22.5.jar</code> in the same folder, and a JDK, version 25 or later. It looks for a JDK where your system keeps them, and asks you for its folder if there is none.</p>
+
+<h2 id="app">Opening an app</h2>
+
+<p><strong>New</strong> writes an app that already runs and opens it. Give a folder and tick the platforms. Without a title or an id, <a href="starting.html">they come from the folder's name</a>. <strong>Open</strong> takes a folder with an <code>app.reb</code> in it. The app you had open last is opened again next time.</p>
+
+<h2 id="running">Running it</h2>
+
+<p>Choose where, and press <strong>Run</strong>:</p>
+
+<table>
+<tbody>
+<tr><td>Window</td><td>in a window on this machine</td></tr>
+<tr><td>Page, run here</td><td>on this machine, shown on a page in your browser</td></tr>
+<tr><td>Browser</td><td>in the browser, as the app's site would</td></tr>
+<tr><td>Android</td><td>on a phone or an emulator. <strong>Device</strong> says which, if there is more than one</td></tr>
+<tr><td>iOS simulator</td><td>on a Mac</td></tr>
+</tbody>
+</table>
+
+<p>Save one of the app's files in your editor and <a href="reloading.html">the app starts again</a>. The window shows the file as you saved it. It does not edit files itself.</p>
+
+<p>What the app prints is at the bottom, after the command you would type to do the same.</p>
+
+<h2 id="debugging">Debugging it</h2>
+
+<p>With <strong>Debug it</strong> ticked, click a line to stop there, and click it again to take the stop away. You can do this before the app runs or while it does, and the lines are kept when the app starts again.</p>
+
+<table>
+<tbody>
+<tr><td><code>*</code></td><td>the app stops at this line</td></tr>
+<tr><td><code>+</code></td><td>it stops only if a condition is true, or prints a message and goes on. Click the line, fill in <strong>Stop only if</strong> or <strong>Or print</strong>, and press <strong>Set</strong></td></tr>
+<tr><td><code>?</code></td><td>nothing runs on this line, so the app cannot stop at it</td></tr>
+</tbody>
+</table>
+
+<p>When it has stopped, the calls are on the left and their values on the right. Choose a call to see its line and its values. Choose a value to open it, or to type another and press <strong>Change value</strong>. <strong>Evaluate</strong> runs what you type inside the call you have chosen.</p>
+
+<p><strong>Stop at every error</strong> stops at an error the script handles too. An error it does not handle always stops it.</p>
+
+<p>The <a href="../debugging/index.html">debugging page</a> says more about conditions, messages and stepping.</p>
+
+<h2 id="packaging">Packaging it</h2>
+
+<p>Tick the platforms and press <strong>Package</strong>. With none ticked, it makes every package this machine can. <strong>Service</strong> and <strong>Release</strong> are <a href="packaging.html">the dev tools' options</a> of those names.</p>
+
+<h2 id="installing">Installing it</h2>
+
+<p>From JEBOL's source, <code>./gradlew packageDevtoolsApp</code> makes a package that installs the window as an app, with the dev tools inside it: a <code>.deb</code>, a <code>.dmg</code> or an <code>.msi</code>, for the system it runs on. It is in <code>devtools-app/build/installable/build/jebol/</code>. It still needs a JDK.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../assets/guide-menu.js"></script>
+<script src="../assets/pages.js"></script>
+</body>
+</html>

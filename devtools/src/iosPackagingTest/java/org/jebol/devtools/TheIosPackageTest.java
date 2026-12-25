@@ -106,7 +106,8 @@ class TheIosPackageTest {
 
         String said = devtools.run(directory.resolve("my-notes"), "package");
 
-        Path made = directory.resolve("my-notes/build/jebol/ios/package/com.example.mynotes-1.0.0-debug.app");
+        Path made = directory.toRealPath()
+                .resolve("my-notes/build/jebol/ios/package/com.example.mynotes-1.0.0-debug.app");
         assertThat(said).contains("made " + made);
         assertThat(made.resolve("jebol-app/main.reb")).isRegularFile();
     }

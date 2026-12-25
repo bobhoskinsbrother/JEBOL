@@ -41,6 +41,8 @@ entry:     %main.reb</pre>
 
 <p><code>requires</code> lists the <a href="../extensions/index.html">extensions</a> the app imports. The package carries those and no others, so <code>import</code> of one that is not listed fails. Linux, Mac and Windows have all twelve, the web all but postgres and vault, Android only sqlite, and iOS none. Packaging for a platform that cannot have one stops and says which.</p>
 
+<p><code>files: machine</code> is for a desktop app that works on the user's other folders, as an editor does. The app starts in its own folder, its paths are the machine's, and what it may read and write is what <a href="../start/security.html"><code>secure</code></a> allows. It keeps its own files in <code>system/options/data</code>. Without it, or with <code>files: own</code>, the app sees only its own files. Android, iOS and the web always do.</p>
+
 <p><code>product</code> is <code>full</code>, the default, or <code>core</code>: which of <a href="../builds/index.html#two">the two builds</a> the app runs on. Core has no windows and no GUI, so it suits a service.</p>
 
 <h2 id="packages">Making the packages</h2>

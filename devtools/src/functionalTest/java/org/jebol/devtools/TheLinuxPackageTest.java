@@ -135,6 +135,7 @@ class TheLinuxPackageTest {
                 .contains("java-options=-Djebol.entry=main.reb")
                 .contains("java-options=-Djebol.colour=0.120.215")
                 .contains("java-options=-Djebol.look=material")
+                .contains("java-options=-Djebol.files=own")
                 .doesNotContain("arguments=");
     }
 

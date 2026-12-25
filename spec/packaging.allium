@@ -114,6 +114,7 @@ value AppDeclaration {
     uses: Set<Service>               -- each with a non-empty sentence
     requires: Set<String>            -- word!s naming JEBOL's own extensions
     product: core | full             -- word!, full when absent
+    files: own | machine             -- word!, own when absent
     entry: String                    -- file!, inside the app's directory
     icon_foreground: String?         -- file!, a square PNG for Android
 }
@@ -388,6 +389,63 @@ rule PackageAllBuildsEveryOneItCan {
             a_task_packages(platform, declaration)
 }
 
+------------------------------------------------------------
+-- The build tools as a program
+------------------------------------------------------------
+
+-- `jebol-devtools.jar` does alone what the Gradle plugin's tasks do: `run` is
+-- the run task and `package` the package tasks. It needs a JDK and no other
+-- file, and Gradle only for Android, whose starter it carries.
+rule TheJarNeedsNoOtherFile {
+    when: the_jar_is_started(command)
+
+    ensures: reads_only_what_it_carries_and_the_app(command)
+}
+
+-- `new` writes an app that runs: its script, app.reb, an icon and a project
+-- for each platform named, or for all of them where none is. A folder with
+-- anything in it is somebody's, and is refused.
+rule ANewAppIsWrittenReadyToRun {
+    when: the_new_command_runs(folder, platforms)
+    requires: is_absent_or_empty(folder)
+
+    ensures: an_app_that_runs_is_in(folder)
+    ensures:
+        for platform in platforms:
+            a_task_generates(platform)
+}
+
+rule AFolderInUseIsNotWrittenIn {
+    when: the_new_command_runs(folder, platforms)
+    requires: not is_absent_or_empty(folder)
+
+    ensures: the_command_is_refused_naming(folder)
+}
+
+-- `package` with no platform named makes those the app has a project for, or
+-- all of them where it has none, and names each it leaves out.
+rule PackageMakesThePlatformsTheAppHas {
+    when: the_package_command_runs(app, named)
+    requires: named.count = 0
+
+    ensures:
+        for platform in platforms_with_a_project(app):
+            if can_build_here(platform):
+                a_task_packages(platform, app.declaration)
+            else:
+                the_command_says_it_left_out(platform)
+}
+
+-- Whatever started it can name a file to learn how it ended: the status is
+-- written there last, after everything it printed. A command that is stopped
+-- writes none.
+rule AStatusFileSaysHowTheCommandEnded {
+    when: the_command_ends(command, status)
+    requires: command.names_a_status_file
+
+    ensures: is_written_last(command.status_file, status)
+}
+
 -- What each platform's package carries of the declaration.
 rule TheWebPackage {
     when: made: Package.created
@@ -495,6 +553,7 @@ rule AnExtensionThePlatformCannotHaveStopsTheBuild {
 -- never changed. java -jar with a script is unchanged.
 rule APackagedDesktopAppWritesIntoItsStore {
     when: a_packaged_desktop_app_writes(identity, path)
+    requires: not has_the_machines_files(identity)
 
     ensures: written_into(store_for(identity), path)
     ensures: carried_files_are_unchanged()
@@ -502,11 +561,30 @@ rule APackagedDesktopAppWritesIntoItsStore {
 
 rule APackagedDesktopAppReadsItsStoreFirst {
     when: a_packaged_desktop_app_reads(identity, path)
+    requires: not has_the_machines_files(identity)
 
     ensures: answer = if is_in(store_for(identity), path) and not is_carried_script(path):
             read_from(store_for(identity), path)
         else:
             read_from(carried_files(), path)
+}
+
+-- An app for working on other folders, as an editor is, says files: machine in
+-- app.reb. On a desktop it runs as the command line runs a script: it starts in
+-- the folder its files are carried in, finds the machine's files where they
+-- are, and what it may do with them is SECURE's to say, which starts as it does
+-- for any script. SECURE lets a script have the folder it was started from, and
+-- a launcher starts an app from the person's home or from the root of the disk,
+-- so that folder is the carried one and not the launcher's. Its data folder,
+-- system/options/data, is its store. A phone and a page have only an app's own
+-- files, whatever it says.
+rule AnAppOfTheMachinesFilesFindsThemWhereTheyAre {
+    when: a_packaged_desktop_app_starts(identity, declaration)
+    requires: declaration.files = machine
+
+    ensures: working_folder(identity) = folder_of(declaration.entry)
+    ensures: a_path_names_the_machines_file(identity)
+    ensures: data_folder(identity) = store_for(identity)
 }
 
 -- A site's app reads the same way, over the store the browser keeps for the

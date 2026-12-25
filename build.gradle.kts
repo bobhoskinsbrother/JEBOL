@@ -303,14 +303,16 @@ val unitStage = listOf(":unitTests", ":desktop:unitTests", ":web:unitTests", ":d
     extensionsWithSuite("unitTest").map { ":extensions:$it:unitTests" } +
     optionalPartsWithSuite("unitTest").map { ":optional:$it:unitTests" }
 val functionalStage = listOf(":functionalTests", ":heapExhaustionTests", ":desktop:functionalTests",
-    ":web:functionalTests", ":debugger:functionalTests", ":dev:functionalTests", ":devtools:functionalTests") +
+    ":web:functionalTests", ":debugger:functionalTests", ":dev:functionalTests", ":devtools:functionalTests",
+    ":devtools-app:functionalTests") +
     extensionsWithSuite("functionalTest").map { ":extensions:$it:functionalTests" } +
     optionalPartsWithSuite("functionalTest").map { ":optional:$it:functionalTests" }
 val endToEndStage = listOf(":endToEndTests", ":desktop:endToEndTests", ":web:endToEndTests",
-    ":dev:endToEndTests", ":devtools:endToEndTests") +
+    ":dev:endToEndTests", ":devtools:endToEndTests", ":devtools-app:endToEndTests") +
     extensionsWithSuite("endToEndTest").map { ":extensions:$it:endToEndTests" } +
     optionalPartsWithSuite("endToEndTest").map { ":optional:$it:endToEndTests" }
-val windowStage = listOf(":desktop:desktopWindowTests", ":dev:windowTests", ":devtools:windowTests")
+val windowStage = listOf(":desktop:desktopWindowTests", ":dev:windowTests", ":devtools:windowTests",
+    ":devtools-app:windowTests")
 val gateStages = listOf(unitStage, functionalStage, endToEndStage, windowStage)
 val gateTasks = gateStages.flatten()
 
@@ -319,7 +321,8 @@ val gateSuites = listOf("unitTests", "desktopUnitTests", "webUnitTests",
     "endToEndTests", "desktopEndToEndTests", "webEndToEndTests", "desktopWindowTests",
     "debuggerUnitTests", "debuggerFunctionalTests",
     "devUnitTests", "devFunctionalTests", "devEndToEndTests", "devWindowTests",
-    "devtoolsUnitTests", "devtoolsFunctionalTests", "devtoolsEndToEndTests", "devtoolsWindowTests") +
+    "devtoolsUnitTests", "devtoolsFunctionalTests", "devtoolsEndToEndTests", "devtoolsWindowTests",
+    "devtools-appFunctionalTests", "devtools-appEndToEndTests", "devtools-appWindowTests") +
     extensionsWithSuite("unitTest").map { "${it}UnitTests" } +
     extensionsWithSuite("functionalTest").map { "${it}FunctionalTests" } +
     extensionsWithSuite("endToEndTest").map { "${it}EndToEndTests" } +
