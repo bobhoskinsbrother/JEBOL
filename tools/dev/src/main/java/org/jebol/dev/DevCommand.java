@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 
 record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, Optional<Path> androidPackage,
                   Optional<Path> simulatorApp, Optional<String> device, Optional<Integer> debugPort,
-                  boolean runsWithEditor, JebolCommandLine forJebol) {
+                  Optional<Path> note, boolean runsWithEditor, JebolCommandLine forJebol) {
 
     static final String STARTED_BY_EDITOR = "--debug";
     static final String DEBUG_PORT_SWITCH = "--debug-port";
@@ -28,6 +28,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     static final String ANDROID_SWITCH = "--android";
     static final String IOS_SWITCH = "--ios";
     static final String DEVICE_SWITCH = "--device";
+    static final String NOTE_SWITCH = "--note";
     static final String USAGE = """
             usage: java -jar jebol-dev.jar [--port number] [--serve] [jebol's switches] script-or-folder [arguments]
                    java -jar jebol-dev.jar --debug-port number [--with-editor] [jebol's switches] script-or-folder [arguments]
@@ -38,6 +39,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
               --port number        serve on this port, where any free one is used
               --serve              only serve, and run nothing here
               --debug-port number  let an editor on this machine debug the app through this port, 0 for any free one
+              --note file          write the debug port and where the app runs in this file while the app is open
               --with-editor        run the app for the editor that connects: it starts then, prints there, and ends with it
               --debug              what an editor starts to debug an app it names itself
               --screen=window|web  one of jebol's: show the app in a window, or on a page in a browser
@@ -50,7 +52,8 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
     private static final Set<String> PLACES_WITH_DEVICES = Set.of(ANDROID_SWITCH, IOS_SWITCH);
     private static final Set<String> SWITCHES_ALONE = Set.of(SERVE_SWITCH, WITH_EDITOR_SWITCH);
     private static final Set<String> SWITCHES_WITH_VALUE =
-            Set.of(PORT_SWITCH, SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH, DEVICE_SWITCH, DEBUG_PORT_SWITCH);
+            Set.of(PORT_SWITCH, SITE_SWITCH, ANDROID_SWITCH, IOS_SWITCH, DEVICE_SWITCH, DEBUG_PORT_SWITCH,
+                    NOTE_SWITCH);
     private static final String INFORMATION = "Info.plist";
     private static final int ANY_FREE_PORT = 0;
     private static final int SMALLEST_PORT = 1;
@@ -75,7 +78,8 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
         boolean servesAlone = alone.contains(SERVE_SWITCH);
         boolean runsWithEditor = alone.contains(WITH_EDITOR_SWITCH);
         if (!forJebol.runsAnApp() || isContradictory(given.keySet(), servesAlone, forJebol)
-                || (runsWithEditor && !isDebuggedHere(given.keySet()))) {
+                || (runsWithEditor && !isDebuggedHere(given.keySet()))
+                || (given.containsKey(NOTE_SWITCH) && !given.containsKey(DEBUG_PORT_SWITCH))) {
             throw new IllegalArgumentException(USAGE);
         }
         DevCommand command = new DevCommand(Path.of(forJebol.script().orElseThrow()).toAbsolutePath().normalize(),
@@ -87,6 +91,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
                 Optional.ofNullable(given.get(IOS_SWITCH)).map(DevCommand::readSimulatorApp),
                 Optional.ofNullable(given.get(DEVICE_SWITCH)),
                 Optional.ofNullable(given.get(DEBUG_PORT_SWITCH)).map(written -> readPort(written, ANY_FREE_PORT)),
+                Optional.ofNullable(given.get(NOTE_SWITCH)).map(written -> Path.of(written).toAbsolutePath().normalize()),
                 runsWithEditor, forJebol);
         command.findEntry();
         if (runsElsewhere(given.keySet()) && command.appFolder().isEmpty()) {
@@ -98,6 +103,20 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
 
     boolean runsHere() {
         return !servesAlone && site.isEmpty() && androidPackage.isEmpty() && simulatorApp.isEmpty();
+    }
+
+    void leaveNote(int openPort, String address) {
+        note.ifPresent(file -> NoteOfOpenApp.about(file, openPort, namePlace(), address).leave());
+    }
+
+    private String namePlace() {
+        if (site.isPresent()) {
+            return "page";
+        }
+        if (androidPackage.isPresent()) {
+            return "android";
+        }
+        return simulatorApp.isPresent() ? "ios" : "here";
     }
 
     Path folder() {

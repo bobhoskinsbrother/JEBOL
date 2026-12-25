@@ -219,6 +219,26 @@ rule TheCommandCanRunTheAppOnItsOwnPage {
     ensures: DevSession.created(server: the_server_created(), screen: none)
 }
 
+-- `--note file` is for the other tools here: they find an app that is open by it, and
+-- join it. The note has the debug port, the process and where the app runs. An app that
+-- waits for its editor is noted once that one is ready, so nobody else begins it.
+-- What the app prints on its terminal is told to those who have joined it as well.
+rule AnAppThatIsOpenIsNoted {
+    when: the_app_can_be_joined(options, port)
+    requires: exists options.note
+
+    ensures: the_note_says(options.note, port, this_process(), the_place_it_runs_in())
+}
+
+-- A note that another app has written since is that one's.
+rule TheNoteGoesWithTheCommand {
+    when: the_command_is_ended(options)
+    requires: exists options.note
+    requires: is_the_note_this_command_wrote(options.note)
+
+    ensures: not exists_file(options.note)
+}
+
 -- Said before anything is served, with exit status 2.
 rule AMisusedDevCommandIsRefused {
     when: the_dev_command_is_given(path, options)

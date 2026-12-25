@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 public final class AppRunner implements AutoCloseable {
 
@@ -67,10 +68,11 @@ public final class AppRunner implements AutoCloseable {
         console.askWhetherEscaped(typed::isRecalled);
     }
 
-    public static AppRunner onThisTerminal(JebolCommandLine given, FilesBesideUrlScript.LocalUse localUse) {
+    public static AppRunner onThisTerminal(JebolCommandLine given, FilesBesideUrlScript.LocalUse localUse,
+                                           UnaryOperator<PrintStream> showing) {
         Repl.writeUtf8UnlessToAWindowsConsole();
         AppRunner runner = new AppRunner(given, localUse, System.getProperty("user.dir", "."),
-                new FileInputStream(FileDescriptor.in), System.out, System.err);
+                new FileInputStream(FileDescriptor.in), showing.apply(System.out), showing.apply(System.err));
         Runtime.getRuntime().addShutdownHook(new Thread(runner.console::close));
         return runner;
     }

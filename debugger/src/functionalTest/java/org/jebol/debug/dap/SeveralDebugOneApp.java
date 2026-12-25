@@ -341,4 +341,18 @@ abstract class SeveralDebugOneApp {
         window.awaitOver();
         model.awaitOver();
     }
+
+    @Test
+    @DisplayName("what one says it does is told to the others who follow the app, with who does it, and not to itself")
+    void saysWhatItDoes() {
+        window.checkFiles();
+        model.checkFiles();
+
+        model.ask("noteWork", Message.empty().with("text", "clicks Add"));
+        window.ask("noteWork", Message.empty().with("text", "runs the tests"));
+
+        assertThat(window.awaitEvent("workNoted").write()).isEqualTo("""
+                {"by":"a test","text":"clicks Add"}""");
+        assertThat(model.awaitEvent("workNoted").text("text")).contains("runs the tests");
+    }
 }

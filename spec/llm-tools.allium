@@ -140,6 +140,55 @@ rule AnAppIsStartedWithItsDebugger {
     ensures: every_breakpoint_is_given(server)
 }
 
+-- A person who has the app open sees what the LLM does, because it is their app that
+-- it works on. The run command leaves a note of its debug port in the app's build
+-- folder. A note whose process is gone is not believed.
+rule AnAppThatIsOpenIsJoined {
+    when: AppAsked(server, folder, place)
+    requires: is_noted_as_open(folder)
+    requires: not exists place or place = the_place_it_is_open_in(folder)
+
+    ensures: AppInHand.created(server: server, folder: folder, status: going_on,
+        unread: "", files_running: files_as_they_are(folder))
+    ensures: every_breakpoint_is_given(server)
+    ensures: is_told_that_it_was_open_already(server)
+}
+
+-- Two copies of one app would share a build folder, and a person would look at the
+-- one that the LLM does not work on.
+rule AnAppIsOpenInOnePlace {
+    when: AppAsked(server, folder, place)
+    requires: is_noted_as_open(folder)
+    requires: exists place and place != the_place_it_is_open_in(folder)
+
+    ensures: is_told_where_it_is_open(server, folder)
+}
+
+-- An app that was open before goes on, without the LLM's breakpoints.
+rule AnAppThatWasJoinedIsOnlyLetGoOf {
+    when: StopAsked(server)
+    requires: was_open_already(app_in_hand(server))
+
+    ensures: is_going_on_as_before(app_in_hand(server))
+    ensures: not has_an_app_in_hand(server)
+}
+
+rule AnAppThatWasStartedIsEnded {
+    when: StopAsked(server)
+    requires: not was_open_already(app_in_hand(server))
+
+    ensures: AppEnded(app_in_hand(server))
+    ensures: not has_an_app_in_hand(server)
+}
+
+-- Steps, code, breakpoints, letting go on and tests, with why one failed and how the
+-- tests went.
+rule WhatTheLlmDoesIsToldToWhoeverHasTheAppOpen {
+    when: ToolUsedOnApp(app, what)
+
+    ensures: adapter/WorkNoted(app, what)
+}
+
 -- One app at a time, so no answer has to say which it is about.
 rule AnotherAppTakesThePlaceOfTheFirst {
     when: AppAsked(server, folder, place)
@@ -428,6 +477,7 @@ surface TheToolsOfTheApp {
 
     provides:
         AppAsked(server, folder, place)
+        StopAsked(server)
         BreakpointAsked(server, path, line, condition, message)
         CodeAsked(server, source)
         RunningAppAsked(server, source)
@@ -440,6 +490,7 @@ surface TheAppInHand {
     provides:
         FileSaved(app, path)
         AppChecked(app, longest_wait)
+        ToolUsedOnApp(app, what)
         LlmTold(app)
         AppPrinted(app, text)
         AppStartedAgain(app)

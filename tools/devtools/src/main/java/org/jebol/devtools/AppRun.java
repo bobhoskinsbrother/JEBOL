@@ -29,7 +29,8 @@ public final class AppRun {
         List<String> command = new ArrayList<>(List.of(workshop.findJavaTool("java"),
                 "-Djebol.icon=" + declaration.icon(), "-jar", jars.resolve(DEV_JAR).toString()));
         where.port().ifPresent(port -> command.addAll(List.of("--port", port)));
-        where.debugPort().ifPresent(port -> command.addAll(List.of("--debug-port", port)));
+        where.debugPort().ifPresent(port -> command.addAll(List.of("--debug-port", port,
+                "--note", OpenApp.noteIn(workshop.app()).toString())));
         where.device().ifPresent(device -> command.addAll(List.of("--device", device)));
         switch (place) {
             case WEB -> {

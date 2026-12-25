@@ -39,6 +39,13 @@ final class Debuggee {
         notifyAll();
     }
 
+    synchronized void joinRun(Message copy) {
+        if (copy.isSet("hasBegun")) {
+            run = Math.max(run, copy.number("run").orElse(0));
+            notifyAll();
+        }
+    }
+
     private void keep(String printed) {
         unread.append(printed);
         if (unread.length() > MOST_KEPT) {

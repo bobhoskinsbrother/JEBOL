@@ -47,8 +47,8 @@ public final class FollowedRuns {
     public synchronized RunningCopy describe(RunFollower told, List<String> problems, boolean isOpen) {
         followers.add(told);
         return isStartDue
-                ? new RunningCopy(run + 1, Optional.empty(), problems, isOpen)
-                : new RunningCopy(run, ending, problems, isOpen);
+                ? new RunningCopy(run + 1, false, Optional.empty(), problems, isOpen)
+                : new RunningCopy(run, true, ending, problems, isOpen);
     }
 
     public synchronized void forgetFollower(RunFollower leaving) {
