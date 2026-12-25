@@ -149,6 +149,7 @@ later.
 ```
 ./gradlew jar              # build/libs/jebol-core-3.22.5.jar and jebol-full-3.22.5.jar
 ./gradlew run              # the console, from source
+./gradlew newApp --folder ../my-app --desktop --android   # a new app, ready to run
 ./gradlew allTests         # the spec check, then every suite of every project
 ./gradlew unitTests        # tests that never build an interpreter
 ./gradlew functionalTests  # tests that run REBOL through an interpreter

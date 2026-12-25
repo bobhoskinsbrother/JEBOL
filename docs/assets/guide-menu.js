@@ -14,6 +14,7 @@ const menu = [
     ['language/index.html#differences', 'Differences from Oldes’ Rebol']
   ]],
   ['Writing apps', [
+    ['apps/starting.html', 'Starting an app'],
     ['apps/interfaces.html', 'User interfaces'],
     ['apps/device.html', 'Device services'],
     ['apps/reloading.html', 'Reloading as you write'],

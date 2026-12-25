@@ -22,6 +22,7 @@ import java.util.Map;
 public abstract class RunApp extends AppTask {
 
     private static final String DEV_JAR = "jebol-dev.jar";
+    private static final String WINDOW = "window";
 
     @Inject
     protected abstract ExecOperations getExec();
@@ -37,7 +38,7 @@ public abstract class RunApp extends AppTask {
     public abstract Property<Boolean> getWeb();
 
     @Internal
-    @Option(option = "screen", description = "window, or web to show the app that runs here on a page in a browser")
+    @Option(option = "screen", description = "window, which it is when none is named, or web to show the app that runs here on a page in a browser")
     public abstract Property<String> getScreen();
 
     @Internal
@@ -128,11 +129,7 @@ public abstract class RunApp extends AppTask {
                     getAndroidWorkDirectory().get().getAsFile().toPath(), declaration).toString()));
             case IOS -> arguments.addAll(List.of("--ios", PackageIos.simulatorApp(
                     getIosWorkDirectory().get().getAsFile().toPath(), declaration).toString()));
-            default -> {
-                if (getScreen().isPresent()) {
-                    arguments.add("--screen=" + getScreen().get());
-                }
-            }
+            default -> arguments.add("--screen=" + getScreen().getOrElse(WINDOW));
         }
         arguments.add(appDirectory().toString());
         runUntilStopped(arguments, makeFolder(work.resolve("files")));
