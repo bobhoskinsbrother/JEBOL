@@ -284,12 +284,12 @@ class TheWindowSharesTheAppTest {
     void turnsTheLlmOn() {
         assertThat(app.answerTo("is-chosen 'let-llm")).isEqualTo("#(false)");
         assertThat(app.answerTo("list-abilities")).isEqualTo("""
-                ["run" "debug" "code" "use" "test"]""");
+                ["run" "debug" "code" "use" "test" "package"]""");
 
         app.answerTo("set-face face-of 'let-code false  press 'let-code");
         assertThat(app.answerTo("ai-started")).isEqualTo("[]");
         app.answerTo("set-face face-of 'let-llm true  press 'let-llm");
-        assertThat(app.answerTo("equal? ai-started/1 reduce [{ai} {--on} {--only=run,debug,use,test} "
+        assertThat(app.answerTo("equal? ai-started/1 reduce [{ai} {--on} {--only=run,debug,use,test,package} "
                 + "to-local-file clean-path %mine/]")).isEqualTo("#(true)");
 
         app.answerTo("set-face face-of 'let-llm false  press 'let-llm");
@@ -298,6 +298,29 @@ class TheWindowSharesTheAppTest {
 
         assertThat(app.answerTo("ai-started/2/2")).isEqualTo("\"--off\"");
         assertThat(app.answerTo("mold rows-of 'llm-work")).contains("AI is on for this app.");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "tests-part, run-tests end-tests test-on-save test-list",
+            "llm-part, let-llm let-run let-debug let-code let-use let-test let-package llm-work",
+    })
+    @DisplayName("the tests and the AI have all of their faces inside the room that the output has")
+    void fitsItsRoom(String part, String faces) {
+        app.answerTo("choose-part '" + part);
+
+        assertThat(app.answerTo("""
+                cut-off: copy []
+                foreach name [%s] [
+                    gob: get in face-of name 'gob
+                    bottom: gob/size/y
+                    while [not same? gob get in face-of 'under 'gob] [
+                        bottom: bottom + gob/offset/y
+                        gob: gob/parent
+                    ]
+                    if bottom > workbench/room/y [append cut-off name]
+                ]
+                cut-off""".formatted(faces))).isEqualTo("[]");
     }
 
     @Test

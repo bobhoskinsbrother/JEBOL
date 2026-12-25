@@ -539,6 +539,25 @@ rule WhatAScriptAskedForIsTold {
     ensures: the_services_used_and_refused_are_told(server, source)
 }
 
+-- Making and packaging are what the command line does, and the LLM is told what it
+-- said. A new app is never written over what is there. The settings that allow it are
+-- those of the app worked on, as the new one has none yet.
+rule AnAppIsMadeWhereNothingIs {
+    when: NewAppAsked(server, folder, platforms)
+    requires: nothing_is_in(folder)
+
+    ensures: app_is_written_in(folder, platforms)
+    ensures: the_llm_is_told_how_to_go_on(server, folder)
+}
+
+-- A release is signed with the person's own keys, so an LLM is not offered one.
+rule AnAppIsPackagedToTryOut {
+    when: PackagesAsked(server, folder, platforms, longest)
+
+    ensures: packages_are_made(folder, platforms)
+    ensures: the_llm_is_told_where_each_package_is(server, folder)
+}
+
 -- A word's answer is its kind, what it takes and what its help says, from the
 -- interpreter that would run it.
 rule AWordIsDescribedByTheInterpreter {
@@ -584,6 +603,8 @@ surface TheToolsOfTheApp {
         RunningAppAsked(server, source)
         ScriptAsked(server, source, given, folder, longest)
         ScriptEnded(server, source)
+        NewAppAsked(server, folder, platforms)
+        PackagesAsked(server, folder, platforms, longest)
         WordAsked(server, spelling)
 }
 

@@ -52,6 +52,8 @@
 <tr><td><code>look</code></td><td>Shows the lines where the app is stopped, its open calls and their words, or what is inside one value.</td></tr>
 <tr><td><code>evaluate</code></td><td>Runs code, in the app or in a session of its own that keeps its words. The code can do whatever you can.</td></tr>
 <tr><td><code>run_script</code></td><td>Runs a script nobody has vouched for, with only what the LLM names: <code>read</code> or <code>write</code> in one folder, <code>clock</code>, <code>network</code>, or nothing. It says which services the script asked for. It never gives a script other programs or the environment.</td></tr>
+<tr><td><code>new_app</code></td><td>Writes a new app in a folder that is not there yet, as <a href="../apps/starting.html"><code>new</code></a> does.</td></tr>
+<tr><td><code>package_app</code></td><td>Makes the app's packages and says where they are. It does not make a release: you do that yourself.</td></tr>
 <tr><td><code>word</code></td><td>Shows the help of a word, with the values and refinements it takes.</td></tr>
 </table>
 
@@ -82,6 +84,7 @@ java -jar jebol-devtools.jar ai my-app              # says what is chosen</pre>
 <tr><td><code>code</code></td><td><code>evaluate</code>, <code>run_script</code>, <code>word</code></td></tr>
 <tr><td><code>use</code></td><td><code>see_app</code>, <code>use_app</code></td></tr>
 <tr><td><code>test</code></td><td><code>test_app</code></td></tr>
+<tr><td><code>package</code></td><td><code>new_app</code>, <code>package_app</code></td></tr>
 </table>
 
 <ul>

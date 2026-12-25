@@ -9,7 +9,8 @@ public enum Ability {
     DEBUG("debug", "debugging it"),
     CODE("code", "running code"),
     USE("use", "using its windows"),
-    TEST("test", "running its tests");
+    TEST("test", "running its tests"),
+    PACKAGE("package", "making and packaging apps");
 
     private final String word;
     private final String description;

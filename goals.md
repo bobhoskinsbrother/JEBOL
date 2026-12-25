@@ -129,9 +129,8 @@ the guide.
    106 and 108 describe it, and `docs/apps/window.html` explains it.
 4. **Running a script it does not trust.** Built: `run_script`, which decision 108
    describes and `docs/debugging/llm.html` explains.
-5. **Making and packaging.** `new_app` and `package_app`: what the jar does from
-   the command line, with a switch of their own beside the others. `new` prints
-   the line that connects an LLM to the app it wrote.
+5. **Making and packaging.** Built: `new_app` and `package_app`, which decision 108
+   describes, with a switch of their own.
 6. **Whether a word is reliable here,** meaning it answers as the C does, added to
    `word`. It comes from the declaration parity and the runtime parity's
    deliberate differences.

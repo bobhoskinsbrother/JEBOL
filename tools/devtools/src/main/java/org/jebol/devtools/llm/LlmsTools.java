@@ -30,13 +30,18 @@ public final class LlmsTools implements AutoCloseable {
             For an app with windows, see_app shows them, use_app clicks and types in them, and test_app runs the tests
             in its folder tests. Write one for what you change, in the same steps as use_app takes.
             When you are not sure what a word of the language does, ask word, or try it with evaluate.""";
+    private static final String NEW_APP = "new_app";
     private static final Map<String, Ability> NEEDED = Map.ofEntries(
             Map.entry("run_app", Ability.RUN), Map.entry("check_app", Ability.RUN), Map.entry("stop_app", Ability.RUN),
             Map.entry("see_app", Ability.USE), Map.entry("use_app", Ability.USE), Map.entry("test_app", Ability.TEST),
             Map.entry("set_breakpoint", Ability.DEBUG), Map.entry("clear_breakpoints", Ability.DEBUG),
             Map.entry("resume", Ability.DEBUG), Map.entry("look", Ability.DEBUG),
             Map.entry("evaluate", Ability.CODE), Map.entry("run_script", Ability.CODE),
-            Map.entry("word", Ability.CODE));
+            Map.entry("word", Ability.CODE),
+            Map.entry(NEW_APP, Ability.PACKAGE), Map.entry("package_app", Ability.PACKAGE));
+    private static final String PLATFORMS_TO_NAME = "Which of linux, mac, windows, web, android and ios, as in "
+            + "linux, web. ";
+    private static final int USUAL_WAIT_FOR_PACKAGES = 600;
     private static final Pattern COMMAS = Pattern.compile(",");
     private static final Pattern ONE_WORD = Pattern.compile("[^\\s\\[\\](){}\"/;%#@:,]+");
     private static final Pattern COLOUR = Pattern.compile("\u001b\\[[0-9;]*m");
@@ -188,6 +193,24 @@ public final class LlmsTools implements AutoCloseable {
                         .taking(Argument.text("folder", "The only folder whose files it is given. "
                                 + "The script's own if left out").orLeftOut())
                         .taking(waitForCode).doing(this::runScript),
+                Tool.named(NEW_APP, "Make an app", """
+                        Writes a new app in a folder that is not there yet: app.reb, a first script with a window, a \
+                        first test, an icon and a project for each platform. Then run_app opens it.""")
+                        .taking(Argument.text("folder", "The folder to make, such as my-app"))
+                        .taking(Argument.text("title", "The name people see. From the folder's if left out").orLeftOut())
+                        .taking(Argument.text("id", "Its id, such as org.ada.notes, which a published app cannot change")
+                                .orLeftOut())
+                        .taking(Argument.text("platforms", PLATFORMS_TO_NAME + "Every one if left out").orLeftOut())
+                        .doing(this::makeApp),
+                Tool.named("package_app", "Package the app", """
+                        Makes the app's packages, for people to install, and says where each one is. They are signed \
+                        for trying out: a person makes the ones to publish. This can take minutes.""")
+                        .taking(Argument.text("folder", "The app's folder. The one worked on if left out").orLeftOut())
+                        .taking(Argument.text("platforms", PLATFORMS_TO_NAME + "What this computer can make if left out")
+                                .orLeftOut())
+                        .taking(Argument.wholeNumber("wait", "The most seconds it may take, "
+                                + USUAL_WAIT_FOR_PACKAGES + " if left out").orLeftOut())
+                        .doing(this::packageApp),
                 Tool.named("word", "Describe a word", """
                         What a word of the language is: its kind, the values and refinements it takes, and its help.""")
                         .taking(Argument.text("name", "The word, such as append")).onlyReading()
@@ -196,13 +219,14 @@ public final class LlmsTools implements AutoCloseable {
 
     private List<Tool> listAsAllowed() {
         return list().stream().map(tool -> Optional.ofNullable(NEEDED.get(tool.name()))
-                .map(ability -> tool.unless(given -> explainRefusal(ability, given))).orElse(tool)).toList();
+                .map(ability -> tool.unless(given -> explainRefusal(ability, tool.name().equals(NEW_APP)
+                        ? newestFolder : given.text("folder").map(this::findFolder).orElse(newestFolder))))
+                .orElse(tool)).toList();
     }
 
-    private Optional<String> explainRefusal(Ability wanted, Message given) {
+    private static Optional<String> explainRefusal(Ability wanted, Path folder) {
         try {
-            return AiSettings.readFrom(given.text("folder").map(this::findFolder).orElse(newestFolder))
-                    .explainRefusal(wanted);
+            return AiSettings.readFrom(folder).explainRefusal(wanted);
         } catch (ToolFailed unreadable) {
             return Optional.of(unreadable.getMessage());
         }
@@ -337,15 +361,39 @@ public final class LlmsTools implements AutoCloseable {
                 : running.evaluateAsItRuns(code, longest));
     }
 
+    private String makeApp(Message given) {
+        List<String> words = new ArrayList<>(List.of("new"));
+        given.text("title").ifPresent(title -> words.addAll(List.of("--title", title)));
+        given.text("id").ifPresent(identity -> words.addAll(List.of("--id", identity)));
+        words.addAll(platformSwitches(given));
+        words.add(findFolder(given.text("folder").orElseThrow()).toString());
+        return new OwnCommand(ourselves, here).run(words, Duration.ofSeconds(USUAL_WAIT_FOR_PACKAGES));
+    }
+
+    private String packageApp(Message given) {
+        List<String> words = new ArrayList<>(List.of("package"));
+        words.addAll(platformSwitches(given));
+        words.add(given.text("folder").map(this::findFolder).orElse(newestFolder).toString());
+        return telling("packages the app", () -> new OwnCommand(ourselves, here).run(words,
+                Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_PACKAGES))));
+    }
+
+    private static List<String> platformSwitches(Message given) {
+        return readList(given, "platforms").stream().map(platform -> "--" + platform).toList();
+    }
+
+    private static List<String> readList(Message given, String name) {
+        return given.text(name).stream().flatMap(COMMAS::splitAsStream)
+                .map(String::strip).filter(word -> !word.isEmpty()).toList();
+    }
+
     private String runScript(Message given) {
         Optional<Path> script = given.text("script").map(this::findFile);
         String source = script.map(LlmsTools::readScript).or(() -> given.text("code"))
                 .orElseThrow(() -> new ToolFailed("run_script needs script or code"));
         Path besides = script.map(Path::getParent).orElse(here);
-        List<String> access = given.text("give").stream().flatMap(COMMAS::splitAsStream)
-                .map(String::strip).filter(word -> !word.isEmpty()).toList();
         return new UntrustedScript(source, script.map(Path::getFileName).map(Path::toString).orElse("code"),
-                given.text("folder").map(this::findFolder).orElse(besides), access,
+                given.text("folder").map(this::findFolder).orElse(besides), readList(given, "give"),
                 Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_CODE))).run(java);
     }
 
