@@ -375,6 +375,12 @@ included, given out beside their jar. It shows scripts and does not edit them.</
 prints, and is one more client of the debugger, so whatever an editor can do it can do
 the same way.</p>
 
+<p><strong>It is the one window for an LLM's work too.</strong> It joins an app that an LLM or a
+terminal has open, by the note that <a href="#decision-108">decision 108</a> describes, and
+lists what the LLM does. The LLM holds the app for a moment each time it looks at it, so
+a pause the window did not ask for is shown only once it has lasted 0.3 seconds. The
+tests are run by the jar's <code>test</code>, which writes the results in a file for the window.</p>
+
 <p><strong>The jar writes how it ended in a file it is given</strong>, <code>-Djebol.status</code>. A script that
 starts a program without waiting has no other way to learn it.</p>
 
@@ -432,6 +438,15 @@ noted there. A note whose process is gone is passed over, because a program that
 killed cannot take its note away. The server says what it does to the others who are
 connected, in an event of JEBOL's own, <code>workNoted</code>. <code>stop_app</code> ends only an app
 that the LLM started.</p>
+
+<p><strong>Each app has switches for what an LLM may do.</strong> The owner, 2026-12-25: "there needs
+to be an ai section to the app to turn these features on and off for a project". They are
+in <code>.jebol/ai.json</code> in the app's folder, set in the window or with <code>ai --on</code>,
+which also writes <code>.mcp.json</code>. The server reads them for each request, leaves a tool
+that is off out of its list, refuses it with why, and tells the LLM's program when the
+list changes. An app with no such file refuses nothing, because then a person connected
+the LLM by hand. They are a preference and not a lock: an LLM that edits files can edit
+this one, and a lock would have to be outside the folder it works in.</p>
 
 <p><strong>The app is seen and used from inside.</strong> <code>see_app</code>, <code>use_app</code> and
 <code>test_app</code> put one REBOL script into the app through the debugger. It lists the

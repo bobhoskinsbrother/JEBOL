@@ -98,7 +98,7 @@ class ANewAppIsWrittenReadyToRunTest {
         }
         assertThat(folder.resolve("tests/first.reb")).isRegularFile();
         assertThat(Files.readAllLines(folder.resolve(".gitignore"))).contains("/build/", "/android/build/",
-                "android-signing.properties", "ios-signing.properties", "*.jks", ".env");
+                "android-signing.properties", "ios-signing.properties", "*.jks", ".env", "/.jebol/", "/.mcp.json");
     }
 
     @ParameterizedTest

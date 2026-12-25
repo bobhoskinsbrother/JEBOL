@@ -2,6 +2,7 @@ package org.jebol.debug.dap;
 
 import org.jebol.debug.Debugger;
 import org.jebol.debug.SourceFiles;
+import org.jebol.domain.value.Lists;
 
 import java.io.Closeable;
 import java.io.IOException;
@@ -95,7 +96,7 @@ public final class ConnectedEditors implements AutoCloseable {
     }
 
     private synchronized List<Connection> listOthersThan(Connection asking) {
-        return connected.stream().filter(each -> each != asking).toList();
+        return connected.stream().filter(each -> each != asking).collect(Lists.snapshot());
     }
 
     @Override

@@ -95,6 +95,52 @@ class TheDevtoolsCommandDoesWhatItIsToldTest {
     }
 
     @Test
+    @DisplayName("ai turns an LLM's tools on for an app, writes the file that connects it, says what is chosen, and turns them off")
+    void choosesForAnLlm() throws IOException {
+        ATestApp.smallestIn(here);
+
+        assertThat(run("ai")).isZero();
+        assertThat(run("ai", "--on", "--only", "run,use")).as(readRefusal()).isZero();
+        assertThat(here.resolve(".mcp.json")).content().contains("mcp");
+        assertThat(run("ai", "--off")).isZero();
+
+        assertThat(said.toString(StandardCharsets.UTF_8).lines()).containsExactly(
+                "Nothing is chosen for this app. An LLM that a person connects by hand may use every tool.",
+                "AI is on for this app. The LLM's tools are on for: run, use.",
+                "AI is off for this app.");
+        assertThat(Files.readString(here.resolve(".jebol/ai.json"))).contains("false", "run", "use");
+    }
+
+    @ParameterizedTest(name = "jebol-devtools.jar ai {0}")
+    @CsvSource({
+            "--on --only fly, there is no fly to turn on",
+            "--on --off, --on",
+            "--only run, --on",
+    })
+    @DisplayName("ai refuses what it cannot turn on, and writes nothing")
+    void refusesToTurnOnWhatIsNotThere(String options, String why) {
+        ATestApp.smallestIn(here);
+
+        assertThat(run(("ai " + options).split(" "))).isEqualTo(1);
+
+        assertThat(readRefusal()).contains(why);
+        assertThat(here.resolve(".jebol")).doesNotExist();
+    }
+
+    @Test
+    @DisplayName("ai turns off settings that cannot be read")
+    void turnsOffWhatItCannotRead() throws IOException {
+        ATestApp.smallestIn(here);
+        Files.createDirectories(here.resolve(".jebol"));
+        Files.writeString(here.resolve(".jebol/ai.json"), "{");
+
+        assertThat(run("ai")).isZero();
+        assertThat(run("ai", "--off")).isZero();
+
+        assertThat(said.toString(StandardCharsets.UTF_8)).contains("nothing is allowed", "AI is off for this app.");
+    }
+
+    @Test
     @DisplayName("run refuses two places at once before anything is made")
     void runsInOnePlace() {
         ATestApp.smallestIn(here);

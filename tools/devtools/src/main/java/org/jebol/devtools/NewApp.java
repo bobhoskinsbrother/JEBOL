@@ -180,6 +180,8 @@ public record NewApp(Path folder, String title, String identity, Set<Platform> p
                 *.keystore
                 *.p12
                 .env
+                /.jebol/
+                /.mcp.json
                 """;
     }
 

@@ -18,12 +18,12 @@ record StepLines(String text) {
     private static final String TEST = "test";
     private static final SourceOrigin FROM_FIRST_LINE = new SourceOrigin("steps", 1);
 
-    Optional<String> describeStep(int step) {
-        return read().flatMap(steps -> describeStep(steps, step));
+    Optional<SourceLine> findStep(int step) {
+        return read().flatMap(steps -> findStep(steps, step));
     }
 
-    Optional<String> describeStepOfTest(String name, int step) {
-        return read().flatMap(file -> findTest(file.remaining(), name)).flatMap(steps -> describeStep(steps, step));
+    Optional<SourceLine> findStepOfTest(String name, int step) {
+        return read().flatMap(file -> findTest(file.remaining(), name)).flatMap(steps -> findStep(steps, step));
     }
 
     private Optional<AnyBlockValue> read() {
@@ -41,9 +41,9 @@ record StepLines(String text) {
         return Optional.empty();
     }
 
-    private Optional<String> describeStep(AnyBlockValue steps, int step) {
+    private Optional<SourceLine> findStep(AnyBlockValue steps, int step) {
         int line = steps.storage().lineAt(step);
         return line == SourceLines.NO_LINE ? Optional.empty()
-                : Optional.of("line " + line + ": " + text.lines().skip(line - 1L).findFirst().orElse("").strip());
+                : Optional.of(new SourceLine(line, text.lines().skip(line - 1L).findFirst().orElse("").strip()));
     }
 }

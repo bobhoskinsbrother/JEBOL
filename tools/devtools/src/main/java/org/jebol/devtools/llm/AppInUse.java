@@ -69,8 +69,8 @@ final class AppInUse implements AutoCloseable {
     private String describeDone(TestOutcome outcome, String asked, Optional<String> given, List<String> problems) {
         String windows = app.isGoingOn() ? "\n\n" + app.whileHeld(AppUser::describeWindows).stripTrailing() : "";
         if (!outcome.hasPassed()) {
-            throw new ToolFailed(new StepLines(asked).describeStep(outcome.step())
-                    .map(line -> "The steps ended at " + line + "\n").orElse("") + outcome.why() + "\n\n"
+            throw new ToolFailed(new StepLines(asked).findStep(outcome.step())
+                    .map(line -> "The steps ended at " + line.describe() + "\n").orElse("") + outcome.why() + "\n\n"
                     + app.describe(problems) + windows);
         }
         stepsDone = given.isEmpty() ? stepsDone : addStep(asked);

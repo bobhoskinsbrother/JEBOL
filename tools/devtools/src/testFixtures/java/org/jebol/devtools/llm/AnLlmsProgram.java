@@ -13,10 +13,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
@@ -36,6 +38,7 @@ public final class AnLlmsProgram implements AutoCloseable {
     private final BufferedReader answers;
     private final Map<Integer, CompletableFuture<Message>> awaited = new ConcurrentHashMap<>();
     private final List<Message> unasked = new CopyOnWriteArrayList<>();
+    private final BlockingQueue<Message> toldUnasked = new LinkedBlockingQueue<>();
     private final CompletableFuture<String> notAMessage = new CompletableFuture<>();
     private final CompletableFuture<Void> over = new CompletableFuture<>();
     private Optional<String> versionInEachRequest = Optional.empty();
@@ -68,7 +71,10 @@ public final class AnLlmsProgram implements AutoCloseable {
     private void hear(String line) {
         try {
             Message message = Message.read(line);
-            message.number("id").ifPresentOrElse(id -> answerTo(id).complete(message), () -> unasked.add(message));
+            message.number("id").ifPresentOrElse(id -> answerTo(id).complete(message), () -> {
+                unasked.add(message);
+                toldUnasked.add(message);
+            });
         } catch (IllegalArgumentException unread) {
             notAMessage.complete(line);
         }
@@ -171,6 +177,16 @@ public final class AnLlmsProgram implements AutoCloseable {
         return result.parts("content").stream()
                 .map(each -> each.text("text").orElseThrow())
                 .collect(Collectors.joining("\n"));
+    }
+
+    public Message awaitUnasked() {
+        try {
+            Message told = toldUnasked.poll(LONGEST_WAIT, TimeUnit.SECONDS);
+            assertThat(told).as("what the server says without being asked").isNotNull();
+            return told;
+        } catch (InterruptedException ended) {
+            throw new IllegalStateException(ended);
+        }
     }
 
     public List<Message> everythingUnasked() {

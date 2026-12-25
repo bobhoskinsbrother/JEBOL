@@ -99,7 +99,7 @@ final class AppTester {
         }
         Doing doing = app.user().followUntilDone(names, longest);
         List<TestOutcome> outcomes = doing.how() == How.DONE ? withWindows(app, doing.outcomes()) : doing.outcomes();
-        outcomes.forEach(each -> report.add(place, each, lines.describeStepOfTest(each.name(), each.step())));
+        outcomes.forEach(each -> report.add(place, each, lines.findStepOfTest(each.name(), each.step())));
         if (doing.how() != How.DONE) {
             report.addUnfinished(place, doing, app.describe(List.of()));
             if (doing.how() == How.APP_STOPPED && whenAppStops == WhenAppStops.LEAVE_IT_THERE) {

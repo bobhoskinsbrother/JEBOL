@@ -13,13 +13,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 final class ToolServer {
 
     private static final List<String> WITH_HANDSHAKE = List.of("2025-11-25", "2025-06-18", "2024-11-05");
     private static final List<String> EACH_REQUEST_ALONE = List.of("2026-07-28");
     private static final String PROTOCOL = "io.modelcontextprotocol/";
-    private static final int HOUR_IN_MILLISECONDS = 3_600_000;
+    private static final int MILLISECONDS_BEFORE_LISTING_AGAIN = 5_000;
+    private static final int SECONDS_BETWEEN_LOOKS = 1;
 
     private enum Form {
         WITH_HANDSHAKE,
@@ -30,7 +34,8 @@ final class ToolServer {
     private final String instructions;
     private final List<Tool> tools;
     private final Map<Object, Thread> working = new ConcurrentHashMap<>();
-    private boolean handsWereShaken;
+    private Optional<List<Tool>> listed = Optional.empty();
+    private volatile boolean handsWereShaken;
 
     ToolServer(String version, String instructions, List<Tool> tools) {
         this.ourselves = Message.empty().with("name", "jebol").with("title", "JEBOL dev tools")
@@ -41,7 +46,10 @@ final class ToolServer {
 
     void serve(InputStream arriving, OutputStream leaving) throws IOException {
         BufferedReader lines = new BufferedReader(new InputStreamReader(arriving, StandardCharsets.UTF_8));
-        try {
+        try (ScheduledExecutorService watch =
+                     Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().factory())) {
+            watch.scheduleWithFixedDelay(() -> tellIfListChanged(leaving), SECONDS_BETWEEN_LOOKS,
+                    SECONDS_BETWEEN_LOOKS, TimeUnit.SECONDS);
             for (String line = lines.readLine(); line != null; line = lines.readLine()) {
                 if (!line.isBlank()) {
                     take(line, leaving);
@@ -118,9 +126,22 @@ final class ToolServer {
                     .with("supportedVersions", EACH_REQUEST_ALONE)));
             case "ping" -> finish(form, Message.empty());
             case "tools/list" -> finish(form, cacheable(form, Message.empty()
-                    .with("tools", tools.stream().map(Tool::describe).toList())));
+                    .with("tools", listAgain().stream().map(Tool::describe).toList())));
             default -> throw RequestRefused.noSuchMethod(method);
         };
+    }
+
+    private synchronized List<Tool> listAgain() {
+        List<Tool> offered = tools.stream().filter(Tool::isOffered).toList();
+        listed = Optional.of(offered);
+        return offered;
+    }
+
+    private synchronized void tellIfListChanged(OutputStream leaving) {
+        if (handsWereShaken && listed.isPresent() && !listed.get().equals(listAgain())) {
+            write(leaving, Message.empty().with("jsonrpc", "2.0")
+                    .with("method", "notifications/tools/list_changed"));
+        }
     }
 
     private Message shakeHands(Message params) {
@@ -132,13 +153,13 @@ final class ToolServer {
 
     private Message describeServer() {
         return Message.empty()
-                .with("capabilities", Message.empty().with("tools", Message.empty()))
+                .with("capabilities", Message.empty().with("tools", Message.empty().with("listChanged", true)))
                 .with("instructions", instructions);
     }
 
     private static Message cacheable(Form form, Message result) {
         return form == Form.WITH_HANDSHAKE ? result
-                : result.with("ttlMs", HOUR_IN_MILLISECONDS).with("cacheScope", "public");
+                : result.with("ttlMs", MILLISECONDS_BEFORE_LISTING_AGAIN).with("cacheScope", "public");
     }
 
     private Message finish(Form form, Message result) {
@@ -151,6 +172,7 @@ final class ToolServer {
         String name = params.text("name").orElse("");
         Tool tool = tools.stream().filter(each -> each.name().equals(name)).findFirst()
                 .orElseThrow(() -> RequestRefused.makesNoSense("there is no tool " + name));
+        tellIfListChanged(leaving);
         Thread work = Thread.ofVirtual().unstarted(() -> {
             Message result = finish(form, useTool(tool, params.part("arguments")));
             if (working.remove(id) != null) {

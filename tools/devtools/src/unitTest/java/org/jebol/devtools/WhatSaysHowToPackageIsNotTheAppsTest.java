@@ -1,6 +1,7 @@
 package org.jebol.devtools;
 
 import org.jebol.application.PackagedApp;
+import org.jebol.devtools.llm.AiSettings;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -28,6 +29,13 @@ class WhatSaysHowToPackageIsNotTheAppsTest {
     @ValueSource(strings = {"jebol-devtools.jar", "jebol-devtools-3.22.5.jar"})
     @DisplayName("nor are the build tools themselves, where someone keeps them in the app's folder")
     void leavesOutTheTools(String name) {
+        assertThat(PackagedApp.carries(name)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {AiSettings.FILE, ".mcp.json"})
+    @DisplayName("nor is what connects an LLM and says what it may do")
+    void leavesOutWhatIsForAnLlm(String name) {
         assertThat(PackagedApp.carries(name)).isFalse();
     }
 }

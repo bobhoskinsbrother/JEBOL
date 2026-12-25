@@ -3,24 +3,34 @@ package org.jebol.devtools.llm;
 import org.jebol.debug.dap.Message;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 record Tool(String name, String title, String description, List<Argument> arguments, boolean readsOnly,
-            Function<Message, ToolAnswer> work) {
+            Function<Message, Optional<String>> whyNot, Function<Message, ToolAnswer> work) {
 
     static Tool named(String name, String title, String description) {
-        return new Tool(name, title, description, List.of(), false, given -> ToolAnswer.said(""));
+        return new Tool(name, title, description, List.of(), false, given -> Optional.empty(),
+                given -> ToolAnswer.said(""));
     }
 
     Tool taking(Argument argument) {
         return new Tool(name, title, description,
-                Stream.concat(arguments.stream(), Stream.of(argument)).toList(), readsOnly, work);
+                Stream.concat(arguments.stream(), Stream.of(argument)).toList(), readsOnly, whyNot, work);
     }
 
     Tool onlyReading() {
-        return new Tool(name, title, description, arguments, true, work);
+        return new Tool(name, title, description, arguments, true, whyNot, work);
+    }
+
+    Tool unless(Function<Message, Optional<String>> refused) {
+        return new Tool(name, title, description, arguments, readsOnly, refused, work);
+    }
+
+    boolean isOffered() {
+        return whyNot.apply(Message.empty()).isEmpty();
     }
 
     Tool doing(Function<Message, String> asked) {
@@ -28,10 +38,13 @@ record Tool(String name, String title, String description, List<Argument> argume
     }
 
     Tool showing(Function<Message, ToolAnswer> asked) {
-        return new Tool(name, title, description, arguments, readsOnly, asked);
+        return new Tool(name, title, description, arguments, readsOnly, whyNot, asked);
     }
 
     ToolAnswer use(Message given) {
+        whyNot.apply(given).ifPresent(why -> {
+            throw new ToolFailed(why);
+        });
         checkArguments(given);
         return work.apply(given);
     }

@@ -285,6 +285,100 @@ rule LosingThePortLetsGoOfTheScript {
 }
 
 ------------------------------------------------------------
+-- An app that was opened somewhere else
+------------------------------------------------------------
+
+-- An LLM, or a terminal, may have the app open already. The window shows that one,
+-- as if it had started it.
+rule AnAppThatIsOpenIsShown {
+    when: NoteFound(workbench, port)
+    requires: not is_running_one(workbench)
+    requires: not was_lost_before(workbench, port)
+
+    ensures: every_breakpoint_is_given(workbench)
+    ensures: what_it_prints_is_shown(workbench)
+}
+
+rule AnAppThatIsOpenIsNotOpenedAgain {
+    when: CommandAsked(workbench, kind, words)
+    requires: kind = running
+    requires: shows_one_opened_elsewhere(workbench)
+
+    ensures: the_window_says_the_app_is_open(workbench)
+}
+
+rule StoppingAnAppOpenedElsewhereEndsIt {
+    when: OpenAppStopped(workbench)
+    requires: shows_one_opened_elsewhere(workbench)
+
+    ensures: the_process_in_the_note_is_ended(workbench)
+}
+
+rule ClosingTheWindowLeavesAnAppOpenedElsewhere {
+    when: WindowClosed(workbench)
+    requires: shows_one_opened_elsewhere(workbench)
+
+    ensures: goes_on(workbench)
+}
+
+------------------------------------------------------------
+-- The LLM that works on the app
+------------------------------------------------------------
+
+rule WhatTheLlmDoesIsListed {
+    when: adapter/WorkNoted(app, what)
+
+    ensures: is_the_last_of_the_llms_work(app, what)
+}
+
+-- An LLM holds the app for a moment to look at it. The window would flicker if it
+-- showed that as a stop.
+rule AMomentsPauseIsNotShown {
+    when: ScriptStopped(debugger)
+    requires: is_a_pause_the_window_did_not_ask_for(debugger)
+
+    ensures: is_shown_only_if_it_lasts(debugger)
+}
+
+-- One switch for all of it, which is off until a person turns it on, and one for each
+-- thing an LLM can do.
+rule TheSwitchesAreTheApps {
+    when: SwitchPressed(workbench)
+
+    ensures: settings_say_what_is_ticked(workbench.app_folder)
+}
+
+rule SettingsChangedElsewhereAreShown {
+    when: SettingsFileChanged(workbench)
+
+    ensures: the_switches_are_as_in(workbench.app_folder)
+}
+
+------------------------------------------------------------
+-- The app's tests
+------------------------------------------------------------
+
+rule EachTestIsListedWithHowItWent {
+    when: TestsAsked(workbench)
+
+    ensures: each_test_is_listed_with_how_it_went(workbench)
+}
+
+rule AFailedTestOpensItsLine {
+    when: TestChosen(workbench, test)
+    requires: has_failed(test)
+
+    ensures: the_file_is_shown_at(workbench, line_of(test))
+}
+
+rule TestsCanRunOnEachSave {
+    when: FileSaved(workbench, path)
+    requires: is_ticked_to_test_on_a_save(workbench)
+
+    ensures: TestsAsked(workbench)
+}
+
+------------------------------------------------------------
 -- Surfaces
 ------------------------------------------------------------
 
@@ -299,6 +393,12 @@ surface TheWindow {
         LineClicked(workbench, path, line)
         FileSaved(workbench, path)
         ScriptsChanged(workbench)
+        NoteFound(workbench, port)
+        OpenAppStopped(workbench)
+        SwitchPressed(workbench)
+        SettingsFileChanged(workbench)
+        TestsAsked(workbench)
+        TestChosen(workbench, test)
 }
 
 surface TheRunningCommand {
