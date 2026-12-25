@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 public final class LlmsTools implements AutoCloseable {
@@ -68,11 +69,12 @@ public final class LlmsTools implements AutoCloseable {
                 .orLeftOut();
         return List.of(
                 Tool.named("run_app", "Run the app", """
-                        Starts an app with its debugger on, in place of the one that is running, and says what it did. \
-                        It starts again by itself each time one of its files is saved.""")
+                        Starts an app with its debugger on, and says what it did. If a person has the app open with \
+                        its debugger on, it is that one you work on, and they see what you do. An app starts again by \
+                        itself each time one of its files is saved. You work on one app at a time.""")
                         .taking(Argument.text("folder", "The app's folder, with app.reb in it. This one if left out")
                                 .orLeftOut())
-                        .taking(Argument.oneOf("place", "here, on this computer, which it is if left out; page, in a "
+                        .taking(Argument.oneOf("place", "where it is open, or here, if left out; here, on this computer; page, in a "
                                 + "browser, for which the answer has the address to open; android, on an attached phone "
                                 + "or an open emulator; or ios, in the open simulator of a Mac",
                                 PlaceOfApp.words()).orLeftOut())
@@ -95,9 +97,9 @@ public final class LlmsTools implements AutoCloseable {
                                 + "The front one if left out").orLeftOut())
                         .taking(Argument.oneOf("picture", "no, to be told only the list", YES, NO).orLeftOut())
                         .onlyReading()
-                        .showing(given -> requireAppInUse().see(
+                        .showing(given -> telling("looks at the windows", () -> requireAppInUse().see(
                                 given.number("window").stream().boxed().findFirst(),
-                                !given.text("picture").equals(Optional.of(NO)))),
+                                !given.text("picture").equals(Optional.of(NO))))),
                 Tool.named("use_app", "Use the app as a person does", """
                         Clicks, types and looks in the app's windows, as REBOL steps: \
                         click "Add"  fill entry "Ada"  type "text"  press 'enter  drag 'volume 200x40  \
@@ -109,8 +111,10 @@ public final class LlmsTools implements AutoCloseable {
                         .taking(Argument.text("steps", "The steps. Those done in the run before if left out").orLeftOut())
                         .taking(Argument.wholeNumber("wait", "The most seconds the steps may take, "
                                 + USUAL_WAIT_FOR_STEPS + " if left out").orLeftOut())
-                        .doing(given -> requireAppInUse().use(given.text("steps"),
-                                Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_STEPS)))),
+                        .doing(given -> telling(given.text("steps").map(steps -> "uses the app: " + steps)
+                                .orElse("does the steps of the run before again"),
+                                () -> requireAppInUse().use(given.text("steps"),
+                                        Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_STEPS))))),
                 Tool.named("test_app", "Test the app", """
                         Runs the app's tests in the app that is open: scripts in its folder tests, with a \
                         test "a note is added" [steps] for each, the steps being those of use_app. Each file has the \
@@ -121,7 +125,8 @@ public final class LlmsTools implements AutoCloseable {
                         .taking(Argument.wholeNumber("wait", "The most seconds for them all, "
                                 + USUAL_WAIT_FOR_TESTS + " if left out").orLeftOut())
                         .doing(this::test),
-                Tool.named("stop_app", "Stop the app", "Ends the app that run_app started.").doing(this::stopApp),
+                Tool.named("stop_app", "Stop the app",
+                        "Ends the app if run_app started it, and lets go of one that was open already.").doing(this::stopApp),
                 Tool.named("set_breakpoint", "Set a breakpoint", """
                         Stops the app at a line, or prints a message there and goes on. It is kept when the app starts \
                         again, and can be set before there is an app.""")
@@ -141,7 +146,8 @@ public final class LlmsTools implements AutoCloseable {
                         .taking(Argument.oneOf("how", "on until something stops it, over the call on this line, "
                                 + "into it, out of the open call, or pause", "on", "over", "into", "out", "pause"))
                         .taking(until).taking(wait)
-                        .doing(given -> requireApp().resume(given.text("how").orElseThrow(), readWait(given))),
+                        .doing(given -> telling("lets the app go: " + given.text("how").orElseThrow(),
+                                () -> requireApp().resume(given.text("how").orElseThrow(), readWait(given)))),
                 Tool.named("look", "Look round a stopped app", """
                         The lines round where the app is stopped, its open calls, and the words of one of them with \
                         their values; or, with value, what is inside one value.""")
@@ -180,14 +186,30 @@ public final class LlmsTools implements AutoCloseable {
         return inUse.orElseThrow(() -> new ToolFailed("no app is running: run_app starts one"));
     }
 
+    private synchronized void tell(String what) {
+        findApp().ifPresent(app -> app.noteWork(what));
+    }
+
+    private <T> T telling(String what, Supplier<T> work) {
+        tell(what);
+        try {
+            return work.get();
+        } catch (ToolFailed failed) {
+            tell("failed: " + failed.getMessage().lines().findFirst().orElse(""));
+            throw failed;
+        }
+    }
+
     private Optional<AppInHand> findApp() {
         return inUse.map(AppInUse::app);
     }
 
     private String test(Message given) {
         AppInUse used = requireAppInUse();
-        String report = used.test(new Asked(given.text("file"), given.text("name"),
-                Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_TESTS)))).describe();
+        TestReport tested = telling("runs the tests", () -> used.test(new Asked(given.text("file"), given.text("name"),
+                Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_TESTS)))));
+        tell(tested.describeCounts());
+        String report = tested.describe();
         return NewestSave.describe(used.app().folder()).map(since -> report + "\n\nThis was " + since + ".")
                 .orElse(report);
     }
@@ -201,18 +223,20 @@ public final class LlmsTools implements AutoCloseable {
         List<AskedBreakpoint> asked;
         synchronized (this) {
             closeApp();
-            PlaceOfApp place = PlaceOfApp.named(given.text("place"));
-            begun = new AppInHand(place.commandToRun(ourselves, folder, given.text("device")), folder, place);
+            begun = AppInHand.open(folder, given.text("place"), given.text("device"), ourselves);
             inUse = Optional.of(new AppInUse(begun, new AppTester(folder, WhenAppStops.LEAVE_IT_THERE)));
             asked = List.copyOf(breakpoints);
         }
-        return begun.begin(asked, given.text("stop_at_errors").orElse(""), readWait(given));
+        String standing = begun.begin(asked, given.text("stop_at_errors").orElse(""), readWait(given));
+        return begun.isOurs() ? standing
+                : "The app was open already, " + begun.place().describe() + ", so this is that one.\n\n" + standing;
     }
 
     private synchronized String stopApp(Message given) {
-        requireApp();
+        boolean isOurs = requireApp().isOurs();
         closeApp();
-        return "The app is stopped.";
+        return isOurs ? "The app is stopped."
+                : "The app goes on, because it was open before run_app was asked for it. run_app takes it up again.";
     }
 
     private void closeApp() {
@@ -236,6 +260,7 @@ public final class LlmsTools implements AutoCloseable {
         if (inUse.isEmpty()) {
             return "It is kept, and the app will have it at " + place + line + " when it runs.";
         }
+        tell("sets a breakpoint: " + place + line);
         Message standing = requireApp().setBreakpoints(file, breakpoints).getLast();
         return standing.isSet("verified")
                 ? "It stands at " + place + standing.number("line").orElse(line) + "."
@@ -248,6 +273,7 @@ public final class LlmsTools implements AutoCloseable {
                 .filter(each -> file.isEmpty() || each.file().equals(file.get()))
                 .filter(each -> given.number("line").orElse(each.line()) == each.line()).toList();
         breakpoints.removeAll(cleared);
+        tell("takes breakpoints away: " + cleared.size());
         findApp().ifPresent(running -> cleared.stream().map(AskedBreakpoint::file).distinct()
                 .forEach(each -> running.setBreakpoints(each, breakpoints)));
         return breakpoints.isEmpty() ? "There are no breakpoints now." : "Left: " + String.join(", ",
@@ -262,9 +288,9 @@ public final class LlmsTools implements AutoCloseable {
             return openSession().evaluate(code, longest);
         }
         AppInHand running = requireApp();
-        return running.isStopped()
+        return telling("runs code: " + code, () -> running.isStopped()
                 ? running.evaluate(code, readCall(given), longest)
-                : running.evaluateAsItRuns(code, longest);
+                : running.evaluateAsItRuns(code, longest));
     }
 
     private synchronized boolean isAppStopped() {

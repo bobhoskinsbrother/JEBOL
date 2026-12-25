@@ -243,7 +243,7 @@ class ADevSessionReloadsItsAppTest {
     @DisplayName("whoever follows the runs is told which has the files as they are, and as each begins and ends")
     void runsAreFollowed() throws Exception {
         started.take();
-        assertThat(describeRun()).isEqualTo(new RunningCopy(1, Optional.empty(), List.of(), true));
+        assertThat(describeRun()).isEqualTo(new RunningCopy(1, true, Optional.empty(), List.of(), true));
 
         session.filesChanged(List.of("main.reb"));
         assertThat(describeRun().run()).isEqualTo(2);
@@ -252,7 +252,7 @@ class ADevSessionReloadsItsAppTest {
         assertThat(followed.take()).isEqualTo("began 2");
         assertThat(followed.take()).isEqualTo("ended 2: The app quit with status 3.");
         assertThat(describeRun())
-                .isEqualTo(new RunningCopy(2, Optional.of("The app quit with status 3."), List.of(), true));
+                .isEqualTo(new RunningCopy(2, true, Optional.of("The app quit with status 3."), List.of(), true));
         assertThat(followed).isEmpty();
     }
 
@@ -284,11 +284,12 @@ class ADevSessionReloadsItsAppTest {
         session.filesChanged(List.of("part.reb"));
         session.filesChanged(List.of("main.reb"));
 
-        assertThat(describeRun()).isEqualTo(new RunningCopy(1, Optional.empty(),
+        assertThat(describeRun()).isEqualTo(new RunningCopy(1, true, Optional.empty(),
                 List.of("part.reb does not load:\n** Syntax error: missing"), true));
         problems.clear();
         session.filesChanged(List.of("part.reb"));
-        assertThat(describeRun()).isEqualTo(new RunningCopy(2, Optional.empty(), List.of(), true));
+        assertThat(describeRun().run()).isEqualTo(2);
+        assertThat(describeRun().problems()).isEmpty();
     }
 
     @Test

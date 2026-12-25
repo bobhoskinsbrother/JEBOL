@@ -138,7 +138,7 @@ public final class AnEditor {
     }
 
     public void initialize() {
-        ask("initialize", Message.empty().with("clientID", "test").with("linesStartAt1", true));
+        ask("initialize", Message.empty().with("clientID", "test").with("clientName", "a test").with("linesStartAt1", true));
     }
 
     public void launch(String program, String folder, String... arguments) {
@@ -188,6 +188,15 @@ public final class AnEditor {
 
     public void awaitRunWaits() {
         awaitEvent("runWaits");
+    }
+
+    public String awaitWork() {
+        while (true) {
+            Message event = takeEvent();
+            if (event.text("event").equals(Optional.of("workNoted"))) {
+                return event.part("body").text("by").orElseThrow() + ": " + event.part("body").text("text").orElseThrow();
+            }
+        }
     }
 
     public String awaitMoved() {

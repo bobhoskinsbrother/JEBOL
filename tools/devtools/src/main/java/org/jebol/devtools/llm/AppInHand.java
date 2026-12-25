@@ -1,13 +1,11 @@
 package org.jebol.devtools.llm;
 
 import org.jebol.debug.dap.Message;
+import org.jebol.devtools.OpenApp;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -15,13 +13,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 final class AppInHand implements AutoCloseable {
 
@@ -37,8 +31,6 @@ final class AppInHand implements AutoCloseable {
         }
     }
 
-    private static final Pattern DEBUGGING = Pattern.compile("Debugging at 127\\.0\\.0\\.1:(\\d+)\\.");
-    private static final String SERVED_AT = "http://127.0.0.1:";
     private static final byte[] LOOPBACK = {127, 0, 0, 1};
     private static final Duration LONGEST_PAUSE = Duration.ofSeconds(10);
     private static final Duration LONGEST_SETTLING = Duration.ofSeconds(10);
@@ -52,71 +44,60 @@ final class AppInHand implements AutoCloseable {
             "pause", "because it was paused", "exception", "by an error", "entry", "at its start");
 
     private final Path folder;
-    private final StartedProcess started;
+    private final AppsProcess process;
     private final PlaceOfApp place;
-    private final CompletableFuture<Integer> port = new CompletableFuture<>();
-    private final CompletableFuture<Void> neverStarted = new CompletableFuture<>();
     private final Debuggee debuggee = new Debuggee();
     private final Socket connection;
     private final DebuggerLine line;
     private final StoppedApp stopped;
     private final AppUser user;
-    private volatile String address = "";
     private volatile String errorsToStopAt = "";
 
-    AppInHand(List<String> command, Path folder, PlaceOfApp place) {
+    private AppInHand(AppsProcess process, Path folder, PlaceOfApp place) {
         this.folder = folder;
         this.place = place;
-        this.started = StartedProcess.from(
-                new ProcessBuilder(command).directory(folder.toFile()).redirectErrorStream(true));
+        this.process = process;
         try {
-            Thread.ofPlatform().daemon().name("jebol-app-said").start(this::readWhatStartingSaid);
-            this.connection = new Socket(InetAddress.getByAddress(LOOPBACK), awaitPort());
+            this.connection = new Socket(InetAddress.getByAddress(LOOPBACK), process.awaitPort());
             this.connection.setTcpNoDelay(true);
             this.line = new DebuggerLine(connection.getInputStream(), connection.getOutputStream(), debuggee);
             this.stopped = new StoppedApp(line, folder);
             this.user = new AppUser(line, debuggee);
         } catch (IOException unreachable) {
-            started.close();
+            process.close();
             throw new ToolFailed("the app's debugger cannot be reached: " + unreachable.getMessage());
         } catch (ToolFailed notStarted) {
-            started.close();
+            process.close();
             throw notStarted;
         }
     }
 
-    private void readWhatStartingSaid() {
-        StringBuilder said = new StringBuilder();
-        try (BufferedReader lines = new BufferedReader(
-                new InputStreamReader(started.process().getInputStream(), StandardCharsets.UTF_8))) {
-            for (String each = lines.readLine(); each != null; each = lines.readLine()) {
-                Matcher debugging = DEBUGGING.matcher(each);
-                if (debugging.matches()) {
-                    port.complete(Integer.parseInt(debugging.group(1)));
-                } else if (each.startsWith(SERVED_AT)) {
-                    address = each.strip();
-                } else if (debuggee.run() == 0) {
-                    said.append(each).append('\n');
-                }
-            }
-        } catch (IOException closed) {
-            said.append(closed.getMessage());
+    static AppInHand open(Path folder, Optional<String> place, Optional<String> device, List<String> devtools) {
+        Optional<OpenApp> open = OpenApp.findIn(folder);
+        if (open.isEmpty()) {
+            PlaceOfApp where = PlaceOfApp.named(place);
+            return new AppInHand(StartedApp.from(where.commandToRun(devtools, folder, device), folder), folder, where);
         }
-        ToolFailed why = new ToolFailed("the app was not started:\n" + said.toString().strip());
-        port.completeExceptionally(why);
-        neverStarted.completeExceptionally(why);
+        String running = open.get().place();
+        if (!place.orElse(running).equals(running)) {
+            throw new ToolFailed("the app is open already, " + PlaceOfApp.named(Optional.of(running)).describe()
+                    + ". Leave place out to work on it there, or have it closed first.");
+        }
+        return new AppInHand(new JoinedApp(open.get()), folder, PlaceOfApp.named(Optional.of(running)));
     }
 
-    private int awaitPort() {
-        return awaitOrFail(port);
+    void noteWork(String text) {
+        if (!debuggee.isLost()) {
+            line.send("noteWork", Message.empty().with("text", text));
+        }
     }
 
-    private static <T> T awaitOrFail(CompletableFuture<T> awaited) {
-        try {
-            return awaited.join();
-        } catch (CompletionException notStarted) {
-            throw new ToolFailed(notStarted.getCause().getMessage());
-        }
+    boolean isOurs() {
+        return process.isOurs();
+    }
+
+    PlaceOfApp place() {
+        return place;
     }
 
     Path folder() {
@@ -124,13 +105,16 @@ final class AppInHand implements AutoCloseable {
     }
 
     String begin(Collection<AskedBreakpoint> breakpoints, String errorsToStopAt, Wait wait) {
-        line.ask("initialize", Message.empty().with("clientID", "jebol-mcp").with("linesStartAt1", true));
+        line.ask("initialize", Message.empty().with("clientID", "jebol-mcp")
+                .with("clientName", "LLM").with("linesStartAt1", true));
         line.ask("attach");
         breakpoints.stream().map(AskedBreakpoint::file).distinct()
                 .forEach(file -> setBreakpoints(file, breakpoints));
         this.errorsToStopAt = errorsToStopAt;
         stopAtErrors(errorsToStopAt);
         Message copy = line.ask("checkFiles");
+        debuggee.joinRun(copy);
+        noteWork("works on this app");
         line.ask("configurationDone");
         return awaitsItsUser(copy) ? describeNotOpen(copy.texts("problems")) : check(wait);
     }
@@ -141,7 +125,7 @@ final class AppInHand implements AutoCloseable {
 
     private String describeNotOpen(List<String> problems) {
         List<String> parts = new ArrayList<>(problems);
-        parts.add("The app is not open in a browser. Open " + address
+        parts.add("The app is not open in a browser. Open " + process.address()
                 + " in one to run it. It stays there, and each saved change shows in it.");
         return String.join("\n\n", parts);
     }
@@ -242,7 +226,7 @@ final class AppInHand implements AutoCloseable {
 
     private void requireItStarted() {
         if (debuggee.isLost() && debuggee.run() == 0) {
-            awaitOrFail(neverStarted);
+            process.requireStarted();
         }
     }
 
@@ -396,6 +380,6 @@ final class AppInHand implements AutoCloseable {
         } catch (IOException closedAlready) {
             debuggee.tellLost();
         }
-        started.close();
+        process.close();
     }
 }

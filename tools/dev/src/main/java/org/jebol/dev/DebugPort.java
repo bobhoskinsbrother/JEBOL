@@ -29,6 +29,10 @@ final class DebugPort implements AutoCloseable {
         return opened;
     }
 
+    int number() {
+        return listening.getLocalPort();
+    }
+
     String address() {
         return listening.getInetAddress().getHostAddress() + ":" + listening.getLocalPort();
     }

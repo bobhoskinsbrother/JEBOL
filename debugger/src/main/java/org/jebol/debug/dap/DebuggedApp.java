@@ -22,4 +22,7 @@ public interface DebuggedApp {
 
     default void forgetFollower(RunFollower follower) {
     }
+
+    default void tellOthers(String by, String text) {
+    }
 }

@@ -336,6 +336,23 @@ rule AnEditorThatFollowsRunsIsToldOfEach {
         RunTold(session, run: run, ending: how_it_ended(), problems: what_does_not_load())
 }
 
+-- Several work on one app, such as a person and an LLM, and one can say what it does
+-- for the others to see. It is not told to itself.
+rule OneThatWorksOnTheAppTellsTheOthers {
+    when: WorkNoted(session, text)
+
+    ensures: for other in Sessions where other != session and other.follows_runs:
+        WorkTold(other, by: name_of_client(session), text: text)
+}
+
+-- One that joins an app which is under way learns which run it is from the answer to
+-- its question about the files.
+rule WhoJoinsLearnsWhichRunHasBegun {
+    when: FilesAskedAbout(session)
+
+    ensures: is_told_whether_that_run_has_begun(session)
+}
+
 -- An app with a window never ends by itself. It has done what it does at its start
 -- when it waits with nothing but its user, or a port, to end the wait. An editor that
 -- follows runs is told of that, so it knows when to look: once in a run, and once
@@ -473,6 +490,7 @@ surface TheEditor {
         BreakpointsSet(session, path, breakpoints)
         EvaluationAsked(session, source, evaluated_for)
         FilesAskedAbout(session)
+        WorkNoted(session, text)
         GoingOnOrPauseAsked(session)
         SessionLeft(session, asks_to_end)
         QuestionAskedOfRun(session)

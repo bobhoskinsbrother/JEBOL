@@ -43,7 +43,7 @@
 <tr><td><code>see_app</code></td><td>Lists what is in the app's windows, and shows the LLM a picture of the front one.</td></tr>
 <tr><td><code>use_app</code></td><td>Clicks, types and looks in the app's windows, in the same <a href="testing.html#steps">steps</a> a test takes. After a save it can do the last ones again.</td></tr>
 <tr><td><code>test_app</code></td><td>Runs <a href="testing.html">the app's tests</a>, or one of them, in the app that is open.</td></tr>
-<tr><td><code>stop_app</code></td><td>Ends the app.</td></tr>
+<tr><td><code>stop_app</code></td><td>Ends the app, if the LLM started it. An app you had open goes on.</td></tr>
 <tr><td><code>set_breakpoint</code></td><td>Stops the app at a line, always or only when some code is true. It can print a message there and go on instead.</td></tr>
 <tr><td><code>clear_breakpoints</code></td><td>Takes away one breakpoint, those of a file, or all.</td></tr>
 <tr><td><code>resume</code></td><td>Lets a stopped app go on, or over, into or out of a call. It also pauses one that is running.</td></tr>
@@ -62,6 +62,20 @@
 <li>The tests that failed the last time run first. If the app stops at an error or a breakpoint in a test, it is left there for the LLM to look into.</li>
 <li>Code that does not end is stopped after 10 seconds, unless the LLM asks for longer. In a session of its own, that ends the session, and the words defined in it are gone.</li>
 <li>What the app prints goes to the LLM. An app run on this computer has nothing to read from a terminal.</li>
+</ul>
+
+<h2 id="together">On the app you have open</h2>
+
+<p>If you have the app open with its debugger on, the LLM works on that one, and does not open a second. Start it yourself with a debug port:</p>
+
+<pre class="language-bash">java -jar jebol-devtools.jar run --debug-port 0 my-app</pre>
+
+<ul>
+<li>You and the LLM each have your own breakpoints. The app stops at either's, and either can let it go on. See <a href="index.html#limits">what to expect</a> when several are connected.</li>
+<li>The LLM is told what the app prints from when it joins. It also goes to your terminal, as before.</li>
+<li>When the LLM is done, the app goes on, without the LLM's breakpoints.</li>
+<li>An app that is open in one place, such as on a page, is not opened in another. Close it first.</li>
+<li>To find the app, the LLM reads <code>build/jebol/run/open.json</code> in the app's folder. It is there while the app is open.</li>
 </ul>
 
 <h2 id="places">Where the app runs</h2>

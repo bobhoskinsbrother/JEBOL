@@ -425,6 +425,14 @@ breakpoints are set, prints to the editor, and ends when the editor goes, so not
 left running if the LLM's program is killed. What the app prints and where it stops
 arrive in one order, which two streams could not promise.</p>
 
+<p><strong>An app a person has open is the one the LLM works on.</strong> <code>run</code> leaves a note
+of its debug port in <code>build/jebol/run/open.json</code>, with its process and where the app
+runs, and takes it away when it ends. <code>run_app</code> and <code>test</code> join the app that is
+noted there. A note whose process is gone is passed over, because a program that is
+killed cannot take its note away. The server says what it does to the others who are
+connected, in an event of JEBOL's own, <code>workNoted</code>. <code>stop_app</code> ends only an app
+that the LLM started.</p>
+
 <p><strong>The app is seen and used from inside.</strong> <code>see_app</code>, <code>use_app</code> and
 <code>test_app</code> put one REBOL script into the app through the debugger. It lists the
 window's faces, paints the window to a picture, and gives the GUI the events a mouse

@@ -70,12 +70,20 @@ public final class TestReport {
         return notRun.isEmpty() && told.stream().allMatch(each -> each.outcome().hasPassed());
     }
 
+    private long countPassed() {
+        return told.stream().filter(each -> each.outcome().hasPassed()).count();
+    }
+
+    String describeCounts() {
+        long passed = countPassed();
+        return passed + " passed, " + (told.size() - passed) + " failed"
+                + (notRun.isEmpty() ? "" : ", " + notRun.size() + " not run");
+    }
+
     public String describe() {
-        long passed = told.stream().filter(each -> each.outcome().hasPassed()).count();
+        long passed = countPassed();
         List<String> parts = new ArrayList<>();
-        parts.add(passed + " passed, " + (told.size() - passed) + " failed"
-                + (notRun.isEmpty() ? "" : ", " + notRun.size() + " not run") + ", in "
-                + TestOutcome.describeTime(milliseconds));
+        parts.add(describeCounts() + ", in " + TestOutcome.describeTime(milliseconds));
         told.stream().filter(each -> !each.outcome().hasPassed()).map(Told::describeFailure).forEach(parts::add);
         if (passed > 0) {
             parts.add(told.stream().filter(each -> each.outcome().hasPassed()).map(Told::describePass)

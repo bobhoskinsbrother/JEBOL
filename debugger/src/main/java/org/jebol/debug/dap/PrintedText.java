@@ -4,6 +4,7 @@ import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
+import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
@@ -13,17 +14,22 @@ import java.util.function.Consumer;
 public final class PrintedText extends OutputStream {
 
     private final Consumer<String> shown;
-    private final CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
-            .onMalformedInput(CodingErrorAction.REPLACE)
-            .onUnmappableCharacter(CodingErrorAction.REPLACE);
+    private final CharsetDecoder decoder;
     private byte[] unfinished = new byte[0];
 
-    private PrintedText(Consumer<String> shown) {
+    private PrintedText(Consumer<String> shown, Charset written) {
         this.shown = shown;
+        this.decoder = written.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPLACE)
+                .onUnmappableCharacter(CodingErrorAction.REPLACE);
     }
 
     public static PrintStream showTo(Consumer<String> shown) {
-        return new PrintStream(new PrintedText(shown), true, StandardCharsets.UTF_8);
+        return showTo(shown, StandardCharsets.UTF_8);
+    }
+
+    public static PrintStream showTo(Consumer<String> shown, Charset written) {
+        return new PrintStream(new PrintedText(shown, written), true, written);
     }
 
     @Override

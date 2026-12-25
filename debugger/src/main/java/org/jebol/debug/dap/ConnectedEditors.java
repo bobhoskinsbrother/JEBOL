@@ -94,6 +94,10 @@ public final class ConnectedEditors implements AutoCloseable {
         return connected.isEmpty();
     }
 
+    private synchronized List<Connection> listOthersThan(Connection asking) {
+        return connected.stream().filter(each -> each != asking).toList();
+    }
+
     @Override
     public synchronized void close() {
         isClosed = true;
@@ -148,6 +152,11 @@ public final class ConnectedEditors implements AutoCloseable {
         @Override
         public void forgetFollower(RunFollower follower) {
             app.forgetFollower(follower);
+        }
+
+        @Override
+        public void tellOthers(String by, String text) {
+            listOthersThan(this).forEach(other -> other.session.tellOfWork(by, text));
         }
 
         @Override

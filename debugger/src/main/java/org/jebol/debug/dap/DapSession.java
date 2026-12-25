@@ -59,6 +59,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     private final ShownValues shown = new ShownValues();
     private int sent;
     private int firstLine = 1;
+    private String clientName = "";
     private boolean runsUndebugged;
     private boolean hasApp;
     private boolean asksToEnd;
@@ -249,12 +250,14 @@ public final class DapSession implements Debugger.Listener, RunFollower {
             case "restart" -> startAgain(request);
             case "checkFiles" -> checkFiles(request);
             case FOLLOW_RUN -> followRun(request);
+            case "noteWork" -> noteWork(request, asked.text("text").orElse(""));
             case DISCONNECT -> leave(request, asked);
             default -> refuse(request, "JEBOL's debugger has no " + nameCommand(request));
         }
     }
 
     private void initialize(Message request, Message asked) {
+        clientName = asked.text("clientName").orElse("");
         firstLine = asked.fields().get("linesStartAt1") == Boolean.FALSE ? 0 : 1;
         Message able = Message.empty();
         for (String ability : List.of("supportsConfigurationDoneRequest", "supportsConditionalBreakpoints",
@@ -492,6 +495,17 @@ public final class DapSession implements Debugger.Listener, RunFollower {
         followRuns();
     }
 
+    private void noteWork(Message request, String text) {
+        respond(request, Message.empty());
+        app.tellOthers(clientName, text);
+    }
+
+    void tellOfWork(String by, String text) {
+        if (followsRuns) {
+            sendEvent("workNoted", Message.empty().with("by", by).with("text", text));
+        }
+    }
+
     private void followRuns() {
         if (!followsRuns) {
             followsRuns = true;
@@ -500,7 +514,8 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     }
 
     private static Message describe(RunningCopy copy) {
-        return Message.empty().with("run", copy.run()).with("ending", copy.ending())
+        return Message.empty().with("run", copy.run()).with("hasBegun", copy.hasBegun())
+                .with("ending", copy.ending())
                 .with("problems", copy.problems()).with("isOpen", copy.isOpen());
     }
 

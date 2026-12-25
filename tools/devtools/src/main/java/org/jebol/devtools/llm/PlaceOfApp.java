@@ -8,17 +8,19 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 enum PlaceOfApp {
-    HERE("here", "--with-editor", Duration.ofSeconds(60)),
-    PAGE("page", "--web", Duration.ofSeconds(60)),
-    ANDROID("android", "--android", Duration.ofSeconds(180)),
-    IOS("ios", "--ios", Duration.ofSeconds(180));
+    HERE("here", "on this computer", "--with-editor", Duration.ofSeconds(60)),
+    PAGE("page", "in a browser", "--web", Duration.ofSeconds(60)),
+    ANDROID("android", "on a phone", "--android", Duration.ofSeconds(180)),
+    IOS("ios", "in the simulator", "--ios", Duration.ofSeconds(180));
 
     private final String word;
+    private final String description;
     private final String runSwitch;
     private final Duration longestStart;
 
-    PlaceOfApp(String word, String runSwitch, Duration longestStart) {
+    PlaceOfApp(String word, String description, String runSwitch, Duration longestStart) {
         this.word = word;
+        this.description = description;
         this.runSwitch = runSwitch;
         this.longestStart = longestStart;
     }
@@ -37,6 +39,10 @@ enum PlaceOfApp {
         device.ifPresent(named -> command.addAll(List.of("--device", named)));
         command.add(folder.toString());
         return command;
+    }
+
+    String describe() {
+        return description;
     }
 
     boolean isOpenedByUser() {

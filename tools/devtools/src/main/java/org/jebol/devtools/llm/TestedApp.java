@@ -38,11 +38,10 @@ public record TestedApp(Path folder, Optional<String> place, Optional<String> de
     }
 
     private AppInUse begin() {
-        PlaceOfApp where = PlaceOfApp.named(place);
-        AppInHand app = new AppInHand(where.commandToRun(ourselves, folder, device), folder, where);
+        AppInHand app = AppInHand.open(folder, place, device, ourselves);
         try {
             String standing = app.begin(List.of(), ERRORS_NOTHING_CATCHES, new Wait(Optional.empty(), LONGEST_START));
-            if (where.isOpenedByUser()) {
+            if (app.place().isOpenedByUser()) {
                 say.accept(standing);
                 app.catchUp(new Wait(Optional.empty(), LONGEST_OPENING));
             }
