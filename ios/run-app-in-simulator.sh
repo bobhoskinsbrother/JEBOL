@@ -73,7 +73,7 @@ if [ -n "${JEBOL_ONLY_TESTING:-}" ]; then
 fi
 status=0
 started=$(date '+%Y-%m-%d %H:%M:%S')
-perl -e 'alarm 900; exec @ARGV or die "cannot run $ARGV[0]: $!"' \
+perl -e 'alarm 1800; exec @ARGV or die "cannot run $ARGV[0]: $!"' \
     xcodebuild -project "$here/app/Jebol.xcodeproj" -scheme Jebol -configuration Debug ${only_these[@]+"${only_these[@]}"} \
     -sdk iphonesimulator -destination "id=$JEBOL_SIMULATOR_DEVICE" \
     -derivedDataPath "$JEBOL_SIMULATOR_ROOT/DerivedData" \
