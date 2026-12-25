@@ -12,7 +12,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.stream.Stream;
@@ -46,12 +45,8 @@ class TheExampleAppRunsOnAPhoneWhileItIsWrittenTest {
     }
 
     private static String adb(String... arguments) throws IOException, InterruptedException {
-        Process running = new ProcessBuilder(Stream.concat(
-                Stream.of(ADB.toString(), "-s", PHONE), Stream.of(arguments)).toList())
-                .redirectErrorStream(true).start();
-        String output = new String(running.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        assertThat(running.waitFor()).as(String.join(" ", arguments) + "\n" + output).isZero();
-        return output;
+        return DeviceCommand.run(Stream.concat(
+                Stream.of(ADB.toString(), "-s", PHONE), Stream.of(arguments)).toList());
     }
 
     private static void waitUntilOnScreen(String text, boolean wanted) throws IOException, InterruptedException {

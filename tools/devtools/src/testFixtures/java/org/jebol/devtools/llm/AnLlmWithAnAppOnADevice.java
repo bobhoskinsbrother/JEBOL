@@ -12,7 +12,7 @@ public final class AnLlmWithAnAppOnADevice {
     private static final Message AT_LENGTH = Message.empty().with("wait", 120);
     private static final String WAITING = "is going on, waiting for something to happen.";
     private static final String COUNTING = """
-            Rebol [title: "Notes"]
+            Rebol [title: "Counting"]
             count: 0
             add-to-count: func [amount [integer!]] [
                 count: count + amount
