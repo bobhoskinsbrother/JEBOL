@@ -119,6 +119,16 @@ class AProtectedValueStaysAsItIsFromTheSourceTest {
             assertThat(refusalOf("kept: 1 protect 'kept kept: 2")).isEqualTo("[locked-word kept:]");
         }
 
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {
+                "t: 1.2.3 protect 't t/1: 5", "t: 1x2 protect 't t/x: 5",
+                "o: object [t: 1.2.3] protect 'o/t o/t/1: 5",
+                "f: func [][t: 1.2.3 protect 't t/1: 5] f"})
+        @DisplayName("holding a tuple or a pair refuses a path into it, and TRY catches that")
+        void refusesPathIntoTupleOrPair(String change) {
+            assertThat(refusalOf(change)).isEqualTo("[locked-word t]");
+        }
+
         @Test
         @DisplayName("may be the word a loop walks with")
         void walksWithLockedWord() {

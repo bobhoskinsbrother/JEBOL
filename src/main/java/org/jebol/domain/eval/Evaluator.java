@@ -1423,6 +1423,8 @@ public final class Evaluator {
                 call.destination().accept(given);
             } catch (ProtectedFromChange refused) {
                 throw Raised.of(EvaluationFailure.PROTECTED);
+            } catch (SlotIsProtected refused) {
+                throw Raised.of(EvaluationFailure.LOCKED_WORD, WordValue.of(refused.spelling()));
             }
         }
         return StepOutcome.of(given);

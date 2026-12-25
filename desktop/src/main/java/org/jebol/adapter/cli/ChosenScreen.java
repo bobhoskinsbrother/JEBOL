@@ -8,6 +8,8 @@ import org.jebol.adapter.host.MacWindowServer;
 import org.jebol.adapter.web.ServedPage;
 import org.jebol.domain.host.HostPorts;
 
+import java.awt.AWTError;
+import java.awt.GraphicsEnvironment;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.util.Arrays;
@@ -98,7 +100,16 @@ final class ChosenScreen {
         return switchValue().filter(WINDOW::equalsIgnoreCase).isPresent();
     }
 
+    private static void refuseUnreachableDisplay() {
+        try {
+            GraphicsEnvironment.getLocalGraphicsEnvironment();
+        } catch (AWTError unreachable) {
+            throw new IllegalArgumentException("no window can be shown: " + unreachable.getMessage(), unreachable);
+        }
+    }
+
     private DesktopScreen windowScreen(PrintStream out, HostPorts ports) {
+        refuseUnreachableDisplay();
         DesktopScreen screen = DesktopScreen.onThisMachine(ports.carriedFiles());
         PackagedApp.readFrom(arguments).ifPresent(app -> dressAsTheApp(screen, app));
         out.println(screen.hasDisplay()

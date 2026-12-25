@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,6 +27,12 @@ class AWindowAskedForWithNoDisplayEndToEndTest {
     }
 
     private Ran runWithNoDisplay(Path directory, String script, String... switches)
+            throws IOException, InterruptedException {
+
+        return runWithDisplay(Map.of(), directory, script, switches);
+    }
+
+    private Ran runWithDisplay(Map<String, String> display, Path directory, String script, String... switches)
             throws IOException, InterruptedException {
 
         Path file = directory.resolve("script.r3");
@@ -43,6 +50,7 @@ class AWindowAskedForWithNoDisplayEndToEndTest {
                 .redirectOutput(output.toFile());
         starting.environment().remove("DISPLAY");
         starting.environment().remove("WAYLAND_DISPLAY");
+        starting.environment().putAll(display);
         Process process = starting.start();
         if (!process.waitFor(PROCESS_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
             process.destroyForcibly();
@@ -65,6 +73,20 @@ class AWindowAskedForWithNoDisplayEndToEndTest {
                 "Screen: asked for a window and this machine has no display.",
                 "ran");
         assertThat(ran.exitStatus()).isZero();
+    }
+
+    @Test
+    @RunsOn(value = TestTarget.DESKTOP_LINUX, because = "only X11 names a display by an address that nothing may answer at")
+    @DisplayName("asked for a window on a display nothing answers at, the command line names it and stops, with no Java stack trace")
+    void namesAnUnreachableDisplay(@TempDir Path directory) throws Exception {
+        Ran ran = runWithDisplay(Map.of("DISPLAY", ":7777"), directory, """
+                Rebol []
+                print "ran"
+                """, "--screen=window");
+
+        assertThat(ran.lines()).containsExactly(
+                "no window can be shown: Can't connect to X11 window server using ':7777' as the value of the DISPLAY variable.");
+        assertThat(ran.exitStatus()).isEqualTo(2);
     }
 
     @Test
