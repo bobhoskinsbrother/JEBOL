@@ -265,7 +265,9 @@ class SigningInToVaultTest {
         @Test
         @DisplayName("/clear-text allows http to another machine, which is then asked")
         void allowsClearText() {
-            assertThat(script.failureOf("vault/open/clear-text http://vault.invalid:8200 role"))
+            String tooLongToBeAskedFor = "a".repeat(64);
+
+            assertThat(script.failureOf("vault/open/clear-text http://" + tooLongToBeAskedFor + ":8200 role"))
                     .isNotEqualTo("no error").doesNotContain("in the clear");
         }
 
