@@ -53,8 +53,12 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                 walk window
                 found
             ]
+            on-the-screen: func [gob place /local reached] [
+                reached: map-gob-offset/reverse gob place
+                reached/1/offset + reached/2
+            ]
             on-screen: func [window face] [
-                second map-gob-offset/reverse face/gob face/gob/size / 2
+                on-the-screen face/gob face/gob/size / 2
             ]
             faces-within?: func [window wide /local fits walk] [
                 fits: true
@@ -241,7 +245,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                 words: face-named w 'words
                 shown: sub-gob? words
                 place-of: func [index] [
-                    second map-gob-offset/reverse shown
+                    on-the-screen shown
                         1x8 + caret-to-offset shown back tail shown/text at words/facets/text-edit index
                 ]
                 selected: does [
@@ -318,7 +322,7 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
                     w: view/no-wait [words: field 300x24 "hello world"]
                     words: face-named w 'words
                     shown: sub-gob? words
-                    world-at: second map-gob-offset/reverse shown
+                    world-at: on-the-screen shown
                         1x8 + caret-to-offset shown back tail shown/text at words/facets/text-edit 9
                     selected: does [
                         all [words/state/mark-head copy/part words/state/mark-head words/state/mark-tail]
@@ -1808,10 +1812,10 @@ class TouchAndLayoutOnEveryScreenFromTheSourceTest {
 
         private static final String BESIDE = """
                 below: func [face gap] [
-                    second map-gob-offset/reverse face/gob as-pair face/gob/size/x / 2 face/gob/size/y - 1 + gap
+                    on-the-screen face/gob as-pair face/gob/size/x / 2 face/gob/size/y - 1 + gap
                 ]
                 above: func [face gap] [
-                    second map-gob-offset/reverse face/gob as-pair face/gob/size/x / 2 0 - gap
+                    on-the-screen face/gob as-pair face/gob/size/x / 2 0 - gap
                 ]
                 hit: none
                 """;

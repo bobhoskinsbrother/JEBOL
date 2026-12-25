@@ -279,7 +279,9 @@ differs from Rebol's:
     colours written with four numbers have the fourth inverted, 2010's
     transparency becoming 3.22's opacity, and SPAN-COLORS scales a transparency
     as 2010 did; RESET with no name resets the panel the button is in, which
-    the guide's survey expects; SAVE-CLIP-TEXT gives ENLINE a copy of the text,
+    the guide's survey expects; PARSE-DOC, which draws the message of REQUEST
+    and ALERT, calls PARSE without /ALL, which 3.22's has not got; SAVE-CLIP-TEXT
+    gives ENLINE a copy of the text,
     where 2010's gave it a binary, which 3.22's ENLINE refuses.
   - **Touch and every screen:** LAYOUT-PANEL shrinks a panel's columns towards
     their minimum widths when it is narrower than their natural ones; the

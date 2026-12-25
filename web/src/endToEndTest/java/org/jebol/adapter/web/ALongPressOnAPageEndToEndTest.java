@@ -63,7 +63,7 @@ class ALongPressOnAPageEndToEndTest {
                 world-at: second map-gob-offset/reverse shown
                     1x8 + caret-to-offset shown back tail shown/text at words/facets/text-edit 9
                 loop 4 [wait [gui-event-port 0]]
-                print rejoin ["world-at " world-at]
+                print rejoin ["world-at " w/offset + world-at]
                 until [
                     wait [gui-event-port 0:00:00.1]
                     all [block? touch-selection/menu-places not empty? touch-selection/menu-places]

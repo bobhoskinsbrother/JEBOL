@@ -52,7 +52,7 @@ class AScriptInTheAppEndToEndTest {
             ]
             caret: does [either words/state/cursor [index? words/state/cursor] [0]]
             loop 4 [wait [gui-event-port 0]]
-            print rejoin ["world-at " world-at]
+            print rejoin ["world-at " w/offset + world-at]
             was: none
             forever [
                 wait [gui-event-port 0:00:00.1]
@@ -102,7 +102,7 @@ class AScriptInTheAppEndToEndTest {
                 world-at: second map-gob-offset/reverse shown
                     1x8 + caret-to-offset shown back tail shown/text at words/facets/text-edit 9
                 loop 4 [wait [gui-event-port 0]]
-                print rejoin ["world-at " world-at]
+                print rejoin ["world-at " w/offset + world-at]
                 menu-shown: false
                 copied: ""
                 forever [

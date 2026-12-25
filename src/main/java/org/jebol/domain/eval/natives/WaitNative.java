@@ -194,12 +194,19 @@ public class WaitNative extends PortWakingNative {
         }
     }
 
+    private static List<Value> joinPorts(PortValue port, List<Value> otherPorts) {
+        List<Value> all = new ArrayList<>(otherPorts);
+        all.add(port);
+        return all;
+    }
+
     private Value waitOnScreen(PortValue port, List<Value> otherPorts, Evaluator evaluator) {
+        List<Value> waitedOn = joinPorts(port, otherPorts);
         while (isThereSomethingStillToHear(evaluator)) {
             if (doesQueuedEventWake(port, evaluator)) {
-                return NoneValue.none();
+                return port;
             }
-            if (findOtherPortWoken(otherPorts, evaluator) instanceof PortValue woken) {
+            if (findPortWoken(waitedOn, evaluator) instanceof PortValue woken) {
                 return woken;
             }
             if (!isThereSomethingStillToHear(evaluator)
@@ -257,18 +264,19 @@ public class WaitNative extends PortWakingNative {
                 .findFirst();
     }
 
-    private Value findOtherPortWoken(List<Value> otherPorts, Evaluator evaluator) {
+    private Value findPortWoken(List<Value> waitedOn, Evaluator evaluator) {
         evaluator.deliverWhatWasPosted();
-        return findWhicheverPortWoke(otherPorts, evaluator);
+        return findWhicheverPortWoke(waitedOn, evaluator);
     }
 
     private Value waitOnScreenFor(PortValue port, List<Value> otherPorts, long milliseconds, Evaluator evaluator) {
+        List<Value> waitedOn = joinPorts(port, otherPorts);
         long deadline = System.nanoTime() + milliseconds * NANOSECONDS_IN_MILLISECOND;
         while (true) {
             if (doesQueuedEventWake(port, evaluator)) {
                 return port;
             }
-            if (findOtherPortWoken(otherPorts, evaluator) instanceof PortValue woken) {
+            if (findPortWoken(waitedOn, evaluator) instanceof PortValue woken) {
                 return woken;
             }
             long remainingNanoseconds = deadline - System.nanoTime();

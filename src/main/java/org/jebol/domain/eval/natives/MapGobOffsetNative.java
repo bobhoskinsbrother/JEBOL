@@ -1,6 +1,7 @@
 package org.jebol.domain.eval.natives;
 
 import org.jebol.domain.eval.RefinedCallable;
+import org.jebol.domain.host.ScreenPort;
 import org.jebol.domain.value.GobValue;
 import org.jebol.domain.value.PairValue;
 import org.jebol.domain.value.Parameter;
@@ -34,16 +35,17 @@ public class MapGobOffsetNative extends GobMappingNative {
             GobValue from = (GobValue) arguments.get(0);
             PairValue point = (PairValue) arguments.get(1);
             return refinements.contains("reverse")
-                    ? mapOutwards(from, point)
+                    ? mapOutwards(from, point, evaluator.ports().screen())
                     : mapInwards(from, point);
         };
     }
 
-    private Value mapOutwards(GobValue from, PairValue point) {
+    private Value mapOutwards(GobValue from, PairValue point, ScreenPort screen) {
         GobValue reached = from;
         double addedX = point.x();
         double addedY = point.y();
-        for (int depth = 0; depth < DEEPEST_GOB_WALK && reached.storage().parent() != null; depth++) {
+        for (int depth = 0; depth < DEEPEST_GOB_WALK && reached.storage().parent() != null
+                && !screen.isShowingWindow(reached); depth++) {
             addedX += reached.storage().offset().x();
             addedY += reached.storage().offset().y();
             reached = new GobValue(reached.storage().parent(), 1);

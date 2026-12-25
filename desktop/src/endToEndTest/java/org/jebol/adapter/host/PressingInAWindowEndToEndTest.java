@@ -54,9 +54,8 @@ class PressingInAWindowEndToEndTest {
             ]
             words: walk win 'words
             shown: sub-gob? words
-            world-at: second map-gob-offset/reverse shown
+            world-in-window: second map-gob-offset/reverse shown
                 1x8 + caret-to-offset shown back tail shown/text at words/facets/text-edit 9
-            world-in-window: world-at - win/offset
             selected: does [
                 all [words/state/mark-head copy/part words/state/mark-head words/state/mark-tail]
             ]""".formatted(TITLE);

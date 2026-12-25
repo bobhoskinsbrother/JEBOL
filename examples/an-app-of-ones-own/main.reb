@@ -114,8 +114,9 @@ find-styles: func [gob style /local found] [
     found
 ]
 
-centre-of: func [face] [second map-gob-offset/reverse face/gob face/gob/size / 2]
-far-corner-of: func [face] [second map-gob-offset/reverse face/gob face/gob/size]
+on-screen: func [face place] [window/offset + second map-gob-offset/reverse face/gob place]
+centre-of: func [face] [on-screen face face/gob/size / 2]
+far-corner-of: func [face] [on-screen face face/gob/size]
 
 loop 4 [wait [gui-event-port 0]]
 set [adder reminder locator lister switcher snapper] find-styles window 'button

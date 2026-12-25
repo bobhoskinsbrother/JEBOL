@@ -998,6 +998,29 @@ rule WaitingOnTheEventPortAmongOthersDeliversWhatArrivesInTime {
         the_wait_returns(run)
 }
 
+-- A script can put an event on the system port's own queue, which every wait
+-- looks at. If that wakes the port the script waits on, the wait ends and
+-- gives the port, the screen's port as any other: the C's Awake_System looks
+-- for every port of the wait among those that woke.
+rule AnEventOnTheSystemPortsQueueEndsAWaitOnTheScreen {
+    when: script_waits_on_the_event_port(run)
+    requires: windows_are_granted(run)
+    requires: the_system_ports_queue_wakes_the_event_port(run)
+
+    ensures: the_wait_gives_the_event_port(run)
+}
+
+-- MAP-GOB-OFFSET/REVERSE walks out from a gob and stops at the one that is
+-- open as a window, as the C stops at the flag that SHOW sets. The GUI finds
+-- a face's own window by it, so the layout's CLOSE and a requester's buttons
+-- close nothing without it.
+rule WalkingOutFromAGobStopsAtItsWindow {
+    when: script_walks_out_from_a_gob(run, gob, place)
+    requires: is_held_by_an_open_window(run.interpreter.screen_port, gob)
+
+    ensures: the_walk_gives(run, window_holding(gob), place_in_that_window(gob, place))
+}
+
 -- The wait ends when the last window has closed, and not before.
 --
 -- REBOL's own words: `ep/awake` in `init-view-system` ends with `tail?

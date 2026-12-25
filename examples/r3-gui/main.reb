@@ -36,12 +36,16 @@ walk-window: func [gob at /local here] [
 ]
 foreach window windows [walk-window window window/offset]
 
-middle-on-screen: func [face] [second map-gob-offset/reverse face/gob face/gob/size / 2]
+on-screen: func [gob place /local reached] [
+    reached: map-gob-offset/reverse gob place
+    reached/1/offset + reached/2
+]
+middle-on-screen: func [face] [on-screen face/gob face/gob/size / 2]
 print-places: does [
     print rejoin ["scroller-at " middle-on-screen the-scroller]
     print rejoin ["slider-at " middle-on-screen the-slider]
     print rejoin ["field-at " middle-on-screen the-field]
-    print rejoin ["margin-at " second map-gob-offset/reverse first windows 4x4]
+    print rejoin ["margin-at " on-screen first windows 4x4]
 ]
 places: does [reduce [middle-on-screen the-scroller middle-on-screen the-slider middle-on-screen the-field]]
 

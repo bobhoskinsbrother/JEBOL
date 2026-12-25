@@ -4235,7 +4235,7 @@ emit [
 'para fb/para
 'anti-alias ft/anti-alias
 ]
-parse/all text [
+parse text [
 some [
 "###" break
 |
