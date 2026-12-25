@@ -71,14 +71,34 @@ if [ -n "${JEBOL_ONLY_TESTING:-}" ]; then
     IFS=: read -r -a named <<<"$JEBOL_ONLY_TESTING"
     for test in "${named[@]}"; do only_these+=("-only-testing:${test//.//}"); done
 fi
+end_run_that_starts_no_test() {
+    local tests_process=$1 process
+    sleep 600
+    if grep -q "^Test Case " "$results/xcodebuild.log"; then return; fi
+    echo "no test has started in ten minutes, so the run is ended; what each process was doing is in $results/samples"
+    mkdir -p "$results/samples"
+    ps -axo pid,ppid,etime,stat,command >"$results/samples/processes.txt"
+    for process in "$tests_process" $(pgrep -x 'Jebol|DTServiceHub|debugserver|testmanagerd'); do
+        sample "$process" 2 -mayDie -file "$results/samples/$process.txt" >/dev/null 2>&1 || true
+    done
+    kill "$tests_process"
+}
 status=0
 started=$(date '+%Y-%m-%d %H:%M:%S')
+: >"$results/xcodebuild.log"
 perl -e 'alarm 1800; exec @ARGV or die "cannot run $ARGV[0]: $!"' \
     xcodebuild -project "$here/app/Jebol.xcodeproj" -scheme Jebol -configuration Debug ${only_these[@]+"${only_these[@]}"} \
     -sdk iphonesimulator -destination "id=$JEBOL_SIMULATOR_DEVICE" \
     -derivedDataPath "$JEBOL_SIMULATOR_ROOT/DerivedData" \
     -resultBundlePath "$bundle_on_the_simulators_drive" \
-    -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO "JEBOL_NATIVE_LIBRARY=$library" test || status=$?
+    -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO "JEBOL_NATIVE_LIBRARY=$library" test \
+    > >(tee "$results/xcodebuild.log") 2>&1 &
+tests_process=$!
+end_run_that_starts_no_test "$tests_process" &
+watch=$!
+wait "$tests_process" || status=$?
+pkill -P "$watch" 2>/dev/null || true
+kill "$watch" 2>/dev/null || true
 if [ -e "$bundle_on_the_simulators_drive" ]; then
     mv "$bundle_on_the_simulators_drive" "$results/Tests.xcresult"
 fi
