@@ -210,8 +210,18 @@ public final class Interpreter implements AutoCloseable {
             throw new IllegalArgumentException(
                     "an interpreter is built with its ports; a JVM host takes them from JavaHost");
         }
-        if (ports.machine().operatingSystem().isBlank()) {
+        if (findOperatingSystem(ports).isBlank()) {
             throw new IllegalArgumentException("Unknown operating system");
+        }
+    }
+
+    private static String findOperatingSystem(HostPorts ports) {
+        try {
+            return ports.machine().operatingSystem();
+        } catch (FilePort.Denied noMachine) {
+            throw new IllegalArgumentException(
+                    "an interpreter needs a machine, and HostPorts.none() has none;"
+                            + " start from new JavaHost().ports() on a JVM", noMachine);
         }
     }
 
