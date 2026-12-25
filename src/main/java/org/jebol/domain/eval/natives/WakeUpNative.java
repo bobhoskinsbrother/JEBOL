@@ -34,7 +34,7 @@ public class WakeUpNative extends PortWakingNative {
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
             PortValue port = (PortValue) arguments.get(0);
-            ports.updateBeforeWaking(port);
+            ports.updateBeforeWaking(port, (EventValue) arguments.get(1));
             return LogicValue.of(wakes(port, arguments.get(1), evaluator));
         };
     }

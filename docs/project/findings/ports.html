@@ -693,6 +693,20 @@ that url gave. A port made from a block has no such url: its path is escaped, a 
 
 <p><code>APathIsSentAsItsUrlWritesItTest</code>, <code>TheWebsocketClientWithstandsAHostileServerTest</code>.</p>
 
+<h2 id="finding-269">269. A port's data changes when the port is woken, not when bytes arrive</h2>
+
+<p>In R3 <code>wake-up</code> calls the port's UPDATE before its AWAKE, and UPDATE in <code>p-net.c</code> is where
+<code>port/data</code> takes in what was read, or becomes none once a message has gone. JEBOL changed it
+for every waiting event at once, before the script handled the first. With a <code>read</code> and a
+<code>wrote</code> waiting together, the message's going emptied the data and the <code>read</code> was handled
+with none; and what arrived while a message was being sent was added to that message.</p>
+
+<p>R3 has one request to a socket, so a script there does not read and send at once. JEBOL keeps
+what arrives while a message is being sent. The window of the dev tools showed the fault: the
+debugger's messages come whenever the app stops, and one came while the window was sending.</p>
+
+<p><code>APortsDataChangesWithTheEventItIsWokenForFromTheSourceTest</code>.</p>
+
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>

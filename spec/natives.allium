@@ -4180,6 +4180,26 @@ rule AConnectionFollowsTheCsSteps {
         the_host_writes_then_queues(wrote)
 }
 
+-- A port's DATA changes with the event the port is woken for, and not when the
+-- bytes come in: `wake-up` calls the port's UPDATE before its AWAKE, and that
+-- is where the C moves DATA's tail past what was read, or makes DATA none once
+-- a message has gone (`A_UPDATE` in p-net.c). Several events may be waiting at
+-- once, and each is handled with DATA as that event leaves it.
+--
+-- R3 has one request to a socket, so a script there cannot read and send at
+-- once. JEBOL's may, as the far end of a protocol such as the debugger's speaks
+-- when it likes. So what arrives while a message is being sent is kept: it
+-- never joins the message, and the message's going does not take it away.
+rule APortsDataChangesWithItsEvent {
+    when: PortIsWokenFor(a_tcp_port, event)
+    ensures: if event.type = read and data(a_tcp_port) = message_being_sent(a_tcp_port):
+        data(a_tcp_port) = bytes_that_came_with(event)
+    ensures: if event.type = read and data(a_tcp_port) != message_being_sent(a_tcp_port):
+        data(a_tcp_port) = added_to(data(a_tcp_port), bytes_that_came_with(event))
+    ensures: if event.type = wrote and data(a_tcp_port) = message_being_sent(a_tcp_port):
+        data(a_tcp_port) = none
+}
+
 -- Which of the machine's addresses a server is reached at.
 --
 -- A tcp or tls port naming no host may carry LISTEN in its spec, an address of
