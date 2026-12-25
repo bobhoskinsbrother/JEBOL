@@ -1,0 +1,339 @@
+-- allium: 3
+--
+-- JEBOL: the dev tools an LLM works with, as one MCP server.
+--
+-- Scope: the server and the two forms of the protocol it speaks; the app an
+-- LLM starts and sees reloaded as it saves its files; stopping in that app and
+-- looking round; and asking the language a question.
+--
+-- Excludes:
+--   - What makes a saved file start an app again: dev-server.allium.
+--   - What a breakpoint, a step and an evaluation do: debug.allium, and
+--     debug-adapter.allium for the port they are asked for through.
+--   - Changing the app's files, which the LLM does with its own tools.
+--
+-- Rebol has nothing here. Every rule in this file is JEBOL's own.
+
+use "./debug-adapter.allium" as adapter
+
+------------------------------------------------------------
+-- Enumerations
+------------------------------------------------------------
+
+enum ProtocolForm { with_handshake | each_request_alone }
+
+enum AppStatus { starting | going_on | stopped | ended }
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+-- The server one LLM's program started, for as long as it keeps it.
+entity ToolServer {
+    form: ProtocolForm?
+    is_open: Boolean
+}
+
+-- The app the LLM works on. It is a process of its own, with the debugger on.
+entity AppInHand {
+    server: ToolServer
+    folder: String
+    status: AppStatus
+    unread: String
+    files_running: String
+
+    transitions status {
+        starting -> going_on
+        starting -> stopped
+        starting -> ended
+        going_on -> starting
+        going_on -> stopped
+        going_on -> ended
+        stopped -> starting
+        stopped -> going_on
+        stopped -> ended
+        ended -> starting
+    }
+}
+
+-- An interpreter kept for the LLM's questions, a process of its own.
+entity AskingSession {
+    server: ToolServer
+    is_alive: Boolean
+}
+
+-- A line the LLM asked to stop at, kept while the server is open.
+entity AskedBreakpoint {
+    server: ToolServer
+    path: String
+    line: Integer
+    condition: String?
+    message: String?
+}
+
+------------------------------------------------------------
+-- The protocol
+------------------------------------------------------------
+
+-- The versions before 2026-07-28 begin with `initialize`, and the server
+-- answers with the version it was asked for if it has it, and otherwise with
+-- the newest of that form.
+rule AHandshakeChoosesTheOlderForm {
+    when: HandshakeAsked(server, version)
+
+    ensures: server.form = with_handshake
+    ensures: the_server_answers_with(server, version_to_use(version))
+}
+
+-- From 2026-07-28 there is no handshake. Each request names its version.
+rule ARequestThatNamesItsVersionIsServedAlone {
+    when: RequestTaken(server, request)
+    requires: names_a_version_the_server_has(request)
+
+    ensures: is_answered(server, request)
+}
+
+rule AVersionTheServerDoesNotHaveIsRefused {
+    when: RequestTaken(server, request)
+    requires: names_a_version(request)
+    requires: not names_a_version_the_server_has(request)
+
+    ensures: the_server_says_which_versions_it_has(server, request)
+}
+
+-- Standard output is the protocol's. What the server has to say to a person
+-- goes to standard error.
+rule OnlyMessagesAreWrittenToStandardOutput {
+    when: ServerWrote(server, line)
+
+    ensures: is_one_message(line)
+}
+
+-- A tool that cannot do what it was asked says why, in words the LLM reads. An
+-- error of the protocol is for a request that makes no sense.
+rule AToolThatFailsSaysWhyInItsAnswer {
+    when: ToolFailed(server, request, why)
+
+    ensures: is_answered_as_a_failed_tool(server, request, why)
+}
+
+-- The LLM's program closes the server's input when it is done.
+rule NothingIsLeftWhenTheServerIsClosed {
+    when: InputClosed(server)
+
+    ensures: server.is_open = false
+    ensures: nothing_it_started_is_left(server)
+}
+
+------------------------------------------------------------
+-- The app, and its files as they are saved
+------------------------------------------------------------
+
+rule AnAppIsStartedWithItsDebugger {
+    when: AppAsked(server, folder, place)
+    requires: has_a_declaration(folder)
+    requires: not has_an_app_in_hand(server)
+
+    ensures: AppInHand.created(server: server, folder: folder, status: starting,
+        unread: "", files_running: files_as_they_are(folder))
+    ensures: every_breakpoint_is_given(server)
+}
+
+-- One app at a time, so no answer has to say which it is about.
+rule AnotherAppTakesThePlaceOfTheFirst {
+    when: AppAsked(server, folder, place)
+    requires: has_an_app_in_hand(server)
+
+    ensures: AppEnded(app_in_hand(server))
+    ensures: the_app_is_started_instead(server, folder, place)
+}
+
+-- A file is saved by whatever the LLM edits with, and the app a person is
+-- looking at changes with it: nobody has to ask for that.
+rule ASavedFileChangesTheAppWithoutBeingAsked {
+    when: FileSaved(app, path)
+    requires: every_script_loads(app.folder)
+
+    ensures: app.status = starting
+    ensures: app.files_running = files_as_they_are(app.folder)
+}
+
+-- An LLM that saves and asks at once must not be told of the app as it was, so
+-- the files are looked at before the answer and not only when the system says
+-- that one has changed.
+rule AnAnswerIsAboutTheFilesAsTheyAreNow {
+    when: AppChecked(app, longest_wait)
+    requires: every_script_loads(app.folder)
+
+    ensures: app.files_running = files_as_they_are(app.folder)
+    ensures: the_llm_is_told_of(app)
+}
+
+-- The app goes on as it was, and the answer names the file, the line and why.
+rule AScriptThatDoesNotLoadIsToldAndStopsNothing {
+    when: AppChecked(app, longest_wait)
+    requires: not every_script_loads(app.folder)
+
+    ensures: the_llm_is_told_what_does_not_load(app)
+    ensures: is_going_on_as_before(app)
+}
+
+-- An answer waits until the app has stopped, failed or ended, or until the
+-- wait that was asked for is over. An app with a window goes on, so its answer
+-- is that it does.
+rule AnAnswerWaitsForSomethingToSay {
+    when: AppChecked(app, longest_wait)
+
+    ensures: is_answered_within(app, longest_wait)
+}
+
+rule WhatTheAppPrintedIsToldOnce {
+    when: LlmTold(app)
+
+    ensures: app.unread = ""
+}
+
+rule AnAppThatPrintsIsRemembered {
+    when: AppPrinted(app, text)
+
+    ensures: app.unread = newest_part_of(append(app.unread, text))
+}
+
+rule AnAppThatEndsStaysInHand {
+    when: AppFinished(app)
+
+    ensures: app.status = ended
+    ensures: the_next_save_starts_it_again(app)
+}
+
+------------------------------------------------------------
+-- Stopping in the app
+------------------------------------------------------------
+
+-- A breakpoint can be asked for before there is an app, and is kept when a
+-- save starts the app again.
+rule ABreakpointIsKeptByTheServer {
+    when: BreakpointAsked(server, path, line, condition, message)
+
+    ensures: AskedBreakpoint.created(server: server, path: path, line: line,
+        condition: condition, message: message)
+    ensures: the_llm_is_told_where_it_stands(server, path, line)
+}
+
+-- One answer holds what is always asked next: the line with those round it,
+-- the calls, the innermost call's words and what was printed.
+rule AStopIsToldWhole {
+    when: AppStopped(app)
+
+    ensures: app.status = stopped
+    ensures: the_line_calls_words_and_print_are_told(app)
+}
+
+rule GoingOnAnswersWhenThereIsSomethingToSay {
+    when: AppLetGoOn(app, how, longest_wait)
+    requires: app.status = stopped
+
+    ensures: app.status = going_on
+    ensures: is_answered_within(app, longest_wait)
+}
+
+rule AnAppThatIsNotStoppedCannotBeLookedInto {
+    when: LookedInto(app, path_of_words)
+    requires: app.status != stopped
+
+    ensures: the_llm_is_told_the_app_is_not_stopped(app)
+}
+
+------------------------------------------------------------
+-- Asking the language
+------------------------------------------------------------
+
+-- Code is run in the stopped app if there is one, unless the session is asked
+-- for, so a question about a value is about the value the app has.
+rule AQuestionIsAnsweredInTheStoppedApp {
+    when: CodeAsked(server, source)
+    requires: has_a_stopped_app(server)
+
+    ensures: the_answer_is_from_the_stopped_app(server, source)
+}
+
+rule AQuestionIsOtherwiseAnsweredInASession {
+    when: CodeAsked(server, source)
+    requires: not has_a_stopped_app(server)
+
+    ensures: exists AskingSession{server: server, is_alive: true}
+    ensures: the_answer_is_from_the_session(server, source)
+}
+
+-- What one question defines, the next can use.
+rule ASessionKeepsItsWords {
+    when: SessionAnswered(session, source)
+    requires: session.is_alive
+
+    ensures: words_defined_by(source, session)
+}
+
+-- Code that never ends, or that uses up its memory, costs the session and not
+-- the server or the app. The LLM is told that its words are gone.
+rule ASessionThatDoesNotAnswerIsEnded {
+    when: SessionOverdue(session)
+
+    ensures: session.is_alive = false
+    ensures: the_llm_is_told_the_session_was_ended(session)
+}
+
+-- A word's answer is its kind, what it takes and what its help says, from the
+-- interpreter that would run it.
+rule AWordIsDescribedByTheInterpreter {
+    when: WordAsked(server, spelling)
+
+    ensures: the_words_help_is_told(server, spelling)
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+surface TheLlmsProgram {
+    facing server: ToolServer
+
+    provides:
+        HandshakeAsked(server, version)
+        RequestTaken(server, request)
+        ServerWrote(server, line)
+        ToolFailed(server, request, why)
+        InputClosed(server)
+}
+
+surface TheToolsOfTheApp {
+    facing server: ToolServer
+
+    provides:
+        AppAsked(server, folder, place)
+        BreakpointAsked(server, path, line, condition, message)
+        CodeAsked(server, source)
+        WordAsked(server, spelling)
+}
+
+surface TheAppInHand {
+    facing app: AppInHand
+
+    provides:
+        FileSaved(app, path)
+        AppChecked(app, longest_wait)
+        LlmTold(app)
+        AppPrinted(app, text)
+        AppFinished(app)
+        AppEnded(app)
+        AppStopped(app)
+        AppLetGoOn(app, how, longest_wait)
+        LookedInto(app, path_of_words)
+}
+
+surface TheAskingSession {
+    facing session: AskingSession
+
+    provides:
+        SessionAnswered(session, source)
+        SessionOverdue(session)
+}

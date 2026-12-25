@@ -52,24 +52,39 @@ To be written up as decision 108 with the first step.
 **The steps, in order.** For each: the rule in `spec/`, failing tests, the code,
 the guide.
 
-1. **The server, a session and a run.**
-   `evaluate` runs code in one interpreter that is kept, and gives the value,
-   the error or what was printed. `run_script` runs a script with nothing
+1. **The loop: reload, debug and ask, together.** The owner, 2026-12-25: "all 3
+   together, debugger, MCP tools for querying to get answers in the language and
+   hot reload reflecting the changes in real time as the LLM makes them".
+
+   The LLM changes a file with its own tools. The app the owner is looking at
+   changes at once. The LLM is told what the change did, stops inside the app
+   where it wants to, and asks the language what it does not know, all while the
+   app stays up.
+
+   - **Reloading.** `run_app` starts the app where the call says, with the
+     debugger on. `check_app` answers once the files as they are now are what is
+     running: started again, or not, with the file, the line and why; and what the
+     app printed, where it stopped or how it ended. It never answers about the
+     version before the save. `stop_app` ends it.
+   - **Debugging.** `set_breakpoints`, with a condition or a message, and stopping
+     at errors; `resume`: on, over, into, out or pause; `look`: the calls, the
+     words and the inside of one value. Breakpoints stay over a reload.
+   - **Asking.** `evaluate` runs code in the stopped app, or in a session of its
+     own that is kept, and gives the value, the error or what was printed. `word`
+     says what a word takes and what its help says.
+
+   The guide's page for LLMs is rewritten around it, and DebugMCP's section and
+   `editors/debugmcp` go. What it says of IntelliJ and VS Code stays, for whoever
+   wants to watch in the editor.
+2. **Running a script it does not trust.** `run_script` runs one with nothing
    granted but what the call names (services, a folder, limits), and lists every
    service the script asked for and not only the first it was refused.
-2. **Debugging.** `debug_start` for a script or an app, with where it runs and
-   its breakpoints; `breakpoints`, with a condition or a message, and stopping
-   at errors; `resume`: on, over, into, out or pause; `look`: the calls, the words
-   and the inside of one value; `evaluate` and setting a word in the stopped
-   script; `debug_stop`. The guide's page for LLMs is rewritten around it, and
-   DebugMCP's section and `editors/debugmcp` go. What it says of IntelliJ and
-   VS Code stays, for whoever wants to watch in the editor.
-3. **Apps.** `new_app`, `run_app`, `stop_app`, `package_app` and what an app
-   printed: what the jar does from the command line. `new` prints the line that
-   connects an LLM to the app it wrote.
-4. **`word`.** What a word takes, and whether it is reliable here, meaning it
-   answers as the C does. Reliable comes from the declaration parity and the
-   runtime parity's deliberate differences.
+3. **Making and packaging.** `new_app` and `package_app`: what the jar does from
+   the command line. `new` prints the line that connects an LLM to the app it
+   wrote.
+4. **Whether a word is reliable here,** meaning it answers as the C does, added to
+   `word`. It comes from the declaration parity and the runtime parity's
+   deliberate differences.
 5. **Every dialect's schema, generated from a booted interpreter.**
    `system/dialects` holds draw, effect and text, and each is written out with a
    checked-in file of descriptions beside it. Written for an LLM to read: the
@@ -85,5 +100,9 @@ the guide.
 **Tests.** A client in the test fixtures that speaks MCP as an LLM's program
 does. The real jar is started and driven by it on Linux, Mac and Windows; an app
 on an Android phone and in the iOS simulator is debugged through it in those
-suites. By hand once, at the end of steps 2 and 3: Claude Code connected to the
-jar finds and fixes a planted bug.
+suites. By hand once, at the end of step 1: Claude Code connected to the jar finds
+and fixes a planted bug in an app that is open on the screen.
+
+**The protocol has two forms** and the server speaks both: the version of
+2026-07-28 has no opening handshake, each request says its version itself, and the
+versions before it begin with `initialize`.
