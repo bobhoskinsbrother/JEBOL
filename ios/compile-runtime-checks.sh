@@ -54,3 +54,10 @@ cd "$generated"
     -Wall -Wextra -Werror -pedantic -pthread -I "$here/src/main/c" -I "$expectations" \
     "$here/src/runtimeTest/c/engine.c" ${bridge[@]+"${bridge[@]}"} "$objects/engine-gc.o" "$library" "${libraries[@]}" \
     -o "$(dirname "$output")/engine-checks"
+python3 -I "$here/unheld-allocations.py" "$generated"
+"${compiler[@]}" -O2 -fwrapv -w -iquote . -I "$here/src/main/c" -include c/o/t/r/Allocator.h \
+    -Dmeth_otr_GC_alloc=jebol_allocate_without_collecting -Dteavm_gc_collectFull=jebol_collect_when_asked \
+    -c c/o/t/r/GC.c -o "$objects/collecting-often-gc.o"
+"${compiler[@]}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic -pthread \
+    "$here/src/runtimeTest/c/collecting-often.c" "$objects/collecting-often-gc.o" "$library" "${libraries[@]}" \
+    -o "$(dirname "$output")/collecting-often"

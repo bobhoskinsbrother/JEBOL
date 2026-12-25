@@ -5,6 +5,7 @@ if [ "$1" = --runtime-checks ]; then
     runtime_only=true
     runtime_checks=$2
     engine_checks=$3
+    collecting_often=$4
 else
     binary=$1
     tests=$2
@@ -12,6 +13,7 @@ else
     results=$4
     runtime_checks=$5
     engine_checks=$6
+    collecting_often=$7
 fi
 here=$(cd "$(dirname "$0")" && pwd)
 
@@ -21,27 +23,26 @@ fi
 device=$JEBOL_SIMULATOR_DEVICE
 inside=$JEBOL_SIMULATOR_ROOT
 mkdir -p "$inside/roots"
-cp "$runtime_checks" "$inside/gc-bounds"
-cp "$engine_checks" "$inside/engine-checks"
+
+write_launcher() {
+    local program=$1 name=$2 launcher=$3
+    cp "$program" "$inside/$name"
+    printf '#!/usr/bin/env bash\nexec xcrun simctl spawn --standalone %q %q "$@"\n' "$device" "$inside/$name" > "$launcher"
+    chmod +x "$launcher"
+}
+
+checks_launcher=$inside/check-gc-bounds
+engine_launcher=$inside/check-engine
+collecting_launcher=$inside/check-collecting-often
+write_launcher "$runtime_checks" gc-bounds "$checks_launcher"
+write_launcher "$engine_checks" engine-checks "$engine_launcher"
+write_launcher "$collecting_often" collecting-often "$collecting_launcher"
 if [ "$runtime_only" = true ]; then
-    mkdir -p "$inside/engine-root"
-    perl -e 'alarm 60; exec @ARGV or die "cannot run $ARGV[0]: $!"' \
-        xcrun simctl spawn --standalone "$device" "$inside/engine-checks" "$inside/engine-root"
-    perl -e 'alarm 60; exec @ARGV or die "cannot run $ARGV[0]: $!"' \
-        xcrun simctl spawn --standalone "$device" "$inside/gc-bounds"
+    bash "$here/run-runtime-checks.sh" "$checks_launcher" "$engine_launcher" "$collecting_launcher"
     exit $?
 fi
-cp "$binary" "$inside/jebol"
 launcher=$inside/spawn
-printf '#!/usr/bin/env bash\nexec xcrun simctl spawn --standalone %q %q "$@"\n' "$device" "$inside/jebol" > "$launcher"
-chmod +x "$launcher"
-checks_launcher=$inside/check-gc-bounds
-printf '#!/usr/bin/env bash\nexec xcrun simctl spawn --standalone %q %q "$@"\n' "$device" "$inside/gc-bounds" > "$checks_launcher"
-chmod +x "$checks_launcher"
-engine_launcher=$inside/check-engine
-printf '#!/usr/bin/env bash\nexec xcrun simctl spawn --standalone %q %q "$@"\n' \
-    "$device" "$inside/engine-checks" > "$engine_launcher"
-chmod +x "$engine_launcher"
+write_launcher "$binary" jebol "$launcher"
 
 JEBOL_NATIVE_SYSTEM_NAME=iOS JEBOL_SUITE_ROOTS=$inside/roots bash "$here/run-suite.sh" \
-    "$launcher" "$tests" "$expected_differences" "$results" "$checks_launcher" "$engine_launcher"
+    "$launcher" "$tests" "$expected_differences" "$results" "$checks_launcher" "$engine_launcher" "$collecting_launcher"

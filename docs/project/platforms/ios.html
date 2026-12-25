@@ -438,6 +438,21 @@ maximum is 2047 MB.</p>
 <td>The plugin calls <code>jebol_mark_gaps</code>. It reads sizes only from free headers. For a reused chunk it marks through the next recorded start or the heap limit, covering any free suffix</td>
 </tr>
 <tr>
+<td><code>Allocator.allocateMultiArray</code> allocates each inner array while nothing holds the outer one</td>
+<td>A collection between two inner arrays frees the outer one, and its memory is used again. Setting an AES key makes such an array (<code>new int[rounds + 1][16]</code>), and <code>crypt-port-test</code> crashed once in the simulator, reading a round key from reused memory. TeaVM's main branch has a fix, which no release has yet</td>
+<td>The plugin replaces the method's body with a call to <code>HeldArrays.allocateNested</code>, ordinary Java, for which the compiler holds the array</td>
+</tr>
+<tr>
+<td><code>ExceptionHandling</code> makes the four errors the runtime itself throws (a null pointer, a wrong cast, an index out of bounds, a division by zero) in methods marked <code>@Unmanaged</code>, which hold nothing</td>
+<td>A collection while the error is being filled in frees it before it is thrown. Main has the same fix as the workaround</td>
+<td>The plugin removes the annotation from those four methods, so the compiler holds the error</td>
+</tr>
+<tr>
+<td><code>CResources</code> builds its list of the files a program carries, an array and an object for each file, while nothing holds any of them</td>
+<td>A collection while the list is built crashes the program at start-up or loses a file. Main has the same code</td>
+<td>The plugin reads the list twice, once to count it and once to fill arrays that <code>CarriedResources</code> holds. Reading it allocates nothing</td>
+</tr>
+<tr>
 <td><code>SecureRandom.nextBytes</code> uses the browser's crypto</td>
 <td>No randomness on C</td>
 <td>The same plugin replaces it with a call to <code>arc4random_buf</code>, through <code>@Import</code>. That function exists in glibc and in the iOS SDK; <code>getentropy</code> is not in the iOS SDK</td>
@@ -649,6 +664,20 @@ object at a formerly free address. Its identity would span six regions
 in a heap of four. The test checks the existing card flags, a free chunk
 ending exactly at the heap limit and the untouched bytes beyond the last
 card. The original collector changed both of those bytes.</p>
+
+<p>Two more checks look for memory that is freed while it is in use.
+<code>ios/unheld-allocations.py</code> reads all the generated C, more than 20,000
+functions, and fails if one allocates, calls on and holds nothing.
+<code>ios/src/runtimeTest/c/collecting-often.c</code> builds the program with a
+collection at every 7th, 23rd, 61st, 97th and 127th allocation, during the
+first 20,000 and again after the script's <code>recycle</code>. The script,
+<code>collecting-often.reb</code>, sets an AES key 40 times and checks each
+answer. Before the three workarounds above that hold what TeaVM
+allocates, the program crashed at every one of the six rates tried. With them it
+passes at every rate tried, a collection at every allocation included. The
+collections start once the main fiber holds the program's arguments: TeaVM's
+<code>main</code> builds that list while nothing holds it, but the app passes only
+<code>--bridge</code>, when the heap is still nearly empty.</p>
 
 <p>Getting there found, besides the TeaVM defects above, one fault in JEBOL
 on the JVM too. Binding a block to an object that had hidden one of its

@@ -357,9 +357,12 @@ val nativeRuntimeChecks = layout.buildDirectory.file("native/gc-bounds")
 val simulatorRuntimeChecks = layout.buildDirectory.file("simulator/gc-bounds")
 val nativeEngineChecks = layout.buildDirectory.file("native/engine-checks")
 val simulatorEngineChecks = layout.buildDirectory.file("simulator/engine-checks")
+val nativeCollectingOften = layout.buildDirectory.file("native/collecting-often")
+val simulatorCollectingOften = layout.buildDirectory.file("simulator/collecting-often")
 
 fun compileRuntimeChecksTask(name: String, binary: Provider<RegularFile>, engineChecks: Provider<RegularFile>,
-                             compiled: TaskProvider<Exec>, program: Provider<RegularFile>, target: String) =
+                             collectingOften: Provider<RegularFile>, compiled: TaskProvider<Exec>,
+                             program: Provider<RegularFile>, target: String) =
     tasks.register<Exec>(name) {
         group = "verification"
         description = "Compile checks of the generated native runtime"
@@ -368,26 +371,28 @@ fun compileRuntimeChecksTask(name: String, binary: Provider<RegularFile>, engine
         inputs.dir("src/runtimeTest/c")
         inputs.file(drawingExpectation)
         inputs.dir("src/main/c")
-        inputs.file("compile-runtime-checks.sh")
+        inputs.files("compile-runtime-checks.sh", "unheld-allocations.py")
         inputs.file(program.map { file(it.asFile.absolutePath + ".a") })
         outputs.file(binary)
         outputs.file(engineChecks)
+        outputs.file(collectingOften)
         commandLine("bash", file("compile-runtime-checks.sh").absolutePath,
                 generatedC.get().asFile.absolutePath, binary.get().asFile.absolutePath, target,
                 program.get().asFile.absolutePath + ".a", drawingExpectation.get().asFile.parentFile.absolutePath)
     }
 
 val compileNativeRuntimeChecks = compileRuntimeChecksTask("compileNativeRuntimeChecks", nativeRuntimeChecks,
-        nativeEngineChecks, compileNative, nativeBinary, "this-machine")
+        nativeEngineChecks, nativeCollectingOften, compileNative, nativeBinary, "this-machine")
 val compileSimulatorRuntimeChecks = compileRuntimeChecksTask("compileSimulatorRuntimeChecks", simulatorRuntimeChecks,
-        simulatorEngineChecks, compileSimulator, simulatorBinary, "simulator")
+        simulatorEngineChecks, simulatorCollectingOften, compileSimulator, simulatorBinary, "simulator")
 
 tasks.register<Exec>("nativeRuntimeTests") {
     group = "verification"
     description = "Run the native runtime checks without Rebol's suite"
     dependsOn(compileNativeRuntimeChecks)
     commandLine("bash", file("run-runtime-checks.sh").absolutePath,
-            nativeRuntimeChecks.get().asFile.absolutePath, nativeEngineChecks.get().asFile.absolutePath)
+            nativeRuntimeChecks.get().asFile.absolutePath, nativeEngineChecks.get().asFile.absolutePath,
+            nativeCollectingOften.get().asFile.absolutePath)
 }
 
 tasks.register<Exec>("simulatorRuntimeTests") {
@@ -396,7 +401,7 @@ tasks.register<Exec>("simulatorRuntimeTests") {
     dependsOn(compileSimulatorRuntimeChecks)
     commandLine("bash", file("run-suite-in-simulator.sh").absolutePath,
             "--runtime-checks", simulatorRuntimeChecks.get().asFile.absolutePath,
-            simulatorEngineChecks.get().asFile.absolutePath)
+            simulatorEngineChecks.get().asFile.absolutePath, simulatorCollectingOften.get().asFile.absolutePath)
 }
 
 tasks.register<Exec>("simulatorTlsTests") {
@@ -417,7 +422,7 @@ val rebolTests = layout.projectDirectory.dir("../rebol3-source/src/tests")
 
 fun suiteTask(name: String, where: String, compile: TaskProvider<Exec>, binary: Provider<RegularFile>,
                compileChecks: TaskProvider<Exec>, checks: Provider<RegularFile>,
-               engineChecks: Provider<RegularFile>, runner: String) =
+               engineChecks: Provider<RegularFile>, collectingOften: Provider<RegularFile>, runner: String) =
     tasks.register<Exec>(name) {
         group = "verification"
         description = "Run Rebol's suite through its own harness $where and on the JVM, and require the same output"
@@ -427,6 +432,8 @@ fun suiteTask(name: String, where: String, compile: TaskProvider<Exec>, binary: 
         inputs.file(binary)
         inputs.file(checks)
         inputs.file(engineChecks)
+        inputs.file(collectingOften)
+        inputs.file("src/runtimeTest/collecting-often.reb")
         inputs.file("differs-natively.txt")
         inputs.files("run-suite.sh", "run-runtime-checks.sh", "with-simulator.sh", runner)
         inputs.dir(rebolTests)
@@ -446,14 +453,16 @@ fun suiteTask(name: String, where: String, compile: TaskProvider<Exec>, binary: 
             file("differs-natively.txt").absolutePath,
             results.get().asFile.absolutePath,
             checks.get().asFile.absolutePath,
-            engineChecks.get().asFile.absolutePath
+            engineChecks.get().asFile.absolutePath,
+            collectingOften.get().asFile.absolutePath
         ))
     }
 
 suiteTask("nativeSuite", "natively", compileNative, nativeBinary,
-        compileNativeRuntimeChecks, nativeRuntimeChecks, nativeEngineChecks, "run-suite.sh")
+        compileNativeRuntimeChecks, nativeRuntimeChecks, nativeEngineChecks, nativeCollectingOften, "run-suite.sh")
 val simulatorSuite = suiteTask("simulatorSuite", "in a new iOS simulator", compileSimulator, simulatorBinary,
-        compileSimulatorRuntimeChecks, simulatorRuntimeChecks, simulatorEngineChecks, "run-suite-in-simulator.sh")
+        compileSimulatorRuntimeChecks, simulatorRuntimeChecks, simulatorEngineChecks, simulatorCollectingOften,
+        "run-suite-in-simulator.sh")
 simulatorSuite.configure { dependsOn(simulatorAppTests, "simulatorTlsTests") }
 
 val forgetIosStages = tasks.register<Delete>("forgetIosStages") {
