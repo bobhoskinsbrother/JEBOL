@@ -122,15 +122,24 @@ the guide.
 2. **Using the app and testing it, as soon as it has reloaded.** Built: `see_app`,
    `use_app`, `test_app` and `java -jar jebol-devtools.jar test`, which decision
    108 describes and `docs/debugging/testing.html` explains. Its tests pass on
-   this computer's screen, on a page and on an emulated phone. What is left is to
-   see them pass on Windows, on a Mac and in the simulator.
+   Linux, Windows and a Mac, on a page, on an emulated phone and in the simulator.
 3. **The dev tools' window has all of this too.** The owner, 2026-12-25: the
    window built for the dev tools is to be the one for these features.
 
    - **One app, shared.** The LLM works on the app that is running in the window,
      and the window shows what the LLM does as it does it: the line it stopped
      at, its breakpoints, what it evaluated. The debugger's port takes one editor
-     at a time now, so this is what has to change first.
+     at a time now, so this is what has to change first:
+     - Everyone connected has a session of its own on the one debugger. Each keeps
+       its own breakpoints and its own errors to stop at, and the app stops where
+       any of them asks. All are told when it stops and when it goes on, whoever
+       let it.
+     - `run` writes the port it opened into `build/jebol/run/`, and takes it away
+       when it ends. `run_app` connects to the app that is open there, if there is
+       one, and starts one if not. `stop_app` ends only an app it started.
+     - The server says what it does (the steps it takes, the code it runs, the
+       tests and how they went) in an event of JEBOL's own, which the window
+       lists.
    - **The tests,** listed with how each went, run on a save or by a click, and a
      failure opens its line.
    - **An AI section, for each project.** The owner, 2026-12-25: "there needs to
