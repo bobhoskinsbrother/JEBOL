@@ -67,7 +67,7 @@ class IsoDateLiteralFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("one text with slashes is a date and not a path of three numbers")
+    @DisplayName("one written with slashes is a date and not a path of three numbers")
     void readsTheSlashedFormAsNoPath() {
         assertThat(answerTo("""
                 date? load {2013/11/08T17:01}""")).isEqualTo("#(true)");
@@ -143,7 +143,7 @@ class IsoDateLiteralFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("but a zone text with its colon has to name a quarter exactly")
+    @DisplayName("but a zone written with its colon has to name a quarter exactly")
     void requiresAColonZoneToBeExact() {
         assertThat(answerTo("""
                 exact: load "1-Jan-2000/1:00+5:45"
@@ -194,7 +194,7 @@ class IsoDateLiteralFromTheSourceTest {
     }
 
     @Test
-    @DisplayName("no date has a negative year, however it is text")
+    @DisplayName("no date has a negative year, however it is written")
     void givesNoDateANegativeYear() {
         assertThat(answerTo("""
                 collect [

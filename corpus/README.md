@@ -21,12 +21,10 @@ at `rebol.com/pre-view.html`, fetched byte for byte. The page itself has
 no inline code, only screenshots and links; the links are where the
 material is.
 
-These are View/VID programs, so none of them can be *run* without a
-graphics stack that JEBOL will not have for a long time. They are here
-because they must all *load*, and loading them is a real test available
-today. Between them they contain 184 pairs, 90 tuples, 771 set-words, 478
+These are REBOL 2 View/VID programs, so they are not run. They are here
+because they must all *load*, and loading them is a real test. Between them they contain 184 pairs, 90 tuples, 771 set-words, 478
 paths, 86 lit-words, 28 refinements and 21 get-words, including a
-set-path with a get-word segment inside it, which no hand-text example
+set-path with a get-word segment inside it, which no hand-written example
 would have thought to include.
 
 Two rules apply to every file in `corpus/sources/`:
@@ -58,10 +56,8 @@ do [1 + 2]
 - `note` — free text, optional.
 
   Capabilities in use: `op`, `output`, `series`, `control`, `object`,
-  `parse`, `reader`, and the ones nothing implements yet — `clock`,
-  `random`, `file`, `network`, `map`, `r2-only`. An entry needing one of
-  those is reported by the coverage test rather than run, so the gap stays
-  countable instead of quietly passing.
+  `parse`, `reader`, `map` and `bitset`. JEBOL has them all, so every entry
+  runs.
 - `code` — the REBOL source, verbatim where possible. Self-contained:
   where the original relied on something set up earlier in the chapter,
   the setup is included here rather than assumed.
@@ -94,7 +90,7 @@ must have at least one, or it asserts nothing.
 | `parse` | needs the PARSE dialect |
 | `r2-only` | the stated result is REBOL 2 behaviour and R3 differs |
 
-`clock` and `random` entries cannot assert a fixed result as text.
+`clock` and `random` entries cannot assert a fixed result as written.
 They are kept because the shape of the example is still worth testing once
 the clock and the generator are injectable, which the specs already require.
 

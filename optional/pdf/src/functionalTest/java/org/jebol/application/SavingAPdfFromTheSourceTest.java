@@ -66,7 +66,7 @@ class SavingAPdfFromTheSourceTest {
 
     @Test
     @Timeout(30)
-    @DisplayName("a document whose object numbers have gaps in them is text and read back")
+    @DisplayName("a document whose object numbers have gaps in them is written and read back")
     void roundTripsADocumentWhoseObjectNumbersHaveGaps(@TempDir Path directory) {
         assertThat(answerTo(directory, A_DOCUMENT_WHOSE_OBJECT_NUMBERS_HAVE_GAPS + """
                 save %gappy.pdf gappy
@@ -121,7 +121,7 @@ class SavingAPdfFromTheSourceTest {
 
     @Test
     @Timeout(60)
-    @DisplayName("and it is text back out with the same objects in it")
+    @DisplayName("and it is written back out with the same objects in it")
     void writesItBackWithTheSameObjects(@TempDir Path directory) throws IOException {
         putTheFixtureIn(directory);
 
