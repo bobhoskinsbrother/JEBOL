@@ -787,7 +787,7 @@ rule ThreeOrFourCornersPullThePictureOntoThem {
 -- render loop's RT_TEXT arm), and its glyphs stay the size the block asks for.
 --
 -- **The words, the place, the size, the line breaks and the colour are the
--- domain's**: one carried font supplies the metrics, so the layout is the
+-- domain's**: the carried fonts supply the metrics, so the layout is the
 -- same everywhere. The ink is not: an adapter hints and anti-aliases glyphs
 -- its own way, which is the one difference this file leaves standing.
 rule TextWritesTheStringsOfItsBlock {
@@ -796,6 +796,33 @@ rule TextWritesTheStringsOfItsBlock {
     requires: the_pen_has_a_colour
 
     ensures: the_instruction_is(writing(the_strings_of(block), at: offset))
+}
+
+-- Two fonts are carried, Noto Sans and Noto Sans Mono, and a font's `name`
+-- chooses between them. A name a fixed-width font goes by takes the second:
+-- `courier new`, which R3's own GUI gives its `code` style, `courier`,
+-- `consolas`, `menlo`, `monaco`, `lucida console`, `monospace`, and any name
+-- whose last word is `mono`. The case of the name does not matter. Every other
+-- name takes the first, since no other font is there to be had.
+--
+-- A font that says no name leaves the choice as it was, as it leaves the size
+-- and the colour. This holds for DRAW's text and for a gob's text alike, on
+-- every screen, in what SIZE-TEXT measures and in what TO IMAGE! makes.
+rule AFontNamedAsAFixedWidthOneIsWrittenInTheCarriedOne {
+    when: the_rich_text_says_font(fields)
+    requires: name in fields
+
+    ensures: if goes_by_a_fixed_width_name(fields.name):
+                 the_strings_after_it_are_in(noto_sans_mono)
+             else:
+                 the_strings_after_it_are_in(noto_sans)
+}
+
+-- What fixed width promises: a column of text lines up.
+rule EveryCharacterOfTheFixedWidthFontIsAsWideAsTheNext {
+    when: the_width_is_asked_of(string, noto_sans_mono, size)
+
+    ensures: the_width = length_of(string) * the_width_of("i", noto_sans_mono, size)
 }
 
 rule TextWithNothingToWriteWithWritesNothing {

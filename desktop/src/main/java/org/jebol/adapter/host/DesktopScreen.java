@@ -44,7 +44,7 @@ public final class DesktopScreen extends GobScreen {
     private Optional<String> identity = Optional.empty();
     private final boolean present;
     private final DefaultFont font;
-    private final Font face;
+    private final CarriedFaces faces;
     private static final int MILLISECONDS_A_REMAP_TAKES_TO_SETTLE = 750;
 
     private final Map<GobValue, JFrame> windows = new IdentityHashMap<>();
@@ -80,7 +80,7 @@ public final class DesktopScreen extends GobScreen {
         super(() -> System.nanoTime() / NANOSECONDS_IN_A_MILLISECOND, new WindowHistory());
         this.present = present;
         this.font = DefaultFont.readFrom(files);
-        this.face = Java2DSurface.faceFrom(font.readFontBytes());
+        this.faces = new CarriedFaces(font);
         this.leaving = leaving;
         this.chords = new BackForwardChords(system);
         this.system = system;
@@ -322,7 +322,7 @@ public final class DesktopScreen extends GobScreen {
 
     @Override
     protected Optional<ImagePort.Pixels> paintOffscreen(PaintList painting, int wide, int high) {
-        return Optional.of(Java2DSurface.paintOnWhite(painting.calls(font.measurement()), wide, high, face));
+        return Optional.of(Java2DSurface.paintOnWhite(painting.calls(font.measurement()), wide, high, faces));
     }
 
     @Override
@@ -539,7 +539,7 @@ public final class DesktopScreen extends GobScreen {
                 }
                 Java2DSurface.paintContentsLeavingItsTitleToTitleBar(
                         drawing, gob, drawDialect, onThisScreen.textMeasurement(),
-                        onThisScreen.face);
+                        onThisScreen.faces);
             }
         };
         double wide = resizable ? Math.min(own.x(), space.x()) : own.x() * scale;

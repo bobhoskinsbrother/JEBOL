@@ -107,7 +107,7 @@ class Java2DParityReferencesFromTheSourceTest {
             onto.fillRect(0, 0, ParityScenes.WIDE, ParityScenes.HIGH);
             Java2DSurface.execute(onto,
                     PaintList.ofScreen(root, ParityScenes.WIDE, ParityScenes.HIGH, drawDialect),
-                    TheCarriedFont.measurement(), TheCarriedFace.face());
+                    TheCarriedFont.measurement(), TheCarriedFace.faces());
         } finally {
             onto.dispose();
         }

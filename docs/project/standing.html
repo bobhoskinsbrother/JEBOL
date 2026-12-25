@@ -58,15 +58,15 @@ and 187ms p95. Compare each change against a baseline from the same machine.</p>
 </tr>
 <tr>
 <td><code>jebol-core</code></td>
-<td>3,669 KiB on 2026-12-25: the interpreter and the command line, with no dependencies and no extension inside (decision <a href="decisions/foundations.html#decision-100">100</a>)</td>
+<td>3,927 KiB on 2026-12-25, 257 of them the fixed-width font: the interpreter and the command line, with no dependencies and no extension inside (decision <a href="decisions/foundations.html#decision-100">100</a>)</td>
 </tr>
 <tr>
 <td><code>jebol-full</code></td>
-<td>4,582 KiB on 2026-12-25, of which the 2010 GUI is 75 KB before compression and the UTS #46 tables 56 KB. It has no dependencies and no extension inside (decision <a href="decisions/foundations.html#decision-100">100</a>), and carries every optional part: R3's six Bulk compressors (decision <a href="decisions/foundations.html#decision-74">74</a>) and, from its Bulk product, twelve modules, the whois and MIDI schemes, the named colours, the image codecs, fourteen natives, six checksums, two bases, thirty-six ciphers with RC4, six curves, and the window functions with the GUI (decision <a href="decisions/foundations.html#decision-99">99</a>).</td>
+<td>4,839 KiB on 2026-12-25, of which the 2010 GUI is 75 KB before compression and the UTS #46 tables 56 KB. It has no dependencies and no extension inside (decision <a href="decisions/foundations.html#decision-100">100</a>), and carries every optional part: R3's six Bulk compressors (decision <a href="decisions/foundations.html#decision-74">74</a>) and, from its Bulk product, twelve modules, the whois and MIDI schemes, the named colours, the image codecs, fourteen natives, six checksums, two bases, thirty-six ciphers with RC4, six curves, and the window functions with the GUI (decision <a href="decisions/foundations.html#decision-99">99</a>).</td>
 </tr>
 <tr>
 <td><code>jebol-interpreter</code></td>
-<td>3,175 KiB on 2026-12-25. Every platform carries it, with the UTS #46 tables out of it (decision <a href="decisions/devices.html#decision-77">77</a>) and the GIF, BMP and PNG code in <code>image-codecs</code> (decision <a href="decisions/foundations.html#decision-99">99</a>). The jars of R3's nine extensions are 588 KB together, the six optional compressors' 461 KB, Brotli's 373 KB of it, and the other twenty-five optional parts' 374 KB, 139 KB of it <code>view</code>.</td>
+<td>3,429 KiB on 2026-12-25. Every platform carries it, with the UTS #46 tables out of it (decision <a href="decisions/devices.html#decision-77">77</a>) and the GIF, BMP and PNG code in <code>image-codecs</code> (decision <a href="decisions/foundations.html#decision-99">99</a>). The jars of R3's nine extensions are 588 KB together, the six optional compressors' 461 KB, Brotli's 373 KB of it, and the other twenty-five optional parts' 374 KB, 139 KB of it <code>view</code>.</td>
 </tr>
 <tr>
 <td>the Android APK</td>
@@ -90,7 +90,7 @@ and 187ms p95. Compare each change against a baseline from the same machine.</p>
 </tr>
 <tr>
 <td>the web build</td>
-<td>2026-12-24: 23.1 MB of WebAssembly (7.0 MB gzipped), 592 KB of it the debugger (175 KB), beside a 38 KB loader, a 12 KB worker and a 556 KB font; the whole site 23.8 MB, 7.3 MB gzipped</td>
+<td>2026-12-24: 23.1 MB of WebAssembly (7.0 MB gzipped), 592 KB of it the debugger (175 KB), beside a 38 KB loader, a 12 KB worker and a 556 KB font; the whole site 23.8 MB, 7.3 MB gzipped. The fixed-width font, 499 KB more (250 KB), is downloaded only by a page that writes in it</td>
 </tr>
 <tr>
 <td>a warm <code>Interpreter.create()</code></td>

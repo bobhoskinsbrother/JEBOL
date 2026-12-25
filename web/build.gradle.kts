@@ -68,10 +68,12 @@ val copyPageScripts = tasks.register<Copy>("copyPageScripts") {
     into(webBuild)
 }
 
+val FIXED_WIDTH_FONT = "org/jebol/fonts/NotoSansMono-Regular.ttf"
+
 val copyCarriedFont = tasks.register<Copy>("copyCarriedFont") {
     group = "build"
-    description = "Put the font this build carries beside the WebAssembly module"
-    from(coreResources.file("org/jebol/fonts/NotoSans-Regular.ttf"))
+    description = "Put the fonts this build carries beside the WebAssembly module"
+    from(coreResources.file("org/jebol/fonts/NotoSans-Regular.ttf"), coreResources.file(FIXED_WIDTH_FONT))
     into(webBuild)
 }
 
@@ -216,7 +218,7 @@ tasks.register<Sync>("assembleSite") {
         include("jebol-web.wasm", "jebol-web-runtime.js", "jebol-worker.js", "jebol-worker-host.js", "jebol-asks.js",
             "jebol-navigation.js", "jebol-paint.js", "jebol-screen.js", "jebol-input.js", "jebol-loading.js",
             "jebol-runner.js", "jebol-service-worker.js",
-            "NotoSans-Regular.ttf")
+            "NotoSans-Regular.ttf", "NotoSansMono-Regular.ttf")
     }
     from(coreResources.file("org/jebol/fonts/NotoSans-OFL.txt"))
     from(unpackSiteExtensions) {
@@ -245,6 +247,7 @@ fun registerResourceList(name: String, folder: String, parts: List<String>) = ta
     description = "List the library files a web build must carry"
     val resourceRoots = listOf(coreResources.asFile) + parts.map { core.file("optional/$it/src/main/resources") }
     val libraryByRoot = resourceRoots.associateWith { core.fileTree(it.resolve("org/jebol")) }
+    val fetchedByThePage = FIXED_WIDTH_FONT
     inputs.files(libraryByRoot.values).withPropertyName("libraryFiles")
     val list = layout.buildDirectory.file("generated/$folder/jebol-resources.txt")
     outputs.file(list)
@@ -252,6 +255,7 @@ fun registerResourceList(name: String, folder: String, parts: List<String>) = ta
         list.get().asFile.parentFile.mkdirs()
         list.get().asFile.writeText(libraryByRoot
             .flatMap { (root, library) -> library.files.map { it.relativeTo(root).invariantSeparatorsPath } }
+            .minus(fetchedByThePage)
             .sorted()
             .joinToString("\n"))
     }

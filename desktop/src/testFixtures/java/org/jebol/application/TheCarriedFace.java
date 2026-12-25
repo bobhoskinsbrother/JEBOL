@@ -1,17 +1,15 @@
 package org.jebol.application;
 
-import org.jebol.adapter.host.Java2DSurface;
-
-import java.awt.Font;
+import org.jebol.adapter.host.CarriedFaces;
 
 public final class TheCarriedFace {
 
-    private static final Font FACE = Java2DSurface.faceFrom(TheCarriedFont.font().readFontBytes());
+    private static final CarriedFaces FACES = new CarriedFaces(TheCarriedFont.font());
 
     private TheCarriedFace() {
     }
 
-    public static Font face() {
-        return FACE;
+    public static CarriedFaces faces() {
+        return FACES;
     }
 }

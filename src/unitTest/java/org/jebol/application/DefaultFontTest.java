@@ -5,6 +5,7 @@ import org.jebol.adapter.host.FileSystemPort;
 import org.jebol.domain.host.FilePort;
 import org.jebol.domain.render.Colour;
 import org.jebol.domain.render.DefaultFontRenderer;
+import org.jebol.domain.render.FontFamily;
 import org.jebol.domain.render.TestFont;
 import org.jebol.domain.render.TextExtent;
 import org.jebol.domain.render.TextRun;
@@ -44,6 +45,34 @@ class DefaultFontTest {
     }
 
     @Test
+    @DisplayName("a fixed-width run is measured by the fixed-width font the build carries: every character as wide as the next")
+    void measuresAFixedWidthRunInItsOwnFont() {
+        DefaultFont font = DefaultFont.readFrom(new ClasspathFiles());
+
+        assertThat(widthOf(font, "iiii", FontFamily.FIXED_WIDTH)).isPositive()
+                .isEqualTo(widthOf(font, "WWWW", FontFamily.FIXED_WIDTH))
+                .isEqualTo(widthOf(font, "a é", FontFamily.FIXED_WIDTH) * 4 / 3, offset(1e-9));
+        assertThat(widthOf(font, "iiii", FontFamily.PROPORTIONAL))
+                .isLessThan(widthOf(font, "WWWW", FontFamily.PROPORTIONAL));
+    }
+
+    @Test
+    @DisplayName("the two fonts' bytes are handed out apart, each a font of its own")
+    void handsOutEachFontsBytes() {
+        DefaultFont font = DefaultFont.readFrom(new ClasspathFiles());
+
+        assertThat(DefaultFontRenderer.readFrom(font.readFontBytes(FontFamily.PROPORTIONAL)).familyName())
+                .isEqualTo("Noto Sans");
+        assertThat(DefaultFontRenderer.readFrom(font.readFontBytes(FontFamily.FIXED_WIDTH)).familyName())
+                .isEqualTo("Noto Sans Mono");
+    }
+
+    private static double widthOf(DefaultFont font, String text, FontFamily family) {
+        return font.measurement().textExtent(
+                new TextRun(text, Colour.BLACK, 12, false, false, 0, family)).wide();
+    }
+
+    @Test
     @DisplayName("a port with no font behind it fails the read, naming the font the build promises")
     void refusesAMissingFont() {
         assertThatThrownBy(() -> DefaultFont.readFrom(FilePort.none()))
@@ -56,9 +85,9 @@ class DefaultFontTest {
     void handsOutCopies(@TempDir Path build) throws IOException {
         DefaultFont font = DefaultFont.readFrom(aBuildWhoseFontIs(build, TestFont.bytes()));
 
-        font.readFontBytes()[1] = 0;
+        font.readFontBytes(FontFamily.PROPORTIONAL)[1] = 0;
 
-        assertThat(font.readFontBytes()[1]).isNotZero();
+        assertThat(font.readFontBytes(FontFamily.PROPORTIONAL)[1]).isNotZero();
     }
 
     private static FilePort aBuildWhoseFontIs(Path build, byte[] fontBytes) throws IOException {

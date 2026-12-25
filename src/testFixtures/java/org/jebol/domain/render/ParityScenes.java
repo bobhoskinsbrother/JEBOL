@@ -131,6 +131,24 @@ public final class ParityScenes {
             system/view/screen-gob
             """;
 
+    public static final String NARROW_LETTERS_IN_THE_FIXED_WIDTH_FONT = fixedWidthLabelSaying("HiiiiiiH");
+
+    public static final String WIDE_LETTERS_IN_THE_FIXED_WIDTH_FONT = fixedWidthLabelSaying("HWWWWWWH");
+
+    private static String fixedWidthLabelSaying(String letters) {
+        return String.format("""
+                system/view/screen-gob/color: 255.255.255
+                labelled: make gob! [size: 300x200]
+                labelled/text: compose [
+                    font (make object! [name: "courier new" size: 20 color: 0.0.0])
+                    "%s"
+                ]
+                view/no-wait labelled
+                system/view/screen-gob/1/offset: 20x10
+                show system/view/screen-gob
+                """, letters);
+    }
+
     private ParityScenes() {
     }
 

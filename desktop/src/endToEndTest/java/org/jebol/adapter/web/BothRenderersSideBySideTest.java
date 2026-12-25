@@ -239,7 +239,7 @@ class BothRenderersSideBySideTest {
             onto.fillRect(0, 0, wide, high);
             Java2DSurface.execute(onto,
                     PaintList.ofScreen(root, wide, high, theDrawDialect),
-                    TheCarriedFont.measurement(), TheCarriedFace.face());
+                    TheCarriedFont.measurement(), TheCarriedFace.faces());
         } finally {
             onto.dispose();
         }

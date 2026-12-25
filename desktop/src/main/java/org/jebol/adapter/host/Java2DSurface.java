@@ -9,8 +9,6 @@ import org.jebol.domain.value.ObjectValue;
 import org.jebol.domain.value.PairValue;
 
 import java.awt.*;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.awt.font.TextAttribute;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Arc2D;
@@ -30,26 +28,17 @@ public final class Java2DSurface implements Surface {
     private static final int OPAQUE = Placement.OPAQUE;
     private static final float MITRE_LIMIT_BOTH_TOOLKITS_START_AT = 10;
 
-    public static Font faceFrom(byte[] font) {
-        try {
-            return Font.createFont(TRUETYPE_FONT, new ByteArrayInputStream(font));
-        } catch (FontFormatException | IOException unreadable) {
-            throw new IllegalStateException(
-                    "these bytes are not a font a toolkit can draw with", unreadable);
-        }
-    }
-
     public static void paint(
-            Graphics2D target, GobValue gob, TextMeasurement measure, Font face) {
-        PaintList.of(gob).executeOn(new Java2DSurface(target, face), measure);
+            Graphics2D target, GobValue gob, TextMeasurement measure, CarriedFaces faces) {
+        PaintList.of(gob).executeOn(new Java2DSurface(target, faces), measure);
     }
 
     public static void execute(
-            Graphics2D onto, PaintList painting, TextMeasurement measure, Font face) {
-        painting.executeOn(new Java2DSurface(onto, face), measure);
+            Graphics2D onto, PaintList painting, TextMeasurement measure, CarriedFaces faces) {
+        painting.executeOn(new Java2DSurface(onto, faces), measure);
     }
 
-    public static ImagePort.Pixels paintOnWhite(List<DrawingCommand> calls, int wide, int high, Font face) {
+    public static ImagePort.Pixels paintOnWhite(List<DrawingCommand> calls, int wide, int high, CarriedFaces faces) {
         if (wide == 0 || high == 0) {
             return new ImagePort.Pixels(wide, high, new byte[0]);
         }
@@ -58,7 +47,7 @@ public final class Java2DSurface implements Surface {
         try {
             onto.setColor(Color.WHITE);
             onto.fillRect(0, 0, wide, high);
-            Java2DSurface surface = new Java2DSurface(onto, face);
+            Java2DSurface surface = new Java2DSurface(onto, faces);
             calls.forEach(surface::execute);
         } finally {
             onto.dispose();
@@ -85,16 +74,16 @@ public final class Java2DSurface implements Surface {
 
     public static void paintContentsLeavingItsTitleToTitleBar(
             Graphics2D onto, GobValue window, ObjectValue drawDialect,
-            TextMeasurement measure, Font face) {
-        PaintList.ofWindow(window, drawDialect).executeOn(new Java2DSurface(onto, face), measure);
+            TextMeasurement measure, CarriedFaces faces) {
+        PaintList.ofWindow(window, drawDialect).executeOn(new Java2DSurface(onto, faces), measure);
     }
 
     private final Graphics2D onto;
-    private final Font face;
+    private final CarriedFaces faces;
 
-    private Java2DSurface(Graphics2D onto, Font face) {
+    private Java2DSurface(Graphics2D onto, CarriedFaces faces) {
         this.onto = onto;
-        this.face = face;
+        this.faces = faces;
     }
 
     @Override
@@ -241,7 +230,7 @@ public final class Java2DSurface implements Surface {
     }
 
     private  Font convertToAwtFont(TextRun text) {
-        Font sized = face.deriveFont(
+        Font sized = faces.faceFor(text.family()).deriveFont(
                 (text.bold() ? BOLD : PLAIN) | (text.italic() ? ITALIC : PLAIN),
                 (float) text.size());
         if (text.spacing() == 0 || text.size() <= 0) {

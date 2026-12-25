@@ -51,7 +51,7 @@ class TheDesktopPaintsWhatTheSpecSaysOfTextColourAndCornersFromTheSourceTest {
             onto.setColor(Color.WHITE);
             onto.fillRect(0, 0, WIDE, HIGH);
             Java2DSurface.execute(onto, PaintList.of(gob, dialect),
-                    TheCarriedFont.measurement(), TheCarriedFace.face());
+                    TheCarriedFont.measurement(), TheCarriedFace.faces());
         } finally {
             onto.dispose();
         }
@@ -107,6 +107,20 @@ class TheDesktopPaintsWhatTheSpecSaysOfTextColourAndCornersFromTheSourceTest {
 
             assertThat(ink.middleAcross()).isCloseTo(WIDE / 2.0, within(2.0));
             assertThat(ink.middleDown()).isCloseTo(HIGH / 2.0, within(3.0));
+        }
+
+        @Test
+        @DisplayName("a font named courier new writes narrow letters as wide as wide ones, and Arial does not")
+        void writesEveryLetterOfTheFixedWidthFontAsWide() {
+            assertThat(findRightOf("courier new", "HiiiiiiH")).isEqualTo(findRightOf("courier new", "HWWWWWWH"));
+            assertThat(findRightOf("Arial", "HiiiiiiH")).isLessThan(findRightOf("Arial", "HWWWWWWH") - 20);
+        }
+
+        private int findRightOf(String fontName, String letters) {
+            return findTheInkOf(paintALabel("""
+                    font (make object! [name: "%s" size: 12 color: 0.0.0])
+                    "%s"
+                    """.formatted(fontName, letters))).right();
         }
 
         @Test

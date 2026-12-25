@@ -130,7 +130,12 @@ struct TextPiece: Decodable {
     let size: Double
     let bold: Bool
     let italic: Bool
+    let fixedWidth: Bool
     let spacing: Double
+
+    private enum CodingKeys: String, CodingKey {
+        case across, baseline, text, colour, size, bold, italic, fixedWidth = "fixed-width", spacing
+    }
 }
 
 struct TextLine: Decodable {

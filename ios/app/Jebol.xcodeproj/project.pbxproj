@@ -42,7 +42,7 @@
         A000000000000000000000A6 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandInDevServer.swift; sourceTree = "<group>"; };
         A000000000000000000000A7 = { isa = PBXBuildFile; fileRef = A000000000000000000000A6; };
         A000000000000000000000A8 = { isa = PBXBuildFile; fileRef = A000000000000000000000A6; };
-        A00000000000000000000060 = { isa = PBXGroup; name = Carried; children = (A00000000000000000000061, A00000000000000000000062, A00000000000000000000065); sourceTree = "<group>"; };
+        A00000000000000000000060 = { isa = PBXGroup; name = Carried; children = (A00000000000000000000061, A00000000000000000000067, A00000000000000000000062, A00000000000000000000065); sourceTree = "<group>"; };
         A00000000000000000000061 = { isa = PBXFileReference; lastKnownFileType = file; path = "../../src/main/resources/org/jebol/fonts/NotoSans-Regular.ttf"; sourceTree = SOURCE_ROOT; };
         A00000000000000000000062 = { isa = PBXFileReference; lastKnownFileType = text; path = "../../src/main/resources/org/jebol/fonts/NotoSans-OFL.txt"; sourceTree = SOURCE_ROOT; };
         A00000000000000000000070 = { isa = PBXGroup; name = ParityScenes; children = (A00000000000000000000071, A00000000000000000000072, A00000000000000000000073, A00000000000000000000074, A00000000000000000000075); sourceTree = "<group>"; };
@@ -56,6 +56,8 @@
         A00000000000000000000049 = { isa = PBXBuildFile; fileRef = A00000000000000000000029; };
         A0000000000000000000004A = { isa = PBXBuildFile; fileRef = A0000000000000000000002A; };
         A00000000000000000000063 = { isa = PBXBuildFile; fileRef = A00000000000000000000061; };
+        A00000000000000000000067 = { isa = PBXFileReference; lastKnownFileType = file; path = "../../src/main/resources/org/jebol/fonts/NotoSansMono-Regular.ttf"; sourceTree = SOURCE_ROOT; };
+        A00000000000000000000068 = { isa = PBXBuildFile; fileRef = A00000000000000000000067; };
         A00000000000000000000064 = { isa = PBXBuildFile; fileRef = A00000000000000000000062; };
         A00000000000000000000076 = { isa = PBXBuildFile; fileRef = A00000000000000000000071; };
         A00000000000000000000077 = { isa = PBXBuildFile; fileRef = A00000000000000000000072; };
@@ -119,7 +121,7 @@
         A00000000000000000000500 = { isa = PBXNativeTarget; name = JebolRuntime; productName = JebolRuntime; productReference = A00000000000000000000034; productType = "com.apple.product-type.framework"; buildConfigurationList = A00000000000000000000510; buildPhases = (A00000000000000000000501, A00000000000000000000502, A00000000000000000000503); buildRules = (); dependencies = (); };
         A00000000000000000000501 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000041, A00000000000000000000042, A000000000000000000000B1, A00000000000000000000047, A00000000000000000000048, A00000000000000000000049, A0000000000000000000004B, A00000000000000000000081, A00000000000000000000085, A00000000000000000000089, A0000000000000000000008D, A00000000000000000000091, A00000000000000000000095, A00000000000000000000099, A0000000000000000000009D, A000000000000000000000A3, A000000000000000000000AB); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000502 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-        A00000000000000000000503 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000063, A00000000000000000000064); runOnlyForDeploymentPostprocessing = 0; };
+        A00000000000000000000503 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000063, A00000000000000000000068, A00000000000000000000064); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000510 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000511, A00000000000000000000512); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
         A00000000000000000000511 = { isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = A00000000000000000000054; buildSettings = {}; };
         A00000000000000000000512 = { isa = XCBuildConfiguration; name = Release; baseConfigurationReference = A00000000000000000000054; buildSettings = {}; };

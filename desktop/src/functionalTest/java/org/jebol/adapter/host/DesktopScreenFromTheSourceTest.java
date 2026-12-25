@@ -35,7 +35,7 @@ class DesktopScreenFromTheSourceTest {
                 new BufferedImage(wide, high, BufferedImage.TYPE_INT_ARGB);
         Graphics2D onto = surface.createGraphics();
         try {
-            Java2DSurface.paint(onto, gob, TheCarriedFont.measurement(), TheCarriedFace.face());
+            Java2DSurface.paint(onto, gob, TheCarriedFont.measurement(), TheCarriedFace.faces());
         } finally {
             onto.dispose();
         }

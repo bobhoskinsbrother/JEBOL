@@ -30,6 +30,8 @@ xcodebuild -create-xcframework \
 for slice in "$out"/*/JebolRuntime.framework; do
     compgen -G "$slice/Modules/JebolRuntime.swiftmodule/*.swiftinterface" > /dev/null \
         || { echo "no Swift interface in $slice: the runtime was not built for distribution" >&2; exit 1; }
-    test -f "$slice/NotoSans-Regular.ttf" || { echo "no carried font in $slice" >&2; exit 1; }
+    for font in NotoSans-Regular.ttf NotoSansMono-Regular.ttf; do
+        test -f "$slice/$font" || { echo "no $font in $slice" >&2; exit 1; }
+    done
 done
 echo "assembled $out"

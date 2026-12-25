@@ -24,6 +24,7 @@ final class RichText {
     private boolean bold;
     private boolean italic;
     private double spacing;
+    private FontFamily family = FontFamily.PROPORTIONAL;
     private TextLayout layout = TextLayout.STANDARD;
     private NextObjectKind nextObject = NextObjectKind.FONT;
     private Optional<ObjectValue> caretObject = Optional.empty();
@@ -49,7 +50,7 @@ final class RichText {
         for (int offset = 0; offset < items.size(); offset++) {
             switch (items.get(offset)) {
                 case AnyStringValue said -> {
-                    runs.add(new TextRun(said.text(), colour, size, bold, italic, spacing));
+                    runs.add(new TextRun(said.text(), colour, size, bold, italic, spacing, family));
                     places.add(block.index() + offset);
                 }
                 case TupleValue parts -> colour = Colour.ofTuple(parts);
@@ -115,6 +116,8 @@ final class RichText {
     }
 
     private void takeFontIn(ObjectValue fields) {
+        readField(fields, "name").filter(AnyStringValue.class::isInstance).map(AnyStringValue.class::cast)
+                .ifPresent(name -> family = FontFamily.named(name.text()));
         readField(fields, "size").flatMap(this::readSizeIn).ifPresent(asked -> size = asked);
         readField(fields, "color").filter(TupleValue.class::isInstance)
                 .map(TupleValue.class::cast)

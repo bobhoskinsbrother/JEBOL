@@ -15,6 +15,7 @@ final class WebScreenPage {
               html, body { margin: 0; height: 100%; background: #101216; }
               canvas { display: block; }
               @font-face { font-family: 'Jebol Carried'; src: url('NotoSans-Regular.ttf'); }
+              @font-face { font-family: 'Jebol Carried Fixed'; src: url('NotoSansMono-Regular.ttf'); }
             </style>
             </head>
             <body>

@@ -1162,8 +1162,8 @@ config {
 -- These are the calls, and each carries its own clip rectangle, clip shape,
 -- opacity and transform, so an adapter keeps no state between one call and
 -- the next and decides nothing. Text crosses already placed: the domain lays
--- it out with the one font this build carries and the adapter draws the
--- pieces where it is told.
+-- it out with the fonts this build carries and the adapter draws the pieces
+-- where it is told, each in the font it names.
 --
 -- The walk happens here rather than in each adapter because that is where
 -- two implementations drift: two adapters that each walk the list have two
@@ -1269,8 +1269,9 @@ rule AContentKindWithNothingToPaintProducesNoInstruction {
 
 -- A gob whose text is a block holds R3's rich-text dialect, and only its
 -- strings are written. `font` followed by an object sets the size from its
--- `size`, the colour from its `color`, bold or italic from its `style` and
--- the shadow from its `shadow`; `para` followed by an object lays the line out
+-- `size`, the colour from its `color`, bold or italic from its `style`, the
+-- shadow from its `shadow`, and which carried font from its `name` (see
+-- AFontNamedAsAFixedWidthOneIsWrittenInTheCarriedOne in draw.allium); `para` followed by an object lays the line out
 -- (see AGobsTextIsLaidOutByItsPara); `anti-alias` followed by its switch is
 -- read past. The block's own source is never written: the 2010 R3 GUI hands
 -- every label `[font make object! [...] para make object! [...] anti-alias on
@@ -1366,8 +1367,8 @@ rule AParaThatWrapsBreaksALineTooWideForItsRoom {
 -- browser kerns and swaps in its emoji font too; Java2D rounds advances
 -- unless told not to. So a caret worked out by the screen sits where that
 -- screen draws the text, the end of an emoji included, and a line may break
--- in a different place on a phone than on a desktop. The carried font
--- measures only where it is also what draws. The screen still has to be
+-- in a different place on a phone than on a desktop. The carried fonts
+-- measure only where they are also what draws. The screen still has to be
 -- there -- measuring is part of drawing, and a screen with no display refuses
 -- it as it refuses SHOW: not present.
 rule TextIsMeasuredByTheScreen {

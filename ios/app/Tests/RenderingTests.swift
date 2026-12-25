@@ -177,6 +177,19 @@ final class RenderingTests: XCTestCase {
     }
 
     @MainActor
+    func testAFixedWidthFontWritesNarrowLettersAsWideAsWideOnes() throws {
+        let inkOf = { (scene: String) in
+            try XCTUnwrap(self.renderer.renderOnWhite(
+                try self.paintNatively(ParityScenes.carried.scene(scene).rebol), scale: 1).inkBounds, "some ink was written")
+        }
+        let narrow = try inkOf("narrow-letters-in-the-fixed-width-font")
+        let wide = try inkOf("wide-letters-in-the-fixed-width-font")
+        XCTAssertEqual(narrow.left, wide.left)
+        XCTAssertEqual(narrow.right, wide.right)
+        XCTAssertEqual(CarriedFont.fixedWidth.postScriptName, "NotoSansMono-Regular")
+    }
+
+    @MainActor
     func testTheAppsFootprintInTheSimulatorWhileDrawingEachSceneTwentyTimesIsRecorded() throws {
         let before = try footprint()
         var highest = before

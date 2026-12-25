@@ -293,7 +293,7 @@ class TextLinesFromTheSourceTest {
     class LetterSpacing {
 
         private TextRun spacedBy(double spacing, String text) {
-            return new TextRun(text, Colour.BLACK, 12, false, false, spacing);
+            return new TextRun(text, Colour.BLACK, 12, false, false, spacing, FontFamily.PROPORTIONAL);
         }
 
         @Test
