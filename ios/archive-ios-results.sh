@@ -37,6 +37,7 @@ for stage in iosPackagingTests simulatorReloadTests simulatorSuite simulatorTlsT
         simulatorTlsTests)
             counted=$(grep -c '^\[' "$record.log") ;;
         simulatorAppTests)
+            [ -d "$app_results/samples" ] && cp -R "$app_results/samples" "$archive/$stage/"
             if [ -d "$app_results/Tests.xcresult" ]; then
                 cp -R "$app_results/Tests.xcresult" "$archive/$stage/"
                 counted=$(python3 "$here/xcresult-junit.py" "$app_results/Tests.xcresult" "$archive/$stage" 2>&1)
