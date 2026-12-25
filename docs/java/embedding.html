@@ -21,7 +21,7 @@ outcome.asHostValue();   // 3</pre>
 
 <p>An embedded interpreter has a 5-second time limit and cannot access files, the network, the clock or other programs until the host grants them.</p>
 
-<p>An interpreter is not thread-safe: use it from one thread at a time. <code>cancel()</code> is safe to call from another thread. The first interpreter takes about 430 ms to create; later ones about 50 ms.</p>
+<p>An interpreter is not thread-safe: use it from one thread at a time. <code>cancel()</code> is safe to call from another thread. The first interpreter takes about 0.7 seconds to create; later ones about 25 ms.</p>
 
 <p><code>JavaHost</code> is in both of <a href="../builds/index.html">JEBOL's jars</a>, which have no dependencies.</p>
 
@@ -101,9 +101,15 @@ Interpreter interpreter = Interpreter.createOn(ports, OutputPort.discard(),
 <tr><td>NAVIGATION</td><td><code>withScreen</code></td></tr>
 <tr><td>CLIPBOARD</td><td><code>withClipboard</code></td></tr>
 <tr><td>MIDI</td><td><code>withMidiDevices</code></td></tr>
+<tr><td>CAMERA</td><td><code>withCamera</code></td></tr>
+<tr><td>LOCATION, LOCATION_ALWAYS</td><td><code>withLocation</code></td></tr>
+<tr><td>NOTIFICATIONS</td><td><code>withNotifications</code></td></tr>
+<tr><td>FOREGROUND_SERVICE, SCHEDULED_JOB, ALARM</td><td><code>withBackground</code></td></tr>
 </table>
 
-<p>Using a service the script does not have raises <code>no-service</code>: "files is not granted", or "this host does not allow files" after <code>markUnavailable</code>, or "this interpreter was given no filesystem to reach" when no port was supplied. SECURE cannot enable a service the bounds do not grant.</p>
+<p>Start from <code>new JavaHost().ports()</code>, as above: an interpreter cannot be created without a machine to run on, and <code>HostPorts.none()</code> has none.</p>
+
+<p>Using a service the bounds do not grant raises <code>no-service</code>: "files is not granted", or "this host does not allow files" after <code>markUnavailable</code>. Using a granted service whose port was not supplied raises <code>no-port</code>: "this interpreter was given no filesystem to reach". SECURE cannot enable a service the bounds do not grant.</p>
 
 <h2 id="commands">Adding commands in Java</h2>
 

@@ -32,8 +32,8 @@ noticed.</p>
 
 <h2 id="finding-21">21. A date is stored in UTC, and the zone is only kept for writing it back</h2>
 
-<p><code>20-Sep-2021/12:00+2:00</code> prints as it was text and its time and zone read
-back as they were text. <code>/utc</code> is the one that gives the game away:</p>
+<p><code>20-Sep-2021/12:00+2:00</code> prints as it was written and its time and zone read
+back as they were written. <code>/utc</code> is the one that gives the game away:</p>
 
 <pre class="language-rebol">d: 20-Sep-2021/12:00+2:00
 probe reduce [d/time d/zone d/utc]
@@ -70,7 +70,7 @@ probe 2-Jan-2000/1:00  - 1-Jan-2000/23:00  ; 1</pre>
 <p>Two hours apart is a difference of zero and a comparison of less-than, and
 those are both right: one is counting days and the other is ordering instants.</p>
 
-<p>JEBOL keeps the text time and the zone beside it instead, which is the same
+<p>JEBOL keeps the written time and the zone beside it instead, which is the same
 information stored the other way round. Everything above still has to hold, so
 <code>DateValue.moment</code> takes the zone off at the point of comparison rather than at
 the point of reading, and <code>Comparison.compareForSorting</code> orders on that.</p>
@@ -79,7 +79,7 @@ the point of reading, and <code>Comparison.compareForSorting</code> orders on th
 MS-DOS date and clock are sixteen bits each with no room for an offset, so
 <code>u-bincode.c</code> reads the year, month, day and time straight out of the struct --
 and that struct already holds UTC, so the offset resolves itself with nothing
-text to do it:</p>
+written to do it:</p>
 
 <pre class="language-rebol">b: binary 8  binary/write b [msdos-datetime 14-Mar-2019/00:33:18+1:00]
 probe binary/read b 'MSDOS-DATETIME     ; 13-Mar-2019/23:33:18</pre>
@@ -87,8 +87,8 @@ probe binary/read b 'MSDOS-DATETIME     ; 13-Mar-2019/23:33:18</pre>
 <p>Half past midnight an hour ahead goes in as half past eleven the evening
 before, day included. JEBOL has to ask for that explicitly, which is what
 <code>DateValue.asStoredInUtc</code> is for, and any other reader of the raw fields has to
-do the same. It is also the right answer for the format: a ZIP text in
-Berlin and a ZIP text in London at the same moment carry the same two bytes.</p>
+do the same. It is also the right answer for the format: a ZIP written in
+Berlin and a ZIP written in London at the same moment carry the same two bytes.</p>
 
 <p>Two things about those fields bite either way. The year counts from 1980 in
 seven bits, so it wraps at both ends rather than raising -- 1979 is 127 and
@@ -274,16 +274,16 @@ failure rather than a literal percent sign.</p>
 
 <p><code>if (size &gt;= 4) year = num; else if (size) day = num;</code>. So <code>2000-01-01</code> is the first
 of January and <code>1-1-2000</code> is as well. The <strong>last</strong> part is read by digit count too:
-three or more digits is the year as text, which makes <code>1-Feb-0003</code> the year three
+three or more digits is the year as written, which makes <code>1-Feb-0003</code> the year three
 rather than 2003. Two digits or fewer is a shorthand the C resolves against the year it
 is <em>running in</em>, keeping inside fifty years either way - so the century a bare <code>96</code>
-means is not a constant and cannot be text as one.</p>
+means is not a constant and cannot be written as one.</p>
 
 <p><strong>A date's time must be a clock of the day.</strong> A time on its own may be any length -
 <code>30:00</code> is thirty hours and a perfectly good duration - but <code>3-Jan-2010/30:00</code> and
 <code>3-Jan-2010/-10:00</code> are invalid lexemes.</p>
 
-<p><strong>An offset text without a time gives midnight and a zone of zero.</strong>
+<p><strong>An offset written without a time gives midnight and a zone of zero.</strong>
 <code>1-Jan-2000+2:00</code> molds as <code>1-Jan-2000/0:00</code> and reads its zone as 0:00 - the offset is
 consumed and not kept, because there is nothing yet to offset when it arrives.</p>
 
@@ -291,7 +291,7 @@ consumed and not kept, because there is nothing yet to offset when it arrives.</
 <code>+20</code> is twenty minutes past the hour and comes back as <code>0:15</code>; <code>+5</code> comes back as
 nothing at all. And the ceiling is on the <strong>digits</strong> rather than on the offset they
 mean: anything above 1500 is refused, so <code>+1545</code> is an invalid lexeme although
-<code>+15:45</code> text with its colon is a real zone. Two spellings, two limits.</p>
+<code>+15:45</code> written with its colon is a real zone. Two spellings, two limits.</p>
 
 <p><strong>A fraction of zero does not make a two-part time minutes and seconds.</strong>
 <code>if (part3 &gt;= 0 || part4 &lt; 0)</code> chooses HH:MM, and <code>Grab_Int_Scale</code> is followed by
@@ -303,7 +303,7 @@ mean: anything above 1500 is refused, so <code>+1545</code> is an invalid lexeme
 and three quarters - because a caller who wrote the minutes out meant them. The
 furthest either way is 15:45, which is what seven signed bits of quarter-hours reach.</p>
 
-<p><strong><code>_</code> is how none is text</strong>, so it is not a word and cannot take a sigil: <code>'_</code>, <code>:_</code>
+<p><strong><code>_</code> is how none is written</strong>, so it is not a word and cannot take a sigil: <code>'_</code>, <code>:_</code>
 and <code>_:</code> are each a mistake rather than a quoted, read or assigned none. A real R3
 reports them as invalid and names <em>which of the three</em> was being read.</p>
 
@@ -351,11 +351,11 @@ rather than a byte that is too large.</p>
 resolution, so 21:23:55 comes back as 21:23:54.</p>
 
 <p>The date is seven bits of year counted from <strong>1980</strong>, four of month, five of day. That
-is the whole of why a ZIP text before 1980 cannot say so, and why 2107 is the last
-year with a spelling of its own - 2108 is text the same as 1980, and there is
+is the whole of why a ZIP written before 1980 cannot say so, and why 2107 is the last
+year with a spelling of its own - 2108 is written the same as 1980, and there is
 nowhere else for the eighth bit to go.</p>
 
-<p>Neither field has room for an offset, so <strong>a date carrying one is text as the
+<p>Neither field has room for an offset, so <strong>a date carrying one is written as the
 instant it names</strong>: half past midnight an hour ahead goes in as half past eleven the
 evening before, day included. Rebol gets there without a line in the dialect because it
 stores a date in UTC already.</p>
@@ -408,7 +408,7 @@ hours is a change of two.</p>
 <p><strong>A number naming an offset has always meant hours</strong>: <code>d/zone: 2</code> is two hours and
 <code>d/zone: 2:30</code> is two and a half. <strong>The ceiling is fifteen hours and three quarters either
 way</strong>, which is what seven signed bits of quarter-hours reach and the same ceiling the lexer
-applies to a text offset - so <code>d/timezone: 16</code> is <code>out-of-range</code> rather than wrapping
+applies to a written offset - so <code>d/timezone: 16</code> is <code>out-of-range</code> rather than wrapping
 round to the other side of the world.</p>
 
 <p><strong>Writing a clock part to a bare date starts the clock rather than refusing</strong>:
@@ -423,17 +423,17 @@ calls its zone nothing</strong>, and <strong><code>d/date:</code> takes the day 
 one's clock</strong>.</li>
 </ul>
 <p><strong>A month or a day outside its range rolls into the next one</strong> rather than failing, which is
-<code>Normalize_Time</code> and <code>Date_Of_Days</code> running over the numbers the C has just text - so
+<code>Normalize_Time</code> and <code>Date_Of_Days</code> running over the numbers the C has just written - so
 <code>d/month: 13</code> is January of the year after.</p>
 
-<p><strong>A part that exists but cannot be text is <code>bad-field-set</code>; a word that is no part at all
+<p><strong>A part that exists but cannot be written is <code>bad-field-set</code>; a word that is no part at all
 is <code>invalid-path</code>.</strong> Two errors because they are two different mistakes - one is asking for
 something impossible, the other is a typo.</p>
 
 <h2 id="finding-193">193. MAKE TIME! from a string is a scanner of its own, and it takes a leading sign</h2>
 
 <p><strong><code>Make_Time</code> hands a string straight to <code>Scan_Time</code></strong>, the same function the
-reader calls for a time text in source, and the C's own comment lists what
+reader calls for a time written in source, and the C's own comment lists what
 it takes:</p>
 
 <pre>HH:MM       as part1:part2
@@ -443,7 +443,7 @@ MM:SS.DD    as part1:part2.part4</pre>
 
 <p>So a two-part time <strong>with a fraction</strong> is minutes and seconds:
 <code>to time! "12:34.5"</code> is <code>0:12:34.5</code> where <code>to time! "12:34"</code> is twelve hours.
-A fraction may be text with a comma. An AM or PM suffix moves the hour, with
+A fraction may be written with a comma. An AM or PM suffix moves the hour, with
 <code>12:00AM</code> midnight and <code>12:00PM</code> noon, and an hour above twelve with a suffix
 is refused.</p>
 
@@ -485,12 +485,12 @@ with no check at all:</p>
 gives it for nothing and it is what a script comparing against a real Rebol
 gets.</p>
 
-<p><strong>The block arm is its own small dialect</strong>: up to three numbers fill from the
+<p><strong>The block arm is its own small dialect</strong>: up to three numbers filled from the
 left, only the last of which may be fractional and only the first of which may
 be negative, with every prefix sum checked against the widest time as it is
 built. <code>to time! [1]</code> is one hour; <code>to time! [1 -2 3]</code> is refused.</p>
 
-<h2 id="finding-202">202. A date's parts are text by the same numbers they are read by</h2>
+<h2 id="finding-202">202. A date's parts are written by the same numbers they are read by</h2>
 
 <p><code>sym = SYM_YEAR + Int32(arg) - 1</code> runs in <code>PD_Date</code> before the read and the
 write arms part company, so <code>d/1: 2020</code> is <code>d/year: 2020</code> and a number past
@@ -506,13 +506,13 @@ d/julian: 2415020.5                -&gt; 1-Jan-1900/0:00
 d/date: 5-May-2005                 -&gt; the day, and its offset with it</pre>
 
 <p>UTC takes a date and leaves the instant it names with no offset at all, which
-is the same moment text the other way. JULIAN takes a decimal and nothing
+is the same moment written the other way. JULIAN takes a decimal and nothing
 else -- <code>if (!IS_DECIMAL(val)) return PE_BAD_SET_TYPE;</code> -- and a count outside
 what <code>Normalize_Date</code> accepts is type-limit rather than a date in the year
 minus four thousand. DATE assigns the whole packed date field, <code>date = VAL_DATE(val)</code>, and the offset is <em>in</em> that field, so writing a bare day into a
 date that had an offset leaves it with none.</p>
 
-<p><strong>WEEKDAY can be read and not text, and the refusal has an id of its own.</strong>
+<p><strong>WEEKDAY can be read and not written, and the refusal has an id of its own.</strong>
 It falls to <code>default: return PE_BAD_SET;</code> where the parts that refuse a
 datatype answer PE_BAD_SET_TYPE, so a script can tell "this part is not
 writable" from "this part will not take that".</p>

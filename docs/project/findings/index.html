@@ -15,7 +15,7 @@
 
 <p>A frozen note, kept while porting REBOL 3 to the JVM.</p>
 
-<p>Each entry is behaviour that is not text down anywhere we could find. Some
+<p>Each entry is behaviour that is not written down anywhere we could find. Some
 are surprising. A few look like inconsistencies rather than decisions, and those
 are flagged as questions rather than as complaints - a reimplementation is not
 evidence that the original is wrong.</p>
@@ -53,7 +53,7 @@ and 19 are pinned by <code>ProtectByNameTest</code> and <code>ProtectedObjectTes
 entry <a href="converting.html#finding-20">20</a> by <code>ConversionFamilyTest</code>, which carries the list of forty-five names
 taken from Rebol rather than reasoned about. Entries <a href="dates.html#finding-21">21</a> and <a href="dates.html#finding-22">22</a> are pinned by
 <code>MakeAndToFromTheSourceTest</code>, whose date expectations were each run against a
-Rebol built from <code>scripts/build-r3.sh</code> before they were text down. Entry <a href="series.html#finding-23">23</a>
+Rebol built from <code>scripts/build-r3.sh</code> before they were written down. Entry <a href="series.html#finding-23">23</a>
 is pinned by <code>BitsetConstructionFromTheSourceTest</code>, which asserts the copy's
 answer as well as its mold, because the mold alone would not show that the
 copy answers the opposite question.</p>
@@ -94,7 +94,7 @@ particular question does not.</p>
 <li><span>16</span><a href="calls.html#finding-16">A plain BREAK leaves the loop answering unset</a></li>
 <li><span>46</span><a href="calls.html#finding-46">COMPOSE/DEEP copies a path whole, and sharing one is invisible until something binds it</a></li>
 <li><span>52</span><a href="calls.html#finding-52">APPLY reads its block against the function's words in order, not by name</a></li>
-<li><span>53</span><a href="calls.html#finding-53">DO of a file is not text in C either</a></li>
+<li><span>53</span><a href="calls.html#finding-53">DO of a file is not written in C either</a></li>
 <li><span>58</span><a href="calls.html#finding-58">IF, UNLESS and EITHER take any value as a branch, and only a block means "do this"</a></li>
 <li><span>75</span><a href="calls.html#finding-75">EVOKE's chants are assembled by the preprocessor, and a release build refuses six</a></li>
 <li><span>77</span><a href="calls.html#finding-77">An operator takes exactly two arguments, counted up to the first refinement</a></li>
@@ -209,7 +209,7 @@ particular question does not.</p>
 <li><span>148</span><a href="dates.html#finding-148">A date has fourteen parts, and three of them are not the datatype you would guess</a></li>
 <li><span>149</span><a href="dates.html#finding-149">ZONE and TIMEZONE name the same offset and mean opposite things</a></li>
 <li><span>193</span><a href="dates.html#finding-193">MAKE TIME! from a string is a scanner of its own, and it takes a leading sign</a></li>
-<li><span>202</span><a href="dates.html#finding-202">A date's parts are text by the same numbers they are read by</a></li>
+<li><span>202</span><a href="dates.html#finding-202">A date's parts are written by the same numbers they are read by</a></li>
 <li><span>203</span><a href="dates.html#finding-203">Subtracting a date from something that is not a date is refused</a></li>
 </ul>
 
@@ -254,7 +254,7 @@ particular question does not.</p>
 <li><span>33</span><a href="molding.html#finding-33">Control characters are spelled with a caret and a letter, not with hex</a></li>
 <li><span>34</span><a href="molding.html#finding-34">An object's fields are molded even when the object is formed</a></li>
 <li><span>169</span><a href="molding.html#finding-169">Three molds are not what the value looks like it should print</a></li>
-<li><span>198</span><a href="molding.html#finding-198">A percent is text from its own digits, with the point moved twice</a></li>
+<li><span>198</span><a href="molding.html#finding-198">A percent is written from its own digits, with the point moved twice</a></li>
 <li><span>224</span><a href="molding.html#finding-224"><code>Mold_Hash</code> is the one series molder that writes from the index</a></li>
 </ul>
 
@@ -373,7 +373,7 @@ particular question does not.</p>
 <li><span>57</span><a href="ports.html#finding-57">A file port is a series, and the line between what its position governs is not obvious</a></li>
 <li><span>62</span><a href="ports.html#finding-62">WAIT is one call into REBOL, and an AWAKE answer must be a logic</a></li>
 <li><span>97</span><a href="ports.html#finding-97">QUERY answers in the shape it was asked, and a field of NONE asks a different question</a></li>
-<li><span>105</span><a href="ports.html#finding-105">A port whose actor is text in REBOL is not a way out of the interpreter</a></li>
+<li><span>105</span><a href="ports.html#finding-105">A port whose actor is written in REBOL is not a way out of the interpreter</a></li>
 <li><span>191</span><a href="ports.html#finding-191">A child interpreter must be told where the application data is, not only where the root is</a></li>
 <li><span>218</span><a href="ports.html#finding-218">The port natives, swept against r3-head</a></li>
 <li><span>231</span><a href="ports.html#finding-231">A path in the HTTP write dialect is glued to the url's own path</a></li>

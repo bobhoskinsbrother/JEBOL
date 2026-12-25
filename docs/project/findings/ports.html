@@ -50,17 +50,17 @@ same pattern answers an empty block. Opening asks for a thing and reading asks a
 question: no matches is an answer to the second and not to the first.</p>
 
 <p><strong>CHANGE-DIR writes PWD.</strong> <code>OS_Set_Current_Dir</code> does both in three lines, and the
-C's comment names the issue it was text for: "directory changed... update PWD".
+C's comment names the issue it was written for: "directory changed... update PWD".
 So <code>pwd = to-rebol-file get-env "PWD"</code> holds before a move and after one, which is
 what Rebol's own port test asserts on both sides of a <code>change-dir %../</code>. It is
-text <em>after</em> the move, so a refused CHANGE-DIR leaves both where they were - and
+written <em>after</em> the move, so a refused CHANGE-DIR leaves both where they were - and
 only where the host granted an environment to write to, because moving does not
 depend on the writing.</p>
 
 <h2 id="finding-62">62. WAIT is one call into REBOL, and an AWAKE answer must be a logic</h2>
 
 <p><code>Wait_Ports</code> is a loop over <code>Awake_System</code>, and <code>Awake_System</code> is one call into
-REBOL: the system port's own AWAKE, text in <code>sys-ports.reb</code>. It takes each event
+REBOL: the system port's own AWAKE, written in <code>sys-ports.reb</code>. It takes each event
 off the queue, calls WAKE-UP on the port the event names, collects the ports that
 said they were finished, and answers true when one of those is a port the caller
 named. So the loop is <code>if ((result = Awake_System(ports, only)) &gt; 0) return TRUE;</code>
@@ -101,7 +101,7 @@ gets a block. <strong><code>object!</code></strong> asks for everything and gets
 <code>if (IS_NONE(D_ARG(ARG_QUERY_FIELD))) { Ret_File_Modes(port, D_RET); return R_RET; }</code> -
 in both the file arm and the directory arm.</p>
 
-<p><strong>Whether a fact is labelled depends on how its word was text, per word rather
+<p><strong>Whether a fact is labelled depends on how its word was written, per word rather
 than per block.</strong> A plain word puts itself in the answer as a set-word before its
 value; a get-word contributes the value alone. So <code>query %a [type size]</code> is
 <code>[type: file size: 5]</code> and <code>query %a [:type :size]</code> is <code>[file 5]</code>. Rebol's own
@@ -112,10 +112,10 @@ block as a plain list of field names breaks it.</p>
 nothing there" is an answer a script acts on - and the names are a fact about the
 <em>port</em> rather than about the file, so they come back either way. They are read off
 <code>system/standard/file-info</code> at the moment of asking, which is what <code>Ret_File_Modes</code>
-does in its one line; a list text out in Java could drift from the object a script
+does in its one line; a list written out in Java could drift from the object a script
 compares the answer against, and comparing them is exactly what the suite does.</p>
 
-<h2 id="finding-105">105. A port whose actor is text in REBOL is not a way out of the interpreter</h2>
+<h2 id="finding-105">105. A port whose actor is written in REBOL is not a way out of the interpreter</h2>
 
 <p><code>Do_Port_Action</code> sorts three cases. <strong>None</strong> means the port does nothing at all. A
 <strong>word</strong> means a built-in actor, which is a way out and needs its service granted
@@ -135,7 +135,7 @@ queues of events inside the interpreter, and whatever put an event on one alread
 the host; refusing the system port would refuse WAIT itself.</p>
 
 <p><strong><code>Redo_Func</code> hands the actor's function the same arguments the action was called
-with</strong>, so PICK's key and POKE's value arrive as they were text. But the two
+with</strong>, so PICK's key and POKE's value arrive as they were written. But the two
 layouts differ in one respect that matters for REMOVE: a native hands over its
 refinement arguments as ordinary positions and says separately which refinements were
 asked for, while a REBOL function has the refinement <em>itself</em> as a parameter with its
@@ -147,9 +147,9 @@ rather than assumed: the native hands over one value per refinement that <em>was
 for and nothing for the others, so the key is the second value and not the fourth.</p>
 
 <p><strong>A url reaches an action by opening a port on the way.</strong> <code>write checksum:md5 data</code> is
-a port opened, text and left, and the C gets there because WRITE is an action - a
+a port opened, written and left, and the C gets there because WRITE is an action - a
 URL reaches <code>Make_Port</code> on its way to the actor rather than being refused before it
-starts. Refusing it means a URL can never be text at all, and the error says "no
+starts. Refusing it means a URL can never be written at all, and the error says "no
 service" where the real answer is about the data.</p>
 
 <p><strong><code>file://a.txt</code> and <code>%a.txt</code> are the same file</strong>, and the scheme's own INIT is what
@@ -295,7 +295,7 @@ schemes this build registers a native actor for: <code>console tcp dns event che
 
 <p><strong>The actor SET-SCHEME makes is a <code>native!</code> nothing can call.</strong> Its spec is
 <code>[_ internal]</code>, and <code>internal</code> takes only <code>end!</code>, so a call is <code>no-arg</code> or
-<code>expect-arg</code> and never runs. It is text straight into the frame, so a
+<code>expect-arg</code> and never runs. It is written straight into the frame, so a
 protected <code>actor</code> field is overwritten all the same. Each scheme's actor is
 its own value: the file and dir actors are not equal.</p>
 
@@ -312,7 +312,7 @@ twin's spec, and <code>mold/all</code> writes <code>#(native! [...])</code>.</p>
 its line breaks, and a vector of more than ten numbers stays on one line.</p>
 
 <p><strong>An argument error names what Rebol's declaration names.</strong> <code>no-arg</code> and
-<code>expect-arg</code> carry the word the call was text with, then the argument as
+<code>expect-arg</code> carry the word the call was written with, then the argument as
 Rebol's own <code>natives.reb</code> and <code>actions.reb</code> spell it: <code>if</code>'s second argument
 is <code>true-branch</code>, <code>pick</code>'s first is <code>aggregate</code>. An operator is named by its
 own word, so <code>1 +</code> is <code>no-arg + value2</code>. A set-word with nothing after it is
@@ -336,7 +336,7 @@ CREATE's <code>no-create</code> has no second argument at all.</p>
 "No such file or directory", not the JVM's longer message. An empty command
 block is a bare <code>too-short</code>.</p>
 
-<p><strong>A type error names the call as text.</strong> <code>expect-arg</code> names the word the
+<p><strong>A type error names the call as written.</strong> <code>expect-arg</code> names the word the
 function or native was called through, such as <code>exists?</code>, <code>f</code> for <code>o/f</code>,
 <code>g</code> for <code>g: :exists?</code>, or <code>ap</code> for <code>ap: :append</code>. A call no word made is
 <code>-unnamed-</code>. APPLY is <code>-apply-</code>, and it checks the types too.</p>

@@ -156,6 +156,33 @@ is: it is written to <code>~/.config/jebol/device-host-key.pem</code>, goes into
 jebol-ci-config's vault as <code>device_host_private_key</code>, and the toolchain role
 installs it on each machine that runs the device suites.</p>
 
+<h3 id="the-tests-other-certificates">The tests' other certificates</h3>
+
+<pre>scripts/make-test-certificates.sh
+scripts/make-purpose-certificates.sh
+scripts/make-signature-algorithm-certificates.sh</pre>
+
+<p>Make the certificates in <code>src/testFixtures/resources/org/jebol/tls</code> that the
+tests' own TLS servers present: good, expired, wrongly named and self-signed
+ones, ones made for another purpose, and ones signed with each algorithm. They
+need <code>openssl</code>. Each makes new keys, so running one replaces every file it
+wrote before.</p>
+
+<h3 id="scripts-pin-shipped-libraries-py">scripts/pin-shipped-libraries.py</h3>
+
+<p>Writes the checksums Gradle requires of the libraries that end up in what JEBOL
+ships, in <code>gradle/verification-metadata.xml</code> and the one in <code>ios/</code>. Run it after
+changing the version of one, with that version already in Gradle's cache. It
+stops, changing nothing, when a library there is not the one Maven Central
+publishes.</p>
+
+<h3 id="scripts-known-vulnerabilities-py">scripts/known-vulnerabilities.py</h3>
+
+<p>Asks osv.dev whether a library that comes with an extension has a known
+vulnerability. Run it by hand before a release: it uses the internet, so no
+suite runs it. It also asks about an old Postgres driver that has one, to show
+that the question works.</p>
+
 <h2 id="trying-an-app-on-a-machine-or-a-phone">Trying an app on a machine or a phone</h2>
 
 <h3 id="scripts-app-on-my-mac-sh">scripts/app-on-my-mac.sh</h3>
@@ -218,6 +245,14 @@ camera in, press Cameras to list them, Start or stop the camera to see the live
 picture, and Take a photo to save one. It builds the app each time, so it is
 always the checkout as it stands. Windows has its own,
 <code>scripts\camera-by-hand.ps1</code>.</p>
+
+<h3 id="scripts-serve-example-sh">scripts/serve-example.sh</h3>
+
+<pre>scripts/serve-example.sh examples/blend2d 8000</pre>
+
+<p>Builds an app as a site in <code>build/site</code> and serves it, on port 8000 unless told
+another. It listens on every address of the machine, so a phone on the same
+network can open it, and so can anyone else there.</p>
 
 <h2 id="asking-a-real-rebol">Asking a real Rebol</h2>
 
@@ -316,7 +351,8 @@ and fails if it prints any of those lines. A build on Linux
 has no view, audio or MIDI device, so those are not in the transcript.</li>
 <li><strong><code>scripts/sweep.py image-test.r3</code>:</strong> turns a suite file into a probe, each
 <code>--assert X</code> rewritten as <code>probe try [X]</code>, runs it through <code>./r3-head</code> and
-JEBOL (<code>org.jebol.suite.SweepRunner</code>, after <code>./gradlew testFixturesClasses</code>),
+JEBOL (<code>org.jebol.suite.SweepRunner</code>, after
+<code>./gradlew :desktop:installDist :desktop:testFixturesClasses</code>),
 and prints the assertions whose answers differ. Once the probe itself dies,
 everything after the first raise reads as a difference: fix the first and
 sweep again.</li>
@@ -376,17 +412,46 @@ compile and then will not link.</li>
 <li><strong>Every path in the spec is absolute,</strong> because pre-make runs other scripts
 with DO, and DO of a file moves the working directory.</li>
 </ul>
+<h3 id="scripts-core-codecs-r3-and-scripts-core-compressions-r3">scripts/core-codecs.r3 and scripts/core-compressions.r3</h3>
+
+<p>Show what R3's Core product does with what only its Bulk product has: the
+archives compressed with LZMA, and each of Bulk's compression methods. Each
+script's header says how to run it, on <code>./r3-core</code> from
+<code>scripts/build-r3.sh core r3-core</code>.</p>
+
 <h2 id="measuring-the-port-and-the-tests">Measuring the port and the tests</h2>
+
+<h3 id="scripts-timing-py">scripts/timing.py</h3>
+
+<pre>python3 scripts/timing.py boot [runs]
+python3 scripts/timing.py speed [workload...]
+python3 scripts/timing.py examples before.jar after.jar [pairs]
+python3 scripts/timing.py native [processes]</pre>
+
+<ul>
+<li><strong><code>boot</code></strong> times making an interpreter: the first in a process, then the
+median and spread of warm ones, for the core alone and with every optional part.</li>
+<li><strong><code>speed</code></strong> runs each workload in <code>src/testFixtures/resources/timing</code> in
+<code>./r3-head</code> and in JEBOL, and prints the ratio.</li>
+<li><strong><code>examples</code></strong> compares two jars on the whole jobs in <code>scripts/examples.r3</code>,
+checking every result against R3's.</li>
+<li><strong><code>native</code></strong> compares R3 with the C that TeaVM makes of JEBOL, and with the
+jar, on <code>scripts/workloads.r3</code> and <code>scripts/examples.r3</code>.</li>
+</ul>
+<p>Run it on an idle machine. <code>boot</code> and <code>speed</code> need
+<code>./gradlew :desktop:installDist :desktop:testFixturesClasses</code> first. The results are in
+<a href="../standing.html">Where the port stands</a>.</p>
 
 <h3 id="scripts-c-parity-py">scripts/c-parity.py</h3>
 
-<pre>./gradlew unitTests --tests 'org.jebol.suite.SurfaceReportTest' functionalTests --tests 'org.jebol.suite.PortingBacklogTest'
+<pre>./gradlew :desktop:installDist :desktop:testFixturesClasses :functionalTests --tests 'org.jebol.suite.PortingBacklogTest'
 python3 scripts/c-parity.py            the whole audit
 python3 scripts/c-parity.py --summary  counts only</pre>
 
 <p>Audits JEBOL's Java against the functions Rebol implements in C: the
 declarations in <code>c-surface.txt</code> against <code>build/jebol-surface.txt</code>
-(SurfaceReportTest, JEBOL's native registry) and <code>build/jebol-library.txt</code>
+(JEBOL's native registry with every optional part, which the script writes itself with
+<code>org.jebol.suite.SurfaceReport</code>) and <code>build/jebol-library.txt</code>
 (PortingBacklogTest, every name a booted JEBOL answers to). A function Rebol
 writes in REBOL is imported from its file instead; one written in Java would be
 a fork. It compares against Rebol's source rather than a dump of a running
@@ -493,7 +558,7 @@ Latin-1, not UTF-8.</p>
 
 <h3 id="scripts-runtime-parity-py">scripts/runtime-parity.py</h3>
 
-<pre>./gradlew testFixturesClasses
+<pre>./gradlew :desktop:installDist :desktop:testFixturesClasses
 python3 scripts/runtime-parity.py            a summary and the groups
 python3 scripts/runtime-parity.py --all      every differing function</pre>
 
@@ -702,6 +767,36 @@ material-color-utilities' Java compiled at a pinned commit, for the seeds in
 <p>Prints the Media Foundation GUIDs, constants and COM vtable slots that
 <code>MediaFoundationCamera</code> uses, read from mingw-w64's copy of the Windows SDK
 headers, which apt downloads without installing.</p>
+
+<h3 id="the-other-probes">The other probes</h3>
+
+<p>Each is kept with the <code>.txt</code> it printed.</p>
+
+<ul>
+<li><code>v4l2-layout.c</code> prints the sizes, offsets and constants of Linux's camera
+interface.</li>
+<li><code>winrt-pairing-layout.ps1</code> prints the vtable slots and constants of Windows'
+Bluetooth pairing.</li>
+<li><code>upcall-thread-exit.sh</code> showed how a Windows thread that calls Java and then
+ends can freeze the JVM. It runs on a Windows machine over SSH, named in
+<code>WINDOWS_HOST</code>.</li>
+</ul>
+
+<h3 id="scripts-make-uts46-tables-py">scripts/make-uts46-tables.py</h3>
+
+<pre>python3 scripts/make-uts46-tables.py &lt;folder of Unicode 16.0.0's files&gt;</pre>
+
+<p>Writes the desktop's <code>Uts46Tables.java</code>, which turns host names that are not
+ASCII into ones that are, from Unicode's own data. The script names the four
+files and where each comes from.</p>
+
+<h3 id="scripts-gifquantisercomparison-java">scripts/GifQuantiserComparison.java</h3>
+
+<p>Draws the sheets that the way a GIF loses colours was chosen from.</p>
+
+<h3 id="scripts-draw-example-app-icon-reb">scripts/draw-example-app-icon.reb</h3>
+
+<p>Draws the icon of <code>examples/an-app-of-ones-own</code>.</p>
 
 </main>
 

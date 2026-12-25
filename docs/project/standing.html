@@ -34,7 +34,7 @@ and 187ms p95. Compare each change against a baseline from the same machine.</p>
 </thead>
 <tbody><tr>
 <td><code>fails-on-rebol-too.txt</code></td>
-<td>160 a real 3.22.5 also fails or never runs, and apart from them 1 JEBOL fails on purpose (<code>image-diff/part</code>, below)</td>
+<td>169 a real 3.22.5 also fails or never runs, and apart from them 1 JEBOL fails on purpose (<code>image-diff/part</code>, below)</td>
 </tr>
 <tr>
 <td><code>scripts/c-parity.py</code></td>
@@ -42,7 +42,7 @@ and 187ms p95. Compare each change against a baseline from the same machine.</p>
 </tr>
 <tr>
 <td><code>scripts/runtime-parity.py</code></td>
-<td>0 of 582 absent; 3 differ, all deliberate -- see below</td>
+<td>2026-12-25: 0 of 582 absent, none of another datatype; five differ in their spec, <code>get-cookies</code>, <code>import</code>, <code>request-color</code>, <code>secure</code> and <code>set-cookies</code>, all on purpose</td>
 </tr>
 <tr>
 <td><code>scripts/error-parity.py</code></td>
@@ -58,15 +58,15 @@ and 187ms p95. Compare each change against a baseline from the same machine.</p>
 </tr>
 <tr>
 <td><code>jebol-core</code></td>
-<td>3,537 KiB on 2026-12-23: the interpreter and the command line, with no dependencies and no extension inside (decision <a href="decisions/foundations.html#decision-100">100</a>)</td>
+<td>3,669 KiB on 2026-12-25: the interpreter and the command line, with no dependencies and no extension inside (decision <a href="decisions/foundations.html#decision-100">100</a>)</td>
 </tr>
 <tr>
 <td><code>jebol-full</code></td>
-<td>4,429 KiB on 2026-12-23, of which the 2010 GUI is 75 KB before compression and the UTS #46 tables 56 KB. It has no dependencies and no extension inside (decision <a href="decisions/foundations.html#decision-100">100</a>), and carries every optional part: R3's six Bulk compressors (decision <a href="decisions/foundations.html#decision-74">74</a>) and, from its Bulk product, twelve modules, the whois and MIDI schemes, the named colours, the image codecs, fourteen natives, six checksums, two bases, thirty-six ciphers with RC4, six curves, and the window functions with the GUI (decision <a href="decisions/foundations.html#decision-99">99</a>).</td>
+<td>4,582 KiB on 2026-12-25, of which the 2010 GUI is 75 KB before compression and the UTS #46 tables 56 KB. It has no dependencies and no extension inside (decision <a href="decisions/foundations.html#decision-100">100</a>), and carries every optional part: R3's six Bulk compressors (decision <a href="decisions/foundations.html#decision-74">74</a>) and, from its Bulk product, twelve modules, the whois and MIDI schemes, the named colours, the image codecs, fourteen natives, six checksums, two bases, thirty-six ciphers with RC4, six curves, and the window functions with the GUI (decision <a href="decisions/foundations.html#decision-99">99</a>).</td>
 </tr>
 <tr>
 <td><code>jebol-interpreter</code></td>
-<td>2,990 KiB on 2026-12-22. Every platform carries it, with the UTS #46 tables out of it (decision <a href="decisions/devices.html#decision-77">77</a>) and the GIF, BMP and PNG code in <code>image-codecs</code> (decision <a href="decisions/foundations.html#decision-99">99</a>). The nine extensions' jars beside it are 583 KB together, the six optional compressors' 461 KB, Brotli's 373 KB of it, and the other twenty-five optional parts' 374 KB, 139 KB of it <code>view</code>.</td>
+<td>3,175 KiB on 2026-12-25. Every platform carries it, with the UTS #46 tables out of it (decision <a href="decisions/devices.html#decision-77">77</a>) and the GIF, BMP and PNG code in <code>image-codecs</code> (decision <a href="decisions/foundations.html#decision-99">99</a>). The jars of R3's nine extensions are 588 KB together, the six optional compressors' 461 KB, Brotli's 373 KB of it, and the other twenty-five optional parts' 374 KB, 139 KB of it <code>view</code>.</td>
 </tr>
 <tr>
 <td>the Android APK</td>
@@ -108,10 +108,9 @@ and 187ms p95. Compare each change against a baseline from the same machine.</p>
 <h2 id="where-jebol-differs-from-a-real-3-22-5-on-purpose">Where JEBOL differs from a real 3.22.5 on purpose</h2>
 
 <ul>
-<li><strong><code>request-color</code>, <code>request-dir</code> and <code>request-file</code> answer <code>native!</code> where R3
-answers <code>function!</code>, on purpose.</strong> R3 shells out to <code>osascript</code> on macOS
-only; JEBOL serves them through its own port. See <code>mezz/CHANGES.md</code> before
-changing it.</li>
+<li><strong><code>request-color</code>, <code>request-dir</code> and <code>request-file</code> are <code>native!</code> on every
+system, on purpose.</strong> R3 on macOS replaces its natives with functions that run
+<code>osascript</code>; JEBOL serves them through its own port.</li>
 <li><strong>A TLS server must be trusted, where R3 trusts every one, on purpose.</strong> An
 expired, self-signed, wrong-host or untrusted-root certificate reads in a
 real 3.22.5 and is refused here. The handshake is the host's own TLS, so
@@ -490,8 +489,6 @@ overflows thirty-two bits in R3 and is <code>-2147483648</code>; here it is
 <code>302961000000</code>. Text of an infinity, of <code>1.#NaN</code> or of a number past 64 bits
 is <code>-2147483648</code> there too, and <code>bad-make-arg</code> here. So is
 <code>to tuple! "9223372036854775808"</code>, which is <code>0.0.0</code> there.</li>
-<li><strong>EXISTS? of the root folder is <code>dir</code>.</strong> <code>exists? %/</code> is none in R3 on Linux,
-though <code>dir? %/</code> is true there.</li>
 <li><strong>JEBOL loads images on every system.</strong> <code>image/load</code> is <code>feature-na</code> in R3 on
 Linux, and R3's build there has no <code>tiff</code> or <code>dds</code> codec. Bytes that are no
 image are <code>no-codec</code> with a zero, as the C's IMAGE has it; R3's Linux codecs
@@ -685,9 +682,10 @@ leaves the pane holding memory it does not own. Here it holds the gobs it had
 and the one named twice, once.</li>
 <li><strong>A character is made from a whole character.</strong> <code>to char! "é"</code> is <code>#"Ã"</code> in
 R3, the first octet of the text.</li>
-<li><strong>What is put into itself is read first.</strong> <code>insert/part v v 1</code> of a vector
-with elements of more than 8 bits puts a zero in, in R3, which reads the
-element from the place it has just cleared. Here it puts the element in.</li>
+<li><strong>What is put into itself is read first.</strong> R3 makes room in a vector before it
+reads what it was given, so a vector inserted into itself can put in what was
+at that place before: after <code>v: #(int16! [7 8])</code>, <code>insert v v</code> leaves
+<code>[0 0 7 8]</code> there and <code>[7 8 7 8]</code> here.</li>
 <li><strong>A vector's sum and range stop at the largest number.</strong> Past 64 bits R3 gives
 -9223372036854775808, also for <code>max</code> when several fields are asked at once.
 Here it is the end of the range the result has passed.</li>

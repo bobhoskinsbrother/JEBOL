@@ -97,7 +97,7 @@ paths are tidied; strings are not, and the two datatypes disagree in a real
 
 <h2 id="finding-36">36. A bitset literal in sysobj.reb is a hundred and twenty-eight bits, and the bound is the point</h2>
 
-<p>Every unescaped set in the catalogue is text as sixteen bytes, and that bound
+<p>Every unescaped set in the catalogue is written as sixteen bytes, and that bound
 is what makes percent encoding do its job: a byte the set cannot hold is a byte
 that gets escaped. Building the quoted-printable set to 255 instead sends every
 accented letter into the output as a raw byte - exactly what the encoding exists
@@ -135,7 +135,7 @@ byte will do, does the encoding come into it.</p>
 
 <p><strong>The two values go in the other way round.</strong> <code>Compare_Call</code> hands the comparator
 asking about the pair (first, second) the pair (second, first), so a comparator
-text <code>[a &gt; b]</code> counts <em>down</em>.</p>
+written <code>[a &gt; b]</code> counts <em>down</em>.</p>
 
 <p><strong>The answer starts at -1 and stays there</strong> unless the comparator gave a true logic
 or a number at or above zero. So false means "the one on the left comes first"
@@ -143,7 +143,7 @@ rather than "these two are equal", and only a numeric zero is a tie. That is wha
 makes a plain strict predicate stable: two equal items answer false, which says
 leave the pair as it is.</p>
 
-<p><strong><code>stable_sort</code> has to be text out rather than handed to the JVM.</strong> The JVM's
+<p><strong><code>stable_sort</code> has to be written out rather than handed to the JVM.</strong> The JVM's
 sort is stable for a comparator that behaves like one, and a REBOL comparator need
 not: a plain predicate such as <code>[a &lt; b]</code> answers "left first" for a pair either way
 round, which is a contradiction as far as a sort is concerned. The C's merge takes
@@ -155,7 +155,7 @@ twice to order by two keys.</p>
 
 <p><strong>The C lends the same two blocks to every comparison and locks them</strong>, because a
 comparator that grew one would corrupt the next call. JEBOL builds a fresh block
-each time and still locks it, so a comparator text against a real R3 fails here
+each time and still locks it, so a comparator written against a real R3 fails here
 the same way rather than quietly working.</p>
 
 <p>A whole record is lent in the shape the C lends it: a binary series lends a binary,
@@ -362,7 +362,7 @@ the pairs come back with the keys the operation kept.</p>
 
 <p><strong>On typesets, DIFFERENCE is the symmetric one</strong> (<code>^=</code>): it keeps what is in one set
 or the other but not both. EXCLUDE is the asymmetric one (<code>&amp;= ~</code>). The two agree
-whenever the second set is contained in the first, which is why a test text with
+whenever the second set is contained in the first, which is why a test written with
 either passes and the distinction stays hidden.</p>
 
 <p><strong>A binary is not a set operand.</strong> Leaving it in the declaration lets one through to
@@ -449,14 +449,14 @@ the write happened - so the only evidence is that the map is the length it was.<
 
 <p><strong>Writing a pair's half refuses twice, both <code>bad-path-set</code>.</strong> The segment has to be a
 half rather than the derived AREA, and the value has to be an integer or a decimal -
-so a pair cannot be text into a pair's half. <code>bad-path-set</code> rather than
+so a pair cannot be written into a pair's half. <code>bad-path-set</code> rather than
 <code>invalid-path</code>, because the path is fine and the write is not.</p>
 
 <p><strong><code>s/field/2: other</code> on an array of structs has to copy bytes.</strong> Reading such a field
 gives a block, because no vector holds structs, and replacing a slot would leave the
 parent unchanged while appearing to have worked. <code>PD_Struct</code> does it in its
 <code>STRUCT_TYPE_STRUCT</code> arm, where it can see both that the block came from a struct field
-and that a struct is being text.</p>
+and that a struct is being written.</p>
 
 <p><strong>An object, a module, an error and a port share one path handler</strong> in
 <code>boot/types.reb</code>, so all four read and write their fields the same way.</p>
@@ -532,7 +532,7 @@ both, which is what makes protection worth anything.</p>
 <p><strong><code>29-Feb-2001</code> is <code>invalid</code> rather than a date.</strong> <code>Month_Length</code> in <code>t-date.c</code>, leap rule
 included - checking the day against a flat 31 accepts it.</p>
 
-<p><strong>A year below 1000 is text four digits wide</strong>: <code>1-Feb-0003</code> rather than <code>1-Feb-3</code>. The
+<p><strong>A year below 1000 is written four digits wide</strong>: <code>1-Feb-0003</code> rather than <code>1-Feb-3</code>. The
 padding is not decoration - a molded date has to read back as the same date, and <code>1-Feb-3</code>
 reads back as 2003, because a year of one or two digits is the shorthand form.</p>
 
@@ -573,17 +573,17 @@ original was not modified" beside it.</p>
 
 <p>The arm sets the bits and leaves the switch -- <code>if (Set_Bits(...)) break;</code> --
 so the function answers its first argument rather than its third. Every other
-POKE reaches the line that answers the value text.</p>
+POKE reaches the line that answers the value written.</p>
 
 <p>It reads as an inconsistency and it is the only answer available. A bitset has
-no slot to have text a value into: what went in was a request to turn bits
+no slot to have written a value into: what went in was a request to turn bits
 on or off, and a character, a string, a block or a range may say so in one
 call. There is no "the value at that position" to hand back.</p>
 
 <h2 id="finding-201">201. LAST takes a series, a tuple or a gob, and the typeset is where the error comes from</h2>
 
 <p><code>value [series! tuple! gob!]</code>, so <code>last 1.2.3</code> is 3 and <code>last 1.2.3.0</code> is the
-nought that was text rather than one of the zeros a shorter tuple is padded
+nought that was written rather than one of the zeros a shorter tuple is padded
 with.</p>
 
 <p>What the typeset buys is the shape of the refusal. Anything else fails the

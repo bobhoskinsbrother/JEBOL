@@ -78,7 +78,7 @@ argument is evaluated when it is not.</p>
 the declaration files and all read identically:
 <code>["Returns TRUE if it is this type." value [any-type!]]</code>.</p>
 
-<h2 id="finding-53">53. DO of a file is not text in C either</h2>
+<h2 id="finding-53">53. DO of a file is not written in C either</h2>
 
 <p><code>n-control.c</code> sends <code>REB_FILE</code>, <code>REB_URL</code>, <code>REB_STRING</code> and <code>REB_BINARY</code> to
 <code>Do_Sys_Func(SYS_CTX_DO_P, ...)</code>, which is <code>sys/do*</code> in the borrowed
@@ -143,7 +143,7 @@ error any more. Everything else is bad-make-arg - <code>Trap_Make(type, arg)</co
 the branch falls to, with nothing above it but the error case.</p>
 
 <p><strong>TO MODULE! evaluates neither half</strong>, unlike MAKE MODULE!, which is why the block is
-text with REDUCE at the call site. An empty block or a non-block is bad-make-arg;
+written with REDUCE at the call site. An empty block or a non-block is bad-make-arg;
 a block whose first two values are not both objects is invalid-arg.</p>
 
 <h2 id="finding-77">77. An operator takes exactly two arguments, counted up to the first refinement</h2>
@@ -164,7 +164,7 @@ shapes and one rule - take what was given, keep what was not:</p>
 <ul>
 <li><code>make :f []</code> is a copy, both halves kept.</li>
 <li><code>make :f [[x]]</code> is a new interface over the same body.</li>
-<li><code>make :f [[x] [y]]</code> is a new function that happens to have been text beside an
+<li><code>make :f [[x] [y]]</code> is a new function that happens to have been written beside an
 old one.</li>
 <li><code>make :f [* [y]]</code> is a new body under the same interface, and the star is what says
 "this half stays".</li>
@@ -231,7 +231,7 @@ a context that is lent and handed back. Copying per call is what keeps the names
 call alive after it.</p>
 
 <p>A function's locals context is a child of the one the function was <strong>defined</strong> in, so
-a word the function does not name falls through to where it was text rather than to
+a word the function does not name falls through to where it was written rather than to
 where it was called. That is what makes a function mean the same thing wherever it is
 passed.</p>
 
@@ -275,7 +275,7 @@ Writing a reader for DRAW alone would have been writing the first of four.</p>
 
 <p><strong>A command declares the types of its arguments rather than their order</strong>, and each argument
 goes to whichever slot will take it. <code>cmd 3 a@b</code> answers <code>[cmd a@b 3]</code> - neither argument
-moved to where it was text, both went to where they fit. That is what lets a dialect read
+moved to where it was written, both went to where they fit. That is what lets a dialect read
 as a description rather than as a call.</p>
 
 <p>Four rules are the opposite of the obvious guess, and every one was settled against a real
@@ -286,12 +286,12 @@ as a description rather than as a call.</p>
 <code>FRM_WORD_SYM(dialect, 1)</code> rather than looking for a word, so <code>system/dialects/draw</code>
 defaults to <code>type-spec</code>.</li>
 <li><strong>A fraction in a whole number's slot is cut down, not rounded.</strong> A slot makes exactly two
-conversions - integer where a decimal was text and decimal where an integer was - and
+conversions - integer where a decimal was written and decimal where an integer was - and
 no others. They are what make a dialect writable by hand: nobody typing <code>line-width 2</code>
 wants to be told it should have been <code>2.0</code>.</li>
 <li><strong>The answer is padded to whichever is longer, the slot count or the number of arguments
-text.</strong> <code>if (dia-&gt;len &gt; size) size = dia-&gt;len;</code> sizes the output by whichever is bigger
-before any of it is fill in, so writing more than a command takes makes a longer answer
+written.</strong> <code>if (dia-&gt;len &gt; size) size = dia-&gt;len;</code> sizes the output by whichever is bigger
+before any of it is filled in, so writing more than a command takes makes a longer answer
 rather than an error.</li>
 <li><strong>An argument no slot will take stops the command where it stands without raising</strong>,
 leaving the input pointing at it.</li>
@@ -303,7 +303,7 @@ stops it ending the command before it. So <code>spline 1x1 2x2 closed</code> fin
 word.</p>
 
 <p><strong>Three kinds of slot.</strong> A plain slot holds one value of a type. A repeater holds as many of
-its type as were text in a row. A named slot holds one word and only its own word, and
+its type as were written in a row. A named slot holds one word and only its own word, and
 reaching one moves the search past itself, which is how a dialect's option words are told
 from its ordinary ones. Every other kind moves the search on only when it was the one being
 looked at, which lets an out-of-order argument reach a later slot without closing the ones
@@ -311,10 +311,10 @@ before it.</p>
 
 <p><strong>A word the dialect does not know stands for whatever it holds; a word it does know is left
 alone</strong>, or every option word would have to be a defined variable. A paren is evaluated and a
-path is followed, so a dialect can be text with variables and computed values. <strong>A word
+path is followed, so a dialect can be written with variables and computed values. <strong>A word
 naming nothing stops the command rather than raising.</strong> The lookup follows the word's own
 binding first - <code>Get_Var_No_Trap(val)</code> - which matters for a draw block, since that is a
-gob's content and may be read long after and far from wherever it was text.</p>
+gob's content and may be read long after and far from wherever it was written.</p>
 
 <p><strong>A slot may be declared with a typeset somebody made themselves</strong>, not only with the ones
 the language ships: a word that is neither a datatype nor a typeset literal is looked up,
@@ -325,9 +325,9 @@ expects a string, a tag, a url and an email all to land there.</p>
 
 <h2 id="finding-156">156. A call consumes what the path <em>named</em>, not what was granted, and the arguments arrive out of order</h2>
 
-<p><strong>A declined refinement's argument is still text and still taken.</strong> The C takes each one
+<p><strong>A declined refinement's argument is still written and still taken.</strong> The C takes each one
 and drops it - <code>if (useArgs) DS_Base[ds] = *DS_POP; else DS_DROP</code> - so what a call consumes
-depends on what was text and not on what was granted. <code>append/:part s v 1</code> with part
+depends on what was written and not on what was granted. <code>append/:part s v 1</code> with part
 declined appends and swallows the 1.</p>
 
 <p>What counting only the granted ones cost here: REPEND is
@@ -344,19 +344,19 @@ the spec walk at that refinement and fills its arguments from the stream, under 
 reading "refinement out of sequence, resequence arg order".</p>
 
 <p><strong>Getting that wrong is subtle rather than loud.</strong> A quoted parameter belonging to a
-refinement text out of order was matched against whichever parameter sat at that position
-in the declaration, so <code>f/two/one "a" x y 1</code> evaluated X instead of taking it as text, and
+refinement written out of order was matched against whichever parameter sat at that position
+in the declaration, so <code>f/two/one "a" x y 1</code> evaluated X instead of taking it as written, and
 failed on a word nobody had set.</p>
 
 <p><strong>An argument belonging to a refinement is only counted when that refinement was asked for</strong>,
 so a call's arity depends on the call site rather than on the function. Counting them all
 means <code>f: func [a /into b] [...]</code> demands two arguments from every caller, and Rebol's own
-COLLECT cannot be text.</p>
+COLLECT cannot be written.</p>
 
 <p><strong>A soft-quoted parameter is the <code>'word</code> sigil, not <code>:word</code>.</strong> A paren, a get-word or a
 get-path at the call site says "evaluate this one after all", which is what makes it soft: the
 function declares the default and the caller keeps a way out. A hard-quoted parameter always
-takes the next value as text, which is why <code>repeat count 3</code> works - the counter is a word
+takes the next value as written, which is why <code>repeat count 3</code> works - the counter is a word
 the loop is about to bind, so looking it up first would fail on a word nobody has set.</p>
 
 <p><strong>A block that ends where a quoted parameter was wanted has given it unset, not too few
@@ -441,7 +441,7 @@ validated - so between two arguments, between two locals, or <strong>between an 
 local</strong>. Skipping everything after <code>/local</code> lets <code>func [a /local a][]</code> through with two names
 for one slot.</p>
 
-<p><strong>The duplicate failure names the word as it was text rather than as it was spelled</strong>, so
+<p><strong>The duplicate failure names the word as it was written rather than as it was spelled</strong>, so
 a repeated refinement reports <code>/x</code> and a repeated argument reports <code>x</code>.
 <code>Trap1(RE_DUP_VARS, value)</code> hands over the value from the block itself.</p>
 
@@ -455,7 +455,7 @@ will be ignored while evaluating", says the comment, and it is. <strong>One only
 <code>return:</code> is a malformed definition like any other set-word.</p>
 
 <p><strong>A type block holds words, not datatypes.</strong> <code>integer!</code> is a word the system context binds to
-a datatype, and the reader hands it over as text, so the name is resolved when the spec is
+a datatype, and the reader hands it over as written, so the name is resolved when the spec is
 read.</p>
 
 <h2 id="finding-176">176. BREAK is control flow, not an error, and CATCH does not intercept it</h2>
@@ -582,7 +582,7 @@ not have.</p>
 
 <p><code>make task!</code> reads its block the way MAKE MODULE! reads one.
 <code>Make_Module_Spec</code> builds the header either way, which is why the fields are
-always TITLE, HEADER, PARENT, PATH and ARGS whatever was text:</p>
+always TITLE, HEADER, PARENT, PATH and ARGS whatever was written:</p>
 
 <pre>&gt;&gt; make task! [title: "x"]      ; a body, not a spec
 == make task! [title: _ header: _ parent: _ path: _ args: _]

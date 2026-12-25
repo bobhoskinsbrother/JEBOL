@@ -111,7 +111,7 @@ there makes no difference.</p>
 o/a: 0                          ; fine -- UNPROTECT/WORDS freed the words
 put o to-set-word 'a 0          ; refused: protected</pre>
 
-<p>EXTEND is text in terms of PUT, so a PUT that asks the wrong question
+<p>EXTEND is written in terms of PUT, so a PUT that asks the wrong question
 lets EXTEND straight past a protected object.</p>
 
 <h2 id="finding-61">61. PROTECT/WORDS takes paths too, and skipping them breaks DO</h2>
@@ -235,7 +235,7 @@ a whole datatype's worth of arguments a real Rebol turns away before the body ru
 <code>if (ANY_WORD(key) &amp;&amp; VAL_TYPE(key) != REB_SET_WORD) ... VAL_SET(set, REB_SET_WORD);</code> So
 <code>#[a: 1]</code> and <code>make map! [a 1]</code> hold one key, and so do a lit-word, a get-word and a refinement
 of the same spelling: <strong>a map is keyed by what a word names rather than by how it was
-text.</strong></p>
+written.</strong></p>
 
 <p><strong>The direction matters as much as the fact.</strong> Storing the set-word is what makes a molded map
 read back as an equal map - the colon comes from the key and not from the molder, <strong>which is

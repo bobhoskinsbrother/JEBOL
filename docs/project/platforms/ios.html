@@ -1529,6 +1529,22 @@ A row without a test is work left, not a choice.</p>
 <td><code>testTheExampleAppsReminderIsShownUnderThePermissionItsAppRebUsesAndATapOnItIsHeard</code></td>
 </tr>
 <tr>
+<td><code>AnAppRunsFromADevServer</code>: the server's files, a restart, and a problem shown and taken away</td>
+<td><code>testTheExampleAppRunsWhatADevServerServesShowsItsProblemsAndStartsAgainWithAnyDialogClosed</code></td>
+</tr>
+<tr>
+<td>with no server, the app that was installed</td>
+<td><code>testTheExampleAppRunsWhatItCarriesWhenTheDevServerItWasOpenedForHasGone</code></td>
+</tr>
+<tr>
+<td>a scheduled-job that fires while the app is closed runs the script last fetched</td>
+<td>None: the simulator has no <code>BGTaskScheduler</code> (decision <a href="../decisions/devices.html#decision-90">90</a>)</td>
+</tr>
+<tr>
+<td>an app opened anew while it was still being fetched runs once</td>
+<td>None</td>
+</tr>
+<tr>
 <td><code>TheSiteInChrome</code>: the site, a swipe moving its history</td>
 <td><code>testSafariOpensTheShippedSiteAndASwipeFromTheScreensEdgeMovesTheSitesHistory</code>, the site served by the test and opened in the simulator's Safari</td>
 </tr>
@@ -1781,7 +1797,7 @@ core with <code>javac --system &lt;j2objc&gt;/dist/lib/jre_emul_module</code> li
 </tr>
 </tbody></table>
 <p>The rest of the 484 are errors that follow from these. The same additions are
-what Android 13 lacks, which keeps the Pixel 4a out (goal 19). Rewritten in a
+what Android 13 lacks, which once kept the Pixel 4a out (decision <a href="../decisions/devices.html#decision-73">73</a>). Rewritten in a
 copy of the source, the core translated in 4.3 s to 995 Objective-C files
 (25 MB) and compiled without errors.</p>
 

@@ -255,6 +255,10 @@ not fetch it again. Its digest is checked each time it is used.</li>
 can be said in REBOL, and in Java only when it needs what the language cannot
 say. Rebol splits its own library the same way, two thirds of it REBOL.</p>
 
+<p>It runs before Rebol's own files, which now define most of these functions again.
+What a script calls is then Rebol's version, and the notes below are about the
+functions those files are loaded with.</p>
+
 <ul>
 <li><strong>REJOIN does not REDUCE.</strong> AJOIN reduces what it is given, and reducing
 twice evaluates the first pass's results: <code>rejoin [first colors]</code> gave the
@@ -264,17 +268,15 @@ with a number, so asking it of a pair needs each half.</li>
 <li><strong>MAP-EACH is a native,</strong> because it binds the caller's block to the word it
 walks with, which REBOL cannot say without BIND.</li>
 <li><strong>The -of family and TO-BLOCK and its kin</strong> are written in the shape Rebol's
-own <code>base-defs.reb</code> generates, so the day that file loads it replaces them
-rather than colliding with them.</li>
+own <code>base-defs.reb</code> generates, and that file replaces them when it loads.</li>
 <li><strong>JOIN keeps the datatype of what it joins onto,</strong> so a file joined with a
 string is a file; onto something that is not a series it falls back to a
 string.</li>
 <li><strong>COLLECT's KEEP is a local,</strong> declared because the prelude only gives a slot
 to words assigned at its top level.</li>
-<li><strong>CLOSURE is FUNC, and that is a known defect.</strong> JEBOL's FUNC keeps a frame
-that outlives the call, which makes CLOSURE right and FUNC wrong: R3 raises
-not-defined for <code>f: func [x] [does [x]] g: f 1 g</code>, and JEBOL answers 1. CLOS
-follows from the same.</li>
+<li><strong>CLOSURE is FUNC here only,</strong> until Rebol's <code>mezz-func.reb</code> defines the real
+CLOSURE and CLOS. After that the two differ as they do in R3: with
+<code>f: func [x] [does [x]] g: f 1</code>, calling <code>g</code> raises <code>not-defined</code>.</li>
 <li><strong>The TO-X family is generated from the datatype catalogue,</strong> so a new
 datatype cannot arrive with the family half updated. Left out: the datatypes
 that hold one value (END, UNSET, NONE), those that belong to the interpreter,

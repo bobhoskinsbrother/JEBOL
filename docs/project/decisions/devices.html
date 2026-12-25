@@ -17,7 +17,7 @@
 
 <p>Owner's decisions, 2026-11-14.</p>
 
-<p><strong>Android 13 at the least (goal 19).</strong> The app, its libraries and test APKs,
+<p><strong>Android 13 at the least.</strong> The app, its libraries and test APKs,
 and apps packaged with jebol-devtools need API 33. We compile against and
 target API 35. The original minimum, Android 15, gave us Java 21's
 <code>SequencedCollection</code>. On the Pixel 4a the bundled demo failed at
@@ -402,8 +402,7 @@ own <code>access no-connect</code>, with Android's policy as its reason.</p>
 
 <p><strong>Every platform, not Android alone.</strong> Each of the three -- notifications,
 location and the camera, in that order -- is a feature of the
-web, of the desktop on Linux, macOS and Windows, and of Android, and of iOS
-when goal 3 arrives. The goal had planned one extension jar each, led by
+web, of the desktop on Linux, macOS and Windows, of Android and of iOS. The goal had planned one extension jar each, led by
 Android.</p>
 
 <p><strong>A port scheme in the core: <code>camera://</code>, <code>location://</code> and
@@ -895,7 +894,7 @@ app the same way.</li>
 </ul>
 <p>A Mac with no window server, over SSH or as a daemon, runs headless: JEBOL
 asks the Security framework's <code>SessionGetInfo</code> for graphic access, as the
-JDK does before AWT starts. iOS's three are goal 3's.</p>
+JDK does before AWT starts. iOS's are in decision <a href="devices.html#decision-92">92</a>.</p>
 
 <p><strong>Proved by</strong> a test on each platform: systemd and Task Scheduler alarms
 starting the packaged app, and the Windows service, on CI's machines; the
@@ -1279,8 +1278,7 @@ AVFoundation's prompt through accessibility and accepts a still or
 <h2 id="decision-89">89. iOS runs the core through TeaVM's C backend, without coroutines</h2>
 
 <p>Settled with the owner, 2026-12-13, after two spikes. What they measured,
-and every flag and workaround, is in <a href="../platforms/ios.html">iOS: compiling the core to native code</a>. What is left to do
-is goal 3.</p>
+and every flag and workaround, is in <a href="../platforms/ios.html">iOS: compiling the core to native code</a>.</p>
 
 <ul>
 <li><strong>TeaVM 0.17.1's C backend, compiled by Xcode's clang.</strong> iOS forbids JIT

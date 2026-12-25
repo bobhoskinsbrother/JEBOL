@@ -19,7 +19,7 @@
 is a proportion of something, and a coordinate is not a proportion of anything. The
 same goes for a paren, which is a block by shape and a piece of unevaluated code by
 meaning. A single number fills both halves; a block must hold exactly two - one is
-refused rather than fill in, three refused rather than trimmed.</p>
+refused rather than filled in, three refused rather than trimmed.</p>
 
 <p><strong><code>make map!</code> takes five things and no others</strong> - a block, a paren, another map, an
 object (turned into a block of its fields first) and a number for room. Everything
@@ -98,7 +98,7 @@ module" writes the second to disk, and DOWNLOAD-EXTENSION is exactly that caller
 
 <p><strong>PROTECT/HIDE conceals a field rather than locking it.</strong> The object stops listing it, molding
 it and answering for it, and a path to it fails as though there were no such field - <strong>but code
-text inside the object still reaches it</strong>, which is the whole point: it is how an object
+written inside the object still reaches it</strong>, which is the whole point: it is how an object
 keeps something to itself. PROTECT/LOCK is the one that makes protection permanent.</p>
 
 <p><strong><code>Reset_Height</code> runs only after something changes the pixel count.</strong>
@@ -121,20 +121,20 @@ Rebol answers a pair.</p>
 <p><strong>A struct's type word is rewritten in the spec block itself.</strong>
 <code>VAL_WORD_SYM(val) = Normalize_Vector_Type_Symbol(...)</code>, so a struct declared with <code>float!</code>
 reports <code>float32!</code> ever after and <code>spec-of</code> shows the settled spelling rather than the one that
-was typed. <strong>An inner struct is left exactly as text</strong>, which is why a field declared
+was typed. <strong>An inner struct is left exactly as written</strong>, which is why a field declared
 <code>[struct! pair8!]</code> still names <code>pair8!</code> in the spec while the value that field answers molds its
 whole layout.</p>
 
 <p><strong>A number reaches a struct field the way it reaches a vector.</strong> <code>assign_scalar</code> converts
-through both an integer and a double and then picks: an integer text to a float field goes in
-as the number, and a decimal text to an integer field is truncated towards zero. <strong>A whole
-array field text from a vector is a copy of bytes</strong>, taken only when the vector's element
+through both an integer and a double and then picks: an integer written to a float field goes in
+as the number, and a decimal written to an integer field is truncated towards zero. <strong>A whole
+array field written from a vector is a copy of bytes</strong>, taken only when the vector's element
 width matches the field's and there are exactly as many - <strong>a vector of the right length but the
 wrong width is refused rather than converted.</strong></p>
 
 <p><strong>Binding copies, and a copy that drops the line-break flags molds every script's blocks on one
 line.</strong> The flags shift with the copy, because a bound block starts at its head where the one it
-came from may not. <strong>A map's values are replaced rather than text over</strong>, because a map is
+came from may not. <strong>A map's values are replaced rather than written over</strong>, because a map is
 not a series and cannot be walked by position - <code>compose/deep #[num: (val)]</code> is how a map
 literal inside a body reaches an argument, and leaving it alone leaves VAL with no word to
 resolve.</p>
@@ -158,8 +158,8 @@ rest straight from it</strong>, so a datatype left out of that list is a datatyp
 function refuses. That is how WORDS-OF came to turn away the handle whose only readable field
 is its type.</p>
 
-<p><strong><code>structs</code> is fill by REGISTER rather than at boot.</strong> <code>sysobj.reb</code> declares it
-<code>make map! []</code> with the comment "fill using <code>register</code> native function", so an empty map is
+<p><strong><code>structs</code> is filled by REGISTER rather than at boot.</strong> <code>sysobj.reb</code> declares it
+<code>make map! []</code> with the comment "filled using <code>register</code> native function", so an empty map is
 the finished state and not a gap.</p>
 
 <p><strong><code>actions</code> and <code>natives</code> are Rebol's declaration rather than a fact about any implementation.</strong>
@@ -206,7 +206,7 @@ VALUES-OF find on one, and <code>PD_Handle</code> serves the same single field t
 <p><strong>Every reflector on an operator asks the function it wraps, not the wrapper.</strong>
 <code>type = VAL_GET_EXT(value); goto of_type;</code> - the C reads the datatype the operator was made
 from and starts the same switch again, so <strong>an operator made from an action answers none for its
-body and one made from a function answers the block it was text with.</strong></p>
+body and one made from a function answers the block it was written with.</strong></p>
 
 <p><strong><code>round/to 1 0</code> raises and <code>round/to 1.5 0</code> answers 1.</strong> A whole-number scale of nothing is a
 division by it; a decimal one is a scale too small to move anything.</p>
@@ -221,7 +221,7 @@ same applies to /PART: cutting by a UTF-16 length takes half of a non-basic-plan
 Collecting locals by comparing the spelling gathers both, which gives the borrowed SET-COOKIES
 three locals R3 does not list. <strong>The first spelling seen is the one kept.</strong></p>
 
-<p><strong>In a set operation a key already kept is left as it was rather than text over</strong>, which is
+<p><strong>In a set operation a key already kept is left as it was rather than written over</strong>, which is
 what decides whose value survives. Without /CASE a map holding both <code>a</code> and <code>A</code> answers the
 first of them for either spelling, so the pair collapses to one and keeps the earlier value -
 and <strong><code>union m1 m2</code> keeps the left's value for every key the two share</strong>, because the left went
@@ -324,7 +324,7 @@ not a map holding none.</p>
 
 <p><strong>OPEN? reads the port's own state.</strong> <code>Awake_System</code> reads STATE and tests
 <code>IS_HANDLE(state)</code>. What a built-in actor leaves there varies by scheme, but
-it is never an object: an actor text in REBOL keeps its own object there
+it is never an object: an actor written in REBOL keeps its own object there
 and answers OPEN? from its own function. So an object in STATE came from
 elsewhere, and reading it as open is how a connection stopped being made:
 Rebol's TLS hands a TCP port the HTTP protocol's object --

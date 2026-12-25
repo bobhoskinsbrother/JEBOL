@@ -27,7 +27,7 @@ for, and the refusal is a divergence in the right direction besides.</p>
 
 <p><strong>The same shape on the web: a directory of REBOL is a web app.</strong> The runner
 page (<code>site/runner.html</code>, the canvas, the replayer and the worker hookup) is
-fill in by the build with the app's file list and its <code>main.reb</code> as the entry;
+filled in by the build with the app's file list and its <code>main.reb</code> as the entry;
 every file is fetched into the worker's store before the entry runs. So
 <code>./gradlew assembleSite -PsiteDir=my-app</code> is the whole of making one, a
 directory with an <code>index.html</code> in it keeps that page instead, and the shipped
@@ -52,8 +52,7 @@ start at all: the first <code>get-env "HOME"</code> in <code>sys-start.reb</code
 nothing to run first, so it takes the same grants a script does, and
 <code>TheCommandLineGrantsEveryService</code> in <code>spec/repl.allium</code> now says so for both.
 A person at a keyboard can already run <code>jebol --do "..."</code> or a script, so the
-sandbox was not a boundary; it was an inconsistency that made <code>read %README.md</code> answer <code>no-service</code> at the prompt. That resolves the loose end
-goal 9 carried.</p>
+sandbox was not a boundary; it was an inconsistency that made <code>read %README.md</code> answer <code>no-service</code> at the prompt.</p>
 
 <p><strong>The title identifies the implementation.</strong> The banner built by start says
 <code>REBOL/Core 3.22.5 (JEBOL port)</code>, or <code>REBOL/Bulk</code> in <code>jebol-full</code>. The short switches <code>-v</code> and <code>-V</code> print the

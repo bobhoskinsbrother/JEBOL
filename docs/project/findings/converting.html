@@ -21,7 +21,7 @@ print [mold to binary! "ab"]      ; #{6162}</pre>
 
 <p>The whole machine width, not the fewest bytes that hold the number. The
 block form gives one byte per number, so the two agree for anything under
-256 text as a block.</p>
+256 written as a block.</p>
 
 <p><code>to file!</code> inserts nothing between a block's parts: <code>to file! [a b]</code> is
 <code>%ab</code>, not <code>%a/b</code>.</p>
@@ -50,12 +50,12 @@ probe to tuple! [1 2]           ; 1.2.0 -- shown as three, keeping two
 probe to block! none            ; [_] -- a block holding none
 probe to word! ""               ; error: invalid-chars</pre>
 
-<p>Two of those were text down wrongly here for a while, and both were
+<p>Two of those were written down wrongly here for a while, and both were
 corrected by reading the C rather than by probing again.</p>
 
 <p>A tuple keeps a length of its own and shows a minimum of three, so
 <code>to tuple! []</code> and <code>to tuple! [1 2]</code> are different values that print the
-same as <code>0.0.0</code> and <code>1.2.0</code> would if text out. The difference shows
+same as <code>0.0.0</code> and <code>1.2.0</code> would if written out. The difference shows
 only under <code>==</code>, which asks about the kept length, and under REVERSE,
 which turns round the kept octets and leaves the shown zeros alone.</p>
 
@@ -91,7 +91,7 @@ one of them.</p>
 
 <p><strong>A block carries a line break per item and MOLD honours it.</strong> <code>Make_Object_Block</code>
 sets the line flag on every set-word it writes, so <code>to block! make object! [a: 1]</code>
-molds over three lines where the same block text by hand is one. That is a
+molds over three lines where the same block written by hand is one. That is a
 property of the block, not of how it is later printed - and it is why <code>to block!</code> of
 a map reads as a list of pairs. SELF is slot zero and the C starts counting at one,
 so it is left out of BODY-OF, the block a conversion answers, and the spec an error
@@ -137,7 +137,7 @@ they resemble are taken. The C says so by naming its cases and giving everything
 <code>ser = 0</code>, which becomes <code>Trap_Arg</code>.</p>
 
 <p>A tuple keeps its <strong>own</strong> length rather than the three it shows, so <code>to binary! 1.1.1</code>
-is three bytes and <code>1.2.3.4.5</code> is five. A bitset text as a complement answers the
+is three bytes and <code>1.2.3.4.5</code> is five. A bitset written as a complement answers the
 complement of its bytes - it keeps the bytes of what it leaves out plus a flag saying
 to read them the other way round, so the turning has to happen at conversion or
 <code>to binary! complement charset "a"</code> answers the set it is the complement of. An image
@@ -201,7 +201,7 @@ them</strong>, which surprises callers more than anything else here.</p>
 <li>A <strong>string</strong> is padded up to three: <code>Scan_Tuple</code> counts the dots to decide the
 length, then raises that length to three whatever it counted.</li>
 <li>A <strong>block</strong> keeps exactly what it holds, so <code>[1]</code> gives a tuple keeping one octet -
-it shows as <code>1.0.0</code> and is not <em>strictly</em> equal to a text <code>1.0.0</code>, which keeps
+it shows as <code>1.0.0</code> and is not <em>strictly</em> equal to a written <code>1.0.0</code>, which keeps
 three. Each item must be a whole octet already: outside 0 to 255 is refused rather
 than clamped, which is the opposite of what writing through a path does. A decimal
 rounds half away from zero, so <code>[0.5]</code> gives 1.</li>
@@ -277,7 +277,7 @@ past that is <code>overflow</code>.</p>
 
 <h2 id="finding-95">95. TO-HEX cuts a tuple from the left and a number from the right</h2>
 
-<p>A tuple is a run of bytes in the order they were text, so the size says how many
+<p>A tuple is a run of bytes in the order they were written, so the size says how many
 digits to keep <strong>from the left</strong>; a number is right-aligned and keeps its low digits.</p>
 
 <p>The tuple's ceiling is twice its <strong>own</strong> length rather than sixteen:
@@ -337,7 +337,7 @@ only reads hours, minutes and seconds from a block - which makes <code>#(time! 1
 second where <code>make time! [1 2 3]</code> is an hour, two minutes and three seconds.</p>
 
 <p><strong>An image always reads a block</strong>, even for a single value. <code>MT_Image</code> calls
-<code>Create_Image</code> and nothing else, so a text image is always a <em>specification</em> - and
+<code>Create_Image</code> and nothing else, so a written image is always a <em>specification</em> - and
 a specification refuses a size that cannot exist. Handing the maker a bare pair
 instead reaches the code that makes a blank picture of a size and brings an impossible
 one down, so <code>#(image! 1x-1)</code> quietly reads as a picture one wide and none tall. It

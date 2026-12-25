@@ -61,13 +61,12 @@ processes each start their own browser, so <code>PageBrowsers</code> now starts 
 at a time across them, through a lock file, and tries a start that fails
 up to three times, keeping every reason.</p>
 
-<p><strong>Arranging a window (2): not fixed yet.</strong> An operator's maximise was heard
+<p><strong>Arranging a window (2), fixed after the second run, below.</strong> An operator's maximise was heard
 as a resize, a restore and a run of resizes, with the frame back in state 0;
 a script's minimise and restore hung until the owner stopped it after eight
 minutes. The class's 120-second limit ran on the stuck thread, so it never
-fired; it runs on a thread of its own now. What macOS reports is to be read
-before any change: the owner runs a probe that maximises, restores,
-minimises and brings back a window and records every state and resize macOS
+fired; it runs on a thread of its own now. A probe that maximises, restores,
+minimises and brings back a window recorded every state and resize macOS
 reports.</p>
 
 <h2 id="the-second-run">The second run</h2>

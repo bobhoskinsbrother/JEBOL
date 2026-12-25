@@ -18,8 +18,7 @@ them like any other REBOL function. This guide shows how to write one, a step
 at a time, with an example for each step. Every example here was run against
 JEBOL 3.22.5, and the output shown is what it printed.</p>
 
-<p>It follows the shape of R3's own hosted extensions. Under the bonnet, JEBOL
-loads yours with Rebol's <code>load-extension/dispatch</code> and <code>load-ext-module</code>, as
+<p>It follows the shape of R3's own hosted extensions. JEBOL loads yours with Rebol's <code>load-extension/dispatch</code> and <code>load-ext-module</code>, as
 R3 loads one. So the words behave the way an R3 extension's words behave.</p>
 
 <h2 id="1-the-smallest-extension">1. The smallest extension</h2>
@@ -27,7 +26,8 @@ R3 loads one. So the words behave the way an R3 extension's words behave.</p>
 <p>An extension has a name, a version, and one or more commands. A command is
 a word, a REBOL spec, and the Java that runs when a script calls the word.</p>
 
-<pre class="language-java">import org.jebol.application.*;
+<pre class="language-java">import org.jebol.adapter.host.JavaHost;
+import org.jebol.application.*;
 import org.jebol.domain.value.*;
 import java.util.List;
 
@@ -47,7 +47,7 @@ command, and what happens around it.</p>
 
 <h2 id="2-writing-a-command-s-spec">2. Writing a command's spec</h2>
 
-<p>The spec is a REBOL function spec, text as a Java string without its
+<p>The spec is a REBOL function spec, written as a Java string without its
 outer brackets. Put REBOL strings in braces, <code>{...}</code>, so nothing in Java
 needs escaping.</p>
 
@@ -180,6 +180,14 @@ checking it again.</p>
 <tr>
 <td><code>call.writeLine(text)</code></td>
 <td>A line on the interpreter's output, where a C extension's <code>printf</code> would go</td>
+</tr>
+<tr>
+<td><code>call.readFile(path)</code></td>
+<td>A file's bytes, read as <code>call.files()</code> reads them, or empty if it cannot be read (section 10)</td>
+</tr>
+<tr>
+<td><code>call.imageCodec()</code></td>
+<td>The host's own picture reader and writer</td>
 </tr>
 </tbody></table>
 <p><strong>Arguments arrive as REBOL values, not Java ones.</strong> A <code>file!</code> arrives as a
@@ -548,7 +556,7 @@ module and no handle kind behind, even if most of its commands were fine.</p>
 
 <p><strong>Names are first come, first served.</strong> Every word in <code>lib</code> when an
 interpreter is built is sealed: the natives, the actions, and Rebol's own
-functions text in REBOL. An extension can't take any of those names.
+functions written in REBOL. An extension can't take any of those names.
 Between two extensions that want the same name, the one added first wins.
 The seal is only against extensions. A script can still write
 <code>lib/add: func [a b] [...]</code>, as it can in R3.</p>
@@ -614,7 +622,7 @@ An extension that builds on one names it in <code>jvmLibraries</code>, as
 
 <p><strong>The project.</strong> Add <code>extensions/&lt;name&gt;/build.gradle.kts</code>, include it in
 <code>settings.gradle.kts</code>, and add the name to <code>extensionProjects</code> in the root
-build so the gate runs its tests:</p>
+build so <code>./gradlew allTests</code> runs its tests:</p>
 
 <pre class="language-kotlin">plugins {
     id("jebol-extension")
@@ -707,7 +715,6 @@ REBOL, and look at the answer.</p>
             Bounds.standard().add(new Timers().extension()));
 
     private String answerTo(String source) {
-        interpreter.defineFreshWordsIn(source);
         return interpreter.display(interpreter.run(source));
     }
 
@@ -731,7 +738,7 @@ REBOL, and look at the answer.</p>
     }
 }</pre>
 
-<p>Section 13 lists the tests that cover each part of this guide. They are
+<p>Section 15 lists the tests that cover each part of this guide. They are
 good examples to copy from.</p>
 
 <h2 id="13-the-whole-worked-example">13. The whole worked example</h2>
@@ -867,7 +874,7 @@ checks, so a failure reads as a sentence. Run one class with, for example:</p>
 <code>call.waitUntil</code> and <code>call.wake</code> (section 3).</p>
 
 <p><strong><code>ExtensionsFromTheSourceTest</code></strong>: the host's side, through <code>Bounds</code> and
-<code>Interpreter</code>. 62 tests in eleven groups.</p>
+<code>Interpreter</code>.</p>
 
 <table>
 <thead>
@@ -879,7 +886,7 @@ checks, so a failure reads as a sentence. Run one class with, for example:</p>
 </thead>
 <tbody><tr>
 <td><code>CallingACommand</code></td>
-<td>calling by name; the <code>command!</code> datatype; the spec and its help text; <code>expect-arg</code> for a wrong type; refinements; values arriving and going back as REBOL values; <code>call.failure</code>; <code>command-fail</code> from a Java exception; <code>call.evaluated</code>; fifteen arguments allowed and sixteen refused as <code>bad-command</code></td>
+<td>calling by name; the <code>command!</code> datatype; the spec and its help text; <code>expect-arg</code> for a wrong type; refinements; values arriving and going back as REBOL values; <code>call.failure</code>; <code>command-fail</code> from a Java exception; <code>call.evaluate</code>; fifteen arguments allowed and sixteen refused as <code>bad-command</code></td>
 <td>1, 2, 3, 4</td>
 </tr>
 <tr>
@@ -934,7 +941,7 @@ checks, so a failure reads as a sentence. Run one class with, for example:</p>
 </tr>
 </tbody></table>
 <p><strong><code>CommandsFromTheSourceTest</code></strong>: the script's side, the natives R3 has for
-extensions. 32 tests in three groups.</p>
+extensions.</p>
 
 <table>
 <thead>
