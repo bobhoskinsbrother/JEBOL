@@ -222,6 +222,7 @@ abstract class DeviceShards : DefaultTask() {
         while (true) {
             val batch = takeBatchFor(serial, queue) ?: break
             val before = shard.cases.size
+            val startedAt = readClock(serial)
             val exit = runInstrumentation(serial, shard,
                 asked + argumentsFor(serial) + ("class" to batch.classes.joinToString(",")))
             if (!shard.lastRunFinished() && !isConnected(serial)) {
@@ -232,10 +233,25 @@ abstract class DeviceShards : DefaultTask() {
                 queue.addFirst(batch)
                 break
             }
+            if (!shard.lastRunFinished() && startedAt != null) {
+                keepCrashLog(shard, startedAt)
+            }
             logger.lifecycle("$serial: ${total - queue.size} of $total batches taken, ${shard.cases.size} tests done " +
                 "here, ${shard.failed().size} failed")
         }
         return shard
+    }
+
+    private fun readClock(serial: String): String? = try {
+        adbOn(serial, "shell", "date '+%m-%d %H:%M:%S.000'").trim()
+    } catch (unreachable: GradleException) {
+        null
+    }
+
+    private fun keepCrashLog(shard: Shard, startedAt: String) {
+        val kept = File(results.get().asFile, "crash-shard-${shard.index}-${shard.unfinished.size}.txt")
+        kept.writeText(adbOn(shard.serial, "shell", "logcat -b crash -d -T '$startedAt'"))
+        logger.lifecycle("${shard.serial}: ${shard.unfinished.last()}; the crash log is $kept")
     }
 
     private fun isConnected(serial: String): Boolean {
@@ -313,6 +329,7 @@ abstract class DeviceShards : DefaultTask() {
         private val fields = LinkedHashMap<String, String>()
         private var lastField: String? = null
         private var running: Case? = null
+        private var casesBeforeRun = 0
 
         fun failed(): List<Case> = cases.filter { it.failure.isNotEmpty() }
 
@@ -321,6 +338,7 @@ abstract class DeviceShards : DefaultTask() {
         fun lastRunFinished(): Boolean = finished
 
         fun startRun() {
+            casesBeforeRun = cases.size
             finished = false
             ending = "no output"
             running = null
@@ -330,9 +348,14 @@ abstract class DeviceShards : DefaultTask() {
 
         fun endRun(exit: Int) {
             if (!finished) {
-                unfinished += "$ending (adb exited $exit)"
+                unfinished += "$ending${whereItEnded()} (adb exited $exit)"
             }
         }
+
+        private fun whereItEnded(): String =
+            running?.let { ", in ${it.className} > ${it.name}" }
+                ?: cases.drop(casesBeforeRun).lastOrNull()?.let { ", after ${it.className} > ${it.name}" }
+                ?: ""
 
         fun forgetLastRun() {
             if (!finished) {
