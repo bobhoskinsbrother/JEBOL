@@ -299,10 +299,9 @@ public final class Molder {
         String lines = Rendering.current().writeOneLevelIn(() -> {
             StringBuilder written = new StringBuilder();
             for (int at = 0; at + 1 < pairs.size(); at += 2) {
-                written.append(indentLineAsDeepAsWeAre())
-                        .append(render(pairs.get(at), true))
-                        .append(' ')
-                        .append(render(pairs.get(at + 1), true));
+                String name = render(pairs.get(at), true);
+                String held = render(pairs.get(at + 1), true);
+                written.append(indentLineAsDeepAsWeAre()).append(name).append(' ').append(held);
             }
             return written.toString();
         });
@@ -447,14 +446,14 @@ public final class Molder {
         String pairs = Rendering.current().writeOneLevelIn(() -> {
             StringBuilder written = new StringBuilder();
             for (int at = 0; at < flat.size(); at += 2) {
+                String key = render(flat.get(at), forReading);
+                String held = render(flat.get(at + 1), forReading);
                 if (onSeparateLines) {
                     written.append(indentLineAsDeepAsWeAre());
                 } else if (at > 0) {
                     written.append(' ');
                 }
-                written.append(render(flat.get(at), forReading))
-                        .append(' ')
-                        .append(render(flat.get(at + 1), forReading));
+                written.append(key).append(' ').append(held);
             }
             return written.toString();
         });
@@ -769,18 +768,20 @@ public final class Molder {
         boolean somethingWritten = false;
         List<Value> items = itemsBeforeEnd(block.remaining());
         for (int at = 0; at < items.size(); at++) {
-            if (block.storage().breaksLineAt(block.index() + at)
-                    && canBreakLines && (betweenBrackets || somethingWritten)) {
-                if (!steppedIn && !somethingWritten) {
-                    steppedIn = true;
-                    rendering.changeLinedDepth(outer + 1);
-                }
-                out.append('\n').append(ONE_INDENT.repeat(rendering.linedDepth()));
+            boolean onItsOwnLine = block.storage().breaksLineAt(block.index() + at)
+                    && canBreakLines && (betweenBrackets || somethingWritten);
+            if (onItsOwnLine && !somethingWritten) {
+                steppedIn = true;
+                rendering.changeLinedDepth(outer + 1);
+            }
+            somethingWritten = true;
+            String item = mold(items.get(at));
+            if (onItsOwnLine) {
+                out.append(indentLineAsDeepAsWeAre());
             } else if (at > 0) {
                 out.append(' ');
             }
-            somethingWritten = true;
-            out.append(mold(items.get(at)));
+            out.append(item);
         }
         rendering.changeLinedDepth(outer);
         if (!betweenBrackets) {
@@ -859,11 +860,13 @@ public final class Molder {
         Map<String, Value> held = EventPath.readFields(event, Rendering.current().systemPorts());
         String fields = Rendering.current().writeOneLevelIn(() -> {
             StringBuilder written = new StringBuilder();
-            held.forEach((field, value) -> written
-                    .append(onSeparateLines ? indentLineAsDeepAsWeAre() : EventPath.isFirstField(field) ? "" : " ")
-                    .append(field).append(": ")
-                    .append(value instanceof WordValue ? "'" : "")
-                    .append(render(value, ALWAYS_MOLDED)));
+            held.forEach((field, value) -> {
+                String molded = render(value, ALWAYS_MOLDED);
+                written.append(onSeparateLines ? indentLineAsDeepAsWeAre() : EventPath.isFirstField(field) ? "" : " ")
+                        .append(field).append(": ")
+                        .append(value instanceof WordValue ? "'" : "")
+                        .append(molded);
+            });
             return written.toString();
         });
         return openFor(EventValue.TYPE) + "[" + fields
@@ -973,13 +976,13 @@ public final class Molder {
         String written = Rendering.current().writeOneLevelIn(() -> {
             StringBuilder out = new StringBuilder();
             for (Map.Entry<String, Value> field : fields.entrySet()) {
+                String held = renderField(field.getValue(), true);
                 if (onSeparateLines) {
                     out.append(indentLineAsDeepAsWeAre());
                 } else if (out.length() != 0) {
                     out.append(' ');
                 }
-                out.append(field.getKey()).append(": ")
-                        .append(renderField(field.getValue(), true));
+                out.append(field.getKey()).append(": ").append(held);
             }
             return out.toString();
         });

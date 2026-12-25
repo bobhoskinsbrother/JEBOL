@@ -75,7 +75,7 @@ on ART in shards, and archives the results into
 </tr>
 <tr>
 <td>The shards</td>
-<td><code>androidUnitTests</code> and <code>androidFunctionalTests</code> install the APKs on every device, have each device list the top-level classes it can run (a class whose <code>@RunsOn</code> requirement a device lacks is left out of its list), deal them into about twelve batches a device, and each device takes the next batch of its own classes from one queue as it comes free (<code>DeviceShards</code>, below); each device writes <code>TEST-shard-i.xml</code>. <code>androidEndToEndTests</code> shares its batches across its devices the same way (owner, 2026-12-04: running every test on each device at once doubled its time for nothing). Classes named by <code>-Pclasses</code> are dealt the same way, without the listing</td>
+<td><code>androidUnitTests</code> and <code>androidFunctionalTests</code> install the APKs on every device, have each device list the top-level classes it can run (a class whose <code>@RunsOn</code> requirement a device lacks is left out of its list), deal them into about twelve batches a device, and each device takes the next batch of its own classes from one queue as it comes free (<code>DeviceShards</code>, below); each device writes <code>TEST-shard-i.xml</code>. If the app dies during a batch, the report names the test it was in, and the device's crash log since the batch started is kept beside the results as <code>crash-shard-i-n.txt</code>. <code>androidEndToEndTests</code> shares its batches across its devices the same way (owner, 2026-12-04: running every test on each device at once doubled its time for nothing). Classes named by <code>-Pclasses</code> are dealt the same way, without the listing</td>
 </tr>
 <tr>
 <td>A phone</td>
