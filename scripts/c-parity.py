@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 import re
+import subprocess
 import sys
 from pathlib import Path
+
+from timing import CLASSES, OPTIONAL_PARTS, java
 
 REPO = Path(__file__).resolve().parent.parent
 REBOL_SOURCE = REPO / "rebol3-source" / "src" / "boot"
@@ -11,6 +14,17 @@ JEBOL_SURFACE = REPO / "build" / "jebol-surface.txt"
 JEBOL_LIBRARY = REPO / "build" / "jebol-library.txt"
 
 SPEC_NOISE = re.compile(r'^(return|throw|catch|local)$')
+
+
+def write_jebol_surface():
+    asked = subprocess.run([java(), "-cp", CLASSES + ":" + OPTIONAL_PARTS, "org.jebol.suite.SurfaceReport"],
+                           cwd=REPO, text=True, capture_output=True)
+    if asked.returncode or not asked.stdout.strip():
+        sys.exit(asked.stderr + "compile JEBOL first: ./gradlew :desktop:installDist :desktop:testFixturesClasses")
+    JEBOL_SURFACE.write_text(asked.stdout)
+
+
+write_jebol_surface()
 
 
 def c_implemented():
@@ -155,8 +169,6 @@ def verdicts(name, theirs, ours):
 
 def main():
     summary_only = "--summary" in sys.argv
-    if not JEBOL_SURFACE.exists():
-        sys.exit("run ./gradlew unitTests --tests 'org.jebol.suite.SurfaceReportTest' first")
 
     in_c = c_implemented()
     theirs = c_declared_surfaces()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write src/main/java/org/jebol/adapter/host/Uts46Tables.java from Unicode's own data.
+"""Write desktop/src/main/java/org/jebol/adapter/host/Uts46Tables.java from Unicode's own data.
 
 Usage: make-uts46-tables.py <folder holding Unicode 16.0.0's files>
 
@@ -29,7 +29,7 @@ JOINING = ["U", "C", "D", "L", "R", "T"]
 NO_MAPPING = 0xFFFF
 CHUNK = 60000
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "src/main/java/org/jebol/adapter/host/Uts46Tables.java"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "desktop/src/main/java/org/jebol/adapter/host/Uts46Tables.java"
 
 
 def data_lines(path):

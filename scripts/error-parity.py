@@ -7,6 +7,8 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parent.parent
 CATALOGUE = PROJECT / "rebol3-source" / "src" / "boot" / "errors.reb"
 JAVA = PROJECT / "src" / "main" / "java"
+OPTIONAL_PARTS = sorted((PROJECT / "optional").glob("*/src/main"))
+JAVA_FILES = sorted(source for folder in [JAVA, *OPTIONAL_PARTS] for source in folder.rglob("*.java"))
 
 CATEGORY_HEADING = re.compile(r"^([A-Z][A-Za-z]*):\s*\[")
 ERROR_ENTRY = re.compile(r"^([a-z][a-z0-9-]*):\s+[\{\"\[]")
@@ -14,6 +16,7 @@ NOT_AN_ERROR = {"code", "type"}
 
 SYNTAX_FAILURE = JAVA / "org" / "jebol" / "domain" / "read" / "SyntaxFailure.java"
 VENDORED = PROJECT / "src" / "main" / "resources" / "org" / "jebol"
+REBOL_FILES = sorted(source for folder in [VENDORED, *OPTIONAL_PARTS] for source in folder.rglob("*.reb"))
 
 DECLARED_WITH_ID_FIRST = re.compile(
     r'^\s*[A-Z][A-Z0-9_]*\(\s*"([a-z][a-z0-9-]*)"', re.M)
@@ -48,7 +51,7 @@ def ids_jebol_raises(catalogued):
 
 def ids_the_java_declares():
     declared = set(DECLARED_WITH_ID_FIRST.findall(SYNTAX_FAILURE.read_text()))
-    for source in JAVA.rglob("*.java"):
+    for source in JAVA_FILES:
         text = source.read_text(errors="replace")
         if "ErrorCategory." in text:
             declared |= set(BESIDE_A_CATEGORY.findall(text))
@@ -58,7 +61,7 @@ def ids_the_java_declares():
 def categories_jebol_files_ids_under():
     filed = {one: {"Syntax"} for one
              in DECLARED_WITH_ID_FIRST.findall(SYNTAX_FAILURE.read_text())}
-    for source in JAVA.rglob("*.java"):
+    for source in JAVA_FILES:
         text = source.read_text(errors="replace")
         if "ErrorCategory." not in text:
             continue
@@ -69,7 +72,7 @@ def categories_jebol_files_ids_under():
 
 def ids_the_vendored_library_raises(catalogued):
     raised = set()
-    for source in VENDORED.rglob("*.reb"):
+    for source in REBOL_FILES:
         for line in source.read_text(errors="replace").splitlines():
             if line.lstrip().startswith(";"):
                 continue
