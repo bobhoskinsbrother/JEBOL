@@ -107,7 +107,7 @@ class ANewAppRunsAsItIsWrittenEndToEndTest {
         String said = devtools.run(folder, "package");
 
         assertThat(folder.resolve("build/jebol/web/site/index.html")).isRegularFile();
-        Path packages = folder.resolve("build/jebol").resolve(Platform.runningHere().folder()).resolve("package");
+        Path packages = folder.toRealPath().resolve("build/jebol").resolve(Platform.runningHere().folder()).resolve("package");
         try (var made = Files.list(packages)) {
             assertThat(made).isNotEmpty().allSatisfy(each -> assertThat(said).contains("made " + each));
         }
