@@ -1318,8 +1318,7 @@ alone is not archived.</p>
 <h3 id="what-the-ios-tests-cover-of-android-s-end-to-end-suite">What the iOS tests cover of Android's end-to-end suite</h3>
 
 <p>Every test in <code>android/endtoend</code>, by class, and the iOS test that checks the
-same thing (<code>JebolAppUITests</code> unless it says hosted), or why there is none.
-A row without a test is work left, not a choice.</p>
+same thing (<code>JebolAppUITests</code> unless it says hosted), or why there is none.</p>
 
 <table>
 <thead>
@@ -1542,7 +1541,7 @@ A row without a test is work left, not a choice.</p>
 </tr>
 <tr>
 <td>an app opened anew while it was still being fetched runs once</td>
-<td>None</td>
+<td>None: iOS cannot hand a running app another script to open; opening it again only brings it to the front, and a dev server is named when its process starts</td>
 </tr>
 <tr>
 <td><code>TheSiteInChrome</code>: the site, a swipe moving its history</td>
