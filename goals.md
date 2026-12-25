@@ -132,6 +132,18 @@ the guide.
      gathers from ten of JEBOL's projects, and the end-to-end tests take the
      fixtures of `web` and `desktop`; each of those needs something published in
      its place.
+   - The way it is done: JEBOL's build has one task, `publishJebol`, which writes a
+     Maven repository into `build/jebol-repo`, with what it gives out and nothing
+     else: `jebol-core`, `jebol-full`, `jebol-interpreter` and `jebol-debugger`,
+     archives of the web build, the extensions, and the Android and iOS runtimes
+     where they were built, and the fixtures the tools' end-to-end tests need, as
+     jars. The three projects move into `tools/`, a build with its own
+     `settings.gradle.kts` and `buildSrc`, which takes `org.jebol:…` from that
+     folder and from nowhere else in the checkout. When JEBOL is on Maven Central,
+     the folder's address is the only thing that changes.
+   - The order: publish; move `dev` alone and run its suites; then `devtools` with
+     its packaging tests on Android and iOS; then `devtools-app` and the
+     distribution; then CI.
    - `debugger` stays with JEBOL, as a jar it gives out: the web build, Android's
      debugging library and iOS are compiled with it.
    - JEBOL's distribution carries the tools today. It stops, and the tools have a
