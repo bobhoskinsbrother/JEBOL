@@ -1485,7 +1485,7 @@ same thing (<code>JebolAppUITests</code> unless it says hosted), or why there is
 </tr>
 <tr>
 <td>location switched off</td>
-<td>None: a test cannot switch the simulator's location services off</td>
+<td><code>testLocationSwitchedOffIsNoServiceAndNothingIsAsked</code>, which switches Location Services off in the simulator's Settings and on again after</td>
 </tr>
 <tr>
 <td><code>ANotificationIsShownAndClicked</code>: clicked and heard</td>
@@ -1501,7 +1501,7 @@ same thing (<code>JebolAppUITests</code> unless it says hosted), or why there is
 </tr>
 <tr>
 <td>refused is cannot-open</td>
-<td>None: <code>resetAuthorizationStatus(for:)</code> has no resource for notifications, and only the first test in a run is asked</td>
+<td><code>testNotificationsTheUserRefusedInSettingsAreCannotOpen</code>, which switches the app's notifications off in the simulator's Settings and on again after. <code>resetAuthorizationStatus(for:)</code> has no resource for notifications, so iOS's own question is asked once in a run</td>
 </tr>
 <tr>
 <td><code>ACameraReachesTheExampleApp</code>: cameras listed</td>

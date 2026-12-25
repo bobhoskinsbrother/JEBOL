@@ -469,8 +469,8 @@ final class JebolAppUITests: XCTestCase {
         expanded.tap()
     }
 
-    private func failShowing(_ springboard: XCUIApplication, _ why: String) {
-        print("after failing: springboard \(springboard.debugDescription)")
+    private func failShowing(_ screen: XCUIApplication, _ why: String) {
+        print("after failing: on screen \(screen.debugDescription)")
         XCTFail(why)
     }
 
@@ -833,6 +833,75 @@ final class JebolAppUITests: XCTestCase {
         refuse.tap()
         expect("cannot-open", in: app.staticTexts["result"])
         app.terminate()
+    }
+
+    func testLocationSwitchedOffIsNoServiceAndNothingIsAsked() {
+        let app = freshApp()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        app.resetAuthorizationStatus(for: .location)
+        addTeardownBlock { self.turnSwitch("Location Services", on: true, under: ["Privacy & Security", "Location Services"]) }
+        turnSwitch("Location Services", on: false, under: ["Privacy & Security", "Location Services"])
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "error: try [read location://fine] error/id")
+        app.buttons["run"].tap()
+        expect("no-service", in: app.staticTexts["result"])
+        XCTAssertFalse(springboard.buttons["Don’t Allow"].exists, "the user was asked for a location that is off")
+        app.terminate()
+    }
+
+    func testNotificationsTheUserRefusedInSettingsAreCannotOpen() {
+        let app = freshApp()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "write notification:// [title: {Backup}] {shown}")
+        app.buttons["run"].tap()
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        expect(#""shown""#, in: app.staticTexts["result"])
+        app.terminate()
+
+        addTeardownBlock { self.turnSwitch("Allow Notifications", on: true, under: ["Apps", "JEBOL", "Notifications"]) }
+        turnSwitch("Allow Notifications", on: false, under: ["Apps", "JEBOL", "Notifications"])
+        app.launch()
+        expect("3", in: app.staticTexts["result"])
+        replaceSource(in: app, with: "error: try [write notification:// [title: {Backup}]] reduce [error/id error/arg2]")
+        app.buttons["run"].tap()
+        expect(#"[cannot-open "the user refused"]"#, in: app.staticTexts["result"])
+        app.terminate()
+    }
+
+    private func turnSwitch(_ name: String, on wanted: Bool, under pages: [String]) {
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.terminate()
+        settings.launch()
+        for page in pages { openPage(page, in: settings) }
+        let control = settings.switches[name].firstMatch
+        if !control.waitForExistence(timeout: 15) { failShowing(settings, "Settings has no switch \(name)") }
+        let value = wanted ? "1" : "0"
+        if control.value as? String != value {
+            control.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            let confirm = settings.buttons["Turn Off"]
+            if !wanted && confirm.waitForExistence(timeout: 5) { confirm.tap() }
+        }
+        let turned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: control)
+        if XCTWaiter.wait(for: [turned], timeout: 15) != .completed {
+            failShowing(settings, "\(name) did not turn \(wanted ? "on" : "off")")
+        }
+        settings.terminate()
+    }
+
+    private func openPage(_ name: String, in settings: XCUIApplication) {
+        let row = settings.staticTexts[name].firstMatch
+        _ = row.waitForExistence(timeout: 5)
+        var swipesLeft = 8
+        while !(row.exists && row.isHittable) && swipesLeft > 0 {
+            settings.swipeUp()
+            swipesLeft -= 1
+        }
+        if !(row.exists && row.isHittable) { failShowing(settings, "Settings has no page \(name)") }
+        row.tap()
     }
 
     func testAnAppIOSEndedComesBackAtThePlaceItWasOn() {
