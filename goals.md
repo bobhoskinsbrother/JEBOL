@@ -97,8 +97,8 @@ the guide.
 1. **The loop: reload, debug and ask, together.** Built, for an app on this
    computer, on a page, on an Android phone and in the iOS simulator, and tried by
    hand on this computer: Claude Code found and fixed a planted bug in an app open
-   on the screen, in 28 seconds. Left: the tools tried on Windows and a Mac, the
-   simulator with them. The owner, 2026-12-25: "all 3
+   on the screen, in 28 seconds. Its tests pass on Linux, Windows and a Mac, in the
+   simulator and on an emulated phone. The owner, 2026-12-25: "all 3
    together, debugger, MCP tools for querying to get answers in the language and
    hot reload reflecting the changes in real time as the LLM makes them".
 
@@ -172,6 +172,14 @@ the guide.
      answer says how long it took from the save.
    - **Coming back to the same place.** A save starts the app afresh, so what was
      clicked and typed can be done again after it.
+   - **How it is done.** Seeing and using are one REBOL script which the debugger
+     runs in the app, as `evaluate` runs code there, so a window, a page, a phone
+     and a simulator are used in the same way. A probe did it on 2026-12-25: it
+     listed each face of a window with its style, name, words and place, pressed a
+     button by name and typed into a field, by handing the GUI the events a mouse
+     and keys give. The picture is the app's own paint list, which every platform
+     draws from, sent to the computer and drawn there. A test written in REBOL uses
+     the same script. Three tools are added: `see_app`, `use_app` and `test_app`.
 3. **The dev tools' window has all of this too.** The owner, 2026-12-25: the
    window built for the dev tools is to be the one for these features.
 
