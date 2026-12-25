@@ -51,7 +51,7 @@ class AnAppRunsFromTheDevServerEndToEndTest {
 
     @AfterEach
     void stopWhatWasStarted() {
-        started.forEach(Process::destroyForcibly);
+        started.forEach(each -> each.destroyForcibly().onExit().join());
     }
 
     private Process start(Path jar, String... arguments) throws IOException {

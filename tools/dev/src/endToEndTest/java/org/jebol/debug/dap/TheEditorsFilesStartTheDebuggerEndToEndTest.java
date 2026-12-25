@@ -93,7 +93,7 @@ class TheEditorsFilesStartTheDebuggerEndToEndTest {
     @AfterEach
     void stop() {
         if (started != null) {
-            started.destroyForcibly();
+            started.destroyForcibly().onExit().join();
         }
     }
 
