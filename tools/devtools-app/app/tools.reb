@@ -116,6 +116,37 @@ make-package-words: func [asked [map!] /local words] [
     append words to-local-file asked/folder
 ]
 
+make-test-words: func [asked [map!] /local words] [
+    words: reduce ["test" "--results" to-local-file asked/results]
+    switch asked/place [
+        page browser [append words "--web"]
+        android [append words "--android"]
+        ios [append words "--ios"]
+    ]
+    add-value words "--device" asked/device
+    append words to-local-file asked/folder
+]
+
+make-ai-words: func [asked [map!] /local words listed] [
+    words: copy ["ai"]
+    either asked/is-on [
+        listed: copy ""
+        foreach ability asked/abilities [append listed join "," ability]
+        append words reduce ["--on" join "--only=" next listed]
+    ] [
+        append words "--off"
+    ]
+    append words to-local-file asked/folder
+]
+
+end-process: func ["Ends a process and those it started." process [integer!]] [
+    either on-windows [
+        call/wait/output reduce ["taskkill" "/PID" form process "/T" "/F"] none
+    ] [
+        try [access-os/set 'pid process]
+    ]
+]
+
 quote-word: func [word [string!]] [
     either find word #" " [rejoin [{"} word {"}]] [word]
 ]
@@ -127,6 +158,7 @@ write-command-line: func ["What would be typed in a terminal." words [block!] /l
 ]
 
 command: make object! [
+    name: %devtools-command
     process: none
     folder: none
     ended: none
@@ -137,7 +169,7 @@ command: make object! [
     is-running: does [not none? process]
 
     start: func [java [file!] tools [file!] words [block!] /local program] [
-        folder: dirize own-folder/devtools-command
+        folder: dirize own-folder/:name
         make-dir/deep folder
         foreach each [%output.txt %errors.txt %status.txt] [
             if exists? file-named each [delete file-named each]
@@ -185,13 +217,12 @@ command: make object! [
 
     stop: does [
         if process [
-            either on-windows [
-                call/wait/output reduce ["taskkill" "/PID" form process "/T" "/F"] none
-            ] [
-                try [access-os/set 'pid process]
-            ]
+            end-process process
             process: none
             ended: 'stopped
         ]
     ]
 ]
+
+tests-command: make command [name: %devtools-tests]
+ai-command: make command [name: %devtools-ai]

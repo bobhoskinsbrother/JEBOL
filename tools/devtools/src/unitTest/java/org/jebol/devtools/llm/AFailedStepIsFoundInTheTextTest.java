@@ -30,22 +30,22 @@ class AFailedStepIsFoundInTheTextTest {
     @Test
     @DisplayName("a step is told by the line it begins on, with the text of that line")
     void findsTheLineOfAStep() {
-        assertThat(STEPS.describeStep(1)).hasValueSatisfying(line -> assertThat(line).startsWith("line 1: fill entry"));
-        assertThat(STEPS.describeStep(6)).hasValueSatisfying(line -> assertThat(line).startsWith("line 2: click"));
-        assertThat(STEPS.describeStep(8)).contains("line 4: expect [");
+        assertThat(STEPS.findStep(1).map(SourceLine::describe)).hasValueSatisfying(line -> assertThat(line).startsWith("line 1: fill entry"));
+        assertThat(STEPS.findStep(6).map(SourceLine::describe)).hasValueSatisfying(line -> assertThat(line).startsWith("line 2: click"));
+        assertThat(STEPS.findStep(8).map(SourceLine::describe)).contains("line 4: expect [");
     }
 
     @Test
     @DisplayName("a step of a test is told by its line in the file the test is in")
     void findsTheLineOfAStepOfATest() {
-        assertThat(TESTS.describeStepOfTest("one", 1)).hasValueSatisfying(line -> assertThat(line).startsWith("line 4: click"));
-        assertThat(TESTS.describeStepOfTest("two", 3)).hasValueSatisfying(line -> assertThat(line).startsWith("line 8: click"));
+        assertThat(TESTS.findStepOfTest("one", 1).map(SourceLine::describe)).hasValueSatisfying(line -> assertThat(line).startsWith("line 4: click"));
+        assertThat(TESTS.findStepOfTest("two", 3).map(SourceLine::describe)).hasValueSatisfying(line -> assertThat(line).startsWith("line 8: click"));
     }
 
     @Test
     @DisplayName("what is not in the text has no line")
     void tellsNothingOfWhatIsNotThere() {
-        assertThat(TESTS.describeStepOfTest("three", 1)).isEmpty();
-        assertThat(new StepLines("click [").describeStep(1)).isEmpty();
+        assertThat(TESTS.findStepOfTest("three", 1)).isEmpty();
+        assertThat(new StepLines("click [").findStep(1)).isEmpty();
     }
 }

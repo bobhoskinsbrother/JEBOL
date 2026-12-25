@@ -22,7 +22,7 @@ class TheTestsAreReportedTest {
     @DisplayName("the counts come first, then each failure with its line and the windows, then what passed")
     void tellsFailuresBeforePasses() {
         report.add(FILE, PASSED, Optional.empty());
-        report.add(FILE, FAILED, Optional.of("line 9: click"));
+        report.add(FILE, FAILED, Optional.of(new SourceLine(9, "click")));
 
         assertThat(report.hasPassed()).isFalse();
         assertThat(report.describe()).isEqualTo("""
@@ -34,6 +34,41 @@ class TheTestsAreReportedTest {
                 Window 1
 
                 passed tests/notes.reb "a note is kept", 0.2 s""");
+    }
+
+    @Test
+    @DisplayName("a program is given each test with its file, how it went, and for a failure its line and why")
+    void isReadByAProgram() {
+        report.add(FILE, PASSED, Optional.empty());
+        report.add(FILE, FAILED, Optional.of(new SourceLine(9, "click")));
+        report.leaveOut("other.reb");
+
+        assertThat(report.write()).isEqualTo("""
+                {
+                  "passed": 1,
+                  "failed": 1,
+                  "milliseconds": 0,
+                  "tests": [
+                    {
+                      "file": "tests/notes.reb",
+                      "name": "a note is kept",
+                      "passed": true,
+                      "milliseconds": 230
+                    },
+                    {
+                      "file": "tests/notes.reb",
+                      "name": "a note goes",
+                      "passed": false,
+                      "milliseconds": 1010,
+                      "line": 9,
+                      "why": "there is no \\"Go\\""
+                    }
+                  ],
+                  "notRun": [
+                    "tests/other.reb"
+                  ]
+                }
+                """);
     }
 
     @Test

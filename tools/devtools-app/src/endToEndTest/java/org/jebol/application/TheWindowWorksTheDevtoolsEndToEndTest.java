@@ -8,8 +8,13 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -166,6 +171,119 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
         running.onExit().join();
         assertThat(app.answerTo("get-face face-of 'status")).contains("Stopped");
         assertThat(app.answerTo("mold workbench/printed")).doesNotContain("adding 20");
+    }
+
+    private Process openElsewhere() throws IOException {
+        return startDevtools("run", "--debug-port", "0");
+    }
+
+    private Process startDevtools(String... words) throws IOException {
+        List<String> command = new ArrayList<>(List.of(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar",
+                System.getProperty("jebol.devtoolsJar")));
+        command.addAll(List.of(words));
+        return new ProcessBuilder(command).directory(scratch.resolve("counter").toFile())
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+    }
+
+    @Test
+    @DisplayName("an LLM works on the app that the window runs, and the window lists what it does")
+    void whatAnLlmDoesIsListed() throws IOException {
+        save(COUNTER);
+        app.answerTo("press 'run");
+        app.waitUntil("find mold workbench/printed {total 60}");
+        Process llm = startDevtools("mcp");
+        try (OutputStream asking = llm.getOutputStream()) {
+            asking.write("""
+                    {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
+                    {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run_app","arguments":{}}}
+                    """.getBytes(StandardCharsets.UTF_8));
+            asking.flush();
+            app.waitUntil("find mold sharing/work {LLM: works on this app}");
+
+            asking.write("""
+                    {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"evaluate",\
+                    "arguments":{"code":"total + 1","in":"app"}}}
+                    """.getBytes(StandardCharsets.UTF_8));
+            asking.flush();
+            app.waitUntil("find mold sharing/work {LLM: runs code: total + 1}");
+        }
+        llm.onExit().orTimeout(60, TimeUnit.SECONDS).join();
+
+        assertThat(app.answerTo("is-chosen 'on-llm")).isEqualTo("#(true)");
+        assertThat(app.answerTo("command/is-running")).isEqualTo("#(true)");
+        assertThat(app.answerTo("get-face face-of 'status")).contains("Debugging: a save starts it again");
+    }
+
+    @Test
+    @DisplayName("an app opened in a terminal is joined, shows what it prints and where it stops, and is ended by Stop")
+    void anAppOpenedElsewhereIsJoined() throws IOException {
+        save(COUNTER.replace("forever [wait 1]", "forever [wait 0.2 add-up 1]"));
+        Process opened = openElsewhere();
+        try {
+            app.waitUntil("debugger/connection  find mold workbench/printed {adding 1}");
+            assertThat(app.answerTo("get-face face-of 'status")).contains("Debugging the app that was open");
+            app.answerTo("click-line 6");
+            app.waitUntil("debugger/is-stopped  not empty? workbench/values  workbench/values/1/is-open");
+            assertThat(valueOf("amount")).isEqualTo("\"1\"");
+
+            app.answerTo("press 'stop");
+
+            opened.onExit().orTimeout(60, TimeUnit.SECONDS).join();
+            assertThat(app.answerTo("get-face face-of 'status")).contains("Stopped");
+        } finally {
+            opened.descendants().forEach(ProcessHandle::destroyForcibly);
+            opened.destroyForcibly();
+        }
+    }
+
+    @Test
+    @DisplayName("the tests run in the app that is open, and are listed without passing for work of the LLM's")
+    void theTestsAreListed() throws IOException {
+        save(COUNTER);
+        Files.createDirectories(scratch.resolve("counter/tests"));
+        Files.writeString(scratch.resolve("counter/tests/first.reb"), """
+                Rebol [title: "Tests"]
+                test "it adds up" [expect [total = 60]]
+                test "it adds more" [
+                    expect [total < 60]
+                ]
+                """);
+        app.answerTo("watch-files  press 'run");
+        app.waitUntil("find mold workbench/printed {total 60}");
+
+        app.answerTo("do-face face-of 'on-tests  press 'run-tests");
+        app.waitUntil("not tests-command/is-running");
+
+        assertThat(app.answerTo("get-facet first select face-of 'test-list 'faces 'contents"))
+                .contains("1 passed, 1 failed", "tests/first.reb  it adds up", "tests/first.reb:4  it adds more");
+        assertThat(app.answerTo("is-chosen 'on-tests")).isEqualTo("#(true)");
+        assertThat(app.answerTo("command/is-running")).isEqualTo("#(true)");
+        app.answerTo("""
+                repeat at length? testing/outcomes [
+                    unless testing/outcomes/:at/passed [choose-test at + 1]
+                ]
+                """);
+        assertThat(app.answerTo("reduce [workbench/file workbench/line]")).isEqualTo("[%tests/first.reb 4]");
+    }
+
+    @Test
+    @DisplayName("allowing AI writes the app's settings and the file that connects an LLM, and nothing starts again")
+    void allowingAiConnectsAnLlm() throws IOException {
+        save(COUNTER);
+        app.answerTo("press 'run");
+        app.waitUntil("find mold workbench/printed {total 60}");
+
+        app.answerTo("set-face face-of 'let-code false  set-face face-of 'let-llm true  press 'let-llm");
+        app.waitUntil("not ai-command/is-running");
+
+        assertThat(scratch.resolve("counter/.jebol/ai.json")).content().contains("true", "debug").doesNotContain("code");
+        assertThat(scratch.resolve("counter/.mcp.json")).content().contains("jebol-devtools", "mcp");
+        assertThat(app.answerTo("mold sharing/work")).contains("AI is on for this app");
+        app.answerTo("watch-ai-settings");
+        assertThat(app.answerTo("list-abilities")).doesNotContain("code");
+        assertThat(app.answerTo("printed: mold workbench/printed  equal? find printed {total 60} "
+                + "find/last printed {total 60}")).isEqualTo("#(true)");
     }
 
     @Test

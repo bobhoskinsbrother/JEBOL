@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -28,6 +29,12 @@ public final class LlmsTools implements AutoCloseable {
             For an app with windows, see_app shows them, use_app clicks and types in them, and test_app runs the tests
             in its folder tests. Write one for what you change, in the same steps as use_app takes.
             When you are not sure what a word of the language does, ask word, or try it with evaluate.""";
+    private static final Map<String, Ability> NEEDED = Map.ofEntries(
+            Map.entry("run_app", Ability.RUN), Map.entry("check_app", Ability.RUN), Map.entry("stop_app", Ability.RUN),
+            Map.entry("see_app", Ability.USE), Map.entry("use_app", Ability.USE), Map.entry("test_app", Ability.TEST),
+            Map.entry("set_breakpoint", Ability.DEBUG), Map.entry("clear_breakpoints", Ability.DEBUG),
+            Map.entry("resume", Ability.DEBUG), Map.entry("look", Ability.DEBUG),
+            Map.entry("evaluate", Ability.CODE), Map.entry("word", Ability.CODE));
     private static final Pattern ONE_WORD = Pattern.compile("[^\\s\\[\\](){}\"/;%#@:,]+");
     private static final Pattern COLOUR = Pattern.compile("\u001b\\[[0-9;]*m");
     private static final int USUAL_WAIT = 3;
@@ -46,16 +53,18 @@ public final class LlmsTools implements AutoCloseable {
     private final List<AskedBreakpoint> breakpoints = new ArrayList<>();
     private Optional<AppInUse> inUse = Optional.empty();
     private Optional<AskingSession> session = Optional.empty();
+    private volatile Path newestFolder;
 
     public LlmsTools(Path here, String java, List<String> ourselves) {
         this.here = here;
+        this.newestFolder = here;
         this.java = java;
         this.ourselves = ourselves;
     }
 
     public void serve(InputStream arriving, OutputStream leaving, String version) throws IOException {
         Runtime.getRuntime().addShutdownHook(new Thread(this::close));
-        new ToolServer(version, INSTRUCTIONS, list()).serve(arriving, leaving);
+        new ToolServer(version, INSTRUCTIONS, listAsAllowed()).serve(arriving, leaving);
     }
 
     private List<Tool> list() {
@@ -170,6 +179,24 @@ public final class LlmsTools implements AutoCloseable {
                         .doing(this::describeWord));
     }
 
+    private List<Tool> listAsAllowed() {
+        return list().stream().map(tool -> Optional.ofNullable(NEEDED.get(tool.name()))
+                .map(ability -> tool.unless(given -> explainRefusal(ability, given))).orElse(tool)).toList();
+    }
+
+    private Optional<String> explainRefusal(Ability wanted, Message given) {
+        try {
+            return AiSettings.readFrom(given.text("folder").map(this::findFolder).orElse(newestFolder))
+                    .explainRefusal(wanted);
+        } catch (ToolFailed unreadable) {
+            return Optional.of(unreadable.getMessage());
+        }
+    }
+
+    private Path findFolder(String named) {
+        return here.resolve(named).normalize();
+    }
+
     private static Wait readWait(Message given) {
         return new Wait(given.text("until"), Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT)));
     }
@@ -215,10 +242,11 @@ public final class LlmsTools implements AutoCloseable {
     }
 
     private String runApp(Message given) {
-        Path folder = here.resolve(given.text("folder").orElse("")).normalize();
+        Path folder = findFolder(given.text("folder").orElse(""));
         if (!Files.isRegularFile(folder.resolve("app.reb"))) {
             throw new ToolFailed("there is no app.reb in " + folder + ", so it is not an app's folder");
         }
+        newestFolder = folder;
         AppInHand begun;
         List<AskedBreakpoint> asked;
         synchronized (this) {
@@ -228,6 +256,7 @@ public final class LlmsTools implements AutoCloseable {
             asked = List.copyOf(breakpoints);
         }
         String standing = begun.begin(asked, given.text("stop_at_errors").orElse(""), readWait(given));
+        begun.noteWork("works on this app");
         return begun.isOurs() ? standing
                 : "The app was open already, " + begun.place().describe() + ", so this is that one.\n\n" + standing;
     }

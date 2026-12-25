@@ -18,6 +18,8 @@ debugger: make object! [
     when-refused: func [why] []
     when-breakpoint-moved: func [id stands line] []
     when-ready: does []
+    when-printed: func [text] []
+    when-worked: func [by text] []
 
     connect: func [port-number [integer!]] [
         lose
@@ -111,6 +113,7 @@ debugger: make object! [
             "initialized" [
                 give-breakpoints
                 send "configurationDone" make map! []
+                send "checkFiles" make map! []
                 when-ready
             ]
             "stopped" [
@@ -118,6 +121,8 @@ debugger: make object! [
                 when-stopped body/reason select body 'text
             ]
             "continued" [go-past-stop]
+            "output" [when-printed body/output]
+            "workNoted" [when-worked body/by body/text]
             "breakpoint" [
                 when-breakpoint-moved body/breakpoint/id body/breakpoint/verified select body/breakpoint 'line
             ]

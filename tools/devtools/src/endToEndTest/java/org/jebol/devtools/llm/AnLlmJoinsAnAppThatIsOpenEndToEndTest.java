@@ -200,6 +200,26 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
     }
 
     @Test
+    @DisplayName("what a person turns off for the app is refused at once, with nothing in the app starting again")
+    void doesOnlyWhatIsAllowed() throws Exception {
+        TheDevtoolsJar devtools = new TheDevtoolsJar(scratch.resolve("jar/jebol-devtools.jar"));
+        open();
+        llm.use("run_app", UNTIL_READY);
+        assertThat(llm.use("evaluate", Message.empty().with("code", "1 + 1"))).contains("2");
+
+        assertThat(devtools.run(app.folder(), "ai", "--on", "--only", "run,debug")).contains("on for: run, debug");
+
+        assertThat(llm.failureOf("evaluate", Message.empty().with("code", "1 + 1")))
+                .contains("running code is turned off for this app");
+        assertThat(llm.ask("tools/list", Message.empty()).parts("tools"))
+                .extracting(each -> each.text("name").orElseThrow())
+                .contains("run_app", "set_breakpoint").doesNotContain("evaluate", "word", "see_app", "test_app");
+        assertThat(llm.use("check_app")).contains("Run 1 is going on");
+        assertThat(devtools.run(app.folder(), "ai", "--off")).contains("AI is off");
+        assertThat(llm.failureOf("check_app", Message.empty())).contains("AI is turned off for this app");
+    }
+
+    @Test
     @DisplayName("the command line's tests run in the app that is open, which goes on afterwards")
     void testsTheOpenApp() throws Exception {
         app.save("tests/first.reb", """
@@ -214,9 +234,12 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
                 """);
         open();
 
-        assertThat(new TheDevtoolsJar(scratch.resolve("jar/jebol-devtools.jar")).run(app.folder(), "test"))
-                .contains("1 passed, 0 failed");
+        Path results = scratch.resolve("results.json");
+        assertThat(new TheDevtoolsJar(scratch.resolve("jar/jebol-devtools.jar")).run(app.folder(), "test",
+                "--results", results.toString())).contains("1 passed, 0 failed");
 
+        assertThat(Message.read(Files.readString(results)).parts("tests")).singleElement()
+                .satisfies(each -> assertThat(each.text("name")).contains("it counts from none"));
         awaitSaid("ready");
         assertThat(OpenApp.findIn(app.folder())).isPresent();
         assertThat(opened.isAlive()).isTrue();

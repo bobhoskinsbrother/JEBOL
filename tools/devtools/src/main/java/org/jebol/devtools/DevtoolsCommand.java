@@ -1,5 +1,8 @@
 package org.jebol.devtools;
 
+import org.jebol.devtools.llm.Ability;
+import org.jebol.devtools.llm.AiSettings;
+import org.jebol.devtools.llm.ConnectingFile;
 import org.jebol.devtools.llm.LlmsTools;
 import org.jebol.devtools.llm.TestedApp;
 
@@ -27,13 +30,15 @@ public final class DevtoolsCommand {
                    java -jar jebol-devtools.jar run [--web | --android | --ios | --screen=web] [--device name]
                                                     [--port number] [--debug-port number [--with-editor]] [folder]
                    java -jar jebol-devtools.jar test [--web | --android | --ios] [--device name]
-                                                     [--file name] [--name "one test"] [folder]
+                                                     [--file name] [--name "one test"] [--results file] [folder]
                    java -jar jebol-devtools.jar package [platforms] [--service] [--release] [folder]
+                   java -jar jebol-devtools.jar ai [--on [--only run,debug,code,use,test] | --off] [folder]
                    java -jar jebol-devtools.jar mcp
               new        write an app that runs, in a new or empty folder
               run        run the app and start it again as its files are saved: in a window, unless told where
               test       run the app's tests, the scripts in its folder tests, in the app as it runs
               package    make what is given to other people, in the app's build/jebol
+              ai         let an LLM work on the app, all of it or only what is named, or not; or say what is chosen
               mcp        be the tools of an LLM, whose program starts this
               platforms  --linux --mac --windows --web --android --ios, and --desktop for the first three
                          new: those the app is for, or all of them
@@ -55,6 +60,10 @@ public final class DevtoolsCommand {
     private static final String DEVICE = "--device";
     private static final String ONLY_FILE = "--file";
     private static final String ONLY_NAME = "--name";
+    private static final String RESULTS = "--results";
+    private static final String ON = "--on";
+    private static final String OFF = "--off";
+    private static final String ONLY_ABILITIES = "--only";
     private static final Map<String, String> PLACES_TO_TEST = Map.of(WEB, "page", ANDROID, "android", IOS, "ios");
     private static final Set<Platform> DESKTOPS = EnumSet.of(Platform.LINUX, Platform.MACOS, Platform.WINDOWS);
     private static final Map<String, Platform> PLATFORMS = nameEachPlatform();
@@ -121,6 +130,7 @@ public final class DevtoolsCommand {
                     return testApp(words) ? 0 : REFUSED;
                 }
                 case "package" -> makePackages(words);
+                case "ai" -> chooseForLlm(words);
                 case "mcp" -> serveLlm();
                 case "--help", "-h", "help" -> out.println(USAGE);
                 default -> throw new PackagingRefused(USAGE);
@@ -162,7 +172,8 @@ public final class DevtoolsCommand {
     }
 
     private boolean testApp(List<String> words) {
-        CommandWords given = CommandWords.read(words, Set.of(WEB, ANDROID, IOS), Set.of(DEVICE, ONLY_FILE, ONLY_NAME));
+        CommandWords given = CommandWords.read(words, Set.of(WEB, ANDROID, IOS),
+                Set.of(DEVICE, ONLY_FILE, ONLY_NAME, RESULTS));
         List<String> places = PLACES_TO_TEST.entrySet().stream().filter(place -> given.has(place.getKey()))
                 .map(Map.Entry::getValue).toList();
         if (places.size() > 1) {
@@ -171,10 +182,37 @@ public final class DevtoolsCommand {
         Path app = findAppNamed(given);
         try {
             return new TestedApp(app, places.stream().findFirst(), given.valueOf(DEVICE), startThisJar(), out::println)
-                    .test(given.valueOf(ONLY_FILE), given.valueOf(ONLY_NAME));
+                    .test(given.valueOf(ONLY_FILE), given.valueOf(ONLY_NAME), given.valueOf(RESULTS).map(here::resolve));
         } catch (TestedApp.Refused refused) {
             throw new PackagingRefused(refused.getMessage());
         }
+    }
+
+    private void chooseForLlm(List<String> words) {
+        CommandWords given = CommandWords.read(words, Set.of(ON, OFF), Set.of(ONLY_ABILITIES));
+        Path app = findAppNamed(given);
+        if (given.has(ON) && given.has(OFF) || given.valueOf(ONLY_ABILITIES).isPresent() && !given.has(ON)) {
+            throw new PackagingRefused(ON + ", with " + ONLY_ABILITIES + " or without, or " + OFF);
+        }
+        if (given.has(ON)) {
+            new AiSettings(true, given.valueOf(ONLY_ABILITIES).map(DevtoolsCommand::readAbilities)
+                    .orElseGet(() -> EnumSet.allOf(Ability.class))).writeTo(app);
+            ConnectingFile.in(app).explainWhyNotWritten(startThisJar()).ifPresent(err::println);
+        } else if (given.has(OFF)) {
+            AiSettings.turnedOffFor(app).writeTo(app);
+        }
+        out.println(AiSettings.describeFor(app));
+    }
+
+    private static Set<Ability> readAbilities(String written) {
+        Set<Ability> named = EnumSet.noneOf(Ability.class);
+        for (String word : written.split(",", -1)) {
+            if (!word.isBlank()) {
+                named.add(Ability.named(word.strip()).orElseThrow(() -> new PackagingRefused("there is no " + word
+                        + " to turn on, only " + String.join(", ", Ability.words()))));
+            }
+        }
+        return named;
     }
 
     private void makePackages(List<String> words) {

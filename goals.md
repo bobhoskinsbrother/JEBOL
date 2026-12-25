@@ -123,39 +123,16 @@ the guide.
    `use_app`, `test_app` and `java -jar jebol-devtools.jar test`, which decision
    108 describes and `docs/debugging/testing.html` explains. Its tests pass on
    Linux, Windows and a Mac, on a page, on an emulated phone and in the simulator.
-3. **The dev tools' window has all of this too.** The owner, 2026-12-25: the
-   window built for the dev tools is to be the one for these features.
-
-   - **One app, shared.** The LLM works on the app that is running in the window,
-     and the window shows what the LLM does as it does it: the line it stopped
-     at, its breakpoints, what it evaluated. The debugger's port takes one editor
-     at a time now, so this is what has to change first:
-     - Everyone connected has a session of its own on the one debugger. Each keeps
-       its own breakpoints and its own errors to stop at, and the app stops where
-       any of them asks. All are told when it stops and when it goes on, whoever
-       let it.
-     - `run` writes the port it opened into `build/jebol/run/`, and takes it away
-       when it ends. `run_app` connects to the app that is open there, if there is
-       one, and starts one if not. `stop_app` ends only an app it started.
-     - The server says what it does (the steps it takes, the code it runs, the
-       tests and how they went) in an event of JEBOL's own, which the window
-       lists.
-   - **The tests,** listed with how each went, run on a save or by a click, and a
-     failure opens its line.
-   - **An AI section, for each project.** The owner, 2026-12-25: "there needs to
-     be an ai section to the app to turn these features on and off for a project".
-     One switch for all of it, off until it is turned on for the project, which
-     writes the file that connects the LLM as well; and one for each ability: run
-     and reload, debug, run code, use the app, run tests, package. The server
-     reads them for each request, so a change is felt at once: an ability that is
-     off is not listed, and is refused with why. The guide says it is a preference
-     and not a lock, because an LLM that edits files can edit this one.
+3. **The dev tools' window has all of this too.** Built: the window, editors and an
+   LLM share one running app, and the window lists what the LLM does, runs the
+   tests and has a switch for each thing an LLM may do with an app. Decisions 103,
+   106 and 108 describe it, and `docs/apps/window.html` explains it.
 4. **Running a script it does not trust.** `run_script` runs one with nothing
    granted but what the call names (services, a folder, limits), and lists every
    service the script asked for and not only the first it was refused.
 5. **Making and packaging.** `new_app` and `package_app`: what the jar does from
-   the command line. `new` prints the line that connects an LLM to the app it
-   wrote.
+   the command line, with a switch of their own beside the others. `new` prints
+   the line that connects an LLM to the app it wrote.
 6. **Whether a word is reliable here,** meaning it answers as the C does, added to
    `word`. It comes from the declaration parity and the runtime parity's
    deliberate differences.

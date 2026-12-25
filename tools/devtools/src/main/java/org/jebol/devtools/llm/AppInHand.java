@@ -114,7 +114,6 @@ final class AppInHand implements AutoCloseable {
         stopAtErrors(errorsToStopAt);
         Message copy = line.ask("checkFiles");
         debuggee.joinRun(copy);
-        noteWork("works on this app");
         line.ask("configurationDone");
         return awaitsItsUser(copy) ? describeNotOpen(copy.texts("problems")) : check(wait);
     }

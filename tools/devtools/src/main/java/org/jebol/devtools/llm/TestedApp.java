@@ -4,6 +4,8 @@ import org.jebol.devtools.llm.AppInHand.Wait;
 import org.jebol.devtools.llm.AppTester.Asked;
 import org.jebol.devtools.llm.AppTester.WhenAppStops;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -27,13 +29,22 @@ public record TestedApp(Path folder, Optional<String> place, Optional<String> de
         }
     }
 
-    public boolean test(Optional<String> file, Optional<String> name) throws Refused {
+    public boolean test(Optional<String> file, Optional<String> name, Optional<Path> results) throws Refused {
         try (AppInUse app = begin()) {
             TestReport report = app.test(new Asked(file, name, LONGEST_TESTS));
             say.accept(report.describe());
+            results.ifPresent(wanted -> writeResults(report, wanted));
             return report.hasPassed();
         } catch (ToolFailed failed) {
             throw new Refused(failed);
+        }
+    }
+
+    private static void writeResults(TestReport report, Path wanted) {
+        try {
+            Files.writeString(wanted, report.write());
+        } catch (IOException unwritten) {
+            throw new ToolFailed(wanted + " cannot be written: " + unwritten.getMessage());
         }
     }
 

@@ -1,5 +1,6 @@
 package org.jebol.devtools.llm;
 
+import org.jebol.debug.dap.Message;
 import org.jebol.devtools.llm.AppUser.Doing;
 
 import java.util.ArrayList;
@@ -9,11 +10,18 @@ import java.util.stream.Collectors;
 
 public final class TestReport {
 
-    private record Told(String place, TestOutcome outcome, Optional<String> step) {
+    private record Told(String place, TestOutcome outcome, Optional<SourceLine> step) {
+
+        Message forProgram() {
+            Message each = Message.empty().with("file", place).with("name", outcome.name())
+                    .with("passed", outcome.hasPassed()).with("milliseconds", outcome.milliseconds());
+            return outcome.hasPassed() ? each
+                    : each.with("line", step.map(SourceLine::number)).with("why", outcome.why());
+        }
 
         String describeFailure() {
             return "FAILED " + describeName() + ", " + outcome.describeTime()
-                    + step.map(line -> "\n  " + line).orElse("")
+                    + step.map(line -> "\n  " + line.describe()).orElse("")
                     + "\n  " + outcome.why().replace("\n", "\n  ")
                     + (outcome.windows().isEmpty() ? "" : "\n" + outcome.windows().stripTrailing());
         }
@@ -32,7 +40,7 @@ public final class TestReport {
     private boolean isLeftAtStop;
     private long milliseconds;
 
-    void add(String place, TestOutcome outcome, Optional<String> step) {
+    void add(String place, TestOutcome outcome, Optional<SourceLine> step) {
         told.add(new Told(place, outcome, step));
     }
 
@@ -78,6 +86,15 @@ public final class TestReport {
         long passed = countPassed();
         return passed + " passed, " + (told.size() - passed) + " failed"
                 + (notRun.isEmpty() ? "" : ", " + notRun.size() + " not run");
+    }
+
+    String write() {
+        return new IndentedJson().write(Message.empty()
+                .with("passed", countPassed())
+                .with("failed", told.size() - countPassed())
+                .with("milliseconds", milliseconds)
+                .with("tests", told.stream().map(Told::forProgram).toList())
+                .with("notRun", List.copyOf(notRun)));
     }
 
     public String describe() {

@@ -39,7 +39,9 @@
 
 <p>Save one of the app's files in your editor and <a href="reloading.html">the app starts again</a>. The window shows the file as you saved it. It does not edit files itself.</p>
 
-<p>What the app prints is at the bottom, after the command you would type to do the same.</p>
+<p>What the app prints is at the bottom, under <strong>Output</strong>, after the command you would type to do the same.</p>
+
+<p>If the app is already open with its debugger on, from a terminal or because an LLM started it, the window shows that one and its output from then on. <strong>Stop</strong> ends it. Closing the window leaves it open.</p>
 
 <h2 id="debugging">Debugging it</h2>
 
@@ -58,6 +60,16 @@
 <p><strong>Stop at every error</strong> stops at an error the script handles too. An error it does not handle always stops it.</p>
 
 <p>The <a href="../debugging/index.html">debugging page</a> says more about conditions, messages and stepping.</p>
+
+<h2 id="tests">Testing it</h2>
+
+<p>Choose <strong>Tests</strong> at the bottom, and press <strong>Run tests</strong>. <a href="../debugging/testing.html">The app's tests</a> run in the app that is open, or in one that is opened for them. Each is listed with how it went. Click one that failed to see its line. With <strong>On each save</strong> ticked, they run every time you save a script.</p>
+
+<h2 id="ai">Working with an LLM</h2>
+
+<p>Choose <strong>AI</strong> at the bottom, and tick <strong>Allow AI</strong>. That writes the file with which <a href="../debugging/llm.html#connecting">Claude Code finds the tools</a>. The other ticks say what the LLM may do with this app: run it, debug it, run code, use its windows and run its tests. A change counts at once.</p>
+
+<p>The list shows what the LLM does as it does it: the code it runs, the steps it takes in your app's windows, and how the tests went. When it stops the app at a line, the window shows that line, as it does for a breakpoint of your own.</p>
 
 <h2 id="packaging">Packaging it</h2>
 

@@ -14,6 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.net.Socket;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 
@@ -31,6 +32,7 @@ class TheToolServerSpeaksBothFormsTest {
     private final CountDownLatch mayFinish = new CountDownLatch(1);
     private final CompletableFuture<Void> served = new CompletableFuture<>();
     private AnLlmsProgram program;
+    private volatile Optional<String> whyGreetIsOff = Optional.empty();
 
     @BeforeEach
     void startServer() throws IOException {
@@ -39,6 +41,7 @@ class TheToolServerSpeaksBothFormsTest {
                 .taking(Argument.wholeNumber("times", "How often").orLeftOut())
                 .taking(Argument.oneOf("tone", "How", "warm", "cold").orLeftOut())
                 .onlyReading()
+                .unless(given -> whyGreetIsOff)
                 .doing(given -> ("hello " + given.text("name").orElseThrow() + "\n")
                         .repeat(given.number("times").orElse(1)));
         Tool refuse = Tool.named("refuse", "Refuse", "Never does what it is asked.")
@@ -267,5 +270,36 @@ class TheToolServerSpeaksBothFormsTest {
 
         waitingWasStopped.await();
         served.join();
+    }
+
+    @Test
+    @DisplayName("a tool that is turned off is not listed and is refused with why, and the program is told that the list has changed")
+    void aToolCanBeTurnedOff() {
+        Message answer = program.shakeHands(NEWEST_WITH_HANDSHAKE);
+        assertThat(answer.part("capabilities").part("tools").isSet("listChanged")).isTrue();
+        assertThat(program.ask("tools/list", NOTHING).parts("tools")).hasSize(3);
+
+        whyGreetIsOff = Optional.of("greeting is turned off");
+
+        assertThat(program.failureOf("greet", greeting("Ada"))).isEqualTo("greeting is turned off");
+        assertThat(program.everythingUnasked()).extracting(each -> each.text("method").orElseThrow())
+                .containsExactly("notifications/tools/list_changed");
+        assertThat(program.ask("tools/list", NOTHING).parts("tools"))
+                .extracting(each -> each.text("name").orElseThrow()).containsExactly("refuse", "wait");
+        assertThat(program.failureOf("refuse", NOTHING)).isEqualTo("there is nothing to do");
+        assertThat(program.everythingUnasked()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("a program that uses no tool is told of one that is turned on, since it may have none to use")
+    void isToldWithoutAsking() {
+        program.shakeHands(NEWEST_WITH_HANDSHAKE);
+        whyGreetIsOff = Optional.of("greeting is turned off");
+        assertThat(program.ask("tools/list", NOTHING).parts("tools")).hasSize(2);
+
+        whyGreetIsOff = Optional.empty();
+
+        assertThat(program.awaitUnasked().text("method")).contains("notifications/tools/list_changed");
+        assertThat(program.ask("tools/list", NOTHING).parts("tools")).hasSize(3);
     }
 }

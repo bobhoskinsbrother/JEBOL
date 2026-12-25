@@ -127,6 +127,67 @@ rule NothingIsLeftWhenTheServerIsClosed {
 }
 
 ------------------------------------------------------------
+-- What a person allows
+------------------------------------------------------------
+
+-- The settings are in the app's folder, so each app has its own. They are read for
+-- each request, so a change is felt at once. They are a preference and not a lock:
+-- an LLM that edits files can edit this one.
+rule AToolThatIsTurnedOffIsNotOffered {
+    when: ToolsListed(server)
+
+    ensures: for each in tools_the_app_turns_off(server):
+        not is_listed(server, each)
+}
+
+rule AToolThatIsTurnedOffIsRefusedWithWhy {
+    when: ToolAsked(server, tool, folder)
+    requires: is_turned_off_for(folder, tool)
+
+    ensures: is_told_that_a_person_turned_it_off_and_where_to_turn_it_on(server, tool)
+}
+
+-- An LLM that has no tools would never ask again, so it is told.
+rule AnLlmIsToldThatItsToolsHaveChanged {
+    when: SettingsChanged(server)
+    requires: server.form = with_handshake
+
+    ensures: is_told_to_list_the_tools_again(server)
+}
+
+-- A person who connected an LLM by hand has chosen that it works on the app.
+rule NothingIsRefusedUntilSomethingIsChosen {
+    when: ToolAsked(server, tool, folder)
+    requires: not has_settings(folder)
+
+    ensures: is_used(server, tool)
+}
+
+rule SettingsThatCannotBeReadAllowNothing {
+    when: ToolAsked(server, tool, folder)
+    requires: has_settings(folder) and not can_be_read(settings_in(folder))
+
+    ensures: is_told_that_the_settings_cannot_be_read(server, folder)
+}
+
+-- Turning the LLM on writes the file its program reads to find the server. What else
+-- is in that file is kept, and one that cannot be read is left alone.
+rule TurningAnLlmOnConnectsIt {
+    when: LlmTurnedOn(folder, abilities)
+
+    ensures: allows_only(settings_in(folder), abilities)
+    ensures: names_the_server(connecting_file_in(folder))
+}
+
+-- The settings and that file are for the person at this computer.
+rule TheSettingsAreNotTheApps {
+    when: SettingsWritten(folder)
+
+    ensures: is_going_on_as_before(app_in(folder))
+    ensures: is_in_no_package(settings_in(folder))
+}
+
+------------------------------------------------------------
 -- The app, and its files as they are saved
 ------------------------------------------------------------
 
@@ -470,6 +531,17 @@ surface TheLlmsProgram {
         ServerWrote(server, line)
         ToolFailed(server, request, why)
         InputClosed(server)
+}
+
+surface ThePersonsSwitches {
+    facing server: ToolServer
+
+    provides:
+        ToolsListed(server)
+        ToolAsked(server, tool, folder)
+        SettingsChanged(server)
+        SettingsWritten(folder)
+        LlmTurnedOn(folder, abilities)
 }
 
 surface TheToolsOfTheApp {

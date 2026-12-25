@@ -17,11 +17,13 @@
 
 <h2 id="connecting">Connecting it</h2>
 
-<p>You need the jar and Java 25, and nothing else. In Claude Code, from your app's folder:</p>
+<p>You need the jar and Java 25, and nothing else. From your app's folder:</p>
 
-<pre class="language-bash">claude mcp add jebol -- java -jar /path/to/jebol-devtools.jar mcp</pre>
+<pre class="language-bash">java -jar /path/to/jebol-devtools.jar ai --on</pre>
 
-<p>Other programs take the same command in a file of settings, which often looks like this:</p>
+<p>This writes <code>.mcp.json</code> in the folder, the file in which Claude Code looks for a project's tools. Start Claude Code in the folder and agree to use them. In <a href="../apps/window.html#ai">the dev tools' window</a>, tick <strong>Allow AI</strong> to do the same.</p>
+
+<p>Other programs keep their settings elsewhere, but most take the same text:</p>
 
 <pre class="language-json">{
   "mcpServers": {
@@ -64,9 +66,33 @@
 <li>What the app prints goes to the LLM. An app run on this computer has nothing to read from a terminal.</li>
 </ul>
 
+<h2 id="switches">Choosing what it may do</h2>
+
+<p>Each app has its own switches. Turn on only some of the tools, or turn them all off:</p>
+
+<pre class="language-bash">java -jar jebol-devtools.jar ai --on --only run,test my-app
+java -jar jebol-devtools.jar ai --off my-app
+java -jar jebol-devtools.jar ai my-app              # says what is chosen</pre>
+
+<table>
+<tr><th>Switch</th><th>Its tools</th></tr>
+<tr><td><code>run</code></td><td><code>run_app</code>, <code>check_app</code>, <code>stop_app</code></td></tr>
+<tr><td><code>debug</code></td><td><code>set_breakpoint</code>, <code>clear_breakpoints</code>, <code>resume</code>, <code>look</code></td></tr>
+<tr><td><code>code</code></td><td><code>evaluate</code>, <code>word</code></td></tr>
+<tr><td><code>use</code></td><td><code>see_app</code>, <code>use_app</code></td></tr>
+<tr><td><code>test</code></td><td><code>test_app</code></td></tr>
+</table>
+
+<ul>
+<li>A change counts at once. The LLM is not offered a tool that is off, and is told why if it asks for it.</li>
+<li>The switches are kept in <code>.jebol/ai.json</code> in the app's folder. Neither it nor <code>.mcp.json</code> is put in a package.</li>
+<li>If you have chosen nothing for an app, and connected the LLM yourself, every tool is on.</li>
+<li>They are a preference and not a lock. An LLM that can change your files can change this one too.</li>
+</ul>
+
 <h2 id="together">On the app you have open</h2>
 
-<p>If you have the app open with its debugger on, the LLM works on that one, and does not open a second. Start it yourself with a debug port:</p>
+<p>If you have the app open with its debugger on, the LLM works on that one, and does not open a second. Run it from <a href="../apps/window.html">the dev tools' window</a>, which also lists what the LLM does, or from a terminal with a debug port:</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar run --debug-port 0 my-app</pre>
 
