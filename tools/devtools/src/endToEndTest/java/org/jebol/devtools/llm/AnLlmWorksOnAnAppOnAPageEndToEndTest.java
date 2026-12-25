@@ -94,6 +94,18 @@ class AnLlmWorksOnAnAppOnAPageEndToEndTest {
     }
 
     @Test
+    @DisplayName("an LLM sees the windows on the page, clicks and types in them, does so again after a save, and runs the app's tests there")
+    void usesTheWindowsOnThePage() throws Exception {
+        app.save("main.reb", AnLlmAtTheWindows.NOTES);
+
+        try (AnOperatorAtThePage operator = openPageNamedIn(llm.use("run_app", ON_A_PAGE))) {
+            assertThat(llm.use("check_app", AT_LENGTH)).contains("Run 1 " + WAITING);
+            new AnLlmAtTheWindows(app).seesUsesAndTestsThem();
+            assertThat(operator.readErrorOutput()).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("the page is stopped at a line, looked into, changed and let go on, and code is run in it as it waits")
     void debugsThePage() throws Exception {
         llm.use("set_breakpoint", Message.empty().with("file", "main.reb").with("line", 4).with("condition", "amount = 7"));

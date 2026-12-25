@@ -318,6 +318,7 @@ rule WhatIsNotTheAppIsNotCarried {
     when: a_task_packages(platform, declaration)
 
     ensures: not_carried(platform, "app.reb")
+    ensures: not_carried(platform, "tests")
     ensures: no_project_folder_is_carried(platform)
 }
 
@@ -402,9 +403,9 @@ rule TheJarNeedsNoOtherFile {
     ensures: reads_only_what_it_carries_and_the_app(command)
 }
 
--- `new` writes an app that runs: its script, app.reb, an icon and a project
--- for each platform named, or for all of them where none is. A folder with
--- anything in it is somebody's, and is refused.
+-- `new` writes an app that runs: its script, app.reb, an icon, a first test
+-- that passes and a project for each platform named, or for all of them where
+-- none is. A folder with anything in it is somebody's, and is refused.
 rule ANewAppIsWrittenReadyToRun {
     when: the_new_command_runs(folder, platforms)
     requires: is_absent_or_empty(folder)

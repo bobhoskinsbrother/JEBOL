@@ -78,7 +78,7 @@ entry:     %main.reb</pre>
 
 <p>An app's bundled files are read-only on every platform. Files it writes are stored separately and take precedence over a bundled file of the same name. Both appear under <code>%/</code>. A bundled script, a <code>.reb</code>, <code>.r3</code> or <code>.r</code> file, cannot be replaced: writing to it is an error.</p>
 
-<p>Everything in the app's folder goes into the package, where anyone who has the app can read it; a site's files are public. Signing keys (<code>.jks</code>, <code>.keystore</code>, <code>.p12</code>, <code>.pfx</code>, <code>.p8</code>, <code>.mobileprovision</code> and the one <code>android-signing.properties</code> names), the signing files themselves and <code>.env</code> files are left out. Keep other secrets out of the folder.</p>
+<p>Everything in the app's folder goes into the package, where anyone who has the app can read it; a site's files are public. Signing keys (<code>.jks</code>, <code>.keystore</code>, <code>.p12</code>, <code>.pfx</code>, <code>.p8</code>, <code>.mobileprovision</code> and the one <code>android-signing.properties</code> names), the signing files themselves, <code>.env</code> files and the folder <a href="../debugging/testing.html"><code>tests</code></a> are left out. Keep other secrets out of the folder.</p>
 
 <p>A site has files of its own, such as <code>index.html</code> and <code>app.json</code>. An app's file with the same name and place is left out, and the build says so. In an Android or iOS package that is <code>app.json</code> alone.</p>
 

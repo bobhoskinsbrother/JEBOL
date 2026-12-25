@@ -76,7 +76,13 @@ final class DebuggerLine {
         return answer.part("body");
     }
 
-    private synchronized CompletableFuture<Message> send(String command, Message arguments) {
+    static Optional<Message> readIfGiven(CompletableFuture<Message> answered) {
+        return answered.isCompletedExceptionally() ? Optional.empty()
+                : Optional.of(answered.join()).filter(answer -> answer.isSet("success"))
+                        .map(answer -> answer.part("body"));
+    }
+
+    synchronized CompletableFuture<Message> send(String command, Message arguments) {
         asked++;
         CompletableFuture<Message> answer = new CompletableFuture<>();
         unanswered.put(asked, answer);

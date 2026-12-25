@@ -304,4 +304,5 @@ tasks.register<Test>("windowTests") {
     runsTheTestsIn(sourceSets["endToEndTest"])
     opensRealWindows()
     dependsOn(publishDevtools)
+    runsTheDevtoolsJar()
 }

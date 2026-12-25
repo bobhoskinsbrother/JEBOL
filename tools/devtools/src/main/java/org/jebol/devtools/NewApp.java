@@ -99,6 +99,7 @@ public record NewApp(Path folder, String title, String identity, Set<Platform> p
     private void writeAppInto(Path target) throws IOException {
         Files.writeString(target.resolve(AppReb.FILE), describeApp());
         Files.writeString(target.resolve(AppReb.DEFAULT_ENTRY), firstScript());
+        Files.writeString(Files.createDirectories(target.resolve("tests")).resolve("first.reb"), firstTest());
         ImageIO.write(drawIcon(), "png", target.resolve(ICON).toFile());
     }
 
@@ -130,6 +131,20 @@ public record NewApp(Path folder, String title, String identity, Set<Platform> p
                     button "Say hello" do [alert ajoin ["Hello, " get-face entry]]
                 ] [title: %1$s]
                 """.formatted(moldedTitle());
+    }
+
+    private static String firstTest() {
+        return """
+                Rebol [title: "The app's first test"]
+
+                test "it says hello by name" [
+                    fill entry "Ada"
+                    click "Say hello"
+                    expect [sees "Hello, Ada"]
+                    click "Ok"
+                    expect [not sees "Hello, Ada"]
+                ]
+                """;
     }
 
     private String moldedTitle() {
@@ -182,7 +197,8 @@ public record NewApp(Path folder, String title, String identity, Set<Platform> p
         if (platforms.contains(Platform.IOS)) {
             steps.append("  ").append(command).append(" run --ios      in the simulator, on a Mac\n");
         }
-        steps.append("  ").append(command).append(" package        every package this machine can make\n")
+        steps.append("  ").append(command).append(" test           its tests, which are in tests/\n");
+        steps.append("  ").append(command).append(" package       every package this machine can make\n")
                 .append("Before you give it to anyone, set its id, publisher and contact in app.reb.\n");
         return steps.toString();
     }

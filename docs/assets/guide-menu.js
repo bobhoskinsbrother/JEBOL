@@ -25,6 +25,7 @@ const menu = [
     ['debugging/index.html', 'Stopping, stepping and tracing'],
     ['debugging/intellij.html', 'In IntelliJ'],
     ['debugging/vscode.html', 'In VS Code'],
+    ['debugging/testing.html', 'Testing an app'],
     ['debugging/llm.html', 'With an LLM']
   ]],
   ['In Java', [

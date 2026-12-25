@@ -1,6 +1,7 @@
 package org.jebol.devtools;
 
 import org.jebol.devtools.llm.LlmsTools;
+import org.jebol.devtools.llm.TestedApp;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -25,10 +26,13 @@ public final class DevtoolsCommand {
             usage: java -jar jebol-devtools.jar new folder [--title "My App"] [--id com.example.myapp] [platforms]
                    java -jar jebol-devtools.jar run [--web | --android | --ios | --screen=web] [--device name]
                                                     [--port number] [--debug-port number [--with-editor]] [folder]
+                   java -jar jebol-devtools.jar test [--web | --android | --ios] [--device name]
+                                                     [--file name] [--name "one test"] [folder]
                    java -jar jebol-devtools.jar package [platforms] [--service] [--release] [folder]
                    java -jar jebol-devtools.jar mcp
               new        write an app that runs, in a new or empty folder
               run        run the app and start it again as its files are saved: in a window, unless told where
+              test       run the app's tests, the scripts in its folder tests, in the app as it runs
               package    make what is given to other people, in the app's build/jebol
               mcp        be the tools of an LLM, whose program starts this
               platforms  --linux --mac --windows --web --android --ios, and --desktop for the first three
@@ -49,6 +53,9 @@ public final class DevtoolsCommand {
     private static final String DEBUG_PORT = "--debug-port";
     private static final String WITH_EDITOR = "--with-editor";
     private static final String DEVICE = "--device";
+    private static final String ONLY_FILE = "--file";
+    private static final String ONLY_NAME = "--name";
+    private static final Map<String, String> PLACES_TO_TEST = Map.of(WEB, "page", ANDROID, "android", IOS, "ios");
     private static final Set<Platform> DESKTOPS = EnumSet.of(Platform.LINUX, Platform.MACOS, Platform.WINDOWS);
     private static final Map<String, Platform> PLATFORMS = nameEachPlatform();
     private static final String WRAPPER = "runtime/gradle";
@@ -110,6 +117,9 @@ public final class DevtoolsCommand {
             switch (command) {
                 case "new" -> writeNewApp(words);
                 case "run" -> runApp(words);
+                case "test" -> {
+                    return testApp(words) ? 0 : REFUSED;
+                }
                 case "package" -> makePackages(words);
                 case "mcp" -> serveLlm();
                 case "--help", "-h", "help" -> out.println(USAGE);
@@ -149,6 +159,22 @@ public final class DevtoolsCommand {
             Packaging.forPlatform(place).in(workshop).make();
         }
         new AppRun(workshop, where).runUntilStopped();
+    }
+
+    private boolean testApp(List<String> words) {
+        CommandWords given = CommandWords.read(words, Set.of(WEB, ANDROID, IOS), Set.of(DEVICE, ONLY_FILE, ONLY_NAME));
+        List<String> places = PLACES_TO_TEST.entrySet().stream().filter(place -> given.has(place.getKey()))
+                .map(Map.Entry::getValue).toList();
+        if (places.size() > 1) {
+            throw new PackagingRefused("test the app in one place at a time");
+        }
+        Path app = findAppNamed(given);
+        try {
+            return new TestedApp(app, places.stream().findFirst(), given.valueOf(DEVICE), startThisJar(), out::println)
+                    .test(given.valueOf(ONLY_FILE), given.valueOf(ONLY_NAME));
+        } catch (TestedApp.Refused refused) {
+            throw new PackagingRefused(refused.getMessage());
+        }
     }
 
     private void makePackages(List<String> words) {
@@ -193,11 +219,16 @@ public final class DevtoolsCommand {
         return Stream.concat(Stream.of(ALL_DESKTOPS), PLATFORMS.keySet().stream()).collect(Collectors.toSet());
     }
 
-    private Workshop openWorkshop(CommandWords given, boolean release) {
+    private Path findAppNamed(CommandWords given) {
         Path app = here.resolve(given.folder().orElse("")).normalize();
         if (!Files.isRegularFile(app.resolve(AppReb.FILE))) {
             throw new PackagingRefused("there is no " + AppReb.FILE + " in " + app + ", so it is not an app's folder");
         }
+        return app;
+    }
+
+    private Workshop openWorkshop(CommandWords given, boolean release) {
+        Path app = findAppNamed(given);
         Path work = app.resolve("build/jebol");
         Path jdk = Path.of(System.getProperty("java.home"));
         return new Workshop(app, work, release, () -> jdk, () -> unpackGradle(work, jdk), new OwnPrograms(),
@@ -214,14 +245,21 @@ public final class DevtoolsCommand {
     private void serveLlm() {
         PrintStream answers = System.out;
         System.setOut(System.err);
-        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         String version = Optional.ofNullable(DevtoolsCommand.class.getPackage().getImplementationVersion())
                 .orElse("unknown");
-        try (LlmsTools tools = new LlmsTools(here, java, List.of(java, "-jar", findThisJar().toString()))) {
+        try (LlmsTools tools = new LlmsTools(here, findJava(), startThisJar())) {
             tools.serve(System.in, answers, version);
         } catch (IOException gone) {
             throw new PackagingRefused("the LLM's program has gone: " + gone.getMessage());
         }
+    }
+
+    private static String findJava() {
+        return Path.of(System.getProperty("java.home"), "bin", "java").toString();
+    }
+
+    private static List<String> startThisJar() {
+        return List.of(findJava(), "-jar", findThisJar().toString());
     }
 
     private static Path findThisJar() {

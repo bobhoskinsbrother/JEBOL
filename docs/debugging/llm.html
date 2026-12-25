@@ -40,6 +40,9 @@
 <tr><th>Tool</th><th>What it does</th></tr>
 <tr><td><code>run_app</code></td><td>Starts the app here, on a page, on an Android phone or in the iOS simulator, and starts it again each time a file is saved.</td></tr>
 <tr><td><code>check_app</code></td><td>Says what the last save did: whether the files load, what was printed, where the app stopped or how it ended.</td></tr>
+<tr><td><code>see_app</code></td><td>Lists what is in the app's windows, and shows the LLM a picture of the front one.</td></tr>
+<tr><td><code>use_app</code></td><td>Clicks, types and looks in the app's windows, in the same <a href="testing.html#steps">steps</a> a test takes. After a save it can do the last ones again.</td></tr>
+<tr><td><code>test_app</code></td><td>Runs <a href="testing.html">the app's tests</a>, or one of them, in the app that is open.</td></tr>
 <tr><td><code>stop_app</code></td><td>Ends the app.</td></tr>
 <tr><td><code>set_breakpoint</code></td><td>Stops the app at a line, always or only when some code is true. It can print a message there and go on instead.</td></tr>
 <tr><td><code>clear_breakpoints</code></td><td>Takes away one breakpoint, those of a file, or all.</td></tr>
@@ -55,6 +58,8 @@
 <li>An app that waits for its user is answered for at once. One that is busy is answered for after 3 seconds, unless the LLM asks for longer.</li>
 <li>An error that nothing catches stops the app where it happens, with its values still there to look at.</li>
 <li>Breakpoints are kept when the app starts again.</li>
+<li>The LLM uses the app you are looking at, so you see its clicks and typing. The app itself paints the picture of its window, so nothing else on your screen is in it.</li>
+<li>The tests that failed the last time run first. If the app stops at an error or a breakpoint in a test, it is left there for the LLM to look into.</li>
 <li>Code that does not end is stopped after 10 seconds, unless the LLM asks for longer. In a session of its own, that ends the session, and the words defined in it are gone.</li>
 <li>What the app prints goes to the LLM. An app run on this computer has nothing to read from a terminal.</li>
 </ul>

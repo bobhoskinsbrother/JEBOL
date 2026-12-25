@@ -4,6 +4,7 @@ import org.jebol.debug.dap.Message;
 
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 
 final class Debuggee {
@@ -83,7 +84,7 @@ final class Debuggee {
     }
 
     synchronized Optional<String> ending() {
-        return ending.or(() -> isLost ? Optional.of("Its process has ended.") : Optional.empty());
+        return ending.or(() -> isLost ? Optional.of("The app's process has ended.") : Optional.empty());
     }
 
     synchronized String takePrinted() {
@@ -112,6 +113,14 @@ final class Debuggee {
 
     synchronized boolean awaitStop(Duration longest) {
         return await(() -> stop.isPresent() || ending.isPresent() || isLost, longest) && stop.isPresent();
+    }
+
+    synchronized boolean awaitAnswer(CompletableFuture<?> answer, int inRun, Duration longest) {
+        return await(() -> answer.isDone() || run != inRun || stop.isPresent() || ending.isPresent() || isLost, longest);
+    }
+
+    synchronized void wake() {
+        notifyAll();
     }
 
     synchronized boolean waits() {

@@ -2,6 +2,8 @@ package org.jebol.devtools.llm;
 
 import org.jebol.debug.dap.Message;
 import org.jebol.devtools.llm.AppInHand.Wait;
+import org.jebol.devtools.llm.AppTester.Asked;
+import org.jebol.devtools.llm.AppTester.WhenAppStops;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,12 +24,18 @@ public final class LlmsTools implements AutoCloseable {
             too. Then call check_app, which answers about the files as they are now: whether they load, what was
             printed, where it stopped and why. When it stops at an error or a breakpoint, look and evaluate work inside
             it, and resume lets it go on. Give until with a text the app prints, to be answered as soon as it does.
+            For an app with windows, see_app shows them, use_app clicks and types in them, and test_app runs the tests
+            in its folder tests. Write one for what you change, in the same steps as use_app takes.
             When you are not sure what a word of the language does, ask word, or try it with evaluate.""";
     private static final Pattern ONE_WORD = Pattern.compile("[^\\s\\[\\](){}\"/;%#@:,]+");
     private static final Pattern COLOUR = Pattern.compile("\u001b\\[[0-9;]*m");
     private static final int USUAL_WAIT = 3;
     private static final int USUAL_WAIT_FOR_CODE = 10;
+    private static final int USUAL_WAIT_FOR_STEPS = 30;
+    private static final int USUAL_WAIT_FOR_TESTS = 120;
     private static final int NEWEST_CALL = 1;
+    private static final String YES = "yes";
+    private static final String NO = "no";
     private static final String APP = "app";
     private static final String SESSION = "session";
 
@@ -35,7 +43,7 @@ public final class LlmsTools implements AutoCloseable {
     private final List<String> ourselves;
     private final String java;
     private final List<AskedBreakpoint> breakpoints = new ArrayList<>();
-    private Optional<AppInHand> app = Optional.empty();
+    private Optional<AppInUse> inUse = Optional.empty();
     private Optional<AskingSession> session = Optional.empty();
 
     public LlmsTools(Path here, String java, List<String> ourselves) {
@@ -79,6 +87,40 @@ public final class LlmsTools implements AutoCloseable {
                         they load, what was printed since the last answer, and where it stopped or how it ended.""")
                         .taking(until).taking(wait).onlyReading()
                         .doing(given -> requireApp().check(readWait(given))),
+                Tool.named("see_app", "See the app's windows", """
+                        Lists what is in the app's windows, each with its style, name, words, value, place and size, \
+                        and shows a picture of the front one, painted by the app itself. The app is the one with its \
+                        files as they are now.""")
+                        .taking(Argument.wholeNumber("window", "Which window to paint, 1 for the first opened. "
+                                + "The front one if left out").orLeftOut())
+                        .taking(Argument.oneOf("picture", "no, to be told only the list", YES, NO).orLeftOut())
+                        .onlyReading()
+                        .showing(given -> requireAppInUse().see(
+                                given.number("window").stream().boxed().findFirst(),
+                                !given.text("picture").equals(Optional.of(NO)))),
+                Tool.named("use_app", "Use the app as a person does", """
+                        Clicks, types and looks in the app's windows, as REBOL steps: \
+                        click "Add"  fill entry "Ada"  type "text"  press 'enter  drag 'volume 200x40  \
+                        expect [sees "Hello, Ada"]. A face is named by its word, its words, the row of a list, or \
+                        a place such as 40x20. expect waits until its code is true, for 3 seconds or \
+                        expect/within [..] 10; in it, sees, value-of and face look at the windows, and the app's own \
+                        words are there. The answer has the windows after the last step, or what went wrong at which \
+                        line. After a save, leave steps out to do those of the run before again.""")
+                        .taking(Argument.text("steps", "The steps. Those done in the run before if left out").orLeftOut())
+                        .taking(Argument.wholeNumber("wait", "The most seconds the steps may take, "
+                                + USUAL_WAIT_FOR_STEPS + " if left out").orLeftOut())
+                        .doing(given -> requireAppInUse().use(given.text("steps"),
+                                Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_STEPS)))),
+                Tool.named("test_app", "Test the app", """
+                        Runs the app's tests in the app that is open: scripts in its folder tests, with a \
+                        test "a note is added" [steps] for each, the steps being those of use_app. Each file has the \
+                        app started afresh, and the files that failed the last time come first. An app that stops at \
+                        an error or a breakpoint is left there to look into.""")
+                        .taking(Argument.text("file", "Only the tests of this file").orLeftOut())
+                        .taking(Argument.text("name", "Only the test of this name").orLeftOut())
+                        .taking(Argument.wholeNumber("wait", "The most seconds for them all, "
+                                + USUAL_WAIT_FOR_TESTS + " if left out").orLeftOut())
+                        .doing(this::test),
                 Tool.named("stop_app", "Stop the app", "Ends the app that run_app started.").doing(this::stopApp),
                 Tool.named("set_breakpoint", "Set a breakpoint", """
                         Stops the app at a line, or prints a message there and goes on. It is kept when the app starts \
@@ -130,8 +172,24 @@ public final class LlmsTools implements AutoCloseable {
         return given.number("call").orElse(NEWEST_CALL);
     }
 
-    private synchronized AppInHand requireApp() {
-        return app.orElseThrow(() -> new ToolFailed("no app is running: run_app starts one"));
+    private AppInHand requireApp() {
+        return requireAppInUse().app();
+    }
+
+    private synchronized AppInUse requireAppInUse() {
+        return inUse.orElseThrow(() -> new ToolFailed("no app is running: run_app starts one"));
+    }
+
+    private Optional<AppInHand> findApp() {
+        return inUse.map(AppInUse::app);
+    }
+
+    private String test(Message given) {
+        AppInUse used = requireAppInUse();
+        String report = used.test(new Asked(given.text("file"), given.text("name"),
+                Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_TESTS)))).describe();
+        return NewestSave.describe(used.app().folder()).map(since -> report + "\n\nThis was " + since + ".")
+                .orElse(report);
     }
 
     private String runApp(Message given) {
@@ -143,13 +201,9 @@ public final class LlmsTools implements AutoCloseable {
         List<AskedBreakpoint> asked;
         synchronized (this) {
             closeApp();
-            List<String> command = new ArrayList<>(ourselves);
-            command.addAll(List.of("run", "--debug-port", "0"));
             PlaceOfApp place = PlaceOfApp.named(given.text("place"));
-            command.addAll(place.chooseWith(given.text("device")));
-            command.add(folder.toString());
-            begun = new AppInHand(command, folder, place);
-            app = Optional.of(begun);
+            begun = new AppInHand(place.commandToRun(ourselves, folder, given.text("device")), folder, place);
+            inUse = Optional.of(new AppInUse(begun, new AppTester(folder, WhenAppStops.LEAVE_IT_THERE)));
             asked = List.copyOf(breakpoints);
         }
         return begun.begin(asked, given.text("stop_at_errors").orElse(""), readWait(given));
@@ -162,12 +216,12 @@ public final class LlmsTools implements AutoCloseable {
     }
 
     private void closeApp() {
-        app.ifPresent(AppInHand::close);
-        app = Optional.empty();
+        inUse.ifPresent(AppInUse::close);
+        inUse = Optional.empty();
     }
 
     private Path findFile(String named) {
-        return app.map(AppInHand::folder).orElse(here).resolve(named).normalize();
+        return findApp().map(AppInHand::folder).orElse(here).resolve(named).normalize();
     }
 
     private synchronized String setBreakpoint(Message given) {
@@ -179,10 +233,10 @@ public final class LlmsTools implements AutoCloseable {
         breakpoints.removeIf(each -> each.file().equals(file) && each.line() == line);
         breakpoints.add(new AskedBreakpoint(file, line, given.text("condition"), given.text("message")));
         String place = given.text("file").orElseThrow() + " line ";
-        if (app.isEmpty()) {
+        if (inUse.isEmpty()) {
             return "It is kept, and the app will have it at " + place + line + " when it runs.";
         }
-        Message standing = app.get().setBreakpoints(file, breakpoints).getLast();
+        Message standing = requireApp().setBreakpoints(file, breakpoints).getLast();
         return standing.isSet("verified")
                 ? "It stands at " + place + standing.number("line").orElse(line) + "."
                 : "It does not stand: " + standing.text("message").orElse("");
@@ -194,7 +248,7 @@ public final class LlmsTools implements AutoCloseable {
                 .filter(each -> file.isEmpty() || each.file().equals(file.get()))
                 .filter(each -> given.number("line").orElse(each.line()) == each.line()).toList();
         breakpoints.removeAll(cleared);
-        app.ifPresent(running -> cleared.stream().map(AskedBreakpoint::file).distinct()
+        findApp().ifPresent(running -> cleared.stream().map(AskedBreakpoint::file).distinct()
                 .forEach(each -> running.setBreakpoints(each, breakpoints)));
         return breakpoints.isEmpty() ? "There are no breakpoints now." : "Left: " + String.join(", ",
                 breakpoints.stream().map(each -> each.file().getFileName() + " line " + each.line()).toList());
@@ -214,13 +268,13 @@ public final class LlmsTools implements AutoCloseable {
     }
 
     private synchronized boolean isAppStopped() {
-        return app.filter(AppInHand::isStopped).isPresent();
+        return findApp().filter(AppInHand::isStoppedInCode).isPresent();
     }
 
     private synchronized AskingSession openSession() {
         if (session.filter(AskingSession::isAlive).isEmpty()) {
             session.ifPresent(AskingSession::close);
-            session = Optional.of(new AskingSession(java, app.map(AppInHand::folder).orElse(here)));
+            session = Optional.of(new AskingSession(java, findApp().map(AppInHand::folder).orElse(here)));
         }
         return session.get();
     }

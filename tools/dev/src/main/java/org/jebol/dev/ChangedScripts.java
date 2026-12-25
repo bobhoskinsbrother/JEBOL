@@ -38,6 +38,10 @@ final class ChangedScripts {
         }
     }
 
+    synchronized void checkEntry(String name) {
+        findProblem.apply(name).ifPresent(problem -> broken.put(name, problem));
+    }
+
     private void check(String name) {
         Optional<String> problem = findProblem.apply(name);
         if (problem.isPresent()) {

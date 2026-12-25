@@ -1,6 +1,8 @@
 package org.jebol.devtools.llm;
 
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -29,8 +31,12 @@ enum PlaceOfApp {
         return Stream.of(values()).filter(place -> asked.equals(Optional.of(place.word))).findFirst().orElse(HERE);
     }
 
-    List<String> chooseWith(Optional<String> device) {
-        return device.map(named -> List.of(runSwitch, "--device", named)).orElse(List.of(runSwitch));
+    List<String> commandToRun(List<String> devtools, Path folder, Optional<String> device) {
+        List<String> command = new ArrayList<>(devtools);
+        command.addAll(List.of("run", "--debug-port", "0", runSwitch));
+        device.ifPresent(named -> command.addAll(List.of("--device", named)));
+        command.add(folder.toString());
+        return command;
     }
 
     boolean isOpenedByUser() {

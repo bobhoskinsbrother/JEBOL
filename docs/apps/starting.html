@@ -39,6 +39,7 @@
 
 <pre class="language-bash">java -jar jebol-devtools.jar run my-app             # in a window
 java -jar jebol-devtools.jar run --android my-app   # on a phone or an emulator
+java -jar jebol-devtools.jar test my-app            # its tests
 java -jar jebol-devtools.jar package my-app         # every package this machine can make</pre>
 
 <p>Leave the folder out when you are in it. <code>run</code> <a href="reloading.html">starts the app again when you save one of its files</a>, and <a href="packaging.html">the packages</a> go in <code>build/jebol/</code>.</p>
@@ -49,6 +50,7 @@ java -jar jebol-devtools.jar package my-app         # every package this machine
 <tbody>
 <tr><td><code>main.reb</code></td><td>the app: a window with a field and a button</td></tr>
 <tr><td><code>app.reb</code></td><td><a href="packaging.html#declaration">its name, id, version, icon and permissions</a></td></tr>
+<tr><td><code>tests/</code></td><td><a href="../debugging/testing.html">its tests</a>, with a first one in it. They are not packaged</td></tr>
 <tr><td><code>icon.png</code></td><td>an icon with the first letter of its name, to replace with your own</td></tr>
 <tr><td><code>android/</code>, <code>linux/</code> and so on</td><td>a project for each platform, yours to edit. To add a platform later, name it once: <code>package --web</code></td></tr>
 </tbody>

@@ -48,6 +48,7 @@ final class DebuggedRun implements RunWatcher {
     private int openWhenStepWasAsked;
     private Optional<Due> due = Optional.empty();
     private boolean isToldWaiting;
+    private boolean isDueToAnswerAwaited;
     private boolean isHeld;
     private boolean isAnswering;
     private boolean isAnswerHalted;
@@ -99,7 +100,8 @@ final class DebuggedRun implements RunWatcher {
             isToldWaiting = true;
             debugger.tellWaits();
         }
-        return false;
+        isDueToAnswerAwaited = debugger.isAwaitingValue();
+        return isDueToAnswerAwaited;
     }
 
     private Optional<String> identify(String address) {
@@ -136,6 +138,11 @@ final class DebuggedRun implements RunWatcher {
 
     @Override
     public void hold(PausedRun run) {
+        if (isDueToAnswerAwaited) {
+            isDueToAnswerAwaited = false;
+            run.calls().stream().findFirst().ifPresent(this::answerAwaited);
+            return;
+        }
         Optional<Stop> stop = decideStop(run);
         due = Optional.empty();
         if (stop.isEmpty() || !beginHold()) {
@@ -154,6 +161,15 @@ final class DebuggedRun implements RunWatcher {
             if (!goesOnAsAsked) {
                 debugger.tellWentOn();
             }
+        }
+    }
+
+    private void answerAwaited(PausedCall call) {
+        beginAnswer();
+        try {
+            debugger.answerAwaited(call);
+        } finally {
+            endAnswer();
         }
     }
 
@@ -269,11 +285,10 @@ final class DebuggedRun implements RunWatcher {
     }
 
     synchronized void pause() {
-        if (isHeld) {
-            haltAnswer();
-        } else {
+        if (!isHeld) {
             stopAt(Stop.Reason.PAUSE);
         }
+        haltAnswer();
     }
 
     void stopAt(Stop.Reason reason) {

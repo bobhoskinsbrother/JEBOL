@@ -19,6 +19,7 @@ import org.jebol.domain.value.WordValue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 
@@ -57,6 +58,17 @@ final class ShownValues {
 
     Message evaluateInConsole(PausedCall call, String source) {
         return describe("result", call, requireValue(call.evaluate(source)), Molder::mold, LONGEST_IN_CONSOLE);
+    }
+
+    Optional<Message> findTrueValue(PausedCall call, String source) {
+        Evaluation evaluation = call.evaluate(source);
+        if (evaluation instanceof Evaluation.Halted) {
+            return Optional.empty();
+        }
+        Value given = requireValue(evaluation);
+        return given.isTruthy() && !(given instanceof UnsetValue)
+                ? Optional.of(describe("result", call, given, Molder::mold, LONGEST_IN_CONSOLE))
+                : Optional.empty();
     }
 
     Message evaluateInShort(PausedCall call, String source) {

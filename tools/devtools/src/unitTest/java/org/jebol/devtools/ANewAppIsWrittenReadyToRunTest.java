@@ -88,14 +88,15 @@ class ANewAppIsWrittenReadyToRunTest {
     }
 
     @Test
-    @DisplayName("it is the scripts, the icon and the platforms' folders alone, with builds and signing keys kept out of git")
+    @DisplayName("it is the scripts, a first test, the icon and the platforms' folders alone, with builds and signing keys kept out of git")
     void needsNoBuildOfItsOwn() throws IOException {
         namedByFolder(EnumSet.of(Platform.LINUX, Platform.ANDROID)).write();
 
         try (Stream<Path> inside = Files.list(folder)) {
             assertThat(inside.map(each -> each.getFileName().toString())).containsExactlyInAnyOrder(
-                    "app.reb", "main.reb", "icon.png", ".gitignore", "linux", "android");
+                    "app.reb", "main.reb", "tests", "icon.png", ".gitignore", "linux", "android");
         }
+        assertThat(folder.resolve("tests/first.reb")).isRegularFile();
         assertThat(Files.readAllLines(folder.resolve(".gitignore"))).contains("/build/", "/android/build/",
                 "android-signing.properties", "ios-signing.properties", "*.jks", ".env");
     }

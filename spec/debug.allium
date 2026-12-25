@@ -251,6 +251,32 @@ rule ARunThatWaitsForSomethingSaysSo {
     ensures: RunToldWaiting(run)
 }
 
+-- A value can be asked for before it is there. The code that gives it is evaluated
+-- each time the run waits, for a time or for something to happen, and is answered as
+-- soon as it gives something true. The run goes on throughout and is not told as
+-- stopped. An error in the code ends the asking and is given back.
+rule AValueIsAwaitedWhileTheRunGoesOn {
+    when: RunWaiting(run, is_endless)
+    requires: run.status = running
+    requires: has_an_awaited_value(run)
+
+    ensures:
+        run.status = running
+        if is_true_or_fails(what_it_gives_in(newest_call(run), awaited_source(run))):
+            EvaluationAnswered(result: what_it_gives_in(newest_call(run), awaited_source(run)))
+            not has_an_awaited_value(run)
+}
+
+-- One value is awaited at a time. Asking for another, or the end of the run, refuses
+-- the one before.
+rule AnotherAwaitedValueTakesThePlaceOfTheFirst {
+    when: ValueAwaited(run, source)
+    requires: has_an_awaited_value(run)
+
+    ensures: EvaluationRefused(run, awaited_source(run))
+    ensures: awaited_source(run) = source
+}
+
 -- When it is asked to stop at errors, a run stops where one is raised, before
 -- anything is unwound, so the calls that led to it can still be read. An error
 -- that TRY or ATTEMPT would catch stops it only when every error was asked for.
@@ -417,6 +443,7 @@ surface TheDebugger {
         CallsAsked(run)
         WordsAsked(run, call)
         EvaluationAsked(run, call, source)
+        ValueAwaited(run, source)
         WordSetAsked(run, call, word, source)
         RunContinued(run)
         RunCancelled(run)

@@ -30,4 +30,10 @@ class AnLlmWorksOnAnAppInTheSimulatorTest {
     void worksOnAnAppInTheSimulator() throws Exception {
         AnLlmWithAnAppOnADevice.changesAndDebugsIt(scratch, "--ios", "ios", SIMULATOR);
     }
+
+    @Test
+    @DisplayName("an LLM sees the windows of an app in the simulator, clicks and types in them, and runs the app's tests there")
+    void usesTheWindowsInTheSimulator() throws Exception {
+        AnLlmWithAnAppOnADevice.seesUsesAndTestsIt(scratch, "--ios", "ios", SIMULATOR);
+    }
 }

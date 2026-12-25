@@ -59,6 +59,10 @@ final class DevSession {
         };
     }
 
+    void checkEntry(String name) {
+        scripts.checkEntry(name);
+    }
+
     void filesChanged(List<String> names) {
         scripts.filesChanged(names);
     }

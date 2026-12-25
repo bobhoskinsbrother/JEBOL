@@ -178,7 +178,7 @@ public final class DevTools {
             say.accept(problem);
             server.showProblem(problem);
         }, startAgain);
-        reloadOnChange(server, scripts, "make the site again for the page to have what it declares.", say);
+        reloadOnChange(command, server, scripts, "make the site again for the page to have what it declares.", say);
         announce(command, server.address(), say);
         return scripts;
     }
@@ -196,7 +196,7 @@ public final class DevTools {
                 say.accept(problem);
                 app.showProblem(problem);
             }, startAgain);
-            reloadOnChange(server, scripts, "start this again for the phone to have what it declares.", say);
+            reloadOnChange(command, server, scripts, "start this again for the phone to have what it declares.", say);
             say.accept("Putting the app on " + app.describe() + ".");
             app.install(made);
             server.allowPhonesPort(app.carryPort(server.port()));
@@ -233,7 +233,8 @@ public final class DevTools {
                     say.accept(problem);
                     server.showProblem(problem);
                 }, startAgain);
-                reloadOnChange(server, scripts, "start this again for the app to have what it declares.", say);
+                reloadOnChange(command, server, scripts, "start this again for the app to have what it declares.",
+                        say);
                 say.accept("Putting the app in " + app.describe() + ".");
                 app.install(made);
                 announce(command, server.address(), say);
@@ -259,8 +260,9 @@ public final class DevTools {
         }
     }
 
-    private static void reloadOnChange(DevServer server, ChangedScripts scripts, String howToDeclare,
-                                       Consumer<String> say) {
+    private static void reloadOnChange(DevCommand command, DevServer server, ChangedScripts scripts,
+                                       String howToDeclare, Consumer<String> say) {
+        scripts.checkEntry(command.findEntry());
         server.watch(PackagedApp.DECLARATION);
         server.reportChangesTo(names -> reload(names, scripts, howToDeclare, say));
     }
@@ -316,6 +318,7 @@ public final class DevTools {
                                   DevSession.WhenAppEnds whenAppEnds) {
         DevSession session = new DevSession(() -> prepareRun(command, server, runner), problemsIn(server), say,
                 whenAppEnds);
+        session.checkEntry(command.findEntry());
         server.reportChangesTo(session::filesChanged);
         runner.whenOperatorStops(session::stop);
         return session;

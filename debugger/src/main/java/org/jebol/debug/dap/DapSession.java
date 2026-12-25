@@ -42,6 +42,8 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     private static final String EVERY_ERROR = "every";
     private static final String NO_CODE_FROM_LINE = "there is no code on this line or below it";
     static final String FOLLOW_RUN = "followRun";
+    static final String AWAIT_VALUE = "awaitValue";
+    private static final String HAS_ENDED = "the script has ended";
     static final String RUN_BEGAN = "runBegan";
     static final String RUN_ENDED = "runEnded";
     static final String START = "start";
@@ -118,6 +120,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     }
 
     public void tellOver() {
+        debugger.stopAwaiting(HAS_ENDED);
         sendEvent("terminated", Message.empty());
     }
 
@@ -227,6 +230,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
             case "variables" -> answerWhileStopped(request, run -> listParts(asked));
             case "setVariable" -> answerWhileStopped(request, run -> setPart(asked));
             case "evaluate" -> evaluate(request, asked);
+            case AWAIT_VALUE -> awaitValue(request, asked.text("expression").orElse(""));
             case "continue" -> goOn(request, Optional.empty(), Message.empty().with("allThreadsContinued", true));
             case "next" -> goOn(request, Optional.of(Step.OVER), Message.empty());
             case "stepIn" -> goOn(request, Optional.of(Step.INTO), Message.empty());
@@ -423,8 +427,16 @@ public final class DapSession implements Debugger.Listener, RunFollower {
         }
     }
 
+    private void awaitValue(Message request, String source) {
+        debugger.await(call -> shown.findTrueValue(call, source), answerWhenKnown(request));
+    }
+
     private void answerWhileStopped(Message request, Function<PausedRun, Message> question) {
-        debugger.ask(question, new Answer<>() {
+        debugger.ask(question, answerWhenKnown(request));
+    }
+
+    private Answer<Message> answerWhenKnown(Message request) {
+        return new Answer<>() {
             @Override
             public void gave(Message body) {
                 respond(request, body);
@@ -434,9 +446,9 @@ public final class DapSession implements Debugger.Listener, RunFollower {
             public void refused(Throwable why) {
                 refuse(request, why instanceof IllegalArgumentException || why instanceof IllegalStateException
                         ? why.getMessage()
-                        : "the script has ended");
+                        : HAS_ENDED);
             }
-        });
+        };
     }
 
     private void goOn(Message request, Optional<Step> step, Message body) {

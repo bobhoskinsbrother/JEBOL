@@ -418,6 +418,25 @@ breakpoints are set, prints to the editor, and ends when the editor goes, so not
 left running if the LLM's program is killed. What the app prints and where it stops
 arrive in one order, which two streams could not promise.</p>
 
+<p><strong>The app is seen and used from inside.</strong> <code>see_app</code>, <code>use_app</code> and
+<code>test_app</code> put one REBOL script into the app through the debugger. It lists the
+window's faces, paints the window to a picture, and gives the GUI the events a mouse
+and keys give. So a window, a page, a phone and a simulator are used by the same code,
+nothing else on the user's screen is seen, and no browser driver is needed. What this
+does not test is the way from a real finger or mouse to those events, which JEBOL's own
+tests do.</p>
+
+<p><strong>The steps are done as the app goes on, and not in the debugger's call.</strong> A button may
+open a window that waits for an answer, or stop at a breakpoint. So the steps are kept
+in the app and one is taken each time it is about to wait, and the server is told when
+they are done with <code>awaitValue</code>, a request of JEBOL's own. No step waits for a time:
+<code>expect</code> waits until its code is true.</p>
+
+<p><strong>A test is a REBOL script in the app's <code>tests</code> folder,</strong> taking the same steps, which
+the command line runs as well as an LLM. It uses the app that is open. The app starts
+afresh for each file, so that one file cannot break another, and not for each test,
+because on a page or a phone a start is most of the time a test takes.</p>
+
 <p>Rejected: DebugMCP, which needs Node.js and a file in each project; JetBrains' server
 alone, which lists no words for JEBOL and waits for a click in IntelliJ. Neither can
 start an app, look up a word or say what a save did.</p>

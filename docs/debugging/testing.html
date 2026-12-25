@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing an app · JEBOL</title>
+<link rel="stylesheet" href="../assets/material.css">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Testing an app</h1>
+
+<p>Tests for an app are REBOL scripts in a folder named <code>tests</code>, beside its <code>app.reb</code>. They use the app the way a person does: they click its buttons, type in its fields, and look at what its windows show. <code>jebol-devtools.jar</code> runs them in the app itself, on this computer, on a page, on an Android phone or in the iOS simulator.</p>
+
+<p><code>new</code> writes a first one. This is <code>tests/first.reb</code>:</p>
+
+<pre class="language-rebol">Rebol [title: "The app's first test"]
+
+test "it says hello by name" [
+    fill entry "Ada"
+    click "Say hello"
+    expect [sees "Hello, Ada"]
+    click "Ok"
+    expect [not sees "Hello, Ada"]
+]</pre>
+
+<p>From the app's folder:</p>
+
+<pre class="language-bash">java -jar jebol-devtools.jar test</pre>
+
+<p>A test that fails is shown with its line, what went wrong, and what was in the windows at that moment:</p>
+
+<pre>0 passed, 1 failed, in 2.2 s
+
+FAILED tests/first.reb "it says hello by name", 1.0 s
+  line 5: click "Say goodbye"
+  there is no "Say goodbye" in a window of the app
+Window 1, "Hello", 248x216:
+  title "Hello"  24x24 200x28
+  text "Your name:"  24x60 200x20
+  field entry "Ada", which has the keys  24x88 200x56
+  button "Say hello"  24x152 200x40</pre>
+
+<p>The command returns 0 when every test passed, and 1 when one did not.</p>
+
+<h2 id="running">Choosing what to run</h2>
+
+<table>
+<tbody>
+<tr><td><code>--web</code></td><td>on a page. It shows the address, and the tests run once you open it</td></tr>
+<tr><td><code>--android</code></td><td>on an attached phone or an open emulator</td></tr>
+<tr><td><code>--ios</code></td><td>in an open iOS simulator, on a Mac</td></tr>
+<tr><td><code>--device name</code></td><td>which phone or simulator, when there are more than one</td></tr>
+<tr><td><code>--file first</code></td><td>only the tests of <code>tests/first.reb</code></td></tr>
+<tr><td><code>--name "it says hello by name"</code></td><td>only that test</td></tr>
+</tbody>
+</table>
+
+<p>The app starts afresh for each file. The tests of one file run in order in the same app, so a test starts where the one before it ended. Two tests in a file cannot have the same name.</p>
+
+<h2 id="steps">The steps</h2>
+
+<table>
+<tr><th>Step</th><th>What it does</th></tr>
+<tr><td><code>click "Add"</code></td><td>presses the mouse on it and lets go</td></tr>
+<tr><td><code>fill entry "Ada"</code></td><td>clicks a field and types in place of what it has</td></tr>
+<tr><td><code>type "Ada"</code></td><td>types where the keys go now</td></tr>
+<tr><td><code>press 'enter</code></td><td>presses one key: a character such as <code>#"a"</code>, or <code>enter</code>, <code>tab</code>, <code>backspace</code>, <code>escape</code>, <code>left</code>, <code>f1</code> and so on</td></tr>
+<tr><td><code>drag volume 200x40</code></td><td>presses on the first, moves to the second and lets go there</td></tr>
+<tr><td><code>expect [notes = ["Ada"]]</code></td><td>waits until the code is true, and fails if it is not true within 3 seconds</td></tr>
+<tr><td><code>expect/within [sees "Done"] 20</code></td><td>the same, for up to 20 seconds</td></tr>
+</table>
+
+<p>What a step acts on is one of these:</p>
+
+<ul>
+<li>the name the layout gives it: <code>click add</code>, for <code>add: button "Add"</code></li>
+<li>its words, or the row of a list: <code>click "Say hello"</code></li>
+<li>a place in the front window: <code>click 40x20</code></li>
+</ul>
+
+<p>A click waits up to a second for what it names to appear.</p>
+
+<p>The code in <code>expect</code> runs in the app, so it can use the app's own words. It can also use these:</p>
+
+<table>
+<tbody>
+<tr><td><code>sees "Hello"</code></td><td>true if a window shows these words, or words with these in them</td></tr>
+<tr><td><code>value-of entry</code></td><td>what a field, check or slider holds</td></tr>
+<tr><td><code>face entry</code></td><td>the face itself</td></tr>
+</tbody>
+</table>
+
+<p>Any other REBOL code can stand between the steps. It runs in its turn, after the steps above it are done.</p>
+
+<h2 id="packages">They stay with you</h2>
+
+<p>The folder <code>tests</code> is not put in <a href="../apps/packaging.html">the app's packages</a>, and saving a file in it does not start the app again. An <a href="llm.html">LLM</a> can run the same tests in the app you are looking at.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../assets/guide-menu.js"></script>
+<script src="../assets/pages.js"></script>
+</body>
+</html>
