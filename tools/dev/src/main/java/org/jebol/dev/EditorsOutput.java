@@ -4,22 +4,29 @@ import org.jebol.debug.dap.PrintedText;
 import org.jebol.debug.dap.RunFollower;
 
 import java.io.PrintStream;
-import java.util.Optional;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 final class EditorsOutput {
 
     private final PrintStream stream = PrintedText.showTo(this::show);
-    private volatile Optional<RunFollower> reader = Optional.empty();
+    private final List<RunFollower> readers = new CopyOnWriteArrayList<>();
 
     PrintStream stream() {
         return stream;
     }
 
     void showTo(RunFollower follower) {
-        reader = Optional.of(follower);
+        if (!readers.contains(follower)) {
+            readers.add(follower);
+        }
+    }
+
+    void stopShowingTo(RunFollower follower) {
+        readers.remove(follower);
     }
 
     private void show(String text) {
-        reader.ifPresent(told -> told.appPrinted(text));
+        readers.forEach(told -> told.appPrinted(text));
     }
 }

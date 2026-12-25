@@ -1,13 +1,13 @@
 package org.jebol.dev;
 
-import org.jebol.debug.dap.OneEditorAtATime;
+import org.jebol.debug.dap.ConnectedEditors;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Socket;
 
-record SocketLine(Socket socket) implements OneEditorAtATime.Line {
+record SocketLine(Socket socket) implements ConnectedEditors.Line {
 
     @Override
     public InputStream arriving() throws IOException {

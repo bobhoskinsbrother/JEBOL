@@ -13,7 +13,7 @@ import org.jebol.application.ScriptOutcome;
 import org.jebol.debug.Debugger;
 import org.jebol.debug.FilesOfAppElsewhere;
 import org.jebol.debug.dap.EditorOnComputer;
-import org.jebol.debug.dap.OneEditorAtATime;
+import org.jebol.debug.dap.ConnectedEditors;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -126,7 +126,7 @@ public final class DebuggerOnPhone implements AppDebugger {
         }
     }
 
-    private static final class SocketLine implements OneEditorAtATime.Line {
+    private static final class SocketLine implements ConnectedEditors.Line {
 
         private final LocalSocket socket;
 

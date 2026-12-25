@@ -27,6 +27,7 @@ class ADevSessionReloadsItsAppTest {
     private final BlockingQueue<StandInRun> started = new LinkedBlockingQueue<>();
     private final BlockingQueue<String> said = new LinkedBlockingQueue<>();
     private final BlockingQueue<String> followed = new LinkedBlockingQueue<>();
+    private final RunFollower follower = new NotingFollower(followed);
     private final Map<String, String> problems = new ConcurrentHashMap<>();
     private Optional<String> refusal = Optional.empty();
     private DevSession session;
@@ -216,24 +217,26 @@ class ADevSessionReloadsItsAppTest {
         assertThat(started).isEmpty();
     }
 
+    private record NotingFollower(BlockingQueue<String> noted) implements RunFollower {
+
+        @Override
+        public void began(int run) {
+            noted.add("began " + run);
+        }
+
+        @Override
+        public void ended(int run, String how) {
+            noted.add("ended " + run + ": " + how);
+        }
+
+        @Override
+        public void appPrinted(String text) {
+            noted.add("printed " + text);
+        }
+    }
+
     private RunningCopy describeRun() {
-        return session.describeRun(new RunFollower() {
-
-            @Override
-            public void began(int run) {
-                followed.add("began " + run);
-            }
-
-            @Override
-            public void ended(int run, String how) {
-                followed.add("ended " + run + ": " + how);
-            }
-
-            @Override
-            public void appPrinted(String text) {
-                followed.add("printed " + text);
-            }
-        });
+        return session.describeRun(follower);
     }
 
     @Test
@@ -251,6 +254,25 @@ class ADevSessionReloadsItsAppTest {
         assertThat(describeRun())
                 .isEqualTo(new RunningCopy(2, Optional.of("The app quit with status 3."), List.of(), true));
         assertThat(followed).isEmpty();
+    }
+
+    @Test
+    @DisplayName("each who follows the runs is told, until it leaves")
+    void severalFollow() throws Exception {
+        BlockingQueue<String> notedByAnother = new LinkedBlockingQueue<>();
+        RunFollower another = new NotingFollower(notedByAnother);
+        started.take();
+        describeRun();
+        session.describeRun(another);
+
+        session.filesChanged(List.of("main.reb"));
+        assertThat(followed.take()).isEqualTo("began 2");
+        assertThat(notedByAnother.take()).isEqualTo("began 2");
+        session.forgetFollower(another);
+        started.take().endWith(Ending.QUIT, 3, false);
+
+        assertThat(followed.take()).isEqualTo("ended 2: The app quit with status 3.");
+        assertThat(notedByAnother).isEmpty();
     }
 
     @Test

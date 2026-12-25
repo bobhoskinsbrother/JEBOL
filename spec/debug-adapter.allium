@@ -275,11 +275,25 @@ rule AnAppRunWithItsEditorBeginsWhenItIsReady {
     ensures: AppBegun(session)
 }
 
+-- Where several are connected to it, the app goes on until the last has left, or until
+-- one of them asks for it to be ended.
 rule AnAppRunWithItsEditorEndsWithIt {
     when: SessionLeft(session, asks_to_end)
     requires: runs_with_its_editor(session)
+    requires: asks_to_end or not is_another_connected(session)
 
     ensures: AppEnded(session)
+}
+
+-- An app elsewhere that loses the dev tools here has lost every session with them, and
+-- goes on.
+rule AnAppThatLosesTheDevToolsGoesOn {
+    when: DevToolsLost(session)
+    requires: session.transport = port
+
+    ensures:
+        session.status = ended
+        debug/DebuggerLetGo(session.run)
 }
 
 ------------------------------------------------------------
@@ -393,13 +407,13 @@ rule TheEditorThatStartsJebolHasItsStreams {
 }
 
 -- Whoever connects can run code as the person who started JEBOL. The port is off
--- unless asked for, and only this machine can reach it. One editor is served at a
--- time, and another is turned away.
-rule ThePortIsForOneEditorOnThisMachine {
-    when: ConnectionMade(origin, is_another_connected)
+-- unless asked for, and only this machine can reach it. Any number can be connected,
+-- each with a session of its own on the one debugger.
+rule ThePortIsForThisMachine {
+    when: ConnectionMade(origin)
 
     ensures:
-        if origin = this_machine and not is_another_connected:
+        if origin = this_machine:
             Session.created(transport: port, status: connected, is_evaluating: false)
         else:
             ConnectionRefused(origin)
@@ -409,9 +423,9 @@ rule ThePortIsForOneEditorOnThisMachine {
 -- the USB cable to the app. Only a debug build has a debugger in it, and it listens
 -- only when it was started from here with a port asked for. What it listens on has no
 -- address on any network, and another app on the phone that connects to it is turned
--- away. The dev tools here hold the one connection there is, for whichever editor
--- comes, and make it again when the phone was lost, so a new one takes the place of
--- the last.
+-- away. The dev tools here hold the one connection there is, for every editor that is
+-- connected, and make it again when the phone was lost, so a new one takes the place
+-- of the last. Each message on it says whose session it belongs to.
 rule AnotherAppOnThePhoneIsNotAnEditor {
     when: ConnectionMadeOnPhone(user_of_other_end)
 
@@ -463,7 +477,7 @@ surface TheEditor {
         SessionLeft(session, asks_to_end)
         QuestionAskedOfRun(session)
         StartedByEditor()
-        ConnectionMade(origin, is_another_connected)
+        ConnectionMade(origin)
         ConnectionMadeOnPhone(user_of_other_end)
         MessageReceived(session, message)
 
@@ -482,6 +496,7 @@ surface TheDebuggedApp {
         RunBeganOrEnded(run)
         ScriptWaits(run, is_endless)
         AppStartedOnPhone(session)
+        DevToolsLost(session)
         ValueShown(session, item)
         PlaceShown(session, file)
 }
