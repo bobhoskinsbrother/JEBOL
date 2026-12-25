@@ -5,7 +5,7 @@ plugins {
 }
 
 val jebolWork = file(providers.gradleProperty("jebol.work").orNull
-    ?: error("this project is built by the jebol plugin's packageAndroid task, which says where its app is"))
+    ?: error("this project is built by jebol-devtools, which says where its app is"))
 val jebol = Properties().apply { jebolWork.resolve("jebol.properties").reader().use { load(it) } }
 val ownKey = jebol.getProperty("storeFile") != null
 

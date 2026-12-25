@@ -7,10 +7,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-public abstract class PackageLinuxService extends PackageDeb {
+public final class PackageLinuxService extends PackageDeb {
 
     private static final String SERVICE_SUFFIX = "-service";
     private static final List<String> DESKTOP_MENU_SCRIPTS = List.of("postinst", "prerm");
+
+    PackageLinuxService(Workshop workshop) {
+        super(workshop);
+    }
 
     @Override
     protected String workFolderName() {

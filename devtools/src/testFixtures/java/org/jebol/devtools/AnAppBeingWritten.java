@@ -16,27 +16,31 @@ import java.util.stream.Stream;
 
 public final class AnAppBeingWritten implements AutoCloseable {
 
-    private static final String THE_END_OF_THE_BUILD = "(the build ended)";
+    private static final String THE_END_OF_THE_COMMAND = "(the command ended)";
     private static final String JAVA = Path.of(System.getProperty("java.home"), "bin", "java").toString();
     private static final Path GRADLES_CLIENT = Path.of("gradle", "wrapper", "gradle-wrapper.jar").toAbsolutePath();
     private static final Duration PATIENCE = Duration.ofMinutes(2);
 
     private final Path scratch;
     private final Path directory;
+    private final List<String> running;
     private final BlockingQueue<String> said = new LinkedBlockingQueue<>();
-    private Process build;
+    private Process command;
 
-    private AnAppBeingWritten(Path scratch, Path directory) {
+    private AnAppBeingWritten(Path scratch, Path directory, List<String> running) {
         this.scratch = scratch;
         this.directory = directory;
+        this.running = running;
     }
 
-    public static AnAppBeingWritten in(Path scratch, Path directory) {
-        return new AnAppBeingWritten(scratch, directory);
+    public static AnAppBeingWritten withTheJar(Path scratch, Path directory, TheDevtoolsJar devtools) {
+        return new AnAppBeingWritten(scratch, directory, devtools.commandFor("run"));
     }
 
     public static AnAppBeingWritten fromTheExampleIn(Path scratch) {
-        return new AnAppBeingWritten(scratch, TheExampleApp.copiedInto(scratch).directory());
+        Path directory = TheExampleApp.copiedInto(scratch).directory();
+        return new AnAppBeingWritten(scratch, directory, List.of(JAVA, "-jar", GRADLES_CLIENT.toString(),
+                "-p", directory.toString(), "--no-daemon", "--console=plain", "runApp"));
     }
 
     public Path directory() {
@@ -50,13 +54,12 @@ public final class AnAppBeingWritten implements AutoCloseable {
     }
 
     public void run(String... options) throws IOException {
-        List<String> command = new ArrayList<>(List.of(JAVA, "-jar", GRADLES_CLIENT.toString(),
-                "-p", directory.toString(), "--no-daemon", "--console=plain", "runApp"));
-        command.addAll(List.of(options));
-        build = new ProcessBuilder(command).redirectErrorStream(true).start();
+        List<String> words = new ArrayList<>(running);
+        words.addAll(List.of(options));
+        command = new ProcessBuilder(words).directory(directory.toFile()).redirectErrorStream(true).start();
         Thread.ofPlatform().daemon().start(() -> {
-            build.inputReader(StandardCharsets.UTF_8).lines().forEach(said::add);
-            said.add(THE_END_OF_THE_BUILD);
+            command.inputReader(StandardCharsets.UTF_8).lines().forEach(said::add);
+            said.add(THE_END_OF_THE_COMMAND);
         });
     }
 
@@ -71,8 +74,8 @@ public final class AnAppBeingWritten implements AutoCloseable {
             if (wanted.test(line)) {
                 return line;
             }
-            if (line.equals(THE_END_OF_THE_BUILD)) {
-                throw new AssertionError("the build ended after it said " + before);
+            if (line.equals(THE_END_OF_THE_COMMAND)) {
+                throw new AssertionError("the command ended after it said " + before);
             }
         }
     }
@@ -85,17 +88,30 @@ public final class AnAppBeingWritten implements AutoCloseable {
         return line;
     }
 
+    private List<ProcessHandle> listStarted() {
+        return Stream.concat(Stream.of(command.toHandle()), command.descendants()).toList();
+    }
+
     public void stopAndSeeThatNothingIsLeft() {
-        List<ProcessHandle> started = Stream.concat(Stream.of(build.toHandle()), build.descendants()).toList();
-        build.destroy();
+        List<ProcessHandle> started = listStarted();
+        command.destroy();
         started.forEach(each -> each.onExit().join());
+    }
+
+    public List<String> readTheRest() throws InterruptedException {
+        List<String> rest = new ArrayList<>();
+        for (String line = nextLine(rest); !line.equals(THE_END_OF_THE_COMMAND); line = nextLine(rest)) {
+            rest.add(line);
+        }
+        return rest;
     }
 
     @Override
     public void close() {
-        if (build != null) {
-            build.descendants().forEach(ProcessHandle::destroyForcibly);
-            build.destroyForcibly();
+        if (command != null) {
+            List<ProcessHandle> started = listStarted();
+            started.forEach(ProcessHandle::destroyForcibly);
+            started.forEach(each -> each.onExit().join());
         }
     }
 }

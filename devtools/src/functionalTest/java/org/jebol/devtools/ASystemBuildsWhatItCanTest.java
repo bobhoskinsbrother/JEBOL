@@ -24,7 +24,7 @@ class ASystemBuildsWhatItCanTest {
     void packageMacRefusesOnLinux() {
         BuildResult failed = AnAppBuild.of(ATestApp.smallestIn(directory)).fail("packageMac");
 
-        assertThat(failed.getOutput()).contains("packageMac builds only on macOS, and this is Linux");
+        assertThat(failed.getOutput()).contains("a package for macOS is made only on macOS, and this is Linux");
     }
 
     @Test
@@ -33,7 +33,7 @@ class ASystemBuildsWhatItCanTest {
     void packageWindowsRefusesOnLinux() {
         BuildResult failed = AnAppBuild.of(ATestApp.smallestIn(directory)).fail("packageWindows");
 
-        assertThat(failed.getOutput()).contains("packageWindows builds only on Windows, and this is Linux");
+        assertThat(failed.getOutput()).contains("a package for Windows is made only on Windows, and this is Linux");
     }
 
     @Test
@@ -42,7 +42,7 @@ class ASystemBuildsWhatItCanTest {
     void packageIosRefusesOnLinux() {
         BuildResult failed = AnAppBuild.of(ATestApp.smallestIn(directory)).fail("packageIos");
 
-        assertThat(failed.getOutput()).contains("packageIos builds only on macOS, and this is Linux");
+        assertThat(failed.getOutput()).contains("a package for iOS is made only on macOS, and this is Linux");
     }
 
     @Test
@@ -66,7 +66,7 @@ class ASystemBuildsWhatItCanTest {
     void packageDebRefusesOnAMac() {
         BuildResult failed = AnAppBuild.of(ATestApp.smallestIn(directory)).fail("packageDeb");
 
-        assertThat(failed.getOutput()).contains("packageDeb builds only on Linux, and this is macOS");
+        assertThat(failed.getOutput()).contains("a package for Linux is made only on Linux, and this is macOS");
     }
 
     @Test
@@ -75,7 +75,7 @@ class ASystemBuildsWhatItCanTest {
     void packageWindowsRefusesOnAMac() {
         BuildResult failed = AnAppBuild.of(ATestApp.smallestIn(directory)).fail("packageWindows");
 
-        assertThat(failed.getOutput()).contains("packageWindows builds only on Windows, and this is macOS");
+        assertThat(failed.getOutput()).contains("a package for Windows is made only on Windows, and this is macOS");
     }
 
     @Test

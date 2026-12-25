@@ -3,6 +3,7 @@ package org.jebol.devtools;
 import org.jebol.adapter.web.AnOperatorAtThePage;
 import org.jebol.adapter.web.PageBrowsers;
 import org.jebol.adapter.web.TheSuitesPageBrowsers;
+import org.jebol.testing.RunsOn;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +19,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jebol.testing.TestTarget.DESKTOP_LINUX;
+import static org.jebol.testing.TestTarget.DESKTOP_MAC;
 
 @ExtendWith(TheSuitesPageBrowsers.class)
 @Timeout(180)
@@ -36,6 +39,8 @@ class ANewAppRunsAsItIsWrittenEndToEndTest {
     private static final int LEAST_OF_A_BUTTON = 500;
 
     private final PageBrowsers browsers;
+    private TheDevtoolsJar devtools;
+    private Path folder;
     private AnAppBeingWritten app;
 
     @TempDir
@@ -46,8 +51,11 @@ class ANewAppRunsAsItIsWrittenEndToEndTest {
     }
 
     @BeforeEach
-    void findNewApp() {
-        app = AnAppBeingWritten.in(scratch, Path.of(System.getProperty("jebol.newApp")));
+    void writeApp() throws Exception {
+        devtools = TheDevtoolsJar.aloneIn(scratch.resolve("downloads"));
+        assertThat(devtools.run(scratch, "new", "my-notes", "--desktop", "--web")).contains("Wrote My Notes in");
+        folder = scratch.resolve("my-notes");
+        app = AnAppBeingWritten.withTheJar(scratch, folder, devtools);
     }
 
     @AfterEach
@@ -56,14 +64,8 @@ class ANewAppRunsAsItIsWrittenEndToEndTest {
     }
 
     @Test
-    @DisplayName("the app newApp wrote for the web and Android has those projects alone, and shows its window with runApp --web")
+    @DisplayName("with the jar alone, a new app shows its window in the browser and starts again on a save")
     void showsItsWindow() throws Exception {
-        assertThat(app.directory().resolve("web")).isDirectory();
-        assertThat(app.directory().resolve("android")).isDirectory();
-        assertThat(app.directory().resolve("ios")).doesNotExist();
-        assertThat(Files.readAllLines(app.directory().resolve("gradle.properties")))
-                .containsExactly("jebol.skip=ios,linux,macos,windows");
-
         app.run("--web");
 
         try (AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome",
@@ -74,8 +76,45 @@ class ANewAppRunsAsItIsWrittenEndToEndTest {
                             >= LEAST_OF_A_BUTTON);
             assertThat(operator.browser().getTitle()).isEqualTo("My Notes");
             assertThat(operator.readErrorOutput()).isEmpty();
-        }
 
+            app.save("main.reb", """
+                    Rebol [title: "My Notes"]
+                    print "changed"
+                    """);
+            operator.waitUntilOutputContains("changed");
+        }
+    }
+
+    @Test
+    @RunsOn(value = {DESKTOP_LINUX, DESKTOP_MAC}, because = "Windows ends a stopped program without asking it, so it cannot stop the app it started; Ctrl-C reaches both there")
+    @DisplayName("with the jar alone, an app runs here with a screen, and stopping the command ends it")
+    void runsHere() throws Exception {
+        app.save("main.reb", """
+                Rebol [title: "My Notes"]
+                print ["measured" pair? size-text make gob! [text: "Notes"]]
+                """);
+
+        app.run();
+
+        app.waitForLine("measured true");
         app.stopAndSeeThatNothingIsLeft();
+        assertThat(app.readTheRest()).noneMatch(line -> line.contains("status"));
+    }
+
+    @Test
+    @DisplayName("with the jar alone, package makes the site and this machine's desktop package, and says what it left out")
+    void packagesWhatThisMachineCan() throws Exception {
+        String said = devtools.run(folder, "package");
+
+        assertThat(folder.resolve("build/jebol/web/site/index.html")).isRegularFile();
+        Path packages = folder.resolve("build/jebol").resolve(Platform.runningHere().folder()).resolve("package");
+        try (var made = Files.list(packages)) {
+            assertThat(made).isNotEmpty().allSatisfy(each -> assertThat(said).contains("made " + each));
+        }
+        for (Platform other : new Platform[]{Platform.LINUX, Platform.MACOS, Platform.WINDOWS}) {
+            if (other != Platform.runningHere()) {
+                assertThat(said).contains("left out: a package for " + other.named() + " is made only on");
+            }
+        }
     }
 }

@@ -23,4 +23,11 @@ class WhatSaysHowToPackageIsNotTheAppsTest {
     void leavesOutWhatTheToolsRead(String name) {
         assertThat(PackagedApp.carries(name)).isFalse();
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"jebol-devtools.jar", "jebol-devtools-3.22.5.jar"})
+    @DisplayName("nor are the build tools themselves, where someone keeps them in the app's folder")
+    void leavesOutTheTools(String name) {
+        assertThat(PackagedApp.carries(name)).isFalse();
+    }
 }

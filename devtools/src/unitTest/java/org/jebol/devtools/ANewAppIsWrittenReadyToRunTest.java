@@ -21,7 +21,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ANewAppIsWrittenReadyToRunTest {
 
-    private static final Path JEBOL = Path.of("").toAbsolutePath();
     private static final Set<Platform> EVERY_PLATFORM = EnumSet.allOf(Platform.class);
 
     @TempDir
@@ -47,7 +46,7 @@ class ANewAppIsWrittenReadyToRunTest {
     @Test
     @DisplayName("an app told only its folder takes its title and id from the folder's name, and its app.reb is right")
     void takesItsNamesFromTheFolder() {
-        namedByFolder(EVERY_PLATFORM).writeUsing(JEBOL);
+        namedByFolder(EVERY_PLATFORM).write();
 
         AppDeclaration declared = declarationIn(folder);
         assertThat(declared.title()).isEqualTo("My Notes");
@@ -70,7 +69,7 @@ class ANewAppIsWrittenReadyToRunTest {
     void anyFolderNameWillDo(String name, String title, String identity) {
         folder = scratch.resolve(name);
 
-        namedByFolder(EVERY_PLATFORM).writeUsing(JEBOL);
+        namedByFolder(EVERY_PLATFORM).write();
 
         assertThat(declarationIn(folder).title()).isEqualTo(title);
         assertThat(declarationIn(folder).identity()).isEqualTo(identity);
@@ -82,54 +81,33 @@ class ANewAppIsWrittenReadyToRunTest {
         String title = """
                 Ada's "Notes" {^} \u00e9""";
 
-        NewApp.in(folder, Optional.of(title), Optional.of("org.ada.notes"), EVERY_PLATFORM).writeUsing(JEBOL);
+        NewApp.in(folder, Optional.of(title), Optional.of("org.ada.notes"), EVERY_PLATFORM).write();
 
         assertThat(declarationIn(folder).title()).isEqualTo(title);
         assertThat(declarationIn(folder).identity()).isEqualTo("org.ada.notes");
     }
 
     @Test
-    @DisplayName("it has Gradle's wrapper, a build that finds JEBOL's build tools, and keeps signing keys and builds out of git")
-    void hasABuildOfItsOwn() throws IOException {
-        namedByFolder(EVERY_PLATFORM).writeUsing(JEBOL);
+    @DisplayName("it is the scripts, the icon and the platforms' folders alone, with builds and signing keys kept out of git")
+    void needsNoBuildOfItsOwn() throws IOException {
+        namedByFolder(EnumSet.of(Platform.LINUX, Platform.ANDROID)).write();
 
-        assertThat(folder.resolve("gradlew")).hasSameBinaryContentAs(JEBOL.resolve("gradlew"));
-        assertThat(folder.resolve("gradlew.bat")).hasSameBinaryContentAs(JEBOL.resolve("gradlew.bat"));
-        assertThat(folder.resolve("gradle/wrapper/gradle-wrapper.jar")).isRegularFile();
-        assertThat(folder.resolve("gradle/wrapper/gradle-wrapper.properties")).isRegularFile();
-        assertThat(Files.readString(folder.resolve("settings.gradle.kts")))
-                .contains(JEBOL.resolve("build/devtools-repo").toUri().toString())
-                .contains("""
-                        rootProject.name = "my-notes"
-                        """);
-        assertThat(Files.readString(folder.resolve("build.gradle.kts"))).contains("org.jebol.devtools");
-        assertThat(Files.readAllLines(folder.resolve(".gitignore")))
-                .contains("/build/", "/.gradle/", "android-signing.properties", "ios-signing.properties", "*.jks");
-    }
-
-    @Test
-    @DisplayName("with every platform wanted each has its project and none is skipped")
-    void everyPlatformHasItsProject() {
-        namedByFolder(EVERY_PLATFORM).writeUsing(JEBOL);
-
-        for (Platform platform : Platform.values()) {
-            assertThat(folder.resolve(platform.folder())).isDirectory();
+        try (Stream<Path> inside = Files.list(folder)) {
+            assertThat(inside.map(each -> each.getFileName().toString())).containsExactlyInAnyOrder(
+                    "app.reb", "main.reb", "icon.png", ".gitignore", "linux", "android");
         }
-        assertThat(folder.resolve("gradle.properties")).doesNotExist();
+        assertThat(Files.readAllLines(folder.resolve(".gitignore"))).contains("/build/", "/android/build/",
+                "android-signing.properties", "ios-signing.properties", "*.jks", ".env");
     }
 
     @ParameterizedTest
     @EnumSource(Platform.class)
-    @DisplayName("with one platform wanted that one has a project, and packageAll is told to skip each other")
-    void onePlatformAlone(Platform wanted) throws IOException {
-        namedByFolder(EnumSet.of(wanted)).writeUsing(JEBOL);
+    @DisplayName("each platform wanted has its project, and no other has")
+    void onePlatformAlone(Platform wanted) {
+        namedByFolder(EnumSet.of(wanted)).write();
 
-        String skipped = Files.readAllLines(folder.resolve("gradle.properties")).getFirst();
-        assertThat(skipped).startsWith("jebol.skip=");
-        Set<String> names = Set.of(skipped.substring("jebol.skip=".length()).split(","));
         for (Platform platform : Platform.values()) {
-            assertThat(Files.exists(folder.resolve(platform.folder()))).isEqualTo(platform == wanted);
-            assertThat(names.contains(platform.folder())).isEqualTo(platform != wanted);
+            assertThat(Files.isDirectory(folder.resolve(platform.folder()))).isEqualTo(platform == wanted);
         }
     }
 
@@ -139,8 +117,8 @@ class ANewAppIsWrittenReadyToRunTest {
         Files.createDirectories(folder);
         Files.writeString(folder.resolve("main.reb"), "mine");
 
-        assertThatThrownBy(() -> namedByFolder(EVERY_PLATFORM).writeUsing(JEBOL))
-                .isInstanceOf(NewApp.Refused.class)
+        assertThatThrownBy(() -> namedByFolder(EVERY_PLATFORM).write())
+                .isInstanceOf(PackagingRefused.class)
                 .hasMessageContaining(folder.toString())
                 .hasMessageContaining("not empty");
 
@@ -155,7 +133,7 @@ class ANewAppIsWrittenReadyToRunTest {
     void usesAnEmptyFolder() throws IOException {
         Files.createDirectories(folder);
 
-        namedByFolder(EVERY_PLATFORM).writeUsing(JEBOL);
+        namedByFolder(EVERY_PLATFORM).write();
 
         assertThat(declarationIn(folder).title()).isEqualTo("My Notes");
     }
@@ -165,8 +143,8 @@ class ANewAppIsWrittenReadyToRunTest {
     void refusesAWrongId() {
         NewApp wrong = NewApp.in(folder, Optional.empty(), Optional.of("notes"), EVERY_PLATFORM);
 
-        assertThatThrownBy(() -> wrong.writeUsing(JEBOL))
-                .isInstanceOf(NewApp.Refused.class)
+        assertThatThrownBy(wrong::write)
+                .isInstanceOf(PackagingRefused.class)
                 .hasMessageContaining("id: expected a word of two or more dotted parts, like com.example.notes");
 
         assertThat(folder).doesNotExist();
@@ -177,7 +155,7 @@ class ANewAppIsWrittenReadyToRunTest {
     void refusesAnIdWithMoreInIt() {
         NewApp wrong = NewApp.in(folder, Optional.empty(), Optional.of("com.example.a uses: [camera {x}]"), EVERY_PLATFORM);
 
-        assertThatThrownBy(() -> wrong.writeUsing(JEBOL)).isInstanceOf(NewApp.Refused.class);
+        assertThatThrownBy(wrong::write).isInstanceOf(PackagingRefused.class);
 
         assertThat(folder).doesNotExist();
     }

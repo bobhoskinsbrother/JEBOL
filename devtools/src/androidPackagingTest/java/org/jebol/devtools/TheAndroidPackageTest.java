@@ -124,6 +124,19 @@ class TheAndroidPackageTest {
     }
 
     @Test
+    @DisplayName("jebol-devtools.jar alone writes an app and packages it, with no Gradle of the app's own")
+    void theJarAlonePackages(@TempDir Path directory) throws Exception {
+        TheDevtoolsJar devtools = TheDevtoolsJar.aloneIn(directory.resolve("downloads"));
+        devtools.run(directory, "new", "my-notes", "--android");
+
+        String said = devtools.run(directory.resolve("my-notes"), "package");
+
+        Path apk = directory.resolve("my-notes/build/jebol/android/package/com.example.mynotes-1.0.0-debug.apk");
+        assertThat(said).contains("made " + apk);
+        assertThat(run("unzip", "-l", apk.toString())).contains("jebol-app/main.reb");
+    }
+
+    @Test
     @DisplayName("a release build with no key of the developer's own refuses, giving the keytool command")
     void aReleaseWithNoKeyRefuses(@TempDir Path directory) {
         BuildResult refused = AnAppBuild.of(ATestApp.smallestIn(directory)).fail("packageAndroid", "-Pjebol.release=true");

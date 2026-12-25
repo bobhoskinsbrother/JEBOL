@@ -13,11 +13,11 @@
 
 <h1>Starting an app</h1>
 
-<p><code>newApp</code> writes an app that already runs, in a folder of its own. Run it in JEBOL's source folder and say which platforms the app is for:</p>
+<p>One jar writes an app, runs it and packages it: <code>jebol-devtools</code>, in the <code>lib</code> folder of JEBOL's zip. It needs a JDK, version 25 or later, and nothing else of JEBOL's. Copy it anywhere. Here it is called <code>jebol-devtools.jar</code>.</p>
 
-<pre class="language-bash">./gradlew newApp --folder ../my-app --desktop --android</pre>
+<pre class="language-bash">java -jar jebol-devtools.jar new my-app --desktop --android</pre>
 
-<p>The folder has to be new or empty. A relative one starts from JEBOL's folder.</p>
+<p>This writes an app that already runs, in a new or empty folder, for the platforms you name:</p>
 
 <table>
 <tbody>
@@ -33,14 +33,13 @@
 
 <p>With no platform named, the app is for all of them.</p>
 
-<h2 id="running">Running it</h2>
+<h2 id="running">Running and packaging it</h2>
 
-<pre class="language-bash">cd ../my-app
-./gradlew runApp             # in a window
-./gradlew runApp --android   # on a phone or an emulator
-./gradlew packageAll         # every package this machine can make</pre>
+<pre class="language-bash">java -jar jebol-devtools.jar run my-app             # in a window
+java -jar jebol-devtools.jar run --android my-app   # on a phone or an emulator
+java -jar jebol-devtools.jar package my-app         # every package this machine can make</pre>
 
-<p>Each <code>runApp</code> <a href="reloading.html">starts the app again when you save one of its files</a>.</p>
+<p>Leave the folder out when you are in it. <code>run</code> <a href="reloading.html">starts the app again when you save one of its files</a>, and <a href="packaging.html">the packages</a> go in <code>build/jebol/</code>.</p>
 
 <h2 id="files">What is in the folder</h2>
 
@@ -49,15 +48,11 @@
 <tr><td><code>main.reb</code></td><td>the app: a window with a field and a button</td></tr>
 <tr><td><code>app.reb</code></td><td><a href="packaging.html#declaration">its name, id, version, icon and permissions</a></td></tr>
 <tr><td><code>icon.png</code></td><td>an icon with the first letter of its name, to replace with your own</td></tr>
-<tr><td><code>android/</code>, <code>linux/</code> and so on</td><td>a project for each platform, yours to edit</td></tr>
-<tr><td><code>gradle.properties</code></td><td><code>jebol.skip</code>, the platforms <code>packageAll</code> leaves out. Take one off the list to add it to the app</td></tr>
-<tr><td><code>gradlew</code>, <code>build.gradle.kts</code>, <code>settings.gradle.kts</code></td><td>its build, which reads the build tools from JEBOL's folder</td></tr>
+<tr><td><code>android/</code>, <code>linux/</code> and so on</td><td>a project for each platform, yours to edit. To add a platform later, name it once: <code>package --web</code></td></tr>
 </tbody>
 </table>
 
 <p>Before you give the app to anyone, set <code>id</code>, <code>publisher</code> and <code>contact</code> in <code>app.reb</code>. The id cannot change once the app is in a store.</p>
-
-<p>After you update JEBOL, run <code>./gradlew :devtools:publishDevtools</code> in its folder, and the app is built with the new version.</p>
 
 </main>
 

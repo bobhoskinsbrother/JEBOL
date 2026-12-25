@@ -31,17 +31,17 @@ java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
 
 <h2 id="run-app">With the build tools</h2>
 
-<p>An app that is built with the <a href="packaging.html">build tools</a> has a task for it, and needs no jar of its own:</p>
+<p>An app with an <a href="packaging.html"><code>app.reb</code></a> can be run by the <a href="starting.html">build tools</a>, which need no other jar:</p>
 
-<pre class="language-bash">./gradlew runApp         # in a window
-./gradlew runApp --web   # in the browser
-./gradlew runApp --android   # on a phone</pre>
+<pre class="language-bash">java -jar jebol-devtools.jar run my-app             # in a window
+java -jar jebol-devtools.jar run --web my-app       # in the browser
+java -jar jebol-devtools.jar run --android my-app   # on a phone</pre>
 
 <p>The app runs with the product and extensions its <code>app.reb</code> names. What it writes goes in <code>build/jebol/run/files</code>, not among its own files. <code>--port 4400</code>, <code>--screen=web</code> and <code>--debug-port 4711</code> do what they do above.</p>
 
 <h2 id="web">In the browser</h2>
 
-<p><code>--screen=web</code> runs the app here and only shows it on a page. To run it in the browser itself, as its website does, use <code>runApp --web</code> and open the address it prints. Without the build tools, name the site <code>packageWeb</code> made:</p>
+<p><code>--screen=web</code> runs the app here and only shows it on a page. To run it in the browser itself, as its website does, use <code>run --web</code> and open the address it prints. With <code>jebol-dev.jar</code>, name the site <code>package --web</code> made:</p>
 
 <pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --site build/jebol/web/site my-app/</pre>
 
@@ -54,14 +54,14 @@ java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
 <li>A new file in the app's folder loads the page again too.</li>
 <li>A page with unsaved work loads again without asking.</li>
 <li>Files the app wrote are kept in the browser, and are read instead of the app's own files of the same name. The browser keeps them by address, so give <code>--port</code> to have them the next time you run the command.</li>
-<li>After a change to <code>app.reb</code>, stop and run <code>runApp --web</code> again.</li>
+<li>After a change to <code>app.reb</code>, stop and use <code>run --web</code> again.</li>
 </ul>
 
 <h2 id="phone">On an Android phone</h2>
 
 <p>Turn on <a href="https://developer.android.com/studio/debug/dev-options">USB debugging</a> on the phone, plug it in, and run:</p>
 
-<pre class="language-bash">./gradlew runApp --android</pre>
+<pre class="language-bash">java -jar jebol-devtools.jar run --android my-app</pre>
 
 <p>This makes the app's debug package, installs it and opens it. An emulator works the same way. With more than one attached, name one with <code>--device</code> and the serial number <code>adb devices</code> lists.</p>
 
@@ -72,14 +72,14 @@ java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
 <li>The app comes to the front on each save, and is opened if you had closed it.</li>
 <li>Alarms and scheduled jobs that fire while the app is closed run the files it last fetched.</li>
 <li>If the phone is unplugged the app runs on. When it is plugged in again, saves made in between are fetched.</li>
-<li>After a change to <code>app.reb</code>, stop and run <code>runApp --android</code> again.</li>
+<li>After a change to <code>app.reb</code>, stop and use <code>run --android</code> again.</li>
 </ul>
 
 <p>The app stays installed when you stop. Opened from its icon, it runs the files its package was made with.</p>
 
 <p>If the app on the phone was signed with another key, Android refuses the new package. Uninstalling the app lets it in, and deletes what the app has saved.</p>
 
-<p>Without the build tools, name the debug package <code>packageAndroid</code> made. The Android SDK's <code>adb</code> has to be there: it is looked for in <code>ANDROID_HOME</code>, then where Android Studio puts it.</p>
+<p>With <code>jebol-dev.jar</code>, name the debug package <code>package --android</code> made. The Android SDK's <code>adb</code> has to be there: it is looked for in <code>ANDROID_HOME</code>, then where Android Studio puts it.</p>
 
 <pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --android notes-debug.apk my-app/</pre>
 
@@ -87,7 +87,7 @@ java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
 
 <p>On a Mac with Xcode, open a simulator, and run:</p>
 
-<pre class="language-bash">./gradlew runApp --ios</pre>
+<pre class="language-bash">java -jar jebol-devtools.jar run --ios my-app</pre>
 
 <p>This makes the app for the simulator, installs it and opens it. With more than one simulator open, name one with <code>--device</code> and its name, such as <code>"iPhone 17"</code>.</p>
 
@@ -96,14 +96,14 @@ java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar script.reb</pre>
 <li>What the app prints is shown in the terminal, and so are its errors.</li>
 <li>A script that does not load is shown in the simulator too, and the app carries on.</li>
 <li>The app comes to the front on each save, and is opened if you had closed it.</li>
-<li>After a change to <code>app.reb</code>, stop and run <code>runApp --ios</code> again.</li>
+<li>After a change to <code>app.reb</code>, stop and use <code>run --ios</code> again.</li>
 </ul>
 
 <p>The app closes when you stop, and stays installed. Opened from its icon or a notification, it runs the files it was made with.</p>
 
 <p>To debug it there, add <a href="../debugging/index.html#simulator"><code>--debug-port</code></a>.</p>
 
-<p>Without the build tools, name the app <code>packageIos</code> made:</p>
+<p>With <code>jebol-dev.jar</code>, name the app <code>package --ios</code> made:</p>
 
 <pre class="language-bash">java -jar jebol-3.22.5/lib/jebol-dev-3.22.5.jar --ios notes-debug.app my-app/</pre>
 

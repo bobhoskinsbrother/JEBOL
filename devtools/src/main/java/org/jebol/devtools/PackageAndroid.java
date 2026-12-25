@@ -1,16 +1,6 @@
 package org.jebol.devtools;
 
-import org.gradle.api.GradleException;
-import org.gradle.api.file.DirectoryProperty;
-import org.gradle.api.provider.Property;
-import org.gradle.api.tasks.Internal;
-import org.gradle.api.tasks.TaskAction;
-import org.gradle.process.ExecOperations;
-
-import javax.inject.Inject;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.Writer;
@@ -18,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -27,7 +18,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public abstract class PackageAndroid extends AppTask {
+public final class PackageAndroid implements AppPackage {
 
     private static final String RUNTIME = "runtime/android";
     private static final String OPTIONAL_PARTS = "runtime/android-optional";
@@ -36,48 +27,49 @@ public abstract class PackageAndroid extends AppTask {
     private static final char QUOTE = '"';
     private static final String BACKSLASH = "\\";
 
-    @Inject
-    protected abstract ExecOperations getExec();
+    private final Workshop workshop;
 
-    @Internal
-    public abstract DirectoryProperty getWorkDirectory();
+    PackageAndroid(Workshop workshop) {
+        this.workshop = workshop;
+    }
 
-    @Internal
-    public abstract Property<Boolean> getRelease();
-
-    @Internal
-    public abstract Property<File> getGradleHome();
-
-    @TaskAction
-    public void makePackage() {
-        AppDeclaration declaration = declarationFor(Platform.ANDROID);
+    static Optional<String> explainWhyNotHere() {
         if (!Carried.has(RUNTIME)) {
-            throw new GradleException("this jebol-devtools carries no Android runtime: it was built on a machine "
+            return Optional.of("this jebol-devtools carries no Android runtime: it was built on a machine "
                     + "with no Android SDK");
         }
-        Path sdk = AndroidSdk.find(System.getenv()).orElseThrow(() -> new GradleException(
-                "packageAndroid needs the Android SDK: set ANDROID_HOME to where it is"));
-        generate(Platform.ANDROID);
-        boolean release = getRelease().get();
-        Optional<SigningKey> key = SigningKey.read(appDirectory(), System.getenv());
+        return AndroidSdk.find(System.getenv()).isPresent() ? Optional.empty()
+                : Optional.of("a package for Android needs the Android SDK: set ANDROID_HOME to where it is");
+    }
+
+    @Override
+    public void make() {
+        AppDeclaration declaration = workshop.readDeclarationFor(Platform.ANDROID);
+        explainWhyNotHere().ifPresent(why -> {
+            throw new PackagingRefused(why);
+        });
+        Path sdk = AndroidSdk.find(System.getenv()).orElseThrow();
+        workshop.generate(Platform.ANDROID);
+        boolean release = workshop.release();
+        Optional<SigningKey> key = SigningKey.read(workshop.app(), System.getenv());
         if (release && key.isEmpty()) {
-            throw new GradleException("a release build is signed with your own key, and there is none: make one with\n  "
+            throw new PackagingRefused("a release build is signed with your own key, and there is none: make one with\n  "
                     + SigningKey.KEYTOOL_COMMAND + "\nthen name it in " + SigningKey.FILE + " ("
                     + String.join(", ", SigningKey.FIELDS) + ") or in "
                     + SigningKey.FIELDS.stream().map(SigningKey::variableFor).collect(Collectors.joining(", ")));
         }
         if (!release) {
-            getLogger().lifecycle("signed with the debug key, as a dev build is");
+            workshop.tell("signed with the debug key, as a dev build is");
         }
         warnIfTracked(SigningKey.FILE);
         key.ifPresent(own -> warnIfTracked(own.storeFile()));
 
-        Path work = getWorkDirectory().get().getAsFile().toPath();
+        Path work = workFolderIn(workshop);
         AppFiles.deleteRecursively(work);
         AppFiles files = AppFiles.copy(declaration, Platform.ANDROID, work.resolve("resources/jebol-app"),
                 Set.of(AppFiles.LIST));
         files.writeList(declaration);
-        warnOfLeftOut(files);
+        workshop.warnOfLeftOut(files);
         Carried.copyFolder(RUNTIME, work.resolve("runtime"));
         if (declaration.product() == Product.FULL) {
             Carried.copyFolder(OPTIONAL_PARTS, work.resolve("runtime"));
@@ -92,7 +84,7 @@ public abstract class PackageAndroid extends AppTask {
         Placeholders placeholders = Placeholders.of(declaration)
                 .withWritten("androidPermissions", permissions(declaration.uses()))
                 .withWritten("androidForegroundService", foregroundServicePurpose(declaration.uses()));
-        FilledFiles.fill(Projects.folderFor(appDirectory(), Platform.ANDROID).resolve("AndroidManifest.xml"),
+        FilledFiles.fill(Projects.folderFor(workshop.app(), Platform.ANDROID).resolve("AndroidManifest.xml"),
                 work.resolve("AndroidManifest.xml"), placeholders);
         writeProperties(declaration, key, work.resolve("jebol.properties"));
 
@@ -102,8 +94,12 @@ public abstract class PackageAndroid extends AppTask {
                 packageName(declaration, variant.toLowerCase(Locale.ROOT)));
     }
 
-    static Path debugPackage(Path work, AppDeclaration declaration) {
-        return work.resolve(PACKAGES).resolve(packageName(declaration, "debug") + ".apk");
+    private static Path workFolderIn(Workshop workshop) {
+        return workshop.work().resolve(Platform.ANDROID.folder());
+    }
+
+    static Path debugPackage(Workshop workshop, AppDeclaration declaration) {
+        return workFolderIn(workshop).resolve(PACKAGES).resolve(packageName(declaration, "debug") + ".apk");
     }
 
     private static String packageName(AppDeclaration declaration, String variant) {
@@ -187,51 +183,31 @@ public abstract class PackageAndroid extends AppTask {
     }
 
     private void warnIfTracked(String file) {
-        Path asked = appDirectory().resolve(file);
-        if (!Files.exists(asked)) {
-            return;
+        Path asked = workshop.app().resolve(file);
+        if (Files.exists(asked) && isTracked(asked)) {
+            workshop.warn("warning: " + file + " is tracked by git; a signing key and its passwords belong outside it");
         }
-        ByteArrayOutputStream ignored = new ByteArrayOutputStream();
+    }
+
+    private boolean isTracked(Path file) {
         try {
-            var result = getExec().exec(spec -> {
-                spec.setExecutable("git");
-                spec.setWorkingDir(appDirectory().toFile());
-                spec.setArgs(List.of("ls-files", "--error-unmatch", asked.toString()));
-                spec.setStandardOutput(ignored);
-                spec.setErrorOutput(ignored);
-                spec.setIgnoreExitValue(true);
-            });
-            if (result.getExitValue() == 0) {
-                getLogger().warn("warning: " + file + " is tracked by git; a signing key and its passwords belong outside it");
-            }
+            return !workshop.programs().run(List.of("git", "ls-files", "--error-unmatch", file.toString()),
+                    workshop.app(), Map.of()).failed();
         } catch (RuntimeException noGit) {
-            getLogger().info("git could not be asked whether " + file + " is tracked: " + noGit.getMessage());
+            return false;
         }
     }
 
     private void runNestedBuild(Path sdk, Path work, List<String> tasks) {
-        Path project = Projects.folderFor(appDirectory(), Platform.ANDROID);
-        File home = getGradleHome().get();
-        boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
-        String gradle = new File(home, windows ? "bin/gradle.bat" : "bin/gradle").getPath();
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        var result = getExec().exec(spec -> {
-            spec.setExecutable(gradle);
-            spec.setWorkingDir(project.toFile());
-            spec.environment("ANDROID_HOME", sdk.toString());
-            spec.args(tasks);
-            spec.args("-Pjebol.work=" + work, "--console=plain", "--no-configuration-cache");
-            spec.setStandardOutput(output);
-            spec.setErrorOutput(output);
-            spec.setIgnoreExitValue(true);
-        });
-        if (result.getExitValue() != 0) {
-            throw new GradleException("the app's Android build failed:\n" + output.toString(StandardCharsets.UTF_8));
-        }
+        List<String> command = new ArrayList<>(workshop.gradle().get());
+        command.addAll(tasks);
+        command.addAll(List.of("-Pjebol.work=" + work, "--console=plain", "--no-configuration-cache"));
+        workshop.run(command, Projects.folderFor(workshop.app(), Platform.ANDROID),
+                Map.of("ANDROID_HOME", sdk.toString()), "the app's Android build failed");
     }
 
     private void collectOutputs(Path packages, String variant, String named) {
-        Path outputs = Projects.folderFor(appDirectory(), Platform.ANDROID).resolve("build/outputs");
+        Path outputs = Projects.folderFor(workshop.app(), Platform.ANDROID).resolve("build/outputs");
         try {
             Files.createDirectories(packages);
             for (Path folder : List.of(outputs.resolve("apk/" + variant), outputs.resolve("bundle/" + variant))) {
@@ -243,7 +219,7 @@ public abstract class PackageAndroid extends AppTask {
                         String ending = each.toString().endsWith(".apk") ? ".apk" : ".aab";
                         Path landed = packages.resolve(named + ending);
                         Files.copy(each, landed, StandardCopyOption.REPLACE_EXISTING);
-                        getLogger().lifecycle("made " + landed);
+                        workshop.tell("made " + landed);
                     }
                 }
             }

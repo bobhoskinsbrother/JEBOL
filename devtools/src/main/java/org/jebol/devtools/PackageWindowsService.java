@@ -7,12 +7,16 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-public abstract class PackageWindowsService extends PackageWindows {
+public final class PackageWindowsService extends PackageWindows {
 
     private static final String SERVICE_SUFFIX = "-service";
     private static final String CONDITION = "os-condition.wxf";
     private static final String SERVICE_CONDITION = "templates/windows-service/" + CONDITION;
     private static final String PER_USER = "--win-per-user-install";
+
+    PackageWindowsService(Workshop workshop) {
+        super(workshop);
+    }
 
     @Override
     protected String workFolderName() {

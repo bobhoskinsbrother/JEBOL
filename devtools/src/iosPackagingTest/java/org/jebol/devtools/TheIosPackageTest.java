@@ -99,6 +99,19 @@ class TheIosPackageTest {
     }
 
     @Test
+    @DisplayName("jebol-devtools.jar alone writes an app and packages it, with no Gradle of the app's own")
+    void theJarAlonePackages(@TempDir Path directory) throws Exception {
+        TheDevtoolsJar devtools = TheDevtoolsJar.aloneIn(directory.resolve("downloads"));
+        devtools.run(directory, "new", "my-notes", "--ios");
+
+        String said = devtools.run(directory.resolve("my-notes"), "package");
+
+        Path made = directory.resolve("my-notes/build/jebol/ios/package/com.example.mynotes-1.0.0-debug.app");
+        assertThat(said).contains("made " + made);
+        assertThat(made.resolve("jebol-app/main.reb")).isRegularFile();
+    }
+
+    @Test
     @DisplayName("a release build with no Apple developer team named refuses, saying where to name one")
     void aReleaseWithNoTeamRefuses(@TempDir Path directory) {
         BuildResult refused = AnAppBuild.of(ATestApp.smallestIn(directory)).fail("packageIos", "-Pjebol.release=true");
