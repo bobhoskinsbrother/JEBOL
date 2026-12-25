@@ -280,6 +280,20 @@ class TheDevCommandNamesAnAppTest {
     }
 
     @Test
+    @DisplayName("an app that runs here can be run for its editor, which needs a port to come through")
+    void isRunForItsEditor() throws IOException {
+        String site = writeSite().toString();
+        write("app/main.reb", "Rebol []");
+        String app = directory.resolve("app").toString();
+
+        assertThat(read("--debug-port", "0", "--with-editor", app).runsWithEditor()).isTrue();
+        assertThat(read("--debug-port", "0", app).runsWithEditor()).isFalse();
+        assertThatThrownBy(() -> read("--with-editor", app)).hasMessage(DevCommand.USAGE);
+        assertThatThrownBy(() -> read("--debug-port", "0", "--with-editor", "--site", site, app))
+                .hasMessage(DevCommand.USAGE);
+    }
+
+    @Test
     @DisplayName("--debug names no app, since the editor that starts it does")
     void takesNoAppWithDebug() throws IOException {
         write("main.reb", "Rebol []");

@@ -27,7 +27,7 @@ public final class MessageStream implements EditorsLine {
         this.leaving = leaving;
     }
 
-    Optional<Message> read() throws IOException {
+    public Optional<Message> read() throws IOException {
         Optional<String> header = readHeader();
         if (header.isEmpty()) {
             return Optional.empty();

@@ -164,6 +164,7 @@ rule LettingGoOfThePortLeavesTheAppRunning {
     when: SessionLeft(session, asks_to_end)
     requires: session.status = ready
     requires: session.transport = port
+    requires: not runs_with_its_editor(session)
 
     ensures:
         session.status = ended
@@ -250,8 +251,72 @@ rule WhatAScriptPrintsGoesToTheEditor {
 rule OverAPortTheAppKeepsItsTerminal {
     when: ScriptPrinted(session, text)
     requires: session.transport = port
+    requires: not runs_with_its_editor(session)
 
     ensures: PrintedToTerminal(text)
+}
+
+-- An app can be run for its editor alone, which is how a program that drives the
+-- debugger runs one. It begins when the editor has set its breakpoints, prints to
+-- the editor, what a program it CALLs prints included, has nothing to read, and
+-- ends when the editor goes. The app must run on this computer.
+rule AnAppRunWithItsEditorPrintsToIt {
+    when: ScriptPrinted(session, text)
+    requires: session.transport = port
+    requires: runs_with_its_editor(session)
+
+    ensures: OutputShown(session, text)
+}
+
+rule AnAppRunWithItsEditorBeginsWhenItIsReady {
+    when: EditorIsReady(session, script)
+    requires: runs_with_its_editor(session)
+
+    ensures: AppBegun(session)
+}
+
+rule AnAppRunWithItsEditorEndsWithIt {
+    when: SessionLeft(session, asks_to_end)
+    requires: runs_with_its_editor(session)
+
+    ensures: AppEnded(session)
+}
+
+------------------------------------------------------------
+-- Which files the app is running
+------------------------------------------------------------
+
+-- An app starts again when a file of its is saved, and an editor that has just
+-- saved one cannot tell what it is shown from what came before. So it can ask. The
+-- files are looked at then, not when the system next reports them, and the answer
+-- is the number of the run that has them: the one going on, or the one about to
+-- begin. With it come how that run ended, if it has, and what keeps a file that
+-- was saved from loading, in which case the run is still the one from before.
+--
+-- After it has asked, the editor is told as each run begins and ends. That is said
+-- in order with what the app prints, so what comes after a run began is that run's.
+rule AnEditorIsToldWhichRunHasTheFiles {
+    when: FilesAskedAbout(session)
+
+    ensures: FilesLookedAt()
+    ensures: RunTold(session, run: the_run_with_the_files_as_they_are(),
+        ending: how_it_ended(), problems: what_does_not_load())
+    ensures: session.follows_runs = true
+}
+
+rule AnEditorThatFollowsRunsIsToldOfEach {
+    when: RunBeganOrEnded(run)
+
+    ensures: for session in Sessions where session.follows_runs:
+        RunTold(session, run: run, ending: how_it_ended(), problems: what_does_not_load())
+}
+
+-- An app that does not run from files being watched has nothing to say.
+rule AnAppThatIsNotWatchedRefusesToSay {
+    when: FilesAskedAbout(session)
+    requires: not is_watched(session)
+
+    ensures: RequestRefused(session)
 }
 
 ------------------------------------------------------------
@@ -354,6 +419,7 @@ surface TheEditor {
         EditorIsReady(session, script)
         BreakpointsSet(session, path, breakpoints)
         EvaluationAsked(session, source, evaluated_for)
+        FilesAskedAbout(session)
         GoingOnOrPauseAsked(session)
         SessionLeft(session, asks_to_end)
         QuestionAskedOfRun(session)
@@ -373,6 +439,7 @@ surface TheDebuggedApp {
     provides:
         ScriptPrinted(session, text)
         ScriptEnded(session, status)
+        RunBeganOrEnded(run)
         ValueShown(session, item)
         PlaceShown(session, file)
 }

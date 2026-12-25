@@ -24,6 +24,7 @@ public final class AnEditor {
 
     private static final String CONNECTION_ENDED = "connection ended";
     private static final int LONGEST_WAIT = 60;
+    private static final List<String> COME_AT_ANY_TIME = List.of("output", "runWaits");
 
     private final MessageStream stream;
     private final OutputStream leaving;
@@ -105,11 +106,12 @@ public final class AnEditor {
     Message awaitEvent(String name) {
         while (true) {
             Message event = takeEvent();
-            if (event.text("event").equals(Optional.of(name))) {
+            String arrivedNow = event.text("event").orElseThrow();
+            if (arrivedNow.equals(name)) {
                 return event.part("body");
             }
-            assertThat(event.text("event")).as("while waiting for " + name + ", after " + printed)
-                    .contains("output");
+            assertThat(COME_AT_ANY_TIME).as("while waiting for " + name + ", after " + printed)
+                    .contains(arrivedNow);
         }
     }
 
@@ -166,6 +168,25 @@ public final class AnEditor {
     public void attach() {
         ask("attach");
         awaitEvent("initialized");
+    }
+
+    public String checkFiles() {
+        Message copy = ask("checkFiles", Message.empty());
+        return "run " + copy.number("run").orElseThrow()
+                + copy.text("ending").map(how -> ": " + how).orElse("")
+                + copy.texts("problems").stream().map(problem -> "\n" + problem).collect(Collectors.joining());
+    }
+
+    public int awaitRunBegan() {
+        return awaitEvent("runBegan").number("run").orElseThrow();
+    }
+
+    public String awaitRunEnded() {
+        return awaitEvent("runEnded").text("ending").orElseThrow();
+    }
+
+    public void awaitRunWaits() {
+        awaitEvent("runWaits");
     }
 
     public String awaitMoved() {
@@ -234,10 +255,18 @@ public final class AnEditor {
     public String awaitPrinted(String part) {
         while (printed.indexOf(part) < 0) {
             Message event = takeEvent();
-            assertThat(event.text("event")).as("while waiting for " + part + " to be printed, after " + printed)
-                    .contains("output");
+            assertThat(COME_AT_ANY_TIME).as("while waiting for " + part + " to be printed, after " + printed)
+                    .contains(event.text("event").orElseThrow());
         }
         return printed.toString();
+    }
+
+    public String takePrinted() {
+        synchronized (printed) {
+            String taken = printed.toString();
+            printed.setLength(0);
+            return taken;
+        }
     }
 
     public void leave(boolean endingTheApp) {

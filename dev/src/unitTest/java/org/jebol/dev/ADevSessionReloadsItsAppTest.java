@@ -3,6 +3,8 @@ package org.jebol.dev;
 import org.jebol.adapter.cli.AppRun;
 import org.jebol.adapter.cli.AppRun.Ended;
 import org.jebol.adapter.cli.AppRun.Ending;
+import org.jebol.debug.dap.RunFollower;
+import org.jebol.debug.dap.RunningCopy;
 import org.jebol.dev.DevSession.WhenAppEnds;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,6 +26,7 @@ class ADevSessionReloadsItsAppTest {
 
     private final BlockingQueue<StandInRun> started = new LinkedBlockingQueue<>();
     private final BlockingQueue<String> said = new LinkedBlockingQueue<>();
+    private final BlockingQueue<String> followed = new LinkedBlockingQueue<>();
     private final Map<String, String> problems = new ConcurrentHashMap<>();
     private Optional<String> refusal = Optional.empty();
     private DevSession session;
@@ -190,6 +193,72 @@ class ADevSessionReloadsItsAppTest {
         session.stop();
         assertThat(status.get()).isZero();
         assertThat(started).isEmpty();
+    }
+
+    private RunningCopy describeRun() {
+        return session.describeRun(new RunFollower() {
+
+            @Override
+            public void began(int run) {
+                followed.add("began " + run);
+            }
+
+            @Override
+            public void ended(int run, String how) {
+                followed.add("ended " + run + ": " + how);
+            }
+
+            @Override
+            public void appPrinted(String text) {
+                followed.add("printed " + text);
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("whoever follows the runs is told which has the files as they are, and as each begins and ends")
+    void runsAreFollowed() throws Exception {
+        started.take();
+        assertThat(describeRun()).isEqualTo(new RunningCopy(1, Optional.empty(), List.of()));
+
+        session.filesChanged(List.of("main.reb"));
+        assertThat(describeRun().run()).isEqualTo(2);
+        started.take().endWith(Ending.QUIT, 3, false);
+
+        assertThat(followed.take()).isEqualTo("began 2");
+        assertThat(followed.take()).isEqualTo("ended 2: The app quit with status 3.");
+        assertThat(describeRun())
+                .isEqualTo(new RunningCopy(2, Optional.of("The app quit with status 3."), List.of()));
+        assertThat(followed).isEmpty();
+    }
+
+    @Test
+    @DisplayName("scripts that do not load are named with why, and the run is the one there was")
+    void problemsAreTold() throws Exception {
+        started.take();
+        problems.put("part.reb", "** Syntax error: missing");
+
+        session.filesChanged(List.of("part.reb"));
+        session.filesChanged(List.of("main.reb"));
+
+        assertThat(describeRun()).isEqualTo(new RunningCopy(1, Optional.empty(),
+                List.of("part.reb does not load:\n** Syntax error: missing")));
+        problems.clear();
+        session.filesChanged(List.of("part.reb"));
+        assertThat(describeRun()).isEqualTo(new RunningCopy(2, Optional.empty(), List.of()));
+    }
+
+    @Test
+    @DisplayName("a run that cannot be started has ended, with why")
+    void aRunThatCannotStartHasEnded() throws Exception {
+        started.take();
+        describeRun();
+        refusal = Optional.of("there is no gone.reb");
+
+        session.filesChanged(List.of("app.reb"));
+
+        assertThat(followed.take()).isEqualTo("began 2");
+        assertThat(followed.take()).isEqualTo("ended 2: there is no gone.reb");
     }
 
     @Test

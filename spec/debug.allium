@@ -71,7 +71,8 @@ entity DebuggedRun {
 
 -- A run that is debugged reads its scripts so that each value in a block knows
 -- its line. The script's own files are read so, whether run, imported or loaded.
--- JEBOL's own library is not, so stepping never goes into it.
+-- JEBOL's own library is not, so stepping never goes into it. That holds for a part
+-- of it that is loaded while the script runs, such as the GUI or a bundled module.
 rule AValueKnowsWhereItWasWritten {
     when: ScriptRead(run, file)
     requires: is_debugged(run)
@@ -214,7 +215,7 @@ rule ARunStopsOnEntry {
 }
 
 -- Asked to pause, a run stops at the next value that has a place. A native that is
--- running, such as WAIT or a long sort, returns first.
+-- running, such as a long sort, returns first. WAIT does not: see the next rule.
 rule APauseStopsAtTheNextValueWithAPlace {
     when: ValueAboutToRun(run)
     requires: run.status = running
@@ -225,6 +226,29 @@ rule APauseStopsAtTheNextValueWithAPlace {
         run.status = stopped
         run.stop_reason = pause
         run.pause_asked = false
+}
+
+-- An app with a window is in WAIT nearly all the time. Asked to pause there, it stops
+-- where WAIT was called, and goes on waiting when it is let go.
+rule APauseStopsAWait {
+    when: RunWaiting(run, is_endless)
+    requires: run.status = running
+    requires: run.pause_asked
+
+    ensures:
+        run.status = stopped
+        run.stop_reason = pause
+        run.pause_asked = false
+}
+
+-- A run that comes to wait for something to happen, and not for a time to pass, has
+-- done what it was going to do. That is told once, and once more after each stop.
+rule ARunThatWaitsForSomethingSaysSo {
+    when: RunWaiting(run, is_endless)
+    requires: is_endless
+    requires: not is_told_waiting(run)
+
+    ensures: RunToldWaiting(run)
 }
 
 -- When it is asked to stop at errors, a run stops where one is raised, before
@@ -380,6 +404,7 @@ surface TheWatchedRun {
         BlockChanged(block, item)
         ValueReached(run, breakpoint)
         ValueAboutToRun(run)
+        RunWaiting(run, is_endless)
         ErrorRaised(run, raised)
         BreakpointWordRun(run)
 }

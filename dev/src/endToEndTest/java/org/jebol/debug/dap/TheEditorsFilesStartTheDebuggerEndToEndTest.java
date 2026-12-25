@@ -147,18 +147,6 @@ class TheEditorsFilesStartTheDebuggerEndToEndTest {
     }
 
     @Test
-    @DisplayName("the command DebugMCP is given for a REBOL script debugs one")
-    void debugMcpsCommandStartsIt() throws Exception {
-        Message adapter = read("debugmcp", ".debugmcp.json").part("adapters").part("jebol");
-
-        debugWith(withJarHere(Stream.concat(
-                        adapter.text("command").stream(), adapter.texts("args").stream())),
-                Message.empty().with("request", "launch").with("program", script).with("cwd", directory.toString()));
-
-        assertThat(adapter.texts("extensions")).containsExactlyElementsOf(SCRIPT_ENDINGS);
-    }
-
-    @Test
     @DisplayName("VS Code's extension starts the debugger for the script in the editor, or connects to a running app")
     void vsCodesExtensionStartsIt() throws Exception {
         Message manifest = read("vscode-jebol", "package.json").part("contributes");

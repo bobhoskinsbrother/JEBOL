@@ -152,7 +152,9 @@ final class JsonReader {
 
     private static Object asNumber(String written) {
         try {
-            return Integer.valueOf(written);
+            long whole = Long.parseLong(written);
+            boolean isShort = whole == (int) whole;
+            return isShort ? (Object) Integer.valueOf((int) whole) : (Object) Long.valueOf(whole);
         } catch (NumberFormatException notWhole) {
             return Double.valueOf(written);
         }

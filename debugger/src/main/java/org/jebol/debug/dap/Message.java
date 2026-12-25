@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 
-final class Message {
+public final class Message {
 
     private static final Message EMPTY = new Message(Map.of());
 
@@ -18,7 +18,7 @@ final class Message {
         this.fields = fields;
     }
 
-    static Message empty() {
+    public static Message empty() {
         return EMPTY;
     }
 
@@ -26,49 +26,49 @@ final class Message {
         return new Message(fields);
     }
 
-    static Message read(String json) {
+    public static Message read(String json) {
         return new JsonReader(json).readObject();
     }
 
-    Message with(String name, Object value) {
+    public Message with(String name, Object value) {
         Map<String, Object> more = new LinkedHashMap<>(fields);
         more.put(name, value);
         return new Message(more);
     }
 
-    Message with(String name, Optional<?> value) {
+    public Message with(String name, Optional<?> value) {
         return value.map(given -> with(name, given)).orElse(this);
     }
 
-    Optional<String> text(String name) {
+    public Optional<String> text(String name) {
         return find(name, String.class);
     }
 
-    OptionalInt number(String name) {
+    public OptionalInt number(String name) {
         return find(name, Integer.class).map(OptionalInt::of).orElseGet(OptionalInt::empty);
     }
 
-    boolean isSet(String name) {
+    public boolean isSet(String name) {
         return find(name, Boolean.class).orElse(false);
     }
 
-    Message part(String name) {
+    public Message part(String name) {
         return find(name, Message.class).orElse(EMPTY);
     }
 
-    List<Message> parts(String name) {
+    public List<Message> parts(String name) {
         return listEach(name, Message.class);
     }
 
-    List<String> texts(String name) {
+    public List<String> texts(String name) {
         return listEach(name, String.class);
     }
 
-    Map<String, Object> fields() {
+    public Map<String, Object> fields() {
         return fields;
     }
 
-    String write() {
+    public String write() {
         return new JsonWriter().write(this);
     }
 

@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 
 public record PlaceToRun(boolean web, boolean android, boolean ios, Optional<String> screen, Optional<String> port,
-                         Optional<String> debugPort, Optional<String> device) {
+                         Optional<String> debugPort, boolean withEditor, Optional<String> device) {
 
     public Platform choose(boolean release) {
         Map<String, Platform> places = new LinkedHashMap<>();
@@ -30,6 +30,9 @@ public record PlaceToRun(boolean web, boolean android, boolean ios, Optional<Str
         if (device.isPresent() && !onDevice) {
             throw new PackagingRefused(
                     "--device names a phone for --android or a simulator for --ios, and neither was given");
+        }
+        if (withEditor && (onDevice || web || debugPort.isEmpty())) {
+            throw new PackagingRefused("--with-editor is for an app that runs here, with a --debug-port");
         }
         if (onDevice && release) {
             throw new PackagingRefused("a release build takes no files from here, so "

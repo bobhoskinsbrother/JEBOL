@@ -47,6 +47,7 @@ final class DebuggedRun implements RunWatcher {
     private volatile Optional<Step> step = Optional.empty();
     private int openWhenStepWasAsked;
     private Optional<Due> due = Optional.empty();
+    private boolean isToldWaiting;
     private boolean isHeld;
     private boolean isAnswering;
     private boolean isAnswerHalted;
@@ -83,6 +84,22 @@ final class DebuggedRun implements RunWatcher {
         }
         due = Optional.of(new Due(stopAsked, met, endsStep));
         return true;
+    }
+
+    @Override
+    public boolean stopsWhileWaiting(boolean isEndless) {
+        if (scriptsThread == null) {
+            scriptsThread = Thread.currentThread();
+        }
+        if (stopAsked.isPresent()) {
+            due = Optional.of(new Due(stopAsked, Optional.empty(), false));
+            return true;
+        }
+        if (isEndless && !isToldWaiting) {
+            isToldWaiting = true;
+            debugger.tellWaits();
+        }
+        return false;
     }
 
     private Optional<String> identify(String address) {
@@ -124,6 +141,7 @@ final class DebuggedRun implements RunWatcher {
         if (stop.isEmpty() || !beginHold()) {
             return;
         }
+        isToldWaiting = false;
         boolean goesOnAsAsked = false;
         try {
             step = Optional.empty();
@@ -140,6 +158,7 @@ final class DebuggedRun implements RunWatcher {
     }
 
     private Optional<Stop> decideStop(PausedRun run) {
+
         if (run.error().isPresent()) {
             return Optional.of(new Stop(Stop.Reason.ERROR, run.error().map(ErrorValue::describe)));
         }
@@ -147,7 +166,7 @@ final class DebuggedRun implements RunWatcher {
             return Optional.of(Stop.at(Stop.Reason.BREAKPOINT));
         }
         if (due.get().asked().isPresent()) {
-            return due.get().asked().map(Stop::at);
+            return due.get().asked().filter(reason -> !run.calls().isEmpty()).map(Stop::at);
         }
         if (due.get().breakpoint().filter(met -> stopsAt(met, run.calls().get(0))).isPresent()) {
             return Optional.of(Stop.at(Stop.Reason.BREAKPOINT));

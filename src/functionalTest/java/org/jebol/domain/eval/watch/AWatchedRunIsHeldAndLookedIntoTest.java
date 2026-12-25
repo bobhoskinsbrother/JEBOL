@@ -59,6 +59,13 @@ class AWatchedRunIsHeldAndLookedIntoTest {
         private boolean stopsAtErrors;
         private Consumer<PausedRun> whileHeld = run -> { };
         private final List<Boolean> caught = new ArrayList<>();
+        private final List<Boolean> waited = new ArrayList<>();
+        private boolean stopsWaiting;
+
+        void holdWhileWaiting(Consumer<PausedRun> looking) {
+            stopsWaiting = true;
+            whileHeld = looking;
+        }
 
         void holdAt(int line, Consumer<PausedRun> looking) {
             stopsAtLine = line;
@@ -81,6 +88,12 @@ class AWatchedRunIsHeldAndLookedIntoTest {
                 return true;
             }
             return false;
+        }
+
+        @Override
+        public boolean stopsWhileWaiting(boolean isEndless) {
+            waited.add(isEndless);
+            return stopsWaiting && waited.size() == 1;
         }
 
         @Override
@@ -801,6 +814,54 @@ class AWatchedRunIsHeldAndLookedIntoTest {
 
         assertThat(traceOf(0, "trace on", "f 1", "n")).isEqualTo(traced);
         assertThat(traceOf(0, "trace on", "f 1", "trace off")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a run is held where it waits, and what it is asked for there does not count as waiting")
+    void aRunIsHeldWhereItWaits() {
+        List<String> found = new ArrayList<>();
+        watcher.holdWhileWaiting(run -> {
+            found.addAll(namesAndPlaces(run));
+            found.add(answerTo(run.calls().get(0).evaluate("wait 0.02 n + 1")));
+        });
+
+        runMain("""
+                REBOL []
+                rest: func [n] [
+                    wait 0.01
+                    n
+                ]
+                rest 5
+                """);
+
+        assertThat(found).containsExactly("rest main.reb:3", "main.reb main.reb:6", "6");
+        assertThat(watcher.waited).containsExactly(false);
+    }
+
+    @Test
+    @DisplayName("a wait for something to happen is told apart from one for a time")
+    void anEndlessWaitIsToldApart() {
+        watcher.holdWhileWaiting(run -> interpreter.escape());
+
+        runMain("""
+                REBOL []
+                wait none
+                """);
+
+        assertThat(watcher.waited).containsExactly(true);
+    }
+
+    @Test
+    @DisplayName("a module of the build's own that is loaded while the script runs has no lines, as the library has none")
+    void aBundledModuleHasNoLines() {
+        ScriptOutcome outcome = runMain("""
+                REBOL []
+                import 'to-ascii
+                to-ascii "a"
+                """);
+
+        assertThat(Molder.form(outcome.value())).isEqualTo("a");
+        assertThat(watcher.linesReached).containsExactly("main.reb:2/0", "main.reb:3/0");
     }
 
     @Test

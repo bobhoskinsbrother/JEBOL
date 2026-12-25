@@ -24,6 +24,17 @@ public final class OneEditorAtATime implements AutoCloseable {
         void startAgain();
 
         void end();
+
+        default void begin() {
+        }
+
+        default RunningCopy checkFiles(RunFollower follower) {
+            throw new IllegalArgumentException(DebuggedApp.NOT_WATCHED);
+        }
+
+        default boolean endsWithItsEditor() {
+            return false;
+        }
     }
 
     private final Debugger debugger;
@@ -132,6 +143,12 @@ public final class OneEditorAtATime implements AutoCloseable {
 
         @Override
         public void begin() {
+            app.begin();
+        }
+
+        @Override
+        public RunningCopy checkFiles(RunFollower follower) {
+            return app.checkFiles(follower);
         }
 
         @Override
@@ -146,7 +163,7 @@ public final class OneEditorAtATime implements AutoCloseable {
 
         @Override
         public boolean endsWithItsEditor() {
-            return false;
+            return app.endsWithItsEditor();
         }
     }
 }

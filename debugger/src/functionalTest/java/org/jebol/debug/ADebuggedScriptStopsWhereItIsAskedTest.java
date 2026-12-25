@@ -40,6 +40,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
 
     private static final String ENDED = "ended";
     private static final String WENT_ON = "went on";
+    private static final String WAITS = "waits";
 
     private static final String CALLS = """
             REBOL []
@@ -79,6 +80,11 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
         @Override
         public void wentOn() {
             seen.add(WENT_ON);
+        }
+
+        @Override
+        public void waits() {
+            seen.add(WAITS);
         }
 
         @Override
@@ -195,6 +201,10 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
             }
         });
         return answered;
+    }
+
+    private int lineOfNewestCall() {
+        return ask(run -> run.calls().get(0).line());
     }
 
     private int lineOfCaller() {
@@ -426,6 +436,43 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
         }
         evaluate("a: 2");
         assertThat(goOn()).isEqualTo(ENDED);
+    }
+
+    @Test
+    @DisplayName("a script that waits for something to happen says so once, and is paused where it waits")
+    void aWaitingRunIsPaused() {
+        start("""
+                REBOL []
+                wait 0.01
+                a: 1
+                wait none
+                """);
+        assertThat(awaitStop()).isEqualTo(WAITS);
+
+        debugger.pause();
+        assertThat(awaitStop()).isEqualTo("pause");
+        assertThat(lineOfNewestCall()).isEqualTo(4);
+        assertThat(evaluate("a: a + 1")).isEqualTo("2");
+        debugger.goOn(Optional.empty());
+        assertThat(awaitStop()).isEqualTo(WAITS);
+
+        debugger.pause();
+        assertThat(awaitStop()).isEqualTo("pause");
+        assertThat(evaluate("a")).isEqualTo("2");
+    }
+
+    @Test
+    @DisplayName("a script that waits for a time is paused before the time is up, and does not say it waits")
+    void aRunIsPausedInATimedWait() {
+        start("""
+                REBOL []
+                wait 600
+                """);
+
+        debugger.pause();
+
+        assertThat(awaitStop()).isEqualTo("pause");
+        assertThat(lineOfNewestCall()).isEqualTo(2);
     }
 
     @Test

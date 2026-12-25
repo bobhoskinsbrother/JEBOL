@@ -38,6 +38,8 @@
 
 <p>The app starts straight away, before the editor connects. To stop at a line that runs at the start, connect and then restart the app from the editor, or save one of its files.</p>
 
+<p>For a program that drives the debugger itself, add <code>--with-editor</code>. The app then starts when the program has set its breakpoints, prints to the program instead of the terminal, and ends when the program disconnects.</p>
+
 <p>The <a href="../apps/starting.html">build tools</a> take the port too:</p>
 
 <pre class="language-bash">java -jar jebol-devtools.jar run --debug-port 4711 my-app</pre>

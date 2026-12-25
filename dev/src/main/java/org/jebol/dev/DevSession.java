@@ -2,6 +2,8 @@ package org.jebol.dev;
 
 import org.jebol.adapter.cli.AppRun;
 import org.jebol.adapter.cli.AppRun.Ended;
+import org.jebol.debug.dap.RunFollower;
+import org.jebol.debug.dap.RunningCopy;
 
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +25,9 @@ final class DevSession {
     private final WhenAppEnds whenAppEnds;
     private final ChangedScripts scripts;
     private Optional<AppRun> underway = Optional.empty();
+    private Optional<RunFollower> follower = Optional.empty();
+    private Optional<String> ending = Optional.empty();
+    private int run;
     private boolean startIsDue = true;
     private boolean stopped;
 
@@ -37,10 +42,12 @@ final class DevSession {
     int run() {
         for (Optional<AppRun> next = awaitNextRun(); next.isPresent(); next = awaitNextRun()) {
             Ended ended = next.get().run();
+            Optional<String> how = describe(ended);
+            how.ifPresent(this::tellEnded);
             if (endsWith(ended)) {
                 return ended.status();
             }
-            describe(ended).ifPresent(how -> say.accept(how + WAITING));
+            how.ifPresent(said -> say.accept(said + WAITING));
         }
         return 0;
     }
@@ -55,6 +62,16 @@ final class DevSession {
 
     void filesChanged(List<String> names) {
         scripts.filesChanged(names);
+    }
+
+    RunningCopy describeRun(RunFollower told) {
+        List<String> problems = scripts.listProblems();
+        synchronized (this) {
+            follower = Optional.of(told);
+            return startIsDue
+                    ? new RunningCopy(run + 1, Optional.empty(), problems)
+                    : new RunningCopy(run, ending, problems);
+        }
     }
 
     synchronized void stop() {
@@ -86,12 +103,21 @@ final class DevSession {
     }
 
     private Optional<AppRun> prepareNext() {
+        run++;
+        ending = Optional.empty();
+        follower.ifPresent(told -> told.began(run));
         try {
             return Optional.of(prepareRun.get());
         } catch (IllegalArgumentException notThere) {
             say.accept(notThere.getMessage());
+            tellEnded(notThere.getMessage());
             return Optional.empty();
         }
+    }
+
+    private synchronized void tellEnded(String how) {
+        ending = Optional.of(how);
+        follower.ifPresent(told -> told.ended(run, how));
     }
 
     private void awaitChange() {

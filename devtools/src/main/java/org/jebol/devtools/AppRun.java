@@ -41,7 +41,12 @@ public final class AppRun {
             case ANDROID -> command.addAll(List.of("--android",
                     PackageAndroid.debugPackage(workshop, declaration).toString()));
             case IOS -> command.addAll(List.of("--ios", PackageIos.simulatorApp(workshop, declaration).toString()));
-            default -> command.add("--screen=" + where.screen().orElse(WINDOW));
+            default -> {
+                if (where.withEditor()) {
+                    command.add("--with-editor");
+                }
+                command.add("--screen=" + where.screen().orElse(WINDOW));
+            }
         }
         command.add(workshop.app().toString());
         int status = workshop.programs().runAttached(command, makeFolder(run.resolve("files")));

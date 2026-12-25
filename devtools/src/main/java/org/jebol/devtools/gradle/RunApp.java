@@ -47,7 +47,7 @@ public abstract class RunApp extends AppTask {
     private PlaceToRun where() {
         return new PlaceToRun(getWeb().getOrElse(false), getAndroid().getOrElse(false), getIos().getOrElse(false),
                 Optional.ofNullable(getScreen().getOrNull()), Optional.ofNullable(getPort().getOrNull()),
-                Optional.ofNullable(getDebugPort().getOrNull()), Optional.ofNullable(getDevice().getOrNull()));
+                Optional.ofNullable(getDebugPort().getOrNull()), false, Optional.ofNullable(getDevice().getOrNull()));
     }
 
     @TaskAction
