@@ -163,7 +163,7 @@ final class ToolServer {
 
     private static Message useTool(Tool tool, Message arguments) {
         try {
-            return say(tool.use(arguments));
+            return tool.use(arguments).describe();
         } catch (ToolFailed failed) {
             return say(failed.getMessage()).with("isError", true);
         } catch (RuntimeException unexpected) {
@@ -172,8 +172,7 @@ final class ToolServer {
     }
 
     private static Message say(String text) {
-        return Message.empty().with("content",
-                List.of(Message.empty().with("type", "text").with("text", text)));
+        return ToolAnswer.said(text).describe();
     }
 
     private static Message answerTo(Object id, Message result) {

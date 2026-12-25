@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -34,9 +35,12 @@ final class StoppedApp {
         return line.ask("stackTrace", Message.empty().with("threadId", 1)).parts("stackFrames");
     }
 
-    String describePlace() {
-        List<Message> calls = listCalls();
-        return calls.isEmpty() ? "a place with no line" : describePlace(calls.getFirst());
+    boolean hasCalls() {
+        return !listCalls().isEmpty();
+    }
+
+    Optional<String> describePlace() {
+        return listCalls().stream().findFirst().map(this::describePlace);
     }
 
     private String describePlace(Message call) {

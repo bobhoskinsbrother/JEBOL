@@ -391,6 +391,79 @@ class AnEditorDebugsAScriptTest {
         assertThat(editor.ask("evaluate", evaluating("touch", "watch")).text("result")).contains("1");
     }
 
+    private static final String COUNTING_AS_IT_WAITS = """
+            REBOL []
+            count: 0
+            forever [
+                wait 0.01
+                count: count + 1
+            ]
+            """;
+
+    private static Message waitingFor(String source) {
+        return Message.empty().with("expression", source);
+    }
+
+    @Test
+    @DisplayName("a value is awaited while the script goes on, and is answered as soon as it is true")
+    void aValueIsAwaited() throws IOException {
+        start(COUNTING_AS_IT_WAITS);
+
+        Message given = editor.ask("awaitValue", waitingFor("all [count > 20 reduce [count > 20 {counted}]]"));
+
+        assertThat(given.text("result")).contains("[#(true) " + quoted("counted") + "]");
+        assertThat(editor.listArrivals()).doesNotContain("stopped", "continued");
+    }
+
+    @Test
+    @DisplayName("an awaited value whose code fails is refused with the error, and the script goes on")
+    void anAwaitedValueFails() throws IOException {
+        start(COUNTING_AS_IT_WAITS);
+
+        assertThat(editor.refusalOf("awaitValue", waitingFor("1 / 0"))).contains("zero");
+        assertThat(editor.ask("awaitValue", waitingFor("count > 2")).text("result")).contains("#(true)");
+        assertThat(editor.listArrivals()).doesNotContain("stopped");
+    }
+
+    @Test
+    @DisplayName("a second awaited value takes the place of the first, and the end of the script refuses the last")
+    void anotherValueIsAwaited() throws IOException {
+        start("""
+                REBOL []
+                may-end: false
+                until [
+                    wait 0.01
+                    may-end
+                ]
+                """);
+
+        CompletableFuture<Message> first = editor.send("awaitValue", waitingFor("false"));
+        CompletableFuture<Message> second = editor.send("awaitValue", waitingFor("may-end: true false"));
+
+        assertThat(first.join().text("message")).contains("another value is awaited in its place");
+        assertThat(editor.awaitEnd()).isZero();
+        assertThat(second.join().isSet("success")).isFalse();
+    }
+
+    @Test
+    @DisplayName("a breakpoint still stops a script that a value is awaited from, and the value comes after it goes on")
+    void aBreakpointStopsWhileAwaiting() throws IOException {
+        start("""
+                REBOL []
+                count: 0
+                wait 0.05
+                count: 5
+                forever [wait 0.01]
+                """, 4);
+        CompletableFuture<Message> awaited = editor.send("awaitValue", waitingFor("count = 5"));
+
+        assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:4");
+        assertThat(awaited).isNotDone();
+        editor.ask("continue");
+
+        assertThat(awaited.join().part("body").text("result")).contains("#(true)");
+    }
+
     @Test
     @DisplayName("an evaluation that never ends is halted by a pause and by going on")
     void anEndlessEvaluationIsHalted() throws IOException {

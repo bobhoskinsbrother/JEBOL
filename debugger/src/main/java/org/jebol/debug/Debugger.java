@@ -3,6 +3,7 @@ package org.jebol.debug;
 import org.jebol.application.Extension;
 import org.jebol.application.ExtensionCommand;
 import org.jebol.application.Interpreter;
+import org.jebol.domain.eval.watch.PausedCall;
 import org.jebol.domain.eval.watch.PausedRun;
 import org.jebol.domain.value.Lists;
 import org.jebol.domain.value.UnsetValue;
@@ -39,6 +40,7 @@ public final class Debugger {
     private volatile Map<String, Map<Integer, Breakpoint>> breakpoints = Map.of();
     private volatile ErrorStops errorStops = ErrorStops.NONE;
     private volatile Optional<DebuggedRun> underway = Optional.empty();
+    private volatile Optional<AwaitedValue<?>> awaited = Optional.empty();
     private final Map<String, List<StandingBreakpoint>> standing = new HashMap<>();
     private int breakpointsNumbered;
     private boolean stopsAtStart;
@@ -61,6 +63,7 @@ public final class Debugger {
     }
 
     public void watch(Interpreter interpreter) {
+        stopAwaiting("the script has started again");
         List<StandingBreakpoint> moved = placeAgain();
         startWatching(interpreter);
         tellMoved(moved);
@@ -155,6 +158,7 @@ public final class Debugger {
         breakpoints = Map.of();
         errorStops = ErrorStops.NONE;
         stopsAtStart = false;
+        awaited = Optional.empty();
         underway.ifPresent(DebuggedRun::letGo);
     }
 
@@ -169,6 +173,40 @@ public final class Debugger {
     public <T> void ask(Function<PausedRun, T> question, Answer<T> answer) {
         underway.ifPresentOrElse(run -> run.ask(question, answer), () -> answer.refused(
                 new IllegalStateException("no script is being run")));
+    }
+
+    public <T> void await(Function<PausedCall, Optional<T>> question, Answer<T> answer) {
+        replaceAwaited(Optional.of(new AwaitedValue<>(question, answer)), "another value is awaited in its place");
+    }
+
+    public void stopAwaiting(String why) {
+        replaceAwaited(Optional.empty(), why);
+    }
+
+    private void replaceAwaited(Optional<AwaitedValue<?>> next, String why) {
+        Optional<AwaitedValue<?>> before;
+        synchronized (this) {
+            before = awaited;
+            awaited = next;
+        }
+        before.ifPresent(each -> each.refuse(why));
+    }
+
+    boolean isAwaitingValue() {
+        return awaited.isPresent();
+    }
+
+    void answerAwaited(PausedCall call) {
+        Optional<AwaitedValue<?>> asked = awaited;
+        if (asked.isPresent() && asked.get().isAnsweredIn(call)) {
+            forgetAwaited(asked);
+        }
+    }
+
+    private synchronized void forgetAwaited(Optional<AwaitedValue<?>> answered) {
+        if (awaited.equals(answered)) {
+            awaited = Optional.empty();
+        }
     }
 
     public Optional<String> findPath(String address) {

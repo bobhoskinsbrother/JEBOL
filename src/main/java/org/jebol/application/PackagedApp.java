@@ -9,8 +9,8 @@ public final class PackagedApp {
     public static final String DECLARATION = "app.reb";
 
     private static final String SEPARATOR = "/";
-    private static final Set<String> SAYS_HOW_TO_PACKAGE = Set.of(DECLARATION, "build", ".gradle", "gradle", "gradlew",
-            "gradlew.bat", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
+    private static final Set<String> NOT_THE_APPS = Set.of(DECLARATION, "tests", "build", ".gradle", "gradle",
+            "gradlew", "gradlew.bat", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
             "gradle.properties", "local.properties", "android-signing.properties", "ios-signing.properties", ".git",
             ".gitignore", ".idea", ".kotlin", "web", "android", "ios", "linux", "macos", "windows");
     private static final List<String> KEY_ENDINGS =
@@ -23,7 +23,7 @@ public final class PackagedApp {
 
     public static boolean carries(String name) {
         int end = name.indexOf(SEPARATOR);
-        return !SAYS_HOW_TO_PACKAGE.contains(end < 0 ? name : name.substring(0, end)) && !isBuildToolsJar(name)
+        return !NOT_THE_APPS.contains(end < 0 ? name : name.substring(0, end)) && !isBuildToolsJar(name)
                 && !isSecret(name);
     }
 

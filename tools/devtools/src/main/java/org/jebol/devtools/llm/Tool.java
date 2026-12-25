@@ -8,10 +8,10 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 record Tool(String name, String title, String description, List<Argument> arguments, boolean readsOnly,
-            Function<Message, String> work) {
+            Function<Message, ToolAnswer> work) {
 
     static Tool named(String name, String title, String description) {
-        return new Tool(name, title, description, List.of(), false, given -> "");
+        return new Tool(name, title, description, List.of(), false, given -> ToolAnswer.said(""));
     }
 
     Tool taking(Argument argument) {
@@ -24,10 +24,14 @@ record Tool(String name, String title, String description, List<Argument> argume
     }
 
     Tool doing(Function<Message, String> asked) {
+        return showing(asked.andThen(ToolAnswer::said));
+    }
+
+    Tool showing(Function<Message, ToolAnswer> asked) {
         return new Tool(name, title, description, arguments, readsOnly, asked);
     }
 
-    String use(Message given) {
+    ToolAnswer use(Message given) {
         checkArguments(given);
         return work.apply(given);
     }

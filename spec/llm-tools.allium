@@ -4,7 +4,8 @@
 --
 -- Scope: the server and the two forms of the protocol it speaks; the app an
 -- LLM starts and sees reloaded as it saves its files; stopping in that app and
--- looking round; and asking the language a question.
+-- looking round; seeing its windows, using them and testing them; and asking the
+-- language a question.
 --
 -- Excludes:
 --   - What makes a saved file start an app again: dev-server.allium.
@@ -253,6 +254,105 @@ rule AnAppThatIsNotStoppedCannotBeLookedInto {
 }
 
 ------------------------------------------------------------
+-- Seeing and using the app's windows
+------------------------------------------------------------
+
+-- What is seen is what the app itself knows: each face with a name, words or a
+-- value, with its style, its place and its size, and a picture that the app draws
+-- of its window. So a window, a page, a phone and a simulator are seen alike, and
+-- nothing is read off a screen.
+rule TheWindowsOfTheAppAreTold {
+    when: AppSeen(app)
+    requires: app.status = going_on or app.status = stopped
+
+    ensures: the_windows_and_a_picture_of_the_front_one_are_told(app)
+}
+
+-- The steps are put to the app as its own events, one after another, while it goes
+-- on. So a breakpoint or an error in what a button does stops it there, and a step
+-- can answer a requester that the step before it opened.
+rule StepsAreDoneAsAPersonWouldDoThem {
+    when: AppUsed(app, steps, longest_wait)
+    requires: app.status = going_on
+
+    ensures: each_step_is_an_event_the_app_handles(app, steps)
+    ensures: is_answered_within(app, longest_wait)
+}
+
+-- A step that finds nothing of that name or those words, or waits for something
+-- that does not come true, is the last. The answer says which it was, why, and what
+-- the windows have.
+rule AStepThatCannotBeDoneEndsTheSteps {
+    when: StepFailed(app, step, why)
+
+    ensures: no_later_step_is_done(app)
+    ensures: is_answered_as_a_failed_tool_with_the_windows(app, step, why)
+}
+
+-- A save starts the app afresh. Asked with no steps, it is brought back to where it
+-- was by those that were done in the run before.
+rule StepsAreDoneAgainAfterASave {
+    when: AppUsedAgain(app, longest_wait)
+    requires: has_steps_of_the_run_before(app)
+
+    ensures: AppUsed(app, steps_of_the_run_before(app), longest_wait)
+}
+
+------------------------------------------------------------
+-- Testing the app
+------------------------------------------------------------
+
+-- A test is a name and the same steps, in a script in the app's folder of tests.
+-- They are run in the app that is open, as its files are now. Each file has the app
+-- started afresh, and the tests in it go on from one another.
+rule TestsAreRunInTheOpenApp {
+    when: TestsAsked(app, file, name, longest_wait)
+
+    ensures: for each in test_files(app.folder, file):
+        the_app_is_started_again(app)
+        the_tests_are_done(app, each, name)
+    ensures: how_each_test_went_is_told(app)
+}
+
+-- What went wrong is told with the file and the line of the step.
+rule AFailedTestSaysWhere {
+    when: TestFailed(app, test, step, why)
+
+    ensures: is_told_with_its_file_and_line(test, step, why)
+    ensures: the_next_test_is_done(app)
+}
+
+-- A breakpoint or an error that nothing catches stops the app in the middle of a
+-- test. That test has failed there, and the rest of its file is not run. An LLM
+-- finds the app where it stopped, so the files that are left are not run either.
+rule AnAppThatStopsFailsItsTest {
+    when: AppStoppedInTest(app, test)
+
+    ensures: is_told_with_where_the_app_stopped(test, app)
+    ensures: the_rest_of_the_file_is_told_as_not_run(app, test)
+    ensures: is_left_where_it_stopped(app)
+    ensures: the_files_that_are_left_are_told_as_not_run(app)
+}
+
+-- The command line has nobody to look into the app, so it goes on to the next
+-- file, on the app started afresh.
+rule TheCommandLineGoesOnToTheNextFile {
+    when: AppStoppedInCommandLinesTest(app, test)
+
+    ensures: is_told_with_where_the_app_stopped(test, app)
+    ensures: the_rest_of_the_file_is_told_as_not_run(app, test)
+    ensures: the_next_file_is_run(app)
+}
+
+-- The files that had a failure the last time are run first.
+rule WhatFailedIsTriedFirst {
+    when: TestsAsked(app, file, name, longest_wait)
+    requires: has_files_that_failed(app)
+
+    ensures: those_are_run_before_the_others(app)
+}
+
+------------------------------------------------------------
 -- Asking the language
 ------------------------------------------------------------
 
@@ -348,6 +448,13 @@ surface TheAppInHand {
         AppStopped(app)
         AppLetGoOn(app, how, longest_wait)
         LookedInto(app, path_of_words)
+        AppSeen(app)
+        AppUsed(app, steps, longest_wait)
+        AppUsedAgain(app, longest_wait)
+        StepFailed(app, step, why)
+        TestsAsked(app, file, name, longest_wait)
+        TestFailed(app, test, step, why)
+        AppStoppedInTest(app, test)
 }
 
 surface TheAskingSession {

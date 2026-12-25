@@ -32,4 +32,10 @@ class AnLlmWorksOnAnAppOnAPhoneTest {
     void worksOnAnAppOnThePhone() throws Exception {
         AnLlmWithAnAppOnADevice.changesAndDebugsIt(scratch, "--android", "android", PHONE);
     }
+
+    @Test
+    @DisplayName("an LLM sees the windows of an app on a phone, clicks and types in them, and runs the app's tests there")
+    void usesTheWindowsOnThePhone() throws Exception {
+        AnLlmWithAnAppOnADevice.seesUsesAndTestsIt(scratch, "--android", "android", PHONE);
+    }
 }

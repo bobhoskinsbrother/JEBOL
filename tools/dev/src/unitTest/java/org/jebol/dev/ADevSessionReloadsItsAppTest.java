@@ -90,6 +90,27 @@ class ADevSessionReloadsItsAppTest {
     }
 
     @Test
+    @DisplayName("an app whose own script does not load from the start is told about, and starts again once it does")
+    void tellsOfAnEntryThatDoesNotLoad() throws Exception {
+        StandInRun first = started.take();
+        problems.put("main.reb", "** Syntax error: missing");
+
+        session.checkEntry("main.reb");
+
+        assertThat(describeRun().problems()).singleElement().asString().contains("main.reb does not load", "** Syntax error: missing");
+        session.filesChanged(List.of("part.reb"));
+        assertThat(said.take()).isEqualTo("changed: part.reb");
+        assertThat(said.take()).contains("main.reb still does not load");
+        assertThat(first.isStopped()).isFalse();
+
+        problems.clear();
+        session.filesChanged(List.of("main.reb"));
+        started.take();
+        assertThat(first.isStopped()).isTrue();
+        assertThat(describeRun().problems()).isEmpty();
+    }
+
+    @Test
     @DisplayName("a script that does not load leaves the run alone, and nothing is reloaded until it does")
     void leavesTheRunAloneWhileAScriptIsBroken() throws Exception {
         StandInRun first = started.take();

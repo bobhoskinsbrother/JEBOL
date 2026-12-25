@@ -14,10 +14,14 @@ import org.junit.jupiter.api.io.TempDir;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
+import java.io.BufferedReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.jebol.testing.TestTarget.DESKTOP_LINUX;
@@ -37,6 +41,7 @@ class ANewAppRunsAsItIsWrittenEndToEndTest {
             }
             return blue;
             """;
+    private static final Pattern ADDRESS = Pattern.compile("http://127\\.0\\.0\\.1:\\d+/\\S*");
     private static final int LEAST_OF_A_BUTTON = 500;
     private static final String MADE = "made ";
     private static final String MADE_THE_SITE = "made the site in ";
@@ -102,6 +107,47 @@ class ANewAppRunsAsItIsWrittenEndToEndTest {
         app.waitForLine("measured true");
         app.stopAndSeeThatNothingIsLeft();
         assertThat(app.readTheRest()).noneMatch(line -> line.contains("status"));
+    }
+
+    @Test
+    @DisplayName("with the jar alone, the tests a new app comes with pass on its page, and test fails when one of them does")
+    void passesItsTests() throws Exception {
+        assertThat(testOnPage()).satisfies(tested -> {
+            assertThat(tested.said()).contains("1 passed, 0 failed");
+            assertThat(tested.status()).isZero();
+        });
+
+        app.save("main.reb", Files.readString(folder.resolve("main.reb")).replace("Hello, ", "Goodbye, "));
+
+        assertThat(testOnPage()).satisfies(tested -> {
+            assertThat(tested.said()).contains("0 passed, 1 failed", "FAILED tests/first.reb", "line 6: expect",
+                    "Goodbye, Ada");
+            assertThat(tested.status()).isEqualTo(1);
+        });
+    }
+
+    private record Tested(String said, int status) {
+    }
+
+    private Tested testOnPage() throws Exception {
+        Process testing = new ProcessBuilder(devtools.commandFor("test", "--web")).directory(folder.toFile())
+                .redirectErrorStream(true).start();
+        try (BufferedReader told = testing.inputReader(StandardCharsets.UTF_8)) {
+            StringBuilder said = new StringBuilder();
+            String line = told.readLine();
+            while (!ADDRESS.matcher(line).find()) {
+                said.append(line).append("\n");
+                line = told.readLine();
+            }
+            Matcher address = ADDRESS.matcher(line);
+            assertThat(address.find()).isTrue();
+            try (AnOperatorAtThePage operator =
+                         new AnOperatorAtThePage(browsers, "chrome", address.group()).opensThePage()) {
+                told.lines().forEach(rest -> said.append(rest).append("\n"));
+                assertThat(operator.readErrorOutput()).isEmpty();
+            }
+            return new Tested(said.toString(), testing.waitFor());
+        }
     }
 
     @Test

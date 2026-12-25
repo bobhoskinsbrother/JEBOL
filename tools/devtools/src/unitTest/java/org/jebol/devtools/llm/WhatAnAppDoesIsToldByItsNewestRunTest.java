@@ -72,6 +72,6 @@ class WhatAnAppDoesIsToldByItsNewestRunTest {
         debuggee.tellLost();
 
         assertThat(debuggee.awaitRun(2, Duration.ofMinutes(1))).isTrue();
-        assertThat(debuggee.ending()).contains("Its process has ended.");
+        assertThat(debuggee.ending()).contains("The app's process has ended.");
     }
 }

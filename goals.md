@@ -119,67 +119,11 @@ the guide.
      own that is kept, and gives the value, the error or what was printed. `word`
      says what a word takes and what its help says.
 
-   **Then, before step 2, the tools leave the JEBOL build.** The owner,
-   2026-12-25: "all of these tools shouldn't be part of the JEBOL build btw. they
-   should have a completely different target on CI, and use the JEBOL jar as a
-   dependency".
-
-   - `dev`, `devtools` and `devtools-app` become a Gradle build of their own in
-     this repository. JEBOL's build does not name them, and its `allTests` does
-     not run them.
-   - They take JEBOL as what it gives out: `jebol-full.jar` and `jebol-core.jar`,
-     the debugger's jar, the web build, the extensions, and the Android and iOS
-     runtimes. They read no class, resource or test fixture out of its projects.
-     Today `dev` compiles against the desktop launcher's classes, `devtools`
-     gathers from ten of JEBOL's projects, and the end-to-end tests take the
-     fixtures of `web` and `desktop`; each of those needs something published in
-     its place.
-   - The way it is done: JEBOL's build has one task, `publishJebol`, which writes a
-     Maven repository into `build/jebol-repo`, with what it gives out and nothing
-     else: `jebol-core`, `jebol-full`, `jebol-interpreter` and `jebol-debugger`,
-     archives of the web build, the extensions, and the Android and iOS runtimes
-     where they were built, and the fixtures the tools' end-to-end tests need, as
-     jars. The three projects move into `tools/`, a build with its own
-     `settings.gradle.kts` and `buildSrc`, which takes `org.jebol:…` from that
-     folder and from nowhere else in the checkout. When JEBOL is on Maven Central,
-     the folder's address is the only thing that changes.
-   - The order: publish; move `dev` alone and run its suites; then `devtools` with
-     its packaging tests on Android and iOS; then `devtools-app` and the
-     distribution; then CI.
-   - `debugger` stays with JEBOL, as a jar it gives out: the web build, Android's
-     debugging library and iOS are compiled with it.
-   - JEBOL's distribution carries the tools today. It stops, and the tools have a
-     distribution of their own with JEBOL's in it.
-   - CI has a target of its own for them. A push that changes only the tools runs
-     only that; one that changes JEBOL runs JEBOL's, then the tools' against the
-     jars it made.
-2. **Using the app and testing it, as soon as it has reloaded.** The owner,
-   2026-12-25: automated tests are written, and the hot reload shows on an app or
-   a page that they can be run against at once.
-
-   - **Seeing.** A picture of the app's window, and a list of what is in it: each
-     button, field and text, with its name, its words and its place.
-   - **Using.** Clicking and typing by name, in the running app: on the desktop,
-     in the page, on Android and in the iOS simulator alike.
-   - **Testing.** Tests written in REBOL beside the app, which use it the same
-     way. One call runs them against the files as they are now, on the app that is
-     running, and gives each failure with its file and line. They stay with the
-     app, and run without an LLM: `java -jar jebol-devtools.jar test`.
-   - **Quick, the end-to-end ones above all.** They use the app or the page that
-     is open already and start no browser or app of their own, so a run costs the
-     reload and the clicks. Each waits for what it expects to appear and never for
-     a time. The tests that failed last run first, one can be run alone, and the
-     answer says how long it took from the save.
-   - **Coming back to the same place.** A save starts the app afresh, so what was
-     clicked and typed can be done again after it.
-   - **How it is done.** Seeing and using are one REBOL script which the debugger
-     runs in the app, as `evaluate` runs code there, so a window, a page, a phone
-     and a simulator are used in the same way. A probe did it on 2026-12-25: it
-     listed each face of a window with its style, name, words and place, pressed a
-     button by name and typed into a field, by handing the GUI the events a mouse
-     and keys give. The picture is the app's own paint list, which every platform
-     draws from, sent to the computer and drawn there. A test written in REBOL uses
-     the same script. Three tools are added: `see_app`, `use_app` and `test_app`.
+2. **Using the app and testing it, as soon as it has reloaded.** Built: `see_app`,
+   `use_app`, `test_app` and `java -jar jebol-devtools.jar test`, which decision
+   108 describes and `docs/debugging/testing.html` explains. Its tests pass on
+   this computer's screen, on a page and on an emulated phone. What is left is to
+   see them pass on Windows, on a Mac and in the simulator.
 3. **The dev tools' window has all of this too.** The owner, 2026-12-25: the
    window built for the dev tools is to be the one for these features.
 

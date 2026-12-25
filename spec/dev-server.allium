@@ -279,6 +279,15 @@ rule AScriptThatDoesNotLoadStopsNothing {
     ensures: prints_the_error_with(path, the_line_it_is_on)
 }
 
+-- The app's own script is read when the session starts, so one that is broken
+-- from the start is known to be, and saving another file does not start it.
+rule AnEntryThatDoesNotLoadIsKnownFromTheStart {
+    when: a_session_starts(session, entry)
+    requires: not can_be_loaded(entry)
+
+    ensures: is_told_as_not_loading(session, entry)
+}
+
 -- An app that stopped at an error is started again by the next change, and so
 -- is one with no window that has come to its end or quit: a script that
 -- prints an answer is run again each time it is saved. The session says how it

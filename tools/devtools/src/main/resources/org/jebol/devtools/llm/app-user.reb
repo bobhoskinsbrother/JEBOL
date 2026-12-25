@@ -1,0 +1,447 @@
+Rebol [
+    title: "What sees, uses and tests the windows of the app it is run in"
+]
+
+unless select system/options 'app-user [
+    extend system/options 'app-user context [
+        queue: copy []
+        script: copy []
+        original-awake: none
+        began: none
+        failure: none
+        tests: copy []
+        results: copy []
+        seen: copy []
+        said: ""
+        running: none
+        usual-patience: 0:00:03
+        patience-for-a-face: 0:00:01
+        most-told-at-once: 10
+        longest-reason: 300
+
+        list-windows: does [
+            any [all [gob? system/view/screen-gob system/view/screen-gob/pane] []]
+        ]
+
+        face-of: func [gob /local face] [
+            face: gob/data
+            all [object? face select face 'style same? gob select face 'gob face]
+        ]
+
+        whole: func [place [pair!]] [
+            as-pair to integer! round place/x to integer! round place/y
+        ]
+
+        list-faces: func [
+            "Each face in a gob: the face, its place in the window and its size"
+            gob [gob!] at [pair!] found [block!] /local face
+        ] [
+            foreach sub any [gob/pane []] [
+                if face: face-of sub [repend/only found [face at + sub/offset sub/size]]
+                list-faces sub at + sub/offset found
+            ]
+            found
+        ]
+
+        words-of-face: func [face /local text] [
+            text: any [get-facet face 'text-edit get-facet face 'text-body get-facet face 'text]
+            if block? text [
+                text: rejoin collect [foreach part text [if string? part [keep part]]]
+            ]
+            all [string? text trim copy text]
+        ]
+
+        rows-of-face: func [face /local rows] [
+            rows: get-facet face 'contents
+            all [face/style = 'text-list-box block? rows rows]
+        ]
+
+        value-of-face: func [face /local value] [
+            all [
+                not select face 'faces
+                not get-facet face 'text-edit
+                not error? set/any 'value try [get-face face]
+                case [
+                    percent? :value [round/to value 1%]
+                    decimal? :value [round/to value 0.01]
+                    any [logic? :value integer? :value string? :value] [:value]
+                ]
+            ]
+        ]
+
+        inner-styles: [text-list-box text-box scroller]
+
+        inner-of: func ["The part of a list or an area that holds its rows or its text" face /local found] [
+            found: face
+            foreach part any [select face 'faces []] [
+                if find [text-list-box text-box] part/style [found: part]
+            ]
+            found
+        ]
+
+        describe-face: func [face at size /local inner words rows value line] [
+            if all [find inner-styles face/style not select face 'name] [return none]
+            inner: inner-of face
+            words: words-of-face inner
+            rows: rows-of-face inner
+            value: value-of-face inner
+            unless any [words rows select face 'name :value] [return none]
+            line: rejoin ["  " face/style]
+            if select face 'name [append line rejoin [" " face/name]]
+            if words [append line rejoin [" " mold words]]
+            if rows [append line rejoin [" of " mold/flat new-line/all copy rows false]]
+            case [
+                find [check radio] face/style [append line pick [", on" ", off"] true? select face/state 'value]
+                all [rows integer? :value pick rows value] [append line rejoin [", with " mold pick rows value " chosen"]]
+                all [:value not rows not equal? :value words] [append line rejoin [", at " mold :value]]
+            ]
+            if same? face all [value? 'guie guie/focal-face] [append line ", which has the keys"]
+            rejoin [line "  " whole at " " whole size]
+        ]
+
+        describe-window: func [window number /local out line] [
+            out: rejoin ["Window " number ", " mold any [window/text ""] ", " whole window/size ":"]
+            foreach each list-faces window 0x0 copy [] [
+                if line: describe-face each/1 each/2 each/3 [append append out newline line]
+            ]
+            if find out newline [return out]
+            append out "^/  nothing with a name or words"
+        ]
+
+        describe-windows: func [/local out number] [
+            if empty? list-windows [return "The app has no window open."]
+            number: 0
+            out: copy []
+            foreach window list-windows [append out describe-window window number: number + 1]
+            rejoin collect [
+                foreach each out [keep each keep "^/"]
+                unless single? out [keep "The last one is in front."]
+            ]
+        ]
+
+        picture-of: func [number /local window] [
+            window: either number [pick list-windows number] [last list-windows]
+            all [window enbase encode 'png to-image window 64]
+        ]
+
+        find-face: func [
+            "The window, the place in it and the size of what has a name or words"
+            what [word! lit-word! string!] /local row
+        ] [
+            foreach window reverse copy list-windows [
+                foreach each list-faces window 0x0 copy [] [
+                    if any [
+                        all [any-word? what (to word! what) = select each/1 'name]
+                        all [string? what what = words-of-face each/1]
+                    ] [return reduce [window each/2 each/3 each/1]]
+                    if all [string? what rows-of-face each/1 row: find rows-of-face each/1 what] [
+                        return reduce [
+                            window
+                            each/2 + sub-gob-offset each/1 (index? row) - 1 * each/1/facets/row-size/y
+                            each/1/facets/row-size
+                            each/1
+                        ]
+                    ]
+                ]
+            ]
+            none
+        ]
+
+        sub-gob-offset: func [face row-top /local rows] [
+            rows: sub-gob? face
+            (either rows [rows/offset] [0x0]) + as-pair 0 2 + row-top
+        ]
+
+        require-face: func [what] [
+            any [find-face what do make error! rejoin ["there is no " mold what " in a window of the app"]]
+        ]
+
+        place-of: func [what [word! lit-word! string! pair!] /local found] [
+            if pair? what [
+                if empty? list-windows [do make error! "the app has no window open"]
+                return reduce [last list-windows what]
+            ]
+            found: require-face what
+            reduce [found/1 found/2 + (found/3 / 2)]
+        ]
+
+        later: func [step [block!]] [append/only queue step]
+
+        give: func [spec [block!]] [
+            if gui-event-port/awake make event! spec [
+                append system/ports/system/data gui-event-port
+            ]
+        ]
+
+        point: func [kind [word!] what /local place] [
+            place: place-of what
+            give compose [type: (to lit-word! kind) window: (place/1) offset: (place/2)]
+        ]
+
+        strike: func [key [char! word!] /local kinds] [
+            if empty? list-windows [do make error! "the app has no window open"]
+            kinds: either char? key [[key key-up]] [[control control-up]]
+            foreach kind kinds [
+                unless empty? list-windows [
+                    give compose [type: (to lit-word! kind) window: (last list-windows) key: (either word? key [to lit-word! key] [key])]
+                ]
+            ]
+        ]
+
+        fail: func [why [string!] at] [
+            failure: reduce [copy/part why longest-reason index? at describe-windows]
+            clear queue
+            script: copy []
+        ]
+
+        say-error: func [error [error!] /local text] [
+            text: system/catalog/errors/(error/type)/(error/id)
+            if block? text [
+                text: reform collect [
+                    foreach part text [
+                        keep/only either get-word? part [mold/flat get in error to word! part] [part]
+                    ]
+                ]
+            ]
+            either error/id = 'message [form error/arg1] [form any [text error/id]]
+        ]
+
+        is-met?: func [condition [block!] /local value] [
+            all [not error? set/any 'value try [do condition] not unset? :value :value]
+        ]
+
+        say-unmet: func [condition [block!] /local value] [
+            set/any 'value try [do condition]
+            rejoin [
+                "expected " mold/flat condition
+                case [
+                    error? :value [rejoin [", which failed: " say-error value]]
+                    unset? :value [", which gave nothing"]
+                    true [rejoin [", which was " copy/part mold/flat :value 80]]
+                ]
+            ]
+        ]
+
+        await: func [condition [block!] patience [time!] deadline at] [
+            deadline: any [deadline now/precise + patience]
+            case [
+                is-met? condition [true]
+                now/precise > deadline [
+                    fail rejoin [say-unmet condition " after " to decimal! patience " seconds"] at
+                    true
+                ]
+                true [
+                    insert/only queue reduce ['await condition patience deadline at]
+                    false
+                ]
+            ]
+        ]
+
+        await-face: func [step [block!] why [string!] /local deadline] [
+            deadline: any [step/5 now/precise + patience-for-a-face]
+            if now/precise > deadline [fail why step/4 return true]
+            insert/only queue reduce [step/1 step/2 step/3 step/4 deadline]
+            false
+        ]
+
+        do-queued: func [step [block!] /local outcome] [
+            switch step/1 [
+                await [return await step/2 step/3 step/4 step/5]
+                point [
+                    if error? outcome: try [place-of step/3] [return await-face step say-error outcome]
+                    point step/2 step/3
+                ]
+                strike [
+                    either empty? list-windows [fail "the app has no window open" step/3] [strike step/2]
+                ]
+            ]
+            true
+        ]
+
+        do-script: func [/local outcome at] [
+            at: script
+            if error? set/any 'outcome try [do/next at 'script] [
+                fail say-error outcome at
+            ]
+            foreach step queue [append/only step at]
+        ]
+
+        end-test: does [
+            if running [
+                append/only results reduce [
+                    running
+                    either failure [failure/1] [""]
+                    either failure [failure/2] [0]
+                    to integer! 1000 * to decimal! difference now/precise began
+                ]
+                append seen either failure [failure/3] [""]
+                running: none
+            ]
+        ]
+
+        begin-next-test: func [/local next-one] [
+            next-one: take tests
+            running: next-one/1
+            script: next-one/2
+            failure: none
+            began: now/precise
+        ]
+
+        go-on: does [
+            forever [
+                case [
+                    not empty? queue [unless do-queued take queue [break]]
+                    not tail? script [do-script]
+                    running [end-test]
+                    not empty? tests [begin-next-test]
+                    true [break]
+                ]
+            ]
+        ]
+
+        is-done?: does [
+            all [empty? queue tail? script not running empty? tests]
+        ]
+
+        actions: context [
+            click: func [
+                "Presses and lets go on what has this name or these words, or at a place in the front window"
+                'what [word! lit-word! string! pair!]
+            ] [
+                foreach kind [move down up] [later reduce ['point kind what]]
+            ]
+            drag: func [
+                "Presses on the first, moves to the second and lets go there"
+                'from [word! lit-word! string! pair!] 'onto [word! lit-word! string! pair!]
+            ] [
+                later reduce ['point 'move from]
+                later reduce ['point 'down from]
+                later reduce ['point 'move onto]
+                later reduce ['point 'up onto]
+            ]
+            press: func [
+                "Presses a key: a character, or a word such as enter, tab, backspace, escape, left or f1"
+                key [char! word!]
+            ] [
+                later reduce ['strike any [
+                    all [word? key select [enter #"^M" tab #"^-" backspace #"^H" escape #"^["] key]
+                    key
+                ]]
+            ]
+            type: func [
+                "Types text where the keys go"
+                text [string!]
+            ] [
+                foreach letter text [press either letter = newline ['enter] [letter]]
+            ]
+            fill: func [
+                "Clicks a field and types text in place of what it has"
+                'what [word! lit-word! string! pair!] text [string!]
+            ] [
+                click :what
+                press #"^A"
+                press 'backspace
+                type text
+            ]
+            face: func [
+                "The face with this name or these words"
+                'what [word! lit-word! string!]
+            ] [
+                pick require-face what 4
+            ]
+            value-of: func [
+                "What a face holds: a field's text, a check's true or false"
+                'what [word! lit-word! string!]
+            ] [
+                get-face pick require-face what 4
+            ]
+            sees: func [
+                "Whether a window has a face with this name or these words, or words with these in them"
+                'what [word! lit-word! string!]
+            ] [
+                to logic! any [
+                    find-face what
+                    all [
+                        string? what
+                        foreach window list-windows [
+                            foreach each list-faces window 0x0 copy [] [
+                                if all [words-of-face each/1 find words-of-face each/1 what] [break/return true]
+                            ]
+                        ]
+                    ]
+                ]
+            ]
+            test: func [
+                "One test: its name and the steps it takes"
+                name [string!] steps [block!]
+            ] [
+                foreach each tests [
+                    if name = first each [do make error! rejoin ["there are two tests named " mold name]]
+                ]
+                append/only tests reduce [name steps]
+            ]
+            expect: func [
+                "Waits until a condition is true, and fails if it does not come true"
+                condition [block!] /within "Wait longer or shorter than three seconds" patience [time! number!]
+            ] [
+                patience: case [
+                    none? patience [usual-patience]
+                    number? patience [to time! patience]
+                    true [patience]
+                ]
+                later reduce ['await condition patience none]
+            ]
+        ]
+
+        start: does [
+            queue: copy []
+            script: copy []
+            tests: copy []
+            results: copy []
+            seen: copy []
+            running: failure: none
+        ]
+
+        take-steps: func [
+            "Has these steps done as the app goes on"
+            text [string!]
+        ] [
+            start
+            script: bind load/all text actions
+            running: "steps"
+            began: now/precise
+        ]
+
+        take-tests: func [
+            "Has the tests of a file done as the app goes on, or the one with this name"
+            text [string!] only-named [string! none!] /local source
+        ] [
+            start
+            source: load/all text
+            if 'rebol = first source [source: skip source 2]
+            do bind source actions
+            if only-named [remove-each each tests [only-named <> first each]]
+            collect [foreach each tests [keep first each]]
+        ]
+
+        news-after: func [
+            "The results that came after this many, or none if there are no more yet"
+            known [integer!]
+        ] [
+            if known < length? results [mold/flat copy/part skip results known most-told-at-once]
+        ]
+
+        say: func ["Keeps a text to be read in parts, and gives its length" text [string! none!]] [
+            length? said: any [text ""]
+        ]
+
+        say-part: func [after [integer!] size [integer!]] [
+            copy/part skip said after size
+        ]
+    ]
+    system/options/app-user/original-awake: get in system/ports/system 'awake
+    system/ports/system/awake: func [sport [port!] ports [block! none!] /only] bind [
+        go-on
+        either only [original-awake/only sport ports] [original-awake sport ports]
+    ] system/options/app-user
+]

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -98,6 +99,49 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
 
         save("main.reb", COUNTING);
         assertThat(llm.use("check_app", UNTIL_READY)).contains("Run 2 is going on.", "count is 12");
+    }
+
+    @Test
+    @DisplayName("an app that does not load when it is started is told with why, and a save that mends it starts it")
+    void startsAnAppThatDoesNotLoad() throws Exception {
+        llm.shakeHands(NEWEST_WITH_HANDSHAKE);
+        save("main.reb", COUNTING + "]");
+
+        assertThat(llm.use("run_app", AT_LENGTH)).contains("Run 1 is stopped", "main.reb does not load:", "missing");
+        assertThat(llm.failureOf("test_app", AT_LENGTH)).contains("main.reb does not load:");
+        assertThat(llm.failureOf("use_app", AT_LENGTH.with("steps", "click 10x10"))).contains("main.reb does not load:");
+        assertThat(llm.failureOf("see_app", NOTHING)).contains("main.reb does not load:");
+        assertThat(llm.failureOf("look", NOTHING)).contains("none of the app's code has run");
+        assertThat(llm.use("evaluate", given("code", "1 + 1"))).contains("2");
+
+        save("main.reb", COUNTING);
+        assertThat(llm.use("check_app", UNTIL_READY)).contains("Run 2 is going on.", "count is 12");
+    }
+
+    @Test
+    @DisplayName("an app that ends before its tests can use it fails them, and is told to have ended")
+    void testsAnAppThatEnds() throws Exception {
+        llm.shakeHands(NEWEST_WITH_HANDSHAKE);
+        save("main.reb", """
+                Rebol [title: "Notes"]
+                print "bye"
+                """);
+        llm.use("run_app", AT_LENGTH);
+
+        assertThat(llm.use("test_app", AT_LENGTH)).contains("0 passed, 1 failed", "FAILED tests/first.reb",
+                "The app has ended.").doesNotContain("the app has ended:");
+        assertThat(llm.failureOf("see_app", NOTHING)).contains("The app has ended.");
+    }
+
+    @Test
+    @DisplayName("an app with no tests is told what one looks like")
+    void tellsWhatATestLooksLike() throws Exception {
+        llm.shakeHands(NEWEST_WITH_HANDSHAKE);
+        llm.use("run_app", UNTIL_READY);
+        Files.delete(app.folder().resolve("tests/first.reb"));
+
+        assertThat(llm.failureOf("test_app", AT_LENGTH)).contains("the app has no tests", "tests/first.reb",
+                "fill entry");
     }
 
     @Test

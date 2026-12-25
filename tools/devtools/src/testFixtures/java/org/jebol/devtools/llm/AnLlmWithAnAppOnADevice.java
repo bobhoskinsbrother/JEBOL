@@ -26,6 +26,16 @@ public final class AnLlmWithAnAppOnADevice {
     private AnLlmWithAnAppOnADevice() {
     }
 
+    public static void seesUsesAndTestsIt(Path scratch, String platform, String place, String device) throws Exception {
+        try (AnAppAnLlmWorksOn app = AnAppAnLlmWorksOn.madeIn(scratch, platform, AnLlmAtTheWindows.NOTES)) {
+            app.llm().shakeHands(NEWEST_WITH_HANDSHAKE);
+            assertThat(app.llm().use("run_app", AT_LENGTH.with("place", place).with("device", device)))
+                    .contains("Run 1 " + WAITING);
+            new AnLlmAtTheWindows(app).seesUsesAndTestsThem();
+            assertThat(app.llm().use("stop_app")).contains("The app is stopped.");
+        }
+    }
+
     public static void changesAndDebugsIt(Path scratch, String platform, String place, String device) throws Exception {
         try (AnAppAnLlmWorksOn app = AnAppAnLlmWorksOn.madeIn(scratch, platform, COUNTING)) {
             AnLlmsProgram llm = app.llm();

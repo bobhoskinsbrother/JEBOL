@@ -12,7 +12,7 @@ import java.util.Set;
 public final class RunElsewhere {
 
     private static final Set<String> ASKED_OF_RUN = Set.of("stackTrace", "scopes", "variables", "setVariable",
-            "evaluate", "continue", "next", "stepIn", "stepOut", "pause");
+            "evaluate", DapSession.AWAIT_VALUE, "continue", "next", "stepIn", "stepOut", "pause");
     private static final Set<String> GOES_ON = Set.of("continue", "next", "stepIn", "stepOut");
     private static final Set<String> SETS_UP = Set.of("initialize", "attach", "setBreakpoints",
             "setExceptionBreakpoints", "configurationDone");
