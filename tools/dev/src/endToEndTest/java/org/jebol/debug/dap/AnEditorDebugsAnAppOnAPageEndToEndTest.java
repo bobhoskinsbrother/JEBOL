@@ -39,7 +39,7 @@ class AnEditorDebugsAnAppOnAPageEndToEndTest {
     @AfterEach
     void stop() {
         if (started != null) {
-            started.destroyForcibly();
+            started.destroyForcibly().onExit().join();
         }
     }
 

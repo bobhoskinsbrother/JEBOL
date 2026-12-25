@@ -66,7 +66,7 @@ class AnAppOnItsOwnPageIsDebuggedEndToEndTest {
         for (Socket connection : connections) {
             connection.close();
         }
-        session.destroyForcibly();
+        session.destroyForcibly().onExit().join();
     }
 
     private String save(String name, String contents) throws IOException {

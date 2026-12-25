@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -232,8 +233,10 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
             opened.onExit().orTimeout(60, TimeUnit.SECONDS).join();
             assertThat(app.answerTo("get-face face-of 'status")).contains("Stopped");
         } finally {
-            opened.descendants().forEach(ProcessHandle::destroyForcibly);
-            opened.destroyForcibly();
+            Stream.concat(opened.descendants(), Stream.of(opened.toHandle())).toList().forEach(each -> {
+                each.destroyForcibly();
+                each.onExit().join();
+            });
         }
     }
 

@@ -64,7 +64,7 @@ class AnEditorDebugsAnAppEndToEndTest {
             connection.close();
         }
         if (session != null) {
-            session.destroyForcibly();
+            session.destroyForcibly().onExit().join();
         }
     }
 

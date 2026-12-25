@@ -58,7 +58,7 @@ class AnAppIsReloadedWhenItsFilesChangeEndToEndTest {
     @AfterEach
     void stop() {
         if (session != null) {
-            session.destroyForcibly();
+            session.destroyForcibly().onExit().join();
         }
     }
 
