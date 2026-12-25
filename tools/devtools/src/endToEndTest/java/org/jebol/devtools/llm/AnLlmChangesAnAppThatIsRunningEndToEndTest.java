@@ -210,6 +210,34 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
     }
 
     @Test
+    @DisplayName("a script that is not trusted is run with only what the call gives it, and all it asked for is told")
+    void runsAScriptWithOnlyWhatItIsGiven() throws IOException {
+        llm.shakeHands(NEWEST_WITH_HANDSHAKE);
+        save("asking.reb", """
+                Rebol [title: "Asking"]
+                print "begun"
+                try [call "echo a"]
+                now
+                read/string %main.reb
+                """);
+        Message script = given("script", "asking.reb");
+
+        assertThat(llm.use("run_script", script)).contains("It failed", "clock is not granted", "begun",
+                "It was refused: processes, clock.", "It may ask for more after that.");
+        assertThat(llm.use("run_script", script.with("give", "clock, read"))).contains("It finished.", "add-to-count",
+                "It used: clock, files.", "It was refused: processes.").doesNotContain("It may ask for more");
+
+        assertThat(llm.use("run_script", given("code", "1 + 1"))).contains("It finished.", "== 2",
+                "It asked for nothing.");
+        assertThat(llm.use("run_script", given("code", "print {begun} forever []").with("wait", 1)))
+                .contains("It was stopped after 1 second", "begun");
+        assertThat(llm.failureOf("run_script", given("code", "1").with("give", "processes")))
+                .contains("processes cannot be given");
+        assertThat(llm.failureOf("run_script", NOTHING)).contains("script or code");
+        assertThat(llm.failureOf("run_script", given("script", "absent.reb"))).contains("there is no");
+    }
+
+    @Test
     @DisplayName("a word's kind, what it takes and its help are told, and one that is not there says so")
     void describesAWord() {
         llm.shakeHands(NEWEST_WITH_HANDSHAKE);

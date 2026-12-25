@@ -1,22 +1,18 @@
 package org.jebol.devtools.llm;
 
 import org.jebol.debug.dap.Message;
-import org.jebol.devtools.Carried;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
-import java.util.stream.Stream;
 
 final class AskingSession implements AutoCloseable {
 
-    private static final String DEV_JAR = "jebol-dev.jar";
     private static final String SCRIPT = "asking.reb";
     private static final String NOTHING_TO_RUN = """
             Rebol [title: "Asking"]
@@ -24,20 +20,19 @@ final class AskingSession implements AutoCloseable {
             """;
     private static final Duration LONGEST_START = Duration.ofSeconds(60);
 
-    private final Path scratch;
+    private final ScratchRuntime runtime = ScratchRuntime.make();
     private final StartedProcess started;
     private final Debuggee debuggee = new Debuggee();
     private final DebuggerLine line;
 
     AskingSession(String java, Path folder) {
-        scratch = makeScratch();
         started = StartedProcess.from(new ProcessBuilder(
-                List.of(java, "-jar", scratch.resolve(DEV_JAR).toString(), "--debug"))
+                List.of(java, "-jar", runtime.devJar().toString(), "--debug"))
                 .directory(folder.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD));
         line = new DebuggerLine(started.process().getInputStream(), started.process().getOutputStream(), debuggee);
         try {
             line.ask("initialize", Message.empty().with("clientID", "jebol-mcp").with("linesStartAt1", true));
-            line.ask("launch", Message.empty().with("program", scratch.resolve(SCRIPT).toString())
+            line.ask("launch", Message.empty().with("program", writeScript().toString())
                     .with("cwd", folder.toString()).with("stopOnEntry", true));
             line.ask("configurationDone");
             debuggee.awaitNews(Optional.empty(), LONGEST_START);
@@ -50,13 +45,9 @@ final class AskingSession implements AutoCloseable {
         }
     }
 
-    private static Path makeScratch() {
+    private Path writeScript() {
         try {
-            Path folder = Files.createTempDirectory("jebol-asking");
-            Carried.copy("runtime/desktop/" + DEV_JAR, folder.resolve(DEV_JAR));
-            Carried.copy("runtime/desktop/jebol-full.jar", folder.resolve("jebol-full.jar"));
-            Files.writeString(folder.resolve(SCRIPT), NOTHING_TO_RUN);
-            return folder;
+            return Files.writeString(runtime.folder().resolve(SCRIPT), NOTHING_TO_RUN);
         } catch (IOException unwritable) {
             throw new UncheckedIOException(unwritable);
         }
@@ -81,16 +72,6 @@ final class AskingSession implements AutoCloseable {
     public void close() {
         started.close();
         debuggee.tellLost();
-        deleteScratch();
-    }
-
-    private void deleteScratch() {
-        try (Stream<Path> files = Files.walk(scratch)) {
-            for (Path file : files.sorted(Comparator.reverseOrder()).toList()) {
-                Files.deleteIfExists(file);
-            }
-        } catch (IOException leftForTheSystem) {
-            scratch.toFile().deleteOnExit();
-        }
+        runtime.close();
     }
 }

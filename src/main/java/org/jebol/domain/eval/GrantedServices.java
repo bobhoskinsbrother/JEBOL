@@ -6,6 +6,8 @@ import org.jebol.domain.value.EvaluationFailure;
 import org.jebol.domain.value.Raised;
 import org.jebol.domain.value.WordValue;
 
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
 
@@ -16,6 +18,8 @@ public final class GrantedServices {
     private Set<HostService> unavailable = Set.of();
 
     private String hostName = "this host";
+
+    private final Set<HostService> askedFor = new LinkedHashSet<>();
 
     public void grantOnly(Set<HostService> services) {
         this.granted = Set.copyOf(services);
@@ -33,7 +37,16 @@ public final class GrantedServices {
         return granted.contains(service);
     }
 
+    public Set<HostService> askedFor() {
+        return Collections.unmodifiableSet(new LinkedHashSet<>(askedFor));
+    }
+
+    public void forgetAskedFor() {
+        askedFor.clear();
+    }
+
     public void require(HostService service) {
+        askedFor.add(service);
         if (allow(service)) {
             return;
         }

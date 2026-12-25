@@ -412,6 +412,14 @@ dependency. It speaks both forms of MCP, with the opening handshake and without.
 <p><strong>A script never runs in the server's process.</strong> An app, and the session that code is
 tried in, are processes of their own. One that hangs is ended and the server goes on.</p>
 
+<p><strong>A script nobody has vouched for is confined by grants, not by SECURE.</strong>
+<code>run_script</code> gives it a process with 512 MB of heap, a time limit, and only the
+services the call names, because a host's grants cannot be got round and SECURE's rules
+are the script's to change. Reading and writing are in one folder. Programs and the
+environment cannot be given at all: nothing confines a program once it is started, and
+the environment often holds passwords. The interpreter remembers each service asked for,
+so the answer lists them all, those that the script caught the refusal of too.</p>
+
 <p><strong>An answer is about the files as they are now.</strong> An LLM saves a file and asks at once,
 before the system has reported the change. So the debugger's port takes a request of
 JEBOL's own, <code>checkFiles</code>, which looks at the files then and says which run has them,

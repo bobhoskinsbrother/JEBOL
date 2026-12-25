@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -34,7 +35,9 @@ public final class LlmsTools implements AutoCloseable {
             Map.entry("see_app", Ability.USE), Map.entry("use_app", Ability.USE), Map.entry("test_app", Ability.TEST),
             Map.entry("set_breakpoint", Ability.DEBUG), Map.entry("clear_breakpoints", Ability.DEBUG),
             Map.entry("resume", Ability.DEBUG), Map.entry("look", Ability.DEBUG),
-            Map.entry("evaluate", Ability.CODE), Map.entry("word", Ability.CODE));
+            Map.entry("evaluate", Ability.CODE), Map.entry("run_script", Ability.CODE),
+            Map.entry("word", Ability.CODE));
+    private static final Pattern COMMAS = Pattern.compile(",");
     private static final Pattern ONE_WORD = Pattern.compile("[^\\s\\[\\](){}\"/;%#@:,]+");
     private static final Pattern COLOUR = Pattern.compile("\u001b\\[[0-9;]*m");
     private static final int USUAL_WAIT = 3;
@@ -173,6 +176,18 @@ public final class LlmsTools implements AutoCloseable {
                                 + "long as it takes, or session, to use the session while the app is stopped",
                                 APP, SESSION).orLeftOut())
                         .taking(waitForCode).doing(this::evaluate),
+                Tool.named("run_script", "Run a script you do not trust", """
+                        Runs a script, or code, in a process of its own that has only what give names, and says how it \
+                        ended, what it printed, and every service it asked for. Try one with nothing given first: what \
+                        it was refused is what it wants. For code of your own, evaluate.""")
+                        .taking(Argument.text("script", "The script's file. Or give code").orLeftOut())
+                        .taking(Argument.text("code", "The REBOL code, in place of script").orLeftOut())
+                        .taking(Argument.text("give", "What it may use, as in read, clock: read, to read the files in "
+                                + "folder; write, to change them too; clock; network, which gets to this computer and "
+                                + "its neighbours as well as the internet. Nothing if left out").orLeftOut())
+                        .taking(Argument.text("folder", "The only folder whose files it is given. "
+                                + "The script's own if left out").orLeftOut())
+                        .taking(waitForCode).doing(this::runScript),
                 Tool.named("word", "Describe a word", """
                         What a word of the language is: its kind, the values and refinements it takes, and its help.""")
                         .taking(Argument.text("name", "The word, such as append")).onlyReading()
@@ -320,6 +335,28 @@ public final class LlmsTools implements AutoCloseable {
         return telling("runs code: " + code, () -> running.isStopped()
                 ? running.evaluate(code, readCall(given), longest)
                 : running.evaluateAsItRuns(code, longest));
+    }
+
+    private String runScript(Message given) {
+        Optional<Path> script = given.text("script").map(this::findFile);
+        String source = script.map(LlmsTools::readScript).or(() -> given.text("code"))
+                .orElseThrow(() -> new ToolFailed("run_script needs script or code"));
+        Path besides = script.map(Path::getParent).orElse(here);
+        List<String> access = given.text("give").stream().flatMap(COMMAS::splitAsStream)
+                .map(String::strip).filter(word -> !word.isEmpty()).toList();
+        return new UntrustedScript(source, script.map(Path::getFileName).map(Path::toString).orElse("code"),
+                given.text("folder").map(this::findFolder).orElse(besides), access,
+                Duration.ofSeconds(given.number("wait").orElse(USUAL_WAIT_FOR_CODE))).run(java);
+    }
+
+    private static String readScript(Path script) {
+        try {
+            return Files.readString(script);
+        } catch (NoSuchFileException absent) {
+            throw new ToolFailed("there is no " + script);
+        } catch (IOException unreadable) {
+            throw new ToolFailed(script + " could not be read: " + unreadable.getMessage());
+        }
     }
 
     private synchronized boolean isAppStopped() {

@@ -50,7 +50,8 @@
 <tr><td><code>clear_breakpoints</code></td><td>Takes away one breakpoint, those of a file, or all.</td></tr>
 <tr><td><code>resume</code></td><td>Lets a stopped app go on, or over, into or out of a call. It also pauses one that is running.</td></tr>
 <tr><td><code>look</code></td><td>Shows the lines where the app is stopped, its open calls and their words, or what is inside one value.</td></tr>
-<tr><td><code>evaluate</code></td><td>Runs code, in the app or in a session of its own that keeps its words.</td></tr>
+<tr><td><code>evaluate</code></td><td>Runs code, in the app or in a session of its own that keeps its words. The code can do whatever you can.</td></tr>
+<tr><td><code>run_script</code></td><td>Runs a script nobody has vouched for, with only what the LLM names: <code>read</code> or <code>write</code> in one folder, <code>clock</code>, <code>network</code>, or nothing. It says which services the script asked for. It never gives a script other programs or the environment.</td></tr>
 <tr><td><code>word</code></td><td>Shows the help of a word, with the values and refinements it takes.</td></tr>
 </table>
 
@@ -78,7 +79,7 @@ java -jar jebol-devtools.jar ai my-app              # says what is chosen</pre>
 <tr><th>Switch</th><th>Its tools</th></tr>
 <tr><td><code>run</code></td><td><code>run_app</code>, <code>check_app</code>, <code>stop_app</code></td></tr>
 <tr><td><code>debug</code></td><td><code>set_breakpoint</code>, <code>clear_breakpoints</code>, <code>resume</code>, <code>look</code></td></tr>
-<tr><td><code>code</code></td><td><code>evaluate</code>, <code>word</code></td></tr>
+<tr><td><code>code</code></td><td><code>evaluate</code>, <code>run_script</code>, <code>word</code></td></tr>
 <tr><td><code>use</code></td><td><code>see_app</code>, <code>use_app</code></td></tr>
 <tr><td><code>test</code></td><td><code>test_app</code></td></tr>
 </table>

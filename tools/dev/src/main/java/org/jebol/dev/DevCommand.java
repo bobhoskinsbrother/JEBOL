@@ -20,6 +20,7 @@ record DevCommand(Path app, int port, boolean servesAlone, Optional<Path> site, 
                   Optional<Path> note, boolean runsWithEditor, JebolCommandLine forJebol) {
 
     static final String STARTED_BY_EDITOR = "--debug";
+    static final String CONFINED = "--confined";
     static final String DEBUG_PORT_SWITCH = "--debug-port";
     static final String WITH_EDITOR_SWITCH = "--with-editor";
     static final String PORT_SWITCH = "--port";

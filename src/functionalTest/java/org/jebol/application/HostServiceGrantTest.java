@@ -93,6 +93,18 @@ class HostServiceGrantTest {
                 .isEqualTo("#(true)");
     }
 
+    @Test
+    @DisplayName("an interpreter tells its host each service a script asked for, in the order it first asked")
+    void tellsWhichServicesWereAskedFor() {
+        Interpreter interpreter = AnInterpreter.withBounds(Bounds.standard().grant(HostService.CLOCK));
+        assertThat(interpreter.servicesAskedFor()).isEmpty();
+
+        interpreter.run("try [read %notes.txt] now try [read %notes.txt] call {ls}");
+
+        assertThat(interpreter.servicesAskedFor())
+                .containsExactly(HostService.FILES, HostService.CLOCK, HostService.PROCESSES);
+    }
+
     private static Bounds grantEverything() {
         Bounds everything = Bounds.standard();
         for (HostService service : HostService.values()) {

@@ -64,6 +64,7 @@ public final class Interpreter implements AutoCloseable {
     private volatile long deadlineNanos = Long.MAX_VALUE;
     private volatile Optional<RunWatcher> watcher = Optional.empty();
     private final List<ExtensionReport> extensionReports;
+    private final GrantedServices grantedServices;
 
     private enum Life { IDLE, RUNNING, CLOSING, CLOSED }
 
@@ -141,6 +142,12 @@ public final class Interpreter implements AutoCloseable {
         handFilesystemAndScreenTheirWork();
         this.ports.files().fetchThrough(new UrlFetching(evaluator, systemContext)::fetch);
         evaluator.symbols().startCountingSessionReads();
+        this.grantedServices = boot.grantedServices();
+        grantedServices.forgetAskedFor();
+    }
+
+    public Set<HostService> servicesAskedFor() {
+        return grantedServices.askedFor();
     }
 
     public static Interpreter createOn(HostPorts ports, OutputPort output, Bounds bounds) {
