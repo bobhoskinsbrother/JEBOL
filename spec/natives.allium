@@ -6085,6 +6085,21 @@ rule EndingAProcessTheOperatorMayNotSignalIsRefusedAsPermission {
     ensures: CallFails(error: permission_denied)
 }
 
+-- The signal is sent as itself, so 0 asks whether the process is there and
+-- leaves it running, and a hang-up is a hang-up. A number that is no signal is
+-- the kernel's EINVAL. Windows has 9 and 15 alone, which both end the process:
+-- its OS_Send_Signal is ENA for every other.
+rule ASignalIsSentAsItself {
+    when: EvaluateCall(access_os, pid, number, signal)
+    requires: asked_for(set)
+    requires: a_process_is_running_under(number)
+
+    ensures:
+        if not the_machine_has_signal(signal): CallFails(error: not_here, about: pid)
+        else if not is_a_signal(signal): CallFails(error: invalid_arg)
+        else: host_asked_to_end(number, signal)
+}
+
 -- A pair of numbers to end a process with must be exactly two, and each must
 -- be an integer. A block of any other length is `invalid-arg` naming the
 -- block; a block of two is `invalid-arg` naming the first element that is
@@ -12849,6 +12864,19 @@ rule TheFirstNameASubjectStartsWithDecides {
     requires: some_name_in_covers(the_policies_field(class), subject)
     ensures: the_level_applied() =
         the_byte_for(access, the_tuple_after(first_name_the_subject_starts_with(subject, the_policies_field(class))))
+}
+
+-- A policy for a file or folder that is not there yet is that path's alone. It
+-- is named by the nearest folder that is there, where that folder really is,
+-- and the rest of the path after it. R3 has no name for such a path and sets
+-- the policy for every file instead: a script allowed a folder it was about to
+-- make was allowed the whole disk, and so was one whose home is missing, since
+-- Start allows the home folder reading.
+rule APolicyForAPathNotThereIsThatPathsAlone {
+    when: SetPolicy(file, target, policy)
+    requires: not is_there(target)
+    ensures: the_policy_named(real_place_of(nearest_folder_there(target)), rest_of(target)) = policy
+    ensures: the_policy_for_every_other_file_is_unchanged()
 }
 
 -- No name matching, the word's tuple is the default.

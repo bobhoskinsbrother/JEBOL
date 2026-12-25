@@ -168,7 +168,9 @@ the prelude instead.
   `system/state/policies`, and has no CONFIRM-POLICY: the interpreter checks
   that the change is allowed and asks the person itself, so a script that takes
   SECURE apart gains nothing. The block that was to refuse a change under
-  `secure [secure throw]`, and never did, went with them.
+  `secure [secure throw]`, and never did, went with them. REAL-PLACE names a
+  file or folder that is not there by its nearest folder that is; Rebol's own
+  has no name for it then and sets the policy for every file.
 - **`mezz-control.reb`:** LAUNCH's quoting of an argument on Windows doubles the
   backslashes before a quote and at the end.
 - **`mezz-banner.reb`** identifies the JEBOL port and links to JEBOL's

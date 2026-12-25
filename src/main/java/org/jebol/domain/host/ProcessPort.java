@@ -79,6 +79,11 @@ public interface ProcessPort {
         throw refuse();
     }
 
+    /** Whether this machine can send the signal: Windows has only the two that end a program. */
+    default boolean hasSignal(int signal) {
+        return true;
+    }
+
     /** Sends the signal to the process, and answers whether the host could. */
     default boolean end(long processNumber, int signal) {
         throw refuse();
