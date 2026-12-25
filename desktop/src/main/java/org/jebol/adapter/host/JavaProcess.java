@@ -22,6 +22,8 @@ public final class JavaProcess implements ProcessPort {
 
     private static final int TERMINATE = 15;
 
+    private static final int KILL = 9;
+
     private final MachinePort machine = new JavaMachine();
 
     private final TerminalLending lending;
@@ -45,9 +47,26 @@ public final class JavaProcess implements ProcessPort {
 
     @Override
     public boolean end(long processNumber, int signal) {
-        return ProcessHandle.of(processNumber)
-                .map(running -> signal == TERMINATE ? running.destroy() : running.destroyForcibly())
-                .orElse(false);
+        return switch (signal) {
+            case TERMINATE -> ProcessHandle.of(processNumber).map(ProcessHandle::destroy).orElse(false);
+            case KILL -> ProcessHandle.of(processNumber).map(ProcessHandle::destroyForcibly).orElse(false);
+            default -> sendThroughShell(processNumber, signal);
+        };
+    }
+
+    @Override
+    public boolean hasSignal(int signal) {
+        return signal == TERMINATE || signal == KILL || !isWindows();
+    }
+
+    private static boolean sendThroughShell(long processNumber, int signal) {
+        try {
+            return new ProcessBuilder("/bin/sh", "-c", "kill -" + signal + " " + processNumber)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start().onExit().join().exitValue() == 0;
+        } catch (IOException unstarted) {
+            return false;
+        }
     }
 
     @Override

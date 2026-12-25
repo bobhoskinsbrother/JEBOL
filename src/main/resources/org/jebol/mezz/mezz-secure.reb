@@ -156,6 +156,20 @@ secure: function/with [
 		flags
 	]
 
+	real-place: func [
+		; Where a file is, or would be made if it is not there yet:
+		file [file!]
+		/local parent name
+	][
+		any [
+			to-real-file file
+			(
+				set [parent name] split-path file
+				either parent = file [file][join real-place parent name]
+			)
+		]
+	]
+
 	set-policy: func [
 		; Set the policy as tuple or block:
 		target
@@ -165,7 +179,7 @@ secure: function/with [
 		case [
 			file? target [
 				;; convert to absolute file
-				val: to-real-file target
+				val: real-place clean-path target
 				target: 'file
 			]
 			url? target [

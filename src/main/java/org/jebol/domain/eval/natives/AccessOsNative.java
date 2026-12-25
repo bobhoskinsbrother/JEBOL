@@ -28,6 +28,8 @@ public class AccessOsNative extends DefaultNative {
 
     private static final int TERMINATE = 15;
 
+    private static final int HIGHEST_SIGNAL = 64;
+
     private static final int PROCESS_AND_SIGNAL = 2;
 
     private final GrantedServices grantedServices;
@@ -61,7 +63,7 @@ public class AccessOsNative extends DefaultNative {
             if (PROCESS_NUMBER.equals(field.canonical())) {
                 return setTo.map(asked -> {
                     evaluator.policies().require(PolicyClass.CALL, PolicyAccess.EXECUTE, Optional.of(asked));
-                    return signal(asked, evaluator.ports().processes());
+                    return signal(field, asked, evaluator.ports().processes());
                 }).orElseGet(() -> IntegerValue.of(evaluator.ports().machine().processNumber()));
             }
             WhoProcessRunsAs asked = Optional.ofNullable(IDENTITY_FIELDS.get(field.canonical()))
@@ -86,9 +88,9 @@ public class AccessOsNative extends DefaultNative {
         throw Raised.of(EvaluationFailure.NOT_HERE, field);
     }
 
-    private Value signal(Value asked, ProcessPort processes) {
+    private Value signal(AnyWordValue field, Value asked, ProcessPort processes) {
         if (asked instanceof IntegerValue(long process)) {
-            return end(process, TERMINATE, processes);
+            return end(field, process, TERMINATE, processes);
         }
         List<Value> pair = ((AnyBlockValue) asked).remaining();
         if (pair.size() != PROCESS_AND_SIGNAL) {
@@ -96,7 +98,7 @@ public class AccessOsNative extends DefaultNative {
         }
         long process = readWholeNumberOrRefuse(pair.get(0));
         int signal = (int) readWholeNumberOrRefuse(pair.get(1));
-        return end(process, signal, processes);
+        return end(field, process, signal, processes);
     }
 
     private long readWholeNumberOrRefuse(Value given) {
@@ -106,11 +108,17 @@ public class AccessOsNative extends DefaultNative {
         throw Raised.of(EvaluationFailure.INVALID_ARG, given);
     }
 
-    private Value end(long process, int signal, ProcessPort processes) {
+    private Value end(AnyWordValue field, long process, int signal, ProcessPort processes) {
         grantedServices.require(HostService.PROCESSES);
         try {
             if (!processes.isRunning(process)) {
                 throw Raised.of(EvaluationFailure.PROCESS_NOT_FOUND, IntegerValue.of(process));
+            }
+            if (!processes.hasSignal(signal)) {
+                throw Raised.of(EvaluationFailure.NOT_HERE, field);
+            }
+            if (signal < 0 || signal > HIGHEST_SIGNAL) {
+                throw Raised.of(EvaluationFailure.INVALID_ARG, IntegerValue.of(signal));
             }
             if (!processes.end(process, signal)) {
                 throw Raised.of(EvaluationFailure.PERMISSION_DENIED);

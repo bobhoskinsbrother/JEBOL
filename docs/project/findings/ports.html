@@ -617,6 +617,10 @@ files, read every environment variable, send data out in a name it looks up and
 end other processes.</li>
 <li><strong>A name covers any longer name that begins with it.</strong> <code>%/app</code> allows
 <code>%/app-private/</code>, and <code>tcp://example.com</code> allows <code>tcp://example.com.other.test</code>.</li>
+<li><strong>A policy for a path that is not there becomes the policy for every file.</strong>
+<code>secure [file throw %/missing/ allow]</code> allows the whole disk. Start does the same
+by itself where the home folder is missing, and then every file can be read.
+<code>set-policy</code> takes the name from <code>to-real-file</code>, which returns none.</li>
 <li><strong>On Windows, CALL of a block joins its strings with spaces,</strong> so a string with a
 space or a quote in it becomes several arguments, and one given to a batch file can
 start another program.</li>
@@ -633,6 +637,7 @@ first argument, and so in anything that logs it.</li>
 <code>spec/ref</code> is changed to.</p>
 
 <p><code>APolicyCannotBeLiftedByWhatItConfinesTest</code>, <code>SecurityPoliciesFromTheSourceTest</code>,
+<code>APolicyForAPathNotThereIsThatPathsAloneTest</code>,
 <code>ImageIsHeldToThePolicyTest</code>, <code>AnArgumentOnWindowsStaysOneArgumentTest</code>,
 <code>AnArgumentReachesTheChildWholeTest</code>, <code>APasswordInAnAddressStaysOutOfErrorsTest</code>.</p>
 
