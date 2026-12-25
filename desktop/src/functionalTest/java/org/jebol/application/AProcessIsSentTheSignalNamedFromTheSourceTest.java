@@ -89,10 +89,10 @@ class AProcessIsSentTheSignalNamedFromTheSourceTest {
 
     @Test
     @DisplayName("signal 9 ends it at once, on every system")
-    void nineEndsIt() {
+    void nineEndsIt() throws InterruptedException {
         assertThat(send(KILL)).isEqualTo("#(true)");
 
-        assertThat(program.onExit().join().isAlive()).isFalse();
+        assertThat(program.waitFor()).isNotZero();
     }
 
     static final class AProgramThatSaysWhenItEnds {
