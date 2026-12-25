@@ -23,7 +23,7 @@ class APortsDataChangesWithTheEventItIsWokenForFromTheSourceTest {
                         .withTimeLimit(Duration.ofSeconds(30))
                         .grant(HostService.NETWORK)
                         .grant(HostService.CLOCK));
-        String source = """
+        String source = String.format("""
                 heard: copy []
                 message: to binary! "ask"
                 port: open tcp://example.com:80
@@ -38,7 +38,7 @@ class APortsDataChangesWithTheEventItIsWokenForFromTheSourceTest {
                 wait [port 0.2]
                 close port
                 %s
-                """.formatted(handlers, asked);
+                """, handlers, asked);
         interpreter.defineNewWordsIn(source);
         return interpreter.display(interpreter.run(source));
     }
