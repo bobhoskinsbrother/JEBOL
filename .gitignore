@@ -62,8 +62,11 @@
 # jqwik's record of which property-test seeds failed, so it can try them
 # first next time. Build output, and it was committed in the first commit and
 # sat there. `build.gradle.kts` now points jqwik at build/ so it is not
-# text here at all; this catches a run that predates that or bypasses it.
+# written here at all; this catches a run that predates that or bypasses it.
 /.jqwik-database
+
+# What Python keeps of a script another one imports.
+__pycache__/
 
 # Editors and operating systems
 .DS_Store

@@ -4,21 +4,11 @@ import os
 import subprocess
 import sys
 import collections
-import glob
+
+from timing import CLASSES, OPTIONAL_PARTS, java
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRATCH = os.path.join(REPO, "build", "runtime-parity")
-
-
-def java_21():
-    provisioned = os.path.expanduser("~/.gradle/jdks/eclipse_adoptium-21-*")
-    found = sorted(glob.glob(provisioned + "/bin/java") + glob.glob(provisioned + "/*/Contents/Home/bin/java"))
-    if not found:
-        sys.exit("No Java 21 in ~/.gradle/jdks; any ./gradlew build provisions one.")
-    return found[-1]
-
-
-JAVA = java_21()
 
 ASKING = r"""
 ask: func [w [word!] /local v t s p] [
@@ -78,11 +68,11 @@ def main():
     rebol = answers_from(run([os.path.join(REPO, "r3-head"), probe],
                              os.path.join(SCRATCH, "r3.out")))
     jebol = answers_from(run(
-        [JAVA, "-cp",
-         "build/classes/java/main:build/classes/java/testFixtures:"
-         "build/resources/main:build/resources/testFixtures",
-         "org.jebol.suite.SweepRunner", probe],
+        [java(), "-cp", CLASSES + ":" + OPTIONAL_PARTS, "org.jebol.suite.SweepRunner", probe],
         os.path.join(SCRATCH, "jebol.out")))
+    if not jebol:
+        sys.exit("JEBOL printed nothing to compare; see build/runtime-parity/jebol.out, and compile it first:\n"
+                 "./gradlew :desktop:installDist :desktop:testFixturesClasses")
 
     absent, kinds, words, specs = [], [], [], []
     for name in names:
