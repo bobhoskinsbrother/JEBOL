@@ -183,43 +183,6 @@ platform, without stutter, measured rather than watched. Recording is goal 26.
 **Done when** the preview keeps the camera's rate on every platform by the
 measure in 1, and the guide shows how a script shows a stream.
 
-### 7. Dev tools
-
-JEBOL's side is 1 and 2. The rest is one executable jar taking JEBOL's jar as
-its one dependency, in a project of its own beside `devtools/`, which is the
-Gradle plugin that packages apps (decision 78). That jar is `jebol-dev.jar`,
-which has the dev server (decision 101). Goal 24 comes first and adds the
-debugger to it.
-
-**The manual and an example**
-
-1. **`--manual` prints the guide, `docs/index.html`, to standard output as text.** The file is
-   copied into the jar's resources at build time. Today it prints the usage
-   that `--help` prints.
-2. **One worked dialect with a test**, stating that DELECT matches by type in
-   any order where PARSE matches by position, and written so a rule that does
-   not match raises rather than answering false and being dropped. This is the
-   example an AI author copies.
-
-**The server an editor or an AI tool talks to**
-
-3. **The session.** JSON-RPC over stdio, one long-lived interpreter session, so
-   an editor or an AI tool starts it once and keeps talking to it.
-4. **`run`.** Evaluate a script under a scope the call declares - granted
-   services, file root, limits, nothing granted by default - and report every
-   service the script asked for, so the caller learns everything it wanted
-   rather than where it first failed.
-5. **Every dialect's schema, generated from a booted interpreter.**
-   `system/dialects` holds draw, effect and text, and each is written out with
-   a checked-in file of descriptions beside it. Written for the AI to read: the
-   types say what fits, the descriptions say what it does. The generator is a
-   test in this project in `SurfaceReportTest`'s shape.
-6. **`match`.** Where a block stopped against a dialect's grammar, built on the
-   schema.
-7. **`word`.** What a word takes and whether it is reliable here, meaning it
-   answers as the C does; the declaration parity and the runtime parity's three
-   deliberate differences are where reliable comes from.
-
 ### 26. Recording from a camera
 
 Video from a camera into a file, R3 having nothing to follow:
