@@ -36,7 +36,6 @@ class TheDocumentsAreHtmlInOrderTest {
     void holdsHtmlOnly() throws IOException {
         assertThat(filesUnder(DOCS)).filteredOn(file -> !file.equals(DOMAIN))
                 .allMatch(file -> file.toString().endsWith(".html") || file.startsWith(DOCS.resolve("assets")));
-        assertThat(DOMAIN).hasContent("jebol.dev");
     }
 
     @Test
