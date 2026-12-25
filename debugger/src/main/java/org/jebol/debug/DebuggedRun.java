@@ -11,9 +11,11 @@ import org.jebol.domain.eval.watch.RunWatcher;
 import org.jebol.domain.value.ErrorValue;
 import org.jebol.domain.value.Molder;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -23,14 +25,14 @@ final class DebuggedRun implements RunWatcher {
 
     private static final Pattern EVALUATED_IN_MESSAGE = Pattern.compile("\\{([^{}]*)\\}");
 
-    private record Due(Optional<Stop.Reason> asked, Optional<Breakpoint> breakpoint, boolean endsStep) {
+    private record Due(Optional<Stop.Reason> asked, List<SetBreakpoint> met, boolean endsStep) {
     }
 
     private interface Request {
 
         boolean endsHold();
 
-        void carryOut(PausedRun run);
+        void carryOut(PausedRun run, Stop stop);
 
         void refuse();
     }
@@ -45,9 +47,10 @@ final class DebuggedRun implements RunWatcher {
     private volatile Thread scriptsThread;
     private volatile Optional<Stop.Reason> stopAsked = Optional.empty();
     private volatile Optional<Step> step = Optional.empty();
+    private volatile Optional<DebugSession> stepping = Optional.empty();
+    private final Set<DebugSession> toldStopped = new HashSet<>();
     private int openWhenStepWasAsked;
     private Optional<Due> due = Optional.empty();
-    private boolean isToldWaiting;
     private boolean isDueToAnswerAwaited;
     private boolean isHeld;
     private boolean isAnswering;
@@ -76,9 +79,9 @@ final class DebuggedRun implements RunWatcher {
             return false;
         }
         boolean arrives = arrivals.note(point);
-        Optional<Breakpoint> met = arrives
-                ? identify(point.file()).flatMap(file -> debugger.findBreakpoint(file, point.line()))
-                : Optional.empty();
+        List<SetBreakpoint> met = arrives
+                ? identify(point.file()).map(file -> debugger.listBreakpoints(file, point.line())).orElse(List.of())
+                : List.of();
         boolean endsStep = endsStep(arrives);
         if (stopAsked.isEmpty() && met.isEmpty() && !endsStep) {
             return false;
@@ -93,11 +96,10 @@ final class DebuggedRun implements RunWatcher {
             scriptsThread = Thread.currentThread();
         }
         if (stopAsked.isPresent()) {
-            due = Optional.of(new Due(stopAsked, Optional.empty(), false));
+            due = Optional.of(new Due(stopAsked, List.of(), false));
             return true;
         }
-        if (isEndless && !isToldWaiting) {
-            isToldWaiting = true;
+        if (isEndless) {
             debugger.tellWaits();
         }
         isDueToAnswerAwaited = debugger.isAwaitingValue();
@@ -119,11 +121,7 @@ final class DebuggedRun implements RunWatcher {
 
     @Override
     public boolean stopsAtError(ErrorValue raised, boolean isCaught) {
-        return switch (debugger.errorStops()) {
-            case NONE -> false;
-            case UNCAUGHT -> !isCaught;
-            case EVERY -> true;
-        };
+        return debugger.stopsAtError(isCaught);
     }
 
     void holdHere() {
@@ -148,19 +146,40 @@ final class DebuggedRun implements RunWatcher {
         if (stop.isEmpty() || !beginHold()) {
             return;
         }
-        isToldWaiting = false;
-        boolean goesOnAsAsked = false;
+        debugger.waitsNoMore();
+        Optional<DebugSession> letGoBy = Optional.empty();
         try {
-            step = Optional.empty();
+            forgetStep();
             stopAsked = Optional.empty();
             arrivals.takeCalls(run.calls());
-            debugger.tellStopped(stop.get());
-            goesOnAsAsked = carryOutRequests(run);
+            debugger.listAttached().forEach(session -> tellStopped(session, stop.get()));
+            letGoBy = carryOutRequests(run, stop.get());
         } finally {
             endHolding().forEach(Request::refuse);
-            if (!goesOnAsAsked) {
-                debugger.tellWentOn();
-            }
+            tellWentOn(letGoBy);
+        }
+    }
+
+    private void tellStopped(DebugSession session, Stop stop) {
+        if (toldStopped.add(session)) {
+            session.tellStopped(stop);
+        }
+    }
+
+    private void tellWentOn(Optional<DebugSession> letGoBy) {
+        toldStopped.stream().filter(session -> !letGoBy.equals(Optional.of(session)))
+                .forEach(DebugSession::tellWentOn);
+        toldStopped.clear();
+    }
+
+    private void forgetStep() {
+        step = Optional.empty();
+        stepping = Optional.empty();
+    }
+
+    void forgetStep(DebugSession leaving) {
+        if (stepping.equals(Optional.of(leaving))) {
+            forgetStep();
         }
     }
 
@@ -184,13 +203,17 @@ final class DebuggedRun implements RunWatcher {
         if (due.get().asked().isPresent()) {
             return due.get().asked().filter(reason -> !run.calls().isEmpty()).map(Stop::at);
         }
-        if (due.get().breakpoint().filter(met -> stopsAt(met, run.calls().get(0))).isPresent()) {
+        boolean stops = false;
+        for (SetBreakpoint met : due.get().met()) {
+            stops |= stopsAt(met.breakpoint(), met.by(), run.calls().get(0));
+        }
+        if (stops) {
             return Optional.of(Stop.at(Stop.Reason.BREAKPOINT));
         }
         return due.get().endsStep() ? Optional.of(Stop.at(Stop.Reason.STEP)) : Optional.empty();
     }
 
-    private boolean stopsAt(Breakpoint met, PausedCall call) {
+    private static boolean stopsAt(Breakpoint met, DebugSession setBy, PausedCall call) {
         if (met.condition().isPresent()) {
             String condition = met.condition().get();
             switch (call.evaluate(condition)) {
@@ -200,7 +223,7 @@ final class DebuggedRun implements RunWatcher {
                     }
                 }
                 case Evaluation.Refused refused -> {
-                    debugger.tellPrinted("The condition \"" + condition + "\" of the breakpoint on line " + met.line()
+                    setBy.tellPrinted("The condition \"" + condition + "\" of the breakpoint on line " + met.line()
                             + " failed: " + refused.error().describe());
                     return true;
                 }
@@ -209,7 +232,7 @@ final class DebuggedRun implements RunWatcher {
                 }
             }
         }
-        met.message().ifPresent(message -> debugger.tellPrinted(fillIn(message, call)));
+        met.message().ifPresent(message -> setBy.tellPrinted(fillIn(message, call)));
         return met.message().isEmpty();
     }
 
@@ -242,31 +265,40 @@ final class DebuggedRun implements RunWatcher {
         return requests.takeAll();
     }
 
-    private boolean carryOutRequests(PausedRun run) {
+    private Optional<DebugSession> carryOutRequests(PausedRun run, Stop stop) {
         try {
             Request next;
             do {
                 next = requests.take();
-                next.carryOut(run);
+                next.carryOut(run, stop);
             } while (!next.endsHold());
-            return next instanceof GoingOn goingOn && goingOn.isAsked;
+            return next instanceof GoingOn goingOn ? goingOn.asking : Optional.empty();
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            return false;
+            return Optional.empty();
         }
     }
 
-    synchronized <T> void ask(Function<PausedRun, T> question, Answer<T> answer) {
+    void tellWhetherStopped(DebugSession joining) {
+        addWhileHeld(new Joining(joining));
+    }
+
+    <T> void ask(Function<PausedRun, T> question, Answer<T> answer) {
         Question<T> asked = new Question<>(question, answer);
-        if (isHeld) {
-            requests.add(asked);
-        } else {
+        if (!addWhileHeld(asked)) {
             asked.refuse();
         }
     }
 
-    boolean goOn(Optional<Step> asked) {
-        return endHoldWith(new GoingOn(asked, true));
+    private synchronized boolean addWhileHeld(Request request) {
+        if (isHeld) {
+            requests.add(request);
+        }
+        return isHeld;
+    }
+
+    boolean goOn(DebugSession asking, Optional<Step> asked) {
+        return endHoldWith(new GoingOn(asked, Optional.of(asking)));
     }
 
     private boolean endHoldWith(GoingOn goingOn) {
@@ -316,9 +348,13 @@ final class DebuggedRun implements RunWatcher {
 
     void letGo() {
         stopAsked = Optional.empty();
-        if (!goOn(Optional.empty())) {
-            step = Optional.empty();
+        if (!endHoldWith(goOnUnasked())) {
+            forgetStep();
         }
+    }
+
+    private GoingOn goOnUnasked() {
+        return new GoingOn(Optional.empty(), Optional.empty());
     }
 
     @Override
@@ -326,17 +362,40 @@ final class DebuggedRun implements RunWatcher {
         synchronized (this) {
             isOver = true;
         }
-        endHoldWith(new GoingOn(Optional.empty(), false));
+        endHoldWith(goOnUnasked());
+    }
+
+    private final class Joining implements Request {
+
+        private final DebugSession session;
+
+        private Joining(DebugSession session) {
+            this.session = session;
+        }
+
+        @Override
+        public boolean endsHold() {
+            return false;
+        }
+
+        @Override
+        public void carryOut(PausedRun run, Stop stop) {
+            tellStopped(session, stop);
+        }
+
+        @Override
+        public void refuse() {
+        }
     }
 
     private final class GoingOn implements Request {
 
         private final Optional<Step> asked;
-        private final boolean isAsked;
+        private final Optional<DebugSession> asking;
 
-        private GoingOn(Optional<Step> asked, boolean isAsked) {
+        private GoingOn(Optional<Step> asked, Optional<DebugSession> asking) {
             this.asked = asked;
-            this.isAsked = isAsked;
+            this.asking = asking;
         }
 
         @Override
@@ -345,8 +404,9 @@ final class DebuggedRun implements RunWatcher {
         }
 
         @Override
-        public void carryOut(PausedRun run) {
+        public void carryOut(PausedRun run, Stop stop) {
             step = asked;
+            stepping = asking;
             openWhenStepWasAsked = arrivals.countFilesAndCalls();
         }
 
@@ -371,7 +431,7 @@ final class DebuggedRun implements RunWatcher {
         }
 
         @Override
-        public void carryOut(PausedRun run) {
+        public void carryOut(PausedRun run, Stop stop) {
             beginAnswer();
             try {
                 T given = question.apply(run);

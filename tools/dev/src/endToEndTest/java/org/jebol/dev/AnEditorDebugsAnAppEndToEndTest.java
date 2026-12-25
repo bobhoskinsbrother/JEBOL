@@ -226,15 +226,14 @@ class AnEditorDebugsAnAppEndToEndTest {
     }
 
     @Test
-    @DisplayName("one editor is served at a time, and an app its editor leaves runs on for the next one")
-    void servesOneEditorAtATime() throws Exception {
+    @DisplayName("an app its editor leaves runs on for the next one")
+    void runsOnForTheNextEditor() throws Exception {
         startOnAPort();
         assertSaid("ready 0");
         AnEditor first = attach(LINE_THAT_COUNTS);
         type("one");
         first.awaitStop();
 
-        connect().awaitConnectionEnded();
         first.leave(false);
         assertSaid("hello 1 one");
         AnEditor next = attach(LINE_THAT_COUNTS);
@@ -243,6 +242,60 @@ class AnEditorDebugsAnAppEndToEndTest {
         assertThat(next.awaitStop()).isEqualTo("breakpoint main.reb:6");
         next.vanish();
         assertSaid("hello 2 two");
+    }
+
+    @Test
+    @DisplayName("two are connected at once: the app stops for both, and stays stopped for one when the other leaves")
+    void servesTwoAtOnce() throws Exception {
+        startOnAPort();
+        assertSaid("ready 0");
+        AnEditor window = attach(LINE_THAT_COUNTS);
+        AnEditor model = connect();
+        model.initialize();
+        model.attach();
+        model.ask("configurationDone");
+        type("one");
+
+        assertThat(window.awaitStop()).isEqualTo("breakpoint main.reb:6");
+        assertThat(model.awaitStop()).isEqualTo("breakpoint main.reb:6");
+        window.leave(false);
+        window.awaitConnectionEnded();
+        assertThat(model.describeCalls()).isEqualTo("main.reb:6");
+        model.ask("continue");
+        assertSaid("hello 1 one");
+        type("two");
+        assertSaid("hello 2 two");
+    }
+
+    @Test
+    @DisplayName("what an app prints goes to all who follow it, and an app that ends with its editor ends with the last")
+    void endsWithTheLastEditor() throws Exception {
+        save("main.reb", """
+                Rebol []
+                print {hi}
+                wait none
+                """);
+        startOnAPort("--with-editor");
+        AnEditor window = connect();
+        AnEditor model = connect();
+        for (AnEditor each : List.of(window, model)) {
+            each.initialize();
+            each.attach();
+            each.checkFiles();
+        }
+        window.ask("configurationDone");
+        model.ask("configurationDone");
+
+        for (AnEditor each : List.of(window, model)) {
+            assertThat(each.awaitRunBegan()).isEqualTo(1);
+            assertThat(each.awaitPrinted("\n").replace("\r", "")).isEqualTo("hi\n");
+        }
+        window.vanish();
+        model.ask("pause");
+        assertThat(model.awaitStop()).isEqualTo("pause main.reb:3");
+        model.vanish();
+
+        assertThat(session.waitFor()).isZero();
     }
 
     @Test

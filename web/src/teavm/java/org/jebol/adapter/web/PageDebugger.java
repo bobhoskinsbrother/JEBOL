@@ -6,8 +6,7 @@ import org.jebol.application.ScriptOutcome;
 import org.jebol.debug.Debugger;
 import org.jebol.debug.EditorsMessages;
 import org.jebol.debug.FilesOfAppElsewhere;
-import org.jebol.debug.dap.AppRunningAlready;
-import org.jebol.debug.dap.DapSession;
+import org.jebol.debug.dap.SessionsInApp;
 import org.teavm.jso.JSBody;
 import org.teavm.jso.core.JSPromise;
 import org.teavm.jso.function.JSConsumer;
@@ -24,20 +23,20 @@ final class PageDebugger implements EditorsMessages {
     private static final int VALUES_BETWEEN_LOOKS_AT_THE_CLOCK = 256;
     private static final long NANOSECONDS_BETWEEN_TURNS = 50_000_000;
 
-    private final FilesOfAppElsewhere files;
     private final Debugger debugger;
+    private final SessionsInApp sessions;
     private final Queue<String> arrived = new ArrayDeque<>();
     private Optional<Interpreter> watched = Optional.empty();
     private Optional<HeldRun> heldRun = Optional.empty();
-    private DapSession session;
     private boolean isTaking;
     private int values;
     private long lastTurn = System.nanoTime();
 
     private PageDebugger(List<String> namesOfFolder) {
-        files = new FilesOfAppElsewhere(namesOfFolder, CarriedAppFiles::readText);
+        FilesOfAppElsewhere files = new FilesOfAppElsewhere(namesOfFolder, CarriedAppFiles::readText);
         debugger = new Debugger(files, this);
-        session = openSession();
+        sessions = new SessionsInApp(PageDebugger::postToEditor, debugger, files,
+                () -> watched.ifPresent(Interpreter::close));
     }
 
     static Optional<PageDebugger> fromArguments(List<String> arguments) {
@@ -59,11 +58,11 @@ final class PageDebugger implements EditorsMessages {
     }
 
     void tellPrinted(String text) {
-        session.tellRunPrinted(text);
+        sessions.tellRunPrinted(text);
     }
 
     void tellEnded(ScriptOutcome outcome) {
-        session.tellRunEnded(outcome);
+        sessions.tellRunEnded(outcome);
     }
 
     void take(String message) {
@@ -76,10 +75,7 @@ final class PageDebugger implements EditorsMessages {
 
     private void takeEveryMessage() {
         while (!arrived.isEmpty()) {
-            if (session.hasLeft()) {
-                session = openSession();
-            }
-            session.take(arrived.remove());
+            sessions.take(arrived.remove());
         }
         isTaking = false;
         Optional<HeldRun> waiting = heldRun;
@@ -88,11 +84,6 @@ final class PageDebugger implements EditorsMessages {
     }
 
     private record HeldRun(JSConsumer<String> resolve) {
-    }
-
-    private DapSession openSession() {
-        return new DapSession(PageDebugger::postToEditor, debugger, files,
-                new AppRunningAlready(() -> watched.ifPresent(Interpreter::close)));
     }
 
     @Override

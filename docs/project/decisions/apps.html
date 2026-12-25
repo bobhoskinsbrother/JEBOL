@@ -245,6 +245,13 @@ waits. Nothing needs a lock.</p>
 MCP to it exist already. What an LLM uses has changed since:
 <a href="#decision-108">decision 108</a>.</p>
 
+<p><strong>Several can debug one app at once</strong> (2026-12-25), so that the dev tools' window and
+an LLM work on the same one. There is still one debugger. Each that connects has a
+session on it, with its own breakpoints, errors to stop at and awaited value. The app
+stops where any session asks, all are told, and any can let it go on. An app on a page,
+a phone or in the simulator has one line to the dev tools, and each message on it has
+the number of the session it is for, so the rules are in one place.</p>
+
 <p>Tried on 2026-12-24 in the real editors, set up as the guides say: VS Code 1.151.1
 (<code>scripts/check-vscode-extension.sh</code>), and IntelliJ 2026.3 with LSP4IJ 0.31.1, by hand
 and through JetBrains' MCP server. In IntelliJ a script stopped at its breakpoint, was

@@ -71,6 +71,10 @@ final class DevSession {
         return runs.describe(told, scripts.listProblems(), true);
     }
 
+    void forgetFollower(RunFollower leaving) {
+        runs.forgetFollower(leaving);
+    }
+
     synchronized void stop() {
         stopped = true;
         endUnderway();

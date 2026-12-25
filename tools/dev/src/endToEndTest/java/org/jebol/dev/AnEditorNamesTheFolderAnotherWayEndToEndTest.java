@@ -4,7 +4,7 @@ import org.jebol.debug.Debugger;
 import org.jebol.debug.dap.AnEditor;
 import org.jebol.debug.dap.EditorOnComputer;
 import org.jebol.debug.dap.EditorsNames;
-import org.jebol.debug.dap.OneEditorAtATime;
+import org.jebol.debug.dap.ConnectedEditors;
 import org.jebol.debug.dap.RunElsewhere;
 import org.jebol.testing.RunsOn;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,7 +49,7 @@ class AnEditorNamesTheFolderAnotherWayEndToEndTest {
     private String asTheEditorNamesIt;
     private EditorsNames names;
 
-    private record NothingToStart() implements OneEditorAtATime.RunningApp {
+    private record NothingToStart() implements ConnectedEditors.RunningApp {
 
         @Override
         public void startAgain() {
@@ -87,8 +87,8 @@ class AnEditorNamesTheFolderAnotherWayEndToEndTest {
         FilesOnThisMachine files = new FilesOnThisMachine(url -> Optional.empty());
         Debugger breakpoints = new Debugger(files);
         RunElsewhere run = new RunElsewhere(breakpoints, names);
-        OneEditorAtATime editors =
-                new OneEditorAtATime(breakpoints, files, run, new NothingToStart(), said::add);
+        ConnectedEditors editors =
+                new ConnectedEditors(breakpoints, files, run, new NothingToStart(), said::add);
         try (DevServer server = DevServer.serveSimulator(folder,
                 Optional.of(new EditorsPages(run, List.of(folder.toString()))), 0);
              DebugPort port = DebugPort.open(0, editors, said::add);
@@ -155,8 +155,8 @@ class AnEditorNamesTheFolderAnotherWayEndToEndTest {
         NotedFiles onPhone = new NotedFiles(files, askedOfPhone);
         Debugger breakpoints = new Debugger(files);
         RunElsewhere run = new RunElsewhere(breakpoints, names);
-        OneEditorAtATime editors =
-                new OneEditorAtATime(breakpoints, files, run, new NothingToStart(), said::add);
+        ConnectedEditors editors =
+                new ConnectedEditors(breakpoints, files, run, new NothingToStart(), said::add);
         PhonesDebugger phone = new PhonesDebugger(run, List.of(folder.toString()), said::add);
         try (ServerSocket listening = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
              EditorOnComputer computer = new EditorOnComputer(new Debugger(onPhone), onPhone, () -> { }, said::add);

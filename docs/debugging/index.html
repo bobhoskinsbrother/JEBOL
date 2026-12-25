@@ -38,7 +38,7 @@
 
 <p>The app starts straight away, before the editor connects. To stop at a line that runs at the start, connect and then restart the app from the editor, or save one of its files.</p>
 
-<p>For a program that drives the debugger itself, add <code>--with-editor</code>. The app then starts when the program has set its breakpoints, prints to the program instead of the terminal, and ends when the program disconnects.</p>
+<p>For a program that drives the debugger itself, add <code>--with-editor</code>. The app then starts when the program has set its breakpoints, prints to the program instead of the terminal, and ends when the program disconnects, or when the last does if several are connected.</p>
 
 <p>The <a href="../apps/starting.html">build tools</a> take the port too:</p>
 
@@ -135,7 +135,7 @@
 <ul>
 <li>When the editor starts the script, <code>input</code> and <code>ask</code> read an empty line, because the editor is using the script's input. Use <code>--debug-port</code> for a script that asks for something.</li>
 <li>Whoever connects to the port can run any code as you. It is open to this machine only, and only when you give <code>--debug-port</code>. Other people logged in to the same machine can connect to it.</li>
-<li>One editor can be connected at a time.</li>
+<li>Several can be connected to the port at once, such as your editor and an LLM. Each has its own breakpoints. The app stops at anyone's, everyone is told, and anyone can let it go on. When one leaves, its breakpoints go with it.</li>
 </ul>
 
 </main>

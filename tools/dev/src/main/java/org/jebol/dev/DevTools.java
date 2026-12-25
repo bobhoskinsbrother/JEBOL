@@ -8,7 +8,7 @@ import org.jebol.application.PackagedApp;
 import org.jebol.application.ScriptPaths;
 import org.jebol.debug.Debugger;
 import org.jebol.debug.dap.EditorsNames;
-import org.jebol.debug.dap.OneEditorAtATime;
+import org.jebol.debug.dap.ConnectedEditors;
 import org.jebol.debug.dap.RunElsewhere;
 import org.jebol.debug.dap.RunFollower;
 import org.jebol.debug.dap.RunningCopy;
@@ -110,7 +110,7 @@ public final class DevTools {
         }
 
         private DebugPort openPort(DevCommand command, AppElsewhere app, Consumer<String> say) throws IOException {
-            OneEditorAtATime editors = new OneEditorAtATime(breakpoints, files, run, app, say);
+            ConnectedEditors editors = new ConnectedEditors(breakpoints, files, run, app, say);
             DebugPort open = openDebugPort(command.debugPort().orElseThrow(), editors, say);
             say.accept("Debugging at " + open.address() + ".");
             return open;
@@ -118,7 +118,7 @@ public final class DevTools {
     }
 
     private record AppRunHere(DevSession session, DevServer server, EditorsOutput output, CountDownLatch mayBegin,
-                              boolean endsWithItsEditor) implements OneEditorAtATime.RunningApp {
+                              boolean endsWithItsEditors) implements ConnectedEditors.RunningApp {
 
         @Override
         public void begin() {
@@ -130,6 +130,12 @@ public final class DevTools {
             output.showTo(follower);
             server.lookForChanges();
             return session.describeRun(follower);
+        }
+
+        @Override
+        public void forgetFollower(RunFollower follower) {
+            output.stopShowingTo(follower);
+            session.forgetFollower(follower);
         }
 
         @Override
@@ -145,7 +151,7 @@ public final class DevTools {
     }
 
     private record AppElsewhere(RunElsewhere run, DevServer server, ChangedScripts scripts, Runnable restart)
-            implements OneEditorAtATime.RunningApp {
+            implements ConnectedEditors.RunningApp {
 
         @Override
         public RunningCopy checkFiles(RunFollower follower) {
@@ -163,7 +169,7 @@ public final class DevTools {
         }
     }
 
-    private static DebugPort openDebugPort(int port, OneEditorAtATime editors, Consumer<String> say)
+    private static DebugPort openDebugPort(int port, ConnectedEditors editors, Consumer<String> say)
             throws IOException {
         try {
             return DebugPort.open(port, editors, say);
@@ -302,7 +308,7 @@ public final class DevTools {
         Debugger debugger = new Debugger(files);
         runner.watchRuns(debugger.breakpointWord(), debugger::watch);
         CountDownLatch mayBegin = new CountDownLatch(command.runsWithEditor() ? 1 : 0);
-        OneEditorAtATime editors = new OneEditorAtATime(debugger, files,
+        ConnectedEditors editors = new ConnectedEditors(debugger, files,
                 new AppRunHere(session, server, output, mayBegin, command.runsWithEditor()), say);
         try (DebugPort open = openDebugPort(command.debugPort().orElseThrow(), editors, say)) {
             say.accept("Debugging at " + open.address() + ".");

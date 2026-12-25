@@ -1,8 +1,8 @@
 package org.jebol.debug.dap;
 
-import org.jebol.application.ScriptOutcome;
 import org.jebol.debug.Answer;
 import org.jebol.debug.Breakpoint;
+import org.jebol.debug.DebugSession;
 import org.jebol.debug.Debugger;
 import org.jebol.debug.ErrorStops;
 import org.jebol.debug.PlainName;
@@ -43,6 +43,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     private static final String NO_CODE_FROM_LINE = "there is no code on this line or below it";
     static final String FOLLOW_RUN = "followRun";
     static final String AWAIT_VALUE = "awaitValue";
+    static final String DISCONNECT = "disconnect";
     private static final String HAS_ENDED = "the script has ended";
     static final String RUN_BEGAN = "runBegan";
     static final String RUN_ENDED = "runEnded";
@@ -50,9 +51,11 @@ public final class DapSession implements Debugger.Listener, RunFollower {
 
     private final EditorsLine line;
     private final Debugger debugger;
+    private final DebugSession debugging;
     private final SourceFiles files;
     private final DebuggedApp app;
     private final Optional<RunElsewhere> elsewhere;
+    private final Optional<Integer> numberInApp;
     private final ShownValues shown = new ShownValues();
     private int sent;
     private int firstLine = 1;
@@ -63,16 +66,18 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     private volatile boolean hasLeft;
 
     public DapSession(EditorsLine line, Debugger debugger, SourceFiles files, DebuggedApp app) {
-        this(line, debugger, files, app, Optional.empty());
+        this(line, debugger, files, app, Optional.empty(), Optional.empty());
     }
 
     DapSession(EditorsLine line, Debugger debugger, SourceFiles files, DebuggedApp app,
-               Optional<RunElsewhere> elsewhere) {
+               Optional<RunElsewhere> elsewhere, Optional<Integer> numberInApp) {
         this.line = line;
         this.debugger = debugger;
+        this.debugging = debugger.openSession();
         this.files = files;
         this.app = app;
         this.elsewhere = elsewhere;
+        this.numberInApp = numberInApp;
     }
 
     public void take(String message) {
@@ -102,8 +107,9 @@ public final class DapSession implements Debugger.Listener, RunFollower {
         if (asksToEnd || app.endsWithItsEditor()) {
             app.end();
         }
-        elsewhere.ifPresent(run -> run.leave(asksToEnd));
-        debugger.letGo();
+        elsewhere.ifPresent(run -> run.leave(this, asksToEnd));
+        app.forgetFollower(this);
+        debugging.letGo();
     }
 
     public boolean hasLeft() {
@@ -120,7 +126,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     }
 
     public void tellOver() {
-        debugger.stopAwaiting(HAS_ENDED);
+        debugging.stopAwaiting(HAS_ENDED);
         sendEvent("terminated", Message.empty());
     }
 
@@ -165,13 +171,17 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     }
 
     private void sendEvent(String name, Message body) {
-        send(Message.empty().with("type", "event").with("event", name).with("body", body));
+        send(describeEvent(name, body));
+    }
+
+    static Message describeEvent(String name, Message body) {
+        return Message.empty().with("type", "event").with("event", name).with("body", body);
     }
 
     void send(Message message) {
         synchronized (line) {
             sent++;
-            line.send(message.with("seq", sent).write());
+            line.send(message.with("seq", sent).with(SessionsInApp.EDITOR, numberInApp).write());
         }
     }
 
@@ -205,7 +215,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
         }
         try {
             if (elsewhere.isPresent() && RunElsewhere.isAskedOfRun(nameCommand(request))) {
-                elsewhere.get().ask(request);
+                elsewhere.get().ask(this, request);
             } else {
                 answerHere(request, request.part("arguments"));
                 elsewhere.ifPresent(run -> run.wasAnsweredHere(this, request));
@@ -239,7 +249,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
             case "restart" -> startAgain(request);
             case "checkFiles" -> checkFiles(request);
             case FOLLOW_RUN -> followRun(request);
-            case "disconnect" -> leave(request, asked);
+            case DISCONNECT -> leave(request, asked);
             default -> refuse(request, "JEBOL's debugger has no " + nameCommand(request));
         }
     }
@@ -298,7 +308,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
         }
         synchronized (line) {
             if (!runsUndebugged) {
-                debugger.attach(this);
+                debugging.attach(this);
             }
             respond(request, Message.empty());
         }
@@ -312,7 +322,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
                 .collect(Lists.snapshot());
         Optional<String> source = files.read(path);
         String whyNot = source.isPresent() ? NO_CODE_FROM_LINE : "there is no " + path;
-        return Message.empty().with("breakpoints", debugger.setBreakpoints(path, source.orElse(""), breakpoints)
+        return Message.empty().with("breakpoints", debugging.setBreakpoints(path, source.orElse(""), breakpoints)
                 .stream().map(standing -> describeBreakpoint(standing, whyNot)).collect(Lists.snapshot()));
     }
 
@@ -343,9 +353,9 @@ public final class DapSession implements Debugger.Listener, RunFollower {
 
     private void stopAtErrors(Message request, List<String> filters) {
         if (filters.contains(EVERY_ERROR)) {
-            debugger.stopAtErrors(ErrorStops.EVERY);
+            debugging.stopAtErrors(ErrorStops.EVERY);
         } else {
-            debugger.stopAtErrors(filters.contains(UNCAUGHT_ERRORS) ? ErrorStops.UNCAUGHT : ErrorStops.NONE);
+            debugging.stopAtErrors(filters.contains(UNCAUGHT_ERRORS) ? ErrorStops.UNCAUGHT : ErrorStops.NONE);
         }
         respond(request, Message.empty());
     }
@@ -428,11 +438,11 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     }
 
     private void awaitValue(Message request, String source) {
-        debugger.await(call -> shown.findTrueValue(call, source), answerWhenKnown(request));
+        debugging.await(call -> shown.findTrueValue(call, source), answerWhenKnown(request));
     }
 
     private void answerWhileStopped(Message request, Function<PausedRun, Message> question) {
-        debugger.ask(question, answerWhenKnown(request));
+        debugging.ask(question, answerWhenKnown(request));
     }
 
     private Answer<Message> answerWhenKnown(Message request) {
@@ -453,7 +463,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
 
     private void goOn(Message request, Optional<Step> step, Message body) {
         synchronized (line) {
-            if (debugger.goOn(step)) {
+            if (debugging.goOn(step)) {
                 respond(request, body);
             } else {
                 refuse(request, "the script is not stopped");
@@ -462,7 +472,7 @@ public final class DapSession implements Debugger.Listener, RunFollower {
     }
 
     private void pause(Message request) {
-        debugger.pause();
+        debugging.pause();
         respond(request, Message.empty());
     }
 
@@ -473,13 +483,20 @@ public final class DapSession implements Debugger.Listener, RunFollower {
 
     private void checkFiles(Message request) {
         RunningCopy copy = app.checkFiles(this);
-        followsRuns = true;
         respond(request, describe(copy));
+        followRuns();
     }
 
     private void followRun(Message request) {
-        followsRuns = true;
         respond(request, Message.empty());
+        followRuns();
+    }
+
+    private void followRuns() {
+        if (!followsRuns) {
+            followsRuns = true;
+            debugging.tellAgainThatRunWaits();
+        }
     }
 
     private static Message describe(RunningCopy copy) {
@@ -487,27 +504,10 @@ public final class DapSession implements Debugger.Listener, RunFollower {
                 .with("problems", copy.problems()).with("isOpen", copy.isOpen());
     }
 
-    public void tellRunPrinted(String text) {
+    void tellRunPrinted(String text) {
         if (followsRuns) {
             appPrinted(text);
         }
-    }
-
-    void tellRunBegan(int start) {
-        sendEvent(RUN_BEGAN, Message.empty().with(START, start));
-    }
-
-    public void tellRunEnded(ScriptOutcome outcome) {
-        String how = switch (outcome.conclusion()) {
-            case PRODUCED_VALUE -> "The app has ended.";
-            case QUIT_EARLY -> "The app quit.";
-            case CANCELLED -> "The app was stopped.";
-            case RAISED, TIMED_OUT, HALTED -> "The app stopped at an error.";
-        };
-        if (outcome.errorId().isPresent()) {
-            tellRunPrinted(outcome.display() + "\n");
-        }
-        sendEvent(RUN_ENDED, Message.empty().with("ending", how));
     }
 
     @Override

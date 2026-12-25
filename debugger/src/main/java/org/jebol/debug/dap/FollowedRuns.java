@@ -1,11 +1,13 @@
 package org.jebol.debug.dap;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public final class FollowedRuns {
 
-    private Optional<RunFollower> follower = Optional.empty();
+    private final Set<RunFollower> followers = new LinkedHashSet<>();
     private Optional<String> ending = Optional.empty();
     private boolean isStartDue = true;
     private int newestStart;
@@ -31,7 +33,7 @@ public final class FollowedRuns {
         run++;
         isStartDue = false;
         ending = Optional.empty();
-        follower.ifPresent(told -> told.began(run));
+        followers.forEach(told -> told.began(run));
     }
 
     public synchronized void ended(String how) {
@@ -39,17 +41,17 @@ public final class FollowedRuns {
             return;
         }
         ending = Optional.of(how);
-        follower.ifPresent(told -> told.ended(run, how));
+        followers.forEach(told -> told.ended(run, how));
     }
 
     public synchronized RunningCopy describe(RunFollower told, List<String> problems, boolean isOpen) {
-        follower = Optional.of(told);
+        followers.add(told);
         return isStartDue
                 ? new RunningCopy(run + 1, Optional.empty(), problems, isOpen)
                 : new RunningCopy(run, ending, problems, isOpen);
     }
 
-    synchronized void forgetFollower() {
-        follower = Optional.empty();
+    public synchronized void forgetFollower(RunFollower leaving) {
+        followers.remove(leaving);
     }
 }

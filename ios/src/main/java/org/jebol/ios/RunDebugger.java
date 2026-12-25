@@ -6,8 +6,7 @@ import org.jebol.application.ScriptOutcome;
 import org.jebol.debug.Debugger;
 import org.jebol.debug.EditorsMessages;
 import org.jebol.debug.FilesOfAppElsewhere;
-import org.jebol.debug.dap.AppRunningAlready;
-import org.jebol.debug.dap.DapSession;
+import org.jebol.debug.dap.SessionsInApp;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,18 +21,18 @@ final class RunDebugger implements EditorsMessages {
 
     private final String entry;
     private final NativePause pause;
-    private final FilesOfAppElsewhere files;
     private final Debugger debugger;
+    private final SessionsInApp sessions;
     private Optional<Interpreter> watched = Optional.empty();
-    private DapSession session;
     private boolean isSetUp;
 
     private RunDebugger(String entry, List<String> namesOfFolder, Path folder, NativePause pause) {
         this.entry = entry;
         this.pause = pause;
-        this.files = new FilesOfAppElsewhere(namesOfFolder, name -> read(folder.resolve(name)));
+        FilesOfAppElsewhere files = new FilesOfAppElsewhere(namesOfFolder, name -> read(folder.resolve(name)));
         this.debugger = new Debugger(files, this);
-        this.session = openSession();
+        this.sessions = new SessionsInApp(NativeBridge::sendToEditor, debugger, files,
+                () -> watched.ifPresent(Interpreter::cancel));
         pause.whenPausing(this::takeArrived);
     }
 
@@ -54,11 +53,6 @@ final class RunDebugger implements EditorsMessages {
         }
     }
 
-    private DapSession openSession() {
-        return new DapSession(NativeBridge::sendToEditor, debugger, files,
-                new AppRunningAlready(() -> watched.ifPresent(Interpreter::cancel)));
-    }
-
     Extension breakpointWord() {
         return debugger.breakpointWord();
     }
@@ -70,12 +64,12 @@ final class RunDebugger implements EditorsMessages {
             awaitNext();
         }
         ScriptOutcome outcome = interpreter.runScript(source, TOP_OF_FILES + entry);
-        session.tellRunEnded(outcome);
+        sessions.tellRunEnded(outcome);
         return outcome;
     }
 
     void print(String text) {
-        session.tellRunPrinted(text);
+        sessions.tellRunPrinted(text);
         NativeBridge.print(text);
     }
 
@@ -100,9 +94,6 @@ final class RunDebugger implements EditorsMessages {
             isSetUp = true;
             return;
         }
-        if (session.hasLeft()) {
-            session = openSession();
-        }
-        session.take(message);
+        sessions.take(message);
     }
 }

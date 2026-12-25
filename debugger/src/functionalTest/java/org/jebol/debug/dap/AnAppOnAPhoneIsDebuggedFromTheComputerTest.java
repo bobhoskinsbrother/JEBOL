@@ -44,7 +44,7 @@ class AnAppOnAPhoneIsDebuggedFromTheComputerTest {
             new EditorOnComputer(onPhone, files, () -> said.add("told to end"), said::add);
     private volatile String source = COUNTING;
     private LineToApp line;
-    private OneEditorAtATime editors;
+    private ConnectedEditors editors;
     private AnEditor editor;
 
     private final class OneFile implements SourceFiles {
@@ -65,7 +65,7 @@ class AnAppOnAPhoneIsDebuggedFromTheComputerTest {
         }
     }
 
-    private final class AppOnPhone implements OneEditorAtATime.RunningApp {
+    private final class AppOnPhone implements ConnectedEditors.RunningApp {
 
         @Override
         public void startAgain() {
@@ -81,7 +81,7 @@ class AnAppOnAPhoneIsDebuggedFromTheComputerTest {
         }
     }
 
-    private record WireLine(Socket socket) implements OneEditorAtATime.Line {
+    private record WireLine(Socket socket) implements ConnectedEditors.Line {
 
         @Override
         public InputStream arriving() throws IOException {
@@ -111,7 +111,7 @@ class AnAppOnAPhoneIsDebuggedFromTheComputerTest {
 
     @BeforeEach
     void openEditor() throws Exception {
-        editors = new OneEditorAtATime(new Debugger(files), files, here, new AppOnPhone(), said::add);
+        editors = new ConnectedEditors(new Debugger(files), files, here, new AppOnPhone(), said::add);
         editor = connectEditor();
     }
 

@@ -7,10 +7,12 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-public final class OneEditorAtATime implements AutoCloseable {
+public final class ConnectedEditors implements AutoCloseable {
 
     public interface Line extends Closeable {
 
@@ -32,7 +34,10 @@ public final class OneEditorAtATime implements AutoCloseable {
             throw new IllegalArgumentException(DebuggedApp.NOT_WATCHED);
         }
 
-        default boolean endsWithItsEditor() {
+        default void forgetFollower(RunFollower follower) {
+        }
+
+        default boolean endsWithItsEditors() {
             return false;
         }
     }
@@ -42,19 +47,19 @@ public final class OneEditorAtATime implements AutoCloseable {
     private final Optional<RunElsewhere> elsewhere;
     private final RunningApp app;
     private final Consumer<String> say;
-    private Optional<Connection> current = Optional.empty();
+    private final List<Connection> connected = new ArrayList<>();
     private boolean isClosed;
 
-    public OneEditorAtATime(Debugger debugger, SourceFiles files, RunningApp app, Consumer<String> say) {
+    public ConnectedEditors(Debugger debugger, SourceFiles files, RunningApp app, Consumer<String> say) {
         this(debugger, files, Optional.empty(), app, say);
     }
 
-    public OneEditorAtATime(Debugger debugger, SourceFiles files, RunElsewhere elsewhere, RunningApp app,
+    public ConnectedEditors(Debugger debugger, SourceFiles files, RunElsewhere elsewhere, RunningApp app,
                             Consumer<String> say) {
         this(debugger, files, Optional.of(elsewhere), app, say);
     }
 
-    private OneEditorAtATime(Debugger debugger, SourceFiles files, Optional<RunElsewhere> elsewhere, RunningApp app,
+    private ConnectedEditors(Debugger debugger, SourceFiles files, Optional<RunElsewhere> elsewhere, RunningApp app,
                              Consumer<String> say) {
         this.elsewhere = elsewhere;
         this.debugger = debugger;
@@ -63,16 +68,8 @@ public final class OneEditorAtATime implements AutoCloseable {
         this.say = say;
     }
 
-    public void accept(Line line) throws InterruptedException {
+    public void accept(Line line) {
         try {
-            Optional<Connection> before = current();
-            if (before.isPresent() && !before.get().session.hasLeft()) {
-                line.close();
-                return;
-            }
-            if (before.isPresent()) {
-                before.get().serving.join();
-            }
             begin(new Connection(line));
         } catch (IOException lost) {
             tellLost(lost);
@@ -83,29 +80,24 @@ public final class OneEditorAtATime implements AutoCloseable {
         say.accept("The debugger's connection was closed: " + lost.getMessage());
     }
 
-    private synchronized Optional<Connection> current() {
-        return current;
-    }
-
     private synchronized void begin(Connection connection) throws IOException {
         if (isClosed) {
             connection.line.close();
             return;
         }
-        current = Optional.of(connection);
+        connected.add(connection);
         connection.serving.start();
     }
 
-    private synchronized void forget(Connection connection) {
-        if (current.equals(Optional.of(connection))) {
-            current = Optional.empty();
-        }
+    private synchronized boolean leavesNobody(Connection leaving) {
+        connected.remove(leaving);
+        return connected.isEmpty();
     }
 
     @Override
     public synchronized void close() {
         isClosed = true;
-        current.ifPresent(connection -> connection.session.tellOver());
+        connected.forEach(connection -> connection.session.tellOver());
     }
 
     private final class Connection implements DebuggedApp {
@@ -118,7 +110,7 @@ public final class OneEditorAtATime implements AutoCloseable {
         private Connection(Line line) throws IOException {
             this.line = line;
             messages = new MessageStream(line.arriving(), line.leaving());
-            session = new DapSession(messages, debugger, files, this, elsewhere);
+            session = new DapSession(messages, debugger, files, this, elsewhere, Optional.empty());
             serving.setDaemon(true);
         }
 
@@ -128,7 +120,9 @@ public final class OneEditorAtATime implements AutoCloseable {
             } catch (IOException lost) {
                 tellLost(lost);
             } finally {
-                forget(this);
+                if (leavesNobody(this) && app.endsWithItsEditors()) {
+                    app.end();
+                }
             }
         }
 
@@ -152,6 +146,11 @@ public final class OneEditorAtATime implements AutoCloseable {
         }
 
         @Override
+        public void forgetFollower(RunFollower follower) {
+            app.forgetFollower(follower);
+        }
+
+        @Override
         public void startAgain() {
             app.startAgain();
         }
@@ -163,7 +162,7 @@ public final class OneEditorAtATime implements AutoCloseable {
 
         @Override
         public boolean endsWithItsEditor() {
-            return app.endsWithItsEditor();
+            return false;
         }
     }
 }

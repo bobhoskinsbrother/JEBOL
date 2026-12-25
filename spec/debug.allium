@@ -267,8 +267,8 @@ rule AValueIsAwaitedWhileTheRunGoesOn {
             not has_an_awaited_value(run)
 }
 
--- One value is awaited at a time. Asking for another, or the end of the run, refuses
--- the one before.
+-- Each session awaits one value at a time. Asking for another, or the end of the
+-- run, refuses the one before.
 rule AnotherAwaitedValueTakesThePlaceOfTheFirst {
     when: ValueAwaited(run, source)
     requires: has_an_awaited_value(run)
@@ -391,8 +391,62 @@ rule AStoppedRunCanBeEnded {
     ensures: run.status = ended
 }
 
--- When the debugger lets go, every breakpoint and step is forgotten and the
--- script runs on.
+------------------------------------------------------------
+-- Several debugging one run
+------------------------------------------------------------
+
+-- An editor, the dev tools' window and an LLM can debug one run at the same time.
+-- Each has a session of its own, with its own breakpoints, its own errors to stop
+-- at and its own awaited value, and setting them changes nobody else's. The run
+-- stops where any session asks, and once where two ask for the same line.
+--
+-- Every session is told when the run stops, no matter which of them asked for it.
+-- What a breakpoint prints is for the session that set it.
+rule EverySessionIsToldOfAStop {
+    when: RunStopped(run)
+    requires: run.status = stopped
+
+    ensures: for session in sessions_on(run):
+        SessionToldOfStop(session, run.stop_reason)
+}
+
+-- Any session can look at a run that is stopped, change its values and let it go
+-- on. The others are told that it goes on. The one that asked is answered.
+rule TheOthersAreToldThatTheRunGoesOn {
+    when: SessionLetRunGoOn(session, run)
+    requires: run.status = stopped
+
+    ensures: run.status = running
+    ensures: for other in sessions_on(run):
+        if other != session:
+            SessionToldOfGoingOn(other)
+}
+
+-- A session that joins a run is told where it stands: that it is stopped, or that it
+-- waits for something to happen.
+rule WhoJoinsIsToldWhereTheRunStands {
+    when: SessionJoined(session, run)
+
+    ensures:
+        if run.status = stopped:
+            SessionToldOfStop(session, run.stop_reason)
+        if is_told_waiting(run):
+            SessionToldWaiting(session)
+}
+
+-- One that leaves takes its breakpoints, its step and its awaited value with it. While
+-- another is there, a run that is stopped stays stopped.
+rule OneThatLeavesTakesWhatItAskedFor {
+    when: SessionLeft(session, run)
+    requires: is_another_on(run, session)
+
+    ensures:
+        no_breakpoint_is_kept_for(session)
+        run.status = the_status_before(run)
+}
+
+-- When the last one lets go, every breakpoint and step is forgotten and the script
+-- runs on.
 rule LettingGoLetsTheScriptRunOn {
     when: DebuggerLetGo(run)
     requires: run.status in {running, stopped}
@@ -431,6 +485,7 @@ surface TheWatchedRun {
         ValueReached(run, breakpoint)
         ValueAboutToRun(run)
         RunWaiting(run, is_endless)
+        RunStopped(run)
         ErrorRaised(run, raised)
         BreakpointWordRun(run)
 }
@@ -447,6 +502,9 @@ surface TheDebugger {
         WordSetAsked(run, call, word, source)
         RunContinued(run)
         RunCancelled(run)
+        SessionJoined(session, run)
+        SessionLetRunGoOn(session, run)
+        SessionLeft(session, run)
         DebuggerLetGo(run)
 
     exposes:

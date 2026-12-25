@@ -7,17 +7,17 @@ public final class LineToApp implements EditorsLine, AutoCloseable {
 
     static final Message MAY_BEGIN = Message.empty().with("type", "request").with("command", "mayBegin");
 
-    private final OneEditorAtATime.Line connection;
+    private final ConnectedEditors.Line connection;
     private final MessageStream messages;
     private final RunElsewhere run;
 
-    private LineToApp(OneEditorAtATime.Line connection, RunElsewhere run) throws IOException {
+    private LineToApp(ConnectedEditors.Line connection, RunElsewhere run) throws IOException {
         this.connection = connection;
         this.messages = new MessageStream(connection.arriving(), connection.leaving());
         this.run = run;
     }
 
-    public static LineToApp open(OneEditorAtATime.Line connection, RunElsewhere run) throws IOException {
+    public static LineToApp open(ConnectedEditors.Line connection, RunElsewhere run) throws IOException {
         LineToApp line = new LineToApp(connection, run);
         run.connected(line);
         line.send(MAY_BEGIN.write());

@@ -1,6 +1,6 @@
 package org.jebol.dev;
 
-import org.jebol.debug.dap.OneEditorAtATime;
+import org.jebol.debug.dap.ConnectedEditors;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -13,16 +13,16 @@ final class DebugPort implements AutoCloseable {
     private static final int WAITING_TO_CONNECT = 5;
 
     private final ServerSocket listening;
-    private final OneEditorAtATime editors;
+    private final ConnectedEditors editors;
     private final Consumer<String> say;
 
-    private DebugPort(ServerSocket listening, OneEditorAtATime editors, Consumer<String> say) {
+    private DebugPort(ServerSocket listening, ConnectedEditors editors, Consumer<String> say) {
         this.listening = listening;
         this.editors = editors;
         this.say = say;
     }
 
-    static DebugPort open(int port, OneEditorAtATime editors, Consumer<String> say) throws IOException {
+    static DebugPort open(int port, ConnectedEditors editors, Consumer<String> say) throws IOException {
         DebugPort opened = new DebugPort(
                 new ServerSocket(port, WAITING_TO_CONNECT, InetAddress.getByAddress(LOOPBACK)), editors, say);
         Thread.ofPlatform().daemon().name("jebol-debug-port").start(opened::acceptEditors);
@@ -42,8 +42,6 @@ final class DebugPort implements AutoCloseable {
             if (!listening.isClosed()) {
                 say.accept("No editor can connect any more: " + closed.getMessage());
             }
-        } catch (InterruptedException stopped) {
-            Thread.currentThread().interrupt();
         }
     }
 

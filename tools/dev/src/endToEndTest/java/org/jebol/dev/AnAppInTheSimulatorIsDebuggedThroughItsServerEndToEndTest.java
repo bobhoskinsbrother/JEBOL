@@ -2,7 +2,7 @@ package org.jebol.dev;
 
 import org.jebol.debug.Debugger;
 import org.jebol.debug.dap.AnEditor;
-import org.jebol.debug.dap.OneEditorAtATime;
+import org.jebol.debug.dap.ConnectedEditors;
 import org.jebol.debug.dap.RunElsewhere;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +34,7 @@ class AnAppInTheSimulatorIsDebuggedThroughItsServerEndToEndTest {
 
     private static final String DEBUGGED = "jebol-dev/debugged";
     private static final String STOPPED = """
-            {"type":"event","event":"stopped","body":{"reason":"breakpoint","threadId":1}}""";
+            {"type":"event","event":"stopped","editor":1,"body":{"reason":"breakpoint","threadId":1}}""";
 
     @TempDir
     Path directory;
@@ -45,7 +45,7 @@ class AnAppInTheSimulatorIsDebuggedThroughItsServerEndToEndTest {
     private Socket connection;
     private AnEditor editor;
 
-    private record NothingToStart() implements OneEditorAtATime.RunningApp {
+    private record NothingToStart() implements ConnectedEditors.RunningApp {
 
         @Override
         public void startAgain() {
@@ -65,7 +65,7 @@ class AnAppInTheSimulatorIsDebuggedThroughItsServerEndToEndTest {
         RunElsewhere run = new RunElsewhere(breakpoints);
         server = DevServer.serveSimulator(directory,
                 Optional.of(new EditorsPages(run, List.of(directory.toString()))), 0);
-        port = DebugPort.open(0, new OneEditorAtATime(breakpoints, files, run, new NothingToStart(), said -> { }),
+        port = DebugPort.open(0, new ConnectedEditors(breakpoints, files, run, new NothingToStart(), said -> { }),
                 said -> { });
         connection = new Socket(InetAddress.getLoopbackAddress(), portIn(port.address()));
         editor = new AnEditor(connection.getInputStream(), connection.getOutputStream());
@@ -123,7 +123,9 @@ class AnAppInTheSimulatorIsDebuggedThroughItsServerEndToEndTest {
         String page = askForPage();
 
         try (BufferedReader events = connect(page)) {
-            assertThat(readUntil(events, "event: begin")).contains("setBreakpoints", "main.reb", "configurationDone");
+            assertThat(readUntil(events, "event: begin")).contains("setBreakpoints", "main.reb", "configurationDone",
+                    """
+                    "editor":1""");
             say(page, STOPPED);
             assertThat(editor.awaitStopReason()).isEqualTo("breakpoint");
         }

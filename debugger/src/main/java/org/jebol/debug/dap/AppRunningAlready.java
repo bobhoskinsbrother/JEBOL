@@ -1,6 +1,6 @@
 package org.jebol.debug.dap;
 
-public record AppRunningAlready(Runnable ending) implements DebuggedApp {
+record AppRunningAlready(Runnable ending) implements DebuggedApp {
 
     @Override
     public void launch(Launch asked) {

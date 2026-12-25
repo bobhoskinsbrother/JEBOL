@@ -29,7 +29,7 @@ public final class EditorOnComputer implements AutoCloseable {
         this.say = say;
     }
 
-    public void accept(OneEditorAtATime.Line line) {
+    public void accept(ConnectedEditors.Line line) {
         close();
         try {
             begin(new Connection(line));
@@ -40,8 +40,8 @@ public final class EditorOnComputer implements AutoCloseable {
 
     private void begin(Connection connection) {
         Run underway = replaceConnection(connection);
-        underway.start().ifPresent(connection.session::tellRunBegan);
-        underway.outcome().ifPresent(connection.session::tellRunEnded);
+        underway.start().ifPresent(connection.sessions::tellRunBegan);
+        underway.outcome().ifPresent(connection.sessions::tellRunEnded);
         connection.serving.setDaemon(true);
         connection.serving.start();
     }
@@ -54,13 +54,13 @@ public final class EditorOnComputer implements AutoCloseable {
     private record Run(OptionalInt start, Optional<ScriptOutcome> outcome) {
     }
 
-    private synchronized Optional<DapSession> become(Run changed) {
+    private synchronized Optional<SessionsInApp> become(Run changed) {
         run = changed;
-        return session();
+        return sessions();
     }
 
-    private synchronized Optional<DapSession> session() {
-        return current.map(connection -> connection.session);
+    private synchronized Optional<SessionsInApp> sessions() {
+        return current.map(connection -> connection.sessions);
     }
 
     private void tellLost(IOException lost) {
@@ -76,15 +76,15 @@ public final class EditorOnComputer implements AutoCloseable {
     }
 
     public void runBegan(int start) {
-        become(new Run(OptionalInt.of(start), Optional.empty())).ifPresent(session -> session.tellRunBegan(start));
+        become(new Run(OptionalInt.of(start), Optional.empty())).ifPresent(sessions -> sessions.tellRunBegan(start));
     }
 
     public void runPrinted(String text) {
-        session().ifPresent(session -> session.tellRunPrinted(text));
+        sessions().ifPresent(sessions -> sessions.tellRunPrinted(text));
     }
 
     public void runEnded(ScriptOutcome outcome) {
-        become(new Run(run.start(), Optional.of(outcome))).ifPresent(session -> session.tellRunEnded(outcome));
+        become(new Run(run.start(), Optional.of(outcome))).ifPresent(sessions -> sessions.tellRunEnded(outcome));
     }
 
     private synchronized Optional<Connection> letGo() {
@@ -100,19 +100,15 @@ public final class EditorOnComputer implements AutoCloseable {
 
     private final class Connection {
 
-        private final OneEditorAtATime.Line line;
+        private final ConnectedEditors.Line line;
         private final MessageStream messages;
+        private final SessionsInApp sessions;
         private final Thread serving = new Thread(this::serve, "jebol-debugged-from-computer");
-        private volatile DapSession session;
 
-        private Connection(OneEditorAtATime.Line line) throws IOException {
+        private Connection(ConnectedEditors.Line line) throws IOException {
             this.line = line;
             this.messages = new MessageStream(line.arriving(), line.leaving());
-            this.session = openSession();
-        }
-
-        private DapSession openSession() {
-            return new DapSession(messages, debugger, files, new AppRunningAlready(endApp));
+            this.sessions = new SessionsInApp(messages, debugger, files, endApp);
         }
 
         private void serve() {
@@ -122,7 +118,7 @@ public final class EditorOnComputer implements AutoCloseable {
                 }
             } catch (IOException theComputerHasGone) {
             } finally {
-                session.end();
+                sessions.end();
             }
         }
 
@@ -131,10 +127,7 @@ public final class EditorOnComputer implements AutoCloseable {
                 mayBegin.countDown();
                 return;
             }
-            session.take(message);
-            if (session.hasLeft()) {
-                session = openSession();
-            }
+            sessions.take(message);
         }
 
         private void end() {

@@ -40,6 +40,12 @@ public final class Message {
         return value.map(given -> with(name, given)).orElse(this);
     }
 
+    Message without(String name) {
+        Map<String, Object> fewer = new LinkedHashMap<>(fields);
+        fewer.remove(name);
+        return new Message(fewer);
+    }
+
     public Optional<String> text(String name) {
         return find(name, String.class);
     }

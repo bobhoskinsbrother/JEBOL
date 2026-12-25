@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 public final class RunElsewhere {
 
@@ -22,15 +23,31 @@ public final class RunElsewhere {
     private static final String NOT_OPEN = "the app is not open";
     private static final String WAS_CLOSED = "The app was closed.";
 
+    private static final class Editor {
+
+        private final DapSession session;
+        private final int number;
+        private final Map<List<String>, Message> setUp = new LinkedHashMap<>();
+        private boolean isSetUp;
+        private boolean isHeld;
+
+        private Editor(DapSession session, int number) {
+            this.session = session;
+            this.number = number;
+        }
+    }
+
+    private record Unanswered(Editor asking, Message request) {
+    }
+
     private final Debugger breakpointsHere;
     private final EditorsNames names;
-    private final Map<List<String>, Message> setUp = new LinkedHashMap<>();
-    private final Map<Integer, Message> unanswered = new HashMap<>();
+    private final Map<Integer, Editor> editors = new LinkedHashMap<>();
+    private final Map<Integer, Unanswered> unanswered = new HashMap<>();
     private final FollowedRuns runs = new FollowedRuns();
     private Optional<EditorsLine> app = Optional.empty();
-    private Optional<DapSession> editor = Optional.empty();
-    private boolean isHeld;
     private int asked;
+    private int joined;
 
     public RunElsewhere(Debugger breakpointsHere) {
         this(breakpointsHere, EditorsNames.unchanged());
@@ -52,12 +69,18 @@ public final class RunElsewhere {
     }
 
     synchronized void connected(EditorsLine line) {
-        letAppGo(false);
+        listSetUp().forEach(editor -> letAppGo(editor, false));
         loseApp();
         app = Optional.of(line);
-        if (editor.isPresent()) {
-            setUp.values().forEach(this::sendToApp);
-        }
+        listSetUp().forEach(this::setUpInApp);
+    }
+
+    private Stream<Editor> listSetUp() {
+        return editors.values().stream().filter(editor -> editor.isSetUp);
+    }
+
+    private void setUpInApp(Editor editor) {
+        editor.setUp.values().forEach(request -> sendToApp(editor, request));
     }
 
     public synchronized void closed(EditorsLine line) {
@@ -85,14 +108,14 @@ public final class RunElsewhere {
 
     private void loseApp() {
         app = Optional.empty();
-        editor.ifPresent(told -> {
-            unanswered.values().forEach(request -> told.refuse(request, NOT_OPEN));
-            if (isHeld) {
-                told.wentOn();
-            }
-        });
+        unanswered.values().forEach(each -> each.asking().session.refuse(each.request(), NOT_OPEN));
         unanswered.clear();
-        isHeld = false;
+        for (Editor editor : editors.values()) {
+            if (editor.isHeld) {
+                editor.isHeld = false;
+                editor.session.wentOn();
+            }
+        }
     }
 
     public void hear(EditorsLine line, String said) {
@@ -116,78 +139,97 @@ public final class RunElsewhere {
     }
 
     private synchronized void passOnEvent(String event, Message message) {
-        if (editor.isPresent() && TOLD_OF_RUN.contains(event)) {
-            isHeld = event.equals("stopped") || (isHeld && !event.equals("continued"));
-            editor.get().send(message);
+        Editor told = editors.get(message.number(SessionsInApp.EDITOR).orElse(0));
+        if (told != null && TOLD_OF_RUN.contains(event)) {
+            told.isHeld = event.equals("stopped") || (told.isHeld && !event.equals("continued"));
+            told.session.send(message.without(SessionsInApp.EDITOR));
         }
     }
 
     private synchronized void passOnAnswer(Message answer) {
-        Message request = unanswered.remove(answer.number("request_seq").orElse(0));
-        if (request == null || editor.isEmpty()) {
+        Unanswered answered = unanswered.remove(answer.number("request_seq").orElse(0));
+        if (answered == null) {
             return;
         }
+        Message request = answered.request();
         if (answer.isSet("success") && GOES_ON.contains(request.text("command").orElse(""))) {
-            isHeld = false;
+            answered.asking().isHeld = false;
         }
-        editor.get().send(names.useEditorNames(answer).with("request_seq", request.number("seq").orElse(0)));
+        answered.asking().session.send(names.useEditorNames(answer).without(SessionsInApp.EDITOR)
+                .with("request_seq", request.number("seq").orElse(0)));
     }
 
     static boolean isAskedOfRun(String command) {
         return ASKED_OF_RUN.contains(command);
     }
 
-    synchronized void ask(Message request) {
+    synchronized void ask(DapSession asking, Message request) {
+        Optional<Editor> editor = find(asking).filter(known -> known.isSetUp);
         if (editor.isEmpty() || app.isEmpty()) {
             throw new IllegalArgumentException(NOT_OPEN);
         }
-        unanswered.put(sendToApp(request), request);
+        unanswered.put(sendToApp(editor.get(), request), new Unanswered(editor.get(), request));
+    }
+
+    private Optional<Editor> find(DapSession session) {
+        return editors.values().stream().filter(editor -> editor.session == session).findFirst();
+    }
+
+    private Editor findOrJoin(DapSession session) {
+        return find(session).orElseGet(() -> {
+            joined++;
+            Editor joining = new Editor(session, joined);
+            editors.put(joining.number, joining);
+            return joining;
+        });
     }
 
     synchronized void wasAnsweredHere(DapSession session, Message answered) {
         Message request = names.useAppNames(answered);
         String command = request.text("command").orElse("");
+        Editor editor = findOrJoin(session);
         if (command.equals(CHECK_FILES)) {
-            haveAppTellOfItsRun();
+            haveAppTellOfItsRun(editor);
         }
         if (!SETS_UP.contains(command)) {
             return;
         }
-        setUp.put(List.of(command, request.part("arguments").part("source").text("path").orElse("")), request);
+        editor.setUp.put(List.of(command, request.part("arguments").part("source").text("path").orElse("")), request);
         if (command.equals(LAST_OF_SETTING_UP)) {
-            editor = Optional.of(session);
-            setUp.values().forEach(this::sendToApp);
-        } else if (editor.isPresent()) {
-            sendToApp(request);
+            editor.isSetUp = true;
+            setUpInApp(editor);
+        } else if (editor.isSetUp) {
+            sendToApp(editor, request);
         }
     }
 
-    private void haveAppTellOfItsRun() {
+    private void haveAppTellOfItsRun(Editor editor) {
         Message request = Message.empty().with("type", "request").with("command", DapSession.FOLLOW_RUN);
-        if (setUp.put(List.of(DapSession.FOLLOW_RUN), request) == null && editor.isPresent()) {
-            sendToApp(request);
+        if (editor.setUp.put(List.of(DapSession.FOLLOW_RUN), request) == null && editor.isSetUp) {
+            sendToApp(editor, request);
         }
     }
 
-    synchronized void leave(boolean asksToEnd) {
-        letAppGo(asksToEnd);
-        runs.forgetFollower();
-        editor = Optional.empty();
-        setUp.clear();
-        unanswered.clear();
-        isHeld = false;
+    synchronized void leave(DapSession leaving, boolean asksToEnd) {
+        runs.forgetFollower(leaving);
+        find(leaving).ifPresent(editor -> {
+            if (editor.isSetUp) {
+                letAppGo(editor, asksToEnd);
+            }
+            editors.remove(editor.number);
+            unanswered.values().removeIf(each -> each.asking() == editor);
+        });
     }
 
-    private void letAppGo(boolean asksToEnd) {
-        if (editor.isPresent()) {
-            sendToApp(Message.empty().with("type", "request").with("command", "disconnect")
-                    .with("arguments", Message.empty().with("terminateDebuggee", asksToEnd)));
-        }
+    private void letAppGo(Editor editor, boolean asksToEnd) {
+        sendToApp(editor, Message.empty().with("type", "request").with("command", DapSession.DISCONNECT)
+                .with("arguments", Message.empty().with("terminateDebuggee", asksToEnd)));
     }
 
-    private int sendToApp(Message request) {
+    private int sendToApp(Editor from, Message request) {
         asked++;
-        app.ifPresent(line -> line.send(request.with("seq", asked).write()));
+        app.ifPresent(line -> line.send(
+                request.with("seq", asked).with(SessionsInApp.EDITOR, from.number).write()));
         return asked;
     }
 }

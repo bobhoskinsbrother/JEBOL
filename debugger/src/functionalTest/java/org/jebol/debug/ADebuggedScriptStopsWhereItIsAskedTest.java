@@ -114,12 +114,13 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
             return Optional.empty();
         }
     });
+    private final DebugSession session = debugger.openSession();
     private Interpreter interpreter;
     private CompletableFuture<ScriptOutcome> outcome;
 
     @BeforeEach
     void attach() {
-        debugger.attach(listener);
+        session.attach(listener);
     }
 
     @AfterEach
@@ -140,7 +141,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
     }
 
     private List<Integer> breakAt(String name, String source, Breakpoint... asked) {
-        return debugger.setBreakpoints(write(name, source), source, List.of(asked)).stream()
+        return session.setBreakpoints(write(name, source), source, List.of(asked)).stream()
                 .map(StandingBreakpoint::line).collect(Lists.snapshot());
     }
 
@@ -189,7 +190,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
 
     private <T> CompletableFuture<T> send(Function<PausedRun, T> question) {
         CompletableFuture<T> answered = new CompletableFuture<>();
-        debugger.ask(question, new Answer<>() {
+        session.ask(question, new Answer<>() {
             @Override
             public void gave(T value) {
                 answered.complete(value);
@@ -220,12 +221,12 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
     }
 
     private String step(Step step) {
-        debugger.goOn(Optional.of(step));
+        session.goOn(Optional.of(step));
         return stopThenPlace();
     }
 
     private String goOn() {
-        debugger.goOn(Optional.empty());
+        session.goOn(Optional.empty());
         return stopThenPlace();
     }
 
@@ -428,7 +429,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
                 ]
                 a: 3
                 """);
-        debugger.pause();
+        session.pause();
 
         assertThat(awaitStop()).isEqualTo("pause");
         while (ask(run -> run.calls().get(0).line()) < 3) {
@@ -449,14 +450,14 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
                 """);
         assertThat(awaitStop()).isEqualTo(WAITS);
 
-        debugger.pause();
+        session.pause();
         assertThat(awaitStop()).isEqualTo("pause");
         assertThat(lineOfNewestCall()).isEqualTo(4);
         assertThat(evaluate("a: a + 1")).isEqualTo("2");
-        debugger.goOn(Optional.empty());
+        session.goOn(Optional.empty());
         assertThat(awaitStop()).isEqualTo(WAITS);
 
-        debugger.pause();
+        session.pause();
         assertThat(awaitStop()).isEqualTo("pause");
         assertThat(evaluate("a")).isEqualTo("2");
     }
@@ -469,7 +470,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
                 wait 600
                 """);
 
-        debugger.pause();
+        session.pause();
 
         assertThat(awaitStop()).isEqualTo("pause");
         assertThat(lineOfNewestCall()).isEqualTo(2);
@@ -486,7 +487,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
                 a: try [part 0]
                 part 0
                 """;
-        debugger.stopAtErrors(ErrorStops.UNCAUGHT);
+        session.stopAtErrors(ErrorStops.UNCAUGHT);
         start(source);
 
         assertThat(awaitStop()).startsWith("error").contains("attempt to divide by zero");
@@ -494,7 +495,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
         assertThat(lineOfCaller()).isEqualTo(6);
         assertThat(goOn()).isEqualTo(ENDED);
 
-        debugger.stopAtErrors(ErrorStops.EVERY);
+        session.stopAtErrors(ErrorStops.EVERY);
         start(source);
         awaitStop();
         assertThat(lineOfCaller()).isEqualTo(5);
@@ -516,7 +517,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
         assertThat(stopThenPlace()).isEqualTo("breakpoint main.reb:3");
         assertThat(evaluate("a")).isEqualTo("2");
         assertThat(goOn()).isEqualTo("breakpoint main.reb:4");
-        debugger.letGo();
+        session.letGo();
         assertThat(stopThenPlace()).isEqualTo(ENDED);
         assertThat(Molder.mold(outcome.join().value())).isEqualTo("3");
 
@@ -531,7 +532,7 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
         start(CALLS);
 
         assertThat(stopThenPlace()).isEqualTo("breakpoint main.reb:10");
-        debugger.letGo();
+        session.letGo();
         assertThat(awaitStop()).isEqualTo(ENDED);
     }
 
@@ -556,12 +557,12 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
     @DisplayName("a question asked of a run that is not stopped is refused, and so is a step")
     void onlyAStoppedRunIsAsked() {
         assertThat(send(PausedRun::calls)).isCompletedExceptionally();
-        assertThat(debugger.goOn(Optional.of(Step.OVER))).isFalse();
+        assertThat(session.goOn(Optional.of(Step.OVER))).isFalse();
 
         breakAt("main.reb", CALLS, at(11));
         start(CALLS);
         awaitStop();
-        assertThat(debugger.goOn(Optional.empty())).isTrue();
+        assertThat(session.goOn(Optional.empty())).isTrue();
         assertThat(awaitStop()).isEqualTo(ENDED);
         assertThat(send(PausedRun::calls)).isCompletedExceptionally();
     }
@@ -596,13 +597,13 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
     @Test
     @DisplayName("nothing stops a run until someone is attached")
     void nothingStopsAnUnattendedRun() {
-        debugger.letGo();
+        session.letGo();
         breakAt("main.reb", CALLS, at(4));
-        debugger.stopAtErrors(ErrorStops.EVERY);
+        session.stopAtErrors(ErrorStops.EVERY);
         start(CALLS);
         assertThat(awaitStop()).isEqualTo(ENDED);
 
-        debugger.attach(listener);
+        session.attach(listener);
         start(CALLS);
         assertThat(stopThenPlace()).isEqualTo("breakpoint inner:4");
     }
@@ -616,11 +617,11 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
 
         CompletableFuture<Evaluation> endless = evaluateEndlessly();
         CompletableFuture<Integer> after = send(run -> run.calls().get(0).line());
-        debugger.pause();
+        session.pause();
 
         assertThat(endless.join()).isInstanceOf(Evaluation.Halted.class);
         assertThat(after.join()).isEqualTo(10);
-        debugger.pause();
+        session.pause();
         assertThat(goOn()).isEqualTo(ENDED);
         assertThat(Molder.mold(outcome.join().value())).isEqualTo("15");
     }

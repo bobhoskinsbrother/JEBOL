@@ -19,4 +19,7 @@ public interface DebuggedApp {
     default RunningCopy checkFiles(RunFollower follower) {
         throw new IllegalArgumentException(NOT_WATCHED);
     }
+
+    default void forgetFollower(RunFollower follower) {
+    }
 }
