@@ -63,6 +63,17 @@
     panel [button "2010 too"]
 ]</pre>
 
+<h2 id="fonts">Fonts</h2>
+
+<p>JEBOL carries two fonts, Noto Sans and Noto Sans Mono, and draws the same letters on every platform. Text is in Noto Sans. For the fixed-width one, use the text style <code>code</code>, or a <code>code-area</code> to type in.</p>
+
+<pre class="language-rebol">view [
+    text "total: 0" options [text-style: 'code]
+    code-area "print total"
+]</pre>
+
+<p>In a gob's text or in DRAW, the font's <code>name</code> chooses. <code>courier new</code>, <code>courier</code>, <code>consolas</code>, <code>menlo</code>, <code>monaco</code>, <code>lucida console</code>, <code>monospace</code> and any name ending in <code>mono</code> are drawn in Noto Sans Mono, and every other name in Noto Sans. On a web page, Noto Sans Mono is downloaded when it is first used.</p>
+
 <h2 id="sizes">Screen sizes</h2>
 
 <p>A window larger than the screen is resized if its flags include <code>resize</code>, and scaled down otherwise. An R3 GUI window lays out again for the available width and scrolls when taller than the screen.</p>

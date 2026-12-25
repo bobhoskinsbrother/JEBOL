@@ -108,6 +108,22 @@ class APackagedAppIsStartedFromItsLaunchersPropertiesTest {
     }
 
     @Test
+    @DisplayName("a launcher that says the machine's files gives the app them, with --app-files machine; any other gives it its own")
+    void theMachinesFilesReachTheApp() {
+        Map<String, String> declared = new HashMap<>(LAUNCHED);
+        declared.put("jebol.files", "machine");
+
+        String[] started = PackagedApp.argumentsFrom(declared, new String[0]);
+
+        assertThat(started).containsSubsequence("--app-files", "machine", "main.reb");
+        assertThat(PackagedApp.readFrom(started).orElseThrow().hasMachineFiles()).isTrue();
+        assertThat(PackagedApp.readFrom(PackagedApp.argumentsFrom(LAUNCHED, new String[0])).orElseThrow()
+                .hasMachineFiles()).isFalse();
+        assertThat(Repl.argumentsWithoutJebolOnlySwitches(new String[]{"--app-files", "machine", "main.reb"}))
+                .containsExactly("main.reb");
+    }
+
+    @Test
     @DisplayName("with no colour or look given, the app has none and the material look")
     void withNeitherTheAppHasNoneAndMaterial() {
         String[] started = PackagedApp.argumentsFrom(LAUNCHED, new String[0]);

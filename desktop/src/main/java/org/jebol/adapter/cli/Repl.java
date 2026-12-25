@@ -11,6 +11,7 @@ import org.jebol.adapter.host.JavaCertificateAuthority;
 import org.jebol.adapter.host.JavaHost;
 import org.jebol.adapter.host.JavaSecureTransport;
 import org.jebol.adapter.host.JavaSocket;
+import org.jebol.adapter.host.MachineFiles;
 import org.jebol.adapter.host.ProcessEnvironment;
 import org.jebol.adapter.host.ResolverAddressNames;
 import org.jebol.adapter.host.ThreadTasks;
@@ -49,14 +50,11 @@ import org.jebol.domain.value.WordValue;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.TreeMap;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -192,16 +190,20 @@ public final class Repl {
         background.listen();
         Runtime.getRuntime().addShutdownHook(new Thread(background::close));
         packaged.flatMap(PackagedApp::windowsRegistration).ifPresent(WindowsAppRegistration::register);
-        Path root = packaged.map(PackagedApp::store).orElseGet(() -> readRoot(arguments));
+        Optional<PackagedApp> confined = packaged.filter(app -> !app.hasMachineFiles());
+        Path root = confined.map(PackagedApp::store).orElseGet(() -> readRoot(arguments));
         DeclaredApp declared = packaged.isPresent()
                 ? PackagedApp.declaredAppFrom(arguments)
                 : asked.script().filter(Repl::isAnAppFolder).map(folder -> AppEntry.declaredApp(Path.of(folder)))
                         .orElse(DeclaredApp.NONE);
-        asked.script().ifPresent(script -> asked.nameScript(packaged.isPresent()
+        asked.script().ifPresent(script -> asked.nameScript(confined.isPresent()
                 ? "/" + firingsScript.orElse(script).replaceFirst("^/+", "")
-                : findAppsEntry(script)));
+                : packaged.map(app -> app.findCarriedScript(firingsScript.orElse(script)))
+                        .orElseGet(() -> findAppsEntry(script))));
         boolean anythingWasAsked = asked.script().isPresent() || !asked.flags().isEmpty();
-        CommandLine commandLine = new CommandLine(asked, startedIn, root);
+        String startingFolder = packaged.filter(PackagedApp::hasMachineFiles)
+                .map(app -> app.carried().toString()).orElse(startedIn);
+        CommandLine commandLine = new CommandLine(asked, startingFolder, root);
         Interpreter interpreter = buildInterpreter(arguments, output, console, root,
                 commandLine.findUrlScript().map(place -> new UrlScript(place, FilesBesideUrlScript.LocalUse.UNWATCHED)),
                 services, ports -> attachChosenScreen(screen, ports, out, anythingWasAsked), List.of());
@@ -317,9 +319,10 @@ public final class Repl {
         TerminalLending lending = console instanceof TerminalLending lends ? lends : TerminalLending.none();
         FileSystemPort store = FileSystemPort.rootFileSystem(root);
         AppFiles onThisMachine = PackagedApp.readFrom(arguments)
+                .filter(packaged -> !packaged.hasMachineFiles())
                 .<AppFiles>map(packaged -> new PackagedFiles(packaged, store))
                 .orElseGet(() -> isWindowsWholeMachine(root)
-                        ? new WindowsDrives(mountEveryDrive())
+                        ? new WindowsDrives(MachineFiles.mountEveryDrive())
                         : new PlainFiles(store));
         AppFiles files = urlScript
                 .<AppFiles>map(script -> new UrlScriptFiles(onThisMachine, script.filesOver(onThisMachine.files())))
@@ -409,18 +412,12 @@ public final class Repl {
         return isWholeMachine(root) && File.separatorChar == WINDOWS_SEPARATOR;
     }
 
-    private static DriveLetterFiles mountEveryDrive() {
-        Map<String, FilePort> drives = new TreeMap<>();
-        for (Path driveRoot : FileSystems.getDefault().getRootDirectories()) {
-            drives.put(driveRoot.toString().substring(0, 1), FileSystemPort.rootFileSystem(driveRoot));
-        }
-        return new DriveLetterFiles(drives, "/");
-    }
-
     private static void applyDataSwitch(
             Interpreter interpreter, ProcessEnvironment environment, String[] arguments) {
 
-        String written = readTrailingArgument(DATA_SWITCH, arguments);
+        String written = PackagedApp.readFrom(arguments).filter(PackagedApp::hasMachineFiles)
+                .map(app -> nameFolder(app.store()))
+                .orElseGet(() -> readTrailingArgument(DATA_SWITCH, arguments));
         if (written.isEmpty()) {
             interpreter.omitDataDirectoryFromLauncher();
             return;
@@ -428,6 +425,11 @@ public final class Repl {
         environment.assign(REBOL_HOME, written);
         interpreter.setSystemValue("data", FileValue.of(written));
         interpreter.followApplicationDataDirectory();
+    }
+
+    private static String nameFolder(Path folder) {
+        String named = LocalFileConvention.forSeparator(File.separatorChar).readLocalPath(folder.toString()).orElse("");
+        return named.isEmpty() || named.endsWith("/") ? named : named + "/";
     }
 
     private static HostPorts attachJavaImagesCodec(HostPorts ports) {

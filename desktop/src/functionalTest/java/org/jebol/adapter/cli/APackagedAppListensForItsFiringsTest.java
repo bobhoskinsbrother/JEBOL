@@ -23,7 +23,7 @@ class APackagedAppListensForItsFiringsTest {
     Path localAppData;
 
     private LaunchedBackground launchedOnWindows(String identity) {
-        PackagedApp app = new PackagedApp(identity, localAppData, Optional.empty(), false);
+        PackagedApp app = new PackagedApp(identity, localAppData, Optional.empty(), false, false);
         return LaunchedBackground.forLaunch(Optional.of(app), Optional.of(LAUNCHER), false, "Windows 11",
                 Map.of("LOCALAPPDATA", localAppData.toString()), localAppData.toString());
     }

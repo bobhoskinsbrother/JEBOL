@@ -29,6 +29,8 @@
 /dev/build/
 /debugger/build/
 /devtools/build/
+/devtools-app/build/
+/devtools-app/app/build/
 /test-targets/build/
 /examples/*/build/
 /examples/*/.gradle/

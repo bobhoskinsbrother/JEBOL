@@ -15,6 +15,7 @@ const menu = [
   ]],
   ['Writing apps', [
     ['apps/starting.html', 'Starting an app'],
+    ['apps/window.html', 'The dev tools’ window'],
     ['apps/interfaces.html', 'User interfaces'],
     ['apps/device.html', 'Device services'],
     ['apps/reloading.html', 'Reloading as you write'],

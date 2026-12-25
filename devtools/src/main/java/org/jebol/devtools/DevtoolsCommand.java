@@ -1,8 +1,11 @@
 package org.jebol.devtools;
 
+import java.io.IOException;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -44,6 +47,7 @@ public final class DevtoolsCommand {
     private static final Map<String, Platform> PLATFORMS = nameEachPlatform();
     private static final String WRAPPER = "runtime/gradle";
     private static final int REFUSED = 1;
+    private static final String STATUS_FILE = "jebol.status";
 
     private final Path here;
     private final PrintStream out;
@@ -57,8 +61,29 @@ public final class DevtoolsCommand {
 
     public static void main(String[] arguments) {
         System.setProperty("java.awt.headless", "true");
-        int status = new DevtoolsCommand(Path.of("").toAbsolutePath(), System.out, System.err).run(List.of(arguments));
+        int status = REFUSED;
+        try {
+            status = new DevtoolsCommand(Path.of("").toAbsolutePath(), System.out, System.err).run(List.of(arguments));
+        } catch (RuntimeException | Error unexpected) {
+            unexpected.printStackTrace();
+        }
+        String asked = System.getProperty(STATUS_FILE);
+        if (asked != null) {
+            writeStatus(Path.of(asked), status);
+        }
         System.exit(status);
+    }
+
+    private static void writeStatus(Path file, int status) {
+        System.out.flush();
+        System.err.flush();
+        Path beside = file.resolveSibling(file.getFileName() + ".new");
+        try {
+            Files.writeString(beside, String.valueOf(status));
+            Files.move(beside, file, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException unwritten) {
+            throw new UncheckedIOException(unwritten);
+        }
     }
 
     private static Map<String, Platform> nameEachPlatform() {
@@ -181,7 +206,7 @@ public final class DevtoolsCommand {
 
     private static String describeThisCommand() {
         String started = System.getProperty("java.class.path", "");
-        Path jar = Path.of(started.endsWith(".jar") ? started : "jebol-devtools.jar").toAbsolutePath();
+        Path jar = Path.of(started.endsWith(".jar") ? started : "jebol-devtools.jar").toAbsolutePath().normalize();
         return "java -jar " + (jar.toString().contains(" ") ? '"' + jar.toString() + '"' : jar);
     }
 }

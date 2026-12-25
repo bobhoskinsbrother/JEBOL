@@ -1,5 +1,6 @@
 package org.jebol.devtools;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,7 +36,7 @@ record CommandWords(Set<String> switches, Map<String, String> values, Optional<S
                 folder = Optional.of(word);
             }
         }
-        return new CommandWords(Set.copyOf(switches), Map.copyOf(values), folder);
+        return new CommandWords(Set.copyOf(switches), Collections.unmodifiableMap(values), folder);
     }
 
     boolean has(String name) {

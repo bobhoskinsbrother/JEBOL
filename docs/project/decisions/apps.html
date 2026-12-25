@@ -353,6 +353,33 @@ and <code>package</code> makes those. No setting says it a second time.</p>
 the source; an app that carries a Gradle build and a copy of the jar, 35 MB in each
 app.</p>
 
+<h2 id="decision-106">106. The dev tools have a window, and it is a JEBOL app</h2>
+
+<p>The owner, 2026-12-25: a desktop app that does everything the dev tools do, debugging
+included, given out beside their jar. It shows scripts and does not edit them.</p>
+
+<p><strong>It is an app like any other,</strong> in <code>devtools-app/app</code>: written by <code>new</code>, packaged by
+<code>package</code>. It does nothing the jar does itself. It starts the jar, shows what the jar
+prints, and is one more client of the debugger, so whatever an editor can do it can do
+the same way.</p>
+
+<p><strong>The jar writes how it ended in a file it is given</strong>, <code>-Djebol.status</code>. A script that
+starts a program without waiting has no other way to learn it.</p>
+
+<p><strong>It is given out twice.</strong> <code>jebol-devtools-app.jar</code> is 22 KB of scripts and a starter, the
+same on every system, and takes JEBOL from the <code>jebol-devtools.jar</code> beside it. The
+installable package has that jar inside, and is made on each system for itself.</p>
+
+<p><strong><code>files: machine</code> in <code>app.reb</code> gives a packaged app the machine's files.</strong> A packaged
+desktop app sees its own files and a store over them, which is right for an app that
+keeps notes and useless to one that opens other folders. With the word it runs as the
+command line runs a script, starting in its carried folder, because SECURE lets a script
+have the folder it was started from, and a launcher starts an app from the home folder
+or the root of the disk.</p>
+
+<p>Rejected: the jar's work done again in REBOL; a window in Swing, which would be no
+proof that JEBOL's own GUI is fit for a tool.</p>
+
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>

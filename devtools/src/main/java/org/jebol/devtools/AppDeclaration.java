@@ -25,6 +25,7 @@ public record AppDeclaration(
         Map<Service, String> uses,
         List<String> requires,
         Product product,
+        ReachOfFiles files,
         String entry,
         Optional<Path> iconForeground) {
 }

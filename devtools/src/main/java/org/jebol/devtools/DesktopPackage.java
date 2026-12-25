@@ -131,6 +131,7 @@ public abstract class DesktopPackage implements AppPackage {
                 "-Djebol.icon=$APPDIR/" + APP_ICON_FILE));
         declaration.declaredColour().ifPresent(colour -> properties.add("-Djebol.colour=" + colour.tuple()));
         properties.add("-Djebol.look=" + declaration.look().word());
+        properties.add("-Djebol.files=" + declaration.files().word());
         properties.add(quotedIfSpaced("-Djebol.entry=" + declaration.entry()));
         return properties;
     }

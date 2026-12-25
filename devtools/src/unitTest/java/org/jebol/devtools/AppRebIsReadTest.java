@@ -325,6 +325,24 @@ class AppRebIsReadTest {
     }
 
     @Test
+    @DisplayName("files: is own or machine, and own when absent")
+    void theFilesAreItsOwnOrTheMachines() {
+        assertThat(declared(smallestWith("files: machine\n")).files()).isEqualTo(ReachOfFiles.MACHINE);
+        assertThat(declared(smallestWith("files: own\n")).files()).isEqualTo(ReachOfFiles.OWN);
+        assertThat(declared(ATestApp.smallestIn(directory)).files()).isEqualTo(ReachOfFiles.OWN);
+    }
+
+    @Test
+    @DisplayName("any other files: is an unknown word, saying the two there are")
+    void anyOtherFilesAreRefused() {
+        List<FieldFault> faults = refused(smallestWith("files: all\n"));
+
+        assertThat(faults).extracting(FieldFault::field, FieldFault::fault)
+                .containsExactly(tuple("files", Fault.UNKNOWN_WORD));
+        assertThat(faults.get(0).describe()).contains("own, machine");
+    }
+
+    @Test
     @DisplayName("any other product is an unknown word, saying the two there are")
     void anyOtherProductIsRefused() {
         List<FieldFault> faults = refused(smallestWith("product: bulk\n"));

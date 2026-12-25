@@ -32,6 +32,8 @@ java --enable-native-access=ALL-UNNAMED -jar build/libs/jebol-full-3.22.5.jar sc
 
 <p><code>./gradlew devtoolsJar</code> makes <code>build/libs/jebol-devtools-3.22.5.jar</code>, 35 MB, which <a href="../apps/starting.html">starts, runs and packages an app</a> on its own. It carries every platform's runtime that the machine it is built on can make: Android's needs the Android SDK, and iOS's a Mac with Xcode.</p>
 
+<p><code>./gradlew devtoolsAppJar</code> makes <code>build/libs/jebol-devtools-app-3.22.5.jar</code>, <a href="../apps/window.html">a window for the dev tools</a>. It needs <code>jebol-devtools</code> beside it.</p>
+
 <h2 id="full">What jebol-full adds</h2>
 
 <ul>
@@ -94,7 +96,7 @@ serve-http [
 <h2 id="distribution">A folder or a zip with a launcher</h2>
 
 <pre class="language-bash">./gradlew installDist      # build/install/jebol/, with bin/jebol and bin/jebol.bat
-./gradlew distZip          # build/distributions/jebol-3.22.5.zip, the same folder zipped, with jebol-devtools in lib</pre>
+./gradlew distZip          # build/distributions/jebol-3.22.5.zip, the same folder zipped, with jebol-devtools and its window in lib</pre>
 
 <p>The launcher starts <code>jebol-full</code>. Both jars are in <code>lib</code>, and ten extensions in <code>extensions</code>: move the folder of one you want into <code>lib</code>. sqlite and postgres are left out, because they come with libraries from outside JEBOL. This guide and the licence are there too.</p>
 
