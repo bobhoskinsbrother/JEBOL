@@ -27,8 +27,8 @@ final class AppInHand implements AutoCloseable {
     }
 
     private static final Pattern DEBUGGING = Pattern.compile("Debugging at 127\\.0\\.0\\.1:(\\d+)\\.");
+    private static final String SERVED_AT = "http://127.0.0.1:";
     private static final byte[] LOOPBACK = {127, 0, 0, 1};
-    private static final Duration LONGEST_START = Duration.ofSeconds(60);
     private static final Duration LONGEST_PAUSE = Duration.ofSeconds(10);
     private static final int NEWEST_CALL = 1;
     private static final String PAUSE = "pause";
@@ -39,14 +39,18 @@ final class AppInHand implements AutoCloseable {
 
     private final Path folder;
     private final StartedProcess started;
+    private final PlaceOfApp place;
     private final CompletableFuture<Integer> port = new CompletableFuture<>();
+    private final CompletableFuture<Void> neverStarted = new CompletableFuture<>();
     private final Debuggee debuggee = new Debuggee();
     private final Socket connection;
     private final DebuggerLine line;
     private final StoppedApp stopped;
+    private volatile String address = "";
 
-    AppInHand(List<String> command, Path folder) {
+    AppInHand(List<String> command, Path folder, PlaceOfApp place) {
         this.folder = folder;
+        this.place = place;
         this.started = StartedProcess.from(
                 new ProcessBuilder(command).directory(folder.toFile()).redirectErrorStream(true));
         try {
@@ -72,19 +76,27 @@ final class AppInHand implements AutoCloseable {
                 Matcher debugging = DEBUGGING.matcher(each);
                 if (debugging.matches()) {
                     port.complete(Integer.parseInt(debugging.group(1)));
-                } else if (!port.isDone()) {
+                } else if (each.startsWith(SERVED_AT)) {
+                    address = each.strip();
+                } else if (debuggee.run() == 0) {
                     said.append(each).append('\n');
                 }
             }
         } catch (IOException closed) {
             said.append(closed.getMessage());
         }
-        port.completeExceptionally(new ToolFailed("the app was not started:\n" + said.toString().strip()));
+        ToolFailed why = new ToolFailed("the app was not started:\n" + said.toString().strip());
+        port.completeExceptionally(why);
+        neverStarted.completeExceptionally(why);
     }
 
     private int awaitPort() {
+        return awaitOrFail(port);
+    }
+
+    private static <T> T awaitOrFail(CompletableFuture<T> awaited) {
         try {
-            return port.join();
+            return awaited.join();
         } catch (CompletionException notStarted) {
             throw new ToolFailed(notStarted.getCause().getMessage());
         }
@@ -100,9 +112,20 @@ final class AppInHand implements AutoCloseable {
         breakpoints.stream().map(AskedBreakpoint::file).distinct()
                 .forEach(file -> setBreakpoints(file, breakpoints));
         stopAtErrors(errorsToStopAt);
-        line.ask("checkFiles");
+        Message copy = line.ask("checkFiles");
         line.ask("configurationDone");
-        return check(wait);
+        return awaitsItsUser(copy) ? describeNotOpen(copy.texts("problems")) : check(wait);
+    }
+
+    private boolean awaitsItsUser(Message copy) {
+        return place.isOpenedByUser() && !copy.isSet("isOpen");
+    }
+
+    private String describeNotOpen(List<String> problems) {
+        List<String> parts = new ArrayList<>(problems);
+        parts.add("The app is not open in a browser. Open " + address
+                + " in one to run it. It stays there, and each saved change shows in it.");
+        return String.join("\n\n", parts);
     }
 
     private void stopAtErrors(String which) {
@@ -122,17 +145,33 @@ final class AppInHand implements AutoCloseable {
 
     String check(Wait wait) {
         if (debuggee.isLost()) {
+            requireItStarted();
             return describe(List.of());
         }
         Message copy = line.ask("checkFiles");
         int wanted = copy.number("run").orElse(0);
-        if (!debuggee.awaitRun(wanted, LONGEST_START)) {
-            throw new ToolFailed("the app has not started again in " + LONGEST_START.toSeconds()
-                    + " seconds. stop_app ends it.");
+        if (awaitsItsUser(copy) && !isOpenedWithin(wait.longest(), copy)) {
+            return describeNotOpen(copy.texts("problems"));
         }
+        if (!debuggee.awaitRun(wanted, place.longestStart())) {
+            throw new ToolFailed("the app has not started in " + describe(place.longestStart())
+                    + ". stop_app ends it.");
+        }
+        requireItStarted();
         debuggee.learnEnding(wanted, copy.text("ending"));
         debuggee.awaitNews(wait.until(), wait.longest());
         return describe(copy.texts("problems"));
+    }
+
+    private void requireItStarted() {
+        if (debuggee.isLost() && debuggee.run() == 0) {
+            awaitOrFail(neverStarted);
+        }
+    }
+
+    private boolean isOpenedWithin(Duration longest, Message copy) {
+        int next = copy.number("run").orElse(0) + (copy.text("ending").isPresent() ? 1 : 0);
+        return debuggee.awaitRun(next, longest);
     }
 
     String resume(String how, Wait wait) {

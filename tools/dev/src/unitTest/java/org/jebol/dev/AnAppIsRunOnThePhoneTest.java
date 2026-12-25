@@ -31,7 +31,6 @@ class AnAppIsRunOnThePhoneTest {
             + " --ei dev-server 41000";
     private static final String RESTART = LAUNCH + " --activity-clear-top --activity-single-top --ez restart true";
     private static final String PORT_AGAIN = TO_PHONE + "reverse tcp:41000 tcp:4400";
-    private static final int EDITORS_PORT = 4711;
     private static final String DEBUGGER_AGAIN =
             TO_PHONE + "forward tcp:52000 localabstract:jebol-debug-" + NOTES;
     private static final String WAIT = "wait-for-device";
@@ -184,35 +183,74 @@ class AnAppIsRunOnThePhoneTest {
         assertThat(said).hasSize(5);
     }
 
+    private final class NotedConnections implements DebuggedOnPhone {
+
+        private final List<String> foldersHere;
+        private int newestStart;
+
+        private NotedConnections(String... foldersHere) {
+            this.foldersHere = List.of(foldersHere);
+        }
+
+        @Override
+        public List<String> foldersHere() {
+            return foldersHere;
+        }
+
+        @Override
+        public int newestStart() {
+            return newestStart;
+        }
+
+        @Override
+        public void connect(int portHere) {
+            said.add("connect " + portHere);
+        }
+
+        @Override
+        public void connectAgain(int portHere) {
+            said.add("connect again " + portHere);
+        }
+
+        @Override
+        public void close() {
+            said.add("hang up");
+        }
+    }
+
     @Test
-    @DisplayName("a debugged app has a port here carried to it, by a name no other app on the phone has, and is told its folder's names here at every start")
+    @DisplayName("a debugged app has a port here carried to it, by a name no other app on the phone has, and is told its folder's names here and the number of the start at every start")
     void carriesADebugger() {
         app.carryPort(SERVED_ON);
+        NotedConnections run = new NotedConnections("/home/ann's/notes", "/mnt/notes");
 
-        assertThat(app.carryDebugger(EDITORS_PORT, List.of("/home/ann's/notes", "/mnt/notes"))).isEqualTo(52000);
+        app.carryDebugger(run);
         app.open();
+        run.newestStart = 7;
         app.startAgain();
 
         String folders = " --es debug-folders '/home/ann'\\''s/notes\n/mnt/notes'";
         assertThat(adb.asked).contains(TO_PHONE + "forward tcp:0 localabstract:jebol-debug-" + NOTES);
-        assertThat(adb.asked).contains(LAUNCH + folders + " -S");
-        assertThat(adb.asked).endsWith(PORT_AGAIN, DEBUGGER_AGAIN,
-                LAUNCH + folders + " --activity-clear-top --activity-single-top --ez restart true");
+        assertThat(adb.asked).contains(LAUNCH + folders + " --ei debug-start 0 -S");
+        assertThat(adb.asked).endsWith(PORT_AGAIN, DEBUGGER_AGAIN, LAUNCH + folders
+                + " --ei debug-start 7 --activity-clear-top --activity-single-top --ez restart true");
     }
 
     @Test
-    @DisplayName("where to connect an editor is said once the app listens for one, in place of what the app said")
-    void saysWhereToConnect() {
+    @DisplayName("the app's debugger is connected to each time the app says that it listens, in place of saying so")
+    void connectsToTheDebugger() {
         app.carryPort(SERVED_ON);
-        app.carryDebugger(EDITORS_PORT, List.of("/home/ann/notes"));
+        app.carryDebugger(new NotedConnections("/home/ann/notes"));
         app.open();
         adb.logs.add(List.of(
                 printed("1766521801.100", "one note"),
-                printed("1766521801.200", "an editor can debug this app")));
+                printed("1766521801.200", "an editor can debug this app"),
+                printed("1766521802.100", "two notes"),
+                printed("1766521802.200", "an editor can debug this app")));
 
         app.runUntilClosed(said::add);
 
-        assertThat(said).containsExactly("one note", "Debugging at 127.0.0.1:4711.");
+        assertThat(said).startsWith("one note", "connect 52000", "two notes", "connect 52000");
     }
 
     @Test
@@ -232,17 +270,17 @@ class AnAppIsRunOnThePhoneTest {
         app.carryPort(SERVED_ON);
         adb.refused.add("forward");
 
-        assertThatThrownBy(() -> app.carryDebugger(EDITORS_PORT, List.of("/home/ann/notes")))
+        assertThatThrownBy(() -> app.carryDebugger(new NotedConnections("/home/ann/notes")))
                 .isInstanceOf(ToolRefused.class)
                 .hasMessageContaining("the debugger cannot be carried to 1A2B3C4D (Pixel 6)")
                 .hasMessageContaining("adb: refused forward");
     }
 
     @Test
-    @DisplayName("the debugger's port is carried again when the phone is back, and given back at the end")
+    @DisplayName("the debugger's port is carried and connected to again when the phone is back, and given back at the end")
     void keepsTheDebuggersPort() {
         app.carryPort(SERVED_ON);
-        app.carryDebugger(EDITORS_PORT, List.of("/home/ann/notes"));
+        app.carryDebugger(new NotedConnections("/home/ann/notes"));
         app.open();
         adb.asked.clear();
         adb.logs.add(List.of());
@@ -252,6 +290,7 @@ class AnAppIsRunOnThePhoneTest {
         assertThat(adb.asked).containsSubsequence(PORT_AGAIN, DEBUGGER_AGAIN,
                 TO_PHONE + "forward --remove tcp:52000");
         assertThat(adb.count(TO_PHONE + "forward --remove tcp:52000")).isEqualTo(1);
+        assertThat(said).containsSubsequence("connect again 52000", "hang up");
     }
 
     @Test

@@ -284,6 +284,7 @@ packagingSuite("androidPhoneTests", "runApp --android on the phone or emulator n
     useJUnitPlatform { includeTags(TESTS_THAT_RUN_ON_A_PHONE) }
     providers.gradleProperty("phone").orNull?.let { systemProperty("jebol.phone", it) }
     dependsOn(publishDevtools)
+    runsTheDevtoolsJar()
 }
 
 packagingSuite("iosPackagingTests", "packageIos over a test app, with Xcode, on a Mac", iosPackagingTest) {
@@ -295,6 +296,7 @@ packagingSuite("iosSimulatorTests", "runApp --ios in the open simulator named by
     useJUnitPlatform { includeTags(TESTS_THAT_RUN_IN_THE_SIMULATOR) }
     providers.gradleProperty("simulator").orNull?.let { systemProperty("jebol.simulator", it) }
     dependsOn(publishDevtools)
+    runsTheDevtoolsJar()
 }
 
 tasks.register<Test>("windowTests") {

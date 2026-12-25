@@ -16,14 +16,17 @@ public final class RunElsewhere {
     private static final Set<String> GOES_ON = Set.of("continue", "next", "stepIn", "stepOut");
     private static final Set<String> SETS_UP = Set.of("initialize", "attach", "setBreakpoints",
             "setExceptionBreakpoints", "configurationDone");
-    private static final Set<String> TOLD_OF_RUN = Set.of("stopped", "continued", "output");
+    private static final Set<String> TOLD_OF_RUN = Set.of("stopped", "continued", "output", "runWaits");
     private static final String LAST_OF_SETTING_UP = "configurationDone";
+    private static final String CHECK_FILES = "checkFiles";
     private static final String NOT_OPEN = "the app is not open";
+    private static final String WAS_CLOSED = "The app was closed.";
 
     private final Debugger breakpointsHere;
     private final EditorsNames names;
     private final Map<List<String>, Message> setUp = new LinkedHashMap<>();
     private final Map<Integer, Message> unanswered = new HashMap<>();
+    private final FollowedRuns runs = new FollowedRuns();
     private Optional<EditorsLine> app = Optional.empty();
     private Optional<DapSession> editor = Optional.empty();
     private boolean isHeld;
@@ -38,12 +41,17 @@ public final class RunElsewhere {
         this.names = names;
     }
 
-    public void opened(EditorsLine line) {
-        breakpointsHere.placeBreakpointsAgain();
-        replaceApp(line);
+    public void opened(EditorsLine line, int start) {
+        connected(line);
+        runBegan(start);
     }
 
-    private synchronized void replaceApp(EditorsLine line) {
+    private void runBegan(int start) {
+        breakpointsHere.placeBreakpointsAgain();
+        runs.began(start);
+    }
+
+    synchronized void connected(EditorsLine line) {
         letAppGo(false);
         loseApp();
         app = Optional.of(line);
@@ -53,9 +61,26 @@ public final class RunElsewhere {
     }
 
     public synchronized void closed(EditorsLine line) {
-        if (app.equals(Optional.of(line))) {
+        if (isApp(line)) {
             loseApp();
+            runs.ended(WAS_CLOSED);
         }
+    }
+
+    private synchronized boolean isApp(EditorsLine line) {
+        return app.equals(Optional.of(line));
+    }
+
+    public void willStartAgain() {
+        runs.willStartAgain();
+    }
+
+    public int newestStart() {
+        return runs.newestStart();
+    }
+
+    public synchronized RunningCopy describeRun(RunFollower follower, List<String> problems) {
+        return runs.describe(follower, problems, app.isPresent());
     }
 
     private void loseApp() {
@@ -70,23 +95,38 @@ public final class RunElsewhere {
         isHeld = false;
     }
 
-    public synchronized void hear(EditorsLine line, String said) {
-        if (editor.isEmpty() || !app.equals(Optional.of(line))) {
+    public void hear(EditorsLine line, String said) {
+        hear(line, Message.read(said));
+    }
+
+    void hear(EditorsLine line, Message message) {
+        if (!isApp(line)) {
             return;
         }
-        Message message = Message.read(said);
         if (message.text("type").equals(Optional.of("response"))) {
-            Optional.ofNullable(unanswered.remove(message.number("request_seq").orElse(0)))
-                    .ifPresent(request -> passOnAnswer(message, request));
-        } else {
-            message.text("event").filter(TOLD_OF_RUN::contains).ifPresent(event -> {
-                isHeld = event.equals("stopped") || (isHeld && !event.equals("continued"));
-                editor.get().send(message);
-            });
+            passOnAnswer(message);
+            return;
+        }
+        String event = message.text("event").orElse("");
+        switch (event) {
+            case DapSession.RUN_BEGAN -> runBegan(message.part("body").number(DapSession.START).orElse(0));
+            case DapSession.RUN_ENDED -> runs.ended(message.part("body").text("ending").orElse(""));
+            default -> passOnEvent(event, message);
         }
     }
 
-    private void passOnAnswer(Message answer, Message request) {
+    private synchronized void passOnEvent(String event, Message message) {
+        if (editor.isPresent() && TOLD_OF_RUN.contains(event)) {
+            isHeld = event.equals("stopped") || (isHeld && !event.equals("continued"));
+            editor.get().send(message);
+        }
+    }
+
+    private synchronized void passOnAnswer(Message answer) {
+        Message request = unanswered.remove(answer.number("request_seq").orElse(0));
+        if (request == null || editor.isEmpty()) {
+            return;
+        }
         if (answer.isSet("success") && GOES_ON.contains(request.text("command").orElse(""))) {
             isHeld = false;
         }
@@ -107,6 +147,9 @@ public final class RunElsewhere {
     synchronized void wasAnsweredHere(DapSession session, Message answered) {
         Message request = names.useAppNames(answered);
         String command = request.text("command").orElse("");
+        if (command.equals(CHECK_FILES)) {
+            haveAppTellOfItsRun();
+        }
         if (!SETS_UP.contains(command)) {
             return;
         }
@@ -119,8 +162,16 @@ public final class RunElsewhere {
         }
     }
 
+    private void haveAppTellOfItsRun() {
+        Message request = Message.empty().with("type", "request").with("command", DapSession.FOLLOW_RUN);
+        if (setUp.put(List.of(DapSession.FOLLOW_RUN), request) == null && editor.isPresent()) {
+            sendToApp(request);
+        }
+    }
+
     synchronized void leave(boolean asksToEnd) {
         letAppGo(asksToEnd);
+        runs.forgetFollower();
         editor = Optional.empty();
         setUp.clear();
         unanswered.clear();

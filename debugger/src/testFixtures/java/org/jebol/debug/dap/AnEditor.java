@@ -173,6 +173,7 @@ public final class AnEditor {
     public String checkFiles() {
         Message copy = ask("checkFiles", Message.empty());
         return "run " + copy.number("run").orElseThrow()
+                + (copy.isSet("isOpen") ? "" : ", not open")
                 + copy.text("ending").map(how -> ": " + how).orElse("")
                 + copy.texts("problems").stream().map(problem -> "\n" + problem).collect(Collectors.joining());
     }

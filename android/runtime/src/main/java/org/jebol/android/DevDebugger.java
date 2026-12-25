@@ -6,6 +6,8 @@ import android.util.Log;
 import org.jebol.adapter.android.LogcatOutput;
 import org.jebol.application.Bounds;
 import org.jebol.application.Interpreter;
+import org.jebol.application.ScriptOutcome;
+import org.jebol.domain.host.OutputPort;
 
 import java.io.IOException;
 import java.util.Iterator;
@@ -16,6 +18,7 @@ import java.util.ServiceLoader;
 final class DevDebugger {
 
     private static final String FOLDERS_EXTRA = "debug-folders";
+    private static final String START_EXTRA = "debug-start";
     private static final String BETWEEN_FOLDERS = "\n";
     private static final String LISTENS = "an editor can debug this app";
     private static final String HAS_NONE = "this package has no debugger in it: make it again with packageAndroid";
@@ -73,8 +76,44 @@ final class DevDebugger {
         return debugger.map(carried -> bounds.add(carried.breakpointWord())).orElse(bounds);
     }
 
-    void watch(Interpreter interpreter) {
-        debugger.ifPresent(carried -> carried.watch(interpreter));
+    OutputPort addComputerTo(OutputPort log) {
+        return debugger.<OutputPort>map(carried -> new OutputToBoth(log, carried)).orElse(log);
+    }
+
+    void runBegins(Interpreter interpreter, Intent given) {
+        debugger.ifPresent(carried -> carried.runBegins(interpreter, given.getIntExtra(START_EXTRA, 0)));
+    }
+
+    void runEnded(ScriptOutcome outcome) {
+        debugger.ifPresent(carried -> carried.runEnded(outcome));
+    }
+
+    private static final class OutputToBoth implements OutputPort {
+
+        private final OutputPort log;
+        private final AppDebugger debugger;
+
+        private OutputToBoth(OutputPort log, AppDebugger debugger) {
+            this.log = log;
+            this.debugger = debugger;
+        }
+
+        @Override
+        public void write(String text) {
+            log.write(text);
+            debugger.runPrinted(text);
+        }
+
+        @Override
+        public void writeError(String text) {
+            log.writeError(text);
+            debugger.runPrinted(text);
+        }
+
+        @Override
+        public void flush() {
+            log.flush();
+        }
     }
 
     private final class ThisActivity implements AppDebugger.DebuggedActivity {
@@ -98,11 +137,6 @@ final class DevDebugger {
         @Override
         public Optional<String> readText(String name) {
             return app.readText(name);
-        }
-
-        @Override
-        public void startAgain() {
-            activity.runOnUiThread(activity::startAgain);
         }
 
         @Override

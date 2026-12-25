@@ -34,6 +34,7 @@ class AnEditorOutlivesThePageItDebugsTest {
             print b
             """;
     private static final String NO_PAGE = "the app is not open";
+    private static final String ENDED = "The app has ended.";
 
     private final OneFile files = new OneFile();
     private final Debugger debuggerHere = new Debugger(files);
@@ -73,6 +74,11 @@ class AnEditorOutlivesThePageItDebugsTest {
         public void end() {
             askedOfApp.add("end");
         }
+
+        @Override
+        public RunningCopy checkFiles(RunFollower follower) {
+            return elsewhere.describeRun(follower, List.of());
+        }
     }
 
     private final class APage implements EditorsLine, DebuggedApp {
@@ -81,19 +87,26 @@ class AnEditorOutlivesThePageItDebugsTest {
         private final BlockingQueue<Runnable> work = new LinkedBlockingQueue<>();
         private final Debugger debugger = new Debugger(files);
         private final Interpreter interpreter = Interpreter.createOn(PlatformUnderTest.current().ports(),
-                printed::add, Bounds.standard().withoutTimeLimit());
+                this::print, Bounds.standard().withoutTimeLimit());
         private final Thread hearing = new Thread(this::hear);
         private final Thread running;
-        private DapSession session = openSession();
+        private volatile DapSession session = openSession();
+
+        private final int start = elsewhere.newestStart();
 
         private APage() {
             String script = source;
             running = new Thread(() -> {
                 debugger.watch(interpreter);
-                interpreter.runScript(script, FILE);
+                session.tellRunEnded(interpreter.runScript(script, FILE));
                 printed.add("over");
             });
             hearing.start();
+        }
+
+        private void print(String text) {
+            printed.add(text);
+            session.tellRunPrinted(text);
         }
 
         private DapSession openSession() {
@@ -122,7 +135,7 @@ class AnEditorOutlivesThePageItDebugsTest {
 
         private APage open() {
             pages.add(this);
-            elsewhere.opened(this);
+            elsewhere.opened(this, start);
             work.add(running::start);
             return this;
         }
@@ -379,6 +392,140 @@ class AnEditorOutlivesThePageItDebugsTest {
         editor.awaitConnectionEnded();
 
         assertThat(askedOfApp).containsExactly("start again");
+    }
+
+    private String attachToFollow(Integer... lines) {
+        editor.initialize();
+        editor.attach();
+        editor.setBreakpoints(FILE, lines);
+        String copy = editor.checkFiles();
+        editor.ask("configurationDone");
+        return copy;
+    }
+
+    @Test
+    @DisplayName("an editor that asks which run has the files is told as a page begins, what it prints and how it ended")
+    void followsPage() throws Exception {
+        assertThat(attachToFollow()).isEqualTo("run 1, not open");
+
+        new APage().open();
+
+        assertThat(editor.awaitRunBegan()).isEqualTo(1);
+        assertThat(editor.awaitPrinted("2")).startsWith("2");
+        assertThat(editor.awaitRunEnded()).isEqualTo(ENDED);
+        assertThat(editor.checkFiles()).isEqualTo("run 1: " + ENDED);
+    }
+
+    @Test
+    @DisplayName("once the app is to start again, the run that has the files is the one of the page that opens next")
+    void namesTheRunToCome() throws Exception {
+        attachToFollow(2);
+        APage before = new APage().open();
+        assertThat(editor.awaitRunBegan()).isEqualTo(1);
+        editor.awaitStop();
+        assertThat(editor.checkFiles()).isEqualTo("run 1");
+
+        elsewhere.willStartAgain();
+        assertThat(editor.checkFiles()).isEqualTo("run 2");
+        before.vanish();
+        assertThat(editor.checkFiles()).isEqualTo("run 2, not open");
+        new APage().open();
+
+        editor.awaitWentOn();
+        assertThat(editor.awaitRunBegan()).isEqualTo(2);
+        assertThat(editor.awaitStop()).isEqualTo("breakpoint main.reb:2");
+        assertThat(editor.checkFiles()).isEqualTo("run 2");
+    }
+
+    @Test
+    @DisplayName("a page given its files before the last save is not the run that has them, though it opens after it")
+    void leavesOutAPageThatWasOvertaken() throws Exception {
+        attachToFollow();
+        elsewhere.willStartAgain();
+        APage overtaken = new APage();
+        elsewhere.willStartAgain();
+
+        overtaken.open();
+        assertThat(overtaken.nextPrinted()).isEqualTo("2");
+        assertThat(overtaken.nextPrinted()).isEqualTo("over");
+        assertThat(editor.checkFiles()).isEqualTo("run 1");
+        new APage().open();
+
+        assertThat(editor.awaitRunBegan()).isEqualTo(1);
+        assertThat(editor.awaitRunEnded()).isEqualTo(ENDED);
+    }
+
+    @Test
+    @DisplayName("a page that is closed with nothing changed has ended its run")
+    void saysThePageWasClosed() throws Exception {
+        attachToFollow(2);
+        APage page = new APage().open();
+        editor.awaitRunBegan();
+        editor.awaitStop();
+
+        page.vanish();
+
+        editor.awaitWentOn();
+        assertThat(editor.awaitRunEnded()).isEqualTo("The app was closed.");
+        assertThat(editor.checkFiles()).isEqualTo("run 1, not open: The app was closed.");
+    }
+
+    @Test
+    @DisplayName("a page loaded again with nothing changed is a run of its own")
+    void countsEachPage() throws Exception {
+        attachToFollow();
+        new APage().open();
+        assertThat(editor.awaitRunBegan()).isEqualTo(1);
+        assertThat(editor.awaitRunEnded()).isEqualTo(ENDED);
+
+        new APage().open();
+
+        assertThat(editor.awaitRunBegan()).isEqualTo(2);
+        assertThat(editor.awaitRunEnded()).isEqualTo(ENDED);
+    }
+
+    @Test
+    @DisplayName("a page whose script stops at an error says which, and that it ended so")
+    void saysItsError() throws Exception {
+        source = "a: 1 / 0";
+        attachToFollow();
+
+        new APage().open();
+
+        editor.awaitRunBegan();
+        assertThat(editor.awaitRunEnded()).isEqualTo("The app stopped at an error.");
+        assertThat(editor.everythingPrinted()).startsWith("** math error:").contains("zero");
+    }
+
+    @Test
+    @DisplayName("a page that waits for something to happen says so to an editor that follows it")
+    void saysItWaits() throws Exception {
+        source = "wait none";
+        attachToFollow();
+
+        new APage().open();
+
+        editor.awaitRunBegan();
+        editor.awaitRunWaits();
+    }
+
+    @Test
+    @DisplayName("an editor that has not asked is told of no run, and what a page prints stays on the page")
+    void tellsNobodyElse() throws Exception {
+        attachToFollow();
+        editor.leave(false);
+        editor = connectEditor();
+        attach(3);
+
+        APage page = new APage().open();
+        editor.awaitStop();
+        editor.ask("continue");
+        assertThat(page.nextPrinted()).isEqualTo("2");
+        assertThat(page.nextPrinted()).isEqualTo("over");
+        editor.ask("threads");
+
+        assertThat(editor.listArrivals()).doesNotContain("runBegan", "runEnded", "runWaits");
+        assertThat(editor.everythingPrinted()).isEmpty();
     }
 
     @Test

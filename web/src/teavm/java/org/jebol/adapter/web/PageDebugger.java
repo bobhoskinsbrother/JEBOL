@@ -2,6 +2,7 @@ package org.jebol.adapter.web;
 
 import org.jebol.application.Extension;
 import org.jebol.application.Interpreter;
+import org.jebol.application.ScriptOutcome;
 import org.jebol.debug.Debugger;
 import org.jebol.debug.EditorsMessages;
 import org.jebol.debug.FilesOfAppElsewhere;
@@ -55,6 +56,14 @@ final class PageDebugger implements EditorsMessages {
     void watch(Interpreter interpreter) {
         watched = Optional.of(interpreter);
         debugger.watch(interpreter);
+    }
+
+    void tellPrinted(String text) {
+        session.tellRunPrinted(text);
+    }
+
+    void tellEnded(ScriptOutcome outcome) {
+        session.tellRunEnded(outcome);
     }
 
     void take(String message) {

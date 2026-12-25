@@ -94,11 +94,11 @@ Decision 108 says so.
 **The steps, in order.** For each: the rule in `spec/`, failing tests, the code,
 the guide.
 
-1. **The loop: reload, debug and ask, together.** Built for an app that runs on
-   this computer, and tried by hand: Claude Code found and fixed a planted bug in
-   an app open on the screen, in 28 seconds. Left: `run_app` in a browser, on an
-   Android phone and in the iOS simulator, where the port cannot yet say which run
-   has the files, and the tools tried on Windows and a Mac. The owner, 2026-12-25: "all 3
+1. **The loop: reload, debug and ask, together.** Built, for an app on this
+   computer, on a page, on an Android phone and in the iOS simulator, and tried by
+   hand on this computer: Claude Code found and fixed a planted bug in an app open
+   on the screen, in 28 seconds. Left: the tools tried on Windows and a Mac, the
+   simulator with them. The owner, 2026-12-25: "all 3
    together, debugger, MCP tools for querying to get answers in the language and
    hot reload reflecting the changes in real time as the LLM makes them".
 

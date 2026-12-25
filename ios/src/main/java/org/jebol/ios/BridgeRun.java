@@ -7,6 +7,7 @@ import org.jebol.application.ScriptOutcome;
 import org.jebol.domain.host.BackgroundPort;
 import org.jebol.domain.host.HostPorts;
 import org.jebol.domain.host.HostService;
+import org.jebol.domain.host.OutputPort;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -68,7 +69,8 @@ final class BridgeRun {
                 HostPorts ports = resources.attachTo(host, firings.background()).withScreen(screen);
                 Optional<RunDebugger> debugger = RunDebugger.forThisRun(carried, resources.pause());
                 Bounds bounds = debugger.map(watching -> bounds().add(watching.breakpointWord())).orElseGet(BridgeRun::bounds);
-                try (Interpreter interpreter = Interpreter.createOn(ports, NativeBridge::print, bounds)) {
+                OutputPort printing = debugger.isPresent() ? debugger.get()::print : NativeBridge::print;
+                try (Interpreter interpreter = Interpreter.createOn(ports, printing, bounds)) {
                     carried.ifPresent(app -> interpreter.declareApp(app.declared()));
                     resources.pause().whenEscaping(interpreter::escape);
                     ScriptOutcome outcome = debugger.isPresent()
