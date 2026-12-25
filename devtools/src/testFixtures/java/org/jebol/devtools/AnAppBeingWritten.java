@@ -31,6 +31,10 @@ public final class AnAppBeingWritten implements AutoCloseable {
         this.directory = directory;
     }
 
+    public static AnAppBeingWritten in(Path scratch, Path directory) {
+        return new AnAppBeingWritten(scratch, directory);
+    }
+
     public static AnAppBeingWritten fromTheExampleIn(Path scratch) {
         return new AnAppBeingWritten(scratch, TheExampleApp.copiedInto(scratch).directory());
     }

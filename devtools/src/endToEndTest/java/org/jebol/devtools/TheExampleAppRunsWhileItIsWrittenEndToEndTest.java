@@ -99,6 +99,21 @@ class TheExampleAppRunsWhileItIsWrittenEndToEndTest {
     }
 
     @Test
+    @DisplayName("runApp gives the app a window to draw in without being asked for one")
+    void runsInWindow() throws Exception {
+        app.save("main.reb", """
+                REBOL [title: "Notes"]
+                print ["measured" pair? size-text make gob! [text: "Notes"]]
+                """);
+
+        app.run();
+
+        app.waitForLine("measured true");
+
+        app.stopAndSeeThatNothingIsLeft();
+    }
+
+    @Test
     @DisplayName("runApp runs the app here with the product and extensions app.reb names, and what it writes stays out of its folder")
     void runsHere() throws Exception {
         Path folder = app.directory();

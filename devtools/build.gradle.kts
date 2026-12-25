@@ -205,8 +205,33 @@ val publishDevtools = tasks.register("publishDevtools") {
     dependsOn("publishAllPublicationsToDevtoolsRepository", ":publishCorePublicationToDevtoolsRepository")
 }
 
-tasks.named<Test>("endToEndTests") {
+tasks.withType<WriteNewApp>().configureEach {
+    classpath(sourceSets.main.map { it.runtimeClasspath })
+    jebol = core.layout.projectDirectory
+}
+
+tasks.register<WriteNewApp>("newApp") {
+    group = "jebol"
+    description = "Write a new app, ready to run: --folder ../my-app, and --desktop, --linux, --mac, --windows, " +
+        "--web, --android or --ios for the platforms it is for"
     dependsOn(publishDevtools)
+}
+
+val newAppUnderTest = layout.buildDirectory.dir("new-app/my-notes")
+val clearNewAppUnderTest = tasks.register<Delete>("clearNewAppUnderTest") {
+    delete(newAppUnderTest)
+}
+val writeNewAppUnderTest = tasks.register<WriteNewApp>("writeNewAppUnderTest") {
+    description = "Write the app the end-to-end tests run, as newApp does"
+    dependsOn(clearNewAppUnderTest)
+    folder = newAppUnderTest.map { it.asFile.path }
+    web = true
+    android = true
+}
+
+tasks.named<Test>("endToEndTests") {
+    dependsOn(publishDevtools, writeNewAppUnderTest)
+    systemProperty("jebol.newApp", newAppUnderTest.get().asFile.path)
     systemProperty("jebol.exampleApp", core.file("examples/an-app-of-ones-own").path)
     if (installedAppsCollideOn(providers.systemProperty("os.name").get())) {
         maxParallelForks = 1

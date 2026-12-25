@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starting an app · JEBOL</title>
+<link rel="stylesheet" href="../assets/material.css">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Starting an app</h1>
+
+<p><code>newApp</code> writes an app that already runs, in a folder of its own. Run it in JEBOL's source folder and say which platforms the app is for:</p>
+
+<pre class="language-bash">./gradlew newApp --folder ../my-app --desktop --android</pre>
+
+<p>The folder has to be new or empty. A relative one starts from JEBOL's folder.</p>
+
+<table>
+<tbody>
+<tr><td><code>--desktop</code></td><td>for Linux, Mac and Windows</td></tr>
+<tr><td><code>--linux</code>, <code>--mac</code>, <code>--windows</code></td><td>for one of them</td></tr>
+<tr><td><code>--web</code></td><td>for the browser</td></tr>
+<tr><td><code>--android</code></td><td>for Android</td></tr>
+<tr><td><code>--ios</code></td><td>for iOS</td></tr>
+<tr><td><code>--title "My App"</code></td><td>the app's name. Without it, the name comes from the folder's</td></tr>
+<tr><td><code>--id com.example.myapp</code></td><td>the app's id. Without it, <code>com.example.</code> and the folder's name</td></tr>
+</tbody>
+</table>
+
+<p>With no platform named, the app is for all of them.</p>
+
+<h2 id="running">Running it</h2>
+
+<pre class="language-bash">cd ../my-app
+./gradlew runApp             # in a window
+./gradlew runApp --android   # on a phone or an emulator
+./gradlew packageAll         # every package this machine can make</pre>
+
+<p>Each <code>runApp</code> <a href="reloading.html">starts the app again when you save one of its files</a>.</p>
+
+<h2 id="files">What is in the folder</h2>
+
+<table>
+<tbody>
+<tr><td><code>main.reb</code></td><td>the app: a window with a field and a button</td></tr>
+<tr><td><code>app.reb</code></td><td><a href="packaging.html#declaration">its name, id, version, icon and permissions</a></td></tr>
+<tr><td><code>icon.png</code></td><td>an icon with the first letter of its name, to replace with your own</td></tr>
+<tr><td><code>android/</code>, <code>linux/</code> and so on</td><td>a project for each platform, yours to edit</td></tr>
+<tr><td><code>gradle.properties</code></td><td><code>jebol.skip</code>, the platforms <code>packageAll</code> leaves out. Take one off the list to add it to the app</td></tr>
+<tr><td><code>gradlew</code>, <code>build.gradle.kts</code>, <code>settings.gradle.kts</code></td><td>its build, which reads the build tools from JEBOL's folder</td></tr>
+</tbody>
+</table>
+
+<p>Before you give the app to anyone, set <code>id</code>, <code>publisher</code> and <code>contact</code> in <code>app.reb</code>. The id cannot change once the app is in a store.</p>
+
+<p>After you update JEBOL, run <code>./gradlew :devtools:publishDevtools</code> in its folder, and the app is built with the new version.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../assets/guide-menu.js"></script>
+<script src="../assets/pages.js"></script>
+</body>
+</html>
