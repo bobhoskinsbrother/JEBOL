@@ -794,9 +794,12 @@ public final class Ports {
         cryptPort.start(port, spec);
     }
 
-    public void updateBeforeWaking(PortValue port) {
+    public void updateBeforeWaking(PortValue port, EventValue event) {
         if (SCHEMES_UPDATED_BEFORE_WAKING.contains(port.schemeName())) {
             update(port);
+        }
+        if (TcpPort.isTcp(port)) {
+            tcpPort.changeDataFor(port, event);
         }
     }
 

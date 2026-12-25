@@ -14,6 +14,8 @@ import org.jebol.domain.value.Context;
 import org.jebol.domain.value.ErrorCategory;
 import org.jebol.domain.value.ErrorValue;
 import org.jebol.domain.value.EvaluationFailure;
+import org.jebol.domain.value.EventCatalogue;
+import org.jebol.domain.value.EventValue;
 import org.jebol.domain.value.GetWordValue;
 import org.jebol.domain.value.IntegerValue;
 import org.jebol.domain.value.JavaObjectValue;
@@ -28,6 +30,7 @@ import org.jebol.domain.value.TupleValue;
 import org.jebol.domain.value.UrlValue;
 import org.jebol.domain.value.Value;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -35,6 +38,7 @@ import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Consumer;
 
 public final class TcpPort {
 
@@ -44,6 +48,8 @@ public final class TcpPort {
     private static final int IPV4_SEGMENTS = 4;
     private static final List<String> FIELDS_IN_ORDER = List.of("local-ip", "local-port", "remote-ip", "remote-port");
     private static final String HTTP = "http";
+    private static final String READ = "read";
+    private static final String WROTE = "wrote";
     private static final String CLEARTEXT_REFUSED =
             "the platform's network security policy refuses cleartext traffic to this host";
 
@@ -160,9 +166,7 @@ public final class TcpPort {
     }
 
     public Value write(PortValue port, Value data) {
-        Connecting connecting = requireConnected(port);
-        port.setField("data", data);
-        connecting.connection.write(data.asOctets());
+        requireConnected(port).send(port, data);
         return port;
     }
 
@@ -315,7 +319,18 @@ public final class TcpPort {
         }
     }
 
+    void changeDataFor(PortValue port, EventValue event) {
+        findConnectingBehind(port).ifPresent(connecting -> connecting.changeDataFor(port, event));
+    }
+
     private record Accepted(NetworkPort.Connection connection, PortEvents events) {
+    }
+
+    private record DataChange(String eventType, Consumer<PortValue> change) {
+
+        private boolean isFor(EventValue event) {
+            return EventCatalogue.findTypeIndexOf(eventType).equals(Optional.of(event.typeIndex()));
+        }
     }
 
     private static final class Connecting {
@@ -324,9 +339,41 @@ public final class TcpPort {
         private volatile NetworkPort.Connection connection;
         private volatile NetworkPort.Listener listener;
         private final Queue<Accepted> accepted = new ConcurrentLinkedQueue<>();
+        private final Queue<DataChange> changes = new ArrayDeque<>();
+        private Value messageBeingSent = NoneValue.none();
         private volatile boolean closed;
         private boolean open;
         private boolean connected;
+
+        private void send(PortValue port, Value message) {
+            messageBeingSent = message;
+            port.setField("data", message);
+            connection.write(message.asOctets());
+        }
+
+        private void changeDataFor(PortValue port, EventValue event) {
+            DataChange next = changes.peek();
+            if (next != null && next.isFor(event)) {
+                changes.remove().change().accept(port);
+            }
+        }
+
+        private void receive(PortValue port, byte[] bytes) {
+            if (holdsMessageBeingSent(port)) {
+                port.setField("data", NoneValue.none());
+            }
+            appendToData(port, bytes);
+        }
+
+        private void forgetSentMessage(PortValue port) {
+            if (holdsMessageBeingSent(port)) {
+                port.setField("data", NoneValue.none());
+            }
+        }
+
+        private boolean holdsMessageBeingSent(PortValue port) {
+            return port.readFieldValue("data") == messageBeingSent;
+        }
 
         private void keepUntilTaken(Accepted client) {
             accepted.add(client);
@@ -418,14 +465,14 @@ public final class TcpPort {
 
         @Override
         public void arrived(byte[] bytes) {
-            PortValue port = owner;
-            post(port, "read", () -> appendToData(port, bytes));
+            Connecting reading = state;
+            post(owner, READ, () -> reading.changes.add(new DataChange(READ, port -> reading.receive(port, bytes))));
         }
 
         @Override
         public void wrote() {
-            PortValue port = owner;
-            post(port, "wrote", () -> port.setField("data", NoneValue.none()));
+            Connecting writing = state;
+            post(owner, WROTE, () -> writing.changes.add(new DataChange(WROTE, writing::forgetSentMessage)));
         }
 
         @Override

@@ -15,6 +15,7 @@ public final class ACannedPeer implements NetworkPort {
     public static final String ITS_ADDRESS = "203.0.113.1";
 
     private final Deque<UnaryOperator<String>> replies = new ArrayDeque<>();
+    private final Deque<String> pushed = new ArrayDeque<>();
     private boolean closesWhenDone;
     private final List<String> namesLookedUp = new ArrayList<>();
     private final List<String> addressesReached = new ArrayList<>();
@@ -26,6 +27,11 @@ public final class ACannedPeer implements NetworkPort {
 
     public ACannedPeer willReplyTo(UnaryOperator<String> whatItWasLastSent) {
         replies.add(whatItWasLastSent);
+        return this;
+    }
+
+    public ACannedPeer willPushWhileItIsSentTo(String text) {
+        pushed.add(text);
         return this;
     }
 
@@ -91,6 +97,10 @@ public final class ACannedPeer implements NetworkPort {
             @Override
             public void write(byte[] bytes) {
                 record(bytes);
+                String arriving = pushed.pollFirst();
+                if (arriving != null) {
+                    events.arrived(arriving.getBytes(StandardCharsets.ISO_8859_1));
+                }
                 events.wrote();
             }
 
