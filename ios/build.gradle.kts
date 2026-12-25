@@ -487,6 +487,14 @@ val archiveIosTestResults = tasks.register<Exec>("archiveIosTestResults") {
 
 simulatorAppTests.configure { mustRunAfter(iosPackagingTests) }
 
+val writersOfWhatASecondGradleBuildsToo = listOf(
+        "generateC", "generateCoreC", "compileSimulator", "compileDevice", "compileCoreSimulator", "compileCoreDevice",
+        "assembleRuntime", "assembleCoreRuntime")
+
+listOf(packageTheExampleApp, iosPackagingTests, simulatorReloadTests).forEach { startsASecondGradle ->
+    startsASecondGradle.configure { mustRunAfter(writersOfWhatASecondGradleBuildsToo) }
+}
+
 listOf(simulatorAppTests, tasks.named("simulatorTlsTests"), simulatorSuite, iosPackagingTests,
         simulatorReloadTests).forEach { stage ->
     stage.configure {
