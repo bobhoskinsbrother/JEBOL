@@ -14,6 +14,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ReadingADnsUrlFromTheSourceTest {
 
+    private static final int LONGEST_LABEL_OF_A_HOST = 63;
+
     private String answerTo(NetworkPort network, String source) {
         Interpreter interpreter = Interpreter.createOn(
                 AnInterpreter.standardPorts().withNetwork(network),
@@ -137,9 +139,10 @@ class ReadingADnsUrlFromTheSourceTest {
         }
 
         @Test
-        @DisplayName("a name under .invalid, whole so that no search domain is added and nobody else is asked, is none")
-        void answersNoneForAnInvalidName() {
-            assertThat(answerTo(AnInterpreter.socket(), "read dns://nonexistent.invalid.")).isEqualTo("_");
+        @DisplayName("a name no host can have, too long for the machine to ask anyone, is none")
+        void answersNoneForAnImpossibleName() {
+            assertThat(answerTo(AnInterpreter.socket(),
+                    "read dns://" + "a".repeat(LONGEST_LABEL_OF_A_HOST + 1))).isEqualTo("_");
         }
     }
 }

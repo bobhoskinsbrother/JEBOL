@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ExtendWith(TheSuitesPostgres.class)
 class ConnectingToPostgresTest {
 
+    private static final int LONGEST_LABEL_OF_A_HOST = 63;
     private static final String ENCRYPTED =
             "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()";
 
@@ -121,10 +122,12 @@ class ConnectingToPostgresTest {
         }
 
         @Test
-        @DisplayName("a host that does not exist says so")
+        @DisplayName("a host that does not exist says so, asked for by a name too long for the machine to ask anyone")
         void reportsMissingHost() {
-            assertThat(script.failureOf("p/open postgres://nowhere.invalid."))
-                    .contains("[POSTGRES] 08001 cannot connect to nowhere.invalid.:5432: no host of that name");
+            String missing = "a".repeat(LONGEST_LABEL_OF_A_HOST + 1);
+
+            assertThat(script.failureOf("p/open postgres://" + missing))
+                    .contains("[POSTGRES] 08001 cannot connect to " + missing + ":5432: no host of that name");
         }
 
         @Test
