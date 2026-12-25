@@ -6,6 +6,7 @@ expected_differences=$3
 results=$4
 runtime_checks=$5
 engine_checks=$6
+collecting_often=$7
 here=$(cd "$(dirname "$0")" && pwd)
 selected=$here/../src/testFixtures/resources/rebol-suite
 network=$selected/needs-the-network.txt
@@ -18,7 +19,7 @@ within_time() {
     perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]: $!"' "$seconds_for_one_file" "$@"
 }
 
-bash "$here/run-runtime-checks.sh" "$runtime_checks" "$engine_checks" || exit $?
+bash "$here/run-runtime-checks.sh" "$runtime_checks" "$engine_checks" "$collecting_often" || exit $?
 
 listening=$here/../src/testFixtures/resources/tls/listening
 echo_root=$roots/network-echo

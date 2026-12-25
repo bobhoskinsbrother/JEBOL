@@ -2,6 +2,7 @@ package org.jebol.ios;
 
 import org.jebol.adapter.web.Utf8EncoderKeepsSurrogatePairsWhole;
 import org.teavm.interop.Address;
+import org.teavm.interop.Unmanaged;
 import org.teavm.model.ClassHolder;
 import org.teavm.model.ClassHolderTransformer;
 import org.teavm.model.ClassHolderTransformerContext;
@@ -17,14 +18,21 @@ import org.teavm.model.emit.ProgramEmitter;
 import org.teavm.model.emit.ValueEmitter;
 import org.teavm.model.instructions.InvocationType;
 import org.teavm.model.instructions.InvokeInstruction;
+import org.teavm.runtime.Allocator;
+import org.teavm.runtime.ExceptionHandling;
+import org.teavm.runtime.RuntimeArray;
+import org.teavm.runtime.RuntimeClass;
 import org.teavm.runtime.RuntimeObject;
+import org.teavm.runtime.reflect.ClassInfo;
 import org.teavm.vm.spi.TeaVMHost;
 import org.teavm.vm.spi.TeaVMPlugin;
 
+import java.io.InputStream;
 import java.lang.ref.Reference;
 import java.lang.ref.ReferenceQueue;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public class NativeRuntimePlugin implements TeaVMPlugin {
 
@@ -37,6 +45,9 @@ public class NativeRuntimePlugin implements TeaVMPlugin {
         host.add(new FileAttributesFromStat());
         host.add(new FileTimeKeepsItsInstant());
         host.add(new CollectionKeepsNextObjectIntact());
+        host.add(new NestedArraysAreHeld());
+        host.add(new BuiltInErrorsAreHeld());
+        host.add(new CarriedResourcesAreCountedFirst());
         host.add(new Utf8EncoderKeepsSurrogatePairsWhole());
         host.add(new NativeInterruptionChecks());
         host.add(new FolderTreeFromTheRoot());
@@ -106,6 +117,90 @@ public class NativeRuntimePlugin implements TeaVMPlugin {
                 });
             });
             emitter.exit();
+        }
+    }
+
+    private static final class NestedArraysAreHeld implements ClassHolderTransformer {
+
+        private static final ValueType ADDRESS = ValueType.parse(Address.class);
+
+        @Override
+        public void transformClass(ClassHolder holder, ClassHolderTransformerContext context) {
+            if (!holder.getName().equals(Allocator.class.getName())) {
+                return;
+            }
+            MethodHolder nested = holder.getMethod(new MethodDescriptor("allocateMultiArray",
+                    ValueType.parse(RuntimeClass.class), ADDRESS, ValueType.INTEGER,
+                    ValueType.parse(RuntimeArray.class)));
+            ProgramEmitter emitter = ProgramEmitter.create(nested, context.getHierarchy());
+            emitter.invoke(HeldArrays.class, "allocateNested", Object.class, emitter.var(1, ClassInfo.class),
+                    emitter.var(2, ADDRESS), emitter.var(3, ValueType.INTEGER)).returnValue();
+        }
+    }
+
+    private static final class BuiltInErrorsAreHeld implements ClassHolderTransformer {
+
+        private static final Set<String> RAISING = Set.of("throwClassCastException", "throwNullPointerException",
+                "throwArrayIndexOutOfBoundsException", "throwArithmeticException");
+
+        @Override
+        public void transformClass(ClassHolder holder, ClassHolderTransformerContext context) {
+            if (!holder.getName().equals(ExceptionHandling.class.getName())) {
+                return;
+            }
+            RAISING.forEach(name -> holder.getMethod(new MethodDescriptor(name, void.class))
+                    .getAnnotations().remove(Unmanaged.class.getName()));
+        }
+    }
+
+    private static final class CarriedResourcesAreCountedFirst implements ClassHolderTransformer {
+
+        private static final String RESOURCE = "org.teavm.backend.c.runtime.CResources$Resource";
+        private static final String READING = "org.teavm.backend.c.runtime.CResources$ResourceInputStream";
+        private static final ValueType TEXT = ValueType.parse(String.class);
+        private static final ValueType STREAM = ValueType.parse(InputStream.class);
+
+        @Override
+        public void transformClass(ClassHolder holder, ClassHolderTransformerContext context) {
+            if (!holder.getName().equals("org.teavm.backend.c.runtime.CResources")) {
+                return;
+            }
+            ProgramEmitter.create(holder.getMethod(new MethodDescriptor("<clinit>", void.class)),
+                    context.getHierarchy()).exit();
+            recordWithoutAllocating(holder, context);
+            openRecorded(holder, context);
+        }
+
+        private static void recordWithoutAllocating(ClassHolder holder, ClassHolderTransformerContext context) {
+            MethodHolder create = holder.getMethod(new MethodDescriptor("create",
+                    TEXT, ValueType.INTEGER, ValueType.INTEGER, ValueType.object(RESOURCE)));
+            ProgramEmitter emitter = ProgramEmitter.create(create, context.getHierarchy());
+            emitter.invoke(CarriedResources.class, "record", emitter.var(1, TEXT),
+                    emitter.var(2, ValueType.INTEGER), emitter.var(3, ValueType.INTEGER));
+            emitter.invoke(CarriedResources.class, "entry", Object.class).returnValue();
+        }
+
+        private static void openRecorded(ClassHolder holder, ClassHolderTransformerContext context) {
+            ValueType resources = ValueType.arrayOf(ValueType.object(RESOURCE));
+            MethodHolder open = holder.getMethod(new MethodDescriptor("getResource", TEXT, STREAM));
+            ProgramEmitter emitter = ProgramEmitter.create(open, context.getHierarchy());
+            ValueType address = ValueType.parse(Address.class);
+            emitter.when(emitter.invoke(CarriedResources.class, "isUnread", boolean.class).isTrue()).thenDo(() -> {
+                ValueEmitter entry = emitter.construct(RESOURCE, emitter.constantNull(TEXT),
+                        emitter.invoke(holder.getName(), "getBaseAddress", address), emitter.constant(0));
+                emitter.invoke(CarriedResources.class, "fillListWith", entry.cast(Object.class));
+                emitter.invoke(holder.getName(), "acquireResources", resources);
+                emitter.invoke(CarriedResources.class, "makeRoomForCounted");
+                emitter.invoke(holder.getName(), "acquireResources", resources);
+            });
+            ValueEmitter found = emitter.invoke(CarriedResources.class, "find", int.class, emitter.var(1, TEXT));
+            emitter.when(found.isNotEqualTo(emitter.constant(CarriedResources.NOT_CARRIED))).thenDo(() -> {
+                ValueEmitter start = emitter.invoke(CarriedResources.class, "startOf", int.class, found);
+                ValueEmitter length = emitter.invoke(CarriedResources.class, "lengthOf", int.class, found);
+                ValueEmitter base = emitter.invoke(holder.getName(), "getBaseAddress", address);
+                emitter.construct(READING, base.invokeVirtual("add", Address.class, start), length).returnValue();
+            });
+            emitter.constantNull(STREAM).returnValue();
         }
     }
 
