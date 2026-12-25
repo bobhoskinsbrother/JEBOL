@@ -66,7 +66,7 @@ page in Chrome.</p>
 </tr>
 <tr>
 <td>The screen and the operator's hands</td>
-<td><code>jebol-screen.js</code> (<code>JebolScreen</code>: sizes the canvas to each picture, paints it, repaints once the carried font has loaded) and <code>jebol-input.js</code> (<code>JebolInput</code>: the viewport's size, pointer, wheel and keys, handed to whatever <code>report</code> it is given), beside the others; both pages use both, so neither page carries script of its own</td>
+<td><code>jebol-screen.js</code> (<code>JebolScreen</code>: sizes the canvas to each picture, paints it, repaints once each carried font has loaded, the fixed-width one when a picture first uses it) and <code>jebol-input.js</code> (<code>JebolInput</code>: the viewport's size, pointer, wheel and keys, handed to whatever <code>report</code> it is given), beside the others; both pages use both, so neither page carries script of its own</td>
 </tr>
 <tr>
 <td>Each page's start</td>
@@ -431,12 +431,12 @@ the TLS checking is decision <a href="../decisions/trust.html#decision-43">43</a
 <p>The web build starts no processes: <code>ProcessHandle</code> answers "there is only this
 one" and <code>ExecutableFile.markRunnable</code> answers true without touching the file.</p>
 
-<p>The worker measures text with the font this build carries: the bytes are read
-through the carried-files port and <code>DefaultFontRenderer</code> reads the metrics, so
-<code>DefaultFont</code> is the one measure every screen answers with and SIZE-TEXT,
-wrapping and carets are the domain's and the same on every platform. The page
-draws its glyphs with the same face, loaded from the file the build serves.
-Decisions <a href="../decisions/web.html#decision-33">33</a> and <a href="../decisions/screens.html#decision-35">35</a>.</p>
+<p>The worker measures text in the browser, with <code>measureText</code> on an
+<code>OffscreenCanvas</code> (<code>BrowserTextMeasurement</code>), because the browser is what draws
+it. The worker and the page load the same font files, which the build serves
+beside the program. <code>NotoSansMono-Regular.ttf</code> is left out of the WebAssembly
+module, and each of them fetches it when a script first writes in it.
+Decisions <a href="../decisions/web.html#decision-33">33</a>, <a href="../decisions/screens.html#decision-35">35</a> and <a href="../decisions/screens.html#decision-107">107</a>.</p>
 
 <p>What replaced the trial's scratchpad harness: the shipped page reports its own
 boot in the browser's console (decision <a href="../decisions/apps.html#decision-64">64</a>), and <code>TheExamplesWithNoServerEndToEndTest</code> fails if

@@ -154,6 +154,7 @@ final class NativeRuntime {
             forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
         ) { _ in
             CarriedFont.shared.dropFaces()
+            CarriedFont.fixedWidth.dropFaces()
             _ = jebol_engine_memory_warning()
         }
     }

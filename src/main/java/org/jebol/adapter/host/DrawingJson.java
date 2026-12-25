@@ -93,6 +93,7 @@ public final class DrawingJson {
                 writeNumberField("size", font.size()),
                 writeNestedField("bold", String.valueOf(font.bold())),
                 writeNestedField("italic", String.valueOf(font.italic())),
+                writeNestedField("fixed-width", String.valueOf(font.isFixedWidth())),
                 writeNumberField("spacing", font.spacing()));
     }
 

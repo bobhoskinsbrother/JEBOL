@@ -1,7 +1,7 @@
 package org.jebol.android.unit;
 
 import org.jebol.adapter.android.AndroidPixelSurface;
-import org.jebol.adapter.android.AndroidSurface;
+import org.jebol.adapter.android.CarriedTypefaces;
 import org.jebol.adapter.host.ClasspathFiles;
 import org.jebol.application.DefaultFont;
 import org.jebol.domain.host.ImagePort;
@@ -9,6 +9,7 @@ import org.jebol.domain.render.ClipRectangle;
 import org.jebol.domain.render.Colour;
 import org.jebol.domain.render.DrawingCommand;
 import org.jebol.domain.render.FillRule;
+import org.jebol.domain.render.FontFamily;
 import org.jebol.domain.render.PaintState;
 import org.jebol.domain.render.PathStep;
 import org.jebol.domain.render.Placement;
@@ -19,7 +20,6 @@ import org.jebol.domain.value.ImageValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import android.graphics.Typeface;
 
 import java.util.List;
 import java.util.Optional;
@@ -36,8 +36,8 @@ class AndroidSurfaceTest {
     private static final Colour BLUE = new Colour(0, 0, 255);
     private static final int[] WHITE = {255, 255, 255, 255};
 
-    private static final Typeface FACE = AndroidSurface.faceFrom(
-            DefaultFont.readFrom(new ClasspathFiles()).readFontBytes());
+    private static final CarriedTypefaces FACES = new CarriedTypefaces(
+            DefaultFont.readFrom(new ClasspathFiles()));
 
     @Test
     @DisplayName("a fill paints its colour inside its path and nothing outside it")
@@ -118,7 +118,7 @@ class AndroidSurfaceTest {
     }
 
     private static int firstInkAtSpacing(double spacing) {
-        TextRun run = new TextRun("HH", Colour.BLACK, 16, false, false, spacing);
+        TextRun run = new TextRun("HH", Colour.BLACK, 16, false, false, spacing, FontFamily.PROPORTIONAL);
         PlacedText.PlacedPiece piece = new PlacedText.PlacedPiece(10, 40, run, run.text());
         PlacedText placed = new PlacedText(List.of(new PlacedText.PlacedLine(List.of(piece))),
                 List.of(), Optional.empty(), Optional.empty());
@@ -177,7 +177,7 @@ class AndroidSurfaceTest {
     }
 
     private static ImagePort.Pixels paint(DrawingCommand call) {
-        return AndroidPixelSurface.paintOnWhite(List.of(call), WIDE, HIGH, FACE);
+        return AndroidPixelSurface.paintOnWhite(List.of(call), WIDE, HIGH, FACES);
     }
 
     private static DrawingCommand fill(List<PathStep> path, Colour colour, Placement where, Transform transform) {

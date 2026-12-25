@@ -1135,8 +1135,8 @@ that reason rather than claiming it painted.</p>
 <p>Text is measured with the carried font through <code>DefaultFont.measurement()</code>,
 the pure Java measurement the desktop's web screen also uses. The domain
 places every piece of text and every clip; the host is not asked to lay
-anything out. The app carries the same <code>NotoSans-Regular.ttf</code> and writes
-with it through Core Text, so the ink lands where the measurement put it.</p>
+anything out. The app carries the same <code>NotoSans-Regular.ttf</code> and
+<code>NotoSansMono-Regular.ttf</code> and writes with them through Core Text, so the ink lands where the measurement put it.</p>
 
 <p>Rendering a gob to an image (<code>to image! gob</code>) is the one question the
 interpreter asks the host and waits on, so it is not a message. The host

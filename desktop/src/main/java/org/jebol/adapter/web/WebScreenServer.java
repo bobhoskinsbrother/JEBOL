@@ -2,6 +2,7 @@ package org.jebol.adapter.web;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import org.jebol.adapter.host.CarriedFaces;
 import org.jebol.adapter.host.DrawingJson;
 import org.jebol.adapter.host.Java2DSurface;
 import org.jebol.application.OneSurfaceScreen;
@@ -10,9 +11,9 @@ import org.jebol.domain.host.FilePort;
 import org.jebol.domain.host.HistoryEntry;
 import org.jebol.domain.host.ImagePort;
 import org.jebol.domain.render.DrawingCommand;
+import org.jebol.domain.render.FontFamily;
 import org.jebol.domain.render.TextMeasurement;
 
-import java.awt.Font;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -47,14 +48,15 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
     private final List<OutputStream> browserConnections = new CopyOnWriteArrayList<>();
     private final AtomicInteger asksMade = new AtomicInteger();
     private final Map<Integer, CompletableFuture<PageAnswer>> waitingForAnswers = new ConcurrentHashMap<>();
+    private final CarriedFaces faces;
     private volatile OneSurfaceScreen screen;
-    private volatile Font face;
     private volatile int width;
     private volatile int height;
 
     private WebScreenServer(HttpServer server, DefaultFont font) {
         this.server = server;
         this.font = font;
+        this.faces = new CarriedFaces(font);
     }
 
     /** Starts serving on a port, or on any free one when given zero. */
@@ -65,7 +67,10 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
         listening.createContext("/", serving::servePage);
         listening.createContext("/paint", serving::openPaintStreamThatBrowserCloses);
         listening.createContext("/event", serving::receiveEvent);
-        listening.createContext("/NotoSans-Regular.ttf", serving::serveFont);
+        listening.createContext("/NotoSans-Regular.ttf",
+                exchange -> serving.serveFont(exchange, FontFamily.PROPORTIONAL));
+        listening.createContext("/NotoSansMono-Regular.ttf",
+                exchange -> serving.serveFont(exchange, FontFamily.FIXED_WIDTH));
         for (String script : PAGE_SCRIPTS) {
             listening.createContext(script,
                     exchange -> serving.serveCarriedScript(exchange, CARRIED_SCRIPTS + script));
@@ -121,16 +126,7 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
 
     @Override
     public Optional<ImagePort.Pixels> paintOffscreen(List<DrawingCommand> painting, int wide, int high) {
-        return Optional.of(Java2DSurface.paintOnWhite(painting, wide, high, face()));
-    }
-
-    private Font face() {
-        Font loaded = face;
-        if (loaded == null) {
-            loaded = Java2DSurface.faceFrom(font.readFontBytes());
-            face = loaded;
-        }
-        return loaded;
+        return Optional.of(Java2DSurface.paintOnWhite(painting, wide, high, faces));
     }
 
     @Override
@@ -208,8 +204,8 @@ public final class WebScreenServer implements PageViewer, PageRoundTrip, AutoClo
         }
     }
 
-    private void serveFont(HttpExchange exchange) throws IOException {
-        byte[] written = font.readFontBytes();
+    private void serveFont(HttpExchange exchange, FontFamily family) throws IOException {
+        byte[] written = font.readFontBytes(family);
         exchange.getResponseHeaders().add("Content-Type", "font/ttf");
         exchange.sendResponseHeaders(200, written.length);
         try (OutputStream out = exchange.getResponseBody()) {

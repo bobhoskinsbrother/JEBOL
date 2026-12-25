@@ -41,7 +41,7 @@ class TheDesktopStrokesWhereTheCallPutsItFromTheSourceTest {
             onto.setColor(Color.WHITE);
             onto.fillRect(0, 0, WIDE, HIGH);
             Java2DSurface.execute(onto, PaintList.of(gob, dialect),
-                    TheCarriedFont.measurement(), TheCarriedFace.face());
+                    TheCarriedFont.measurement(), TheCarriedFace.faces());
         } finally {
             onto.dispose();
         }

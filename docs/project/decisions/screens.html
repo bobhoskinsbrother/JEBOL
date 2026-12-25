@@ -1079,6 +1079,24 @@ code, and Windows already makes press-and-hold a right click. Pinch and
 rotate on Linux trackpads, and rotate on Windows, which Java never receives.</li>
 </ul>
 
+<h2 id="decision-107">107. A fixed-width font is carried beside the ordinary one, and the font's name chooses it</h2>
+
+<p>The owner asked for one on 2026-12-25, for the source and the values in the dev
+tools' window. JEBOL drew every text in Noto Sans, whatever the font's <code>name</code>
+said, though R3's GUI names <code>courier new</code> in its <code>code</code> style.</p>
+
+<ul>
+<li><strong>Noto Sans Mono Regular</strong>, from the same family, under the same licence, with
+the same ascender and descender, so a line with both in it sits level.</li>
+<li><strong>The names a fixed-width font goes by choose it</strong>, listed in
+<code>spec/draw.allium</code>. Any other name is Noto Sans, as before. The fonts of the
+machine are not used: a script would be laid out differently on each.</li>
+<li><strong>It is read when it is first used.</strong> It adds 257 KB to each jar. The web build
+leaves it out of the WebAssembly module, and a page downloads it only when a
+script writes in it.</li>
+<li><strong>Bold and italic are made from the regular face</strong>, as they are for Noto Sans.</li>
+</ul>
+
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>

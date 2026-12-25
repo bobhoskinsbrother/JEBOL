@@ -81,7 +81,11 @@ class JebolPainter {
 
   static fontFor(piece) {
     return (piece.italic ? 'italic ' : '') + (piece.bold ? 'bold ' : '')
-        + piece.size + 'px "Jebol Carried", sans-serif';
+        + piece.size + (piece['fixed-width'] ? 'px "Jebol Carried Fixed", monospace' : 'px "Jebol Carried", sans-serif');
+  }
+
+  static usesFixedWidthFont(calls) {
+    return calls.some(call => (call.lines || []).some(line => line.pieces.some(piece => piece['fixed-width'])));
   }
 
   writeText(call) {

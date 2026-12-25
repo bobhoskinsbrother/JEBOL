@@ -3,7 +3,6 @@ package org.jebol.android;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.os.Build;
 import android.os.SystemClock;
 import android.text.InputType;
@@ -20,6 +19,7 @@ import android.view.inputmethod.TextAttribute;
 import org.jebol.adapter.android.AndroidKeys;
 import org.jebol.adapter.android.AndroidPixelSurface;
 import org.jebol.adapter.android.AndroidSurface;
+import org.jebol.adapter.android.CarriedTypefaces;
 import org.jebol.adapter.android.Density;
 import org.jebol.adapter.android.AndroidPointers;
 import org.jebol.domain.host.PressRule;
@@ -44,9 +44,9 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
 
     public static final String TIMING_TAG = LogcatOutput.TAG + "-timing";
 
-    private static final Typeface CARRIED_FACE = AndroidSurface.faceFrom(
-            DefaultFont.readFrom(new ClasspathFiles()).readFontBytes());
-    private static final TextMeasurement MEASURED_AS_DRAWN = AndroidSurface.measurement(CARRIED_FACE);
+    private static final CarriedTypefaces CARRIED_FACES = new CarriedTypefaces(
+            DefaultFont.readFrom(new ClasspathFiles()));
+    private static final TextMeasurement MEASURED_AS_DRAWN = AndroidSurface.measurement(CARRIED_FACES);
 
     private final Density density;
     private final PressRule presses;
@@ -154,7 +154,7 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
 
     @Override
     public Optional<ImagePort.Pixels> paintOffscreen(List<DrawingCommand> painted, int wide, int high) {
-        return Optional.of(AndroidPixelSurface.paintOnWhite(painted, wide, high, CARRIED_FACE));
+        return Optional.of(AndroidPixelSurface.paintOnWhite(painted, wide, high, CARRIED_FACES));
     }
 
     @Override
@@ -171,7 +171,7 @@ public final class JebolView extends View implements OneSurfaceScreen.Viewer {
         }
         int saved = canvas.save();
         canvas.scale(density.pixelsPerDp(), density.pixelsPerDp());
-        AndroidSurface surface = new AndroidSurface(canvas, CARRIED_FACE);
+        AndroidSurface surface = new AndroidSurface(canvas, CARRIED_FACES);
         List<DrawingCommand> painted = newestPainting;
         painted.forEach(surface::execute);
         canvas.restoreToCount(saved);

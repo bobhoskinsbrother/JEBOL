@@ -212,32 +212,35 @@ async function jebolEncodeImage(rgba, wide, high, mediaType) {
   }
 }
 
-var jebolCarriedFont = null;
+var jebolCarriedFonts = {};
 
-function jebolLoadCarriedFont() {
-  if (jebolCarriedFont === null) {
-    var face = new FontFace('Jebol Carried', 'url(NotoSans-Regular.ttf)');
+function jebolLoadCarriedFont(isFixedWidth) {
+  var name = isFixedWidth ? 'Jebol Carried Fixed' : 'Jebol Carried';
+  if (!jebolCarriedFonts[name]) {
+    var face = new FontFace(name, isFixedWidth ? 'url(NotoSansMono-Regular.ttf)' : 'url(NotoSans-Regular.ttf)');
     self.fonts.add(face);
-    jebolCarriedFont = face.load();
+    jebolCarriedFonts[name] = face.load();
   }
-  return jebolCarriedFont;
+  return jebolCarriedFonts[name];
 }
 
 var jebolMeasuringBrush = null;
 
-function jebolMeasureText(text, size, bold, italic) {
+function jebolMeasureText(text, size, bold, italic, isFixedWidth) {
   if (jebolMeasuringBrush === null) {
     jebolMeasuringBrush = new OffscreenCanvas(1, 1).getContext('2d');
   }
-  jebolMeasuringBrush.font = JebolPainter.fontFor({ size: size, bold: bold, italic: italic });
+  jebolMeasuringBrush.font = JebolPainter.fontFor(
+    { size: size, bold: bold, italic: italic, 'fixed-width': isFixedWidth });
   var measured = jebolMeasuringBrush.measureText(text);
   return { wide: measured.width, ascent: measured.fontBoundingBoxAscent, descent: measured.fontBoundingBoxDescent };
 }
 
 async function jebolPaintOffscreen(pictureJson) {
   try {
-    await jebolLoadCarriedFont();
+    await jebolLoadCarriedFont(false);
     var picture = JSON.parse(pictureJson);
+    if (JebolPainter.usesFixedWidthFont(picture.paint)) await jebolLoadCarriedFont(true);
     var canvas = new OffscreenCanvas(picture.wide, picture.high);
     var brush = canvas.getContext('2d', { colorSpace: 'srgb' });
     brush.fillStyle = '#ffffff';

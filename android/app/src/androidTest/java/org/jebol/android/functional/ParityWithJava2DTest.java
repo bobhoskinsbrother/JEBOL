@@ -5,7 +5,7 @@ import android.content.Context;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.jebol.adapter.android.AndroidPixelSurface;
-import org.jebol.adapter.android.AndroidSurface;
+import org.jebol.adapter.android.CarriedTypefaces;
 import org.jebol.android.AppSession;
 import org.jebol.android.JebolView;
 import org.jebol.adapter.host.ClasspathFiles;
@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import android.graphics.Typeface;
 
 import java.io.InputStream;
 import java.util.List;
@@ -37,8 +36,8 @@ import static org.assertj.core.api.Assertions.within;
 
 class ParityWithJava2DTest {
 
-    private static final Typeface FACE = AndroidSurface.faceFrom(
-            DefaultFont.readFrom(new ClasspathFiles()).readFontBytes());
+    private static final CarriedTypefaces FACES = new CarriedTypefaces(
+            DefaultFont.readFrom(new ClasspathFiles()));
 
     private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
     private AppSession session;
@@ -112,6 +111,16 @@ class ParityWithJava2DTest {
         assertThat((spaced[0] + spaced[1]) / 2.0).isCloseTo(165.0, within(2.0));
     }
 
+    @Test
+    @DisplayName("a fixed-width font writes narrow letters as wide as wide ones")
+    void writesEveryLetterOfTheFixedWidthFontAsWide() {
+        int[] narrow = findInkAcross(paintOnArt(ParityScenes.NARROW_LETTERS_IN_THE_FIXED_WIDTH_FONT));
+        int[] wide = findInkAcross(paintOnArt(ParityScenes.WIDE_LETTERS_IN_THE_FIXED_WIDTH_FONT));
+
+        assertThat(narrow[1]).as("some ink was written").isGreaterThan(narrow[0]);
+        assertThat(narrow).isEqualTo(wide);
+    }
+
     private int[] findInkAcross(ArgbPicture shown) {
         int left = Integer.MAX_VALUE;
         int right = -1;
@@ -180,7 +189,7 @@ class ParityWithJava2DTest {
         ImagePort.Pixels pixels = AndroidPixelSurface.paintOnWhite(
                 PaintList.ofScreen(theRoot, ParityScenes.WIDE, ParityScenes.HIGH, theDrawDialect)
                         .calls(DefaultFont.readFrom(new ClasspathFiles()).measurement()),
-                ParityScenes.WIDE, ParityScenes.HIGH, FACE);
+                ParityScenes.WIDE, ParityScenes.HIGH, FACES);
         return asPicture(pixels);
     }
 

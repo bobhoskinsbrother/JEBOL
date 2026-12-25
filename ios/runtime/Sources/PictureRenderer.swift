@@ -123,8 +123,9 @@ struct PictureRenderer {
     private func write(_ lines: [TextLine], movedBy moved: CGPoint, colour: DrawingColour?, in context: CGContext) {
         for piece in lines.flatMap(\.pieces) {
             let shown = colour ?? piece.colour
+            let written = piece.fixedWidth ? CarriedFont.fixedWidth : font
             var attributes: [NSAttributedString.Key: Any] = [
-                NSAttributedString.Key(kCTFontAttributeName as String): font.face(size: piece.size, italic: piece.italic),
+                NSAttributedString.Key(kCTFontAttributeName as String): written.face(size: piece.size, italic: piece.italic),
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): shown.cgColor,
                 NSAttributedString.Key(kCTKernAttributeName as String): piece.spacing,
             ]
@@ -214,19 +215,22 @@ struct RenderedPixels {
 }
 
 final class CarriedFont {
-    static let shared: CarriedFont = {
-        guard let carried = CarriedFont(bundle: Bundle(for: CarriedFont.self)) else {
-            preconditionFailure("the app carries no NotoSans-Regular.ttf, so it cannot write text as JEBOL measured it")
+    static let shared = carried(named: "NotoSans-Regular")
+    static let fixedWidth = carried(named: "NotoSansMono-Regular")
+
+    private static func carried(named name: String) -> CarriedFont {
+        guard let carried = CarriedFont(bundle: Bundle(for: CarriedFont.self), named: name) else {
+            preconditionFailure("the app carries no \(name).ttf, so it cannot write text as JEBOL measured it")
         }
         return carried
-    }()
+    }
 
     private let graphicsFont: CGFont
     private let facesLock = NSLock()
     private var faces: [String: CTFont] = [:]
 
-    init?(bundle: Bundle) {
-        guard let url = bundle.url(forResource: "NotoSans-Regular", withExtension: "ttf"),
+    init?(bundle: Bundle, named name: String) {
+        guard let url = bundle.url(forResource: name, withExtension: "ttf"),
               let provider = CGDataProvider(url: url as CFURL),
               let read = CGFont(provider) else { return nil }
         graphicsFont = read

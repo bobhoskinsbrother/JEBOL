@@ -61,15 +61,15 @@ public final class AndroidSurface implements Surface {
             LineJoin.BEVEL, Paint.Join.BEVEL));
 
     private final Canvas onto;
-    private final Typeface face;
+    private final CarriedTypefaces faces;
     private int opacity = OPAQUE;
 
-    public AndroidSurface(Canvas onto, Typeface face) {
+    public AndroidSurface(Canvas onto, CarriedTypefaces faces) {
         this.onto = onto;
-        this.face = face;
+        this.faces = faces;
     }
 
-    public static Typeface faceFrom(byte[] font) {
+    static Typeface faceFrom(byte[] font) {
         ByteBuffer held = ByteBuffer.allocateDirect(font.length);
         held.put(font).flip();
         try {
@@ -206,7 +206,7 @@ public final class AndroidSurface implements Surface {
         for (PlacedText.PlacedLine line : lines) {
             for (PlacedText.PlacedPiece piece : line.pieces()) {
                 TextRun font = piece.font();
-                Paint paint = convertToTextPaint(face, font);
+                Paint paint = convertToTextPaint(faces, font);
                 paint.setColor(isEveryRunOneColour ? everyRunIn : convertToColour(font.colour()));
                 float across = (float) piece.across() + movedAcross;
                 if (font.spacing() != 0 && font.size() > 0) {
@@ -221,17 +221,17 @@ public final class AndroidSurface implements Surface {
         }
     }
 
-    public static TextMeasurement measurement(Typeface face) {
+    public static TextMeasurement measurement(CarriedTypefaces faces) {
         return run -> {
-            Paint paint = convertToTextPaint(face, run);
+            Paint paint = convertToTextPaint(faces, run);
             Paint.FontMetrics metrics = paint.getFontMetrics();
             return new TextExtent(paint.measureText(run.text()), -metrics.ascent, metrics.descent);
         };
     }
 
-    private static Paint convertToTextPaint(Typeface face, TextRun run) {
+    private static Paint convertToTextPaint(CarriedTypefaces faces, TextRun run) {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setTypeface(face);
+        paint.setTypeface(faces.faceFor(run.family()));
         paint.setTextSize((float) run.size());
         paint.setFakeBoldText(run.bold());
         paint.setTextSkewX(run.italic() ? ITALIC_SLANT : 0);

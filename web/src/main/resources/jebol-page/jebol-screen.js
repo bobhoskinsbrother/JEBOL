@@ -4,13 +4,22 @@ class JebolScreen {
     this.brush = canvas.getContext('2d');
     this.painter = new JebolPainter(this.brush);
     this.lastPicture = null;
-    document.fonts.load('12px "Jebol Carried"').then(() => {
+    this.isFixedWidthFontAskedFor = false;
+    this.paintAgainWithFont('12px "Jebol Carried"');
+  }
+
+  paintAgainWithFont(font) {
+    document.fonts.load(font).then(() => {
       if (this.lastPicture) this.paint(this.lastPicture);
     });
   }
 
   paint(picture) {
     this.lastPicture = picture;
+    if (!this.isFixedWidthFontAskedFor && JebolPainter.usesFixedWidthFont(picture.paint)) {
+      this.isFixedWidthFontAskedFor = true;
+      this.paintAgainWithFont('12px "Jebol Carried Fixed"');
+    }
     this.canvas.width = picture.wide;
     this.canvas.height = picture.high;
     this.brush.clearRect(0, 0, picture.wide, picture.high);

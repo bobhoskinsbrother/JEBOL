@@ -3,6 +3,7 @@ package org.jebol.adapter.web;
 import org.jebol.application.TheCarriedFont;
 import org.jebol.domain.host.JvmDigests;
 import org.jebol.domain.render.Colour;
+import org.jebol.domain.render.FontFamily;
 import org.jebol.domain.render.TextExtent;
 import org.jebol.domain.render.TextRun;
 import org.junit.jupiter.api.DisplayName;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -85,6 +87,57 @@ class TheBrowserAdaptersEndToEndTest {
 
             operator.reloadsThePage();
             operator.waitUntilOutputContains("again kept");
+        }
+    }
+
+    @Test
+    @DisplayName("a page fetches the fixed-width font when a script first writes in it, and measures and paints it as the desktop does")
+    void fetchesTheFixedWidthFontWhenItIsUsed() throws IOException {
+        AtomicInteger fetches = new AtomicInteger();
+        byte[] font = TheCarriedFont.font().readFontBytes(FontFamily.FIXED_WIDTH);
+        try (ShippedRunner runner = new ShippedRunner();
+             AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", runner)) {
+            runner.serving("/NotoSansMono-Regular.ttf", exchange -> {
+                fetches.incrementAndGet();
+                runner.respond(exchange, font, "font/ttf", 200);
+            });
+            runner.running("""
+                    sized: make gob! [size: 3000x200]
+                    sized/text: compose [font (make object! [name: "Arial" size: 100]) "iiiiiiiiii"]
+                    size-text sized
+                    print "ordinary"
+                    print input
+                    sized/text: compose [font (make object! [name: "courier new" size: 100]) "iiiiiiiiii"]
+                    print ["narrow" size-text sized]
+                    sized/text: compose [font (make object! [name: "courier new" size: 100]) "WWWWWWWWWW"]
+                    print ["wide" size-text sized]
+                    last-ink: func [letters /local picture] [
+                        sized/size: 700x130
+                        sized/text: compose [font (make object! [name: "courier new" size: 100]) (letters)]
+                        picture: to image! sized
+                        repeat across 700 [
+                            repeat down 130 [
+                                if 100 > first pick picture as-pair 701 - across down [return 701 - across]
+                            ]
+                        ]
+                        0
+                    ]
+                    print ["inked" (last-ink "HiiiiiiiiH") = (last-ink "HWWWWWWWWH") 300 < last-ink "HiiiiiiiiH"]
+                    print "done"
+                    """);
+            operator.opensThePage();
+            operator.waitUntilOutputContains("ordinary");
+            assertThat(fetches).as("nothing has been written in it yet").hasValue(0);
+
+            operator.types("go-on");
+            operator.pressesEnter();
+
+            operator.waitUntilOutputContains("done");
+            assertThat(operator.readOutput())
+                    .anySatisfy(line -> assertThat(line).startsWith("narrow 600x"))
+                    .anySatisfy(line -> assertThat(line).startsWith("wide 600x"))
+                    .contains("inked true true");
+            assertThat(fetches.get()).isPositive();
         }
     }
 

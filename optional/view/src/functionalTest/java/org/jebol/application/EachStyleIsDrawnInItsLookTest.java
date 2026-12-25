@@ -249,6 +249,20 @@ class EachStyleIsDrawnInItsLookTest {
         }
 
         @Test
+        @DisplayName("text with the text-style code, and a code-area, are in the fixed-width font, and other text is not")
+        void codeIsInTheFixedWidthFont() {
+            assertThat(viewing("[said: text {x: 1} options [text-style: 'code] plain: text {x: 1} typed: code-area {x: 1}]",
+                    """
+                    reduce [
+                        select font-of face-named w 'said 'name
+                        "courier new" = select font-of face-named w 'plain 'name
+                        select font-of first select face-named w 'typed 'faces 'name
+                    ]"""))
+                    .isEqualTo("""
+                            ["courier new" #(false) "courier new"]""");
+        }
+
+        @Test
         @DisplayName("each kind of text is spaced as Google spaces it: body 0.25, body large 0.5, a label 0.1 and a title not at all")
         void theLetterSpacing() {
             assertThat(viewing("[a: text {body} b: field {large} c: button {Go} d: title {Head}]", """

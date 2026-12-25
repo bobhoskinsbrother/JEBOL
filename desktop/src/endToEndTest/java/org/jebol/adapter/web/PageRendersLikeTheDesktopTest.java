@@ -176,6 +176,16 @@ class PageRendersLikeTheDesktopTest {
         assertThat((spaced[0] + spaced[1]) / 2.0).isCloseTo(165.0, within(2.0));
     }
 
+    @Test
+    @DisplayName("and in the browser too a fixed-width font writes narrow letters as wide as wide ones")
+    void writesEveryLetterOfTheFixedWidthFontAsWide() throws Exception {
+        int[] narrow = findInkAcross(paintInTheBrowser(ParityScenes.NARROW_LETTERS_IN_THE_FIXED_WIDTH_FONT));
+        int[] wide = findInkAcross(paintInTheBrowser(ParityScenes.WIDE_LETTERS_IN_THE_FIXED_WIDTH_FONT));
+
+        assertThat(narrow[1]).as("some ink was written").isGreaterThan(narrow[0]);
+        assertThat(narrow).isEqualTo(wide);
+    }
+
     private int[] findInkAcross(BufferedImage shown) {
         int left = Integer.MAX_VALUE;
         int right = -1;
@@ -281,7 +291,7 @@ class PageRendersLikeTheDesktopTest {
             onto.fillRect(0, 0, wide, high);
             Java2DSurface.execute(onto,
                     PaintList.ofScreen(root, wide, high, theDrawDialect),
-                    TheCarriedFont.measurement(), TheCarriedFace.face());
+                    TheCarriedFont.measurement(), TheCarriedFace.faces());
         } finally {
             onto.dispose();
         }
