@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing a dialect · JEBOL</title>
+<link rel="stylesheet" href="../assets/material.css">
+<link rel="stylesheet" href="../assets/pages.css">
+</head>
+<body>
+
+<main>
+
+<h1>Writing a dialect</h1>
+
+<p>A dialect is a block that your own function gives a meaning to. REBOL has already split it into typed values, so you decide only what they mean. This page reads one dialect twice: an order, such as <code>[buy 2 "apples" $0.40 deliver 24-Dec-2026]</code>.</p>
+
+<table>
+<tr><th></th><th><code>parse</code></th><th><code>delect</code></th></tr>
+<tr><td>Matches values by</td><td>position: each must be where the rule has it</td><td>type: they may come in any order, and be left out</td></tr>
+<tr><td>Words in the block</td><td>are matched as words</td><td>are commands, or stand for the value they hold</td></tr>
+<tr><td>What it is good for</td><td>any grammar, nested or repeated</td><td>lists of commands with options, as DRAW and layouts are</td></tr>
+<tr><td>When it does not match</td><td>returns false</td><td>raises an error at the next value it cannot read</td></tr>
+</table>
+
+<p>In the examples, <code>; ==</code> shows the value an expression returns and <code>; **</code> the error it raises.</p>
+
+<h2 id="parse">With PARSE</h2>
+
+<p>The rule says what comes after what. <code>here:</code> remembers the place before each command, so that the function can raise an error there when the rule does not match:</p>
+
+<pre class="language-rebol" data-run="parse">bill: function [order [block!]] [
+    lines: copy []
+    unless parse order [
+        any [
+            here:
+            'buy set count integer! set item string! set price money!
+            (append/only lines reduce [item count * price])
+            | 'deliver set day date! (append/only lines reduce ["delivery" day])
+        ]
+        here:
+    ] [cause-error 'script 'invalid-arg reduce [here]]
+    lines
+]
+bill [buy 2 "apples" $0.40 deliver 24-Dec-2026]
+    ; == [["apples" $0.80] ["delivery" 24-Dec-2026]]
+bill [buy $0.40 2 "apples"]         ; ** invalid-arg</pre>
+
+<p>Always raise an error when a rule does not match. <code>parse</code> only returns false, and an order that is dropped without a word is hard to find. The error holds the block at the place where the reading stopped:</p>
+
+<pre class="language-rebol" data-run="parse">wrong: try [bill [buy 2 "apples" $0.40 buy "melon" 1 $3.00]]
+wrong/arg1                          ; == [buy "melon" 1 $3.00]</pre>
+
+<p>In JEBOL a block read from a file knows its lines, so <a href="../debugging/index.html">the debugger</a> says the line of that place, and not only the line of the call.</p>
+
+<h2 id="delect">With DELECT</h2>
+
+<p><code>delect</code> takes an object that names each command and the types it takes. The first command is the one for values that no command comes before:</p>
+
+<pre class="language-rebol" data-run="delect">commands: make object! [
+    note:    [string!]
+    buy:     [integer! string! money!]
+    deliver: [date!]
+]
+command: copy []
+delect commands [buy $0.40 2 "apples" deliver 24-Dec-2026] command
+    ; == [deliver 24-Dec-2026]
+command                             ; == [buy 2 "apples" $0.40]</pre>
+
+<p>Each call reads one command and returns the rest of the block. The values are put in the order the object has them, whatever order they were written in, with <code>none</code> for each one left out. So the function that reads an order is a loop:</p>
+
+<pre class="language-rebol" data-run="delect">bill: function [order [block!]] [
+    lines: copy []
+    command: copy []
+    while [not tail? order] [
+        started: order
+        order: delect commands order command
+        set [name count item price] command
+        append/only lines switch name [
+            buy [
+                unless all [count item price] [cause-error 'script 'invalid-arg reduce [started]]
+                reduce [item count * price]
+            ]
+            deliver [reduce ["delivery" count]]
+            note [reduce ["note" count]]
+        ]
+    ]
+    lines
+]
+bill [buy 2 "apples" $0.40 buy $3.00 1 "melon" "ring twice"]
+    ; == [["apples" $0.80] ["melon" $3.00] ["note" "ring twice"]]
+fruit: "apples"
+bill [buy fruit 2 $0.40]            ; == [["apples" $0.80]]</pre>
+
+<p><code>delect</code> raises an error for a value that fits nothing, but not for one that is left out. Check those yourself:</p>
+
+<pre class="language-rebol" data-run="delect">bill [sell 2 "apples"]              ; ** invalid-arg
+wrong: try [bill [buy 2 "apples" $0.40 buy 1 $3.00]]
+wrong/arg1                          ; == [buy 1 $3.00]</pre>
+
+<p>A value of the wrong type ends its command, and the error is raised by the next call, at that value.</p>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dos.min.js"></script>
+<script src="../assets/guide-menu.js"></script>
+<script src="../assets/pages.js"></script>
+</body>
+</html>

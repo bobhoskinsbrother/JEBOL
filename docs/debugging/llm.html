@@ -71,6 +71,13 @@
 <li>What the app prints goes to the LLM. An app run on this computer has nothing to read from a terminal.</li>
 </ul>
 
+<h2 id="manual">Reading this guide</h2>
+
+<p>The jar carries this guide. The LLM reads its pages as the server's resources, such as <code>jebol://manual/language/dialects</code>. An LLM with only a terminal can print them:</p>
+
+<pre class="language-bash">java -jar jebol-devtools.jar manual                    # all of it, as Markdown
+java -jar jebol-devtools.jar manual language/dialects  # one page</pre>
+
 <h2 id="switches">Choosing what it may do</h2>
 
 <p>Each app has its own switches. Turn on only some of the tools, or turn them all off:</p>

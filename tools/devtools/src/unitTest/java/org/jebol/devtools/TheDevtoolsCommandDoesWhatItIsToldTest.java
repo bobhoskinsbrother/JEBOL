@@ -67,6 +67,27 @@ class TheDevtoolsCommandDoesWhatItIsToldTest {
     }
 
     @Test
+    @DisplayName("manual prints every page of the guide, or the one that is named")
+    void printsTheManual() {
+        assertThat(run("manual", "language/dialects")).isZero();
+        assertThat(said.toString(StandardCharsets.UTF_8)).startsWith("# Writing a dialect")
+                .doesNotContain("# Running scripts");
+
+        said.reset();
+        assertThat(run("manual")).isZero();
+        assertThat(said.toString(StandardCharsets.UTF_8))
+                .contains("# Writing a dialect", "# Running scripts", "  debugging/llm  With an LLM");
+    }
+
+    @Test
+    @DisplayName("manual says which pages there are when it has not the one named")
+    void namesThePagesOfTheManual() {
+        assertThat(run("manual", "nowhere")).isEqualTo(1);
+
+        assertThat(readRefusal()).contains("the manual has no page nowhere", "language/dialects");
+    }
+
+    @Test
     @DisplayName("new with no folder says to name one")
     void newNeedsAFolder() {
         assertThat(run("new", "--web")).isEqualTo(1);

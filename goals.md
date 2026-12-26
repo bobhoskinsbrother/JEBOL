@@ -22,8 +22,7 @@ The next new one is number 35.
 ### 34. Publishing JEBOL
 
 The owner, 2026-12-25: decide which public repository JEBOL is published to, and be
-clear on the path there. What follows is recommended and not yet agreed. It comes
-after the tools have left JEBOL's build (goal 7).
+clear on the path there. What follows is recommended and not yet agreed.
 
 | What | Where |
 | --- | --- |
@@ -45,7 +44,7 @@ after the tools have left JEBOL's build (goal 7).
   The artifacts' group, the plugin's id and the Java packages, which are all
   `org.jebol` today, change to it before the first publish, since after that a
   change breaks every build that uses JEBOL. It is a commit of its own, made when
-  the tools have left JEBOL's build and CI is green: 3,445 files name `org.jebol`.
+  CI is green: 3,445 files name `org.jebol`.
 - **`jebol.dev` is also the documentation's address.** GitHub Pages serves `docs/`
   as it is, under a domain of one's own, with the certificate `.dev` requires.
 
@@ -60,96 +59,3 @@ The path:
    to Central to be checked and not yet published; the outside project is built
    against them; the owner publishes. GitHub Releases and the Plugin Portal follow
    from the same tag. The keys live with CI's other secrets.
-
-### 7. Dev tools for an LLM: one MCP server in `jebol-devtools.jar`
-
-The owner, 2026-12-25: finish the dev tools, and revisit the decision to leave
-debugging by an LLM to somebody else's MCP server: build one into these tools.
-
-**What changes in what was decided.** Decision 103 says the Debug Adapter
-Protocol is the only protocol, because bridges from MCP exist. It stays the only
-one a *debugger* is spoken to in, and the one editors use. What is dropped is
-sending an LLM to another project's bridge: DebugMCP needs Node.js and a file in
-each project, JetBrains' server lists no words for JEBOL and waits for a click
-in IntelliJ, and neither can run a script, look up a word or start an app.
-Decision 108 says so.
-
-**How it is put together.**
-
-- `java -jar jebol-devtools.jar mcp` speaks MCP over standard input and output,
-  and is started by the LLM's own program. No port, no Node.js, no new
-  dependency: the JSON reader and writer are the debugger's.
-- **A script never runs in the server's own process.** Each session, run and app
-  is a process of its own, so a script that hangs or uses up its memory is ended
-  and the server goes on.
-- **It debugs as the window does,** by connecting to the port that
-  `run --debug-port` opens and speaking DAP to it. So it debugs an app on the
-  desktop, in a browser, on an Android phone and in the iOS simulator with the
-  same code, and breakpoints stay when a saved file starts the app again.
-- **A call that lets a script go on returns when there is something to say:** it
-  stopped, failed, ended, or the time the call gave is up. The answer has the
-  line, the calls, the nearest words with their values, and what was printed
-  since the last call, so an LLM does not have to ask four times.
-
-**The steps, in order.** For each: the rule in `spec/`, failing tests, the code,
-the guide.
-
-1. **The loop: reload, debug and ask, together.** Built, for an app on this
-   computer, on a page, on an Android phone and in the iOS simulator, and tried by
-   hand on this computer: Claude Code found and fixed a planted bug in an app open
-   on the screen, in 28 seconds. Its tests pass on Linux, Windows and a Mac, in the
-   simulator and on an emulated phone. The owner, 2026-12-25: "all 3
-   together, debugger, MCP tools for querying to get answers in the language and
-   hot reload reflecting the changes in real time as the LLM makes them".
-
-   The LLM changes a file with its own tools. The app the owner is looking at
-   changes at once. The LLM is told what the change did, stops inside the app
-   where it wants to, and asks the language what it does not know, all while the
-   app stays up.
-
-   - **Reloading.** `run_app` starts the app where the call says, with the
-     debugger on. `check_app` answers once the files as they are now are what is
-     running: started again, or not, with the file, the line and why; and what the
-     app printed, where it stopped or how it ended. It never answers about the
-     version before the save. `stop_app` ends it.
-   - **Debugging.** `set_breakpoints`, with a condition or a message, and stopping
-     at errors; `resume`: on, over, into, out or pause; `look`: the calls, the
-     words and the inside of one value. Breakpoints stay over a reload.
-   - **Asking.** `evaluate` runs code in the stopped app, or in a session of its
-     own that is kept, and gives the value, the error or what was printed. `word`
-     says what a word takes and what its help says.
-
-2. **Using the app and testing it, as soon as it has reloaded.** Built: `see_app`,
-   `use_app`, `test_app` and `java -jar jebol-devtools.jar test`, which decision
-   108 describes and `docs/debugging/testing.html` explains. Its tests pass on
-   Linux, Windows and a Mac, on a page, on an emulated phone and in the simulator.
-3. **The dev tools' window has all of this too.** Built: the window, editors and an
-   LLM share one running app, and the window lists what the LLM does, runs the
-   tests and has a switch for each thing an LLM may do with an app. Decisions 103,
-   106 and 108 describe it, and `docs/apps/window.html` explains it.
-4. **Running a script it does not trust.** Built: `run_script`, which decision 108
-   describes and `docs/debugging/llm.html` explains.
-5. **Making and packaging.** Built: `new_app` and `package_app`, which decision 108
-   describes, with a switch of their own.
-6. **Whether a word is as Rebol's.** Built: `word` says whether a real Rebol has the
-   function, and how JEBOL's differs. Decision 108 describes it.
-7. **Every dialect's schema.** Built: `dialect` describes draw, shape, text and
-   effect, with the types read from the running interpreter. Decision 108 describes
-   it.
-8. **`match`.** Built: it says the line where a layout or a drawing stops being read,
-   and an app whose layout VIEW refuses stops there in the debugger with the line.
-   Decision 108 describes it.
-9. **The manual and one worked dialect.** `--manual` prints the guide as text,
-   and the server gives its pages as MCP resources. The example has a test, says
-   that DELECT matches by type in any order where PARSE matches by position, and
-   raises where a rule does not match.
-
-**Tests.** A client in the test fixtures that speaks MCP as an LLM's program
-does. The real jar is started and driven by it on Linux, Mac and Windows; an app
-on an Android phone and in the iOS simulator is debugged through it in those
-suites. By hand once, at the end of step 1: Claude Code connected to the jar finds
-and fixes a planted bug in an app that is open on the screen.
-
-**The protocol has two forms** and the server speaks both: the version of
-2026-07-28 has no opening handshake, each request says its version itself, and the
-versions before it begin with `initialize`.

@@ -577,6 +577,22 @@ rule AFunctionOfTheLanguageIsComparedWithRebols {
     ensures: how_it_compares_with_rebols_is_told(server, spelling)
 }
 
+-- The guide the jar carries is given a page at a time, as text, in the order of its
+-- menu. No switch turns it off: it says nothing of the app and changes nothing.
+rule TheManualIsGivenAPageAtATime {
+    when: PageAsked(server, address)
+    requires: is_a_page_of_the_guide(address)
+
+    ensures: the_page_is_given_as_markdown(server, address)
+}
+
+rule APageThatIsNotThereIsRefused {
+    when: PageAsked(server, address)
+    requires: not is_a_page_of_the_guide(address)
+
+    ensures: is_told_that_there_is_no_such_page(server, address)
+}
+
 -- A block is read as the dialect's own reader reads it, and nothing is shown. DRAW
 -- and a layout stop at what they cannot read, and the line is told. A path and a
 -- text pass over it and go on, so everything passed over is told. Blocks inside the
@@ -613,6 +629,7 @@ surface TheLlmsProgram {
         ServerWrote(server, line)
         ToolFailed(server, request, why)
         InputClosed(server)
+        PageAsked(server, address)
 }
 
 surface ThePersonsSwitches {
