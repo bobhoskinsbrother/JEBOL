@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import org.jebol.adapter.host.JavaCertificateAuthority;
@@ -76,6 +77,16 @@ final class SuiteHost {
     }
 
     static Interpreter anInterpreterFor(Bounds bounds, OutputPort output) {
+        return anInterpreterOn(bounds, output, UnaryOperator.identity());
+    }
+
+    static Interpreter anInterpreterReading(SitesTheSuiteReads sites, Bounds bounds) {
+        return anInterpreterOn(bounds, OutputPort.discard(), ports -> ports
+                .withNetwork(sites.reachedThrough(ports.network()))
+                .withCertificateAuthority(sites.authority()));
+    }
+
+    private static Interpreter anInterpreterOn(Bounds bounds, OutputPort output, UnaryOperator<HostPorts> changed) {
         Path theRootOfThisRun;
         try {
             theRootOfThisRun = Files.createTempDirectory("jebol-suite");
@@ -94,7 +105,7 @@ final class SuiteHost {
                 .withSecureTransport(new JavaSecureTransport())
                 .withPause(new WakeablePause())
                 .withCertificateAuthority(new JavaCertificateAuthority());
-        Interpreter interpreter = Interpreter.createOn(ports, output, bounds);
+        Interpreter interpreter = Interpreter.createOn(changed.apply(ports), output, bounds);
         moveHomeAndApplicationDataInto(interpreter, rebolPathOf(theRootOfThisRun));
         try {
             putTheModulesTheSuiteImportsWhereImportLooks(theRootOfThisRun);

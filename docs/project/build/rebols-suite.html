@@ -76,9 +76,9 @@ took the count down by one and broke nothing.</p>
 reach a host: all of <code>thru-cache-test.r3</code> and the <code>import needs url!</code> test in
 <code>module-test.r3</code>. The twelve parts run every other assertion, and do not run
 the steps that would fetch; its verdict for one of the twelve says the network
-gate grades it. <code>./gradlew networkTests</code>, from <code>src/networkTest</code>, runs them
-against the hosts they name and grades the three that are not findings while
-re-checking the nine that are. <code>SuiteSelectionTest</code> fails if an entry stops
+run grades it. <code>./gradlew networkTests</code>, from <code>src/networkTest</code>, runs them
+against <code>SitesTheSuiteReads</code>, a server on this machine that answers as the three
+sites do, so it needs no internet. <code>SuiteSelectionTest</code> fails if an entry stops
 naming an assertion, so the list cannot rot; decision <a href="../decisions/build-and-tests.html#decision-46">46</a>
 says why the gate exists rather than a tag.</p>
 

@@ -160,11 +160,13 @@ installs it on each machine that runs the device suites.</p>
 
 <pre>scripts/make-test-certificates.sh
 scripts/make-purpose-certificates.sh
-scripts/make-signature-algorithm-certificates.sh</pre>
+scripts/make-signature-algorithm-certificates.sh
+scripts/make-suite-site-certificates.sh</pre>
 
 <p>Make the certificates in <code>src/testFixtures/resources/org/jebol/tls</code> that the
 tests' own TLS servers present: good, expired, wrongly named and self-signed
-ones, ones made for another purpose, and ones signed with each algorithm. They
+ones, ones made for another purpose, ones signed with each algorithm, and the one
+for the sites Rebol's suite reads. They
 need <code>openssl</code>. Each makes new keys, so running one replaces every file it
 wrote before.</p>
 

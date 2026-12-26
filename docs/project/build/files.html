@@ -192,10 +192,9 @@ to spare. The memory counted is what is available when the stage starts, not
 the machine's total: the IDE and Gradle's daemon hold six or seven gigabytes,
 and forks sized on the total sent a machine two gigabytes into swap, where
 one shipped jar took more than twenty seconds to print its first prompt.</li>
-<li><strong><code>networkTests</code> is out of <code>allTests</code>.</strong> A suite that runs everywhere can only
-run assertions that reach the internet where the network answers, and a run
-that reached out would measure the machine rather than JEBOL. What belongs to
-it is listed in <code>src/testFixtures/resources/rebol-suite/needs-the-network.txt</code>.</li>
+<li><strong><code>networkTests</code> is out of <code>allTests</code>.</strong> Its assertions name sites on the
+internet. A server on this machine answers for those sites, so the run needs no
+internet. What belongs to it is listed in <code>src/testFixtures/resources/rebol-suite/needs-the-network.txt</code>.</li>
 </ul>
 <h2 id="buildsrc-src-main-kotlin-jeboltests-kt">buildSrc/src/main/kotlin/JebolTests.kt</h2>
 

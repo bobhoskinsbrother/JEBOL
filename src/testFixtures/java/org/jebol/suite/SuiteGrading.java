@@ -359,7 +359,7 @@ final class SuiteGrading {
     private static final String CLOSE_DO = "\n]";
 
     private static void runFile(Grading grading, SuiteFile file) {
-        Interpreter interpreter = makeAnInterpreterWithAHost();
+        Interpreter interpreter = makeAnInterpreterFor(grading);
         interpreter.defineNewWordsIn(THE_DIALECT_WORD_FOR_A_NESTED_ASSERTION);
         interpreter.run(THE_DIALECT_WORD_FOR_A_NESTED_ASSERTION);
         Map<Integer, Boolean> reports = new LinkedHashMap<>();
@@ -596,9 +596,14 @@ final class SuiteGrading {
         return "error " + outcome.errorId().orElse("?") + ": " + outcome.display().strip().lines().findFirst().orElse("");
     }
 
-    private static Interpreter makeAnInterpreterWithAHost() {
-        return SuiteHost.anInterpreterFor(
-                SuiteHost.grantEverything());
+    private static Interpreter makeAnInterpreterFor(Grading grading) {
+        return grading == Grading.ONLY_THE_NETWORK
+                ? SuiteHost.anInterpreterReading(TheSitesServedOncePerProcess.SITES, SuiteHost.grantEverything())
+                : SuiteHost.anInterpreterFor(SuiteHost.grantEverything());
+    }
+
+    private static final class TheSitesServedOncePerProcess {
+        static final SitesTheSuiteReads SITES = new SitesTheSuiteReads();
     }
 
     private static final class TheSuiteReadOncePerProcess {

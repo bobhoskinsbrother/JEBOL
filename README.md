@@ -126,7 +126,7 @@ rebol3-source/   a checked-in copy of Oldes/Rebol3, the authority
 src/unitTest/       tests that never build an interpreter
 src/functionalTest/ tests that build an interpreter and run REBOL through it
 src/endToEndTest/   tests that drive a real interface and real servers
-src/networkTest/    the suite assertions that need the internet
+src/networkTest/    the suite assertions that name internet sites
 src/testFixtures/   what the suites share, Rebol's own test files included
 scripts/         the measures, and the machine setup
 docs/            the guide, decisions, where the port stands, findings
@@ -160,7 +160,7 @@ later.
 ./gradlew unitTests        # tests that never build an interpreter
 ./gradlew functionalTests  # tests that run REBOL through an interpreter
 ./gradlew endToEndTests    # the command line, a real browser, local servers
-./gradlew networkTests     # the suite assertions that need the network
+./gradlew networkTests     # the suite assertions that name internet sites
 ./gradlew -p android androidTests   # Android's suites, on emulators
 ./gradlew -p ios nativeSuite        # native C against the JVM, on Linux or macOS
 ./gradlew -p ios simulatorSuite     # the same in a temporary iOS simulator, on a Mac

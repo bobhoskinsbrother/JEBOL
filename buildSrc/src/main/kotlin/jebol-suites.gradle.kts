@@ -71,7 +71,7 @@ tasks.register<Test>("endToEndTests") {
 }
 
 tasks.register<Test>("networkTests") {
-    description = "Rebol's own assertions that need the network, run against the hosts they name"
+    description = "Rebol's own assertions that name sites on the internet, run against a local server that answers for them"
     runsTheTestsIn(networkTest, suiteResultsName("networkTests"))
     outputs.upToDateWhen { false }
     mustRunAfter(functionalTests)
