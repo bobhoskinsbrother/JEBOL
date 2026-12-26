@@ -430,6 +430,14 @@ printed or stopped at before the save can pass for what happened after it.</p>
 that time. So each start has a number, which a page is given with its files and a phone
 is given when it is told to start. A run whose number is not the newest is not counted.</p>
 
+<p><strong>A process is watched before it is told to end.</strong> The next run replaces the
+jars of the last one, and Windows refuses that while a process still has them open.
+On Windows, <code>onExit()</code> asked for after <code>destroy()</code> completes as soon as
+the process has an exit code, a few milliseconds before its files are closed: the files
+could not be deleted in 623 tries of 630. Asked for before <code>destroy()</code>, it was
+right in all of 629. <code>Process.waitFor()</code> is right after it too, for a process one
+started oneself.</p>
+
 <p><strong>The LLM says where the app runs:</strong> on this computer, on a page, on an Android phone or
 in the iOS simulator. No browser is opened for a page. The LLM is given the address,
 because the user may want it in a window they have open already.</p>

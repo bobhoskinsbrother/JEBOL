@@ -44,8 +44,8 @@ class AReloadedAppKeepsItsPageEndToEndTest {
     }
 
     @AfterEach
-    void stop() {
-        session.destroyForcibly().onExit().join();
+    void stop() throws InterruptedException {
+        session.destroyForcibly().waitFor();
     }
 
     private void save(String name, String contents) throws IOException {

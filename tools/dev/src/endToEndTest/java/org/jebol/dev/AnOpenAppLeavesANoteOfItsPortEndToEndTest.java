@@ -52,9 +52,9 @@ class AnOpenAppLeavesANoteOfItsPortEndToEndTest {
     }
 
     @AfterEach
-    void stop() {
+    void stop() throws InterruptedException {
         if (session != null) {
-            session.destroyForcibly().onExit().join();
+            session.destroyForcibly().waitFor();
         }
     }
 
@@ -107,7 +107,9 @@ class AnOpenAppLeavesANoteOfItsPortEndToEndTest {
     void printsToBoth() throws Exception {
         Files.writeString(app.resolve("main.reb"), """
                 Rebol []
-                while [line: input] [print {é}]
+                input
+                print {é}
+                wait none
                 """);
         start();
         try (Socket connection = new Socket(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}), awaitDebugging())) {

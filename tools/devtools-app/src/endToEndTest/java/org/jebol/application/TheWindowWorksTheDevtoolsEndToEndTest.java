@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -233,10 +234,10 @@ class TheWindowWorksTheDevtoolsEndToEndTest {
             opened.onExit().orTimeout(60, TimeUnit.SECONDS).join();
             assertThat(app.answerTo("get-face face-of 'status")).contains("Stopped");
         } finally {
-            Stream.concat(opened.descendants(), Stream.of(opened.toHandle())).toList().forEach(each -> {
-                each.destroyForcibly();
-                each.onExit().join();
-            });
+            List<ProcessHandle> all = Stream.concat(opened.descendants(), Stream.of(opened.toHandle())).toList();
+            List<CompletableFuture<ProcessHandle>> ends = all.stream().map(ProcessHandle::onExit).toList();
+            all.forEach(ProcessHandle::destroyForcibly);
+            ends.forEach(CompletableFuture::join);
         }
     }
 

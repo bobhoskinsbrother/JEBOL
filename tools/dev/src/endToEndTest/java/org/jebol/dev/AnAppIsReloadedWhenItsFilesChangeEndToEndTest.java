@@ -56,9 +56,9 @@ class AnAppIsReloadedWhenItsFilesChangeEndToEndTest {
     }
 
     @AfterEach
-    void stop() {
+    void stop() throws InterruptedException {
         if (session != null) {
-            session.destroyForcibly().onExit().join();
+            session.destroyForcibly().waitFor();
         }
     }
 

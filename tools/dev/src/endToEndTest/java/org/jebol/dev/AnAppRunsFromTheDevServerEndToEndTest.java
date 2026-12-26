@@ -50,8 +50,10 @@ class AnAppRunsFromTheDevServerEndToEndTest {
     }
 
     @AfterEach
-    void stopWhatWasStarted() {
-        started.forEach(each -> each.destroyForcibly().onExit().join());
+    void stopWhatWasStarted() throws InterruptedException {
+        for (Process each : started) {
+            each.destroyForcibly().waitFor();
+        }
     }
 
     private Process start(Path jar, String... arguments) throws IOException {

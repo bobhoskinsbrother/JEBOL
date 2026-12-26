@@ -37,9 +37,9 @@ class AnEditorDebugsAnAppOnAPageEndToEndTest {
     }
 
     @AfterEach
-    void stop() {
+    void stop() throws InterruptedException {
         if (started != null) {
-            started.destroyForcibly().onExit().join();
+            started.destroyForcibly().waitFor();
         }
     }
 

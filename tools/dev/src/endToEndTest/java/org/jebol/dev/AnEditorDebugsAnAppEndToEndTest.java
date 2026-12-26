@@ -59,12 +59,12 @@ class AnEditorDebugsAnAppEndToEndTest {
     }
 
     @AfterEach
-    void stop() throws IOException {
+    void stop() throws IOException, InterruptedException {
         for (Socket connection : connections) {
             connection.close();
         }
         if (session != null) {
-            session.destroyForcibly().onExit().join();
+            session.destroyForcibly().waitFor();
         }
     }
 

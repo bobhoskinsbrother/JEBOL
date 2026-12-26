@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
@@ -93,9 +94,9 @@ public final class AnAppBeingWritten implements AutoCloseable {
     }
 
     public void stopAndSeeThatNothingIsLeft() {
-        List<ProcessHandle> started = listStarted();
+        List<CompletableFuture<ProcessHandle>> ends = listStarted().stream().map(ProcessHandle::onExit).toList();
         command.destroy();
-        started.forEach(each -> each.onExit().join());
+        ends.forEach(CompletableFuture::join);
     }
 
     public List<String> readTheRest() throws InterruptedException {
@@ -110,8 +111,9 @@ public final class AnAppBeingWritten implements AutoCloseable {
     public void close() {
         if (command != null) {
             List<ProcessHandle> started = listStarted();
+            List<CompletableFuture<ProcessHandle>> ends = started.stream().map(ProcessHandle::onExit).toList();
             started.forEach(ProcessHandle::destroyForcibly);
-            started.forEach(each -> each.onExit().join());
+            ends.forEach(CompletableFuture::join);
         }
     }
 }
