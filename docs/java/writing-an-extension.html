@@ -607,11 +607,11 @@ for a handle of the wrong kind, as SQLite's does, rather than <code>unwrap</code
 
 <p>An extension that should not be in every build, or that needs libraries, goes
 in a jar of its own. The command line and the desktop app take it from the
-classpath; a site takes it from the build. Decision <a href="https://bobhoskinsbrother.github.io/JEBOL/project/decisions/java-and-extensions.html#decision-63">63</a> says why.
+classpath; a site takes it from the build. Decision <a href="https://jebol.dev/project/decisions/java-and-extensions.html#decision-63">63</a> says why.
 <code>extensions/sqlite/</code> is the worked example.</p>
 
 <p><strong>An extension is not an optional part.</strong> What only R3's Bulk product has lives
-under <code>optional/</code> (decisions <a href="https://bobhoskinsbrother.github.io/JEBOL/project/decisions/foundations.html#decision-74">74</a> and <a href="https://bobhoskinsbrother.github.io/JEBOL/project/decisions/foundations.html#decision-99">99</a>) and looks like an extension jar from
+under <code>optional/</code> (decisions <a href="https://jebol.dev/project/decisions/foundations.html#decision-74">74</a> and <a href="https://jebol.dev/project/decisions/foundations.html#decision-99">99</a>) and looks like an extension jar from
 outside, but an optional part has no descriptor and no commands. It names a
 provider in <code>META-INF/services</code>: an <code>OptionalCompression</code>, whose method is in
 <code>system/catalog/compressions</code> from boot, or an <code>OptionalLibraryFile</code>, one of

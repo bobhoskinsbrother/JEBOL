@@ -1,6 +1,6 @@
 const sections = [
   ['Guide', 'index.html', true],
-  ['Working on JEBOL', 'https://bobhoskinsbrother.github.io/JEBOL/project/index.html']
+  ['Working on JEBOL', 'https://jebol.dev/project/index.html']
 ];
 const menu = [
   ['Start', [
