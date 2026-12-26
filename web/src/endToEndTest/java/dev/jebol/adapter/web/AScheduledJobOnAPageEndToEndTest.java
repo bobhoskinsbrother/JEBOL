@@ -7,6 +7,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -219,6 +220,32 @@ class AScheduledJobOnAPageEndToEndTest {
                     .as(() -> "the job's script ran; " + operator.describeServiceWorker())
                     .isTrue();
             assertThat(runs).hasValue(1);
+        }
+    }
+
+    @Test
+    @DisplayName("Chrome drops a job's event while it takes itself to be offline, and says when it has delivered one")
+    void chromeDropsAFiringWhileOffline() throws IOException {
+        try (ShippedRunner runner = new ShippedRunner().running("""
+                scheduled-job 'sync [every 12 hours] %sync.reb
+                print "scheduled"
+                wait [system/ports/event 120]
+                """).servingFile("/app.json", APP_WITH_A_JOB, "application/json")
+                .servingFile("/sync.reb", """
+                        REBOL []
+                        print "the job ran"
+                        """.getBytes(StandardCharsets.UTF_8), "text/plain; charset=utf-8");
+             AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", runner).opensThePage()) {
+            operator.waitUntilOutputContains("scheduled");
+            String tag = operator.readThePeriodicSyncTags().getFirst();
+
+            operator.takesTheServiceWorkerOffline();
+            assertThat(operator.offersThePeriodicSync(tag, Duration.ofSeconds(3))).isFalse();
+
+            operator.bringsTheServiceWorkerOnline();
+            operator.firesThePeriodicSync(tag);
+            operator.waitUntilOutputContains("the job ran");
+            assertThat(operator.countOutputLinesSaying("the job ran")).isOne();
         }
     }
 
