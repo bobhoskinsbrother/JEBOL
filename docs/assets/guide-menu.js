@@ -1,7 +1,3 @@
-const sections = [
-  ['Guide', 'index.html', true],
-  ['Working on JEBOL', 'https://jebol.dev/project/index.html']
-];
 const menu = [
   ['Start', [
     ['index.html', 'Overview'],

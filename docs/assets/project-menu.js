@@ -1,10 +1,7 @@
-const sections = [
-  ['Guide', 'index.html'],
-  ['Working on JEBOL', 'project/index.html', true]
-];
 const menu = [
   ['Start', [
     ['project/index.html', 'Overview'],
+    ['project/repository.html', 'Repository and build'],
     ['project/porting-guide.html', 'Porting from Rebol'],
     ['project/standing.html', 'Where the port stands']
   ]],

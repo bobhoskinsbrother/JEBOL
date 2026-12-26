@@ -1,23 +1,24 @@
 @import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap");
 
+/* Material 3 Tonal Spot from the dev tools seed #0078d7. */
 :root {
   color-scheme: light dark;
-  --primary: #65558f;
+  --primary: #3b608f;
   --on-primary: #ffffff;
-  --primary-container: #e9ddff;
-  --on-primary-container: #4d3d75;
-  --secondary-container: #e8def8;
-  --on-secondary-container: #4a4458;
-  --tertiary: #7e5260;
-  --surface: #fdf7ff;
-  --on-surface: #1d1b20;
-  --on-surface-variant: #49454e;
-  --surface-container-low: #f8f2fa;
-  --surface-container: #f2ecf4;
-  --surface-container-high: #ece6ee;
-  --surface-container-highest: #e6e0e9;
-  --outline: #7a757f;
-  --outline-variant: #cac4cf;
+  --primary-container: #d4e3ff;
+  --on-primary-container: #214876;
+  --secondary-container: #d8e3f8;
+  --on-secondary-container: #3d4758;
+  --tertiary: #6d5677;
+  --surface: #f8f9ff;
+  --on-surface: #191c20;
+  --on-surface-variant: #43474e;
+  --surface-container-low: #f2f3fa;
+  --surface-container: #ededf4;
+  --surface-container-high: #e7e8ee;
+  --surface-container-highest: #e1e2e9;
+  --outline: #73777f;
+  --outline-variant: #c3c6cf;
   --code-string: #386a20;
   --code-number: #8b5000;
   --code-type: #00639b;
@@ -28,22 +29,22 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary: #cfbdfe;
-    --on-primary: #36275d;
-    --primary-container: #4d3d75;
-    --on-primary-container: #e9ddff;
-    --secondary-container: #4a4458;
-    --on-secondary-container: #e8def8;
-    --tertiary: #efb8c8;
-    --surface: #141218;
-    --on-surface: #e6e0e9;
-    --on-surface-variant: #cac4cf;
-    --surface-container-low: #1d1b20;
-    --surface-container: #211f24;
-    --surface-container-high: #2b292f;
-    --surface-container-highest: #36343a;
-    --outline: #948f99;
-    --outline-variant: #49454e;
+    --primary: #a5c8fe;
+    --on-primary: #00315d;
+    --primary-container: #214876;
+    --on-primary-container: #d4e3ff;
+    --secondary-container: #3d4758;
+    --on-secondary-container: #d8e3f8;
+    --tertiary: #d9bde3;
+    --surface: #111318;
+    --on-surface: #e1e2e9;
+    --on-surface-variant: #c3c6cf;
+    --surface-container-low: #191c20;
+    --surface-container: #1d2024;
+    --surface-container-high: #282a2f;
+    --surface-container-highest: #32353a;
+    --outline: #8d9199;
+    --outline-variant: #43474e;
     --code-string: #9cd67d;
     --code-number: #ffb86e;
     --code-type: #96ccff;

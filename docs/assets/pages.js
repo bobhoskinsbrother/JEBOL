@@ -28,19 +28,11 @@ menuButton.setAttribute('aria-label', 'Pages');
 menuButton.setAttribute('aria-expanded', false);
 document.addEventListener('keydown', event => { if (event.key === 'Escape') setMenuOpen(false); });
 
-const appBar = element('header', { className: 'app-bar' },
-  menuButton,
-  element('a', { className: 'brand', href: addressOf(sections[0][1]), textContent: 'JEBOL' }),
-  ...sections.map(([title, path, isCurrent]) => {
-    const link = element('a', { className: 'section', href: addressOf(path), textContent: title });
-    if (isCurrent) link.setAttribute('aria-current', 'true');
-    return link;
-  }),
-  element('a', { className: 'section source', href: 'https://github.com/bobhoskinsbrother/JEBOL', textContent: 'GitHub' }));
-const drawer = element('nav', { className: 'drawer' },
+const drawer = element('nav', { className: 'drawer', id: 'pages-menu' },
   ...menu.flatMap(([title, pages]) => [element('div', { className: 'group', textContent: title }), listPages(pages)]));
 drawer.setAttribute('aria-label', 'Pages');
-document.body.prepend(appBar, drawer, element('div', { className: 'scrim', onclick: () => setMenuOpen(false) }));
+menuButton.setAttribute('aria-controls', drawer.id);
+document.body.prepend(menuButton, drawer, element('div', { className: 'scrim', onclick: () => setMenuOpen(false) }));
 const shownInMenu = drawer.querySelector('[aria-current=page]');
 if (shownInMenu) drawer.scrollTop = shownInMenu.offsetTop - drawer.clientHeight / 2;
 
