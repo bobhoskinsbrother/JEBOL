@@ -24,7 +24,7 @@ public final class JebolForegroundService extends Service {
         Notification shown = new Notification.Builder(this, CHANNEL)
                 .setContentTitle(getApplicationInfo().loadLabel(getPackageManager()))
                 .setContentText(purpose)
-                .setSmallIcon(getApplicationInfo().icon != 0 ? getApplicationInfo().icon : android.R.drawable.ic_popup_sync)
+                .setSmallIcon(NotificationIcon.choose(this, android.R.drawable.ic_popup_sync))
                 .setOngoing(true)
                 .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
                 .build();

@@ -4,6 +4,10 @@ import android.Manifest;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.service.notification.StatusBarNotification;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -97,6 +101,22 @@ class AndroidNotificationsTest {
             assertThat(posted.getNotification().extras.getString(EXTRA_TITLE)).isEqualTo("New message");
             assertThat(posted.getNotification().extras.getString(EXTRA_TEXT)).isEqualTo("From Ada");
         });
+    }
+
+    @Test
+    @DisplayName("it is shown with the app's one-colour icon, whose shape is still seen when Android fills it with a single colour")
+    void showsTheOneColourIcon() throws InterruptedException {
+        notifications.show(new Notification("tinbox", "New message", Optional.empty()));
+
+        Drawable icon = shownOnceTagged("tinbox").get(0).getNotification().getSmallIcon().loadDrawable(context);
+        Bitmap drawn = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
+        icon.setBounds(0, 0, 96, 96);
+        icon.draw(new Canvas(drawn));
+
+        assertThat(Color.alpha(drawn.getPixel(48, 48))).as("the dot").isEqualTo(255);
+        assertThat(Color.alpha(drawn.getPixel(48 + 19, 48))).as("the gap").isZero();
+        assertThat(Color.alpha(drawn.getPixel(48 + 29, 48))).as("the ring").isEqualTo(255);
+        assertThat(Color.alpha(drawn.getPixel(48 + 42, 48))).as("round the ring").isZero();
     }
 
     @Test

@@ -53,8 +53,7 @@ public final class AndroidNotifications implements NotificationPort {
         String key = notification.key();
         Builder shown = new Builder(context, CHANNEL)
                 .setContentTitle(notification.title())
-                .setSmallIcon(context.getApplicationInfo().icon != 0 ? context.getApplicationInfo().icon
-                        : android.R.drawable.ic_dialog_info)
+                .setSmallIcon(NotificationIcon.choose(context, android.R.drawable.ic_dialog_info))
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(context, key.hashCode(), clickIntent(key),
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
