@@ -566,6 +566,17 @@ rule AWordIsDescribedByTheInterpreter {
     ensures: the_words_help_is_told(server, spelling)
 }
 
+-- What an LLM knows of the language is mostly Rebol's, so it is told where that does
+-- not hold. Which functions Rebol has, and which take something else there, was asked
+-- of a real one. How each differs on purpose is written by hand. A function that the
+-- app put in the place of the language's is the app's, and is not compared.
+rule AFunctionOfTheLanguageIsComparedWithRebols {
+    when: WordAsked(server, spelling)
+    requires: is_the_librarys_function(spelling)
+
+    ensures: how_it_compares_with_rebols_is_told(server, spelling)
+}
+
 ------------------------------------------------------------
 -- Surfaces
 ------------------------------------------------------------

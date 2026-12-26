@@ -560,7 +560,8 @@ Latin-1, not UTF-8.</p>
 
 <pre>./gradlew :desktop:installDist :desktop:testFixturesClasses
 python3 scripts/runtime-parity.py            a summary and the groups
-python3 scripts/runtime-parity.py --all      every differing function</pre>
+python3 scripts/runtime-parity.py --all      every differing function
+python3 scripts/runtime-parity.py --write    also writes the list the dev tools carry</pre>
 
 <p>Asks a running JEBOL and a running Rebol the same three questions about every
 function, which only a running interpreter can answer: <code>type?</code>, <code>words-of</code>
@@ -569,6 +570,12 @@ length let a widened type list and a rewritten doc string read as agreement.
 The function list comes from <code>./r3-head</code>, so a function JEBOL lacks shows as
 ABSENT. Fields are separated by a tab, because <code>|</code> is a function name: using it
 made the script report <code>|</code> absent from JEBOL.</p>
+
+<p><code>--write</code> writes <code>rebols-functions.txt</code> in <code>tools/devtools</code>: every
+function Rebol has, with <code>differs</code> after those that take something else here. The dev
+tools' <code>word</code> tool reads it. How each differs on purpose is written by hand in
+<code>differences-from-rebol.txt</code> beside it, and a test fails if one is missing there.
+Change that file with <a href="../standing.html">Where the port stands</a>.</p>
 
 <h3 id="scripts-error-parity-py">scripts/error-parity.py</h3>
 
