@@ -5,8 +5,11 @@ import org.jebol.domain.eval.DialectArguments;
 import org.jebol.domain.value.*;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * A gob's draw block, read once into paint instructions.
@@ -22,6 +25,8 @@ import java.util.Optional;
  * <p>Specified in {@code spec/draw.allium}.
  */
 public final class DrawDialect {
+
+    static final String BLOCK_ON_ITS_OWN = "type-spec";
 
     /**
      * What a draw block paints on a gob of this size. Nothing is not the same
@@ -46,6 +51,7 @@ public final class DrawDialect {
         private final double wide;
         private final double high;
         private final List<PaintInstruction> painted = new ArrayList<>();
+        private final Set<Object> beingDrawn = Collections.newSetFromMap(new IdentityHashMap<>());
 
         private PaintState state = PaintState.AT_START;
         private Transform transform = Transform.NONE;
@@ -76,6 +82,17 @@ public final class DrawDialect {
         }
 
         private void walkCommands(AnyBlockValue block) {
+            if (!beingDrawn.add(block.storage())) {
+                return;
+            }
+            try {
+                obeyEachCommand(block);
+            } finally {
+                beingDrawn.remove(block.storage());
+            }
+        }
+
+        private void obeyEachCommand(AnyBlockValue block) {
             AnyBlockValue left = block;
             AnyBlockValue answer = BlockValue.of();
             while (Delect.read(dialect, left, answer, false, DialectArguments.withoutEvaluation())
@@ -147,6 +164,8 @@ public final class DrawDialect {
                 case "matrix" -> applyMatrixFrom(arguments);
                 case "reset-matrix" -> transform = Transform.NONE;
                 case "push" -> drawAndPutEverythingBack(arguments);
+                case BLOCK_ON_ITS_OWN -> arguments.stream().filter(AnyBlockValue.class::isInstance)
+                        .map(AnyBlockValue.class::cast).forEach(this::walkCommands);
                 default -> {
                 }
             }

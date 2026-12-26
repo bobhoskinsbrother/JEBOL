@@ -22,7 +22,7 @@ import java.util.Set;
 public final class EffectRefusal {
 
     private static final String EFFECT = "effect";
-    private static final String PUSH = "push";
+    private static final Set<String> COMMANDS_THAT_DRAW_A_BLOCK = Set.of("push", DrawDialect.BLOCK_ON_ITS_OWN);
 
     private final ObjectValue dialect;
     private final Set<Object> alreadyRead = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -93,7 +93,7 @@ public final class EffectRefusal {
         if (EFFECT.equals(command)) {
             throw Raised.of(EvaluationFailure.FEATURE_NA);
         }
-        if (PUSH.equals(command) && !arguments.isEmpty()
+        if (COMMANDS_THAT_DRAW_A_BLOCK.contains(command) && !arguments.isEmpty()
                 && Lists.first(arguments) instanceof AnyBlockValue inside) {
             readCommands(inside);
         }

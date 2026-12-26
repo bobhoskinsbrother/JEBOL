@@ -9,6 +9,8 @@ import org.jebol.domain.value.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 
@@ -491,6 +493,30 @@ class DrawDialectFromTheSourceTest {
                     .as("what a push set is put back, so a piece of drawing composes")
                     .contains(Colour.BLACK);
             assertThat(after.transform().isNone()).isTrue();
+        }
+
+        @Test
+        @DisplayName("a block on its own is drawn too, and what it sets stands after it")
+        void ablockInsideIsDrawnWhereItStands() {
+            List<PaintInstruction> painted = drawTheDrawingOf("""
+                    [pen 255.0.0 [box 0x0 10x10]]
+                    box 20x20 30x30""");
+
+            assertThat(painted).hasSize(2).allSatisfy(each ->
+                    assertThat(((PaintInstruction.Drawn) each).painted().strokeColour())
+                            .contains(new Colour(255, 0, 0)));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", "push"})
+        @DisplayName("a block that contains itself is drawn once")
+        void ablockInsideItselfIsDrawnOnce(String command) {
+            AGobAndItsDialect drawn = readTheGobAndDialectFrom("""
+                    drawing: copy [box 1x1 2x2 %s]
+                    append/only drawing drawing
+                    make gob! [size: 100x100 draw: drawing]""".formatted(command));
+
+            assertThat(PaintList.of(drawn.gob(), drawn.dialect()).instructions()).hasSize(1);
         }
     }
 
