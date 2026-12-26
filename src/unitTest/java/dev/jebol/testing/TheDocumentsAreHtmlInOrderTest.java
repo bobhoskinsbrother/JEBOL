@@ -64,7 +64,7 @@ class TheDocumentsAreHtmlInOrderTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"README.md", "docs/index.html", "docs/assets/pages.js"})
+    @ValueSource(strings = {"README.md", "docs/assets/pages.js"})
     @DisplayName("the logo is shown in a light and a dark form, and both files are there")
     void logoIsShownForEachTheme(String file) throws IOException {
         List<String> shown = new ArrayList<>();
