@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,7 +41,9 @@ class AScriptKeepsRunningAndIsRunLaterTest {
         private final Map<String, Scheduled> set = new LinkedHashMap<>();
         private final Deque<Fired> fired = new ArrayDeque<>();
         private final Map<String, String> scriptsOfHeardFirings = new LinkedHashMap<>();
+        private final List<String> finished = new ArrayList<>();
         private final boolean exactAlarmsAllowed;
+        private BooleanSupplier whenFinished = () -> false;
         private boolean canStillFire;
 
         private ARecordingBackground(boolean exactAlarmsAllowed) {
@@ -80,6 +83,11 @@ class AScriptKeepsRunningAndIsRunLaterTest {
         @Override
         public Optional<Fired> takeFired() {
             return Optional.ofNullable(fired.poll());
+        }
+
+        @Override
+        public void finish(Fired done) {
+            finished.add(done.name() + ", its script run: " + whenFinished.getAsBoolean());
         }
 
         @Override
@@ -319,6 +327,24 @@ class AScriptKeepsRunningAndIsRunLaterTest {
                     system/ports/event/awake: func [event] [true]
                     wait [system/ports/event 5]
                     synced""")).isEqualTo("1");
+        }
+
+        @ParameterizedTest(name = "a script that says {0}")
+        @ValueSource(strings = {"write %ran.txt {once}", "write %ran.txt {once} do make error! {broken}"})
+        @DisplayName("the background is told a firing is done once its script has ended, or failed")
+        void theBackgroundIsToldAFiringIsDone(String script, @TempDir Path folder) throws Exception {
+            Files.write(folder.resolve("sync.reb"), script.getBytes(StandardCharsets.UTF_8));
+            ARecordingBackground background = background();
+            background.schedule(new Firing(Firing.Kind.JOB, "sync",
+                    new Timing.Every(15, Timing.Unit.MINUTES), "sync.reb"));
+            background.fired.add(new Fired(Firing.Kind.JOB, "sync", false));
+            background.whenFinished = () -> Files.exists(folder.resolve("ran.txt"));
+
+            answerInFolder(folder, background, """
+                    system/ports/event/awake: func [event] [true]
+                    wait [system/ports/event 5]""");
+
+            assertThat(background.finished).containsExactly("sync, its script run: true");
         }
 
         @Test

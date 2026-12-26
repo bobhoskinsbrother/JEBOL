@@ -17,6 +17,9 @@ public interface BackgroundPort {
 
     Optional<Fired> takeFired();
 
+    default void finish(Fired done) {
+    }
+
     default boolean canStillFire() {
         return false;
     }

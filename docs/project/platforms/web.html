@@ -50,7 +50,7 @@ page in Chrome.</p>
 </tr>
 <tr>
 <td>The service worker</td>
-<td><code>web/site/jebol-service-worker.js</code>. A scheduled-job is a Periodic Background Sync, tagged with the job's name, timing and script. When it fires with a page open, the page gets the firing and its worker hears a <code>job</code> event. With no page open, the service worker boots JEBOL itself, with the app's files as the page's worker has them, and runs the job's script; every ask it makes is refused, as no page is there to answer it</td>
+<td><code>web/site/jebol-service-worker.js</code>. A scheduled-job is a Periodic Background Sync, tagged with the job's name, timing and script. When it fires, the service worker offers it to every open page of the site. A page passes it to its worker, which hears a <code>job</code> event when the app next waits for events, asks the page whether the job is still to run, and says when the job's script is done. The service worker runs the job itself if no app takes it within five seconds, or if the app ends or its page is left before the script is done; a script cut off that way runs again from its start. To run it the service worker boots JEBOL, with the app's files as the page's worker has them, and runs the job's script; every ask it makes is refused, as no page is there to answer it</td>
 </tr>
 <tr>
 <td>The page's half of an ask</td>

@@ -60,10 +60,12 @@
       print('worker loaded in ' + said.loadMs + ' ms and started the interpreter in '
           + said.mainMs + ' ms\n');
     } else if (said.type === 'finished') {
+      asks.endApp();
       loading.finish();
       print(said.text);
       finishTheLine();
     } else if (said.type === 'failed') {
+      asks.endApp();
       loading.fail('JEBOL could not start: ' + said.text);
       finishTheLine();
       console.error('failed ' + said.text);
@@ -76,14 +78,16 @@
     navigator.serviceWorker.register('jebol-service-worker.js').catch(problem =>
         console.error('the service worker could not be registered: ' + problem));
     navigator.serviceWorker.addEventListener('message', event => {
-      if (event.data && event.data.type === 'fired') {
-        postToWorker({ type: 'fired', kind: event.data.kind, name: event.data.name });
+      if (event.data && event.data.type === 'job-offered') {
+        asks.holdJob(event.data, event.ports[0]);
       } else if (event.data && event.data.type === 'notification') {
         postToWorker({ type: 'notification', answer: event.data.answer, key: event.data.key });
       }
     });
   }
+  window.addEventListener('pagehide', () => asks.handJobsBack());
   worker.onerror = problem => {
+    asks.endApp();
     loading.fail('JEBOL could not start: ' + problem.message);
     finishTheLine();
     console.error('worker error ' + problem.message);

@@ -42,6 +42,8 @@ class TheWebBackgroundTest {
 
     private static final String GIVEN = """
             {"type":"answer","ask":1,"answer":"given"}""";
+    private static final String DECLINED = """
+            {"type":"answer","ask":1,"answer":"declined"}""";
     private static final String REFUSED = """
             {"type":"answer","ask":1,"answer":"refused","why":"this browser has no Periodic Background Sync"}""";
     private static final String LISTED = """
@@ -113,6 +115,40 @@ class TheWebBackgroundTest {
 
         assertThat(background.takeFired()).contains(new Fired(Firing.Kind.JOB, "sync"));
         assertThat(background.takeFired()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a firing is the script's only once the page says it is still there to take")
+    void aFiringThePageNoLongerHasIsNotTaken() {
+        ARecordingPage page = new ARecordingPage(written -> DECLINED);
+        WebBackground background = new WebBackground(page);
+
+        background.hear(new Fired(Firing.Kind.JOB, "sync"));
+
+        assertThat(background.takeFired()).isEmpty();
+        assertThat(page.asked.getFirst()).contains("take-job").contains("sync");
+    }
+
+    @Test
+    @DisplayName("the page is told when the script of a firing it gave is done")
+    void thePageIsToldWhenAFiringIsDone() {
+        ARecordingPage page = new ARecordingPage(written -> GIVEN);
+
+        new WebBackground(page).finish(new Fired(Firing.Kind.JOB, "sync"));
+
+        assertThat(page.asked.getFirst()).contains("finish-job").contains("sync");
+    }
+
+    @Test
+    @DisplayName("a firing that started the interpreter itself is taken with no page to ask")
+    void aFiringThatStartedTheAppNeedsNoPage() {
+        ARecordingPage page = new ARecordingPage(written -> DECLINED);
+        WebBackground background = new WebBackground(page);
+
+        background.hear(new Fired(Firing.Kind.JOB, "sync", true));
+
+        assertThat(background.takeFired()).contains(new Fired(Firing.Kind.JOB, "sync", true));
+        assertThat(page.asked).isEmpty();
     }
 
     @Test

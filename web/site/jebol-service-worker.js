@@ -1,6 +1,8 @@
 importScripts('jebol-web-runtime.js', 'jebol-paint.js', 'jebol-worker-host.js');
 
 var NO_PAGE = 'no page is open';
+var MS_TO_TAKE_JOB = 5000;
+var MS_FOR_ANSWER_TO_ARRIVE = 1000;
 
 var jebol = null;
 var booting = null;
@@ -93,6 +95,20 @@ self.addEventListener('notificationclose', event => {
   }));
 });
 
+function offerJob(page, name) {
+  return new Promise(resolve => {
+    const answers = new MessageChannel();
+    const nobodyTookIt = setTimeout(() => resolve(false), MS_TO_TAKE_JOB + MS_FOR_ANSWER_TO_ARRIVE);
+    answers.port1.onmessage = answer => {
+      clearTimeout(nobodyTookIt);
+      if (answer.data !== 'taken') {
+        resolve(answer.data === 'finished');
+      }
+    };
+    page.postMessage({ type: 'job-offered', name: name, takeBefore: Date.now() + MS_TO_TAKE_JOB }, [answers.port2]);
+  });
+}
+
 self.addEventListener('periodicsync', event => {
   let scheduled;
   try {
@@ -100,9 +116,8 @@ self.addEventListener('periodicsync', event => {
   } catch (notJebols) {
     return;
   }
-  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(pages => {
-    if (pages.length > 0) {
-      pages.forEach(page => page.postMessage({ type: 'fired', kind: 'job', name: scheduled.name }));
+  event.waitUntil(openPages().then(pages => Promise.all(pages.map(page => offerJob(page, scheduled.name)))).then(finished => {
+    if (finished.includes(true)) {
       return null;
     }
     pagelessRuns = pagelessRuns.then(() => runWithoutPage('job', scheduled)).catch(problem =>
