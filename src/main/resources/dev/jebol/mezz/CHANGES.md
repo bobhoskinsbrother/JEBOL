@@ -315,7 +315,12 @@ differs from Rebol's:
     that look's style and falls back to the 2010 one; the dialect takes LOOK
     and a word, which holds for the faces after it and inside panels made after
     it; an unknown look is a GUI error; each window starts from
-    `system/options/app-look`.
+    `system/options/app-look`. REQUEST, and so ALERT, opens Material's own
+    requester in the material look (MATERIAL-LOOK/OPEN-REQUESTER) and 2010's in
+    the other, and gives its window its title in both; PARSE-DOC takes Material's
+    fonts in the material look. ARequesterIsDrawnInItsLookTest.
+  - **Quiet:** GUIE/HANDLER no longer prints "handler added" as it is made, which
+    every app that opened a window printed.
   - **Touch targets:** a face whose style has ON-CLICK (TAKES-A-PRESS?) is at
     least 48x48 under `system/view/touch-target 'layout`: COLLECT-SIZES counts
     its ROOM-FOR-TOUCH, LAYOUT-PANEL places that room and GIVE-ROOM-FOR-TOUCH

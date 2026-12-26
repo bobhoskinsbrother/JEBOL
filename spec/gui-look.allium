@@ -288,6 +288,12 @@ config {
 --   side, the chosen row secondary-container.
 -- drop-down: as field, with the arrow in on-surface-variant.
 -- head-bar: surface-container, title 22/28. info: as field, unfocusable.
+-- doc: body in on-surface-variant, its headings as a title.
+-- REQUEST and ALERT: one surface-container-high window, 24 inside, with the
+--   requester's title at 24/32, the message as a doc 312 wide, or as wide as a
+--   small screen allows, and the buttons ending at the right. The message is as
+--   high as its text up to 240, and past that has a scroller. r3-2010 keeps
+--   its red bar on silver, and its scroller always.
 invariant EachStyleIsAsTheTableAbove {
     for style in styles(material):
         paint_list(style, each state) = table_above(style)

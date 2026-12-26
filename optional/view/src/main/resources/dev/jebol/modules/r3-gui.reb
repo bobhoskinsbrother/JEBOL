@@ -2330,7 +2330,6 @@ do-feel face 'on-drop event
 guie/handler: [
 name: 'gui
 priority: 0
-print "handler added"
 do-event: func [event] [
 debug-gui 'events [event/type event/offset]
 unless touch-selection/takes? event [handlers/(event/type)/do-event event]
@@ -2399,14 +2398,18 @@ btns: make block! 4
 if ask [append btns [button "Yes" close true button "No" close false]]
 if any [warn not ask] [append btns [button "Ok" close true]]
 if cancel [append btns [button "Cancel" close false]]
-win-gob: view/modal/options compose/deep/only [
+win-gob: either 'material = current-look [
+material-look/open-requester title message btns
+] [
+view/modal/options compose/deep/only [
 panel 240.100.80 [title (title)]
 group [
 doc (message)
 scroller
 ] options [margin: 5x5]
 group (btns)
-] [margin: 0x0 area-color: silver]
+] [title: title margin: 0x0 area-color: silver]
+]
 get-face win-gob/data
 ]
 alert: func [
@@ -4227,8 +4230,9 @@ out: make block! (length? text) / 20 + 1
 emit: func [data] [repend out data]
 s: none
 para: make string! 20
-ft: what-font? 'title
-fb: what-font? 'base
+material?: 'material = current-look
+ft: what-font? either material? ['m-title] ['title]
+fb: what-font? either material? ['m-message] ['base]
 fc: what-font? 'code
 emit [
 'font fb/font

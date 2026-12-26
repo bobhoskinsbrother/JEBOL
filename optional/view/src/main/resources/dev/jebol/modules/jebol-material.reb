@@ -62,6 +62,39 @@ material-look: context [
 	]
 
 	window-margin: either 'compact = size-class? none [16x16] [24x24]
+
+	message-high: func [
+		"How high a message's text is at a width."
+		message [string!] wide [number!]
+		/local text gob
+	][
+		text: parse-doc message
+		while [find [newline #"^/"] last text] [take/last text]
+		gob: make gob! [offset: 0x0]
+		gob/size: as-pair wide 10000
+		gob/text: text
+		second size-text gob
+	]
+
+	open-requester: func [
+		"Opens a requester and waits for it: its title, its message and its buttons at the right."
+		title [string!] message [string!] buttons [block!]
+		/local wide high size shown layout
+	][
+		wide: min 312 (first system/view/screen-gob/size) - 88
+		high: 4 + message-high message wide - 2
+		size: as-pair wide min high 240
+		shown: compose/deep/only [doc (message) options [size: (size) max-size: (size)]]
+		if high > 240 [shown: reduce ['group append shown 'scroller]]
+		layout: reduce ['dialog-title title]
+		append layout shown
+		append layout reduce ['group head insert copy buttons 'pad]
+		view/modal/options layout compose [
+			title: (title)
+			margin: 24x24
+			area-color: (scheme/surface-container-high)
+		]
+	]
 ]
 
 use [saved m] [
@@ -95,6 +128,13 @@ use [saved m] [
 		m-title: m-body [
 			font: [size: 22 space: 0x0]
 			para: [valign: 'top]
+		]
+		m-dialog-title: m-title [
+			font: [size: 24]
+		]
+		m-message: m-body [
+			font: [color: (m/on-surface-variant)]
+			para: [wrap?: true valign: 'top]
 		]
 		m-head-bar: m-body [
 			font: [size: 22 space: 0x0]
@@ -480,6 +520,13 @@ use [saved m] [
 				text-style: 'm-title
 			]
 		]
+		dialog-title: title [
+			facets: [
+				size: 200x32
+				max-size: 2000x32
+				text-style: 'm-dialog-title
+			]
+		]
 		label: text [
 			facets: [
 				size: 100x20
@@ -503,6 +550,9 @@ use [saved m] [
 		]
 		text-area: text-area [
 			facets: [text-style: 'm-area]
+		]
+		doc: doc [
+			facets: [text-style: 'm-message]
 		]
 		text-box: text-box [
 			facets: [
