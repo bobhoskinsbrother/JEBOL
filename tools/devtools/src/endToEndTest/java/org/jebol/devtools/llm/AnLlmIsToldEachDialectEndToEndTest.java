@@ -63,7 +63,43 @@ class AnLlmIsToldEachDialectEndToEndTest {
         assertThat(llm.use("dialect", named("draw").with("command", "box")))
                 .startsWith("box: pair! pair! decimal!").doesNotContain("translate");
         assertThat(llm.failureOf("dialect", named("draw").with("command", "boxes"))).contains("no command boxes");
-        assertThat(llm.failureOf("dialect", named("layout"))).contains("draw, shape, text, effect");
+        assertThat(llm.failureOf("dialect", named("parse"))).contains("draw, shape, text, layout, effect");
+    }
+
+    @Test
+    @DisplayName("a block is checked against its dialect, and the line where it stops is told")
+    void matchesABlock() {
+        assertThat(llm.use("match", named("draw").with("code", """
+                pen red
+                push [
+                    box 1x1 20x20
+                    bocks 5x5
+                ]"""))).startsWith("It stops at line 4: bocks is no command here, and holds no value.")
+                .contains("box takes pair! pair! decimal!", "line 3: box 1x1 20x20");
+        assertThat(llm.use("match", named("draw").with("code", "box (1x1) 2x2")))
+                .startsWith("It stops at line 1: (1x1) is not evaluated here.");
+        assertThat(llm.use("match", named("shape").with("code", "move 1x1 12:30 'line 5x5")))
+                .contains("Passed over", "12:30 has the type time!", "'line 5x5");
+        assertThat(llm.use("match", named("text").with("code", """
+                bold "Hello" bold off 14 red "world"
+                """))).startsWith("text reads all of it:").contains("14", "255.0.0", "bold #(false)");
+        assertThat(llm.failureOf("match", named("draw").with("code", "box ["))).contains("missing");
+    }
+
+    @Test
+    @DisplayName("a block is read with the words of the app when that is asked for")
+    void matchesWithTheAppsWords() throws Exception {
+        app.save("main.reb", """
+                Rebol [title: "Notes"]
+                corner: 10x10
+                print "ready"
+                forever [wait 1]
+                """);
+        llm.use("run_app", Message.empty().with("wait", 60).with("until", "ready"));
+
+        Message asked = named("draw").with("code", "box corner 20x20");
+        assertThat(llm.use("match", asked)).startsWith("It stops at line 1: corner is no command here");
+        assertThat(llm.use("match", asked.with("in", "app"))).contains("reads all of it", "box 10x10 20x20");
     }
 
     @Test

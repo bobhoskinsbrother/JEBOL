@@ -25,7 +25,7 @@ final class AskingSession implements AutoCloseable {
     private final Debuggee debuggee = new Debuggee();
     private final DebuggerLine line;
 
-    AskingSession(String java, Path folder) {
+    AskingSession(String java, Path folder, String... switches) {
         started = StartedProcess.from(new ProcessBuilder(
                 List.of(java, "-jar", runtime.devJar().toString(), "--debug"))
                 .directory(folder.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD));
@@ -33,7 +33,7 @@ final class AskingSession implements AutoCloseable {
         try {
             line.ask("initialize", Message.empty().with("clientID", "jebol-mcp").with("linesStartAt1", true));
             line.ask("launch", Message.empty().with("program", writeScript().toString())
-                    .with("cwd", folder.toString()).with("stopOnEntry", true));
+                    .with("cwd", folder.toString()).with("switches", List.of(switches)).with("stopOnEntry", true));
             line.ask("configurationDone");
             debuggee.awaitNews(Optional.empty(), LONGEST_START);
             if (debuggee.stop().isEmpty()) {

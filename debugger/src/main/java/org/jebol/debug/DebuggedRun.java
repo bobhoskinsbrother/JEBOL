@@ -6,6 +6,7 @@ import org.jebol.domain.eval.Stopped;
 import org.jebol.domain.eval.watch.Evaluation;
 import org.jebol.domain.eval.watch.PausedCall;
 import org.jebol.domain.eval.watch.PausedRun;
+import org.jebol.domain.eval.watch.PlaceOfBlock;
 import org.jebol.domain.eval.watch.RunPoint;
 import org.jebol.domain.eval.watch.RunWatcher;
 import org.jebol.domain.value.ErrorValue;
@@ -195,7 +196,7 @@ final class DebuggedRun implements RunWatcher {
     private Optional<Stop> decideStop(PausedRun run) {
 
         if (run.error().isPresent()) {
-            return Optional.of(new Stop(Stop.Reason.ERROR, run.error().map(ErrorValue::describe)));
+            return Optional.of(new Stop(Stop.Reason.ERROR, run.error().map(this::describe)));
         }
         if (due.isEmpty()) {
             return Optional.of(Stop.at(Stop.Reason.BREAKPOINT));
@@ -211,6 +212,15 @@ final class DebuggedRun implements RunWatcher {
             return Optional.of(Stop.at(Stop.Reason.BREAKPOINT));
         }
         return due.get().endsStep() ? Optional.of(Stop.at(Stop.Reason.STEP)) : Optional.empty();
+    }
+
+    private String describe(ErrorValue error) {
+        return error.describe() + PlaceOfBlock.findIn(error).map(place -> " (" + nameFile(place.file())
+                + " line " + place.line() + ")").orElse("");
+    }
+
+    private static String nameFile(String address) {
+        return address.substring(address.lastIndexOf('/') + 1);
     }
 
     private static boolean stopsAt(Breakpoint met, DebugSession setBy, PausedCall call) {

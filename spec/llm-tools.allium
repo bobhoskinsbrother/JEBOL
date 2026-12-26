@@ -577,10 +577,22 @@ rule AFunctionOfTheLanguageIsComparedWithRebols {
     ensures: how_it_compares_with_rebols_is_told(server, spelling)
 }
 
+-- A block is read as the dialect's own reader reads it, and nothing is shown. DRAW
+-- and a layout stop at what they cannot read, and the line is told. A path and a
+-- text pass over it and go on, so everything passed over is told. Blocks inside the
+-- block that hold a dialect are read too.
+rule ABlockIsCheckedAgainstADialect {
+    when: MatchAsked(server, dialect, code, place)
+
+    ensures: what_each_part_was_read_as_is_told(server, dialect, code)
+    ensures: the_line_where_it_stops_and_why_are_told(server, dialect, code)
+}
+
 -- A dialect is told with every command it has: the types of value it takes, read
 -- from the interpreter that would run it, and what it does with an example, written
 -- by hand. A command the language has and the notes do not, or the other way round,
--- is a mistake in the notes.
+-- is a mistake in the notes. A layout's styles and actions are described in the GUI's
+-- own words.
 rule ADialectIsDescribedCommandByCommand {
     when: DialectAsked(server, dialect, command)
 
@@ -629,6 +641,7 @@ surface TheToolsOfTheApp {
         PackagesAsked(server, folder, platforms, longest)
         WordAsked(server, spelling)
         DialectAsked(server, dialect, command)
+        MatchAsked(server, dialect, code, place)
 }
 
 surface TheAppInHand {

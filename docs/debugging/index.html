@@ -90,7 +90,7 @@
 <li>A breakpoint stops the script before the line runs. On a line with no code it moves to the next line that has some.</li>
 <li>With a condition, it stops only when the condition is true: <code>count &gt; 10</code>. A condition that raises an error stops the script, and the error is printed.</li>
 <li>With a message, it prints the message and does not stop. REBOL between braces is evaluated: <code>count is {count}</code>.</li>
-<li>The script can also stop at errors: at those nothing catches, or at every one. It stops before the error unwinds, so you can see how it got there.</li>
+<li>The script can also stop at errors: at those nothing catches, or at every one. It stops before the error unwinds, so you can see how it got there. A layout that <code>view</code> cannot read stops it too, and the line in the layout is told.</li>
 </ul>
 
 <p>For code made while running, which has no line to click on, write <code>breakpoint</code> in the script:</p>

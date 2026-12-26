@@ -136,9 +136,9 @@ the guide.
 7. **Every dialect's schema.** Built: `dialect` describes draw, shape, text and
    effect, with the types read from the running interpreter. Decision 108 describes
    it.
-8. **`match`.** Where a block stopped against a dialect's grammar, built on the
-   schema. A layout that VIEW refuses is told with its line too: the GUI prints
-   what it could not read and halts, and says no line.
+8. **`match`.** Built: it says the line where a layout or a drawing stops being read,
+   and an app whose layout VIEW refuses stops there in the debugger with the line.
+   Decision 108 describes it.
 9. **The manual and one worked dialect.** `--manual` prints the guide as text,
    and the server gives its pages as MCP resources. The example has a test, says
    that DELECT matches by type in any order where PARSE matches by position, and
