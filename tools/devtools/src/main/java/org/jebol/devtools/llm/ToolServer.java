@@ -1,6 +1,8 @@
 package org.jebol.devtools.llm;
 
 import org.jebol.debug.dap.Message;
+import org.jebol.devtools.Manual;
+import org.jebol.devtools.Manual.Page;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -24,6 +26,8 @@ final class ToolServer {
     private static final String PROTOCOL = "io.modelcontextprotocol/";
     private static final int MILLISECONDS_BEFORE_LISTING_AGAIN = 5_000;
     private static final int SECONDS_BETWEEN_LOOKS = 1;
+    private static final String MANUAL = "jebol://manual/";
+    private static final String MARKDOWN = "text/markdown";
 
     private enum Form {
         WITH_HANDSHAKE,
@@ -33,15 +37,17 @@ final class ToolServer {
     private final Message ourselves;
     private final String instructions;
     private final List<Tool> tools;
+    private final Manual manual;
     private final Map<Object, Thread> working = new ConcurrentHashMap<>();
     private Optional<List<Tool>> listed = Optional.empty();
     private volatile boolean handsWereShaken;
 
-    ToolServer(String version, String instructions, List<Tool> tools) {
+    ToolServer(String version, String instructions, List<Tool> tools, Manual manual) {
         this.ourselves = Message.empty().with("name", "jebol").with("title", "JEBOL dev tools")
                 .with("version", version);
         this.instructions = instructions;
         this.tools = tools;
+        this.manual = manual;
     }
 
     void serve(InputStream arriving, OutputStream leaving) throws IOException {
@@ -127,8 +133,26 @@ final class ToolServer {
             case "ping" -> finish(form, Message.empty());
             case "tools/list" -> finish(form, cacheable(form, Message.empty()
                     .with("tools", listAgain().stream().map(Tool::describe).toList())));
+            case "resources/list" -> finish(form, cacheable(form, Message.empty()
+                    .with("resources", manual.pages().stream().map(ToolServer::describePage).toList())));
+            case "resources/templates/list" -> finish(form, cacheable(form, Message.empty()
+                    .with("resourceTemplates", List.of())));
+            case "resources/read" -> finish(form, cacheable(form, readPage(form, params.text("uri").orElse(""))));
             default -> throw RequestRefused.noSuchMethod(method);
         };
+    }
+
+    private static Message describePage(Page page) {
+        return Message.empty().with("uri", MANUAL + page.name()).with("name", page.name())
+                .with("title", page.title()).with("mimeType", MARKDOWN);
+    }
+
+    private Message readPage(Form form, String address) throws RequestRefused {
+        Page page = Optional.of(address).filter(asked -> asked.startsWith(MANUAL))
+                .flatMap(asked -> manual.find(asked.substring(MANUAL.length())))
+                .orElseThrow(() -> RequestRefused.noResource(address, form == Form.WITH_HANDSHAKE));
+        return Message.empty().with("contents", List.of(Message.empty()
+                .with("uri", address).with("mimeType", MARKDOWN).with("text", page.read())));
     }
 
     private synchronized List<Tool> listAgain() {
@@ -153,7 +177,8 @@ final class ToolServer {
 
     private Message describeServer() {
         return Message.empty()
-                .with("capabilities", Message.empty().with("tools", Message.empty().with("listChanged", true)))
+                .with("capabilities", Message.empty()
+                        .with("tools", Message.empty().with("listChanged", true)).with("resources", Message.empty()))
                 .with("instructions", instructions);
     }
 

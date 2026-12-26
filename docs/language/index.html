@@ -421,7 +421,7 @@ read-order [2 apples at $0.40 1 melon at $3.00 deliver on 24-Dec-2026]
     ; == [[apples 2 $0.80] [melon 1 $3.00] [delivery 24-Dec-2026]]
 read-order [two apples]             ; ** message</pre>
 
-<p>Configuration files, build descriptions, schemas and user interface layouts are all written this way. Rebol's own dialects include <code>parse</code>, <code>secure</code>, <code>binary</code> and, in <a href="../apps/interfaces.html">JEBOL</a>, VID and DRAW.</p>
+<p>Configuration files, build descriptions, schemas and user interface layouts are all written this way. Rebol's own dialects include <code>parse</code>, <code>secure</code>, <code>binary</code> and, in <a href="../apps/interfaces.html">JEBOL</a>, VID and DRAW. <a href="dialects.html">Writing a dialect</a> reads one with <code>parse</code> and with <code>delect</code>, which matches values by type.</p>
 
 <p>To read a dialect from a file, use <code>load</code>, which returns the values without evaluating them. <code>do</code> would run the file as code.</p>
 

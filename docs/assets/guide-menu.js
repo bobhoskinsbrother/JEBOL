@@ -11,6 +11,7 @@ const menu = [
   ]],
   ['The language', [
     ['language/index.html', 'The REBOL language'],
+    ['language/dialects.html', 'Writing a dialect'],
     ['language/index.html#differences', 'Differences from Oldes’ Rebol']
   ]],
   ['Writing apps', [

@@ -1,6 +1,7 @@
 package org.jebol.devtools.llm;
 
 import org.jebol.debug.dap.Message;
+import org.jebol.devtools.Manual;
 import org.jebol.devtools.llm.AppInHand.Wait;
 import org.jebol.devtools.llm.AppTester.Asked;
 import org.jebol.devtools.llm.AppTester.WhenAppStops;
@@ -30,7 +31,8 @@ public final class LlmsTools implements AutoCloseable {
             For an app with windows, see_app shows them, use_app clicks and types in them, and test_app runs the tests
             in its folder tests. Write one for what you change, in the same steps as use_app takes.
             When you are not sure what a word of the language does, ask word, or try it with evaluate. Ask dialect
-            before you write a layout for VIEW or a block for DRAW, and match when one does not show what you wrote.""";
+            before you write a layout for VIEW or a block for DRAW, and match when one does not show what you wrote.
+            The manual's pages are this server's resources: jebol://manual/language/index is the language.""";
     private static final String NEW_APP = "new_app";
     private static final Map<String, Ability> NEEDED = Map.ofEntries(
             Map.entry("run_app", Ability.RUN), Map.entry("check_app", Ability.RUN), Map.entry("stop_app", Ability.RUN),
@@ -87,7 +89,7 @@ public final class LlmsTools implements AutoCloseable {
 
     public void serve(InputStream arriving, OutputStream leaving, String version) throws IOException {
         Runtime.getRuntime().addShutdownHook(new Thread(this::close));
-        new ToolServer(version, INSTRUCTIONS, listAsAllowed()).serve(arriving, leaving);
+        new ToolServer(version, INSTRUCTIONS, listAsAllowed(), Manual.carried()).serve(arriving, leaving);
     }
 
     private List<Tool> list() {

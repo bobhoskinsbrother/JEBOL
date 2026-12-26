@@ -87,6 +87,14 @@ class AnLlmIsToldEachDialectEndToEndTest {
     }
 
     @Test
+    @DisplayName("the jar gives the pages of its manual, code and all")
+    void givesThePagesOfTheManual() {
+        assertThat(llm.ask("resources/read", Message.empty().with("uri", "jebol://manual/language/dialects"))
+                .parts("contents").getFirst().text("text").orElseThrow())
+                .startsWith("# Writing a dialect").contains("```rebol", "delect commands");
+    }
+
+    @Test
     @DisplayName("a block is read with the words of the app when that is asked for")
     void matchesWithTheAppsWords() throws Exception {
         app.save("main.reb", """

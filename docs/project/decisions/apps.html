@@ -478,6 +478,11 @@ error about a block of the script's, and nothing of the script ran in between, t
 takes the error as one that nothing caught. A stop at an error about a block names the line
 in the block, because the call that was given it can be many lines before.</p>
 
+<p><strong>The jar carries the guide.</strong> Its pages are the server's resources, and
+<code>manual</code> prints them for an LLM that has only a terminal. They are taken from the
+distribution's HTML and turned into Markdown as they are read, so there is one copy to
+keep right. A test runs every example of the language's pages in the full jar.</p>
+
 <p><strong>Each app has switches for what an LLM may do.</strong> The owner, 2026-12-25: "there needs
 to be an ai section to the app to turn these features on and off for a project". They are
 in <code>.jebol/ai.json</code> in the app's folder, set in the window or with <code>ai --on</code>,

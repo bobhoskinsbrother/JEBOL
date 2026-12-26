@@ -17,6 +17,7 @@ val coreJar = carried("coreJar", jebol("jebol-core"))
 val fullJar = carried("fullJar", jebol("jebol-full"))
 val webBuild = carried("webBuild", jebolArchive("jebol-web-build"))
 val jebolExtensions = carried("extensionsBuild", jebolArchive("jebol-extensions"))
+val jebolDistribution = carried("jebolDistribution", jebolArchive("jebol-distribution"))
 val androidRuntime = carried("androidRuntime", jebolArchive("jebol-android"))
 val iosRuntime = carried("iosRuntime", jebolArchive("jebol-ios"))
 val published = file(tools.file(providers.gradleProperty("jebolRepository").getOrElse("../build/jebol-repo")))
@@ -76,6 +77,12 @@ val unpackPublished = tasks.register<Sync>("unpackPublished") {
     into(layout.buildDirectory.dir("published"))
     from(contentsOf(webBuild)) { into("web") }
     from(contentsOf(jebolExtensions)) { into("extensions") }
+    from(contentsOf(jebolDistribution)) {
+        include("*/docs/**/*.html", "*/docs/assets/guide-menu.js")
+        eachFile { path = path.replaceFirst(Regex("^.*?/docs/"), "manual/") }
+        includeEmptyDirs = false
+        into("manual")
+    }
     if (hasAndroidRuntime) {
         from(contentsOf(androidRuntime)) { into("android") }
     }
@@ -154,6 +161,7 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
     }
     from(unpacked.dir("ios/full")) { into("runtime/ios") }
     from(unpacked.dir("ios/core")) { into("runtime/ios-core") }
+    from(unpacked.dir("manual")) { into("manual") }
     doLast {
         val root = destinationDir
         val listed = root.walkTopDown().filter { it.isFile && it.name != "carried.txt" }

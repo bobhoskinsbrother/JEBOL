@@ -9,6 +9,7 @@ import org.jebol.devtools.llm.TestedApp;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -34,12 +35,14 @@ public final class DevtoolsCommand {
                    java -jar jebol-devtools.jar package [platforms] [--service] [--release] [folder]
                    java -jar jebol-devtools.jar ai [--on [--only run,debug,code,use,test,package] | --off] [folder]
                    java -jar jebol-devtools.jar mcp
+                   java -jar jebol-devtools.jar manual [page]
               new        write an app that runs, in a new or empty folder
               run        run the app and start it again as its files are saved: in a window, unless told where
               test       run the app's tests, the scripts in its folder tests, in the app as it runs
               package    make what is given to other people, in the app's build/jebol
               ai         let an LLM work on the app, all of it or only what is named, or not; or say what is chosen
               mcp        be the tools of an LLM, whose program starts this
+              manual     print the guide as text, or one page of it, such as language/dialects
               platforms  --linux --mac --windows --web --android --ios, and --desktop for the first three
                          new: those the app is for, or all of them
                          package: those to make, or each the app has a folder for that this machine can make
@@ -132,6 +135,7 @@ public final class DevtoolsCommand {
                 case "package" -> makePackages(words);
                 case "ai" -> chooseForLlm(words);
                 case "mcp" -> serveLlm();
+                case "manual" -> printManual(words);
                 case "--help", "-h", "help" -> out.println(USAGE);
                 default -> throw new PackagingRefused(USAGE);
             }
@@ -278,6 +282,13 @@ public final class DevtoolsCommand {
         Carried.copyFolder(WRAPPER, unpacked);
         return List.of(jdk.resolve("bin").resolve("java").toString(), "-jar",
                 unpacked.resolve("wrapper/gradle-wrapper.jar").toString());
+    }
+
+    private void printManual(List<String> words) {
+        Manual manual = Manual.carried();
+        String text = CommandWords.read(words, Set.of(), Set.of()).folder().map(manual::read)
+                .orElseGet(manual::readWhole);
+        new PrintStream(out, true, StandardCharsets.UTF_8).println(text);
     }
 
     private void serveLlm() {

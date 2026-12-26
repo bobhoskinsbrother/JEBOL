@@ -2,6 +2,7 @@ package org.jebol.devtools.llm;
 
 import org.jebol.debug.dap.Message;
 import org.jebol.debug.dap.Wire;
+import org.jebol.devtools.Manual;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -52,7 +53,8 @@ class TheToolServerSpeaksBothFormsTest {
         Wire wire = Wire.connect();
         program = new AnLlmsProgram(wire.editors().getOutputStream(), wire.editors().getInputStream(),
                 wire.editors()::shutdownOutput);
-        ToolServer server = new ToolServer("3.22.5", "Reads as a guide.", List.of(greet, refuse, wait));
+        ToolServer server = new ToolServer("3.22.5", "Reads as a guide.", List.of(greet, refuse, wait),
+                Manual.carried());
         Thread.ofPlatform().daemon().start(() -> {
             try (Socket ours = wire.jebols()) {
                 server.serve(ours.getInputStream(), ours.getOutputStream());
@@ -98,7 +100,7 @@ class TheToolServerSpeaksBothFormsTest {
         Message answer = program.shakeHands(wanted);
 
         assertThat(answer.text("protocolVersion")).contains(given);
-        assertThat(answer.part("capabilities").fields()).containsOnlyKeys("tools");
+        assertThat(answer.part("capabilities").fields()).containsOnlyKeys("tools", "resources");
         assertThat(answer.part("serverInfo").text("name")).contains("jebol");
         assertThat(answer.part("serverInfo").text("version")).contains("3.22.5");
         assertThat(answer.text("instructions")).contains("Reads as a guide.");
@@ -155,6 +157,34 @@ class TheToolServerSpeaksBothFormsTest {
             assertThat(result.part("_meta").part("io.modelcontextprotocol/serverInfo").text("name"))
                     .contains("jebol");
         });
+    }
+
+    @ParameterizedTest
+    @CsvSource({NEWEST_WITH_HANDSHAKE + ", -32002", WITHOUT_HANDSHAKE + ", -32602"})
+    @DisplayName("the manual's pages are resources, in the order of its menu, and one that is not there is refused")
+    void givesTheManual(String version, int notFound) {
+        if (version.equals(WITHOUT_HANDSHAKE)) {
+            program.sayingItsVersionEachTime(version);
+        } else {
+            program.shakeHands(version);
+        }
+
+        List<Message> pages = program.ask("resources/list", NOTHING).parts("resources");
+        assertThat(pages).extracting(page -> page.text("uri").orElseThrow())
+                .startsWith("jebol://manual/index", "jebol://manual/start/running")
+                .contains("jebol://manual/language/dialects", "jebol://manual/debugging/llm")
+                .doesNotHaveDuplicates();
+        assertThat(pages).allSatisfy(page -> {
+            Message read = program.ask("resources/read", NOTHING.with("uri", page.text("uri").orElseThrow()))
+                    .parts("contents").getFirst();
+            assertThat(read.text("mimeType")).contains("text/markdown");
+            assertThat(read.text("uri")).isEqualTo(page.text("uri"));
+            assertThat(read.text("text").orElseThrow()).startsWith("# ").doesNotContain("</", "&lt;");
+        });
+        assertThat(program.ask("resources/templates/list", NOTHING).parts("resourceTemplates")).isEmpty();
+        Message refused = program.refusalOf("resources/read", NOTHING.with("uri", "jebol://manual/nowhere"));
+        assertThat(refused.number("code")).hasValue(notFound);
+        assertThat(refused.part("data").text("uri")).contains("jebol://manual/nowhere");
     }
 
     @Test

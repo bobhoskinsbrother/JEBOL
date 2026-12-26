@@ -11,6 +11,7 @@ final class RequestRefused extends Exception {
     private static final int NO_SUCH_METHOD = -32601;
     private static final int MAKES_NO_SENSE = -32602;
     private static final int UNKNOWN_VERSION = -32022;
+    private static final int NO_RESOURCE_AFTER_HANDSHAKE = -32002;
 
     private final transient Message error;
 
@@ -34,6 +35,11 @@ final class RequestRefused extends Exception {
     static RequestRefused unknownVersion(String requested, List<String> supported) {
         return new RequestRefused(UNKNOWN_VERSION, "Unsupported protocol version",
                 Message.empty().with("supported", supported).with("requested", requested));
+    }
+
+    static RequestRefused noResource(String address, boolean handsWereShaken) {
+        return new RequestRefused(handsWereShaken ? NO_RESOURCE_AFTER_HANDSHAKE : MAKES_NO_SENSE,
+                "Resource not found", Message.empty().with("uri", address));
     }
 
     Message error() {
