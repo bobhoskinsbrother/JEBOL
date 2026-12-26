@@ -27,10 +27,10 @@ class EachWordOfTheTextDialectIsObeyedFromTheSourceTest {
             Bounds.standard().grant(HostService.WINDOWS));
 
     private PaintList paint(String richText) {
-        String source = """
+        String source = String.format("""
                 labelled: make gob! [size: 200x100]
                 labelled/text: [%s]
-                labelled""".formatted(richText);
+                labelled""", richText);
         interpreter.defineNewWordsIn(source);
         return PaintList.of((GobValue) interpreter.run(source).value());
     }

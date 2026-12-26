@@ -433,7 +433,7 @@ class DrawDialectFromTheSourceTest {
                 case PathStep.MoveTo to -> roundedPoint(to.across(), to.down());
                 case PathStep.CubicTo to -> roundedPoint(to.across(), to.down());
                 default -> step.toString();
-            }).toList();
+            }).collect(Lists.snapshot());
         }
 
         private String roundedPoint(double across, double down) {
@@ -524,10 +524,10 @@ class DrawDialectFromTheSourceTest {
         @ValueSource(strings = {"", "push"})
         @DisplayName("a block that contains itself is drawn once")
         void ablockInsideItselfIsDrawnOnce(String command) {
-            AGobAndItsDialect drawn = readTheGobAndDialectFrom("""
+            AGobAndItsDialect drawn = readTheGobAndDialectFrom(String.format("""
                     drawing: copy [box 1x1 2x2 %s]
                     append/only drawing drawing
-                    make gob! [size: 100x100 draw: drawing]""".formatted(command));
+                    make gob! [size: 100x100 draw: drawing]""", command));
 
             assertThat(PaintList.of(drawn.gob(), drawn.dialect()).instructions()).hasSize(1);
         }

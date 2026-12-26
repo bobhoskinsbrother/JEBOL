@@ -1,6 +1,6 @@
 The path in DRAW's shape command: draw: [pen red shape [move 10x10 line 90x10 line 50x90 close]].
 Each command goes on from where the one before it ended. A command written as a lit-word, such as 'line, measures its places from there instead of from the gob's top left.
-Values are matched as in the dialect draw.
+Values are matched as in the dialect draw, but what does not fit is passed over, with no error, and the path goes on.
 ---
 arc
 An arc from here to a place, as in SVG: the end, the two radii, and the angle the ellipse is turned by. sweep goes clockwise, and large takes the longer way round.
