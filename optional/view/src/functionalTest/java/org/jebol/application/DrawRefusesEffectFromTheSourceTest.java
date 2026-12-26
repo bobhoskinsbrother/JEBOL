@@ -63,6 +63,14 @@ class DrawRefusesEffectFromTheSourceTest {
         }
 
         @Test
+        @DisplayName("inside a block on its own")
+        void refusesInsideABlockOnItsOwn() {
+            assertThat(errorIdFrom("""
+                    show make gob! [size: 100x100 draw: [pen 255.0.0 [box [effect 0x0 5x5 [invert]]]]]"""))
+                    .isEqualTo("feature-na");
+        }
+
+        @Test
         @DisplayName("inside a push block inside a push block")
         void refusesInsidePushInsidePush() {
             assertThat(errorIdFrom("""

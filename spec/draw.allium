@@ -463,6 +463,18 @@ rule AnUninvertibleTransformIsLeftStanding {
     ensures: the_transform_becomes(the_previous_transform)
 }
 
+-- A block with no command before it is drawn where it stands, and what it sets
+-- stands after it: `Draw_Gob` calls itself for the type-spec command, which is
+-- what DELECT reads such a block as. A block that is being drawn already, because
+-- it contains itself, is passed over, for PUSH too, where the C never returns.
+rule ABlockOnItsOwnIsDrawnWhereItStands {
+    when: the_command_is(type_spec)
+    requires: not is_being_drawn(the_block)
+    ensures:
+        the_block_is_drawn_with(the_state_and_transform_as_they_stand)
+        the_state_after_is(what_the_block_left)
+}
+
 -- PUSH runs a block with the state and the transform saved, and puts both
 -- back afterwards.
 --
