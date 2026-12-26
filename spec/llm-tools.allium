@@ -577,6 +577,17 @@ rule AFunctionOfTheLanguageIsComparedWithRebols {
     ensures: how_it_compares_with_rebols_is_told(server, spelling)
 }
 
+-- A dialect is told with every command it has: the types of value it takes, read
+-- from the interpreter that would run it, and what it does with an example, written
+-- by hand. A command the language has and the notes do not, or the other way round,
+-- is a mistake in the notes.
+rule ADialectIsDescribedCommandByCommand {
+    when: DialectAsked(server, dialect, command)
+
+    ensures: what_the_dialect_is_for_is_told(server, dialect, unless: command)
+    ensures: each_command_asked_for_is_told_with_types_and_example(server, dialect, command)
+}
+
 ------------------------------------------------------------
 -- Surfaces
 ------------------------------------------------------------
@@ -617,6 +628,7 @@ surface TheToolsOfTheApp {
         NewAppAsked(server, folder, platforms)
         PackagesAsked(server, folder, platforms, longest)
         WordAsked(server, spelling)
+        DialectAsked(server, dialect, command)
 }
 
 surface TheAppInHand {

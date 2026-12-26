@@ -1,0 +1,63 @@
+Text in more than one style: make gob! [size: 200x40 text: [bold "Hello" bold off " world"]]. DRAW's text command takes the same block.
+A string is written in the style set before it. A tuple alone sets the colour, and a whole number the size, 12 at the start. Settings hold until they are set again.
+A word that is not listed here stands for the value it holds. A paren or a path is not evaluated: use compose/deep to put one's value in.
+---
+anti-alias
+Read and not used: text is always smooth.
+> anti-alias on
+
+bold, b
+Bold from here on, or not, with off.
+> bold off
+
+caret
+Where the caret is and what is selected: an object whose caret, start and end are each a block of two, the place in this block of a string and the place in the string.
+> caret (make object! [caret: [1 1]])
+
+center
+Puts the lines after it in the middle.
+> center
+
+drop
+Takes back the last settings of style, colour, size, shadow and side: as many as its number, or one.
+> drop 2
+
+font
+Sets what the object says: name, for a fixed-width font when it is one's name, such as "courier"; style, bold, italic or underline, or a block of them; size; color; space, a pair, whose first number goes between letters; and shadow, a pair, or a block of a pair and a colour.
+> font (make object! [name: "courier" size: 14 color: 0.0.128])
+
+italic, i
+Italic from here on, or not, with off.
+> italic on
+
+left
+Puts the lines after it on the left, as at the start.
+> left
+
+newline, nl
+Ends the line, as a newline in a string does.
+> newline
+
+para
+Lays the whole text out as the object says: origin and margin, pairs, the space left at the top left and the bottom right, 2x2 at the start; align, left, center or right; valign, top, middle or bottom; wrap?, whether long lines break, which they do at the start; scroll.
+> para (make object! [align: 'center valign: 'middle])
+
+right
+Puts the lines after it on the right.
+> right
+
+scroll
+Moves the whole text by a pair.
+> scroll 0x-20
+
+shadow
+A shadow under the strings after it: how far off it is, a pair, and its colour, black if left out. The whole number, a blur, is read and not used. With no pair, no shadow.
+> shadow 2x2 160.160.160 1
+
+size
+The height of the letters, in pixels.
+> size 20
+
+underline, u
+Underlined from here on, or not, with off.
+> underline on

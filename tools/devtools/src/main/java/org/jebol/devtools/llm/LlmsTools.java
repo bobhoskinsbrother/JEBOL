@@ -29,7 +29,8 @@ public final class LlmsTools implements AutoCloseable {
             it, and resume lets it go on. Give until with a text the app prints, to be answered as soon as it does.
             For an app with windows, see_app shows them, use_app clicks and types in them, and test_app runs the tests
             in its folder tests. Write one for what you change, in the same steps as use_app takes.
-            When you are not sure what a word of the language does, ask word, or try it with evaluate.""";
+            When you are not sure what a word of the language does, ask word, or try it with evaluate. Ask dialect
+            before you write a block for DRAW.""";
     private static final String NEW_APP = "new_app";
     private static final Map<String, Ability> NEEDED = Map.ofEntries(
             Map.entry("run_app", Ability.RUN), Map.entry("check_app", Ability.RUN), Map.entry("stop_app", Ability.RUN),
@@ -37,7 +38,7 @@ public final class LlmsTools implements AutoCloseable {
             Map.entry("set_breakpoint", Ability.DEBUG), Map.entry("clear_breakpoints", Ability.DEBUG),
             Map.entry("resume", Ability.DEBUG), Map.entry("look", Ability.DEBUG),
             Map.entry("evaluate", Ability.CODE), Map.entry("run_script", Ability.CODE),
-            Map.entry("word", Ability.CODE),
+            Map.entry("word", Ability.CODE), Map.entry("dialect", Ability.CODE),
             Map.entry(NEW_APP, Ability.PACKAGE), Map.entry("package_app", Ability.PACKAGE));
     private static final String PLATFORMS_TO_NAME = "Which of linux, mac, windows, web, android and ios, as in "
             + "linux, web. ";
@@ -47,6 +48,11 @@ public final class LlmsTools implements AutoCloseable {
     private static final String HELP_AND_ORIGIN = """
             help %1$s
             either all [value? '%1$s any-function? get '%1$s same? get '%1$s select lib '%1$s] ['language] ['elsewhere]
+            """;
+    private static final String TYPES_OF_DIALECT = """
+            foreach word words-of system/dialects/%1$s [
+                print [word mold/flat select system/dialects/%1$s word]
+            ]
             """;
     private static final String OF_THE_LANGUAGE = "== language\nword!";
     private static final Pattern COLOUR = Pattern.compile("\u001b\\[[0-9;]*m");
@@ -221,7 +227,14 @@ public final class LlmsTools implements AutoCloseable {
                         What a word of the language is: its kind, the values and refinements it takes, its help, and \
                         for a function of the language whether Rebol 3 has it and how it differs there.""")
                         .taking(Argument.text("name", "The word, such as append")).onlyReading()
-                        .doing(this::describeWord));
+                        .doing(this::describeWord),
+                Tool.named("dialect", "Describe a dialect", """
+                        The commands of a drawing dialect: the types of value each takes, what it does, and an \
+                        example. draw is what a gob or the style drawing draws, shape a path in it, text a block of \
+                        text in more than one style, and effect what no Rebol 3 paints.""")
+                        .taking(Argument.oneOf("name", "Which dialect", DialectNotes.NAMES.toArray(String[]::new)))
+                        .taking(Argument.text("command", "Only this command, such as box").orLeftOut())
+                        .onlyReading().doing(this::describeDialect));
     }
 
     private List<Tool> listAsAllowed() {
@@ -437,6 +450,16 @@ public final class LlmsTools implements AutoCloseable {
                 ? said.substring(0, said.length() - OF_THE_LANGUAGE.length()).strip()
                         + "\n\n" + againstRebol.describeFunction(name)
                 : said.substring(0, said.lastIndexOf("== ")).strip();
+    }
+
+    private String describeDialect(Message given) {
+        String name = given.text("name").orElseThrow();
+        DialectNotes notes = DialectNotes.read(name);
+        Map<String, String> types = DialectNotes.readTypes(openSession().evaluate(
+                TYPES_OF_DIALECT.formatted(name.equals("shape") ? "draw" : name),
+                Duration.ofSeconds(USUAL_WAIT_FOR_CODE)));
+        return given.text("command").map(String::strip).map(command -> notes.describeCommand(command, types))
+                .orElseGet(() -> notes.describe(types));
     }
 
     @Override
