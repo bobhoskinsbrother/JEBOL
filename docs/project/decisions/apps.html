@@ -463,7 +463,20 @@ measured.</p>
 types each command takes are read from <code>system/dialects</code> in the running
 interpreter, so they cannot be out of date. What a command does, and an example, are
 written by hand in the jar. Tests fail if a command has no description, and if DELECT does
-not read an example whole.</p>
+not read an example whole. A layout's styles and actions are described by the GUI itself,
+which carries a sentence for each.</p>
+
+<p><strong><code>match</code> reads a block with DELECT, as DRAW and the GUI do.</strong> It
+follows the blocks inside it, and says the line where the reader stops. DRAW stops with no
+error, so nothing else would say why a drawing is half there. A layout needs the GUI, and
+the GUI needs a display to measure text with, so a layout is read in a session of its own
+that has one.</p>
+
+<p><strong>A layout that VIEW refuses stops the app in the debugger.</strong> The GUI
+catches DELECT's error, prints it and halts, as Rebol's does. When a library halts over an
+error about a block of the script's, and nothing of the script ran in between, the debugger
+takes the error as one that nothing caught. A stop at an error about a block names the line
+in the block, because the call that was given it can be many lines before.</p>
 
 <p><strong>Each app has switches for what an LLM may do.</strong> The owner, 2026-12-25: "there needs
 to be an ai section to the app to turn these features on and off for a project". They are

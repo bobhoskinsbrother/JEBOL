@@ -55,14 +55,15 @@
 <tr><td><code>new_app</code></td><td>Writes a new app in a folder that is not there yet, as <a href="../apps/starting.html"><code>new</code></a> does.</td></tr>
 <tr><td><code>package_app</code></td><td>Makes the app's packages and says where they are. It does not make a release: you do that yourself.</td></tr>
 <tr><td><code>word</code></td><td>Shows the help of a word, with the values and refinements it takes. For a function of the language it also says whether Rebol 3 has it, and how JEBOL's differs.</td></tr>
-<tr><td><code>dialect</code></td><td>Describes a dialect you draw with, <code>draw</code>, <code>shape</code>, <code>text</code> or <code>effect</code>: each command, the types it takes, what it does and an example.</td></tr>
+<tr><td><code>dialect</code></td><td>Describes a dialect, <code>layout</code>, <code>draw</code>, <code>shape</code>, <code>text</code> or <code>effect</code>: each command, the types it takes, what it does and an example. For <code>layout</code> this computer needs a display.</td></tr>
+<tr><td><code>match</code></td><td>Reads a layout or a drawing without showing it, and says what each part was read as, or the line where it stops and why.</td></tr>
 </table>
 
 <ul>
 <li>The LLM changes files with its own tools. If a saved file does not load, the app you see carries on with the files from before, and the LLM is told the file, the line and why.</li>
 <li>An answer is always about the files as they are now. <code>check_app</code> can be called as soon as a file is saved.</li>
 <li>An app that waits for its user is answered for at once. One that is busy is answered for after 3 seconds, unless the LLM asks for longer.</li>
-<li>An error that nothing catches stops the app where it happens, with its values still there to look at.</li>
+<li>An error that nothing catches stops the app where it happens, with its values still there to look at. So does a layout that <code>view</code> cannot read, and the line in the layout is told.</li>
 <li>Breakpoints are kept when the app starts again.</li>
 <li>The LLM uses the app you are looking at, so you see its clicks and typing. The app itself paints the picture of its window, so nothing else on your screen is in it.</li>
 <li>The tests that failed the last time run first. If the app stops at an error or a breakpoint in a test, it is left there for the LLM to look into.</li>
@@ -82,7 +83,7 @@ java -jar jebol-devtools.jar ai my-app              # says what is chosen</pre>
 <tr><th>Switch</th><th>Its tools</th></tr>
 <tr><td><code>run</code></td><td><code>run_app</code>, <code>check_app</code>, <code>stop_app</code></td></tr>
 <tr><td><code>debug</code></td><td><code>set_breakpoint</code>, <code>clear_breakpoints</code>, <code>resume</code>, <code>look</code></td></tr>
-<tr><td><code>code</code></td><td><code>evaluate</code>, <code>run_script</code>, <code>word</code>, <code>dialect</code></td></tr>
+<tr><td><code>code</code></td><td><code>evaluate</code>, <code>run_script</code>, <code>word</code>, <code>dialect</code>, <code>match</code></td></tr>
 <tr><td><code>use</code></td><td><code>see_app</code>, <code>use_app</code></td></tr>
 <tr><td><code>test</code></td><td><code>test_app</code></td></tr>
 <tr><td><code>package</code></td><td><code>new_app</code>, <code>package_app</code></td></tr>

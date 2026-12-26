@@ -1,0 +1,116 @@
+do func [name code /local walk tell name-type list-types is-unread find-why describe-error nests stopped] [
+    stopped: false
+    tell: func [kind name path said] [
+        said: copy/part replace/all said newline "^^/" 200
+        print ajoin ["match " kind " " name " " path " " said]
+    ]
+    name-type: func [value] [mold to word! type? :value]
+    list-types: func [types /local listed] [
+        listed: copy ""
+        foreach type any [types []] [
+            append listed ajoin [" " either typeset? :type [replace/all form to block! type " " "/"] [mold :type]]
+        ]
+        trim listed
+    ]
+    is-unread: func [value] [any [paren? :value any-path? :value get-word? :value]]
+    find-why: func [value] [
+        case [
+            all [word? :value not attempt [value? value]] ["is no command here, and holds no value"]
+            word? :value [ajoin ["holds a value of type " name-type get/any value ", which does not fit here"]]
+            is-unread :value ["is not evaluated here"]
+            true [ajoin ["has the type " name-type :value ", which does not fit here"]]
+        ]
+    ]
+    describe-error: func [error /local said] [
+        said: form error
+        if find said "error: " [said: find/tail said "error: "]
+        copy/part said any [find said newline tail said]
+    ]
+    nests: func [name command /local style] [
+        switch name [
+            draw [select [push draw type-spec draw shape shape text text] command]
+            layout [
+                all [
+                    style: select guie/styles command
+                    object? style/options
+                    find words-of style/options 'content
+                    'layout
+                ]
+            ]
+        ]
+    ]
+    walk: func [name block path /local spec here after taken failed at command inner before] [
+        spec: either name = 'layout [guie/dialect] [select system/dialects either name = 'shape ['draw] [name]]
+        here: block
+        while [all [not stopped not tail? here]] [
+            taken: copy []
+            failed: none
+            after: try [delect spec here taken]
+            if error? after [
+                failed: after
+                after: either all [block? failed/arg1 same? head failed/arg1 head here] [failed/arg1] [here]
+            ]
+            if none? after [after: tail here]
+            if all [name = 'layout 'look = first here] [
+                either find the-looks second here [
+                    failed: none
+                    after: skip here 2
+                    taken: copy/part here after
+                ] [
+                    failed: 'look
+                    after: here
+                ]
+            ]
+            if name <> 'layout [
+                at: here
+                while [not any [tail? at same? at after is-unread first at]] [at: next at]
+                if all [not tail? at is-unread first at] [
+                    if all [not same? at here word? first taken] [before: to word! first taken]
+                    failed: true
+                    after: at
+                ]
+            ]
+            either failed [
+                case [
+                    failed = 'look [
+                        stopped: true
+                        tell 'stop name ajoin [path index? after] ajoin ["look needs one of " form the-looks]
+                    ]
+                    all [name = 'text integer? first after] [
+                        tell 'read name ajoin [path index? after] form first after
+                    ]
+                    find [text shape] name [
+                        tell 'over name ajoin [path index? after] ajoin [mold/flat first after " " find-why first after]
+                    ]
+                    true [
+                        stopped: true
+                        tell 'stop name ajoin [path index? after] either all [error? failed 'invalid-arg <> failed/id] [
+                            ajoin [mold/flat first after " cannot be read: " describe-error failed]
+                        ] [
+                            ajoin [mold/flat first after " " find-why first after]
+                        ]
+                        if all [before before <> 'type-spec] [
+                            tell 'takes name ajoin [path index? after] ajoin [before " takes " list-types select spec before]
+                        ]
+                    ]
+                ]
+                here: next after
+            ] [
+                command: to word! first taken
+                tell 'read name ajoin [path index? here] mold/only/flat taken
+                before: command
+                if inner: nests name command [
+                    at: here
+                    while [not any [tail? at same? at after]] [
+                        if block? first at [walk inner first at ajoin [path index? at "/"]]
+                        at: next at
+                    ]
+                ]
+                here: after
+            ]
+        ]
+    ]
+    if name = 'layout [load-gui]
+    if all [1 = length? code block? first code] [code: first code]
+    walk name code copy ""
+]

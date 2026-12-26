@@ -1,0 +1,23 @@
+load-gui
+do func [/local list-types find-help] [
+    list-types: func [types /local listed] [
+        listed: copy ""
+        foreach type types [
+            append listed ajoin [" " either 20 < length? to block! type ["any-type!"] [
+                replace/all form to block! type " " "/"
+            ]]
+        ]
+        trim listed
+    ]
+    find-help: func [name /local style] [
+        any [
+            all [style: select guie/styles name style/about]
+            all [select guie/actions name first any [find spec-of select guie/actions name string! [""]]]
+            ""
+        ]
+    ]
+    foreach name words-of guie/dialect [
+        print ajoin ["layout " either select guie/styles name ["style"] [either select guie/actions name ["action"] ["other"]]
+            " " name " [" list-types select guie/dialect name "] " find-help name]
+    ]
+]

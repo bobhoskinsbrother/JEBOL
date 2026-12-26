@@ -503,6 +503,49 @@ class ADebuggedScriptStopsWhereItIsAskedTest {
     }
 
     @Test
+    @DisplayName("an error about a block says the line of the block where it went wrong")
+    void anErrorSaysTheLineOfItsBlock() {
+        session.stopAtErrors(ErrorStops.UNCAUGHT);
+        start("""
+                REBOL []
+                cause-error 'script 'invalid-arg reduce [next [
+                    pen
+                    12:30
+                ]]
+                """);
+
+        assertThat(awaitStop()).startsWith("error").endsWith("(main.reb line 4)");
+        assertThat(lineOfNewestCall()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("a halt over an error that a library caught about the script's block stops there, and no other halt does")
+    void aHaltOverAnErrorOfTheScriptsStopsTheRun() {
+        String library = """
+                REBOL []
+                do {refuse: func [b] [if error? try [cause-error 'script 'invalid-arg reduce [b]] [%s]]}
+                """;
+        session.stopAtErrors(ErrorStops.UNCAUGHT);
+        start(String.format(library, "halt") + """
+                refuse [
+                    12:30
+                ]
+                """);
+
+        assertThat(awaitStop()).startsWith("error").endsWith("(main.reb line 4)");
+        assertThat(lineOfNewestCall()).isEqualTo(3);
+        assertThat(goOn()).isEqualTo(ENDED);
+
+        start(String.format(library, "none") + """
+                refuse [12:30]
+                halt
+                """);
+        assertThat(awaitStop()).isEqualTo(ENDED);
+        start(String.format(library, "halt") + "refuse load {12:30}");
+        assertThat(awaitStop()).isEqualTo(ENDED);
+    }
+
+    @Test
     @DisplayName("BREAKPOINT in the code stops the run, also in code made while running, and does nothing undebugged")
     void theBreakpointWordStopsTheRun() {
         String source = """

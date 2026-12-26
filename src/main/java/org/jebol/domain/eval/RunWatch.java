@@ -1,6 +1,7 @@
 package org.jebol.domain.eval;
 
 import org.jebol.domain.eval.watch.PausedRun;
+import org.jebol.domain.eval.watch.PlaceOfBlock;
 import org.jebol.domain.eval.watch.RunPoint;
 import org.jebol.domain.eval.watch.RunWatcher;
 import org.jebol.domain.value.BlockStorage;
@@ -16,6 +17,7 @@ final class RunWatch {
     private final RunPoint point;
     private boolean isHeld;
     private ErrorValue lastErrorTold;
+    private Optional<ErrorValue> caughtSinceScriptRan = Optional.empty();
 
     RunWatch(Evaluator evaluator, RunWatcher watcher, Interruption interruption) {
         this.evaluator = evaluator;
@@ -29,6 +31,7 @@ final class RunWatch {
         if (isHeld || running.lineAt(position) <= 0) {
             return;
         }
+        caughtSinceScriptRan = Optional.empty();
         point.moveTo(running, position);
         if (watcher.stopsBefore(point)) {
             hold(Optional.empty());
@@ -48,9 +51,21 @@ final class RunWatch {
         }
         boolean isTold = asItCame == lastErrorTold;
         lastErrorTold = located;
-        if (!isTold && watcher.stopsAtError(located, isCaught)) {
-            hold(Optional.of(located));
+        if (isTold) {
+            return;
         }
+        if (watcher.stopsAtError(located, isCaught)) {
+            hold(Optional.of(located));
+        } else if (isCaught && PlaceOfBlock.findIn(located).isPresent()) {
+            caughtSinceScriptRan = Optional.of(located);
+        }
+    }
+
+    void beforeHalt() {
+        Optional<ErrorValue> haltedOver = caughtSinceScriptRan;
+        caughtSinceScriptRan = Optional.empty();
+        haltedOver.filter(error -> !isHeld && watcher.stopsAtError(error, false))
+                .ifPresent(error -> hold(Optional.of(error)));
     }
 
     void hold(Optional<ErrorValue> error) {

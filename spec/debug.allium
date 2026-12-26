@@ -293,6 +293,31 @@ rule AnErrorStopsTheRunBeforeItUnwinds {
         run.stop_reason = error
 }
 
+-- An error about a block, as DELECT's is, says where in the script the block went
+-- wrong, which is not where the call is that was given the block.
+rule AnErrorAboutABlockSaysItsLine {
+    when: ErrorRaised(run, raised)
+    requires: errors_are_asked_for(run, raised)
+    requires: is_about_a_block_read_from_a_file(raised)
+
+    ensures: the_stop_names_the_file_and_line(run, raised)
+}
+
+-- The GUI catches the error of a layout it cannot read, prints it and halts. Nothing
+-- of the script's ran in between, so the script had no chance to deal with it, and it
+-- counts as one that nothing caught. A HALT of the script's own stops nothing.
+rule AHaltOverAnErrorOfTheScriptsStopsTheRun {
+    when: Halted(run)
+    requires: run.status = running
+    requires: a_library_caught_an_error_about_a_block_of_the_scripts(run)
+    requires: nothing_of_the_script_ran_since(run)
+    requires: uncaught_errors_are_asked_for(run)
+
+    ensures:
+        run.status = stopped
+        run.stop_reason = error
+}
+
 ------------------------------------------------------------
 -- A run that is stopped
 ------------------------------------------------------------
@@ -487,6 +512,7 @@ surface TheWatchedRun {
         RunWaiting(run, is_endless)
         RunStopped(run)
         ErrorRaised(run, raised)
+        Halted(run)
         BreakpointWordRun(run)
 }
 

@@ -22,6 +22,7 @@ public class HaltNative extends DefaultNative {
     @Override
     public RefinedCallable behaviour() {
         return (arguments, evaluator, context, refinements) -> {
+            evaluator.tellWatcherOfHalt();
             throw new HaltRequested();
         };
     }

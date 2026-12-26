@@ -1,9 +1,5 @@
 package org.jebol.devtools.llm;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +8,7 @@ import java.util.stream.Collectors;
 
 record DialectNotes(String introduction, List<Command> commands) {
 
-    static final List<String> NAMES = List.of("draw", "shape", "text", "effect");
+    static final List<String> NAMES = List.of("draw", "shape", "text", "layout", "effect");
 
     private static final String INTRODUCTION_ENDS = "---\n";
     private static final Pattern BLANK_LINE = Pattern.compile("\n\n");
@@ -31,13 +27,13 @@ record DialectNotes(String introduction, List<Command> commands) {
 
         String describe(Map<String, String> types) {
             String taken = types.getOrDefault(names.getFirst(), "");
-            return (String.join(", ", names) + ": " + (taken.isEmpty() ? "takes nothing" : taken))
+            return String.join(", ", names) + ": " + (taken.isEmpty() ? "takes nothing" : taken)
                     + INDENT + description + INDENT + "e.g. " + example;
         }
     }
 
     static DialectNotes read(String dialect) {
-        String[] parts = readResource("dialects/" + dialect + ".txt").split(INTRODUCTION_ENDS, 2);
+        String[] parts = Resource.read("dialects/" + dialect + ".txt").split(INTRODUCTION_ENDS, 2);
         return new DialectNotes(parts[0].strip(), parts.length == 1 ? List.of()
                 : BLANK_LINE.splitAsStream(parts[1].strip()).map(Command::read).toList());
     }
@@ -53,14 +49,6 @@ record DialectNotes(String introduction, List<Command> commands) {
                 .orElseThrow(() -> new ToolFailed("it has no command " + name + ". It has "
                         + commands.stream().flatMap(command -> command.names().stream())
                                 .collect(Collectors.joining(", "))));
-    }
-
-    private static String readResource(String name) {
-        try (InputStream carried = DialectNotes.class.getResourceAsStream(name)) {
-            return new String(carried.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException unreadable) {
-            throw new UncheckedIOException(unreadable);
-        }
     }
 
     static Map<String, String> readTypes(String printed) {

@@ -1,9 +1,5 @@
 package org.jebol.devtools.llm;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -42,10 +38,6 @@ final class AgainstRebol {
     }
 
     private static List<String> readLines(String resource) {
-        try (InputStream carried = AgainstRebol.class.getResourceAsStream(resource)) {
-            return new String(carried.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
-        } catch (IOException unreadable) {
-            throw new UncheckedIOException(unreadable);
-        }
+        return Resource.read(resource).lines().toList();
     }
 }

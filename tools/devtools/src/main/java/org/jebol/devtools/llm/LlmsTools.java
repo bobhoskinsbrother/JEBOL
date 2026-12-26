@@ -30,7 +30,7 @@ public final class LlmsTools implements AutoCloseable {
             For an app with windows, see_app shows them, use_app clicks and types in them, and test_app runs the tests
             in its folder tests. Write one for what you change, in the same steps as use_app takes.
             When you are not sure what a word of the language does, ask word, or try it with evaluate. Ask dialect
-            before you write a block for DRAW.""";
+            before you write a layout for VIEW or a block for DRAW, and match when one does not show what you wrote.""";
     private static final String NEW_APP = "new_app";
     private static final Map<String, Ability> NEEDED = Map.ofEntries(
             Map.entry("run_app", Ability.RUN), Map.entry("check_app", Ability.RUN), Map.entry("stop_app", Ability.RUN),
@@ -39,6 +39,7 @@ public final class LlmsTools implements AutoCloseable {
             Map.entry("resume", Ability.DEBUG), Map.entry("look", Ability.DEBUG),
             Map.entry("evaluate", Ability.CODE), Map.entry("run_script", Ability.CODE),
             Map.entry("word", Ability.CODE), Map.entry("dialect", Ability.CODE),
+            Map.entry("match", Ability.CODE),
             Map.entry(NEW_APP, Ability.PACKAGE), Map.entry("package_app", Ability.PACKAGE));
     private static final String PLATFORMS_TO_NAME = "Which of linux, mac, windows, web, android and ios, as in "
             + "linux, web. ";
@@ -65,6 +66,7 @@ public final class LlmsTools implements AutoCloseable {
     private static final String NO = "no";
     private static final String APP = "app";
     private static final String SESSION = "session";
+    private static final String LAYOUT = "layout";
 
     private final Path here;
     private final List<String> ourselves;
@@ -73,6 +75,7 @@ public final class LlmsTools implements AutoCloseable {
     private final List<AskedBreakpoint> breakpoints = new ArrayList<>();
     private Optional<AppInUse> inUse = Optional.empty();
     private Optional<AskingSession> session = Optional.empty();
+    private Optional<AskingSession> layoutSession = Optional.empty();
     private volatile Path newestFolder;
 
     public LlmsTools(Path here, String java, List<String> ourselves) {
@@ -229,12 +232,21 @@ public final class LlmsTools implements AutoCloseable {
                         .taking(Argument.text("name", "The word, such as append")).onlyReading()
                         .doing(this::describeWord),
                 Tool.named("dialect", "Describe a dialect", """
-                        The commands of a drawing dialect: the types of value each takes, what it does, and an \
-                        example. draw is what a gob or the style drawing draws, shape a path in it, text a block of \
-                        text in more than one style, and effect what no Rebol 3 paints.""")
+                        The commands of a dialect: the types of value each takes, what it does, and an example. \
+                        layout is what VIEW shows in a window, draw what a gob or the style drawing draws, shape a \
+                        path in it, text a block of text in more than one style, and effect what no Rebol 3 paints.""")
                         .taking(Argument.oneOf("name", "Which dialect", DialectNotes.NAMES.toArray(String[]::new)))
-                        .taking(Argument.text("command", "Only this command, such as box").orLeftOut())
-                        .onlyReading().doing(this::describeDialect));
+                        .taking(Argument.text("command", "Only this command, such as box, or only this style or action")
+                                .orLeftOut())
+                        .onlyReading().doing(this::describeDialect),
+                Tool.named("match", "Check a block against a dialect", """
+                        Reads a block as the dialect does, without showing it, and says what each part was read as, or \
+                        the line where it stops and why. A parenthesis in a layout is run, as VIEW runs it.""")
+                        .taking(Argument.oneOf("name", "Which dialect", "layout", "draw", "shape", "text"))
+                        .taking(Argument.text("code", "What is in the block, with its lines as they are in the file"))
+                        .taking(Argument.oneOf("in", "app, to use the words the app has set, or session. In the app if "
+                                + "it is stopped, when left out", APP, SESSION).orLeftOut())
+                        .doing(this::match));
     }
 
     private List<Tool> listAsAllowed() {
@@ -454,12 +466,33 @@ public final class LlmsTools implements AutoCloseable {
 
     private String describeDialect(Message given) {
         String name = given.text("name").orElseThrow();
+        Optional<String> asked = given.text("command").map(String::strip);
         DialectNotes notes = DialectNotes.read(name);
+        Duration longest = Duration.ofSeconds(USUAL_WAIT_FOR_CODE);
+        if (name.equals(LAYOUT)) {
+            LayoutWords words = LayoutWords.read(openLayoutSession().evaluate(Resource.read("layout-words.txt"), longest));
+            return asked.map(command -> words.describeCommand(command, notes)).orElseGet(() -> words.describe(notes));
+        }
         Map<String, String> types = DialectNotes.readTypes(openSession().evaluate(
-                TYPES_OF_DIALECT.formatted(name.equals("shape") ? "draw" : name),
-                Duration.ofSeconds(USUAL_WAIT_FOR_CODE)));
-        return given.text("command").map(String::strip).map(command -> notes.describeCommand(command, types))
-                .orElseGet(() -> notes.describe(types));
+                TYPES_OF_DIALECT.formatted(name.equals("shape") ? "draw" : name), longest));
+        return asked.map(command -> notes.describeCommand(command, types)).orElseGet(() -> notes.describe(types));
+    }
+
+    private String match(Message given) {
+        String name = given.text("name").orElseThrow();
+        MatchedBlock matched = new MatchedBlock(name, given.text("code").orElseThrow());
+        boolean isInApp = given.text("in").map(APP::equals).orElseGet(this::isAppStopped);
+        return matched.describe(name.equals(LAYOUT) && !isInApp
+                ? openLayoutSession().evaluate(matched.writeCode(), Duration.ofSeconds(USUAL_WAIT_FOR_CODE))
+                : evaluate(Message.empty().with("code", matched.writeCode()).with("in", isInApp ? APP : SESSION)));
+    }
+
+    private synchronized AskingSession openLayoutSession() {
+        if (layoutSession.filter(AskingSession::isAlive).isEmpty()) {
+            layoutSession.ifPresent(AskingSession::close);
+            layoutSession = Optional.of(new AskingSession(java, here, "--screen=window"));
+        }
+        return layoutSession.get();
     }
 
     @Override
@@ -467,5 +500,7 @@ public final class LlmsTools implements AutoCloseable {
         closeApp();
         session.ifPresent(AskingSession::close);
         session = Optional.empty();
+        layoutSession.ifPresent(AskingSession::close);
+        layoutSession = Optional.empty();
     }
 }

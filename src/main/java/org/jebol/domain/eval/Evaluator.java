@@ -150,6 +150,12 @@ public final class Evaluator {
         }
     }
 
+    public void tellWatcherOfHalt() {
+        if (watch != null) {
+            watch.beforeHalt();
+        }
+    }
+
     public void holdWaitIfWatched(boolean isEndless) {
         if (watch != null) {
             watch.whileWaiting(isEndless);

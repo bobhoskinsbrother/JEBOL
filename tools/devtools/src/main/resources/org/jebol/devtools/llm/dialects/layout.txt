@@ -1,0 +1,21 @@
+What a window shows: view [title "Hello" name: field button "Greet" do [alert get-face name]]. This is the language's own GUI, not Rebol 2's VID: a Rebol 2 layout is not read.
+A layout is styles, each followed by its text, colour, size and actions. Values are matched by type, in any order, and each may be left out. A style's actions come after it, and run when it is used. In an action, face is the face and value is its value.
+name: before a style names its face for get-face, set-face and the actions. A word that is not listed here stands for the value it holds. A paren is run, but a function's name is not: write text (join "a" b), not text join "a" b.
+group, tight and panel take a layout of their own, and a number of columns.
+At the first thing that does not fit, the GUI prints what it could not read and halts the app.
+---
+debug
+Prints what happens to the face before it: a block of the actors and events to tell of.
+> debug [make]
+
+default, name:
+A set-word names the next face.
+> name: field
+
+look
+How the faces after it are drawn: material, as at the start, or r3-2010.
+> look r3-2010
+
+options
+Sets facets of the face before it by name, such as a panel's columns or a text's style.
+> options [text-style: 'code]
