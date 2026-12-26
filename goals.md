@@ -121,7 +121,7 @@ The order:
 1. **The service,** with the messages written down first, then what the window does today
    moved behind them, and then the LLM's tools. Its tests send blocks and read blocks, with
    no window.
-2. **From a terminal.** `open` in `jebol-devtools.jar` starts the service and opens the
+2. **From a terminal and a browser.** Web sockets in the web build come first. `open` in `jebol-devtools.jar` starts the service and opens the
    window, which that jar then carries. With no screen, `open` and `run` serve a page and
    print the `ssh` line to paste on the other machine. The page's port can be chosen.
 3. The tabs, with Start and Build with AI, and a folder picker of the window's own, as a
