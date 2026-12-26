@@ -336,6 +336,44 @@ rule AHorizontalOrVerticalLineTakesOneNumber {
     ensures: the_other_coordinate_is(where_the_path_stands)
 }
 
+-- CURVE takes its points three at a time, QCURVE and CURV two at a time, and
+-- each set is a curve of its own. Points too few for one draw nothing.
+rule ACurveGoesOnThroughEverySetOfPoints {
+    when: a_shape_step_is_read(step)
+    requires: the_step_is_a_curve(step)
+    ensures: one_curve_is_drawn_for(every_whole_set_of_points_in(step))
+}
+
+-- CURV and QCURV leave out the first control point. It is the last one of the
+-- curve before, on the other side of where the path stands, so the two join
+-- without a corner. With no curve before, it is where the path stands.
+rule ASmoothCurveReflectsTheOneBefore {
+    when: a_shape_step_is_read(step)
+    requires: the_step_is_curv_or_qcurv(step)
+    ensures:
+        if the_step_before_is_a_curve:
+            the_first_control_point_is(the_last_one_reflected_in(where_the_path_stands))
+        else:
+            the_first_control_point_is(where_the_path_stands)
+}
+
+-- ARC in a shape is SVG's: from where the path stands to a point, on an ellipse
+-- of two radii turned by an angle in degrees. `Draw_Shape` reads the end from the
+-- first pair, then the numbers in order; one radius serves for both, and with none
+-- it is half the end's two coordinates together. SWEEP goes clockwise and LARGE the
+-- long way round, in either order. Radii that cannot reach are made larger, as
+-- AGG does, and where they would have to grow more than the square root of ten
+-- times the arc is a line. It is drawn as cubic curves, which every renderer has.
+rule AnArcInAShapeEndsAtItsPoint {
+    when: a_shape_step_is_read(step)
+    requires: the_step_is_arc(step)
+    ensures:
+        if a_radius_is_nothing(step) or the_radii_are_far_too_short(step):
+            a_line_is_drawn_to(the_end_of(step))
+        else:
+            an_elliptical_arc_is_drawn_to(the_end_of(step))
+}
+
 -- CLOSE ends the subpath by returning to where it started.
 rule ClosingReturnsToWhereTheSubpathStarted {
     when: a_shape_step_is_read(step)
