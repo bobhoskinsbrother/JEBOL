@@ -30,6 +30,29 @@ is not seen. The window already runs there with no screen and shows in a browser
 `--screen=web`: the app's files, runs and packages are all that machine's, and the browser
 only shows the picture.
 
+**The work and the window are two programs.** The owner, 2026-12-26: the operations are
+split from the window into a service written in REBOL, and the two talk REBOL and not JSON.
+
+- **The service does the work,** on the machine that has the files: it writes, opens, runs,
+  debugs, tests and packages an app, watches its files, and lists folders to pick from. It
+  keeps going when the window closes or an SSH line drops.
+- **The window only shows and asks.** The same window runs on the desktop, or wholly in a
+  browser, and touches no file of its own machine. The command line asks the same service.
+- **A message is a block,** such as `[run %my-app/ in window debug]`, and what happens
+  comes back as blocks, as it happens. Each side reads one with LOAD and matches it with
+  PARSE, and never does it. Blocks are sent over a web socket, whose scheme and server
+  JEBOL carries in REBOL.
+- **It answers its own machine only,** and only whoever has its key.
+- **The LLM's tools are the service's operations.** The owner, 2026-12-26. The `mcp`
+  command only translates: MCP's JSON on the LLM's side, blocks on the service's. So the
+  window, the terminal and the LLM have one open app between them, and the note a run
+  leaves for the others to find it by goes. Each tool moves behind the service by itself,
+  and its tests stay as they are, to show that an LLM sees no difference.
+- **What an LLM may do is checked by the service.** Its connection has a key of its own,
+  which allows only what was ticked for that app.
+- **Editors keep the Debug Adapter Protocol,** which is JSON, and join the app that the
+  service has open.
+
 **The window.** A line at the top never moves: the app, how it is doing, where to run it,
 Run and Stop. Below it are tabs, and only Start until an app is open.
 
@@ -54,20 +77,21 @@ Run and Stop. Below it are tabs, and only Start until an app is open.
 
 The order:
 
-1. **From a terminal.** `open` in `jebol-devtools.jar` opens the window, which that jar
-   then carries. With no screen, `open` and `run` serve a page and print the `ssh` line to
-   paste on the other machine. The page's port can be chosen. It is served to its own
-   machine only, and its address has a key without which it answers nothing: whoever opens
-   it can run code there, and so could a web site open in the same browser.
-2. The tabs, with Start and Build with AI, and a folder picker of the window's own, as a
+1. **The service,** with the messages written down first, then what the window does today
+   moved behind them, and then the LLM's tools. Its tests send blocks and read blocks, with
+   no window.
+2. **From a terminal.** `open` in `jebol-devtools.jar` starts the service and opens the
+   window, which that jar then carries. With no screen, `open` and `run` serve a page and
+   print the `ssh` line to paste on the other machine. The page's port can be chosen.
+3. The tabs, with Start and Build with AI, and a folder picker of the window's own, as a
    browser's would show the wrong machine's folders.
-3. Code & debug.
-4. Test and Package.
-5. **Used by hand, as a person would,** on Linux, Windows, an ARM Mac and the owner's Intel
+4. Code & debug.
+5. Test and Package.
+6. **Used by hand, as a person would,** on Linux, Windows, an ARM Mac and the owner's Intel
    one, and in a browser over SSH: cancelling, pressing twice, choosing the wrong folder,
    closing half way. Each fault is mended with a test that does what the person did.
 
-This goal is done when a whole pass of step 5 finds nothing and the owner agrees.
+This goal is done when a whole pass of step 6 finds nothing and the owner agrees.
 
 ### 35. Three tests of the page that failed once each
 
