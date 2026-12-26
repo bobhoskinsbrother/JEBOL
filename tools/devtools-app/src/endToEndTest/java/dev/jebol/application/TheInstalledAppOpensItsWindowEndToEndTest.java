@@ -2,6 +2,7 @@ package dev.jebol.application;
 
 import dev.jebol.testing.RunsOn;
 import dev.jebol.testing.TestTarget;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -17,22 +18,35 @@ import java.nio.file.Path;
 import java.nio.file.StandardWatchEventKinds;
 import java.nio.file.WatchService;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 @Tag("opens-a-real-window")
-@Timeout(120)
+@Timeout(value = 120, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @RunsOn(value = TestTarget.DESKTOP_LINUX, because = "a .deb is Linux's, and xprop asks an X server")
 class TheInstalledAppOpensItsWindowEndToEndTest {
 
     private static final String INSTALLED = "opt/dev.jebol.devtools";
     private static final String WINDOW_TITLE = """
             "JEBOL Devtools":""";
+    private static final String A_WINDOW_CLOSED = "Bad Window";
 
     @TempDir
     Path scratch;
+
+    private Process watching;
+    private Process app;
+
+    @AfterEach
+    void closeTheApp() throws InterruptedException {
+        for (Process started : Stream.of(watching, app).filter(Objects::nonNull).toList()) {
+            started.destroy();
+            started.waitFor();
+        }
+    }
 
     private static String run(String... command) throws IOException, InterruptedException {
         Process running = new ProcessBuilder(command).redirectErrorStream(true).start();
@@ -81,8 +95,19 @@ class TheInstalledAppOpensItsWindowEndToEndTest {
         return starting.start();
     }
 
+    private static String listWindows() throws IOException, InterruptedException {
+        while (true) {
+            Process listing = new ProcessBuilder("xwininfo", "-root", "-tree").redirectErrorStream(true).start();
+            String listed = new String(listing.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (listing.waitFor() == 0) {
+                return listed;
+            }
+            assertThat(listed).as("windows are listed, unless one closes while they are").contains(A_WINDOW_CLOSED);
+        }
+    }
+
     private void waitForWindow(BufferedReader changes) throws IOException, InterruptedException {
-        while (!run("xwininfo", "-root", "-tree").contains(WINDOW_TITLE)) {
+        while (!listWindows().contains(WINDOW_TITLE)) {
             assertThat(changes.readLine())
                     .as("the app ended with no window, having said " + Files.readString(scratch.resolve("said.txt")))
                     .isNotNull();
@@ -96,13 +121,12 @@ class TheInstalledAppOpensItsWindowEndToEndTest {
         assertThat(findIn(installed, "tools/jebol-devtools.jar"))
                 .hasSameBinaryContentAs(Path.of(System.getProperty("jebol.devtoolsJar")));
         Path settings = rememberAnApp();
-        Process watching = new ProcessBuilder("xprop", "-root", "-spy", "_NET_CLIENT_LIST").start();
-        Process app = null;
+        watching = new ProcessBuilder("xprop", "-root", "-spy", "_NET_CLIENT_LIST").start();
         try (BufferedReader changes = watching.inputReader(StandardCharsets.UTF_8);
              WatchService writes = settings.getFileSystem().newWatchService()) {
             settings.getParent().register(writes, StandardWatchEventKinds.ENTRY_MODIFY);
             changes.readLine();
-            assertThat(run("xwininfo", "-root", "-tree")).doesNotContain(WINDOW_TITLE);
+            assertThat(listWindows()).doesNotContain(WINDOW_TITLE);
 
             app = launch(installed.resolve("bin/devtools"));
 
@@ -114,12 +138,6 @@ class TheInstalledAppOpensItsWindowEndToEndTest {
                     .doesNotThrowAnyException();
             assertThat(app.isAlive()).isTrue();
             assertThat(scratch.resolve("said.txt")).content().doesNotContain("rror");
-        } finally {
-            watching.destroy();
-            if (app != null) {
-                app.destroy();
-                app.waitFor();
-            }
         }
     }
 }

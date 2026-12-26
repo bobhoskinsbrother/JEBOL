@@ -104,7 +104,10 @@ class TheExampleAppsDebEndToEndTest {
 
     private static String windowList() {
         try {
-            return run("xwininfo", "-root", "-tree");
+            Process listing = new ProcessBuilder("xwininfo", "-root", "-tree").redirectErrorStream(true).start();
+            String listed = new String(listing.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            boolean hasAWindowClosedMeanwhile = listing.waitFor() != 0 && listed.contains("Bad Window");
+            return hasAWindowClosedMeanwhile ? "" : listed;
         } catch (IOException | InterruptedException unlisted) {
             return "";
         }
