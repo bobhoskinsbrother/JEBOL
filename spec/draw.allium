@@ -322,6 +322,13 @@ rule AShapeBlockBuildsOnePath {
     ensures: one_instruction_is_produced_for(every_step_in_the_block)
 }
 
+-- As in DRAW, a word that is none of its commands or options is a variable.
+rule AWordInAShapeStandsForItsValue {
+    when: a_shape_step_is_read(step)
+    requires: holds_a_word_that_is_no_command(step)
+    ensures: the_step_is_read_with(what_the_word_holds)
+}
+
 rule ALitWordShapeCommandIsRelativeToWhereThePathStands {
     when: a_shape_step_is_read(step)
     requires: the_step_was_written_as_a_lit_word(step)

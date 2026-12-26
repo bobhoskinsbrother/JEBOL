@@ -1,5 +1,6 @@
 package org.jebol.domain.render;
 
+import org.jebol.domain.eval.DialectArguments;
 import org.jebol.domain.value.*;
 
 import java.util.ArrayList;
@@ -12,11 +13,14 @@ final class ShapeSubDialect {
     private static final String CLOCKWISE = "sweep";
     private static final String LONG_WAY = "large";
     private static final Set<String> OPTIONS_OF_AN_ARC = Set.of(CLOCKWISE, LONG_WAY);
+    private static final Set<String> COMMANDS = Set.of(
+            "move", "line", "hline", "vline", "curve", "curv", "qcurve", "qcurv", "arc", "close");
 
     List<PathStep> readPathFrom(AnyBlockValue steps) {
         WhereRelativeStepIsMeasuredFrom walk =
                 new WhereRelativeStepIsMeasuredFrom();
-        List<Value> written = steps.remaining();
+        List<Value> written = steps.remaining().stream()
+                .map(ShapeSubDialect::readVariable).collect(Lists.snapshot());
         int at = 0;
         while (at < written.size()) {
             if (!(written.get(at) instanceof AnyWordValue command)) {
@@ -30,6 +34,13 @@ final class ShapeSubDialect {
             at = ends;
         }
         return walk.path();
+    }
+
+    private static Value readVariable(Value step) {
+        return step instanceof WordValue word
+                && !COMMANDS.contains(word.canonical()) && !OPTIONS_OF_AN_ARC.contains(word.canonical())
+                ? DialectArguments.withoutEvaluation().evaluate(word).orElse(word)
+                : step;
     }
 
     private int nextCommandStart(List<Value> written, int from) {

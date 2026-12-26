@@ -295,6 +295,19 @@ class DrawDialectFromTheSourceTest {
         }
 
         @Test
+        @DisplayName("a word that is none of its commands stands for the value it holds")
+        void awordStandsForItsValue() {
+            AGobAndItsDialect drawn = readTheGobAndDialectFrom("""
+                    start: 10x10 finish: 50x10
+                    make gob! [size: 100x100 draw: [shape [move start line finish vline nothing-held]]]""");
+
+            assertThat(((PaintInstruction.Drawn) Lists.first(
+                    PaintList.of(drawn.gob(), drawn.dialect()).instructions())).path()).containsExactly(
+                            new PathStep.MoveTo(10, 10),
+                            new PathStep.LineTo(50, 10));
+        }
+
+        @Test
         @DisplayName("a lit-word step is measured from where the path stands")
         void alitWordStepIsRelative() {
             assertThat(onlyDrawing("shape [move 10x10 'line 5x5]").path())

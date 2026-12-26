@@ -1,0 +1,145 @@
+What a gob draws: make gob! [size: 200x100 draw: [pen red box 10x10 90x40]]. In a layout, the style drawing takes such a block. to image! of a gob paints it into an image.
+Commands run in order. Settings, such as pen, hold until they are set again. Shapes are painted with the settings as they stand, each over the ones before it. Places are measured from the gob's top left, across x down, in pixels, and what is outside the gob is not drawn. Angles are degrees, clockwise, from the right.
+A command's values are matched by type, so they may come in any order. Two of one type go in the order they are written. Any of them may be left out, and * means as many as you like.
+A word that is not listed here stands for the value it holds. A paren or a path is not evaluated: use compose/deep to put one's value in. A colour is a tuple, and its fourth number is how opaque it is, 255 being opaque. What does not fit is passed over with no error.
+A block on its own is drawn where it stands.
+---
+anti-alias
+Whether edges are smooth. On at the start.
+> anti-alias off
+
+arc
+Part of an ellipse: its centre, its two radii, the angle it begins at and how far it turns, 90 if left out. closed joins the ends to the centre, as a slice of a pie.
+> arc 50x50 40x40 0 90 closed
+
+arrow
+Heads on the ends of the lines after it: a pair of 0 or 1 for the start and the end, and a colour, the pen's if left out. 0x0 turns them off.
+> arrow 0x1 255.0.0
+
+box
+A rectangle from corner to corner, the whole gob if left out. The number rounds the corners.
+> box 10x10 90x40 5
+
+circle
+A circle: its centre and its radius. A second number makes an ellipse, as the radius down.
+> circle 50x50 20
+
+clip
+Draws only between two corners from here on. With none, in the whole gob again.
+> clip 10x10 90x90
+
+curve
+A Bezier curve through three or four places: its start, one or two control points, its end.
+> curve 10x50 30x10 70x90 90x50
+
+effect
+Not painted: showing a gob that uses it is refused with the error feature-na.
+> effect 0x0 50x50 [blur]
+
+ellipse
+An ellipse in a box: the box's top left and its size, the whole gob if left out.
+> ellipse 10x10 80x40
+
+fill-pen
+The colour shapes are filled with, or off, as at the start. It ends a grad-pen.
+> fill-pen 255.200.0
+
+fill-rule
+What counts as inside where a path crosses itself: non-zero, as at the start, or even-odd.
+> fill-rule even-odd
+
+gamma
+Lightens colours above 1 and darkens them below. 1 at the start.
+> gamma 1.5
+
+grad-pen
+Fills shapes with a gradient: its kind, linear, radial, conic, diamond, diagonal or cubic; the place it is measured from; where it begins and ends, in pixels from there; its angle; and a block of two colours or more. normal, repeat and reflect, and a scale, are read and not used.
+> grad-pen linear 0x0 0 100 90 [255.255.255 0.0.128]
+
+image
+An image, at a place in its own size, or stretched from corner to corner. Three or four places pull its corners to them, clockwise from the top left. A tuple is a colour to leave out. border is read and not used.
+> image (make image! 10x10) 10x10 90x90
+
+image-filter
+How an image is stretched: nearest, bilinear, as at the start, bicubic or gaussian. resample and the number are read and not used.
+> image-filter nearest
+
+invert-matrix
+Turns the transform round, so that it undoes what it did.
+> invert-matrix
+
+line
+A line through two places or more.
+> line 10x10 50x90 90x10
+
+line-cap
+How lines end: butt, as at the start, square or rounded.
+> line-cap rounded
+
+line-join
+How lines meet at a corner: miter, as at the start, miter-bevel, round or bevel.
+> line-join round
+
+line-pattern
+Dashed lines: the length of a dash and of a gap, and of more in turn, with a colour for the gaps. off makes them whole again.
+> line-pattern 10 5 200.200.200
+
+line-width
+How wide lines are, in pixels. 1 at the start. fixed is read and not used.
+> line-width 3
+
+matrix
+Adds a transform of six numbers, in the order of SVG's matrix.
+> matrix [1 0 0 1 20 20]
+
+pen
+The colour of lines and text, black at the start, or off to draw none.
+> pen 0.0.128
+
+polygon
+A closed shape through its corners.
+> polygon 50x10 90x90 10x90
+
+push
+Draws a block, then puts every setting, the transform and the clip back as they were.
+> push [translate 50x50 rotate 45 box -10x-10 10x10]
+
+reset-matrix
+Takes every transform away.
+> reset-matrix
+
+rotate
+Turns what comes after it, by degrees, round 0x0. To turn round another place, translate there first.
+> rotate 45
+
+scale
+Makes what comes after it larger or smaller: across and down, or one number for both.
+> scale 2.0 1.5
+
+shape
+A path drawn by hand, as one outline that is filled as a whole. Its commands are the dialect shape's.
+> shape [move 10x10 line 90x10 line 50x90 close]
+
+skew
+Leans what comes after it to one side, by degrees.
+> skew 20
+
+spline
+A smooth curve that goes through every place. closed joins its ends. The whole number is read and not used.
+> spline 10x50 40x10 70x90 closed
+
+text
+Writes the block of the dialect text at a place, in a box of a size, in the pen's colour. vectorial has its letters turned and scaled by the transform too; without it only the place is.
+> text vectorial 10x10 180x40 [bold "Hello"]
+
+transform
+All in one: an angle, the place to turn round, the scale across and down, and how far to move.
+> transform 45 50x50 1.0 1.0 0x0
+
+translate
+Moves what comes after it by a pair.
+> translate 20x20
+
+triangle
+A triangle of three corners. Three colours, one for each corner, shade it from one to the next. The number is read and not used.
+> triangle 50x10 90x90 10x90 255.0.0 0.255.0 0.0.255

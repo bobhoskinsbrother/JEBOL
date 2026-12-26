@@ -1,0 +1,1 @@
+What Rebol 2 did to an image, such as blur and tint. No Rebol 3 paints it, and JEBOL does not either: a gob with an effect shows nothing, and DRAW's effect is refused with the error feature-na. Its words are here because the language still reads them. To change an image, work on its pixels, or import blend2d, the extension that draws into images.

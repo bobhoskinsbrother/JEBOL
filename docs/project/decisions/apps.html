@@ -459,6 +459,12 @@ and one sentence for each that differs on purpose. It says that a function takes
 in both, and does not say that it gives the same answer every time, which nobody has
 measured.</p>
 
+<p><strong><code>dialect</code> joins what the language says with what a person wrote.</strong> The
+types each command takes are read from <code>system/dialects</code> in the running
+interpreter, so they cannot be out of date. What a command does, and an example, are
+written by hand in the jar. Tests fail if a command has no description, and if DELECT does
+not read an example whole.</p>
+
 <p><strong>Each app has switches for what an LLM may do.</strong> The owner, 2026-12-25: "there needs
 to be an ai section to the app to turn these features on and off for a project". They are
 in <code>.jebol/ai.json</code> in the app's folder, set in the window or with <code>ai --on</code>,
