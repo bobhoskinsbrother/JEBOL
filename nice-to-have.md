@@ -288,6 +288,36 @@ effect block. Until it lands, DRAW's `effect` refuses, as decision 72 says.
 step 1, DRAW's `effect` and an effect gob both paint, and the renderer
 comparison covers an effect.
 
+### 36. Try JEBOL on a page of the guide
+
+A page with an editor on the left and the result on the right: what the script
+prints, and any window it opens. It starts with a few examples to choose from. The
+owner, 2026-12-26: not yet, and on the site there is, not on another.
+
+**Agreed or proposed:**
+
+- **It runs in the reader's browser,** on the WebAssembly build, and no server runs a
+  script. It is downloaded only when Run is pressed: about 4.4 MB.
+- **It runs in a frame with `sandbox="allow-scripts"`,** which the browser treats as a
+  stranger to the rest of the site: no access to the guide's pages or what they
+  store, and no camera, location, clipboard or notifications. Files last until the
+  page is closed.
+- **Stop ends the worker,** so a script that never finishes cannot hold the page.
+- **No links that carry a script** at first. If there are any later, they fill the
+  editor and wait for Run.
+- **The build is a copy under `docs/`,** renewed at a release and not at every change,
+  since GitHub serves that folder and the build is 14 MB before it is compressed.
+- **The guide a distribution carries** is opened as files, where this cannot run, so it
+  links to the page on the site.
+
+**First, a trial here:** start JEBOL inside such a frame. A frame like that may not
+start a worker from an address, so the page probably has to start it another way.
+The rest depends on this, and it has not been tried.
+
+**Done when** the page runs an example that prints and one that opens a window, in
+Chrome and Firefox, Stop ends a script that loops, and a test shows that a script
+cannot read what the guide has stored.
+
 ### 20. An architecture review in CI
 
 The owner, 2026-11-24: further stages that review a change's design and can
