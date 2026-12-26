@@ -17,7 +17,57 @@ to have, and that is not started unless the owner asks for it, is in
 Ordered by importance. The owner, 2026-12-22: these get the port ready to be
 used in earnest, so that use finds what is wrong with it.
 
-The next new one is number 37.
+The next new one is number 38.
+
+### 37. The dev tools follow the life of an app
+
+The owner, 2026-12-26, after using the app on an Intel Mac: the window is confusing and
+not thought through, and JEBOL is not released until it is put right. It shows every
+control at once, 39 of them with no app open, when only New and Open lead anywhere.
+
+**It is used from another machine.** The owner works over SSH, on a machine whose screen
+is not seen. The window already runs there with no screen and shows in a browser, with
+`--screen=web`: the app's files, runs and packages are all that machine's, and the browser
+only shows the picture.
+
+**The window.** A line at the top never moves: the app, how it is doing, where to run it,
+Run and Stop. Below it are tabs, and only Start until an app is open.
+
+| Tab | What is there |
+| --- | --- |
+| Start | the apps opened before, Open, and New as a short form in the tab. Once made: "Build it with AI" or "Write it yourself" |
+| Build with AI | one switch; numbered steps to connect Claude Code, or settings to copy for another LLM; a first request to copy; what the LLM does as it does it. What it may do is folded away |
+| Code & debug | files, code with its syntax coloured, and output. Steps, calls and values show only while the app is stopped. A stop's condition is asked for at its line |
+| Test | run, on each save, the results; one that failed leads to its line |
+| Package | the systems, what is still missing from `app.reb`, then the files made |
+
+- **It moves for the user.** When the app stops at a line, Code & debug is shown, whoever
+  stopped it.
+- **Few buttons.** One real button a tab. Apps, files and tests are rows; where to run is a
+  drop-down; the LLM is a switch; stops are dots beside the line numbers; steps are icons
+  and F-keys.
+- **Device and port** show only when where it runs needs them. An empty list says what
+  will be in it.
+- **It shows code and does not edit it.** Open in my editor opens the file there. From a
+  browser its path is copied instead.
+- **Tabs are a style of JEBOL's own GUI,** so that every app has them.
+
+The order:
+
+1. **From a terminal.** `open` in `jebol-devtools.jar` opens the window, which that jar
+   then carries. With no screen, `open` and `run` serve a page and print the `ssh` line to
+   paste on the other machine. The page's port can be chosen. It is served to its own
+   machine only, and its address has a key without which it answers nothing: whoever opens
+   it can run code there, and so could a web site open in the same browser.
+2. The tabs, with Start and Build with AI, and a folder picker of the window's own, as a
+   browser's would show the wrong machine's folders.
+3. Code & debug.
+4. Test and Package.
+5. **Used by hand, as a person would,** on Linux, Windows, an ARM Mac and the owner's Intel
+   one, and in a browser over SSH: cancelling, pressing twice, choosing the wrong folder,
+   closing half way. Each fault is mended with a test that does what the person did.
+
+This goal is done when a whole pass of step 5 finds nothing and the owner agrees.
 
 ### 35. Three tests of the page that failed once each
 
@@ -57,8 +107,8 @@ This goal is done when run 173 is explained and fixed, or the owner closes it.
 dev tools both as a jar and as an app to download, for a Mac with an Intel processor,
 a Mac with an ARM one, Ubuntu and Windows.
 
-The order: the dev tools tried from their zip; the dev tools' jar and
-apps on GitHub; the libraries on Maven Central; then Getting started.
+The order: goal 37, which the owner put before any release, 2026-12-26; the dev tools'
+jar and apps on GitHub; the libraries on Maven Central; then Getting started.
 
 The owner, 2026-12-25: decide which public repository JEBOL is published to, and be
 clear on the path there. What the table says of where each goes is recommended.
