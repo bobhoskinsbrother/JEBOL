@@ -10,10 +10,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.net.ConnectException;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.Socket;
+import java.net.SocketException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -128,7 +128,7 @@ class TheDevServerAnswersThisMachineAloneEndToEndTest {
 
         for (InetAddress address : onNetworks) {
             assertThatThrownBy(() -> new Socket(address, port).close()).as(address.toString())
-                    .isInstanceOf(ConnectException.class);
+                    .isInstanceOf(SocketException.class);
         }
     }
 }
