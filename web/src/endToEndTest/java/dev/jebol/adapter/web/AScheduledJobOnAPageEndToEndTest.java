@@ -166,7 +166,10 @@ class AScheduledJobOnAPageEndToEndTest {
             });
             operator.waitUntilOutputContains("scheduled");
             operator.firesThePeriodicSync(operator.readThePeriodicSyncTags().getFirst());
-            assertThat(begun.await(60, TimeUnit.SECONDS)).as("the job began in the page").isTrue();
+            assertThat(begun.await(60, TimeUnit.SECONDS))
+                    .as(() -> "the job began in the page, which shows " + operator.readOutput() + "; "
+                            + operator.describeServiceWorker())
+                    .isTrue();
 
             operator.leavesTheOrigin();
 
