@@ -1,7 +1,8 @@
 What a gob draws: make gob! [size: 200x100 draw: [pen red box 10x10 90x40]]. In a layout, the style drawing takes such a block. to image! of a gob paints it into an image.
 Commands run in order. Settings, such as pen, hold until they are set again. Shapes are painted with the settings as they stand, each over the ones before it. Places are measured from the gob's top left, across x down, in pixels, and what is outside the gob is not drawn. Angles are degrees, clockwise, from the right.
 A command's values are matched by type, so they may come in any order. Two of one type go in the order they are written. Any of them may be left out, and * means as many as you like.
-A word that is not listed here stands for the value it holds. A paren or a path is not evaluated: use compose/deep to put one's value in. A colour is a tuple, and its fourth number is how opaque it is, 255 being opaque. What does not fit is passed over with no error.
+Drawing stops at the first thing that does not fit, such as a misspelt command or one place too many. There is no error: what comes before it is painted and the rest is missing.
+A word that is not listed here stands for the value it holds. A paren or a path is not evaluated, so drawing stops there: use compose/deep to put one's value in. A colour is a tuple, and its fourth number is how opaque it is, 255 being opaque.
 A block on its own is drawn where it stands.
 ---
 anti-alias

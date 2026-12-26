@@ -1,6 +1,6 @@
 Text in more than one style: make gob! [size: 200x40 text: [bold "Hello" bold off " world"]]. DRAW's text command takes the same block.
 A string is written in the style set before it. A tuple alone sets the colour, and a whole number the size, 12 at the start. Settings hold until they are set again.
-A word that is not listed here stands for the value it holds. A paren or a path is not evaluated: use compose/deep to put one's value in.
+A word that is not listed here stands for the value it holds. A paren or a path is not evaluated: use compose/deep to put one's value in. What does not fit is passed over, with no error.
 ---
 anti-alias
 Read and not used: text is always smooth.

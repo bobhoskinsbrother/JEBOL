@@ -253,10 +253,10 @@ class AGobsTextIsLaidOutByItsParaFromTheSourceTest {
         }
 
         private Optional<TextShadow> findTheShadowOfAFontWith(String shadow) {
-            return findTheShadowIn("""
+            return findTheShadowIn(String.format("""
                     font (make object! [shadow: (%s)])
                     "label"
-                    """.formatted(shadow));
+                    """, shadow));
         }
     }
 

@@ -163,12 +163,12 @@ class TheThreeTextCommandsFromTheSourceTest {
         })
         @DisplayName("answers the string beside the word newline, never the word")
         void answersTheStringBesideNewline(String point, int place, int character) {
-            assertThat(answerTo("""
+            assertThat(answerTo(String.format("""
                     g: make gob! [size: 200x100]
                     g/text: ["abc" newline "de"]
                     found: offset-to-caret g %s
-                    reduce [index? found  index? first found]""".formatted(point)))
-                    .isEqualTo("[%d %d]".formatted(place, character));
+                    reduce [index? found  index? first found]""", point)))
+                    .isEqualTo(String.format("[%d %d]", place, character));
         }
 
         @Test
