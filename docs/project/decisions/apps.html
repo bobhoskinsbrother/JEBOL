@@ -452,6 +452,13 @@ that the LLM started.</p>
 there is one way to do each. Neither offers <code>--release</code>: that signs with the
 person's own keys, and what is published is theirs to decide.</p>
 
+<p><strong><code>word</code> says how a function compares with Rebol's.</strong> What an LLM knows of
+the language is mostly Rebol's, so it has to be told where that does not hold. The jar
+carries the list of a real Rebol's functions, written by <code>scripts/runtime-parity.py</code>,
+and one sentence for each that differs on purpose. It says that a function takes the same
+in both, and does not say that it gives the same answer every time, which nobody has
+measured.</p>
+
 <p><strong>Each app has switches for what an LLM may do.</strong> The owner, 2026-12-25: "there needs
 to be an ai section to the app to turn these features on and off for a project". They are
 in <code>.jebol/ai.json</code> in the app's folder, set in the window or with <code>ai --on</code>,

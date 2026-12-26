@@ -270,8 +270,26 @@ class AnLlmChangesAnAppThatIsRunningEndToEndTest {
 
         assertThat(llm.use("word", given("name", "append")))
                 .contains("APPEND series value", "ARGUMENTS", "REFINEMENTS", "/part").doesNotContain("\u001b");
-        assertThat(llm.use("word", given("name", "no-such-word"))).contains("no-such-word");
+        assertThat(llm.use("word", given("name", "no-such-word"))).contains("no-such-word")
+                .doesNotContain("Rebol 3.22.5", "elsewhere");
         assertThat(llm.failureOf("word", given("name", "quit append"))).contains("one word");
+        assertThat(llm.failureOf("word", given("name", "12"))).contains("one word");
+    }
+
+    @Test
+    @DisplayName("a function of the language says how it compares with Rebol's, and one that code put in its place does not")
+    void comparesAWordWithRebols() {
+        llm.shakeHands(NEWEST_WITH_HANDSHAKE);
+
+        assertThat(llm.use("word", given("name", "append"))).contains("Rebol 3.22.5 has it too", "takes the same")
+                .doesNotContain("== language");
+        assertThat(llm.use("word", given("name", "<>"))).contains("Rebol 3.22.5 has it too");
+        assertThat(llm.use("word", given("name", "random"))).contains("on purpose", "secure randomness");
+        assertThat(llm.use("word", given("name", "size-class?"))).contains("Rebol 3.22.5 does not have it");
+
+        llm.use("evaluate", given("code", "append: func [{Adds one} number] [number + 1]"));
+        assertThat(llm.use("word", given("name", "append"))).contains("APPEND number")
+                .doesNotContain("Rebol 3.22.5");
     }
 
     @Test

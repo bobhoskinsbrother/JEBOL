@@ -9,6 +9,8 @@ from timing import CLASSES, OPTIONAL_PARTS, java
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRATCH = os.path.join(REPO, "build", "runtime-parity")
+REBOLS_FUNCTIONS = os.path.join(REPO, "tools", "devtools", "src", "main", "resources",
+                                "org", "jebol", "devtools", "llm", "rebols-functions.txt")
 
 ASKING = r"""
 ask: func [w [word!] /local v t s p] [
@@ -109,6 +111,12 @@ def main():
     if absent:
         print("\n--- absent (%d)" % len(absent))
         print("  " + ", ".join(absent[:show]))
+
+    if "--write" in sys.argv:
+        differing = {name for name, _, _ in kinds + words + specs} | set(absent)
+        with open(REBOLS_FUNCTIONS, "w") as writing:
+            writing.writelines(name + (" differs" if name in differing else "") + "\n" for name in names)
+        print("\nwritten: " + os.path.relpath(REBOLS_FUNCTIONS, REPO))
 
 
 main()

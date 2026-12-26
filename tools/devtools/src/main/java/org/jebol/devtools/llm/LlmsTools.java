@@ -43,7 +43,12 @@ public final class LlmsTools implements AutoCloseable {
             + "linux, web. ";
     private static final int USUAL_WAIT_FOR_PACKAGES = 600;
     private static final Pattern COMMAS = Pattern.compile(",");
-    private static final Pattern ONE_WORD = Pattern.compile("[^\\s\\[\\](){}\"/;%#@:,]+");
+    private static final Pattern ONE_WORD = Pattern.compile("(?!'|[+\\-.]?\\d)[^\\s\\[\\](){}\"/;%#@:,]+");
+    private static final String HELP_AND_ORIGIN = """
+            help %1$s
+            either all [value? '%1$s any-function? get '%1$s same? get '%1$s select lib '%1$s] ['language] ['elsewhere]
+            """;
+    private static final String OF_THE_LANGUAGE = "== language\nword!";
     private static final Pattern COLOUR = Pattern.compile("\u001b\\[[0-9;]*m");
     private static final int USUAL_WAIT = 3;
     private static final int USUAL_WAIT_FOR_CODE = 10;
@@ -58,6 +63,7 @@ public final class LlmsTools implements AutoCloseable {
     private final Path here;
     private final List<String> ourselves;
     private final String java;
+    private final AgainstRebol againstRebol = new AgainstRebol();
     private final List<AskedBreakpoint> breakpoints = new ArrayList<>();
     private Optional<AppInUse> inUse = Optional.empty();
     private Optional<AskingSession> session = Optional.empty();
@@ -212,7 +218,8 @@ public final class LlmsTools implements AutoCloseable {
                                 + USUAL_WAIT_FOR_PACKAGES + " if left out").orLeftOut())
                         .doing(this::packageApp),
                 Tool.named("word", "Describe a word", """
-                        What a word of the language is: its kind, the values and refinements it takes, and its help.""")
+                        What a word of the language is: its kind, the values and refinements it takes, its help, and \
+                        for a function of the language whether Rebol 3 has it and how it differs there.""")
                         .taking(Argument.text("name", "The word, such as append")).onlyReading()
                         .doing(this::describeWord));
     }
@@ -424,8 +431,12 @@ public final class LlmsTools implements AutoCloseable {
         if (!ONE_WORD.matcher(name).matches()) {
             throw new ToolFailed("name is one word, such as append");
         }
-        String help = evaluate(Message.empty().with("code", "help " + name));
-        return COLOUR.matcher(help).replaceAll("").replace("It gives no value.", "").strip();
+        String said = COLOUR.matcher(evaluate(Message.empty().with("code", HELP_AND_ORIGIN.formatted(name))))
+                .replaceAll("").strip();
+        return said.endsWith(OF_THE_LANGUAGE)
+                ? said.substring(0, said.length() - OF_THE_LANGUAGE.length()).strip()
+                        + "\n\n" + againstRebol.describeFunction(name)
+                : said.substring(0, said.lastIndexOf("== ")).strip();
     }
 
     @Override

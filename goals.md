@@ -131,9 +131,8 @@ the guide.
    describes and `docs/debugging/llm.html` explains.
 5. **Making and packaging.** Built: `new_app` and `package_app`, which decision 108
    describes, with a switch of their own.
-6. **Whether a word is reliable here,** meaning it answers as the C does, added to
-   `word`. It comes from the declaration parity and the runtime parity's
-   deliberate differences.
+6. **Whether a word is as Rebol's.** Built: `word` says whether a real Rebol has the
+   function, and how JEBOL's differs. Decision 108 describes it.
 7. **Every dialect's schema, generated from a booted interpreter.**
    `system/dialects` holds draw, effect and text, and each is written out with a
    checked-in file of descriptions beside it. Written for an LLM to read: the

@@ -1,0 +1,20 @@
+access-os: ending a process with /set 'pid is checked by SECURE, which Rebol does not check.
+binary: reading past the end is an out-of-range error, where Rebol gives what the memory there held.
+call: on Windows each string of a block is one argument, where Rebol joins them with spaces. An app on a page or on Android cannot start programs.
+decompress: a size the data states is not believed, and /size stops one byte past the size asked for.
+delete: SECURE checks it, which Rebol does not, so by default a script deletes nothing outside its own folder.
+do-thru: the cache is in the data folder, where Rebol prefers TEMP.
+echo: SECURE checks it, which Rebol does not.
+get-cookies: a cookie's Secure, Path and Domain are obeyed.
+gui-metric: /set acts on a window for 'minimize, 'maximize, 'restore and 'activate, where Rebol raises command-fail.
+import: a module the build carries is read from the build each time, where Rebol saves a copy at the first import and runs that.
+list-env: SECURE checks it, which Rebol does not.
+load-extension: a file of native code is never loaded.
+random: /secure draws from the system's secure randomness, and /seed has no effect on it. Without /secure the numbers are Rebol's.
+rename: SECURE checks both names, which Rebol does not.
+request-color: JEBOL's own on every system, where Rebol on a Mac runs osascript.
+request-dir: JEBOL's own on every system, where Rebol on a Mac runs osascript.
+request-file: JEBOL's own on every system, where Rebol on a Mac runs osascript.
+secure: [secure throw] stops every later change, which it does not in Rebol. More is checked, and a link is judged by where it leads.
+serve-http: listens on this machine alone unless listen in its spec says otherwise, and limits what a client may send.
+set-cookies: a cookie's Secure, Path and Domain are obeyed.
