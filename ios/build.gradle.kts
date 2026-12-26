@@ -246,7 +246,7 @@ val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
     group = "verification"
     description = "Test the Swift bridge and drive the unsigned app in a temporary iOS simulator, " +
             "or only the app the dev tools packaged, named with -PpackagedApp=its.app"
-    dependsOn(compileSimulator, "writeParityScenes")
+    dependsOn(compileSimulator, "writeParityScenes", theCoreBuild.task(":web:buildWasmGC"))
     inputs.dir("app")
     inputs.dir("runtime")
     inputs.dir("../examples/r3-gui")
