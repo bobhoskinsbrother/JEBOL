@@ -22,8 +22,9 @@ The next new one is number 36.
 ### 35. Two tests of the page that failed once each
 
 Neither is explained. Both waited for JEBOL to start in Chrome, and both got silence
-and no error. The owner is looking at them too, and the rename in goal 34 is not
-pushed until the owner says so.
+and no error. Run 175 is the first with the better messages. The owner, 2026-12-26,
+looks at them if that run fails, and the rename in goal 34 is then not pushed until
+the owner says so. If it passes, the rename need not wait for this goal.
 
 | | Run 173, Windows | Run 174, the Mac |
 | --- | --- | --- |
@@ -47,8 +48,17 @@ This goal is done when a failure has been explained and fixed, or the owner clos
 
 ### 34. Publishing JEBOL
 
+**What this goal is for.** The owner, 2026-12-26: publish the jars, and give out the
+dev tools both as a jar and as an app to download, for a Mac with an Intel processor,
+a Mac with an ARM one, Ubuntu and Windows. The rename to `dev.jebol` comes first
+because nothing can be published under `org.jebol`. It is a step towards this and not
+the end of it.
+
+The order: the rename; the dev tools tried from their zip; the dev tools' jar and
+apps on GitHub; the libraries on Maven Central; then Getting started.
+
 The owner, 2026-12-25: decide which public repository JEBOL is published to, and be
-clear on the path there. What follows is recommended and not yet agreed.
+clear on the path there. What the table says of where each goes is recommended.
 
 | What | Where |
 | --- | --- |
@@ -117,8 +127,20 @@ downloaded from GitHub before it goes to any system's store.
   cut-down Java that shows the window, and running, debugging and packaging an app
   need a JDK beside it. The carried Java gets only what those use, and the window,
   the packaging and the LLM's server all run on it.
-- **An installer for each system,** built by CI on that system: a `.deb`, a
-  `.dmg` and an `.msi`, put on a GitHub release from a green commit.
+- **Five downloads,** put on a GitHub release from a green commit:
+
+  | Download | For | Built on |
+  | --- | --- | --- |
+  | `jebol-devtools.jar` | anyone with a JDK 25, on any system | any |
+  | `.deb` | Ubuntu, x64 | CI's Linux |
+  | Windows installer | Windows, x64 | CI's Windows |
+  | `.dmg`, ARM | a Mac with an M processor | CI's Mac |
+  | `.dmg`, Intel | a Mac with an Intel processor | not settled |
+
+- **The Intel Mac's is not settled.** `jpackage` builds for the system and processor
+  of the Java it runs on, and CI's Mac is ARM. To try first: an x64 JDK on that Mac
+  under Rosetta, building and starting the app there. Rosetta is not an Intel Mac, so
+  say on the download page what it was tried on.
 - **Tried where nothing is installed.** On each system, with no Java on it: install,
   make an app, run it, change it while it is open, debug it, and package it.
 - **What packaging asks of the system.** An `.msi` is made with the WiX toolset,
