@@ -7,8 +7,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
-import java.util.HashSet;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -55,18 +53,26 @@ class JebolIconFromTheSourceTest {
         assertThat(readTheColourAt(icon.drawAt(256), 128, 40).getAlpha()).isEqualTo(255);
     }
 
-    @Test
-    @DisplayName("it carries a mark, not a plain tile: its middle holds more than one colour")
-    void carriesAMark() {
-        BufferedImage drawn = icon.drawAt(256);
-        Set<Integer> seen = new HashSet<>();
-        for (int down = 64; down < 192; down++) {
-            for (int across = 64; across < 192; across++) {
-                seen.add(drawn.getRGB(across, down));
-            }
-        }
+    @ParameterizedTest(name = "drawn at {0}")
+    @ValueSource(ints = {32, 256, 512})
+    @DisplayName("it is the O of the logo: a white dot in a white ring, on black, the same in every direction")
+    void isTheLogosO(int size) {
+        BufferedImage drawn = icon.drawAt(size);
+        int middle = size / 2;
+        int gap = (int) (size * 0.2);
+        int ring = (int) (size * 0.29);
+        int tile = (int) (size * 0.38);
 
-        assertThat(seen.size()).isGreaterThan(2);
+        assertThat(readTheColourAt(drawn, middle, middle)).isEqualTo(Color.WHITE);
+        for (int[] direction : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            assertThat(readTheColourFrom(drawn, middle, direction, gap)).isEqualTo(Color.BLACK);
+            assertThat(readTheColourFrom(drawn, middle, direction, ring)).isEqualTo(Color.WHITE);
+            assertThat(readTheColourFrom(drawn, middle, direction, tile)).isEqualTo(Color.BLACK);
+        }
+    }
+
+    private Color readTheColourFrom(BufferedImage drawn, int middle, int[] direction, int distance) {
+        return readTheColourAt(drawn, middle + direction[0] * distance, middle + direction[1] * distance);
     }
 
     @Test

@@ -68,6 +68,10 @@ a { color: var(--primary); }
   text-decoration: none;
 }
 
+.drawer .home { padding: 1rem; }
+.home img { display: block; width: auto; height: 2rem; }
+.logo { display: block; width: 100%; max-width: 24rem; height: auto; }
+
 .drawer ul ul a { padding: .375rem 1rem .375rem 2rem; font-weight: 400; }
 .drawer a[aria-current=page] { background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 700; }
 

@@ -26,7 +26,8 @@ class TheDocumentsAreHtmlInOrderTest {
     private static final Path DOCS = Paths.get("docs");
     private static final Path DOMAIN = DOCS.resolve("CNAME");
     private static final String PUBLISHED = "https://jebol.dev/";
-    private static final Pattern REFERENCE = Pattern.compile("(?:href|src)=\"([^\"#]*)(?:#([^\"]+))?\"");
+    private static final Pattern REFERENCE = Pattern.compile("(?:href|src|srcset)=\"([^\"#]*)(?:#([^\"]+))?\"");
+    private static final Pattern PICTURE = Pattern.compile("(assets/[a-z-]+\\.svg)");
     private static final Pattern PAGE_IN_MENU = Pattern.compile("'([a-z][a-z0-9/-]*\\.html)(?:#([a-z0-9-]+))?'");
     private static final Pattern PAGE_NAMED = Pattern.compile(
             "(?:" + Pattern.quote(PUBLISHED) + "|(?<![\\w/])docs/)([a-z0-9/-]+\\.html)");
@@ -60,6 +61,20 @@ class TheDocumentsAreHtmlInOrderTest {
             }
         }
         assertThat(broken).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"README.md", "docs/index.html", "docs/assets/pages.js"})
+    @DisplayName("the logo is shown in a light and a dark form, and both files are there")
+    void logoIsShownForEachTheme(String file) throws IOException {
+        List<String> shown = new ArrayList<>();
+        Matcher pictures = PICTURE.matcher(read(Paths.get(file)));
+        while (pictures.find()) {
+            shown.add(pictures.group(1));
+        }
+
+        assertThat(shown).contains("assets/logo-light.svg", "assets/logo-dark.svg")
+                .allMatch(picture -> Files.isRegularFile(DOCS.resolve(picture)));
     }
 
     @Test

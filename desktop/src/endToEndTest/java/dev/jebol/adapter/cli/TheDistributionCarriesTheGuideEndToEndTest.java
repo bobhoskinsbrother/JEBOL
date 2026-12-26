@@ -31,6 +31,9 @@ class TheDistributionCarriesTheGuideEndToEndTest {
         assertThat(installed.resolve("docs/assets/material.css")).isRegularFile();
         assertThat(installed.resolve("docs/assets/pages.css")).isRegularFile();
         assertThat(installed.resolve("docs/assets/pages.js")).isRegularFile();
+        assertThat(installed.resolve("docs/assets/logo-light.svg")).isRegularFile();
+        assertThat(installed.resolve("docs/assets/logo-dark.svg")).isRegularFile();
+        assertThat(installed.resolve("docs/assets/icon.svg")).isRegularFile();
         assertThat(installed.resolve("docs/extensions/sqlite.html")).isRegularFile();
         assertThat(installed.resolve("docs/extensions/postgres.html")).isRegularFile();
     }
