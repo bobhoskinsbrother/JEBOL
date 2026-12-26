@@ -101,12 +101,15 @@ downloaded from GitHub before it goes to any system's store.
   cut-down Java that shows the window, and running, debugging and packaging an app
   need a JDK beside it. The carried Java gets only what those use, and the window,
   the packaging and the LLM's server all run on it.
-- **Five downloads,** put on a GitHub release from a green commit. They are the app
-  itself, as the dev tools package it today, and not installers:
+- **`ci release` makes a release,** and only when it is asked for: the owner,
+  2026-12-26. It releases what is on GitHub's main, under the number
+  `JEBOL_RELEASE` gives, having built and tried it. It makes the jar alone so far.
+- **Five downloads.** They are the app itself, as the dev tools package it today,
+  and not installers:
 
   | Download | For | Built on |
   | --- | --- | --- |
-  | `jebol-devtools.jar` | anyone with a JDK 25, on any system | any |
+  | `jebol-devtools.jar` | anyone with a JDK 25, on any system | CI's Mac, as no other makes its iOS part |
   | `.deb` | Ubuntu, x64 | CI's Linux |
   | the app's folder, zipped | Windows, x64 | CI's Windows |
   | the `.app`, ARM, zipped | a Mac with an M processor | CI's Mac |
@@ -133,10 +136,10 @@ The path to the rest:
 2. The build: for each jar its sources, documentation, POM, checksums and
    signature, and a project outside this one that takes JEBOL from a local
    repository made so.
-3. CI: a tag on a commit that is green makes the jars, signs them and uploads them
-   to Central to be checked and not yet published; the outside project is built
-   against them; the owner publishes. GitHub Releases and the Plugin Portal follow
-   from the same tag. The keys live with CI's other secrets.
+3. CI: `ci release` also makes the jars, signs them and uploads them to Central to be
+   checked and not yet published, builds the outside project against them, and then
+   publishes them there and on the Plugin Portal. The keys live with CI's other
+   secrets.
 4. **Getting started says how to get JEBOL, not how to build it.** The owner,
    2026-12-26. The guide's front page opens with the dev tools to download, for
    writing an app, and the libraries on Maven Central, with the lines to paste for
