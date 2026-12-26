@@ -6,6 +6,7 @@ import org.gradle.api.provider.Provider
 import javax.inject.Inject
 
 const val JEBOL_VERSION = "3.22.5"
+const val JEBOL_RELEASE = "$JEBOL_VERSION.1"
 
 fun jebol(name: String) = "dev.jebol:$name:$JEBOL_VERSION"
 

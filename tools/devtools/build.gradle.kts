@@ -1,3 +1,6 @@
+import java.security.MessageDigest
+import java.util.HexFormat
+
 plugins {
     id("tools-java")
     id("tools-suites")
@@ -250,8 +253,33 @@ val devtoolsJar = tasks.register<Jar>("devtoolsJar") {
     manifest {
         attributes(
             "Main-Class" to "dev.jebol.devtools.DevtoolsLauncher",
-            "Implementation-Version" to project.version,
+            "Implementation-Version" to JEBOL_RELEASE,
+            "Specification-Version" to JEBOL_VERSION,
         )
+    }
+}
+
+tasks.register<Sync>("releaseDevtoolsJar") {
+    group = "publishing"
+    description = "The dev tools' jar as it is given out, with every platform's runtime in it, and its checksum"
+    from(devtoolsJar) {
+        rename { "jebol-devtools.jar" }
+    }
+    into(tools.layout.buildDirectory.dir("release"))
+    val missing = buildList {
+        if (!hasAndroidRuntime) add("Android's, which needs the Android SDK")
+        if (!hasIosRuntime) add("iOS's, which needs a Mac with Xcode")
+    }
+    doFirst {
+        if (missing.isNotEmpty()) {
+            throw GradleException("a jar to give out carries every platform's runtime, and this one lacks ${missing.joinToString(" and ")}")
+        }
+    }
+    doLast {
+        val jar = destinationDir.resolve("jebol-devtools.jar")
+        val digest = MessageDigest.getInstance("SHA-256").digest(jar.readBytes())
+        destinationDir.resolve("jebol-devtools.jar.sha256")
+            .writeText("${HexFormat.of().formatHex(digest)}  ${jar.name}\n")
     }
 }
 

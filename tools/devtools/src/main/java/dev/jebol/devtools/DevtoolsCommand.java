@@ -36,13 +36,15 @@ public final class DevtoolsCommand {
                    java -jar jebol-devtools.jar ai [--on [--only run,debug,code,use,test,package] | --off] [folder]
                    java -jar jebol-devtools.jar mcp
                    java -jar jebol-devtools.jar manual [page]
-              new        write an app that runs, in a new or empty folder
+                   java -jar jebol-devtools.jar version
+              new       write an app that runs, in a new or empty folder
               run        run the app and start it again as its files are saved: in a window, unless told where
               test       run the app's tests, the scripts in its folder tests, in the app as it runs
               package    make what is given to other people, in the app's build/jebol
               ai         let an LLM work on the app, all of it or only what is named, or not; or say what is chosen
               mcp        be the tools of an LLM, whose program starts this
               manual     print the guide as text, or one page of it, such as language/dialects
+              version    say which release of JEBOL this is
               platforms  --linux --mac --windows --web --android --ios, and --desktop for the first three
                          new: those the app is for, or all of them
                          package: those to make, or each the app has a folder for that this machine can make
@@ -136,6 +138,8 @@ public final class DevtoolsCommand {
                 case "ai" -> chooseForLlm(words);
                 case "mcp" -> serveLlm();
                 case "manual" -> printManual(words);
+                case "version", "--version" -> out.println("JEBOL " + release() + ", a port of Rebol "
+                        + DevtoolsCommand.class.getPackage().getSpecificationVersion());
                 case "--help", "-h", "help" -> out.println(USAGE);
                 default -> throw new PackagingRefused(USAGE);
             }
@@ -294,13 +298,15 @@ public final class DevtoolsCommand {
     private void serveLlm() {
         PrintStream answers = System.out;
         System.setOut(System.err);
-        String version = Optional.ofNullable(DevtoolsCommand.class.getPackage().getImplementationVersion())
-                .orElse("unknown");
         try (LlmsTools tools = new LlmsTools(here, findJava(), startThisJar())) {
-            tools.serve(System.in, answers, version);
+            tools.serve(System.in, answers, release());
         } catch (IOException gone) {
             throw new PackagingRefused("the LLM's program has gone: " + gone.getMessage());
         }
+    }
+
+    private static String release() {
+        return Optional.ofNullable(DevtoolsCommand.class.getPackage().getImplementationVersion()).orElse("unknown");
     }
 
     private static String findJava() {
