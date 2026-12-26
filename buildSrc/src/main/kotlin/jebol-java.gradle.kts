@@ -18,5 +18,5 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror", "-proc:none"))
 }
 
-group = "org.jebol"
+group = "dev.jebol"
 version = "3.22.5"

@@ -26,9 +26,9 @@ R3 loads one. So the words behave the way an R3 extension's words behave.</p>
 <p>An extension has a name, a version, and one or more commands. A command is
 a word, a REBOL spec, and the Java that runs when a script calls the word.</p>
 
-<pre class="language-java">import org.jebol.adapter.host.JavaHost;
-import org.jebol.application.*;
-import org.jebol.domain.value.*;
+<pre class="language-java">import dev.jebol.adapter.host.JavaHost;
+import dev.jebol.application.*;
+import dev.jebol.domain.value.*;
 import java.util.List;
 
 Extension greeter = new Extension("greeter", "1.0.0", List.of(
@@ -631,8 +631,8 @@ build so <code>./gradlew allTests</code> runs its tests:</p>
 jebolExtension {
     name = "sqlite"
     version = "3.46.0.0"
-    jvmProvider = "org.jebol.extension.sqlite.SqliteOnTheJvm"
-    webProvider = "org.jebol.extension.sqlite.SqliteInTheBrowser"
+    jvmProvider = "dev.jebol.extension.sqlite.SqliteOnTheJvm"
+    webProvider = "dev.jebol.extension.sqlite.SqliteInTheBrowser"
     webAssets.from(fetchSqliteWasm, "src/web/jebol-sqlite.js")
 }
 
@@ -647,7 +647,7 @@ dependencies {
 the jvm setup's library jars and the web setup's assets;</li>
 <li>the jar's manifest <code>Class-Path</code>, from the same libraries, so the two cannot
 drift apart;</li>
-<li>for a web setup, <code>META-INF/services/org.jebol.application.WebExtensionProvider</code>
+<li>for a web setup, <code>META-INF/services/dev.jebol.application.WebExtensionProvider</code>
 and <code>META-INF/jebol/web-resources.txt</code>, the jar's resources for TeaVM.</li>
 </ul>
 <p><code>assembleExtension</code> puts <code>jebol-&lt;name&gt;.jar</code> and its libraries in
@@ -668,7 +668,7 @@ build the commands once.</p>
 <code>jebol-core</code> or <code>jebol-full</code>, because both name them in their manifest. Put any
 other extension's jar on the class path; <code>java -jar</code> ignores <code>-cp</code>:</p>
 
-<pre class="language-sh">java --enable-native-access=ALL-UNNAMED -cp jebol-full-3.22.5.jar:my-extension/my-extension.jar org.jebol.adapter.cli.JebolLauncher script.r3</pre>
+<pre class="language-sh">java --enable-native-access=ALL-UNNAMED -cp jebol-full-3.22.5.jar:my-extension/my-extension.jar dev.jebol.adapter.cli.JebolLauncher script.r3</pre>
 
 <p>A jar whose descriptor does not read, that has no jvm setup, or whose provider
 is not there is listed in <code>interpreter.extensions()</code> as <code>bad-extension</code>, and
@@ -745,9 +745,9 @@ good examples to copy from.</p>
 
 <p>This is the timers extension from the sections above, in one piece.</p>
 
-<pre class="language-java">import org.jebol.application.*;
-import org.jebol.domain.eval.Postbox;
-import org.jebol.domain.value.*;
+<pre class="language-java">import dev.jebol.application.*;
+import dev.jebol.domain.eval.Postbox;
+import dev.jebol.domain.value.*;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -864,11 +864,11 @@ script's side".</p>
 
 <h2 id="15-where-the-tests-are">15. Where the tests are</h2>
 
-<p>All of these are functional tests, in <code>src/functionalTest/java/org/jebol/application/</code>
+<p>All of these are functional tests, in <code>src/functionalTest/java/dev/jebol/application/</code>
 unless the table says otherwise. Each test's <code>@DisplayName</code> says what it
 checks, so a failure reads as a sentence. Run one class with, for example:</p>
 
-<pre>./gradlew functionalTests --tests 'org.jebol.application.ExtensionsFromTheSourceTest'</pre>
+<pre>./gradlew functionalTests --tests 'dev.jebol.application.ExtensionsFromTheSourceTest'</pre>
 
 <p><strong><code>CommandsThatReachTheNetworkFromTheSourceTest</code></strong>: <code>call.network</code>, <code>judge</code>,
 <code>call.waitUntil</code> and <code>call.wake</code> (section 3).</p>
@@ -977,7 +977,7 @@ extensions.</p>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>org.jebol.adapter.host.ExtensionDescriptorsFromTheSourceTest</code></td>
+<td><code>dev.jebol.adapter.host.ExtensionDescriptorsFromTheSourceTest</code></td>
 <td>a jar's jvm setup added from its descriptor; no jar; a jar with no jvm setup, a broken descriptor, a missing provider and a class that provides none, each <code>bad-extension</code></td>
 </tr>
 <tr>
@@ -1001,7 +1001,7 @@ extensions.</p>
 <td><code>load-extension</code> on a file and a binary, whatever is granted</td>
 </tr>
 <tr>
-<td><code>org.jebol.domain.eval.natives.WhatEachRemainingNativeDeclaresTest</code>, group <code>TheExtensionPoints</code></td>
+<td><code>dev.jebol.domain.eval.natives.WhatEachRemainingNativeDeclaresTest</code>, group <code>TheExtensionPoints</code></td>
 <td><code>load-extension</code>, <code>do-callback</code> and <code>do-commands</code> answering as r3 does, and checking their arguments first</td>
 </tr>
 <tr>

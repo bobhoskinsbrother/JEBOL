@@ -5,6 +5,6 @@ plugins {
 jebolExtension {
     name = "mathpresso"
     version = "0.1.0"
-    jvmProvider = "org.jebol.extension.mathpresso.MathPressoExtension"
-    webProvider = "org.jebol.extension.mathpresso.MathPressoExtension"
+    jvmProvider = "dev.jebol.extension.mathpresso.MathPressoExtension"
+    webProvider = "dev.jebol.extension.mathpresso.MathPressoExtension"
 }

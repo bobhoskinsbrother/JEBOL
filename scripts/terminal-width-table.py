@@ -4,7 +4,7 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(REPO, "rebol3-source", "src", "core", "s-unicode.c")
-TARGET = os.path.join(REPO, "src", "main", "java", "org", "jebol", "domain",
+TARGET = os.path.join(REPO, "src", "main", "java", "dev", "jebol", "domain",
                       "value", "TerminalWidth.java")
 
 TABLE = re.compile(
@@ -48,7 +48,7 @@ def main():
           % (TARGET, len(zero), len(wide)))
 
 
-TEMPLATE = '''package org.jebol.domain.value;
+TEMPLATE = '''package dev.jebol.domain.value;
 
 /**
  * How many columns a character takes on a terminal.

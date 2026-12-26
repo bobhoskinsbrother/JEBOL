@@ -30,7 +30,7 @@ dependencyResolutionManagement {
                     url = uri(settingsDir.resolve(jebolRepository))
                 }
             }
-            filter { includeGroup("org.jebol") }
+            filter { includeGroup("dev.jebol") }
         }
         mavenCentral()
     }

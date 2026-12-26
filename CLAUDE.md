@@ -67,7 +67,7 @@ finds `rebol3-source/src/tests/units/lexer-test.r3`. Run `ide_sync_files` if a
 search comes back empty for something that is certainly there.
 
 One thing to expect from it: JEBOL vendors copies of the mezz and the suite under
-`src/main/resources/org/jebol/mezz/` and `src/testFixtures/resources/rebol-suite/`, so a
+`src/main/resources/dev/jebol/mezz/` and `src/testFixtures/resources/rebol-suite/`, so a
 search often returns the same line twice, once from each. The `rebol3-source/` hit
 is the authority; the vendored one is what JEBOL currently runs, and where they
 differ that difference is itself worth knowing.
@@ -355,7 +355,7 @@ first, then boots two emulators with `android/emulator.sh`, a Pixel Tablet
 on API 35 (1280 by 800 dp) and a Pixel 7 phone on API 37 (412 by 915 dp,
 whose Chrome is new enough for the web build), and runs Android's three
 suites: `androidUnitTests` (Android's adapters alone, package
-`org.jebol.android.unit`) and `androidFunctionalTests` (an interpreter on
+`dev.jebol.android.unit`) and `androidFunctionalTests` (an interpreter on
 ART, Rebol's suite included), each split across the emulators in shards,
 then `androidEndToEndTests` (the installed app driven by UI Automator from
 `android/endtoend`), sharded the same way. It shuts them down and archives the results into

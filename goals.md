@@ -22,9 +22,7 @@ The next new one is number 36.
 ### 35. Two tests of the page that failed once each
 
 Neither is explained. Both waited for JEBOL to start in Chrome, and both got silence
-and no error. Run 175 is the first with the better messages. The owner, 2026-12-26,
-looks at them if that run fails, and the rename in goal 34 is then not pushed until
-the owner says so. If it passes, the rename need not wait for this goal.
+and no error. Run 175 was the first with the better messages, and it passed.
 
 | | Run 173, Windows | Run 174, the Mac |
 | --- | --- | --- |
@@ -50,11 +48,9 @@ This goal is done when a failure has been explained and fixed, or the owner clos
 
 **What this goal is for.** The owner, 2026-12-26: publish the jars, and give out the
 dev tools both as a jar and as an app to download, for a Mac with an Intel processor,
-a Mac with an ARM one, Ubuntu and Windows. The rename to `dev.jebol` comes first
-because nothing can be published under `org.jebol`. It is a step towards this and not
-the end of it.
+a Mac with an ARM one, Ubuntu and Windows.
 
-The order: the rename; the dev tools tried from their zip; the dev tools' jar and
+The order: the dev tools tried from their zip; the dev tools' jar and
 apps on GitHub; the libraries on Maven Central; then Getting started.
 
 The owner, 2026-12-25: decide which public repository JEBOL is published to, and be
@@ -76,43 +72,13 @@ clear on the path there. What the table says of where each goes is recommended.
   and JEBOL is always 3.22.5. So 3.22.5.1, 3.22.5.2, and `system/version` stays
   R3's.
 - **The name is `dev.jebol`.** The owner bought `jebol.dev` on 2026-12-25;
-  `jebol.org` is somebody else's. Central asks for a DNS TXT record on the domain.
-  The artifacts' group, the plugin's id and the Java packages, which are all
-  `org.jebol` today, change to it before the first publish, since after that a
-  change breaks every build that uses JEBOL. "The rename" below says how.
+  `jebol.org` is somebody else's. The artifacts' group, the plugin's id and the Java
+  packages all have it. After the first publish a change of name breaks every build
+  that uses JEBOL.
 - **`jebol.dev` is also the documentation's address.** GitHub Pages serves `docs/`
   as it is, under a domain of one's own, with the certificate `.dev` requires.
 
-**The rename, `org.jebol` to `dev.jebol`: not started.** The owner, 2026-12-26: one
-commit of its own, made with IntelliJ's tools and not a script, and what it changes
-in plain text is checked. IntelliJ was asked three times that day and changed
-nothing. What was learned:
-
-- **IntelliJ moves the Java, and nothing else.** Move Package with "search in comments
-  and strings" on and "search for text occurrences" off found 217,133 uses in about
-  eight minutes. With text occurrences on it was still searching after fifteen.
-- **Set the built test jars aside first.** It refuses while a
-  `*-functional-tests.jar` under any `build/` holds `org/jebol`, and each Android
-  build makes them again. Refresh the IDE after moving them.
-- **Close the browser tests and the Gradle daemons first,** or the machine runs out of
-  memory beside it. Commit or finish other edits too: it rewrites 3,500 files.
-- **Then the 283 lines outside Java,** in about a hundred files: `docs/`, `scripts/`,
-  `CLAUDE.md`, `NOTICE`, the Android manifests, the Swift, `buildSrc` and the build
-  files. And the code IntelliJ does not have open: all of `tools/`, `ios/src/jvm/java`
-  and `ios/src/main/java`.
-- **The name is also written in other ways:** paths (`org/jebol`), two words
-  (`"org", "jebol"`, in five scripts and two tests), page anchors
-  (`src-main-resources-org-jebol-…` in `docs/project/build/files.html`), the names of
-  the files in `META-INF/services`, and the window's identity in `DevtoolsWindow`.
-- **Check it:** every changed line must be the old line with only the name different.
-  On the machine it was tried on, `spikes/rename/` has that check (`check.py`) and the
-  move itself (`move.kts`, run through the JetBrains server's `run_inspection_kts`).
-- **CI must know both names first.** The change to `jebol-ci` is committed there and
-  not pushed; push it before the rename.
-- **Before the push:** every test here, the dev tools built with
-  `-PpublishJebolFirst=true`, then Windows, the Mac, Android and the simulator.
-
-**After the rename, the dev tools are tried as a user would.** The owner wants to
+**The dev tools are tried as a user would.** The owner wants to
 start a project with the window and the dev tools on another machine, to see how an
 LLM does with it. First build the dev tools' zip under the new name and do the same
 from an empty folder: open the window, make an app, tick Allow AI, connect an LLM,
@@ -153,8 +119,8 @@ downloaded from GitHub before it goes to any system's store.
 
 The path to the rest:
 
-1. The owner: an account on Central with the namespace proved, an account on the
-   Plugin Portal, and a signing key. The domain is had.
+1. The owner: an account on the Plugin Portal, a signing key, and a user token for
+   Central, which its site shows only once. The account on Central is had.
 2. The build: for each jar its sources, documentation, POM, checksums and
    signature, and a project outside this one that takes JEBOL from a local
    repository made so.
@@ -176,7 +142,6 @@ Where the two addresses stand, 2026-12-26:
   it, after a green run, and then issues the certificate, which can take a day; until
   then a browser says the connection is not private. Then check that
   https://jebol.dev/ opens and that Pages enforces HTTPS.
-- **Central's.** The owner adds the namespace `dev.jebol` at central.sonatype.com and
-  its verification key as a TXT record on the domain, host `@`. It is not there yet.
-  Check the record with `dig +short TXT jebol.dev` before the owner presses
-  Verify Namespace.
+- **Central's.** Sonatype has verified the namespace `dev.jebol`, which covers every
+  group below it. Its key stays as a TXT record on the domain, host `@`: Sonatype does
+  not say what happens if it goes.

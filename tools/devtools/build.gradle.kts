@@ -21,8 +21,8 @@ val jebolDistribution = carried("jebolDistribution", jebolArchive("jebol-distrib
 val androidRuntime = carried("androidRuntime", jebolArchive("jebol-android"))
 val iosRuntime = carried("iosRuntime", jebolArchive("jebol-ios"))
 val published = file(tools.file(providers.gradleProperty("jebolRepository").getOrElse("../build/jebol-repo")))
-val hasAndroidRuntime = published.resolve("org/jebol/jebol-android").isDirectory
-val hasIosRuntime = published.resolve("org/jebol/jebol-ios").isDirectory
+val hasAndroidRuntime = published.resolve("dev/jebol/jebol-android").isDirectory
+val hasIosRuntime = published.resolve("dev/jebol/jebol-ios").isDirectory
 
 dependencies {
     implementation(jebol("jebol-interpreter"))
@@ -61,8 +61,8 @@ dependencies {
 gradlePlugin {
     plugins {
         create("jebolDevtools") {
-            id = "org.jebol.devtools"
-            implementationClass = "org.jebol.devtools.gradle.JebolDevtoolsPlugin"
+            id = "dev.jebol.devtools"
+            implementationClass = "dev.jebol.devtools.gradle.JebolDevtoolsPlugin"
         }
     }
     testSourceSets(sourceSets["functionalTest"], sourceSets["endToEndTest"], androidPackagingTest, iosPackagingTest)
@@ -96,7 +96,7 @@ val assembleDevtoolsRuntime = tasks.register<Sync>("assembleDevtoolsRuntime") {
     description = "Gather what jebol-devtools carries: JEBOL's jars, its runtime on each system, the extensions and the templates"
     dependsOn(unpackPublished)
     val unpacked = layout.buildDirectory.dir("published").get()
-    into(carriedRoot.map { it.dir("org/jebol/devtools") })
+    into(carriedRoot.map { it.dir("dev/jebol/devtools") })
     from(coreJar) {
         into("runtime/desktop")
         rename { "jebol-core.jar" }
@@ -226,7 +226,7 @@ tasks.named<JavaCompile>(launcher.compileJavaTaskName) {
 }
 
 val classesOfTheLauncher =
-    listOf("JebolLauncher", "JavaVersionCheck").map { "org/jebol/adapter/cli/$it.class" }
+    listOf("JebolLauncher", "JavaVersionCheck").map { "dev/jebol/adapter/cli/$it.class" }
 
 val devtoolsJar = tasks.register<Jar>("devtoolsJar") {
     group = "build"
@@ -239,7 +239,7 @@ val devtoolsJar = tasks.register<Jar>("devtoolsJar") {
     }
     inputs.property("classesOfTheLauncher", classesOfTheLauncher)
     from(sourceSets.main.get().output) {
-        exclude("org/jebol/devtools/gradle/**")
+        exclude("dev/jebol/devtools/gradle/**")
     }
     from(contentsOf(interpreterJar)) {
         exclude("META-INF/MANIFEST.MF")
@@ -249,7 +249,7 @@ val devtoolsJar = tasks.register<Jar>("devtoolsJar") {
     }
     manifest {
         attributes(
-            "Main-Class" to "org.jebol.devtools.DevtoolsLauncher",
+            "Main-Class" to "dev.jebol.devtools.DevtoolsLauncher",
             "Implementation-Version" to project.version,
         )
     }

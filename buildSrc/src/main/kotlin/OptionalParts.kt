@@ -11,14 +11,14 @@ val PARTS_ON_ANDROID = OPTIONAL_PARTS - "midi"
 val PARTS_WHOSE_CODE_EXTENSIONS_CALL = listOf("brotli", "image-codecs")
 
 val OPTIONAL_PART_SERVICES = listOf(
-    "META-INF/services/org.jebol.domain.eval.OptionalCompression",
-    "META-INF/services/org.jebol.domain.eval.OptionalNatives",
-    "META-INF/services/org.jebol.domain.eval.OptionalCodec",
-    "META-INF/services/org.jebol.domain.eval.OptionalDigests",
-    "META-INF/services/org.jebol.domain.eval.OptionalBase",
-    "META-INF/services/org.jebol.domain.cipher.OptionalCiphers",
-    "META-INF/services/org.jebol.domain.eval.crypto.OptionalCurves",
-    "META-INF/services/org.jebol.domain.eval.ports.OptionalSchemeActor",
-    "META-INF/services/org.jebol.application.OptionalLibraryFile",
-    "META-INF/services/org.jebol.domain.eval.OptionalProduct",
+    "META-INF/services/dev.jebol.domain.eval.OptionalCompression",
+    "META-INF/services/dev.jebol.domain.eval.OptionalNatives",
+    "META-INF/services/dev.jebol.domain.eval.OptionalCodec",
+    "META-INF/services/dev.jebol.domain.eval.OptionalDigests",
+    "META-INF/services/dev.jebol.domain.eval.OptionalBase",
+    "META-INF/services/dev.jebol.domain.cipher.OptionalCiphers",
+    "META-INF/services/dev.jebol.domain.eval.crypto.OptionalCurves",
+    "META-INF/services/dev.jebol.domain.eval.ports.OptionalSchemeActor",
+    "META-INF/services/dev.jebol.application.OptionalLibraryFile",
+    "META-INF/services/dev.jebol.domain.eval.OptionalProduct",
 )

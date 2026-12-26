@@ -40,14 +40,14 @@ class WindowsTryBundleTest {
     @Test
     fun `services named in several places are merged, each provider once, in the order found`() {
         val merged = mergedServices(listOf(
-            "org.jebol.Platform" to listOf("org.jebol.TheJvmDesktop", "# a comment", ""),
-            "org.jebol.Codec" to listOf("org.jebol.Zstd"),
-            "org.jebol.Platform" to listOf("org.jebol.TheJvmDesktop", "org.jebol.Other"),
+            "dev.jebol.Platform" to listOf("dev.jebol.TheJvmDesktop", "# a comment", ""),
+            "dev.jebol.Codec" to listOf("dev.jebol.Zstd"),
+            "dev.jebol.Platform" to listOf("dev.jebol.TheJvmDesktop", "dev.jebol.Other"),
         ))
         assertEquals(
             mapOf(
-                "org.jebol.Platform" to listOf("org.jebol.TheJvmDesktop", "org.jebol.Other"),
-                "org.jebol.Codec" to listOf("org.jebol.Zstd"),
+                "dev.jebol.Platform" to listOf("dev.jebol.TheJvmDesktop", "dev.jebol.Other"),
+                "dev.jebol.Codec" to listOf("dev.jebol.Zstd"),
             ),
             merged,
         )

@@ -3,7 +3,7 @@ plugins {
     `maven-publish`
 }
 
-group = "org.jebol"
+group = "dev.jebol"
 version = "3.22.5"
 
 val core = rootProject
@@ -23,7 +23,7 @@ val webBuildArchive = tasks.register<Zip>("webBuildArchive") {
         include("jebol-web.wasm")
     }
     from(web.file("site/runner.html"))
-    from(core.file("src/main/resources/org/jebol/fonts/NotoSans-OFL.txt"))
+    from(core.file("src/main/resources/dev/jebol/fonts/NotoSans-OFL.txt"))
 }
 
 val listKnownExtensions = tasks.register("listKnownExtensions") {

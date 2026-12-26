@@ -132,7 +132,7 @@ val exampleOnAndroid = tasks.register<Exec>("exampleOnAndroid") {
     description = "The packaged example app on the phones named by -Pdevice, driven from outside by JEBOL's own device tests"
     dependsOn(packageExampleForAndroid)
     mustRunAfter(":devtools:androidPhoneTests")
-    val apk = exampleApp.file("build/jebol/android/package/org.jebol.example.notes-1.0.0-debug.apk").asFile.path
+    val apk = exampleApp.file("build/jebol/android/package/dev.jebol.example.notes-1.0.0-debug.apk").asFile.path
     commandLine(listOf(gradleWrapper, "-p", layout.projectDirectory.dir("../android").asFile.path, "packagedAppTests",
         "-PpackagedApp=$apk", "--console=plain") + givenOnPhones())
 }
@@ -160,7 +160,7 @@ val exampleOnSimulator = tasks.register<Exec>("exampleOnSimulator") {
     description = "The packaged example app in a simulator, driven from outside by JEBOL's own UI tests"
     dependsOn(packageExampleForIos)
     mustRunAfter(runOnSimulator)
-    val app = exampleApp.dir("build/jebol/ios/package/org.jebol.example.notes-1.0.0-debug.app").asFile.path
+    val app = exampleApp.dir("build/jebol/ios/package/dev.jebol.example.notes-1.0.0-debug.app").asFile.path
     commandLine(gradleWrapper, "-p", layout.projectDirectory.dir("../ios").asFile.path, "simulatorAppTests",
         "-PpackagedApp=$app", "--console=plain")
 }

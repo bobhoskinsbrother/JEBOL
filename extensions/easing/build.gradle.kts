@@ -5,6 +5,6 @@ plugins {
 jebolExtension {
     name = "easing"
     version = "1.0.0"
-    jvmProvider = "org.jebol.extension.easing.EasingExtension"
-    webProvider = "org.jebol.extension.easing.EasingExtension"
+    jvmProvider = "dev.jebol.extension.easing.EasingExtension"
+    webProvider = "dev.jebol.extension.easing.EasingExtension"
 }

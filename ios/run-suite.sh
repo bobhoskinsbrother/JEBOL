@@ -60,7 +60,7 @@ run_one() {
     if [ "$runtime" = native ]; then
         (cd "$root" && within_time "$native" "$script" "$root") > "$results/native/$name.txt" 2>&1
     else
-        (cd "$root" && within_time "$JEBOL_JAVA" -cp "$JEBOL_JVM_CLASSPATH" org.jebol.ios.RunScriptOnJvm \
+        (cd "$root" && within_time "$JEBOL_JAVA" -cp "$JEBOL_JVM_CLASSPATH" dev.jebol.ios.RunScriptOnJvm \
             "$script" "$root") > "$results/jvm/$name.txt" 2>&1
     fi
     echo "exit $?" >> "$results/$runtime/$name.txt"

@@ -43,11 +43,11 @@ on ART in shards, and archives the results into
 </tr>
 <tr>
 <td>The runtime</td>
-<td><code>android/runtime</code>, a library (namespace <code>org.jebol.android.runtime</code>) over <code>android/host</code>: <code>JebolActivity</code>, <code>JebolView</code> (the <code>OneSurfaceScreen.Viewer</code>), <code>AppSession</code> and <code>CarriedApp</code>. Every app is built on it: JEBOL's own, and each one <code>jebol-devtools</code> packages, which carries its release AAR (decision <a href="../decisions/devices.html#decision-78">78</a>)</td>
+<td><code>android/runtime</code>, a library (namespace <code>dev.jebol.android.runtime</code>) over <code>android/host</code>: <code>JebolActivity</code>, <code>JebolView</code> (the <code>OneSurfaceScreen.Viewer</code>), <code>AppSession</code> and <code>CarriedApp</code>. Every app is built on it: JEBOL's own, and each one <code>jebol-devtools</code> packages, which carries its release AAR (decision <a href="../decisions/devices.html#decision-78">78</a>)</td>
 </tr>
 <tr>
 <td>The app</td>
-<td><code>android/app</code>, <code>org.jebol.android</code>, JEBOL's own app over the runtime, with <code>examples/r3-gui</code> carried as Java resources under <code>jebol-app/</code> with an <code>app.json</code></td>
+<td><code>android/app</code>, <code>dev.jebol.android</code>, JEBOL's own app over the runtime, with <code>examples/r3-gui</code> carried as Java resources under <code>jebol-app/</code> with an <code>app.json</code></td>
 </tr>
 <tr>
 <td>SQLite</td>
@@ -67,7 +67,7 @@ on ART in shards, and archives the results into
 </tr>
 <tr>
 <td>The device suites</td>
-<td><code>androidUnitTests</code> and <code>androidFunctionalTests</code> are the app's <code>androidTest</code>, told apart by package (<code>org.jebol.android.unit</code> against the rest); <code>androidEndToEndTests</code> is <code>android/endtoend</code>, a self-instrumenting <code>com.android.test</code> APK that drives the installed app with UI Automator. All run under Jupiter (android-junit5); <code>TheAndroidPlatform</code> is the <code>PlatformUnderTest</code> the core's tests find through <code>ServiceLoader</code> on a device</td>
+<td><code>androidUnitTests</code> and <code>androidFunctionalTests</code> are the app's <code>androidTest</code>, told apart by package (<code>dev.jebol.android.unit</code> against the rest); <code>androidEndToEndTests</code> is <code>android/endtoend</code>, a self-instrumenting <code>com.android.test</code> APK that drives the installed app with UI Automator. All run under Jupiter (android-junit5); <code>TheAndroidPlatform</code> is the <code>PlatformUnderTest</code> the core's tests find through <code>ServiceLoader</code> on a device</td>
 </tr>
 <tr>
 <td>The emulators</td>
@@ -570,8 +570,8 @@ refused to start, so the test failed before it decoded anything. Now it decodes
 <code>resources/heif/android-made-64x64.heic</code> (522 bytes, its length and MD5
 asserted), the same bytes on every device. <code>TheHeifFixtureIsMadeOnAnEmulatorTest</code>
 is what made it, in a package the functional suite leaves out: run it by
-name on an emulator (<code>-Pclasses=org.jebol.android.fixtures.TheHeifFixtureIsMadeOnAnEmulatorTest</code>)
-and read the file back with <code>adb exec-out run-as org.jebol.android cat files/android-made-64x64.heic</code>.</p>
+name on an emulator (<code>-Pclasses=dev.jebol.android.fixtures.TheHeifFixtureIsMadeOnAnEmulatorTest</code>)
+and read the file back with <code>adb exec-out run-as dev.jebol.android cat files/android-made-64x64.heic</code>.</p>
 
 <p><strong>Memory.</strong> The app's bounds hold a ceiling of three quarters of the heap
 Android gives it (<code>Runtime.maxMemory()</code>, which follows <code>largeHeap</code>). Every

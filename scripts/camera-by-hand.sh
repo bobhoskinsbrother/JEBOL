@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 checkout=$PWD
 example=$checkout/examples/an-app-of-ones-own
-identity=org.jebol.example.notes
+identity=dev.jebol.example.notes
 
 package() {
     "$checkout/gradlew" -q publishJebol

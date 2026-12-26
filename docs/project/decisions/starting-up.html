@@ -199,7 +199,7 @@ terminal is, and HELP asks on its first line. Left as none, a script calling
 HELP got <code>query does not allow none!</code> instead of help.</p>
 
 <p><strong>JEBOL's own boot steps are REBOL files, not Java text blocks.</strong> They live in
-<code>/org/jebol/boot/</code> because a scheme's INIT is a function and a table of
+<code>/dev/jebol/boot/</code> because a scheme's INIT is a function and a table of
 addresses is a block, and neither reads as either when quoted inside another
 language. Writing any of the six scheme registrations in Java would be a second
 implementation of a rule REBOL already states once. A missing one is a broken
@@ -340,12 +340,12 @@ fetch and compile, 65ms, which is V8's business and not JEBOL's.</p>
 <p><em>Taken out again by decision <a href="starting-up.html#decision-40">40</a>: none of the classes named here exist now.</em></p>
 
 <p><strong>Built: the borrowed library is parsed at build time into one image the
-interpreter boots from.</strong> <code>LibraryImage</code> (<code>org.jebol.domain.read</code>) writes and
+interpreter boots from.</strong> <code>LibraryImage</code> (<code>dev.jebol.domain.read</code>) writes and
 reads the whole value tree of a library file as a compact binary, DEFLATE
 -compressed with the JDK's own <code>Deflater</code>/<code>Inflater</code>; line breaks, spellings,
 word kinds, the six string kinds, bitsets and maps travel exactly.
-<code>WritingTheLibraryImage</code> (<code>org.jebol.application</code>) walks <code>src/main/resources</code>
-at build time and writes <code>org/jebol/library.image</code> - 109 files, 222,458 bytes</p>
+<code>WritingTheLibraryImage</code> (<code>dev.jebol.application</code>) walks <code>src/main/resources</code>
+at build time and writes <code>dev/jebol/library.image</code> - 109 files, 222,458 bytes</p>
 
 <ul>
 <li>and the build runs that task before anything compiles tests against it

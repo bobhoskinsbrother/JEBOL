@@ -1,0 +1,14 @@
+package dev.jebol.domain.eval.natives;
+
+public class ArccosineNative extends InverseTrigonometryNative {
+
+    @Override
+    public String nativeName() {
+        return "arccosine";
+    }
+
+    @Override
+    protected double measureRadiansFor(double ratio) {
+        return Math.acos(ratio);
+    }
+}

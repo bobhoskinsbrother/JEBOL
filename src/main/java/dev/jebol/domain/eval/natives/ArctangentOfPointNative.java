@@ -1,0 +1,34 @@
+package dev.jebol.domain.eval.natives;
+
+import dev.jebol.domain.eval.RefinedCallable;
+import dev.jebol.domain.value.DefaultNative;
+import dev.jebol.domain.value.PairValue;
+import dev.jebol.domain.value.Parameter;
+
+import java.util.List;
+import java.util.Set;
+
+public class ArctangentOfPointNative extends DefaultNative {
+
+    @Override
+    public String nativeName() {
+        return "arctangent2";
+    }
+
+    @Override
+    public List<Parameter> parametersAsWritten() {
+        return List.of(Parameter.of("point", Set.of(PairValue.TYPE)));
+    }
+
+    @Override
+    public Set<String> refinementsDeclaredApart() {
+        return Set.of("radians");
+    }
+
+    @Override
+    public RefinedCallable behaviour() {
+        return (arguments, evaluator, context, refinements) ->
+                ((PairValue) arguments.get(0))
+                        .measureAngleFromOrigin(refinements.contains("radians"));
+    }
+}

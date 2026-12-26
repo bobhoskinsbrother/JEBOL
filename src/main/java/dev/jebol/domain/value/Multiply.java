@@ -1,0 +1,87 @@
+package dev.jebol.domain.value;
+
+public final class Multiply implements ArithmeticOperation {
+
+    private static final int LARGEST_OCTET_HOLDS = 255;
+
+    @Override
+    public String spelling() {
+        return "multiply";
+    }
+
+    @Override
+    public Value onWholeNumbers(long left, long right) {
+        return Overflowing.report(() -> IntegerValue.of(Math.multiplyExact(left, right)));
+    }
+
+    @Override
+    public Value onFractions(double left, double right, boolean infinitiesAllowed) {
+        return DecimalValue.of(left * right);
+    }
+
+    @Override
+    public Deci onAmounts(Deci left, Deci right) {
+        return left.times(right);
+    }
+
+    @Override
+    public long onCodepoints(long codepoint, long other) {
+        return codepoint * other;
+    }
+
+    @Override
+    public long onOctets(long octet, double against, boolean fractional) {
+        if (octet == 0) {
+            return 0;
+        }
+        if (against > LARGEST_OCTET_HOLDS) {
+            return LARGEST_OCTET_HOLDS;
+        }
+        return fractional ? (long) (octet * against) : octet * (long) against;
+    }
+
+    @Override
+    public boolean isCommutative() {
+        return true;
+    }
+
+    @Override
+    public boolean worksOnVectors() {
+        return true;
+    }
+
+    @Override
+    public long onWholeElements(long ours, long theirs) {
+        return ours * theirs;
+    }
+
+    @Override
+    public double onMeasuredElements(double ours, double theirs) {
+        return ours * theirs;
+    }
+
+    @Override
+    public boolean multiplies() {
+        return true;
+    }
+
+    @Override
+    public boolean divides() {
+        return false;
+    }
+
+    @Override
+    public boolean keepsDividendSign() {
+        return false;
+    }
+
+    @Override
+    public boolean canSubtractOneFromOther() {
+        return false;
+    }
+
+    @Override
+    public boolean needsNonZeroDivisor() {
+        return false;
+    }
+}

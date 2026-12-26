@@ -138,7 +138,7 @@ is refused rather than read in the open.</p>
 <h2 id="decision-34">34. The browser's cryptography comes from WebCrypto, and its refusals are errors</h2>
 
 <p><strong>Built: digests and HMACs come from WebCrypto, the rest is refused.</strong>
-<code>DigestPort</code> (<code>org.jebol.domain.host</code>) is the port, and the host supplies the
+<code>DigestPort</code> (<code>dev.jebol.domain.host</code>) is the port, and the host supplies the
 one this build computes with as a port on <code>HostPorts</code>: <code>JvmDigests</code> over
 MessageDigest and Mac, which has Rebol's whole catalogue, and, in the web
 build, <code>BrowserDigests</code> supplied by the worker over <code>crypto.subtle</code>.

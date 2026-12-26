@@ -1,5 +1,5 @@
 title:     "Notes"
-id:        org.jebol.example.notes
+id:        dev.jebol.example.notes
 version:   1.0.0
 build:     1
 icon:      %icon.png

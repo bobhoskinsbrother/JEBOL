@@ -63,7 +63,7 @@ static void keep_from_children(int descriptor, int nonblocking) {
 
 static void start_once(void) {
     dispatch_once(&started, ^{
-        table = dispatch_queue_create("org.jebol.tls.table", DISPATCH_QUEUE_SERIAL);
+        table = dispatch_queue_create("dev.jebol.tls.table", DISPATCH_QUEUE_SERIAL);
         if (pipe(wake) == 0) {
             for (int end = 0; end < 2; end++) {
                 fcntl(wake[end], F_SETFL, fcntl(wake[end], F_GETFL, 0) | O_NONBLOCK);
@@ -283,8 +283,8 @@ static jebol_tls_slot *make_connection_slot(int *ours) {
     }
     slot->ours = pair[0];
     slot->theirs = pair[1];
-    slot->queue = dispatch_queue_create("org.jebol.tls.receiving", DISPATCH_QUEUE_SERIAL);
-    slot->sending = dispatch_queue_create("org.jebol.tls.sending", DISPATCH_QUEUE_SERIAL);
+    slot->queue = dispatch_queue_create("dev.jebol.tls.receiving", DISPATCH_QUEUE_SERIAL);
+    slot->sending = dispatch_queue_create("dev.jebol.tls.sending", DISPATCH_QUEUE_SERIAL);
     *ours = pair[0];
     return slot;
 }
@@ -451,7 +451,7 @@ int32_t jebol_tls_listen(const void *ipv4, int32_t port, const void *pkcs12, int
     slot->is_listener = 1;
     slot->theirs = -1;
     slot->ours = -1;
-    slot->queue = dispatch_queue_create("org.jebol.tls.listening", DISPATCH_QUEUE_SERIAL);
+    slot->queue = dispatch_queue_create("dev.jebol.tls.listening", DISPATCH_QUEUE_SERIAL);
     __block int32_t id = 0;
     dispatch_sync(table, ^{
         id = add_slot(slot);

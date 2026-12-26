@@ -10,7 +10,7 @@ from timing import CLASSES, OPTIONAL_PARTS, java
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRATCH = os.path.join(REPO, "build", "runtime-parity")
 REBOLS_FUNCTIONS = os.path.join(REPO, "tools", "devtools", "src", "main", "resources",
-                                "org", "jebol", "devtools", "llm", "rebols-functions.txt")
+                                "dev", "jebol", "devtools", "llm", "rebols-functions.txt")
 
 ASKING = r"""
 ask: func [w [word!] /local v t s p] [
@@ -70,7 +70,7 @@ def main():
     rebol = answers_from(run([os.path.join(REPO, "r3-head"), probe],
                              os.path.join(SCRATCH, "r3.out")))
     jebol = answers_from(run(
-        [java(), "-cp", CLASSES + ":" + OPTIONAL_PARTS, "org.jebol.suite.SweepRunner", probe],
+        [java(), "-cp", CLASSES + ":" + OPTIONAL_PARTS, "dev.jebol.suite.SweepRunner", probe],
         os.path.join(SCRATCH, "jebol.out")))
     if not jebol:
         sys.exit("JEBOL printed nothing to compare; see build/runtime-parity/jebol.out, and compile it first:\n"

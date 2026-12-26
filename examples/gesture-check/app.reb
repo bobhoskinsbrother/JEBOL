@@ -1,5 +1,5 @@
 title:     "Gesture Check"
-id:        org.jebol.check.gestures
+id:        dev.jebol.check.gestures
 version:   1.0.0
 build:     1
 icon:      %icon.png

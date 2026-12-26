@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-out="${1:-$(cd "$(dirname "$0")/.." && pwd)/src/testFixtures/resources/org/jebol/tls}"
+out="${1:-$(cd "$(dirname "$0")/.." && pwd)/src/testFixtures/resources/dev/jebol/tls}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cd "$work"

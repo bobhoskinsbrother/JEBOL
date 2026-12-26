@@ -5,8 +5,8 @@ plugins {
 jebolExtension {
     name = "zlib-ng"
     version = "2.3.2"
-    jvmProvider = "org.jebol.extension.zlibng.ZlibNgExtension"
-    webProvider = "org.jebol.extension.zlibng.ZlibNgExtension"
+    jvmProvider = "dev.jebol.extension.zlibng.ZlibNgExtension"
+    webProvider = "dev.jebol.extension.zlibng.ZlibNgExtension"
 }
 
 dependencies {

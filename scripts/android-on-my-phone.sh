@@ -72,12 +72,12 @@ on_phone install -r -t "$test_apk" >/dev/null
 
 say ""
 say "== timings, on $(on_phone shell getprop ro.product.model | tr -d '\r') =="
-measured_on_phone=/sdcard/Android/data/org.jebol.android.endtoend/files/timings.txt
+measured_on_phone=/sdcard/Android/data/dev.jebol.android.endtoend/files/timings.txt
 on_phone shell rm -f "$measured_on_phone"
 on_phone shell am instrument -w -r \
     -e runnerBuilder de.mannodermaus.junit5.AndroidJUnit5Builder \
-    -e class org.jebol.android.timings.AndroidTimingsTest \
-    org.jebol.android.endtoend/androidx.test.runner.AndroidJUnitRunner > build/phone-timings-instrument.log 2>&1 || true
+    -e class dev.jebol.android.timings.AndroidTimingsTest \
+    dev.jebol.android.endtoend/androidx.test.runner.AndroidJUnitRunner > build/phone-timings-instrument.log 2>&1 || true
 if grep -Eq "FAILURES!!!|INSTRUMENTATION_STATUS_CODE: -2" build/phone-timings-instrument.log; then
     say "  a timing test failed; build/phone-timings-instrument.log says how"
     grep -A5 "stack=" build/phone-timings-instrument.log | head -20 >> "$report"
@@ -98,9 +98,9 @@ fi
 if $profile; then
     say ""
     say "== a profile of a drag =="
-    on_phone shell am start -n org.jebol.android/.JebolActivity >/dev/null
+    on_phone shell am start -n dev.jebol.android/.JebolActivity >/dev/null
     echo "Recording for ten seconds: drag the slider back and forth now."
-    on_phone shell simpleperf record --app org.jebol.android -g --duration 10 -o /data/local/tmp/jebol-drag.data \
+    on_phone shell simpleperf record --app dev.jebol.android -g --duration 10 -o /data/local/tmp/jebol-drag.data \
         > build/phone-simpleperf.log 2>&1 || true
     on_phone pull /data/local/tmp/jebol-drag.data build/phone-drag.perf.data >/dev/null && \
         say "  build/phone-drag.perf.data" || say "  simpleperf did not record; build/phone-simpleperf.log says why"

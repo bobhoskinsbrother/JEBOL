@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "org.jebol.adapter.android"
+    namespace = "dev.jebol.adapter.android"
     compileSdk = 35
 
     defaultConfig {
@@ -17,6 +17,6 @@ android {
 }
 
 dependencies {
-    api("org.jebol:jebol:3.22.5")
-    implementation("org.jebol.optional:image-codecs:3.22.5")
+    api("dev.jebol:jebol:3.22.5")
+    implementation("dev.jebol.optional:image-codecs:3.22.5")
 }

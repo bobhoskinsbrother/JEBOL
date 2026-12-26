@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>BGTaskSchedulerPermittedIdentifiers</key>
-    <array><string>org.jebol.ios.app.refresh</string><string>org.jebol.ios.app.continued.*</string></array>
+    <array><string>dev.jebol.ios.app.refresh</string><string>dev.jebol.ios.app.continued.*</string></array>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>

@@ -161,7 +161,7 @@ building it.</p>
 
 <p><strong>A phone is a page, not a desktop.</strong> Every window is painted on the one view
 the app owns, so the page's one-surface screen moved into the core as
-<code>org.jebol.application.OneSurfaceScreen</code>, with the page's in-memory files as
+<code>dev.jebol.application.OneSurfaceScreen</code>, with the page's in-memory files as
 <code>MemoryFiles</code>. It takes its <code>NavigationPort</code> rather than building the page's:
 the page passes <code>PageHistory</code> through <code>PageScreen.showTo</code>, Android its own
 <code>AndroidHistory</code>. Its <code>Viewer</code> keeps only what any one-surface platform does;
@@ -599,7 +599,7 @@ notifications, and is committed on its own once <code>allTests</code> passes.</l
 <ul>
 <li><strong>JEBOL's Android runtime becomes a library.</strong> The activity, the view and
 the session move out of <code>android/app</code> into <code>android/runtime</code>, an Android
-library with the adapters, published as <code>org.jebol:jebol-android</code>; a
+library with the adapters, published as <code>dev.jebol:jebol-android</code>; a
 generated <code>android/</code> depends on it as any app would. <code>android/app</code> stays
 as JEBOL's own app over it and keeps the Android suites' test APK. No
 other way lets an app of someone else's use them.</li>
@@ -646,8 +646,8 @@ depend on the root build's tasks, so <code>android/</code>'s own Android tests r
 core build as a separate invocation to publish the plugin and to run its
 Android packaging tests, after building every Android module themselves.</li>
 <li><strong>Android's runtime is the library <code>android/runtime</code>,</strong> namespace
-<code>org.jebol.android.runtime</code>, since an app and a library may not share one;
-a generated manifest names <code>org.jebol.android.JebolActivity</code>.</li>
+<code>dev.jebol.android.runtime</code>, since an app and a library may not share one;
+a generated manifest names <code>dev.jebol.android.JebolActivity</code>.</li>
 <li><strong>A packaged desktop app's launcher sets <code>jebol.packaged</code>, <code>jebol.carried</code>,
 <code>jebol.icon</code> and <code>jebol.entry</code> as Java options,</strong> and JEBOL turns them into
 <code>--packaged &lt;id&gt; --carried $APPDIR/jebol-app --icon … --screen=window &lt;entry&gt;</code>, followed by whatever the launcher was given. They are not

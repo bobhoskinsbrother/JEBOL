@@ -1,0 +1,29 @@
+package dev.jebol.domain.value.sets;
+
+final class Difference implements SetOperation {
+
+    @Override
+    public String spelling() {
+        return "difference";
+    }
+
+    @Override
+    public boolean keepsFromFirstSet(boolean inTheirs) {
+        return !inTheirs;
+    }
+
+    @Override
+    public boolean takesFromSecondSet() {
+        return true;
+    }
+
+    @Override
+    public boolean keepsFromSecondSet(boolean inOurs) {
+        return !inOurs;
+    }
+
+    @Override
+    public int combineBits(int mine, int yours) {
+        return mine ^ yours;
+    }
+}

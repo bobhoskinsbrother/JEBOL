@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FIXTURES = os.path.join(REPO, "src", "testFixtures", "resources", "org", "jebol")
+FIXTURES = os.path.join(REPO, "src", "testFixtures", "resources", "dev", "jebol")
 PROBE = os.path.join(FIXTURES, "what-a-build-holds.r3")
 SCRATCH = os.path.join(REPO, "build", "what-bulk-adds")
 

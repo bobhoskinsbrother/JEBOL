@@ -1,0 +1,30 @@
+package dev.jebol.domain.read;
+
+import dev.jebol.domain.value.AnyBlockValue;
+import dev.jebol.domain.value.Value;
+import dev.jebol.domain.value.WordValue;
+
+import java.util.List;
+
+public record LibraryFile(LibraryFileHeader header, AnyBlockValue body) {
+
+    private static final String REBOL = "rebol";
+
+    private static final int WHERE_BODY_STARTS_BELOW_HEADER = 3;
+
+    public static LibraryFile readFrom(AnyBlockValue transcoded) {
+        return startsWithRebolHeader(transcoded)
+                ? new LibraryFile(
+                        LibraryFileHeader.readFrom(transcoded.remaining().get(1)),
+                        transcoded.atIndex(WHERE_BODY_STARTS_BELOW_HEADER))
+                : new LibraryFile(LibraryFileHeader.none(), transcoded);
+    }
+
+    private static boolean startsWithRebolHeader(AnyBlockValue transcoded) {
+        List<Value> items = transcoded.remaining();
+        return items.size() >= 2
+                && items.get(0) instanceof WordValue opening
+                && REBOL.equals(opening.canonical())
+                && items.get(1) instanceof AnyBlockValue;
+    }
+}

@@ -22,7 +22,7 @@ its own names, certificates, redirects and cookies, and the goal for the web
 is that <code>read http://...</code> uses it.</p>
 
 <p><strong>The seam is the scheme's actor, not the scheme.</strong> <code>HttpPort</code>
-(<code>org.jebol.domain.host</code>) is a new port: one exchange in, one answer out.
+(<code>dev.jebol.domain.host</code>) is a new port: one exchange in, one answer out.
 A host that supplies one with <code>HostPorts.withHttp(port)</code> gets the actor of
 <code>http</code> and <code>https</code> swapped for
 <code>HttpSchemeActor</code>, a native that answers OPEN, READ and CLOSE through the
@@ -118,7 +118,7 @@ repair of a chain sent out of order or missing an intermediate, and Unicode
 host names.</p>
 
 <p><strong>The fixtures</strong> are made by <code>scripts/make-test-certificates.sh</code> and checked
-in under <code>src/testFixtures/resources/org/jebol/tls/</code>. It needs OpenSSL 3.4 or later
+in under <code>src/testFixtures/resources/dev/jebol/tls/</code>. It needs OpenSSL 3.4 or later
 for <code>-not_before</code>. Running it again replaces every key, which is harmless,
 since the tests read only what is checked in. <code>LocalTlsServer</code> serves any of
 them over TLS 1.2 or 1.3. It can also present a chain with a key that does

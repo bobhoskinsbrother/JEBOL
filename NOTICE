@@ -19,15 +19,15 @@ searched and built without a network or a separate checkout. It is reference
 source: it is not compiled into JEBOL and does not ship in the jar or the
 distribution archive.
 
-The files under src/main/resources/org/jebol/mezz/ are copies of Rebol's
+The files under src/main/resources/dev/jebol/mezz/ are copies of Rebol's
 own library, taken from src/mezz/ upstream. A few are modified, and
-src/main/resources/org/jebol/mezz/CHANGES.md names each one, what was changed
+src/main/resources/dev/jebol/mezz/CHANGES.md names each one, what was changed
 and why. Every other file is unmodified. They are loaded
 and evaluated at startup, and they are the part of the borrowed code that
-ships: they are inside the jar under org/jebol/mezz/, and thus inside the
+ships: they are inside the jar under dev/jebol/mezz/, and thus inside the
 distribution archive. They are the larger part of that jar.
 
-optional/view/src/main/resources/org/jebol/modules/r3-gui.reb is the R3 GUI, version
+optional/view/src/main/resources/dev/jebol/modules/r3-gui.reb is the R3 GUI, version
 0.2.1, by REBOL Technologies: the body of http://www.rebol.com/r3/gui.r, the
 file Rebol's LOAD-GUI fetched in 2010. Neither the file nor its documentation
 at https://www.rebol.com/r3/docs/gui/gui.html states a licence; JEBOL treats
@@ -51,10 +51,10 @@ This product includes Noto Sans Regular and Noto Sans Mono Regular, from the
 Noto font family.
 
 NotoSans-Regular.ttf, NotoSansMono-Regular.ttf and their licence are at
-src/main/resources/org/jebol/fonts/. Copyright 2018 The Noto Project
+src/main/resources/dev/jebol/fonts/. Copyright 2018 The Noto Project
 Authors (github.com/googlei18n/noto-fonts), licensed under the SIL Open
 Font License, Version 1.1, which is copied beside the fonts. Both ship
-inside the jar under org/jebol/fonts/ and beside the WebAssembly module, which
+inside the jar under dev/jebol/fonts/ and beside the WebAssembly module, which
 also holds the first. Every renderer draws with them, and SIZE-TEXT, wrapping
 and carets are answered from their metrics. The second is used for a font named
 as a fixed-width one is.
@@ -66,7 +66,7 @@ This product includes a port of the CCM implementation in Mbed TLS
 Contributors, as vendored in rebol3-source/src/core/mbedtls/ccm.c. Mbed TLS
 is offered under the Apache License, Version 2.0 or the GNU General Public
 License version 2 or later; JEBOL takes it under the Apache License,
-Version 2.0. optional/ciphers/src/main/java/org/jebol/optional/ciphers/
+Version 2.0. optional/ciphers/src/main/java/dev/jebol/optional/ciphers/
 CounterWithCbcMac.java is written from it and ships inside the jar.
 
 ------------------------------------------------------------------------
@@ -80,7 +80,7 @@ Each is licensed under the terms below, where "the Software" is
 GraphicsMagick or ImageMagick.
 
 ImageResampling.java, ResizeFilter.java and BesselFunction.java, under
-optional/image-natives/src/main/java/org/jebol/optional/imagenatives/, are
+optional/image-natives/src/main/java/dev/jebol/optional/imagenatives/, are
 written from it. They remain under these terms; they are not relicensed
 under the Apache License. They ship: they are inside the jar.
 
@@ -115,7 +115,7 @@ This product includes part of Material Color Utilities
 (https://github.com/material-foundation/material-color-utilities),
 Copyright 2021-2025 Google LLC, licensed under the Apache License,
 Version 2.0. The 21 files under
-optional/view/src/main/java/org/jebol/optional/view/material/google/ are Google's Java at commit
+optional/view/src/main/java/dev/jebol/optional/view/material/google/ are Google's Java at commit
 e7dd2e6b54aa20d9a820aa11598a020e04ff9aa1, carried by
 scripts/import-material-colour.py, which says what it changes in them: the
 package, the Android and Error Prone annotations and the comments removed,
@@ -180,7 +180,7 @@ rebol3-source/src/core/deflate/, and a port of Rebol-Deflate 0.1.0
 (https://github.com/Oldes/Rebol-Deflate), Copyright (c) 2025 Oldes, which
 wraps it. Both are licensed under the MIT License, below.
 
-The files under src/main/java/org/jebol/domain/eval/compression/deflate/
+The files under src/main/java/dev/jebol/domain/eval/compression/deflate/
 are written from libdeflate, and DeflateExtension.java, under
 extensions/deflate/src/main/java/, from Rebol-Deflate's commands. They
 remain under the MIT License; they are not relicensed under the Apache
@@ -216,7 +216,7 @@ Mark Adler, under the zlib licence below, and of Rebol-Zlib-ng 2.3.2
 the MIT License above.
 
 The files under
-extensions/zlib-ng/src/main/java/org/jebol/domain/eval/compression/zlibng/
+extensions/zlib-ng/src/main/java/dev/jebol/domain/eval/compression/zlibng/
 are altered versions of zlib-ng: its deflate and inflate converted from C
 to Java. They are not the original software, and each says so. They
 remain under the zlib licence. ZlibNgExtension.java, under
@@ -252,7 +252,7 @@ rebol3-source/src/core/brotli/. It is licensed under the MIT License, the
 same text as above.
 
 The files under
-optional/brotli/src/main/java/org/jebol/domain/eval/compression/brotli/ are
+optional/brotli/src/main/java/dev/jebol/domain/eval/compression/brotli/ are
 written from its encoder, its decoder and its static dictionary, which they
 carry. They remain under the MIT License; they are not relicensed under the
 Apache License. They ship: they are inside the jar.
@@ -267,7 +267,7 @@ affiliates. All rights reserved. Zstandard is dual-licensed under the BSD
 licence below or the GPLv2; JEBOL takes it under the BSD licence alone.
 
 The files under
-extensions/zstd/src/main/java/org/jebol/domain/eval/compression/zstd/ are
+extensions/zstd/src/main/java/dev/jebol/domain/eval/compression/zstd/ are
 altered versions of Zstandard's decoder, converted from C to Java. They
 are not the original software. They remain under the BSD licence below;
 they are not relicensed under the Apache License. They ship: they are
@@ -311,7 +311,7 @@ rebol3-source/src/core/lz4/, licensed under the BSD 2-Clause License
 below.
 
 The files under
-optional/lz4/src/main/java/org/jebol/domain/eval/compression/lz4/ are
+optional/lz4/src/main/java/dev/jebol/domain/eval/compression/lz4/ are
 written from its lz4.c and lz4hc.c. They remain under the BSD 2-Clause
 License; they are not relicensed under the Apache License. They ship:
 they are inside the jar.
@@ -348,7 +348,7 @@ rebol3-source/src/include/sys-lzav.h. It is licensed under the MIT
 License, the same text as above.
 
 The files under
-optional/lzav/src/main/java/org/jebol/domain/eval/compression/lzav/ are
+optional/lzav/src/main/java/dev/jebol/domain/eval/compression/lzav/ are
 written from it. They remain under the MIT License; they are not
 relicensed under the Apache License. They ship: they are inside the jar.
 
@@ -361,7 +361,7 @@ rebol3-source/src/include/sys-lzma.h. Igor Pavlov placed them in the
 public domain.
 
 Lzma.java, LzmaDecoder.java, LzmaEncoder.java and LzmaMatchFinder.java,
-under optional/lzma/src/main/java/org/jebol/domain/eval/compression/, are
+under optional/lzma/src/main/java/dev/jebol/domain/eval/compression/, are
 written from them. They ship: they are inside the jar.
 
 ------------------------------------------------------------------------
@@ -371,7 +371,7 @@ by Ilya Muravyov, who placed it in the public domain, as Oldes ported it
 to Rebol 3 in rebol3-source/src/core/u-crush.c under the Apache License,
 Version 2.0.
 
-optional/crush/src/main/java/org/jebol/domain/eval/compression/Crush.java is
+optional/crush/src/main/java/dev/jebol/domain/eval/compression/Crush.java is
 written from u-crush.c. It ships: it is inside the jar.
 
 ------------------------------------------------------------------------
@@ -381,7 +381,7 @@ Copyright (c) 2016-2020 David Bryant, as Oldes ported it to Rebol 3 in
 rebol3-source/src/core/u-lzw.c. It is licensed under the BSD License
 below.
 
-optional/lzw/src/main/java/org/jebol/domain/eval/compression/Lzw.java is
+optional/lzw/src/main/java/dev/jebol/domain/eval/compression/Lzw.java is
 written from u-lzw.c. It remains under the BSD License; it is not relicensed under the
 Apache License. It ships: it is inside the jar.
 
@@ -420,7 +420,7 @@ This product includes a port of the Rebol-Blend2D extension 0.12.0
 (https://github.com/Siskin-framework/Rebol-Blend2D), Copyright (c) Oldes,
 licensed under the Apache License, Version 2.0, as JEBOL is.
 Blend2DDrawing.java and Blend2DExtension.java, under
-extensions/blend2d/src/main/java/org/jebol/extension/blend2d/, are written
+extensions/blend2d/src/main/java/dev/jebol/extension/blend2d/, are written
 from its C and ship inside jebol-blend2d.jar. The probe stub under
 extensions/blend2d/src/testFixtures/resources/blend2d/probe/ runs that C
 unchanged and does not ship.
@@ -432,7 +432,7 @@ commit bae3b6c6, Copyright (c) 2017-2024 The Blend2D Authors, licensed
 under the zlib License below.
 
 The files under
-extensions/blend2d/src/main/java/org/jebol/domain/eval/blend2d/ are written
+extensions/blend2d/src/main/java/dev/jebol/domain/eval/blend2d/ are written
 from Blend2D's JIT compositing pipeline and are an altered version of it:
 they are Java, not Blend2D's C++, and are not the original software. They
 remain under the zlib License; they are not relicensed under the Apache
@@ -466,12 +466,12 @@ MIT License above, and of bzip2/libbzip2 (https://gitlab.com/bzip2/bzip2),
 under the licence below.
 
 The files under
-extensions/bzip2/src/main/java/org/jebol/domain/eval/compression/bzip2/ are
+extensions/bzip2/src/main/java/dev/jebol/domain/eval/compression/bzip2/ are
 altered versions of libbzip2: its block sort, its compressor and decompressor
 and the stream half of its library, converted from C to Java. They are not the
 original software. They remain under the licence below; they are not relicensed
 under the Apache License. Bzip2Extension.java and Bzip2Stream.java, under
-extensions/bzip2/src/main/java/org/jebol/extension/bzip2/, are written from
+extensions/bzip2/src/main/java/dev/jebol/extension/bzip2/, are written from
 Rebol-Bzip2's commands and remain under the MIT License. They ship: they are
 inside jebol-bzip2.jar.
 
@@ -532,7 +532,7 @@ MathPressoOperator, MathPressoToken, MathPressoTokenizer, MathPressoNode,
 MathPressoSymbol, MathPressoScope, MathPressoReporter, MathPressoParser,
 MathPressoOptimizer, CompiledFolding, MathPressoExpression, Sse2Rounding,
 SseDoubles and MathPressoContext, under
-extensions/mathpresso/src/main/java/org/jebol/domain/eval/mathpresso/, are
+extensions/mathpresso/src/main/java/dev/jebol/domain/eval/mathpresso/, are
 written from MathPresso's tokenizer, parser, optimizer and JIT compiler and
 are an altered version of it: they are Java, and they interpret what the JIT
 would emit rather than emitting machine code, so they are not the original
@@ -569,9 +569,9 @@ not part of JEBOL's own jar and ships apart from it.
 It includes a port of Rebol-SQLite 3.46.0.0
 (https://github.com/Siskin-framework/Rebol-SQLite), Copyright (c) 2024
 Oldes, licensed under the MIT License, whose text is carried in the jar at
-org/jebol/extension/sqlite/Rebol-SQLite-LICENSE.txt. The commands in
-extensions/sqlite/src/main/java/org/jebol/extension/sqlite/SqliteCommands.java
-are written from its C, and org/jebol/extension/sqlite/sqlite-scheme.reb is
+dev/jebol/extension/sqlite/Rebol-SQLite-LICENSE.txt. The commands in
+extensions/sqlite/src/main/java/dev/jebol/extension/sqlite/SqliteCommands.java
+are written from its C, and dev/jebol/extension/sqlite/sqlite-scheme.reb is
 its sqlite-scheme.reb with the two edits docs/project/ports/sqlite.html lists. They
 remain under the MIT License; they are not relicensed under the Apache
 License.

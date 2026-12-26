@@ -155,14 +155,14 @@ function UninstallNotes {
     }
 }
 
-$identity = "org.jebol.example.notes"
-$activator = "{23D03534-D7A4-36E8-A4A0-D957122EDB8F}"
+$identity = "dev.jebol.example.notes"
+$activator = "{50FE05F1-359A-3E9A-B40C-B08808C2E1A8}"
 $example = "examples\an-app-of-ones-own"
 Say "Windows $([Environment]::OSVersion.Version), $(Get-Date)"
 Say "commit $(CommitBeingChecked)"
 
 Say "--- a toast from an app registered under HKEY_CURRENT_USER alone"
-$probe = "org.jebol.probe.toast"
+$probe = "dev.jebol.probe.toast"
 $key = "HKCU:\Software\Classes\AppUserModelId\$probe"
 New-Item -Path $key -Force | Out-Null
 New-ItemProperty -Path $key -Name DisplayName -Value "JEBOL probe" -Force | Out-Null

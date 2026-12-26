@@ -1,0 +1,103 @@
+package dev.jebol.domain.eval;
+
+import dev.jebol.application.Conclusion;
+import dev.jebol.application.AnInterpreter;
+import dev.jebol.application.Interpreter;
+import dev.jebol.application.ScriptOutcome;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ProtectedObjectTest {
+
+    private static final String PROTECTED = "p: make object! [a: 1] protect p ";
+
+    private static String errorIdOf(String setup, String attempt) {
+        String source = setup + "e: try [" + attempt + "] "
+                + "either error? e [e/id] ['no-error]";
+        Interpreter interpreter = AnInterpreter.create();
+        interpreter.defineNewWordsIn(source);
+        ScriptOutcome outcome = interpreter.run(source);
+        assertThat(outcome.conclusion())
+                .as("`%s` must arrive as an outcome, never as a host exception", attempt)
+                .isEqualTo(Conclusion.PRODUCED_VALUE);
+        return interpreter.display(outcome);
+    }
+
+    @Test
+    @DisplayName("SET through a word into a protected object raises locked-word")
+    void settingThroughAWordRaisesLockedWord() {
+        assertThat(errorIdOf(PROTECTED, "set in p 'a 99")).isEqualTo("locked-word");
+    }
+
+    @Test
+    @DisplayName("assigning through a set-path raises locked-word")
+    void assigningThroughASetPathRaisesLockedWord() {
+        assertThat(errorIdOf(PROTECTED, "p/a: 5")).isEqualTo("locked-word");
+    }
+
+    @Test
+    @DisplayName("APPEND onto a protected object raises protected")
+    void appendingToAProtectedObjectRaisesProtected() {
+        assertThat(errorIdOf(PROTECTED, "append p [a: 2]")).isEqualTo("protected");
+    }
+
+    @Test
+    @DisplayName("the value is unchanged after each refusal")
+    void nothingIsChangedByARefusedAssignment() {
+        Interpreter interpreter = AnInterpreter.create();
+        String source = PROTECTED
+                + "try [set in p 'a 99] try [p/a: 5] try [append p [a: 2]] p/a";
+        interpreter.defineNewWordsIn(source);
+
+        assertThat(interpreter.display(interpreter.run(source)))
+                .as("a refused change must leave nothing half-done")
+                .isEqualTo("1");
+    }
+
+    @Test
+    @DisplayName("an unprotected object still takes all three")
+    void anUnprotectedObjectIsUnaffected() {
+        String open = "p: make object! [a: 1] ";
+        assertThat(errorIdOf(open, "set in p 'a 99")).isEqualTo("no-error");
+        assertThat(errorIdOf(open, "p/a: 5")).isEqualTo("no-error");
+        assertThat(errorIdOf(open, "append p [b: 2]")).isEqualTo("no-error");
+    }
+
+    @Test
+    @DisplayName("UNPROTECT lets the changes through again")
+    void unprotectingRestoresTheObject() {
+        assertThat(errorIdOf(PROTECTED + "unprotect p ", "p/a: 5"))
+                .isEqualTo("no-error");
+    }
+
+    @Test
+    @DisplayName("PUT onto a protected object raises protected, new word or old")
+    void puttingIntoAProtectedObjectRaisesProtected() {
+        assertThat(errorIdOf(PROTECTED, "put p to-set-word 'a 2")).isEqualTo("protected");
+        assertThat(errorIdOf(PROTECTED, "put p to-set-word 'c 3")).isEqualTo("protected");
+    }
+
+    @Test
+    @DisplayName("UNPROTECT/WORDS frees an assignment but not a PUT")
+    void releasingTheWordsLeavesTheObjectClosed() {
+        String released = "o: unprotect/words protect/deep o: object [a: 10] ";
+        assertThat(errorIdOf(released, "o/a: 0")).isEqualTo("no-error");
+        assertThat(errorIdOf(released, "put o to-set-word 'a 0")).isEqualTo("protected");
+    }
+
+    @Test
+    @DisplayName("EXTEND is refused for the same reason, being written as a PUT")
+    void extendingAProtectedObjectIsRefused() {
+        assertThat(errorIdOf("o: unprotect/words protect/deep o: object [a: 10] ",
+                "extend o 'c 3")).isEqualTo("protected");
+    }
+
+    @Test
+    @DisplayName("PUT onto an open object still works")
+    void puttingIntoAnOpenObjectIsUnaffected() {
+        assertThat(errorIdOf("o: object [a: 1] ", "put o to-set-word 'c 3"))
+                .isEqualTo("no-error");
+    }
+}

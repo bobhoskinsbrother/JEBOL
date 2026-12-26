@@ -1,0 +1,36 @@
+package dev.jebol.domain.value;
+
+import java.util.List;
+
+public final class ClosureValue extends DefinedFunctionValue {
+
+    public static final Datatype TYPE = new DefinedFunctionDatatype("closure") {
+
+        @Override
+        Value fromFunction(FunctionValue made) {
+            return made.asClosure();
+        }
+    };
+
+    ClosureValue(
+            AnyBlockValue spec, AnyBlockValue body, List<Parameter> parameters,
+            List<String> localNames, Context closedOver, Context wordsSharedWithFunctionItWasMadeFrom) {
+        super(spec, body, parameters, localNames, closedOver, wordsSharedWithFunctionItWasMadeFrom);
+    }
+
+    @Override
+    public Datatype datatype() {
+        return TYPE;
+    }
+
+    @Override
+    public ClosureValue makeSameKindRunning(AnyBlockValue anotherBody, Context closedOverInstead) {
+        return new ClosureValue(spec(), anotherBody, parameters(), localNames(), closedOverInstead,
+                Context.collectWordsFunctionDeclares());
+    }
+
+    @Override
+    public Context makeFreshCallFrame() {
+        return makeFrameUnder(closedOver());
+    }
+}

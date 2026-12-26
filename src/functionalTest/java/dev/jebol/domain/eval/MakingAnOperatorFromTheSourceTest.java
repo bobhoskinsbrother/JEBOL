@@ -1,0 +1,114 @@
+package dev.jebol.domain.eval;
+
+import dev.jebol.application.AnInterpreter;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class MakingAnOperatorFromTheSourceTest {
+
+    private static String answerTo(String source) {
+        return AnInterpreter.displayCase(source);
+    }
+
+    @Test
+    @DisplayName("a specification and a body make one, and it reads infix")
+    void aSpecificationAndABodyMakeOne() {
+        assertThat(answerTo("""
+                +*: make op! [[a b][a + (a * b)]]
+                reduce [op? :+*  1 +* 2  2 +* 2]""")).isEqualTo("[#(true) 3 6]");
+    }
+
+    @Test
+    @DisplayName("and so does a function that already exists")
+    void andSoDoesAFunctionThatAlreadyExists() {
+        assertThat(answerTo("""
+                times: func [a b][a * b]
+                by: make op! :times
+                reduce [op? :by  2 by 3]""")).isEqualTo("[#(true) 6]");
+    }
+
+    @Test
+    @DisplayName("and an action, which is a function by another name")
+    void andAnAction() {
+        assertThat(answerTo("""
+                mod: make op! :remainder
+                reduce [op? :mod  6 mod 3  7 mod 3]""")).isEqualTo("[#(true) 0 1]");
+    }
+
+    @Test
+    @DisplayName("a function whose refinements come after its two arguments is fine")
+    void aFunctionWithRefinementsAfterItsTwoArguments() {
+        assertThat(answerTo("""
+                near: func [a b /p][(abs a - b) <= (abs a * 0.01)]
+                aeq: make op! :near
+                reduce [op? :aeq  1.011 aeq 1.01  2.0 aeq 1.0]"""))
+                .isEqualTo("[#(true) #(true) #(false)]");
+    }
+
+    @Test
+    @DisplayName("and a local after them is not an argument either")
+    void andALocalAfterThemIsNotAnArgument() {
+        assertThat(answerTo("""
+                .: make op! [[a "val1" b "val2" /local c][c: none join a b]]
+                reduce [op? :.  "a"."b"  "a".["b" "c"]]"""))
+                .isEqualTo("""
+                        [#(true) "ab" "abc"]""");
+    }
+
+    @Test
+    @DisplayName("three arguments cannot be an operator, and neither can one")
+    void threeArgumentsCannotBeAnOperator() {
+        assertThat(answerTo("""
+                three: func [a b c][a + b + c]
+                e: try [make op! :three] reduce [error? e  e/id]"""))
+                .isEqualTo("[#(true) bad-make-arg]");
+        assertThat(answerTo("""
+                one: func [a][a]
+                e: try [make op! :one] reduce [error? e  e/id]"""))
+                .isEqualTo("[#(true) bad-make-arg]");
+        assertThat(answerTo("""
+                e: try [make op! [[a b c][a]]] e/id""")).isEqualTo("bad-make-arg");
+    }
+
+    @Test
+    @DisplayName("and what is not a function at all is refused too")
+    void whatIsNotAFunctionAtAllIsRefused() {
+        assertThat(answerTo("e: try [make op! 42] e/id")).isEqualTo("bad-make-arg");
+        assertThat(answerTo("""
+                e: try [make op! "ab"] e/id""")).isEqualTo("bad-make-arg");
+    }
+
+    @Test
+    @DisplayName("SPEC-OF and BODY-OF ask what is behind it")
+    void specOfAndBodyOfAskWhatIsBehindIt() {
+        assertThat(answerTo("""
+                +*: make op! [[a b][a + (a * b)]]
+                reduce [spec-of :+*  body-of :+*]"""))
+                .isEqualTo("[[a b] [a + (a * b)]]");
+        assertThat(answerTo("""
+                .: make op! [[a "val1" b "val2" /local c][c: none join a b]]
+                reduce [spec-of :.  body-of :.]"""))
+                .isEqualTo("""
+                        [[a "val1" b "val2" /local c] [c: none join a b]]""");
+    }
+
+    @Test
+    @DisplayName("and one made from an action has no body to show")
+    void oneMadeFromAnActionHasNoBodyToShow() {
+        assertThat(answerTo("""
+                mod: make op! :remainder
+                none? body-of :mod""")).isEqualTo("#(true)");
+    }
+
+    @Test
+    @DisplayName("the operator and the function it was made from are the same behaviour")
+    void theOperatorAndTheFunctionAreTheSameBehaviour() {
+        assertThat(answerTo("""
+                times: func [a b][a * b]
+                by: make op! :times
+                reduce [(2 by 3) = times 2 3  (body-of :by) = body-of :times]"""))
+                .isEqualTo("[#(true) #(true)]");
+    }
+}

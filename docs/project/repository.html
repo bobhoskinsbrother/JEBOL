@@ -32,7 +32,7 @@ running binary to check answers against.</p>
 the series operations, the natives, PARSE, the binary dialect, the checksums)
 is rewritten in Java against the C as the authority.</p>
 <p><strong>The REBOL is copied.</strong> Everything in <code>src/mezz/*.reb</code> is loaded and run as it
-stands, from a vendored copy under <code>src/main/resources/org/jebol/mezz/</code>:
+stands, from a vendored copy under <code>src/main/resources/dev/jebol/mezz/</code>:
 Rebol's own library, <code>join</code>, <code>collect</code>, <code>split</code>, the codecs, the port schemes,
 <code>sys-load</code>. <code>CHANGES.md</code> there lists the few edits.</p>
 <p><strong>The declarations are copied too.</strong> <code>actions.reb</code>, <code>natives.reb</code> and the
@@ -77,7 +77,7 @@ The <a href="porting-guide.html">porting guide</a>
 is the working method.</p>
 <h2 id="layout">Layout</h2>
 <pre><code>spec/            Allium specifications, checked by the same build as the code
-src/main/java/org/jebol/      the core, which every platform carries
+src/main/java/dev/jebol/      the core, which every platform carries
   domain/value   the value model: datatypes, series storage, contexts, MOLD
   domain/read    the reader
   domain/eval    the evaluator, the natives, the dialects, the ports
@@ -86,7 +86,7 @@ src/main/java/org/jebol/      the core, which every platform carries
   domain/host    the ports a host implements: screen, files, network, digests
   application    Interpreter: one instance, one thread, owns its values
   adapter/host   the adapters every platform shares: files, sockets, TLS, tasks
-src/main/resources/org/jebol/mezz/
+src/main/resources/dev/jebol/mezz/
                  Rebol's own library, vendored and run unchanged
 desktop/         the command line, the desktop's window, and what ships
 web/             the browser's program, its page and its service worker

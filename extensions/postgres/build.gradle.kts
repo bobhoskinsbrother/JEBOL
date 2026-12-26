@@ -5,7 +5,7 @@ plugins {
 jebolExtension {
     name = "postgres"
     version = "1.0.0"
-    jvmProvider = "org.jebol.extension.postgres.PostgresOnTheJvm"
+    jvmProvider = "dev.jebol.extension.postgres.PostgresOnTheJvm"
 }
 
 dependencies {

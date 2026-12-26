@@ -352,7 +352,7 @@ that runs it makes the desktop packages, so that has to be a JDK.</p>
 <p><strong>The Gradle plugin stays, over the same code.</strong> <code>Workshop</code> is all that packaging needs
 from whoever asks for it: the app's folder, where to work, a JDK, and how to run a
 program. The jar and the plugin each make one. What knows Gradle is in the package
-<code>org.jebol.devtools.gradle</code>, which the jar leaves out.</p>
+<code>dev.jebol.devtools.gradle</code>, which the jar leaves out.</p>
 
 <p><strong>An Android package is still built by Gradle,</strong> because Android's own build plugin runs in
 nothing else. The jar carries Gradle's wrapper, which fetches Gradle and that plugin the

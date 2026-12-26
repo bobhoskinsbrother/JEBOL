@@ -3,8 +3,8 @@
 
     <application>
         <provider
-            android:name="org.jebol.android.TestDocuments"
-            android:authorities="org.jebol.android.testdocuments"
+            android:name="dev.jebol.android.TestDocuments"
+            android:authorities="dev.jebol.android.testdocuments"
             android:exported="true"
             android:grantUriPermissions="true"
             android:permission="android.permission.MANAGE_DOCUMENTS">
@@ -13,7 +13,7 @@
             </intent-filter>
         </provider>
         <service
-            android:name="org.jebol.android.TestNotificationListener"
+            android:name="dev.jebol.android.TestNotificationListener"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>

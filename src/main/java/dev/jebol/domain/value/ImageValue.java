@@ -1,0 +1,473 @@
+package dev.jebol.domain.value;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.Arrays;
+
+public record ImageValue(ImageStorage storage, int index) implements RebolSeries {
+
+    private static final int WHOLLY = 0xFF;
+
+    private record PixelWrite(int red, int green, int blue, int alpha) {
+
+        void writeInto(ImageStorage storage, int pixel) {
+            storage.setColourAt(pixel, red, green, blue);
+            storage.setAlphaAt(pixel, alpha);
+        }
+    }
+
+    public ImageValue {
+        if (storage == null) {
+            throw new IllegalArgumentException("an image value needs storage");
+        }
+        if (index < 1) {
+            throw new IllegalArgumentException("index " + index + " is before the first pixel");
+        }
+    }
+
+    public static ImageValue of(int wide, int high) {
+        return new ImageValue(ImageStorage.of(wide, high), 1);
+    }
+
+    @Override
+    public boolean isProtected() {
+        return storage.isProtected();
+    }
+
+    @Override
+    public long countStepsTo(Value place, boolean countingRowsFromOne) {
+        if (!(place instanceof PairValue(double x, double y))) {
+            return RebolSeries.super.countStepsTo(place, countingRowsFromOne);
+        }
+        return (roundHalfUp(y) - (countingRowsFromOne ? 1 : 0)) * storage.wide() + roundHalfUp(x);
+    }
+
+    private static long roundHalfUp(double coordinate) {
+        return (long) Math.floor(coordinate + 0.5);
+    }
+
+    @Override
+    public SeriesPart partUpTo(Value limit) {
+        return new SeriesPart(this,
+                (int) Math.max(0, Math.min(countStepsUpTo(limit), lengthFromHere())));
+    }
+
+    @Override
+    public long countStepsUpTo(Value limit) {
+        return switch (limit) {
+            case IntegerValue whole -> Int32.read(whole);
+            case ImageValue end -> (long) end.index - index;
+            default -> throw Raised.of(EvaluationFailure.INVALID_TYPE, limit.datatype());
+        };
+    }
+
+    @Override
+    public Value readItemAt(int positionFromHead) {
+        int[] channels = storage.readPixelAt(positionFromHead);
+        return TupleValue.of(channels[0], channels[1], channels[2], channels[3]);
+    }
+
+    @Override
+    public Value copyFront(int howMany, boolean deeply, Set<Datatype> kinds) {
+        return copyFirstWholeRows(howMany);
+    }
+
+    public Value findWhereItStands(int countingFrom) {
+        int across = storage.wide();
+        int stepsIn = Math.min(index - 1, storage.length());
+        if (across <= 0) {
+            return IntegerValue.of(stepsIn + countingFrom);
+        }
+        return PairValue.of(stepsIn % across + countingFrom, stepsIn / across + countingFrom);
+    }
+
+    @Override
+    public List<Value> listItems() {
+        List<Value> read = new ArrayList<>(lengthFromHere());
+        for (int at = index; at <= storageLength(); at++) {
+            int[] channels = storage.readPixelAt(at);
+            read.add(TupleValue.of(channels[0], channels[1], channels[2], channels[3]));
+        }
+        return List.copyOf(read);
+    }
+
+    @Override
+    public Datatype datatype() {
+        return TYPE;
+    }
+
+    public static final Datatype TYPE = new ImageDatatype();
+
+    @Override
+    public Value make(Value spec, Maker maker) {
+        return spec instanceof NoneValue || spec instanceof BlockValue block && block.atTail()
+                ? copyFirstWholeRows(lengthFromHere())
+                : TYPE.makeFrom(spec, maker);
+    }
+
+    private static final class ImageDatatype extends SeriesDatatype {
+
+        private static final int WIDEST_ROW_OF_ITS_OWN_LENGTH = 100;
+
+        private static final int WIDEST_HUNDRED_WIDE_PICTURE = 10000;
+
+        private static final int BIG_PICTURE_ROW_WIDTH = 500;
+
+        private static final int BYTES_PIXEL = 4;
+
+        private static final int OCTET_MASK = 0xFF;
+
+        ImageDatatype() {
+            super("image");
+        }
+
+        @Override
+        public Value makeFrom(Value spec, Maker maker) {
+            if (spec instanceof ImageValue original) {
+                return original.copyFirstWholeRows(original.lengthFromHere());
+            }
+            if (spec instanceof PairValue(double x, double y)) {
+                return ImageValue.of(clampSide(x),
+                        clampSide(y));
+            }
+            if (spec instanceof AnyBlockValue parts && !parts.remaining().isEmpty()) {
+                return makeImageFromParts(parts);
+            }
+            throw refuseAsMalconstructed(spec);
+        }
+
+        @Override
+        public Value convert(Value value, Maker maker) {
+            if (value instanceof ImageValue already) {
+                return already.copyFirstWholeRows(already.lengthFromHere());
+            }
+            if (value instanceof GobValue gob) {
+                return maker.paintGob(gob).orElseThrow(() -> refuse(value));
+            }
+            if (!(value instanceof BinaryValue bytes)) {
+                throw Raised.of(EvaluationFailure.INVALID_TYPE, value.datatype());
+            }
+            int pixels = bytes.lengthFromHere() / BYTES_PIXEL;
+            if (pixels == 0) {
+                throw refuse(value);
+            }
+            int across = pixels < WIDEST_ROW_OF_ITS_OWN_LENGTH
+                    ? pixels
+                    : pixels < WIDEST_HUNDRED_WIDE_PICTURE
+                            ? WIDEST_ROW_OF_ITS_OWN_LENGTH
+                            : BIG_PICTURE_ROW_WIDTH;
+            int down = pixels / across;
+            if (across * down < pixels) {
+                down++;
+            }
+            ImageValue made = ImageValue.of(across, down);
+            for (int pixel = 1; pixel <= pixels; pixel++) {
+                int at = bytes.index() + (pixel - 1) * BYTES_PIXEL;
+                made.storage().setColourAt(pixel,
+                        bytes.storage().at(at),
+                        bytes.storage().at(at + 1),
+                        bytes.storage().at(at + 2));
+                made.storage().setAlphaAt(pixel, bytes.storage().at(at + 3));
+            }
+            return made;
+        }
+
+        @Override
+        public Value construct(List<Value> contents, Construction construction) {
+            BlockValue specification = BlockValue.of(contents);
+            PartsRead read = readParts(specification);
+            if (!read.reachedEnd()) {
+                throw refuseAsMalconstructed(read.made());
+            }
+            return read.made();
+        }
+
+        private record PartsRead(ImageValue made, boolean reachedEnd) {
+        }
+
+        private int clampSide(double given) {
+            int side = (int) given;
+            if (side > ImageStorage.LONGEST_SIDE) {
+                throw Raised.of(EvaluationFailure.SIZE_LIMIT, this);
+            }
+            return Math.max(side, 0);
+        }
+
+        private Value makeImageFromParts(AnyBlockValue specification) {
+            PartsRead read = readParts(specification);
+            if (!read.reachedEnd()) {
+                throw refuseAsMalconstructed(specification);
+            }
+            return read.made();
+        }
+
+        private PartsRead readParts(AnyBlockValue specification) {
+            List<Value> parts = specification.remaining();
+            if (!(Lists.first(parts) instanceof PairValue(double x, double y))) {
+                throw refuseAsMalconstructed(specification);
+            }
+            ImageValue made = ImageValue.of(
+                    limitSide(x, specification),
+                    limitSide(y, specification));
+            int at = 1;
+            if (at < parts.size() && parts.get(at) instanceof BinaryValue colours) {
+                fillColoursFrom(made, colours);
+                at++;
+                if (at < parts.size() && parts.get(at) instanceof BinaryValue alphas) {
+                    fillAlphasFrom(made, alphas);
+                    at++;
+                }
+                if (at < parts.size() && parts.get(at) instanceof IntegerValue start) {
+                    made = made.standAt(raiseToAtLeastOne(start));
+                    at++;
+                }
+            } else if (at < parts.size() && parts.get(at) instanceof TupleValue colour) {
+                fillWith(made, colour);
+                at++;
+                if (at < parts.size() && parts.get(at) instanceof IntegerValue(long magnitude)) {
+                    for (int pixel = 1; pixel <= made.storageLength(); pixel++) {
+                        made.storage().setAlphaAt(pixel, (int) magnitude & OCTET_MASK);
+                    }
+                    at++;
+                }
+            } else if (at < parts.size() && parts.get(at) instanceof BlockValue tuples) {
+                fillFromTuples(made, tuples);
+                at++;
+            }
+            return new PartsRead(made, at == parts.size());
+        }
+
+        private int limitSide(double given, AnyBlockValue specification) {
+            if (given < 0 || given > ImageStorage.LONGEST_SIDE) {
+                throw refuseAsMalconstructed(specification);
+            }
+            return (int) given;
+        }
+
+        private int raiseToAtLeastOne(IntegerValue start) {
+            if (start.magnitude() < 1) {
+                throw Raised.of(EvaluationFailure.OUT_OF_RANGE, start);
+            }
+            return (int) Math.min(start.magnitude(), Integer.MAX_VALUE);
+        }
+
+        private void fillColoursFrom(ImageValue made, BinaryValue colours) {
+            int pixels = Math.min(made.storageLength(), colours.lengthFromHere() / 3);
+            for (int pixel = 1; pixel <= pixels; pixel++) {
+                int at = colours.index() + (pixel - 1) * 3;
+                made.storage().setColourAt(pixel,
+                        colours.storage().at(at),
+                        colours.storage().at(at + 1),
+                        colours.storage().at(at + 2));
+            }
+        }
+
+        private void fillAlphasFrom(ImageValue made, BinaryValue alphas) {
+            int pixels = Math.min(made.storageLength(), alphas.lengthFromHere());
+            for (int pixel = 1; pixel <= pixels; pixel++) {
+                made.storage().setAlphaAt(pixel, alphas.storage().at(alphas.index() + pixel - 1));
+            }
+        }
+
+        private void fillFromTuples(ImageValue made, BlockValue tuples) {
+            List<PixelWrite> pixels = readTuplesWithTransparency(tuples);
+            int filled = Math.min(made.storageLength(), pixels.size());
+            for (int pixel = 1; pixel <= filled; pixel++) {
+                pixels.get(pixel - 1).writeInto(made.storage(), pixel);
+            }
+        }
+
+        private void fillWith(ImageValue made, TupleValue colour) {
+            int[] parts = colour.segments();
+            for (int pixel = 1; pixel <= made.storageLength(); pixel++) {
+                made.storage().setColourAt(pixel,
+                        parts.length > 0 ? parts[0] : 0,
+                        parts.length > 1 ? parts[1] : 0,
+                        parts.length > 2 ? parts[2] : 0);
+                if (parts.length > 3) {
+                    made.storage().setAlphaAt(pixel, parts[3]);
+                }
+            }
+        }
+
+        private Raised refuseAsMalconstructed(Value from) {
+            return Raised.of(EvaluationFailure.MALCONSTRUCT, from);
+        }
+    }
+
+    @Override
+    public int storageLength() {
+        return storage.length();
+    }
+
+    @Override
+    public ImageValue atIndex(int oneBasedIndex) {
+        return new ImageValue(storage, oneBasedIndex);
+    }
+
+    public ImageValue standAt(long oneBasedIndex) {
+        return atIndex((int) Math.min(oneBasedIndex, storage.length() + 1L));
+    }
+
+    @Override
+    public ImageValue head() {
+        return atIndex(1);
+    }
+
+    @Override
+    public ImageValue tail() {
+        return atIndex(storage.length() + 1);
+    }
+
+    @Override
+    public boolean sharesStorageWith(RebolSeries other) {
+        return other instanceof ImageValue image && image.storage == storage;
+    }
+
+    public int[] readPixelAt(int offsetFromHere) {
+        return storage.readPixelAt(index + offsetFromHere - 1);
+    }
+
+    @Override
+    public Value copy(boolean deeply, Set<Datatype> kinds) {
+        return copyFirstWholeRows(lengthFromHere());
+    }
+
+    public ImageValue copyFirstWholeRows(int howMany) {
+        int taking = Math.max(0, Math.min(howMany, lengthFromHere()));
+        int wideEnoughForRow = Math.max(1, storage.wide());
+        int wide = Math.min(taking, wideEnoughForRow);
+        int high = wide == 0 ? 0
+                : taking <= wideEnoughForRow ? 1 : taking / wideEnoughForRow;
+        ImageStorage into = ImageStorage.of(wide, high);
+        for (int at = 1; at <= wide * high; at++) {
+            int[] channels = readPixelAt(at);
+            into.setColourAt(at, channels[0], channels[1], channels[2]);
+            into.setAlphaAt(at, channels[3]);
+        }
+        return new ImageValue(into, 1);
+    }
+
+    public ImageValue copyRectangle(int wanted, int tall) {
+        int from = Math.min(index - 1, storage.length());
+        int column = storage.wide() == 0 ? 0 : from % storage.wide();
+        int row = storage.wide() == 0 ? 0 : from / storage.wide();
+        int columns = clipToWhatIsLeft(wanted, storage.wide() - column);
+        int rows = clipToWhatIsLeft(tall, storage.high() - row);
+        ImageStorage into = ImageStorage.of(columns, Math.max(rows, 0));
+        for (int down = 0; down < rows; down++) {
+            for (int across = 0; across < columns; across++) {
+                int[] pixel = storage.readPixelAt(
+                        ((row + down) * storage.wide()) + column + across + 1);
+                int at = (down * columns) + across + 1;
+                into.setColourAt(at, pixel[0], pixel[1], pixel[2]);
+                into.setAlphaAt(at, pixel[3]);
+            }
+        }
+        return new ImageValue(into, 1);
+    }
+
+    public Value findPixel(Value wanted, boolean onlyWhereItStands, boolean colourOnly,
+                           boolean landingPastIt) {
+        int at = findPixelPosition(wanted, onlyWhereItStands, colourOnly);
+        if (at == 0) {
+            return NoneValue.none();
+        }
+        return atIndex(landingPastIt ? at + 1 : at);
+    }
+
+    private int findPixelPosition(Value wanted, boolean onlyWhereItStands,
+                                  boolean colourOnly) {
+        if (onlyWhereItStands) {
+            return matchesPixel(index, wanted, colourOnly) ? index : 0;
+        }
+        for (int at = index; at <= storage.length(); at++) {
+            if (matchesPixel(at, wanted, colourOnly)) {
+                return at;
+            }
+        }
+        return 0;
+    }
+
+    private boolean matchesPixel(int oneBasedPixel, Value wanted, boolean colourOnly) {
+        if (oneBasedPixel < 1 || oneBasedPixel > storage.length()) {
+            return false;
+        }
+        int[] there = storage.readPixelAt(oneBasedPixel);
+        if (wanted instanceof IntegerValue(long magnitude)) {
+            return there[3] == ((int) magnitude & 0xFF);
+        }
+        if (!(wanted instanceof TupleValue colour)) {
+            return false;
+        }
+        int[] parts = colour.segments();
+        for (int channel = 0; channel < 3; channel++) {
+            if (there[channel] != partOr(parts, channel, 0)) {
+                return false;
+            }
+        }
+        return colourOnly || parts.length <= 3 || there[3] == parts[3];
+    }
+
+    private static List<PixelWrite> readTuplesWithTransparency(BlockValue tuples) {
+        List<PixelWrite> pixels = new ArrayList<>();
+        for (Value one : tuples.remaining()) {
+            if (!(one instanceof TupleValue colour)) {
+                throw Raised.of(EvaluationFailure.INVALID_ARG, one);
+            }
+            int[] parts = colour.segments();
+            pixels.add(new PixelWrite(partOr(parts, 0, 0), partOr(parts, 1, 0), partOr(parts, 2, 0),
+                    WHOLLY - partOr(parts, 3, 0)));
+        }
+        return pixels;
+    }
+
+    private static int partOr(int[] parts, int which, int missing) {
+        return which < parts.length ? parts[which] : missing;
+    }
+
+    private int clipToWhatIsLeft(int wanted, int room) {
+        return Math.min(Math.max(wanted, 0), room);
+    }
+
+    public byte[] copyPixelsFromHere() {
+        return storage.copyRedGreenBlueAlphaFrom(index);
+    }
+
+    public PairValue size() {
+        return PairValue.of(storage.wide(), storage.high());
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (!(other instanceof ImageValue image)) {
+            return false;
+        }
+        if (storage.wide() != image.storage.wide()
+                || storage.high() != image.storage.high()
+                || lengthFromHere() != image.lengthFromHere()) {
+            return false;
+        }
+        for (int offset = 1; offset <= lengthFromHere(); offset++) {
+            if (!Arrays.equals(readPixelAt(offset), image.readPixelAt(offset))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public int hashCode() {
+        int hash = storage.wide() * 31 + storage.high();
+        for (int offset = 1; offset <= lengthFromHere(); offset++) {
+            hash = hash * 31 + Arrays.hashCode(readPixelAt(offset));
+        }
+        return hash;
+    }
+
+    @Override
+    public String toString() {
+        return "image " + storage.wide() + "x" + storage.high() + " @" + index;
+    }
+}

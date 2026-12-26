@@ -163,7 +163,7 @@ scripts/make-purpose-certificates.sh
 scripts/make-signature-algorithm-certificates.sh
 scripts/make-suite-site-certificates.sh</pre>
 
-<p>Make the certificates in <code>src/testFixtures/resources/org/jebol/tls</code> that the
+<p>Make the certificates in <code>src/testFixtures/resources/dev/jebol/tls</code> that the
 tests' own TLS servers present: good, expired, wrongly named and self-signed
 ones, ones made for another purpose, ones signed with each algorithm, and the one
 for the sites Rebol's suite reads. They
@@ -294,14 +294,14 @@ out any case whose process does not exit cleanly, reporting it on standard
 error. Each writes the expected answers a test reads.</p>
 
 <ul>
-<li><strong><code>scripts/make-to-sweep.py --out src/testFixtures/resources/org/jebol/make-and-to-as-r3-answers.tsv</code>:</strong>
+<li><strong><code>scripts/make-to-sweep.py --out src/testFixtures/resources/dev/jebol/make-and-to-as-r3-answers.tsv</code>:</strong>
 every MAKE and TO, every target datatype against every source value, answered
 as <code>MakeAndToAnswerAsR3DoesTest</code> runs JEBOL: the id and ARG1 when it raises,
 the molded value otherwise, newlines as spaces, cut to fifty or eighty
 characters. <code>make port! %f</code> and <code>make port! http://x</code> are left out, since the
 test's interpreter grants no services; <code>MakingAPortFromTheSourceTest</code> covers
 the file port.</li>
-<li><strong><code>scripts/near-and-where-sweep.py --out src/testFixtures/resources/org/jebol/near-and-where-as-r3-answers.tsv</code>:</strong>
+<li><strong><code>scripts/near-and-where-sweep.py --out src/testFixtures/resources/dev/jebol/near-and-where-as-r3-answers.tsv</code>:</strong>
 every native, action and infix operator, called once per typed argument: the
 arguments before it given a value their datatype accepts, the chosen one a
 value it refuses, written by hand and again made by a paren. A refusal is
@@ -309,7 +309,7 @@ found before the call, so nothing writes, waits or quits. The answer is what
 <code>NearAndWhereAnswerAsR3DoesTest</code> reads: the id, the near molded flat, and the
 where cut at its try. Datatypes no line can name are left out, and a
 parameter that accepts everything is skipped.</li>
-<li><strong><code>scripts/error-arguments-sweep.py --out src/testFixtures/resources/org/jebol/error-arguments-as-r3-answers.tsv</code>:</strong>
+<li><strong><code>scripts/error-arguments-sweep.py --out src/testFixtures/resources/dev/jebol/error-arguments-as-r3-answers.tsv</code>:</strong>
 what every error carries in ARG1 to ARG3: every refusal the near-and-where
 sweep wrote; <code>RAISED_INSIDE</code>, one source for each place inside a native's
 body that raises; every parse keyword alone and followed by one rule; and the
@@ -319,12 +319,12 @@ arguments; an end marker is written <code>#(end)</code>, anything else <code>mol
 <code>&lt;unmoldable&gt;</code>, and a case that raises nothing <code>no-error</code>. The debug build
 asserts on its way out after some cases, so a case is judged by what it
 printed, and one that does not finish in ten seconds is left out.</li>
-<li><strong><code>scripts/operator-none-sweep.py --out src/testFixtures/resources/org/jebol/operator-none-as-r3-answers.tsv</code>:</strong>
+<li><strong><code>scripts/operator-none-sweep.py --out src/testFixtures/resources/dev/jebol/operator-none-as-r3-answers.tsv</code>:</strong>
 every infix operator with NONE on its left (<code>none &lt;op&gt; 1</code>, <code>none &lt;op&gt; none</code>,
 <code>none &lt;op&gt; {a}</code>), since an operator further into its series than its head
 takes NONE there. The answer is what
 <code>OperatorWithNoneOnItsLeftAnswersAsR3DoesTest</code> reads.</li>
-<li><strong><code>scripts/edge-cases-sweep.py --out src/testFixtures/resources/org/jebol/edge-cases-as-r3-answers.tsv</code>:</strong>
+<li><strong><code>scripts/edge-cases-sweep.py --out src/testFixtures/resources/dev/jebol/edge-cases-as-r3-answers.tsv</code>:</strong>
 the one-line cases in <code>scripts/edge-cases.txt</code>, each a title, a tab and the
 source, run in a fresh <code>./r3-head</code> apiece. They are the shapes the mutation
 sweep found the two disagreeing on, and their neighbours: for the loops,
@@ -343,7 +343,7 @@ enter, for <code>scripts/r3-unreached.py</code>.</li>
 <li><strong><code>scripts/what-bulk-adds.py</code>:</strong> what R3's Bulk product holds and its Core
 product does not. It runs one probe, <code>what-a-build-holds.r3</code>, on <code>./r3-core</code>
 and <code>./r3-head</code> and writes <code>what-only-r3-bulk-holds.tsv</code>, both under
-<code>src/testFixtures/resources/org/jebol/</code>. Each line is a kind and a name:
+<code>src/testFixtures/resources/dev/jebol/</code>. Each line is a kind and a name:
 words, natives, codecs, schemes, modules held rather than named by address,
 ciphers, curves and checksums, with the bases ENBASE takes and whether RC4
 works, which no list of names shows. It stops if Core holds anything Bulk
@@ -353,7 +353,7 @@ and fails if it prints any of those lines. A build on Linux
 has no view, audio or MIDI device, so those are not in the transcript.</li>
 <li><strong><code>scripts/sweep.py image-test.r3</code>:</strong> turns a suite file into a probe, each
 <code>--assert X</code> rewritten as <code>probe try [X]</code>, runs it through <code>./r3-head</code> and
-JEBOL (<code>org.jebol.suite.SweepRunner</code>, after
+JEBOL (<code>dev.jebol.suite.SweepRunner</code>, after
 <code>./gradlew :desktop:installDist :desktop:testFixturesClasses</code>),
 and prints the assertions whose answers differ. Once the probe itself dies,
 everything after the first raise reads as a difference: fix the first and
@@ -446,14 +446,14 @@ jar, on <code>scripts/workloads.r3</code> and <code>scripts/examples.r3</code>.<
 
 <h3 id="scripts-c-parity-py">scripts/c-parity.py</h3>
 
-<pre>./gradlew :desktop:installDist :desktop:testFixturesClasses :functionalTests --tests 'org.jebol.suite.PortingBacklogTest'
+<pre>./gradlew :desktop:installDist :desktop:testFixturesClasses :functionalTests --tests 'dev.jebol.suite.PortingBacklogTest'
 python3 scripts/c-parity.py            the whole audit
 python3 scripts/c-parity.py --summary  counts only</pre>
 
 <p>Audits JEBOL's Java against the functions Rebol implements in C: the
 declarations in <code>c-surface.txt</code> against <code>build/jebol-surface.txt</code>
 (JEBOL's native registry with every optional part, which the script writes itself with
-<code>org.jebol.suite.SurfaceReport</code>) and <code>build/jebol-library.txt</code>
+<code>dev.jebol.suite.SurfaceReport</code>) and <code>build/jebol-library.txt</code>
 (PortingBacklogTest, every name a booted JEBOL answers to). A function Rebol
 writes in REBOL is imported from its file instead; one written in Java would be
 a fork. It compares against Rebol's source rather than a dump of a running
@@ -627,7 +627,7 @@ still shows it, found by leaving values out (<code>mutation-shrink.r3</code>). <
 says how many differences are shrunk.</li>
 <li><code>answers.tsv</code> has every case with both answers.</li>
 <li>A difference that is meant to be there is named in
-<code>src/testFixtures/resources/org/jebol/mutation-allowlist.txt</code>, with its entry in
+<code>src/testFixtures/resources/dev/jebol/mutation-allowlist.txt</code>, with its entry in
 <a href="../standing.html">Where the port stands</a>, and is counted rather than reported. An entry nothing
 matched is reported.</li>
 </ul>
@@ -648,7 +648,7 @@ minutes. Each interpreter may use 1.5 GB, so do not run it beside a test suite.<
 the picture and document codecs, the compressors, the certificate and key
 readers, <code>binary/read</code>, the scanner, PARSE, and the native extensions' readers.
 It builds the jars, then runs each target in a JVM of its own
-(<code>org.jebol.suite.ByteFuzzer</code>), four at a time.</p>
+(<code>dev.jebol.suite.ByteFuzzer</code>), four at a time.</p>
 
 <p><code>scripts/fuzz-bytes.txt</code> lists the targets: a name, the expression that reads
 <code>data</code>, and the files of Rebol's suite, or the expressions, that make sound input
@@ -750,7 +750,7 @@ aside with them. Every other byte must be equal. Needs <code>./r3-head</code> an
 
 <p>Ports <code>UTF8_Width</code>'s four sorted range tables (characters that take no column,
 and ones that take two) from <code>rebol3-source/src/core/s-unicode.c</code> into
-<code>src/main/java/org/jebol/domain/value/TerminalWidth.java</code>, which is checked in.
+<code>src/main/java/dev/jebol/domain/value/TerminalWidth.java</code>, which is checked in.
 Run it when Rebol's tables change.</p>
 
 <h3 id="scripts-import-material-colour-py">scripts/import-material-colour.py</h3>

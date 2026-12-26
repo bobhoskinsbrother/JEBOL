@@ -83,7 +83,7 @@ abstract class WriteExtensionDescriptor : DefaultTask() {
     }
 
     private fun writeWebServices() {
-        val services = destination.get().file("META-INF/services/org.jebol.application.WebExtensionProvider").asFile
+        val services = destination.get().file("META-INF/services/dev.jebol.application.WebExtensionProvider").asFile
         services.parentFile.mkdirs()
         services.writeText(webProvider.get() + "\n")
         val root = java.io.File(resourcesRoot.get())

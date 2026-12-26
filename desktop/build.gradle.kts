@@ -57,7 +57,7 @@ tasks.named<JavaCompile>(launcher.compileJavaTaskName) {
 }
 
 application {
-    mainClass = "org.jebol.adapter.cli.JebolLauncher"
+    mainClass = "dev.jebol.adapter.cli.JebolLauncher"
     applicationName = "jebol"
     applicationDefaultJvmArgs = listOf("-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED")
 }
@@ -88,7 +88,7 @@ fun wholeJar(name: String, what: String, contents: Jar.() -> Unit) =
 
 val coreJar = wholeJar("core", "What R3's Core product has, with the command line") {
     from(sourceSets.main.get().output) {
-        exclude("org/jebol/adapter/web/**")
+        exclude("dev/jebol/adapter/web/**")
     }
 }
 
@@ -165,7 +165,7 @@ if (providers.systemProperty("os.name").get().startsWith("Mac")) {
 tasks.register<JavaExec>("pairAnOnvifCamera") {
     description = "Serves the tests' ONVIF camera and pairs it to Windows until its input closes, for the app stage"
     classpath = sourceSets["testFixtures"].runtimeClasspath
-    mainClass = "org.jebol.adapter.host.APairedOnvifCamera"
+    mainClass = "dev.jebol.adapter.host.APairedOnvifCamera"
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     standardInput = System.`in`
 }
