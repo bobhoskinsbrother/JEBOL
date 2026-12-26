@@ -3,6 +3,7 @@ package dev.jebol.adapter.host;
 import dev.jebol.domain.host.WindowPort;
 
 import javax.swing.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
 import java.io.File;
 import java.io.IOException;
@@ -12,6 +13,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import static java.awt.Desktop.Action.*;
 
@@ -52,6 +55,21 @@ public final class DesktopWindows implements WindowPort {
             List<String> filterPairs) {
 
         checkIsNotHeadless();
+        return askOnToolkitThread(
+                () -> showFileChooser(forSaving, allowingMany, suggestedName, title, filterPairs), List.of());
+    }
+
+    private static <T> T askOnToolkitThread(Supplier<T> question, T unanswered) {
+        AtomicReference<T> answer = new AtomicReference<>(unanswered);
+        DesktopScreen.onToolkitThreadAndWaitedFor(() -> answer.set(question.get()));
+        return answer.get();
+    }
+
+    private static List<String> showFileChooser(
+            boolean forSaving, boolean allowingMany,
+            Optional<String> suggestedName, Optional<String> title,
+            List<String> filterPairs) {
+
         JFileChooser chooser = new JFileChooser();
         chooser.setMultiSelectionEnabled(allowingMany);
         title.ifPresent(chooser::setDialogTitle);
@@ -75,9 +93,7 @@ public final class DesktopWindows implements WindowPort {
             String name = filterPairs.get(at);
             String pattern = filterPairs.get(at + 1);
             if (pattern.startsWith("*.")) {
-                chooser.addChoosableFileFilter(
-                        new javax.swing.filechooser.FileNameExtensionFilter(
-                                name, pattern.substring(2)));
+                chooser.addChoosableFileFilter(new FileNameExtensionFilter(name, pattern.substring(2)));
             }
         }
     }
@@ -85,6 +101,10 @@ public final class DesktopWindows implements WindowPort {
     @Override
     public Optional<String> chooseDirectory(Optional<String> startingAt, Optional<String> title) {
         checkIsNotHeadless();
+        return askOnToolkitThread(() -> showDirectoryChooser(startingAt, title), Optional.empty());
+    }
+
+    private static Optional<String> showDirectoryChooser(Optional<String> startingAt, Optional<String> title) {
         JFileChooser chooser = new JFileChooser();
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         title.ifPresent(chooser::setDialogTitle);
@@ -99,6 +119,10 @@ public final class DesktopWindows implements WindowPort {
     @Override
     public Optional<int[]> chooseColour(Optional<int[]> suggested) {
         checkIsNotHeadless();
+        return askOnToolkitThread(() -> showColourChooser(suggested), Optional.empty());
+    }
+
+    private static Optional<int[]> showColourChooser(Optional<int[]> suggested) {
         Color start = suggested
                 .filter(octets -> octets.length >= 3)
                 .map(octets -> new Color(octets[0], octets[1], octets[2]))
@@ -113,6 +137,10 @@ public final class DesktopWindows implements WindowPort {
     @Override
     public Optional<String> askForPassword() {
         checkIsNotHeadless();
+        return askOnToolkitThread(DesktopWindows::showPasswordField, Optional.empty());
+    }
+
+    private static Optional<String> showPasswordField() {
         JPasswordField passwordField = new JPasswordField();
         int chose = JOptionPane.showConfirmDialog(
                 null, passwordField, "Password",
