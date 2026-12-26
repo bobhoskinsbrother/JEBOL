@@ -1,5 +1,6 @@
 package org.jebol.domain.render;
 
+import org.jebol.domain.eval.DialectArguments;
 import org.jebol.domain.value.AnyBlockValue;
 import org.jebol.domain.value.AnyDecimalValue;
 import org.jebol.domain.value.AnyStringValue;
@@ -12,27 +13,33 @@ import org.jebol.domain.value.PairValue;
 import org.jebol.domain.value.RefinementValue;
 import org.jebol.domain.value.TupleValue;
 import org.jebol.domain.value.Value;
+import org.jebol.domain.value.WordValue;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 final class RichText {
 
-    private Colour colour;
-    private double size = PaintInstruction.Writing.ORDINARY_SIZE;
-    private boolean bold;
-    private boolean italic;
-    private double spacing;
-    private FontFamily family = FontFamily.PROPORTIONAL;
-    private TextLayout layout = TextLayout.STANDARD;
-    private NextObjectKind nextObject = NextObjectKind.FONT;
-    private Optional<ObjectValue> caretObject = Optional.empty();
+    private static final Set<String> COMMANDS = Set.of(
+            "bold", "b", "italic", "i", "underline", "u", "font", "para", "size", "shadow", "scroll", "drop",
+            "anti-alias", "newline", "nl", "caret", "center", "left", "right");
 
-    private enum NextObjectKind { FONT, PARA, CARET }
+    private final Deque<TextRun> earlierStyles = new ArrayDeque<>();
+    private final List<TextRun> runs = new ArrayList<>();
+    private final List<Integer> places = new ArrayList<>();
+
+    private TextRun style;
+    private TextLayout layout = TextLayout.STANDARD;
+    private Optional<ObjectValue> caretObject = Optional.empty();
+    private List<Value> items = List.of();
+    private int next;
 
     RichText(Colour penColour) {
-        this.colour = penColour;
+        this.style = new TextRun("", penColour, PaintInstruction.Writing.ORDINARY_SIZE, false, false);
     }
 
     record Line(List<TextRun> runs, List<Integer> placeOfEachRun, TextLayout layout, TextCaret caret) {
@@ -44,48 +51,107 @@ final class RichText {
     }
 
     Line lineIn(AnyBlockValue block) {
-        List<TextRun> runs = new ArrayList<>();
-        List<Integer> places = new ArrayList<>();
-        List<Value> items = block.remaining();
-        for (int offset = 0; offset < items.size(); offset++) {
-            switch (items.get(offset)) {
-                case AnyStringValue said -> {
-                    runs.add(new TextRun(said.text(), colour, size, bold, italic, spacing, family));
-                    places.add(block.index() + offset);
-                }
-                case TupleValue parts -> colour = Colour.ofTuple(parts);
-                case AnyWordValue command -> obeyWord(command);
-                case ObjectValue fields -> takeObject(fields);
-                case IntegerValue(long magnitude) -> size = magnitude;
-                default -> {
-                }
-            }
+        items = block.remaining().stream().map(this::readVariable).collect(Lists.snapshot());
+        while (next < items.size()) {
+            int place = block.index() + next;
+            obey(items.get(next++), place);
         }
         Line withoutCaret = new Line(List.copyOf(runs), List.copyOf(places), layout, TextCaret.NONE);
         return new Line(withoutCaret.runs(), withoutCaret.placeOfEachRun(), layout,
                 caretObject.map(fields -> readCaretIn(fields, withoutCaret)).orElse(TextCaret.NONE));
     }
 
-    private void obeyWord(AnyWordValue command) {
-        boolean turningItOn = !(command instanceof RefinementValue);
-        nextObject = NextObjectKind.FONT;
-        switch (command.canonical()) {
-            case "bold", "b" -> bold = turningItOn;
-            case "italic", "i" -> italic = turningItOn;
-            case "para" -> nextObject = NextObjectKind.PARA;
-            case "caret" -> nextObject = NextObjectKind.CARET;
+    private Value readVariable(Value item) {
+        return item instanceof WordValue word && !COMMANDS.contains(word.canonical())
+                ? DialectArguments.withoutEvaluation().evaluate(word).orElse(word)
+                : item;
+    }
+
+    private void obey(Value item, int place) {
+        switch (item) {
+            case AnyStringValue said -> write(said.text(), place);
+            case TupleValue parts -> changeStyle(style.withColour(Colour.ofTuple(parts)));
+            case IntegerValue(long magnitude) -> changeStyle(style.withSize(magnitude));
+            case AnyWordValue command -> obeyWord(command, place);
+            case ObjectValue fields -> takeFontIn(fields);
             default -> {
             }
         }
     }
 
-    private void takeObject(ObjectValue fields) {
-        switch (nextObject) {
-            case PARA -> takeParaIn(fields);
-            case CARET -> caretObject = Optional.of(fields);
-            case FONT -> takeFontIn(fields);
+    private void obeyWord(AnyWordValue command, int place) {
+        switch (command.canonical()) {
+            case "bold", "b" -> changeStyle(style.withBold(isTurnedOn(command)));
+            case "italic", "i" -> changeStyle(style.withItalic(isTurnedOn(command)));
+            case "underline", "u" -> changeStyle(style.withUnderline(isTurnedOn(command)));
+            case "center", "left", "right" -> changeStyle(
+                    style.withAlignment(TextAlignment.findAlignmentSpelt(command.canonical())));
+            case "size" -> takeNext(AnyDecimalValue.class)
+                    .ifPresent(asked -> changeStyle(style.withSize(roundToWholePixels(asked.quantity()))));
+            case "font" -> takeNext(ObjectValue.class).ifPresent(this::takeFontIn);
+            case "para" -> takeNext(ObjectValue.class).ifPresent(this::takeParaIn);
+            case "caret" -> takeNext(ObjectValue.class).ifPresent(fields -> caretObject = Optional.of(fields));
+            case "newline", "nl" -> write("\n", place);
+            case "scroll" -> takeNext(PairValue.class).ifPresent(this::scrollBy);
+            case "shadow" -> changeStyle(style.withShadow(makeShadow(takeShadowsParts())));
+            case "drop" -> dropStyles(takeNext(IntegerValue.class).map(IntegerValue::magnitude).orElse(1L));
+            default -> {
+            }
         }
-        nextObject = NextObjectKind.FONT;
+    }
+
+    private void write(String text, int place) {
+        runs.add(style.withText(text));
+        places.add(place);
+    }
+
+    private void changeStyle(TextRun changed) {
+        earlierStyles.push(style);
+        style = changed;
+    }
+
+    private void dropStyles(long count) {
+        for (long dropped = 0; dropped < count && !earlierStyles.isEmpty(); dropped++) {
+            style = earlierStyles.pop();
+        }
+    }
+
+    private boolean isTurnedOn(AnyWordValue command) {
+        return !(command instanceof RefinementValue)
+                && takeNext(LogicValue.class).map(LogicValue::truth).orElse(true);
+    }
+
+    private <T extends Value> Optional<T> takeNext(Class<T> wanted) {
+        if (next < items.size() && wanted.isInstance(items.get(next))) {
+            return Optional.of(wanted.cast(items.get(next++)));
+        }
+        return Optional.empty();
+    }
+
+    private List<Value> takeShadowsParts() {
+        List<Value> parts = new ArrayList<>();
+        List<Class<? extends Value>> wanted = new ArrayList<>(
+                List.of(PairValue.class, TupleValue.class, IntegerValue.class));
+        while (next < items.size() && wanted.removeIf(kind -> kind.isInstance(items.get(next)))) {
+            parts.add(items.get(next++));
+        }
+        return parts;
+    }
+
+    private Optional<TextShadow> makeShadow(List<Value> parts) {
+        Colour colour = findFirst(TupleValue.class, parts).map(Colour::ofTuple).orElse(Colour.BLACK);
+        return findFirst(PairValue.class, parts)
+                .map(offset -> new TextShadow(
+                        roundToWholePixels(offset.x()), roundToWholePixels(offset.y()), colour))
+                .filter(shadow -> shadow.across() != 0 || shadow.down() != 0);
+    }
+
+    private static <T extends Value> Optional<T> findFirst(Class<T> wanted, List<Value> parts) {
+        return parts.stream().filter(wanted::isInstance).map(wanted::cast).findFirst();
+    }
+
+    private void scrollBy(PairValue offset) {
+        layout = layout.withScroll(roundToWholePixels(offset.x()), roundToWholePixels(offset.y()));
     }
 
     private TextCaret readCaretIn(ObjectValue fields, Line line) {
@@ -116,45 +182,33 @@ final class RichText {
     }
 
     private void takeFontIn(ObjectValue fields) {
-        readField(fields, "name").filter(AnyStringValue.class::isInstance).map(AnyStringValue.class::cast)
-                .ifPresent(name -> family = FontFamily.named(name.text()));
-        readField(fields, "size").flatMap(this::readSizeIn).ifPresent(asked -> size = asked);
-        readField(fields, "color").filter(TupleValue.class::isInstance)
-                .map(TupleValue.class::cast)
-                .ifPresent(parts -> colour = Colour.ofTuple(parts));
-        readField(fields, "style").ifPresent(this::takeStyle);
-        readField(fields, "space").filter(PairValue.class::isInstance).map(PairValue.class::cast)
-                .ifPresent(space -> spacing = space.x());
-        PairValue shadow = readField(fields, "shadow").flatMap(this::readShadowsOffsetIn)
-                .orElse(PairValue.of(0, 0));
-        layout = layout.withShadow(roundToWholePixels(shadow.x()), roundToWholePixels(shadow.y()));
+        TextRun asked = style;
+        asked = readField(fields, "name", AnyStringValue.class)
+                .map(name -> FontFamily.named(name.text())).map(asked::withFamily).orElse(asked);
+        asked = readField(fields, "size").flatMap(this::readSizeIn).map(asked::withSize).orElse(asked);
+        asked = readField(fields, "color", TupleValue.class).map(Colour::ofTuple).map(asked::withColour).orElse(asked);
+        asked = readField(fields, "space", PairValue.class).map(PairValue::x).map(asked::withSpacing).orElse(asked);
+        asked = asked.withShadow(readField(fields, "shadow").map(RichText::listParts).flatMap(this::makeShadow));
+        changeStyle(readField(fields, "style").map(RichText::listParts).map(asked::withStylesNamed).orElse(asked));
     }
 
-    private Optional<PairValue> readShadowsOffsetIn(Value shadow) {
-        return switch (shadow) {
-            case PairValue offset -> Optional.of(offset);
-            case AnyBlockValue several when !several.remaining().isEmpty()
-                    && Lists.first(several.remaining()) instanceof PairValue offset -> Optional.of(offset);
-            default -> Optional.empty();
-        };
+    private static List<Value> listParts(Value value) {
+        return value instanceof AnyBlockValue several ? several.remaining() : List.of(value);
     }
 
     private void takeParaIn(ObjectValue fields) {
-        readField(fields, "origin").filter(PairValue.class::isInstance).map(PairValue.class::cast)
-                .ifPresent(origin -> layout = layout.withOrigin(roundToWholePixels(origin.x()), roundToWholePixels(origin.y())));
-        readField(fields, "margin").filter(PairValue.class::isInstance).map(PairValue.class::cast)
-                .ifPresent(margin -> layout = layout.withMargin(roundToWholePixels(margin.x()), roundToWholePixels(margin.y())));
-        TextAlignment across = readField(fields, "align").flatMap(this::readWordsSpelling)
+        readField(fields, "origin", PairValue.class).ifPresent(origin ->
+                layout = layout.withOrigin(roundToWholePixels(origin.x()), roundToWholePixels(origin.y())));
+        readField(fields, "margin", PairValue.class).ifPresent(margin ->
+                layout = layout.withMargin(roundToWholePixels(margin.x()), roundToWholePixels(margin.y())));
+        TextAlignment across = readField(fields, "align", AnyWordValue.class).map(AnyWordValue::canonical)
                 .flatMap(TextAlignment::findAlignmentSpelt).orElse(TextAlignment.LEFT);
-        TextVerticalAlignment down = readField(fields, "valign").flatMap(this::readWordsSpelling)
+        TextVerticalAlignment down = readField(fields, "valign", AnyWordValue.class).map(AnyWordValue::canonical)
                 .flatMap(TextVerticalAlignment::findAlignmentSpelt).orElse(TextVerticalAlignment.TOP);
         layout = layout.align(across, down);
-        readField(fields, "wrap?").filter(LogicValue.class::isInstance).map(LogicValue.class::cast)
-                .ifPresent(wraps -> layout = layout.wrap(wraps.truth()));
-    }
-
-    private Optional<String> readWordsSpelling(Value word) {
-        return word instanceof AnyWordValue said ? Optional.of(said.canonical()) : Optional.empty();
+        style = style.withAlignment(Optional.empty());
+        readField(fields, "wrap?", LogicValue.class).ifPresent(wraps -> layout = layout.wrap(wraps.truth()));
+        readField(fields, "scroll", PairValue.class).ifPresent(this::scrollBy);
     }
 
     private int roundToWholePixels(double measurement) {
@@ -169,19 +223,13 @@ final class RichText {
         };
     }
 
-    private void takeStyle(Value style) {
-        List<Value> named = style instanceof AnyBlockValue several ? several.remaining() : List.of(style);
-        bold = named.stream().anyMatch(word -> spells(word, "bold"));
-        italic = named.stream().anyMatch(word -> spells(word, "italic"));
-    }
-
-    private boolean spells(Value word, String spelling) {
-        return word instanceof AnyWordValue said && said.canonical().equals(spelling);
-    }
-
     private Optional<Value> readField(ObjectValue fields, String name) {
         return fields.context().holds(name)
                 ? Optional.of(fields.context().ownSlotFor(name).value())
                 : Optional.empty();
+    }
+
+    private <T extends Value> Optional<T> readField(ObjectValue fields, String name, Class<T> wanted) {
+        return readField(fields, name).filter(wanted::isInstance).map(wanted::cast);
     }
 }

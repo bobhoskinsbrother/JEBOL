@@ -4,6 +4,7 @@ import org.jebol.domain.value.Lists;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public final class TextLines {
 
@@ -36,6 +37,12 @@ public final class TextLines {
 
         public double high() {
             return ascent + descent;
+        }
+
+        private Optional<TextAlignment> findAlignment() {
+            return pieces.stream().filter(piece -> !piece.text().isEmpty()).findFirst()
+                    .or(() -> pieces.stream().findFirst())
+                    .flatMap(piece -> piece.font().align());
         }
     }
 
@@ -76,7 +83,9 @@ public final class TextLines {
     }
 
     public double startOfLine(int index, TextLayout layout, Placement box) {
-        return layout.lineStartAcross(box, lines.get(index).wide());
+        Line line = lines.get(index);
+        return line.findAlignment().map(across -> layout.align(across, layout.valign())).orElse(layout)
+                .lineStartAcross(box, line.wide());
     }
 
     public CaretPlace caretPlace(int run, int character, TextLayout layout, Placement box) {

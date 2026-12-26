@@ -121,7 +121,7 @@ class AndroidSurfaceTest {
         TextRun run = new TextRun("HH", Colour.BLACK, 16, false, false, spacing, FontFamily.PROPORTIONAL);
         PlacedText.PlacedPiece piece = new PlacedText.PlacedPiece(10, 40, run, run.text());
         PlacedText placed = new PlacedText(List.of(new PlacedText.PlacedLine(List.of(piece))),
-                List.of(), Optional.empty(), Optional.empty());
+                List.of(), Optional.empty(), List.of(), List.of());
         ImagePort.Pixels painted = paint(new DrawingCommand.Text(everywhere(), placed, Transform.NONE));
         for (int across = 0; across < WIDE; across++) {
             for (int down = 0; down < HIGH; down++) {
@@ -139,7 +139,7 @@ class AndroidSurfaceTest {
         PlacedText.PlacedPiece piece = new PlacedText.PlacedPiece(
                 10, 40, new TextRun("MMM", Colour.BLACK, 20, false, false), "MMM");
         PlacedText placed = new PlacedText(List.of(new PlacedText.PlacedLine(List.of(piece))),
-                List.of(), Optional.empty(), Optional.empty());
+                List.of(), Optional.empty(), List.of(), List.of());
 
         ImagePort.Pixels painted = paint(new DrawingCommand.Text(everywhere(), placed, Transform.NONE));
 

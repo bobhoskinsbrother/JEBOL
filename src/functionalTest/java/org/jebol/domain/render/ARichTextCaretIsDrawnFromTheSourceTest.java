@@ -84,8 +84,8 @@ class ARichTextCaretIsDrawnFromTheSourceTest {
     @Test
     @DisplayName("the caret object is not a font, so the font's shadow before it still stands")
     void isNotReadAsAFont() {
-        assertThat(writeTheLineFor("caret: [0 0] start: [0 0] end: [0 0]").layout().shadowAcross())
-                .isEqualTo(2);
+        assertThat(Lists.first(writeTheLineFor("caret: [0 0] start: [0 0] end: [0 0]").runs()).shadow())
+                .contains(new TextShadow(2, 2, Colour.BLACK));
     }
 
     @Test

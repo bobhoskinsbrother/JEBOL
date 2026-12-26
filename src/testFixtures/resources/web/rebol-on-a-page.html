@@ -165,23 +165,19 @@ function writeTheText(call) {
       brush.fillRect(patch.across, patch.top, patch.wide, patch.high);
     }
   }
-  if (call.shadow) {
-    writeThePieces(call.lines, call.shadow.across, call.shadow.down, call.shadow.colour);
-  }
-  writeThePieces(call.lines, 0, 0, null);
+  writeThePieces(call.shadows);
+  call.lines.forEach(line => writeThePieces(line.pieces));
   if (call.caret) {
     brush.fillStyle = call.caret.colour;
     brush.fillRect(call.caret.across, call.caret.top, call.caret.wide, call.caret.high);
   }
 }
 
-function writeThePieces(lines, movedAcross, movedDown, everyPieceIn) {
-  for (const line of lines) {
-    for (const piece of line.pieces) {
-      brush.font = fontOf(piece);
-      brush.fillStyle = everyPieceIn || piece.colour;
-      brush.fillText(piece.text, piece.across + movedAcross, piece.baseline + movedDown);
-    }
+function writeThePieces(pieces) {
+  for (const piece of pieces) {
+    brush.font = fontOf(piece);
+    brush.fillStyle = piece.colour;
+    brush.fillText(piece.text, piece.across, piece.baseline);
   }
 }
 

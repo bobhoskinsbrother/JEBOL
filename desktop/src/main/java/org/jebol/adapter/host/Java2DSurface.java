@@ -196,10 +196,8 @@ public final class Java2DSurface implements Surface {
                         patch.across() + patch.wide(), patch.top() + patch.high());
             }
         }
-        placed.shadow().ifPresent(shadow -> writeAll(
-                onto, placed.lines(), shadow.across(), shadow.down(),
-                convertToAwtColour(shadow.colour())));
-        writeAll(onto, placed.lines(), 0, 0, null);
+        writeAll(onto, placed.shadows());
+        placed.lines().forEach(line -> writeAll(onto, line.pieces()));
         placed.caret().ifPresent(caret -> {
             onto.setColor(convertToAwtColour(caret.colour()));
             fillBetween(onto, caret.across(), caret.top(),
@@ -207,19 +205,12 @@ public final class Java2DSurface implements Surface {
         });
     }
 
-    private  void writeAll(
-            Graphics2D onto, List<PlacedText.PlacedLine> lines,
-            int movedAcross, int movedDown, Color everyRunIn) {
-
+    private void writeAll(Graphics2D onto, List<PlacedText.PlacedPiece> pieces) {
         onto.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-        for (PlacedText.PlacedLine line : lines) {
-            for (PlacedText.PlacedPiece piece : line.pieces()) {
-                onto.setFont(convertToAwtFont(piece.font()));
-                onto.setColor(everyRunIn != null ? everyRunIn : convertToAwtColour(piece.font().colour()));
-                onto.drawString(piece.text(),
-                        (float) piece.across() + movedAcross,
-                        (float) piece.baseline() + movedDown);
-            }
+        for (PlacedText.PlacedPiece piece : pieces) {
+            onto.setFont(convertToAwtFont(piece.font()));
+            onto.setColor(convertToAwtColour(piece.font().colour()));
+            onto.drawString(piece.text(), (float) piece.across(), (float) piece.baseline());
         }
     }
 

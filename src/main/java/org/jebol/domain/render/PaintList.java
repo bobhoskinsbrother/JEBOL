@@ -88,8 +88,7 @@ public record PaintList(List<PaintInstruction> instructions) {
         for (PaintInstruction instruction : instructions) {
             switch (instruction) {
                 case PaintInstruction.Fill filled -> calls.add(asRectangleCall(filled));
-                case PaintInstruction.Writing written -> calls.add(
-                        new DrawingCommand.Text(written.where(), PlacedText.of(written, measure), written.transform()));
+                case PaintInstruction.Writing written -> addWriting(calls, written, PlacedText.of(written, measure));
                 case PaintInstruction.Picture shown -> calls.add(new DrawingCommand.Picture(
                         shown.where(), shown.pixels(), shown.wide(), shown.high(), shown.transform()));
                 case PaintInstruction.Drawn drawing -> addWhatIsDrawn(calls, drawing);
@@ -104,10 +103,18 @@ public record PaintList(List<PaintInstruction> instructions) {
 
     private static DrawingCommand asRectangleCall(PaintInstruction.Fill filled) {
         Placement where = filled.where();
-        double left = where.across();
-        double top = where.down();
-        double right = left + where.wide();
-        double bottom = top + where.high();
+        return fillPatch(where,
+                new PlacedText.PlacedPatch(where.across(), where.down(), where.wide(), where.high()),
+                filled.colour(), Transform.NONE);
+    }
+
+    private static DrawingCommand fillPatch(
+            Placement where, PlacedText.PlacedPatch patch, Colour colour, Transform transform) {
+
+        double left = patch.across();
+        double top = patch.top();
+        double right = left + patch.wide();
+        double bottom = top + patch.high();
         return new DrawingCommand.Fill(where,
                 List.of(
                         new PathStep.MoveTo(left, top),
@@ -115,8 +122,23 @@ public record PaintList(List<PaintInstruction> instructions) {
                         new PathStep.LineTo(right, bottom),
                         new PathStep.LineTo(left, bottom),
                         new PathStep.Close()),
-                FillRule.NON_ZERO, Optional.empty(), filled.colour(), Transform.NONE,
+                FillRule.NON_ZERO, Optional.empty(), colour, transform,
                 true);
+    }
+
+    private static void addWriting(
+            List<DrawingCommand> calls, PaintInstruction.Writing written, PlacedText placed) {
+
+        placed.underlines().forEach(line -> line.findShadow()
+                .ifPresent(shadow -> calls.add(drawUnderline(written, shadow))));
+        calls.add(new DrawingCommand.Text(written.where(), placed, written.transform()));
+        placed.underlines().forEach(line -> calls.add(drawUnderline(written, line)));
+    }
+
+    private static DrawingCommand drawUnderline(
+            PaintInstruction.Writing written, PlacedText.PlacedUnderline line) {
+
+        return fillPatch(written.where(), line.where(), line.colour(), written.transform());
     }
 
     private static void addWhatIsDrawn(

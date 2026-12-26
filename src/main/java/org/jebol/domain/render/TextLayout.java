@@ -4,7 +4,7 @@ public record TextLayout(
         int originAcross, int originDown,
         int marginAcross, int marginDown,
         TextAlignment align, TextVerticalAlignment valign,
-        int shadowAcross, int shadowDown,
+        int scrollAcross, int scrollDown,
         boolean wraps) {
 
     private static final int STANDARD_INSET = 2;
@@ -12,19 +12,14 @@ public record TextLayout(
 
     public static final TextLayout STANDARD = new TextLayout(
             STANDARD_INSET, STANDARD_INSET, STANDARD_INSET, STANDARD_INSET,
-            TextAlignment.LEFT, TextVerticalAlignment.TOP, 0, 0);
+            TextAlignment.LEFT, TextVerticalAlignment.TOP);
 
     public TextLayout(int originAcross, int originDown, int marginAcross, int marginDown,
-            TextAlignment align, TextVerticalAlignment valign, int shadowAcross, int shadowDown) {
-        this(originAcross, originDown, marginAcross, marginDown, align, valign, shadowAcross, shadowDown,
-                STANDARD_PARA_WRAPS);
+            TextAlignment align, TextVerticalAlignment valign) {
+        this(originAcross, originDown, marginAcross, marginDown, align, valign, 0, 0, STANDARD_PARA_WRAPS);
     }
 
     public record LinePlacement(double across, double baseline) {
-    }
-
-    public boolean castsShadow() {
-        return shadowAcross != 0 || shadowDown != 0;
     }
 
     public LinePlacement placeLine(Placement box, double lineWide, double ascent, double descent) {
@@ -35,12 +30,12 @@ public record TextLayout(
 
     public double lineStartAcross(Placement box, double lineWide) {
         double roomAcross = box.wide() - originAcross - marginAcross;
-        return box.across() + originAcross + shareSpareRoomBefore(roomAcross - lineWide);
+        return box.across() + originAcross + scrollAcross + shareSpareRoomBefore(roomAcross - lineWide);
     }
 
     public double stackStartDown(Placement box, double stackHigh) {
         double roomDown = box.high() - originDown - marginDown;
-        return box.down() + originDown + measureSpaceAboveLine(roomDown, stackHigh);
+        return box.down() + originDown + scrollDown + measureSpaceAboveLine(roomDown, stackHigh);
     }
 
     private double shareSpareRoomBefore(double spareRoom) {
@@ -65,24 +60,24 @@ public record TextLayout(
     }
 
     public TextLayout withOrigin(int across, int down) {
-        return new TextLayout(across, down, marginAcross, marginDown, align, valign, shadowAcross, shadowDown, wraps);
+        return new TextLayout(across, down, marginAcross, marginDown, align, valign, scrollAcross, scrollDown, wraps);
     }
 
     public TextLayout withMargin(int across, int down) {
-        return new TextLayout(originAcross, originDown, across, down, align, valign, shadowAcross, shadowDown, wraps);
+        return new TextLayout(originAcross, originDown, across, down, align, valign, scrollAcross, scrollDown, wraps);
     }
 
     public TextLayout align(TextAlignment across, TextVerticalAlignment down) {
-        return new TextLayout(originAcross, originDown, marginAcross, marginDown, across, down, shadowAcross, shadowDown,
-                wraps);
+        return new TextLayout(originAcross, originDown, marginAcross, marginDown, across, down, scrollAcross,
+                scrollDown, wraps);
     }
 
-    public TextLayout withShadow(int across, int down) {
+    public TextLayout withScroll(int across, int down) {
         return new TextLayout(originAcross, originDown, marginAcross, marginDown, align, valign, across, down, wraps);
     }
 
     public TextLayout wrap(boolean breaksLongLine) {
-        return new TextLayout(originAcross, originDown, marginAcross, marginDown, align, valign, shadowAcross,
-                shadowDown, breaksLongLine);
+        return new TextLayout(originAcross, originDown, marginAcross, marginDown, align, valign, scrollAcross,
+                scrollDown, breaksLongLine);
     }
 }

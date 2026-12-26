@@ -10,7 +10,6 @@ import org.jebol.domain.render.PlacedText.PlacedCaret;
 import org.jebol.domain.render.PlacedText.PlacedLine;
 import org.jebol.domain.render.PlacedText.PlacedPatch;
 import org.jebol.domain.render.PlacedText.PlacedPiece;
-import org.jebol.domain.render.PlacedText.PlacedShadow;
 import org.jebol.domain.render.DrawingCommand;
 import org.jebol.domain.render.TextRun;
 import org.jebol.domain.render.Transform;
@@ -71,15 +70,18 @@ public final class DrawingJson {
                     writeNestedField("lines", asLines(text.text().lines())),
                     writeNestedField("selection", asSelection(text.text().selection())),
                     writeNestedField("caret", asCaret(text.text().caret())),
-                    writeNestedField("shadow", asShadow(text.text().shadow())));
+                    writeNestedField("shadows", asPieces(text.text().shadows())));
         };
     }
 
     private static String asLines(List<PlacedLine> lines) {
         return lines.stream().map(line -> writeObject(
-                writeNestedField("pieces", line.pieces().stream()
-                        .map(DrawingJson::asPiece)
-                        .collect(Collectors.joining(",", "[", "]")))))
+                writeNestedField("pieces", asPieces(line.pieces()))))
+                .collect(Collectors.joining(",", "[", "]"));
+    }
+
+    private static String asPieces(List<PlacedPiece> pieces) {
+        return pieces.stream().map(DrawingJson::asPiece)
                 .collect(Collectors.joining(",", "[", "]"));
     }
 
@@ -116,14 +118,6 @@ public final class DrawingJson {
                 writeNumberField("top", placed.top()),
                 writeNumberField("wide", placed.wide()),
                 writeNumberField("high", placed.high()),
-                writeTextField("colour", placed.colour().asCss())))
-                .orElse("null");
-    }
-
-    private static String asShadow(Optional<PlacedShadow> shadow) {
-        return shadow.map(placed -> writeObject(
-                writeWholeNumberField("across", placed.across()),
-                writeWholeNumberField("down", placed.down()),
                 writeTextField("colour", placed.colour().asCss())))
                 .orElse("null");
     }

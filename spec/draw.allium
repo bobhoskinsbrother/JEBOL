@@ -825,10 +825,9 @@ rule ThreeOrFourCornersPullThePictureOntoThem {
 --
 -- The block is R3's rich-text dialect -- `bold`, `italic`, sizes, colours and
 -- strings interleaved -- and what is written here is the strings, in the
--- pen's colour unless the block sets one. `font` followed by an object takes
--- its size, colour and style, as it does for a gob's text (see
--- AGobsRichTextWritesOnlyItsStrings in screen.allium); `para` and
--- `anti-alias` are read past and nothing they hold is written.
+-- pen's colour unless the block sets one. Every word of the dialect does what
+-- it does in a gob's text (see AGobsRichTextWritesOnlyItsStrings and the rules
+-- after it in screen.allium); `anti-alias` is read past.
 --
 -- The mode decides what the transform does to it, as `agg_text` does. VECTORIAL
 -- text is drawn under the whole transform, so `scale 0.5 0.5` halves its glyphs
