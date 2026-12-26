@@ -37,6 +37,20 @@ class APageIsReadAsTextTest {
     }
 
     @Test
+    @DisplayName("a picture is written as the words that stand for it")
+    void readsPictures() {
+        assertThat(PageText.read("""
+                <main><h1><picture>
+                <source srcset="assets/logo-dark.svg" media="(prefers-color-scheme: dark)">
+                <img src="assets/logo-light.svg" alt="JEBOL">
+                </picture></h1>
+                <p>Here.</p></main>""")).isEqualTo("""
+                # JEBOL
+
+                Here.""");
+    }
+
+    @Test
     @DisplayName("code keeps its lines and spaces, with its language named")
     void readsCode() {
         assertThat(PageText.read("""

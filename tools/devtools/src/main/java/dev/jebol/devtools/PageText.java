@@ -53,8 +53,8 @@ final class PageText {
         String readable = ENTITY.matcher(plain).replaceAll(found -> Matcher.quoteReplacement(
                 found.group(1).startsWith("#") ? Character.toString(Integer.parseInt(found.group(1).substring(1)))
                         : ENTITIES.get(found.group(1))));
-        boolean startsLine = written.isEmpty() || written.charAt(written.length() - 1) == '\n';
-        written.append(!isCode && startsLine ? readable.stripLeading() : readable);
+        boolean followsSpace = written.isEmpty() || Character.isWhitespace(written.charAt(written.length() - 1));
+        written.append(!isCode && followsSpace ? readable.stripLeading() : readable);
     }
 
     private void open(String tag, String attributes) {
@@ -77,6 +77,7 @@ final class PageText {
             }
             case "li" -> written.append("\n- ");
             case "br" -> written.append("\n");
+            case "img" -> write(readAttribute(attributes, "alt"));
             case "pre" -> {
                 isCode = true;
                 Matcher language = LANGUAGE.matcher(attributes);

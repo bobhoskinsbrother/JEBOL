@@ -28,7 +28,12 @@ menuButton.setAttribute('aria-label', 'Pages');
 menuButton.setAttribute('aria-expanded', false);
 document.addEventListener('keydown', event => { if (event.key === 'Escape') setMenuOpen(false); });
 
-const drawer = element('nav', { className: 'drawer', id: 'pages-menu' },
+document.head.append(element('link', { rel: 'icon', type: 'image/svg+xml', href: addressOf('assets/icon.svg') }));
+const logo = element('a', { className: 'home', href: addressOf('index.html') }, element('picture', {},
+  element('source', { srcset: addressOf('assets/logo-dark.svg'), media: '(prefers-color-scheme: dark)' }),
+  element('img', { src: addressOf('assets/logo-light.svg'), alt: 'JEBOL', width: 885, height: 260 })));
+
+const drawer = element('nav', { className: 'drawer', id: 'pages-menu' }, logo,
   ...menu.flatMap(([title, pages]) => [element('div', { className: 'group', textContent: title }), listPages(pages)]));
 drawer.setAttribute('aria-label', 'Pages');
 menuButton.setAttribute('aria-controls', drawer.id);
