@@ -604,6 +604,10 @@ for it, rather than above a class they have to open the file to find.
 JEBOL is in `docs/project/`: the porting guide and where JEBOL stands, then
 `build/`, `specs/`, `decisions/`, `findings/`, `platforms/` and `ports/`.
 
+- **The guide is for people who use JEBOL,** and nearly everyone who looks at
+  JEBOL is one. The README and the guide do not link to `docs/project/`, which is
+  for those who change it, and do not send a reader to build JEBOL from source to
+  get started.
 - **A new page is a copy of the frame of the page beside it,** with its own
   `<main>`, and a line in `docs/assets/guide-menu.js` or `project-menu.js`,
   where the order of the menu is the order to read in.

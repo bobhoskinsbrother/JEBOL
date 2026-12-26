@@ -17,7 +17,33 @@ to have, and that is not started unless the owner asks for it, is in
 Ordered by importance. The owner, 2026-12-22: these get the port ready to be
 used in earnest, so that use finds what is wrong with it.
 
-The next new one is number 35.
+The next new one is number 36.
+
+### 35. Two tests of the page that failed once each
+
+Neither is explained. Both waited for JEBOL to start in Chrome, and both got silence
+and no error. The owner is looking at them too, and the rename in goal 34 is not
+pushed until the owner says so.
+
+| | Run 173, Windows | Run 174, the Mac |
+| --- | --- | --- |
+| Test | `TheSqliteExtensionInTheBrowserEndToEndTest.isAbsentWithoutIt` | `AScheduledJobOnAPageEndToEndTest.aFiringWithNoPageRunsInTheServiceWorker` |
+| What happened | the page printed nothing in 60 s | the job's script had not run after 120 s, and the service worker said nothing |
+| What it usually takes | 1 to 4 s | about 1 s |
+| Repeated on that machine | 394 alone, 116 with every processor busy, 62 after the tests that run before it: none failed | 449, 131 and 73: none failed |
+
+- **Ruled out:** a busy machine alone; the Android emulators, which started five
+  minutes after each failure; another browser's tests at the same time, which 16
+  passing runs on the Mac had too; a new Chrome on the Mac.
+- **Fixed on the way, and not shown to be the cause:** a scheduled job was lost when
+  its page was closing, its app had ended or another page of the site was open,
+  which fits the Mac's failure. The tests' own server answered one request at a time.
+- **Not looked at:** whether the debugger's thread in `PageDebugger` changes how the
+  page starts, and what else a whole CI run does around these two tests.
+- **If one comes back,** its message now says what the page showed, what Chrome's
+  console said, and which requests the server had and never answered. Read that first.
+
+This goal is done when a failure has been explained and fixed, or the owner closes it.
 
 ### 34. Publishing JEBOL
 
@@ -43,10 +69,45 @@ clear on the path there. What follows is recommended and not yet agreed.
   `jebol.org` is somebody else's. Central asks for a DNS TXT record on the domain.
   The artifacts' group, the plugin's id and the Java packages, which are all
   `org.jebol` today, change to it before the first publish, since after that a
-  change breaks every build that uses JEBOL. It is a commit of its own, made when
-  CI is green: 3,445 files name `org.jebol`.
+  change breaks every build that uses JEBOL. "The rename" below says how.
 - **`jebol.dev` is also the documentation's address.** GitHub Pages serves `docs/`
   as it is, under a domain of one's own, with the certificate `.dev` requires.
+
+**The rename, `org.jebol` to `dev.jebol`: not started.** The owner, 2026-12-26: one
+commit of its own, made with IntelliJ's tools and not a script, and what it changes
+in plain text is checked. IntelliJ was asked three times that day and changed
+nothing. What was learned:
+
+- **IntelliJ moves the Java, and nothing else.** Move Package with "search in comments
+  and strings" on and "search for text occurrences" off found 217,133 uses in about
+  eight minutes. With text occurrences on it was still searching after fifteen.
+- **Set the built test jars aside first.** It refuses while a
+  `*-functional-tests.jar` under any `build/` holds `org/jebol`, and each Android
+  build makes them again. Refresh the IDE after moving them.
+- **Close the browser tests and the Gradle daemons first,** or the machine runs out of
+  memory beside it. Commit or finish other edits too: it rewrites 3,500 files.
+- **Then the 283 lines outside Java,** in about a hundred files: `docs/`, `scripts/`,
+  `CLAUDE.md`, `NOTICE`, the Android manifests, the Swift, `buildSrc` and the build
+  files. And the code IntelliJ does not have open: all of `tools/`, `ios/src/jvm/java`
+  and `ios/src/main/java`.
+- **The name is also written in other ways:** paths (`org/jebol`), two words
+  (`"org", "jebol"`, in five scripts and two tests), page anchors
+  (`src-main-resources-org-jebol-…` in `docs/project/build/files.html`), the names of
+  the files in `META-INF/services`, and the window's identity in `DevtoolsWindow`.
+- **Check it:** every changed line must be the old line with only the name different.
+  On the machine it was tried on, `spikes/rename/` has that check (`check.py`) and the
+  move itself (`move.kts`, run through the JetBrains server's `run_inspection_kts`).
+- **CI must know both names first.** The change to `jebol-ci` is committed there and
+  not pushed; push it before the rename.
+- **Before the push:** every test here, the dev tools built with
+  `-PpublishJebolFirst=true`, then Windows, the Mac, Android and the simulator.
+
+**After the rename, the dev tools are tried as a user would.** The owner wants to
+start a project with the window and the dev tools on another machine, to see how an
+LLM does with it. First build the dev tools' zip under the new name and do the same
+from an empty folder: open the window, make an app, tick Allow AI, connect an LLM,
+run the app and change it. Until there is an installer, the other machine needs a JDK 25,
+Claude Code and a real screen.
 
 **The dev tools come first, as an app to download.** The owner, 2026-12-26: the
 installed app is self-contained, with nothing more to install, and it is
@@ -79,3 +140,21 @@ The path to the rest:
    to Central to be checked and not yet published; the outside project is built
    against them; the owner publishes. GitHub Releases and the Plugin Portal follow
    from the same tag. The keys live with CI's other secrets.
+4. **Getting started says how to get JEBOL, not how to build it.** The owner,
+   2026-12-26. The guide's front page opens with the dev tools to download, for
+   writing an app, and the libraries on Maven Central, with the lines to paste for
+   Gradle and for Maven, for using JEBOL from Java. Building from source comes off
+   it. This is done with the first publish, so that it never points at something
+   that is not there.
+
+Where the two addresses stand, 2026-12-26:
+
+- **The guide's.** The domain's address records point at GitHub, and
+  `docs/CNAME` names it. GitHub learns it when a commit that has the file reaches
+  it, after a green run, and then issues the certificate, which can take a day; until
+  then a browser says the connection is not private. Then check that
+  https://jebol.dev/ opens and that Pages enforces HTTPS.
+- **Central's.** The owner adds the namespace `dev.jebol` at central.sonatype.com and
+  its verification key as a TXT record on the domain, host `@`. It is not there yet.
+  Check the record with `dig +short TXT jebol.dev` before the owner presses
+  Verify Namespace.
