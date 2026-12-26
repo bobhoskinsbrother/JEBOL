@@ -32,7 +32,7 @@ final class OwnPrograms implements Programs {
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 stopping.set(true);
                 started.destroy();
-                started.onExit().join();
+                waitFor(started);
             }));
             int status = waitFor(started);
             return stopping.get() ? 0 : status;

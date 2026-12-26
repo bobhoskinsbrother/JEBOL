@@ -62,11 +62,11 @@ class AnAppOnItsOwnPageIsDebuggedEndToEndTest {
     }
 
     @AfterEach
-    void stop() throws IOException {
+    void stop() throws IOException, InterruptedException {
         for (Socket connection : connections) {
             connection.close();
         }
-        session.destroyForcibly().onExit().join();
+        session.destroyForcibly().waitFor();
     }
 
     private String save(String name, String contents) throws IOException {

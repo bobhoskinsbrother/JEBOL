@@ -58,10 +58,7 @@ class AnLlmJoinsAnAppThatIsOpenEndToEndTest {
     void disconnect() throws IOException {
         app.close();
         if (opened != null) {
-            Stream.concat(opened.descendants(), Stream.of(opened.toHandle())).toList().forEach(each -> {
-                each.destroyForcibly();
-                each.onExit().join();
-            });
+            new StartedProcess(opened).close();
         }
     }
 
