@@ -5,6 +5,7 @@
   "version": "3.22.5",
   "publisher": "jebol",
   "license": "Apache-2.0",
+  "icon": "icon.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/bobhoskinsbrother/JEBOL.git"

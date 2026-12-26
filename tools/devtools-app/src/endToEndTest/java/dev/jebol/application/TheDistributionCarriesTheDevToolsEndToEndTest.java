@@ -88,7 +88,13 @@ class TheDistributionCarriesTheDevToolsEndToEndTest {
         Map<String, String> extension = readVsCodeExtension(editors);
         assertThat(extension).containsOnlyKeys("extension.vsixmanifest", "[Content_Types].xml",
                 "extension/package.json", "extension/extension.js", "extension/language-configuration.json",
-                "extension/LICENSE", "extension/syntaxes/Rebol.tmLanguage");
+                "extension/LICENSE", "extension/icon.png", "extension/syntaxes/Rebol.tmLanguage");
+        assertThat(extension.get("extension/package.json")).contains("""
+                "icon": "icon.png",""");
+        assertThat(extension.get("extension.vsixmanifest")).contains("""
+                Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/icon.png" Addressable""");
+        assertThat(extension.get("[Content_Types].xml")).contains("""
+                Extension=".png" ContentType""");
         String version = findDevJar().getFileName().toString().replaceAll("jebol-dev-|\\.jar", "");
         assertThat(extension.get("extension/package.json")).contains("""
                 "version": "%s",""".formatted(version));
