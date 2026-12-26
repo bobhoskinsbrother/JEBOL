@@ -1,7 +1,7 @@
 {
   "id": "jebol",
   "name": "JEBOL",
-  "url": "https://bobhoskinsbrother.github.io/JEBOL/debugging/intellij.html",
+  "url": "https://jebol.dev/debugging/intellij.html",
   "launch": {
     "default": "java -jar \"$USER_HOME$/jebol/lib/jebol-dev.jar\" --debug"
   },

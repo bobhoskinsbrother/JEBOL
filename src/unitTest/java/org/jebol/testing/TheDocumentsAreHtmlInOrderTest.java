@@ -25,7 +25,7 @@ class TheDocumentsAreHtmlInOrderTest {
 
     private static final Path DOCS = Paths.get("docs");
     private static final Path DOMAIN = DOCS.resolve("CNAME");
-    private static final String PUBLISHED = "https://bobhoskinsbrother.github.io/JEBOL/";
+    private static final String PUBLISHED = "https://jebol.dev/";
     private static final Pattern REFERENCE = Pattern.compile("(?:href|src)=\"([^\"#]*)(?:#([^\"]+))?\"");
     private static final Pattern PAGE_IN_MENU = Pattern.compile("'([a-z][a-z0-9/-]*\\.html)(?:#([a-z0-9-]+))?'");
     private static final Pattern PAGE_NAMED = Pattern.compile(
