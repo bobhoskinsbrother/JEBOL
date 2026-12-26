@@ -36,8 +36,13 @@ split from the window into a service written in REBOL, and the two talk REBOL an
 - **The service does the work,** on the machine that has the files: it writes, opens, runs,
   debugs, tests and packages an app, watches its files, and lists folders to pick from. It
   keeps going when the window closes or an SSH line drops.
-- **The window only shows and asks.** The same window runs on the desktop, or wholly in a
-  browser, and touches no file of its own machine. The command line asks the same service.
+- **The window only shows and asks.** One set of REBOL files is packaged as the app and
+  served as a page, the owner, 2026-12-26, and touches no file of its own machine. What
+  only one of them can do, such as opening an editor, it asks the service for or leaves
+  out. The command line asks the same service.
+- **A page needs web sockets first.** `websocket` opens a TCP port, which no browser
+  allows, and the web build has nothing in its place. There the scheme is to use the
+  browser's own, so that the same `open ws://` works in both, and in everybody's apps.
 - **A message is a block,** such as `[run %my-app/ in window debug]`, and what happens
   comes back as blocks, as it happens. Each side reads one with LOAD and matches it with
   PARSE, and never does it. Blocks are sent over a web socket, whose scheme and server
