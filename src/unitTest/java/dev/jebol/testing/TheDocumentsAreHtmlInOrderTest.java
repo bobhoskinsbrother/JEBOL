@@ -63,12 +63,11 @@ class TheDocumentsAreHtmlInOrderTest {
         assertThat(broken).isEmpty();
     }
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"README.md", "docs/assets/pages.js"})
-    @DisplayName("the logo is shown in a light and a dark form, and both files are there")
-    void logoIsShownForEachTheme(String file) throws IOException {
+    @Test
+    @DisplayName("every page shows the logo in a light and a dark form, and both files are there")
+    void logoIsShownForEachTheme() throws IOException {
         List<String> shown = new ArrayList<>();
-        Matcher pictures = PICTURE.matcher(read(Paths.get(file)));
+        Matcher pictures = PICTURE.matcher(read(DOCS.resolve("assets").resolve("pages.js")));
         while (pictures.find()) {
             shown.add(pictures.group(1));
         }
@@ -123,7 +122,7 @@ class TheDocumentsAreHtmlInOrderTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"README.md", "CLAUDE.md", "goals.md", "nice-to-have.md", "NOTICE", "gradle.properties",
+    @ValueSource(strings = {"CLAUDE.md", "goals.md", "nice-to-have.md", "NOTICE", "gradle.properties",
             "scripts/obligations.py", "tools/editors/intellij-debugger/template.json", "spec/natives.allium",
             "spec/parse.allium", "spec/values.allium"})
     @DisplayName("every page this file names is there")

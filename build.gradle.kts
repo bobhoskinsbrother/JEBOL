@@ -120,7 +120,7 @@ val unitTests = tasks.named<Test>("unitTests") {
     readsAlsoFrom("the shipped examples", fileTree("examples"))
     readsAlsoFrom(
         "the documents, and what names their pages",
-        fileTree("docs"), "README.md", "CLAUDE.md", "goals.md", "nice-to-have.md", "NOTICE", "gradle.properties",
+        fileTree("docs"), "CLAUDE.md", "goals.md", "nice-to-have.md", "NOTICE", "gradle.properties",
         "scripts/obligations.py", "tools/editors/intellij-debugger/template.json", fileTree("spec"),
     )
     readsAlsoFrom(
