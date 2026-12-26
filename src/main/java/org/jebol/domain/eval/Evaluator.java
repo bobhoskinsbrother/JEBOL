@@ -720,8 +720,11 @@ public final class Evaluator {
         if (!read.succeeded()) {
             throw new Raised(read.error().orElseThrow());
         }
-        Context into = findUserContext();
-        return walk(Binder.bindAndDefine(read.values().orElseThrow(), into), into, 1);
+        return walk(bindIntoUserContext(read.values().orElseThrow()), findUserContext(), 1);
+    }
+
+    public AnyBlockValue bindIntoUserContext(AnyBlockValue code) {
+        return Binder.bindAndDefine(code, findUserContext(), systemContext);
     }
 
     public Context findUserContext() {

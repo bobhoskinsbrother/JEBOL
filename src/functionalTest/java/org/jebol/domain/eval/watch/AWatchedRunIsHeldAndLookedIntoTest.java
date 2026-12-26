@@ -408,6 +408,25 @@ class AWatchedRunIsHeldAndLookedIntoTest {
     }
 
     @Test
+    @DisplayName("what is evaluated gives a library word a value for the script alone")
+    void evaluatingLeavesTheLibraryAlone() {
+        List<String> answers = new ArrayList<>();
+        watcher.holdAt(2, run -> {
+            PausedCall call = run.calls().get(0);
+            answers.add(answerTo(call.evaluate("remove: 7")));
+            answers.add(answerTo(call.evaluate("remove")));
+            answers.add(answerTo(call.evaluate("numbers: [1 2] alter numbers 1 numbers")));
+        });
+
+        runMain("""
+                REBOL []
+                1 + 1
+                """);
+
+        assertThat(answers).containsExactly("7", "7", "[2]");
+    }
+
+    @Test
     @DisplayName("what is evaluated sees the call's words and can change them")
     void evaluatingUsesTheCallsWords() {
         List<String> answers = new ArrayList<>();

@@ -61,7 +61,8 @@ public final class ScreenForm {
             throw new Raised(read.error().orElseThrow());
         }
         Context ownWords = Context.makeChildOf(evaluator.systemContext());
-        evaluator.evaluateOrRaise(Binder.bindAndDefine(read.values().orElseThrow(), ownWords), ownWords);
+        evaluator.evaluateOrRaise(Binder.bindAndDefine(read.values().orElseThrow(), ownWords,
+                evaluator.systemContext()), ownWords);
         return ownWords.findSlotFor(FORM_FUNCTION).value();
     }
 }

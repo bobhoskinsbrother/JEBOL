@@ -1,6 +1,5 @@
 package org.jebol.domain.eval.natives;
 
-import org.jebol.domain.eval.Binder;
 import org.jebol.domain.eval.Comparison;
 import org.jebol.domain.eval.Crossing;
 import org.jebol.domain.eval.Evaluator;
@@ -66,7 +65,7 @@ public class DoNative extends DefaultNative {
                     value, NoneValue.none(), NoneValue.none(), LogicValue.of(true), var));
         }
 
-        Optional<AnyBlockValue> steppable = findSteppableBlock(value, evaluator, context);
+        Optional<AnyBlockValue> steppable = findSteppableBlock(value, evaluator);
         if (steppable.isEmpty()) {
             Value evaluated = evaluate(value, evaluator, context);
             var.findBoundSlot().setValue(NoneValue.none());
@@ -82,14 +81,12 @@ public class DoNative extends DefaultNative {
         return taken.value();
     }
 
-    private Optional<AnyBlockValue> findSteppableBlock(
-            Value value, Evaluator evaluator, Context context) {
-
+    private Optional<AnyBlockValue> findSteppableBlock(Value value, Evaluator evaluator) {
         return switch (value) {
             case BlockValue block -> Optional.of(block);
             case ParenValue paren -> Optional.of(paren);
             case StringValue text ->
-                    Optional.of(loadForStepping(text, evaluator, context));
+                    Optional.of(loadForStepping(text, evaluator));
             default -> Optional.empty();
         };
     }
@@ -179,14 +176,12 @@ public class DoNative extends DefaultNative {
         return evaluator.applyFunction(doStar, List.of(address));
     }
 
-    private AnyBlockValue loadForStepping(
-            StringValue source, Evaluator evaluator, Context context) {
-
+    private AnyBlockValue loadForStepping(StringValue source, Evaluator evaluator) {
         TranscodeResult read = evaluator.read(source.text(), SourceOrigin.findFor(source));
         if (!read.succeeded()) {
             throw new Raised(read.error().orElseThrow());
         }
-        return Binder.bindAndDefine(read.values().orElseThrow(), context);
+        return evaluator.bindIntoUserContext(read.values().orElseThrow());
     }
 
     private Value raiseHalfExpression(Value assigning) {

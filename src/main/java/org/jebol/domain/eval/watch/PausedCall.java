@@ -1,6 +1,5 @@
 package org.jebol.domain.eval.watch;
 
-import org.jebol.domain.eval.Binder;
 import org.jebol.domain.eval.Evaluator;
 import org.jebol.domain.eval.HaltRequested;
 import org.jebol.domain.eval.Outcome;
@@ -82,8 +81,8 @@ public final class PausedCall {
         if (!read.succeeded()) {
             return new Evaluation.Refused(evaluator.speakHere(read.error().orElseThrow()));
         }
-        Context script = evaluator.findUserContext();
-        return run(scope.bind(Binder.bindAndDefine(read.values().orElseThrow(), script)), script);
+        return run(scope.bind(evaluator.bindIntoUserContext(read.values().orElseThrow())),
+                evaluator.findUserContext());
     }
 
     private Evaluation run(AnyBlockValue code, Context context) {

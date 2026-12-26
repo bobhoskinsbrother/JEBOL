@@ -13993,11 +13993,18 @@ rule AnObjectSpecThatWritesSelfIsRefused {
 -- `system/contexts/user`. JEBOL kept binding such strings into the context
 -- it had before start until 2026-10-15, so the word was set where the script
 -- could not see it.
+--
+-- R3's do* interns the string: each word the user context does not have yet is
+-- added to it, inside blocks and maps too, with the value the library has for
+-- it. So a string that sets `append` changes it for the user context, and the
+-- library's own functions go on using theirs. DO/NEXT and what a debugger
+-- evaluates do the same. JEBOL overwrote the library's word until 2026-12-26.
 rule DoOfAStringWorksInTheUserContext {
     when: EvaluateCall(do, source_text)
     requires: is_string(source_text)
 
     ensures: the_words_of(source_text).context = the_user_context()
+    ensures: the_library_is_unchanged()
 }
 
 rule TheScriptsOwnSelfIsTheUserContext {
