@@ -67,7 +67,7 @@ clear on the path there. What the table says of where each goes is recommended.
 | --- | --- |
 | `dev.jebol:jebol-core`, `jebol-full`, `jebol-debugger` | Maven Central |
 | The Gradle plugin | the Gradle Plugin Portal |
-| The distribution, `jebol-devtools.jar`, the window and its installers | GitHub Releases |
+| The distribution, `jebol-devtools.jar` and the dev tools' app for each system | GitHub Releases |
 
 - **Few artifacts.** Central limits files, megabytes and releases a month for each
   publisher. Its page gives no exact limit, only that it starts at about the
@@ -89,36 +89,37 @@ clear on the path there. What the table says of where each goes is recommended.
 start a project with the window and the dev tools on another machine, to see how an
 LLM does with it. First build the dev tools' zip under the new name and do the same
 from an empty folder: open the window, make an app, tick Allow AI, connect an LLM,
-run the app and change it. Until there is an installer, the other machine needs a JDK 25,
+run the app and change it. Until the app carries all it needs, the other machine needs a JDK 25,
 Claude Code and a real screen.
 
 **The dev tools come first, as an app to download.** The owner, 2026-12-26: the
 installed app is self-contained, with nothing more to install, and it is
 downloaded from GitHub before it goes to any system's store.
 
-- **It needs no JDK, and does not carry a full one.** Today the installer carries a
+- **It needs no JDK, and does not carry a full one.** Today the app carries a
   cut-down Java that shows the window, and running, debugging and packaging an app
   need a JDK beside it. The carried Java gets only what those use, and the window,
   the packaging and the LLM's server all run on it.
-- **Five downloads,** put on a GitHub release from a green commit:
+- **Five downloads,** put on a GitHub release from a green commit. They are the app
+  itself, as the dev tools package it today, and not installers:
 
   | Download | For | Built on |
   | --- | --- | --- |
   | `jebol-devtools.jar` | anyone with a JDK 25, on any system | any |
   | `.deb` | Ubuntu, x64 | CI's Linux |
-  | Windows installer | Windows, x64 | CI's Windows |
-  | `.dmg`, ARM | a Mac with an M processor | CI's Mac |
-  | `.dmg`, Intel | a Mac with an Intel processor | not settled |
+  | the app's folder, zipped | Windows, x64 | CI's Windows |
+  | the `.app`, ARM, zipped | a Mac with an M processor | CI's Mac |
+  | the `.app`, Intel, zipped | a Mac with an Intel processor | not settled |
 
 - **The Intel Mac's is not settled.** `jpackage` builds for the system and processor
   of the Java it runs on, and CI's Mac is ARM. To try first: an x64 JDK on that Mac
   under Rosetta, building and starting the app there. Rosetta is not an Intel Mac, so
   say on the download page what it was tried on.
-- **Tried where nothing is installed.** On each system, with no Java on it: install,
-  make an app, run it, change it while it is open, debug it, and package it.
-- **What packaging asks of the system.** An `.msi` is made with the WiX toolset,
-  which Windows does not have, so the app either carries it, if its licence allows,
-  or makes a Windows package without it. Android's SDK and Xcode are the makers'
+- **Tried where nothing is installed.** On each system, with no Java on it: download
+  and open it, make an app, run it, change it while it is open, debug it, and package it.
+- **What packaging asks of the system.** On Windows the dev tools make the app's folder
+  and a setup program. The setup program needs the WiX toolset, which Windows does not
+  have, so the app either carries it, if its licence allows, or makes the folder alone. Android's SDK and Xcode are the makers'
   own and stay a thing to install, for those who make phone apps.
 - **Unsigned at first.** Windows and macOS warn about an app from a maker they do
   not know. The download page says what to press. Signing is bought later, or comes
