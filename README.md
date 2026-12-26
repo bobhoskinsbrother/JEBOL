@@ -61,8 +61,17 @@ print order [2 "coffee" at $3.50 1 "cake" at $4.25]    ; $11.25
 
 ## Trying it
 
-It needs Java 25 or later, and nothing else. There is no release to download yet, so
-build it from this repository and start the console:
+To write an app, [download jebol-devtools.jar](https://github.com/bobhoskinsbrother/JEBOL/releases/latest/download/jebol-devtools.jar).
+It needs a JDK, version 25 or later, and nothing else:
+
+```
+java -jar jebol-devtools.jar new my-app
+java -jar jebol-devtools.jar run my-app
+```
+
+[Starting an app](https://jebol.dev/apps/starting.html) has the rest.
+
+For the console, build it from this repository:
 
 ```
 ./gradlew installDist
