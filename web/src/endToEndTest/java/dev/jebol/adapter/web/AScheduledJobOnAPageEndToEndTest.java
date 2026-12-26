@@ -79,7 +79,7 @@ class AScheduledJobOnAPageEndToEndTest {
                 scheduled-job 'sync [every 12 hours] %sync.reb
                 print "scheduled"
                 """).servingFile("/app.json", APP_WITH_A_JOB, "application/json");
-             AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", runner).opensThePage()) {
+             AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", runner)) {
             runner.servingFile("/sync.reb", ("""
                     REBOL []
                     write %synced.txt "the job ran with no page"
@@ -90,6 +90,7 @@ class AScheduledJobOnAPageEndToEndTest {
                         runner.respond(exchange, "ran".getBytes(StandardCharsets.UTF_8), "text/plain", 200);
                         ran.countDown();
                     });
+            operator.opensThePage();
             operator.waitUntilOutputContains("scheduled");
             String tag = operator.readThePeriodicSyncTags().getFirst();
 
@@ -130,11 +131,12 @@ class AScheduledJobOnAPageEndToEndTest {
                 print "scheduled"
                 wait 120
                 """).servingFile("/app.json", APP_WITH_A_JOB, "application/json");
-             AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", runner).opensThePage()) {
+             AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", runner)) {
             servesAJobThatReads(runner, exchange -> {
                 runner.respond(exchange, "ran".getBytes(StandardCharsets.UTF_8), "text/plain", 200);
                 ran.countDown();
             });
+            operator.opensThePage();
             operator.waitUntilOutputContains("scheduled");
 
             operator.firesThePeriodicSync(operator.readThePeriodicSyncTags().getFirst());
@@ -156,7 +158,7 @@ class AScheduledJobOnAPageEndToEndTest {
                 print "scheduled"
                 wait [system/ports/event 120]
                 """).servingFile("/app.json", APP_WITH_A_JOB, "application/json");
-             AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", runner).opensThePage()) {
+             AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", runner)) {
             servesAJobThatReads(runner, exchange -> {
                 if (begun.getCount() > 0) {
                     begun.countDown();
@@ -165,6 +167,7 @@ class AScheduledJobOnAPageEndToEndTest {
                     ranAgain.countDown();
                 }
             });
+            operator.opensThePage();
             operator.waitUntilOutputContains("scheduled");
             operator.firesThePeriodicSync(operator.readThePeriodicSyncTags().getFirst());
             assertThat(begun.await(60, TimeUnit.SECONDS))
@@ -198,7 +201,7 @@ class AScheduledJobOnAPageEndToEndTest {
                 .servingFile("/about.html", """
                         <!doctype html><title>About</title><p>Not the app</p>
                         """.getBytes(StandardCharsets.UTF_8), "text/html; charset=utf-8");
-             AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", runner).opensThePage()) {
+             AnOperatorAtThePage operator = new AnOperatorAtThePage(browsers, "chrome", runner)) {
             runner.servingFile("/sync.reb", """
                     REBOL []
                     write %synced.txt "kept"
@@ -210,6 +213,7 @@ class AScheduledJobOnAPageEndToEndTest {
                         runner.respond(exchange, "ran".getBytes(StandardCharsets.UTF_8), "text/plain", 200);
                         ran.countDown();
                     });
+            operator.opensThePage();
             operator.waitUntilOutputContains("scheduled");
             String tag = operator.readThePeriodicSyncTags().getFirst();
 
