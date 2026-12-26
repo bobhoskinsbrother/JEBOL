@@ -77,7 +77,8 @@ clear on the path there. What the table says of where each goes is recommended.
   optional parts are in `jebol-full` and are not published one by one.
 - **A fourth number in the version.** A version on Central can never be replaced,
   and JEBOL is always 3.22.5. So 3.22.5.1, 3.22.5.2, and `system/version` stays
-  R3's.
+  R3's. The owner agreed to it, 2026-12-26, for now: once JEBOL mends the faults a
+  real 3.22.5 has too, it needs another scheme.
 - **The name is `dev.jebol`.** The owner bought `jebol.dev` on 2026-12-25;
   `jebol.org` is somebody else's. The artifacts' group, the plugin's id and the Java
   packages all have it. After the first publish a change of name breaks every build
