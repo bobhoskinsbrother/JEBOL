@@ -189,7 +189,8 @@ public final class AnOperatorAtThePage implements AutoCloseable {
         browser.switchTo().window((String) created.get("targetId"));
         browsersPosition.ifPresent(position ->
                 chrome.executeCdpCommand("Emulation.setGeolocationOverride", position));
-        chrome.executeScript("location.replace(arguments[0]);", origin + "/" + hash);
+        chrome.executeCdpCommand("Page.navigate", Map.of("url", origin + "/" + hash));
+        chrome.executeCdpCommand("Page.resetNavigationHistory", Map.of());
     }
 
     private void settleChromesDownloadsAndPermissions() {
