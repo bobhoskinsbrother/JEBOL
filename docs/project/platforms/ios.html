@@ -1618,8 +1618,12 @@ line and runtime checks keep theirs unbooted and use <code>spawn --standalone</c
 preserving the workaround for PosterBoard's first-boot crash. Only UI
 tests boot a device, because those need the actual iOS UI, and that device
 is made once and kept (<code>jebol-app-kept</code>), which saves creating one each run.
-<code>run-app-in-simulator.sh</code> uninstalls the app from it before every run, so
-each run starts without the last one's files, saved scene state or answered
+<code>run-app-in-simulator.sh</code> uninstalls every app but Apple's from it before
+every run, whatever they are called: it once removed two by name, and when
+JEBOL's packages were renamed the old app stayed, and Settings had two pages
+called JEBOL. It also deletes what iOS remembers about notifications, because
+iOS keeps a refusal after the app is uninstalled, so a test that stopped before
+it had allowed them again made the next run fail. So each run starts without the last one's files, saved scene state or answered
 permission questions: the kept app had built up saved scene sessions from
 every earlier try, and which of them a launch restored depended on the tries
 before it. It also empties the device's On My iPhone files, which no

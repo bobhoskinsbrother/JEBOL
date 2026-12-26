@@ -16,16 +16,27 @@ web_build=$4
 runner_page=$5
 site_app=$6
 packaged_app=${7:-}
+apps_not_from_apple() {
+    xcrun simctl listapps "$JEBOL_SIMULATOR_DEVICE" | plutil -convert json -o - - | python3 -I -c '
+import json, sys
+print("\n".join(name for name, app in json.load(sys.stdin).items() if app.get("ApplicationType") == "User"))'
+}
 uninstalled_any=false
-for installed in dev.jebol.ios.app dev.jebol.example.notes; do
-    if xcrun simctl get_app_container "$JEBOL_SIMULATOR_DEVICE" "$installed" >/dev/null 2>&1; then
-        xcrun simctl uninstall "$JEBOL_SIMULATOR_DEVICE" "$installed"
-        uninstalled_any=true
-    fi
+installed_apps=$(apps_not_from_apple)
+for installed in $installed_apps; do
+    echo "uninstalling $installed, which an earlier run left in the simulator"
+    xcrun simctl uninstall "$JEBOL_SIMULATOR_DEVICE" "$installed"
+    uninstalled_any=true
 done
+if [ -n "$(apps_not_from_apple)" ]; then
+    echo "run-app-in-simulator.sh: the simulator still has apps of an earlier run: $(apps_not_from_apple)" >&2
+    exit 1
+fi
 if [ "$uninstalled_any" = true ]; then
-    echo "restarting the simulator, so its notification service starts without the apps just uninstalled"
+    echo "restarting the simulator, so its notification service starts without the apps just uninstalled and what was refused them"
+    simulator_data=$(xcrun simctl getenv "$JEBOL_SIMULATOR_DEVICE" SIMULATOR_SHARED_RESOURCES_DIRECTORY)
     xcrun simctl shutdown "$JEBOL_SIMULATOR_DEVICE"
+    rm -f "$simulator_data/Library/BulletinBoard/VersionedSectionInfo.plist"
     xcrun simctl bootstatus "$JEBOL_SIMULATOR_DEVICE" -b >/dev/null
     mkdir -p "$JEBOL_SIMULATOR_ROOT"
 fi
