@@ -33,7 +33,7 @@ val listCarriedApp = tasks.register<Sync>("listCarriedApp") {
     from(appFolder) {
         exclude("build/**", "linux/**", "macos/**", "windows/**", ".gitignore")
     }
-    into(carriedApp.map { it.dir("org/jebol/devtools/app/carried") })
+    into(carriedApp.map { it.dir("dev/jebol/devtools/app/carried") })
     doLast {
         val names = destinationDir.walkTopDown().filter { it.isFile && it.name != "files.txt" }
             .map { it.relativeTo(destinationDir).invariantSeparatorsPath }.sorted().toList()
@@ -69,7 +69,7 @@ val devtoolsAppJar = tasks.register<Jar>("devtoolsAppJar") {
     from(sourceSets.main.get().output)
     manifest {
         attributes(
-            "Main-Class" to "org.jebol.devtools.app.DevtoolsAppLauncher",
+            "Main-Class" to "dev.jebol.devtools.app.DevtoolsAppLauncher",
             "Class-Path" to "jebol-devtools.jar jebol-devtools-${project.version}.jar",
         )
     }
@@ -103,7 +103,7 @@ val packageDevtoolsApp = tasks.register<JavaExec>("packageDevtoolsApp") {
     dependsOn(installableFolder)
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(DESKTOP_JAVA) }
     classpath = files(devtoolsJarFile)
-    mainClass = "org.jebol.devtools.DevtoolsLauncher"
+    mainClass = "dev.jebol.devtools.DevtoolsLauncher"
     args("package", "--desktop", layout.buildDirectory.dir("installable").get().asFile.path)
 }
 

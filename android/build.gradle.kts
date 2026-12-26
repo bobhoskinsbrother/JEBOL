@@ -79,14 +79,14 @@ val forgetLastDeviceResults = tasks.register<Delete>("forgetLastDeviceResults") 
     delete(deviceResults)
 }
 val runnerBuilder = "runnerBuilder" to "de.mannodermaus.junit5.AndroidJUnit5Builder"
-val unitPackage = "org.jebol.android.unit"
-val endToEndPackage = "org.jebol.android.endtoend"
-val fixturesPackage = "org.jebol.android.fixtures"
+val unitPackage = "dev.jebol.android.unit"
+val endToEndPackage = "dev.jebol.android.endtoend"
+val fixturesPackage = "dev.jebol.android.fixtures"
 
 val namedClasses = providers.gradleProperty("classes").map { it.split(",").map(String::trim).filter(String::isNotEmpty) }
 fun classesOf(isOwn: (String) -> Boolean) = namedClasses.map { named -> named.filter(isOwn) }
 val isUnit = { name: String -> name.startsWith("$unitPackage.") }
-val timingsPackage = "org.jebol.android.timings"
+val timingsPackage = "dev.jebol.android.timings"
 val isEndToEnd = { name: String -> name.startsWith("$endToEndPackage.") || name.startsWith("$timingsPackage.") }
 val unitClasses = classesOf(isUnit)
 val functionalClasses = classesOf { !isUnit(it) && !isEndToEnd(it) }
@@ -115,7 +115,7 @@ val androidUnitTests = tasks.register<DeviceShards>("androidUnitTests") {
     adb = androidSdk.map { "$it/platform-tools/adb" }
     appApk = theAppsApk
     testApk = appTestApk
-    instrumentation = "org.jebol.android.test/androidx.test.runner.AndroidJUnitRunner"
+    instrumentation = "dev.jebol.android.test/androidx.test.runner.AndroidJUnitRunner"
     runnerArguments = argumentsFor(unitClasses, "package" to unitPackage)
     results = deviceResults.dir("androidUnitTests")
     finalizedBy(stopEmulators, "archiveAndroidTestResults")
@@ -133,7 +133,7 @@ val androidFunctionalTests = tasks.register<DeviceShards>("androidFunctionalTest
     adb = androidSdk.map { "$it/platform-tools/adb" }
     appApk = theAppsApk
     testApk = appTestApk
-    instrumentation = "org.jebol.android.test/androidx.test.runner.AndroidJUnitRunner"
+    instrumentation = "dev.jebol.android.test/androidx.test.runner.AndroidJUnitRunner"
     runnerArguments = argumentsFor(functionalClasses, "notPackage" to "$unitPackage,$fixturesPackage")
     results = deviceResults.dir("androidFunctionalTests")
     mustRunAfter(androidUnitTests)
@@ -153,7 +153,7 @@ fun DeviceShards.drivesInstalledApps(suite: String) {
     adb = androidSdk.map { "$it/platform-tools/adb" }
     appApk = theAppsApk
     testApk = layout.projectDirectory.file("endtoend/build/outputs/apk/debug/endtoend-debug.apk")
-    instrumentation = "org.jebol.android.endtoend/androidx.test.runner.AndroidJUnitRunner"
+    instrumentation = "dev.jebol.android.endtoend/androidx.test.runner.AndroidJUnitRunner"
     hostServerIdentity = layout.projectDirectory.dir("endtoend/host-server")
     hostServerKey = providers.gradleProperty("deviceHostKey")
         .orElse(providers.systemProperty("user.home").map { "$it/.config/jebol/device-host-key.pem" })

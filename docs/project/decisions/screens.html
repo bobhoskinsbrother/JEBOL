@@ -104,7 +104,7 @@ has no surface says so.</p>
 
 <p>The dependency rule makes this mandatory rather than advisory.
 <code>DependencyRuleTest</code> forbids <code>java.io..</code>, <code>java.nio.file..</code> and <code>java.net..</code>
-inside <code>org.jebol.domain..</code>, and forbids the domain depending on adapters at all.
+inside <code>dev.jebol.domain..</code>, and forbids the domain depending on adapters at all.
 <code>java.awt.image.BufferedImage</code> belongs on that forbidden list the day a desktop
 surface exists: reaching for it inside <code>ImageValue</code> is the mistake this decision
 exists to prevent, and the linter should be the thing that says so.</p>
@@ -242,12 +242,12 @@ AWT still measures text, so nothing about layout changes; the Dock entry goes.</
 WAIT's <code>Thread.sleep</code> and the <code>synchronized</code> methods on <code>ScreenEventQueue</code>,
 and both are gone: the first is a port and the second is the adapter's job.</p>
 
-<p><strong>The pause is a port.</strong> <code>PausePort</code> (<code>org.jebol.domain.host</code>) has one method,
+<p><strong>The pause is a port.</strong> <code>PausePort</code> (<code>dev.jebol.domain.host</code>) has one method,
 <code>pauseFor(long milliseconds)</code>, and answers whether the slice happened. WAIT
 asks for one fifty millisecond slice at a time and checks its own reason to
 stop between them, so the length and the deadline stay the interpreter's and
 only the pause crosses. Every interpreter is built with <code>ThreadPause</code>
-(<code>org.jebol.application</code>), which stops the thread the script runs on, so <code>wait</code>
+(<code>dev.jebol.application</code>), which stops the thread the script runs on, so <code>wait</code>
 works with no host at all; a host with its own supplies it when the interpreter
 is built. The web build
 gets its own when the worker arrives, which is why the seam exists: a worker
@@ -473,7 +473,7 @@ testing preferences for both, which leave the API itself as it is and give
 Web MIDI the test devices that echo what they are sent.</p>
 
 <p><strong>The password and the console's line are one Rebol form.</strong>
-<code>org/jebol/forms/screen-form.reb</code>, in <code>optional/view</code>, draws a window with a
+<code>dev/jebol/forms/screen-form.reb</code>, in <code>optional/view</code>, draws a window with a
 field and runs a modal handler at the front of the event handlers until Enter
 or Escape; REQUEST-PASSWORD uses it wherever the screen has a display, and
 INPUT uses it where the console says it is typed on the screen, which a page's

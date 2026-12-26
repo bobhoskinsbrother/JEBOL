@@ -273,7 +273,7 @@ the probe's fault, not R3's.</p>
 
 <h2 id="finding-214">214. Facts that used to sit beside the value classes</h2>
 
-<p>These were javadoc on <code>org.jebol.domain.value</code> until the comments came out of
+<p>These were javadoc on <code>dev.jebol.domain.value</code> until the comments came out of
 the code. Each one is a reading of the C that the code depends on.</p>
 
 <p><strong>Truth.</strong> Only none and a false logic are false. <code>IS_FALSE</code> in <code>sys-value.h</code>
@@ -516,7 +516,7 @@ so <code>random/seed 1 random/secure 1.2.3</code> is 1.255.3.</p>
 number.</p>
 
 <p><strong>A borrowed module has a syntax error and no interpreter can read it.</strong>
-<code>src/main/resources/org/jebol/modules/unicode-utils.reb</code> never closes the
+<code>src/main/resources/dev/jebol/modules/unicode-utils.reb</code> never closes the
 <code>make vector! [unsigned integer! 8 [</code> it opens on line 45: the <code>]</code> on line 64
 shuts the data block, and the second one the construction needs is missing.
 The error is in Rebol's own tree, not in the vendoring: JEBOL's copy was

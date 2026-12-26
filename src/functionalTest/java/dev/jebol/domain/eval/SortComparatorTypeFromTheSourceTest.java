@@ -1,0 +1,49 @@
+package dev.jebol.domain.eval;
+
+import dev.jebol.application.AnInterpreter;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class SortComparatorTypeFromTheSourceTest {
+
+    private static String answerTo(String source) {
+        return AnInterpreter.displayCase(source);
+    }
+
+    @Test
+    @DisplayName("a byte of a binary reaches the comparator as a char")
+    void binaryElementIsAChar() {
+        assertThat(answerTo("""
+                ok: true
+                sort/compare #{030201} func [a b] [unless char? a [ok: false] a < b]
+                ok""")).isEqualTo("#(true)");
+    }
+
+    @Test
+    @DisplayName("a whole binary record under /all reaches the comparator as a binary")
+    void binaryRecordIsABinary() {
+        assertThat(answerTo("""
+                ok: true
+                sort/all/compare #{030201}
+                    func [a b] [unless binary? a [ok: false] (first a) < (first b)]
+                ok""")).isEqualTo("#(true)");
+    }
+
+    @Test
+    @DisplayName("an element of a string reaches the comparator as a char")
+    void stringElementIsAChar() {
+        assertThat(answerTo("""
+                ok: true
+                sort/compare "cba" func [a b] [unless char? a [ok: false] a < b]
+                ok""")).isEqualTo("#(true)");
+    }
+
+    @Test
+    @DisplayName("a plain sort of a binary still orders its bytes")
+    void plainBinarySortStillOrders() {
+        assertThat(answerTo("""
+                (sort #{030201}) = #{010203}""")).isEqualTo("#(true)");
+    }
+}

@@ -132,7 +132,7 @@ def main():
         with open(script_file, "w") as handle:
             handle.write(script)
         subprocess.run([java(), "-cp", CLASSES + ":" + OPTIONAL_PARTS,
-                        "org.jebol.suite.SweepRunner", script_file],
+                        "dev.jebol.suite.SweepRunner", script_file],
                        stdout=writing, stderr=subprocess.STDOUT, cwd=REPO)
 
     left = answers(r3out)

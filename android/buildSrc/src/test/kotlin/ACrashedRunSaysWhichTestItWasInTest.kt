@@ -14,7 +14,7 @@ class ACrashedRunSaysWhichTestItWasInTest {
     }
 
     private fun report(test: String, code: Int): Array<String> = arrayOf(
-        "INSTRUMENTATION_STATUS: class=org.jebol.SomeTest",
+        "INSTRUMENTATION_STATUS: class=dev.jebol.SomeTest",
         "INSTRUMENTATION_STATUS: test=$test",
         "INSTRUMENTATION_STATUS_CODE: $code")
 
@@ -24,7 +24,7 @@ class ACrashedRunSaysWhichTestItWasInTest {
         val shard = readRun(*report("the first", 1), *report("the first", 0), *report("the second", 1),
             "INSTRUMENTATION_RESULT: shortMsg=Process crashed.", "INSTRUMENTATION_CODE: 0")
 
-        assertEquals(listOf("shortMsg=Process crashed., in org.jebol.SomeTest > the second (adb exited 0)"),
+        assertEquals(listOf("shortMsg=Process crashed., in dev.jebol.SomeTest > the second (adb exited 0)"),
             shard.unfinished)
         assertEquals(1, shard.cases.size)
     }
@@ -35,7 +35,7 @@ class ACrashedRunSaysWhichTestItWasInTest {
         val shard = readRun(*report("the first", 1), *report("the first", 0),
             "INSTRUMENTATION_RESULT: shortMsg=Process crashed.", "INSTRUMENTATION_CODE: 0")
 
-        assertEquals(listOf("shortMsg=Process crashed., after org.jebol.SomeTest > the first (adb exited 0)"),
+        assertEquals(listOf("shortMsg=Process crashed., after dev.jebol.SomeTest > the first (adb exited 0)"),
             shard.unfinished)
     }
 

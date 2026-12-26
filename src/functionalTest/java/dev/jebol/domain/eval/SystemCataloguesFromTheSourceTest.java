@@ -1,0 +1,243 @@
+package dev.jebol.domain.eval;
+
+import dev.jebol.application.AnInterpreter;
+import dev.jebol.testing.RunsOn;
+import dev.jebol.testing.TestTarget;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class SystemCataloguesFromTheSourceTest {
+
+    private static String answerTo(String source) {
+        return AnInterpreter.displayCase(source);
+    }
+
+    private static final String TRUE = "#(true)";
+
+    @Nested
+    @DisplayName("the catalogues of what the interpreter carries")
+    class TheFunctionCatalogues {
+
+        @Test
+        @DisplayName("ACTIONS names the sixty actions.reb declares")
+        void theActionsAreNamed() {
+            assertThat(answerTo("block? system/catalog/actions")).isEqualTo(TRUE);
+            assertThat(answerTo("60 = length? system/catalog/actions")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("beginning with the arithmetic ones, in the order they are declared")
+        void theActionsAreInDeclarationOrder() {
+            assertThat(answerTo("mold copy/part system/catalog/actions 5"))
+                    .isEqualTo("\"[add subtract multiply divide remainder]\"");
+        }
+
+        @Test
+        @DisplayName("and holding the ones a script actually meets")
+        void theFamiliarActionsAreThere() {
+            assertThat(answerTo("""
+                    empty? remove-each a [append insert find copy sort read write] [
+                        true? find system/catalog/actions a
+                    ]""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("NATIVES names what this build carries that is not an action")
+        void theNativesAreNamed() {
+            assertThat(answerTo("block? system/catalog/natives")).isEqualTo(TRUE);
+            assertThat(answerTo("not empty? system/catalog/natives")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("and the two lists do not overlap, because the split is the point")
+        void theTwoListsDoNotOverlap() {
+            assertThat(answerTo("""
+                    empty? remove-each n copy system/catalog/natives [
+                        none? find system/catalog/actions n
+                    ]""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("a catalogued action reaches its function once it is bound")
+        void everyActionIsReachableOnceBound() {
+            assertThat(answerTo("""
+                    empty? remove-each n copy system/catalog/actions [
+                        value? bind n system/contexts/lib
+                    ]""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("and so does every native but the one the boot takes away")
+        void everyNativeButTheOneTheBootRemoves() {
+            assertThat(answerTo("""
+                    (mold remove-each n copy system/catalog/natives [
+                        value? bind n system/contexts/lib
+                    ]) = {[limit-usage]}""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("which is catalogued all the same, because the build does carry it")
+        void limitUsageIsStillCatalogued() {
+            assertThat(answerTo("true? find system/catalog/natives 'limit-usage"))
+                    .isEqualTo(TRUE);
+        }
+    }
+
+    @Nested
+    @RunsOn(value = {TestTarget.DESKTOP_LINUX, TestTarget.DESKTOP_MAC, TestTarget.DESKTOP_WINDOWS},
+            because = "these list what the core has alone, and the Android app carries the optional parts beside it")
+    @DisplayName("the catalogues that describe a port")
+    class ThePortCatalogues {
+
+        @Test
+        @DisplayName("BOOT-FLAGS names what a flag may be, not what was passed")
+        void theBootFlagsAreNamed() {
+            assertThat(answerTo("block? system/catalog/boot-flags")).isEqualTo(TRUE);
+            assertThat(answerTo("true? find system/catalog/boot-flags 'quiet"))
+                    .isEqualTo(TRUE);
+            assertThat(answerTo("true? find system/catalog/boot-flags 'secure"))
+                    .isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("CHECKSUMS names the fourteen methods of R3's Core product in the order it names them")
+        void theChecksumsAreNamedInRebolsOrder() {
+            assertThat(answerTo("""
+                    system/catalog/checksums = [
+                        adler32 crc24 crc32
+                        md5
+                        sha1 sha224 sha256 sha384 sha512
+                        xxh3 xxh32 xxh64 xxh128
+                        tcp
+                    ]""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("and each answers a digest or a number, the way the C splits them")
+        void eachAnswersADigestOrANumber() {
+            assertThat(answerTo("""
+                    digests: copy [] numbers: copy []
+                    foreach method system/catalog/checksums [
+                        unless method = 'tcp [
+                            answer: checksum #{00} method
+                            append either binary? answer [digests] [numbers] method
+                        ]
+                    ]
+                    reduce [numbers 10 = length? digests]"""))
+                    .isEqualTo("[[adler32 crc24 crc32] #(true)]");
+        }
+
+        @Test
+        @DisplayName("CIPHERS names what the cipher port serves, which in the core is AES two ways")
+        void theCiphersAreTheOnesTheCipherPortServes() {
+            assertThat(answerTo("""
+                    system/catalog/ciphers = [
+                        aes-128-ecb aes-192-ecb aes-256-ecb aes-128-gcm aes-192-gcm aes-256-gcm
+                    ]""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("and FILTERS is empty in a build without RESIZE, as in R3's Core product")
+        void filtersAreEmptyWithoutResize() {
+            assertThat(answerTo("system/catalog/filters")).isEqualTo("[]");
+        }
+
+        @Test
+        @DisplayName("FILE-TYPES begins with the text and markup suffixes, each listed once")
+        void listsEachSuffixOnce() {
+            assertThat(answerTo("copy/part system/catalog/file-types 11")).isEqualTo(
+                    "[%.txt %.cgi text %.html %.htm %.xsl %.wml %.sgml %.asp %.php markup]");
+            assertThat(answerTo("find next system/catalog/file-types %.txt")).isEqualTo("_");
+        }
+
+        @Test
+        @DisplayName("but reading either is a block, not a path failure")
+        void readingThemDoesNotFail() {
+            assertThat(answerTo("""
+                    e: try [system/catalog/ciphers] not error? e""")).isEqualTo(TRUE);
+            assertThat(answerTo("""
+                    e: try [system/catalog/filters] not error? e""")).isEqualTo(TRUE);
+        }
+    }
+
+    @Nested
+    @DisplayName("the locale, the console and the root context")
+    class TheRest {
+
+        @Test
+        @DisplayName("the days begin at Monday, as sysobj.reb writes them")
+        void theDaysAreNamed() {
+            assertThat(answerTo("7 = length? system/locale/days")).isEqualTo(TRUE);
+            assertThat(answerTo("first system/locale/days")).isEqualTo("\"Monday\"");
+            assertThat(answerTo("last system/locale/days")).isEqualTo("\"Sunday\"");
+        }
+
+        @Test
+        @DisplayName("and the months at January")
+        void theMonthsAreNamed() {
+            assertThat(answerTo("12 = length? system/locale/months")).isEqualTo(TRUE);
+            assertThat(answerTo("first system/locale/months")).isEqualTo("\"January\"");
+            assertThat(answerTo("last system/locale/months")).isEqualTo("\"December\"");
+        }
+
+        @Test
+        @DisplayName("the console carries the line being edited and the ones before it")
+        void theConsoleHasItsTwoFields() {
+            assertThat(answerTo("true? find words-of system/console 'current"))
+                    .isEqualTo(TRUE);
+            assertThat(answerTo("true? find words-of system/console 'history"))
+                    .isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("both empty until a console adapter fills them")
+        void theConsoleStartsEmpty() {
+            assertThat(answerTo("none? system/console/current")).isEqualTo(TRUE);
+            assertThat(answerTo("empty? system/console/history")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("and the root context is declared and none, as a real 3.22.1 has it")
+        void theRootContextIsThere() {
+            assertThat(answerTo("true? find words-of system/contexts 'root"))
+                    .isEqualTo(TRUE);
+            assertThat(answerTo("none? system/contexts/root")).isEqualTo(TRUE);
+        }
+    }
+
+    @Nested
+    @DisplayName("SYSTEM/SCHEMES holds schemes and nothing else")
+    class TheSchemes {
+
+        @Test
+        @DisplayName("no field of a scheme has leaked in beside the schemes")
+        void noSchemeFieldsLeakedIn() {
+            assertThat(answerTo("""
+                    empty? remove-each w [title name spec init find] [
+                        none? find words-of system/schemes w
+                    ]""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("and everything in it is an object with a scheme's shape")
+        void everythingInItIsAScheme() {
+            assertThat(answerTo("""
+                    empty? remove-each w copy words-of system/schemes [
+                        all [
+                            object? s: select system/schemes w
+                            true? find words-of s 'name
+                        ]
+                    ]""")).isEqualTo(TRUE);
+        }
+
+        @Test
+        @DisplayName("the console scheme is still there, so this did not empty it")
+        void theSchemesAreStillThere() {
+            assertThat(answerTo("true? find words-of system/schemes 'console"))
+                    .isEqualTo(TRUE);
+        }
+    }
+}

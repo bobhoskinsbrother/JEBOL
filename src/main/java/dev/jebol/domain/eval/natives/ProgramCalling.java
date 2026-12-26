@@ -1,0 +1,170 @@
+package dev.jebol.domain.eval.natives;
+
+import dev.jebol.domain.eval.Evaluator;
+import dev.jebol.domain.host.FilePort;
+import dev.jebol.domain.host.ProcessPort;
+import dev.jebol.domain.value.BinaryValue;
+import dev.jebol.domain.value.Context;
+import dev.jebol.domain.value.EvaluationFailure;
+import dev.jebol.domain.value.FileValue;
+import dev.jebol.domain.value.IntegerValue;
+import dev.jebol.domain.value.NoneValue;
+import dev.jebol.domain.value.ObjectValue;
+import dev.jebol.domain.value.Raised;
+import dev.jebol.domain.value.AnyStringValue;
+import dev.jebol.domain.value.StringValue;
+import dev.jebol.domain.value.Value;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+final class ProgramCalling {
+
+    private final List<String> command;
+    private final boolean readByShell;
+    private final boolean attachedToHostsConsole;
+    private final boolean waits;
+    private final boolean answersObject;
+    private final Optional<Value> input;
+    private final Optional<Value> output;
+    private final Optional<Value> errors;
+
+    ProgramCalling(List<String> command, Set<String> refinements,
+            Optional<Value> input, Optional<Value> output, Optional<Value> errors) {
+        this.command = command;
+        this.readByShell = refinements.contains("shell");
+        this.attachedToHostsConsole = refinements.contains("console");
+        this.answersObject = refinements.contains("info");
+        this.input = input;
+        this.output = output;
+        this.errors = errors;
+        this.waits = refinements.contains("wait")
+                || isASeries(input) || isASeries(output) || isASeries(errors);
+    }
+
+    private boolean isASeries(Optional<Value> redirection) {
+        return redirection
+                .filter(value -> value instanceof BinaryValue || value instanceof StringValue)
+                .isPresent();
+    }
+
+    Value answerThrough(ProcessPort port, Evaluator evaluator) {
+        ProcessPort.ProgramResult result = port.run(toStart(evaluator));
+        output.ifPresent(buffer -> result.capturedOutput().ifPresent(bytes -> appendInto(buffer, bytes)));
+        errors.ifPresent(buffer -> result.capturedError().ifPresent(bytes -> appendInto(buffer, bytes)));
+        if (answersObject) {
+            return makeInformationObject(result, evaluator);
+        }
+        if (result.refusalMessage().isPresent()) {
+            throw Raised.of(EvaluationFailure.CALL_FAIL, StringValue.of(result.refusalMessage().orElseThrow()));
+        }
+        if (waits && result.exitCode().isEmpty()) {
+            throw Raised.of(EvaluationFailure.CALL_FAIL, NoneValue.none());
+        }
+        return IntegerValue.of(waits ? result.exitCode().orElseThrow() : result.processNumber());
+    }
+
+    private ProcessPort.Program toStart(Evaluator evaluator) {
+        return new ProcessPort.Program(
+                command, readByShell, attachedToHostsConsole, waits,
+                chooseInputKind(input), readPipedBytes(input), readFile(input, evaluator),
+                chooseOutputKind(output), readFile(output, evaluator),
+                chooseOutputKind(errors), readFile(errors, evaluator),
+                listWhatChildInherits(evaluator),
+                childWorkingDirectory(evaluator));
+    }
+
+    private Optional<String> childWorkingDirectory(Evaluator evaluator) {
+        try {
+            return Optional.of(evaluator.ports().files().hostPath(evaluator.ports().files().workingDirectory()));
+        } catch (FilePort.Denied noFilesystem) {
+            return Optional.empty();
+        }
+    }
+
+    private Map<String, String> listWhatChildInherits(Evaluator evaluator) {
+        try {
+            return evaluator.ports().environment().listWhatProgramsInherit();
+        } catch (FilePort.Denied noEnvironment) {
+            return Map.of();
+        }
+    }
+
+    private ProcessPort.ProgramInput chooseInputKind(Optional<Value> redirection) {
+        if (redirection.isEmpty()) {
+            return ProcessPort.ProgramInput.HOSTS_OWN;
+        }
+        return switch (redirection.orElseThrow()) {
+            case BinaryValue piped -> ProcessPort.ProgramInput.SUPPLIED_BYTES;
+            case StringValue typed -> ProcessPort.ProgramInput.SUPPLIED_BYTES;
+            case AnyStringValue address -> ProcessPort.ProgramInput.FILE_CONTENTS;
+            default -> ProcessPort.ProgramInput.NOTHING_AT_ALL;
+        };
+    }
+
+    private ProcessPort.ProgramOutput chooseOutputKind(Optional<Value> redirection) {
+        if (redirection.isEmpty()) {
+            return ProcessPort.ProgramOutput.HOSTS_OWN;
+        }
+        return switch (redirection.orElseThrow()) {
+            case BinaryValue captured -> ProcessPort.ProgramOutput.CAPTURED;
+            case StringValue typed -> ProcessPort.ProgramOutput.CAPTURED;
+            case AnyStringValue address -> ProcessPort.ProgramOutput.INTO_FILE;
+            default -> ProcessPort.ProgramOutput.DISCARDED;
+        };
+    }
+
+    private Optional<byte[]> readPipedBytes(Optional<Value> redirection) {
+        return redirection.flatMap(value -> switch (value) {
+            case BinaryValue binary -> Optional.of(binary.octetsFromHere());
+            case StringValue text ->
+                    Optional.of(text.text().getBytes(StandardCharsets.UTF_8));
+            default -> Optional.empty();
+        });
+    }
+
+    private Optional<String> readFile(Optional<Value> redirection, Evaluator evaluator) {
+        return redirection
+                .filter(FileValue.class::isInstance)
+                .map(value -> resolveAsReadWould(((FileValue) value).text(), evaluator));
+    }
+
+    private String resolveAsReadWould(String path, Evaluator evaluator) {
+        try {
+            return evaluator.ports().files().hostPath(path);
+        } catch (FilePort.Denied noDirectoryToAsk) {
+            return path;
+        }
+    }
+
+    private void appendInto(Value buffer, byte[] bytes) {
+        switch (buffer) {
+            case BinaryValue binary -> {
+                for (byte octet : bytes) {
+                    binary.storage().append(octet & 0xFF);
+                }
+            }
+            case StringValue text ->
+                    new String(bytes, StandardCharsets.UTF_8).codePoints().forEach(text.storage()::append);
+            default -> ignoreOtherBuffers();
+        }
+    }
+
+    private void ignoreOtherBuffers() {
+    }
+
+    private Value makeInformationObject(ProcessPort.ProgramResult result, Evaluator evaluator) {
+        Context fields = Context.makeChildOf(evaluator.systemContext());
+        ObjectValue built = new ObjectValue(fields);
+        fields.pointItsOwnSelfAt(built);
+        fields.register("id", IntegerValue.of(result.processNumber()));
+        if (waits && result.exitCode().isPresent()) {
+            fields.register("exit-code", IntegerValue.of(result.exitCode().orElseThrow()));
+        }
+        result.refusalMessage().ifPresent(message -> fields.register("error", StringValue.of(message)));
+        return built;
+    }
+}

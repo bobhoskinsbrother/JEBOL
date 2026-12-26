@@ -1,0 +1,129 @@
+package dev.jebol.domain.eval.natives;
+
+import dev.jebol.domain.eval.Evaluator;
+import dev.jebol.domain.eval.RefinedCallable;
+import dev.jebol.domain.value.AnyBlockValue;
+import dev.jebol.domain.value.AnyPathValue;
+import dev.jebol.domain.value.BlockValue;
+import dev.jebol.domain.value.CommandValue;
+import dev.jebol.domain.value.Context;
+import dev.jebol.domain.value.DefaultNative;
+import dev.jebol.domain.value.ErrorValue;
+import dev.jebol.domain.value.EvaluationFailure;
+import dev.jebol.domain.value.Parameter;
+import dev.jebol.domain.value.ParameterKind;
+import dev.jebol.domain.value.ParenValue;
+import dev.jebol.domain.value.Raised;
+import dev.jebol.domain.value.SetWordValue;
+import dev.jebol.domain.value.UnsetValue;
+import dev.jebol.domain.value.Value;
+import dev.jebol.domain.value.WordValue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+public class DoCommandsNative extends DefaultNative {
+
+    private static final String COMMAND_FAIL_ID = "command-fail";
+
+    @Override
+    public String nativeName() {
+        return "do-commands";
+    }
+
+    @Override
+    public List<Parameter> parametersAsWritten() {
+        return List.of(Parameter.of("commands", Set.of(BlockValue.TYPE)));
+    }
+
+    @Override
+    public RefinedCallable behaviour() {
+        return (arguments, evaluator, context, refinements) ->
+                new CommandsInTurn(((AnyBlockValue) arguments.get(0)).remaining(), evaluator, context)
+                        .runToLastAnswer();
+    }
+
+    private static final class CommandsInTurn {
+
+        private final List<Value> items;
+
+        private final Evaluator evaluator;
+
+        private final Context context;
+
+        private int at;
+
+        private CommandsInTurn(List<Value> items, Evaluator evaluator, Context context) {
+            this.items = items;
+            this.evaluator = evaluator;
+            this.context = context;
+        }
+
+        private Value runToLastAnswer() {
+            Value last = UnsetValue.unset();
+            while (at < items.size()) {
+                Optional<SetWordValue> answerGoesTo = items.get(at) instanceof SetWordValue named
+                        ? Optional.of(named)
+                        : Optional.empty();
+                if (answerGoesTo.isPresent()) {
+                    at++;
+                }
+                Value answer = runNextCommand();
+                answerGoesTo.ifPresent(named -> named.findBoundSlot().setValue(answer));
+                last = answer;
+            }
+            return last;
+        }
+
+        private Value runNextCommand() {
+            Value named = items.get(at++);
+            Value function = named instanceof WordValue word ? word.findBoundSlot().value() : named;
+            if (!(function instanceof CommandValue command)) {
+                throw Raised.of(EvaluationFailure.EXPECT_VAL, SetWordValue.of("command!"), named);
+            }
+            List<Value> gathered = new ArrayList<>();
+            for (Parameter parameter : command.parameters()) {
+                if (parameter.consumesArgument() && parameter.owningRefinement().isEmpty()) {
+                    gathered.add(readArgumentFor(parameter, named));
+                }
+            }
+            try {
+                return command.behaviour().call(gathered, evaluator, context, Set.of());
+            } catch (Raised failed) {
+                if (failed.error().errorId().equals(COMMAND_FAIL_ID)) {
+                    return UnsetValue.unset();
+                }
+                throw failed;
+            }
+        }
+
+        private Value readArgumentFor(Parameter parameter, Value named) {
+            if (at >= items.size()) {
+                throw Raised.of(EvaluationFailure.NO_ARG, named, parameter.asWrittenInSpec());
+            }
+            Value given = evaluateArgument(items.get(at++), parameter);
+            if (!parameter.accepts(given.datatype())) {
+                throw new Raised(ErrorValue.of(
+                        EvaluationFailure.EXPECT_ARG.category(),
+                        EvaluationFailure.EXPECT_ARG.errorId(),
+                        "a command does not allow " + given.datatype().literalSpelling()
+                                + " for its " + parameter.name() + " argument",
+                        named, parameter.asWrittenInSpec(), given.datatype()));
+            }
+            return given;
+        }
+
+        private Value evaluateArgument(Value written, Parameter parameter) {
+            boolean fetched = parameter.kind() == ParameterKind.NORMAL;
+            return switch (written) {
+                case ParenValue paren -> evaluator.evaluateOrRaise(paren, context);
+                case WordValue word when fetched -> word.findBoundSlot().value();
+                case AnyPathValue path when fetched ->
+                        evaluator.evaluateOrRaise(BlockValue.of(List.of(path)), context);
+                default -> written;
+            };
+        }
+    }
+}

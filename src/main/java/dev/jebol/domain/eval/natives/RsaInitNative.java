@@ -1,0 +1,56 @@
+package dev.jebol.domain.eval.natives;
+
+import dev.jebol.domain.eval.RefinedCallable;
+import dev.jebol.domain.eval.crypto.RsaKey;
+import dev.jebol.domain.value.BinaryValue;
+import dev.jebol.domain.value.Datatype;
+import dev.jebol.domain.value.NoneValue;
+import dev.jebol.domain.value.Parameter;
+import dev.jebol.domain.value.Value;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+public class RsaInitNative extends CipherNative {
+
+    private static final Set<Datatype> BINARY = Set.of(BinaryValue.TYPE);
+
+    @Override
+    public String nativeName() {
+        return "rsa-init";
+    }
+
+    @Override
+    public List<Parameter> parametersAsWritten() {
+        return List.of(Parameter.of("n", BINARY),
+                Parameter.of("e", BINARY),
+                Parameter.belongTo("private", "d", BINARY),
+                Parameter.belongTo("private", "p", BINARY),
+                Parameter.belongTo("private", "q", BINARY));
+    }
+
+    @Override
+    public Set<String> refinementsDeclaredApart() {
+        return Set.of("private");
+    }
+
+    @Override
+    public RefinedCallable behaviour() {
+        return (arguments, evaluator, context, refinements) -> {
+            byte[] modulus = readOctetsAt(arguments, 0);
+            byte[] publicExponent = readOctetsAt(arguments, 1);
+            Optional<RsaKey> built = refinements.contains("private")
+                    ? RsaKey.makePrivateKeyFrom(modulus, publicExponent,
+                            readOctetsAt(arguments, 2), readOctetsAt(arguments, 3),
+                            readOctetsAt(arguments, 4))
+                    : RsaKey.makePublicKeyFrom(modulus, publicExponent);
+            return built.map(key -> wrapInHandle(RSA_HANDLE_TYPE, key, evaluator))
+                    .orElseGet(NoneValue::none);
+        };
+    }
+
+    private byte[] readOctetsAt(List<Value> arguments, int at) {
+        return ((BinaryValue) arguments.get(at)).octetsFromHere();
+    }
+}

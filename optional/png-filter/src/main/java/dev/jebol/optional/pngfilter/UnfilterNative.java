@@ -1,0 +1,51 @@
+package dev.jebol.optional.pngfilter;
+
+import dev.jebol.domain.eval.RefinedCallable;
+import dev.jebol.domain.value.BinaryValue;
+import dev.jebol.domain.value.IntegerValue;
+import dev.jebol.domain.value.Parameter;
+
+import java.util.List;
+import java.util.Set;
+
+final class UnfilterNative extends PngFilterNative {
+
+    private static final int EACH_LINE_NAMES_ITS_OWN_FILTER = -1;
+
+    private static final int BYTE_NAMING_FILTER = 1;
+
+    @Override
+    public String nativeName() {
+        return "unfilter";
+    }
+
+    @Override
+    public List<Parameter> parametersAsWritten() {
+        return List.of(
+                Parameter.of("data", Set.of(BinaryValue.TYPE)),
+                Parameter.of("width", acceptWidth()),
+                Parameter.belongTo("as", "type", acceptFilterType()),
+                Parameter.belongTo("skip", "bpp", Set.of(IntegerValue.TYPE)));
+    }
+
+    @Override
+    public Set<String> refinementsDeclaredApart() {
+        return Set.of("as", "skip");
+    }
+
+    @Override
+    public RefinedCallable behaviour() {
+        return (arguments, evaluator, context, refinements) -> {
+            byte[] data = ((BinaryValue) arguments.get(0)).octetsFromHere();
+            int width = readWidthIn(arguments.get(1));
+            boolean filterGiven = refinements.contains("as");
+            requireLinesFit(filterGiven ? width : width + BYTE_NAMING_FILTER,
+                    data.length, arguments, refinements);
+            int filter = refinementArgument("as", 0, arguments, refinements)
+                    .map(this::readFilterNamedBy)
+                    .orElse(EACH_LINE_NAMES_ITS_OWN_FILTER);
+            return BinaryValue.ofBytes(PngFilters.unfilter(
+                    data, width, filter, readBytesPerPixelIn(arguments, refinements)));
+        };
+    }
+}

@@ -39,7 +39,7 @@ def classpath():
 
 def fuzz(name, first, cases, minutes):
     log = os.path.join(OUT, name + ".log")
-    command = ["java", "-Xmx512m", "-Djava.awt.headless=true", "-cp", classpath(), "org.jebol.suite.ByteFuzzer",
+    command = ["java", "-Xmx512m", "-Djava.awt.headless=true", "-cp", classpath(), "dev.jebol.suite.ByteFuzzer",
                TARGETS, name, str(first), str(cases), os.path.join(OUT, "found")]
     with open(log, "w") as writing:
         try:

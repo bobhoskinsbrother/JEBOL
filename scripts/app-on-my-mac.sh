@@ -23,7 +23,7 @@ check() {
     printf '%s\n' "$output" | sed 's/^/      /' >> "$report"
 }
 
-identity=org.jebol.example.notes
+identity=dev.jebol.example.notes
 example=examples/an-app-of-ones-own
 app="$example/build/jebol/macos/package/Notes.app"
 store="$HOME/Library/Application Support/$identity"

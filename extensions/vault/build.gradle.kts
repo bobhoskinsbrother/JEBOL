@@ -5,7 +5,7 @@ plugins {
 jebolExtension {
     name = "vault"
     version = "1.0.0"
-    jvmProvider = "org.jebol.extension.vault.VaultOnTheJvm"
+    jvmProvider = "dev.jebol.extension.vault.VaultOnTheJvm"
 }
 
 dependencies {

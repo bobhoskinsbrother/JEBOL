@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-carried="$(cd "$(dirname "$0")/.." && pwd)/src/testFixtures/resources/org/jebol/tls"
+carried="$(cd "$(dirname "$0")/.." && pwd)/src/testFixtures/resources/dev/jebol/tls"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cd "$work"

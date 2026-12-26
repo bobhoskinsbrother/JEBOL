@@ -1,0 +1,64 @@
+package dev.jebol.domain.eval.natives;
+
+import dev.jebol.domain.eval.RefinedCallable;
+import dev.jebol.domain.value.*;
+
+import java.util.List;
+import java.util.Set;
+
+public class ShiftNative extends ArithmeticNative {
+
+    @Override
+    public String nativeName() {
+        return "shift";
+    }
+
+    @Override
+    public List<Parameter> parametersAsWritten() {
+        return acceptsWholeNumbers("value", "places");
+    }
+
+    @Override
+    public Set<String> refinementsDeclaredApart() {
+        return Set.of("logical");
+    }
+
+    @Override
+    public RefinedCallable behaviour() {
+        return (arguments, evaluator, context, refinements) -> {
+            long value = ((IntegerValue) arguments.get(0)).magnitude();
+            long places = ((IntegerValue) arguments.get(1)).magnitude();
+            return IntegerValue.of(refinements.contains("logical")
+                    ? shiftBits(value, places)
+                    : shiftKeepingSign(value, places));
+        };
+    }
+
+    private long shiftBits(long value, long places) {
+        if (places >= Long.SIZE || places <= -Long.SIZE) {
+            return 0;
+        }
+        return places >= 0 ? value << places : value >>> -places;
+    }
+
+    private long shiftKeepingSign(long value, long places) {
+        if (places < 0) {
+            return places <= -Long.SIZE ? value >> (Long.SIZE - 1) : value >> -places;
+        }
+        if (places >= Long.SIZE) {
+            if (value != 0) {
+                throw Raised.of(EvaluationFailure.OVERFLOW);
+            }
+            return 0;
+        }
+        long largestThatFits = Long.MIN_VALUE >>> places;
+        long magnitude = value < 0 ? -value : value;
+        if (Long.compareUnsigned(largestThatFits, magnitude) <= 0) {
+            if (Long.compareUnsigned(largestThatFits, magnitude) < 0 || value >= 0) {
+                throw Raised.of(EvaluationFailure.OVERFLOW);
+            }
+            return Long.MIN_VALUE;
+        }
+        return value << places;
+    }
+}

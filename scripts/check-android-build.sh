@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-class="${1:-org.jebol.android.functional.TheCoreBootsOnArtTest}"
+class="${1:-dev.jebol.android.functional.TheCoreBootsOnArtTest}"
 report=build/android-check.txt
 mkdir -p build
 : > "$report"
@@ -65,7 +65,7 @@ say ""
 say "== by hand, in IntelliJ =="
 say "  1. Settings > Plugins > Marketplace: install 'Android' (JetBrains), restart."
 say "  2. Reload the Gradle project."
-say "  3. Open android/host/src/main/java/org/jebol/adapter/android/AndroidHost.java:"
+say "  3. Open android/host/src/main/java/dev/jebol/adapter/android/AndroidHost.java:"
 say "     'import android.' lines resolve, and the file is not marked as outside a source root."
 say ""
 say "verdict: $verdict"

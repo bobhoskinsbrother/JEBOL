@@ -1,0 +1,78 @@
+package dev.jebol.domain.eval;
+
+import dev.jebol.domain.value.AnyBlockValue;
+import dev.jebol.domain.value.Context;
+import dev.jebol.domain.value.MapValue;
+import dev.jebol.domain.value.Value;
+import dev.jebol.domain.value.AnyWordValue;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class SymbolTable {
+
+    private static final String SYMBOL_SEPARATOR = "\\s+";
+
+    private final List<Integer> canonByIndex = new ArrayList<>(List.of(0));
+
+    private final List<String> spellingByIndex = new ArrayList<>(List.of(""));
+
+    private final Map<String, Integer> indexBySpelling = new HashMap<>();
+
+    private final Map<String, Integer> canonByFoldedSpelling = new HashMap<>();
+
+    private boolean countingWhatSessionReads;
+
+    public void useBootSymbols(String source) {
+        for (String spelling : source.strip().split(SYMBOL_SEPARATOR)) {
+            canonicalIndexFor(spelling);
+        }
+    }
+
+    public void startCountingSessionReads() {
+        countingWhatSessionReads = true;
+    }
+
+    public int canonicalIndexFor(String spelling) {
+        Integer known = indexBySpelling.get(spelling);
+        if (known != null) {
+            return canonByIndex.get(known);
+        }
+        int index = canonByIndex.size();
+        int canon = canonByFoldedSpelling.computeIfAbsent(Context.canonicalise(spelling), unseen -> index);
+        canonByIndex.add(canon);
+        spellingByIndex.add(spelling);
+        indexBySpelling.put(spelling, index);
+        return canon;
+    }
+
+    public String canonicalSpellingFor(String spelling) {
+        return spellingByIndex.get(canonicalIndexFor(spelling));
+    }
+
+    public void internWhatWasRead(List<Value> read) {
+        if (countingWhatSessionReads) {
+            read.forEach(this::internEveryWordIn);
+        }
+    }
+
+    public void internWhatWasMade(Value source, Value made) {
+        if (!(source instanceof AnyBlockValue || source instanceof MapValue)) {
+            internWhatWasRead(List.of(made));
+        }
+    }
+
+    private void internEveryWordIn(Value read) {
+        switch (read) {
+            case AnyWordValue word -> canonicalIndexFor(word.spelling());
+            case AnyBlockValue block -> block.remaining().forEach(this::internEveryWordIn);
+            case MapValue map -> map.listItems().forEach(this::internEveryWordIn);
+            default -> addNoWord();
+        }
+    }
+
+    private void addNoWord() {
+    }
+}

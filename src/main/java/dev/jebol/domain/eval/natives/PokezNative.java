@@ -1,0 +1,48 @@
+package dev.jebol.domain.eval.natives;
+
+import dev.jebol.domain.eval.RefinedCallable;
+import dev.jebol.domain.value.*;
+
+import java.util.List;
+import java.util.Set;
+
+public class PokezNative extends DefaultNative {
+
+    private static final String ACTION_IT_WRAPS = "poke";
+
+    @Override
+    public String nativeName() {
+        return "pokez";
+    }
+
+    @Override
+    public List<Parameter> parametersAsWritten() {
+        return List.of(
+                Parameter.of("series", TypesetValue.SERIES.membersAnd(BitsetValue.TYPE, TupleValue.TYPE)),
+                Parameter.of("index", Set.of(IntegerValue.TYPE)),
+                Parameter.of("value"));
+    }
+
+    @Override
+    public RefinedCallable behaviour() {
+        return (arguments, evaluator, context, refinements) -> {
+            Value series = arguments.get(0);
+            if (series instanceof TupleValue unchangeable) {
+                throw Raised.of(EvaluationFailure.CANNOT_USE,
+                        SetWordValue.of(ACTION_IT_WRAPS),
+                        unchangeable.datatype());
+            }
+            long index = ((IntegerValue) arguments.get(1)).magnitude();
+            boolean countsFromOne = index >= 0 && !(series instanceof BitsetValue);
+            return evaluator.applyFunction(findActionItWraps(context),
+                    List.of(series, IntegerValue.of(countsFromOne ? index + 1 : index), arguments.get(2)));
+        };
+    }
+
+    private Value findActionItWraps(Context context) {
+        if (!context.contains(ACTION_IT_WRAPS)) {
+            throw Raised.wordNotBound(ACTION_IT_WRAPS);
+        }
+        return context.findSlotFor(ACTION_IT_WRAPS).value();
+    }
+}

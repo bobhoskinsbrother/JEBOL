@@ -1,0 +1,108 @@
+package dev.jebol.domain.eval;
+
+import dev.jebol.application.AnInterpreter;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class FirstPlusMovesTheWordFromTheSourceTest {
+
+    private static String answerTo(String source) {
+        return AnInterpreter.displayCase(source);
+    }
+
+    @Test
+    @DisplayName("it answers the first item and moves the word on")
+    void answersTheFirstItemAndMovesTheWordOn() {
+        assertThat(answerTo("""
+                walking: [1 2 3]
+                reduce [first+ walking  walking]""")).isEqualTo("[1 [2 3]]");
+    }
+
+    @Test
+    @DisplayName("and the series it names is left exactly as it was")
+    void leavesTheSeriesItNamesAsItWas() {
+        assertThat(answerTo("""
+                walking: [1 2 3]
+                first+ walking
+                head walking""")).isEqualTo("[1 2 3]");
+    }
+
+    @Test
+    @DisplayName("so a block walked inside a function comes back to the caller whole")
+    void bringsBackWholeABlockWalkedInsideAFunction() {
+        assertThat(answerTo("""
+                theirs: [1 2 3]
+                taking: func [given] [first+ given]
+                reduce [taking theirs  theirs]""")).isEqualTo("[1 [1 2 3]]");
+    }
+
+    @Test
+    @DisplayName("a string steps one character, however many bytes that is")
+    void stepsAStringOneCharacter() {
+        assertThat(answerTo("""
+                letters: "abc"
+                accented: {áb}
+                reduce [
+                    first+ letters  letters  head letters
+                    first+ accented  accented  head accented
+                ]"""))
+                .isEqualTo("""
+                        [#"a" "bc" "abc" #"á" "b" "áb"]""");
+    }
+
+    @Test
+    @DisplayName("and a binary steps one byte")
+    void stepsABinaryOneByte() {
+        assertThat(answerTo("""
+                bytes: #{010203}
+                reduce [first+ bytes  bytes]""")).isEqualTo("[1 #{0203}]");
+    }
+
+    @Test
+    @DisplayName("walking with it reaches every item and stops")
+    void reachesEveryItemAndStops() {
+        assertThat(answerTo("""
+                walking: [1 2 3]
+                collect [loop 5 [keep/only first+ walking]]"""))
+                .isEqualTo("[1 2 3 _ _]");
+    }
+
+    @Test
+    @DisplayName("a word standing part way along moves on from there")
+    void movesOnFromPartWayAlong() {
+        assertThat(answerTo("""
+                walking: next [1 2 3]
+                reduce [first+ walking  walking  head walking]"""))
+                .isEqualTo("[2 [3] [1 2 3]]");
+    }
+
+    @Test
+    @DisplayName("at the tail there is nothing to answer and nowhere to go")
+    void answersNothingAndStaysPutAtTheTail() {
+        assertThat(answerTo("""
+                empty-one: []
+                at-the-end: tail [1 2]
+                reduce [
+                    first+ empty-one  empty-one
+                    first+ at-the-end  index? at-the-end
+                ]""")).isEqualTo("[_ [] _ 3]");
+    }
+
+    @Test
+    @DisplayName("a word holding something that is not a series is refused")
+    void refusesAWordHoldingSomethingThatIsNotASeries() {
+        assertThat(answerTo("""
+                collect [
+                    counting: 5
+                    coordinates: 1x1
+                    nothing: none
+                    foreach named [counting coordinates nothing neverdefinedhere] [
+                        keep either error? e: try [do reduce ['first+ named]] [
+                            e/id
+                        ] ['accepted]
+                    ]
+                ]""")).isEqualTo("[invalid-arg invalid-arg invalid-arg invalid-arg]");
+    }
+}

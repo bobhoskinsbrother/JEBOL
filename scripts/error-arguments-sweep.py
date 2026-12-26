@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REFUSALS = os.path.join(REPO, "src", "testFixtures", "resources", "org", "jebol",
+REFUSALS = os.path.join(REPO, "src", "testFixtures", "resources", "dev", "jebol",
                         "near-and-where-as-r3-answers.tsv")
 SCRATCH = os.path.join(REPO, "build", "error-arguments-sweep")
 

@@ -5,6 +5,6 @@ plugins {
 jebolExtension {
     name = "blurhash"
     version = "1.0.0"
-    jvmProvider = "org.jebol.extension.blurhash.BlurHashExtension"
-    webProvider = "org.jebol.extension.blurhash.BlurHashExtension"
+    jvmProvider = "dev.jebol.extension.blurhash.BlurHashExtension"
+    webProvider = "dev.jebol.extension.blurhash.BlurHashExtension"
 }

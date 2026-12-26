@@ -10,7 +10,7 @@ val jebol = Properties().apply { jebolWork.resolve("jebol.properties").reader().
 val ownKey = jebol.getProperty("storeFile") != null
 
 android {
-    namespace = "org.jebol.app"
+    namespace = "dev.jebol.app"
     compileSdk = 35
 
     defaultConfig {

@@ -4,8 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <queries>
-        <package android:name="org.jebol.android" />
-        <package android:name="org.jebol.example.notes" />
+        <package android:name="dev.jebol.android" />
+        <package android:name="dev.jebol.example.notes" />
     </queries>
 
 </manifest>

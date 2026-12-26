@@ -1,0 +1,68 @@
+package dev.jebol.domain.eval;
+
+import dev.jebol.application.AnInterpreter;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class DuplicatingRefinementTest {
+
+    private static String answerTo(String source) {
+        return AnInterpreter.displayCase(source);
+    }
+
+    @Test
+    @DisplayName("APPEND/DUP adds the value that many times")
+    void appendRepeats() {
+        assertThat(answerTo("mold append/dup copy [1] 2 3")).isEqualTo("\"[1 2 2 2]\"");
+    }
+
+    @Test
+    @DisplayName("INSERT/DUP does too")
+    void insertRepeats() {
+        assertThat(answerTo("mold head insert/dup copy [1] 2 3"))
+                .isEqualTo("\"[2 2 2 1]\"");
+    }
+
+    @Test
+    @DisplayName("CHANGE/DUP replaces that many elements rather than one")
+    void changeReplacesSeveral() {
+        assertThat(answerTo("mold head change/dup copy [1 2 3 4] 9 3"))
+                .isEqualTo("\"[9 9 9 4]\"");
+    }
+
+    @Test
+    @DisplayName("a block being spliced repeats as a whole")
+    void repeatsABlockWhole() {
+        assertThat(answerTo("mold append/dup copy [1] [2 3] 2"))
+                .isEqualTo("\"[1 2 3 2 3]\"");
+    }
+
+    @Test
+    @DisplayName("a string takes the text that many times")
+    void repeatsAString() {
+        assertThat(answerTo("append/dup copy \"a\" \"b\" 3")).isEqualTo("\"abbb\"");
+    }
+
+    @Test
+    @DisplayName("a count of zero adds nothing")
+    void zeroAddsNothing() {
+        assertThat(answerTo("mold append/dup copy [1] 2 0")).isEqualTo("\"[1]\"");
+    }
+
+    @Test
+    @DisplayName("a count of one is the same as no refinement at all")
+    void behavesOrdinarilyForOne() {
+        assertThat(answerTo("mold append/dup copy [1] 2 1")).isEqualTo("\"[1 2]\"");
+        assertThat(answerTo("mold append copy [1] 2")).isEqualTo("\"[1 2]\"");
+    }
+
+    @Test
+    @DisplayName("/part still finds its own argument when /dup is there too")
+    void keepsTheTwoRefinementsApart() {
+        assertThat(answerTo("mold append/part copy [1] [2 3 4] 2"))
+                .isEqualTo("\"[1 2 3]\"");
+        assertThat(answerTo("mold append/dup copy [1] 2 2")).isEqualTo("\"[1 2 2]\"");
+    }
+}

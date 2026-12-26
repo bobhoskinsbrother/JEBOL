@@ -277,9 +277,9 @@ nothing, which is also what a real 3.22.5 does with it, and the suite's
 assertion (<code>do make task! [1 / 0]</code> answers the task) stays green.</p>
 
 <p><strong>On the JVM, by a fresh interpreter on a thread of its own.</strong> The seam is
-<code>TaskPort</code> (<code>org.jebol.domain.host</code>), wired by the host like the file system
+<code>TaskPort</code> (<code>dev.jebol.domain.host</code>), wired by the host like the file system
 and the screen; every interpreter starts with the port that starts nothing.
-<code>ThreadTasks</code> (<code>org.jebol.adapter.host</code>) runs the body in a fresh
+<code>ThreadTasks</code> (<code>dev.jebol.adapter.host</code>) runs the body in a fresh
 interpreter on a daemon thread: the parent's output, none of the parent's
 contexts, no deadline, and what it raises stays at its own edge. The console
 wires it; the web build does not.</p>
@@ -775,7 +775,7 @@ that, a change in either interpreter never reaches the other.</li>
 <p>The copier belongs to the domain, because copying a booted interpreter was to be
 its second user; decision <a href="starting-up.html#decision-98">98</a> says why that was not done.</p>
 
-<p><strong>How it was built.</strong> <code>Crossing</code> (<code>org.jebol.domain.eval</code>) works in two steps,
+<p><strong>How it was built.</strong> <code>Crossing</code> (<code>dev.jebol.domain.eval</code>) works in two steps,
 both on the sender's thread. <code>Crossing.prepare</code> walks the value when DO is
 called, refuses what cannot cross before any interpreter is made, and notes the
 contexts of the objects, modules and tasks the value reaches. <code>copyInto</code> then

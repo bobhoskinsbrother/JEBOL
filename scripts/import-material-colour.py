@@ -7,7 +7,7 @@ import tempfile
 
 COMMIT = "e7dd2e6b54aa20d9a820aa11598a020e04ff9aa1"
 REPOSITORY = "https://github.com/material-foundation/material-color-utilities.git"
-PACKAGE = "org.jebol.optional.view.material.google"
+PACKAGE = "dev.jebol.optional.view.material.google"
 TARGET = pathlib.Path(__file__).resolve().parent.parent / "optional/view/src/main/java" / PACKAGE.replace(".", "/")
 
 FILES = [

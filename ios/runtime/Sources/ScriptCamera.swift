@@ -105,7 +105,7 @@ final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
 
     private let stream: Int32
     private let session = AVCaptureSession()
-    private let frames = DispatchQueue(label: "org.jebol.camera.frames")
+    private let frames = DispatchQueue(label: "dev.jebol.camera.frames")
     private var interrupted: NSObjectProtocol?
     let mode: String
 

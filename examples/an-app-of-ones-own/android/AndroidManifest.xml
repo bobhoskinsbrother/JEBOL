@@ -9,7 +9,7 @@ ${jebol.androidPermissions}
         android:label="@string/jebol_app_name"
         android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
         <activity
-            android:name="org.jebol.android.JebolActivity"
+            android:name="dev.jebol.android.JebolActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:windowSoftInputMode="adjustNothing">

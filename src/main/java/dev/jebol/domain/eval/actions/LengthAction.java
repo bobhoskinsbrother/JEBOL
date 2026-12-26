@@ -1,0 +1,68 @@
+package dev.jebol.domain.eval.actions;
+
+import dev.jebol.domain.eval.Actions;
+import dev.jebol.domain.eval.Evaluator;
+import dev.jebol.domain.eval.GrantedServices;
+import dev.jebol.domain.eval.RefinedCallable;
+import dev.jebol.domain.value.EvaluationFailure;
+import dev.jebol.domain.value.IntegerValue;
+import dev.jebol.domain.value.ModuleValue;
+import dev.jebol.domain.value.NoneValue;
+import dev.jebol.domain.value.PortValue;
+import dev.jebol.domain.value.Raised;
+import dev.jebol.domain.value.RebolSeries;
+import dev.jebol.domain.value.StructValue;
+import dev.jebol.domain.value.TupleValue;
+import dev.jebol.domain.value.Value;
+import dev.jebol.domain.value.AnyWordValue;
+import dev.jebol.domain.value.SetWordValue;
+
+
+public class LengthAction extends SeriesOrFileAction {
+
+    public LengthAction(GrantedServices granted) {
+        super(granted);
+    }
+
+    @Override
+    public String nativeName() {
+        return "length?";
+    }
+
+    @Override
+    public RefinedCallable behaviour() {
+        return (arguments, evaluator, context, refinements) ->
+                lengthFor(arguments.get(0), evaluator);
+    }
+
+    private Value lengthFor(Value subject, Evaluator evaluator) {
+        return switch (subject) {
+            case NoneValue nothing -> nothing;
+            case PortValue port -> portLength(port, evaluator);
+            case TupleValue tuple -> IntegerValue.of(tuple.shownCount());
+            case AnyWordValue word -> IntegerValue.of(
+                    word.spelling().codePointCount(0, word.spelling().length()));
+            case Value kind when Actions.of(kind).isPresent() ->
+                    IntegerValue.of(Actions.of(kind).orElseThrow().measureLength());
+            case RebolSeries series -> IntegerValue.of(series.lengthFromHere());
+            case ModuleValue module -> IntegerValue.of(module.context().fieldCount());
+            case StructValue struct -> IntegerValue.of(struct.size());
+            case Value anythingElse -> refuseArgument(anythingElse, "series");
+        };
+    }
+
+    private Value portLength(PortValue port, Evaluator evaluator) {
+        if (port.findEventQueue().isPresent()) {
+            return IntegerValue.of(port.findEventQueue().orElseThrow().lengthFromHere());
+        }
+        return switch (port.schemeName()) {
+            case "clipboard" -> throw Raised.of(EvaluationFailure.NO_PORT_ACTION,
+                    SetWordValue.of(nativeName()));
+            case "udp" -> IntegerValue.of(port.readFieldValue("data") instanceof RebolSeries held
+                    ? held.lengthFromHere()
+                    : 0);
+            case "file", "dir" -> findFileBehind(port, evaluator).measureLengthLeft();
+            default -> IntegerValue.of(port.context().fieldCount());
+        };
+    }
+}

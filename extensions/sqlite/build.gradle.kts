@@ -15,10 +15,10 @@ val fetchSqliteWasm = tasks.register<FetchVerifiedArchive>("fetchSqliteWasm") {
 jebolExtension {
     name = "sqlite"
     version = "3.46.0.0"
-    jvmProvider = "org.jebol.extension.sqlite.SqliteOnTheJvm"
-    webProvider = "org.jebol.extension.sqlite.SqliteInTheBrowser"
+    jvmProvider = "dev.jebol.extension.sqlite.SqliteOnTheJvm"
+    webProvider = "dev.jebol.extension.sqlite.SqliteInTheBrowser"
     webAssets.from(fetchSqliteWasm, "src/web/jebol-sqlite.js")
-    androidProvider = "org.jebol.extension.sqlite.SqliteOnAndroid"
+    androidProvider = "dev.jebol.extension.sqlite.SqliteOnAndroid"
 }
 
 dependencies {
@@ -31,5 +31,5 @@ tasks.register<Jar>("functionalTestJar") {
     archiveBaseName = "jebol-sqlite"
     archiveClassifier = "functional-tests"
     from(sourceSets["functionalTest"].output)
-    exclude("org/jebol/extension/sqlite/TheAndroidEnginesSqlTextAgreesWithSqliteTest*")
+    exclude("dev/jebol/extension/sqlite/TheAndroidEnginesSqlTextAgreesWithSqliteTest*")
 }

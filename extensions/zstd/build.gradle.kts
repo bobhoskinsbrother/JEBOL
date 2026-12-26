@@ -5,6 +5,6 @@ plugins {
 jebolExtension {
     name = "zstd"
     version = "0.1.0"
-    jvmProvider = "org.jebol.extension.zstd.ZstdExtension"
-    webProvider = "org.jebol.extension.zstd.ZstdExtension"
+    jvmProvider = "dev.jebol.extension.zstd.ZstdExtension"
+    webProvider = "dev.jebol.extension.zstd.ZstdExtension"
 }

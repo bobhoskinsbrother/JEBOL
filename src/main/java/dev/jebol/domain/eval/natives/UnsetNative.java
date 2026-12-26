@@ -1,0 +1,44 @@
+package dev.jebol.domain.eval.natives;
+
+import dev.jebol.domain.eval.RefinedCallable;
+import dev.jebol.domain.value.*;
+
+import java.util.List;
+import java.util.Set;
+
+public class UnsetNative extends DefaultNative {
+
+    @Override
+    public String nativeName() {
+        return "unset";
+    }
+
+    @Override
+    public List<Parameter> parametersAsWritten() {
+        return List.of(Parameter.of("word",
+                Set.of(WordValue.TYPE, BlockValue.TYPE, NoneValue.TYPE)));
+    }
+
+    @Override
+    public RefinedCallable behaviour() {
+        return (arguments, evaluator, context, refinements) -> {
+            switch (arguments.get(0)) {
+                case NoneValue nothing -> {
+                    return nothing;
+                }
+                case AnyWordValue word -> unsetEach(List.of(word));
+                case AnyBlockValue words -> unsetEach(words.remaining());
+                default -> { }
+            }
+            return UnsetValue.unset();
+        };
+    }
+
+    private void unsetEach(List<Value> names) {
+        names.forEach(Value::refuseToBeWrittenWhenItReachesItsContextsOwnSelf);
+        names.stream()
+                .filter(WordValue.class::isInstance)
+                .map(AnyWordValue.class::cast)
+                .forEach(word -> word.findBoundSlot().setValue(UnsetValue.unset()));
+    }
+}

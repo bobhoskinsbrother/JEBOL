@@ -38,7 +38,7 @@ page in Chrome.</p>
 </thead>
 <tbody><tr>
 <td>The web's main class, the run loop in the worker</td>
-<td><code>web/src/teavm/java/org/jebol/adapter/web/WorkerInterpreter</code>, booting on <code>main</code> and awaiting scripts the page hands over</td>
+<td><code>web/src/teavm/java/dev/jebol/adapter/web/WorkerInterpreter</code>, booting on <code>main</code> and awaiting scripts the page hands over</td>
 </tr>
 <tr>
 <td>The worker's shell</td>
@@ -78,7 +78,7 @@ page in Chrome.</p>
 </tr>
 <tr>
 <td>The library files TeaVM must embed</td>
-<td>listed by the <code>writeTheWebResourceList</code> task from <code>src/main/resources/org/jebol</code>, so the list cannot drift</td>
+<td>listed by the <code>writeTheWebResourceList</code> task from <code>src/main/resources/dev/jebol</code>, so the list cannot drift</td>
 </tr>
 <tr>
 <td>The page and its scripts</td>
@@ -113,7 +113,7 @@ it, and the interpreter started inside the worker 471 ms, about 6.3x the JVM's
 warm create.</p>
 
 <p>The two pieces of blocking code named in this note are gone. WAIT's sleep is a
-port (<code>PausePort</code>, in <code>org.jebol.domain.host</code>) that the interpreter asks one
+port (<code>PausePort</code>, in <code>dev.jebol.domain.host</code>) that the interpreter asks one
 fifty millisecond slice at a time, so it can still end a wait at its own
 deadline between slices; the standard ports carry a <code>ThreadPause</code> and a host
 that has its own supplies it when the interpreter is built. And <code>ScreenEventQueue</code> is plain
@@ -268,7 +268,7 @@ side of every 32-bit boundary.</p>
 <code>long</code> compiles to invalid wasm.</strong> The symptom, from Chrome:</p>
 
 <pre>CompileError: WebAssembly.compileStreaming(): Compiling function #3691:
-"org.jebol.domain.eval.WritingIntoText::theCodep..." failed:
+"dev.jebol.domain.eval.WritingIntoText::theCodep..." failed:
 ref.is_null[0] expected reference type, found local.get of type i64</pre>
 
 <p>A single guarded pattern is fine, and so is a bare one. Two of them in one
@@ -355,8 +355,8 @@ describes. Decision <a href="../decisions/trust.html#decision-32">32</a> has the
 origin is subject to the browser's CORS rules like any other page.</p>
 
 <p><strong>Files are the page's private store for the site</strong> - the core's
-<code>MemoryFiles</code> (<code>org.jebol.application</code>, which Android's app uses too) and the
-page's <code>BrowserStore</code> (<code>org.jebol.adapter.web</code>). The whole store is loaded once at
+<code>MemoryFiles</code> (<code>dev.jebol.application</code>, which Android's app uses too) and the
+page's <code>BrowserStore</code> (<code>dev.jebol.adapter.web</code>). The whole store is loaded once at
 boot and every change is awaited into it, so a reload finds what a script
 wrote; a browser without OPFS falls back to memory. Decision <a href="../decisions/web.html#decision-33">33</a>. The files the
 app came with lie read-only under it (<code>CarriedAppFiles</code> in a <code>LayeredFiles</code>, as on
@@ -420,7 +420,7 @@ Chrome and in Firefox; a jpeg decodes to the browser's own reading, and
 picture is read.</p>
 
 <p><strong>Crypto is the browser's own where it can be, and refused where it cannot.</strong>
-<code>DigestPort</code> (<code>org.jebol.domain.host</code>) is the port; the worker supplies
+<code>DigestPort</code> (<code>dev.jebol.domain.host</code>) is the port; the worker supplies
 <code>BrowserDigests</code> over <code>crypto.subtle</code>, so SHA-1, SHA-256, SHA-384, SHA-512 and
 HMAC over them are the browser's answers and everything else -- <code>md5</code>,
 <code>sha224</code>, the SHA-3 sizes -- is absent from the catalogue and refused by

@@ -7,9 +7,9 @@ import javax.inject.Inject
 
 const val JEBOL_VERSION = "3.22.5"
 
-fun jebol(name: String) = "org.jebol:$name:$JEBOL_VERSION"
+fun jebol(name: String) = "dev.jebol:$name:$JEBOL_VERSION"
 
-fun jebolArchive(name: String) = "org.jebol:$name:$JEBOL_VERSION@zip"
+fun jebolArchive(name: String) = "dev.jebol:$name:$JEBOL_VERSION@zip"
 
 interface Archives {
     @get:Inject

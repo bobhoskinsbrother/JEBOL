@@ -17,7 +17,7 @@ SPEC_NOISE = re.compile(r'^(return|throw|catch|local)$')
 
 
 def write_jebol_surface():
-    asked = subprocess.run([java(), "-cp", CLASSES + ":" + OPTIONAL_PARTS, "org.jebol.suite.SurfaceReport"],
+    asked = subprocess.run([java(), "-cp", CLASSES + ":" + OPTIONAL_PARTS, "dev.jebol.suite.SurfaceReport"],
                            cwd=REPO, text=True, capture_output=True)
     if asked.returncode or not asked.stdout.strip():
         sys.exit(asked.stderr + "compile JEBOL first: ./gradlew :desktop:installDist :desktop:testFixturesClasses")

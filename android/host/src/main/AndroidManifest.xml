@@ -5,7 +5,7 @@
 
     <application>
         <provider
-            android:name="org.jebol.adapter.android.BrowsedFiles"
+            android:name="dev.jebol.adapter.android.BrowsedFiles"
             android:authorities="${applicationId}.browsed"
             android:exported="false"
             android:grantUriPermissions="true" />

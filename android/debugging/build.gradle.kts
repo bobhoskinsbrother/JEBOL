@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "org.jebol.android.debugging"
+    namespace = "dev.jebol.android.debugging"
     compileSdk = 35
 
     defaultConfig {
@@ -18,5 +18,5 @@ android {
 
 dependencies {
     implementation(project(":runtime"))
-    implementation("org.jebol:debugger:3.22.5")
+    implementation("dev.jebol:debugger:3.22.5")
 }

@@ -1,4 +1,4 @@
-PRODUCT_BUNDLE_IDENTIFIER = org.jebol.ios.runtime
+PRODUCT_BUNDLE_IDENTIFIER = dev.jebol.ios.runtime
 PRODUCT_NAME = JebolRuntime
 PRODUCT_MODULE_NAME = JebolRuntime
 ARCHS = arm64

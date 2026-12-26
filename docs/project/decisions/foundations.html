@@ -339,7 +339,7 @@ never rewritten and never copied into <code>prelude.reb</code>, not even verbati
 
 <p>The test is mechanical and there is no judgement in it: find which R3 file
 defines the function. <code>src/core/*.c</code> means Java. <code>src/mezz/*.reb</code> means copy
-that file into <code>src/main/resources/org/jebol/mezz/</code>, add it to <code>ORDER.txt</code>,
+that file into <code>src/main/resources/dev/jebol/mezz/</code>, add it to <code>ORDER.txt</code>,
 and fix whatever native it turns out to need.</p>
 
 <h3 id="why-a-verbatim-copy-is-still-wrong">Why a verbatim copy is still wrong</h3>
@@ -606,7 +606,7 @@ function. The separate <code>jebol-pdf</code> jar of goal 12 is unaffected, exce
 its commands join a module the core will no longer carry.</p>
 
 <p><strong>How a part carries one of Rebol's files.</strong> The part keeps the file at the path
-the core would, <code>org/jebol/mezz/</code>, and names an <code>OptionalLibraryFile</code> in
+the core would, <code>dev/jebol/mezz/</code>, and names an <code>OptionalLibraryFile</code> in
 <code>META-INF/services</code>: the file, and the core's file it loads after.
 <code>LibraryOrder</code> puts it there, two after the same file going by name, so the
 classpath's order does not matter. It may name another part's file instead, as

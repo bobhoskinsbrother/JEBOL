@@ -3,7 +3,7 @@ plugins {
     `java-test-fixtures`
 }
 
-group = "org.jebol.optional"
+group = "dev.jebol.optional"
 version = "3.22.5"
 
 java {

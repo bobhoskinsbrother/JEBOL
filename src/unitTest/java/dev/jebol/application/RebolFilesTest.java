@@ -1,0 +1,98 @@
+package dev.jebol.application;
+
+import dev.jebol.adapter.host.ClasspathFiles;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class RebolFilesTest {
+
+    private final RebolFiles rebolFiles = new RebolFiles(new ClasspathFiles());
+
+    @Test
+    @DisplayName("each file names its place in the build")
+    void namesEachPath() {
+        assertThat(Stream.of(
+                rebolFiles.errors(), rebolFiles.typespec(), rebolFiles.ops(), rebolFiles.modes(),
+                rebolFiles.actions(), rebolFiles.natives(), rebolFiles.genNatives(),
+                rebolFiles.bootSymbolsTxt(), rebolFiles.prelude(), rebolFiles.sysobj(),
+                rebolFiles.systemObject(), rebolFiles.schemes(),
+                rebolFiles.handOverToStart(), rebolFiles.modules(), rebolFiles.modulesDirectory(),
+                rebolFiles.mezzBanner(), rebolFiles.mezzTail(), rebolFiles.baseFuncs(),
+                rebolFiles.orderTxt(), rebolFiles.mezzDir("x.reb"), rebolFiles.modulesDir("y.reb"))
+                .map(RebolFile::path).toList()).containsExactly(
+                "/dev/jebol/errors.reb", "/dev/jebol/typespec.reb", "/dev/jebol/ops.reb",
+                "/dev/jebol/modes.reb", "/dev/jebol/actions.reb", "/dev/jebol/natives.reb",
+                "/dev/jebol/gen-natives.reb", "/dev/jebol/boot-symbols.txt",
+                "/dev/jebol/prelude.reb", "/dev/jebol/sysobj.reb",
+                "/dev/jebol/boot/system-object.reb", "/dev/jebol/boot/schemes.reb",
+                "/dev/jebol/boot/hand-over-to-start.reb",
+                "/dev/jebol/boot/modules.reb", "/dev/jebol/boot/modules-directory.reb",
+                "/dev/jebol/mezz/mezz-banner.reb", "/dev/jebol/mezz/mezz-tail.reb",
+                "/dev/jebol/mezz/base-funcs.reb", "/dev/jebol/mezz/ORDER.txt",
+                "/dev/jebol/mezz/x.reb", "/dev/jebol/modules/y.reb");
+    }
+
+    @Test
+    @DisplayName("a file named by its directory is the same file as the one named outright")
+    void equatesSameFile() {
+        assertThat(rebolFiles.mezzDir("mezz-tail.reb")).isEqualTo(rebolFiles.mezzTail());
+        assertThat(rebolFiles.mezzDir("base-funcs.reb")).isNotEqualTo(rebolFiles.mezzTail());
+    }
+
+    @Test
+    @DisplayName("a file reads its source as text and its bytes as they are")
+    void readsSourceAndBytes() {
+        RebolFile errors = rebolFiles.errors();
+
+        assertThat(errors.textSource()).contains("read-only:");
+        assertThat(errors.readBytes()).isEqualTo(errors.textSource().getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    @DisplayName("a library file reads as its header and body")
+    void readsLibraryFile() {
+        assertThat(rebolFiles.prelude().readLibraryFile().body().remaining()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("a file the build carries exists, and one it does not carry does not")
+    void answersExistence() {
+        assertThat(rebolFiles.prelude().exists()).isTrue();
+        assertThat(rebolFiles.mezzDir("no-such-file.reb").exists()).isFalse();
+    }
+
+    @Test
+    @DisplayName("every file the load order lists is in the build")
+    void carriesEveryFileInTheLoadOrder() {
+        assertThat(LibraryOrder.arrange(rebolFiles.orderTxt().textSource(), List.of()))
+                .isNotEmpty()
+                .allMatch(entry -> rebolFiles.mezzDir(LibraryOrder.fileNameIn(entry)).exists());
+    }
+
+    @Test
+    @DisplayName("a carried REBOL file reads as a library file, and a missing one does not")
+    void answersWhetherItReadsAsLibraryFile() {
+        assertThat(rebolFiles.prelude().isLibraryFile()).isTrue();
+        assertThat(rebolFiles.mezzDir("no-such-file.reb").isLibraryFile()).isFalse();
+    }
+
+    @Test
+    @DisplayName("reading a file the build does not carry fails, naming the path")
+    void refusesMissingFile() {
+        RebolFile missing = rebolFiles.mezzDir("no-such-file.reb");
+
+        assertThatThrownBy(missing::textSource)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("/dev/jebol/mezz/no-such-file.reb");
+        assertThatThrownBy(missing::readLibraryFile)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("/dev/jebol/mezz/no-such-file.reb");
+    }
+}

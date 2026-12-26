@@ -14,8 +14,8 @@ CATEGORY_HEADING = re.compile(r"^([A-Z][A-Za-z]*):\s*\[")
 ERROR_ENTRY = re.compile(r"^([a-z][a-z0-9-]*):\s+[\{\"\[]")
 NOT_AN_ERROR = {"code", "type"}
 
-SYNTAX_FAILURE = JAVA / "org" / "jebol" / "domain" / "read" / "SyntaxFailure.java"
-VENDORED = PROJECT / "src" / "main" / "resources" / "org" / "jebol"
+SYNTAX_FAILURE = JAVA / "dev" / "jebol" / "domain" / "read" / "SyntaxFailure.java"
+VENDORED = PROJECT / "src" / "main" / "resources" / "dev" / "jebol"
 REBOL_FILES = sorted(source for folder in [VENDORED, *OPTIONAL_PARTS] for source in folder.rglob("*.reb"))
 
 DECLARED_WITH_ID_FIRST = re.compile(

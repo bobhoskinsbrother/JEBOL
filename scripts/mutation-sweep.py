@@ -53,7 +53,7 @@ CALLS_TO_EACH_LIBRARY_FUNCTION = 4
 COVERAGE_BUILD = os.path.join(REPO, "build", "r3", "r3-coverage")
 SCRIPTS = os.path.join(REPO, "scripts")
 SUITE_FILES = os.path.join(REPO, "src", "testFixtures", "resources", "rebol-suite")
-ALLOWLIST = os.path.join(REPO, "src", "testFixtures", "resources", "org", "jebol", "mutation-allowlist.txt")
+ALLOWLIST = os.path.join(REPO, "src", "testFixtures", "resources", "dev", "jebol", "mutation-allowlist.txt")
 CLASSES = ":".join(os.path.join(REPO, part) for part in [
     "build/classes/java/main",
     "build/classes/java/testFixtures",
@@ -287,7 +287,7 @@ def run_jebol(folder, total):
     try:
         return run_batch(lambda start: [java(), "-Xmx1500m", "-Djebol.target=DESKTOP_LINUX",
                                         "-Djava.io.tmpdir=" + unpacked, "-cp", CLASSES,
-                                        "org.jebol.suite.MutantRunner", "mutation-harness.r3",
+                                        "dev.jebol.suite.MutantRunner", "mutation-harness.r3",
                                         "mutants.tsv", str(start)],
                          folder, total, SILENCE_BEFORE_KILLING_JEBOL)
     finally:

@@ -461,7 +461,7 @@ unfinished business, and a tenth one appearing is a thing somebody has to look a
 
 <h2 id="where-each-file-stops">Where each file stops</h2>
 
-<p><code>org.jebol.suite.SuiteStops</code> is the counterpart to <code>scripts/sweep.py</code>. The sweep
+<p><code>dev.jebol.suite.SuiteStops</code> is the counterpart to <code>scripts/sweep.py</code>. The sweep
 says which assertions answer wrongly; this says which raise, and a raise is worth
 more than a wrong answer because everything after it in the file never runs at
 all. A file with one stop near the top can hide a hundred assertions behind one
@@ -471,7 +471,7 @@ fix.</p>
 
 <pre>./gradlew compileTestJava
 java -cp build/classes/java/main:build/classes/java/test:build/resources/main:build/resources/test \
-     org.jebol.suite.SuiteStops</pre>
+     dev.jebol.suite.SuiteStops</pre>
 
 <p>It prints every file that stops, how many of its steps stopped, and the first
 ten of those stops. Give it a file name to see one file. It is a <code>main</code> rather

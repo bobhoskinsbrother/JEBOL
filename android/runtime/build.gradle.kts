@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "org.jebol.android.runtime"
+    namespace = "dev.jebol.android.runtime"
     compileSdk = 35
 
     defaultConfig {
@@ -21,5 +21,5 @@ val optionalParts = (gradle as ExtensionAware).extra["optionalParts"] as List<St
 
 dependencies {
     api(project(":host"))
-    optionalParts.forEach { api("org.jebol.optional:$it:3.22.5") }
+    optionalParts.forEach { api("dev.jebol.optional:$it:3.22.5") }
 }

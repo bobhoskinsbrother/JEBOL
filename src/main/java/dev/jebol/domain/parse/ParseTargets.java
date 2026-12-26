@@ -1,0 +1,92 @@
+package dev.jebol.domain.parse;
+
+import dev.jebol.domain.value.AnyFunctionValue;
+import dev.jebol.domain.value.AnyWordValue;
+import dev.jebol.domain.value.ErrorValue;
+import dev.jebol.domain.value.EvaluationFailure;
+import dev.jebol.domain.value.EventValue;
+import dev.jebol.domain.value.GobValue;
+import dev.jebol.domain.value.HandleValue;
+import dev.jebol.domain.value.ModuleValue;
+import dev.jebol.domain.value.ObjectValue;
+import dev.jebol.domain.value.PortValue;
+import dev.jebol.domain.value.Raised;
+import dev.jebol.domain.value.SetWordValue;
+import dev.jebol.domain.value.StructValue;
+import dev.jebol.domain.value.TaskValue;
+import dev.jebol.domain.value.UnsetValue;
+import dev.jebol.domain.value.UtypeValue;
+import dev.jebol.domain.value.Value;
+import dev.jebol.domain.value.WordValue;
+
+import java.util.Set;
+
+final class ParseTargets {
+
+    static final Set<String> RESERVED_WORDS = Set.of(
+            "|", "set", "copy", "some", "any", "opt", "not", "and", "ahead",
+            "then", "remove", "insert", "change", "if", "fail", "reject",
+            "while", "collect", "keep", "return", "limit", "??", "case",
+            "no-case", "accept", "break", "skip", "to", "thru", "quote",
+            "do", "into", "only", "end");
+
+    private static final Set<String> COMMANDS_WITH_ARGUMENT = Set.of("to", "thru", "quote", "into");
+
+    private ParseTargets() {
+    }
+
+    static boolean isReserved(AnyWordValue word) {
+        return RESERVED_WORDS.contains(word.canonical());
+    }
+
+    static boolean takesArgument(WordValue command) {
+        return COMMANDS_WITH_ARGUMENT.contains(command.canonical());
+    }
+
+    static AnyWordValue refuseAnythingSetAndCopyCannotWriteInto(Value written) {
+        AnyWordValue word = refuseAnythingButWordOrSetWord(written);
+        if (isReserved(word)) {
+            throw Raised.of(EvaluationFailure.PARSE_COMMAND, word);
+        }
+        return word;
+    }
+
+    static AnyWordValue refuseAnythingButWordOrSetWord(Value written) {
+        if (written instanceof AnyWordValue word
+                && (word instanceof WordValue || word instanceof SetWordValue)) {
+            return word;
+        }
+        throw Raised.of(EvaluationFailure.PARSE_VARIABLE, written);
+    }
+
+    static AnyWordValue refuseAnythingButWordOrGetWord(Value read) {
+        if (read instanceof AnyWordValue word && word.looksUpItsDeclaration()) {
+            return word;
+        }
+        throw Raised.of(EvaluationFailure.PARSE_VARIABLE, read);
+    }
+
+    static void requireSeriesInput(Value rule, Value held) {
+        if (!ParseInput.canBeWalked(held)) {
+            throw Raised.of(EvaluationFailure.PARSE_SERIES, rule);
+        }
+    }
+
+    static boolean canNeverMatch(Value held) {
+        return switch (held) {
+            case UnsetValue nothing -> true;
+            case AnyFunctionValue function -> true;
+            case ObjectValue object -> true;
+            case ModuleValue module -> true;
+            case ErrorValue error -> true;
+            case TaskValue task -> true;
+            case PortValue port -> true;
+            case GobValue gob -> true;
+            case EventValue event -> true;
+            case HandleValue handle -> true;
+            case StructValue struct -> true;
+            case UtypeValue utype -> true;
+            default -> false;
+        };
+    }
+}

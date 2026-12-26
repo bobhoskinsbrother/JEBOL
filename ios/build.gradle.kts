@@ -19,8 +19,8 @@ sourceSets {
     main {
         java {
             srcDir(webTeavmSources)
-            include("org/jebol/ios/**", "org/teavm/classlib/**", "org/jebol/adapter/web/EveryLibraryResource.java",
-                    "org/jebol/adapter/web/Utf8EncoderKeepsSurrogatePairsWhole.java")
+            include("dev/jebol/ios/**", "org/teavm/classlib/**", "dev/jebol/adapter/web/EveryLibraryResource.java",
+                    "dev/jebol/adapter/web/Utf8EncoderKeepsSurrogatePairsWhole.java")
         }
         resources.srcDir(layout.buildDirectory.dir("generated/resource-list"))
     }
@@ -34,23 +34,23 @@ sourceSets {
 val optionalParts = (gradle as ExtensionAware).extra["optionalParts"] as List<String>
 
 dependencies {
-    implementation("org.jebol:jebol:3.22.5")
-    implementation("org.jebol:debugger:3.22.5")
-    optionalParts.forEach { implementation("org.jebol.optional:$it:3.22.5") }
+    implementation("dev.jebol:jebol:3.22.5")
+    implementation("dev.jebol:debugger:3.22.5")
+    optionalParts.forEach { implementation("dev.jebol.optional:$it:3.22.5") }
     compileOnly("org.teavm:teavm-classlib:0.17.1")
     compileOnly("org.teavm:teavm-core:0.17.1")
     compileOnly("org.teavm:teavm-extension-spi:0.17.1")
     compileOnly("org.teavm:teavm-interop:0.17.1")
     compileOnly("org.jetbrains:annotations:24.1.0")
-    "jvmImplementation"("org.jebol:jebol:3.22.5")
-    optionalParts.forEach { "jvmRuntimeOnly"("org.jebol.optional:$it:3.22.5") }
-    "jvmImplementation"(testFixtures("org.jebol:jebol:3.22.5"))
+    "jvmImplementation"("dev.jebol:jebol:3.22.5")
+    optionalParts.forEach { "jvmRuntimeOnly"("dev.jebol.optional:$it:3.22.5") }
+    "jvmImplementation"(testFixtures("dev.jebol:jebol:3.22.5"))
     "jvmCompileOnly"("org.teavm:teavm-interop:0.17.1")
 }
 
 teavm {
     c {
-        mainClass.set("org.jebol.ios.RunScript")
+        mainClass.set("dev.jebol.ios.RunScript")
         asyncEnabled.set(false)
         obfuscated.set(false)
         minHeapSize.set(1)
@@ -64,7 +64,7 @@ val libraryRoots = (listOf("../src/main/resources") + optionalParts.map { "../op
 fun registerResourceList(name: String, folder: String, roots: List<Directory>) = tasks.register(name) {
     group = "build"
     description = "List the library files a native build must carry"
-    val libraryByRoot = roots.associate { it.asFile to fileTree(it.dir("org/jebol")) }
+    val libraryByRoot = roots.associate { it.asFile to fileTree(it.dir("dev/jebol")) }
     inputs.files(libraryByRoot.values).withPropertyName("libraryFiles")
     val list = layout.buildDirectory.file("generated/$folder/jebol-resources.txt")
     outputs.file(list)
@@ -251,7 +251,7 @@ val simulatorAppTests = tasks.register<Exec>("simulatorAppTests") {
     inputs.dir("runtime")
     inputs.dir("../examples/r3-gui")
     inputs.files("with-simulator.sh", "run-app-in-simulator.sh")
-    val certificates = layout.projectDirectory.dir("../src/testFixtures/resources/org/jebol/tls")
+    val certificates = layout.projectDirectory.dir("../src/testFixtures/resources/dev/jebol/tls")
     inputs.dir(certificates)
     val webBuild = layout.projectDirectory.dir("../build/generated/teavm/wasm-gc")
     inputs.dir(webBuild)
@@ -276,7 +276,7 @@ val writeDrawingExpectation = tasks.register<JavaExec>("writeDrawingExpectation"
     description = "Paint the engine check's drawing on the JVM, as the bytes the native bridge must send"
     val script = layout.projectDirectory.file("src/runtimeTest/drawing.reb")
     classpath = sourceSets["jvm"].runtimeClasspath
-    mainClass.set("org.jebol.ios.WriteDrawingExpectation")
+    mainClass.set("dev.jebol.ios.WriteDrawingExpectation")
     inputs.file(script)
     outputs.file(drawingExpectation)
     args(script.asFile.absolutePath, drawingExpectation.get().asFile.absolutePath)
@@ -288,7 +288,7 @@ val writeParityScenes = tasks.register<JavaExec>("writeParityScenes") {
     group = "verification"
     description = "Write the parity scenes and Java2D's pictures of them for the app's rendering tests"
     classpath = sourceSets["jvm"].runtimeClasspath
-    mainClass.set("org.jebol.ios.WriteParityScenes")
+    mainClass.set("dev.jebol.ios.WriteParityScenes")
     outputs.dir(parityScenes)
     args(parityScenes.get().asFile.absolutePath)
 }
@@ -348,7 +348,7 @@ tasks.register<Exec>("simulatorTlsTests") {
     group = "verification"
     description = "Run the TLS checks in a temporary iOS simulator: a server and its client, two refusals and an upgrade"
     dependsOn(compileSimulator)
-    val certificates = layout.projectDirectory.dir("../src/testFixtures/resources/org/jebol/tls")
+    val certificates = layout.projectDirectory.dir("../src/testFixtures/resources/dev/jebol/tls")
     val checks = layout.projectDirectory.dir("../src/testFixtures/resources/tls/whole-connection")
     inputs.file(simulatorBinary)
     inputs.dir(certificates)

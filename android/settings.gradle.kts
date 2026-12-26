@@ -25,11 +25,11 @@ val optionalParts = settingsDir.resolve("../optional").listFiles { part -> part.
 
 includeBuild("..") {
     dependencySubstitution {
-        substitute(module("org.jebol:jebol")).using(project(":"))
-        optionalParts.forEach { substitute(module("org.jebol.optional:$it")).using(project(":optional:$it")) }
-        substitute(module("org.jebol:debugger")).using(project(":debugger"))
-        substitute(module("org.jebol:sqlite")).using(project(":extensions:sqlite"))
-        substitute(module("org.jebol:test-targets")).using(project(":test-targets"))
+        substitute(module("dev.jebol:jebol")).using(project(":"))
+        optionalParts.forEach { substitute(module("dev.jebol.optional:$it")).using(project(":optional:$it")) }
+        substitute(module("dev.jebol:debugger")).using(project(":debugger"))
+        substitute(module("dev.jebol:sqlite")).using(project(":extensions:sqlite"))
+        substitute(module("dev.jebol:test-targets")).using(project(":test-targets"))
     }
 }
 

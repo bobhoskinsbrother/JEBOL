@@ -1123,7 +1123,7 @@ final class JebolAppUITests: XCTestCase {
                        "expected \(text) in \(element.exists ? element.label : "no element")")
     }
 
-    private static let examplesIdentity = "org.jebol.example.notes"
+    private static let examplesIdentity = "dev.jebol.example.notes"
     private static let homeScreenPages = 4
 
     func testTheExampleAppJebolDevtoolsPackagedIsInstalledUnderItsOwnIdentityVersionAndName() throws {

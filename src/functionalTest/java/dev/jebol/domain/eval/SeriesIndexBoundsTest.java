@@ -1,0 +1,170 @@
+package dev.jebol.domain.eval;
+
+import dev.jebol.application.Conclusion;
+import dev.jebol.application.AnInterpreter;
+import dev.jebol.application.Interpreter;
+import dev.jebol.application.ScriptOutcome;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class SeriesIndexBoundsTest {
+
+    private static ScriptOutcome ran(String source) {
+        Interpreter interpreter = AnInterpreter.create();
+        interpreter.defineNewWordsIn(source);
+        return interpreter.run(source);
+    }
+
+    private static String errorIdOf(String source) {
+        ScriptOutcome outcome = ran("e: try [" + source + "] either error? e [e/id] ['no-error]");
+        assertThat(outcome.conclusion())
+                .as("%s must arrive as an outcome, never as a host exception", source)
+                .isEqualTo(Conclusion.PRODUCED_VALUE);
+        return AnInterpreter.create().display(outcome);
+    }
+
+    private static String answerTo(String source) {
+        ScriptOutcome outcome = ran(source);
+        assertThat(outcome.conclusion())
+                .as("%s must not escape as a host exception", source)
+                .isEqualTo(Conclusion.PRODUCED_VALUE);
+        return AnInterpreter.create().display(outcome);
+    }
+
+    @Test
+    @DisplayName("POKE one below the first element raises out-of-range")
+    void pokeAtZeroRaises() {
+        assertThat(errorIdOf("poke b: [1 2 3] 0 9")).isEqualTo("out-of-range");
+    }
+
+    @Test
+    @DisplayName("POKE at a negative index raises out-of-range")
+    void pokeAtMinusOneRaises() {
+        assertThat(errorIdOf("poke b: [1 2 3] -1 9")).isEqualTo("out-of-range");
+    }
+
+    @Test
+    @DisplayName("POKE at the first element works")
+    void pokeAtOneWorks() {
+        assertThat(answerTo("poke b: [1 2 3] 1 9 b")).isEqualTo("[9 2 3]");
+    }
+
+    @Test
+    @DisplayName("POKE at the last element works")
+    void pokeAtTheLastWorks() {
+        assertThat(answerTo("poke b: [1 2 3] 3 9 b")).isEqualTo("[1 2 9]");
+    }
+
+    @Test
+    @DisplayName("POKE one past the last element raises out-of-range")
+    void pokePastTheEndRaises() {
+        assertThat(errorIdOf("poke b: [1 2 3] 4 9")).isEqualTo("out-of-range");
+    }
+
+    @Test
+    @DisplayName("POKE into an empty series raises, even at 1")
+    void pokeIntoAnEmptySeriesRaises() {
+        assertThat(errorIdOf("poke b: copy [] 1 9")).isEqualTo("out-of-range");
+    }
+
+    @Test
+    @DisplayName("POKE respects the same bounds on a string")
+    void pokeOnAStringHasTheSameBounds() {
+        assertThat(errorIdOf("poke s: copy \"abc\" 0 #\"x\"")).isEqualTo("out-of-range");
+        assertThat(errorIdOf("poke s: copy \"abc\" 4 #\"x\"")).isEqualTo("out-of-range");
+        assertThat(answerTo("poke s: copy \"abc\" 1 #\"x\" s")).isEqualTo("\"xbc\"");
+    }
+
+    @Test
+    @DisplayName("POKE respects the same bounds on a binary")
+    void pokeOnABinaryHasTheSameBounds() {
+        assertThat(errorIdOf("poke b: #{010203} 4 9")).isEqualTo("out-of-range");
+    }
+
+    @Test
+    @DisplayName("POKE with a string where the index belongs is rejected, not coerced")
+    void pokeWithAWrongTypeIndexRaises() {
+        assertThat(errorIdOf("poke b: [1 2 3] \"x\" 9"))
+                .isIn("expect-arg", "invalid-arg");
+    }
+
+    @Test
+    @DisplayName("PICK past the end gives none rather than raising")
+    void pickPastTheEndGivesNone() {
+        assertThat(answerTo("pick [1 2 3] 4")).isEqualTo("_");
+    }
+
+    @Test
+    @DisplayName("PICK at zero and below gives none")
+    void pickBelowTheStartGivesNone() {
+        assertThat(answerTo("pick [1 2 3] 0")).isEqualTo("_");
+        assertThat(answerTo("pick [1 2 3] -1")).isEqualTo("_");
+    }
+
+    @Test
+    @DisplayName("SELECT/SKIP with a step of zero raises out-of-range")
+    void selectWithNoStepRaises() {
+        assertThat(errorIdOf("select/skip [1 2 3 4 5 6] 5 0")).isEqualTo("out-of-range");
+    }
+
+    @Test
+    @DisplayName("SELECT/SKIP with a negative step raises out-of-range")
+    void selectWithABackwardStepRaises() {
+        assertThat(errorIdOf("select/skip [1 2 3 4 5 6] 5 -4")).isEqualTo("out-of-range");
+    }
+
+    @Test
+    @DisplayName("SELECT/SKIP with a step of one is the ordinary case")
+    void selectWithTheSmallestStepWorks() {
+        assertThat(answerTo("select/skip [1 2 3 4 5 6] 5 1")).isEqualTo("6");
+    }
+
+    @Test
+    @DisplayName("SELECT answers the element after the match, whatever the record width")
+    void selectAnswersTheNextElementNotTheRecordEnd() {
+        assertThat(answerTo("select/skip [1 2 3 4 5 6] 5 2")).isEqualTo("6");
+        assertThat(answerTo("select/skip [1 2 3 4 5 6] 3 2")).isEqualTo("4");
+        assertThat(answerTo("select/skip [1 2 3 4 5 6] 4 3")).isEqualTo("5");
+        assertThat(answerTo("select/skip [1 2 3 4 5 6] 1 3")).isEqualTo("2");
+    }
+
+    @Test
+    @DisplayName("SELECT with no record width looks at every position")
+    void selectWithoutSkipLooksEverywhere() {
+        assertThat(answerTo("select [1 2 3 4 5 6] 2")).isEqualTo("3");
+        assertThat(answerTo("select [1 2 3 4 5 6] 3")).isEqualTo("4");
+    }
+
+    @Test
+    @DisplayName("SELECT answers none when the match is the last element")
+    void selectAtTheTailAnswersNone() {
+        assertThat(answerTo("select [1 2 3 4 5 6] 6")).isEqualTo("_");
+        assertThat(answerTo("select/skip [1 2 3 4 5] 5 2")).isEqualTo("_");
+    }
+
+    @Test
+    @DisplayName("SELECT ignores a value sitting inside a record rather than at its start")
+    void selectIgnoresMidRecordValues() {
+        assertThat(answerTo("select/skip [1 2 3 4 5 6] 2 2")).isEqualTo("_");
+    }
+
+    @Test
+    @DisplayName("TAKE/ALL on an empty block gives an empty block")
+    void takeAllOnAnEmptyBlockGivesAnEmptyBlock() {
+        assertThat(answerTo("take/all copy []")).isEqualTo("[]");
+    }
+
+    @Test
+    @DisplayName("TAKE/ALL on an empty string gives an empty string")
+    void takeAllOnAnEmptyStringGivesAnEmptyString() {
+        assertThat(answerTo("take/all copy \"\"")).isEqualTo("\"\"");
+    }
+
+    @Test
+    @DisplayName("TAKE/ALL on a series with values still takes them all")
+    void takeAllOnAFullSeriesTakesEverything() {
+        assertThat(answerTo("take/all b: copy [1 2 3]")).isEqualTo("[1 2 3]");
+    }
+}

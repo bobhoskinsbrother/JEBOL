@@ -248,7 +248,7 @@ build for half an hour, until it was stopped by hand.</li>
 <li><strong>SQLite's archive is kept in the Gradle user home,</strong> so a fresh checkout does
 not fetch it again. Its digest is checked each time it is used.</li>
 </ul>
-<h2 id="src-main-resources-org-jebol-prelude-reb">src/main/resources/org/jebol/prelude.reb</h2>
+<h2 id="src-main-resources-dev-jebol-prelude-reb">src/main/resources/dev/jebol/prelude.reb</h2>
 
 <p>The half of the library JEBOL writes in REBOL: a function belongs here when it
 can be said in REBOL, and in Java only when it needs what the language cannot
@@ -297,7 +297,7 @@ dot with nothing above it is dropped: <code>%../a</code> cleans to <code>%a</cod
 cannot be data in a declaration. ENUM gives a name with no value the one
 after the last, counting from zero.</li>
 </ul>
-<h2 id="src-main-resources-org-jebol-boot-system-object-reb">src/main/resources/org/jebol/boot/system-object.reb</h2>
+<h2 id="src-main-resources-dev-jebol-boot-system-object-reb">src/main/resources/dev/jebol/boot/system-object.reb</h2>
 
 <ul>
 <li><strong>The system object is made from Rebol's own <code>sysobj.reb</code>.</strong> The interpreter
@@ -316,7 +316,7 @@ object is current, again once this one exists.</li>
 <li><strong><code>system/state</code> is kept,</strong> since the interpreter writes into it while it
 runs; the declaration supplies only its note.</li>
 </ul>
-<h2 id="src-main-resources-org-jebol-boot-schemes-reb">src/main/resources/org/jebol/boot/schemes.reb</h2>
+<h2 id="src-main-resources-dev-jebol-boot-schemes-reb">src/main/resources/dev/jebol/boot/schemes.reb</h2>
 
 <ul>
 <li><strong><code>sys/init-schemes</code> registers the schemes,</strong> as Rebol's own

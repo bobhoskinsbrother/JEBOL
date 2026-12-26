@@ -31,7 +31,7 @@ never rewritten and never copied into <code>prelude.reb</code>, not even verbati
 
 <p>The test is mechanical: find which R3 file defines it. <code>src/core/*.c</code> means
 Java. <code>src/mezz/*.reb</code> means copy that file into
-<code>src/main/resources/org/jebol/mezz/</code>, add it to <code>ORDER.txt</code>, and fix whatever
+<code>src/main/resources/dev/jebol/mezz/</code>, add it to <code>ORDER.txt</code>, and fix whatever
 native it turns out to need. Decision <a href="decisions/foundations.html#decision-13">13</a> in <a href="decisions/index.html">Decisions</a> says why a verbatim
 copy is still a fork, and what it cost last time.</p>
 
@@ -174,7 +174,7 @@ true of what it was given and silent about what it was not -- thirteen
 files stopped partway, 125 commented-out assertions were counted as real,
 and an assertion inside a FOREACH was never run at all.</p>
 
-<pre>./gradlew :functionalTests --tests 'org.jebol.suite.RebolSuite*'</pre>
+<pre>./gradlew :functionalTests --tests 'dev.jebol.suite.RebolSuite*'</pre>
 
 </li>
 <li><p><strong><code>ActionParityTest</code></strong> -- the datatype table times the arms table, ratchet at
@@ -265,9 +265,9 @@ checked in: <code>scripts/build-r3.sh</code> builds it from <code>rebol3-source/
 how to get the one Rebol it needs to do that.</li>
 <li><strong><code>rebol3-source/</code></strong> is the C, searched through the IntelliJ MCP.</li>
 <li><strong><code>scripts/sweep.py &lt;file.r3&gt;</code></strong> shows which suite assertions answer
-differently; <strong><code>org.jebol.suite.SuiteStops</code></strong> shows which raise. Fix a
+differently; <strong><code>dev.jebol.suite.SuiteStops</code></strong> shows which raise. Fix a
 raise first: everything after it never runs.</li>
-<li><strong><code>org.jebol.adapter.cli.Repl</code></strong> reads a script from standard input, one
+<li><strong><code>dev.jebol.adapter.cli.Repl</code></strong> reads a script from standard input, one
 expression per line, so the same cases can be put to both interpreters and
 diffed.</li>
 <li><strong><code>scripts/serve-example.sh &lt;app directory&gt; [port]</code></strong> builds the web module,

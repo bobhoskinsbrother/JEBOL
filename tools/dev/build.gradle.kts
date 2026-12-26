@@ -60,7 +60,7 @@ val devJar = tasks.register<Jar>("devJar") {
     }
     manifest {
         attributes(
-            "Main-Class" to "org.jebol.dev.DevLauncher",
+            "Main-Class" to "dev.jebol.dev.DevLauncher",
             "Class-Path" to "jebol-full.jar jebol-full-${project.version}.jar jebol.jar",
             "Enable-Native-Access" to "ALL-UNNAMED",
             "Add-Exports" to "java.desktop/com.apple.eawt.event",

@@ -5,8 +5,8 @@ plugins {
 jebolExtension {
     name = "brotli"
     version = "0.1.0"
-    jvmProvider = "org.jebol.extension.brotli.BrotliExtension"
-    webProvider = "org.jebol.extension.brotli.BrotliExtension"
+    jvmProvider = "dev.jebol.extension.brotli.BrotliExtension"
+    webProvider = "dev.jebol.extension.brotli.BrotliExtension"
 }
 
 dependencies {

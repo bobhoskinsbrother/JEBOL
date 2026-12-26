@@ -1,0 +1,14 @@
+package dev.jebol.domain.eval.natives;
+
+public class ArctangentNative extends InverseTrigonometryNative {
+
+    @Override
+    public String nativeName() {
+        return "arctangent";
+    }
+
+    @Override
+    protected double measureRadiansFor(double ratio) {
+        return Math.atan(ratio);
+    }
+}

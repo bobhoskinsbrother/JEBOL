@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write desktop/src/main/java/org/jebol/adapter/host/Uts46Tables.java from Unicode's own data.
+"""Write desktop/src/main/java/dev/jebol/adapter/host/Uts46Tables.java from Unicode's own data.
 
 Usage: make-uts46-tables.py <folder holding Unicode 16.0.0's files>
 
@@ -29,7 +29,7 @@ JOINING = ["U", "C", "D", "L", "R", "T"]
 NO_MAPPING = 0xFFFF
 CHUNK = 60000
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "desktop/src/main/java/org/jebol/adapter/host/Uts46Tables.java"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "desktop/src/main/java/dev/jebol/adapter/host/Uts46Tables.java"
 
 
 def data_lines(path):
@@ -149,7 +149,7 @@ def main():
         "VIRAMAS": pack_list(viramas(folder)),
     }
     body = "".join(java_chunks(name, raw) for name, raw in tables.items())
-    OUT.write_text(f"""package org.jebol.adapter.host;
+    OUT.write_text(f"""package dev.jebol.adapter.host;
 
 final class Uts46Tables {{
 

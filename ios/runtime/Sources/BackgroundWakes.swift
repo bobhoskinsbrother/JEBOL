@@ -12,8 +12,8 @@ enum WakeRepeat: Int32 {
 
 final class BackgroundWakes: NSObject, UNUserNotificationCenterDelegate {
     static let shared = BackgroundWakes()
-    static let refreshIdentifier = (Bundle.main.bundleIdentifier ?? "org.jebol.ios.app") + ".refresh"
-    static let continuedIdentifier = (Bundle.main.bundleIdentifier ?? "org.jebol.ios.app") + ".continued.script"
+    static let refreshIdentifier = (Bundle.main.bundleIdentifier ?? "dev.jebol.ios.app") + ".refresh"
+    static let continuedIdentifier = (Bundle.main.bundleIdentifier ?? "dev.jebol.ios.app") + ".continued.script"
     private static let alarmPrefix = "jebol.alarm."
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "JEBOL", category: "background")
 

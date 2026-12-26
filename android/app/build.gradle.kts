@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "org.jebol.android"
+    namespace = "dev.jebol.android"
     compileSdk = 35
 
     packaging {
@@ -17,7 +17,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "org.jebol.android"
+        applicationId = "dev.jebol.android"
         minSdk = 33
         targetSdk = 35
         versionCode = 1
@@ -100,7 +100,7 @@ dependencies {
     androidTestImplementation(sqliteFunctionalTests)
     optionalPartsFunctionalTests.forEach { androidTestImplementation(it) }
     androidTestCompileOnly("net.jqwik:jqwik-api:1.9.2")
-    androidTestImplementation(testFixtures("org.jebol:jebol:3.22.5"))
+    androidTestImplementation(testFixtures("dev.jebol:jebol:3.22.5"))
     androidTestImplementation(platform("org.junit:junit-bom:5.11.4"))
     androidTestImplementation("org.junit.jupiter:junit-jupiter-api")
     androidTestImplementation("org.junit.jupiter:junit-jupiter-params")

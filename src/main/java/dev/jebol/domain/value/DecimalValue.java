@@ -1,0 +1,49 @@
+package dev.jebol.domain.value;
+
+import java.util.List;
+
+public final class DecimalValue extends AnyDecimalValue {
+
+    public static final AnyDecimalDatatype TYPE = new AnyDecimalDatatype("decimal") {
+
+        @Override
+        public AnyDecimalValue wrap(double quantity) {
+            return DecimalValue.of(quantity);
+        }
+
+        @Override
+        boolean isWrittenWithPercentSign() {
+            return false;
+        }
+
+        @Override
+        public Value construct(List<Value> contents, Construction construction) {
+            if (contents.size() != 1) {
+                throw refuseConstruction(contents);
+            }
+            return switch (Lists.first(contents)) {
+                case IntegerValue(long magnitude) -> DecimalValue.of(magnitude);
+                case DecimalValue already -> already;
+                default -> throw refuseConstruction(contents);
+            };
+        }
+    };
+
+    DecimalValue(double quantity) {
+        super(quantity);
+    }
+
+    public static DecimalValue of(double quantity) {
+        return new DecimalValue(quantity);
+    }
+
+    @Override
+    public Datatype datatype() {
+        return TYPE;
+    }
+
+    @Override
+    DecimalValue makeSameKindHolding(double another) {
+        return new DecimalValue(another);
+    }
+}

@@ -4,7 +4,7 @@ Rebol [
 ]
 
 said: copy []
-fixtures: %../../org/jebol/tls/
+fixtures: %../../dev/jebol/tls/
 server: open compose/deep [
 	scheme: 'tls
 	port: 0

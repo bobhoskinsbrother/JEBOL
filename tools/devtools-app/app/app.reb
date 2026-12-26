@@ -1,5 +1,5 @@
 title:     "JEBOL Devtools"
-id:        org.jebol.devtools
+id:        dev.jebol.devtools
 version:   1.0.0
 build:     1
 icon:      %icon.png

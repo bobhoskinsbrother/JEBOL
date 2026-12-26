@@ -97,7 +97,7 @@ def boot(asked_for):
     failed = 0
     for carried, path in (("the core alone", CLASSES),
                           ("with every optional part", CLASSES + ":" + OPTIONAL_PARTS)):
-        finished = subprocess.run([java(), "-cp", path, "org.jebol.timing.BootTime"] + asked_for[:1],
+        finished = subprocess.run([java(), "-cp", path, "dev.jebol.timing.BootTime"] + asked_for[:1],
                                   cwd=REPO, text=True,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         sys.stdout.write(carried + "\n" + finished.stdout)
@@ -116,7 +116,7 @@ def ran(file, interpreter):
     if interpreter == "r3":
         command = [os.path.join(REPO, "r3-head"), file]
     else:
-        command = [java(), "-cp", CLASSES, "org.jebol.timing.SpeedRunner", file]
+        command = [java(), "-cp", CLASSES, "dev.jebol.timing.SpeedRunner", file]
     try:
         finished = subprocess.run(command, cwd=REPO, text=True, timeout=600,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

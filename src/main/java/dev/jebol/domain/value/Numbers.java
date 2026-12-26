@@ -1,0 +1,71 @@
+package dev.jebol.domain.value;
+
+public final class Numbers {
+
+    private Numbers() {
+    }
+
+    private static final MoneyCoercion MONEY = new MoneyCoercion();
+
+    private static final java.util.Set<Datatype> NUMBERS_EXCLUDING_TIME =
+            TypesetValue.NUMBER.membersAnd(MoneyValue.TYPE);
+
+    static boolean isANumber(Value value) {
+        return value instanceof IntegerValue
+                || value instanceof AnyDecimalValue
+                || value instanceof MoneyValue
+                || value instanceof TimeValue;
+    }
+
+    static boolean canBeCompared(Value one, Value other, Sameness how) {
+        if (how.theyWereBroughtTogetherFirst()) {
+            return isANumber(one) && isANumber(other);
+        }
+        return NUMBERS_EXCLUDING_TIME.contains(one.datatype())
+                && NUMBERS_EXCLUDING_TIME.contains(other.datatype())
+                || one instanceof TimeValue && other instanceof TimeValue;
+    }
+
+    static boolean areEqual(Value one, Value other, Sameness how) {
+        if (MONEY.meetsMoney(one, other)) {
+            return MONEY.asDeci(one).isEqualTo(MONEY.asDeci(other));
+        }
+        double ours = numberAsDouble(one);
+        double theirs = numberAsDouble(other);
+        if (Double.isNaN(ours) || Double.isNaN(theirs)) {
+            return Double.isNaN(ours) && Double.isNaN(theirs) && how.stepsAllowed() > 0;
+        }
+        if (one instanceof AnyDecimalValue || other instanceof AnyDecimalValue) {
+            return areWithinSteps(ours, theirs, how.stepsAllowed());
+        }
+        return ours == theirs;
+    }
+
+    static double numberOrCharacterAsDouble(Value value) {
+        return value instanceof CharacterValue(int codepoint)
+                ? codepoint
+                : numberAsDouble(value);
+    }
+
+    static double numberAsDouble(Value value) {
+        return switch (value) {
+            case IntegerValue(long magnitude) -> magnitude;
+            case TimeValue time -> time.asSeconds().quantity();
+            case AnyDecimalValue fraction -> fraction.quantity();
+            case MoneyValue money -> money.asDeci().toDouble();
+            default -> throw Raised.of(EvaluationFailure.INVALID_ARG, value);
+        };
+    }
+
+    public static boolean areWithinSteps(
+            double first, double second, long stepsAllowed) {
+
+        long steps = placeInRunningOrder(first) - placeInRunningOrder(second);
+        return Long.compareUnsigned(Math.abs(steps), stepsAllowed) <= 0;
+    }
+
+    private static long placeInRunningOrder(double number) {
+        long bits = Double.doubleToRawLongBits(number);
+        return bits < 0 ? Long.MIN_VALUE - bits : bits;
+    }
+}

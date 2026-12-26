@@ -33,7 +33,7 @@ sourceSets.named("teavm") {
 
 teavm {
     wasmGC {
-        mainClass.set("org.jebol.adapter.web.WorkerInterpreter")
+        mainClass.set("dev.jebol.adapter.web.WorkerInterpreter")
         targetFileName.set("jebol-web")
         obfuscated.set(false)
         outOfProcess.set(false)
@@ -68,12 +68,12 @@ val copyPageScripts = tasks.register<Copy>("copyPageScripts") {
     into(webBuild)
 }
 
-val FIXED_WIDTH_FONT = "org/jebol/fonts/NotoSansMono-Regular.ttf"
+val FIXED_WIDTH_FONT = "dev/jebol/fonts/NotoSansMono-Regular.ttf"
 
 val copyCarriedFont = tasks.register<Copy>("copyCarriedFont") {
     group = "build"
     description = "Put the fonts this build carries beside the WebAssembly module"
-    from(coreResources.file("org/jebol/fonts/NotoSans-Regular.ttf"), coreResources.file(FIXED_WIDTH_FONT))
+    from(coreResources.file("dev/jebol/fonts/NotoSans-Regular.ttf"), coreResources.file(FIXED_WIDTH_FONT))
     into(webBuild)
 }
 
@@ -220,7 +220,7 @@ tasks.register<Sync>("assembleSite") {
             "jebol-runner.js", "jebol-service-worker.js",
             "NotoSans-Regular.ttf", "NotoSansMono-Regular.ttf")
     }
-    from(coreResources.file("org/jebol/fonts/NotoSans-OFL.txt"))
+    from(coreResources.file("dev/jebol/fonts/NotoSans-OFL.txt"))
     from(unpackSiteExtensions) {
         include("*/META-INF/jebol/assets/**")
         eachFile { path = this.name }
@@ -246,7 +246,7 @@ fun registerResourceList(name: String, folder: String, parts: List<String>) = ta
     group = "build"
     description = "List the library files a web build must carry"
     val resourceRoots = listOf(coreResources.asFile) + parts.map { core.file("optional/$it/src/main/resources") }
-    val libraryByRoot = resourceRoots.associateWith { core.fileTree(it.resolve("org/jebol")) }
+    val libraryByRoot = resourceRoots.associateWith { core.fileTree(it.resolve("dev/jebol")) }
     val fetchedByThePage = FIXED_WIDTH_FONT
     inputs.files(libraryByRoot.values).withPropertyName("libraryFiles")
     val list = layout.buildDirectory.file("generated/$folder/jebol-resources.txt")

@@ -1,0 +1,46 @@
+package dev.jebol.domain.eval.natives;
+
+import dev.jebol.domain.eval.RefinedCallable;
+import dev.jebol.domain.value.*;
+
+import java.util.List;
+
+public class CheckNative extends DefaultNative {
+
+    @Override
+    public String nativeName() {
+        return "check";
+    }
+
+    @Override
+    public List<Parameter> parametersAsWritten() {
+        return List.of(Parameter.of("series", TypesetValue.SERIES.members()));
+    }
+
+    @Override
+    public RefinedCallable behaviour() {
+        return (arguments, evaluator, context, refinements) -> {
+            if (carriesZeroAnywhere(arguments.get(0))) {
+                throw Raised.of(EvaluationFailure.BAD_SERIES);
+            }
+            return arguments.get(0);
+        };
+    }
+
+    private boolean carriesZeroAnywhere(Value series) {
+        return switch (series) {
+            case AnyStringValue text -> text.head().text().indexOf(0) >= 0;
+            case BinaryValue octets -> holdsZero(octets.head().octetsFromHere());
+            default -> false;
+        };
+    }
+
+    private boolean holdsZero(byte[] octets) {
+        for (byte one : octets) {
+            if (one == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

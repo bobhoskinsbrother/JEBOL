@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "org.jebol.extension.sqlite.android"
+    namespace = "dev.jebol.extension.sqlite.android"
     compileSdk = 35
 
     defaultConfig {
@@ -17,9 +17,9 @@ android {
 }
 
 dependencies {
-    api("org.jebol:sqlite:3.22.5") {
+    api("dev.jebol:sqlite:3.22.5") {
         exclude(group = "io.roastedroot")
         exclude(group = "run.endive")
     }
-    compileOnly("org.jebol:jebol:3.22.5")
+    compileOnly("dev.jebol:jebol:3.22.5")
 }

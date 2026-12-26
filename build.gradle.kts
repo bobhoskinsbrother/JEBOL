@@ -18,7 +18,7 @@ idea {
     }
 }
 
-group = "org.jebol"
+group = "dev.jebol"
 version = "3.22.5"
 
 java {
@@ -51,12 +51,12 @@ val writeCoreBuild = tasks.register("writeCoreBuild") {
     inputs.property("javaLevel", level)
     outputs.dir(generated)
     doLast {
-        val source = generated.get().file("org/jebol/domain/eval/CoreBuild.java").asFile
+        val source = generated.get().file("dev/jebol/domain/eval/CoreBuild.java").asFile
         val seconds = epoch.get().ifEmpty { Instant.now().epochSecond.toString() }.toLong()
         val commit = revision.get().takeIf { it.matches(Regex("[0-9a-f]{40,64}")) }.orEmpty()
         source.parentFile.mkdirs()
         source.writeText("""
-            package org.jebol.domain.eval;
+            package dev.jebol.domain.eval;
 
             final class CoreBuild {
                 static final String COMPILER = "javac-${level.get()}";
