@@ -43,9 +43,11 @@ split from the window into a service written in REBOL, and the two talk REBOL an
 - **A page needs web sockets first.** `websocket` opens a TCP port, which no browser
   allows, and the web build has nothing in its place. There the scheme is to use the
   browser's own, so that the same `open ws://` works in both, and in everybody's apps.
-- **A message is a block,** such as `[run %my-app/ in window debug]`, and what happens
-  comes back as blocks, as it happens. Each side reads one with LOAD and matches it with
-  PARSE, and never does it. Blocks are sent over a web socket, whose scheme and server
+- **A message is a block,** such as `[2 run in window]`, and what happens
+  comes back as blocks, as it happens. Each side reads one with TRANSCODE and matches it with
+  PARSE, and never does it. All of them are listed in
+  `docs/project/specs/devtools-messages.html`, for the owner to agree: the hour after which
+  an unused service ends, above all. Blocks are sent over a web socket, whose scheme and server
   JEBOL carries in REBOL.
 - **It answers its own machine only,** and only whoever has its key.
 - **The LLM's tools are the service's operations.** The owner, 2026-12-26. The `mcp`
@@ -118,8 +120,8 @@ Code & debug, stopped at a line:
 
 The order:
 
-1. **The service,** with the messages written down first, then what the window does today
-   moved behind them, and then the LLM's tools. Its tests send blocks and read blocks, with
+1. **The service.** Its messages are written down, and `messages.reb` checks them. Next, what
+   the window does today moves behind them, and then the LLM's tools. Its tests send blocks and read blocks, with
    no window.
 2. **From a terminal and a browser.** Web sockets in the web build come first. `open` in `jebol-devtools.jar` starts the service and opens the
    window, which that jar then carries. With no screen, `open` and `run` serve a page and
