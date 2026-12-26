@@ -78,7 +78,43 @@ Run and Stop. Below it are tabs, and only Start until an app is open.
   will be in it.
 - **It shows code and does not edit it.** Open in my editor opens the file there. From a
   browser its path is copied instead.
-- **Tabs are a style of JEBOL's own GUI,** so that every app has them.
+- **Tabs are a style of JEBOL's own GUI,** so that every app has them. So are the
+  drop-down, the switch and coloured code, where it has none.
+
+**How it looks.** Start, before anything is open:
+
+```
+ JEBOL
+ Your apps                                  New app
+ +----------------------------------+       Name    [ My notes          ]
+ | My notes       ~/apps/notes    > |       Folder  ~/apps/my-notes  change
+ | Scoreboard     ~/apps/score    > |       For     (Mac)(Windows)(Linux)(Web)...
+ | Open another folder...           |
+ +----------------------------------+       [ Build it with AI ]   Write it myself
+```
+
+Code & debug, stopped at a line:
+
+```
+ My notes v    * Stopped at main.reb:12          Run in: Window v    Run  Stop
+ Start   Build with AI   Code & debug   Test   Package
+ main.reb     10   save-note: func [text] [      | go on, over, into, out
+ lib/         11     file: join %notes/ now      | Calls   save-note
+   store.reb  12 *   write file text             |         on-click
+              13   ]                             | Values  text  "Buy milk"
+ ----------------------------------------------- |         file  %notes/26-Dec
+ Output   Saved 3 notes                          | >> _
+```
+
+- **One next step on every screen.** It is the only filled button. All else is quieter:
+  rows, links and icons.
+- **Nothing empty.** A list with nothing in it says what will be there, and a part with
+  nothing to show is not shown. The right side above goes when the app goes on.
+- **It says how the app is doing,** always in the same place, with a coloured dot and a few
+  words: running, stopped, or failed and why.
+- **It looks like jebol.dev:** its colours, the logo's O, and light or dark as the system is.
+- **It works in a small window,** beside a terminal or on half a laptop's screen. The parts
+  at the sides fold away.
 
 The order:
 
