@@ -48,7 +48,27 @@ clear on the path there. What follows is recommended and not yet agreed.
 - **`jebol.dev` is also the documentation's address.** GitHub Pages serves `docs/`
   as it is, under a domain of one's own, with the certificate `.dev` requires.
 
-The path:
+**The dev tools come first, as an app to download.** The owner, 2026-12-26: the
+installed app is self-contained, with nothing more to install, and it is
+downloaded from GitHub before it goes to any system's store.
+
+- **It needs no JDK, and does not carry a full one.** Today the installer carries a
+  cut-down Java that shows the window, and running, debugging and packaging an app
+  need a JDK beside it. The carried Java gets only what those use, and the window,
+  the packaging and the LLM's server all run on it.
+- **An installer for each system,** built by CI on that system: a `.deb`, a
+  `.dmg` and an `.msi`, put on a GitHub release from a green commit.
+- **Tried where nothing is installed.** On each system, with no Java on it: install,
+  make an app, run it, change it while it is open, debug it, and package it.
+- **What packaging asks of the system.** An `.msi` is made with the WiX toolset,
+  which Windows does not have, so the app either carries it, if its licence allows,
+  or makes a Windows package without it. Android's SDK and Xcode are the makers'
+  own and stay a thing to install, for those who make phone apps.
+- **Unsigned at first.** Windows and macOS warn about an app from a maker they do
+  not know. The download page says what to press. Signing is bought later, or comes
+  with the stores.
+
+The path to the rest:
 
 1. The owner: an account on Central with the namespace proved, an account on the
    Plugin Portal, and a signing key. The domain is had.
